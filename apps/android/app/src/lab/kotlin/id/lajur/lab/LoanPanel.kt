@@ -91,7 +91,19 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                 val plan=remember(ledger){ledger.loanCalendar()}
                 Label(s("Pokok dan bunga, mulai bulan ini.","Principal and interest, starting this month."),13,color=s.muted)
                 if(plan.missing>0)Label(s("Tanpa jadwal yang bisa dihitung · ","Unscheduled loans · ")+plan.missing,14,true)
-                for((period,n) in plan.months)CatalogRow(s.month(period),s.grossMoney(n))
+                var shown by remember(ledger){mutableStateOf<java.time.YearMonth?>(null)}
+                for((period,n) in plan.months){
+                    CatalogRow(s.month(period),s.grossMoney(n),selected=shown==period,
+                        modifier=Modifier.testTag("instalment-"+period),open={shown=if(shown==period)null else period})
+                    if(shown==period)for((p,step) in plan.details.getValue(period)){
+                        CatalogRow(ledger.loanAccount(p.id).name,step.date.toString()+" · "+s("Pokok ","Principal ")+
+                            s.money(step.principal)+" · "+s("Bunga ","Interest ")+s.money(step.interest),
+                            modifier=Modifier.testTag("instalment-loan-"+p.id),open={
+                                model.update{if(this.ledger!==session.ledger || panel!=Panel.Loans || !sectionReady())this
+                                    else copy(panel=Panel.LoanDetail,selectedLoanId=p.id,selectedLoanPaymentId=null,loanIssue=null,groupReturnId=null)}
+                            })
+                    }
+                }
             }
             Rows(tracked.filter{ledger.outstanding(it.id)>0},s("Aktif","Active"),1)
             Rows(tracked.filter{ledger.outstanding(it.id)==0L},s("Lunas","Paid off"),2)
@@ -124,7 +136,7 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                     Label(s("Pokok terbayar","Principal repaid"),13,color=s.muted)
                 }
                 if(!loan.archived)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    Action(s("Bayar","Pay"),Modifier.weight(1f).testTag("loan-pay"),true,outstanding>0){model.update{copy(panel=Panel.LoanPay,selectedLoanPaymentId=null,loanIssue=null)}}
+                    Action(s("Bayar","Pay"),Modifier.weight(1f).testTag("loan-pay"),true,outstanding>0){model.update{copy(panel=Panel.LoanPay,selectedLoanPaymentId=null,loanIssue=null,principalDraft=null)}}
                     Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("loan-edit")){go(Panel.LoanEdit)}
                 }
                 else Label(s("Kewajiban tercatat tetap dihitung pada kekayaan bersih.","Recorded debt remains included in net worth."),12,color=s.muted)
@@ -165,7 +177,7 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                 }
             }
             if(!loan.archived && outstanding>0)LoanSimulator(ledger,loan,model,session.saving)
-            if(!loan.archived && outstanding>0 && loan.plannedPayment!=null)ExtraPrincipal(loan,outstanding)
+            if(!loan.archived && outstanding>0 && loan.plannedPayment!=null)ExtraPrincipal(loan,outstanding,ledger,model)
             PrincipalHistory(ledger,loan)
             RevealItem(3){CatalogGroup{
                 CatalogRow(s("Mulai pinjaman","Loan start"),s.loanDate(loan.start))
@@ -228,7 +240,8 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
             val sources=remember(ledger){ledger.manualAccounts()}
             val key=remember{UUID.randomUUID().toString()}
             var selected by remember{mutableStateOf(previous?.account?.id?:sources.firstOrNull()?.id)}
-            var amount by remember{mutableStateOf(previous?.signed?.let{(-it).toString()}.orEmpty())}
+            val seed=session.principalDraft?.takeIf{it.first==loan.id && previous==null}?.second
+            var amount by remember(loan.id,previous,seed){mutableStateOf(previous?.signed?.let{(-it).toString()}?:seed?.toString().orEmpty())}
             var options by remember{mutableStateOf(false)}
             val source=sources.firstOrNull{it.id==selected}
             val parsed=parseLabAmount(amount)

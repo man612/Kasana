@@ -88,6 +88,7 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
                 for(item in schedule){
                     val day=requireNotNull(item.expectedExit)
                     CatalogRow(item.name,day.toString()+if(day<ledger.asOf)s(" · lewat"," · overdue")else "",
+                        modifier=Modifier.testTag("venture-date-"+item.id),
                         open={model.update{copy(panel=Panel.VentureDealDetail,ventureDealId=item.id,ventureError=false)}})
                 }
             }
@@ -118,6 +119,14 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
                         Label(s("Distribusi ","Distributions ")+s.grossMoney(summary.proceeds),14)
                         Label(summary.valuation?.let{s("Nilai aset ","Asset value ")+s.grossMoney(it)}
                             ?:s("Valuasi belum lengkap","Incomplete valuation"),14)
+                        for(deal in ledger.catalog.ventureDeals.filter{it.platformId==p.id}){
+                            val status=deal.metrics(ledger.asOf)
+                            CatalogRow(deal.name,s.ventureStatus(status.status),status.nav,
+                                modifier=Modifier.testTag("platform-deal-"+deal.id),open={
+                                    model.update{if(this.ledger!==session.ledger || panel!=Panel.VenturePlatforms || !sectionReady())this
+                                        else copy(panel=Panel.VentureDealDetail,ventureDealId=deal.id,venturePlatformId=p.id,ventureError=false)}
+                                })
+                        }
                     }
                     VentureYieldPanel(ledger.asOf,ledger.catalog.ventureDeals.filter{it.platformId==p.id},"platform-yield-"+p.id)
                     if(p.description.isNotBlank())Label(p.description,13,color=s.muted)
@@ -221,6 +230,11 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
                 if(state==null)Label(s("Pilih tanggal sejak investasi hingga hari buku.","Choose a day between investment and book date."),13,color=s.red)
                 else{
                     Label(s.ventureStatus(state.status),15,true)
+                    val cutoff=java.time.LocalDate.parse(text)
+                    val visible=d.events.filter{it.date<=cutoff}.sortedByDescending{it.date}
+                    Label(s("Peristiwa tercatat ","Recorded events ")+visible.size,14,true,modifier=Modifier.testTag("venture-events-at"))
+                    for(e in visible.take(12))CatalogRow(e.date.toString(),e.note.ifBlank{d.name},e.nav?:e.gross)
+                    if(visible.size>12)Label(s("12 peristiwa terbaru ditampilkan.","Showing the latest 12 events."),13,color=s.muted)
                     VentureMoney(s("Nilai tercatat","NAV"),state.nav)
                     VentureMoney(s("Distribusi bersih","Distributions"),state.distributions)
                     VentureMoney(s("Laba rugi","Profit or loss"),state.pnl)

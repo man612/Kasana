@@ -77,7 +77,7 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
                         InsightFold("vehicle-cost",s("Perubahan sejak beli","Change from purchase")){
                             val changes=remember(ledger){ledger.vehicleChanges()}
                             Label(s.grossMoney(changes.sumOf{it.second}),16,true)
-                            for((v,n) in changes)CatalogRow(ledger.vehicleAccount(v.id).name,s.grossMoney(n),open={
+                            for((v,n) in changes)CatalogRow(ledger.vehicleAccount(v.id).name,s.grossMoney(n),modifier=Modifier.testTag("vehicle-cost-"+v.id),open={
                                 model.update{copy(panel=Panel.VehicleDetail,selectedVehicleId=v.id)}
                             })
                         }
@@ -118,6 +118,17 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
             InsightFold("vehicle-estimates",s("Perkiraan lima tahun","Five-year outlook")){
                 Label(s("Metode saat ini, tanpa penyesuaian baru. Harga pasar bisa berbeda.",
                     "Current method, no new adjustments. Market prices may differ."),13,color=s.muted)
+                var cutoff by remember(p){mutableStateOf(ledger.asOf.toString())}
+                Label(s("Tanggal penilaian","Valuation date"),14)
+                Field(cutoff,"YYYY-MM-DD","vehicle-cutoff"){cutoff=it.take(10)}
+                val at=runCatching{java.time.LocalDate.parse(cutoff)}.getOrNull()
+                if(at==null || at<p.purchaseDate || at>ledger.asOf.plusYears(5))
+                    Label(s("Pilih sejak pembelian hingga lima tahun ke depan.","Choose from purchase through five years ahead."),13,color=s.red)
+                else{
+                    val estimate=remember(p,at){p.estimate(at)}
+                    Label(s.money(estimate),16,true,modifier=Modifier.testTag("vehicle-at"))
+                    Label(s("Selisih dari harga beli ","Change since purchase ")+s.money(estimate-p.purchasePrice,true),14)
+                }
                 for((date,n) in remember(p,ledger.asOf){p.annualValues(ledger.asOf)})
                     CatalogRow(date.toString(),amount=n)
             }

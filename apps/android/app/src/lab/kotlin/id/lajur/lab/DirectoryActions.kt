@@ -81,7 +81,11 @@ internal fun Session.reminderSequence(book:Ledger,query:String):List<Pair<TxTag,
     InsightFold("tag-calendar",s("Jadwal pengingat","Reminder calendar")){
         val rows=remember(book,session.tagAlerts,query){session.reminderSequence(book,query)}
         if(rows.isEmpty())Label(s("Tidak ada aturan aktif yang cocok.","No matching active rules."),13)
-        for((tag,hit) in rows)CatalogRow(tag.name,hit.next.toString()+if(hit.triggered)s(" · perlu ditinjau"," · needs review")else "",
-            open={model.update{if(ledger!==book || panel!=Panel.TagDirectory)this else copy(panel=Panel.TagDetail,selectedEntityId=tag.id)}})
+        for((i,pair) in rows.withIndex()){
+            val (tag,hit)=pair
+            CatalogRow(tag.name,hit.next.toString()+if(hit.triggered)s(" · perlu ditinjau"," · needs review")else "",
+                modifier=Modifier.testTag("reminder-"+i),
+                open={model.update{if(ledger!==book || panel!=Panel.TagDirectory)this else copy(panel=Panel.TagDetail,selectedEntityId=tag.id)}})
+        }
     }
 }

@@ -261,10 +261,14 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
             val timelineBook=ledger
             if(rows.isNotEmpty())InsightFold("tracker-timeline",s("Akumulasi per hari","Daily running total")){
                 val days=remember(ledger,t){ledger.trackerTimeline(t)}
+                val changes=remember(days){days.mapIndexed{i,row->row.first to
+                    (row.second-(days.getOrNull(i-1)?.second?:java.math.BigInteger.ZERO))}.toMap()}
                 var size by remember{mutableIntStateOf(14)}
                 Label(s("Transaksi terbukukan, setelah pengembalian.","Posted records after refunds."),13,color=s.muted)
                 for((date,value) in days.asReversed().take(size)){
-                    CatalogRow(date.toString(),s.grossMoney(value),open={
+                    val daily=changes.getValue(date)
+                    CatalogRow(date.toString(),s("Hari ini ","Day ")+s.grossMoney(daily)+s(" · terkumpul "," · running ")+s.grossMoney(value),
+                        modifier=Modifier.testTag("tracker-day-"+date),open={
                         model.update{if(this.ledger!==timelineBook || !sectionReady())this else openJournal(
                             JournalFilter(source=JournalSource.Tracker(t.id),from=date,until=date,cashOnly=true))}
                     })

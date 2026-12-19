@@ -48,6 +48,7 @@ internal data class Session(
     val journalViews:List<JournalView> = emptyList(),
     val filters: JournalFilter = JournalFilter(), val widgets: List<WidgetPlacement> = defaultWidgets,
     val widgetDraft: List<WidgetPlacement>? = null, val widgetDetail: WidgetId? = null,
+    val principalDraft:Pair<String,Long>?=null,
     val selectedAccountId: String? = null, val report: ReportKind = ReportKind.Spending,
     val feature: FeatureRoute? = null, val english: Boolean? = false, val selectedEntityId: String? = null,
     val metadata: MetadataContext? = null, val metadataIssue: MetadataIssue? = null,
@@ -130,7 +131,8 @@ internal data class Session(
         panel in setOf(Panel.SecurityMethods,Panel.SecuritySessions,Panel.SecurityPassword,Panel.SecurityDanger) -> copy(panel=Panel.Security)
         panel==Panel.VenturePlatforms -> copy(panel=Panel.Venture,venturePlatformId=null,ventureError=false)
         panel in setOf(Panel.VenturePlatformEditor,Panel.VenturePlatformDelete) -> copy(panel=Panel.VenturePlatforms,venturePlatformId=null,ventureError=false)
-        panel==Panel.VentureDealDetail -> copy(panel=Panel.Venture,ventureDealId=null,ventureEventId=null,ventureError=false)
+        panel==Panel.VentureDealDetail -> copy(panel=if(venturePlatformId!=null)Panel.VenturePlatforms else Panel.Venture,
+            venturePlatformId=null,ventureDealId=null,ventureEventId=null,ventureError=false)
         panel==Panel.VentureDealEditor -> copy(panel=if(ventureDealId==null)Panel.Venture else Panel.VentureDealDetail,ventureError=false)
         panel in setOf(Panel.VentureDealDelete,Panel.VentureEventEditor,Panel.VentureEventDelete) -> copy(panel=Panel.VentureDealDetail,ventureEventId=null,ventureError=false)
         panel==Panel.PayeeSettings -> copy(panel=Panel.PayeeDirectory,payeeSettingsError=false)
@@ -185,7 +187,7 @@ internal data class Session(
         panel==Panel.LoanPay && selectedLoanPaymentId!=null -> copy(panel=Panel.LoanPaymentDetail,loanIssue=null)
         panel in setOf(Panel.LoanPaymentDelete,Panel.LoanUnlink) -> copy(panel=Panel.LoanPaymentDetail,loanIssue=null)
         panel in setOf(Panel.LoanEdit,Panel.LoanPay,Panel.LoanPaymentDetail,Panel.LoanCorrect,Panel.LoanDelete,Panel.LoanNote,Panel.LoanLink) ->
-            copy(panel=Panel.LoanDetail,selectedLoanPaymentId=null,loanIssue=null)
+            copy(panel=Panel.LoanDetail,selectedLoanPaymentId=null,loanIssue=null,principalDraft=null)
         panel in setOf(Panel.BudgetLineDetail,Panel.BudgetLineCreate,Panel.BudgetRename) -> copy(panel=Panel.Budget,selectedBudgetLineId=null,budgetIssue=null)
         panel in setOf(Panel.BudgetLineEdit,Panel.BudgetAssign,Panel.BudgetLineDelete) -> copy(panel=Panel.BudgetLineDetail,budgetIssue=null)
         panel in setOf(Panel.BillDetail,Panel.BillCreate) -> copy(panel=Panel.Bills,selectedBillId=null,billIssue=null)
@@ -408,7 +410,9 @@ internal class LabModel(application: Application, device: BookStore,
                 else proposal
             val clean = if (next.panel == null && (next.directoryReturn != null || next.accountGoalId != null))
                 next.copy(directoryReturn = null, accountGoalId = null) else next
-            val result = clean.trimSectionHistory()
+            val cleared=if(clean.principalDraft!=null && (clean.panel!=Panel.LoanPay ||
+                clean.selectedLoanId!=clean.principalDraft.first || clean.selectedLoanPaymentId!=null))clean.copy(principalDraft=null)else clean
+            val result = cleared.trimSectionHistory()
             mutable.value = when {
                 result.settingsIndex && result.panel==null -> result.copy(settingsIndex=false,settingsPreview=null)
                 result.settingsPreview!=null && !result.settingsIndex -> result.copy(settingsPreview=null)
@@ -560,12 +564,12 @@ internal class LabModel(application: Application, device: BookStore,
                 portfolioError=false,saving=false,undoLedger=null,saved=false)},onFailure={current.copy(saving=false,portfolioError=true)})
         }
     }
-    fun scanTransfers(source:String?=null,destination:String?=null){
+    fun scanTransfers(source:String?=null,destination:String?=null,from:java.time.LocalDate?=null,through:java.time.LocalDate?=null){
         val current=mutable.value;val ledger=current.ledger?:return
         if(current.saving||current.panel!=Panel.TransferScan)return
         val ticket=generation;mutable.value=current.copy(saving=true,optimizeScan=null,optimizeError=false)
         viewModelScope.launch{
-            val result=withContext(Dispatchers.Default){runCatching{ledger.transferCandidates(source,destination)}}
+            val result=withContext(Dispatchers.Default){runCatching{ledger.transferCandidates(source,destination,from,through)}}
             if(ticket!=generation||mutable.value.panel!=Panel.TransferScan)return@launch
             mutable.value=result.fold(onSuccess={current.copy(saving=false,optimizeScan=it)},onFailure={current.copy(saving=false,optimizeError=true)})
         }
@@ -1109,7 +1113,7 @@ internal class LabModel(application: Application, device: BookStore,
                 val returnGroup=current.groupReturnId?.takeIf{deleted&&next.accountGroup(it)!=null}
                 current.copy(ledger=next,panel=if(deleted){if(returnGroup==null)Panel.Loans else Panel.AccountGroupDetail}else Panel.LoanDetail,
                     selectedAccountGroupId=returnGroup?:current.selectedAccountGroupId,groupReturnId=if(deleted)null else current.groupReturnId,
-                    selectedLoanId=change.id.takeUnless{deleted},selectedLoanPaymentId=null,saving=false,loanIssue=null,
+                    selectedLoanId=change.id.takeUnless{deleted},selectedLoanPaymentId=null,principalDraft=null,saving=false,loanIssue=null,
                     undoLedger=null,correctionUndoAccountId=null,saved=false)
             },onFailure={current.copy(saving=false,loanIssue=(it as? LoanFailure)?.issue?:LoanIssue.Invalid)})
         }

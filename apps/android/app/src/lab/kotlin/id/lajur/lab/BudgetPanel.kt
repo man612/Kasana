@@ -329,6 +329,19 @@ private fun budgetAmount(digits:String):Long? =
                         budget.groups.forEach{group->SheetRule();CatalogRow(group.name,modifier=Modifier.testTag("budget-group-"+group.id),open={groupId=group.id;groupsOpen=false})}
                     }}
                 }}
+                if(creating && firstMonth==null){
+                    InsightFold("suggest-allocation",s("Pakai kategori tanpa alokasi","Use an unallocated category")){
+                        val free=remember(ledger,budget){ledger.unassigned(budget).filter{(c,_)->
+                            !c.protected && ledger.budgetConflict(budget,c.id,null)==null
+                        }}
+                        if(free.isEmpty())Label(s("Tidak ada aktivitas yang dapat dipilih.","No eligible activity."),14)
+                        for((c,n) in free)CatalogRow(ledger.categoryPath(c.id),s.grossMoney(n),
+                            selected=c.id in categories,multiple=true,modifier=Modifier.testTag("suggest-"+c.id),open={
+                                categories=if(c.id in categories)categories-c.id else ledger.collapseBudgetCategories(categories+c.id)
+                                if(name.isBlank())name=c.name.take(100)
+                            })
+                    }
+                }
                 RevealItem(2){Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
                     Label(s("Kategori","Categories"),15,true)
                     Label(s("Kategori yang dipilih mencakup subkategorinya. Satu cabang tidak boleh masuk dua alokasi.","A selected category includes its descendants. A branch cannot belong to two allocations."),12,color=s.muted)

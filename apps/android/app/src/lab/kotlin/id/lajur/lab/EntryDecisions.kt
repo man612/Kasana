@@ -114,7 +114,7 @@ internal fun Ledger.ruleDifference(candidate:AutoRule):RuleDifference?{
                 Label(s("Uji satu aturan pada impor, tanpa mengubah riwayat.","Single-rule comparison on imports. History is unchanged."),13,color=s.muted)
                 Label(s("Baru terdampak ","Newly affected ")+data.gained,15,true)
                 Label(s("Tidak lagi terdampak ","No longer affected ")+data.lost,15)
-                Label(s("Hasil berubah ","Changed result ")+data.revised,15)
+                Label(s("Hasil berubah ","Changed result ")+data.revised,15,modifier=Modifier.testTag("rule-revised"))
             }
         }
     }else if(rule==AutoRule(rule.id)){

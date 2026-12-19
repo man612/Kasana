@@ -139,7 +139,21 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
                     s("Contoh aturan untuk catatan berisi “kopi” bisa memilih kategori Makan & minum.",
                         "A rule for notes containing “coffee” could assign Food & drinks."))
             }
-            ledger.catalog.automations.forEachIndexed{i,r->RevealItem(i+1){Card{
+            var filter by remember{mutableIntStateOf(0)}
+            var query by remember{mutableStateOf("")}
+            if(ledger.catalog.automations.isNotEmpty())InsightFold("auto-filter",s("Cari dan filter status","Search and filter rules")){
+                Field(query,s("Nama aturan","Rule name"),"auto-query"){query=it.take(120)}
+                for((index,name) in listOf(s("Semua","All"),s("Aktif","Enabled"),s("Nonaktif","Disabled"),s("Perlu diperbaiki","Needs repair")).withIndex())
+                    CatalogRow(name,selected=filter==index,modifier=Modifier.testTag("auto-filter-"+index),open={filter=index})
+            }
+            val visible=ledger.catalog.automations.filter{it.name.contains(query.trim(),true) && when(filter){
+                1->it.enabled && !it.paused
+                2->!it.enabled && !it.paused
+                3->it.paused
+                else->true
+            }}.mapTo(hashSetOf()){it.id}
+            if(visible.size<ledger.catalog.automations.size)Label(s("Aturan terlihat ","Visible rules ")+visible.size+" / "+ledger.catalog.automations.size,14)
+            ledger.catalog.automations.forEachIndexed{i,r->if(r.id in visible)RevealItem(i+1){Card{
                 CatalogRow(r.name,(if(r.paused)s("Perlu diperbaiki","Needs repair") else if(r.enabled)s("Aktif","Active")else s("Nonaktif","Disabled"))+" · "+r.matchCount+s(" penerapan"," applied"),
                     glyph=LajurGlyph.Repeat,tint=when { r.paused -> s.red; r.enabled -> s.green; else -> s.muted },
                     modifier=Modifier.testTag("auto-rule-"+r.id),open={model.update{editAutomation(r)}})
@@ -151,7 +165,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
                     Label(s("Lakukan","Then"),13,color=s.muted)
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
-                    if(ledger.catalog.automations.size>1) {
+                    if(ledger.catalog.automations.size>1 && visible.size==ledger.catalog.automations.size) {
                         RuleStep(false,i>0,"auto-up-"+r.id){mutate({moveRule(r.id,-1)})}
                         RuleStep(true,i<ledger.catalog.automations.lastIndex,"auto-down-"+r.id){mutate({moveRule(r.id,1)})}
                     }

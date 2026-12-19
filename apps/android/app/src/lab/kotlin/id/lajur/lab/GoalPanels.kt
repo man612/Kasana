@@ -48,7 +48,21 @@ private fun Style.goalIssue(issue:GoalIssue)=when(issue){
     var urgent by remember{mutableStateOf(false)}
     if(!archived && ledger.catalog.goals.size>1)CatalogRow(s("Dahulukan target terdekat","Prioritize upcoming deadlines"),
         selected=urgent,multiple=true,modifier=Modifier.testTag("goal-order"),open={urgent=!urgent})
-    val list=remember(ledger,query,archived,urgent){ledger.goalOrder(query,archived,urgent && !archived)}
+    var filter by remember(archived){mutableStateOf(0)}
+    if(!archived && ledger.catalog.goals.isNotEmpty())InsightFold("goal-status",s("Filter progres","Filter progress")){
+        for((i,label) in listOf(s("Semua","All"),s("Belum tercapai","In progress"),s("Saldo mencapai target","At target"),
+            s("Lewat tenggat","Overdue"),s("Dijeda","Paused")).withIndex())
+            CatalogRow(label,selected=filter==i,modifier=Modifier.testTag("goal-status-"+i),open={filter=i})
+    }
+    val list=remember(ledger,query,archived,urgent,filter){
+        ledger.goalOrder(query,archived,urgent && !archived).filter{g->when(filter){
+            1->g.status==GoalStatus.Active && ledger.goalValue(g)<g.target
+            2->ledger.goalValue(g)>=g.target
+            3->g.status==GoalStatus.Active && g.due!=null && g.due<ledger.asOf && ledger.goalValue(g)<g.target
+            4->g.status==GoalStatus.Paused
+            else->true
+        }}
+    }
     list.forEachIndexed{index,goal->
         val progress=remember(ledger,goal){ledger.goalValue(goal)}
         RevealItem(index+2){CatalogGroup{

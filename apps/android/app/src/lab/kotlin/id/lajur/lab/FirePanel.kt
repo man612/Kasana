@@ -180,6 +180,16 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
                 Action(if(draft.sources.isEmpty())s("Gunakan saldo akun lokal","Use local account balances")else s("Gunakan saldo sumber terpilih","Use selected source balances"),Modifier.fillMaxWidth().testTag("fire-use-balance"),enabled=local.assumptions(draft.sources)!=null){
                     local.assumptions(draft.sources)?.let{(a,d)->edit{copy(assets=a.toString(),debts=d.toString())}}
                 }
+                InsightFold("fire-history-details",s("Bulan yang dihitung","Included months")){
+                    for(m in ledger.months.drop(1).take(seed.months)){
+                        CatalogRow(s.month(m.month),s("Masuk ","In ")+s.money(m.income)+" · "+s("Keluar ","Out ")+s.money(m.expense),
+                            modifier=Modifier.testTag("fire-month-"+m.month),open={
+                                val ref=session.ledger
+                                model.update{if(this.ledger!==ref || panel!=Panel.Report || report!=ReportKind.Fire || !sectionReady())this
+                                    else openJournal(JournalFilter(cashOnly=true,from=m.month.atDay(1),until=m.month.atEndOfMonth()))}
+                            })
+                    }
+                }
                 Label(s("Pengeluaran per tahun (IDR)","Annual spending (IDR)"),13,true)
                 Field(draft.annual,s("Pengeluaran","Spending"),"fire-annual",true,18){edit{copy(annual=it)}}
                 Label(s("Arus dana bulanan (IDR)","Monthly contributions (IDR)"),13,true)

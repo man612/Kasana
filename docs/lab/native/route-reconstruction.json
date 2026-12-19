@@ -24,7 +24,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Seven-day planned cash flow and link to all planned entries. Workspace: Dashboard + widget layout and detail; widget parity incomplete. In-app notifications from the directory cover due bills, tag rules, active goals and tracker limits. Read and hidden markers follow the local book. No background delivery or remote notifications.",
-      "local_behavior_test": "AssetReviewTest.dashboardIncludesTodayThroughSixDaysAndExcludesTransfers"
+      "local_behavior_test": "AssetReviewTest.dashboardIncludesTodayThroughSixDaysAndExcludesTransfers",
+      "host_interaction_test": "RouteInteractionTest.upcomingDashboardEntryOpensPlannedReceiptWithoutPosting",
+      "host_interaction": "Open an upcoming entry without posting it."
     },
     {
       "line": 32,
@@ -35,7 +37,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "First projected negative closing balance per active manual account with planned transfers. Workspace Accounts: synthetic manual account create with signed opening balance effective on creation date, IDR categories excluding dedicated loan/vehicle, monogram color, default payment, separate credit limit, sort. Groups and per-account credit usage estimates with aggregate totals. Archive and reactivate manual accounts, separate active group and wallet totals, keep archived entries selectable and save per-account credit display basis with the book. Deletion with history, provider sync, server sharing and currencies remain open.",
-      "local_behavior_test": "AssetReviewTest.accountsDetectFirstNegativeDailyCloseNotIntradayDips"
+      "local_behavior_test": "AssetReviewTest.accountsDetectFirstNegativeDailyCloseNotIntradayDips",
+      "host_interaction_test": "RouteInteractionTest.negativeForecastOpensOnlyTheAffectedAccount",
+      "host_interaction": "Choose a forecast horizon and follow a shortfall to its account."
     },
     {
       "line": 38,
@@ -46,7 +50,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Seven, thirty and ninety day balance paths with incoming and outgoing amounts. Review a simulated account invitation with permission and write scope. Cancel or repeat locally. Panel.AccountDetail: account history, linked journal, add transaction, rename/logo/default payment, current balance correction in set-to or adjust-by modes with separate input memory, effective date/time, note and marked ledger row excluded from cash flow. Manual account type and limit edits preserve balances and transactions. Inspect used, remaining and excess credit under either balance convention. Review opening edits with undo, remap planned and binned postings, archive or reactivate, remove only unused unreferenced zero-opening accounts. Provider, remote ownership, deletion with history and direct correction edits remain open.",
-      "local_behavior_test": "AssetReviewTest.detailRangeStopsAtCutoffAndCarriesTransfersToTheRightDay"
+      "local_behavior_test": "AssetReviewTest.detailRangeStopsAtCutoffAndCarriesTransfersToTheRightDay",
+      "host_interaction_test": "RouteInteractionTest.accountProjectionOpensPlanAndBackReturnsToTheSameAccount",
+      "host_interaction": "Trace a projected closing balance to its planned entries."
     },
     {
       "line": 45,
@@ -57,7 +63,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Compare recorded valuations with acquisition cost and inspect the largest differences first. Panel.Inventory: empty state from frozen fixture, aggregate recorded value, native vehicle creation with explicit taxonomy, purchase price/date, details and valuation preset. Backend permission, sharing, persistence and sync remain open.",
-      "local_behavior_test": "AssetReviewTest.inventoryShowsActualValueDifferenceNotNewSpending"
+      "local_behavior_test": "AssetReviewTest.inventoryShowsActualValueDifferenceNotNewSpending",
+      "host_interaction_test": "RouteInteractionTest.inventoryDeltaOpensVehicleAndKeepsAcquisitionHistory",
+      "host_interaction": "Open a vehicle directly from its change in value."
     },
     {
       "line": 51,
@@ -68,7 +76,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Five annual estimates from the current depreciation anchor without posting a new valuation. Panel.VehicleDetail: source-backed valuation estimates, rolling values, equal bento metrics, spring detail tabs, timeline, information, profile edit, dated protected noncash override, guarded deletion. Whole-IDR session only; full historical backend timeline, actual auto-sync, remote permission and market data remain open.",
-      "local_behavior_test": "AssetReviewTest.vehicleOutlookKeepsRecordedAnchorUnchanged"
+      "local_behavior_test": "AssetReviewTest.vehicleOutlookKeepsRecordedAnchorUnchanged",
+      "host_interaction_test": "RouteInteractionTest.vehicleDateRejectsPrepurchaseAndUsesHistoricalAnchor",
+      "host_interaction": "Look up the estimated value at a date from purchase through the five-year horizon."
     },
     {
       "line": 61,
@@ -99,7 +109,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Combined twelve-month calendar of scheduled principal and interest with unscheduled count. Manual IDR aggregate repayment, weighted interest rate, plan coverage and schedules sorted by due date or rate. Source-backed empty/list, active/settled/archived, create and edit current-session IDR liability; no backend, permission, multi-currency or physical acceptance.",
-      "local_behavior_test": "AssetReviewTest.loanCalendarMonthlyAmountsMatchInterestAndPrincipal"
+      "local_behavior_test": "AssetReviewTest.loanCalendarMonthlyAmountsMatchInterestAndPrincipal",
+      "host_interaction_test": "RouteInteractionTest.instalmentsOpenTheirOwnDebtAndReconcileEachMonth",
+      "host_interaction": "Expand a month into dated principal and interest amounts for individual loans."
     },
     {
       "line": 77,
@@ -110,7 +122,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Compare a one-time principal payment with the fixed instalment plan for months and interest saved. Day-level principal history, term comparison, projected source balance, deadline solver, dated installment table and reviewed plan edits with timeline. Source-backed synthetic principal transfer, strict overpay/restore guards, payment detail/edit/delete, link/unlink eligible nonsplit post-anchor expenses, noncash session correction, note/timeline, archive, bounded estimated projection. Pre-anchor history, historical rebase, split/group linking, cross-currency and server/physical verification remain open.",
-      "local_behavior_test": "AssetReviewTest.loanPrepaymentDoesNotMutateOutstandingPrincipal"
+      "local_behavior_test": "AssetReviewTest.loanPrepaymentDoesNotMutateOutstandingPrincipal",
+      "host_interaction_test": "RouteInteractionTest.principalSimulationSeedsPaymentReviewAndBackDiscardsIt",
+      "host_interaction": "Carry the extra principal to the payment review and discard it on Back."
     },
     {
       "line": 84,
@@ -121,7 +135,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Combine holdings by symbol across active portfolios and preserve unknown prices. Choose an enabled portfolio and a closing date for manual time-weighted returns. Synthetic manual IDR portfolio directory, active summaries, create/edit/type/description and guarded deletion. Separate portfolio book; no market, provider, live FX or sync.",
-      "local_behavior_test": "AssetReviewTest.holdingsAcrossPortfoliosKeepMissingMarketValuesUnknown"
+      "local_behavior_test": "AssetReviewTest.holdingsAcrossPortfoliosKeepMissingMarketValuesUnknown",
+      "host_interaction_test": "RouteInteractionTest.allInvestmentsComputeFromExactDate",
+      "host_interaction": "Inspect deposits and returns across enabled books over custom dates."
     },
     {
       "line": 90,
@@ -132,7 +148,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Monthly dividends and trade fees separated from deposits and withdrawals. Manual daily closes and cumulative returns, explicit missing prices and annualization after 365 days. Synthetic manual portfolio cash ledger, deposits/withdrawals/dividends/fees, whole-unit buy/sell with exact replay and average cost, realized/unrealized P/L, explicit manual price, unknown-price state, activity edit/delete guarded by full replay. No fractional securities, quote/search/provider, cash transfers from journal, full import parity, currency or production acceptance.",
-      "local_behavior_test": "AssetReviewTest.portfolioIncomeCombinesTradeAndStandaloneFeesOnlyOnce"
+      "local_behavior_test": "AssetReviewTest.portfolioIncomeCombinesTradeAndStandaloneFeesOnlyOnce",
+      "host_interaction_test": "RouteInteractionTest.portfolioHistoryRespectsOpeningCutoff",
+      "host_interaction": "Replay one portfolio by week, month, quarter or year."
     },
     {
       "line": 99,
@@ -153,7 +171,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Expected exits in date order with overdue indication for funded active deals. Dated return with fees, carry and same-day marks for the filtered deals. Standalone local IDR venture deal list, search, create and explicit funding; aggregate recorded NAV remains unknown until valid marks. No journal/provider links, FX or API.",
-      "local_behavior_test": "AssetReviewTest.ventureExpectedExitsExcludeUnfundedAndUndatedDeals"
+      "local_behavior_test": "AssetReviewTest.ventureExpectedExitsExcludeUnfundedAndUndatedDeals",
+      "host_interaction_test": "RouteInteractionTest.ventureExitScheduleOpensMatchingDeal",
+      "host_interaction": "Open a deal from its expected exit date."
     },
     {
       "line": 114,
@@ -164,7 +184,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Platform-level paid capital, distributions and completeness-aware valuation. Dated return grouped by platform. Local platform create/edit/delete, website text validation, entry/management/carry/hurdle terms, copy defaults during deal creation and protect referenced platforms.",
-      "local_behavior_test": "AssetReviewTest.platformSeparatesNetDistributionsFromIncompleteValuations"
+      "local_behavior_test": "AssetReviewTest.platformSeparatesNetDistributionsFromIncompleteValuations",
+      "host_interaction_test": "RouteInteractionTest.platformFundingDrilldownReturnsToPlatforms",
+      "host_interaction": "Inspect deals by platform and return to the same directory."
     },
     {
       "line": 120,
@@ -175,7 +197,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Historical as-of replay of deal status, NAV, distributions and profit. Single-sign-transition XIRR and dated flow history through the book date. Local detail with funding, calls, refunds, manual net distribution and carry, fee payments, NAV, exit, writedown, guarded event removal; exact whole-IDR replay, local simple multiples and P/L. No automatic waterfall, general multi-root IRR, linked transactions, logo, multi-currency or backend.",
-      "local_behavior_test": "AssetReviewTest.dealHistoryNeverReadsFutureDistributions"
+      "local_behavior_test": "AssetReviewTest.dealHistoryNeverReadsFutureDistributions",
+      "host_interaction_test": "RouteInteractionTest.dealCutoffExcludesLaterDistributionsAndRejectsFutureDates",
+      "host_interaction": "Trace dated valuations to events known at that cutoff."
     },
     {
       "line": 126,
@@ -210,7 +234,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Monthly, quarterly and yearly grouped income and expense bars with clipped journal links. Native trends compare calendar-aligned full months or equal inclusive days for custom intervals. Open either period from each income, expense or net change. Chart parity, remote history and device review remain open.",
-      "local_behavior_test": "ReportToolsTest.trendsClipQuarterAndYearTotalsToSelectedPeriod"
+      "local_behavior_test": "ReportToolsTest.trendsClipQuarterAndYearTotalsToSelectedPeriod",
+      "host_interaction_test": "RouteInteractionTest.weeklyTrendsClipJournalToSelectedWindow",
+      "host_interaction": "Restrict category trends and open a clipped weekly journal."
     },
     {
       "line": 137,
@@ -221,7 +247,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Separate inflow sources and spending destinations with drill-down by side and rounded shares. Inclusive daily and seven-day totals, custom dates, current or last 3/6/12 pay cycles, previous year and first posted entry. Compare equal days, drill into both periods and export the selected cash flow. Server data, full flow diagram and physical accessibility review remain open.",
-      "local_behavior_test": "ReportToolsTest.cashFlowReconcilesEachSideWithoutCancellingOpposingPayments"
+      "local_behavior_test": "ReportToolsTest.cashFlowReconcilesEachSideWithoutCancellingOpposingPayments",
+      "host_interaction_test": "RouteInteractionTest.movingAverageLinksOnlyToCurrentCashWindow",
+      "host_interaction": "Show the trailing mean of up to three consecutive periods including inactive periods."
     },
     {
       "line": 142,
@@ -232,7 +260,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Recompute account closes for each movement month and the cutoff, including opening events. Local account history, month-end balances and custom balance changes. Drill into transfers, outside-wallet entries and adjustments even when net amounts cancel. Remote investment valuation and physical review remain open.",
-      "local_behavior_test": "ReportToolsTest.netWorthReplaysEveryActiveCloseEvenInAShortMonth"
+      "local_behavior_test": "ReportToolsTest.netWorthReplaysEveryActiveCloseEvenInAShortMonth",
+      "host_interaction_test": "RouteInteractionTest.netWorthIncludesTransfersInWindowHistory",
+      "host_interaction": "Inspect liabilities and assets with optional portfolio values and incomplete quotes."
     },
     {
       "line": 147,
@@ -243,7 +273,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Review up to twelve recent complete months for cash flow assumptions. Common Kotlin FIRE projection, real return, complete-month cashflow, goal range and milestones; explicit optional local portfolio, venture, vehicle, and dedicated loan balances, unknown valuation blocks merge. Standalone investment books may overlap cash accounts, so default cash-only and opt-in; no historical source bucket pace, backend or device.",
-      "local_behavior_test": "ReportToolsTest.fireUsesOnlyRequestedCompletedMonths"
+      "local_behavior_test": "ReportToolsTest.fireUsesOnlyRequestedCompletedMonths",
+      "host_interaction_test": "RouteInteractionTest.retirementAssumptionsOpenOnlyCompleteSourceMonths",
+      "host_interaction": "Open complete source months from the retirement assumptions."
     },
     {
       "line": 152,
@@ -254,7 +286,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Rank account movements by absolute impact with signed amounts and date-scoped records. Account movement details, date and account selection, prior-period cash changes and per-dimension journal links. Remote valuations, allocation history and device validation remain open.",
-      "local_behavior_test": "ReportToolsTest.driversReconcileAcrossOpeningCorrectionsAndBothTransferSides"
+      "local_behavior_test": "ReportToolsTest.driversReconcileAcrossOpeningCorrectionsAndBothTransferSides",
+      "host_interaction_test": "RouteInteractionTest.cumulativeDriversKeepJournalInPeriod",
+      "host_interaction": "Separate cumulative savings from growth after net deposits for selected portfolios."
     },
     {
       "line": 157,
@@ -265,7 +299,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Select any one to twelve months or year to date and aggregate by calendar quarter. Inclusive date window with deposit and withdrawal history for selected portfolios. Local monthly and calendar-quarter net deposits by portfolio, 3/6/12 months, previous window through matched day, cash surplus comparison, chart, mean and expandable period rows. External flows are separate from journal entries. Full chart periods, remote history and device acceptance open.",
-      "local_behavior_test": "ReportToolsTest.contributionCustomMonthCountsIncludeOnlySelectedDeposits"
+      "local_behavior_test": "ReportToolsTest.contributionCustomMonthCountsIncludeOnlySelectedDeposits",
+      "host_interaction_test": "RouteInteractionTest.contributionSummaryRecomputesAfterCustomDate",
+      "host_interaction": "Compare net deposits and investment returns over custom periods."
     },
     {
       "line": 162,
@@ -276,7 +312,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Save, reopen and remove named local pivot ranges with account scope and grouping. Pivot by category, account, payment or payee, six-month line history and date range comparison including prior-only groups. Filtered journal and scoped cash flow export. Remote pivot view sync, full dimensions, server aggregation and device acceptance remain open.",
-      "local_behavior_test": "ReportToolsTest.pivotViewPersistsAndCannotBeOverwrittenOrAppliedToAnotherBook"
+      "local_behavior_test": "ReportToolsTest.pivotViewPersistsAndCannotBeOverwrittenOrAppliedToAnotherBook",
+      "host_interaction_test": "RouteInteractionTest.savedPivotRestoresFiltersAndOpensOnlyTheSelectedGridCell",
+      "host_interaction": "Review and save parent, leaf, tag and payee period cells with measure, sorting, shading, deltas and scoped journal links."
     },
     {
       "line": 167,
@@ -287,7 +325,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Solve for the smallest end-of-month deposit reaching a nominal or inflation-adjusted target. Adopt a manual annualized return and balance by explicit choice. Investment calculator with configurable IDR principal, periodic contribution, projections, scenarios, inflation and link to FIRE. Connected portfolio history, API assumptions and device checks remain open.",
-      "local_behavior_test": "ReportToolsTest.calculatorFindsSmallestWholeIdrContributionOrNoSolution"
+      "local_behavior_test": "ReportToolsTest.calculatorFindsSmallestWholeIdrContributionOrNoSolution",
+      "host_interaction_test": "RouteInteractionTest.calculatorTransfersOnlyReviewedAssumptionsAndKeepsCurrentAssets",
+      "host_interaction": "Carry selected assumptions into FIRE without replacing current assets."
     },
     {
       "line": 175,
@@ -298,7 +338,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Review actual activity outside plan categories with split and refund allocation. Synthetic current period grouped view, available/assigned/activity totals, plan rename, add/edit/delete line, category branch validation and current-period amount assignment, month transition with read-only history, elapsed time vs net spending, category-scoped planned cash flow and daily allowance excluding future income. Multiple plans, arbitrary period selection, carry/rollover, pool, full history and server/physical acceptance open.",
-      "local_behavior_test": "PlanReviewTest.unallocatedSpendExcludesOtherPeriodsAndAssignedCategories"
+      "local_behavior_test": "PlanReviewTest.unallocatedSpendExcludesOtherPeriodsAndAssignedCategories",
+      "host_interaction_test": "RouteInteractionTest.createFromUnassignedActivityThenInspectActualBudgetJournal",
+      "host_interaction": "Start a new allocation from actual unassigned activity."
     },
     {
       "line": 181,
@@ -309,7 +351,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Per-account allocation totals and journal drill-down for active or archived periods. Single source-backed fixture plan with grouped allocations, split-aware transaction detail, category conflict guard, editable line name/category/group, current-period assignment and delete. Per-line pace and projected balance include only assigned split portions. Previous plan links open their archived period. Multi-plan settings, account scope, periods, layout editing, archive/history, goals and backend open.",
-      "local_behavior_test": "PlanReviewTest.activeAndArchivedPlanAccountDetailsSumToAllocationActivity"
+      "local_behavior_test": "PlanReviewTest.activeAndArchivedPlanAccountDetailsSumToAllocationActivity",
+      "host_interaction_test": "RouteInteractionTest.accountScopedBudgetLineOpensOnlyAllocatedEntries",
+      "host_interaction": "Trace an allocation to its contributing entries in one account."
     },
     {
       "line": 187,
@@ -342,7 +386,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Suggest existing payments only on one-to-one matches and require a manual review. Manual account closing balance simulation over 7, 30 or 90 days, first shortfall, income toggle and excluded schedule warnings. Synthetic recurring schedule list with search/type/status filters, monthly and yearly expense estimates, income estimate, create/edit/detail, pause, skip, mark-only or new transaction and delete. Server, reminders, automatic matching and historical detail remain open.",
-      "local_behavior_test": "PlanReviewTest.suggestionsExcludeAmbiguityOnEitherSide"
+      "local_behavior_test": "PlanReviewTest.suggestionsExcludeAmbiguityOnEitherSide",
+      "host_interaction_test": "RouteInteractionTest.billDirectoryAppliesBothBoundariesAndResetsBeforeOpening",
+      "host_interaction": "Sort schedules and filter by inclusive next due dates."
     },
     {
       "line": 199,
@@ -353,7 +399,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Compare linked posting dates to scheduled dates and isolate late payments. Foreground notices open the current record without posting changes. Review and link a qualifying payment or reopen the latest period without deleting the posting. Upcoming schedule preview with end, count and month anchoring. Synthetic detail using fixture schedule fields, new session period history, edit schedule, payment/skip and pause controls. Full historical records, automatic matching, schedule service semantics and physical acceptance open.",
-      "local_behavior_test": "PlanReviewTest.timelineDoesNotAssumeUnlinkedPaymentsWereOnTime"
+      "local_behavior_test": "PlanReviewTest.timelineDoesNotAssumeUnlinkedPaymentsWereOnTime",
+      "host_interaction_test": "RouteInteractionTest.billPaymentReviewOpensTheSourceReceiptAndLeavesPostedBalancesIntact",
+      "host_interaction": "Compare recorded payments against the current expectation and open the receipt."
     },
     {
       "line": 205,
@@ -364,7 +412,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Isolate trackers already beyond their limits or forecast to miss their goals. Group by inclusive local dates, order ended records and reveal more, search by name, show automatic or manual trackers and optionally include archives. Synthetic tracker list/detail, search/archive, create/edit/delete/duplicate, optional dates and no limit, spending/income target/income cap, category-or-tag rule linking whole transactions with cleanup, manual attach/unlink/rejection, archive and restore. Actual totals separate planned; no server sharing, AI, complete statistics or physical acceptance.",
-      "local_behavior_test": "PlanReviewTest.activeLimitHighlightsExcludeEndedAndPausedTrackers"
+      "local_behavior_test": "PlanReviewTest.activeLimitHighlightsExcludeEndedAndPausedTrackers",
+      "host_interaction_test": "RouteInteractionTest.trackerRiskFilterExcludesUnlimitedPlansAndStillOpensTheSelectedTracker",
+      "host_interaction": "Limit the visible tracker list to items needing attention."
     },
     {
       "line": 211,
@@ -375,7 +425,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Daily cumulative net series with date-scoped journal detail. Review exclusions and allow a row under current local rules without forcing a manual link. Dismiss a 30-day archive suggestion for this end date. Foreground notices open the current record without posting changes. Simulate tracker invitations with tracker-specific permissions. Manage category lines, limits and order. Trace exact net line and unallocated contributions into the journal. Inclusive daily pace, projection and split-aware net category links. Synthetic tracker list/detail, search/archive, create/edit/delete/duplicate, optional dates and no limit, spending/income target/income cap, category-or-tag rule linking whole transactions with cleanup, manual attach/unlink/rejection, archive and restore. Actual totals separate planned; no server sharing, AI, complete statistics or physical acceptance.",
-      "local_behavior_test": "PlanReviewTest.timelineCumulativeIncludesOnlyLinkedNetActivity"
+      "local_behavior_test": "PlanReviewTest.timelineCumulativeIncludesOnlyLinkedNetActivity",
+      "host_interaction_test": "RouteInteractionTest.trackerDailyLinkIsLimitedToThePostedDayAndTracker",
+      "host_interaction": "Display each day separately from the running total."
     },
     {
       "line": 221,
@@ -386,7 +438,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Prioritize unmet active goals with approaching deadlines. Preview allocation of a monthly envelope in deadline order. Median full-month surplus and due-date prioritization. Synthetic goal list/detail, search/archive filter, create/edit/delete, optional target date, monthly plan, hold-days setting, pause/archive/restore; linked eligible accounts with two-decimal percentages or fixed amount and priority, capacity validation. History, reached-status lifecycle, full long-term feasibility, currency conversion, server persistence/auth and physical acceptance remain open.",
-      "local_behavior_test": "PlanReviewTest.deadlinesPrioritizeUnmetGoalsAndKeepOtherViewsStable"
+      "local_behavior_test": "PlanReviewTest.deadlinesPrioritizeUnmetGoalsAndKeepOtherViewsStable",
+      "host_interaction_test": "RouteInteractionTest.overdueGoalsKeepFutureTargetsOutOfTheSelectedView",
+      "host_interaction": "Filter active, overdue, funded and paused goals."
     },
     {
       "line": 227,
@@ -397,7 +451,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Estimate consecutive daily closes at target using the current allocation policy and holding period. Foreground notices open the current record without posting changes. Adopt or clear the monthly plan from a savings simulation. Deposit simulation, balance history estimates and projected dates. Synthetic goal list/detail, search/archive filter, create/edit/delete, optional target date, monthly plan, hold-days setting, pause/archive/restore; linked eligible accounts with two-decimal percentages or fixed amount and priority, capacity validation. History, reached-status lifecycle, full long-term feasibility, currency conversion, server persistence/auth and physical acceptance remain open.",
-      "local_behavior_test": "PlanReviewTest.targetHoldingResetsOnADipAndDoesNotInventPreOpeningBalances"
+      "local_behavior_test": "PlanReviewTest.targetHoldingResetsOnADipAndDoesNotInventPreOpeningBalances",
+      "host_interaction_test": "RouteInteractionTest.changingMonthlyGoalRequiresReviewAndDoesNotPostMoney",
+      "host_interaction": "Review and adopt a simulated monthly contribution without posting a transfer."
     },
     {
       "line": 236,
@@ -428,7 +484,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Reconcile selected bulk transaction inflows, expenses and net by account. Restore list position across tabs and calendar mode. Reclassify eligible single postings as outside-wallet transfers and undo. Detail filters, saved view rename, replacement and ordering. Bulk payment method, note, tag, reference and payee edits. Tracker line scopes. Workspace Journal; native add/edit/delete/duplicate/splits, category and payee pickers, manual/auto tag precedence, inline metadata creation, protected draft and transfer suspend/resume. Local templates, linked refunds, protected batch editing (including payee with optional default tags, replacing a tag and creating or joining a group), fixed date filter since payday, scoped journal exports, saved filters and report-to-journal navigation implemented in lab. Server endpoints, complete bulk and refund parity, attachments, payment legs, location, view sync and physical acceptance remain open.",
-      "local_behavior_test": "EntryDecisionsTest.journalSelectionShowsOpposingAccountsEvenIfNetIsZero"
+      "local_behavior_test": "EntryDecisionsTest.journalSelectionShowsOpposingAccountsEvenIfNetIsZero",
+      "host_interaction_test": "RouteInteractionTest.journalWeeklyGroupingPreservesSearchAndAccountScope",
+      "host_interaction": "Group a filtered journal by time without losing its search or account scope."
     },
     {
       "line": 255,
@@ -439,7 +497,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Preview the result of the actual local restore operation for each affected account. External transfers retain a single entry on restore. Local search, date sort, scope filters, selective restore and purge with balance preview. Synthetic native list/detail, grouped transfer pair, individual restore/permanent delete, guarded restore-all and empty-all, atomic batch updates, pruning group/tracker/record references on purge. Production retention/expiry/refund recovery/server ownership and persistence/physical acceptance remain open.",
-      "local_behavior_test": "EntryDecisionsTest.binPreviewUsesBothSidesAndRejectsStaleBatch"
+      "local_behavior_test": "EntryDecisionsTest.binPreviewUsesBothSidesAndRejectsStaleBatch",
+      "host_interaction_test": "RouteInteractionTest.restorePreviewLeavesBinUntouchedUntilRestoreThenRecoversBalances",
+      "host_interaction": "Review balance impact before restoring a record."
     },
     {
       "line": 261,
@@ -450,7 +510,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Choose a group symbol, change it on edit and retain it when reopening. Panel.Groups with search/sort, detail, create/edit, member selection, pair expansion, add/remove, confirm dissolution and delete without changing ledger money. Create or join from journal selection with preview and undo. Natural numeric name ordering. Exact locale/date fallback, server ownership/authorization, multi-currency and group-aware kind conversion remain open.",
-      "local_behavior_test": "EntryDecisionsTest.groupSymbolSurvivesRenameAndDoesNotRewriteMembers"
+      "local_behavior_test": "EntryDecisionsTest.groupSymbolSurvivesRenameAndDoesNotRewriteMembers",
+      "host_interaction_test": "RouteInteractionTest.groupSymbolEditPersistsMembersAndPostedBalances",
+      "host_interaction": "Edit the group symbol while preserving membership."
     },
     {
       "line": 267,
@@ -471,7 +533,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Set source and destination account scope before the candidate scan limit. Local exact same-day amount opposite-direction different-account scan and explicit validated atomic link, preserving account balances; linked/split/correction/metadata rows excluded. No AI/FX/fuzzy/multi-day/provider or production sync.",
-      "local_behavior_test": "EntryDecisionsTest.transferScopeChecksBothDirectionsAndDoesNotLinkWithoutApproval"
+      "local_behavior_test": "EntryDecisionsTest.transferScopeChecksBothDirectionsAndDoesNotLinkWithoutApproval",
+      "host_interaction_test": "RouteInteractionTest.transferReviewHonorsDatesAllowsSkippingAndLinksBothSidesOnlyAfterConfirmation",
+      "host_interaction": "Filter by transaction date before scanning, skip and reconsider suggestions."
     },
     {
       "line": 285,
@@ -492,7 +556,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Preview per-month cash flow impact and exact account balance changes during review. Exact duplicate grouping, explicit survivor, filtered selection, balance impact preview, trash-backed removal and restore history. Links, splits, dedicated assets and adjustments excluded. No pending-bank operations, remote merge history or production authorization.",
-      "local_behavior_test": "EntryDecisionsTest.reconcilePreviewEqualsAppliedBalancesAndRetainsWholeIdr"
+      "local_behavior_test": "EntryDecisionsTest.reconcilePreviewEqualsAppliedBalancesAndRetainsWholeIdr",
+      "host_interaction_test": "RouteInteractionTest.duplicateReviewKeepsChosenRowAndMatchesPreviewedBalance",
+      "host_interaction": "Choose the retained duplicate before applying balance changes."
     },
     {
       "line": 303,
@@ -503,7 +569,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Replay imported records to show which enabled rules win and which are preempted. Selected historical changes display proposed results, limits and stale-state checks. Synthetic CSV-only automation: ordered rules, active/pause, all/any conditions, eight local fields, category/tag/payee/note actions, preview and explicitly selected history apply with undo; immutable source duplicate identity, manual/transfer/planned/split/correction exclusions. Bank connections, external providers/API, FX amount modes, durable backend, full web validation/action parity, physical acceptance open.",
-      "local_behavior_test": "EntryDecisionsTest.rulePriorityAllowsNoopToFallThroughAndTracksPreemption"
+      "local_behavior_test": "EntryDecisionsTest.rulePriorityAllowsNoopToFallThroughAndTracksPreemption",
+      "host_interaction_test": "RouteInteractionTest.ruleFiltersHideOtherStatusesAndKeepUnfilteredPriority",
+      "host_interaction": "Filter by status and name while preserving global priority."
     },
     {
       "line": 309,
@@ -514,7 +582,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Start a scoped draft from an eligible imported note, account and category. Synthetic CSV-only automation: ordered rules, active/pause, all/any conditions, eight local fields, category/tag/payee/note actions, preview and explicitly selected history apply with undo; immutable source duplicate identity, manual/transfer/planned/split/correction exclusions. Bank connections, external providers/API, FX amount modes, durable backend, full web validation/action parity, physical acceptance open.",
-      "local_behavior_test": "EntryDecisionsTest.starterScopesExactImportAndWillNotBroadenCommaKeywords"
+      "local_behavior_test": "EntryDecisionsTest.starterScopesExactImportAndWillNotBroadenCommaKeywords",
+      "host_interaction_test": "RouteInteractionTest.importedRuleDraftBindsAccountAndSavesWithoutRunningHistory",
+      "host_interaction": "Review and save an account-specific rule seeded from an import."
     },
     {
       "line": 315,
@@ -525,7 +595,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Compare gained, lost and revised outcomes before replacing a rule. Synthetic CSV-only automation: ordered rules, active/pause, all/any conditions, eight local fields, category/tag/payee/note actions, preview and explicitly selected history apply with undo; immutable source duplicate identity, manual/transfer/planned/split/correction exclusions. Bank connections, external providers/API, FX amount modes, durable backend, full web validation/action parity, physical acceptance open.",
-      "local_behavior_test": "EntryDecisionsTest.revisionReportsGainedLostAndRevisedWithoutExecuting"
+      "local_behavior_test": "EntryDecisionsTest.revisionReportsGainedLostAndRevisedWithoutExecuting",
+      "host_interaction_test": "RouteInteractionTest.editedRuleReplaysThenSavesWithoutRewritingRecords",
+      "host_interaction": "Compare outcomes before saving an edited action."
     },
     {
       "line": 322,
@@ -562,7 +634,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Reorder siblings without moving parents or rewriting transactions. Persist the custom order. Synthetic category directory, search, hierarchy to three levels, create/edit/move, color/icon/default tags, leaf deletion with required replacement, reference remap across live/planned/trash/splits and single-period budget/tracker. Inline creation preserves draft. Full icon library, AI execution, historical budget merge, templates/automations, backend sync, auth and physical acceptance open.",
-      "local_behavior_test": "DirectoryActionsTest.categoryOrderSurvivesReopenWithoutChangingParentsOrTransactionUndo"
+      "local_behavior_test": "DirectoryActionsTest.categoryOrderSurvivesReopenWithoutChangingParentsOrTransactionUndo",
+      "host_interaction_test": "RouteInteractionTest.categoryOrderCannotMoveTheFirstSiblingAboveItsParent",
+      "host_interaction": "Move a sibling while enforcing parent boundaries."
     },
     {
       "line": 350,
@@ -583,7 +657,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Review enabled reminders in next-date order with current trigger status and search. TagDirectory, TagDetail and MetadataEditor; search, create/edit/delete, color/icon/description, protected core tags, related transactions and reviewed journal tag replacement; opted-in local reminder rules support thresholds, new records, six scheduling modes, review, edit, pause, delete and scoped journal access. Background delivery and backend sync remain open.",
-      "local_behavior_test": "DirectoryActionsTest.tagsCalendarOmitsPausedRulesFiltersAndOpensTodayBeforeLater"
+      "local_behavior_test": "DirectoryActionsTest.tagsCalendarOmitsPausedRulesFiltersAndOpensTodayBeforeLater",
+      "host_interaction_test": "RouteInteractionTest.calendarOpensTheMatchingTagAndPausingRemovesItFromUpcoming",
+      "host_interaction": "Open a reminder and pause it from tag details."
     },
     {
       "line": 363,
@@ -615,7 +691,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Review and set the import category mode for selected payees, preserving other payees and posted data. PayeeDirectory/MetadataEditor/MetadataMerge/MetadataAlias; local create, rename, merge, unlink, default tag rules and alias management, journal bulk assignment with optional default tags; full directory bulk parity, location and remote sync remain open.",
-      "local_behavior_test": "DirectoryActionsTest.onlySelectedPayeesChangeAndStaleEditsAreIgnored"
+      "local_behavior_test": "DirectoryActionsTest.onlySelectedPayeesChangeAndStaleEditsAreIgnored",
+      "host_interaction_test": "RouteInteractionTest.payeeSelectionNeedsConfirmationAndDoesNotAffectOtherRecipients",
+      "host_interaction": "Confirm the selection before changing payee modes."
     },
     {
       "line": 375,
@@ -636,7 +714,9 @@
       "redirect": false,
       "status": "partial",
       "implementation": "Set the payee category mode directly in the payee editor for eligible future CSV imports. PayeeDetail with local edit, default category and tags, aliases, merge, delete, transaction filter. Location and server integration remain open.",
-      "local_behavior_test": "DirectoryActionsTest.individualPayeeModePersistsWithAliasAndDefaults"
+      "local_behavior_test": "DirectoryActionsTest.individualPayeeModePersistsWithAliasAndDefaults",
+      "host_interaction_test": "RouteInteractionTest.pastPayeeTagsAreAdditiveReviewedAndUndoable",
+      "host_interaction": "Review and add missing default tags to past posted cash entries with undo."
     },
     {
       "line": 388,

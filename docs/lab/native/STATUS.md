@@ -22,6 +22,30 @@ contracts were checked against the router and layouts at 3f19afa.
   A sheet language change does not update book preferences. Actual remote
   authentication and physical lifecycle testing remain outstanding.
 
+### G-N4 / G-N5 · Android interaction coverage · 20 December 2026 WIB
+
+[Run 50536145050](https://github.com/man612/Kasana/actions/runs/50536145050)
+at cc31d0b passed 719 app and 63 shared tests.
+[Run 50538829640](https://github.com/man612/Kasana/actions/runs/50538829640)
+at 31c3038 passed 731 app and 63 shared tests with zero skips. That run
+includes the first eight RouteInteractionTest methods and four calendar,
+valuation and journal reconciliation cases.
+
+The same 40 inventory records now pair a local behavior with a separate
+Compose interaction. Check each named method against the current commit's
+test manifest before reporting success. The test fixture starts at a known
+screen and exercises controls and resulting state. The web component listed
+on each record remains the reference for outstanding actions.
+
+Calendar views include empty periods. A missing quote stays unknown.
+Tag rows can overlap, so the pivot displays an independent unique total.
+The payment form requires confirmation after simulation. Applying default
+tags to existing entries is a separate reviewed operation with undo.
+
+These are synthetic host checks only. Full dialog and action coverage,
+isolated backend contracts, physical accessibility, lifecycle and frame
+measurements are outstanding. Do not promote routes based on a single flow.
+
 ### Forty partial routes under review · 20 December 2026 WIB
 
 Baseline b4d1583 passed 671 app and 63 shared tests in

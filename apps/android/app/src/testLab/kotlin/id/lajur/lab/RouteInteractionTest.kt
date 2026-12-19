@@ -110,4 +110,507 @@ class RouteInteractionTest {
     @Test fun allInvestmentsComputeFromExactDate()=inspectCapital(Panel.Investments,"all-capital")
     @Test fun portfolioHistoryRespectsOpeningCutoff()=inspectCapital(Panel.PortfolioDetail,"book-capital")
     @Test fun contributionSummaryRecomputesAfterCustomDate()=inspectCapital(Panel.Report,"selected-capital")
+
+    private fun settle(){
+        ui.waitUntil(20000){!state.saving}
+        ui.waitForIdle()
+    }
+    @Test fun createFromUnassignedActivityThenInspectActualBudgetJournal(){
+        start()
+        val old=book
+        val plan=initialBudget(java.time.YearMonth.from(old.asOf))
+        val current=old.copy(catalog=old.catalog.copy(budget=plan,budgetHistory=emptyList()))
+        val category=current.unassigned(plan).first{!it.first.protected}.first
+        change{copy(ledger=current,panel=Panel.Budget)}
+        hit("budget-create")
+        hit("suggest-allocation")
+        hit("suggest-"+category.id)
+        node("budget-line-name").assertTextContains(category.name)
+        assertSame(current,book)
+        hit("budget-line-save")
+        settle()
+        val line=book.catalog.budget!!.lines.single()
+        assertEquals(setOf(category.id),line.categoryIds)
+        hit("budget-journal")
+        assertEquals(JournalSource.Budget(line.id),state.filters.source)
+        assertEquals(book.budgetNet(line,book.catalog.budget!!),book.journalResult(state.journalQuery(book)).net)
+        assertEquals(old.balances,book.balances)
+    }
+
+    @Test fun accountScopedBudgetLineOpensOnlyAllocatedEntries(){
+        start()
+        val plan=book.catalog.budget!!
+        val group=book.accountBudget(plan).entries.first()
+        val part=group.value.entries.first()
+        change{copy(panel=Panel.Budget)}
+        hit("budget-account")
+        hit("alloc-account-"+group.key.id)
+        hit("alloc-line-"+part.key.id)
+        assertEquals(group.key.id,state.filters.accountId)
+        assertEquals(JournalSource.Budget(part.key.id),state.filters.source)
+        assertEquals(part.value,book.journalResult(state.journalQuery(book)).net.toBigInteger())
+    }
+
+    private fun scheduled(l:Ledger)=Bill("test","Internet",l.asOf,200,BillType.Bill,BillFrequency.Monthly,Kind.Expense,
+        true,l.asOf.minusMonths(1),null,l.asOf.dayOfMonth,l.activeManual().first().id,l.defaultCategory.id)
+    @Test fun billDirectoryAppliesBothBoundariesAndResetsBeforeOpening(){
+        start()
+        val bill=scheduled(book)
+        val sample=book.copy(bills=listOf(bill,bill.copy(id="later",due=book.asOf.plusDays(30)),bill.copy(id="last",due=book.asOf.plusDays(29))))
+        change{copy(panel=Panel.Bills,ledger=sample)}
+        hit("bill-window")
+        hit("bill-sort-Amount")
+        hit("bill-next-30")
+        node("bill-row-test").assertExists()
+        node("bill-row-last").assertExists()
+        ui.onNodeWithTag("bill-row-later").assertDoesNotExist()
+        enter("bill-through",sample.asOf.minusDays(1).toString())
+        ui.onNodeWithTag("bill-row-test").assertDoesNotExist()
+        hit("bill-any")
+        hit("bill-row-later")
+        assertEquals("later",state.selectedBillId)
+        assertSame(sample,book)
+    }
+    @Test fun billPaymentReviewOpensTheSourceReceiptAndLeavesPostedBalancesIntact(){
+        start()
+        val original=book
+        val row=original.entries.first{it.isCashFlow && it.signed<0}
+        val bill=scheduled(original).copy(periods=listOf(BillPeriod(row.date,BillPeriodStatus.Paid,row.id)))
+        change{copy(panel=Panel.BillDetail,ledger=original.copy(bills=listOf(bill)),selectedBillId=bill.id)}
+        hit("bill-posted")
+        hit("bill-paid-"+row.id)
+        assertEquals(Panel.Receipt,state.panel)
+        assertEquals(row,state.receipt)
+        assertEquals(Panel.BillDetail,state.receiptOrigin)
+        assertEquals(original.balances,book.balances)
+    }
+    private fun tracked(l:Ledger):Ledger{
+        val item=l.entries.first{it.isCashFlow && it.signed < -100 && !l.refundIndex.linked(it.id)}
+        val risk=Tracker("risk-item","Trip",null,null,50,emptySet(),"#112233",rulesEnabled=false,manualLinks=setOf(item.id))
+        return l.copy(catalog=l.catalog.copy(trackers=listOf(risk,risk.copy(id="ok",limit=null))))
+    }
+    @Test fun trackerRiskFilterExcludesUnlimitedPlansAndStillOpensTheSelectedTracker(){
+        start()
+        val l=tracked(book)
+        change{copy(ledger=l,panel=Panel.Trackers)}
+        hit("tracker-filters")
+        hit("tracker-risk")
+        ui.onNodeWithTag("tracker-ok").assertDoesNotExist()
+        hit("tracker-risk-item")
+        assertEquals(Panel.TrackerDetail,state.panel)
+        assertEquals("risk-item",state.selectedEntityId)
+    }
+    @Test fun trackerDailyLinkIsLimitedToThePostedDayAndTracker(){
+        start()
+        val l=tracked(book)
+        val tracker=l.catalog.trackers.first()
+        val row=l.trackerRows(tracker).single()
+        change{copy(ledger=l,panel=Panel.TrackerDetail,selectedEntityId=tracker.id)}
+        hit("tracker-timeline")
+        hit("tracker-day-"+row.date)
+        assertEquals(row.date,state.filters.from)
+        assertEquals(row.date,state.filters.until)
+        assertEquals(setOf(row.id),l.journalResult(state.journalQuery(l)).contributions.keys)
+    }
+    private fun withGoals(l:Ledger):Ledger{
+        val g=Goal("late","Trip",500000,l.asOf.minusDays(1),"#112233",0,emptyList())
+        return l.copy(catalog=l.catalog.copy(goals=listOf(g,g.copy(id="future",name="Future",due=l.asOf.plusMonths(6)))))
+    }
+    @Test fun overdueGoalsKeepFutureTargetsOutOfTheSelectedView(){
+        start()
+        val l=withGoals(book)
+        change{copy(ledger=l,panel=Panel.Goals)}
+        hit("goal-status")
+        hit("goal-status-3")
+        ui.onNodeWithTag("goal-future").assertDoesNotExist()
+        hit("goal-late")
+        assertEquals("late",state.selectedEntityId)
+        assertSame(l,book)
+    }
+    @Test fun changingMonthlyGoalRequiresReviewAndDoesNotPostMoney(){
+        start()
+        val l=withGoals(book)
+        change{copy(ledger=l,panel=Panel.GoalDetail,selectedEntityId="future")}
+        hit("goal-scenario")
+        enter("scenario-amount","40000")
+        hit("goal-adopt")
+        assertSame(l,book)
+        hit("goal-adopt-save")
+        settle()
+        assertEquals(40000L,book.catalog.goals.last().plannedMonthly)
+        assertEquals(l.balances,book.balances)
+        assertEquals(l.entries,book.entries)
+    }
+
+
+    private fun projected(l:Ledger):Ledger{
+        val account=l.activeManual().first()
+        val n=l.balances.getValue(account).coerceAtLeast(0L)
+        val plan=Entry("scheduled",l.asOf.plusDays(2),account,l.defaultCategory,"Scheduled",-n-300,"cash",null,isPlanned=true)
+        return l.copy(planned=listOf(plan))
+    }
+    private fun workspaceItem(tag:String){
+        ui.onNodeWithTag("workspace").performScrollToNode(hasTestTag(tag))
+        node(tag).assertIsDisplayed().performClick()
+        ui.waitForIdle()
+    }
+    @Test fun upcomingDashboardEntryOpensPlannedReceiptWithoutPosting(){
+        start()
+        val l=projected(book)
+        change{copy(ledger=l,tab=Tab.Dashboard)}
+        workspaceItem("week-ahead")
+        workspaceItem("week-item-scheduled")
+        assertEquals(l.planned.single(),state.receipt)
+        assertEquals(Panel.Receipt,state.panel)
+        assertSame(l,book)
+    }
+    @Test fun negativeForecastOpensOnlyTheAffectedAccount(){
+        start()
+        val l=projected(book)
+        change{copy(ledger=l,tab=Tab.Accounts)}
+        workspaceItem("account-risk")
+        hit("risk-window-7")
+        val account=l.planned.single().account
+        hit("risk-account-"+account.id)
+        assertEquals(account.id,state.selectedAccountId)
+        assertEquals(Panel.AccountDetail,state.panel)
+        assertSame(l,book)
+    }
+    @Test fun accountProjectionOpensPlanAndBackReturnsToTheSameAccount(){
+        start()
+        val l=projected(book)
+        val account=l.planned.single().account
+        change{copy(ledger=l,panel=Panel.AccountDetail,selectedAccountId=account.id)}
+        hit("account-forecast")
+        hit("forecast-window-7")
+        hit("forecast-plan-scheduled")
+        assertEquals(l.planned.single(),state.receipt)
+        change{back()}
+        assertEquals(Panel.AccountDetail,state.panel)
+        assertEquals(account.id,state.selectedAccountId)
+        assertSame(l,book)
+    }
+    private fun car(l:Ledger)=l.changeVehicle(VehicleChange.Save("car","Test","Sample","Sedan","",2024,
+        "AB 1234 CD",12000,100000000,l.asOf.minusYears(1),VehicleMethod(VehicleType.Sedan,VehiclePreset.Default),true))
+    @Test fun inventoryDeltaOpensVehicleAndKeepsAcquisitionHistory(){
+        start()
+        val l=car(book)
+        change{copy(ledger=l,panel=Panel.Inventory)}
+        hit("vehicle-cost")
+        hit("vehicle-cost-car")
+        assertEquals(Panel.VehicleDetail,state.panel)
+        assertEquals("car",state.selectedVehicleId)
+        assertSame(l,book)
+    }
+    @Test fun vehicleDateRejectsPrepurchaseAndUsesHistoricalAnchor(){
+        start()
+        val l=car(book)
+        val profile=l.vehicle("car")!!
+        change{copy(ledger=l,panel=Panel.VehicleDetail,selectedVehicleId="car")}
+        hit("vehicle-estimates")
+        enter("vehicle-cutoff",profile.purchaseDate.minusDays(1).toString())
+        ui.onNodeWithTag("vehicle-at").assertDoesNotExist()
+        enter("vehicle-cutoff",profile.purchaseDate.toString())
+        node("vehicle-at").assertTextEquals(Style(true,false).money(profile.purchasePrice))
+        assertSame(l,book)
+    }
+    private fun loan(l:Ledger)=l.changeLoan(LoanChange.Save("loan","Example",LoanKind.Personal,
+        12000000,10000000,12.0,24,l.asOf.minusMonths(2),900000,1000000,31,"Example","123",true))
+    @Test fun instalmentsOpenTheirOwnDebtAndReconcileEachMonth(){
+        start()
+        val l=loan(book)
+        val plan=l.loanCalendar()
+        for((month,amount) in plan.months){
+            assertEquals(amount,plan.details.getValue(month).sumOf{it.second.principal.toBigInteger()+it.second.interest.toBigInteger()})
+        }
+        change{copy(ledger=l,panel=Panel.Loans)}
+        hit("loan-calendar")
+        hit("instalment-"+plan.months.keys.first())
+        hit("instalment-loan-loan")
+        assertEquals("loan",state.selectedLoanId)
+        assertEquals(Panel.LoanDetail,state.panel)
+    }
+    @Test fun principalSimulationSeedsPaymentReviewAndBackDiscardsIt(){
+        start()
+        val l=loan(book)
+        change{copy(ledger=l,panel=Panel.LoanDetail,selectedLoanId="loan")}
+        hit("extra-principal")
+        enter("loan-extra","2000000")
+        hit("extra-review")
+        node("loan-amount").assertTextContains("2000000")
+        assertEquals(Panel.LoanPay,state.panel)
+        change{back()}
+        assertNull(state.principalDraft)
+        assertEquals(10000000L,book.outstanding("loan"))
+        assertSame(l,book)
+    }
+    private fun invested(l:Ledger):Ledger{
+        val deal=VentureDeal("sample","Test",l.asOf.minusDays(8),"example",principal=100000,expectedExit=l.asOf.plusDays(1),
+            events=listOf(VentureEvent("first",VentureEventKind.Initial,l.asOf.minusDays(8)),
+                VentureEvent("cash",VentureEventKind.Distribution,l.asOf.minusDays(2),20000,3000)))
+        return l.copy(catalog=l.catalog.copy(ventureDeals=listOf(deal),venturePlatforms=listOf(VenturePlatform("example","Example"))))
+    }
+    @Test fun ventureExitScheduleOpensMatchingDeal(){
+        start()
+        val l=invested(book)
+        change{copy(ledger=l,panel=Panel.Venture)}
+        hit("venture-exits")
+        hit("venture-date-sample")
+        assertEquals("sample",state.ventureDealId)
+        assertEquals(Panel.VentureDealDetail,state.panel)
+    }
+    @Test fun platformFundingDrilldownReturnsToPlatforms(){
+        start()
+        val l=invested(book)
+        change{copy(ledger=l,panel=Panel.VenturePlatforms)}
+        hit("platform-review-example")
+        hit("platform-deal-sample")
+        assertEquals("sample",state.ventureDealId)
+        change{back()}
+        assertEquals(Panel.VenturePlatforms,state.panel)
+        assertSame(l,book)
+    }
+    @Test fun dealCutoffExcludesLaterDistributionsAndRejectsFutureDates(){
+        start()
+        val l=invested(book)
+        change{copy(ledger=l,panel=Panel.VentureDealDetail,ventureDealId="sample")}
+        hit("venture-cutoff")
+        node("venture-events-at").assertTextEquals("Peristiwa tercatat 2")
+        enter("venture-date-review",l.asOf.minusDays(3).toString())
+        node("venture-events-at").assertTextEquals("Peristiwa tercatat 1")
+        enter("venture-date-review",l.asOf.plusDays(1).toString())
+        ui.onNodeWithTag("venture-events-at").assertDoesNotExist()
+        assertSame(l,book)
+    }
+
+
+    @Test fun retirementAssumptionsOpenOnlyCompleteSourceMonths(){
+        start()
+        val l=book
+        val m=l.months[1]
+        change{copy(panel=Panel.Report,report=ReportKind.Fire)}
+        hit("fire-configure")
+        hit("fire-history-details")
+        hit("fire-month-"+m.month)
+        assertEquals(Tab.Journal,state.tab)
+        val entries=l.journalResult(state.journalQuery(l))
+        assertEquals(m.income,entries.income)
+        assertEquals(m.expense,entries.expense)
+        assertEquals(m.month.atEndOfMonth(),state.filters.until)
+    }
+    @Test fun calculatorTransfersOnlyReviewedAssumptionsAndKeepsCurrentAssets(){
+        start()
+        val l=book
+        val prior=l.fireDraft().copy(assets="950000")
+        change{copy(panel=Panel.Report,report=ReportKind.InvestmentCalculator,fireDraft=prior)}
+        hit("projection-configure")
+        enter("projection-contribution","60000")
+        hit("projection-to-plan")
+        assertEquals(prior,state.fireDraft)
+        hit("projection-send")
+        assertEquals(ReportKind.Fire,state.report)
+        val applied=state.fireDraft!!
+        assertEquals("60000",applied.contribution)
+        assertEquals(prior.assets,applied.assets)
+        assertEquals(prior.annual,applied.annual)
+        assertSame(l,book)
+    }
+
+    @Test fun journalWeeklyGroupingPreservesSearchAndAccountScope(){
+        start()
+        val l=book
+        val e=l.entries.first{it.isCashFlow && it.note.isNotBlank()}
+        change{copy(tab=Tab.Journal,filter=e.note,filters=JournalFilter(accountId=e.account.id))}
+        val row=l.journalResult(state.journalQuery(l)).periods(GridPeriod.Week).first()
+        workspaceItem("journal-periods")
+        hit("journal-bucket-Week")
+        hit("journal-bucket-row-0")
+        assertEquals(e.note,state.filter)
+        assertEquals(e.account.id,state.filters.accountId)
+        assertEquals(row.day,state.filters.from)
+        assertEquals(row.total,l.journalResult(state.journalQuery(l)).net.toBigInteger())
+    }
+    @Test fun restorePreviewLeavesBinUntouchedUntilRestoreThenRecoversBalances(){
+        start()
+        val original=book
+        val row=original.entries.first{original.optimizationEligible(it)}
+        val l=original.applyJournalChange(JournalChange(setOf(row.id),BatchKind.Trash))
+        change{copy(ledger=l,panel=Panel.Trash)}
+        hit("trash-row-"+row.id)
+        hit("trash-impact")
+        assertSame(l,book)
+        hit("trash-restore")
+        settle()
+        assertEquals(original.balances,book.balances)
+        assertTrue(book.entries.contains(row))
+        assertFalse(book.deleted.any{it.key==row.id})
+    }
+    private fun simple(l:Ledger):Ledger{
+        val a=l.activeManual().first()
+        val b=l.activeManual().last()
+        val out=Entry("out",l.asOf,a,l.defaultCategory,"Coffee",-200,"cash",null,importedForAutomation=true)
+        return l.copy(entries=listOf(out,out.copy(id="in",signed=200,account=b)),planned=emptyList(),
+            catalog=l.catalog.copy(groups=emptyList(),automations=emptyList(),trackers=emptyList()))
+    }
+    @Test fun groupSymbolEditPersistsMembersAndPostedBalances(){
+        start()
+        val l=simple(book).changeGroup(GroupChange.Create("duo","Duo","",null,setOf("out","in")))
+        change{copy(ledger=l,panel=Panel.Groups)}
+        hit("group-row-duo")
+        hit("group-edit")
+        hit("group-symbol")
+        hit("group-symbol-Trip")
+        hit("group-save")
+        settle()
+        assertEquals(GroupSymbol.Trip,book.catalog.groups.single().symbol)
+        assertEquals(setOf("out","in"),book.catalog.groups.single().transactionIds)
+        assertEquals(l.balances,book.balances)
+    }
+    @Test fun transferReviewHonorsDatesAllowsSkippingAndLinksBothSidesOnlyAfterConfirmation(){
+        start()
+        val l=simple(book)
+        change{copy(ledger=l,panel=Panel.TransferScan)}
+        hit("transfer-scope")
+        enter("scan-until",l.asOf.minusDays(1).toString())
+        hit("transfer-scan")
+        settle()
+        assertTrue(state.optimizeScan!!.isEmpty())
+        enter("scan-until",l.asOf.toString())
+        hit("transfer-scan")
+        settle()
+        hit("scan-skip-0")
+        ui.onNodeWithTag("transfer-pair-0").assertDoesNotExist()
+        hit("scan-reset-skipped")
+        hit("transfer-pair-0")
+        assertSame(l,book)
+        hit("transfer-confirm")
+        settle()
+        assertTrue(book.entries.all{it.isTransfer})
+        assertEquals(l.balances,book.balances)
+    }
+    @Test fun duplicateReviewKeepsChosenRowAndMatchesPreviewedBalance(){
+        start()
+        val original=simple(book)
+        val first=original.entries.first()
+        val l=original.copy(entries=original.entries+first.copy(id="duplicate"))
+        change{copy(ledger=l,panel=Panel.Reconciliation)}
+        hit("reconcile-group-0")
+        hit("reconcile-keep-out")
+        assertSame(l,book)
+        hit("reconcile-confirm")
+        settle()
+        assertEquals(original.balances,book.balances)
+        assertEquals(original.entries,book.entries)
+        assertTrue(book.deleted.any{it.key=="duplicate"})
+    }
+    private fun automated(l:Ledger):Ledger{
+        val rule=AutoRule("a","Coffee",conditions=listOf(AutoCondition(text="coffee")),
+            actions=listOf(AutoAction(AutoActionKind.Note,note="Morning")))
+        return simple(l).saveRule(rule).saveRule(rule.copy(id="b",name="Disabled",enabled=false))
+    }
+    @Test fun ruleFiltersHideOtherStatusesAndKeepUnfilteredPriority(){
+        start()
+        val l=automated(book)
+        change{copy(ledger=l,panel=Panel.Automations)}
+        hit("auto-filter")
+        hit("auto-filter-2")
+        ui.onNodeWithTag("auto-rule-a").assertDoesNotExist()
+        hit("auto-rule-b")
+        assertEquals("b",state.autoDraft!!.id)
+        assertSame(l,book)
+    }
+    @Test fun importedRuleDraftBindsAccountAndSavesWithoutRunningHistory(){
+        start()
+        val l=simple(book)
+        change{copy(ledger=l,panel=Panel.Automations)}
+        hit("auto-create")
+        hit("rule-from-entry")
+        hit("rule-seed-0")
+        val draft=state.autoDraft!!
+        assertEquals(l.entries.first().account.id,draft.conditions.last().ids.single())
+        assertSame(l,book)
+        hit("auto-save")
+        assertEquals(draft,book.catalog.automations.single())
+        assertEquals(l.entries,book.entries)
+    }
+    @Test fun editedRuleReplaysThenSavesWithoutRewritingRecords(){
+        start()
+        val l=automated(book)
+        change{copy(ledger=l,panel=Panel.Automations)}
+        hit("auto-rule-a")
+        enter("auto-a-0-note","Evening")
+        hit("rule-impact")
+        node("rule-revised").assertTextEquals("Hasil berubah 2")
+        assertSame(l,book)
+        hit("auto-save")
+        assertEquals("Evening",book.rule("a")!!.actions.single().note)
+        assertEquals(l.entries,book.entries)
+    }
+
+
+    @Test fun categoryOrderCannotMoveTheFirstSiblingAboveItsParent(){
+        start()
+        val original=book
+        val siblings=book.orderedCategories().filter{it.parentId==null}
+        change{copy(panel=Panel.Categories)}
+        hit("category-move")
+        hit("move-select-"+siblings[1].id)
+        hit("move-category--1")
+        node("move-category--1").assertIsNotEnabled()
+        assertEquals(siblings[1].id,book.orderedCategories().first().id)
+        assertEquals(original.entries,book.entries)
+    }
+    @Test fun calendarOpensTheMatchingTagAndPausingRemovesItFromUpcoming(){
+        start()
+        val id=book.catalog.tags.first().id
+        change{copy(panel=Panel.TagDirectory,tagAlerts=listOf(TagAlert(id,TagCadence.Immediate)))}
+        hit("tag-calendar")
+        hit("reminder-0")
+        assertEquals(id,state.selectedEntityId)
+        assertEquals(Panel.TagDetail,state.panel)
+        hit("tag-alerts")
+        hit("tag-alert-toggle-0")
+        assertFalse(state.tagAlerts.single().enabled)
+        change{back()}
+        hit("tag-calendar")
+        ui.onNodeWithTag("reminder-0").assertDoesNotExist()
+    }
+    @Test fun payeeSelectionNeedsConfirmationAndDoesNotAffectOtherRecipients(){
+        start()
+        val original=book
+        val first=original.catalog.payees.first()
+        change{copy(panel=Panel.PayeeDirectory)}
+        hit("payee-batch")
+        hit("payee-batch-mode-Off")
+        hit("batch-payee-"+first.id)
+        hit("payee-batch-review")
+        assertSame(original,book)
+        hit("payee-batch-apply")
+        assertEquals(PayeeCategoryMode.Off,book.catalog.payees.first().categoryMode)
+        assertEquals(original.catalog.payees.drop(1),book.catalog.payees.drop(1))
+        assertEquals(original.entries,book.entries)
+    }
+    @Test fun pastPayeeTagsAreAdditiveReviewedAndUndoable(){
+        start()
+        val original=simple(book)
+        val tag=original.catalog.tags.first().id
+        val p=original.catalog.payees.first().copy(defaultTags=setOf(tag))
+        val out=original.entries.first().copy(payeeId=p.id)
+        val l=original.copy(entries=listOf(out,original.entries.last()),
+            catalog=original.catalog.copy(payees=listOf(p)+original.catalog.payees.drop(1)))
+        change{copy(ledger=l,panel=Panel.PayeeDetail,selectedEntityId=p.id)}
+        hit("existing-payee-tags")
+        hit("existing-review")
+        assertSame(l,book)
+        hit("existing-cancel")
+        assertSame(l,book)
+        hit("existing-review")
+        hit("existing-confirm")
+        assertEquals(out.copy(tagIds=setOf(tag)),book.entries.first())
+        assertEquals(l.entries.last(),book.entries.last())
+        assertEquals(l.balances,book.balances)
+        ui.runOnIdle{model.undo()}
+        assertEquals(l,book)
+    }
+
 }

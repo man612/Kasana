@@ -253,6 +253,9 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                     }
                     }
                 }
+                if(activityDay==null && records.isNotEmpty())item("journal-periods"){
+                    JournalPeriods(JournalQuery(filter,filters,month.month),ledger,summary,model)
+                }
                 if (records.isEmpty() && activityDay==null) item("empty") {
                     val first = filter.isBlank() && !filters.active
                     val detail = when {

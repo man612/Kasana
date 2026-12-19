@@ -264,7 +264,7 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
                 ReportKind.Trends -> TrendsReport(ledger,month,model)
                 ReportKind.NetWorth -> AccountHistory(ledger,month,model)
                 ReportKind.InvestmentCalculator -> {
-                    InvestmentCalculator(ledger)
+                    InvestmentCalculator(ledger,model)
                     Action(s("Buka rencana kebebasan finansial","Open financial independence plan"),
                         Modifier.fillMaxWidth().testTag("calculator-fire")) {
                         model.update { if (panel==Panel.Report && this.report==ReportKind.InvestmentCalculator)

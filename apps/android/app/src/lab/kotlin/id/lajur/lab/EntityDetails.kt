@@ -93,6 +93,7 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
                     model.update { copy(panel=null, tab=Tab.Journal, filter="", filters=JournalFilter(payeeId=payee.id)) }
                 }
             } }
+            ExistingPayeeTags(ledger,payee,model)
             EntityHistory(entries,ledger,model,Panel.PayeeDetail)
         }
         Panel.TagDetail -> {

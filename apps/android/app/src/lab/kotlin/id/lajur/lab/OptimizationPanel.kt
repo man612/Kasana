@@ -186,6 +186,12 @@ import androidx.compose.ui.unit.dp
         Panel.TransferScan->FormWithPinnedAction({
             var source by remember{mutableStateOf<String?>(null)}
             var destination by remember{mutableStateOf<String?>(null)}
+            var since by remember{mutableStateOf("")}
+            var until by remember{mutableStateOf("")}
+            val from=runCatching{java.time.LocalDate.parse(since)}.getOrNull()
+            val through=runCatching{java.time.LocalDate.parse(until)}.getOrNull()
+            val valid=(since.isEmpty() || from!=null) && (until.isEmpty() || through!=null) &&
+                (from==null || through==null || from<=through)
             InsightFold("transfer-scope",s("Batasi rekening","Limit accounts")){
                 for(outgoing in listOf(true,false)){
                     val chosen=if(outgoing)source else destination
@@ -199,21 +205,31 @@ import androidx.compose.ui.unit.dp
                         CatalogRow(a.name,selected=chosen==a.id,modifier=Modifier.testTag("scan-"+outgoing+"-"+a.id),
                             open=if(!session.saving)({select(a.id)})else null)
                 }
+                Label(s("Tanggal transaksi · TTTT-BB-HH","Transaction dates · YYYY-MM-DD"),14)
+                Field(since,s("Dari","From"),"scan-since"){if(!session.saving){since=it.trim().take(10);model.update{copy(optimizeScan=null)}}}
+                Field(until,s("Sampai","Through"),"scan-until"){if(!session.saving){until=it.trim().take(10);model.update{copy(optimizeScan=null)}}}
                 Label(s("Maksimal 5.000 catatan sesuai pilihan dan 200 pasangan.","Up to 5,000 matching records and 200 pairs."),13,color=s.muted)
             }
             Card{
                 Label(s("Cari transfer antar akun","Find transfers between accounts"),16,true)
                 Label(s("Pasangan dengan tanggal dan nominal IDR yang sama, arah berlawanan, akun berbeda. Tidak ada tautan otomatis.","Exact same date and IDR amount, opposite directions, different accounts. Never auto-linked."),12,color=s.muted)
-                Action(if(session.saving)s("Memeriksa…","Scanning…")else s("Pindai transaksi","Scan records"),Modifier.fillMaxWidth().testTag("transfer-scan"),true,!session.saving){model.scanTransfers(source,destination)}
+                Action(if(session.saving)s("Memeriksa…","Scanning…")else s("Pindai transaksi","Scan records"),Modifier.fillMaxWidth().testTag("transfer-scan"),true,!session.saving && valid){model.scanTransfers(source,destination,from,through)}
+                if(!valid)Label(s("Periksa rentang tanggal.","Check the date range."),13,color=s.red)
             }
             session.optimizeScan?.let{candidates->
-                Label(candidates.size.toString()+s(" kemungkinan pasangan"," possible pairs"),14,true)
+                var skipped by remember(candidates){mutableStateOf(emptySet<String>())}
+                val matches=candidates.filter{it.outgoing.id !in skipped}
+                Label(matches.size.toString()+s(" kemungkinan pasangan"," possible pairs"),14,true)
+                if(skipped.isNotEmpty())Action(s("Tampilkan yang dilewati","Show skipped"),Modifier.fillMaxWidth().testTag("scan-reset-skipped")){skipped=emptySet()}
                 if(candidates.isEmpty())Label(s("Tidak ditemukan pasangan yang memenuhi kriteria.","No qualifying pairs found."),13,color=s.muted)
                 CatalogGroup{PanelList(Modifier.fillMaxWidth().heightIn(max=480.dp)){
-                    itemsIndexed(candidates,key={_,c->c.outgoing.id+"|"+c.incoming.id}){i,c->
+                    itemsIndexed(matches,key={_,c->c.outgoing.id.length.toString()+":"+c.outgoing.id+c.incoming.id}){i,c->
                         if(i>0)SheetRule()
                         CatalogRow(c.outgoing.account.name+" → "+c.incoming.account.name,s.day(c.outgoing.date)+" · "+c.outgoing.note,c.incoming.signed,
                             modifier=Modifier.testTag("transfer-pair-"+i),open={model.update{copy(panel=Panel.TransferConfirm,optimizeSelection=setOf(c.outgoing.id,c.incoming.id),optimizeError=false)}})
+                        Action(s("Lewati transaksi keluar ini","Skip this outgoing record"),Modifier.fillMaxWidth().testTag("scan-skip-"+i)){
+                            skipped=skipped+c.outgoing.id
+                        }
                     }
                 }}
             }

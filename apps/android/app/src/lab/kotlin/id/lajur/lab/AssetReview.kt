@@ -41,7 +41,11 @@ internal fun Map<Account,List<ScheduledDay>>.shortfalls()=mapNotNull{(a,days)->
         Card{
             Label(s("Belum dibukukan. Transfer dan tagihan tanpa transaksi rencana dikecualikan.",
                 "Unposted. Excludes transfers and bills without planned entries."),13,color=s.muted)
-            for(e in rows.take(8))CatalogRow(e.note.ifBlank{e.category.name},s.day(e.date)+" · "+e.account.name,e.signed)
+            for(e in rows.take(8))CatalogRow(e.note.ifBlank{e.category.name},s.day(e.date)+" · "+e.account.name,e.signed,
+                modifier=Modifier.testTag("week-item-"+e.id),open={
+                    model.update{if(ledger!==book || panel!=null || !sectionReady())this
+                        else copy(panel=Panel.Receipt,receipt=e,receiptOrigin=null)}
+                })
             Action(s("Semua rencana","All planned records"),Modifier.fillMaxWidth().testTag("week-show")){
                 model.update{if(ledger!==book || panel!=null || !sectionReady())this else copy(panel=Panel.Planned)}
             }
@@ -52,28 +56,37 @@ internal fun Map<Account,List<ScheduledDay>>.shortfalls()=mapNotNull{(a,days)->
 @Composable internal fun AccountRisk(book:Ledger,model:LabModel){
     val s=style
     InsightFold("account-risk",s("Saldo negatif setelah rencana","Negative balances after plans")){
-        val rows=remember(book){book.forwardBalances(30).shortfalls()}
-        Label(s("Saldo penutupan pertama di bawah nol dalam 30 hari ke depan, termasuk transfer terencana.",
-            "First negative daily close in the next 30 days, including planned transfers."),13,color=s.muted)
+        var horizon by remember{mutableIntStateOf(30)}
+        for(n in listOf(7,30,90))CatalogRow(n.toString()+s(" hari ke depan"," days ahead"),
+            modifier=Modifier.testTag("risk-window-"+n),selected=horizon==n,open={horizon=n})
+        val rows=remember(book,horizon){book.forwardBalances(horizon).shortfalls()}
+        Label(s("Saldo penutupan pertama di bawah nol dalam rentang ini, termasuk transfer terencana.",
+            "First negative daily close in this window, including planned transfers."),13,color=s.muted)
         if(rows.isEmpty())Label(s("Tidak ada rencana yang berakhir negatif.","No negative planned closes."),14)
-        for((a,d) in rows)CatalogRow(a.name,d.date.toString()+" · "+s.grossMoney(d.closing),open={
+        for((a,d) in rows)CatalogRow(a.name,d.date.toString()+" · "+s.grossMoney(d.closing),modifier=Modifier.testTag("risk-account-"+a.id),open={
             model.update{if(ledger!==book || panel!=null || !sectionReady())this else copy(panel=Panel.AccountDetail,selectedAccountId=a.id)}
         })
     }
 }
 
-@Composable internal fun PlannedBalance(book:Ledger,account:Account){
+@Composable internal fun PlannedBalance(book:Ledger,account:Account,model:LabModel){
     val s=style
     if(book.isArchived(account.id))return
     InsightFold("account-forecast",s("Proyeksi saldo harian","Daily balance projection")){
         var horizon by remember{mutableIntStateOf(30)}
-        for(n in listOf(7,30,90))CatalogRow(n.toString()+s(" hari ke depan"," days ahead"),selected=horizon==n,open={horizon=n})
+        for(n in listOf(7,30,90))CatalogRow(n.toString()+s(" hari ke depan"," days ahead"),modifier=Modifier.testTag("forecast-window-"+n),selected=horizon==n,open={horizon=n})
         val rows=remember(book,account,horizon){book.forwardBalances(horizon)[account].orEmpty()}
         Label(s("Hanya transaksi terencana. Saldo tercatat tetap.","Planned entries only. Posted balance stays unchanged."),13,color=s.muted)
         if(rows.isEmpty())Label(s("Tidak ada rencana.","No planned entries."),14)
+        val events=remember(book,account){book.planned.filter{it.account==account}.groupBy{it.date}}
         for(d in rows)Card{
             Label(d.date.toString()+" · "+s.grossMoney(d.closing),15,true,if(d.closing.signum()<0)s.red else s.text)
             Label(s("Masuk ","In ")+s.grossMoney(d.income)+" · "+s("Keluar ","Out ")+s.grossMoney(d.expense),13)
+            for(e in events[d.date].orEmpty())CatalogRow(e.note.ifBlank{e.category.name},amount=e.signed,
+                modifier=Modifier.testTag("forecast-plan-"+e.id),open={
+                    model.update{if(ledger!==book || panel!=Panel.AccountDetail || selectedAccountId!=account.id || !sectionReady())this
+                        else copy(panel=Panel.Receipt,receipt=e,receiptOrigin=Panel.AccountDetail)}
+                })
         }
     }
 }
@@ -86,9 +99,10 @@ internal fun VehicleProfile.annualValues(today:LocalDate)=List(5){i->
     date to vehicleValue(anchor,date)
 }
 
-internal data class LoanCalendar(val months:Map<YearMonth,BigInteger>,val missing:Int)
+internal data class LoanCalendar(val months:Map<YearMonth,BigInteger>,val missing:Int,val details:Map<YearMonth,List<Pair<LoanProfile,PaymentStep>>>)
 internal fun Ledger.loanCalendar():LoanCalendar{
     val totals=sortedMapOf<YearMonth,BigInteger>()
+    val details=mutableMapOf<YearMonth,MutableList<Pair<LoanProfile,PaymentStep>>>()
     var missing=0
     val end=YearMonth.from(asOf).plusMonths(12)
     for(p in catalog.loans){
@@ -99,10 +113,11 @@ internal fun Ledger.loanCalendar():LoanCalendar{
         for(step in rows.take(12)){
             val month=YearMonth.from(requireNotNull(step.date))
             if(month>=end)break
+            details.getOrPut(month){mutableListOf()}.add(p to step)
             totals[month]=(totals[month]?:BigInteger.ZERO)+step.principal.toBigInteger()+step.interest.toBigInteger()
         }
     }
-    return LoanCalendar(totals,missing)
+    return LoanCalendar(totals,missing,details)
 }
 
 internal fun LoanProfile.prepayment(amount:Long,extra:Long):Pair<Int,Long>?{
@@ -114,7 +129,7 @@ internal fun LoanProfile.prepayment(amount:Long,extra:Long):Pair<Int,Long>?{
     return duration to ((old.estimatedInterest?:return null)-(revised.estimatedInterest?:return null)).roundToLong()
 }
 
-@Composable internal fun ExtraPrincipal(profile:LoanProfile,amount:Long){
+@Composable internal fun ExtraPrincipal(profile:LoanProfile,amount:Long,book:Ledger,model:LabModel){
     val s=style
     InsightFold("extra-principal",s("Simulasi pelunasan sebagian","One-time principal payment")){
         var raw by remember{mutableStateOf("")}
@@ -125,6 +140,12 @@ internal fun LoanProfile.prepayment(amount:Long,extra:Long):Pair<Int,Long>?{
         if(change!=null){
             Label(s("Bunga yang dihemat ","Interest saved ")+s.money(change.second),16,true)
             Label(change.first.toString()+s(" bulan lebih cepat"," months sooner"),14)
+            Action(s("Tinjau pembayaran pokok","Review principal payment"),Modifier.fillMaxWidth().testTag("extra-review")){
+                val n=raw.toLongOrNull()
+                model.update{if(ledger!==book || panel!=Panel.LoanDetail || selectedLoanId!=profile.id || !sectionReady() ||
+                    n==null || n !in 1..amount)this else copy(panel=Panel.LoanPay,selectedLoanPaymentId=null,
+                        loanIssue=null,principalDraft=profile.id to n)}
+            }
         }else if(raw.isNotBlank())Label(s("Periksa sisa pokok dan rencana cicilan.","Check principal and planned instalments."),13,color=s.red)
     }
 }

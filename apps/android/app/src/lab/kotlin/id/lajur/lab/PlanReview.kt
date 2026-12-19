@@ -59,7 +59,7 @@ internal fun Ledger.accountBudget(plan:BudgetPlan):Map<Account,Map<BudgetLine,Bi
         val rows=remember(book,plan){book.unassigned(plan)}
         if(rows.isEmpty())Label(s("Semua aktivitas sudah dialokasikan.","No unallocated activity."),14)
         else Label(s("Aktivitas bersih ","Net activity ")+s.grossMoney(rows.sumOf{it.second}),15,true)
-        for((category,n) in rows)CatalogRow(category.name,s.grossMoney(n),open={
+        for((category,n) in rows)CatalogRow(category.name,s.grossMoney(n),modifier=Modifier.testTag("outside-row-"+category.id),open={
             model.update{if(ledger!==book || !sectionReady())this else openJournal(JournalFilter(cashOnly=true,
                 source=JournalSource.OutsideBudget(plan.id,category.id)))}
         })
@@ -69,9 +69,9 @@ internal fun Ledger.accountBudget(plan:BudgetPlan):Map<Account,Map<BudgetLine,Bi
         var account by remember(book,plan){mutableStateOf<Account?>(null)}
         if(parts.isEmpty())Label(s("Belum ada aktivitas.","No activity yet."),14)
         for((a,lines) in parts){
-            CatalogRow(a.name,s.grossMoney(lines.values.sumOf{it}),selected=account==a,open={account=if(account==a)null else a})
+            CatalogRow(a.name,s.grossMoney(lines.values.sumOf{it}),modifier=Modifier.testTag("alloc-account-"+a.id),selected=account==a,open={account=if(account==a)null else a})
             if(a==account)Card{
-                for((line,n) in lines)CatalogRow(line.name,s.grossMoney(n),open={
+                for((line,n) in lines)CatalogRow(line.name,s.grossMoney(n),modifier=Modifier.testTag("alloc-line-"+line.id),open={
                     model.update{if(ledger!==book || !sectionReady())this else openJournal(
                         JournalFilter(accountId=a.id,source=JournalSource.Budget(line.id)))}
                 })

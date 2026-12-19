@@ -34,6 +34,21 @@ private fun Style.billIssue(issue:BillIssue)=when(issue){
     BillIssue.Record->invoke("Transaksi tidak dapat dicatat. Periksa akun, kategori dan nominal.","Could not record the entry. Check account, category and amount.")
 }
 
+internal enum class ScheduleSort(val idText:String,val enText:String){
+    Due("Jatuh tempo","Due date"),Amount("Nominal terbesar","Highest amount"),Name("Nama A–Z","Name A–Z")
+}
+
+internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort:ScheduleSort):List<Bill>{
+    if(from!=null && through!=null && from>through)return emptyList()
+    val rows=filter{b->(from==null || b.due!=null && b.due>=from) && (through==null || b.due!=null && b.due<=through)}
+    val tie=compareBy<Bill>{it.name.lowercase()}.thenBy{it.id}
+    return rows.sortedWith(when(sort){
+        ScheduleSort.Name->tie
+        ScheduleSort.Due->compareBy<Bill>{!it.active || it.completed}.thenBy{it.due==null}.thenBy{it.due}.then(tie)
+        ScheduleSort.Amount->compareByDescending<Bill>{it.expectedAmount}.then(tie)
+    })
+}
+
 @Composable internal fun BillPanel(session:Session,ledger:Ledger,model:LabModel){
     val s=style
     val b=ledger.bills.firstOrNull{it.id==session.selectedBillId}
@@ -83,10 +98,39 @@ private fun Style.billIssue(issue:BillIssue)=when(issue){
                 CatalogRow(s("Semua jenis","All types"),open={type=null;typesOpen=false})
                 BillType.entries.forEach{t->SheetRule();CatalogRow(s.billType(t),open={type=t;typesOpen=false})}
             }}
-            if(query.isBlank() && type==null && ledger.activeBills().isNotEmpty())UpcomingBills(ledger,model)
-            if(query.isBlank() && type==null)ScheduleReview(ledger,model)
-            val rows=ledger.bills.filter{(!activeOnly||it.active)&&(type==null||it.type==type)&&it.name.contains(query.trim(),true)}
-                .sortedWith(compareBy<Bill>{ !it.active || it.completed }.thenBy{it.due==null}.thenBy{it.due}.thenBy{it.id})
+            var from by remember{mutableStateOf("")}
+            var through by remember{mutableStateOf("")}
+            var sort by remember{mutableStateOf(ScheduleSort.Due)}
+            val start=runCatching{LocalDate.parse(from)}.getOrNull()
+            val last=runCatching{LocalDate.parse(through)}.getOrNull()
+            val valid=(from.isEmpty() || start!=null) && (through.isEmpty() || last!=null) &&
+                (start==null || last==null || start<=last)
+            val restricted=from.isNotBlank() || through.isNotBlank()
+            InsightFold("bill-window",s("Urutkan dan batasi tanggal","Sort and filter dates")){
+                for(item in ScheduleSort.entries)CatalogRow(s(item.idText,item.enText),selected=item==sort,
+                    modifier=Modifier.testTag("bill-sort-"+item.name),open={sort=item})
+                Label(s("Jatuh tempo berikutnya · TTTT-BB-HH","Next due date · YYYY-MM-DD"),14)
+                Field(from,s("Dari","From"),"bill-from"){from=it.trim().take(10)}
+                Field(through,s("Sampai","Through"),"bill-through"){through=it.trim().take(10)}
+                Action(s("30 hari ke depan","Next 30 days"),Modifier.fillMaxWidth().testTag("bill-next-30")){
+                    from=ledger.asOf.toString()
+                    through=ledger.asOf.plusDays(29).toString()
+                }
+                Action(s("Semua tanggal","Any date"),Modifier.fillMaxWidth().testTag("bill-any")){from="";through=""}
+            }
+            if(!valid)Label(s("Periksa tanggal jatuh tempo.","Check the due date range."),14,color=s.red)
+            else if(restricted)Label(from.ifEmpty{"…"}+" – "+through.ifEmpty{"…"},14,true)
+            if(!restricted && query.isBlank() && type==null && ledger.activeBills().isNotEmpty())UpcomingBills(ledger,model)
+            if(!restricted && query.isBlank() && type==null)ScheduleReview(ledger,model)
+            val rows=if(!valid)emptyList()else ledger.bills.filter{(!activeOnly||it.active)&&(type==null||it.type==type)&&it.name.contains(query.trim(),true)}
+                .visibleSchedules(start,last,sort)
+            if(restricted && valid){
+                val known=rows.filter{it.active && !it.completed && it.expectedAmount!=null}
+                val net=known.sumOf{if(it.direction==Kind.Income)it.amount.toBigInteger() else -it.amount.toBigInteger()}
+                Label(s("Bersih jatuh tempo aktif ","Active next payments ")+s.grossMoney(net),14,true,modifier=Modifier.testTag("bill-visible-total"))
+                if(rows.any{it.active && !it.completed && it.expectedAmount==null})
+                    Label(s("Nominal kosong tidak dihitung.","Unspecified amounts excluded."),13,color=s.muted)
+            }
             rows.forEachIndexed{i,row->RevealItem(i+3){CatalogGroup{
                 CatalogRow(row.name,s.billType(row.type)+" · "+s.frequency(row.frequency)+" · "+s.fullDate(row.due),
                     row.expectedAmount?.let{if(row.direction==Kind.Expense)-it else it},pigment(row.color),
@@ -151,6 +195,21 @@ private fun Style.billIssue(issue:BillIssue)=when(issue){
                         else->days.toString()+s(" hari terlambat"," days late")
                     }
                     CatalogRow(s.fullDate(item.period.due),note,item.entry?.signed)
+                }
+            }
+            if(b.periods.isNotEmpty())InsightFold("bill-posted",s("Bandingkan pembayaran","Compare payments")){
+                val paid=remember(ledger,b){ledger.paymentTimeline(b).filter{it.period.status==BillPeriodStatus.Paid}}
+                val amounts=paid.mapNotNull{it.entry?.signed?.toBigInteger()?.abs()}
+                Label(s("Terhubung ","Linked ")+amounts.size+" / "+(paid.size+b.historicalPaid),14,true)
+                Label(s("Total tercatat ","Recorded total ")+s.grossMoney(amounts.sumOf{it}),15,true)
+                for(row in paid){
+                    val e=row.entry?:continue
+                    val delta=b.expectedAmount?.let{e.signed.toBigInteger().abs()-it.toBigInteger()}
+                    CatalogRow(row.period.due.toString(),delta?.let{s("Selisih dari nominal saat ini ","Difference from current amount ")+s.grossMoney(it)},e.signed,
+                        modifier=Modifier.testTag("bill-paid-"+e.id),open={
+                            model.update{if(panel!=Panel.BillDetail || selectedBillId!=b.id || this.ledger!==session.ledger)this else
+                                copy(panel=Panel.Receipt,receipt=e,receiptOrigin=Panel.BillDetail)}
+                        })
                 }
             }
             RevealItem(3){Card{
