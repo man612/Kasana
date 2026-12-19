@@ -22,6 +22,31 @@ contracts were checked against the router and layouts at 3f19afa.
   A sheet language change does not update book preferences. Actual remote
   authentication and physical lifecycle testing remain outstanding.
 
+### Local account management and in-app notifications
+
+[Run 50513804975](https://github.com/man612/Kasana/actions/runs/50513804975)
+at 13dd1fa passed 657 application and 63 shared tests, no skips. The 591
+host scenarios are intact. The Android lab now supports manual account
+archive and reactivation, an explicit opening-balance revision with undo,
+and deletion restricted to unused zero-opening accounts. Archived entries
+are selectable after active entries, matching stores/accounts.ts at 3f19afa.
+Active group and wallet totals omit archived accounts. The ledger and past
+reports keep both sides of transfers. A local credit display preference is
+saved with the book. Server ownership and deletion with history remain open.
+
+The next host run must verify the following separately.
+
+- In-app notices follow the local observation date. Read, hide, restore
+  and mark-all actions cover tag rules, due recurring items, reached goals
+  and tracker thresholds. See components/notifications-popover at 3f19afa.
+  Rules and notice markers persist with an opted-in book. No background
+  worker, email, device notification permission or live service is involved.
+- A failed write can be retried from the open sheet. The four
+  saveFailureIsRecoverableInside tests inject one failure per route,
+  verify the previous disk copy, tap retry and reopen the encrypted result.
+  The 40 routes share this recovery check. Their other acceptance criteria
+  and the handset, integration and installer requirements remain separate.
+
 ### Lab interactions and reports · 19 December 2026 WIB
 
 [Run 50501490640](https://github.com/man612/Kasana/actions/runs/50501490640)

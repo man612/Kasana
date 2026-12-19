@@ -441,6 +441,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     }
                     Spacer(Modifier.height(10.dp))
                 }
+                if(!alert && !closing)SheetSaveWarning(model,session)
                 CompositionLocalProvider(LocalReveal provides contentReveal, LocalSheetContent provides true,
                     LocalSheetDelta provides { visibleHeight - contentHeight }) {
                 val content: @Composable ColumnScope.() -> Unit = {

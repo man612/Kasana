@@ -30,6 +30,7 @@ internal enum class TagCadence(val span:Int=0){
     }
 }
 
+@kotlinx.serialization.Serializable
 internal data class TagAlert(
     val tag:String,val cadence:TagCadence,val day:Int=1,val threshold:Long?=null,
     val enabled:Boolean=true,val reviewed:Set<String> = emptySet()
@@ -42,11 +43,11 @@ internal data class TagAlert(
 internal data class TagEvaluation(val from:LocalDate,val next:LocalDate,val ids:Set<String>,val amount:BigInteger,
     val triggered:Boolean)
 
-internal fun Ledger.evaluateTag(alert:TagAlert):TagEvaluation{
+internal fun Ledger.evaluateTag(alert:TagAlert,candidates:List<Entry> = entries):TagEvaluation{
     require(alert.valid)
     val start=alert.cadence.from(asOf)
     val next=alert.cadence.next(asOf,alert.day)
-    val rows=entries.filter{!it.isPlanned && it.date in start..asOf && alert.tag in it.tagIds}
+    val rows=candidates.filter{!it.isPlanned && it.date in start..asOf && alert.tag in it.tagIds}
     val amount=rows.sumOf{it.signed.toBigInteger().abs()}
     val ids=rows.mapTo(mutableSetOf()){it.id}
     val hit=alert.threshold?.let{amount>it.toBigInteger()} ?: ids.any{it !in alert.reviewed}
@@ -65,5 +66,8 @@ internal fun Session.setTagAlert(book:Ledger,previous:TagAlert?,replacement:TagA
         previous==null->tagAlerts+replacement
         else->tagAlerts.map{if(it===previous)replacement else it}
     }
-    return copy(tagAlerts=revised)
+    val oldKey=previous?.let{it.cadence.name+"/"+it.day+"/"+it.threshold}
+    val marks=if(oldKey==null || (replacement!=null && previous?.sameRule(replacement)==true))noticeMarks
+        else noticeMarks.filterNot{it.id==NoticeId(NoticeKind.Tag,id,oldKey)}
+    return copy(tagAlerts=revised,noticeMarks=marks)
 }

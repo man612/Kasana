@@ -8,43 +8,12 @@ import org.junit.Test
 // Exercise the checked-in inventory against the live lab reducer. A route
 // count is not a product equivalence claim or a substitute for device tests.
 class RouteCoverageTest {
-    private val sample by lazy { parseLedger(File(requireNotNull(System.getProperty("lajur.fixture"))).readText()) }
-    private val book by lazy {
-        val l=sample.changeLoan(LoanChange.Save("loan","Pinjaman uji",LoanKind.Personal,12_000_000,10_000_000,12.0,24,
-            sample.asOf.minusMonths(2),900_000,1_000_000,31,"Pemberi uji","123",true))
-            .changeVehicle(VehicleChange.Save("vehicle","Kendaraan uji","Honda","Scooter","",2024,"AB 1234 CD",12000,
-                100_000_000,sample.asOf.minusYears(1),VehicleMethod(VehicleType.Scooter,VehiclePreset.Default),true))
-            .savePortfolio(Portfolio("portfolio","Saham"))
-            .saveVentureDeal(VentureDeal("deal","Uji venture",sample.asOf.minusDays(10),principal=100_000L))
-        l.copy(catalog=l.catalog.copy(automations=listOf(AutoRule("rule","Test"))))
-    }
+    private val fixture=RouteBooks()
+    private val book get()=fixture.book
+    private val sample get()=fixture.sample
     private val session get()=Session(ledger=book,panel=Panel.RouteCheck,tab=Tab.Journal)
-    private val inventory by lazy {
-        val fixture=File(requireNotNull(System.getProperty("lajur.transferContract"))).canonicalFile
-        val path=generateSequence(fixture.parentFile){it.parentFile}
-            .map{it.resolve("docs/lab/native/route-reconstruction.json")}.first{it.isFile}
-        Regex(""""path":\s*"([^"]+)"""").findAll(path.readText()).map{it.groupValues[1]}.toList()
-    }
-    private fun concrete(path:String):String {
-        val id=when(path){
-            "/account/:id"->book.manualAccounts().first().id
-            "/accounts/vehicles/:id"->"vehicle"
-            "/accounts/integrations/:connectionId"->"sample-bank"
-            "/loans/:id"->"loan"
-            "/portfolios/:portfolioId","/portfolios/:portfolioId/import-transactions"->"portfolio"
-            "/venture/deals/:dealId"->"deal"
-            "/budget/:planId"->book.catalog.budget!!.id
-            "/planned/subscriptions/:id","/planned/recurring-payments/:id"->book.bills.first().id
-            "/planned/trackers/:id"->book.catalog.trackers.last().id
-            "/goals/:goalId"->book.catalog.goals.last().id
-            "/transactions/automations/:id"->"rule"
-            "/settings/payees/:id"->book.catalog.payees.last().id
-            "RESET_PASSWORD_PATH"->return "/reset-password"
-            "/:pathMatch(.*)*"->return "/not-registered"
-            else->return path
-        }
-        return path.replace(Regex(":[A-Za-z]+"),id)
-    }
+    private val inventory get()=fixture.inventory
+    private fun concrete(path:String)=fixture.concrete(path)
     private fun Session.key():String = when {
         identityLab!=null -> "Identity-"+identityLab.page.name
         panel==null -> "Tab-"+tab.name
@@ -533,5 +502,44 @@ class RouteCoverageTest {
                 assertEquals(from.ledger!!.entries,left.ledger!!.entries)
             }
         }
+    }
+}
+
+internal class RouteBooks {
+    val sample by lazy { parseLedger(File(requireNotNull(System.getProperty("lajur.fixture"))).readText()) }
+    val book by lazy {
+        val l=sample.changeLoan(LoanChange.Save("loan","Pinjaman uji",LoanKind.Personal,12_000_000,10_000_000,12.0,24,
+            sample.asOf.minusMonths(2),900_000,1_000_000,31,"Pemberi uji","123",true))
+            .changeVehicle(VehicleChange.Save("vehicle","Kendaraan uji","Honda","Scooter","",2024,"AB 1234 CD",12000,
+                100_000_000,sample.asOf.minusYears(1),VehicleMethod(VehicleType.Scooter,VehiclePreset.Default),true))
+            .savePortfolio(Portfolio("portfolio","Saham"))
+            .saveVentureDeal(VentureDeal("deal","Uji venture",sample.asOf.minusDays(10),principal=100_000L))
+        l.copy(catalog=l.catalog.copy(automations=listOf(AutoRule("rule","Test"))))
+    }
+    val inventory by lazy {
+        val fixture=File(requireNotNull(System.getProperty("lajur.transferContract"))).canonicalFile
+        val path=generateSequence(fixture.parentFile){it.parentFile}
+            .map{it.resolve("docs/lab/native/route-reconstruction.json")}.first{it.isFile}
+        Regex(""""path":\s*"([^"]+)"""").findAll(path.readText()).map{it.groupValues[1]}.toList()
+    }
+    fun concrete(path:String):String {
+        val id=when(path){
+            "/account/:id"->book.manualAccounts().first().id
+            "/accounts/vehicles/:id"->"vehicle"
+            "/accounts/integrations/:connectionId"->"sample-bank"
+            "/loans/:id"->"loan"
+            "/portfolios/:portfolioId","/portfolios/:portfolioId/import-transactions"->"portfolio"
+            "/venture/deals/:dealId"->"deal"
+            "/budget/:planId"->book.catalog.budget!!.id
+            "/planned/subscriptions/:id","/planned/recurring-payments/:id"->book.bills.first().id
+            "/planned/trackers/:id"->book.catalog.trackers.last().id
+            "/goals/:goalId"->book.catalog.goals.last().id
+            "/transactions/automations/:id"->"rule"
+            "/settings/payees/:id"->book.catalog.payees.last().id
+            "RESET_PASSWORD_PATH"->return "/reset-password"
+            "/:pathMatch(.*)*"->return "/not-registered"
+            else->return path
+        }
+        return path.replace(Regex(":[A-Za-z]+"),id)
     }
 }

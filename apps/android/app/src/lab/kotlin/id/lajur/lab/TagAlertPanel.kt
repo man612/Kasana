@@ -19,8 +19,8 @@ private fun Style.interval(value:TagCadence)=when(value){
     val s=style
     val rules=session.tagAlerts.filter{it.tag==tag.id}
     InsightFold("tag-alerts",s("Pengingat tag","Tag reminders")+" · "+rules.size){
-        Label(s("Pratinjau lokal selama sesi ini. Menghitung nominal asli tanpa tanda, termasuk koreksi. Rencana tidak dihitung. Tidak ada notifikasi latar belakang.",
-            "Local session preview. Uses absolute posted amounts including adjustments, excludes plans. No background notifications."),13,color=s.muted)
+        Label(s("Aturan ikut tersimpan jika penyimpanan buku aktif. Menghitung nominal asli tanpa tanda, termasuk koreksi. Rencana tidak dihitung. Tidak ada notifikasi latar belakang.",
+            "Rules are saved with an opted-in book. Uses absolute posted amounts including adjustments, excludes plans. No background notifications."),13,color=s.muted)
         var editing by remember(tag.id){mutableStateOf<Int?>(null)}
         var deleting by remember(tag.id){mutableStateOf<TagAlert?>(null)}
         val index=editing

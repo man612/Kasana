@@ -23,7 +23,7 @@
       "component": "@/ui-next/dashboard/DashboardPage.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Workspace: Dashboard + widget layout and detail; widget parity incomplete."
+      "implementation": "Workspace: Dashboard + widget layout and detail; widget parity incomplete. In-app notifications from the directory cover due bills, tag rules, active goals and tracker limits. Read and hidden markers follow the local book. No background delivery or remote notifications."
     },
     {
       "line": 32,
@@ -33,7 +33,7 @@
       "component": "@/pages/accounts/accounts.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Workspace Accounts: synthetic manual account create with signed opening balance effective on creation date, IDR categories excluding dedicated loan/vehicle, monogram color, default payment, separate credit limit, sort. Groups and per-account credit usage estimates with aggregate totals. Archival, deletion, sharing, linked providers, currency and persisted credit basis remain open."
+      "implementation": "Workspace Accounts: synthetic manual account create with signed opening balance effective on creation date, IDR categories excluding dedicated loan/vehicle, monogram color, default payment, separate credit limit, sort. Groups and per-account credit usage estimates with aggregate totals. Archive and reactivate manual accounts, separate active group and wallet totals, keep archived entries selectable and save per-account credit display basis with the book. Deletion with history, provider sync, server sharing and currencies remain open."
     },
     {
       "line": 38,
@@ -43,7 +43,7 @@
       "component": "@/pages/account/account.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Review a simulated account invitation with permission and write scope. Cancel or repeat locally. Panel.AccountDetail: account history, linked journal, add transaction, rename/logo/default payment, current balance correction in set-to or adjust-by modes with separate input memory, effective date/time, note and marked ledger row excluded from cash flow. Manual account type and limit edits preserve balances and transactions. Inspect used, remaining and excess credit under either balance convention. Dedicated flow, opening edit, visibility, archive/delete, group/sharing/provider and direct editing of correction rows remain open."
+      "implementation": "Review a simulated account invitation with permission and write scope. Cancel or repeat locally. Panel.AccountDetail: account history, linked journal, add transaction, rename/logo/default payment, current balance correction in set-to or adjust-by modes with separate input memory, effective date/time, note and marked ledger row excluded from cash flow. Manual account type and limit edits preserve balances and transactions. Inspect used, remaining and excess credit under either balance convention. Review opening edits with undo, remap planned and binned postings, archive or reactivate, remove only unused unreferenced zero-opening accounts. Provider, remote ownership, deletion with history and direct correction edits remain open."
     },
     {
       "line": 45,
@@ -329,7 +329,7 @@
       "component": "@/pages/planned/subscriptions/subscription-details.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Review and link a qualifying payment or reopen the latest period without deleting the posting. Upcoming schedule preview with end, count and month anchoring. Synthetic detail using fixture schedule fields, new session period history, edit schedule, payment/skip and pause controls. Full historical records, automatic matching, schedule service semantics and physical acceptance open."
+      "implementation": "Foreground notices open the current record without posting changes. Review and link a qualifying payment or reopen the latest period without deleting the posting. Upcoming schedule preview with end, count and month anchoring. Synthetic detail using fixture schedule fields, new session period history, edit schedule, payment/skip and pause controls. Full historical records, automatic matching, schedule service semantics and physical acceptance open."
     },
     {
       "line": 205,
@@ -349,7 +349,7 @@
       "component": "@/pages/trackers/trackers-info/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Simulate tracker invitations with tracker-specific permissions. Manage category lines, limits and order. Trace exact net line and unallocated contributions into the journal. Inclusive daily pace, projection and split-aware net category links. Synthetic tracker list/detail, search/archive, create/edit/delete/duplicate, optional dates and no limit, spending/income target/income cap, category-or-tag rule linking whole transactions with cleanup, manual attach/unlink/rejection, archive and restore. Actual totals separate planned; no server sharing, AI, complete statistics/filtering or physical acceptance."
+      "implementation": "Foreground notices open the current record without posting changes. Simulate tracker invitations with tracker-specific permissions. Manage category lines, limits and order. Trace exact net line and unallocated contributions into the journal. Inclusive daily pace, projection and split-aware net category links. Synthetic tracker list/detail, search/archive, create/edit/delete/duplicate, optional dates and no limit, spending/income target/income cap, category-or-tag rule linking whole transactions with cleanup, manual attach/unlink/rejection, archive and restore. Actual totals separate planned; no server sharing, AI, complete statistics/filtering or physical acceptance."
     },
     {
       "line": 221,
@@ -369,7 +369,7 @@
       "component": "@/pages/goals/goal-details.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Adopt or clear the monthly plan from a savings simulation. Deposit simulation, balance history estimates and projected dates. Synthetic goal list/detail, search/archive filter, create/edit/delete, optional target date, monthly plan, hold-days setting, pause/archive/restore; linked eligible accounts with two-decimal percentages or fixed amount and priority, capacity validation. History, reached-status lifecycle, full long-term feasibility, currency conversion, server persistence/auth and physical acceptance remain open."
+      "implementation": "Foreground notices open the current record without posting changes. Adopt or clear the monthly plan from a savings simulation. Deposit simulation, balance history estimates and projected dates. Synthetic goal list/detail, search/archive filter, create/edit/delete, optional target date, monthly plan, hold-days setting, pause/archive/restore; linked eligible accounts with two-decimal percentages or fixed amount and priority, capacity validation. History, reached-status lifecycle, full long-term feasibility, currency conversion, server persistence/auth and physical acceptance remain open."
     },
     {
       "line": 236,
@@ -545,7 +545,7 @@
       "component": "@/pages/settings/subpages/tags/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "TagDirectory, TagDetail and MetadataEditor; search, create/edit/delete, color/icon/description, protected core tags, related transactions and reviewed journal tag replacement; session-only reminder rules support thresholds, new records, six scheduling modes, review, edit, pause, delete and scoped journal access. Background delivery and backend sync remain open."
+      "implementation": "TagDirectory, TagDetail and MetadataEditor; search, create/edit/delete, color/icon/description, protected core tags, related transactions and reviewed journal tag replacement; opted-in local reminder rules support thresholds, new records, six scheduling modes, review, edit, pause, delete and scoped journal access. Background delivery and backend sync remain open."
     },
     {
       "line": 363,
@@ -616,7 +616,7 @@
       "component": "@/pages/settings/subpages/accounts-groups/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Native single-user nested group tree, create/subgroup, local monogram/color, rename, move with cycle guards, account selection/move/unlink, deletion preserves accounts and reparents direct children, account-list grouping and group totals. Brand lookup, bank sync, multi-user sharing and automation pause, backend persistence and physical acceptance remain open."
+      "implementation": "Group balances exclude archived accounts without losing membership. Native single-user nested group tree, create/subgroup, local monogram/color, rename, move with cycle guards, account selection/move/unlink, deletion preserves accounts and reparents direct children, account-list grouping and group totals. Brand lookup, bank sync, multi-user sharing and automation pause, backend persistence and physical acceptance remain open."
     },
     {
       "line": 400,
@@ -667,7 +667,7 @@
       "component": "@/pages/settings/subpages/data-management/pages/export-configure.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Scoped journal and full transaction exports distinguish outside-wallet transfers. Tracker line and unallocated journal scopes export signed contributions separately from original amounts. Panel.DataExportConfigure: JSON, CSV ZIP and XLSX local schema, optional date bounds, account/group filtering, native document picker, explicit cancellation/failure/result; no investments export, server schema, entitlement or physical provider proof."
+      "implementation": "Unscoped account tables include archive membership separately. Scoped journal and full transaction exports distinguish outside-wallet transfers. Tracker line and unallocated journal scopes export signed contributions separately from original amounts. Panel.DataExportConfigure: JSON, CSV ZIP and XLSX local schema, optional date bounds, account/group filtering, native document picker, explicit cancellation/failure/result; no investments export, server schema, entitlement or physical provider proof."
     },
     {
       "line": 425,
@@ -767,7 +767,7 @@
       "component": "@/pages/settings/subpages/general/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.General: native transaction default source and payment preferences feed actual editor, per-account default priority, upcoming journal preview toggle; planned list remains reachable. Local payday (1–28), next payday and inclusive journal range. Credit settings, category semantics, bank sync, onboarding, optional fields, unrealized loss alerts, remote settings persistence remain open."
+      "implementation": "Panel.General: native transaction default source and payment preferences feed actual editor, per-account default priority, upcoming journal preview toggle; planned list remains reachable. Local payday (1–28), next payday and inclusive journal range. Opted-in credit display basis and fallback for an archived default. Other credit settings, category semantics, bank sync, onboarding, optional fields, unrealized loss alerts, remote settings persistence remain open."
     },
     {
       "line": 495,

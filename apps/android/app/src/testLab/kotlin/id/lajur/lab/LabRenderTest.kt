@@ -7743,4 +7743,113 @@ class LabRenderTest {
         hit("account-undo-adjustment")
         assertEquals(book,model.state.value.ledger)
     }
+
+    @Test fun notificationReviewHideRestoreAndOpenKeepsExactTagWindow(){
+        start()
+        val model=ui.activity.model
+        val sample=model.state.value.ledger!!
+        val tag=sample.catalog.tags.first()
+        val base=sample.copy(bills=emptyList(),catalog=sample.catalog.copy(goals=emptyList(),trackers=emptyList()))
+        val book=base.simulate(base.begin().copy(key="notice-new",digits="35000",tagIds=setOf(tag.id)))
+        val rule=TagAlert(tag.id,TagCadence.Immediate)
+        ui.runOnIdle{model.update{copy(ledger=book,panel=Panel.Directory,tagAlerts=listOf(rule))}}
+        ui.onNodeWithTag("menu-list").performScrollToNode(hasTestTag("notices-open"))
+        ui.waitUntil(15000){ui.onAllNodes(hasTestTag("notices-open") and isEnabled()).fetchSemanticsNodes().isNotEmpty()}
+        ui.onNodeWithTag("notices-open").performClick()
+        fun tap(id:String){
+            ui.onNodeWithTag("notice-list").performScrollToNode(hasTestTag(id))
+            ui.onNodeWithTag(id).performClick()
+            ui.waitForIdle()
+        }
+        tap("notice-read-all")
+        assertEquals(NoticeState.Read,model.state.value.noticeMarks.single().state)
+        tap("notice-hide-0")
+        tap("notice-filter-Hidden")
+        tap("notice-restore-0")
+        tap("notice-filter-Unread")
+        tap("notice-open-0")
+        val after=model.state.value
+        assertEquals(Tab.Journal,after.tab)
+        assertEquals(NoticeState.Read,after.noticeMarks.single().state)
+        assertEquals(book.evaluateTag(rule).ids,book.journalResult(after.journalQuery(book)).contributions.keys)
+        assertSame(book,after.ledger)
+    }
+
+    // Same journal failure while each actual destination owns the window.
+    // Test recovery from its own visible control, not by closing the sheet.
+    private fun failedWritesUnderSheets(vararg routes:String){
+        val fixture=RouteBooks()
+        val activity=ui.activity
+        val path=File(activity.cacheDir,"sheet-save-"+java.util.UUID.randomUUID())
+        val secret=javax.crypto.KeyGenerator.getInstance("AES").apply{init(256)}.generateKey()
+        fun disk()=AtomicBookStore(android.util.AtomicFile(path),{secret},{error("no removal")})
+        val initial=Session(ledger=fixture.book,english=false).committedBook()!!
+        disk().save(initial)
+        val writes=java.util.concurrent.atomic.AtomicInteger()
+        val failing=object:BookStore by disk(){
+            override fun save(book:LocalBook){
+                if(writes.incrementAndGet()%2==1)throw java.io.IOException("synthetic write failure")
+                disk().save(book)
+            }
+        }
+        val model=ui.runOnIdle{
+            LabModel(activity.application,BookGate().connect(failing)).also{owner->
+                activity.setContent{androidx.compose.runtime.key(owner){LabApp(owner)}}
+            }
+        }
+        try{
+            ui.waitUntil(20000){ui.runOnIdle{model.storage.includes(model.state.value)}}
+            assertEquals(10,routes.toSet().size)
+            for((index,pattern) in routes.withIndex()){
+                assertTrue(pattern,pattern in fixture.inventory)
+                val before=disk().read()!!
+                val prior=model.state.value.ledger!!
+                val key="sheet-$index"
+                val next=prior.simulate(prior.begin().copy(key=key,digits=(1000+index).toString()))
+                val opened=Session(ledger=next,english=false,panel=Panel.RouteCheck)
+                    .openInternalPath(fixture.concrete(pattern))
+                assertNotNull(pattern,opened.panel)
+                assertNotEquals(pattern,Panel.NotFound,opened.panel)
+                assertNotEquals(pattern,Panel.RouteCheck,opened.panel)
+                ui.runOnIdle{model.update{opened}}
+                ui.waitUntil(20000){ui.runOnIdle{model.storage.state.value==DiskStatus.WriteFailed}}
+                ui.onNodeWithTag("sheet-save-warning").assertIsDisplayed()
+                assertEquals(pattern,before,disk().read())
+                val pending=model.state.value
+                assertSame(pattern,next,pending.ledger)
+                ui.onNodeWithTag("sheet-save-retry").assertIsDisplayed().assertIsEnabled().performClick()
+                ui.waitUntil(20000){ui.runOnIdle{model.storage.includes(model.state.value)}}
+                ui.onNodeWithTag("sheet-save-warning").assertDoesNotExist()
+                val restored=disk().read()!!.session()
+                assertEquals(pattern,opened.panel,model.state.value.panel)
+                assertEquals(pattern,pending.autoDraft,model.state.value.autoDraft)
+                assertEquals(pattern,next,restored.ledger)
+                assertEquals(pattern,1,restored.ledger!!.entries.count{it.id==key})
+                assertEquals(pattern,2*(index+1),writes.get())
+                restored.ledger!!.verifyBalances()
+            }
+        }finally{
+            ui.runOnIdle{model.viewModelScope.cancel()}
+            android.util.AtomicFile(path).delete()
+        }
+    }
+
+    @Test fun saveFailureIsRecoverableInsideAccountAndAssetSheets()=failedWritesUnderSheets(
+        "/account/:id","/accounts/inventory","/accounts/vehicles/:id","/loans","/loans/:id",
+        "/investments","/portfolios/:portfolioId","/portfolios/:portfolioId/import-transactions","/venture","/venture/platforms")
+
+    @Test fun saveFailureIsRecoverableInsideDealReportAndScheduleSheets()=failedWritesUnderSheets(
+        "/venture/deals/:dealId","/analytics/trends-comparison","/analytics/cash-flow","/analytics/net-worth-history",
+        "/analytics/fire","/analytics/net-worth-drivers","/analytics/investment-contributions","/analytics/pivot-report",
+        "/analytics/investment-calculator","/planned/recurring-payments")
+
+    @Test fun saveFailureIsRecoverableInsidePlanningAndJournalSheets()=failedWritesUnderSheets(
+        "/planned/recurring-payments/:id","/planned/trackers","/planned/trackers/:id","/goals","/goals/:goalId",
+        "/transactions/trash","/transaction-groups","/transactions/optimizations",
+        "/transactions/optimizations/transfers","/transactions/optimizations/ai-categorization")
+
+    @Test fun saveFailureIsRecoverableInsideRuleAndDirectorySheets()=failedWritesUnderSheets(
+        "/transactions/optimizations/reconciliation","/transactions/automations","/transactions/automations/new",
+        "/transactions/automations/:id","/settings/categories","/settings/tags","/settings/payees/manage",
+        "/settings/payees/settings","/settings/payees/:id","/settings/accounts")
 }

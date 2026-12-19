@@ -46,9 +46,20 @@ internal data class LocalBook(
     val dark: Boolean?, val english: Boolean?, val tuning: Tuning, val journalViews:List<JournalView> = emptyList(),
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val startedEmpty: Boolean = false
+    val startedEmpty: Boolean = false,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val tagAlerts:List<TagAlert> = emptyList(),
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val noticeMarks:List<NoticeMark> = emptyList()
 ) {
     fun validate() {
+        require(noticeMarks.distinctBy{it.id}.size==noticeMarks.size)
+        require(noticeMarks.all{it.id.owner.isNotBlank() && it.occurrence.isNotEmpty() && it.state!=NoticeState.Unread})
+        val tagIds=catalog.tags.mapTo(hashSetOf()){it.id}
+        require(tagAlerts.all{it.valid && it.tag in tagIds})
+        require(tagAlerts.distinctBy{it.copy(enabled=true,reviewed=emptySet())}.size==tagAlerts.size)
         require(journalViews.distinctBy { it.name.lowercase() }.size==journalViews.size)
         require(accounts.isNotEmpty() && categories.any { it.id == defaultCategory })
         require(version == (if(catalog.budgetHistory.isEmpty()) 1 else 2))
@@ -123,14 +134,14 @@ internal data class LocalBook(
             deleted, time, defaultCategory, refunds)
         return Session(ledger = ledger, startedEmpty = startedEmpty, templates = templates, general = general, widgets = widgets,
             sharingLab = if (startedEmpty) emptySharing() else sampleSharing(),
-            journalViews=journalViews, accountSort = sort, dark = dark, english = english, tuning = tuning)
+            tagAlerts=tagAlerts,noticeMarks=noticeMarks,journalViews=journalViews, accountSort = sort, dark = dark, english = english, tuning = tuning)
     }
 }
 
 internal fun Session.committedBook(): LocalBook? = ledger?.let {
     LocalBook(if(it.catalog.budgetHistory.isEmpty()) 1 else 2, it.asOf, it.asOfTime, it.accounts, it.categories, it.defaultCategoryId,
         it.entries, it.planned, it.bills, it.catalog, it.appliedDrafts, it.deleted,
-        it.refunds, templates, general, widgets, accountSort, dark, english, tuning, journalViews, startedEmpty)
+        it.refunds, templates, general, widgets, accountSort, dark, english, tuning, journalViews, startedEmpty,tagAlerts,noticeMarks)
 }
 
 // Bound both sides of compression. The encrypted file still has its original

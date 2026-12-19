@@ -95,6 +95,7 @@ internal data class Session(
     val missingRoute: MissingDestination? = null,
     val resourceInvites:List<id.lajur.mobile.ShareInvite> = emptyList(),
     val tagAlerts:List<TagAlert> = emptyList(),
+    val noticeMarks:List<NoticeMark> = emptyList(),
     val guideVisited:Set<StartTask> = emptySet(),
     val identityReturn: Panel? = null, val identityEnglish: Boolean? = null
 ) {
@@ -684,6 +685,7 @@ internal class LabModel(application: Application, device: BookStore,
                             filters = if (base.filters.payeeId == change.id) base.filters.copy(payeeId = null) else base.filters)
                         is MetadataChange.DeleteTag -> base.copy(panel = Panel.TagDirectory, selectedEntityId = null,
                             tagAlerts=base.tagAlerts.filterNot{it.tag==change.id},
+                            noticeMarks=base.noticeMarks.filterNot{it.id.kind==NoticeKind.Tag && it.id.owner==change.id},
                             filters = if (base.filters.tagId == change.id) base.filters.copy(tagId = null) else base.filters)
                         is MetadataChange.MergePayee -> base.copy(panel = Panel.PayeeDetail, selectedEntityId = change.target,
                             filters = if (base.filters.payeeId == change.source) base.filters.copy(payeeId = change.target) else base.filters)

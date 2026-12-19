@@ -1,6 +1,9 @@
 package id.lajur.lab
 
 import androidx.compose.foundation.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -172,6 +175,18 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
         StartGuide(book,model){guide=false}
         return
     }
+    val session by model.state.collectAsStateWithLifecycle()
+    val rules=session.tagAlerts
+    val noticeList by produceState<NoticeList?>(null,book,rules){
+        value=withContext(Dispatchers.Default){book.notices(rules)}
+    }
+    val current=noticeList?.takeIf{it.source===book && it.rules==rules}
+    val marks=remember(session.noticeMarks){session.noticeMarks.associateBy{it.id}}
+    var inbox by remember(book){mutableStateOf(false)}
+    if(inbox && current!=null){
+        NoticePanel(model,current,marks){inbox=false}
+        return
+    }
     val index = remember(book) { book.directoryIndex() }
     val results = remember(index, query) {
         val term = query.trim()
@@ -214,6 +229,15 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
             }
             if(query.isBlank())item("quick-start"){
                 Action(s("Panduan mulai","Quick start"),Modifier.fillMaxWidth().testTag("guide-open")){guide=true}
+            }
+            if(query.isBlank())item("book-notices"){
+                val unread=current?.items?.count{current.status(it,marks)==NoticeState.Unread}
+                val label=s("Pemberitahuan","Notifications")+when(unread){
+                    null->"…"
+                    0->""
+                    else->" · "+unread+s(" baru"," new")
+                }
+                Action(label,Modifier.fillMaxWidth().testTag("notices-open"),enabled=current!=null){inbox=true}
             }
             groups.forEachIndexed { index, (title,items) ->
                 if (title.isNotEmpty()) item("section-$title","heading") {
