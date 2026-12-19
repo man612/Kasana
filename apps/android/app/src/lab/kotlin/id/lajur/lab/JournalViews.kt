@@ -80,5 +80,59 @@ internal fun JournalViewList(session:Session,book:Ledger,model:LabModel,criteria
             }
             Action(s("Hapus","Remove"),Modifier.testTag("view-remove-"+index)) { remove=view }
         }
+        if(view!=remove)ViewOptions(index,view,criteria,session,book,model)
+    }
+}
+
+internal fun Session.reviseView(expected:Ledger,index:Int,previous:JournalView,title:String,
+    replacement:JournalFilter?=null,first:Boolean=false):Session{
+    if(ledger!==expected || panel!=Panel.Filters || !sectionReady() || journalViews.getOrNull(index)!=previous)return this
+    val name=title.trim()
+    val filter=replacement?:previous.criteria
+    if(name.length !in 1..50 || name.any{it.isISOControl()} || !filter.valid || filter.source!=null ||
+        journalViews.withIndex().any{it.index!=index && it.value.name.equals(name,true)})return this
+    val next=JournalView(name,filter)
+    if(replacement!=null && !next.available(expected))return this
+    val revised=journalViews.toMutableList()
+    revised.removeAt(index)
+    revised.add(if(first)0 else index,next)
+    return copy(journalViews=revised)
+}
+
+@Composable private fun ViewOptions(index:Int,view:JournalView,criteria:JournalFilter,
+    session:Session,book:Ledger,model:LabModel){
+    val s=style
+    key(index,view){
+        InsightFold("view-options-"+index,s("Kelola ","Manage ")+view.name){
+            var title by remember{mutableStateOf(view.name)}
+            val unique=session.journalViews.withIndex().none{it.index!=index && it.value.name.equals(title.trim(),true)}
+            Field(title,s("Nama baru","New name"),"view-title-"+index){
+                if(it.length<=50 && it.none{c->c.isISOControl()})title=it
+            }
+            if(!unique)Label(s("Nama sudah dipakai.","Name already in use."),13,color=s.red)
+            Action(s("Ganti nama","Rename"),Modifier.fillMaxWidth().testTag("view-rename-"+index),
+                enabled=unique && title.isNotBlank() && title.trim()!=view.name){
+                model.update{reviseView(book,index,view,title)}
+            }
+            if(index>0)Action(s("Pindah ke urutan pertama","Move to top"),Modifier.fillMaxWidth().testTag("view-first-"+index)){
+                model.update{reviseView(book,index,view,view.name,first=true)}
+            }
+            if(criteria!=view.criteria && criteria.source==null && criteria.valid && JournalView(view.name,criteria).available(book)){
+                var review by remember(criteria){mutableStateOf(false)}
+                if(!review)Action(s("Gunakan pengaturan saat ini","Replace with current filters"),Modifier.fillMaxWidth().testTag("view-replace-"+index)){review=true}
+                else{
+                    val month=book.months[session.offset].month
+                    val before=remember(book,month,view){book.journalResult(JournalQuery("",view.criteria,month)).count}
+                    val after=remember(book,month,criteria){book.journalResult(JournalQuery("",criteria,month)).count}
+                    Label(s("Ganti kriteria ","Replace criteria for ")+view.name+"?",15,true)
+                    Label(s("Hasil tanpa teks pencarian","Matches without search text")+" · "+before+" → "+after,13,color=s.muted)
+                    if(!criteria.active)Label(s("Semua catatan akan ditampilkan.","All entries will be shown."),13,color=s.red)
+                    Action(s("Batalkan","Cancel"),Modifier.fillMaxWidth()){review=false}
+                    Action(s("Simpan perubahan","Save changes"),Modifier.fillMaxWidth().testTag("view-replace-confirm-"+index),true){
+                        model.update{reviseView(book,index,view,view.name,criteria)}
+                    }
+                }
+            }
+        }
     }
 }

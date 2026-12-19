@@ -296,7 +296,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                             .padding(horizontal=LajurSpacing.inset)) {
                             EntryLine(e, model, refunds=ledger.refundIndex,
                                 contribution=summary.contributions[e.id]?.takeIf {
-                                    e.isCashFlow && (filters.categoryId!=null || filters.source is JournalSource.Budget) && it!=e.signed
+                                    e.isCashFlow && (filters.categoryId!=null || filters.source is JournalSource.Budget || filters.source is JournalSource.Line) && it!=e.signed
                                 })
                             if(index<rows.lastIndex) Box(Modifier.padding(start=52.dp)) { Hairline() }
                         }

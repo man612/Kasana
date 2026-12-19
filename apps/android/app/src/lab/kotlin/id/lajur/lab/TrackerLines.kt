@@ -36,6 +36,23 @@ internal fun Ledger.lineTotals(t:Tracker):Map<String?,Long>{
     return result
 }
 
+// Keep only the signed contribution allocated to this line. The receipt,
+// split breakdown and export retain the original posting separately.
+internal fun Ledger.trackerContributions(ref:JournalSource.Line):Map<String,Long>{
+    val t=catalog.trackers.singleOrNull{it.id==ref.tracker}?:return emptyMap()
+    if(ref.line!=null && t.lines.none{it.id==ref.line})return emptyMap()
+    val owners=t.lines.flatMap{line->line.categoryIds.map{it to line.id}}.toMap()
+    val covered=categories.filter{lineOwner(it.id,owners)==ref.line}.mapTo(hashSetOf()){it.id}
+    return buildMap{
+        for(row in trackerRows(t)){
+            if(row.isPlanned || !row.isCashFlow)continue
+            val parts=refundIndex.net(row).categoryAllocations().filter{it.first.id in covered}
+            val amount=parts.fold(0L){n,part->Math.addExact(n,part.second)}
+            if(amount!=0L)put(row.id,amount)
+        }
+    }
+}
+
 @Composable internal fun TrackerLinesPanel(book:Ledger,t:Tracker,model:LabModel,busy:Boolean){
     val s=style
     key(t.id){
@@ -45,6 +62,12 @@ internal fun Ledger.lineTotals(t:Tracker):Map<String?,Long>{
             var edit by remember(t.lines){mutableStateOf<TrackerLine?>(null)}
             var dropping by remember(t.lines){mutableStateOf<TrackerLine?>(null)}
             fun save(lines:List<TrackerLine>)=model.applyTracker(TrackerChange.Lines(t.id,lines),book)
+            fun inspect(line:String?){
+                model.update{
+                    if(panel!=Panel.TrackerDetail || selectedEntityId!=t.id || ledger!==book || !sectionReady())this
+                    else openJournal(JournalFilter(source=JournalSource.Line(t.id,line),cashOnly=true))
+                }
+            }
             for((index,line) in t.lines.withIndex()){
                 val amount=totals[line.id]?:0L
                 Card{
@@ -57,6 +80,8 @@ internal fun Ledger.lineTotals(t:Tracker):Map<String?,Long>{
                             if(diff.signum()<0)s.red else s.green)
                     }
                     Label(book.categories.filter{it.id in line.categoryIds}.joinToString(" · "){it.name},13,color=s.muted)
+                    if(edit==null && dropping==null && line.id in totals)
+                        Action(s("Lihat transaksi pos","View line entries"),Modifier.fillMaxWidth().testTag("tracker-view-"+index)){inspect(line.id)}
                     if(editable && edit==null && dropping==null){
                         Action(s("Ubah pos","Edit line"),Modifier.fillMaxWidth().testTag("tracker-line-edit-"+index)){edit=line}
                         if(index>0)Action(s("Naik","Move up"),Modifier.fillMaxWidth().testTag("tracker-line-up-"+index)){
@@ -68,7 +93,8 @@ internal fun Ledger.lineTotals(t:Tracker):Map<String?,Long>{
                     }
                 }
             }
-            totals[null]?.let{CatalogRow(s("Belum dibagi","Unallocated"),amount=it)}
+            totals[null]?.let{CatalogRow(s("Belum dibagi","Unallocated"),amount=it,
+                modifier=Modifier.testTag("tracker-unallocated"),open=if(edit==null && dropping==null)({inspect(null)})else null)}
             val removed=dropping
             if(removed!=null){
                 Label(s("Hapus pos tanpa menghapus transaksi? ","Remove the line and keep its entries? ")+removed.name,15,true)

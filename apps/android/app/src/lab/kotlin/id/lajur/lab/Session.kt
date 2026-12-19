@@ -1165,11 +1165,15 @@ internal class LabModel(application: Application, device: BookStore,
         }
     }
 
-    fun applyTrash(change:TrashChange) {
+    fun applyTrash(change:TrashChange,expectedBook:Ledger?=null) {
         val current=mutable.value
         val ledger=current.ledger?:return
         if(current.saving||current.draft!=null)return
         val expected=when(change.action){
+            TrashAction.RestoreSelected,TrashAction.PurgeSelected->{
+                if(expectedBook!==ledger || !current.sectionReady())return
+                Panel.Trash
+            }
             TrashAction.Restore->Panel.TrashDetail
             TrashAction.Purge->Panel.TrashPurge
             TrashAction.RestoreAll->Panel.TrashRestoreAll

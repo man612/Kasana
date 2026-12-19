@@ -20,6 +20,11 @@ import androidx.compose.ui.unit.dp
                     Column{Label(s("Sampah kosong","Trash is empty"),18,true);Label(s("Transaksi yang dihapus akan muncul di sini.","Deleted transactions appear here."),13,color=s.muted)}
                 }
             }}else{
+                var choosing by remember(ledger){mutableStateOf(false)}
+                if(choosing){
+                    TrashSelection(ledger,session,model){choosing=false}
+                    return
+                }
                 RevealItem(0){Card{
                     Label(ledger.deleted.size.toString()+" "+s("item di sampah","items in trash"),18,true)
                     Label(s("Pulihkan atau hapus permanen data sesi ini.","Restore or permanently remove records in this session."),13,color=s.muted)
@@ -32,6 +37,7 @@ import androidx.compose.ui.unit.dp
                         }
                     }
                 }}
+                Action(s("Cari dan pilih transaksi","Search and select"),Modifier.fillMaxWidth().testTag("bin-start")){choosing=true}
                 ledger.deleted.asReversed().forEachIndexed{i,batch->
                     val row=batch.entries.first()
                     RevealItem(i+1){CatalogGroup{

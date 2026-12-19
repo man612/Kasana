@@ -30,14 +30,32 @@ private fun Style.scopeName(source:JournalSource,book:Ledger):String {
         is JournalSource.Tracker -> book.catalog.trackers.find { it.id==source.id }?.name?.let {
             invoke("Pelacak · ","Tracker · ")+it
         }
+        is JournalSource.Line -> book.catalog.trackers.singleOrNull{it.id==source.tracker}?.let{t->
+            val label=if(source.line==null)invoke("Belum dibagi","Unallocated")
+                else t.lines.singleOrNull{it.id==source.line}?.name
+            label?.let{t.name+" · "+it}
+        }
         is JournalSource.Import -> book.csvBatch(source.id)?.let { it.format.title+" · "+day(it.date)+" "+it.date.year }
     } ?: missing
+}
+
+private fun Style.detailName(detail:RecordDetail)=when(detail){
+    RecordDetail.Split->invoke("Beberapa kategori","Split entries")
+    RecordDetail.NoTags->invoke("Tanpa tag","Untagged")
+    RecordDetail.NoNote->invoke("Tanpa catatan","No note")
+    RecordDetail.Reference->invoke("Ada nomor referensi","With reference")
+    RecordDetail.Link->invoke("Ada tautan","With link")
+    RecordDetail.Correction->invoke("Koreksi saldo","Balance corrections")
+    RecordDetail.Imported->invoke("Asal CSV tercatat","CSV origin recorded")
+    RecordDetail.Bill->invoke("Pelunasan tagihan","Bill payments")
+    RecordDetail.Loan->invoke("Transfer cicilan","Loan transfers")
 }
 
 private data class Criterion(val id: String, val label: String, val remove: JournalFilter.() -> JournalFilter)
 
 private fun Style.criteria(f: JournalFilter, book: Ledger): List<Criterion> = buildList {
     val unavailable = invoke("Tidak tersedia","Unavailable")
+    f.detail?.let{add(Criterion("detail",detailName(it)){copy(detail=null)})}
     f.window?.let { add(Criterion("window",windowTitle(it)) { copy(window=null) }) }
     f.source?.let { add(Criterion("source",scopeName(it,book)) { copy(source=null) }) }
     f.accountId?.let { id -> add(Criterion("account",book.accounts.find { it.id==id }?.name ?: unavailable) { copy(accountId=null) }) }
@@ -329,7 +347,7 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
             Choices("account",s("Rekening","Account"),ledger.accounts.map { it.id to it.name },draft.accountId) {
                 draft=draft.copy(accountId=it)
             }
-            if(draft.source !is JournalSource.Budget) {
+            if(draft.source !is JournalSource.Budget && draft.source !is JournalSource.Line) {
                 SheetRule()
                 Choices("category",s("Kategori","Category"),ledger.orderedCategories().map { it.id to ledger.categoryPath(it.id) },draft.categoryId) {
                     draft=draft.copy(categoryId=it)
@@ -347,6 +365,10 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
             SheetRule()
             Choices("payment",s("Pembayaran","Payment"),payments.map { it to s.payment(it) },draft.payment) {
                 draft=draft.copy(payment=it)
+            }
+            SheetRule()
+            Choices("detail",s("Rincian transaksi","Record details"),RecordDetail.entries.map{it.name to s.detailName(it)},draft.detail?.name){key->
+                draft=draft.copy(detail=key?.let{RecordDetail.valueOf(it)})
             }
         }
         Row(verticalAlignment=Alignment.CenterVertically) {

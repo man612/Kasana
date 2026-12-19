@@ -7300,7 +7300,7 @@ class LabRenderTest {
         ui.runOnIdle{model.update{copy(ledger=book,panel=Panel.BillDetail,selectedBillId=b.id)}}
         fun tap(tag:String){
             ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
-            ui.waitUntil(15000){!model.state.value.saving}
+            ui.waitUntil(15000){ui.runOnIdle{!model.state.value.saving}}
             ui.waitForIdle()
         }
         for(i in 1..2){
@@ -7328,7 +7328,7 @@ class LabRenderTest {
         ui.runOnIdle{model.update{copy(panel=Panel.TrackerDetail,selectedEntityId=t.id)}}
         fun tap(tag:String){
             ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
-            ui.waitUntil(15000){!model.state.value.saving}
+            ui.waitUntil(15000){ui.runOnIdle{!model.state.value.saving}}
             ui.waitForIdle()
         }
         tap("tracker-lines")
@@ -7367,7 +7367,7 @@ class LabRenderTest {
         tap("goal-adopt")
         assertSame(book,model.state.value.ledger)
         tap("goal-adopt-save")
-        ui.waitUntil(15000){!model.state.value.saving}
+        ui.waitUntil(15000){ui.runOnIdle{!model.state.value.saving}}
         val updated=model.state.value.ledger!!
         assertEquals(310000L,updated.catalog.goals.single().plannedMonthly)
         assertEquals(initial.balances,updated.balances)
@@ -7383,7 +7383,7 @@ class LabRenderTest {
         ui.runOnIdle{model.update{copy(ledger=book,panel=Panel.Loans)}}
         fun tap(tag:String){
             ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
-            ui.waitUntil(15000){!model.state.value.saving}
+            ui.waitUntil(15000){ui.runOnIdle{!model.state.value.saving}}
             ui.waitForIdle()
         }
         tap("debt-summary")
@@ -7438,10 +7438,58 @@ class LabRenderTest {
         tap("batch-note-review")
         assertSame(book,model.state.value.ledger)
         tap("batch-confirm")
-        ui.waitUntil(20000){model.state.value.saved}
+        ui.waitUntil(20000){ui.runOnIdle{model.state.value.saved}}
         assertEquals(2,model.state.value.ledger!!.entries.count{it.note.endsWith("Trip2026")})
         tap("undo")
         ui.waitForIdle()
         assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun selectiveRestoreReviewDoesNotIncludeHiddenItems(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val plan=book.planned.first()
+        val removed=book.trash(plan.id).trash(book.entries.first{it.isCashFlow}.id)
+        ui.runOnIdle{model.update{copy(panel=Panel.Trash,ledger=removed)}}
+        fun tap(tag:String){ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()}
+        tap("bin-start")
+        tap("bin-filter")
+        tap("bin-kind-Planned")
+        tap("bin-all")
+        tap("bin-purge")
+        tap("bin-cancel")
+        assertSame(removed,model.state.value.ledger)
+        tap("bin-restore")
+        tap("bin-confirm")
+        ui.waitUntil(15000){ui.runOnIdle{!model.state.value.saving}}
+        val restored=model.state.value.ledger!!
+        assertEquals(1,restored.deleted.size)
+        assertEquals(book.planned.toSet(),restored.planned.toSet())
+        assertEquals(removed.balances,restored.balances)
+    }
+
+    @Test fun recordDetailCanBeSavedRenamedAndApplied(){
+        start()
+        val model=ui.activity.model
+        ui.runOnIdle{model.update{copy(panel=Panel.Filters,tab=Tab.Journal)}}
+        fun tap(tag:String){ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()}
+        tap("filter-detail")
+        tap("filter-detail-NoTags")
+        tap("filter-views")
+        ui.onNodeWithTag("view-name").performScrollTo().performTextReplacement("Missing")
+        tap("view-save")
+        tap("view-options-0")
+        ui.onNodeWithTag("view-title-0").performScrollTo().performTextReplacement("Review")
+        tap("view-rename-0")
+        ui.waitForIdle()
+        assertEquals("Review",model.state.value.journalViews.single().name)
+        tap("view-load-0")
+        ui.onNodeWithTag("filter-apply").assertIsDisplayed().performClick()
+        ui.waitForIdle()
+        assertEquals(RecordDetail.NoTags,model.state.value.filters.detail)
+        ui.onNodeWithTag("remove-detail").assertIsDisplayed().performClick()
+        ui.waitForIdle()
+        assertFalse(model.state.value.filters.active)
     }
 }

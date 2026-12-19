@@ -1441,3 +1441,25 @@ replacing notes and clearing payees, tags or reference numbers. Validate
 every selected row at commit. Retain undo. The preview writer also tries
 PNG Up on identical rows, with the existing full decoded pixel check.
 All UI and calculation changes require the corresponding host run.
+
+### Selection, journal views and tracker amounts
+
+At 309a5cb the Android module compiled again. Its host run
+[50485333582](https://github.com/man612/Kasana/actions/runs/50485333582)
+reported two timeouts waiting for the main thread after bill matching
+and tracker creation. Drain the Compose host queue while polling the
+save flag and retain the original timeout and data assertions.
+
+- Trash search considers either transfer leg and filters by record type.
+  Review a bounded set of whole batches. The preview excludes plans from
+  balance changes. Reject missing keys and stale books instead of widening
+  to all items. Permanent deletion retains the existing reference cleanup.
+- The journal can filter by split, missing tags or notes, reference, link,
+  correction, CSV provenance, bill payments and loan transfers. A saved
+  view can be renamed, reordered or updated with reviewed criteria.
+- Tracker lines and unallocated shares drill into a transient journal
+  scope. A split refund reduces only its attributed amount. Scoped exports
+  keep the original amount and the signed contribution in separate fields.
+
+The inventory describes local operations. All affected route statuses
+remain partial. Use the run for this tree before accepting these changes.

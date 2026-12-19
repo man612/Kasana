@@ -13,8 +13,22 @@ internal sealed interface JournalSource {
     data class Budget(val id: String): JournalSource
     data class Tracker(val id: String): JournalSource
     data class Import(val id: String): JournalSource
+    data class Line(val tracker:String,val line:String?):JournalSource
 }
 
+internal enum class RecordDetail{
+    Split,NoTags,NoNote,Reference,Link,Correction,Imported,Bill,Loan;
+    fun matches(row:Entry)=when(this){
+        Split->row.splits.isNotEmpty()
+        NoTags->row.tagIds.isEmpty()
+        NoNote->row.note.isBlank()
+        Reference->!row.reference.isNullOrBlank()
+        Link->!row.url.isNullOrBlank()
+        Correction->row.balanceAdjustment
+        Imported->row.csvOrigin!=null
+        Bill,Loan->true // Resolve against the current book in collectJournal.
+    }
+}
 @kotlinx.serialization.Serializable
 internal data class JournalFilter(
     val accountId: String? = null, val categoryId: String? = null,
@@ -24,17 +38,20 @@ internal data class JournalFilter(
     val minimum: Long? = null, val maximum: Long? = null,
     val refundsOnly: Boolean = false, val cashOnly: Boolean = false,
     val window: JournalWindow? = null,
-    @kotlinx.serialization.Transient val source: JournalSource? = null
+    @kotlinx.serialization.Transient val source: JournalSource? = null,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val detail:RecordDetail?=null
 ) {
     val active get() = this != JournalFilter()
     val valid get() = (window==null || (!monthOnly && from==null && until==null)) && (minimum == null || minimum >= 0) && (maximum == null || maximum >= 0) &&
         (minimum == null || maximum == null || minimum <= maximum) &&
         (from == null || until == null || from <= until) && (!monthOnly || (from == null && until == null)) &&
         (!noPayee || payeeId == null) && (payment == null || payment in payments) &&
-        (!cashOnly || kind != Kind.Transfer) && (source !is JournalSource.Budget || categoryId == null)
+        (!cashOnly || kind != Kind.Transfer) && ((source !is JournalSource.Budget && source !is JournalSource.Line) || categoryId == null)
 
     fun accepts(entry: Entry, month: YearMonth): Boolean =
-        (accountId == null || entry.account.id == accountId) &&
+        detail?.matches(entry)!=false && (accountId == null || entry.account.id == accountId) &&
         (categoryId == null || entry.categoryAllocations().any { it.first.id == categoryId }) &&
         (payeeId == null || entry.payeeId == payeeId) && (!noPayee || entry.payeeId == null) &&
         (tagId == null || tagId in entry.tagIds) && (payment == null || payment == entry.payment) &&
@@ -93,7 +110,18 @@ internal fun Ledger.collectJournal(query:JournalQuery):JournalResult {
             }
         }.orEmpty()
     }
+    val line=(f.source as? JournalSource.Line)?.let{trackerContributions(it)}
+    val related=when(f.detail){
+        RecordDetail.Bill->bills.flatMap{b->b.periods.mapNotNull{it.transactionId}}.toSet()
+        RecordDetail.Loan->{
+            val accounts=catalog.loans.mapTo(hashSetOf()){it.id}
+            val pairs=entries.filter{it.account.id in accounts && it.signed>0}.mapNotNull{it.transfer}.toSet()
+            entries.filter{it.transfer in pairs}.mapTo(hashSetOf()){it.id}
+        }
+        else->null
+    }
     val ids = when(val src=f.source) {
+        is JournalSource.Line -> requireNotNull(line).keys
         is JournalSource.Import -> csvBatch(src.id)?.rowIds.orEmpty()
         is JournalSource.Tracker -> catalog.trackers.singleOrNull { it.id==src.id }
             ?.let { it.ruleLinks+it.manualLinks }.orEmpty()
@@ -126,12 +154,13 @@ internal fun Ledger.collectJournal(query:JournalQuery):JournalResult {
             f.monthOnly && YearMonth.from(day) != query.month) continue
         val visible=if (unfiltered) null else mutableListOf<Entry>()
         for (row in rows) {
-            if (!unfiltered && ((ids!=null && row.id !in ids) || (f.refundsOnly && !refundIndex.linked(row.id)) ||
+            if (!unfiltered && ((ids!=null && row.id !in ids) || (related!=null && row.id !in related) || (f.refundsOnly && !refundIndex.linked(row.id)) ||
                 !f.accepts(row,query.month) || !matches(row))) continue
             val net=refundIndex.net(row)
             val amount=when {
                 !row.isCashFlow -> 0L
                 budget!=null -> budget.getValue(row.id)
+                line!=null -> line.getValue(row.id)
                 f.categoryId==null -> net.signed
                 else -> net.categoryAllocations().fold(0L) { sum,part ->
                     if(part.first.id==f.categoryId) checkedSum(sum,part.second) else sum
