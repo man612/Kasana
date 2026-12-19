@@ -315,9 +315,9 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 item("analysis-reports") {
                     Column(Modifier.tabItem(reveal, 2)) {
                         Section(s("Laporan keuangan", "Financial reports"), Modifier.padding(top = LajurSpacing.section, bottom = LajurSpacing.item))
-                        val investment=ReportKind.Contributions.ordinal
+                        val investment=ReportKind.Drivers.ordinal
                         for(group in listOf(ReportKind.entries.take(investment),ReportKind.entries.drop(investment))) {
-                        if(group.first()==ReportKind.Contributions)
+                        if(group.first()==ReportKind.Drivers)
                             Section(s("Investasi dan target","Investing and goals"),Modifier.padding(top=LajurSpacing.section,bottom=LajurSpacing.item))
                         CatalogGroup { group.forEachIndexed { index, report ->
                             if (index > 0) Box(Modifier.padding(start=64.dp)){Hairline()}

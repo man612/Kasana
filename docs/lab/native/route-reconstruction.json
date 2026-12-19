@@ -173,7 +173,7 @@
       "component": "@/pages/analytics/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Workspace: Analysis; reports incomplete."
+      "implementation": "Compact native Analysis workspace, grouped reports and eight original child destinations plus Spending. Wide persistent rail, matched expanded layouts and device interaction remain open."
     },
     {
       "line": 132,
@@ -183,7 +183,7 @@
       "component": "@/pages/analytics/subpages/annual-overview/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "ReportKind.Trends; full web comparisons missing."
+      "implementation": "Native Trends with 1/3/6 month matched-day comparisons, change breakdown and corresponding journal detail. Full arbitrary ranges, remote history and device review remain open."
     },
     {
       "line": 137,
@@ -193,7 +193,7 @@
       "component": "@/pages/analytics/subpages/cash-flow/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "ReportKind.CashFlow; full web report missing."
+      "implementation": "Native monthly cash flow, date and seven-day totals with inclusive journal drill-down. Full custom periods, server data and physical accessibility review remain open."
     },
     {
       "line": 142,
@@ -203,7 +203,7 @@
       "component": "@/pages/analytics/subpages/net-worth-history/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "ReportKind.NetWorth; full history missing."
+      "implementation": "Native account history, month-end balances, movements, component details and journal. Extended history, remote investment valuation and physical review remain open."
     },
     {
       "line": 147,
@@ -223,7 +223,7 @@
       "component": "@/pages/analytics/subpages/net-worth-drivers/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "ReportKind.Drivers; web detail missing."
+      "implementation": "Native net-worth drivers and account detail with journal actions. Remote valuations and arbitrary comparison periods remain open."
     },
     {
       "line": 157,
@@ -233,7 +233,7 @@
       "component": "@/pages/analytics/subpages/investment-contributions/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Synthetic net external portfolio deposit minus withdrawal by month, 3/6/12-month selection and portfolio filters, chart and average. Separate from journal balances; no FX, server granularity, linked transfer, savings share or production acceptance."
+      "implementation": "Local monthly and calendar-quarter net deposits by portfolio, 3/6/12 months, previous window through matched day, cash surplus comparison, chart, mean and expandable period rows. External flows are separate from journal entries. Full arbitrary periods, remote history and device acceptance open."
     },
     {
       "line": 162,
@@ -243,7 +243,7 @@
       "component": "@/pages/analytics/subpages/pivot-report/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "ReportKind.Pivot; dimensions/export missing."
+      "implementation": "Native pivot by category, account, payment and payee, six-month line history and filtered journal. Full dimensions, exports, production aggregation and device acceptance remain open."
     },
     {
       "line": 167,
@@ -253,7 +253,7 @@
       "component": "@/pages/analytics/subpages/investment-calculator/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.Report InvestmentCalculator: web monthly recurrence, current balance and 3/6/12/all fixture net cash flow seeds, editable assumptions, six market scenarios, custom return, inflation, summary and interactive chart. Portfolio TWR, full history/API, fractional currency and FIRE navigation remain open."
+      "implementation": "Investment calculator with configurable IDR principal, periodic contribution, projections, scenarios, inflation and link to FIRE. Portfolio return history, API assumptions and device checks remain open."
     },
     {
       "line": 175,
@@ -283,7 +283,12 @@
       "component": "@/pages/planned/index.vue",
       "redirect": true,
       "status": "partial",
-      "implementation": "Panel.Planned; offline draft/post; web controls incomplete."
+      "implementation": "Planned parent opens Bills, switches between two lists and returns each record to its own list. Platform navigation and lifecycle acceptance outstanding. Scheduled draft posting is a separate native tool.",
+      "navigation_evidence": {
+        "commit": "a32d143992b1a7a2467c8ba07fc83c9ec7589b80",
+        "run": 50416327164,
+        "scope": "Ordered section destinations checked against Vue, Compose selection and return paths on the synthetic host. Does not certify child actions or physical acceptance."
+      }
     },
     {
       "line": 194,
@@ -303,7 +308,7 @@
       "component": "@/pages/planned/subscriptions/subscription-details.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Synthetic detail using fixture schedule fields, new session period history, edit schedule, payment/skip and pause controls. Existing transaction linking, full historical records, automatic matching, schedule service semantics and physical acceptance open."
+      "implementation": "Upcoming schedule preview with end, count and month anchoring. Synthetic detail using fixture schedule fields, new session period history, edit schedule, payment/skip and pause controls. Existing transaction linking, full historical records, automatic matching, schedule service semantics and physical acceptance open."
     },
     {
       "line": 205,
@@ -323,7 +328,7 @@
       "component": "@/pages/trackers/trackers-info/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Synthetic tracker list/detail, search/archive, create/edit/delete/duplicate, optional dates and no limit, spending/income target/income cap, category-or-tag rule linking whole transactions with cleanup, manual attach/unlink/rejection, archive and restore. Actual totals separate planned; no server sharing, AI, per-category lines, complete statistics/filtering or physical acceptance."
+      "implementation": "Inclusive daily pace, projection and split-aware net category links. Synthetic tracker list/detail, search/archive, create/edit/delete/duplicate, optional dates and no limit, spending/income target/income cap, category-or-tag rule linking whole transactions with cleanup, manual attach/unlink/rejection, archive and restore. Actual totals separate planned; no server sharing, AI, per-category lines, complete statistics/filtering or physical acceptance."
     },
     {
       "line": 221,
@@ -333,7 +338,7 @@
       "component": "@/ui-next/planning/GoalsPage.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Synthetic goal list/detail, search/archive filter, create/edit/delete, optional target date, monthly plan, hold-days setting, pause/archive/restore; linked eligible accounts with two-decimal percentages or fixed amount and priority, capacity validation. History, reached-status lifecycle, aggregate feasibility, what-if, currency conversion, server persistence/auth and physical acceptance remain open."
+      "implementation": "Median full-month surplus and due-date prioritization. Synthetic goal list/detail, search/archive filter, create/edit/delete, optional target date, monthly plan, hold-days setting, pause/archive/restore; linked eligible accounts with two-decimal percentages or fixed amount and priority, capacity validation. History, reached-status lifecycle, aggregate feasibility, what-if, currency conversion, server persistence/auth and physical acceptance remain open."
     },
     {
       "line": 227,
@@ -343,7 +348,7 @@
       "component": "@/pages/goals/goal-details.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Synthetic goal list/detail, search/archive filter, create/edit/delete, optional target date, monthly plan, hold-days setting, pause/archive/restore; linked eligible accounts with two-decimal percentages or fixed amount and priority, capacity validation. History, reached-status lifecycle, aggregate feasibility, what-if, currency conversion, server persistence/auth and physical acceptance remain open."
+      "implementation": "Read-only deposit simulation, balance history estimates and projected dates. Synthetic goal list/detail, search/archive filter, create/edit/delete, optional target date, monthly plan, hold-days setting, pause/archive/restore; linked eligible accounts with two-decimal percentages or fixed amount and priority, capacity validation. History, reached-status lifecycle, aggregate feasibility, what-if, currency conversion, server persistence/auth and physical acceptance remain open."
     },
     {
       "line": 236,
@@ -403,7 +408,7 @@
       "component": "@/pages/optimizations/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Local optimization menu with functional transfer detection, reconciliation and automation history; AI provider/category flow remains unimplemented."
+      "implementation": "Transfer, AI availability, reconciliation, rule picker, scoped preview and help. Offline data only. External query entry, production AI and provider error handling remain open."
     },
     {
       "line": 276,
@@ -443,7 +448,7 @@
       "component": "@/pages/automations/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Synthetic CSV-only automation: ordered rules, active/pause, all/any conditions, eight local fields, category/tag/payee/note actions, preview and explicitly selected history apply with undo; immutable source duplicate identity, manual/transfer/planned/split/correction exclusions. Bank connections, external providers/API, FX amount modes, durable backend, full web validation/action parity, physical acceptance open."
+      "implementation": "Selected historical changes display proposed results, limits and stale-state checks. Synthetic CSV-only automation: ordered rules, active/pause, all/any conditions, eight local fields, category/tag/payee/note actions, preview and explicitly selected history apply with undo; immutable source duplicate identity, manual/transfer/planned/split/correction exclusions. Bank connections, external providers/API, FX amount modes, durable backend, full web validation/action parity, physical acceptance open."
     },
     {
       "line": 309,
@@ -513,7 +518,12 @@
       "component": "@/pages/settings/subpages/payees/index.vue",
       "redirect": true,
       "status": "partial",
-      "implementation": "PayeeDirectory with search, inline create, detail and CRUD. Web tabs/preferences and remote integration remain."
+      "implementation": "Two native payee tabs for manage and settings. Directory search, CRUD and rules are tracked separately. Device navigation and TalkBack review outstanding.",
+      "navigation_evidence": {
+        "commit": "a32d143992b1a7a2467c8ba07fc83c9ec7589b80",
+        "run": 50416327164,
+        "scope": "Ordered section destinations checked against Vue, Compose selection and return paths on the synthetic host. Does not certify child actions or physical acceptance."
+      }
     },
     {
       "line": 370,
@@ -553,7 +563,7 @@
       "component": "@/pages/settings/subpages/currencies/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.Currencies; IDR fixture only."
+      "implementation": "IDR beta base currency, account usage and list, locked add control, empty additional currency state, format example and explanation. Production account loading and device review remain open."
     },
     {
       "line": 394,
@@ -573,7 +583,12 @@
       "component": "@/pages/settings/subpages/data-management/index.vue",
       "redirect": true,
       "status": "partial",
-      "implementation": "Panel.DataManagement: actual session CSV import and export entries; other import providers and server settings remain open."
+      "implementation": "Import and export destinations in one native section. SAF and individual formats have separate contracts. Device back and process restart outstanding.",
+      "navigation_evidence": {
+        "commit": "a32d143992b1a7a2467c8ba07fc83c9ec7589b80",
+        "run": 50416327164,
+        "scope": "Ordered section destinations checked against Vue, Compose selection and return paths on the synthetic host. Does not certify child actions or physical acceptance."
+      }
     },
     {
       "line": 407,
@@ -683,7 +698,7 @@
       "component": "@/pages/settings/subpages/appearance/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.Appearance; theme switching; complete preference persistence missing."
+      "implementation": "Theme, accent, gesture choice and live date and amount sample, saved with an opted-in book. Online preference sync, sound and header controls remain open."
     },
     {
       "line": 483,
@@ -693,7 +708,7 @@
       "component": "@/pages/settings/subpages/language/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.Language; ID/en/system; localization parity incomplete."
+      "implementation": "System, Indonesian and English modes and live number/date formatting, saved with an opted-in book. Additional languages and synchronization remain open."
     },
     {
       "line": 489,
@@ -723,7 +738,12 @@
       "component": "@/pages/settings/subpages/ai/index.vue",
       "redirect": true,
       "status": "partial",
-      "implementation": "Dedicated AI settings hub and connected-apps navigation; other AI feature/model configuration and server capability remain open."
+      "implementation": "Three native AI child tabs and invalid profile indicator. Network profile refresh, provider failures and device review remain open.",
+      "navigation_evidence": {
+        "commit": "a32d143992b1a7a2467c8ba07fc83c9ec7589b80",
+        "run": 50416327164,
+        "scope": "Ordered section destinations checked against Vue, Compose selection and return paths on the synthetic host. Does not certify child actions or physical acceptance."
+      }
     },
     {
       "line": 509,
@@ -783,7 +803,12 @@
       "component": "@/pages/settings/subpages/security/index.vue",
       "redirect": true,
       "status": "partial",
-      "implementation": "Dedicated security overview with navigation, sample-only identity and two explicit fixture scenarios. Server capability and actual security settings remain open."
+      "implementation": "Four native security tabs. Simulated exercises only. Session authority, platform credentials and device review remain open.",
+      "navigation_evidence": {
+        "commit": "a32d143992b1a7a2467c8ba07fc83c9ec7589b80",
+        "run": 50416327164,
+        "scope": "Ordered section destinations checked against Vue, Compose selection and return paths on the synthetic host. Does not certify child actions or physical acceptance."
+      }
     },
     {
       "line": 535,

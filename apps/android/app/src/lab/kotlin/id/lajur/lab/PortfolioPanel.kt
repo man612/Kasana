@@ -278,11 +278,13 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
             Action(s("Buka investasi","Open investments"),Modifier.fillMaxWidth().testTag("contrib-investments"),true){model.update{copy(panel=Panel.Investments)}}
         };return
     }
-    val series=remember(ledger,ids,months){ledger.portfolioContributions(ids,months)}
+    var quarters by remember { mutableStateOf(false) }
+    val report=remember(ledger,ids,months,quarters){ledger.capitalReport(ids,months,quarters)}
+    val series=report.periods.map{it.from to it.net}
     RevealItem(1){Card{
-        PanelHeading(LajurGlyph.Transfer,s("Setoran bersih","Net contributions"),s.month(series.first().first)+" – "+s.month(series.last().first))
-        FittedRollingMoney(series.sumOf{it.second},28)
-        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf(3,6,12).forEach{n->Action(n.toString()+s(" bln"," mo"),Modifier.weight(1f),months==n){months=n}}}
+        PanelHeading(LajurGlyph.Transfer,s("Setoran bersih","Net contributions"),s.month(series.first().first)+" – "+s.month(report.periods.last().through))
+        FittedRollingMoney(report.net,28)
+        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf(3,6,12).forEach{n->Action(n.toString()+s(" bln"," mo"),Modifier.weight(1f).testTag("capital-span-"+n),months==n){months=n}}}
         Label(s("Portofolio","Portfolios"),13,true)
         CatalogGroup{portfolios.forEachIndexed{i,p->
             if(i>0)SheetRule()
@@ -295,6 +297,10 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
         Label(s("Setoran dikurangi penarikan. Transaksi aset, dividen dan biaya tidak dihitung.","Deposits less withdrawals; trades, dividends and fees are not external contributions."),12,color=s.muted)
     }}
     RevealItem(2){Card{
+        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            Action(s("Bulanan","Monthly"),Modifier.weight(1f).testTag("capital-monthly"),!quarters){quarters=false}
+            Action(s("Triwulan","Quarterly"),Modifier.weight(1f).testTag("capital-quarterly"),quarters){quarters=true}
+        }
         val max=series.maxOfOrNull{abs(it.second)}?.coerceAtLeast(1L)?:1L
         val reveal=rememberReveal(series,370)
         Canvas(Modifier.fillMaxWidth().height(112.dp).testTag("contrib-chart")){
@@ -314,10 +320,10 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
             Label(s.month(series.first().first),12,color=s.muted)
-            Label(s.month(series.last().first),12,color=s.muted)
+            if(series.size>1) Label(s.month(report.periods.last().through),12,color=s.muted)
         }
-        Label(s("Rata-rata per bulan","Average per month"),12,color=s.muted)
+        Label(if(quarters)s("Rata-rata per triwulan termasuk periode parsial","Average per quarter including partial periods") else s("Rata-rata per bulan","Average per month"),12,color=s.muted)
         FittedRollingMoney(series.sumOf{it.second}/series.size,21)
-        series.asReversed().forEach{(month,value)->CatalogRow(s.month(month),amount=value)}
     }}
+    CapitalBreakdown(report,portfolios)
 }

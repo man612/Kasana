@@ -27,7 +27,11 @@ internal data class AutoAction(val kind:AutoActionKind=AutoActionKind.Category,v
 internal data class AutoRule(val id:String,val name:String="",val enabled:Boolean=true,val all:Boolean=true,
     val conditions:List<AutoCondition> = listOf(AutoCondition()),val actions:List<AutoAction> = listOf(AutoAction()),
     val matchCount:Int=0,val paused:Boolean=false)
-internal data class AutoPreview(val matches:List<Entry>,val scanned:Int,val settled:Int)
+// Ephemeral. Keep the exact local book that produced the proposed rows.
+// A replaced ledger (including changed rules or referenced tags) needs a new review.
+internal class HistoryReview(val source: Ledger, val ruleId: String, val proposed: Map<String, Entry>)
+internal data class AutoPreview(val matches:List<Entry>,val scanned:Int,val settled:Int,
+    val review: HistoryReview? = null, val hidden: Int = 0)
 internal data class AutoResult(val ledger:Ledger,val applied:Int,val skipped:Int)
 
 private fun Ledger.refIds(field:AutoField):Set<String> = when(field){
@@ -172,7 +176,9 @@ internal fun Ledger.previewRule(r:AutoRule,history:Boolean=false):AutoPreview {
         .take(if(history)5000 else 1000).toList()
     val matched=eligible.filter{matchesValidated(it,r)}
     val pending=if(history)matched.filter{applyRuleActions(it,r)!=it}else matched
-    return AutoPreview(pending.take(if(history)500 else 5),eligible.size,matched.size-pending.size)
+    val visible=pending.take(if(history)500 else 5)
+    val review=if(history)HistoryReview(this,r.id,visible.associate { it.id to applyRuleActions(it,r) }) else null
+    return AutoPreview(visible,eligible.size,matched.size-pending.size,review,pending.size-visible.size)
 }
 internal fun Ledger.applyHistory(id:String,ids:Set<String>):AutoResult {
     val rule=requireNotNull(rule(id));require(validRule(rule));require(ids.size in 1..500)

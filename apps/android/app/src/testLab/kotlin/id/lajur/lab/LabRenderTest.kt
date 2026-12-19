@@ -6495,4 +6495,84 @@ class LabRenderTest {
         assertEquals(Tab.entries[Tab.Accounts.ordinal+1],model.state.value.tab)
         assertSame(book,model.state.value.ledger)
     }
+
+    @Test fun optimizationPickerReviewsDifferencesAndOnlyUpdatesSelectedRows() {
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val table=parseCsv("date,amount,note\n2026-12-01,-8765,Kopi pagi\n2026-12-02,-7321,Kopi siang")
+        val map=defaultCsvMap(table,book,GeneralPrefs(book.manualAccounts().first().id))
+        val loaded=book.importCsv(table,map,setOf(1,2),"picker").first
+        val rule=AutoRule("demo","Minuman",conditions=listOf(AutoCondition(text="Kopi")),
+            actions=listOf(AutoAction(AutoActionKind.Note,note="Kedai")))
+        val base=loaded.saveRule(rule)
+        ui.runOnIdle{ model.update{copy(ledger=base,panel=null,english=false).openInternalPath("/transactions/optimizations")} }
+        ui.onNodeWithTag("opt-help").performScrollTo().performClick()
+        ui.onNodeWithTag("opt-auto").performScrollTo().performClick()
+        ui.onNodeWithTag("opt-rule-search").performTextInput("Air")
+        ui.onNodeWithTag("opt-rule-demo").assertDoesNotExist()
+        ui.onNodeWithTag("opt-rule-search").performTextReplacement("minu")
+        ui.onNodeWithTag("opt-rule-demo").performScrollTo().performClick()
+        ui.waitUntil(20000){ model.state.value.autoPreview!=null }
+        assertSame(base,model.state.value.ledger)
+        assertEquals(2,model.state.value.autoSelected.size)
+        val id=model.state.value.autoPreview!!.matches.first().id
+        ui.onNodeWithTag("history-clear").performScrollTo().performClick()
+        ui.onNodeWithTag("auto-history-apply").assertIsNotEnabled()
+        ui.onNodeWithTag("auto-history-row-"+id).assertTextContains("Catatan baru · Kedai",substring=true).performClick()
+        assertEquals(setOf(id),model.state.value.autoSelected)
+        ui.onNodeWithTag("auto-history-apply").performClick()
+        ui.waitUntil(20000){model.state.value.autoResult!=null}
+        val next=model.state.value.ledger!!
+        assertEquals("Kedai",next.entries.single{it.id==id}.note)
+        assertEquals(base.entries.filterNot{it.id==id},next.entries.filterNot{it.id==id})
+        assertEquals(base.balances,next.balances)
+        ui.onNodeWithTag("auto-undo").performScrollTo().performClick()
+        assertSame(base,model.state.value.ledger)
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithTag("opt-auto").assertExists()
+    }
+
+    @Test fun baseCurrencyDisplaysUsageAndExplainsTheIdrLockInBothLanguages(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        ui.runOnIdle{model.update{openInternalPath("/settings/currencies")}}
+        for(en in listOf(true,false)){
+            ui.runOnIdle{model.update{copy(english=en)}}
+            ui.onNodeWithTag("currency-example").performScrollTo().assertTextContains(
+                if(en)"Rp1,250,000" else "Rp1.250.000",substring=true)
+            ui.onNodeWithTag("currency-add").performScrollTo().assertIsNotEnabled()
+            val usage=ui.onNodeWithTag("currency-usage").performScrollTo()
+            usage.assertTextContains(book.accounts.size.toString(),substring=true).performClick()
+            val tag="currency-account-"+book.accounts.first().id
+            ui.onNodeWithTag(tag).assertExists()
+            usage.performScrollTo().performClick()
+            ui.onNodeWithTag(tag).assertDoesNotExist()
+            ui.onNodeWithTag("currency-help").performScrollTo().performClick()
+            ui.onNodeWithTag("currency-explanation").performScrollTo().assertIsDisplayed()
+            ui.onNodeWithTag("currency-help").performScrollTo().performClick()
+            assertSame(book,model.state.value.ledger)
+        }
+    }
+
+    @Test fun comparePortfolioPeriodsAndOpenFinancialIndependenceFromCalculator(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val p=Portfolio("demo","Deposits",events=listOf(PortfolioEvent("fund",PortfolioEventKind.Deposit,book.asOf,9000)))
+        val funded=book.savePortfolio(p)
+        ui.runOnIdle{model.update{copy(ledger=funded,panel=null).openInternalPath("/analytics/investment-contributions")}}
+        ui.onNodeWithTag("capital-span-3").performScrollTo().performClick()
+        ui.onNodeWithTag("capital-quarterly").performScrollTo().performClick()
+        val period=funded.capitalReport(emptySet(),3,true).periods.last()
+        ui.onNodeWithTag("capital-"+period.from).performScrollTo().performClick()
+        ui.onNodeWithTag("capital-source-demo").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("capital-monthly").performScrollTo().performClick()
+        ui.runOnIdle{model.update{copy(panel=null).openInternalPath("/analytics/investment-calculator")}}
+        ui.onNodeWithTag("calculator-fire").performScrollTo().performClick()
+        ui.onNodeWithTag("fire-configure").performScrollTo().assertIsDisplayed()
+        assertSame(funded,model.state.value.ledger)
+        assertEquals(book.balances,funded.balances)
+    }
 }

@@ -70,4 +70,35 @@ class AutomationNativeTest{
         assertEquals(listOf("second","coffee"),ordered.catalog.automations.map{it.id})
         assertEquals(listOf("coffee"),ordered.removeRule("second").catalog.automations.map{it.id})
     }
+
+    @Test fun reviewIsBoundToItsBookAndRuleAndUndoCannotOverwriteLaterChanges(){
+        val (loaded,batch)=ledger.importCsv(table,mapping,setOf(1),"review")
+        val base=loaded.saveRule(rule())
+        val id=batch.rowIds.single()
+        val preview=base.previewRule(rule(),true)
+        val state=Session(ledger=base,panel=Panel.AutomationHistory,autoId="coffee",
+            autoPreview=preview,autoSelected=setOf(id))
+        assertTrue(state.historyStillCurrent())
+        assertFalse(state.copy(autoId="other").historyStillCurrent())
+        assertFalse(state.copy(autoSelected=setOf(id,"not-reviewed")).historyStillCurrent())
+        assertFalse(state.copy(ledger=base.saveRule(rule().copy(name="Changed"))).historyStillCurrent())
+        assertFalse(state.copy(autoPreview=base.previewRule(rule())).historyStillCurrent())
+        val after=base.applyHistory("coffee",state.autoSelected).ledger
+        assertEquals(preview.review!!.proposed.getValue(id),after.entries.single{it.id==id})
+        val result=Session(ledger=after,autoAppliedBook=after,undoLedger=base,panel=Panel.Automations,autoResult=1 to 0)
+        assertSame(base,result.revertHistory().ledger)
+        val later=result.copy(ledger=after.saveRule(rule("second")))
+        assertSame(later,later.revertHistory())
+    }
+    @Test fun previewAccountsForHiddenChangesAndNeverSelectsMoreThanFiveHundred(){
+        val (loaded,batch)=ledger.importCsv(table,mapping,setOf(1),"limit")
+        val row=loaded.entries.single{it.id in batch.rowIds}
+        val more=List(520){ row.copy(id="copy-$it") }
+        val base=loaded.copy(entries=loaded.entries+more).saveRule(rule())
+        val view=base.previewRule(rule(),true)
+        assertEquals(500,view.matches.size)
+        assertEquals(21,view.hidden)
+        assertEquals(view.matches.map{it.id}.toSet(),view.review!!.proposed.keys)
+        assertNull(base.previewRule(rule()).review)
+    }
 }

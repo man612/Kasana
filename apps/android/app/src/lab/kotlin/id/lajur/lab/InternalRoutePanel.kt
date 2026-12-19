@@ -30,7 +30,7 @@ internal fun Session.openInternalPath(path:String,expected:Ledger?=ledger):Sessi
         selectedVehicleId=null,selectedLoanId=null,selectedLoanPaymentId=null,groupReturnId=null,
         selectedBillId=null,selectedBudgetLineId=null,historyPlanId=null,selectedTrackerRow=null,
         portfolioId=null,portfolioEventId=null,ventureDealId=null,ventureEventId=null,
-        aiReturnToCategorization=false,autoDraft=null,autoOriginal=null,autoId=null,autoPreview=null,
+        aiReturnToCategorization=false,pickingHistory=false,autoAppliedBook=null,autoDraft=null,autoOriginal=null,autoId=null,autoPreview=null,
         autoSelected=emptySet(),autoResult=null,autoError=false,saveFailed=false,billIssue=null,
         goalIssue=null,trackerIssue=null,loanIssue=null,vehicleIssue=null,portfolioError=false,
         ventureError=false,budgetIssue=null,bankConnectionId=null)

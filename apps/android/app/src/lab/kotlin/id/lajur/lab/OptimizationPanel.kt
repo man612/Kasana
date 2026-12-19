@@ -17,18 +17,67 @@ import androidx.compose.ui.unit.dp
     }
     when(session.panel){
         Panel.Optimizations->{
-            RevealItem(0){CatalogGroup{
-                CatalogRow(s("Deteksi transfer","Transfer detection"),s("Pasangkan arus keluar dan masuk","Pair outgoing and incoming records"),
-                    glyph=LajurGlyph.Transfer,modifier=Modifier.testTag("opt-transfers"),open={resetTo(Panel.TransferScan)})
-                SheetRule()
-                CatalogRow(s("Rekonsiliasi","Reconciliation"),s("Telaah duplikat, hapus atau pulihkan","Review duplicates, remove or restore"),
-                    glyph=LajurGlyph.List,modifier=Modifier.testTag("opt-reconcile"),open={resetTo(Panel.Reconciliation)})
-                SheetRule()
-                CatalogRow(s("Terapkan aturan otomasi","Apply automation rules"),s("Aturan dan riwayat transaksi","Rules and transaction history"),
-                    glyph=LajurGlyph.Gear,modifier=Modifier.testTag("opt-auto"),open={model.update{copy(panel=Panel.Automations,ledger=this.ledger?.pauseInvalidRules(),autoResult=null)}})
-                SheetRule()
-                CatalogRow(s("Kategorisasi AI","AI categorization"),s("Periksa kandidat sebelum pemrosesan","Review candidates before processing"),glyph=LajurGlyph.Spark,modifier=Modifier.testTag("opt-ai-cat"),open={resetTo(Panel.AiCategorization)})
-            }}
+            if (session.pickingHistory) {
+                val rules=ledger.catalog.automations
+                var query by remember { mutableStateOf("") }
+                val matches=rules.filter { it.name.contains(query.trim(),ignoreCase=true) }
+                Card {
+                    Label(s("Pilih satu aturan","Pick one rule"),18,true)
+                    Label(s("Periksa perubahan satu per satu sebelum menerapkannya ke riwayat.",
+                        "Review each change before updating past records."),13,color=s.muted)
+                    if (rules.isEmpty()) Label(s("Belum ada aturan.","No rules yet."),14,true)
+                    else Field(query,s("Cari aturan","Search rules"),"opt-rule-search") { query=it.take(80) }
+                }
+                if (matches.isNotEmpty()) CatalogGroup {
+                    matches.forEachIndexed { i,r ->
+                        if (i>0) SheetRule()
+                        val valid=ledger.validRule(r)
+                        CatalogRow(r.name,if (valid) r.conditions.size.toString()+s(" kondisi · "," conditions · ")+
+                            r.actions.size+s(" tindakan"," actions") else s("Periksa isi aturan.","Review the rule first."),
+                            glyph=LajurGlyph.Repeat,modifier=Modifier.testTag("opt-rule-"+r.id),
+                            open=if (!valid) null else ({ model.reviewHistory(ledger,Panel.Optimizations,r.id) }))
+                    }
+                } else if (rules.isNotEmpty()) Label(s("Aturan tidak ditemukan.","No matching rules."),14,color=s.muted)
+                Action(s("Kelola aturan","Manage rules"),Modifier.fillMaxWidth().testTag("opt-manage")) {
+                    model.update {
+                        if (panel!=Panel.Optimizations || !pickingHistory) this
+                        else copy(panel=Panel.Automations,feature=FeatureRoute.Optimizations,pickingHistory=false,autoResult=null,autoAppliedBook=null)
+                    }
+                }
+                Action(s("Kembali ke optimasi","Back to tools"),Modifier.fillMaxWidth().testTag("opt-return")){
+                    model.update{if (panel==Panel.Optimizations && pickingHistory) back() else this}
+                }
+            } else {
+                val state=session.aiConfiguration.resolve(id.lajur.mobile.AiFeature.Categorization)
+                val status=when(state) {
+                    id.lajur.mobile.AiResolution.Unserved -> s("Profil uji belum diatur","No test profile")
+                    is id.lajur.mobile.AiResolution.AllConnectionsDown -> s("Semua profil uji gagal","All test profiles are down")
+                    else -> s("Simulasi lokal · tanpa jaringan","Local simulation · offline")
+                }
+                RevealItem(0){CatalogGroup{
+                    CatalogRow(s("Deteksi transfer","Transfer detection"),s("Pasangkan arus keluar dan masuk","Pair outgoing and incoming records"),
+                        glyph=LajurGlyph.Transfer,modifier=Modifier.testTag("opt-transfers"),open={resetTo(Panel.TransferScan)})
+                    SheetRule()
+                    CatalogRow(s("Kategorisasi AI","AI categorization"),status,glyph=LajurGlyph.Spark,
+                        modifier=Modifier.testTag("opt-ai-cat"),open={resetTo(Panel.AiCategorization)})
+                    SheetRule()
+                    CatalogRow(s("Rekonsiliasi","Reconciliation"),s("Telaah duplikat, hapus atau pulihkan","Review duplicates, remove or restore"),
+                        glyph=LajurGlyph.List,modifier=Modifier.testTag("opt-reconcile"),open={resetTo(Panel.Reconciliation)})
+                    SheetRule()
+                    CatalogRow(s("Terapkan aturan","Apply rules"),s("Periksa perubahan pada transaksi lama","Review changes to earlier records"),
+                        glyph=LajurGlyph.Gear,modifier=Modifier.testTag("opt-auto"),open={model.update{
+                            if(panel!=Panel.Optimizations)this else copy(pickingHistory=true,feature=FeatureRoute.Optimizations)
+                        }})
+                }}
+                var help by remember { mutableStateOf(false) }
+                Action(s("Cara kerja optimasi","How the tools work"),Modifier.fillMaxWidth().testTag("opt-help")){help=!help}
+                if (help) Card {
+                    Label(s("Periksa tanggal, rekening, dan nominal sebelum memasangkan transfer atau menghapus duplikat.",
+                        "Check dates, accounts and amounts before pairing transfers or removing duplicates."),14)
+                    Label(s("Aturan hanya menyentuh transaksi impor yang memenuhi syarat. Transaksi manual dan transfer tetap utuh. Simulasi AI tidak mengirim data.",
+                        "Rules only affect eligible imported records. Manual entries and transfers are preserved. The AI exercise sends no data."),14)
+                }
+            }
         }
         Panel.Reconciliation->{
             val eligible=remember(ledger){ledger.entries.filter{ledger.optimizationEligible(it)}}

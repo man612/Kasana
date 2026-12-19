@@ -52,4 +52,37 @@ class PortfolioNativeTest{
         assertEquals(ledger.balances,deleted.balances)
         assertTrue(deleted.catalog.portfolios.isEmpty())
     }
+
+    @Test fun contributionWindowsMatchCashEventsEvenAtCalendarBoundaries(){
+        val prior=date.minusMonths(3)
+        val first=p.copy(events=listOf(deposit("earlier",100).copy(date=prior),
+            deposit("in",300),PortfolioEvent("out",PortfolioEventKind.Withdraw,date,50)))
+        val second=Portfolio("second","Other",events=listOf(deposit("two",900)))
+        val inactive=Portfolio("off","Disabled",enabled=false,events=listOf(deposit("ignored",1000)))
+        val base=ledger.savePortfolio(first).savePortfolio(second).savePortfolio(inactive)
+        for(span in listOf(3,6,12)) {
+            val monthly=base.capitalReport(emptySet(),span,false)
+            val quarterly=base.capitalReport(emptySet(),span,true)
+            assertEquals(monthly.net,quarterly.net)
+            assertEquals(base.portfolioContributions(emptySet(),span),monthly.periods.map{it.from to it.net})
+            assertEquals(setOf("second",p.id),monthly.periods.first().amounts.keys)
+            assertTrue(quarterly.periods.all{it.from.year==it.through.year && (it.from.monthValue-1)/3==(it.through.monthValue-1)/3})
+            assertEquals(ledger.months.take(span).sumOf{it.income-it.expense}.toBigInteger(),monthly.savings)
+        }
+        val report=base.capitalReport(setOf(p.id),3,false)
+        assertEquals(250L,report.net)
+        assertEquals(100L,report.previous)
+        assertEquals(150.toBigInteger(),report.change)
+        assertEquals(prior,report.previousEnd)
+        assertEquals(ledger.balances,base.balances)
+    }
+    @Test fun percentageHasNoZeroBaselineAndNeverOverflowsOrRoundsNegativeTiesAway(){
+        fun percent(a:Long,b:Long)=contributionPercent(a.toBigInteger(),b.toBigInteger())
+        assertNull(percent(1,0))
+        assertNull(percent(1,-1))
+        assertEquals(13.toBigInteger(),percent(1,8))
+        assertEquals((-12).toBigInteger(),percent(-1,8))
+        assertEquals((-17).toBigInteger(),percent(-1,6))
+        assertEquals(Long.MAX_VALUE.toBigInteger()*100.toBigInteger(),percent(Long.MAX_VALUE,1))
+    }
 }

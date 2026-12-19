@@ -1183,3 +1183,31 @@ and [pointer handling](https://developer.android.com/develop/ui/compose/touch-in
 Run 50415327378 rejected a new split-refund test because its sample credit
 predated the purchase. The case now selects a valid earlier purchase via
 refundCandidates. The date guard and the net-allocation assertions remain.
+
+### History review, currency usage and contribution reports
+
+Compare pages/automations/components/apply-to-history-dialog.vue and
+pages/optimizations/index.vue with the native picker. Only eligible
+imported entries can be changed. Review the proposed note, category, payee
+and tags per row. The preview shows at most 500 pending changes from the
+latest 5,000 eligible entries. A replacement book invalidates the preview
+and prevents the undo action from overwriting later changes. The local AI
+indicator describes test profiles only.
+
+The IDR beta mirrors the locked control and account count in
+settings/subpages/currencies. The investment contributions report groups
+external capital by calendar month or quarter with explicit partial periods.
+Compare with the previous window through the corresponding day and use
+net journal cash flow for the savings denominator. Suppress zero baselines
+and non-positive savings. Funding remains separate from journal entries.
+Compare contributions-derivations.ts, the calculator FIRE link,
+[rule selection](https://actualbudget.org/docs/budgeting/rules/),
+[immutable UI state](https://developer.android.com/develop/ui/compose/architecture)
+and [stable row identities](https://developer.android.com/develop/ui/compose/lists).
+
+[Run 50416327164](https://github.com/man612/Kasana/actions/runs/50416327164)
+at a32d143 passed the refund correction, planning and reports, all four
+settings tab contracts, both planned parent returns, large-text controls,
+display preferences and legacy-book defaults. The inventory now records
+navigation evidence separately for those five parents without promoting
+any child workflow or production feature on menu evidence alone.

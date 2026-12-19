@@ -65,6 +65,7 @@ internal data class Session(
     val readingImport:ImportRequest?=null,
     val documentBusy:Boolean=false,val documentTimedOut:Boolean=false,
     val csv:CsvWizard=CsvWizard(),val selectedCsvBatchId:String?=null,val csvHistoryError:Boolean=false,
+    val pickingHistory:Boolean=false,val autoAppliedBook:Ledger?=null,
     val autoDraft:AutoRule?=null,val autoOriginal:AutoRule?=null,val autoId:String?=null,
     val autoPreview:AutoPreview?=null,val autoSelected:Set<String> = emptySet(),val autoResult:Pair<Int,Int>?=null,val autoError:Boolean=false, val fireDraft:FireDraft?=null,
     val optimizeSelection:Set<String> = emptySet(),val optimizeKeep:String?=null,val optimizeMerge:Boolean=false,val optimizeEvent:String?=null,
@@ -136,7 +137,9 @@ internal data class Session(
         panel in setOf(Panel.ReconcileConfirm,Panel.ReconcileRestore) -> copy(panel=Panel.Reconciliation,optimizeError=false,optimizeEvent=null,optimizeKeep=null,optimizeMerge=false)
         panel==Panel.TransferConfirm -> copy(panel=Panel.TransferScan,optimizeSelection=emptySet(),optimizeError=false)
         panel in setOf(Panel.Reconciliation,Panel.TransferScan) -> copy(panel=Panel.Optimizations,optimizeSelection=emptySet(),optimizeKeep=null,optimizeEvent=null,optimizeQuery="",optimizeTab=0,optimizeScan=null,optimizeError=false)
-        panel==Panel.Automations&&feature==FeatureRoute.Optimizations -> copy(panel=Panel.Optimizations)
+        panel==Panel.Optimizations && pickingHistory -> copy(pickingHistory=false)
+        panel==Panel.AutomationHistory && pickingHistory -> closeAutomationDetail().copy(panel=Panel.Optimizations)
+        panel==Panel.Automations&&feature==FeatureRoute.Optimizations -> copy(panel=Panel.Optimizations,autoResult=null,autoAppliedBook=null,pickingHistory=false)
         panel==Panel.AutomationDiscard -> copy(panel=Panel.AutomationEditor)
         panel==Panel.AutomationEditor && autoDraft!=autoOriginal -> copy(panel=Panel.AutomationDiscard)
         panel in setOf(Panel.AutomationEditor,Panel.AutomationDelete,Panel.AutomationHistory) -> closeAutomationDetail()
@@ -207,6 +210,16 @@ internal data class Session(
         panel != null -> copy(panel = null, receipt = null, receiptOrigin = null,groupReturnId=null)
         tab != Tab.Dashboard -> copy(tab = Tab.Dashboard)
         else -> this
+    }
+    fun historyStillCurrent(): Boolean {
+        val review=autoPreview?.review ?: return false
+        return panel==Panel.AutomationHistory && review.source===ledger && review.ruleId==autoId &&
+            autoSelected.isNotEmpty() && review.proposed.keys.containsAll(autoSelected)
+    }
+    fun revertHistory(): Session {
+        val previous=undoLedger ?: return this
+        if (saving || panel!=Panel.Automations || autoResult==null || ledger!==autoAppliedBook) return this
+        return copy(ledger=previous,undoLedger=null,autoResult=null,autoAppliedBook=null,saved=false)
     }
     fun closeAutomationDetail(): Session {
         val returnToSearch = directoryReturn == Panel.AutomationEditor
@@ -579,23 +592,30 @@ internal class LabModel(application: Application, device: BookStore,
                 onFailure={current.copy(saving=false,autoError=true)})
         }
     }
-    fun undoAutomationHistory()=update{
-        val previous=undoLedger?:return@update this
-        if(panel!=Panel.Automations||autoResult==null)this else copy(ledger=previous,undoLedger=null,autoResult=null,saved=false)
+    fun undoAutomationHistory()=update{revertHistory()}
+    fun reviewHistory(source:Ledger,origin:Panel,id:String){
+        val current=mutable.value
+        if(current.saving || current.panel!=origin || source!==current.ledger ||
+            !(origin==Panel.Automations || origin==Panel.Optimizations && current.pickingHistory) ||
+            source.rule(id)?.let{source.validRule(it)}!=true) return
+        update{copy(panel=Panel.AutomationHistory,autoId=id,autoPreview=null,autoSelected=emptySet(),
+            autoResult=null,autoAppliedBook=null,autoError=false,pickingHistory=origin==Panel.Optimizations)}
+        previewAutomation(true)
     }
     fun applyAutomationHistory(){
         val current=mutable.value
         val ledger=current.ledger?:return
         val id=current.autoId?:return
-        if(current.saving||current.panel!=Panel.AutomationHistory||current.autoSelected.isEmpty()||
-            current.autoPreview?.matches?.map{it.id}?.toSet()?.containsAll(current.autoSelected)!=true)return
+        if(current.saving || !current.historyStillCurrent())return
         val ticket=generation
         mutable.value=current.copy(saving=true,autoError=false)
         viewModelScope.launch{
             val result=withContext(Dispatchers.Default){runCatching{ledger.applyHistory(id,current.autoSelected)}}
             if(ticket!=generation||mutable.value.panel!=current.panel)return@launch
             mutable.value=result.fold(onSuccess={current.closeAutomationDetail().copy(ledger=it.ledger,saving=false,
-                autoResult=it.applied to it.skipped,undoLedger=if(it.applied>0)ledger else current.undoLedger,saved=it.applied>0)},
+                autoResult=it.applied to it.skipped,undoLedger=if(it.applied>0)ledger else null,
+                autoAppliedBook=if(it.applied>0)it.ledger else null,pickingHistory=false,
+                correctionUndoAccountId=null,saved=it.applied>0)},
                 onFailure={current.copy(saving=false,autoError=true)})
         }
     }

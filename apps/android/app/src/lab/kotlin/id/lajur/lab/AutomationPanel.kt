@@ -131,7 +131,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
             session.autoResult?.let{(applied,skipped)->Card{
                 Label(s("Riwayat diperbarui","History updated"),15,true)
                 Label(s("Diterapkan: ","Applied: ")+applied+" · "+s("Dilewati: ","Skipped: ")+skipped,13,color=s.muted)
-                if(session.undoLedger!=null)Action(s("Urungkan","Undo"),Modifier.fillMaxWidth().testTag("auto-undo")){model.undoAutomationHistory()}
+                if(session.undoLedger!=null && session.autoAppliedBook===ledger)Action(s("Urungkan","Undo"),Modifier.fillMaxWidth().testTag("auto-undo")){model.undoAutomationHistory()}
             }}
             if(ledger.catalog.automations.isEmpty()) {
                 EmptyPanel(LajurGlyph.Spark,s("Belum ada aturan","No rules yet"),
@@ -162,8 +162,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
                 }
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     Action(s("Riwayat","History"),Modifier.weight(1f).testTag("auto-history-"+r.id),enabled=ledger.validRule(r)){
-                        model.update{copy(panel=Panel.AutomationHistory,autoId=r.id,autoPreview=null,autoSelected=emptySet(),autoResult=null,autoError=false)}
-                        model.previewAutomation(true)
+                        model.reviewHistory(ledger,Panel.Automations,r.id)
                     }
                     IntentAction(s("Hapus","Delete"),Modifier.weight(1f).testTag("auto-delete-"+r.id),ActionIntent.Destructive,true){
                         model.update{copy(panel=Panel.AutomationDelete,autoId=r.id,autoError=false)}
@@ -220,22 +219,32 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
                 if(preview==null)Label(if(session.saving)s("Memeriksa…","Checking…")else s("Belum ada pratinjau","No preview"),13,color=s.muted)
                 else {
                     Label(preview.matches.size.toString()+s(" siap · "," pending · ")+preview.settled+s(" sudah sesuai · "," settled · ")+preview.scanned+s(" diperiksa"," checked"),13,color=s.muted)
-                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        Action(s("Pilih semua","Select all"),Modifier.weight(1f)){model.update{copy(autoSelected=preview.matches.map{it.id}.toSet())}}
-                        Action(s("Kosongkan","Clear"),Modifier.weight(1f)){model.update{copy(autoSelected=emptySet())}}
+                    if (preview.hidden > 0) Label(s("Di luar daftar ini · ","Outside this list · ")+preview.hidden,13,color=s.muted)
+                    if (preview.scanned == 5000) Label(s("Batas pemeriksaan 5.000 transaksi terbaru.",
+                        "Review limited to the latest 5,000 transactions."),13,color=s.muted)
+                    if (preview.matches.isEmpty()) Label(s("Tidak ada perubahan untuk diterapkan.",
+                        "No changes to apply."),14,true,modifier=Modifier.testTag("history-empty"))
+                    else Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        Action(s("Pilih semua","Select all"),Modifier.weight(1f).testTag("history-all")){model.update{copy(autoSelected=preview.matches.map{it.id}.toSet())}}
+                        Action(s("Kosongkan","Clear"),Modifier.weight(1f).testTag("history-clear")){model.update{copy(autoSelected=emptySet())}}
                     }
                     CatalogGroup{PanelList(Modifier.fillMaxWidth().heightIn(max=360.dp)){
                         itemsIndexed(preview.matches,key={_,e->e.id}){i,e->
                             if(i>0)SheetRule()
-                            CatalogRow(e.note.ifBlank{e.category.name},s.day(e.date)+" · "+e.account.name,e.signed,
+                            val after=preview.review?.proposed?.get(e.id)
+                            val detail=if(after==null) "" else s.historyDifference(e,after,ledger)
+                            CatalogRow(e.note.ifBlank{e.category.name},s.day(e.date)+" · "+e.account.name+"\n"+detail,e.signed,
                                 selected=e.id in session.autoSelected,multiple=true,modifier=Modifier.testTag("auto-history-row-"+e.id),
                                 open={model.update{copy(autoSelected=if(e.id in autoSelected)autoSelected-e.id else autoSelected+e.id)}})
                         }
                     }}
                 }
-                if(session.autoError)Label(s("Gagal memproses. Coba lagi.","Could not process. Try again."),13,color=s.red)
+                if(session.autoError || preview!=null && preview.review?.source!==ledger) {
+                    Label(s("Periksa ulang perubahan sebelum menerapkan.","Review changes again before applying."),13,color=s.red)
+                    Action(s("Periksa ulang","Refresh preview"),Modifier.fillMaxWidth().testTag("history-retry")) { model.previewAutomation(true) }
+                }
             },{
-                Action(s("Terapkan ","Apply ")+session.autoSelected.size,Modifier.fillMaxWidth().testTag("auto-history-apply"),true,!session.saving&&session.autoSelected.isNotEmpty()){model.applyAutomationHistory()}
+                Action(s("Terapkan ","Apply ")+session.autoSelected.size,Modifier.fillMaxWidth().testTag("auto-history-apply"),true,!session.saving&&session.historyStillCurrent()){model.applyAutomationHistory()}
             })
         }
         Panel.AutomationDelete->Confirmation(s("Hapus aturan?","Delete rule?"),
@@ -258,3 +267,20 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
         Box(Modifier.graphicsLayer { rotationZ=if(down)90f else -90f;alpha=if(enabled)1f else .32f }) { ChoiceChevron() }
     }
 }
+
+internal fun Style.historyDifference(before: Entry, after: Entry, ledger: Ledger): String = buildList<String> {
+    fun addChange(label:String, old:String, new:String) {
+        add(label+" · "+old.ifBlank { "—" }+" → "+new.ifBlank { "—" })
+    }
+    fun payee(row:Entry)=ledger.catalog.payee(row.payeeId)?.name.orEmpty()
+    if (before.category != after.category)
+        addChange(invoke("Kategori","Category"),ledger.categoryPath(before.category.id),ledger.categoryPath(after.category.id))
+    if (before.payeeId != after.payeeId) addChange(invoke("Penerima","Payee"),payee(before),payee(after))
+    if (before.tagIds != after.tagIds) {
+        val added = after.tagIds - before.tagIds
+        add(invoke("Tambah tag","Add tags")+" · "+ledger.catalog.tags.filter { it.id in added }.joinToString { it.name })
+    }
+    // The title is already the original note. Display the complete result,
+    // including a truncated suffix if the note reached the record limit.
+    if (before.note != after.note) add(invoke("Catatan baru","New note")+" · "+after.note)
+}.joinToString("\n")

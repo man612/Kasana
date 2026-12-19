@@ -263,7 +263,14 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
                 }
                 ReportKind.Trends -> TrendsReport(ledger,month,model)
                 ReportKind.NetWorth -> AccountHistory(ledger,month,model)
-                ReportKind.InvestmentCalculator -> InvestmentCalculator(ledger)
+                ReportKind.InvestmentCalculator -> {
+                    InvestmentCalculator(ledger)
+                    Action(s("Buka rencana kebebasan finansial","Open financial independence plan"),
+                        Modifier.fillMaxWidth().testTag("calculator-fire")) {
+                        model.update { if (panel==Panel.Report && this.report==ReportKind.InvestmentCalculator)
+                            copy(report=ReportKind.Fire) else this }
+                    }
+                }
                 ReportKind.Fire -> FirePanel(session,ledger,model)
                 ReportKind.Contributions -> ContributionsPanel(ledger,model)
                 ReportKind.Drivers -> DriverReport(ledger,month,model)
@@ -273,7 +280,7 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
         Panel.AccountCreate, Panel.AccountEdit -> AccountEditor(session,ledger,model)
         Panel.AccountAdjust -> AccountAdjustment(session,ledger,model)
         Panel.AccountSort -> AccountSortPanel(session,model)
-        Panel.Currencies -> CatalogGroup { CatalogRow("IDR · Rupiah", s("Mata uang fixture offline", "Offline fixture currency")) }
+        Panel.Currencies -> CurrencyPanel(ledger)
         Panel.Appearance, Panel.Language -> DisplayPreferences(session, ledger, model)
         Panel.Feature -> {
             Label(session.feature?.let(s::featureName).orEmpty(), 19, true)
