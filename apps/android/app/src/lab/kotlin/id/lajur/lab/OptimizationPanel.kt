@@ -192,7 +192,10 @@ import androidx.compose.ui.unit.dp
             val through=runCatching{java.time.LocalDate.parse(until)}.getOrNull()
             val valid=(since.isEmpty() || from!=null) && (until.isEmpty() || through!=null) &&
                 (from==null || through==null || from<=through)
-            InsightFold("transfer-scope",s("Batasi rekening","Limit accounts")){
+            val range=listOf(since.ifEmpty{"…"},until.ifEmpty{"…"}).joinToString(" – ")
+            val scope=s("Rekening dan tanggal","Accounts and dates")+
+                (if(since.isEmpty() && until.isEmpty())"" else " · "+range)
+            InsightFold("transfer-scope",scope){
                 for(outgoing in listOf(true,false)){
                     val chosen=if(outgoing)source else destination
                     Label(if(outgoing)s("Keluar dari","From")else s("Masuk ke","To"),14,true)
@@ -222,16 +225,23 @@ import androidx.compose.ui.unit.dp
                 Label(matches.size.toString()+s(" kemungkinan pasangan"," possible pairs"),14,true)
                 if(skipped.isNotEmpty())Action(s("Tampilkan yang dilewati","Show skipped"),Modifier.fillMaxWidth().testTag("scan-reset-skipped")){skipped=emptySet()}
                 if(candidates.isEmpty())Label(s("Tidak ditemukan pasangan yang memenuhi kriteria.","No qualifying pairs found."),13,color=s.muted)
-                CatalogGroup{PanelList(Modifier.fillMaxWidth().heightIn(max=480.dp)){
-                    itemsIndexed(matches,key={_,c->c.outgoing.id.length.toString()+":"+c.outgoing.id+c.incoming.id}){i,c->
-                        if(i>0)SheetRule()
-                        CatalogRow(c.outgoing.account.name+" → "+c.incoming.account.name,s.day(c.outgoing.date)+" · "+c.outgoing.note,c.incoming.signed,
-                            modifier=Modifier.testTag("transfer-pair-"+i),open={model.update{copy(panel=Panel.TransferConfirm,optimizeSelection=setOf(c.outgoing.id,c.incoming.id),optimizeError=false)}})
-                        Action(s("Lewati transaksi keluar ini","Skip this outgoing record"),Modifier.fillMaxWidth().testTag("scan-skip-"+i)){
-                            skipped=skipped+c.outgoing.id
+            @Composable fun matchRow(i:Int,c:TransferCandidate){
+                    if(i>0)SheetRule()
+                    CatalogRow(c.outgoing.account.name+" → "+c.incoming.account.name,s.day(c.outgoing.date)+" · "+c.outgoing.note,c.incoming.signed,
+                        modifier=Modifier.testTag("transfer-pair-"+i),open={model.update{copy(panel=Panel.TransferConfirm,optimizeSelection=setOf(c.outgoing.id,c.incoming.id),optimizeError=false)}})
+                    Action(s("Lewati transaksi keluar ini","Skip this outgoing record"),Modifier.fillMaxWidth().testTag("scan-skip-"+i)){
+                        skipped=skipped+c.outgoing.id
+                        }
+                }
+                if(matches.isNotEmpty())CatalogGroup{
+                    if(matches.size<=3)Column{
+                        for((i,c) in matches.withIndex())matchRow(i,c)
+                    }else PanelList(Modifier.fillMaxWidth().heightIn(max=480.dp)){
+                        itemsIndexed(matches,key={_,c->c.outgoing.id.length.toString()+":"+c.outgoing.id+c.incoming.id}){i,c->
+                            matchRow(i,c)
                         }
                     }
-                }}
+                }
             }
             if(session.optimizeError)Label(s("Pemindaian gagal.","Scan failed."),13,color=s.red)
         },{})

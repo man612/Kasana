@@ -1,5 +1,6 @@
 package id.lajur.lab
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Assert.*
@@ -35,6 +36,10 @@ class RouteInteractionTest {
     }
     private fun hit(tag:String){
         node(tag).performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
+        ui.waitForIdle()
+    }
+    private fun fixedButton(tag:String){
+        node(tag).assertIsDisplayed().assertIsEnabled().performClick()
         ui.waitForIdle()
     }
     private fun enter(tag:String,text:String){
@@ -127,7 +132,7 @@ class RouteInteractionTest {
         hit("suggest-"+category.id)
         node("budget-line-name").assertTextContains(category.name)
         assertSame(current,book)
-        hit("budget-line-save")
+        fixedButton("budget-line-save")
         settle()
         val line=book.catalog.budget!!.lines.single()
         assertEquals(setOf(category.id),line.categoryIds)
@@ -250,9 +255,15 @@ class RouteInteractionTest {
         return l.copy(planned=listOf(plan))
     }
     private fun workspaceItem(tag:String){
-        ui.onNodeWithTag("workspace").performScrollToNode(hasTestTag(tag))
-        node(tag).assertIsDisplayed().performClick()
+        val list=ui.onNodeWithTag("workspace")
+        list.performScrollToNode(hasTestTag(tag))
         ui.waitForIdle()
+        // A row can be in the viewport but under the floating bottom dock.
+        val offset=node(tag).fetchSemanticsNode().boundsInRoot.center.y -
+            list.fetchSemanticsNode().boundsInRoot.center.y
+        list.performSemanticsAction(SemanticsActions.ScrollBy){it(0f,offset)}
+        ui.waitForIdle()
+        fixedButton(tag)
     }
     @Test fun upcomingDashboardEntryOpensPlannedReceiptWithoutPosting(){
         start()
@@ -269,9 +280,9 @@ class RouteInteractionTest {
         val l=projected(book)
         change{copy(ledger=l,tab=Tab.Accounts)}
         workspaceItem("account-risk")
-        hit("risk-window-7")
+        workspaceItem("risk-window-7")
         val account=l.planned.single().account
-        hit("risk-account-"+account.id)
+        workspaceItem("risk-account-"+account.id)
         assertEquals(account.id,state.selectedAccountId)
         assertEquals(Panel.AccountDetail,state.panel)
         assertSame(l,book)
@@ -460,7 +471,7 @@ class RouteInteractionTest {
         hit("group-edit")
         hit("group-symbol")
         hit("group-symbol-Trip")
-        hit("group-save")
+        fixedButton("group-save")
         settle()
         assertEquals(GroupSymbol.Trip,book.catalog.groups.single().symbol)
         assertEquals(setOf("out","in"),book.catalog.groups.single().transactionIds)
@@ -478,12 +489,14 @@ class RouteInteractionTest {
         enter("scan-until",l.asOf.toString())
         hit("transfer-scan")
         settle()
+        assertEquals(1,state.optimizeScan!!.size)
+        hit("transfer-scope")
         hit("scan-skip-0")
         ui.onNodeWithTag("transfer-pair-0").assertDoesNotExist()
         hit("scan-reset-skipped")
         hit("transfer-pair-0")
         assertSame(l,book)
-        hit("transfer-confirm")
+        fixedButton("transfer-confirm")
         settle()
         assertTrue(book.entries.all{it.isTransfer})
         assertEquals(l.balances,book.balances)
@@ -497,7 +510,7 @@ class RouteInteractionTest {
         hit("reconcile-group-0")
         hit("reconcile-keep-out")
         assertSame(l,book)
-        hit("reconcile-confirm")
+        fixedButton("reconcile-confirm")
         settle()
         assertEquals(original.balances,book.balances)
         assertEquals(original.entries,book.entries)
@@ -529,7 +542,7 @@ class RouteInteractionTest {
         val draft=state.autoDraft!!
         assertEquals(l.entries.first().account.id,draft.conditions.last().ids.single())
         assertSame(l,book)
-        hit("auto-save")
+        fixedButton("auto-save")
         assertEquals(draft,book.catalog.automations.single())
         assertEquals(l.entries,book.entries)
     }
@@ -542,7 +555,7 @@ class RouteInteractionTest {
         hit("rule-impact")
         node("rule-revised").assertTextEquals("Hasil berubah 2")
         assertSame(l,book)
-        hit("auto-save")
+        fixedButton("auto-save")
         assertEquals("Evening",book.rule("a")!!.actions.single().note)
         assertEquals(l.entries,book.entries)
     }
