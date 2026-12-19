@@ -29,7 +29,7 @@ internal fun Ledger.outsideBudgetRows(source:JournalSource.OutsideBudget):Map<St
     val category=categories.singleOrNull{it.id==source.category}?:return emptyMap()
     if(lineOwner(category.id,plan.categoryOwners())!=null)return emptyMap()
     return buildMap{
-        for(row in entries){
+        for(row in this@outsideBudgetRows.entries){
             if(!row.isCashFlow || row.date<plan.start || row.date>=plan.end)continue
             val amount=refundIndex.budgetParts(row,plan).filter{it.first==category}.sumOf{it.second}
             if(amount!=0L)put(row.id,amount)
