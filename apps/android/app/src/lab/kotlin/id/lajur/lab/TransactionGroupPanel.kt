@@ -29,15 +29,7 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
             val sortOptions=listOf(s("Terbaru","Newest"),s("Terlama","Oldest"),s("Nama A–Z","Name A–Z"),
                 s("Nama Z–A","Name Z–A"),s("Nominal terbesar","Highest amount"),s("Nominal terkecil","Lowest amount"))
             val sorted=remember(ledger,query,order) {
-                val rows=ledger.catalog.groups.filter{it.name.contains(query.trim(),true)||it.note.contains(query.trim(),true)}
-                when(order) {
-                    1->rows.sortedBy{ledger.groupRows(it).maxOfOrNull{e->e.date}}
-                    2->rows.sortedBy{it.name.lowercase()}
-                    3->rows.sortedByDescending{it.name.lowercase()}
-                    4->rows.sortedByDescending{ledger.groupRows(it).groupTotal()}
-                    5->rows.sortedBy{ledger.groupRows(it).groupTotal()}
-                    else->rows.sortedByDescending{ledger.groupRows(it).maxOfOrNull{e->e.date}}
-                }
+                ledger.sortedTransactionGroups(order,query)
             }
             RevealItem(0) { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)){Field(query,s("Cari grup","Find group"),"group-search"){query=it.take(100)}}

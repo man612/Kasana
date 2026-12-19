@@ -6,12 +6,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 
-internal enum class BatchKind { Category, AddTag, RemoveTag, Trash }
-internal data class JournalChange(val ids: Set<String>, val kind: BatchKind, val target: String? = null)
+internal enum class BatchKind { Category, AddTag, RemoveTag, ReplaceTag, Payee, CreateGroup, JoinGroup, Trash }
+internal data class JournalChange(val ids: Set<String>, val kind: BatchKind, val target: String? = null, val includePayeeTags:Boolean=false)
 
 // Only standalone posted rows. Check the entire selection again at commit, even
 // when it was constructed from the eligible list in the UI.
 internal fun Ledger.applyJournalChange(change: JournalChange): Ledger {
+    require(!change.includePayeeTags || change.kind==BatchKind.Payee)
     val ids = change.ids
     require(ids.size in 1..100)
     val rows = entries.filter { it.id in ids }
@@ -22,9 +23,15 @@ internal fun Ledger.applyJournalChange(change: JournalChange): Ledger {
             deleted = deleted + rows.map { DeletedBatch(listOf(it), false) }).reconcileTrackers()
     }
     val target = requireNotNull(change.target)
+    if(change.kind==BatchKind.CreateGroup)
+        return changeGroup(GroupChange.Create(java.util.UUID.randomUUID().toString(),target,"",null,ids))
+    if(change.kind==BatchKind.JoinGroup)return changeGroup(GroupChange.Add(target,ids))
+    val payee=if(change.kind==BatchKind.Payee) catalog.payees.single{it.id==target} else null
+    val defaults=if(change.includePayeeTags)requireNotNull(payee).defaultTags else emptySet()
+    require(defaults.all { id -> catalog.tags.any{it.id==id} })
     val category = if (change.kind == BatchKind.Category) categories.single { !it.protected && it.id == target }
         else null
-    if (category == null) require(catalog.tags.any { it.id == target })
+    if (category == null && payee==null) require(catalog.tags.any { it.id == target })
     val changed = entries.map { row ->
         if (row.id !in ids) row else when (change.kind) {
             BatchKind.Category -> if (row.category == category) row else row.copy(
@@ -32,7 +39,9 @@ internal fun Ledger.applyJournalChange(change: JournalChange): Ledger {
                 tagIds = row.tagIds + requireNotNull(category).defaultTagIds)
             BatchKind.AddTag -> row.copy(tagIds = row.tagIds + target)
             BatchKind.RemoveTag -> row.copy(tagIds = row.tagIds - target)
-            BatchKind.Trash -> error("Unexpected trash edit")
+            BatchKind.Payee -> row.copy(payeeId=target,tagIds=row.tagIds+defaults)
+            BatchKind.ReplaceTag -> row.copy(tagIds=setOf(target))
+            BatchKind.CreateGroup, BatchKind.JoinGroup, BatchKind.Trash -> error("Unexpected trash edit")
         }
     }
     require(changed != entries)
@@ -43,6 +52,10 @@ private fun Style.batchLabel(kind: BatchKind) = when(kind) {
     BatchKind.Category -> invoke("Ganti kategori","Change category")
     BatchKind.AddTag -> invoke("Tambah tag","Add tag")
     BatchKind.RemoveTag -> invoke("Lepas tag","Remove tag")
+    BatchKind.Payee -> invoke("Ganti penerima","Change payee")
+    BatchKind.CreateGroup -> invoke("Buat grup transaksi","Create transaction group")
+    BatchKind.JoinGroup -> invoke("Tambahkan ke grup","Add to group")
+    BatchKind.ReplaceTag -> invoke("Ganti semua tag","Replace all tags")
     BatchKind.Trash -> invoke("Pindah ke sampah","Move to trash")
 }
 
@@ -69,6 +82,8 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
     var kind by remember { mutableStateOf<BatchKind?>(null) }
     var target by remember(kind) { mutableStateOf<String?>(null) }
     var search by remember(kind) { mutableStateOf("") }
+    var groupName by remember(kind){mutableStateOf("")}
+    var includeTags by remember(kind,target){mutableStateOf(false)}
     var optionPage by remember(kind,search) { mutableIntStateOf(0) }
     val selected = remember(ids,eligible) { eligible.filter { it.id in ids } }
     val action = kind
@@ -115,7 +130,14 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
         CatalogGroup {
             BatchKind.entries.forEachIndexed { index, item ->
                 if(index>0) SheetRule()
-                CatalogRow(s.batchLabel(item),modifier=Modifier.testTag("batch-"+item.name),open={kind=item})
+                val reason=when{
+                    item==BatchKind.CreateGroup && ids.size !in 2..50 -> s("Pilih 2–50 transaksi","Select 2–50 entries")
+                    item==BatchKind.JoinGroup && ledger.catalog.groups.none{it.transactionIds.size+ids.size<=50} ->
+                        s("Tidak ada grup yang muat","No group with enough room")
+                    else -> null
+                }
+                CatalogRow(s.batchLabel(item),reason,modifier=Modifier.testTag("batch-"+item.name),
+                    open=if(reason==null) ({kind=item}) else null)
             }
         }
         Action(s("Ubah pilihan","Edit selection"),Modifier.fillMaxWidth()) { editing=false }
@@ -128,12 +150,22 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
             BatchKind.AddTag, BatchKind.RemoveTag -> ledger.catalog.tags.filter { tag ->
                 selected.any { (tag.id in it.tagIds) == (action == BatchKind.RemoveTag) }
             }.map { it.id to it.name }
-            BatchKind.Trash -> emptyList()
+            BatchKind.ReplaceTag -> ledger.catalog.tags.filter{t->selected.any{it.tagIds!=setOf(t.id)}}.map{it.id to it.name}
+            BatchKind.Payee -> ledger.catalog.payees.filter{p->selected.any{it.payeeId!=p.id || !it.tagIds.containsAll(p.defaultTags)}}.map{it.id to it.name}
+            BatchKind.JoinGroup -> ledger.sortedTransactionGroups(2).filter{it.transactionIds.size+selected.size<=50}
+                .map{it.id to it.name+" · "+it.transactionIds.size+" → "+(it.transactionIds.size+selected.size)+"/50"}
+            BatchKind.CreateGroup, BatchKind.Trash -> emptyList()
         }
     }
-    val choice = options.find { it.first==target }
+    val choice = if(action==BatchKind.CreateGroup) target?.let{it to it} else options.find { it.first==target }
     val trash = action == BatchKind.Trash
     Label(s.batchLabel(action),14,true,if(trash) s.red else s.text)
+    if (action==BatchKind.CreateGroup && choice==null) {
+        Field(groupName,s("Nama grup","Group name"),"batch-group-name"){groupName=it.take(100)}
+        Action(s("Periksa grup","Review group"),Modifier.fillMaxWidth().testTag("batch-group-review"),enabled=groupName.isNotBlank()){target=groupName.trim()}
+        Action(s("Kembali","Back"),Modifier.fillMaxWidth()){kind=null}
+        return
+    }
     if (!trash && choice == null) {
         if (options.isEmpty()) Label(s("Tidak ada perubahan yang tersedia.","No changes available."),13,color=s.muted)
         if (options.size>8) Field(search,s("Cari","Search"),"batch-search") { search=it.take(100) }
@@ -148,13 +180,23 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
         Action(s("Kembali","Back"),Modifier.fillMaxWidth()) { kind=null }
         return
     }
+    val defaults=if(action==BatchKind.Payee)ledger.catalog.payee(target)?.defaultTags.orEmpty() else emptySet()
     val changed = selected.filter { row -> when(action) {
         BatchKind.Category -> row.category.id!=target
         BatchKind.AddTag -> target !in row.tagIds
         BatchKind.RemoveTag -> target in row.tagIds
-        BatchKind.Trash -> true
+        BatchKind.Payee -> row.payeeId!=target || includeTags && !row.tagIds.containsAll(defaults)
+        BatchKind.ReplaceTag -> row.tagIds!=setOf(target)
+        BatchKind.CreateGroup, BatchKind.JoinGroup, BatchKind.Trash -> true
     } }
     choice?.let { Label(it.second,18,true) }
+    if(defaults.isNotEmpty()) CatalogGroup {
+        CatalogRow(s("Tambahkan tag penerima","Add payee tags"),ledger.catalog.tags.filter{it.id in defaults}.joinToString{it.name},
+            selected=includeTags,multiple=true,modifier=Modifier.testTag("batch-payee-tags"),open={includeTags=!includeTags})
+    }
+    if(action==BatchKind.ReplaceTag)Label(s("Semua tag lama akan diganti dengan satu tag ini.","This tag replaces all existing tags."),14,true,s.red)
+    if(action==BatchKind.CreateGroup || action==BatchKind.JoinGroup)
+        Label(s("Hanya keanggotaan grup yang berubah. Saldo tetap.","Only group membership changes. Balances stay the same."),13,color=s.muted)
     if (action==BatchKind.Category) Label(s("Tag lama tetap ada. Tag bawaan kategori baru ikut ditambahkan.",
         "Keep existing tags and add the new category defaults."),12,color=s.muted)
     if (trash) Label(s("Saldo akan berubah. Transaksi bisa dipulihkan dari sampah.",
@@ -166,14 +208,19 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
             if (trash) kind=null else target=null
         }
         IntentAction((if(trash) s("Pindahkan ","Move ") else s("Terapkan ","Apply "))+changed.size,
-            Modifier.weight(1f).testTag("batch-confirm"),if(trash) ActionIntent.Destructive else ActionIntent.Primary,
-            !session.saving && changed.isNotEmpty()) { model.commitJournalBatch(ledger,JournalChange(ids,action,target)) }
+            Modifier.weight(1f).testTag("batch-confirm"),if(trash || action==BatchKind.ReplaceTag) ActionIntent.Destructive else ActionIntent.Primary,
+            !session.saving && changed.isNotEmpty()) { model.commitJournalBatch(ledger,JournalChange(ids,action,target,includeTags)) }
     }
-    val reviewPage = remember(action,target) { mutableIntStateOf(0) }
+    val reviewPage = remember(action,target,includeTags) { mutableIntStateOf(0) }
     CatalogGroup {
         changed.drop(reviewPage.intValue*8).take(8).forEachIndexed { index,row ->
             if(index>0) SheetRule()
-            CatalogRow(row.note.ifBlank { row.category.name },row.category.name+" · "+row.account.name,amount=row.signed)
+            val detail=when(action){
+                BatchKind.Payee -> (ledger.catalog.payee(row.payeeId)?.name ?: "—")+" → "+choice?.second
+                BatchKind.ReplaceTag -> ledger.catalog.tags.filter{it.id in row.tagIds}.joinToString{it.name}.ifBlank{"—"}+" → "+choice?.second
+                else -> row.category.name+" · "+row.account.name
+            }
+            CatalogRow(row.note.ifBlank { row.category.name },detail,amount=row.signed)
         }
     }
     BatchPages(reviewPage.intValue,changed.size) { reviewPage.intValue=it }

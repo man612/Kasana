@@ -6512,8 +6512,16 @@ class LabRenderTest {
         ui.onNodeWithTag("opt-rule-search").performTextInput("Air")
         ui.onNodeWithTag("opt-rule-demo").assertDoesNotExist()
         ui.onNodeWithTag("opt-rule-search").performTextReplacement("minu")
-        ui.onNodeWithTag("opt-rule-demo").performScrollTo().performClick()
-        ui.waitUntil(20000){ model.state.value.autoPreview!=null }
+        val button=ui.onNodeWithTag("opt-rule-demo").performScrollTo().assertIsDisplayed().assertIsEnabled()
+        ui.waitForIdle()
+        button.performClick()
+        ui.runOnIdle {
+            assertEquals(Panel.AutomationHistory,model.state.value.panel)
+            assertEquals("demo",model.state.value.autoId)
+        }
+        ui.waitUntil(20000){ !model.state.value.saving }
+        assertFalse(model.state.value.autoError)
+        assertNotNull(model.state.value.autoPreview)
         assertSame(base,model.state.value.ledger)
         assertEquals(2,model.state.value.autoSelected.size)
         val id=model.state.value.autoPreview!!.matches.first().id
@@ -6574,5 +6582,26 @@ class LabRenderTest {
         ui.onNodeWithTag("fire-configure").performScrollTo().assertIsDisplayed()
         assertSame(funded,model.state.value.ledger)
         assertEquals(book.balances,funded.balances)
+    }
+
+    @Test fun journalGroupIsReviewedBeforeCommitAndCanBeUndone(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        ui.runOnIdle{model.update{copy(tab=Tab.Journal,english=false)}}
+        fun tap(tag:String){ui.onNodeWithTag(tag).performScrollTo().performClick()}
+        for(tag in listOf("journal-select","batch-row-0","batch-row-1","batch-next","batch-CreateGroup"))tap(tag)
+        ui.onNodeWithTag("batch-group-name").performScrollTo().performTextInput("Perjalanan")
+        tap("batch-group-review")
+        assertSame(book,model.state.value.ledger)
+        tap("batch-confirm")
+        ui.waitUntil(20000){model.state.value.saved}
+        val changed=model.state.value.ledger!!
+        assertEquals(2,changed.catalog.groups.last().transactionIds.size)
+        assertEquals("Perjalanan",changed.catalog.groups.last().name)
+        assertEquals(book.entries,changed.entries)
+        tap("undo")
+        ui.waitForIdle()
+        assertEquals(book.catalog.groups,model.state.value.ledger!!.catalog.groups)
     }
 }

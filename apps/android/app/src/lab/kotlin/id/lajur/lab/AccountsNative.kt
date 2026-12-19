@@ -24,11 +24,11 @@ internal fun Style.accountKind(key: String?) = if(key=="loan")invoke("Pinjaman",
     ?.let { invoke(it.id, it.en) } ?: invoke("Akun", "Account")
 
 internal enum class AccountSort { Auto, Name, Balance }
-internal fun Ledger.sortedAccounts(order: AccountSort): List<Account> {
+internal class NaturalNameOrder : Comparator<String> {
     // Web name order is case-insensitive and natural (Akun 2 before Akun 10).
-    val collator = Collator.getInstance(Locale.forLanguageTag("id-ID")).apply { strength = Collator.PRIMARY }
-    val parts = Regex("[0-9]+|[^0-9]+")
-    fun byName(a: String, b: String): Int {
+    private val collator = Collator.getInstance(Locale.forLanguageTag("id-ID")).apply { strength = Collator.PRIMARY }
+    private val parts = Regex("[0-9]+|[^0-9]+")
+    override fun compare(a: String, b: String): Int {
         val x = parts.findAll(a).map { it.value }.toList()
         val y = parts.findAll(b).map { it.value }.toList()
         for (i in 0 until minOf(x.size,y.size)) {
@@ -39,9 +39,13 @@ internal fun Ledger.sortedAccounts(order: AccountSort): List<Account> {
         }
         return x.size.compareTo(y.size)
     }
+}
+
+internal fun Ledger.sortedAccounts(order: AccountSort): List<Account> {
+    val byName=NaturalNameOrder()
     return manualAccounts().sortedWith { a,b ->
         val primary = if(order==AccountSort.Balance) balances.getValue(b).compareTo(balances.getValue(a)) else 0
-        if(primary!=0) primary else byName(a.name,b.name).takeIf { it!=0 } ?: a.id.compareTo(b.id)
+        if(primary!=0) primary else byName.compare(a.name,b.name).takeIf { it!=0 } ?: a.id.compareTo(b.id)
     }
 }
 

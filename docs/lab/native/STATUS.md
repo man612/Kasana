@@ -1211,3 +1211,14 @@ settings tab contracts, both planned parent returns, large-text controls,
 display preferences and legacy-book defaults. The inventory now records
 navigation evidence separately for those five parents without promoting
 any child workflow or production feature on menu evidence alone.
+
+### Journal selection and rule review
+
+Run 50417371108 timed out opening a rule after filtering. Use a keyed
+review action that releases text focus. Verify the selected panel and
+rule before checking the async result and the original single-row undo.
+
+The journal now supports a reviewed payee change, optional default tags,
+explicit tag replacement and group creation or joining. Validate membership,
+size and eligibility again before committing. Group sorting reuses the
+account natural-name comparison. Metadata changes keep balances intact.

@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
     when(session.panel){
         Panel.Optimizations->{
             if (session.pickingHistory) {
+                val focus=androidx.compose.ui.platform.LocalFocusManager.current
                 val rules=ledger.catalog.automations
                 var query by remember { mutableStateOf("") }
                 val matches=rules.filter { it.name.contains(query.trim(),ignoreCase=true) }
@@ -32,10 +33,19 @@ import androidx.compose.ui.unit.dp
                     matches.forEachIndexed { i,r ->
                         if (i>0) SheetRule()
                         val valid=ledger.validRule(r)
-                        CatalogRow(r.name,if (valid) r.conditions.size.toString()+s(" kondisi · "," conditions · ")+
-                            r.actions.size+s(" tindakan"," actions") else s("Periksa isi aturan.","Review the rule first."),
-                            glyph=LajurGlyph.Repeat,modifier=Modifier.testTag("opt-rule-"+r.id),
-                            open=if (!valid) null else ({ model.reviewHistory(ledger,Panel.Optimizations,r.id) }))
+                        key(r.id) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                Label(r.name,15,true)
+                                Label(if (valid) r.conditions.size.toString()+s(" kondisi · "," conditions · ")+
+                                    r.actions.size+s(" tindakan"," actions") else s("Periksa isi aturan.","Review the rule first."),
+                                    13,color=s.muted)
+                                Action(s("Periksa perubahan","Review changes"),Modifier.fillMaxWidth().testTag("opt-rule-"+r.id),
+                                    enabled=valid && !session.saving) {
+                                    focus.clearFocus()
+                                    model.reviewHistory(ledger,Panel.Optimizations,r.id)
+                                }
+                            }
+                        }
                     }
                 } else if (rules.isNotEmpty()) Label(s("Aturan tidak ditemukan.","No matching rules."),14,color=s.muted)
                 Action(s("Kelola aturan","Manage rules"),Modifier.fillMaxWidth().testTag("opt-manage")) {

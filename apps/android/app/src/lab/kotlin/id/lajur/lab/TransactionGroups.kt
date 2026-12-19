@@ -68,3 +68,21 @@ internal fun Ledger.changeGroup(change:GroupChange):Ledger {
     // Grouping is metadata only: never touch ledger values or transaction identities.
     return copy(catalog=catalog.copy(groups=next))
 }
+
+internal fun Ledger.sortedTransactionGroups(order:Int,query:String=""):List<TxGroup>{
+    val term=query.trim()
+    val groups=catalog.groups.filter{it.name.contains(term,true)||it.note.contains(term,true)}
+    if(order==2 || order==3){
+        val names=NaturalNameOrder()
+        val cmp=Comparator<TxGroup>{x,y->names.compare(x.name,y.name)}
+        return groups.sortedWith(if(order==2)cmp else cmp.reversed())
+    }
+    val live=(entries+planned).associateBy{it.id}
+    if(order==4 || order==5){
+        val totals=groups.associateWith{g->g.transactionIds.mapNotNull(live::get).groupTotal()}
+        return if(order==4)groups.sortedByDescending{totals.getValue(it)} else groups.sortedBy{totals.getValue(it)}
+    }
+    val dates=groups.associateWith{g->g.transactionIds.mapNotNull(live::get).maxOfOrNull{it.date}}
+    val cmp=if(order==1)naturalOrder<java.time.LocalDate>() else reverseOrder<java.time.LocalDate>()
+    return groups.sortedWith(compareBy<TxGroup,java.time.LocalDate?>(nullsLast(cmp)){dates[it]})
+}
