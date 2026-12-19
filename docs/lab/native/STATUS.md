@@ -1,6 +1,6 @@
 # Native checkpoint history
 
-## Android route inventory · 19 December 2026 WIB
+## Android route inventory · 20 December 2026 WIB
 
 The [inventory](route-reconstruction.json) is authoritative. Older counts
 below describe earlier commits. Of 96 router records, 80 remain partial.
@@ -29,11 +29,19 @@ Baseline b4d1583 passed 671 app and 63 shared tests in
 [Run 50533458051](https://github.com/man612/Kasana/actions/runs/50533458051)
 at 46c302d retained those tests and passed eight additional ReportToolsTest
 cases. Each of the eight analytics routes has a separate behavior to check.
-The current inventory includes a further 32 local behaviors. Use
-AssetReviewTest (12), PlanReviewTest (8), EntryDecisionsTest (8) and
-DirectoryActionsTest (4) for those cases. Check the two new Compose
-interactions for pivot bookmarks and selected payee category modes.
-For the report on a particular revision, verify its host run and manifest.
+[Run 50534866428](https://github.com/man612/Kasana/actions/runs/50534866428)
+at bad4197 passed 713 app and 63 shared tests without skips. All 734 baseline
+test names and 591 capture scenarios were retained. The new cases include
+12 asset, eight analytics, eight planning, eight transaction and four
+directory checks, plus Compose interactions for pivot bookmarks and
+selected payee category modes. Each of the 40 inventory entries has a
+distinct `local_behavior_test` reference. This describes one local behavior
+per route. It does not certify the remaining actions on that route.
+
+For subsequent revisions, verify the exact workflow manifest. Additional
+checks cover cross-period credits outside a budget, deduplication of import
+drafts, chart links into the journal, applying calculated contributions,
+retirement assumptions and custom deposit periods.
 
 Forecasts do not post to the ledger. Payment suggestions require review.
 A daily goal reconstruction assumes current shares, and previews of

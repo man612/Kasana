@@ -10,7 +10,9 @@ import kotlin.math.abs
 private val groupedIdr=Regex("""-?[0-9]{1,3}(?:[.][0-9]{3})+|-?[0-9]{1,3}(?:,[0-9]{3})+""")
 
 internal sealed interface JournalSource {
-    data class Budget(val id: String): JournalSource
+    sealed interface Allocation: JournalSource
+    data class Budget(val id: String): Allocation
+    data class OutsideBudget(val plan:String,val category:String): Allocation
     data class Tracker(val id: String): JournalSource
     data class Import(val id: String): JournalSource
     data class Line(val tracker:String,val line:String?):JournalSource
@@ -49,7 +51,7 @@ internal data class JournalFilter(
         (minimum == null || maximum == null || minimum <= maximum) &&
         (from == null || until == null || from <= until) && (!monthOnly || (from == null && until == null)) &&
         (!noPayee || payeeId == null) && (payment == null || payment in payments) &&
-        (!cashOnly || kind != Kind.Transfer) && ((source !is JournalSource.Budget && source !is JournalSource.Line) || categoryId == null)
+        (!cashOnly || kind != Kind.Transfer) && ((source !is JournalSource.Allocation && source !is JournalSource.Line) || categoryId == null)
 
     fun accepts(entry: Entry, month: YearMonth): Boolean =
         detail?.matches(entry)!=false && (accountId == null || entry.account.id == accountId) &&
@@ -104,12 +106,15 @@ internal fun Ledger.collectJournal(query:JournalQuery):JournalResult {
     val raw=query.filters
     require(raw.valid)
     val f=raw.window?.let { raw.copy(window=null,from=it.start(asOf),until=asOf) } ?: raw
-    val budget = (f.source as? JournalSource.Budget)?.let { ref ->
-        catalog.planForLine(ref.id)?.let { plan ->
-            plan.lines.singleOrNull { it.id==ref.id }?.let { line ->
-                budgetAllocations(line,plan).associate { it.first.id to it.second }
-            }
-        }.orEmpty()
+    val budget = when(val ref=f.source) {
+        is JournalSource.OutsideBudget -> outsideBudgetRows(ref)
+        is JournalSource.Budget ->
+            catalog.planForLine(ref.id)?.let { plan ->
+                plan.lines.singleOrNull { it.id==ref.id }?.let { line ->
+                    budgetAllocations(line,plan).associate { it.first.id to it.second }
+                }
+            }.orEmpty()
+        else -> null
     }
     val line=(f.source as? JournalSource.Line)?.let{trackerContributions(it)}
     val related=when(f.detail){
@@ -126,7 +131,7 @@ internal fun Ledger.collectJournal(query:JournalQuery):JournalResult {
         is JournalSource.Import -> csvBatch(src.id)?.rowIds.orEmpty()
         is JournalSource.Tracker -> catalog.trackers.singleOrNull { it.id==src.id }
             ?.let { it.ruleLinks+it.manualLinks }.orEmpty()
-        is JournalSource.Budget -> requireNotNull(budget).keys
+        is JournalSource.Allocation -> requireNotNull(budget).keys
         null -> null
     }
     val term=query.text.trim()

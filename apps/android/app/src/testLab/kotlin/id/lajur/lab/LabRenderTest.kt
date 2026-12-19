@@ -7931,4 +7931,105 @@ class LabRenderTest {
         assertEquals(book.catalog.payees.drop(1),after.catalog.payees.drop(1))
         assertEquals(book.balances,after.balances)
     }
+
+    private fun useReportControl(tag:String){
+        ui.waitUntil(15_000){ui.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()}
+        ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+        ui.waitForIdle()
+    }
+
+    @Test fun fourReportBreakdownsOpenExactlyTheAmountsAndWindowsDisplayed(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val month=book.months.first()
+        val span=ReportSpan(month.month.atDay(1),month.points.last().date)
+        val report=book.rangeReport(span,PivotAxis.Category)
+        fun open(kind:ReportKind,section:String){
+            ui.runOnIdle{model.update{copy(panel=Panel.Report,report=kind,offset=0,english=false)}}
+            useReportControl("range-open")
+            useReportControl("range-run")
+            useReportControl(section)
+        }
+        fun checkJournal(expected:JournalFilter){
+            val state=model.state.value
+            assertEquals(Tab.Journal,state.tab)
+            assertNull(state.panel)
+            assertEquals(expected,state.filters)
+            assertSame(book,state.ledger)
+        }
+        open(ReportKind.Trends,"trend-granularity")
+        useReportControl("trend-width-3")
+        ui.onNodeWithTag("trend-width-3").assertIsSelected()
+        useReportControl("trend-group-"+span.from)
+        checkJournal(span.filter())
+        for(incoming in listOf(true,false)){
+            open(ReportKind.CashFlow,"cash-distribution")
+            val line=report.flowParts(incoming).first().first
+            useReportControl("cash-side-"+incoming+"-0")
+            checkJournal(span.filterBy(PivotAxis.Category,line.key).copy(kind=if(incoming)Kind.Income else Kind.Expense))
+            val result=book.journalResult(model.state.value.journalQuery(book))
+            assertEquals(if(incoming)line.income else 0L,result.income)
+            assertEquals(if(incoming)0L else line.expense,result.expense)
+        }
+        open(ReportKind.NetWorth,"balance-path")
+        useReportControl("balance-close-"+span.through)
+        checkJournal(JournalFilter(from=span.from,until=span.through))
+        open(ReportKind.Drivers,"balance-drivers")
+        val first=book.balanceTrail(report).accounts.first().first
+        useReportControl("driver-account-"+first.id)
+        checkJournal(JournalFilter(from=span.from,until=span.through,accountId=first.id))
+    }
+
+    @Test fun inverseProjectionReplacesTheSeedOnlyAfterExplicitApply(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        ui.runOnIdle{model.update{copy(panel=Panel.Report,report=ReportKind.InvestmentCalculator)}}
+        useReportControl("projection-configure")
+        ui.onNodeWithTag("projection-initial").performScrollTo().performTextReplacement("0")
+        useReportControl("target-solver")
+        ui.onNodeWithTag("target-value").performScrollTo().performTextReplacement("12000000")
+        ui.onNodeWithTag("projection-seed-6").assertIsSelected()
+        useReportControl("target-use")
+        val params=id.lajur.mobile.InvestmentProjectionParams(0.0,0.0,10,10.0,3.0)
+        val amount=requireNotNull(params.requiredMonthly(12000000,false))
+        ui.onNodeWithTag("projection-contribution").assertTextContains(amount.toString())
+        ui.onNodeWithTag("projection-seed-6").assertIsNotSelected()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun fireShortHistoryUpdatesBothFieldsTogether(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        ui.runOnIdle{model.update{copy(panel=Panel.Report,report=ReportKind.Fire,fireDraft=null)}}
+        useReportControl("fire-configure")
+        useReportControl("fire-history")
+        useReportControl("fire-lookback-3")
+        ui.onNodeWithTag("fire-lookback-3").assertIsSelected()
+        val seed=book.fireSeed(3)
+        useReportControl("fire-use-cashflow")
+        val draft=requireNotNull(model.state.value.fireDraft)
+        assertEquals(requireNotNull(seed.annual).toString(),draft.annual)
+        assertEquals(seed.contribution.toString(),draft.contribution)
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun contributionWindowsControlDepositDetailsAndQuarterGrouping(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!.savePortfolio(Portfolio("test-span","Span"))
+        ui.runOnIdle{model.update{copy(ledger=book,panel=Panel.Report,report=ReportKind.Contributions,english=false)}}
+        useReportControl("capital-period")
+        useReportControl("capital-window-5")
+        ui.onNodeWithTag("capital-window-5").assertIsSelected()
+        useReportControl("capital-quarterly")
+        ui.onNodeWithText("Rata-rata per triwulan termasuk periode parsial").assertExists()
+        useReportControl("fund-window")
+        ui.onNodeWithTag("fund-start").assertTextContains(book.asOf.minusMonths(4).withDayOfMonth(1).toString())
+        useReportControl("capital-ytd")
+        ui.onNodeWithTag("fund-start").assertTextContains(book.asOf.withDayOfYear(1).toString())
+        assertSame(book,model.state.value.ledger)
+    }
 }

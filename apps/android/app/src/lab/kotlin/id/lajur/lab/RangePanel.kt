@@ -175,7 +175,7 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
         var size by remember(width){mutableIntStateOf(12)}
         for((window,line) in groups.asReversed().take(size)){
             Card{
-                CatalogRow(window.from.toString()+" – "+window.through,amount=line.net,open={show(window.filter())})
+                CatalogRow(window.from.toString()+" – "+window.through,amount=line.net,modifier=Modifier.testTag("trend-group-"+window.from),open={show(window.filter())})
                 for((label,value,color) in listOf(Triple(s("Masuk","In"),line.income,s.green),Triple(s("Keluar","Out"),line.expense,s.red))){
                     Label(label+" · "+s.money(value),13)
                     RatioRail(listOf(value.toDouble() to color,(peak-value) to s.field))
@@ -190,9 +190,10 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
             val total=if(incoming)r.income else r.expense
             var size by remember{mutableIntStateOf(8)}
             Label((if(incoming)s("Asal","Sources")else s("Tujuan","Uses"))+" · "+s.money(total),15,true)
-            for((line,percent) in parts.take(size)){
+            for((index,part) in parts.take(size).withIndex()){
+                val (line,percent)=part
                 val value=if(incoming)line.income else line.expense
-                CatalogRow(s.dimensionLabel(book,r.axis,line.key),percent.toString()+"%",value,
+                CatalogRow(s.dimensionLabel(book,r.axis,line.key),percent.toString()+"%",value,modifier=Modifier.testTag("cash-side-"+incoming+"-"+index),
                     open=if(r.axis==PivotAxis.Payment && line.key !in payments)null else ({
                         show(span.filterBy(r.axis,line.key).copy(kind=if(incoming)Kind.Income else Kind.Expense))
                     }))
@@ -212,13 +213,13 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
             else if(history){
                 for((day,value) in data.ends.asReversed().take(size)){
                     val start=maxOf(span.from,day.withDayOfMonth(1))
-                    CatalogRow(day.toString(),s.grossMoney(value),open={show(JournalFilter(from=start,until=day,accountId=span.account))})
+                    CatalogRow(day.toString(),s.grossMoney(value),modifier=Modifier.testTag("balance-close-"+day),open={show(JournalFilter(from=start,until=day,accountId=span.account))})
                 }
                 if(data.ends.size>size)Action(s("Lainnya","More"),Modifier.fillMaxWidth()){size+=12}
             }else{
                 Label(s("Termasuk saldo awal rekening baru, koreksi dan transfer.","Includes new opening balances, adjustments and transfers."),13,color=s.muted)
                 for((a,delta) in data.accounts.take(size))
-                    CatalogRow(a.name,s.grossMoney(delta),open={show(JournalFilter(from=span.from,until=span.through,accountId=a.id))})
+                    CatalogRow(a.name,s.grossMoney(delta),modifier=Modifier.testTag("driver-account-"+a.id),open={show(JournalFilter(from=span.from,until=span.through,accountId=a.id))})
                 if(data.accounts.size>size)Action(s("Lainnya","More"),Modifier.fillMaxWidth()){size+=12}
             }
         }

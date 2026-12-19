@@ -37,20 +37,26 @@ internal enum class GroupSymbol(val glyph:LajurGlyph,val idText:String,val enTex
 internal data class RuleReach(val rule:AutoRule,val first:Int,val shadowed:Int)
 internal fun Ledger.ruleReach():List<RuleReach>{
     val rules=catalog.automations.filter{it.enabled && !it.paused && validRule(it)}
+    val eligible=entries.filter{automationEligible(it)}
     val won=mutableSetOf<String>()
     return rules.map{r->
         var first=0
         var lost=0
-        for(row in entries){
-            if(!matchesRule(row,r) || applyRuleActions(row,r)==row)continue
+        for(row in eligible){
+            if(!matchesValidated(row,r) || applyRuleActions(row,r)==row)continue
             if(won.add(row.id))first++ else lost++
         }
         RuleReach(r,first,lost)
     }
 }
 
-internal fun Ledger.ruleStarter(row:Entry):AutoRule?{
-    if(!automationEligible(row) || row !in entries || row.note.isBlank() || ',' in row.note || row.note.trim().length>64)return null
+internal fun Ledger.ruleStarter(row:Entry):AutoRule?=if(row in entries)draftForImport(row)else null
+
+internal fun Ledger.importDrafts()=entries.asSequence().filter{it.importedForAutomation}
+    .mapNotNull{draftForImport(it)}.distinctBy{it.conditions}.take(10).toList()
+
+private fun Ledger.draftForImport(row:Entry):AutoRule?{
+    if(!automationEligible(row) || row.note.isBlank() || ',' in row.note || row.note.trim().length>64)return null
     val r=AutoRule("preview",name=row.note.trim(),conditions=listOf(
         AutoCondition(op=AutoOp.Equals,text=row.note.trim()),AutoCondition(AutoField.Account,AutoOp.In,ids=setOf(row.account.id))),
         actions=listOf(AutoAction(ids=setOf(row.category.id))))
@@ -66,8 +72,9 @@ internal fun Ledger.ruleDifference(candidate:AutoRule):RuleDifference?{
     var revised=0
     val live=before.enabled && !before.paused && validRule(before)
     for(row in entries){
-        val a=if(live && matchesRule(row,before))applyRuleActions(row,before) else row
-        val b=if(candidate.enabled && matchesRule(row,candidate))applyRuleActions(row,candidate) else row
+        if(!automationEligible(row))continue
+        val a=if(live && matchesValidated(row,before))applyRuleActions(row,before) else row
+        val b=if(candidate.enabled && matchesValidated(row,candidate))applyRuleActions(row,candidate) else row
         when{
             a==b->Unit
             a==row->gained++
@@ -112,10 +119,13 @@ internal fun Ledger.ruleDifference(candidate:AutoRule):RuleDifference?{
         }
     }else if(rule==AutoRule(rule.id)){
         InsightFold("rule-from-entry",s("Mulai dari catatan impor","Start from an import")){
-            val samples=remember(book){book.entries.asSequence().filter{it.importedForAutomation}
-                .mapNotNull{book.ruleStarter(it)}.distinctBy{it.conditions}.take(10).toList()}
-            if(samples.isEmpty())Label(s("Belum ada catatan impor yang sesuai.","No eligible imported records."),13)
-            for((index,r) in samples.withIndex()){
+            val samples by key(book){produceState<List<AutoRule>?>(null){
+                value=withContext(Dispatchers.Default){book.importDrafts()}
+            }}
+            val drafts=samples
+            if(drafts==null)Label(s("Memeriksa…","Checking…"),13)
+            else if(drafts.isEmpty())Label(s("Belum ada catatan impor yang sesuai.","No eligible imported records."),13)
+            for((index,r) in drafts.orEmpty().withIndex()){
                 val account=r.conditions.last().ids.single()
                 CatalogRow(r.name,book.accounts.first{it.id==account}.name,modifier=Modifier.testTag("rule-seed-"+index),
                     open={replace(r.copy(id=rule.id))})

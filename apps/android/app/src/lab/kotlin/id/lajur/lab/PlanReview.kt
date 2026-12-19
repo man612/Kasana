@@ -22,6 +22,21 @@ internal fun Ledger.unassigned(plan:BudgetPlan):List<Pair<Category,BigInteger>>{
     return sums.toList().sortedBy{it.second}
 }
 
+// Keep the budget's attribution date. A general category search nets a
+// refund against its purchase, even when the credit belongs to another plan.
+internal fun Ledger.outsideBudgetRows(source:JournalSource.OutsideBudget):Map<String,Long>{
+    val plan=catalog.periods().singleOrNull{it.id==source.plan}?:return emptyMap()
+    val category=categories.singleOrNull{it.id==source.category}?:return emptyMap()
+    if(lineOwner(category.id,plan.categoryOwners())!=null)return emptyMap()
+    return buildMap{
+        for(row in entries){
+            if(!row.isCashFlow || row.date<plan.start || row.date>=plan.end)continue
+            val amount=refundIndex.budgetParts(row,plan).filter{it.first==category}.sumOf{it.second}
+            if(amount!=0L)put(row.id,amount)
+        }
+    }
+}
+
 internal fun Ledger.accountBudget(plan:BudgetPlan):Map<Account,Map<BudgetLine,BigInteger>>{
     val owners=plan.categoryOwners()
     val lines=plan.lines.associateBy{it.id}
@@ -45,8 +60,8 @@ internal fun Ledger.accountBudget(plan:BudgetPlan):Map<Account,Map<BudgetLine,Bi
         if(rows.isEmpty())Label(s("Semua aktivitas sudah dialokasikan.","No unallocated activity."),14)
         else Label(s("Aktivitas bersih ","Net activity ")+s.grossMoney(rows.sumOf{it.second}),15,true)
         for((category,n) in rows)CatalogRow(category.name,s.grossMoney(n),open={
-            model.update{if(ledger!==book || !sectionReady())this else openJournal(JournalFilter(cashOnly=true,categoryId=category.id,
-                from=plan.start,until=plan.end.minusDays(1)))}
+            model.update{if(ledger!==book || !sectionReady())this else openJournal(JournalFilter(cashOnly=true,
+                source=JournalSource.OutsideBudget(plan.id,category.id)))}
         })
     }
     InsightFold("budget-account",s("Alokasi per rekening","Allocation activity by account")){

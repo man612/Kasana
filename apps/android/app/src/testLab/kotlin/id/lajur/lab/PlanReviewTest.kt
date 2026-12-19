@@ -80,4 +80,21 @@ class PlanReviewTest {
         assertEquals(150L,changed.goalValue(g))
     }
 
+
+    @Test fun outsideAllocationJournalUsesTheCreditPeriodAndNeverWidensAfterReassignment(){
+        val p=plan.copy(lines=emptyList())
+        val purchase=entry("buy",-500).copy(date=day.minusDays(1))
+        val credit=entry("credit",150)
+        val rows=listOf(purchase,credit,entry("misc",-25))
+        val l=book.copy(entries=rows,catalog=book.catalog.copy(budget=p,budgetHistory=emptyList()))
+            .changeRefund(RefundShare(credit.id,purchase.id,150L),false)
+        val source=JournalSource.OutsideBudget(p.id,c.id)
+        val query=JournalQuery("",JournalFilter(cashOnly=true,source=source),YearMonth.from(day))
+        val result=l.journalResult(query)
+        assertEquals(mapOf("credit" to 150L,"misc" to -25L),result.contributions)
+        assertEquals(l.unassigned(p).single().second,result.net.toBigInteger())
+        assertTrue(l.copy(catalog=l.catalog.copy(budget=plan)).journalResult(query).contributions.isEmpty())
+        assertTrue(l.outsideBudgetRows(source.copy(plan="absent")).isEmpty())
+    }
+
 }

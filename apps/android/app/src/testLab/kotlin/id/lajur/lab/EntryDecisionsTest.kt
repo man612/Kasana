@@ -90,4 +90,16 @@ class EntryDecisionsTest {
         assertEquals(clean.entries,l.entries)
     }
 
+
+    @Test fun importDraftsRespectAccountScopeRemoveDuplicatesAndStopAfterTen(){
+        val repeated=List(30){row("same"+it,-10)}
+        val extras=List(14){row("other"+it,-10).copy(note="Tea "+it)}
+        val l=clean.copy(entries=repeated+clean.entries+extras)
+        val drafts=l.importDrafts()
+        assertEquals(10,drafts.size)
+        assertEquals(listOf(a.id,b.id),drafts.take(2).map{it.conditions.last().ids.single()})
+        assertEquals(10,drafts.map{it.conditions}.distinct().size)
+        assertNull(l.ruleStarter(row("absent",-10)))
+    }
+
 }

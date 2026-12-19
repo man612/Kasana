@@ -24,6 +24,11 @@ private fun Style.windowTitle(w:JournalWindow)=if(w==JournalWindow.Current) invo
 private fun Style.scopeName(source:JournalSource,book:Ledger):String {
     val missing=invoke("Sumber tidak tersedia","Source unavailable")
     return when(source) {
+        is JournalSource.OutsideBudget -> book.catalog.periods().singleOrNull{it.id==source.plan}?.let { plan ->
+            book.categories.singleOrNull{it.id==source.category && book.lineOwner(it.id,plan.categoryOwners())==null}?.let {
+                plan.name+invoke(" · Di luar alokasi · "," · Outside allocations · ")+it.name
+            }
+        }
         is JournalSource.Budget -> book.catalog.planForLine(source.id)?.lines?.find { it.id==source.id }?.name?.let {
             invoke("Anggaran · ","Budget · ")+it
         }
@@ -348,7 +353,7 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
             Choices("account",s("Rekening","Account"),ledger.accounts.map { it.id to it.name },draft.accountId) {
                 draft=draft.copy(accountId=it)
             }
-            if(draft.source !is JournalSource.Budget && draft.source !is JournalSource.Line) {
+            if(draft.source !is JournalSource.Allocation && draft.source !is JournalSource.Line) {
                 SheetRule()
                 Choices("category",s("Kategori","Category"),ledger.orderedCategories().map { it.id to ledger.categoryPath(it.id) },draft.categoryId) {
                     draft=draft.copy(categoryId=it)

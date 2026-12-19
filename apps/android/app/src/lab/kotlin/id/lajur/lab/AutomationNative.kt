@@ -137,7 +137,7 @@ internal fun Ledger.matchesRule(e:Entry,r:AutoRule):Boolean {
     if(!automationEligible(e)||r.conditions.isEmpty()||!r.conditions.all{validCondition(it)})return false
     return matchesValidated(e,r)
 }
-private fun Ledger.matchesValidated(e:Entry,r:AutoRule):Boolean {
+internal fun Ledger.matchesValidated(e:Entry,r:AutoRule):Boolean {
     fun match(c:AutoCondition):Boolean=when(c.field){
         AutoField.Note,AutoField.Merchant -> c.matchesText(e.note) // provider merchant metadata not present in the lab
         AutoField.Payee -> c.matchesIds(setOfNotNull(e.payeeId))
