@@ -221,6 +221,7 @@ private fun budgetAmount(digits:String):Long? =
                     if(compare) CompareBudget(ledger,budget)
                 }
             }
+            BudgetPace(ledger,budget,null,assigned,net)
             val groups=budget.groups.map{it.id to it.name}+listOf(null to s("Tanpa grup","Ungrouped"))
             groups.forEachIndexed{index,(groupId,groupName)->
                 val rows=budget.lines.filter{it.groupId==groupId}
@@ -272,6 +273,7 @@ private fun budgetAmount(digits:String):Long? =
                 SheetRule()
                 CatalogRow(s("Kategori","Categories"),line.categoryIds.map{ledger.categoryPath(it)}.sorted().joinToString(", "))
             }}
+            BudgetPace(ledger,budget,line,line.assigned,net)
             RevealItem(3){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                 Label(s("Aktivitas transaksi","Transaction activity"),16,true,modifier=Modifier.weight(1f))
                 Label(rows.size.toString(),13,color=s.muted)

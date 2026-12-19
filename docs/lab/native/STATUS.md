@@ -1222,3 +1222,36 @@ The journal now supports a reviewed payee change, optional default tags,
 explicit tag replacement and group creation or joining. Validate membership,
 size and eligibility again before committing. Group sorting reuses the
 account natural-name comparison. Metadata changes keep balances intact.
+
+### Account credit, payday and budget pace
+
+Manual IDR account type and limit edits retain the opening balance and all
+journal amounts. Credit estimates default to negative balances as debt.
+Switch individual accounts to remaining credit to model the other
+convention in common/utils/account-balance.ts. This view is local to the
+panel and never changes net worth. Report excess over the limit separately.
+
+General settings save the payday locally. Use days 1–28 as in
+settings/subpages/general/rows/payday-row.vue. Both the shortcut and date
+picker resolve to a fixed inclusive range ending on the book date. The
+date picker retains the other journal criteria. No income is inserted
+and no budget month is shifted.
+
+Compare pages/budget/helpers.ts, panel-pace-section and
+panel-scheduled-section. The plan and individual lines compare elapsed
+days to net usage. Reserve outstanding planned spending including overdue
+entries in the same period. Exclude transfers and uncovered split amounts.
+Projected balance includes planned income but daily allowance excludes it.
+Recurring rules without planned records are outside this calculation.
+
+Journal references include transactions-list/bulk-edit-dialog.vue and
+sort-groups.ts. See also [date arithmetic](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/LocalDate.html),
+[locale comparisons](https://developer.android.com/reference/java/text/Collator)
+and [Compose selection and touch targets](https://developer.android.com/develop/ui/compose/accessibility/api-defaults).
+These checks use synthetic data. Device, backend and release gates remain open.
+
+Run 50448904470 reached both new reviews but timed out waiting for
+commit results. Release text focus before group review. Check the visible
+enabled confirm actions through Compose accessibility semantics and
+assert the exact result, error state, destination and undo. The existing
+touch tests for history and batch delete remain in place.

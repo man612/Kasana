@@ -131,7 +131,7 @@ class LocalBookTest {
     @Test fun displayChoicesRoundTripWithoutChangingFinancialData() {
         val secret=key()
         for(accent in InterfaceAccent.entries) for(mode in listOf(null,false,true)) {
-            val prefs=GeneralPrefs(defaultPayment="cash",swipeTabs=false,accent=accent)
+            val prefs=GeneralPrefs(defaultPayment="cash",swipeTabs=false,accent=accent,payday=28)
             val before=Session(ledger=ledger,panel=Panel.Appearance,dark=mode,english=mode,general=prefs)
             val restored=BookCodec.open(BookCodec.seal(before.committedBook()!!,secret),secret).session()
             assertEquals(before.general,restored.general)

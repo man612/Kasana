@@ -84,4 +84,46 @@ class AccountNativeTest {
         assertNull(parseAccountAmount("1234567890123"))
         assertEquals(-10L,parseAccountAmount("-10"))
     }
+
+    @Test fun creditAndTypeEditsRemainSeparateFromOpeningBalanceAndCashFlow(){
+        val base=ledger.changeAccount(create("card","Test card",-100000))
+        val change=AccountChange.Edit("card","Test card","#4384ce","TC","cash",
+            kind=ManualAccountKind.CreditCard,creditLimit=500000L)
+        val next=base.changeAccount(change)
+        assertEquals("credit-card",next.catalog.accounts.getValue("card").kind)
+        assertEquals(500000L,next.catalog.accounts.getValue("card").creditLimit)
+        assertEquals(balances(base),balances(next))
+        assertEquals(flows(base),flows(next))
+        assertEquals(-100000L,next.accounts.single{it.id=="card"}.opening)
+        val rename=next.changeAccount(change.copy(name="Personal",kind=null,creditLimit=null))
+        assertEquals(next.catalog.accounts,rename.catalog.accounts)
+        for(invalid in listOf(-1L,ACCOUNT_INPUT_LIMIT+1))
+            assertTrue(runCatching{next.changeAccount(change.copy(creditLimit=invalid))}.isFailure)
+    }
+    @Test fun creditEstimatesHandleDebtAvailableOverpaymentAndExtremeValues(){
+        val debt=creditPosition(-400,1000,CreditBasis.Debt)
+        assertEquals(debt,creditPosition(600,1000,CreditBasis.Available))
+        assertEquals(40.toBigInteger(),debt.percent)
+        assertEquals(600.toBigInteger(),debt.available)
+        assertEquals(0.toBigInteger(),creditPosition(500,1000,CreditBasis.Debt).used)
+        assertEquals(0.toBigInteger(),creditPosition(1200,1000,CreditBasis.Available).used)
+        assertEquals(500.toBigInteger(),creditPosition(-500,1000,CreditBasis.Available).excess)
+        assertEquals(-Long.MIN_VALUE.toBigInteger(),creditPosition(Long.MIN_VALUE,1000,CreditBasis.Debt).used)
+        assertTrue(runCatching{creditPosition(0,0,CreditBasis.Debt)}.isFailure)
+    }
+    @Test fun paydaySpansLeapDaysNewYearsAndPreservesOtherFilters(){
+        val prefs=GeneralPrefs(payday=28)
+        val leap=java.time.LocalDate.of(2024,2,29)
+        assertEquals(leap.minusDays(1),prefs.cycle(leap).start)
+        assertEquals(28L,prefs.cycle(leap).daysLeft(leap))
+        assertEquals(leap.minusDays(1),prefs.cycle(leap.minusDays(1)).start)
+        val jan=java.time.LocalDate.of(2025,1,1)
+        val selected=JournalFilter(accountId="demo",window=JournalWindow.Quarter).sincePayday(prefs,jan)
+        assertEquals(java.time.LocalDate.of(2024,12,28),selected.from)
+        assertEquals(jan,selected.until)
+        assertEquals("demo",selected.accountId)
+        assertNull(selected.window)
+        assertTrue(selected.valid)
+        for(day in listOf(0,29,31)) assertTrue(runCatching{GeneralPrefs(payday=day)}.isFailure)
+    }
 }

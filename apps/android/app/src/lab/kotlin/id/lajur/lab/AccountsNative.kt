@@ -54,7 +54,8 @@ internal sealed interface AccountChange {
     data class Create(override val id: String, val name: String, val color: String, val initials: String,
         val kind: ManualAccountKind, val payment: String?, val opening: Long, val creditLimit: Long, val logoKey: String? = null, val cardStyle: String? = null): AccountChange
     data class Edit(override val id: String, val name: String, val color: String, val initials: String,
-        val payment: String?, val logoKey: String? = null, val cardStyle: String? = null): AccountChange
+        val payment: String?, val logoKey: String? = null, val cardStyle: String? = null,
+        val kind: ManualAccountKind? = null, val creditLimit: Long? = null): AccountChange
     data class Adjust(override val id: String, val transactionId: String, val target: Long,
         val date: LocalDate, val time: LocalTime, val note: String): AccountChange
 }
@@ -84,13 +85,15 @@ internal fun Ledger.changeAccount(change: AccountChange): Ledger {
             require(validAccountMark(change.logoKey) && validCardStyle(change.cardStyle))
             val old=manualAccounts().single { it.id==change.id }
             val info=catalog.accounts.getValue(old.id)
+            val limit=change.creditLimit ?: info.creditLimit
+            require(limit in 0..ACCOUNT_INPUT_LIMIT)
             val revised=old.copy(name=change.name.trim(), color=change.color, logoKey=change.logoKey, cardStyle=change.cardStyle,
                 initials=change.initials.trim().ifEmpty { change.name.trim().take(2).uppercase() })
             fun remap(row: Entry)=if(row.account.id==old.id) row.copy(account=revised) else row
             copy(accounts=accounts.map { if(it.id==old.id) revised else it },
                 entries=entries.map(::remap),planned=planned.map(::remap),
                 deleted=deleted.map { batch -> batch.copy(entries=batch.entries.map(::remap)) },
-                catalog=catalog.copy(accounts=catalog.accounts+(old.id to info.copy(defaultPayment=change.payment))))
+                catalog=catalog.copy(accounts=catalog.accounts+(old.id to info.copy(defaultPayment=change.payment,kind=change.kind?.key ?: info.kind,creditLimit=limit))))
         }
         is AccountChange.Adjust -> {
             val account=accounts.single { it.id==change.id }

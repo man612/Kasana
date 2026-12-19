@@ -161,8 +161,12 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
     val trash = action == BatchKind.Trash
     Label(s.batchLabel(action),14,true,if(trash) s.red else s.text)
     if (action==BatchKind.CreateGroup && choice==null) {
+        val focus=androidx.compose.ui.platform.LocalFocusManager.current
         Field(groupName,s("Nama grup","Group name"),"batch-group-name"){groupName=it.take(100)}
-        Action(s("Periksa grup","Review group"),Modifier.fillMaxWidth().testTag("batch-group-review"),enabled=groupName.isNotBlank()){target=groupName.trim()}
+        Action(s("Periksa grup","Review group"),Modifier.fillMaxWidth().testTag("batch-group-review"),enabled=groupName.isNotBlank()){
+            focus.clearFocus()
+            target=groupName.trim()
+        }
         Action(s("Kembali","Back"),Modifier.fillMaxWidth()){kind=null}
         return
     }

@@ -295,6 +295,11 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
                         }
                     }
                 }
+                val since=session.general.cycle(ledger.asOf).start
+                Action(s("Sejak gajian · ","Since payday · ")+s.day(since),Modifier.fillMaxWidth().testTag("filter-payday"),
+                    draft.from==since && draft.until==ledger.asOf && !draft.monthOnly && draft.window==null) {
+                    draft=draft.sincePayday(session.general,ledger.asOf)
+                }
                 PlanningDate(draft.from,null,"filter-from",s("Mulai","From"),month.atDay(1)) {
                     draft=draft.copy(window=null,from=it,monthOnly=false)
                 }

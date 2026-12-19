@@ -196,6 +196,9 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                             modifier=Modifier.testTag("account-groups"),open={model.update{copy(panel=Panel.AccountGroups,selectedAccountGroupId=null,accountGroupIssue=null)}})
                     }
                 }
+                if(!session.walletMode && ledger.catalog.accounts.values.any { it.creditLimit>0 }) {
+                    item("credit-usage") { Column(Modifier.padding(top=12.dp)) { CreditOverview(ledger) } }
+                }
                 item("account-navigation") {
                     Column(Modifier.tabItem(reveal, 2)) {
                         Section(s("Akun & aset lainnya", "Accounts & assets"), Modifier.padding(top = LajurSpacing.section, bottom = LajurSpacing.item))

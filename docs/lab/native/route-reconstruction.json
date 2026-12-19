@@ -33,7 +33,7 @@
       "component": "@/pages/accounts/accounts.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Workspace Accounts: synthetic manual account create with signed opening balance effective on creation date, IDR categories excluding dedicated loan/vehicle, monogram color, default payment, separate credit limit, sort. Groups, archival, deletion, sharing, linked providers, currency and credit aggregation parity remain open."
+      "implementation": "Workspace Accounts: synthetic manual account create with signed opening balance effective on creation date, IDR categories excluding dedicated loan/vehicle, monogram color, default payment, separate credit limit, sort. Groups and per-account credit usage estimates with aggregate totals. Archival, deletion, sharing, linked providers, currency and persisted credit basis remain open."
     },
     {
       "line": 38,
@@ -43,7 +43,7 @@
       "component": "@/pages/account/account.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.AccountDetail: account history, linked journal, add transaction, rename/logo/default payment, current balance correction in set-to or adjust-by modes with separate input memory, effective date/time, note and marked ledger row excluded from cash flow. Dedicated flow, category/credit/opening edit, visibility, archive/delete, group/sharing/provider and direct editing of correction rows remain open."
+      "implementation": "Panel.AccountDetail: account history, linked journal, add transaction, rename/logo/default payment, current balance correction in set-to or adjust-by modes with separate input memory, effective date/time, note and marked ledger row excluded from cash flow. Manual account type and limit edits preserve balances and transactions. Inspect used, remaining and excess credit under either balance convention. Dedicated flow, opening edit, visibility, archive/delete, group/sharing/provider and direct editing of correction rows remain open."
     },
     {
       "line": 45,
@@ -263,7 +263,7 @@
       "component": "@/pages/budget/budget.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Synthetic current period grouped view, available/assigned/activity totals, plan rename, add/edit/delete line, category branch validation and current-period amount assignment; multiple plans, period selection, carry/rollover, pool, history and server/physical acceptance open."
+      "implementation": "Synthetic current period grouped view, available/assigned/activity totals, plan rename, add/edit/delete line, category branch validation and current-period amount assignment, month transition with read-only history, elapsed time vs net spending, category-scoped planned cash flow and daily allowance excluding future income. Multiple plans, arbitrary period selection, carry/rollover, pool, full history and server/physical acceptance open."
     },
     {
       "line": 181,
@@ -273,7 +273,7 @@
       "component": "@/pages/budget/budget-plan.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Single source-backed fixture plan with grouped allocations, split-aware transaction detail, category conflict guard, editable line name/category/group, current-period assignment and delete. Multi-plan settings, account scope, periods, layout editing, archive/history, goals and backend open."
+      "implementation": "Single source-backed fixture plan with grouped allocations, split-aware transaction detail, category conflict guard, editable line name/category/group, current-period assignment and delete. Per-line pace and projected balance include only assigned split portions. Previous plan links open their archived period. Multi-plan settings, account scope, periods, layout editing, archive/history, goals and backend open."
     },
     {
       "line": 187,
@@ -378,7 +378,7 @@
       "component": "@/ui-next/transactions/JournalPage.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Workspace Journal; native add/edit/delete/duplicate/splits, category and payee pickers, manual/auto tag precedence, inline metadata creation, protected draft and transfer suspend/resume. Local templates, linked refunds, protected batch editing, scoped journal exports, saved filters and report-to-journal navigation implemented in lab. Server endpoints, complete bulk and refund parity, attachments, payment legs, location, view sync and physical acceptance remain open."
+      "implementation": "Workspace Journal; native add/edit/delete/duplicate/splits, category and payee pickers, manual/auto tag precedence, inline metadata creation, protected draft and transfer suspend/resume. Local templates, linked refunds, protected batch editing (including payee with optional default tags, replacing a tag and creating or joining a group), fixed date filter since payday, scoped journal exports, saved filters and report-to-journal navigation implemented in lab. Server endpoints, complete bulk and refund parity, attachments, payment legs, location, view sync and physical acceptance remain open."
     },
     {
       "line": 255,
@@ -398,7 +398,7 @@
       "component": "@/pages/transaction-groups/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.Groups with search/sort, detail, create/edit, member selection, pair expansion, add/remove, confirm dissolution and delete without changing ledger money. Journal multi-select initiation, group icon picker, exact web natural numeric sorting/date fallback, server ownership/authorization, multi-currency and group-aware kind conversion remain open."
+      "implementation": "Panel.Groups with search/sort, detail, create/edit, member selection, pair expansion, add/remove, confirm dissolution and delete without changing ledger money. Create or join from journal selection with preview and undo. Natural numeric name ordering. Group icon picker, exact locale/date fallback, server ownership/authorization, multi-currency and group-aware kind conversion remain open."
     },
     {
       "line": 267,
@@ -508,7 +508,7 @@
       "component": "@/pages/settings/subpages/tags/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "TagDirectory, TagDetail and MetadataEditor; search, create/edit/delete, color/icon/description, protected core tags, related transactions; reminders and backend sync remain."
+      "implementation": "TagDirectory, TagDetail and MetadataEditor; search, create/edit/delete, color/icon/description, protected core tags, related transactions and reviewed journal tag replacement; reminders and backend sync remain."
     },
     {
       "line": 363,
@@ -533,7 +533,7 @@
       "component": "@/pages/settings/subpages/payees/pages/manage.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "PayeeDirectory/MetadataEditor/MetadataMerge/MetadataAlias; local create, rename, merge, unlink, default tag rules and alias management; bulk, mode, location and remote sync remain open."
+      "implementation": "PayeeDirectory/MetadataEditor/MetadataMerge/MetadataAlias; local create, rename, merge, unlink, default tag rules and alias management, journal bulk assignment with optional default tags; full directory bulk parity, mode, location and remote sync remain open."
     },
     {
       "line": 375,
@@ -718,7 +718,7 @@
       "component": "@/pages/settings/subpages/general/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.General: native transaction default source and payment preferences feed actual editor, per-account default priority, upcoming journal preview toggle; planned list remains reachable. Payday, credit stats, category semantics, bank sync, onboarding, optional fields, unrealized loss alerts, remote settings persistence remain open."
+      "implementation": "Panel.General: native transaction default source and payment preferences feed actual editor, per-account default priority, upcoming journal preview toggle; planned list remains reachable. Local payday (1–28), next payday and inclusive journal range. Credit settings, category semantics, bank sync, onboarding, optional fields, unrealized loss alerts, remote settings persistence remain open."
     },
     {
       "line": 495,

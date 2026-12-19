@@ -67,4 +67,57 @@ class BudgetNativeTest {
         assertEquals(row.signed,aa+bb)
         assertTrue(plan.lines.flatMap{modified.budgetAllocations(it,plan).map{r->r.first}.toList()}.all{it.isCashFlow})
     }
+
+    @Test fun paceUsesSplitSharesAndDoesNotAdvanceFutureIncomeOrCountTransfers(){
+        val first=ledger.categories.first{!it.protected}
+        val second=ledger.categories.first{!it.protected && it.id!=first.id}
+        val a=BudgetLine("a","A",setOf(first.id),10000L)
+        val b=BudgetLine("b","B",setOf(second.id),20000L)
+        val base=initialBudget(java.time.YearMonth.from(ledger.asOf)).copy(lines=listOf(a,b))
+        val row=ledger.planned.first().copy(id="split",category=first,date=ledger.asOf,signed=-9000,
+            transfer=null,isPlanned=true,splits=listOf(SplitAllocation(second,3000)))
+        val inflow=row.copy(id="in",signed=15000,date=base.end.minusDays(1),splits=emptyList())
+        val book=ledger.copy(planned=listOf(inflow,row,row.copy(id="outside",date=base.end),
+            row.copy(id="previous",date=base.start.minusDays(1)),row.copy(id="transfer",transfer="pair",splits=emptyList())))
+        val one=book.budgetOutlook(base,a,a.assigned,-1000)
+        val two=book.budgetOutlook(base,b,b.assigned,0)
+        val all=book.budgetOutlook(base,null,a.assigned+b.assigned,-1000)
+        assertEquals(6000.toBigInteger(),one.outgoing)
+        assertEquals(3000.toBigInteger(),two.outgoing)
+        assertEquals(15000.toBigInteger(),one.incoming)
+        assertEquals(18000.toBigInteger(),one.balance)
+        assertEquals(3000.toBigInteger()/one.daysIncludingToday.toBigInteger(),one.daily)
+        assertEquals(one.balance+two.balance,all.balance)
+        assertEquals(listOf("split","in"),all.scheduled.map{it.first.id})
+        assertEquals(ledger.asOf.dayOfMonth.toLong(),one.elapsed)
+        assertEquals(one.days+1,one.elapsed+one.daysIncludingToday)
+        assertNull(book.copy(asOf=base.end).budgetOutlook(base,null,0,0).daily)
+        assertEquals(ledger.balances,book.balances)
+    }
+
+    @Test fun postingAnOverdueExpenseUsesTheReserveExactlyOnce(){
+        val period=initialBudget(java.time.YearMonth.from(ledger.asOf))
+        val category=ledger.categories.first{!it.protected}
+        val line=BudgetLine("line","Test",setOf(category.id),8000L)
+        val plan=period.copy(lines=listOf(line))
+        val pending=ledger.planned.first().copy(id="forecast",category=category,date=period.start,
+            signed=-9000,isPlanned=true,splits=emptyList(),transfer=null)
+        val today=period.end.minusDays(1)
+        val base=ledger.copy(asOf=today,planned=listOf(pending))
+        val before=base.budgetOutlook(plan,line,line.assigned,0)
+        assertEquals(1L,before.daysIncludingToday)
+        assertEquals((-1000).toBigInteger(),before.balance)
+        assertEquals(0.toBigInteger(),before.daily)
+        val posted=pending.copy(isPlanned=false)
+        val updated=base.copy(planned=emptyList(),entries=base.entries+posted)
+        val amount=updated.budgetAllocations(line,plan).single{it.first.id==posted.id}.second
+        val after=updated.budgetOutlook(plan,line,line.assigned,amount)
+        assertTrue(after.scheduled.isEmpty())
+        assertEquals(before.balance,after.balance)
+        assertEquals(before.daily,after.daily)
+        assertEquals(9000.toBigInteger(),after.spent)
+        val future=base.copy(asOf=period.start.minusDays(1)).budgetOutlook(plan,null,0,0)
+        assertEquals(0L,future.elapsed)
+        assertEquals(future.days,future.daysIncludingToday)
+    }
 }

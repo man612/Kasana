@@ -92,9 +92,10 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
     var payment by remember{mutableStateOf(info?.defaultPayment)}
     var opening by remember{mutableStateOf("0")}
     var negative by remember{mutableStateOf(false)}
-    var limit by remember{mutableStateOf("0")}
+    var limit by remember{mutableStateOf((info?.creditLimit ?: 0L).toString())}
     var designOpen by remember { mutableStateOf(false) }
     var logoOpen by remember { mutableStateOf(false) }
+    var kindChosen by remember { mutableStateOf(false) }
     var chooseKind by remember { mutableStateOf(false) }
     var choosePayment by remember { mutableStateOf(false) }
     val summary = remember { BringIntoViewRequester() }
@@ -146,12 +147,12 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
     }
     RevealItem(2) { CatalogGroup {
         CatalogRow(s("Jenis akun","Account type"),s.accountKind(kind.key),glyph=LajurGlyph.Wallet,
-            modifier=Modifier.testTag("account-kind"),open=if(!editing) ({chooseKind=!chooseKind}) else null)
+            modifier=Modifier.testTag("account-kind"),open=if(enabled) ({chooseKind=!chooseKind}) else null)
         AnimatedVisibility(chooseKind) {
             Column {
                 ManualAccountKind.entries.forEach{type->
                     SheetRule();CatalogRow(s(type.id,type.en),if(type==kind)s("Dipilih","Selected") else null,
-                        modifier=Modifier.testTag("account-kind-"+type.key),open={kind=type;chooseKind=false})
+                        modifier=Modifier.testTag("account-kind-"+type.key),open={kind=type;kindChosen=true;chooseKind=false})
                 }
             }
         }
@@ -168,18 +169,24 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
             }
         }
     } }
-    if(!editing) RevealItem(3) { Card {
+    RevealItem(3) { Card {
         SignedAccountAmount(s("Limit kredit (IDR)","Credit limit (IDR)"),limit,false,"account-credit-limit",enabled,false,
             update={limit=it},sign={})
-        Label(s("Limit dicatat terpisah dari saldo aktual. Pengaturan agregat kredit web belum terhubung.",
-            "The limit is stored separately from the actual balance. Web credit aggregation settings are not connected."),12,color=s.muted)
+        Label(s("Limit disimpan terpisah. Mengubahnya tidak mengubah saldo atau riwayat.",
+            "The limit is separate. Changes leave your balance and history intact."),12,color=s.muted)
+        if(account!=null && credit!=null && credit!=info?.creditLimit &&
+            ledger.catalog.goals.any{goal->goal.shares.any{it.accountId==id}}) {
+            Label(s("Limit mengurangi saldo yang dihitung untuk target tabungan.",
+                "Credit limits reduce the balance counted toward savings goals."),13,true,s.muted)
+        }
     } }
     },footer={
     if(session.saveFailed) Label(s("Akun gagal disimpan. Periksa data.","Account could not be saved. Check the input."),13,color=s.red)
     RevealItem(4) {
         Action(s("Simpan akun","Save account"),Modifier.fillMaxWidth().testTag("account-save"),true,
-            enabled=enabled&&name.isNotBlank()&&(editing || (openAmount!=null&&credit!=null))) {
-            val change=if(editing) AccountChange.Edit(id,name,color,initials,payment,logo,cardStyle)
+            enabled=enabled&&name.isNotBlank()&&credit!=null&&(editing || openAmount!=null)) {
+            val change=if(editing) AccountChange.Edit(id,name,color,initials,payment,logo,cardStyle,
+                kind.takeIf{kindChosen},requireNotNull(credit))
             else AccountChange.Create(id,name,color,initials,kind,payment,requireNotNull(openAmount),requireNotNull(credit),logo,cardStyle)
             model.applyAccount(change)
         }
@@ -223,6 +230,7 @@ internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
         SheetRule();CatalogRow(s("Lihat transaksi akun","View account transactions"),glyph=LajurGlyph.List,
             modifier=Modifier.testTag("account-journal"),open={model.update{copy(tab=Tab.Journal,panel=null,filter="",filters=JournalFilter(accountId=account.id),groupReturnId=null)}})
     } }
+    CreditOverview(ledger,account)
     MovementByAccount(ledger,ledger.months[session.offset.coerceIn(ledger.months.indices)],model,account)
     RevealItem(2) { Label(s("Riwayat transaksi","Transaction history"),13,true,s.muted) }
     val rows=ledger.entries.filter{it.account.id==account.id}.take(12)

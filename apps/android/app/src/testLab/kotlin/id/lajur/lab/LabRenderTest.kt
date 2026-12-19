@@ -6529,8 +6529,13 @@ class LabRenderTest {
         ui.onNodeWithTag("auto-history-apply").assertIsNotEnabled()
         ui.onNodeWithTag("auto-history-row-"+id).assertTextContains("Catatan baru · Kedai",substring=true).performClick()
         assertEquals(setOf(id),model.state.value.autoSelected)
-        ui.onNodeWithTag("auto-history-apply").performClick()
-        ui.waitUntil(20000){model.state.value.autoResult!=null}
+        assertTrue(model.state.value.historyStillCurrent())
+        ui.onNodeWithTag("auto-history-apply").assertIsDisplayed().assertIsEnabled()
+            .performSemanticsAction(SemanticsActions.OnClick)
+        ui.waitUntil(20000){ !model.state.value.saving }
+        assertFalse(model.state.value.autoError)
+        assertEquals(1 to 0,model.state.value.autoResult)
+        assertEquals(Panel.Automations,model.state.value.panel)
         val next=model.state.value.ledger!!
         assertEquals("Kedai",next.entries.single{it.id==id}.note)
         assertEquals(base.entries.filterNot{it.id==id},next.entries.filterNot{it.id==id})
@@ -6594,8 +6599,13 @@ class LabRenderTest {
         ui.onNodeWithTag("batch-group-name").performScrollTo().performTextInput("Perjalanan")
         tap("batch-group-review")
         assertSame(book,model.state.value.ledger)
-        tap("batch-confirm")
-        ui.waitUntil(20000){model.state.value.saved}
+        ui.onNodeWithText("Perjalanan").assertExists()
+        ui.onNodeWithTag("batch-confirm").performScrollTo().assertIsDisplayed().assertIsEnabled()
+            .performSemanticsAction(SemanticsActions.OnClick)
+        ui.waitUntil(20000){ !model.state.value.saving }
+        assertFalse(model.state.value.saveFailed)
+        assertTrue(model.state.value.saved)
+        assertNull(model.state.value.panel)
         val changed=model.state.value.ledger!!
         assertEquals(2,changed.catalog.groups.last().transactionIds.size)
         assertEquals("Perjalanan",changed.catalog.groups.last().name)
@@ -6603,5 +6613,72 @@ class LabRenderTest {
         tap("undo")
         ui.waitForIdle()
         assertEquals(book.catalog.groups,model.state.value.ledger!!.catalog.groups)
+    }
+
+    @Test fun budgetPaceOpensOnBothPlanAndLineWithoutPostingPlans(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val line=book.catalog.budget!!.lines.first()
+        ui.runOnIdle{model.update{copy(english=false).openInternalPath("/budget")}}
+        fun show(){
+            ui.onNodeWithTag("budget-pace").performScrollTo().performClick()
+            ui.onNodeWithTag("budget-outlook").performScrollTo().assertIsDisplayed()
+            assertSame(book,model.state.value.ledger)
+        }
+        show()
+        capture("budget-outlook-id-390",dialog=true)
+        ui.onNodeWithTag("budget-pace").performScrollTo().performClick()
+        ui.onNodeWithTag("budget-"+line.id).performScrollTo().performClick()
+        show()
+        assertEquals(Panel.BudgetLineDetail,model.state.value.panel)
+    }
+
+    @Test fun paydayPreferenceOpensAnInclusiveJournalAndIsAvailableFromDateFilters(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        ui.runOnIdle{model.update{copy(panel=Panel.General)}}
+        fun tap(tag:String){ui.onNodeWithTag(tag).performScrollTo().performClick()}
+        tap("payday-choice")
+        tap("payday-28")
+        ui.onNodeWithTag("payday-28").assertIsSelected()
+        tap("payday-journal")
+        ui.waitForIdle()
+        assertEquals(Tab.Journal,model.state.value.tab)
+        val range=model.state.value.filters
+        assertEquals(GeneralPrefs(payday=28).cycle(book.asOf).start,range.from)
+        assertEquals(book.asOf,range.until)
+        ui.runOnIdle{model.update{copy(panel=Panel.Filters,filters=JournalFilter())}}
+        tap("filter-dates")
+        tap("filter-payday")
+        ui.onNodeWithTag("filter-apply").performClick()
+        ui.waitForIdle()
+        assertEquals(range,model.state.value.filters)
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun manualAccountCanUpdateCreditDetailsAndInspectBothConventions(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val account=book.manualAccounts().first()
+        ui.runOnIdle{model.update{copy(panel=Panel.AccountEdit,selectedAccountId=account.id)}}
+        ui.onNodeWithTag("account-kind").performScrollTo().performClick()
+        ui.onNodeWithTag("account-kind-credit-card").performScrollTo().performClick()
+        ui.onNodeWithTag("account-credit-limit").performScrollTo().performTextReplacement("1000000")
+        ui.onNodeWithTag("account-save").assertIsDisplayed().assertIsEnabled()
+            .performSemanticsAction(SemanticsActions.OnClick)
+        ui.waitUntil(20000){ !model.state.value.saving }
+        assertFalse(model.state.value.saveFailed)
+        assertEquals(Panel.AccountDetail,model.state.value.panel)
+        val updated=model.state.value.ledger!!
+        assertEquals("credit-card",updated.catalog.accounts.getValue(account.id).kind)
+        assertEquals(1000000L,updated.catalog.accounts.getValue(account.id).creditLimit)
+        ui.onNodeWithTag("credit-usage").performScrollTo().performClick()
+        ui.onNodeWithTag("credit-basis-"+account.id).performScrollTo().assertIsOff().performClick().assertIsOn()
+        ui.onNodeWithTag("credit-used-"+account.id).performScrollTo().assertIsDisplayed()
+        assertSame(updated,model.state.value.ledger)
+        assertEquals(book.balances.mapKeys{it.key.id},updated.balances.mapKeys{it.key.id})
     }
 }

@@ -19,8 +19,8 @@ import androidx.compose.ui.semantics.*
 // consumer in native are selectable. Per-account default payment takes precedence.
 @kotlinx.serialization.Serializable
 internal data class GeneralPrefs(val defaultAccountId:String?=null,val defaultPayment:String?=null,val showUpcoming:Boolean=true,val lightweight:Boolean=false,
-    val swipeTabs:Boolean=true, val accent:InterfaceAccent=InterfaceAccent.Blue){
-    init{require(defaultPayment==null||defaultPayment in payments)}
+    val swipeTabs:Boolean=true, val accent:InterfaceAccent=InterfaceAccent.Blue,val payday:Int=1){
+    init{require(payday in 1..28);require(defaultPayment==null||defaultPayment in payments)}
     fun source(ledger:Ledger):Account =
         ledger.manualAccounts().firstOrNull{it.id==defaultAccountId}?:ledger.manualAccounts().first()
     fun draft(ledger:Ledger,explicit:Account?=null):Draft{
@@ -132,6 +132,7 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
             }
         }
     }
+    PayCycleSettings(session,ledger,model)
     RevealItem(4) {
         Column {
             BalanceCheckPanel(ledger)
