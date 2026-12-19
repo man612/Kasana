@@ -11,24 +11,39 @@ import id.lajur.mobile.*
 // Allow navigation only from the workspace, directory or explicit path tester.
 // Resolve against the current book. Never retain the path or the record itself.
 internal fun Session.openInternalPath(path:String,expected:Ledger?=ledger):Session {
+    if(ledger==null && !isPlainInternalPath(path))return this
+    return openResolved(resolveCompatibilityPath(path),expected)
+}
+
+internal fun Session.openResolved(requested:CompatibilityRoute,expected:Ledger?,
+                                  profile:RouteProfile?=null):Session {
     if(expected!==ledger || documentBusy || saving || failed || clockConflict || creationFailed ||
         draft!=null || identityLab!=null || readingImport!=null || importRequest!=null ||
         exportRequest!=null || panel!=null && panel!=Panel.RouteCheck && panel!=Panel.Directory)return this
     val book=ledger
-    val requested=resolveCompatibilityPath(path)
     if(book==null){
-        if(!firstRun || requested==CompatibilityRoute.Unknown)return this
+        if(!firstRun || panel!=null)return this
+        if(requested==CompatibilityRoute.Unknown)
+            return copy(identityLab=IdentityFlow().navigate(IdentityPage.NotFound),identityReturn=null,identityEnglish=null)
         val screen=requested.forIdentity(IdentityAccess.Guest)
         return copy(identityReturn=null,identityEnglish=null,identityLab=IdentityFlow().navigate((screen as? CompatibilityRoute.Screen)?.page?.identity() ?: IdentityPage.SignIn))
     }
     if(firstRun)return this
-    // A local book is not an online login. Explicit identity screens always
-    // start their own guest simulation, never a valid reset or a server session.
-    val identity=(requested as? CompatibilityRoute.Screen)?.page?.identity()
-    if(identity!=null || requested==CompatibilityRoute.SignIn)
-        return copy(panel=null,identityLab=IdentityFlow().navigate(identity ?: IdentityPage.SignIn),directoryReturn=null,
+    // A checked sample route can narrow what this exercise renders. Neither
+    // the plain path checker nor this optional simulation authorizes a user.
+    val destination=profile?.destination(requested) ?: requested
+    val flow=when {
+        profile==RouteProfile.Currency && destination==CompatibilityRoute.Screen(InternalPage.Welcome) ->
+            IdentityFlow(access=IdentityAccess.NeedsCurrency)
+        else -> IdentityFlow()
+    }
+    // A local book is not an online login. Explicit identity screens use
+    // a fresh simulation, never a valid reset or a server session.
+    val identity=(destination as? CompatibilityRoute.Screen)?.page?.identity()
+    if(identity!=null || destination==CompatibilityRoute.SignIn)
+        return copy(panel=null,identityLab=flow.navigate(identity ?: IdentityPage.SignIn),directoryReturn=null,
             identityReturn=panel,identityEnglish=null,sectionTrail=emptyList(),sectionKeyboardFocus=null)
-    val base=copy(panel=null,feature=null,settingsIndex=false,notFoundFromCheck=false,missingRoute=null,directoryReturn=null,
+    val base=copy(panel=null,feature=null,settingsIndex=false,settingsPreview=null,notFoundFromCheck=false,missingRoute=null,directoryReturn=null,
         sectionTrail=emptyList(),sectionKeyboardFocus=null,identityReturn=null,identityEnglish=null,
         receipt=null,receiptOrigin=null,selectedEntityId=null,selectedAccountId=null,accountGoalId=null,
         selectedVehicleId=null,selectedLoanId=null,selectedLoanPaymentId=null,groupReturnId=null,
@@ -41,7 +56,7 @@ internal fun Session.openInternalPath(path:String,expected:Ledger?=ledger):Sessi
     fun missing()=base.copy(panel=Panel.NotFound,notFoundFromCheck=panel==Panel.RouteCheck,
         missingRoute=MissingDestination(panel,requested.missingHint()))
     return with(base){
-        when(val route=requested.forIdentity(IdentityAccess.Ready,canSeeBilling=true)){
+        when(val route=destination.forIdentity(IdentityAccess.Ready,canSeeBilling=true)){
             CompatibilityRoute.Dashboard->copy(tab=Tab.Dashboard)
             CompatibilityRoute.Accounts->copy(tab=Tab.Accounts)
             CompatibilityRoute.Bills->copy(panel=Panel.Bills)
@@ -60,7 +75,9 @@ internal fun Session.openInternalPath(path:String,expected:Ledger?=ledger):Sessi
             CompatibilityRoute.Statement->copy(panel=Panel.StatementImport,sourceFiles=emptyList(),sourceIssue=null)
             CompatibilityRoute.Money->copy(panel=Panel.MoneyImport,sourceFiles=emptyList(),sourceIssue=null)
             CompatibilityRoute.Admin->copy(panel=Panel.Administration)
-            is CompatibilityRoute.Screen->openPage(route.page)
+            is CompatibilityRoute.Screen->if(route.page==InternalPage.Directory)
+                openPage(route.page).copy(settingsPreview=profile?.takeIf{it==RouteProfile.Admin || it==RouteProfile.Billing})
+                else openPage(route.page)
             is CompatibilityRoute.Record->openRecord(book,route.type,route.id)?:missing()
             CompatibilityRoute.SignIn,CompatibilityRoute.Unknown->missing()
         }
@@ -83,14 +100,14 @@ private fun Session.openPage(page:InternalPage):Session=when(page){
     InternalPage.Venture->copy(panel=Panel.Venture)
     InternalPage.VenturePlatforms->copy(panel=Panel.VenturePlatforms)
     InternalPage.Analysis->copy(tab=Tab.Analysis)
-    InternalPage.Trends->copy(panel=Panel.Report,report=ReportKind.Trends)
-    InternalPage.CashFlow->copy(panel=Panel.Report,report=ReportKind.CashFlow)
-    InternalPage.NetWorth->copy(panel=Panel.Report,report=ReportKind.NetWorth)
-    InternalPage.Fire->copy(panel=Panel.Report,report=ReportKind.Fire)
-    InternalPage.Drivers->copy(panel=Panel.Report,report=ReportKind.Drivers)
-    InternalPage.Contributions->copy(panel=Panel.Report,report=ReportKind.Contributions)
-    InternalPage.Pivot->copy(panel=Panel.Report,report=ReportKind.Pivot)
-    InternalPage.InvestmentCalculator->copy(panel=Panel.Report,report=ReportKind.InvestmentCalculator)
+    InternalPage.Trends->copy(tab=Tab.Analysis,panel=Panel.Report,report=ReportKind.Trends)
+    InternalPage.CashFlow->copy(tab=Tab.Analysis,panel=Panel.Report,report=ReportKind.CashFlow)
+    InternalPage.NetWorth->copy(tab=Tab.Analysis,panel=Panel.Report,report=ReportKind.NetWorth)
+    InternalPage.Fire->copy(tab=Tab.Analysis,panel=Panel.Report,report=ReportKind.Fire)
+    InternalPage.Drivers->copy(tab=Tab.Analysis,panel=Panel.Report,report=ReportKind.Drivers)
+    InternalPage.Contributions->copy(tab=Tab.Analysis,panel=Panel.Report,report=ReportKind.Contributions)
+    InternalPage.Pivot->copy(tab=Tab.Analysis,panel=Panel.Report,report=ReportKind.Pivot)
+    InternalPage.InvestmentCalculator->copy(tab=Tab.Analysis,panel=Panel.Report,report=ReportKind.InvestmentCalculator)
     InternalPage.Budget->copy(panel=Panel.Budget)
     InternalPage.Trackers->copy(panel=Panel.Trackers)
     InternalPage.Goals->copy(panel=Panel.Goals)
@@ -162,11 +179,24 @@ private fun Session.openRecord(book:Ledger,type:InternalRecord,id:String):Sessio
     val s=style
     val expected=remember{model.state.value.ledger}
     var path by remember{mutableStateOf("")}
+    var review by remember{mutableStateOf<RouteReview?>(null)}
+    val pending=review
+    if(pending!=null){
+        AccessReviewPanel(pending,model,{ if(review===pending)review=it },{ if(review===pending)review=null },{ review })
+        return
+    }
     Card{
         Label(s("Uji rute internal","Test internal route"),18,true)
         Label(s("Pemeriksaan rute kompatibilitas lab, bukan deep link Android. Jangan masukkan URL atau kredensial.","Lab compatibility path check, not an Android deep link. Do not enter URLs or credentials."),13,color=s.muted)
         Field(path,"/settings/ai/keys","route-check-value"){path=it.take(257)}
         Action(s("Buka rute uji","Open test route"),Modifier.fillMaxWidth().testTag("route-check-open"),primary=true,enabled=path.isNotBlank()){model.update{if(panel==Panel.RouteCheck)openInternalPath(path,expected)else this}}
+        Action(s("Uji perubahan akses","Review access changes"),Modifier.fillMaxWidth().testTag("route-review"),enabled=path.isNotBlank()){
+            val current=model.state.value
+            if(current.panel==Panel.RouteCheck && current.ledger===expected && current.sectionReady()){
+                review=RouteReview(current,resolveCompatibilityPath(path))
+                path=""
+            }
+        }
     }
     CatalogGroup{
         listOf("/accounts/integrations","/planned/subscriptions","/settings/ai/keys","/settings/ai/endpoints","/settings/ai-integrations","/auth").forEachIndexed{i,value->

@@ -1321,3 +1321,30 @@ selection and history, Activity recreation, and an independent return path.
 The five parents are distinct from the seven earlier redirect-only records.
 No child workflow or non-route gate was promoted. The app and auth layouts
 still need a real authority and device lifecycle evidence.
+
+### Synthetic route access review and detail recovery
+
+[Run 50452578669](https://github.com/man612/Kasana/actions/runs/50452578669)
+on 317e279 passed 561 app and 63 shared tests. The verified archive has
+575 PNGs and 23,936 bytes of image headroom. All previous scenarios remain.
+The two adaptive parents now carry test references separate from the five
+previously verified tab hosts. Their child operations remain independent.
+
+Choose Test navigation in the directory, enter an internal path such as
+/settings or /app and choose Review access changes. Hold a result, change
+the sample state, then try again. A role change retires the held result
+even after changing back. The UI keeps this decision outside saved state.
+Exercises distinguish a guest, a pending verification, a missing base
+currency, a member, billing access and an admin without billing. The
+ordinary settings index keeps privileged entries hidden. A preview of a
+role can be explicitly ended. No real account, entitlement or network
+request is involved. Direct access to synthetic lab examples remains.
+
+Unknown plain guest paths have a way back to first use without storing
+the submitted text. Reject malformed URLs before first use. For local
+books check missing records against all fourteen detail patterns. Return
+direct report paths to Analysis at large font sizes. Device and connected
+checks remain open. See the pinned routes/guards.ts,
+[conditional navigation](https://developer.android.com/guide/navigation/use-graph/conditional),
+[Compose effects](https://developer.android.com/develop/ui/compose/side-effects)
+and [UI synchronization](https://developer.android.com/develop/ui/compose/testing/synchronization).

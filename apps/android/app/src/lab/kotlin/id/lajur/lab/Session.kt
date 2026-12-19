@@ -88,7 +88,7 @@ internal data class Session(
     val similar: SimilarEntry? = null,
     val firstRun: Boolean = false, val startedEmpty: Boolean = false,
     val creationFailed: Boolean = false, val clockConflict: Boolean = false,
-    val settingsIndex: Boolean = false, val settingsRailCollapsed:Boolean=false,
+    val settingsPreview:RouteProfile?=null, val settingsIndex: Boolean = false, val settingsRailCollapsed:Boolean=false,
     val reportRailCollapsed:Boolean=false,
     val sectionKeyboardFocus: Panel? = null,
     val sectionTrail: List<Panel> = emptyList(),
@@ -97,7 +97,7 @@ internal data class Session(
 ) {
     fun back(): Session = when {
         saving -> this
-        settingsIndex && panel==Panel.Directory -> copy(settingsIndex=false,panel=null,feature=null,directoryReturn=null)
+        settingsIndex && panel==Panel.Directory -> copy(settingsIndex=false,settingsPreview=null,panel=null,feature=null,directoryReturn=null)
         panel != null && panel == directoryReturn && panel != Panel.AutomationEditor && draft == null ->
             copy(panel = Panel.Directory, directoryReturn = null, feature = null,
                 journalExport=false,exportStatus=null,lastExportSpec=null,exportRequest=null,
@@ -404,7 +404,11 @@ internal class LabModel(application: Application, device: BookStore,
             val clean = if (next.panel == null && (next.directoryReturn != null || next.accountGoalId != null))
                 next.copy(directoryReturn = null, accountGoalId = null) else next
             val result = clean.trimSectionHistory()
-            mutable.value = if (result.settingsIndex && result.panel==null) result.copy(settingsIndex=false) else result
+            mutable.value = when {
+                result.settingsIndex && result.panel==null -> result.copy(settingsIndex=false,settingsPreview=null)
+                result.settingsPreview!=null && !result.settingsIndex -> result.copy(settingsPreview=null)
+                else -> result
+            }
         }
     }
     fun changeVenture(change:Ledger.()->Ledger,target:Panel,dealId:String?=null,platformId:String?=null){

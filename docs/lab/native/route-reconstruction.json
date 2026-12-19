@@ -13,7 +13,7 @@
       "component": "@/layouts/dashboard.vue",
       "redirect": true,
       "status": "structural-open",
-      "implementation": "Protected first-use routing, local dashboard entry, draft and pending document guards, Android Back and Activity recreation in the host. Online validation, live permission transitions and physical back stack remain open."
+      "implementation": "Protected first-use routing and local dashboard entry. Isolated profile review exercises delayed delivery, role changes, currency and cancellation. Online validation, actual permission changes and physical lifecycle remain open."
     },
     {
       "line": 26,
@@ -173,7 +173,20 @@
       "component": "@/pages/analytics/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Compact report groups and adaptive two-pane workspace for all eight child reports plus Spending. Trends default, compact rail, dashboard and local guide. Extended interaction and device review remain open."
+      "implementation": "Compact report groups and adaptive two-pane workspace for all eight child reports plus Spending. Trends default, compact rail, dashboard and local guide. Extended interaction and device review remain open.",
+      "navigation_evidence": {
+        "commit": "317e2799ff78ccb7131248e2d72de365feea5da1",
+        "run": 50452578669,
+        "scope": "Host-only adaptive parent layout and ordinary local menu. Excludes data, real authorization, handset and cross-process sidebar persistence.",
+        "tests": [
+          "LabRenderTest.expandedReportsSelectEveryPageAndKeepIndependentRail",
+          "LabRenderTest.drillIntoCashDaysAccountsAndPivotFromReport",
+          "LabRenderTest.periodReportsSwitchAxesAndNavigateHistoryWithoutPosting",
+          "RouteCoverageTest.settingsAndReportTargetsMatchTheSourceAndGateRestrictedItems",
+          "RouteCoverageTest.railCommandsCannotDisplaceDraftOrSwitchAnOldBook",
+          "LocalBookTest.onlyCommittedBookDataSurvivesSectionAndIdentityRestarts"
+        ]
+      }
     },
     {
       "line": 132,
@@ -485,7 +498,19 @@
       "component": "@/pages/settings/settings.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Dedicated Personal and Workspace index, adaptive Appearance default, local help, permission-filtered navigation and independent rail. Production role loading and device navigation remain open."
+      "implementation": "Dedicated Personal and Workspace index, adaptive Appearance default, local help, permission-filtered navigation and independent rail. Production role loading and device navigation remain open.",
+      "navigation_evidence": {
+        "commit": "317e2799ff78ccb7131248e2d72de365feea5da1",
+        "run": 50452578669,
+        "scope": "Host-only adaptive parent layout and ordinary local menu. Excludes data, real authorization, handset and cross-process sidebar persistence.",
+        "tests": [
+          "LabRenderTest.expandedSettingsShowEveryAllowedDestinationAndRespectTabGroups",
+          "LabRenderTest.compactSettingsAreReachableFromSearchAndBackReturnsToTheIndex",
+          "RouteCoverageTest.settingsAndReportTargetsMatchTheSourceAndGateRestrictedItems",
+          "RouteCoverageTest.railCommandsCannotDisplaceDraftOrSwitchAnOldBook",
+          "LocalBookTest.onlyCommittedBookDataSurvivesSectionAndIdentityRestarts"
+        ]
+      }
     },
     {
       "line": 344,
@@ -920,7 +945,7 @@
       "component": "@/layouts/auth.vue",
       "redirect": true,
       "status": "structural-open",
-      "implementation": "Transient language selection, local simulation, separate guest state, guarded exit, Back to launcher, Activity recreation without retaining typed fields. Real authentication, session renewal and physical review remain open."
+      "implementation": "Transient language, guest fallback and role-aware simulation, guarded exit, Back to launcher, recreation without typed fields. Real authentication, session renewal and physical review remain open."
     },
     {
       "line": 583,
@@ -1020,7 +1045,7 @@
       "component": "@/pages/not-found/not-found.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Contextual retry, home, known list recovery for 14 detail paths, source-aware Back, privacy-safe route template. No raw path echo. External intents and live account recovery remain open."
+      "implementation": "Contextual retry, guest fallback for unknown internal paths, home, known list recovery for 14 detail paths, source-aware Back and fixed route hints. No raw path echo. External intents and live account recovery remain open."
     }
   ]
 }

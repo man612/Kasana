@@ -361,4 +361,117 @@ class RouteCoverageTest {
         val busy=flow.copy(saving=true)
         assertSame(busy,busy.switchReport(book,ReportKind.CashFlow,ReportKind.NetWorth))
     }
+
+    @Test fun guestFallbackOnlyAcceptsPlainInternalPathsAndNeverReplaysInput(){
+        val guest=Session(firstRun=true)
+        for(path in listOf("","https://example.invalid","//x","/x#private","/x?secret","/x%2f","/x\\y","/x y","/x\n","/"+"x".repeat(256)))
+            assertSame(guest,guest.openInternalPath(path))
+        val unknown=guest.openInternalPath("/no-such-route/privateRecord")
+        assertEquals(IdentityPage.NotFound,unknown.identityLab?.page)
+        assertFalse(unknown.toString().contains("privateRecord"))
+        assertEquals(guest,unknown.leaveIdentity(requireNotNull(unknown.identityLab)))
+        assertNull(unknown.committedBook())
+    }
+
+    @Test fun protectedRecordsAlwaysWaitForTheCorrectGuestOrCurrencyScreen(){
+        val start=session
+        for(profile in RouteProfile.entries) for(path in inventory.take(85).map(::concrete)+listOf("/","/auth","/sign-in","/sign-up")){
+            val request=resolveCompatibilityPath(path)
+            assertNotEquals(path,CompatibilityRoute.Unknown,request)
+            val review=RouteReview(start,request).select(profile)
+            assertSame(start,review.deliver(start,review))
+            val ticket=review.hold()
+            val next=ticket.deliver(start,ticket)
+            assertSame(book,next.ledger)
+            when(profile){
+                RouteProfile.Guest,RouteProfile.Pending,RouteProfile.Currency->{
+                    val expected=when {
+                        profile==RouteProfile.Currency->IdentityPage.Welcome
+                        path=="/sign-up"->IdentityPage.SignUp
+                        else->IdentityPage.SignIn
+                    }
+                    assertEquals(path,expected,next.identityLab?.page)
+                    assertNull(next.panel)
+                    assertFalse(next.identityLab!!.canComplete)
+                    assertEquals(Panel.RouteCheck,next.leaveIdentity(next.identityLab).panel)
+                }
+                else->{
+                    assertNull(next.identityLab)
+                    when(request){
+                        CompatibilityRoute.SignIn,CompatibilityRoute.Screen(InternalPage.SignUp),
+                        CompatibilityRoute.Dashboard -> assertEquals("Tab-Dashboard",next.key())
+                        CompatibilityRoute.Billing -> assertEquals(if(profile==RouteProfile.Billing)Panel.Billing else Panel.Directory,next.panel)
+                        CompatibilityRoute.Admin -> assertEquals(if(profile==RouteProfile.Admin)Panel.Administration else Panel.Directory,next.panel)
+                        else -> assertEquals(path,start.openInternalPath(path).key(),next.key())
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun expiredRoleResponsesCannotWinAfterReselectingTheSameProfileOrBook(){
+        val start=session
+        for(from in RouteProfile.entries)for(to in RouteProfile.entries){
+            if(from==to)continue
+            val old=RouteReview(start,CompatibilityRoute.Billing).select(from).hold()
+            val changed=old.select(to)
+            assertTrue(changed.changed)
+            assertSame(start,changed.deliver(start,old))
+            val replacement=changed.select(from).hold()
+            assertSame(start,replacement.deliver(start,old))
+            for(stale in listOf(start.copy(),start.copy(ledger=sample),start.copy(saving=true),
+                start.copy(panel=null),start.copy(documentBusy=true),start.copy(firstRun=true),start.copy(clockConflict=true))){
+                assertSame(stale,old.deliver(stale,old))
+                val blocked=RouteReview(stale,CompatibilityRoute.Dashboard).hold()
+                if(!stale.sectionReady() || stale.panel!=Panel.RouteCheck)assertSame(stale,blocked.deliver(stale,blocked))
+            }
+            val current=changed.hold()
+            assertEquals(to==RouteProfile.Billing,current.deliver(start,current).panel==Panel.Billing)
+        }
+    }
+
+    @Test fun resetAndRecoveryRemainAvailableAcrossAllSampleAccessStates(){
+        val start=session
+        for(profile in RouteProfile.entries){
+            fun resolve(path:String):Session{
+                val ticket=RouteReview(start,resolveCompatibilityPath(path)).select(profile).hold()
+                return ticket.deliver(start,ticket)
+            }
+            val reset=requireNotNull(resolve("/reset-password").identityLab)
+            assertEquals(IdentityIssue.InvalidLink,reset.issue)
+            assertFalse(reset.resetAuthorized)
+            assertEquals(IdentityPage.Forgot,resolve("/forgot-password").identityLab?.page)
+            assertEquals(Panel.NotFound,resolve("/reset-password?token=private").panel)
+            assertEquals(Panel.NotFound,resolve("/unknown").panel)
+        }
+    }
+
+    @Test fun previewMenusDoNotShareGrantsOrSurviveEndingTheExercise(){
+        val start=session
+        for(profile in listOf(RouteProfile.Member,RouteProfile.Admin,RouteProfile.Billing)){
+            val ticket=RouteReview(start,resolveCompatibilityPath("/settings")).select(profile).hold()
+            val index=ticket.deliver(start,ticket)
+            val expected=settingsLinks(admin=profile==RouteProfile.Admin,billing=profile==RouteProfile.Billing)
+            assertEquals(expected,index.indexLinks())
+            assertEquals(start.committedBook(),index.committedBook())
+            for(link in settingsLinks(true,true)){
+                val entered=index.visitSetting(Panel.Directory,book,link)
+                if(link !in expected){
+                    assertSame(index,entered)
+                    continue
+                }
+                assertEquals(link,entered.settingsPage())
+                assertEquals(index,entered.back())
+                assertNull(entered.back().back().settingsPreview)
+                if(profile!=RouteProfile.Member){
+                    assertSame(entered,entered.endSettingsPreview(book.copy(),profile))
+                    val ended=entered.endSettingsPreview(book,profile)
+                    assertNull(ended.settingsPreview)
+                    assertEquals(settingsLinks(),ended.indexLinks())
+                    assertEquals(Panel.Directory,ended.panel)
+                    if(link !in settingsLinks())assertSame(ended,ended.visitSetting(Panel.Directory,book,link))
+                }
+            }
+        }
+    }
 }

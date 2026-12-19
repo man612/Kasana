@@ -241,7 +241,7 @@ internal fun Session.leaveIdentity(flow:IdentityFlow):Session{
         else->IdentityOperation.SignIn
     }
     BackHandler{
-        if(page in setOf(IdentityPage.SignIn,IdentityPage.Complete,IdentityPage.Welcome))close()
+        if(page in setOf(IdentityPage.SignIn,IdentityPage.Complete,IdentityPage.Welcome,IdentityPage.NotFound))close()
         else go(IdentityPage.SignIn)
     }
     val large=LocalDensity.current.fontScale>1.2f

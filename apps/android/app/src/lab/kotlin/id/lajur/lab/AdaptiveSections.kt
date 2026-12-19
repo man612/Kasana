@@ -37,21 +37,36 @@ internal fun settingsLinks(billing:Boolean=false,admin:Boolean=false)=buildList 
     if(admin)add(SettingLink(FeatureRoute.Administration,Panel.Administration,"admin"))
 }
 private val localSettings=settingsLinks()
+private val sampleAdmin=settingsLinks(admin=true)
+private val sampleBilling=settingsLinks(billing=true)
+
+internal fun Session.indexLinks()=when(settingsPreview.takeIf{settingsIndex}){
+    RouteProfile.Admin->sampleAdmin
+    RouteProfile.Billing->sampleBilling
+    else->localSettings
+}
+
+internal fun Session.endSettingsPreview(expected:Ledger?,profile:RouteProfile):Session {
+    if(!settingsIndex || !sectionReady() || expected!==ledger || profile!=settingsPreview ||
+       (panel!=Panel.Directory && settingsPage()==null))return this
+    return copy(settingsPreview=null,panel=Panel.Directory,feature=null,directoryReturn=null,
+        sectionKeyboardFocus=null,sectionTrail=emptyList())
+}
 internal val originalReports=ReportKind.entries.filter{it!=ReportKind.Spending}
 
 internal fun Session.settingsPage():SettingLink? {
     if(!settingsIndex || directoryReturn!=panel || panel==null)return null
     val parent=sectionLinks(panel).firstOrNull()?.target ?: panel
-    return localSettings.singleOrNull{it.page==parent}
+    return indexLinks().singleOrNull{it.page==parent}
 }
 
 internal fun Session.visitSetting(origin:Panel,expected:Ledger?,target:SettingLink):Session {
     if(!settingsIndex || panel!=origin || expected!==ledger || !sectionReady() ||
-        (origin!=Panel.Directory && settingsPage()==null) || target !in localSettings ||
+        (origin!=Panel.Directory && settingsPage()==null) || target !in indexLinks() ||
         settingsPage()==target)return this
     val opened=copy(panel=Panel.Directory).openInternalPath("/settings/"+target.suffix,expected)
     if(opened.panel!=target.page)return this
-    return opened.copy(settingsIndex=true,directoryReturn=target.page,feature=target.feature)
+    return opened.copy(settingsIndex=true,settingsPreview=settingsPreview,directoryReturn=target.page,feature=target.feature)
 }
 
 internal fun Session.switchReport(expected:Ledger?,from:ReportKind,to:ReportKind):Session {
@@ -109,6 +124,14 @@ internal fun twoPaneSize(width:Int,height:Int,scale:Float)=width>=840 && height>
             }
             SheetRule()
         }
+        val sample=session.settingsPreview
+        if(!report && sample!=null){
+            val end=s("Akhiri simulasi","End simulation")
+            if(!collapsed)Label(s("Contoh · ","Sample · ")+s(sample.id,sample.en),13,true,s.blue)
+            Action(if(collapsed)"×" else end,Modifier.fillMaxWidth().testTag("end-preview").semantics{
+                contentDescription=end
+            },enabled=enabled){model.update{endSettingsPreview(session.ledger,sample)}}
+        }
         @Composable fun group(label:String){
             if(!collapsed)Label(label,13,true,s.muted,Modifier.padding(start=12.dp,top=8.dp).semantics{heading()})
             else SheetRule()
@@ -124,7 +147,7 @@ internal fun twoPaneSize(width:Int,height:Int,scale:Float)=width>=840 && height>
                     }
                 }
             } else {
-                for(link in localSettings){
+                for(link in session.indexLinks()){
                     if(link.page==Panel.Appearance)group(s("Pribadi","Personal"))
                     if(link.page==Panel.Currencies)group(s("Ruang kerja","Workspace"))
                     RailDestination(s.featureName(link.feature),link.feature.glyph(),"setting-"+link.suffix,
@@ -139,7 +162,7 @@ internal fun twoPaneSize(width:Int,height:Int,scale:Float)=width>=840 && height>
         Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("rail-home").motionClick(enabled){
             model.update{
                 if(panel!=origin || ledger!==session.ledger || !sectionReady())this
-                else copy(tab=Tab.Dashboard,panel=null,directoryReturn=null,feature=null,settingsIndex=false,
+                else copy(tab=Tab.Dashboard,panel=null,directoryReturn=null,feature=null,settingsIndex=false,settingsPreview=null,
                     sectionTrail=emptyList(),sectionKeyboardFocus=null)
             }
         }.semantics{contentDescription=home}.padding(12.dp),verticalAlignment=Alignment.CenterVertically,

@@ -20,14 +20,19 @@ sealed interface CompatibilityRoute {
     data object Unknown:CompatibilityRoute
 }
 
+// Reuse the same rejection policy for the signed-out fallback. A malformed
+// link is ignored before the first book is opened, never stored or displayed.
+fun isPlainInternalPath(path:String):Boolean =
+    path.length in 1..256 && path.startsWith('/') && !path.startsWith("//") &&
+    path.none{it.isISOControl() || it.isWhitespace() || it in "?#%\\:"}
+
 /**
  * Allowlisted internal path compatibility only; this is NOT an Android intent,
  * OAuth callback, URL parser or authorization gate. Never echo an unknown path
  * (which may contain sensitive query strings or reset credentials).
  */
 fun resolveCompatibilityPath(path:String):CompatibilityRoute{
-    if(path.length>256||!path.startsWith('/')||path.startsWith("//")||
-        path.any{it.isISOControl()||it.isWhitespace()||it in "?#%\\:"})return CompatibilityRoute.Unknown
+    if(!isPlainInternalPath(path))return CompatibilityRoute.Unknown
     fun segment(prefix:String):String?=path.takeIf{it.startsWith(prefix)}?.removePrefix(prefix)
         ?.takeIf(::validId)
     return when(path){

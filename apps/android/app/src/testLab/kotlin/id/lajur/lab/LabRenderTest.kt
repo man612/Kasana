@@ -6972,4 +6972,184 @@ class LabRenderTest {
         ui.onNodeWithTag("currency-explanation").assertDoesNotExist()
         assertSame(next,model.state.value.ledger)
     }
+
+    @Test @Config(sdk=[36],qualifiers="in-rID-w320dp-h640dp-port-night-mdpi")
+    fun guestUnknownPathCanExitOrRequestSignInWithoutOpeningABook(){
+        val model=ui.activity.model
+        ui.waitUntil(20_000){model.state.value.firstRun}
+        fun missing(){
+            ui.runOnIdle{model.update { copy(english=false).openInternalPath("/unexpected/privateName") }}
+            ui.onNodeWithTag("identity-title").assertTextEquals("Halaman tidak ditemukan")
+            ui.onNodeWithText("privateName",substring=true).assertDoesNotExist()
+            ui.onNodeWithTag("balance").assertDoesNotExist()
+        }
+        missing()
+        ui.activityRule.scenario.recreate()
+        ui.waitForIdle()
+        ui.onNodeWithTag("identity-title").assertTextEquals("Halaman tidak ditemukan")
+        androidBack()
+        ui.onNodeWithTag("start-empty").performScrollTo().assertIsDisplayed()
+        missing()
+        ui.onNodeWithTag("identity-sign-in").performScrollTo().performClick()
+        ui.onNodeWithTag("identity-title").assertTextEquals("Masuk")
+        androidBack()
+        assertTrue(model.state.value.firstRun)
+        assertNull(model.state.value.ledger)
+    }
+
+    @Test fun billingReviewDropsHeldResultsOnRoleChangeExitAndRecreation(){
+        start()
+        val model=ui.activity.model
+        val initial=model.state.value
+        fun click(tag:String){
+            ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+            ui.waitForIdle()
+        }
+        fun review(path:String){
+            ui.runOnIdle{model.update{copy(panel=Panel.RouteCheck,tab=Tab.Journal)}}
+            ui.onNodeWithTag("route-check-value").performTextReplacement(path)
+            click("route-review")
+            ui.onNodeWithTag("access-Guest").assertIsSelected()
+            click("access-Billing")
+            click("access-hold")
+            assertEquals(Panel.RouteCheck,model.state.value.panel)
+        }
+        review("/settings/plan-billing")
+        click("access-Member")
+        ui.onNodeWithTag("access-apply").assertDoesNotExist()
+        ui.onNodeWithTag("access-status").assertTextContains("discarded",substring=true)
+        click("access-hold")
+        click("access-apply")
+        ui.onNodeWithTag("settings-index").assertIsDisplayed()
+        assertEquals(Panel.Directory,model.state.value.panel)
+        androidBack()
+        review("/settings/plan-billing")
+        click("access-apply")
+        assertEquals(Panel.Billing,model.state.value.panel)
+        androidBack()
+        review("/account/privateRecord")
+        ui.activityRule.scenario.recreate()
+        ui.waitForIdle()
+        ui.onNodeWithTag("access-apply").assertDoesNotExist()
+        ui.onNodeWithText("privateRecord",substring=true).assertDoesNotExist()
+        ui.onNodeWithTag("route-check-open").assertIsNotEnabled()
+        review("/app")
+        click("access-cancel")
+        ui.onNodeWithTag("route-check-open").assertIsNotEnabled()
+        assertSame(initial.ledger,model.state.value.ledger)
+        assertNull(model.state.value.identityLab)
+    }
+
+    @Test fun currencyRequirementInterceptsTheAppWithoutGrantingPersistentAccess(){
+        start()
+        val model=ui.activity.model
+        val before=model.state.value
+        ui.runOnIdle{model.update{copy(panel=Panel.RouteCheck,tab=Tab.Journal)}}
+        ui.onNodeWithTag("route-check-value").performTextReplacement("/app")
+        for(tag in listOf("route-review","access-Currency","access-hold","access-apply","identity-currency","identity-complete")){
+            ui.onNodeWithTag(tag).performScrollTo().performClick()
+            ui.waitForIdle()
+        }
+        assertEquals(Panel.RouteCheck,model.state.value.panel)
+        assertEquals(Tab.Journal,model.state.value.tab)
+        assertNull(model.state.value.identityLab)
+        assertSame(before.ledger,model.state.value.ledger)
+        assertEquals(before.committedBook(),model.state.value.committedBook())
+    }
+
+    @Test @Config(sdk=[36],qualifiers="in-rID-w320dp-h680dp-port-night-mdpi")
+    fun everyMissingRecordOffersItsRealParentOnSmallScreens(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val targets=mapOf(
+            "/account/missingRow" to null,
+            "/accounts/vehicles/missingRow" to Panel.Inventory,
+            "/accounts/integrations/missingRow" to null,
+            "/loans/missingRow" to Panel.Loans,
+            "/portfolios/missingRow" to Panel.Investments,
+            "/portfolios/missingRow/import-transactions" to Panel.Investments,
+            "/venture/deals/missingRow" to Panel.Venture,
+            "/budget/missingRow" to Panel.Budget,
+            "/planned/recurring-payments/missingRow" to Panel.Bills,
+            "/planned/subscriptions/missingRow" to Panel.Bills,
+            "/planned/trackers/missingRow" to Panel.Trackers,
+            "/goals/missingRow" to Panel.Goals,
+            "/transactions/automations/missingRow" to Panel.Automations,
+            "/settings/payees/missingRow" to Panel.PayeeDirectory)
+        for((path,target) in targets){
+            ui.runOnIdle{model.update{copy(panel=Panel.RouteCheck,english=false).openInternalPath(path)}}
+            ui.onNodeWithTag("route-notfound-hint").performScrollTo().assertIsDisplayed()
+            ui.onNodeWithText("missingRow",substring=true).assertDoesNotExist()
+            ui.onNodeWithTag("route-notfound-list").performScrollTo().assertIsDisplayed().performClick()
+            ui.waitForIdle()
+            val after=model.state.value
+            assertEquals(path,target,after.panel)
+            if(target==null){
+                assertEquals(Tab.Accounts,after.tab)
+                ui.onNodeWithTag("portfolio-summary").assertExists()
+            }else ui.onNodeWithTag("close").assertIsDisplayed()
+            assertNull(after.missingRoute)
+            assertSame(book,after.ledger)
+            assertNull(after.draft)
+            assertNull(after.importRequest)
+        }
+    }
+
+    @Test @Config(sdk=[36],qualifiers="en-rUS-w960dp-h680dp-land-night-mdpi")
+    fun largestTypeKeepsEveryReportOnASinglePaneAndReturnsToAnalysis(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        ui.runOnIdle{
+            ui.activity.setContent{
+                CompositionLocalProvider(LocalDensity provides Density(1f,2f)){ LabApp(model) }
+            }
+        }
+        val paths=listOf("trends-comparison","cash-flow","net-worth-history","pivot-report",
+            "net-worth-drivers","investment-contributions","investment-calculator","fire")
+        for((path,kind) in paths.zip(originalReports)){
+            ui.runOnIdle{model.update{copy(tab=Tab.Journal).openInternalPath("/analytics/"+path)}}
+            ui.onNodeWithTag("close").assertIsDisplayed()
+            ui.onNodeWithTag("section-rail").assertDoesNotExist()
+            assertEquals(kind,model.state.value.report)
+            androidBack()
+            assertEquals(Tab.Analysis,model.state.value.tab)
+            assertNull(model.state.value.panel)
+            ui.onNodeWithTag("workspace").assertIsDisplayed()
+            assertSame(book,model.state.value.ledger)
+        }
+        ui.runOnIdle{model.update{openInternalPath("/settings")}}
+        ui.onNodeWithTag("settings-index").assertIsDisplayed()
+        ui.onNodeWithTag("section-rail").assertDoesNotExist()
+        for(link in settingsLinks()){
+            ui.onNodeWithTag("setting-"+link.suffix).performScrollTo().assertIsDisplayed()
+        }
+    }
+
+    @Test fun settingsPreviewShowsOnlyTheChosenSampleRoleAndForgetsItOnExit(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        fun tap(tag:String){
+            ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+            ui.waitForIdle()
+        }
+        for(profile in listOf(RouteProfile.Admin,RouteProfile.Billing)){
+            ui.runOnIdle{model.update{copy(panel=Panel.RouteCheck)}}
+            ui.onNodeWithTag("route-check-value").performTextReplacement("/settings")
+            for(tag in listOf("route-review","access-"+profile.name,"access-hold","access-apply"))tap(tag)
+            val admin=profile==RouteProfile.Admin
+            ui.onNodeWithTag(if(admin)"setting-plan-billing" else "setting-admin").assertDoesNotExist()
+            tap(if(admin)"setting-admin" else "setting-plan-billing")
+            assertEquals(if(admin)Panel.Administration else Panel.Billing,model.state.value.panel)
+            androidBack()
+            tap("end-preview")
+            ui.onNodeWithTag("setting-admin").assertDoesNotExist()
+            ui.onNodeWithTag("setting-plan-billing").assertDoesNotExist()
+            assertNull(model.state.value.settingsPreview)
+            androidBack()
+            assertSame(book,model.state.value.ledger)
+        }
+    }
 }
