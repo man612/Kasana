@@ -75,4 +75,31 @@ class JournalBatchTest {
         assertEquals(ledger.entries,c.entries)
         assertEquals(ledger.balances,c.balances)
     }
+
+    @Test fun paymentAndNoteOperationsRetainReferencesUnlessExplicitlyCleared(){
+        val selected=rows.map{it.copy(note="Initial",reference="R",payment="cash",payeeId="p",tagIds=setOf("t"))}
+        val book=ledger.copy(entries=selected+ledger.entries.filterNot{it.id in ids})
+        val paid=book.applyJournalChange(JournalChange(ids,BatchKind.Payment,"qris"))
+        val appended=paid.applyJournalChange(JournalChange(ids,BatchKind.AppendNote,"Trip"))
+        assertTrue(appended.entries.take(8).all{it.note=="Initial · Trip" && it.reference=="R" && it.payment=="qris"})
+        val replaced=appended.applyJournalChange(JournalChange(ids,BatchKind.ReplaceNote,"Food"))
+        val noPayee=replaced.applyJournalChange(JournalChange(ids,BatchKind.ClearPayee))
+        assertTrue(noPayee.entries.take(8).all{it.payeeId==null && it.tagIds==setOf("t")})
+        val noTags=noPayee.applyJournalChange(JournalChange(ids,BatchKind.ClearTags))
+        val final=noTags.applyJournalChange(JournalChange(ids,BatchKind.ClearReference))
+        assertEquals(selected.map{it.copy(payment="qris",note="Food",reference=null,payeeId=null,tagIds=emptySet())},final.entries.take(8))
+        assertEquals(book.entries.drop(8),final.entries.drop(8))
+        assertEquals(book.balances,final.balances)
+        assertEquals(final.entries,Session(ledger=final).committedBook()!!.session().ledger!!.entries)
+    }
+
+    @Test fun oneOversizedNoteOrBadTargetRejectsTheEntireSelection(){
+        val book=ledger.copy(entries=ledger.entries.map{if(it.id==rows.last().id)it.copy(note="X".repeat(998))else it})
+        for(change in listOf(JournalChange(ids,BatchKind.AppendNote,"abc"),JournalChange(ids,BatchKind.Payment,"invalid"),
+            JournalChange(ids,BatchKind.ReplaceNote," "),JournalChange(ids,BatchKind.ClearReference,"unexpected"),
+            JournalChange(ids,BatchKind.ReplaceNote,"a\nb"),JournalChange(ids+"missing",BatchKind.Payment,"cash"))){
+            assertTrue(runCatching{book.applyJournalChange(change)}.isFailure)
+        }
+        assertEquals("X".repeat(998),book.entries.single{it.id==rows.last().id}.note)
+    }
 }

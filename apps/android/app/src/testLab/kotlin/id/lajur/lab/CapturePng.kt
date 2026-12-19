@@ -97,7 +97,35 @@ internal fun Bitmap.writeCapture(target: File) {
             }
         } finally { deflater.end() }
     }
-    val data=if (opaque && raw.size()<compressed.size()) raw else compressed
+    // Preserve RGB bytes on text rows. Encode identical rows with PNG Up:
+    // a repeated scanline becomes zeros, even when it contains complex artwork.
+    // Compare complete streams and keep the smallest lossless candidate.
+    val repeated=ByteArrayOutputStream()
+    if(opaque){
+        val deflater=Deflater(Deflater.BEST_COMPRESSION)
+        try {
+            DeflaterOutputStream(repeated,deflater).use { out ->
+                val prior=IntArray(width)
+                val same=ByteArray(1+3*width).also{it[0]=2}
+                val rgb=ByteArray(same.size)
+                for(y in 0 until height){
+                    getPixels(row,0,width,0,y,width,1)
+                    if(y>0 && row.contentEquals(prior))out.write(same)
+                    else{
+                        for(x in row.indices){
+                            val pixel=row[x]
+                            rgb[1+3*x]=(pixel ushr 16).toByte()
+                            rgb[2+3*x]=(pixel ushr 8).toByte()
+                            rgb[3+3*x]=pixel.toByte()
+                        }
+                        out.write(rgb)
+                        row.copyInto(prior)
+                    }
+                }
+            }
+        } finally { deflater.end() }
+    }
+    val data=if(opaque)listOf(raw,repeated,compressed).minBy{it.size()} else compressed
     chunk("IDAT",data.toByteArray())
     chunk("IEND",byteArrayOf())
     val bytes=result.toByteArray()

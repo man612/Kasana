@@ -1059,8 +1059,9 @@ internal class LabModel(application: Application, device: BookStore,
         }
     }
 
-    fun applyLoan(change:LoanChange){
+    fun applyLoan(change:LoanChange,expectedBook:Ledger?=null){
         val current=mutable.value
+        if(change is LoanChange.Plan && (current.ledger!==expectedBook || !current.sectionReady()))return
         val ledger=current.ledger?:return
         if(current.saving||current.draft!=null)return
         val expected=when(change){
@@ -1068,7 +1069,7 @@ internal class LabModel(application: Application, device: BookStore,
             is LoanChange.Pay->Panel.LoanPay
             is LoanChange.DeletePayment->Panel.LoanPaymentDelete
             is LoanChange.Correct->Panel.LoanCorrect
-            is LoanChange.Archive->Panel.LoanDetail
+            is LoanChange.Archive,is LoanChange.Plan->Panel.LoanDetail
             is LoanChange.Delete->Panel.LoanDelete
             is LoanChange.Note->Panel.LoanNote
             is LoanChange.Link->Panel.LoanLink

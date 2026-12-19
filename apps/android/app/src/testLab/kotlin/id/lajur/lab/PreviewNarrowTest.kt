@@ -206,7 +206,8 @@ class PreviewNarrowTest {
         try {
             val file = File(requireNotNull(System.getProperty("lajur.previews")), "$name.png")
             file.parentFile?.mkdirs()
-            file.outputStream().use { assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+            image.writeCapture(file)
+            assertTrue(file.length()>0)
         } finally {
             image.recycle()
         }

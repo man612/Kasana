@@ -1424,3 +1424,20 @@ annual rate to the calculator after 365 days. For venture cash flows use
 actual dates, explicit fees and carry, same-day residual values and a single
 sign transition. Decline ambiguous yields. These calculations use offline
 sample data and manual marks. No external pricing or order submission.
+
+### Loan and journal controls
+
+Compare the web loan aggregate-metrics, paid-off-stats and loan-balance-series
+helpers. The lab uses only manual IDR balances. Show the share of outstanding
+loans repaid, balance-weighted rate, coverage of projected interest and
+upcoming dates. Build the actual principal history from posted transfers
+and corrections. Do not infer a settlement date from an empty opening.
+Simulate an alternative monthly plan or solve for a target duration. A
+reviewed save updates the plan and event history without posting money.
+Do not convert a matched bill entry to a loan transfer.
+
+The filtered journal supports changing payment methods, adding to or
+replacing notes and clearing payees, tags or reference numbers. Validate
+every selected row at commit. Retain undo. The preview writer also tries
+PNG Up on identical rows, with the existing full decoded pixel check.
+All UI and calculation changes require the corresponding host run.

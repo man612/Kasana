@@ -80,12 +80,13 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                     CatalogGroup{rows.forEachIndexed{i,p->
                         if(i>0)SheetRule()
                         val a=ledger.loanAccount(p.id);val amount=ledger.outstanding(p.id)
-                        CatalogRow(a.name,s.loanType(p.type)+" · "+s.loanRate(p.annualRate),amount,pigment(a.color),
+                        CatalogRow(a.name,s.loanType(p.type)+" · "+s.loanRate(p.annualRate)+"%",amount,pigment(a.color),
                             modifier=Modifier.testTag("loan-row-"+p.id),open={model.update{copy(panel=Panel.LoanDetail,selectedLoanId=p.id,selectedLoanPaymentId=null,loanIssue=null,groupReturnId=null)}})
                         Meter((p.original-amount).coerceAtLeast(0),p.original,s.green)
                     }}
                 }}
             }
+            if(total>0)DebtSummary(ledger,model)
             Rows(tracked.filter{ledger.outstanding(it.id)>0},s("Aktif","Active"),1)
             Rows(tracked.filter{ledger.outstanding(it.id)==0L},s("Lunas","Paid off"),2)
             val archived=all.filter{it.archived}
@@ -125,7 +126,7 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
             RevealItem(1){Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 Card(Modifier.weight(1f).fillMaxHeight()){
                     Label(s("Bunga tahunan","Annual rate"),12,color=s.muted)
-                    Label(s.loanRate(loan.annualRate),23,true)
+                    Label(s.loanRate(loan.annualRate)+"%",23,true)
                     Label(s("Estimasi bunga/bln","Est. monthly interest"),11,color=s.muted)
                     FittedRollingMoney(projection?.monthlyInterest?.roundToLong()?:0L,16)
                 }
@@ -157,6 +158,8 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                     }
                 }
             }
+            if(!loan.archived && outstanding>0)LoanSimulator(ledger,loan,model,session.saving)
+            PrincipalHistory(ledger,loan)
             RevealItem(3){CatalogGroup{
                 CatalogRow(s("Mulai pinjaman","Loan start"),s.loanDate(loan.start))
                 SheetRule();CatalogRow(s("Saldo awal tercatat sejak","Opening snapshot from"),s.loanDate(loan.anchor))
@@ -246,8 +249,16 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                     SheetRule();CatalogRow(s("Ke pinjaman","To loan"),account.name,glyph=LajurGlyph.Loan)
                     SheetRule();CatalogRow(s("Tanggal","Date"),s.loanDate(previous?.date?:ledger.asOf),glyph=LajurGlyph.Calendar)
                 }}
-                if(source!=null&&parsed!=null&&ledger.balances.getValue(source)>=0&&parsed>ledger.balances.getValue(source)+(previous?.takeIf{it.account.id==source.id}?.let{-it.signed}?:0L))
-                    RevealItem(2){Label(s("Pembayaran akan membuat saldo sumber negatif.","Payment would make the source balance negative."),13,color=s.red)}
+                if(source!=null && parsed!=null && parsed<=maximum)RevealItem(2){
+                    val restored=previous?.takeIf{it.account.id==source.id}?.let{-it.signed}?:0L
+                    val after=ledger.balances.getValue(source).toBigInteger()+restored.toBigInteger()-parsed.toBigInteger()
+                    Card{
+                        CatalogRow(s("Saldo sumber setelah bayar","Source balance after payment"),s.grossMoney(after))
+                        if(after.signum()<0)Label(s("Saldo sumber akan negatif.","Source balance will be negative."),13,color=s.red)
+                        if(previous!=null && previous.account.id!=source.id)CatalogRow(previous.account.name,
+                            s("Saldo setelah pengembalian · ","After reversal · ")+s.grossMoney(ledger.balances.getValue(previous.account).toBigInteger()-previous.signed.toBigInteger()))
+                    }
+                }
                 RevealItem(3){Label(s("Transfer ini mengurangi pokok pinjaman. Bunga perlu dicatat terpisah.","Recorded as a principal transfer, not a new expense. Actual interest is not auto-billed."),13,color=s.muted)}
                 Error()
             },footer={

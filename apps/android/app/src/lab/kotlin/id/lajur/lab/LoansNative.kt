@@ -31,6 +31,7 @@ internal sealed interface LoanChange{
     data class Correct(override val id:String,val target:Long,val key:String):LoanChange
     data class Archive(override val id:String,val archived:Boolean):LoanChange
     data class Delete(override val id:String):LoanChange
+    data class Plan(override val id:String,val amount:Long):LoanChange
     data class Note(override val id:String,val note:String):LoanChange
     data class Link(override val id:String,val entryIds:Set<String>):LoanChange
     data class Unlink(override val id:String,val paymentId:String):LoanChange
@@ -52,7 +53,7 @@ internal fun Ledger.isLinkedLoanPayment(entry:Entry):Boolean =
 internal fun Ledger.loanLinkCandidates(id:String):List<Entry>{
     val p=loan(id)?:return emptyList()
     val grouped=catalog.groups.flatMap{it.transactionIds}.toSet()
-    return entries.filter{!refundIndex.linked(it.id)&&it.isCashFlow&&it.signed<0&&it.splits.isEmpty()&&!it.category.protected&&it.date>=p.anchor&&loan(it.account.id)==null&&it.id !in grouped}
+    return entries.filter{protections.ordinary(it)&&it.signed<0&&it.date in p.anchor..asOf&&loan(it.account.id)==null&&vehicle(it.account.id)==null&&it.id !in grouped}
 }
 internal fun Ledger.loanMax(id:String,editingId:String?):Long =
     checkedSum(outstanding(id),loanPayments(id).firstOrNull{it.id==editingId}?.signed?.let{-it}?:0L)
@@ -162,6 +163,14 @@ internal fun Ledger.changeLoan(change:LoanChange):Ledger{
                 entries=(listOf(row)+entries).sortedByDescending{it.date},catalog=catalog.copy(loans=catalog.loans.map{if(it.id==p.id)updated else it}))
         }
         is LoanChange.Archive->update(profile().copy(archived=change.archived))
+        is LoanChange.Plan->{
+            val p=profile()
+            loanRequire(!p.archived,LoanIssue.Archived)
+            loanRequire(change.amount in maxOf(1L,p.minPayment?:0L)..ACCOUNT_INPUT_LIMIT)
+            loanRequire(p.plannedPayment!=change.amount && p.schedule(outstanding(p.id),asOf,change.amount).isNotEmpty())
+            val event=LoanEvent(LoanEventKind.PlannedPayment,asOf,p.plannedPayment?.toString(),change.amount.toString())
+            update(p.copy(plannedPayment=change.amount,events=p.events+event))
+        }
         is LoanChange.Note->{
             val p=profile()
             loanRequire(change.note.trim().length in 1..1000)

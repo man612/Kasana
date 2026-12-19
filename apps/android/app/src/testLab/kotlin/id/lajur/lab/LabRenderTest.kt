@@ -7373,4 +7373,75 @@ class LabRenderTest {
         assertEquals(initial.balances,updated.balances)
         assertEquals(initial.entries,updated.entries)
     }
+
+    @Test fun debtReviewCancellationAndSavedPlanAreSeparatedFromPayments(){
+        start()
+        val model=ui.activity.model
+        val source=model.state.value.ledger!!
+        val book=source.changeLoan(LoanChange.Save("loan-sim","Debt",LoanKind.Other,12000,12000,0.0,
+            12,source.asOf,100,1000,31,"","",true))
+        ui.runOnIdle{model.update{copy(ledger=book,panel=Panel.Loans)}}
+        fun tap(tag:String){
+            ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+            ui.waitUntil(15000){!model.state.value.saving}
+            ui.waitForIdle()
+        }
+        tap("debt-summary")
+        tap("debt-order")
+        tap("debt-open-loan-sim")
+        tap("debt-sim")
+        ui.onNodeWithTag("debt-months").performScrollTo().performTextReplacement("6")
+        tap("debt-suggest")
+        tap("debt-review")
+        tap("debt-cancel")
+        assertSame(book,model.state.value.ledger)
+        tap("debt-review")
+        tap("debt-save")
+        val final=model.state.value.ledger!!
+        assertEquals(2000L,final.loan("loan-sim")!!.plannedPayment)
+        assertEquals(book.entries,final.entries)
+        assertEquals(book.balances,final.balances)
+    }
+
+    @Test fun manualReturnCutoffChangesTheResultWithoutUpdatingTheBook(){
+        start()
+        val model=ui.activity.model
+        val source=model.state.value.ledger!!
+        val date=source.asOf
+        val p=Portfolio("growth","Growth",events=listOf(
+            PortfolioEvent("opening",PortfolioEventKind.Deposit,date.minusYears(1),10000),
+            PortfolioEvent("coupon",PortfolioEventKind.Dividend,date,2000)))
+        val book=source.copy(catalog=source.catalog.copy(portfolios=listOf(p)))
+        ui.runOnIdle{model.update{copy(ledger=book,panel=Panel.PortfolioDetail,portfolioId=p.id)}}
+        ui.onNodeWithTag("returns-detail").performScrollTo().performClick()
+        fun waitForResult(){
+            ui.waitUntil(20000){ui.onAllNodesWithTag("returns-detail-result").fetchSemanticsNodes().size==1}
+            ui.onNodeWithTag("returns-detail-result").performScrollTo().assertIsDisplayed()
+        }
+        waitForResult()
+        val field=ui.onNodeWithTag("returns-detail-date")
+        field.performScrollTo().performTextReplacement(date.plusDays(1).toString())
+        ui.onNodeWithTag("returns-detail-result").assertDoesNotExist()
+        field.performScrollTo().performTextReplacement(date.minusDays(1).toString())
+        waitForResult()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun appendedBatchNotesPreviewAndUndoAcrossTwoPostedRows(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        ui.runOnIdle{model.update{copy(tab=Tab.Journal)}}
+        fun tap(tag:String){ui.onNodeWithTag(tag).performScrollTo().performClick()}
+        for(tag in listOf("journal-select","batch-row-0","batch-row-1","batch-next","batch-AppendNote"))tap(tag)
+        ui.onNodeWithTag("batch-note").performScrollTo().performTextInput("Trip2026")
+        tap("batch-note-review")
+        assertSame(book,model.state.value.ledger)
+        tap("batch-confirm")
+        ui.waitUntil(20000){model.state.value.saved}
+        assertEquals(2,model.state.value.ledger!!.entries.count{it.note.endsWith("Trip2026")})
+        tap("undo")
+        ui.waitForIdle()
+        assertSame(book,model.state.value.ledger)
+    }
 }
