@@ -1137,11 +1137,13 @@ internal class LabModel(application: Application, device: BookStore,
         }
     }
 
-    fun applyBill(change:BillChange) {
+    fun applyBill(change:BillChange,expectedBook:Ledger?=null) {
         val current=mutable.value
+        if((change is BillChange.Match || change is BillChange.Reopen) && (current.ledger!==expectedBook || !current.sectionReady()))return
         val ledger=current.ledger?:return
         if(current.saving||current.draft!=null)return
         val expected=when(change){
+            is BillChange.Match, is BillChange.Reopen->Panel.BillDetail
             is BillChange.Save->if(change.create)Panel.BillCreate else Panel.BillEdit
             is BillChange.Toggle->Panel.BillDetail
             is BillChange.Pay->Panel.BillPay
@@ -1185,11 +1187,13 @@ internal class LabModel(application: Application, device: BookStore,
         }
     }
 
-    fun applyTracker(change:TrackerChange) {
+    fun applyTracker(change:TrackerChange,expectedBook:Ledger?=null) {
         val current=mutable.value
+        if((change is TrackerChange.Lines) && (current.ledger!==expectedBook || !current.sectionReady()))return
         val ledger=current.ledger ?: return
         if(current.saving||current.draft!=null)return
         val expected=when(change){
+            is TrackerChange.Lines -> Panel.TrackerDetail
             is TrackerChange.Save -> if(change.create)Panel.TrackerCreate else Panel.TrackerEdit
             is TrackerChange.Status, is TrackerChange.Duplicate -> Panel.TrackerDetail
             is TrackerChange.Link -> Panel.TrackerLink
@@ -1214,11 +1218,13 @@ internal class LabModel(application: Application, device: BookStore,
         }
     }
 
-    fun applyGoal(change:GoalChange) {
+    fun applyGoal(change:GoalChange,expectedBook:Ledger?=null) {
         val current=mutable.value
+        if((change is GoalChange.Monthly) && (current.ledger!==expectedBook || !current.sectionReady()))return
         val ledger=current.ledger ?: return
         if(current.saving||current.draft!=null)return
         val expected=when(change){
+            is GoalChange.Monthly -> Panel.GoalDetail
             is GoalChange.Save -> if(change.create)Panel.GoalCreate else Panel.GoalEdit
             is GoalChange.Status -> Panel.GoalDetail
             is GoalChange.Delete -> Panel.GoalDelete

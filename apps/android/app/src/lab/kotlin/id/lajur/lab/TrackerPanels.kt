@@ -161,6 +161,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
                 }
             }}
             TrackerBreakdown(ledger,t,model)
+            TrackerLinesPanel(ledger,t,model,session.saving)
             RevealItem(1){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 Column(Modifier.weight(1f)){Label(s("Transaksi terkait","Related records"),17,true);Label(rows.size.toString()+" "+s("transaksi","records"),12,color=s.muted)}
                 Action(s("Tambah","Add"),Modifier.testTag("tracker-link"),true){navigate(Panel.TrackerLink)}

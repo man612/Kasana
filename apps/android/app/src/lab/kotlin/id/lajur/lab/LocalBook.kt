@@ -56,6 +56,7 @@ internal data class LocalBook(
             require(startedEmpty)
             catalog.validatePeriods(categories.filterNot{it.protected}.map{it.id}.toSet())
         }
+        require(catalog.trackers.all{validTrackerLines(it.lines,categories)})
         val owners = accounts.associateBy { it.id }
         val kinds = categories.associateBy { it.id }
         require(accounts.all { validAccountMark(it.logoKey) && validCardStyle(it.cardStyle) })

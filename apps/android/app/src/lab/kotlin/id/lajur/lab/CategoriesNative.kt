@@ -49,7 +49,7 @@ internal fun Ledger.categoryReferenceCount(id:String):Int =
     (entries+planned+deleted.flatMap{it.entries}).count{it.category.id==id || it.splits.any{s->s.category.id==id}}
 internal fun Ledger.categoryRequiresReplacement(id:String):Boolean =
     id==defaultCategoryId || categoryReferenceCount(id)>0 || catalog.budget?.lines.orEmpty().any{id in it.categoryIds} ||
-        catalog.trackers.any{id in it.categoryIds}
+        catalog.trackers.any{id in it.categoryIds || it.lines.any{line->id in line.categoryIds}}
 
 // Per-source ownership mirrors the web category/payee auto-tag contract.
 private fun swapTags(current:Set<String>,previous:Set<String>,other:Set<String>,next:Set<String>):Pair<Set<String>,Set<String>> {
@@ -145,10 +145,15 @@ internal fun Ledger.changeCategory(change:CategoryChange):Ledger {
                 plan.copy(lines=lines)
             }
             nextCatalog=catalog.copy(payees=catalog.payees.map{if(it.categoryId==change.id)it.copy(categoryId=null)else it},
-                trackers=catalog.trackers.map{it.copy(categoryIds=mapped(it.categoryIds))},budget=revisedBudget)
+                trackers=catalog.trackers.map{tracker->
+                    tracker.copy(categoryIds=mapped(tracker.categoryIds),lines=tracker.lines.map{line->
+                        line.copy(categoryIds=mapped(line.categoryIds))
+                    })
+                },budget=revisedBudget)
             nextCategories=categories.filterNot{it.id==change.id}
         }
     }
+    ensureCategory(nextCatalog.trackers.all{validTrackerLines(it.lines,nextCategories)},CategoryIssue.Planning)
     val byId=nextCategories.associateBy{it.id}
     fun mapped(c:Category):Category = byId.getValue(if(change is CategoryChange.Delete && c.id==change.id) requireNotNull(replacement) else c.id)
     fun row(e:Entry):Entry {

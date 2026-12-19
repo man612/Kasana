@@ -1,0 +1,136 @@
+package id.lajur.lab
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import id.lajur.mobile.parseLabAmount
+import java.time.temporal.ChronoUnit
+import kotlin.math.abs
+
+// Same half-interval, whole-day tolerance as subscriptions/period-match-window.
+// Work on book-local dates. Exact IDR, account and direction are mandatory.
+// Existing payments are linked only after a person's explicit choice.
+internal fun Ledger.billMatches(b:Bill):List<Entry>{
+    val date=b.due?:return emptyList()
+    if(b.accountId==null || b.expectedAmount==null || b.direction==Kind.Transfer ||
+        b.upcomingDates(1).isEmpty() || manualAccounts().none{it.id==b.accountId})return emptyList()
+    val days=when(b.frequency){
+        BillFrequency.Weekly->3L
+        BillFrequency.Biweekly->7L
+        BillFrequency.Monthly->15L
+        BillFrequency.Quarterly->45L
+        BillFrequency.SemiAnnual->90L
+        BillFrequency.Annual->182L
+    }
+    val next=b.upcomingDates(2).getOrNull(1)
+    val amount=if(b.direction==Kind.Income)b.amount else -b.amount
+    fun distance(row:Entry)=abs(ChronoUnit.DAYS.between(date,row.date))
+    return entries.asSequence().filter{row->
+        row.account.id==b.accountId && row.signed==amount && row.date<=asOf &&
+        (b.payeeId==null || row.payeeId==b.payeeId) && protections.ordinary(row) &&
+        distance(row)<=days && (next==null || distance(row)<=abs(ChronoUnit.DAYS.between(next,row.date)))
+    }.sortedWith(compareBy<Entry>({distance(it)},{it.date},{it.id})).toList()
+}
+
+@Composable internal fun BillSettlement(book:Ledger,b:Bill,model:LabModel,busy:Boolean){
+    val s=style
+    key(b){
+        if(b.active && !b.completed && b.due!=null && b.accountId!=null && b.expectedAmount!=null){
+            InsightFold("bill-match",s("Cocokkan pembayaran","Match existing entry")){
+                val choices=remember(book,b){book.billMatches(b)}
+                var chosen by remember(book){mutableStateOf<Entry?>(null)}
+                var shown by remember{mutableIntStateOf(8)}
+                Label(s("Hanya nominal dan rekening yang sama di sekitar jatuh tempo. Periksa catatan sebelum memilih. Saldo tidak berubah.",
+                    "Same amount and account near the due date. Check the note before selecting. Your balance will not change."),13,color=s.muted)
+                if(choices.isEmpty())Label(s("Tidak ada transaksi yang cocok.","No matching entries."),14)
+                for((index,row) in choices.take(shown)){
+                    CatalogRow(row.note.ifBlank{row.category.name},row.date.toString()+" · "+row.account.name,row.signed,
+                        selected=chosen==row,modifier=Modifier.testTag("bill-candidate-"+index),open={chosen=row})
+                }
+                if(shown<choices.size)Action(s("Lainnya","More"),Modifier.fillMaxWidth()){shown+=8}
+                val row=chosen
+                if(row!=null)Card{
+                    Label(b.name+" · "+b.due,15,true)
+                    Label(row.date.toString()+" · "+s.money(row.signed),15,true)
+                    Action(s("Tautkan dan tandai lunas","Link and mark paid"),Modifier.fillMaxWidth().testTag("bill-match-confirm"),true,!busy){
+                        model.applyBill(BillChange.Match(b.id,b.due,row.id),book)
+                    }
+                }
+            }
+        }
+        b.periods.lastOrNull()?.let{period->
+            InsightFold("bill-reopen",s("Buka kembali periode terakhir","Reopen latest period")){
+                Card{
+                    Label(b.name+" · "+period.due,15,true)
+                    Label(s("Jadwal aktif kembali. Transaksi yang sudah dicatat tetap ada. Tautkan kembali jika sudah dibayar agar tidak tercatat dua kali.",
+                        "The schedule resumes. Existing entries are kept. Relink a payment already made to avoid a duplicate."),13,color=s.muted)
+                    Action(s("Aktifkan kembali","Reopen period"),Modifier.fillMaxWidth().testTag("bill-reopen-confirm"),enabled=!busy){
+                        model.applyBill(BillChange.Reopen(b.id,period),book)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable internal fun MonthlyProposal(book:Ledger,goal:Goal,digits:String,model:LabModel){
+    val s=style
+    val amount=if(digits.isBlank())null else parseLabAmount(digits)?:return
+    if(goal.plannedMonthly==amount || goal.status==GoalStatus.Archived)return
+    key(goal,digits){
+        InsightFold("goal-adopt",if(amount==null)s("Hapus rencana bulanan","Clear monthly plan")else
+            s("Jadikan rencana bulanan","Use as monthly plan")){
+            Card{
+                Label(goal.name,16,true)
+                Label(s("Saat ini · ","Now · ")+(goal.plannedMonthly?.let{s.money(it)}?:"—"),14)
+                Label(s("Setelah disimpan · ","After saving · ")+(amount?.let{s.money(it)}?:"—"),16,true,s.blue)
+                Label(s("Hanya rencana tabungan yang berubah. Tidak ada pemindahan uang otomatis.",
+                    "Only the savings plan changes. No automatic transfer is created."),13,color=s.muted)
+                Action(s("Simpan rencana","Save plan"),Modifier.fillMaxWidth().testTag("goal-adopt-save"),true){
+                    model.applyGoal(GoalChange.Monthly(goal.id,amount),book)
+                }
+            }
+        }
+    }
+}
+
+// Allocate a hypothetical monthly envelope once, soonest deadlines first.
+// Paused and archived goals do not compete. Only explicit saves change a goal.
+internal data class GoalFunding(val goal:Goal,val need:Long,val allocation:Long)
+internal fun Ledger.fundingPreview(amount:Long):List<GoalFunding>{
+    require(amount>=0)
+    var available=amount
+    return savingPlan().items.map{item->
+        val need=minOf(item.remaining,if(item.near)item.remaining else item.demand)
+        val allocation=minOf(available,need)
+        available-=allocation
+        GoalFunding(item.goal,need,allocation)
+    }
+}
+
+@Composable internal fun FundingPreview(book:Ledger,model:LabModel){
+    val s=style
+    InsightFold("goals-funding",s("Bagi dana bulan ini","Allocate this month’s savings")){
+        var digits by remember(book){mutableStateOf("")}
+        Card{
+            Label(s("Simulasi dari tenggat terdekat. Dana dihitung satu kali. Saldo tetap.",
+                "Preview in deadline order. Each rupiah counts once. Balances stay unchanged."),13,color=s.muted)
+            Field(digits,s("Dana yang tersedia","Available savings"),"funding-amount",true){digits=it}
+            val amount=parseLabAmount(digits)
+            if(amount!=null){
+                val preview=remember(book,amount){book.fundingPreview(amount)}
+                for((i,line) in preview.withIndex()){
+                    val left=line.need-line.allocation
+                    CatalogRow(line.goal.name,if(left>0L)s("Kurang ","Short by ")+s.money(left) else s("Terpenuhi","Covered"),
+                        line.allocation,modifier=Modifier.testTag("funding-line-"+i),open={
+                            model.update{if(ledger!==book || panel!=Panel.Goals || !sectionReady())this
+                                else copy(panel=Panel.GoalDetail,selectedEntityId=line.goal.id,goalIssue=null)}
+                        })
+                }
+                Label(s("Belum dibagi · ","Unallocated · ")+s.money(amount-preview.sumOf{it.allocation}),14,true,s.blue)
+            }
+        }
+    }
+}

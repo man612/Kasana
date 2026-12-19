@@ -12,6 +12,7 @@ internal sealed interface TrackerChange{
     data class Save(override val id:String,val name:String,val start:LocalDate?,val end:LocalDate?,val limit:Long?,
         val color:String,val kind:TrackerKind,val enabled:Boolean,val cleanup:Boolean,val categories:Set<String>,
         val tags:Set<String>,val create:Boolean):TrackerChange
+    data class Lines(override val id:String,val lines:List<TrackerLine>):TrackerChange
     data class Status(override val id:String,val status:TrackerStatus):TrackerChange
     data class Link(override val id:String,val rows:Set<String>):TrackerChange
     data class Unlink(override val id:String,val rows:Set<String>):TrackerChange
@@ -64,6 +65,13 @@ internal fun Ledger.changeTracker(change:TrackerChange):Ledger{
                 name=change.name.trim(),start=change.start,end=change.end,limit=change.limit,color=change.color,
                 kind=change.kind,rulesEnabled=change.enabled,rulesCleanup=change.cleanup,categoryIds=change.categories,tagIds=change.tags)
             if(old==null)next=next+value else update(value)
+        }
+        is TrackerChange.Lines->{
+            val value=old?:throw TrackerFailure(TrackerIssue.Missing)
+            checkTracker(value.status!=TrackerStatus.Archived)
+            checkTracker(validTrackerLines(change.lines,categories))
+            update(value.copy(lines=change.lines.map{it.copy(categoryIds=it.categoryIds.toSet())}))
+            return copy(catalog=catalog.copy(trackers=next))
         }
         is TrackerChange.Status->{
             val value=old?:throw TrackerFailure(TrackerIssue.Missing)

@@ -7288,4 +7288,89 @@ class LabRenderTest {
         assertEquals(a.assigned-500,next.catalog.budget!!.lines.single{it.id==a.id}.assigned)
         assertEquals("Weekend",next.catalog.budget!!.groups.last().name)
     }
+
+    @Test fun existingPaymentCanBeLinkedReopenedAndLinkedAgainWithoutASecondDebit(){
+        start()
+        val model=ui.activity.model
+        val source=model.state.value.ledger!!
+        val entry=source.entries.first{it.signed<0L && source.optimizationEligible(it)}
+        val b=Bill("lab","Lunch",entry.date,-entry.signed,BillType.Bill,BillFrequency.Monthly,
+            Kind.Expense,true,entry.date,null,entry.date.dayOfMonth,entry.account.id,entry.category.id)
+        val book=source.copy(bills=listOf(b))
+        ui.runOnIdle{model.update{copy(ledger=book,panel=Panel.BillDetail,selectedBillId=b.id)}}
+        fun tap(tag:String){
+            ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+            ui.waitUntil(15000){!model.state.value.saving}
+            ui.waitForIdle()
+        }
+        for(i in 1..2){
+            tap("bill-match")
+            tap("bill-candidate-0")
+            tap("bill-match-confirm")
+            val posted=model.state.value.ledger!!
+            assertEquals(book.billMatches(b).first().id,posted.bills.single().periods.single().transactionId)
+            assertEquals(book.entries,posted.entries)
+            assertEquals(book.balances,posted.balances)
+            if(i==1){
+                tap("bill-reopen")
+                tap("bill-reopen-confirm")
+                assertEquals(b,model.state.value.ledger!!.bills.single())
+            }
+        }
+    }
+
+    @Test fun trackerCategoryEditorSupportsCreateRenameAndConfirmedRemoval(){
+        start()
+        val model=ui.activity.model
+        val initial=model.state.value.ledger!!
+        val t=initial.catalog.trackers.first()
+        val c=initial.categories.first{!it.protected}
+        ui.runOnIdle{model.update{copy(panel=Panel.TrackerDetail,selectedEntityId=t.id)}}
+        fun tap(tag:String){
+            ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+            ui.waitUntil(15000){!model.state.value.saving}
+            ui.waitForIdle()
+        }
+        tap("tracker-lines")
+        tap("tracker-line-new")
+        ui.onNodeWithTag("tracker-line-name").performScrollTo().performTextReplacement("Test")
+        ui.onNodeWithTag("tracker-line-amount").performScrollTo().performTextReplacement("65000")
+        ui.onNodeWithTag("tracker-line-save").assertIsNotEnabled()
+        tap("tracker-line-category-"+c.id)
+        tap("tracker-line-save")
+        fun current()=model.state.value.ledger!!.catalog.trackers.first()
+        assertEquals(65000L,current().lines.single().limit)
+        tap("tracker-line-edit-0")
+        ui.onNodeWithTag("tracker-line-name").performScrollTo().performTextReplacement("Meals")
+        tap("tracker-line-save")
+        assertEquals("Meals",current().lines.single().name)
+        tap("tracker-line-drop-0")
+        assertEquals(1,current().lines.size)
+        tap("tracker-line-confirm")
+        assertEquals(t,current())
+        assertEquals(initial.entries,model.state.value.ledger!!.entries)
+    }
+
+    @Test fun aSavingsSimulationOnlyAppliesOnConfirmation(){
+        start()
+        val model=ui.activity.model
+        val initial=model.state.value.ledger!!
+        val goal=Goal("device","New",800000,initial.asOf.plusDays(90),"#326798",0,emptyList())
+        val book=initial.copy(catalog=initial.catalog.copy(goals=listOf(goal)))
+        ui.runOnIdle{model.update{copy(ledger=book,panel=Panel.Goals)}}
+        fun tap(tag:String){ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick();ui.waitForIdle()}
+        tap("goals-funding")
+        ui.onNodeWithTag("funding-amount").performScrollTo().performTextReplacement("350000")
+        tap("funding-line-0")
+        tap("goal-scenario")
+        ui.onNodeWithTag("scenario-amount").performScrollTo().performTextReplacement("310000")
+        tap("goal-adopt")
+        assertSame(book,model.state.value.ledger)
+        tap("goal-adopt-save")
+        ui.waitUntil(15000){!model.state.value.saving}
+        val updated=model.state.value.ledger!!
+        assertEquals(310000L,updated.catalog.goals.single().plannedMonthly)
+        assertEquals(initial.balances,updated.balances)
+        assertEquals(initial.entries,updated.entries)
+    }
 }

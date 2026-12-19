@@ -22,6 +22,7 @@ import id.lajur.mobile.parseLabAmount
     val s=style
     val plan=remember(book){book.savingPlan()}
     if(plan.items.isEmpty())return
+    FundingPreview(book,model)
     InsightFold("saving-capacity",s("Cek kemampuan menabung","Check saving capacity")){
         Card(Modifier.testTag("saving-plan")){
             Label(s("Kebutuhan per bulan","Monthly requirement"),13,color=s.muted)
@@ -67,7 +68,7 @@ import id.lajur.mobile.parseLabAmount
     }
 }
 
-@Composable internal fun GoalScenario(book:Ledger,g:Goal){
+@Composable internal fun GoalScenario(book:Ledger,g:Goal,model:LabModel){
     val s=style
     if(g.status==GoalStatus.Archived)return
     key(g.id){InsightFold("goal-scenario",s("Simulasi tabungan","Savings simulation")){
@@ -107,6 +108,7 @@ import id.lajur.mobile.parseLabAmount
             if(digits.isBlank() && history.pace!=null && history.pace>0)
                 Label(s("Menggunakan riwayat bulanan","Using historical monthly pace"),12,color=s.muted)
         }
+        MonthlyProposal(book,g,digits,model)
         if(history.amounts.isNotEmpty())Card{
             Label(s("Riwayat perkiraan","Estimated history"),15,true)
             Label(s("Saldo akhir bulan dihitung dengan alokasi saat ini.","Month-end balances use today's allocations."),12,color=s.muted)

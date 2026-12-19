@@ -30,6 +30,8 @@ internal sealed interface BillChange{
         val notes:String,val color:String,val maxOccurrences:Int?,val create:Boolean):BillChange
     data class Toggle(override val id:String):BillChange
     data class Pay(override val id:String,val due:LocalDate,val createTransaction:Boolean,val key:String):BillChange
+    data class Match(override val id:String,val due:LocalDate,val row:String):BillChange
+    data class Reopen(override val id:String,val period:BillPeriod):BillChange
     data class Skip(override val id:String,val due:LocalDate):BillChange
     data class Delete(override val id:String):BillChange
 }
@@ -75,11 +77,23 @@ internal fun Ledger.changeBill(change:BillChange):Ledger{
             checkBill(!b.completed,BillIssue.Schedule)
             updated=b.copy(active=!b.active)
         }
-        is BillChange.Pay,is BillChange.Skip->{
+        is BillChange.Reopen->{
             val b=old?:throw BillFailure(BillIssue.Missing)
-            val due=when(change){is BillChange.Pay->change.due;is BillChange.Skip->change.due;else->error("unreachable")}
+            checkBill(b.periods.lastOrNull()==change.period && change.period.due>=b.start &&
+                (b.end==null || change.period.due<=b.end),BillIssue.Schedule)
+            val prior=b.copy(periods=b.periods.dropLast(1),due=change.period.due,completed=false,active=true)
+            checkBill(prior.canSchedule(change.period.due,prior.maxOccurrences),BillIssue.Schedule)
+            updated=prior
+        }
+        is BillChange.Match,is BillChange.Pay,is BillChange.Skip->{
+            val b=old?:throw BillFailure(BillIssue.Missing)
+            val due=when(change){is BillChange.Match->change.due;is BillChange.Pay->change.due;is BillChange.Skip->change.due;else->error("unreachable")}
             checkBill(b.active&&!b.completed&&b.due==due&&b.canSchedule(due,b.maxOccurrences),BillIssue.Schedule)
             var linked:String?=null
+            if(change is BillChange.Match){
+                checkBill(billMatches(b).any{it.id==change.row},BillIssue.Record)
+                linked=change.row
+            }
             if(change is BillChange.Pay&&change.createTransaction){
                 val account=manualAccounts().firstOrNull{it.id==b.accountId}?:throw BillFailure(BillIssue.Record)
                 val category=categories.firstOrNull{it.id==b.categoryId&&!it.protected}?:defaultCategory
@@ -92,7 +106,7 @@ internal fun Ledger.changeBill(change:BillChange):Ledger{
                 linked=change.key
                 checkBill(next.entries.any{it.id==linked},BillIssue.Record)
             }
-            val period=BillPeriod(due,if(change is BillChange.Pay)BillPeriodStatus.Paid else BillPeriodStatus.Skipped,linked)
+            val period=BillPeriod(due,if(change is BillChange.Skip)BillPeriodStatus.Skipped else BillPeriodStatus.Paid,linked)
             val advanced=b.frequency.after(due,b.anchorDay)
             val consumed=b.historicalPaid.toLong()+b.periods.size+1
             val finishedInstallment=b.type==BillType.Installment&&b.maxOccurrences?.let{consumed>=it}==true

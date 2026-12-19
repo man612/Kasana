@@ -1395,3 +1395,18 @@ Compare the pinned pivot-report/index.vue, budget/components/manage-layout-dialo
 [report filters](https://actualbudget.org/docs/reports/custom-reports/),
 [allocation moves](https://support.ynab.com/moving-money-in-your-plan-ryyCKbBJi)
 and [Compose state](https://developer.android.com/develop/ui/compose/state-hoisting).
+
+### Local plans and existing payments
+
+Match the current bill against ordinary posted entries with exact account,
+direction, amount and configured payee. Compare the whole-day tolerance
+in packages/backend/src/services/subscriptions/period-match-window.ts.
+Review a single candidate before linking. Reopening the last resolved
+period deliberately keeps its transaction. No automatic debit or deletion.
+
+Tracker category limits can be edited, reordered and removed. Nested limits
+use the nearest matching category and account for splits and linked refunds.
+Check category migration and ownership before persisting. Preview and adopt
+a monthly goal amount or distribute one envelope across active goals by
+deadline. These amounts affect plans only. Reject stale book submissions.
+Exercise the screens and storage round trips with synthetic host tests.

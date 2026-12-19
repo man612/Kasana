@@ -9,6 +9,7 @@ internal sealed interface GoalChange {
     val id:String
     data class Save(override val id:String,val name:String,val amount:Long,val date:LocalDate?,val monthly:Long?,
         val color:String,val shares:List<GoalShare>,val holdDays:Int,val create:Boolean):GoalChange
+    data class Monthly(override val id:String,val amount:Long?):GoalChange
     data class Status(override val id:String,val status:GoalStatus):GoalChange
     data class Delete(override val id:String):GoalChange
 }
@@ -44,6 +45,12 @@ internal fun Ledger.changeGoal(change:GoalChange):Ledger {
             val goal=Goal(change.id,change.name.trim(),change.amount,change.date,change.color.lowercase(),
                 existing?.initialValue ?: 0,change.shares,change.monthly,existing?.status ?: GoalStatus.Active,change.holdDays)
             next=if(existing==null)next+goal else next.map{if(it.id==goal.id)goal else it}
+        }
+        is GoalChange.Monthly -> {
+            val goal=existing?:throw GoalFailure(GoalIssue.Missing)
+            ensureGoal(goal.status!=GoalStatus.Archived)
+            ensureGoal(change.amount==null || change.amount in 1..999_999_999_999L)
+            return copy(catalog=catalog.copy(goals=next.map{if(it.id==goal.id)it.copy(plannedMonthly=change.amount)else it}))
         }
         is GoalChange.Status -> {
             val goal=existing?:throw GoalFailure(GoalIssue.Missing)

@@ -144,6 +144,7 @@ private fun Style.billIssue(issue:BillIssue)=when(issue){
                         row?.signed,open=row?.let{e->{model.update{copy(panel=Panel.Receipt,receipt=e,receiptOrigin=Panel.BillDetail)}}})
                 }
             }}
+            BillSettlement(ledger,b,model,session.saving)
             RevealItem(4){IntentAction(s("Hapus jadwal","Delete schedule"),Modifier.fillMaxWidth().testTag("bill-delete"),ActionIntent.Destructive,!session.saving){
                 navigate(Panel.BillDelete)
             }}
