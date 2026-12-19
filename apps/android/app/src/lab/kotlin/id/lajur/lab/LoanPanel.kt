@@ -87,6 +87,12 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                 }}
             }
             if(total>0)DebtSummary(ledger,model)
+            if(total>0)InsightFold("loan-calendar",s("Perkiraan cicilan 12 bulan","Next 12 months of instalments")){
+                val plan=remember(ledger){ledger.loanCalendar()}
+                Label(s("Pokok dan bunga, mulai bulan ini.","Principal and interest, starting this month."),13,color=s.muted)
+                if(plan.missing>0)Label(s("Tanpa jadwal yang bisa dihitung · ","Unscheduled loans · ")+plan.missing,14,true)
+                for((period,n) in plan.months)CatalogRow(s.month(period),s.grossMoney(n))
+            }
             Rows(tracked.filter{ledger.outstanding(it.id)>0},s("Aktif","Active"),1)
             Rows(tracked.filter{ledger.outstanding(it.id)==0L},s("Lunas","Paid off"),2)
             val archived=all.filter{it.archived}
@@ -159,6 +165,7 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                 }
             }
             if(!loan.archived && outstanding>0)LoanSimulator(ledger,loan,model,session.saving)
+            if(!loan.archived && outstanding>0 && loan.plannedPayment!=null)ExtraPrincipal(loan,outstanding)
             PrincipalHistory(ledger,loan)
             RevealItem(3){CatalogGroup{
                 CatalogRow(s("Mulai pinjaman","Loan start"),s.loanDate(loan.start))

@@ -148,6 +148,7 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
                     Action(s("Tambah", "Add"),Modifier.testTag("add-payee-directory"),true) { model.openMetadata(MetadataKind.Payee,seed=query) }
                 }
             }
+            PayeeModes(ledger,model,query)
             RevealItem(1) {
                 CatalogGroup {
                     ledger.catalog.payees.filter { it.name.contains(query,true) || it.aliases.any { alias -> alias.contains(query,true) } }.forEachIndexed { index, payee ->
@@ -168,6 +169,7 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
                     Action(s("Tambah", "Add"),Modifier.testTag("add-tag-directory"),true) { model.openMetadata(MetadataKind.Tag,seed=query) }
                 }
             }
+            TagCalendar(ledger,model,query)
             RevealItem(1) {
                 CatalogGroup {
                     ledger.catalog.tags.filter{it.name.contains(query,true)}.forEachIndexed { index, tag ->

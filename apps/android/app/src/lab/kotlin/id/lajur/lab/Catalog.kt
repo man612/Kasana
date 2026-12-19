@@ -18,7 +18,10 @@ internal data class TxTag(val id: String, val name: String, val color: String,
 @kotlinx.serialization.Serializable
 internal data class RecordDetails(val payeeId: String?, val tagIds: Set<String>, val reference: String?, val url: String?)
 @kotlinx.serialization.Serializable
-internal data class TxGroup(val id: String, val name: String, val note: String, val transactionIds: Set<String>, val color: String? = null)
+internal data class TxGroup(val id: String, val name: String, val note: String, val transactionIds: Set<String>, val color: String? = null,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val symbol:GroupSymbol=GroupSymbol.Layers)
 @kotlinx.serialization.Serializable
 internal data class BudgetLine(val id: String, val name: String, val categoryIds: Set<String>, val assigned: Long, val groupId:String?=null)
 @kotlinx.serialization.Serializable
@@ -73,7 +76,10 @@ internal data class Catalog(
     val registerFingerprints:Set<String> = emptySet(),val payeeDetection:PayeeDetectionPrefs=PayeeDetectionPrefs(),
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val budgetHistory: List<BudgetPlan> = emptyList()
+    val budgetHistory: List<BudgetPlan> = emptyList(),
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val categoryOrder:List<String> = emptyList()
 ) {
     fun payee(id: String?) = payees.firstOrNull { it.id == id }
     fun tags(ids: Set<String>) = tags.filter { it.id in ids }

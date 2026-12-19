@@ -136,6 +136,12 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
         Spacer(Modifier.height(5.dp))
         RatioRail(listOf(ids.size.toDouble() to s.blue,(100-ids.size).toDouble() to s.muted.copy(.12f)))
     }
+    if(selected.isNotEmpty())InsightFold("batch-totals",s("Total pilihan per rekening","Selection by account")){
+        val totals=remember(ledger,selected){ledger.selectionTotals(selected)}
+        Label(s("Nilai bersih setelah pengembalian","Net after refunds"),13,color=s.muted)
+        for((a,n) in totals)CatalogRow(a.name,s("Masuk ","In ")+s.grossMoney(n.first)+" · "+s("Keluar ","Out ")+s.grossMoney(n.second))
+        Label(s.grossMoney(totals.values.sumOf{it.first-it.second}),17,true)
+    }
     if (!editing) {
         Label(s("$locked transaksi terkunci atau tertaut disembunyikan.",
             "Up to 100. $locked protected or linked transactions are hidden."),12,color=s.muted)

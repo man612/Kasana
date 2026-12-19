@@ -560,12 +560,12 @@ internal class LabModel(application: Application, device: BookStore,
                 portfolioError=false,saving=false,undoLedger=null,saved=false)},onFailure={current.copy(saving=false,portfolioError=true)})
         }
     }
-    fun scanTransfers(){
+    fun scanTransfers(source:String?=null,destination:String?=null){
         val current=mutable.value;val ledger=current.ledger?:return
         if(current.saving||current.panel!=Panel.TransferScan)return
         val ticket=generation;mutable.value=current.copy(saving=true,optimizeScan=null,optimizeError=false)
         viewModelScope.launch{
-            val result=withContext(Dispatchers.Default){runCatching{ledger.transferCandidates()}}
+            val result=withContext(Dispatchers.Default){runCatching{ledger.transferCandidates(source,destination)}}
             if(ticket!=generation||mutable.value.panel!=Panel.TransferScan)return@launch
             mutable.value=result.fold(onSuccess={current.copy(saving=false,optimizeScan=it)},onFailure={current.copy(saving=false,optimizeError=true)})
         }

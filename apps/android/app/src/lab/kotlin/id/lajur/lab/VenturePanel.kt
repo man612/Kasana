@@ -82,6 +82,15 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
                 Action(s("Kelola platform","Manage platforms"),Modifier.fillMaxWidth().testTag("venture-platforms")){model.update{copy(panel=Panel.VenturePlatforms,venturePlatformId=null,ventureError=false)}}
             }}
             var query by remember{mutableStateOf("")}
+            if(deals.isNotEmpty())InsightFold("venture-exits",s("Jadwal keluar","Expected exits")){
+                val schedule=remember(ledger){ledger.ventureExits()}
+                if(schedule.isEmpty())Label(s("Belum ada jadwal keluar.","No expected exits."),14)
+                for(item in schedule){
+                    val day=requireNotNull(item.expectedExit)
+                    CatalogRow(item.name,day.toString()+if(day<ledger.asOf)s(" · lewat"," · overdue")else "",
+                        open={model.update{copy(panel=Panel.VentureDealDetail,ventureDealId=item.id,ventureError=false)}})
+                }
+            }
             if(deals.isNotEmpty())Field(query,s("Cari venture","Search deals"),"venture-search"){query=it.take(100)}
             PanelList(Modifier.fillMaxWidth().heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 items(deals.filter{it.name.contains(query,true)},key={it.id}){d->
@@ -102,6 +111,14 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
             PanelList(Modifier.fillMaxWidth().heightIn(max=550.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 items(ledger.catalog.venturePlatforms,key={it.id}){p->Card{
                     PanelHeading(LajurGlyph.Globe,p.name,p.website.takeIf{it.isNotBlank()})
+                    InsightFold("platform-review-"+p.id,s("Ringkasan pendanaan","Funding summary")){
+                        val summary=remember(ledger,p.id){ledger.platformReview(p.id)}
+                        Label(s("Didanai · ","Funded · ")+summary.funded,14,true)
+                        Label(s("Modal dan biaya ","Capital and fees ")+s.grossMoney(summary.net),14)
+                        Label(s("Distribusi ","Distributions ")+s.grossMoney(summary.proceeds),14)
+                        Label(summary.valuation?.let{s("Nilai aset ","Asset value ")+s.grossMoney(it)}
+                            ?:s("Valuasi belum lengkap","Incomplete valuation"),14)
+                    }
                     VentureYieldPanel(ledger.asOf,ledger.catalog.ventureDeals.filter{it.platformId==p.id},"platform-yield-"+p.id)
                     if(p.description.isNotBlank())Label(p.description,13,color=s.muted)
                     Label(s("Biaya masuk ","Entry ")+bpsText(p.terms.entryBps)+s("% · Bagi hasil ","% · Carry ")+bpsText(p.terms.carryBps)+"%",12,color=s.muted)
@@ -196,6 +213,19 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
         Panel.VentureDealDetail->{
             val d=deal?:return
             val m=remember(d,ledger.asOf){d.metrics(ledger.asOf)}
+            if(d.events.isNotEmpty())InsightFold("venture-cutoff",s("Posisi pada tanggal","Position as of")){
+                var text by remember(d){mutableStateOf(ledger.asOf.toString())}
+                Field(text,"YYYY-MM-DD","venture-date-review"){text=it.take(10)}
+                val state=remember(d,text){runCatching{java.time.LocalDate.parse(text)}.getOrNull()
+                    ?.takeIf{it<=ledger.asOf}?.let{d.historyAt(it)}}
+                if(state==null)Label(s("Pilih tanggal sejak investasi hingga hari buku.","Choose a day between investment and book date."),13,color=s.red)
+                else{
+                    Label(s.ventureStatus(state.status),15,true)
+                    VentureMoney(s("Nilai tercatat","NAV"),state.nav)
+                    VentureMoney(s("Distribusi bersih","Distributions"),state.distributions)
+                    VentureMoney(s("Laba rugi","Profit or loss"),state.pnl)
+                }
+            }
             val closed=m.status in setOf(VentureStatus.FullyExited,VentureStatus.WrittenOff)
             RevealItem(0){Card{
                 PanelHeading(LajurGlyph.Chart,d.name,s.ventureStatus(m.status))

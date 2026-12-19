@@ -67,6 +67,7 @@ internal fun MetadataPanel(session: Session, ledger: Ledger, model: LabModel) {
             var name by remember(context) { mutableStateOf(payee?.name ?: tag?.name ?: context.seed) }
             var color by remember(context) { mutableStateOf(payee?.color ?: tag?.color ?: metadataColors.first()) }
             var initials by remember(context) { mutableStateOf(payee?.initials.orEmpty()) }
+            var mode by remember(context){mutableStateOf(payee?.categoryMode?:PayeeCategoryMode.Hint)}
             var category by remember(context) { mutableStateOf(payee?.categoryId) }
             var description by remember(context) { mutableStateOf(tag?.description.orEmpty()) }
             var icon by remember(context) { mutableStateOf(tag?.icon) }
@@ -102,6 +103,12 @@ internal fun MetadataPanel(session: Session, ledger: Ledger, model: LabModel) {
             }
             if(isPayee) RevealItem(1) {
                 CatalogGroup {
+                    InsightFold("payee-local-mode",s("Kategori saat impor","Import category")+" · "+s.payeeMode(mode)){
+                        for(m in PayeeCategoryMode.entries)CatalogRow(s.payeeMode(m),selected=m==mode,
+                            modifier=Modifier.testTag("payee-local-"+m.name),open=if(enabled)({mode=m})else null)
+                        Label(s("Berlaku untuk impor CSV yang mengizinkan kategori otomatis.",
+                            "Applies to CSV imports with auto-categorization enabled."),13,color=s.muted)
+                    }
                     CatalogRow(s("Kategori bawaan", "Default category"),
                         ledger.categories.firstOrNull { it.id==category }?.name ?: s("Tidak ada", "None"),
                         glyph=LajurGlyph.Tag, modifier=Modifier.testTag("metadata-category"),
@@ -149,7 +156,7 @@ internal fun MetadataPanel(session: Session, ledger: Ledger, model: LabModel) {
             },footer={
                 Action(if(session.saving)s("Menyimpan…","Saving…") else s("Simpan","Save"),
                     Modifier.fillMaxWidth().testTag("metadata-save"),true,enabled && name.trim().isNotEmpty()) {
-                    val change=if(isPayee) MetadataChange.SavePayee(id,name,color,initials,category,context.id==null,defaultTags)
+                    val change=if(isPayee) MetadataChange.SavePayee(id,name,color,initials,category,context.id==null,defaultTags,mode)
                     else MetadataChange.SaveTag(id,name,color,description,icon,context.id==null)
                     model.applyMetadata(change)
                 }

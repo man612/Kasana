@@ -48,7 +48,7 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
                 val rows=remember(ledger,g){ledger.groupRows(g)}
                 RevealItem(i+2) {
                     CatalogGroup {CatalogRow(g.name,listOf(rows.size.toString()+" "+s("transaksi","transactions"),g.note).filter{it.isNotBlank()}.joinToString(" · "),
-                        rows.groupTotal(),g.color?.let(::pigment),modifier=Modifier.testTag("group-row-"+g.id),
+                        rows.groupTotal(),g.color?.let(::pigment),glyph=g.symbol.glyph,modifier=Modifier.testTag("group-row-"+g.id),
                         open={navigate(Panel.GroupDetail,g.id)})}
                 }
             }
@@ -57,7 +57,7 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
             if(group==null) return
             val rows=remember(ledger,group){ledger.groupRows(group)}
             RevealItem(0){Card{
-                Label(group.name,18,true)
+                PanelHeading(group.symbol.glyph,group.name)
                 if(group.note.isNotBlank()) Label(group.note,13,color=s.muted)
                 Spacer(Modifier.height(4.dp))
                 Label(s("Total bersih","Net total"),12,color=s.muted)
@@ -103,6 +103,7 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
             val id=remember {group?.id ?: UUID.randomUUID().toString()}
             var name by remember{mutableStateOf(group?.name.orEmpty())}
             var note by remember{mutableStateOf(group?.note.orEmpty())}
+            var symbol by remember{mutableStateOf(group?.symbol?:GroupSymbol.Layers)}
             var color by remember{mutableStateOf(group?.color ?: "#4384ce")}
             var selected by remember{mutableStateOf(emptySet<String>())}
             var query by remember{mutableStateOf("")}
@@ -121,6 +122,10 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
                 Label(s("Catatan","Note"),13,true,s.muted)
                 Field(note,s("Opsional","Optional"),"group-note"){if(available)note=it.take(500)}
                 Palette(color,available){color=it}
+                InsightFold("group-symbol",s("Ikon grup","Group icon")+" · "+s(symbol.idText,symbol.enText)){
+                    for(icon in GroupSymbol.entries)CatalogRow(s(icon.idText,icon.enText),glyph=icon.glyph,selected=symbol==icon,
+                        modifier=Modifier.testTag("group-symbol-"+icon.name),open=if(available)({symbol=icon})else null)
+                }
             }}
             if(!editing) {
                 RevealItem(1){Card{
@@ -160,9 +165,9 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
                 Action(s("Simpan","Save"),Modifier.weight(if(editing)1f else 1.5f).testTag("group-save"),true,
                     available&&(adding&&selected.isNotEmpty()||editing&&name.isNotBlank()||creating&&name.isNotBlank()&&selected.size>=2)){
                 when {
-                    creating->model.applyGroup(GroupChange.Create(id,name,note,color,selected))
+                    creating->model.applyGroup(GroupChange.Create(id,name,note,color,selected,symbol))
                     adding->model.applyGroup(GroupChange.Add(id,selected))
-                    else->model.applyGroup(GroupChange.Edit(id,name,note,color))
+                    else->model.applyGroup(GroupChange.Edit(id,name,note,color,symbol))
                 }
             }
             }

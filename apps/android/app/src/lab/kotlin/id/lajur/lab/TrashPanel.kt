@@ -72,6 +72,12 @@ import androidx.compose.ui.unit.dp
                     e.splits.forEach{split->CatalogRow(split.category.name,split.note.ifBlank{null},split.amount)}
                 }
             }}
+            InsightFold("trash-impact",s("Saldo jika dipulihkan","Balances after restore")){
+                val impact=remember(ledger,selected){ledger.restoreImpact(selected)}
+                if(impact==null)Label(s("Pemulihan tidak tersedia.","Cannot restore this item."),14,color=s.red)
+                else if(impact.isEmpty())Label(s("Saldo tetap.","Balances unchanged."),14)
+                else for((a,n) in impact)CatalogRow(a.name,s.money(n.first)+" → "+s.money(n.second))
+            }
             RevealItem(2){Action(s("Pulihkan transaksi","Restore transaction"),Modifier.fillMaxWidth().testTag("trash-restore"),true,!session.saving){
                 model.applyTrash(TrashChange(TrashAction.Restore,selected.key))
             }}

@@ -39,6 +39,7 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
                 }
             }
             GoalScenario(ledger,goal,model)
+            HoldingReview(ledger,goal)
             RevealItem(2) { Column {
                 Label(s("Alokasi akun", "Account allocations"), 17, true)
                 Spacer(Modifier.height(8.dp))
@@ -66,6 +67,7 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
                 Label(s("Arus kas bersih", "Net cash flow"),12,color=s.muted)
                 RollingMoney(remember(ledger,id) { entries.filter { it.isCashFlow }.fold(0L) { sum,row -> checkedSum(sum,ledger.refundIndex.net(row).signed) } },28,signed=true)
                 Label(entries.size.toString()+s(" transaksi", " transactions"),12,color=s.muted)
+                Label(s.payeeMode(payee.categoryMode),13,color=s.muted)
                 payee.categoryId?.let { cid -> ledger.categories.firstOrNull { it.id==cid }?.let { c ->
                     Label(s("Kategori bawaan: ", "Default category: ")+c.name,13)
                 } }

@@ -32,8 +32,9 @@ internal fun Ledger.categoryPath(id:String):String =
     (categoryAncestors(id).reversed()+id).joinToString(" / "){ key->categories.single{it.id==key}.name }
 internal fun Ledger.orderedCategories():List<Category> {
     val result=mutableListOf<Category>()
+    val order=catalog.categoryOrder.withIndex().associate{it.value to it.index}
     fun visit(parent:String?) {
-        categories.filter{it.parentId==parent}.sortedBy{it.name.lowercase()}.forEach{c->result.add(c);visit(c.id)}
+        categories.filter{it.parentId==parent}.sortedWith(compareBy<Category>{order[it.id]?:Int.MAX_VALUE}.thenBy{it.name.lowercase()}).forEach{c->result.add(c);visit(c.id)}
     }
     visit(null)
     return result
@@ -144,7 +145,7 @@ internal fun Ledger.changeCategory(change:CategoryChange):Ledger {
                 ensureCategory(lines.flatMap{it.categoryIds}.let{it.size==it.distinct().size},CategoryIssue.Planning)
                 plan.copy(lines=lines)
             }
-            nextCatalog=catalog.copy(payees=catalog.payees.map{if(it.categoryId==change.id)it.copy(categoryId=null)else it},
+            nextCatalog=catalog.copy(categoryOrder=catalog.categoryOrder-change.id,payees=catalog.payees.map{if(it.categoryId==change.id)it.copy(categoryId=null)else it},
                 trackers=catalog.trackers.map{tracker->
                     tracker.copy(categoryIds=mapped(tracker.categoryIds),lines=tracker.lines.map{line->
                         line.copy(categoryIds=mapped(line.categoryIds))

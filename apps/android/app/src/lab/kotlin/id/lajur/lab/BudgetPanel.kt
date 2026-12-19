@@ -107,6 +107,7 @@ private fun budgetAmount(digits:String):Long? =
                 FittedRollingMoney(prior.lines.fold(0L){sum,line->checkedSum(sum,line.assigned)},26)
                 Label(s("Total alokasi","Total assigned"),13,color=s.muted)
             }
+            BudgetReview(ledger,prior,model)
             ArchivedLines(ledger,prior,model)
         }else Label(s("Periode tidak ditemukan","Period unavailable"),14)
         Action(s("Anggaran saat ini","Current budget"),Modifier.fillMaxWidth().testTag("budget-current")){
@@ -199,6 +200,7 @@ private fun budgetAmount(digits:String):Long? =
                     BudgetMetric(s("Aktivitas bersih","Net activity"),net,if(net<0)s.red else s.green,Modifier.weight(1f))
                 }
             }
+            BudgetReview(ledger,budget,model)
             var compare by remember { mutableStateOf(false) }
             RevealItem(2) {
                 @Composable fun Add(mod:Modifier) {

@@ -23,7 +23,7 @@
       "component": "@/ui-next/dashboard/DashboardPage.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Workspace: Dashboard + widget layout and detail; widget parity incomplete. In-app notifications from the directory cover due bills, tag rules, active goals and tracker limits. Read and hidden markers follow the local book. No background delivery or remote notifications."
+      "implementation": "Seven-day planned cash flow and link to all planned entries. Workspace: Dashboard + widget layout and detail; widget parity incomplete. In-app notifications from the directory cover due bills, tag rules, active goals and tracker limits. Read and hidden markers follow the local book. No background delivery or remote notifications."
     },
     {
       "line": 32,
@@ -33,7 +33,7 @@
       "component": "@/pages/accounts/accounts.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Workspace Accounts: synthetic manual account create with signed opening balance effective on creation date, IDR categories excluding dedicated loan/vehicle, monogram color, default payment, separate credit limit, sort. Groups and per-account credit usage estimates with aggregate totals. Archive and reactivate manual accounts, separate active group and wallet totals, keep archived entries selectable and save per-account credit display basis with the book. Deletion with history, provider sync, server sharing and currencies remain open."
+      "implementation": "First projected negative closing balance per active manual account with planned transfers. Workspace Accounts: synthetic manual account create with signed opening balance effective on creation date, IDR categories excluding dedicated loan/vehicle, monogram color, default payment, separate credit limit, sort. Groups and per-account credit usage estimates with aggregate totals. Archive and reactivate manual accounts, separate active group and wallet totals, keep archived entries selectable and save per-account credit display basis with the book. Deletion with history, provider sync, server sharing and currencies remain open."
     },
     {
       "line": 38,
@@ -43,7 +43,7 @@
       "component": "@/pages/account/account.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Review a simulated account invitation with permission and write scope. Cancel or repeat locally. Panel.AccountDetail: account history, linked journal, add transaction, rename/logo/default payment, current balance correction in set-to or adjust-by modes with separate input memory, effective date/time, note and marked ledger row excluded from cash flow. Manual account type and limit edits preserve balances and transactions. Inspect used, remaining and excess credit under either balance convention. Review opening edits with undo, remap planned and binned postings, archive or reactivate, remove only unused unreferenced zero-opening accounts. Provider, remote ownership, deletion with history and direct correction edits remain open."
+      "implementation": "Seven, thirty and ninety day balance paths with incoming and outgoing amounts. Review a simulated account invitation with permission and write scope. Cancel or repeat locally. Panel.AccountDetail: account history, linked journal, add transaction, rename/logo/default payment, current balance correction in set-to or adjust-by modes with separate input memory, effective date/time, note and marked ledger row excluded from cash flow. Manual account type and limit edits preserve balances and transactions. Inspect used, remaining and excess credit under either balance convention. Review opening edits with undo, remap planned and binned postings, archive or reactivate, remove only unused unreferenced zero-opening accounts. Provider, remote ownership, deletion with history and direct correction edits remain open."
     },
     {
       "line": 45,
@@ -53,7 +53,7 @@
       "component": "@/pages/accounts/inventory.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.Inventory: empty state from frozen fixture, aggregate recorded value, native vehicle creation with explicit taxonomy, purchase price/date, details and valuation preset. Backend permission, sharing, persistence and sync remain open."
+      "implementation": "Compare recorded valuations with acquisition cost and inspect the largest differences first. Panel.Inventory: empty state from frozen fixture, aggregate recorded value, native vehicle creation with explicit taxonomy, purchase price/date, details and valuation preset. Backend permission, sharing, persistence and sync remain open."
     },
     {
       "line": 51,
@@ -63,7 +63,7 @@
       "component": "@/pages/accounts/vehicle-details.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.VehicleDetail: source-backed valuation estimates, rolling values, equal bento metrics, spring detail tabs, timeline, information, profile edit, dated protected noncash override, guarded deletion. Whole-IDR session only; full historical backend timeline, actual auto-sync, remote permission and market data remain open."
+      "implementation": "Five annual estimates from the current depreciation anchor without posting a new valuation. Panel.VehicleDetail: source-backed valuation estimates, rolling values, equal bento metrics, spring detail tabs, timeline, information, profile edit, dated protected noncash override, guarded deletion. Whole-IDR session only; full historical backend timeline, actual auto-sync, remote permission and market data remain open."
     },
     {
       "line": 61,
@@ -93,7 +93,7 @@
       "component": "@/pages/loans/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Manual IDR aggregate repayment, weighted interest rate, plan coverage and schedules sorted by due date or rate. Source-backed empty/list, active/settled/archived, create and edit current-session IDR liability; no backend, permission, multi-currency or physical acceptance."
+      "implementation": "Combined twelve-month calendar of scheduled principal and interest with unscheduled count. Manual IDR aggregate repayment, weighted interest rate, plan coverage and schedules sorted by due date or rate. Source-backed empty/list, active/settled/archived, create and edit current-session IDR liability; no backend, permission, multi-currency or physical acceptance."
     },
     {
       "line": 77,
@@ -103,7 +103,7 @@
       "component": "@/pages/loans/detail.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Day-level principal history, term comparison, projected source balance, deadline solver, dated installment table and reviewed plan edits with timeline. Source-backed synthetic principal transfer, strict overpay/restore guards, payment detail/edit/delete, link/unlink eligible nonsplit post-anchor expenses, noncash session correction, note/timeline, archive, bounded estimated projection. Pre-anchor history, historical rebase, split/group linking, cross-currency and server/physical verification remain open."
+      "implementation": "Compare a one-time principal payment with the fixed instalment plan for months and interest saved. Day-level principal history, term comparison, projected source balance, deadline solver, dated installment table and reviewed plan edits with timeline. Source-backed synthetic principal transfer, strict overpay/restore guards, payment detail/edit/delete, link/unlink eligible nonsplit post-anchor expenses, noncash session correction, note/timeline, archive, bounded estimated projection. Pre-anchor history, historical rebase, split/group linking, cross-currency and server/physical verification remain open."
     },
     {
       "line": 84,
@@ -113,7 +113,7 @@
       "component": "@/pages/investments/investments.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Choose an enabled portfolio and a closing date for manual time-weighted returns. Synthetic manual IDR portfolio directory, active summaries, create/edit/type/description and guarded deletion. Separate portfolio book; no market, provider, live FX or sync."
+      "implementation": "Combine holdings by symbol across active portfolios and preserve unknown prices. Choose an enabled portfolio and a closing date for manual time-weighted returns. Synthetic manual IDR portfolio directory, active summaries, create/edit/type/description and guarded deletion. Separate portfolio book; no market, provider, live FX or sync."
     },
     {
       "line": 90,
@@ -123,7 +123,7 @@
       "component": "@/pages/portfolios/portfolio-detail.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Manual daily closes and cumulative returns, explicit missing prices and annualization after 365 days. Synthetic manual portfolio cash ledger, deposits/withdrawals/dividends/fees, whole-unit buy/sell with exact replay and average cost, realized/unrealized P/L, explicit manual price, unknown-price state, activity edit/delete guarded by full replay. No fractional securities, quote/search/provider, cash transfers from journal, full import parity, currency or production acceptance."
+      "implementation": "Monthly dividends and trade fees separated from deposits and withdrawals. Manual daily closes and cumulative returns, explicit missing prices and annualization after 365 days. Synthetic manual portfolio cash ledger, deposits/withdrawals/dividends/fees, whole-unit buy/sell with exact replay and average cost, realized/unrealized P/L, explicit manual price, unknown-price state, activity edit/delete guarded by full replay. No fractional securities, quote/search/provider, cash transfers from journal, full import parity, currency or production acceptance."
     },
     {
       "line": 99,
@@ -143,7 +143,7 @@
       "component": "@/pages/venture/venture.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Dated return with fees, carry and same-day marks for the filtered deals. Standalone local IDR venture deal list, search, create and explicit funding; aggregate recorded NAV remains unknown until valid marks. No journal/provider links, FX or API."
+      "implementation": "Expected exits in date order with overdue indication for funded active deals. Dated return with fees, carry and same-day marks for the filtered deals. Standalone local IDR venture deal list, search, create and explicit funding; aggregate recorded NAV remains unknown until valid marks. No journal/provider links, FX or API."
     },
     {
       "line": 114,
@@ -153,7 +153,7 @@
       "component": "@/pages/venture/platforms.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Dated return grouped by platform. Local platform create/edit/delete, website text validation, entry/management/carry/hurdle terms, copy defaults during deal creation and protect referenced platforms."
+      "implementation": "Platform-level paid capital, distributions and completeness-aware valuation. Dated return grouped by platform. Local platform create/edit/delete, website text validation, entry/management/carry/hurdle terms, copy defaults during deal creation and protect referenced platforms."
     },
     {
       "line": 120,
@@ -163,7 +163,7 @@
       "component": "@/pages/venture/deal-detail.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Single-sign-transition XIRR and dated flow history through the book date. Local detail with funding, calls, refunds, manual net distribution and carry, fee payments, NAV, exit, writedown, guarded event removal; exact whole-IDR replay, local simple multiples and P/L. No automatic waterfall, general multi-root IRR, linked transactions, logo, multi-currency or backend."
+      "implementation": "Historical as-of replay of deal status, NAV, distributions and profit. Single-sign-transition XIRR and dated flow history through the book date. Local detail with funding, calls, refunds, manual net distribution and carry, fee payments, NAV, exit, writedown, guarded event removal; exact whole-IDR replay, local simple multiples and P/L. No automatic waterfall, general multi-root IRR, linked transactions, logo, multi-currency or backend."
     },
     {
       "line": 126,
@@ -277,7 +277,7 @@
       "component": "@/pages/budget/budget.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Synthetic current period grouped view, available/assigned/activity totals, plan rename, add/edit/delete line, category branch validation and current-period amount assignment, month transition with read-only history, elapsed time vs net spending, category-scoped planned cash flow and daily allowance excluding future income. Multiple plans, arbitrary period selection, carry/rollover, pool, full history and server/physical acceptance open."
+      "implementation": "Review actual activity outside plan categories with split and refund allocation. Synthetic current period grouped view, available/assigned/activity totals, plan rename, add/edit/delete line, category branch validation and current-period amount assignment, month transition with read-only history, elapsed time vs net spending, category-scoped planned cash flow and daily allowance excluding future income. Multiple plans, arbitrary period selection, carry/rollover, pool, full history and server/physical acceptance open."
     },
     {
       "line": 181,
@@ -287,7 +287,7 @@
       "component": "@/pages/budget/budget-plan.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Single source-backed fixture plan with grouped allocations, split-aware transaction detail, category conflict guard, editable line name/category/group, current-period assignment and delete. Per-line pace and projected balance include only assigned split portions. Previous plan links open their archived period. Multi-plan settings, account scope, periods, layout editing, archive/history, goals and backend open."
+      "implementation": "Per-account allocation totals and journal drill-down for active or archived periods. Single source-backed fixture plan with grouped allocations, split-aware transaction detail, category conflict guard, editable line name/category/group, current-period assignment and delete. Per-line pace and projected balance include only assigned split portions. Previous plan links open their archived period. Multi-plan settings, account scope, periods, layout editing, archive/history, goals and backend open."
     },
     {
       "line": 187,
@@ -319,7 +319,7 @@
       "component": "@/pages/planned/subscriptions/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Manual account closing balance simulation over 7, 30 or 90 days, first shortfall, income toggle and excluded schedule warnings. Synthetic recurring schedule list with search/type/status filters, monthly and yearly expense estimates, income estimate, create/edit/detail, pause, skip, mark-only or new transaction and delete. Server, reminders, automatic matching and historical detail remain open."
+      "implementation": "Suggest existing payments only on one-to-one matches and require a manual review. Manual account closing balance simulation over 7, 30 or 90 days, first shortfall, income toggle and excluded schedule warnings. Synthetic recurring schedule list with search/type/status filters, monthly and yearly expense estimates, income estimate, create/edit/detail, pause, skip, mark-only or new transaction and delete. Server, reminders, automatic matching and historical detail remain open."
     },
     {
       "line": 199,
@@ -329,7 +329,7 @@
       "component": "@/pages/planned/subscriptions/subscription-details.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Foreground notices open the current record without posting changes. Review and link a qualifying payment or reopen the latest period without deleting the posting. Upcoming schedule preview with end, count and month anchoring. Synthetic detail using fixture schedule fields, new session period history, edit schedule, payment/skip and pause controls. Full historical records, automatic matching, schedule service semantics and physical acceptance open."
+      "implementation": "Compare linked posting dates to scheduled dates and isolate late payments. Foreground notices open the current record without posting changes. Review and link a qualifying payment or reopen the latest period without deleting the posting. Upcoming schedule preview with end, count and month anchoring. Synthetic detail using fixture schedule fields, new session period history, edit schedule, payment/skip and pause controls. Full historical records, automatic matching, schedule service semantics and physical acceptance open."
     },
     {
       "line": 205,
@@ -339,7 +339,7 @@
       "component": "@/ui-next/planning/TrackersPage.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Group by inclusive local dates, order ended records and reveal more, search by name, show automatic or manual trackers and optionally include archives. Synthetic tracker list/detail, search/archive, create/edit/delete/duplicate, optional dates and no limit, spending/income target/income cap, category-or-tag rule linking whole transactions with cleanup, manual attach/unlink/rejection, archive and restore. Actual totals separate planned; no server sharing, AI, complete statistics or physical acceptance."
+      "implementation": "Isolate trackers already beyond their limits or forecast to miss their goals. Group by inclusive local dates, order ended records and reveal more, search by name, show automatic or manual trackers and optionally include archives. Synthetic tracker list/detail, search/archive, create/edit/delete/duplicate, optional dates and no limit, spending/income target/income cap, category-or-tag rule linking whole transactions with cleanup, manual attach/unlink/rejection, archive and restore. Actual totals separate planned; no server sharing, AI, complete statistics or physical acceptance."
     },
     {
       "line": 211,
@@ -349,7 +349,7 @@
       "component": "@/pages/trackers/trackers-info/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Review exclusions and allow a row under current local rules without forcing a manual link. Dismiss a 30-day archive suggestion for this end date. Foreground notices open the current record without posting changes. Simulate tracker invitations with tracker-specific permissions. Manage category lines, limits and order. Trace exact net line and unallocated contributions into the journal. Inclusive daily pace, projection and split-aware net category links. Synthetic tracker list/detail, search/archive, create/edit/delete/duplicate, optional dates and no limit, spending/income target/income cap, category-or-tag rule linking whole transactions with cleanup, manual attach/unlink/rejection, archive and restore. Actual totals separate planned; no server sharing, AI, complete statistics or physical acceptance."
+      "implementation": "Daily cumulative net series with date-scoped journal detail. Review exclusions and allow a row under current local rules without forcing a manual link. Dismiss a 30-day archive suggestion for this end date. Foreground notices open the current record without posting changes. Simulate tracker invitations with tracker-specific permissions. Manage category lines, limits and order. Trace exact net line and unallocated contributions into the journal. Inclusive daily pace, projection and split-aware net category links. Synthetic tracker list/detail, search/archive, create/edit/delete/duplicate, optional dates and no limit, spending/income target/income cap, category-or-tag rule linking whole transactions with cleanup, manual attach/unlink/rejection, archive and restore. Actual totals separate planned; no server sharing, AI, complete statistics or physical acceptance."
     },
     {
       "line": 221,
@@ -359,7 +359,7 @@
       "component": "@/ui-next/planning/GoalsPage.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Preview allocation of a monthly envelope in deadline order. Median full-month surplus and due-date prioritization. Synthetic goal list/detail, search/archive filter, create/edit/delete, optional target date, monthly plan, hold-days setting, pause/archive/restore; linked eligible accounts with two-decimal percentages or fixed amount and priority, capacity validation. History, reached-status lifecycle, full long-term feasibility, currency conversion, server persistence/auth and physical acceptance remain open."
+      "implementation": "Prioritize unmet active goals with approaching deadlines. Preview allocation of a monthly envelope in deadline order. Median full-month surplus and due-date prioritization. Synthetic goal list/detail, search/archive filter, create/edit/delete, optional target date, monthly plan, hold-days setting, pause/archive/restore; linked eligible accounts with two-decimal percentages or fixed amount and priority, capacity validation. History, reached-status lifecycle, full long-term feasibility, currency conversion, server persistence/auth and physical acceptance remain open."
     },
     {
       "line": 227,
@@ -369,7 +369,7 @@
       "component": "@/pages/goals/goal-details.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Foreground notices open the current record without posting changes. Adopt or clear the monthly plan from a savings simulation. Deposit simulation, balance history estimates and projected dates. Synthetic goal list/detail, search/archive filter, create/edit/delete, optional target date, monthly plan, hold-days setting, pause/archive/restore; linked eligible accounts with two-decimal percentages or fixed amount and priority, capacity validation. History, reached-status lifecycle, full long-term feasibility, currency conversion, server persistence/auth and physical acceptance remain open."
+      "implementation": "Estimate consecutive daily closes at target using the current allocation policy and holding period. Foreground notices open the current record without posting changes. Adopt or clear the monthly plan from a savings simulation. Deposit simulation, balance history estimates and projected dates. Synthetic goal list/detail, search/archive filter, create/edit/delete, optional target date, monthly plan, hold-days setting, pause/archive/restore; linked eligible accounts with two-decimal percentages or fixed amount and priority, capacity validation. History, reached-status lifecycle, full long-term feasibility, currency conversion, server persistence/auth and physical acceptance remain open."
     },
     {
       "line": 236,
@@ -399,7 +399,7 @@
       "component": "@/ui-next/transactions/JournalPage.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Restore list position across tabs and calendar mode. Reclassify eligible single postings as outside-wallet transfers and undo. Detail filters, saved view rename, replacement and ordering. Bulk payment method, note, tag, reference and payee edits. Tracker line scopes. Workspace Journal; native add/edit/delete/duplicate/splits, category and payee pickers, manual/auto tag precedence, inline metadata creation, protected draft and transfer suspend/resume. Local templates, linked refunds, protected batch editing (including payee with optional default tags, replacing a tag and creating or joining a group), fixed date filter since payday, scoped journal exports, saved filters and report-to-journal navigation implemented in lab. Server endpoints, complete bulk and refund parity, attachments, payment legs, location, view sync and physical acceptance remain open."
+      "implementation": "Reconcile selected bulk transaction inflows, expenses and net by account. Restore list position across tabs and calendar mode. Reclassify eligible single postings as outside-wallet transfers and undo. Detail filters, saved view rename, replacement and ordering. Bulk payment method, note, tag, reference and payee edits. Tracker line scopes. Workspace Journal; native add/edit/delete/duplicate/splits, category and payee pickers, manual/auto tag precedence, inline metadata creation, protected draft and transfer suspend/resume. Local templates, linked refunds, protected batch editing (including payee with optional default tags, replacing a tag and creating or joining a group), fixed date filter since payday, scoped journal exports, saved filters and report-to-journal navigation implemented in lab. Server endpoints, complete bulk and refund parity, attachments, payment legs, location, view sync and physical acceptance remain open."
     },
     {
       "line": 255,
@@ -409,7 +409,7 @@
       "component": "@/pages/transactions-trash/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "External transfers retain a single entry on restore. Local search, date sort, scope filters, selective restore and purge with balance preview. Synthetic native list/detail, grouped transfer pair, individual restore/permanent delete, guarded restore-all and empty-all, atomic batch updates, pruning group/tracker/record references on purge. Production retention/expiry/refund recovery/server ownership and persistence/physical acceptance remain open."
+      "implementation": "Preview the result of the actual local restore operation for each affected account. External transfers retain a single entry on restore. Local search, date sort, scope filters, selective restore and purge with balance preview. Synthetic native list/detail, grouped transfer pair, individual restore/permanent delete, guarded restore-all and empty-all, atomic batch updates, pruning group/tracker/record references on purge. Production retention/expiry/refund recovery/server ownership and persistence/physical acceptance remain open."
     },
     {
       "line": 261,
@@ -419,7 +419,7 @@
       "component": "@/pages/transaction-groups/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.Groups with search/sort, detail, create/edit, member selection, pair expansion, add/remove, confirm dissolution and delete without changing ledger money. Create or join from journal selection with preview and undo. Natural numeric name ordering. Group icon picker, exact locale/date fallback, server ownership/authorization, multi-currency and group-aware kind conversion remain open."
+      "implementation": "Choose a group symbol, change it on edit and retain it when reopening. Panel.Groups with search/sort, detail, create/edit, member selection, pair expansion, add/remove, confirm dissolution and delete without changing ledger money. Create or join from journal selection with preview and undo. Natural numeric name ordering. Exact locale/date fallback, server ownership/authorization, multi-currency and group-aware kind conversion remain open."
     },
     {
       "line": 267,
@@ -439,7 +439,7 @@
       "component": "@/pages/optimizations/transfers/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Local exact same-day amount opposite-direction different-account scan and explicit validated atomic link, preserving account balances; linked/split/correction/metadata rows excluded. No AI/FX/fuzzy/multi-day/provider or production sync."
+      "implementation": "Set source and destination account scope before the candidate scan limit. Local exact same-day amount opposite-direction different-account scan and explicit validated atomic link, preserving account balances; linked/split/correction/metadata rows excluded. No AI/FX/fuzzy/multi-day/provider or production sync."
     },
     {
       "line": 285,
@@ -459,7 +459,7 @@
       "component": "@/pages/optimizations/reconciliation/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Exact duplicate grouping, explicit survivor, filtered selection, balance impact preview, trash-backed removal and restore history. Links, splits, dedicated assets and adjustments excluded. No pending-bank operations, remote merge history or production authorization."
+      "implementation": "Preview per-month cash flow impact and exact account balance changes during review. Exact duplicate grouping, explicit survivor, filtered selection, balance impact preview, trash-backed removal and restore history. Links, splits, dedicated assets and adjustments excluded. No pending-bank operations, remote merge history or production authorization."
     },
     {
       "line": 303,
@@ -469,7 +469,7 @@
       "component": "@/pages/automations/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Selected historical changes display proposed results, limits and stale-state checks. Synthetic CSV-only automation: ordered rules, active/pause, all/any conditions, eight local fields, category/tag/payee/note actions, preview and explicitly selected history apply with undo; immutable source duplicate identity, manual/transfer/planned/split/correction exclusions. Bank connections, external providers/API, FX amount modes, durable backend, full web validation/action parity, physical acceptance open."
+      "implementation": "Replay imported records to show which enabled rules win and which are preempted. Selected historical changes display proposed results, limits and stale-state checks. Synthetic CSV-only automation: ordered rules, active/pause, all/any conditions, eight local fields, category/tag/payee/note actions, preview and explicitly selected history apply with undo; immutable source duplicate identity, manual/transfer/planned/split/correction exclusions. Bank connections, external providers/API, FX amount modes, durable backend, full web validation/action parity, physical acceptance open."
     },
     {
       "line": 309,
@@ -479,7 +479,7 @@
       "component": "@/pages/automations/editor.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Synthetic CSV-only automation: ordered rules, active/pause, all/any conditions, eight local fields, category/tag/payee/note actions, preview and explicitly selected history apply with undo; immutable source duplicate identity, manual/transfer/planned/split/correction exclusions. Bank connections, external providers/API, FX amount modes, durable backend, full web validation/action parity, physical acceptance open."
+      "implementation": "Start a scoped draft from an eligible imported note, account and category. Synthetic CSV-only automation: ordered rules, active/pause, all/any conditions, eight local fields, category/tag/payee/note actions, preview and explicitly selected history apply with undo; immutable source duplicate identity, manual/transfer/planned/split/correction exclusions. Bank connections, external providers/API, FX amount modes, durable backend, full web validation/action parity, physical acceptance open."
     },
     {
       "line": 315,
@@ -489,7 +489,7 @@
       "component": "@/pages/automations/editor.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Synthetic CSV-only automation: ordered rules, active/pause, all/any conditions, eight local fields, category/tag/payee/note actions, preview and explicitly selected history apply with undo; immutable source duplicate identity, manual/transfer/planned/split/correction exclusions. Bank connections, external providers/API, FX amount modes, durable backend, full web validation/action parity, physical acceptance open."
+      "implementation": "Compare gained, lost and revised outcomes before replacing a rule. Synthetic CSV-only automation: ordered rules, active/pause, all/any conditions, eight local fields, category/tag/payee/note actions, preview and explicitly selected history apply with undo; immutable source duplicate identity, manual/transfer/planned/split/correction exclusions. Bank connections, external providers/API, FX amount modes, durable backend, full web validation/action parity, physical acceptance open."
     },
     {
       "line": 322,
@@ -525,7 +525,7 @@
       "component": "@/pages/settings/subpages/categories/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Synthetic category directory, search, hierarchy to three levels, create/edit/move, color/icon/default tags, leaf deletion with required replacement, reference remap across live/planned/trash/splits and single-period budget/tracker. Inline creation preserves draft. Ordering, full icon library, AI execution, historical budget merge, templates/automations, backend sync, auth and physical acceptance open."
+      "implementation": "Reorder siblings without moving parents or rewriting transactions. Persist the custom order. Synthetic category directory, search, hierarchy to three levels, create/edit/move, color/icon/default tags, leaf deletion with required replacement, reference remap across live/planned/trash/splits and single-period budget/tracker. Inline creation preserves draft. Full icon library, AI execution, historical budget merge, templates/automations, backend sync, auth and physical acceptance open."
     },
     {
       "line": 350,
@@ -545,7 +545,7 @@
       "component": "@/pages/settings/subpages/tags/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "TagDirectory, TagDetail and MetadataEditor; search, create/edit/delete, color/icon/description, protected core tags, related transactions and reviewed journal tag replacement; opted-in local reminder rules support thresholds, new records, six scheduling modes, review, edit, pause, delete and scoped journal access. Background delivery and backend sync remain open."
+      "implementation": "Review enabled reminders in next-date order with current trigger status and search. TagDirectory, TagDetail and MetadataEditor; search, create/edit/delete, color/icon/description, protected core tags, related transactions and reviewed journal tag replacement; opted-in local reminder rules support thresholds, new records, six scheduling modes, review, edit, pause, delete and scoped journal access. Background delivery and backend sync remain open."
     },
     {
       "line": 363,
@@ -576,7 +576,7 @@
       "component": "@/pages/settings/subpages/payees/pages/manage.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "PayeeDirectory/MetadataEditor/MetadataMerge/MetadataAlias; local create, rename, merge, unlink, default tag rules and alias management, journal bulk assignment with optional default tags; full directory bulk parity, mode, location and remote sync remain open."
+      "implementation": "Review and set the import category mode for selected payees, preserving other payees and posted data. PayeeDirectory/MetadataEditor/MetadataMerge/MetadataAlias; local create, rename, merge, unlink, default tag rules and alias management, journal bulk assignment with optional default tags; full directory bulk parity, location and remote sync remain open."
     },
     {
       "line": 375,
@@ -596,7 +596,7 @@
       "component": "@/pages/settings/subpages/payees/detail.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "PayeeDetail with local edit, default category and tags, aliases, merge, delete, transaction filter. Categorization mode, location and server integration remain open."
+      "implementation": "Set the payee category mode directly in the payee editor for eligible future CSV imports. PayeeDetail with local edit, default category and tags, aliases, merge, delete, transaction filter. Location and server integration remain open."
     },
     {
       "line": 388,

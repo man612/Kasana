@@ -234,6 +234,7 @@ internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
     CreditOverview(ledger,model,account)
     MovementByAccount(ledger,ledger.months[session.offset.coerceIn(ledger.months.indices)],model,account)
     AccountLifecycle(session,ledger,account,model)
+    PlannedBalance(ledger,account)
     RevealItem(2) { Label(s("Riwayat transaksi","Transaction history"),13,true,s.muted) }
     val rows=ledger.entries.filter{it.account.id==account.id}.take(12)
     if(rows.isEmpty()) RevealItem(3) {

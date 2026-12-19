@@ -7888,4 +7888,47 @@ class LabRenderTest {
         assertEquals(book.balances,next.balances)
         assertEquals(book.entries,next.entries)
     }
+
+    @Test fun pivotSavedScopeCanBeReopenedAndRemovedFromReport(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val a=book.accounts.first()
+        fun tap(tag:String){ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick();ui.waitForIdle()}
+        ui.runOnIdle{model.update{copy(panel=Panel.Report,report=ReportKind.Pivot,english=false)}}
+        tap("range-open")
+        tap("range-accounts")
+        tap("range-account-"+a.id)
+        tap("pivot-bookmarks")
+        ui.onNodeWithTag("pivot-name").performScrollTo().performTextReplacement("Report X")
+        tap("pivot-save")
+        assertEquals(a.id,model.state.value.pivotBookmarks.single().account)
+        tap("range-all")
+        tap("pivot-view-0")
+        ui.waitUntil(15000){ui.onAllNodesWithTag("range-net").fetchSemanticsNodes().isNotEmpty()}
+        ui.onNodeWithTag("range-account-"+a.id).assertIsSelected()
+        tap("pivot-delete-0")
+        tap("pivot-confirm-0")
+        assertTrue(model.state.value.pivotBookmarks.isEmpty())
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun changeSelectedPayeeModeViaReviewKeepsOthersAndPostedBalances(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val first=book.catalog.payees.first()
+        ui.runOnIdle{model.update{copy(panel=Panel.PayeeDirectory)}}
+        fun tap(tag:String){ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick();ui.waitForIdle()}
+        tap("payee-batch")
+        tap("payee-batch-mode-Off")
+        tap("batch-payee-"+first.id)
+        tap("payee-batch-review")
+        assertSame(book,model.state.value.ledger)
+        tap("payee-batch-apply")
+        val after=model.state.value.ledger!!
+        assertEquals(PayeeCategoryMode.Off,after.catalog.payee(first.id)!!.categoryMode)
+        assertEquals(book.catalog.payees.drop(1),after.catalog.payees.drop(1))
+        assertEquals(book.balances,after.balances)
+    }
 }

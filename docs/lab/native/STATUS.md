@@ -22,6 +22,24 @@ contracts were checked against the router and layouts at 3f19afa.
   A sheet language change does not update book preferences. Actual remote
   authentication and physical lifecycle testing remain outstanding.
 
+### Forty partial routes under review · 20 December 2026 WIB
+
+Baseline b4d1583 passed 671 app and 63 shared tests in
+[run 50516200218](https://github.com/man612/Kasana/actions/runs/50516200218).
+[Run 50533458051](https://github.com/man612/Kasana/actions/runs/50533458051)
+at 46c302d retained those tests and passed eight additional ReportToolsTest
+cases. Each of the eight analytics routes has a separate behavior to check.
+The current inventory includes a further 32 local behaviors. Use
+AssetReviewTest (12), PlanReviewTest (8), EntryDecisionsTest (8) and
+DirectoryActionsTest (4) for those cases. Check the two new Compose
+interactions for pivot bookmarks and selected payee category modes.
+For the report on a particular revision, verify its host run and manifest.
+
+Forecasts do not post to the ledger. Payment suggestions require review.
+A daily goal reconstruction assumes current shares, and previews of
+automation changes do not execute rules on stored entries. Keep the
+physical, server, overlay and full parity gates open until evidenced.
+
 ### Local account management and in-app notifications
 
 [Run 50513804975](https://github.com/man612/Kasana/actions/runs/50513804975)

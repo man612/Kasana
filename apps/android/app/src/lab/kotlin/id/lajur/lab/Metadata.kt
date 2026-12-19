@@ -7,7 +7,7 @@ internal enum class MetadataKind { Payee, Tag }
 internal data class MetadataContext(val kind: MetadataKind, val origin: Panel, val id: String? = null, val seed: String = "")
 
 internal sealed interface MetadataChange {
-    data class SavePayee(val id: String, val name: String, val color: String, val initials: String, val categoryId: String?, val create: Boolean, val defaultTags:Set<String>?=null) : MetadataChange
+    data class SavePayee(val id: String, val name: String, val color: String, val initials: String, val categoryId: String?, val create: Boolean, val defaultTags:Set<String>?=null,val mode:PayeeCategoryMode?=null) : MetadataChange
     data class SaveTag(val id: String, val name: String, val color: String, val description: String, val icon: String?, val create: Boolean) : MetadataChange
     data class DeletePayee(val id: String) : MetadataChange
     data class DeleteTag(val id: String) : MetadataChange
@@ -60,7 +60,7 @@ internal fun Ledger.changeMetadata(change: MetadataChange): Ledger {
             if (previous != null && normalizePayeeName(previous.name) != normalizePayeeName(name)) aliases += previous.name
             val current = Payee(change.id, name, change.color.lowercase(), change.initials.ifBlank { name.take(2).uppercase() },
                 change.categoryId, aliases.filter { normalizePayeeName(it) != normalizePayeeName(name) }.toSet(),
-                change.defaultTags ?: previous?.defaultTags.orEmpty(),previous?.categoryMode?:PayeeCategoryMode.Hint)
+                change.defaultTags ?: previous?.defaultTags.orEmpty(),change.mode?:previous?.categoryMode?:PayeeCategoryMode.Hint)
             next = old.copy(payees = if (previous == null) old.payees + current else old.payees.map { if (it.id == current.id) current else it })
         }
         is MetadataChange.SaveTag -> {

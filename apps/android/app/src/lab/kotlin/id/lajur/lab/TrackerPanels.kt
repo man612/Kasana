@@ -47,7 +47,14 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
     var mode by remember{mutableStateOf(TrackerMode.All)}
     var expanded by remember{mutableStateOf(false)}
     var allEnded by remember{mutableStateOf(false)}
-    val sections=remember(ledger,query,mode,archived,allEnded){ledger.trackerSections(query,mode,archived,allEnded)}
+    var attention by remember{mutableStateOf(false)}
+    val sections=remember(ledger,query,mode,archived,allEnded,attention){
+        val list=ledger.trackerSections(query,mode,archived,allEnded)
+        if(!attention)list else list.mapNotNull{group->
+            val rows=group.rows.filter{ledger.trackerAttention(it)}
+            if(rows.isEmpty())null else TrackerSection(group.period,rows,rows.size)
+        }
+    }
     val live=ledger.catalog.trackers.filterNot{it.status==TrackerStatus.Archived}
     val saved=ledger.catalog.trackers.size-live.size
     fun caption(m:TrackerMode)=when(m){
@@ -56,7 +63,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
         TrackerMode.Manual->s("Manual","Manual")
     }
     RevealItem(1){Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
-        Action(s("Filter","Filter")+" · "+caption(mode)+if(archived)s(" + arsip"," + archived")else "",
+        Action(s("Filter","Filter")+" · "+caption(mode)+if(attention)s(" · risiko"," · risk")else if(archived)s(" + arsip"," + archived")else "",
             Modifier.fillMaxWidth().testTag("tracker-filters")){expanded=!expanded}
         if(expanded)CatalogGroup{
             for(option in TrackerMode.entries){
@@ -64,7 +71,9 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
                 CatalogRow(caption(option)+" · "+n,selected=mode==option,modifier=Modifier.testTag("tracker-mode-"+option.name),
                     open={mode=option})
             }
-            if(saved>0)CatalogRow(s("Sertakan arsip","Include archived")+" · "+saved,selected=archived,multiple=true,
+            CatalogRow(s("Berisiko atau melewati batas","At risk or over limit"),selected=attention,multiple=true,
+                modifier=Modifier.testTag("tracker-risk"),open={attention=!attention})
+            if(saved>0 && !attention)CatalogRow(s("Sertakan arsip","Include archived")+" · "+saved,selected=archived,multiple=true,
                 modifier=Modifier.testTag("tracker-archives"),open={archived=!archived})
         }
     }}
@@ -249,6 +258,19 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
             }}
             TrackerExceptions(ledger,t,model,session.saving)
             TrackerBreakdown(ledger,t,model)
+            val timelineBook=ledger
+            if(rows.isNotEmpty())InsightFold("tracker-timeline",s("Akumulasi per hari","Daily running total")){
+                val days=remember(ledger,t){ledger.trackerTimeline(t)}
+                var size by remember{mutableIntStateOf(14)}
+                Label(s("Transaksi terbukukan, setelah pengembalian.","Posted records after refunds."),13,color=s.muted)
+                for((date,value) in days.asReversed().take(size)){
+                    CatalogRow(date.toString(),s.grossMoney(value),open={
+                        model.update{if(this.ledger!==timelineBook || !sectionReady())this else openJournal(
+                            JournalFilter(source=JournalSource.Tracker(t.id),from=date,until=date,cashOnly=true))}
+                    })
+                }
+                if(size<days.size)Action(s("Lainnya","More"),Modifier.fillMaxWidth()){size+=14}
+            }
             TrackerLinesPanel(ledger,t,model,session.saving)
             ResourceSharing(session,ledger,model)
             RevealItem(1){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){

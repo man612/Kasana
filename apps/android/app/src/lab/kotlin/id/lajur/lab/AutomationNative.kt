@@ -149,7 +149,7 @@ private fun Ledger.matchesValidated(e:Entry,r:AutoRule):Boolean {
     }
     return if(r.all)r.conditions.all(::match) else r.conditions.any(::match)
 }
-private fun Ledger.applyRuleActions(e:Entry,r:AutoRule):Entry {
+internal fun Ledger.applyRuleActions(e:Entry,r:AutoRule):Entry {
     var next=e
     for(a in r.actions){
         next=when(a.kind){

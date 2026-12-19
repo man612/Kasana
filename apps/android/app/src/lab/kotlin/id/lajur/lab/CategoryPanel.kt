@@ -51,7 +51,7 @@ internal fun CategoryPanel(session:Session,ledger:Ledger,model:LabModel) {
     val s=style
     val category=ledger.categories.firstOrNull{it.id==session.selectedEntityId}
     val busy=session.saving
-    val ordered=remember(ledger.categories){ledger.orderedCategories()}
+    val ordered=remember(ledger.categories,ledger.catalog.categoryOrder){ledger.orderedCategories()}
     fun edit(target:Panel) = model.update{copy(panel=target,categoryIssue=null)}
     fun create(parent:String?)=model.update{copy(panel=Panel.CategoryCreate,categoryParentId=parent,
         categoryOrigin=panel,categoryIssue=null)}
@@ -64,6 +64,20 @@ internal fun CategoryPanel(session:Session,ledger:Ledger,model:LabModel) {
                 Action(s("Tambah","Add"),Modifier.testTag("category-add"),true){create(null)}
             }}
             RevealItem(1){Field(query,s("Cari kategori","Search categories"),"category-search"){query=it.take(100)}}
+            val sourceBook=ledger
+            if(query.isBlank())InsightFold("category-move",s("Urutkan dalam grup","Reorder within parent")){
+                var moving by remember{mutableStateOf<String?>(null)}
+                for(c in ordered){
+                    CatalogRow(ledger.categoryPath(c.id),selected=moving==c.id,modifier=Modifier.testTag("move-select-"+c.id),open={moving=c.id})
+                    if(moving==c.id){
+                        val peers=ordered.filter{it.parentId==c.parentId}
+                        for(delta in listOf(-1,1))Action(if(delta<0)s("Naik","Move up")else s("Turun","Move down"),
+                            Modifier.fillMaxWidth().testTag("move-category-"+delta),enabled=peers.indexOf(c)+delta in peers.indices){
+                            model.update{reorderCategory(sourceBook,c.id,delta)}
+                        }
+                    }
+                }
+            }
             val matches=remember(query,ordered){ordered.filter{ledger.categoryPath(it.id).contains(query.trim(),true)}}
             if(matches.isEmpty()) RevealItem(2){Label(s("Tidak ada kategori","No categories"),color=s.muted)}
             CatalogGroup {

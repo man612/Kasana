@@ -58,8 +58,12 @@ internal fun Ledger.restoreReconcile(id:String):Ledger {
         catalog=catalog.copy(reconciliation=catalog.reconciliation.filterNot{it.id==id})).reconcileTrackers()
 }
 private fun Ledger.transferEligible(e:Entry)=optimizationEligible(e)&&e.payeeId==null&&e.reference==null&&e.url==null&&e.tagIds.isEmpty()
-internal fun Ledger.transferCandidates():List<TransferCandidate>{
-    val rows=entries.asSequence().filter{transferEligible(it)}.take(5000).toList()
+internal fun Ledger.transferCandidates(source:String?=null,destination:String?=null):List<TransferCandidate>{
+    require(source==null || source!=destination)
+    require(listOfNotNull(source,destination).all{id->manualAccounts().any{it.id==id}})
+    val rows=entries.asSequence().filter{
+        transferEligible(it) && (if(it.signed<0)source==null || it.account.id==source else destination==null || it.account.id==destination)
+    }.take(5000).toList()
     val income=rows.filter{it.signed>0}.groupBy{it.date to it.signed}
     return rows.asSequence().filter{it.signed<0}.flatMap{out->
         // Exact same day, exact opposite IDR, different accounts; never auto-link.

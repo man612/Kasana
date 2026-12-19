@@ -6,8 +6,8 @@ internal enum class GroupIssue { Invalid, AlreadyGrouped, Size, Dissolve }
 internal class GroupFailure(val issue: GroupIssue): IllegalArgumentException(issue.name)
 internal sealed interface GroupChange {
     val id: String
-    data class Create(override val id:String,val name:String,val note:String,val color:String?,val members:Set<String>):GroupChange
-    data class Edit(override val id:String,val name:String,val note:String,val color:String?):GroupChange
+    data class Create(override val id:String,val name:String,val note:String,val color:String?,val members:Set<String>,val symbol:GroupSymbol=GroupSymbol.Layers):GroupChange
+    data class Edit(override val id:String,val name:String,val note:String,val color:String?,val symbol:GroupSymbol?=null):GroupChange
     data class Add(override val id:String,val members:Set<String>):GroupChange
     data class Remove(override val id:String,val members:Set<String>,val force:Boolean=false):GroupChange
     data class Delete(override val id:String):GroupChange
@@ -39,12 +39,12 @@ internal fun Ledger.changeGroup(change:GroupChange):Ledger {
             if(change.members.size !in 2..50) throw GroupFailure(GroupIssue.Size)
             val members=expandGroupMembers(change.members)
             validMembers(members)
-            groups+TxGroup(change.id,change.name.trim(),change.note,members,change.color)
+            groups+TxGroup(change.id,change.name.trim(),change.note,members,change.color,change.symbol)
         }
         is GroupChange.Edit -> {
             val group=original ?: invalid()
             validMeta(change.name,change.note,change.color)
-            groups.map{if(it.id==group.id) it.copy(name=change.name.trim(),note=change.note,color=change.color) else it}
+            groups.map{if(it.id==group.id) it.copy(name=change.name.trim(),note=change.note,color=change.color,symbol=change.symbol?:it.symbol) else it}
         }
         is GroupChange.Add -> {
             val group=original ?: invalid()

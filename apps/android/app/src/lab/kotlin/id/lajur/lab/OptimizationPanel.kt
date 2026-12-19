@@ -162,9 +162,14 @@ import androidx.compose.ui.unit.dp
                 Card{
                     Label(s("Dampak saldo","Balance impact"),15,true)
                     if(session.optimizeMerge&&session.optimizeKeep==null)Label(s("Pilih satu transaksi untuk dipertahankan.","Select one record to keep."),13,color=s.muted)
-                    removals.groupBy{it.account}.forEach{(account,list)->
-                        val delta=-list.sumOf{it.signed}
-                        CatalogRow(account.name,s("Saldo setelah: ","New balance: ")+s.money(ledger.balances.getValue(account)+delta),delta,account=account)
+                    for((account,impact) in ledger.reconciliationImpact(removals)){
+                        CatalogRow(account.name,s("Saldo setelah ","New balance ")+s.grossMoney(impact.second),account=account)
+                        Label(s("Perubahan ","Change ")+s.grossMoney(impact.first),13,true)
+                    }
+                    if(removals.isNotEmpty()){
+                        val affected=removals.groupBy{java.time.YearMonth.from(it.date)}
+                        for((month,items) in affected.toSortedMap())CatalogRow(s.month(month),
+                            s("Perubahan arus kas ","Cash flow impact ")+s.grossMoney(-items.sumOf{it.signed.toBigInteger()}))
                     }
                     Label(s("Baris akan masuk Sampah. Jika ternyata bukan duplikat, pulihkan melalui riwayat.","Records move to Trash. If they were not duplicates, restore from history."),12,color=s.muted)
                 }
@@ -179,10 +184,27 @@ import androidx.compose.ui.unit.dp
                 s("Batal","Cancel"),s("Pulihkan","Restore"),"reconcile-restore-confirm",!session.saving&&ledger.canRestoreReconcile(event),session.optimizeError,{model.update{back()}},ActionIntent.Primary){model.commitOptimization()}
         }
         Panel.TransferScan->FormWithPinnedAction({
+            var source by remember{mutableStateOf<String?>(null)}
+            var destination by remember{mutableStateOf<String?>(null)}
+            InsightFold("transfer-scope",s("Batasi rekening","Limit accounts")){
+                for(outgoing in listOf(true,false)){
+                    val chosen=if(outgoing)source else destination
+                    Label(if(outgoing)s("Keluar dari","From")else s("Masuk ke","To"),14,true)
+                    fun select(id:String?){
+                        if(outgoing)source=id else destination=id
+                        model.update{copy(optimizeScan=null,optimizeError=false)}
+                    }
+                    CatalogRow(s("Semua rekening","All accounts"),selected=chosen==null,open=if(!session.saving)({select(null)})else null)
+                    for(a in ledger.manualAccounts())if(a.id!=(if(outgoing)destination else source))
+                        CatalogRow(a.name,selected=chosen==a.id,modifier=Modifier.testTag("scan-"+outgoing+"-"+a.id),
+                            open=if(!session.saving)({select(a.id)})else null)
+                }
+                Label(s("Maksimal 5.000 catatan sesuai pilihan dan 200 pasangan.","Up to 5,000 matching records and 200 pairs."),13,color=s.muted)
+            }
             Card{
                 Label(s("Cari transfer antar akun","Find transfers between accounts"),16,true)
                 Label(s("Pasangan dengan tanggal dan nominal IDR yang sama, arah berlawanan, akun berbeda. Tidak ada tautan otomatis.","Exact same date and IDR amount, opposite directions, different accounts. Never auto-linked."),12,color=s.muted)
-                Action(if(session.saving)s("Memeriksa…","Scanning…")else s("Pindai transaksi","Scan records"),Modifier.fillMaxWidth().testTag("transfer-scan"),true,!session.saving){model.scanTransfers()}
+                Action(if(session.saving)s("Memeriksa…","Scanning…")else s("Pindai transaksi","Scan records"),Modifier.fillMaxWidth().testTag("transfer-scan"),true,!session.saving){model.scanTransfers(source,destination)}
             }
             session.optimizeScan?.let{candidates->
                 Label(candidates.size.toString()+s(" kemungkinan pasangan"," possible pairs"),14,true)

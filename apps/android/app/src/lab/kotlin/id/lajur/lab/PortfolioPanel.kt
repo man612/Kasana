@@ -76,6 +76,13 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                     Column(Modifier.weight(1f)){Label(s("Setoran bersih","Net contributions"),12,color=s.muted);FittedRollingMoney(active.sumOf{it.contributions},19)}
                 }
                 CreatePortfolio()
+                if(active.any{it.holdings.isNotEmpty()})InsightFold("investments-exposure",s("Gabungan per simbol","Combined holdings")){
+                    val positions=remember(active){active.exposures()}
+                    var size by remember{mutableIntStateOf(12)}
+                    for(e in positions.take(size))CatalogRow(e.symbol,e.units.toString()+s(" unit · "," units · ")+
+                        (e.amount?.let{s.grossMoney(it)}?:s("Harga belum lengkap","Missing prices")))
+                    if(size<positions.size)Action(s("Lainnya","More"),Modifier.fillMaxWidth()){size+=12}
+                }
                 Action(s("Kontribusi investasi","Investment contributions"),Modifier.fillMaxWidth().testTag("portfolio-contrib")){model.update{copy(panel=Panel.Report,report=ReportKind.Contributions)}}
             }}
             if(portfolios.isEmpty()) CatalogGroup {
@@ -101,6 +108,19 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
             var tab by remember(p.id){mutableIntStateOf(0)}
             var search by remember(p.id){mutableStateOf("")}
             RevealItem(0){PortfolioSummary(p,balance)}
+            if(p.events.isNotEmpty())InsightFold("portfolio-income",s("Dividen dan biaya bulanan","Monthly dividends and fees")){
+                val history=remember(p){p.incomeCalendar()}
+                if(history.isEmpty())Label(s("Belum ada dividen atau biaya.","No dividends or fees."),14)
+                var size by remember{mutableIntStateOf(12)}
+                for((period,pair) in history.toList().asReversed().take(size)){
+                    Card{
+                        Label(s.month(period),15,true)
+                        Label(s("Dividen ","Dividends ")+s.grossMoney(pair.first),14)
+                        Label(s("Biaya termasuk transaksi ","Fees including trades ")+s.grossMoney(pair.second),14)
+                    }
+                }
+                if(size<history.size)Action(s("Lainnya","More"),Modifier.fillMaxWidth()){size+=12}
+            }
             RevealItem(1){Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 Action(s("Catat","Record"),Modifier.weight(1f).testTag("portfolio-add-event"),true,p.enabled){model.update{copy(panel=Panel.PortfolioEventEditor,portfolioEventId=null,portfolioError=false)}}
                 Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("portfolio-edit")){model.update{copy(panel=Panel.PortfolioEditor,portfolioError=false)}}

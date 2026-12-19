@@ -115,18 +115,18 @@ internal fun InvestmentProjectionParams.requiredMonthly(target:Long,real:Boolean
             model.update{editBookmark(book,requireNotNull(candidate),false)}
             name=""
         }
-        for(item in list){
+        for((index,item) in list.withIndex()){
             Card{
-                CatalogRow(item.name,item.from+" – "+item.to,open={
+                CatalogRow(item.name,item.from+" – "+item.to,modifier=Modifier.testTag("pivot-view-"+index),open={
                     parseReportSpan(item.from,item.to,item.account,book)?.let{load(it,PivotAxis.valueOf(item.dimension))}
                 })
                 if(pending==item){
-                    Action(s("Konfirmasi hapus","Confirm removal"),Modifier.fillMaxWidth()){
+                    Action(s("Konfirmasi hapus","Confirm removal"),Modifier.fillMaxWidth().testTag("pivot-confirm-"+index)){
                         model.update{editBookmark(book,item,true)}
                         pending=null
                     }
                     Action(s("Batal","Cancel"),Modifier.fillMaxWidth()){pending=null}
-                }else Action(s("Hapus tampilan","Remove view"),Modifier.fillMaxWidth()){pending=item}
+                }else Action(s("Hapus tampilan","Remove view"),Modifier.fillMaxWidth().testTag("pivot-delete-"+index)){pending=item}
             }
         }
     }

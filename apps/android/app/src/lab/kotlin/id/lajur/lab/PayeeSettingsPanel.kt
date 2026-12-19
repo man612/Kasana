@@ -7,7 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 
-private fun Style.payeeMode(mode:PayeeCategoryMode)=when(mode){
+internal fun Style.payeeMode(mode:PayeeCategoryMode)=when(mode){
     PayeeCategoryMode.Enforce->invoke("Gunakan kategori penerima","Enforce payee category")
     PayeeCategoryMode.Hint->invoke("Saran saja","Hint only")
     PayeeCategoryMode.Off->invoke("Nonaktif","Off")

@@ -1,0 +1,158 @@
+package id.lajur.lab
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import id.lajur.mobile.projectLoan
+import java.math.BigInteger
+import java.time.LocalDate
+import java.time.YearMonth
+import kotlin.math.roundToLong
+
+internal data class ScheduledDay(val date:LocalDate,val income:BigInteger,val expense:BigInteger,val closing:BigInteger)
+internal fun Ledger.forwardBalances(days:Int):Map<Account,List<ScheduledDay>>{
+    require(days in 1..366)
+    val end=asOf.plusDays(days.toLong())
+    val events=planned.filter{it.date in asOf..end}.groupBy{it.account}
+    return activeManual().associateWith{a->
+        var amount=balances.getValue(a).toBigInteger()
+        events[a].orEmpty().groupBy{it.date}.toSortedMap().map{(date,rows)->
+            val incoming=rows.sumOf{it.signed.coerceAtLeast(0).toBigInteger()}
+            val outgoing=rows.sumOf{it.signed.coerceAtMost(0).toBigInteger()}.negate()
+            amount+=incoming-outgoing
+            ScheduledDay(date,incoming,outgoing,amount)
+        }
+    }
+}
+internal fun Ledger.weekAhead()=planned.filter{it.date in asOf..asOf.plusDays(6) && it.isCashFlow}
+    .sortedWith(compareBy<Entry>{it.date}.thenBy{it.time})
+
+internal fun Map<Account,List<ScheduledDay>>.shortfalls()=mapNotNull{(a,days)->
+    days.firstOrNull{it.closing.signum()<0}?.let{a to it}
+}.sortedBy{it.second.date}
+
+@Composable internal fun WeekAhead(book:Ledger,model:LabModel){
+    val s=style
+    val rows=remember(book){book.weekAhead()}
+    if(rows.isEmpty())return
+    InsightFold("week-ahead",s("Rencana 7 hari","Next 7 days")+" · "+s.grossMoney(rows.sumOf{it.signed.toBigInteger()})){
+        Card{
+            Label(s("Belum dibukukan. Transfer dan tagihan tanpa transaksi rencana dikecualikan.",
+                "Unposted. Excludes transfers and bills without planned entries."),13,color=s.muted)
+            for(e in rows.take(8))CatalogRow(e.note.ifBlank{e.category.name},s.day(e.date)+" · "+e.account.name,e.signed)
+            Action(s("Semua rencana","All planned records"),Modifier.fillMaxWidth().testTag("week-show")){
+                model.update{if(ledger!==book || panel!=null || !sectionReady())this else copy(panel=Panel.Planned)}
+            }
+        }
+    }
+}
+
+@Composable internal fun AccountRisk(book:Ledger,model:LabModel){
+    val s=style
+    InsightFold("account-risk",s("Saldo negatif setelah rencana","Negative balances after plans")){
+        val rows=remember(book){book.forwardBalances(30).shortfalls()}
+        Label(s("Saldo penutupan pertama di bawah nol dalam 30 hari ke depan, termasuk transfer terencana.",
+            "First negative daily close in the next 30 days, including planned transfers."),13,color=s.muted)
+        if(rows.isEmpty())Label(s("Tidak ada rencana yang berakhir negatif.","No negative planned closes."),14)
+        for((a,d) in rows)CatalogRow(a.name,d.date.toString()+" · "+s.grossMoney(d.closing),open={
+            model.update{if(ledger!==book || panel!=null || !sectionReady())this else copy(panel=Panel.AccountDetail,selectedAccountId=a.id)}
+        })
+    }
+}
+
+@Composable internal fun PlannedBalance(book:Ledger,account:Account){
+    val s=style
+    if(book.isArchived(account.id))return
+    InsightFold("account-forecast",s("Proyeksi saldo harian","Daily balance projection")){
+        var horizon by remember{mutableIntStateOf(30)}
+        for(n in listOf(7,30,90))CatalogRow(n.toString()+s(" hari ke depan"," days ahead"),selected=horizon==n,open={horizon=n})
+        val rows=remember(book,account,horizon){book.forwardBalances(horizon)[account].orEmpty()}
+        Label(s("Hanya transaksi terencana. Saldo tercatat tetap.","Planned entries only. Posted balance stays unchanged."),13,color=s.muted)
+        if(rows.isEmpty())Label(s("Tidak ada rencana.","No planned entries."),14)
+        for(d in rows)Card{
+            Label(d.date.toString()+" · "+s.grossMoney(d.closing),15,true,if(d.closing.signum()<0)s.red else s.text)
+            Label(s("Masuk ","In ")+s.grossMoney(d.income)+" · "+s("Keluar ","Out ")+s.grossMoney(d.expense),13)
+        }
+    }
+}
+
+internal fun Ledger.vehicleChanges()=catalog.vehicles.map{p->
+    p to (vehicleBalance(p.id).toBigInteger()-p.purchasePrice.toBigInteger())
+}.sortedBy{it.second}
+internal fun VehicleProfile.annualValues(today:LocalDate)=List(5){i->
+    val date=today.plusYears(i+1L)
+    date to vehicleValue(anchor,date)
+}
+
+internal data class LoanCalendar(val months:Map<YearMonth,BigInteger>,val missing:Int)
+internal fun Ledger.loanCalendar():LoanCalendar{
+    val totals=sortedMapOf<YearMonth,BigInteger>()
+    var missing=0
+    val end=YearMonth.from(asOf).plusMonths(12)
+    for(p in catalog.loans){
+        val amount=outstanding(p.id)
+        if(p.archived || amount<=0)continue
+        val rows=p.plannedPayment?.let{p.schedule(amount,asOf,it)}.orEmpty()
+        if(rows.isEmpty() || rows.first().date==null){missing++;continue}
+        for(step in rows.take(12)){
+            val month=YearMonth.from(requireNotNull(step.date))
+            if(month>=end)break
+            totals[month]=(totals[month]?:BigInteger.ZERO)+step.principal.toBigInteger()+step.interest.toBigInteger()
+        }
+    }
+    return LoanCalendar(totals,missing)
+}
+
+internal fun LoanProfile.prepayment(amount:Long,extra:Long):Pair<Int,Long>?{
+    val payment=plannedPayment ?: return null
+    if(extra !in 1..amount)return null
+    val old=projectLoan(amount,original,annualRate,payment) ?:return null
+    val revised=projectLoan(amount-extra,original,annualRate,payment) ?:return null
+    val duration=(old.monthsRemaining?:return null)-(revised.monthsRemaining?:return null)
+    return duration to ((old.estimatedInterest?:return null)-(revised.estimatedInterest?:return null)).roundToLong()
+}
+
+@Composable internal fun ExtraPrincipal(profile:LoanProfile,amount:Long){
+    val s=style
+    InsightFold("extra-principal",s("Simulasi pelunasan sebagian","One-time principal payment")){
+        var raw by remember{mutableStateOf("")}
+        Field(raw,s("Bayar tambahan","Extra payment"),"loan-extra"){raw=it.filter{c->c in '0'..'9'}.take(12)}
+        val change=remember(profile,amount,raw){raw.toLongOrNull()?.let{profile.prepayment(amount,it)}}
+        Label(s("Cicilan tetap, tanpa penalti. Simulasi ini tidak mencatat pembayaran.",
+            "Fixed instalment, no penalties. This simulation records no payment."),13,color=s.muted)
+        if(change!=null){
+            Label(s("Bunga yang dihemat ","Interest saved ")+s.money(change.second),16,true)
+            Label(change.first.toString()+s(" bulan lebih cepat"," months sooner"),14)
+        }else if(raw.isNotBlank())Label(s("Periksa sisa pokok dan rencana cicilan.","Check principal and planned instalments."),13,color=s.red)
+    }
+}
+
+internal data class Exposure(val symbol:String,val units:BigInteger,val amount:BigInteger?)
+internal fun List<PortfolioBalance>.exposures()=flatMap{it.holdings}.groupBy{it.symbol}.map{(symbol,rows)->
+    Exposure(symbol,rows.sumOf{it.units.toBigInteger()},if(rows.any{it.market==null})null else rows.sumOf{it.market!!.toBigInteger()})
+}.sortedByDescending{it.amount}
+internal fun Portfolio.incomeCalendar()=events.filter{it.kind==PortfolioEventKind.Dividend ||
+    it.kind==PortfolioEventKind.Fee || it.fee>0}.groupBy{YearMonth.from(it.date)}.toSortedMap().mapValues{(_,rows)->
+    val income=rows.filter{it.kind==PortfolioEventKind.Dividend}.sumOf{it.amount.toBigInteger()}
+    val costs=rows.sumOf{when(it.kind){
+        PortfolioEventKind.Buy,PortfolioEventKind.Sell->it.fee
+        PortfolioEventKind.Fee->it.amount
+        else->0L
+    }.toBigInteger()}
+    income to costs
+}
+
+internal fun Ledger.ventureExits()=catalog.ventureDeals.filter{it.expectedExit!=null &&
+    it.metrics(asOf).status in setOf(VentureStatus.Outstanding,VentureStatus.PartialExit)}.sortedBy{it.expectedExit}
+internal data class PlatformReview(val funded:Int,val net:BigInteger,val proceeds:BigInteger,val valuation:BigInteger?)
+internal fun Ledger.platformReview(id:String):PlatformReview{
+    val metrics=catalog.ventureDeals.filter{it.platformId==id}.map{it.metrics(asOf)}.filterNot{it.status==VentureStatus.Unfunded}
+    return PlatformReview(metrics.size,metrics.sumOf{it.paidNet.toBigInteger()},metrics.sumOf{it.distributions.toBigInteger()},
+        if(metrics.any{it.nav==null})null else metrics.sumOf{it.nav!!.toBigInteger()})
+}
+internal fun VentureDeal.historyAt(date:LocalDate):VentureMetrics?{
+    if(date<investmentDate)return null
+    return copy(events=events.filter{it.date<=date}).metrics(date)
+}

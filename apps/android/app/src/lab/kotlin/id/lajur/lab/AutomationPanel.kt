@@ -128,6 +128,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
                     model.update{editAutomation(AutoRule(UUID.randomUUID().toString()))}
                 }
             }}
+            RulePriority(ledger)
             session.autoResult?.let{(applied,skipped)->Card{
                 Label(s("Riwayat diperbarui","History updated"),15,true)
                 Label(s("Diterapkan: ","Applied: ")+applied+" · "+s("Dilewati: ","Skipped: ")+skipped,13,color=s.muted)
@@ -180,6 +181,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
                         SmallToggle(r.enabled,!session.saving,"auto-enabled"){edit{copy(enabled=!enabled)}}
                     }
                 }
+                RuleTools(ledger,r){next->edit{if(this==AutoRule(id) && next.id==id)next else this}}
                 PanelHeading(LajurGlyph.Sliders,s("Jika","If"))
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     Action(s("Semua kondisi","All conditions"),Modifier.weight(1f).testTag("auto-all"),r.all){edit{copy(all=true)}}

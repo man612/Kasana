@@ -74,6 +74,13 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
                     Column(Modifier.weight(1f)){
                         Label(s("Nilai kendaraan","Vehicle value"),13,color=s.muted)
                         FittedRollingMoney(total,30)
+                        InsightFold("vehicle-cost",s("Perubahan sejak beli","Change from purchase")){
+                            val changes=remember(ledger){ledger.vehicleChanges()}
+                            Label(s.grossMoney(changes.sumOf{it.second}),16,true)
+                            for((v,n) in changes)CatalogRow(ledger.vehicleAccount(v.id).name,s.grossMoney(n),open={
+                                model.update{copy(panel=Panel.VehicleDetail,selectedVehicleId=v.id)}
+                            })
+                        }
                     }
                     LajurIcon(LajurGlyph.Vehicle,s.blue,Modifier.size(30.dp))
                 }
@@ -108,6 +115,12 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
                     Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("vehicle-edit")){open(Panel.VehicleEdit)}
                 }
             }}
+            InsightFold("vehicle-estimates",s("Perkiraan lima tahun","Five-year outlook")){
+                Label(s("Metode saat ini, tanpa penyesuaian baru. Harga pasar bisa berbeda.",
+                    "Current method, no new adjustments. Market prices may differ."),13,color=s.muted)
+                for((date,n) in remember(p,ledger.asOf){p.annualValues(ledger.asOf)})
+                    CatalogRow(date.toString(),amount=n)
+            }
             RevealItem(1){VehicleTabs(tab){tab=it}}
             @Composable fun TabContent(selected:Int){
                 val reveal=rememberReveal(selected)

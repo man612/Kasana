@@ -84,6 +84,7 @@ private fun Style.billIssue(issue:BillIssue)=when(issue){
                 BillType.entries.forEach{t->SheetRule();CatalogRow(s.billType(t),open={type=t;typesOpen=false})}
             }}
             if(query.isBlank() && type==null && ledger.activeBills().isNotEmpty())UpcomingBills(ledger,model)
+            if(query.isBlank() && type==null)ScheduleReview(ledger,model)
             val rows=ledger.bills.filter{(!activeOnly||it.active)&&(type==null||it.type==type)&&it.name.contains(query.trim(),true)}
                 .sortedWith(compareBy<Bill>{ !it.active || it.completed }.thenBy{it.due==null}.thenBy{it.due}.thenBy{it.id})
             rows.forEachIndexed{i,row->RevealItem(i+3){CatalogGroup{
@@ -134,6 +135,24 @@ private fun Style.billIssue(issue:BillIssue)=when(issue){
                 if(b.notes.isNotBlank()){SheetRule();CatalogRow(s("Catatan","Notes"),b.notes)}
                 b.maxOccurrences?.let{SheetRule();CatalogRow(s("Jumlah periode","Periods"),it.toString())}
             }}
+            if(b.periods.isNotEmpty())InsightFold("bill-timing",s("Ketepatan pembayaran","Payment timing")){
+                val records=remember(ledger,b){ledger.paymentTimeline(b)}
+                var late by remember{mutableStateOf(false)}
+                val overdue=records.count{(it.offset?:0)>0}
+                CatalogRow(s("Terlambat","Late")+" · "+overdue,selected=late,multiple=true,open={late=!late})
+                for(item in records){
+                    val days=item.offset
+                    if(late && (days==null || days<=0L))continue
+                    val note=when{
+                        item.period.status==BillPeriodStatus.Skipped->s("Dilewati","Skipped")
+                        days==null->s("Tanpa catatan tertaut","No linked record")
+                        days==0L->s("Tepat waktu","On time")
+                        days<0L->(-days).toString()+s(" hari lebih awal"," days early")
+                        else->days.toString()+s(" hari terlambat"," days late")
+                    }
+                    CatalogRow(s.fullDate(item.period.due),note,item.entry?.signed)
+                }
+            }
             RevealItem(3){Card{
                 Label(s("Riwayat pembayaran","Payment history"),16,true)
                 Label((b.historicalPaid+b.periods.count{it.status==BillPeriodStatus.Paid}).toString()+" "+s("periode lunas","paid periods"),13,color=s.muted)

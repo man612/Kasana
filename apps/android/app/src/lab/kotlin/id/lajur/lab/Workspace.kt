@@ -134,6 +134,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                         }
                     }
                 }
+                if(session.offset==0 && ledger.planned.isNotEmpty())item("week-ahead"){WeekAhead(ledger,model)}
             }
             Tab.Accounts -> {
                 item("account-folio") { Column(Modifier.tabItem(reveal, 0)) {
@@ -213,6 +214,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 if(!session.walletMode && ledger.catalog.accounts.values.any { it.creditLimit>0 }) {
                     item("credit-usage") { Column(Modifier.padding(top=12.dp)) { CreditOverview(ledger,model) } }
                 }
+                if(ledger.planned.isNotEmpty())item("account-risk"){AccountRisk(ledger,model)}
                 item("account-navigation") {
                     Column(Modifier.tabItem(reveal, 2)) {
                         Section(s("Akun & aset lainnya", "Accounts & assets"), Modifier.padding(top = LajurSpacing.section, bottom = LajurSpacing.item))

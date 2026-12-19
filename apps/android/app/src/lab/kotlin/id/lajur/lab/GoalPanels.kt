@@ -45,7 +45,10 @@ private fun Style.goalIssue(issue:GoalIssue)=when(issue){
         Action(s("Arsip","Archived"),Modifier.weight(1f).testTag("goal-archived"),archived){archived=true}
     }}
     if(!archived && query.isBlank())SavingCapacity(ledger,model)
-    val list=ledger.catalog.goals.filter{(it.status==GoalStatus.Archived)==archived&&it.name.contains(query.trim(),true)}
+    var urgent by remember{mutableStateOf(false)}
+    if(!archived && ledger.catalog.goals.size>1)CatalogRow(s("Dahulukan target terdekat","Prioritize upcoming deadlines"),
+        selected=urgent,multiple=true,modifier=Modifier.testTag("goal-order"),open={urgent=!urgent})
+    val list=remember(ledger,query,archived,urgent){ledger.goalOrder(query,archived,urgent && !archived)}
     list.forEachIndexed{index,goal->
         val progress=remember(ledger,goal){ledger.goalValue(goal)}
         RevealItem(index+2){CatalogGroup{
