@@ -45,6 +45,20 @@ class RoadmapTests(unittest.TestCase):
         self.routes[1]["host_interaction_test"] = self.routes[2]["host_interaction_test"]
         self.assertRaises(ValueError, self.validate)
 
+    def test_a1_requires_failure_evidence_in_addition_to_happy_path(self):
+        self.assertRaises(ValueError, check.verify_a1, {"authenticatedCatalogRoundTrip"})
+        for case in check.A1_CASES:
+            self.assertRaises(ValueError, check.verify_a1, check.A1_CASES - {case})
+        check.verify_a1(check.A1_CASES | {"extra"})
+
+    def test_a1_required_cases_exist_in_android_tests(self):
+        import re
+        path = check.ROOT / "apps/android/app/src/testLab/kotlin/id/lajur/lab"
+        names = set()
+        for file in path.glob("*Test.kt"):
+            names.update(re.findall(r"\bfun\s+(\w+)\s*\(", file.read_text(encoding="utf8")))
+        check.verify_a1(names)
+
     def test_baseline_server_scope(self):
         self.rows[53]["isolated_scope"] = "Detail"
         self.assertRaises(ValueError, self.validate)

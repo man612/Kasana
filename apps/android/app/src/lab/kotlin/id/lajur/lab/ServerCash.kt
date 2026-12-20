@@ -187,11 +187,12 @@ internal class ServerCash(private val http: BookTransport) {
     }
     fun post(before: CashAccount, category: ServerItem, signed: Long, note: String,
         payee: ServerItem? = null, part: Pair<ServerItem, Long>? = null, refund: CashRecord? = null,
-        payment: String = "cash"): CashSnapshot {
+        payment: String = "cash", plan: Instant? = null): CashSnapshot {
+        require(plan == null || (manual && refund == null))
         require(payment in paymentKinds && (manual || payment == "cash"))
         require(signed != 0L && signed in -999_999_999_999L..999_999_999_999L && note.length <= 1000)
         require(!category.locked)
-        val expected = checkedSum(before.balance, signed)
+        val expected = if (plan == null) checkedSum(before.balance, signed) else before.balance
         checkCurrent(before)
         if (ServerCatalog(http).detail(ServerDirectory.Category, category.id) != category)
             throw BookRequestFailure(ServerProblem.Conflict)
@@ -214,6 +215,7 @@ internal class ServerCash(private val http: BookTransport) {
             .put("amount", kotlin.math.abs(signed))
             .put("transferNature", "not_transfer").put("paymentType", payment).put("note", note.trim())
             .put("tagIds", JSONArray(tags.toList()))
+        if (plan != null) payload.put("isPlanned", true).put("time", plan.toString())
         payee?.let { payload.put("payeeId", it.id).put("payeeLocked", true) }
         part?.let { payload.put("splits", JSONArray().put(JSONObject().put("categoryId", it.first.id).put("amount", it.second))) }
         refund?.let { payload.put("refundForTxId", it.id).put("refundForAmount", signed) }
@@ -221,7 +223,8 @@ internal class ServerCash(private val http: BookTransport) {
             val saved = JSONObject(reply).getJSONArray("response")
             check(saved.length() == 1)
             val id = saved.getJSONObject(0).key()
-            val row = after.posted.single { it.id == id }
+            val row = (if (plan == null) after.posted else after.plans).single { it.id == id }
+            if (plan != null) check(row.time == plan && after.posted.none { it.id == id })
             check(row.payment == payment && row.signed == signed && row.note == note.trim() && row.category == category.id && row.account == before.id)
             check(payee == null || row.payee == payee.id)
             check(row.tags.containsAll(tags))

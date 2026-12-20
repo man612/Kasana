@@ -100,7 +100,31 @@ def load():
     return rows, batches, counts
 
 
-def verify_zip(path, source, rows):
+A1_CASES = {
+    "authenticatedCatalogRoundTrip",
+    "planWindowHonorsLocalMidnightAndNeverIncludesTransfer",
+    "filterIncludesLocalStartAndEndAndRejectsInvalidInput",
+    "transferIsNotExpenseAndLabelMatchesIntersectOtherFilters",
+    "plannedTimeKeepsLocalDayIncludingLeapDayAndRejectsSkippedDates",
+    "lostResponseOnlyReadsReceiptAndNeverPostsAgain",
+    "reopenUsesOneOpaqueKeyAndNeverLeaksDraftOrReplaysCommand",
+    "mismatchedReceiptRetainsMarkerAndBlocksAnUnrelatedReplacement",
+    "malformedPairsCannotMoveEvenIfAmountsCancel",
+    "tagEditsRefuseConflictingOrDuplicateTargets",
+    "removingDescriptionOnlySendsAnExplicitNullAndPreservesIcon",
+    "lookupContinuesAfterDefaultFirstFiftyAndRejectsPageOverlap",
+    "aliasOwnershipAndNameAreValidatedBeforeMutation",
+    "staleAndDuplicateListsCannotDeleteOrApplyModes",
+    "statisticsCannotBeReadUnderDifferentPayee",
+}
+
+
+def verify_a1(cases):
+    missing = sorted(A1_CASES.difference(cases))
+    require(not missing, "A1 missing Android tests: " + ", ".join(missing))
+
+
+def verify_zip(path, source, rows, batch=None):
     require(re.fullmatch("[0-9a-f]{40}", source), "full source SHA required")
     if source == BASE:
         require(hashlib.sha256(path.read_bytes()).hexdigest() == DIGEST, "baseline digest")
@@ -127,6 +151,9 @@ def verify_zip(path, source, rows):
             if row.get(key):
                 require(row[key].split(".")[-1] in cases, row["id"] + " " + key)
     require("authenticatedCatalogRoundTrip" in m["tests"]["app"]["cases"], "isolated case")
+    if batch == "A1":
+        verify_a1(m["tests"]["app"]["cases"])
+        print("A1: required test cases present. Independent acceptance still checked separately.")
     captures = {s["scenario"] for s in m["screenshots"] if s["file"] in sums}
     for scene in ("cash-home", "cash-journal", "cash-trash", "payee-tags"):
         require("server-" + scene + "-id-390" in captures, scene)
@@ -181,7 +208,9 @@ def main():
     subprocess.run([sys.executable, "scripts/lab/native/check-route-reconstruction.py"], cwd=ROOT, check=True)
     rows, batches, counts = load()
     if args.manifest:
-        verify_zip(args.manifest, args.source or BASE, rows)
+        if args.batch == "A1" and not args.source:
+            parser.error("A1 archive check requires --source with the full reviewed commit")
+        verify_zip(args.manifest, args.source or BASE, rows, args.batch)
     old = STATUS.read_text(encoding="utf8")
     require(old.count(START) == old.count(END) == 1 and old.index(START) < old.index(END), "markers")
     new = old.split(START)[0] + render(rows, batches, counts) + old.split(END)[1]
@@ -190,6 +219,12 @@ def main():
     require(args.write or new == old, "STATUS.md drift, rerun with --write")
     if args.batch:
         b = next(b for b in batches if b["batch"] == args.batch)
+        selected = [r for r in rows if r["batch"] == args.batch]
+        total = len(selected)
+        accepted = sum(bool(r["proof"]) for r in selected)
+        print(f"{args.batch} · CP2–4 terverifikasi {accepted}/{total} · tersisa {total - accepted}")
+        if args.batch == "A1" and accepted < total:
+            print("A1 belum tuntas. Tetap di A1 dan periksa rincian di STATUS.md sebelum B1.")
         print(b["needs"], "→", b["exit"], "\nAndroid:", b["android"], "\nAPI:", b["services"])
         for r in rows:
             if r["batch"] == args.batch and not r["proof"]:

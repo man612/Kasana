@@ -4,6 +4,8 @@
 
 **Mulai dari sini untuk sesi baru.** Periksa cabang `lab/lajur-android-motion-integration-20261216`, commit terkini dan hasil Actions yang cocok. Baca [daftar A1](#paket-a1), [syarat CP2–4](#arti-checkpoint) dan tabel pemeriksaan di bawah. Jalankan `python3 apps/android/tools/roadmap/check.py --batch A1`. Bukti terpisah untuk layar, layanan, kegagalan dan tinjauan wajib cocok dengan kode masing-masing. Buka kembali masalah yang belum terbukti. Jangan mengubah angka dengan mengurangi syarat. Status rilis, perangkat dan keputusan desain tetap terpisah.
 
+**Bukti A1 yang sudah diperiksa** · [76572e2](https://github.com/man612/Kasana/commit/76572e2ab7cbe9ca7e280d965edb815aeb0e303c) · [50593976902](https://github.com/man612/Kasana/actions/runs/50593976902) · 871 tes di komputer lulus, nol dilewati, 581 berkas cocok dengan daftar pemeriksaan. Uji buku terhubung meliputi kesembilan rute pada tabel, termasuk koreksi saldo dompet, pengalihan kategori, gabung penerima, rincian, transfer, pemulihan dan pemisahan rencana. Di versi ini rencana dimasukkan oleh alat uji. Formulir rencana, filter lanjutan, pengelolaan massal dan laporan penerima memerlukan hasil pengujian versi berikutnya. Pemeriksa A1 yang diperluas akan menolak arsip lama ini untuk menilai kode baru. Jangan menganggap riwayat lulus sebagai pengesahan CP2–4.
+
 **Acuan lulus sebelum perluasan A1** · [a79a10e](https://github.com/man612/Kasana/commit/a79a10e9e3af77ec4c56157bf101404f0323f29a) · [50588487728](https://github.com/man612/Kasana/actions/runs/50588487728) · 798 tes Android + 63 tes bersama, nol dilewati. Integrasi menggunakan data buatan, koneksi lokal yang dipasang oleh penguji dan basis data sementara. Aplikasi luring tidak memperoleh izin internet. Inventaris masih 80 parsial, termasuk 9 dari 9 di A1.
 
 [Posisi dan paket](#posisi-menurut-inventaris) · [Cara memperbarui](#cara-memperbarui) · [Inventaris rute](route-reconstruction.json) · [Mandat native](EXECUTION-MANDATE.md) · [Prioritas repositori](../../MAINTENANCE-PRIORITIES.md) · [Syarat keluar](../../MAINTENANCE-EXIT-REGISTER.md)
@@ -16,15 +18,27 @@ Cabang kerja Android ini `lab/lajur-android-motion-integration-20261216`. Bagian
 
 | Rute | Pemeriksaan yang dapat diulang | Periksa sebelum menutup rute |
 | --- | --- | --- |
-| R002 Beranda | Bandingkan saldo dengan rekening dan jurnal. Rencana Rp7.500 esok hari hanya masuk bagian rencana. Uji batas hari 0 dan 6 di zona lokal. | Tata letak widget, preferensi dan cakupan akun di luar kas. |
+| R002 Beranda | Bandingkan saldo dengan rekening dan jurnal. Buat rencana Rp7.500 lewat formulir, tolak tanggal tidak sah, pertahankan draf dan batalkan pratinjau. Simpan lalu buka detail esok hari tanpa mengubah saldo. Uji batas hari 0 dan 6 di zona lokal. | Tata letak widget, preferensi dan cakupan akun di luar kas. |
 | R003 Rekening | Buat kas, ubah nama, arsipkan dan aktifkan lagi. Buat dompet digital, pilih QRIS lalu periksa ulang di database. | Uji setiap jenis (11 pilihan manual IDR), grup dan peran yang berlaku. |
-| R004 Rincian | Koreksi saldo awal dompet dari Rp1.000 ke nol tanpa transaksi baru. Bandingkan saldo awal kas Rp45.000, akhir Rp28.500 dan mutasi. Tolak pembacaan rekening oleh pengguna kedua. | Penyesuaian saldo, histori dan rentang waktu lengkap. |
-| R037 Jurnal | Filter rekening dan penerima, koreksi transfer Rp5.000 → Rp6.000 → Rp5.000, periksa dua sisi. Uji respons hilang dan pembacaan bukti tanpa pengiriman kedua. TransferRecoveryTest membuat objek baru dari penanda lokal dan mengecek ID kedua sisi. | Pemulihan setelah proses mati, lampiran, pembayaran terpisah dan perubahan bersamaan. |
+| R004 Rincian | Koreksi saldo awal dompet dari Rp1.000 ke nol tanpa transaksi baru. Bandingkan saldo awal kas Rp45.000, akhir Rp28.500 dan empat mutasi (−Rp16.500). Filter transfer menampilkan −Rp5.000, saldo tetap. Tolak pembacaan rekening oleh pengguna kedua. | Penyesuaian saldo, histori dan rentang waktu lengkap. |
+| R037 Jurnal | Filter tanggal, rekening, penerima, metode, kategori dan label. Minta konfirmasi sebelum membuang draf, koreksi transfer Rp5.000 → Rp6.000 → Rp5.000, periksa dua sisi. Uji respons hilang dan pembacaan bukti tanpa pengiriman kedua. TransferRecoveryTest membuat objek baru dari penanda lokal dan mengecek ID kedua sisi. | Pemulihan setelah proses mati, lampiran, pembayaran terpisah dan perubahan bersamaan. |
 | R038 Sampah | Batalkan, pulihkan ID tunggal dan kelompok, tolak pemulihan ulang dari daftar lama. Bandingkan semua baris setelah memulihkan transfer, pecahan dan refund. | Kedaluwarsa aktual, semua kaitan lintas modul dan konflik selama permintaan. |
 | R048 Kategori | Cegah nama ganda, siklus dan induk terlalu dalam. Alihkan transaksi lama saat menghapus kategori anak yang sudah dipakai. | Periksa urutan, ikon serta dampak pada aturan dan anggaran. |
 | R050 Label | Simpan warna, ikon dan deskripsi, cegah duplikat, lepas label tanpa menghapus transaksi. Terapkan lagi dari penerima dan cek tabel relasi. | Pengingat dan riwayat seluruh tipe transaksi. |
-| R052 Kelola penerima | Tambah alias, batalkan lalu setujui penggabungan. Periksa transaksi dan alias pindah, ID asal hilang. | Penanganan massal, konflik saat penggabungan dan nama diabaikan. |
-| R054 Rincian penerima | Pilih kategori bawaan mode saran dan periksa di database. Buka dari daftar, periksa nominal setelah koreksi, tolak ID pengguna lain. Direktori melanjutkan setelah 50 nama. | Rincian lintas tipe pembayaran, lokasi, logo dan hak yang berubah saat dibuka. |
+| R052 Kelola penerima | Tambah alias, batalkan lalu setujui penggabungan. Periksa transaksi dan alias pindah, ID asal hilang. Hapus beberapa penerima uji, abaikan nama lalu izinkan kembali tanpa memaksa penghapusan. | Konflik saat penggabungan, mode massal saat ada penerima baru dan dampak pada otomasi. |
+| R054 Rincian penerima | Atur lokasi manual dan kategori mode saran. Cocokkan laporan server, kategori teratas dan mutasi setelah koreksi. Tolak ID pengguna lain. Direktori melanjutkan setelah 50 nama. | Rincian lintas tipe pembayaran, logo dan hak yang berubah saat dibuka. |
+
+**Urutan pemeriksaan untuk AI berikutnya** · Tetap di A1. Lihat [hasil pengujian cabang](https://github.com/man612/Kasana/actions/workflows/android-motion-integration-preview.yml?query=branch%3Alab%2Flajur-android-motion-integration-20261216). Cocokkan SHA lengkap sebelum menyebut suatu hasil berlaku. Jika pengujian gagal, baca nama tahap di XML IsolatedBookTest dari arsip diagnostik, perbaiki penyebabnya dan ulangi pengujian cabang. Jangan mengubah nilai harapan agar tes lulus. Jika lulus, unduh bukti dan jalankan perintah berikut dari akar repositori. Periksa setiap baris tabel sebelum mengubah inventaris.
+
+```sh
+python3 -B -m unittest discover -s apps/android/tools/roadmap
+python3 -B apps/android/tools/roadmap/check.py --batch A1
+python3 -B apps/android/tools/roadmap/check.py --batch A1 --manifest "$ARSIP_BUKTI" --source "$(git rev-parse HEAD)"
+```
+
+Isi `ARSIP_BUKTI` dengan jalur ZIP hasil pengujian dan pastikan cabang lokal sudah sama dengan GitHub. Kombinasi `--batch A1 --manifest` memeriksa keberadaan tes khusus A1 dan menolak arsip yang kehilangan salah satunya. Jumlah rute yang diterima tetap dihitung dari inventaris beserta bukti masing-masing.
+
+Gunakan [filter waktu](../../../apps/android/app/src/lab/kotlin/id/lajur/lab/BookDates.kt), [kelola penerima](../../../apps/android/app/src/lab/kotlin/id/lajur/lab/PayeeManagement.kt), [kasus batas](../../../apps/android/app/src/testLab/kotlin/id/lajur/lab/BookProjectionTest.kt) dan [tes bukti transfer](../../../apps/android/app/src/testLab/kotlin/id/lajur/lab/TransferRecoveryTest.kt). Rincian penerima menampilkan statistik server sesuai cakupan laporan, terpisah dari mutasi rekening IDR yang didukung. Selisih hasil filter tidak menggantikan saldo rekening. Data uji tidak boleh disamakan dengan data produksi.
 
 **Batas pemulihan transfer** · Pilihan simpan bukti hanya menyimpan ID acak per sumber di direktori tanpa cadangan, tanpa nominal, catatan atau sesi. Saat dibuka ulang, cocokkan bukti server dengan dua mutasi, tanpa mengirim perintah lagi. Jika belum cocok, transfer dari rekening tersebut tetap tertahan. Uji pembuatan ulang objek belum membuktikan penghentian proses Android sesungguhnya. Jangan menghapus penanda untuk memaksa percobaan kedua.
 

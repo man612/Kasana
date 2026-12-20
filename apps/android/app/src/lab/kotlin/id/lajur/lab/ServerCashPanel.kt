@@ -15,7 +15,7 @@ internal sealed interface CashAction {
     data class Create(val name: String, val initial: Long, val kind: String) : CashAction
     data class Configure(val account: CashAccount, val opening: Long, val update: AccountSettings) : CashAction
     data class Post(val account: CashAccount, val category: ServerItem, val amount: Long, val note: String,
-        val payee: ServerItem? = null, val part: Pair<ServerItem, Long>? = null, val refund: CashRecord? = null, val payment: String) : CashAction
+        val payee: ServerItem? = null, val part: Pair<ServerItem, Long>? = null, val refund: CashRecord? = null, val payment: String, val plan: java.time.Instant?) : CashAction
     data class Change(val account: CashAccount, val name: String, val archive: Boolean? = null) : CashAction
     data class Correct(val account: CashAccount, val row: CashRecord, val signed: Long, val note: String) : CashAction
     data class Transfer(val order: TransferOrder, val lookup: Boolean = false) : CashAction
@@ -61,6 +61,9 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
     var income by mutableStateOf(false)
     var negative by mutableStateOf(false)
     var kind by mutableStateOf("cash")
+    var askDiscard by mutableStateOf(false)
+        private set
+    var planDate by mutableStateOf<String?>(null)
     var payment by mutableStateOf<String?>(null)
     var review by mutableStateOf<CashAction?>(null)
         private set
@@ -68,6 +71,7 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
     val editing get() = creating || posting || review != null
 
     fun reset() {
+        askDiscard = false
         selected = null
         correcting = null
         refund = null
@@ -87,6 +91,7 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
         negative = false
         rememberCommand = false
         payment = null
+        planDate = null
         kind = "cash"
     }
     fun close() {
@@ -101,6 +106,10 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
     fun back() {
         if (busy) return
         if (review != null) review = null
+        else if (askDiscard) askDiscard = false
+        else if (editing && (amount.isNotEmpty() || note.isNotEmpty() || partAmount.isNotEmpty() ||
+                category != null || payee != null || planDate != null || transferMode || payment != null ||
+                negative || kind != "cash")) askDiscard = true
         else if (editing || selected != null) reset()
         else trash = false
     }
@@ -157,8 +166,12 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
             if (second.id == main.id || n !in 1 until value) return null
             second to n
         } else null
+        val plan = planDate?.let { day ->
+            if (!transfers || refund != null) return null
+            plannedTime(day, java.time.ZoneId.systemDefault()) ?: return null
+        }
         return CashAction.Post(account, main, signed, note.trim(), payee, part, refund,
-            if (transfers) payment ?: refund?.payment ?: account.payment ?: "cash" else "cash")
+            if (transfers) payment ?: refund?.payment ?: account.payment ?: "cash" else "cash", plan)
     }
     fun preview(action: CashAction) {
         if (error == null && !busy && review == null) review = action
@@ -204,7 +217,7 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
                         is CashAction.Create -> server.create(action.name, action.initial, action.kind)
                         is CashAction.Configure -> server.configure(action.account, action.opening, action.update)
                         is CashAction.Post -> server.post(action.account, action.category, action.amount, action.note,
-                            action.payee, action.part, action.refund, action.payment)
+                            action.payee, action.part, action.refund, action.payment, action.plan)
                         is CashAction.Correct -> server.correct(action.account, action.row, action.signed, action.note, prior)
                         is CashAction.Change -> server.updateAccount(action.account, action.name, action.archive)
                         is CashAction.Transfer -> server.transfer(action.order, action.lookup, marker, remember)
@@ -254,7 +267,7 @@ private fun CashReview(action: CashAction, editor: CashEditor) {
         }
         is CashAction.Correct -> s("Koreksi transaksi", "Correct transaction")
         is CashAction.Transfer -> s("Transfer antar akun", "Transfer between accounts")
-        is CashAction.Post -> if (action.refund != null) s("Catat pengembalian", "Record refund") else if (action.amount > 0) s("Catat pemasukan", "Record income") else s("Catat pengeluaran", "Record expense")
+        is CashAction.Post -> if (action.plan != null) s("Simpan rencana", "Save plan") else if (action.refund != null) s("Catat pengembalian", "Record refund") else if (action.amount > 0) s("Catat pemasukan", "Record income") else s("Catat pengeluaran", "Record expense")
         is CashAction.Trash -> if (action.purge) s("Hapus permanen", "Delete permanently") else s("Pulihkan pilihan", "Restore selection")
         is CashAction.TagRows -> if (action.add) s("Tambahkan label", "Add tag") else s("Lepas label", "Remove tag")
         is CashAction.Batch -> if (action.restore) s("Pulihkan pilihan", "Restore selection") else s("Pindahkan pilihan ke sampah", "Trash selection")
@@ -306,6 +319,10 @@ private fun CashReview(action: CashAction, editor: CashEditor) {
                 if (action.order.note.isNotBlank()) Label(action.order.note, 14)
             }
             is CashAction.Post -> {
+                action.plan?.let {
+                    Label(it.atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString() +
+                        s(" · Saldo belum berubah", " · No balance change"), 15, true)
+                }
                 Label(paymentKinds[action.payment] ?: action.payment, 14)
                 action.payee?.let { Label(it.name, 15, true) }
                 action.part?.let { Label(it.first.name + " · " + s.money(it.second), 15) }
@@ -384,6 +401,7 @@ private fun CashForm(editor: CashEditor, data: CashSnapshot) {
             if (editor.transferMode) s("Batal transfer", "Cancel transfer") else s("Transfer", "Transfer"),
             full.testTag("cash-transfer")) {
             editor.transferMode = !editor.transferMode
+            editor.planDate = null
             editor.destination = null
         }
         if (!editor.transferMode) CatalogGroup {
@@ -414,6 +432,18 @@ private fun CashForm(editor: CashEditor, data: CashSnapshot) {
         " · " + s.money(requireNotNull(editor.correcting).signed), 14)
     else Field(editor.amount, "0", "cash-amount", numeric = true) { editor.amount = it }
     if (!editor.creating && !editor.transferMode && editor.correcting == null) {
+        if (editor.transfers && editor.refund == null) {
+            Action(if (editor.planDate == null) "Jadwalkan sebagai rencana" else "Batalkan penjadwalan",
+                full.testTag("entry-plan")) {
+                editor.planDate = if (editor.planDate == null) java.time.LocalDate.now().plusDays(1).toString() else null
+            }
+            editor.planDate?.let { day ->
+                Label("Tanggal rencana · belum mengubah saldo", 14)
+                Field(day, "TTTT-BB-HH", "entry-plan-date") { editor.planDate = it }
+                if (plannedTime(day, java.time.ZoneId.systemDefault()) == null)
+                    Label("Gunakan tanggal yang valid, misalnya 2026-12-24.", 14, color = s.red)
+            }
+        }
         if (editor.transfers) BookChoice("Pembayaran", "entry-payment", paymentKinds,
             editor.payment ?: editor.refund?.payment ?: editor.selected?.payment ?: "cash") { editor.payment = it }
         if (data.payees.isNotEmpty()) {
@@ -473,7 +503,7 @@ private fun CashForm(editor: CashEditor, data: CashSnapshot) {
     Action(s("Tinjau", "Review"), full.testTag("cash-review"), true, proposal != null) {
         if (proposal != null) editor.preview(proposal)
     }
-    Action(s("Batal", "Cancel"), full) { editor.back() }
+    Action(s("Batal", "Cancel"), full.testTag("cash-cancel")) { editor.back() }
 }
 
 @Composable
@@ -534,6 +564,12 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
             }
             editor.busy || data == null -> Label(s("Memuat data…", "Loading…"), 14)
             review != null -> CashReview(review, editor)
+            editor.askDiscard -> {
+                Label(s("Buang perubahan yang belum disimpan?", "Discard unsaved changes?"), 17, true)
+                Action(s("Lanjut mengisi", "Keep editing"), full.testTag("cash-keep"), true) { editor.back() }
+                IntentAction(s("Buang perubahan", "Discard changes"), full.testTag("cash-discard"),
+                    ActionIntent.Destructive, true) { editor.reset() }
+            }
             editor.editing -> CashForm(editor, data)
             else -> {
                 val accounts = data.accounts
@@ -555,12 +591,26 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                         val zone = java.time.ZoneId.systemDefault()
                         val plans = data.upcoming(java.time.LocalDate.now(zone), zone)
                         if (plans.isNotEmpty()) {
+                            var detail by remember(data) { mutableStateOf<CashRecord?>(null) }
                             Label(s("Rencana 7 hari · di luar saldo", "Next 7 days · excluded from balance"),
                                 16, true, modifier = Modifier.testTag("cash-plans"))
                             CatalogGroup {
                                 for (plan in plans) CatalogRow(plan.note.ifBlank { accounts.single { it.id == plan.account }.name },
                                     s.day(plan.time.atZone(zone).toLocalDate()), plan.signed,
-                                    modifier = Modifier.testTag("cash-plan-" + plan.id))
+                                    modifier = Modifier.testTag("cash-plan-" + plan.id)) {
+                                    detail = if (detail == plan) null else plan
+                                }
+                            }
+                            detail?.let { row ->
+                                Card {
+                                    Label(accounts.single { it.id == row.account }.name, 16, true,
+                                        modifier = Modifier.testTag("plan-detail"))
+                                    Label(row.note, 15)
+                                    data.categories.find { it.id == row.category }?.let { Label(it.name, 14) }
+                                    Label(row.time.atZone(zone).toLocalDate().toString() + " · " +
+                                        s.money(row.signed, true), 15)
+                                    Label("Saldo tidak berubah saat membuka rencana ini.", 13)
+                                }
                             }
                         }
                         CatalogGroup {
@@ -627,18 +677,22 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                             modifier = Modifier.testTag("journal-scope-" + a.id)) { scopeId = a.id }
                     }
                 }
+                var criteria by remember(tab, removed, account?.id, data) { mutableStateOf(BookFilter()) }
+                val zone = java.time.ZoneId.systemDefault()
+                val canFilter = tab == Tab.Journal || (tab == Tab.Accounts && account != null)
+                if (canFilter) BookFilterFields(data, removed, criteria) { criteria = it }
                 val sourceRows = when {
                     removed -> data.trash
                     tab == Tab.Accounts -> posted.filter { it.account == account?.id }
                     tab == Tab.Dashboard -> posted.take(5)
                     else -> posted
                 }
-                val items = remember(sourceRows, query, scopeId, data) {
+                val items = remember(sourceRows, query, scopeId, data, criteria, zone) {
                     val filter = query.trim()
                     val payees = data.payees.associate { it.id to it.name }
                     val categories = data.categories.associate { it.id to it.name }
                     sourceRows.filter { row ->
-                        (scopeId == null || scopeId == row.account) &&
+                        criteria.accepts(row, zone) && (scopeId == null || scopeId == row.account) &&
                             (filter.isEmpty() || row.note.contains(filter, true) ||
                             categories[row.category].orEmpty().contains(filter, true) ||
                             payees[row.payee].orEmpty().contains(filter, true))
@@ -647,6 +701,14 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                 if (tab != Tab.Accounts || account != null) {
                     Label(if (removed) s("Transaksi yang bisa dipulihkan", "Restorable transactions")
                         else s("Mutasi rekening", "Account activity"), 16, true)
+                    if (canFilter && criteria.valid && (criteria != BookFilter() || query.isNotBlank() ||
+                            scopeId != null || account != null)) {
+                        val delta = items.fold(java.math.BigInteger.ZERO) { n, row -> n + row.signed.toBigInteger() }
+                        Label(items.size.toString() + " mutasi · " + s.grossMoney(delta), 15, true,
+                            modifier = Modifier.testTag("filtered-net"))
+                        Label(if (removed) "Nilai baris dalam sampah. Pemulihan transfer menyertakan kedua sisi."
+                            else "Selisih baris yang ditampilkan, termasuk transfer. Saldo di atas tetap saldo rekening.", 13)
+                    }
                     if (!removed && data.truncated) Label(s("Riwayat dibatasi 10.000 entri.", "Limited to 10,000 entries."), 13)
                     if (!removed) Label(s("Hanya mutasi akun aktif yang didukung.", "Supported active account entries only."), 13, color = s.muted)
                     if (tab == Tab.Analysis) Label(s("Hanya transaksi tunai sederhana di daftar ini.",
@@ -660,7 +722,8 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                             Label(s("Selisih", "Net") + " · " + s.grossMoney(incoming - spending), 17, true)
                         }
                     }
-                    if (items.isEmpty()) Label(s("Belum ada transaksi.", "No entries yet."), 14)
+                    if (items.isEmpty() && criteria.valid) Label(if (criteria != BookFilter() || query.isNotBlank())
+                        s("Tidak ada hasil.", "No matches.") else s("Belum ada transaksi.", "No entries yet."), 14)
                     if (removed && items.isNotEmpty()) {
                         val reviewed = items.distinctBy { it.pair?.let { key -> "pair-" + key } ?: it.id }
                         Action(s("Pulihkan hasil filter", "Restore matching entries") + " · " + reviewed.size,

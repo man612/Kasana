@@ -31,9 +31,22 @@ internal enum class ServerDirectory(val path: String, val update: String) {
 
 internal val payeeModes = mapOf("enforce" to "Terapkan", "hint" to "Sarankan", "off" to "Nonaktif")
 
+internal data class PayeePoint(val lat: Double, val lon: Double) {
+    init { require(lat in -90.0..90.0 && lon in -180.0..180.0) }
+    fun json() = JSONObject().put("latitude", lat).put("longitude", lon)
+    companion object {
+        fun read(latitude: String, longitude: String): PayeePoint? {
+            val lat = latitude.trim().replace(',', '.').toDoubleOrNull() ?: return null
+            val lon = longitude.trim().replace(',', '.').toDoubleOrNull() ?: return null
+            if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return null
+            return PayeePoint(lat, lon)
+        }
+    }
+}
+
 internal data class DirectoryInfo(
     val icon: String? = null, val description: String? = null, val category: String? = null,
-    val mode: String = "enforce"
+    val mode: String = "enforce", val point: PayeePoint? = null
 ) {
     fun fields() = mapOf("icon" to icon, "description" to description,
         "defaultCategoryId" to category, "categorizationMode" to mode)
@@ -41,7 +54,7 @@ internal data class DirectoryInfo(
     fun valid(kind: ServerDirectory) = when (kind) {
         ServerDirectory.Payee -> icon == null && description == null && mode in payeeModes &&
             (category == null || category.matches(Regex("[a-zA-Z0-9_-]{1,128}")))
-        else -> category == null && mode == "enforce" && icon.orEmpty().length <= 50 &&
+        else -> point == null && category == null && mode == "enforce" && icon.orEmpty().length <= 50 &&
             icon?.startsWith("arrow-swap") != true && (kind == ServerDirectory.Tag || description == null) &&
             description.orEmpty().length <= 500
     }
@@ -58,7 +71,24 @@ internal data class ServerItem(
     val info: DirectoryInfo = DirectoryInfo()
 )
 
+internal data class PayeeTotals(val count: Int, val net: java.math.BigDecimal, val first: java.time.Instant?,
+    val last: java.time.Instant?, val category: String?)
+
 internal class ServerCatalog(private val transport: BookTransport) {
+    fun totals(payee: ServerItem): PayeeTotals? {
+        require(payee.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")))
+        val item = JSONObject(transport.exchange("GET", "/payees/" + payee.id, null)).getJSONObject("response")
+        if (parse(ServerDirectory.Payee, item) != payee) throw BookRequestFailure(ServerProblem.Conflict)
+        if (item.isNull("stats")) return null
+        val stats = item.getJSONObject("stats")
+        if (stats.getString("payeeId") != payee.id) throw BookRequestFailure(ServerProblem.Conflict)
+        fun time(key: String) = if (stats.isNull(key)) null else java.time.Instant.parse(stats.getString(key))
+        val count = stats.getInt("transactionCount")
+        check(count >= 0)
+        return PayeeTotals(count, stats.get("netFlowRef").toString().toBigDecimal(),
+            time("firstSeenAt"), time("lastSeenAt"), if (stats.isNull("topCategoryId")) null else stats.getString("topCategoryId"))
+    }
+
     private fun parse(kind: ServerDirectory, row: JSONObject): ServerItem {
         val id = row.getString("id")
         check(id.matches(Regex("[a-zA-Z0-9_-]{1,128}")))
@@ -84,7 +114,8 @@ internal class ServerCatalog(private val transport: BookTransport) {
             ServerDirectory.Tag -> DirectoryInfo(optional("icon"), optional("description"))
             ServerDirectory.Category -> DirectoryInfo(optional("icon"))
             ServerDirectory.Payee -> DirectoryInfo(category = optional("defaultCategoryId"),
-                mode = optional("categorizationMode") ?: "enforce")
+                mode = optional("categorizationMode") ?: "enforce",
+                point = row.optJSONObject("defaultLocation")?.let { PayeePoint(it.getDouble("latitude"), it.getDouble("longitude")) })
         }
         return ServerItem(id, name, color,
             (kind == ServerDirectory.Category && (row.optString("type") != "custom" ||
@@ -128,6 +159,7 @@ internal class ServerCatalog(private val transport: BookTransport) {
         if (before != null && detail(kind, before.id) != before) throw BookRequestFailure(ServerProblem.Conflict)
         val payload = JSONObject().put("name", name)
         if (!info.valid(kind)) throw BookRequestFailure(ServerProblem.Invalid)
+        if (before?.info?.point != info.point) payload.put("defaultLocation", info.point?.json() ?: JSONObject.NULL)
         val prior = (before?.info ?: DirectoryInfo()).fields()
         val changes = info.fields().filter { (key, value) -> prior[key] != value }
         if (info.category != null && "defaultCategoryId" in changes &&
@@ -163,6 +195,7 @@ internal class ServerCatalog(private val transport: BookTransport) {
             list(kind).also { rows ->
                 val saved = rows.single { it.id == id }
                 check(saved.parent == parent)
+                if (before?.info?.point != info.point) check(saved.info.point == info.point)
                 val fresh = saved.info.fields()
                 check(changes.all { (key, value) -> fresh[key] == value })
                 check(saved.tagIds == (tagIds ?: before?.tagIds.orEmpty()))

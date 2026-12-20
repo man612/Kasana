@@ -10,18 +10,22 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 
+internal data class PayeeHistory(val rows: List<CashRecord>, val truncated: Boolean,
+    val totals: PayeeTotals?, val category: String?)
+
 /** One owner per authenticated book. Never serialize a server draft into a local ledger. */
 internal class DirectorySession(transport: BookTransport, parent: CoroutineScope) {
     private val job = SupervisorJob(parent.coroutineContext[Job])
     private val scope = CoroutineScope(parent.coroutineContext + job)
     private val catalog = ServerCatalog(transport)
     private val books = ServerCash(transport)
-    fun history(payee: ServerItem): Pair<List<CashRecord>, Boolean> {
-        if (catalog.detail(ServerDirectory.Payee, payee.id) != payee)
-            throw BookRequestFailure(ServerProblem.Conflict)
+    private val management = PayeeManagement(transport)
+    fun history(payee: ServerItem): PayeeHistory {
+        val totals = catalog.totals(payee)
         val data = books.load()
         if (payee !in data.payees) throw BookRequestFailure(ServerProblem.Conflict)
-        return data.posted.filter { it.payee == payee.id } to data.truncated
+        return PayeeHistory(data.posted.filter { it.payee == payee.id }, data.truncated, totals,
+            data.categories.find { it.id == totals?.category }?.name)
     }
     val cash = CashEditor(transport, scope) { close() }
     private val directories: Map<ServerDirectory, DirectoryEditor> =
@@ -38,6 +42,21 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
     }
 
     inner class DirectoryEditor(val kind: ServerDirectory) {
+        var ignored by mutableStateOf<List<IgnoredPayee>?>(null)
+            private set
+        fun loadIgnored() {
+            if (kind != ServerDirectory.Payee || blocked || editing) return
+            val current = rows ?: return
+            var result: List<IgnoredPayee>? = null
+            request(onRead = { ignored = result }) {
+                result = management.ignored()
+                current
+            }
+        }
+        fun manage(shown: List<ServerItem>, change: PayeeBatch) {
+            if (kind != ServerDirectory.Payee || blocked || editing || shown != rows) return
+            request { management.apply(shown, change) }
+        }
         var rows by mutableStateOf<List<ServerItem>?>(null)
             private set
         var busy by mutableStateOf(false)
@@ -54,6 +73,18 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
             private set
         var parentId by mutableStateOf<String?>(null)
             private set
+        var latitude by mutableStateOf("")
+            private set
+        var longitude by mutableStateOf("")
+            private set
+        val locationValid get() = (latitude.isBlank() && longitude.isBlank()) ||
+            PayeePoint.read(latitude, longitude) != null
+        fun locate(lat: String, lon: String) {
+            if (!editing || blocked || kind != ServerDirectory.Payee) return
+            latitude = lat
+            longitude = lon
+            info = info.copy(point = PayeePoint.read(lat, lon))
+        }
         var info by mutableStateOf(DirectoryInfo())
             private set
         fun describe(value: DirectoryInfo) {
@@ -71,7 +102,7 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
             it.id != original?.id && (kind != ServerDirectory.Category || it.parent == parentId) &&
                 (it.name.equals(name.trim(), true) || it.aliases.values.any { alias -> alias.equals(name.trim(), true) })
         }
-        val canSubmit get() = !blocked && editing && !duplicate && validName() && info.valid(kind) &&
+        val canSubmit get() = !blocked && editing && !duplicate && validName() && locationValid && info.valid(kind) &&
             (original?.info != info || original?.parent != parentId || original?.tagIds.orEmpty() != defaults || original?.name != name.trim() || (kind != ServerDirectory.Payee && original?.color != color))
         val fixedName get() = kind == ServerDirectory.Tag && original?.let { coreTag(it.name) } == true
         val hasChildren get() = kind == ServerDirectory.Category && original != null &&
@@ -81,6 +112,7 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
 
         internal fun clear() {
             rows = null
+            ignored = null
             query = ""
             busy = false
             problem = null
@@ -90,6 +122,8 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
             editing = false
             parentId = null
             info = DirectoryInfo()
+            latitude = ""
+            longitude = ""
             original = null
             name = ""
             color = ""
@@ -104,6 +138,8 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
             parentId = item?.parent
             original = item
             info = item?.info ?: DirectoryInfo()
+            latitude = info.point?.lat?.toString().orEmpty()
+            longitude = info.point?.lon?.toString().orEmpty()
             name = item?.name.orEmpty()
             defaults = item?.tagIds.orEmpty()
             color = item?.color ?: "#4384ce"
@@ -155,15 +191,17 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
             if (!canDelete || original != confirmed) return
             request { catalog.remove(kind, confirmed, replacement) }
         }
-        private fun request(readBack: () -> List<ServerItem>) {
+        private fun request(onRead: () -> Unit = {}, readBack: () -> List<ServerItem>) {
             if (expired || busy || !job.isActive) return
             busy = true
+            ignored = null
             problem = null
             scope.launch {
                 try {
                     val result = withContext(Dispatchers.IO) { readBack() }
                     ensureActive()
                     rows = result
+                    onRead()
                     query = ""
                     resetForm()
                 } catch (cancel: CancellationException) {
@@ -239,8 +277,8 @@ internal fun DirectoryServerPanel(session: DirectorySession, kind: ServerDirecto
                 replacement?.let { target -> Label(s("Pindahkan ke ", "Move to ") + target.name, 15, true) }
             }
             if (kind == ServerDirectory.Payee)
-                Label(s("Riwayat transaksi tetap ada. Gunakan Gabungkan untuk mempertahankan kaitannya.",
-                    "Transactions remain. Merge instead to keep links."), 14)
+                Label(s("Transaksi tetap ada. Alias dan kaitan penerima dihapus. Aturan otomatis terkait dapat dijeda.",
+                    "Transactions remain. Aliases and references are removed. Related automations may pause."), 14)
             if (kind == ServerDirectory.Tag)
                 Label(s("Label akan dilepas dari transaksi terkait.", "Linked transactions lose this tag."), 14)
             IntentAction(s("Hapus permanen", "Delete permanently"), full.testTag("server-confirm"),
@@ -250,7 +288,7 @@ internal fun DirectoryServerPanel(session: DirectorySession, kind: ServerDirecto
         }
         if (kind == ServerDirectory.Payee && item != null) {
             PayeeCashHistory(session, item)
-            if (editor.name == item.name && editor.defaults == item.tagIds) PayeeTools(editor, item)
+            if (editor.name == item.name && editor.defaults == item.tagIds && editor.info == item.info && editor.locationValid) PayeeTools(editor, item)
         }
         if (editor.fixedName) Label(editor.name, 16, true)
         else Field(editor.name, s("Nama", "Name"), "server-name") { editor.rename(it) }
@@ -334,6 +372,7 @@ internal fun DirectoryServerPanel(session: DirectorySession, kind: ServerDirecto
         Action(s("Tambah", "Add"), Modifier.weight(1f).testTag("server-add"), true) { editor.edit(null) }
         Action(s("Muat ulang", "Reload"), Modifier.weight(1f).testTag("server-reload")) { editor.refresh() }
     }
+    if (kind == ServerDirectory.Payee) PayeeManagementPanel(editor, rows)
     Field(editor.query, s("Cari nama", "Search by name"), "server-query") { editor.search(it) }
     val visible = remember(rows, editor.query) { rows.filter { it.name.contains(editor.query.trim(), true) ||
         it.aliases.values.any { alias -> alias.contains(editor.query.trim(), true) } } }
@@ -355,7 +394,7 @@ internal fun DirectoryServerPanel(session: DirectorySession, kind: ServerDirecto
 private fun PayeeCashHistory(session: DirectorySession, item: ServerItem) {
     val s = style
     var opened by remember(session, item) { mutableStateOf(false) }
-    var result by remember(session, item) { mutableStateOf<Pair<List<CashRecord>, Boolean>?>(null) }
+    var result by remember(session, item) { mutableStateOf<PayeeHistory?>(null) }
     var error by remember(session, item) { mutableStateOf(false) }
     val full = Modifier.fillMaxWidth()
     Action(if (opened) s("Tutup riwayat", "Close history") else s("Rincian penerima", "Payee details"),
@@ -382,17 +421,31 @@ private fun PayeeCashHistory(session: DirectorySession, item: ServerItem) {
         error -> Label(s("Riwayat tidak tersedia. Muat ulang daftar.", "History unavailable. Reload the list."), 14, color = s.red)
         history == null -> Label(s("Memuat riwayat…", "Loading history…"), 14)
         else -> {
-            val rows = history.first
+            history.totals?.let { stats ->
+                val zone = java.time.ZoneId.systemDefault()
+                val amount = java.text.NumberFormat.getNumberInstance(java.util.Locale.forLanguageTag(
+                    if (s.english) "en-US" else "id-ID")).apply { maximumFractionDigits = 6 }.format(stats.net)
+                Label(s("Laporan server", "Server report") + " · " + stats.count, 16, true,
+                    modifier = Modifier.testTag("payee-report"))
+                Label(s("Selisih dalam mata uang dasar", "Net in base currency") + " · " + amount, 15)
+                if (stats.first != null && stats.last != null)
+                    Label(stats.first.atZone(zone).toLocalDate().toString() + " – " + stats.last.atZone(zone).toLocalDate(), 14)
+                history.category?.let { Label(s("Kategori teratas", "Top category") + " · " + it, 14) }
+                Label(s("Laporan mengikuti akun yang disertakan dalam statistik.",
+                    "This report uses the accounts included in statistics."), 13)
+            }
+            val rows = history.rows
             val total = rows.filter { it.pair == null }.fold(java.math.BigInteger.ZERO) { t, r -> t + r.signed.toBigInteger() }
             Label(item.name + " · " + rows.size, 16, true, modifier = Modifier.testTag("payee-count"))
             Label(s("Selisih kas aktif tanpa transfer", "Net active cash excluding transfers"), 14)
             Label(s.grossMoney(total), 20, true, modifier = Modifier.testTag("payee-net"))
-            Label(if (history.second) s("Sebagian dari 10.000 transaksi terbaru.", "Subset of latest 10,000 entries.")
-                else s("Hanya mutasi tunai yang didukung.", "Supported cash entries only."), 13, color = s.muted)
+            Label(if (history.truncated) s("Sebagian dari 10.000 transaksi terbaru.", "Subset of latest 10,000 entries.")
+                else s("Hanya mutasi IDR yang didukung.", "Supported IDR entries only."), 13, color = s.muted)
             var shown by remember { mutableIntStateOf(10) }
             CatalogGroup {
                 for (row in rows.take(shown)) CatalogRow(row.note.ifBlank { item.name },
-                    row.time.atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString(), row.signed,
+                    row.time.atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString() +
+                        " · " + (paymentKinds[row.payment] ?: row.payment), row.signed,
                     modifier = Modifier.testTag("payee-record-" + row.id))
             }
             if (rows.size > shown) Action(s("Lainnya", "More"), full) { shown += 10 }
@@ -481,6 +534,12 @@ private fun DirectoryOptions(session: DirectorySession, editor: DirectorySession
     if (!expanded) return
     if (payee) {
         val categories = session[ServerDirectory.Category]
+        Label("Lokasi bawaan (opsional). Koordinat yang diisi akan disimpan di server.", 14)
+        Field(editor.latitude, "Lintang −90 hingga 90", "payee-lat") { editor.locate(it, editor.longitude) }
+        Field(editor.longitude, "Bujur −180 hingga 180", "payee-lon") { editor.locate(editor.latitude, it) }
+        if (!editor.locationValid) Label("Isi dua koordinat yang valid atau kosongkan keduanya.", 14, color = style.red)
+        if (editor.latitude.isNotEmpty() || editor.longitude.isNotEmpty())
+            Action("Kosongkan lokasi", full.testTag("payee-place-clear")) { editor.locate("", "") }
         BookChoice("Aturan kategori", "directory-mode", payeeModes, info.mode) {
             editor.describe(info.copy(mode = it))
         }
