@@ -1163,6 +1163,21 @@ internal class LabModel(application: Application, device: BookStore,
         }
     }
 
+    fun confirmPayments(expected:Ledger,choices:List<BillChange.Match>){
+        val current=mutable.value
+        if(!current.sectionReady() || current.panel!=Panel.Bills || current.ledger!==expected)return
+        val ticket=generation
+        val reviewed=choices.toList()
+        mutable.value=current.copy(saving=true,billIssue=null)
+        viewModelScope.launch{
+            val result=withContext(Dispatchers.Default){runCatching{expected.matchPayments(reviewed)}}
+            if(ticket!=generation || mutable.value.panel!=Panel.Bills || mutable.value.ledger!==expected)return@launch
+            mutable.value=result.fold(onSuccess={next->
+                current.copy(ledger=next,saving=false,billIssue=null,undoLedger=null,correctionUndoAccountId=null,saved=false)
+            },onFailure={current.copy(saving=false,billIssue=BillIssue.Record)})
+        }
+    }
+
     fun applyBill(change:BillChange,expectedBook:Ledger?=null) {
         val current=mutable.value
         if((change is BillChange.Match || change is BillChange.Reopen || change is BillChange.Unlink || change is BillChange.Reverse) && (current.ledger!==expectedBook || !current.sectionReady()))return

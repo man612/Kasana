@@ -707,7 +707,56 @@ class RouteInteractionTest {
         hit("payment-commit")
         settle()
         assertEquals(original.balances,book.balances)
-        assertEquals("from-bill",book.deleted.last().key)
+        assertEquals(original.deleted,book.deleted)
+        assertFalse(book.entries.any{it.id=="from-bill"})
         assertEquals(original.asOf,book.bills.single().due)
+    }
+
+    @Test fun matchTwoExistingPaymentsWithReviewCancellationAndOneCommit(){
+        start()
+        val first=scheduled(book)
+        val second=first.copy(id="water",name="Water",expectedAmount=300L)
+        val row=simple(book).entries.first()
+        val before=book.copy(entries=listOf(row,row.copy(id="tap",signed=-300)),
+            planned=emptyList(),bills=listOf(first,second),refunds=emptyList())
+        change{copy(panel=Panel.Bills,ledger=before)}
+        hit("match-review")
+        hit("suggested-bill-test")
+        hit("suggested-bill-water")
+        hit("suggestions-review")
+        hit("suggestions-cancel")
+        assertSame(before,book)
+        hit("suggestions-review")
+        hit("suggestions-apply")
+        settle()
+        assertEquals(setOf("out","tap"),book.bills.map{it.periods.single().transactionId}.toSet())
+        assertEquals(before.balances,book.balances)
+        assertEquals(before.entries,book.entries)
+        assertTrue(book.billSuggestions().isEmpty())
+    }
+
+    @Test fun reviewingBudgetShortfallAndCancellingKeepsCashAndAssignments(){
+        start()
+        val cat=book.categories.filter{!it.protected && it.parentId==null}
+        val plan=initialBudget(java.time.YearMonth.from(book.asOf)).copy(lines=listOf(
+            BudgetLine("food","Food",setOf(cat[0].id),50),
+            BudgetLine("bus","Bus",setOf(cat[1].id),100),
+            BudgetLine("fuel","Fuel",setOf(cat[2].id),80)))
+        val row=simple(book).entries.first().copy(category=cat[0])
+        val before=book.copy(entries=listOf(row),planned=emptyList(),refunds=emptyList(),
+            catalog=book.catalog.copy(budget=plan,budgetHistory=emptyList()))
+        change{copy(ledger=before,panel=Panel.Budget)}
+        hit("budget-cover")
+        hit("cover-gap-food")
+        hit("cover-review")
+        hit("cover-cancel")
+        assertSame(before,book)
+        hit("cover-review")
+        hit("cover-apply")
+        settle()
+        assertEquals(listOf(200L,0L,30L),book.catalog.budget!!.lines.map{it.assigned})
+        assertEquals(before.entries,book.entries)
+        assertEquals(before.balances,book.balances)
+        ui.onNodeWithTag("budget-cover").assertDoesNotExist()
     }
 }

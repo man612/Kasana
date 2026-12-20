@@ -87,6 +87,18 @@ internal fun Ledger.billSuggestions():Map<String,Entry>{
     val counts=choices.values.flatten().groupingBy{it.id}.eachCount()
     return choices.mapNotNull{(id,rows)->rows.singleOrNull()?.takeIf{counts[it.id]==1}?.let{id to it}}.toMap()
 }
+// Validate the full set before publishing a new book. Even an unselected bill
+// can make a transaction ambiguous, so match against all active schedules.
+internal fun Ledger.matchPayments(review:List<BillChange.Match>):Ledger{
+    require(review.size in 1..100 && review.distinctBy{it.id}.size==review.size &&
+        review.distinctBy{it.row}.size==review.size)
+    val allowed=billSuggestions()
+    require(review.all{allowed[it.id]?.id==it.row && bills.single{b->b.id==it.id}.due==it.due})
+    val result=review.fold(this){book,change->book.changeBill(change)}
+    check(result.entries==entries && result.balances==balances)
+    return result
+}
+
 internal data class PaymentTrace(val period:BillPeriod,val entry:Entry?,val offset:Long?)
 internal fun Ledger.paymentTimeline(b:Bill):List<PaymentTrace>{
     val index=entries.associateBy{it.id}
@@ -99,18 +111,44 @@ internal fun Ledger.paymentTimeline(b:Bill):List<PaymentTrace>{
 @Composable internal fun ScheduleReview(book:Ledger,model:LabModel){
     val s=style
     InsightFold("match-review",s("Usulan pembayaran","Payment suggestions")){
-        val results by produceState<Map<String,Entry>?>(null,book){value=withContext(Dispatchers.Default){book.billSuggestions()}}
-        val rows=results
-        if(rows==null)Label(s("Memeriksa…","Checking…"),14)
-        else if(rows.isEmpty())Label(s("Tidak ada kecocokan tunggal.","No unique matches."),14)
-        else{
-            Label(s("Periksa sebelum menautkan. Belum ada jadwal yang diubah.","Review before linking. Schedules are unchanged."),13,color=s.muted)
-            for(b in book.bills){
-                val e=rows[b.id] ?:continue
-                CatalogRow(b.name,e.date.toString()+" · "+e.account.name,e.signed,open={
-                    model.update{if(ledger!==book || panel!=Panel.Bills || !sectionReady())this else
-                        copy(panel=Panel.BillDetail,selectedBillId=b.id,billIssue=null)}
-                })
+        key(book){
+            val session by model.state.collectAsState()
+            val results by produceState<Map<String,Entry>?>(null,book){value=withContext(Dispatchers.Default){book.billSuggestions()}}
+            val rows=results
+            if(rows==null)Label(s("Memeriksa…","Checking…"),14)
+            else if(rows.isEmpty())Label(s("Tidak ada kecocokan tunggal.","No unique matches."),14)
+            else{
+                var selected by rememberReading("suggestions.selected",book){mutableStateOf(emptySet<String>())}
+                var review by remember(book){mutableStateOf(false)}
+                if(review)androidx.activity.compose.BackHandler{if(!session.saving)review=false}
+                Label(s("Periksa sebelum menautkan. Belum ada jadwal yang diubah.","Review before linking. Schedules are unchanged."),13,color=s.muted)
+                for(b in book.bills){
+                    val e=rows[b.id] ?:continue
+                    if(review && b.id !in selected)continue
+                    CatalogRow(b.name+" · "+b.due,e.date.toString()+" · "+e.account.name+" · "+e.note,e.signed,
+                        modifier=Modifier.testTag("suggested-bill-"+b.id),selected=b.id in selected,multiple=true,
+                        open=if(review || session.saving)null else ({
+                            selected=if(b.id in selected)selected-b.id else if(selected.size<100)selected+b.id else selected
+                        }))
+                    if(!review)CatalogRow(s("Buka jadwal","Open schedule"),b.name,open={
+                        model.update{if(ledger!==book || panel!=Panel.Bills || !sectionReady())this else
+                            copy(panel=Panel.BillDetail,selectedBillId=b.id,billIssue=null)}
+                    })
+                }
+                if(selected.isNotEmpty()){
+                    val choices=book.bills.filter{it.id in selected}.map{BillChange.Match(it.id,requireNotNull(it.due),rows.getValue(it.id).id)}
+                    if(!review)Action(s("Tinjau pilihan","Review selection")+" · "+choices.size,
+                        Modifier.fillMaxWidth().testTag("suggestions-review")){review=true}
+                    else{
+                        Label(s("Semua periode terpilih akan lunas. Tidak ada transaksi baru atau perubahan saldo.",
+                            "Marks all selected periods paid. No new entries or balance changes."),14)
+                        Action(s("Batal","Cancel"),Modifier.fillMaxWidth().testTag("suggestions-cancel"),enabled=!session.saving){review=false}
+                        Action(s("Tautkan pilihan","Link selected"),Modifier.fillMaxWidth().testTag("suggestions-apply"),true,!session.saving){
+                            model.confirmPayments(book,choices)
+                        }
+                    }
+                }
+                if(session.billIssue!=null)Label(s("Periksa kembali jadwal dan transaksi.","Check schedules and records again."),14,color=s.red)
             }
         }
     }

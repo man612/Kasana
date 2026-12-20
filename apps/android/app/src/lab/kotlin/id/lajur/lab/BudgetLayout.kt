@@ -187,3 +187,80 @@ internal fun Ledger.validateLayout(before:BudgetPlan,after:BudgetPlan):BudgetPla
         Action(s("Turun","Move down"),Modifier.weight(1f).testTag(tag+"-down"),enabled=index<count-1){move(1)}
     }
 }
+
+// Build one explicit proposal using existing category ownership. Neither
+// expected income nor the spent portion of any allocation is transferable.
+internal data class BudgetCover(val target:BudgetLine,val shortfall:java.math.BigInteger,
+    val sources:List<Pair<BudgetLine,Long>>,val after:BudgetPlan){
+    val covered get()=sources.sumOf{it.second}
+    val outstanding get()=shortfall-covered.toBigInteger()
+}
+
+internal fun Ledger.coverShortfall(plan:BudgetPlan,id:String):BudgetCover?{
+    if(plan!==catalog.budget || asOf<plan.start || asOf>=plan.end)return null
+    val target=plan.lines.singleOrNull{it.id==id}?:return null
+    val net=budgetWindow(plan,plan.start,asOf.plusDays(1)).activity
+    val deficit= -target.assigned.toBigInteger()-net.getValue(id).toBigInteger()
+    if(deficit.signum()<=0)return null
+    val owners=plan.categoryOwners()
+    val reserved=mutableMapOf<String,java.math.BigInteger>()
+    for(e in planned){
+        if(!e.isPlanned || !e.isCashFlow || e.signed>=0 || e.date<plan.start || e.date>=plan.end)continue
+        for((c,n) in e.categoryAllocations()){
+            val line=lineOwner(c.id,owners)?:continue
+            reserved[line]=(reserved[line]?:java.math.BigInteger.ZERO)-n.toBigInteger()
+        }
+    }
+    val offers=plan.lines.filter{it!=target}.map { donor->
+        val available=donor.assigned.toBigInteger()+net.getValue(donor.id).toBigInteger()-
+            (reserved[donor.id]?:java.math.BigInteger.ZERO)
+        donor to available.coerceIn(java.math.BigInteger.ZERO,donor.assigned.toBigInteger()).toLong()
+    }.filter{it.second>0}.sortedByDescending{it.second}
+    var left=deficit.min((999_999_999_999L-target.assigned).toBigInteger()).toLong()
+    val sources=mutableListOf<Pair<BudgetLine,Long>>()
+    for((donor,offer) in offers){
+        if(left<=0)break
+        val amount=minOf(left,offer)
+        sources.add(donor to amount)
+        left-=amount
+    }
+    val taken=sources.associate{it.first.id to it.second}
+    val after=plan.copy(lines=plan.lines.map{line->
+        line.copy(assigned=if(line==target)line.assigned+sources.sumOf{it.second}
+            else line.assigned-(taken[line.id]?:0L))
+    })
+    return BudgetCover(target,deficit,sources,after)
+}
+
+@Composable internal fun ShortfallReview(book:Ledger,plan:BudgetPlan,activity:Map<String,Long>,model:LabModel,busy:Boolean){
+    val s=style
+    if(book.asOf<plan.start || book.asOf>=plan.end)return
+    val gaps=plan.lines.filter{it.assigned.toBigInteger()+activity.getValue(it.id).toBigInteger()<java.math.BigInteger.ZERO}
+    if(gaps.isEmpty())return
+    InsightFold("budget-cover",s("Tutup kekurangan anggaran","Cover overspending")){
+        var choice by rememberReading("budget.cover.target",book){mutableStateOf<String?>(null)}
+        var review by remember(book,choice){mutableStateOf(false)}
+        if(!review)for(line in gaps)CatalogRow(line.name,amount=activity.getValue(line.id)+line.assigned,
+            selected=choice==line.id,modifier=Modifier.testTag("cover-gap-"+line.id),open={choice=line.id})
+        val suggestion=remember(book,choice){choice?.let{book.coverShortfall(plan,it)}}?:return@InsightFold
+        Card{
+            Label(suggestion.target.name+" · "+s.grossMoney(suggestion.shortfall),16,true)
+            Label(s("Diambil dari sisa terbesar setelah menyisihkan pengeluaran terjadwal. Saldo rekening tetap.",
+                "Uses the largest remaining allocations after scheduled expenses. Account balances stay unchanged."),13)
+            for((line,amount) in suggestion.sources)CatalogRow(line.name,
+                s.money(line.assigned)+" → "+s.money(line.assigned-amount),-amount)
+            if(suggestion.outstanding.signum()>0)Label(s("Masih kurang ","Still short ")+s.grossMoney(suggestion.outstanding),14,true,color=s.red)
+            if(suggestion.covered>0){
+                Label(s.money(suggestion.target.assigned)+" → "+s.money(suggestion.target.assigned+suggestion.covered),15,true)
+                if(!review)Action(s("Tinjau perubahan","Review changes"),Modifier.fillMaxWidth().testTag("cover-review")){review=true}
+                else{
+                    androidx.activity.compose.BackHandler{if(!busy)review=false}
+                    Action(s("Batal","Cancel"),Modifier.fillMaxWidth().testTag("cover-cancel"),enabled=!busy){review=false}
+                    Action(s("Pindahkan ","Reassign ")+s.money(suggestion.covered),Modifier.fillMaxWidth().testTag("cover-apply"),true,!busy){
+                        model.applyBudget(BudgetChange.Layout(plan,suggestion.after),book)
+                    }
+                }
+            }
+        }
+    }
+}

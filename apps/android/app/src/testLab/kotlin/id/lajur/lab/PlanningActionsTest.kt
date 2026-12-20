@@ -157,7 +157,8 @@ class PlanningActionsTest{
         assertEquals(original.balances,back.balances)
         assertEquals(original.entries,back.entries)
         assertEquals(b,back.bills.single())
-        assertEquals("pay-1",back.deleted.last().key)
+        assertEquals(original.deleted,back.deleted)
+        assertFalse(back.entries.any{it.id=="pay-1"})
         reject{back.changeBill(reverse)}
         reject{back.changeBill(BillChange.Pay(b.id,day,true,"pay-1"))}
     }
@@ -185,5 +186,65 @@ class PlanningActionsTest{
         val auto=original.changeBill(BillChange.Pay(b.id,day,true,"generated"))
         val changed=auto.copy(entries=auto.entries.map{if(it.id=="generated")it.copy(signed=-42)else it})
         reject{changed.changeBill(BillChange.Reverse(b.id,auto.bills.single().periods.single()))}
+    }
+
+    @Test fun batchPaymentsRejectAmbiguityDuplicatesAndStaleDatesWithoutPartialChanges(){
+        val bill=schedule()
+        val second=bill.copy(id="second",expectedAmount=6000)
+        val base=book.copy(entries=listOf(entry("one"),entry("two",-6000)),bills=listOf(bill,second))
+        val first=BillChange.Match(bill.id,day,"one")
+        val last=BillChange.Match(second.id,day,"two")
+        reject{base.matchPayments(listOf(first,last.copy(due=day.plusDays(1))))}
+        reject{base.matchPayments(listOf(first,first))}
+        reject{base.matchPayments(listOf(first,last.copy(row="one")))}
+        val tied=base.copy(bills=base.bills+second.copy(id="also"))
+        reject{tied.matchPayments(listOf(first,last))}
+        assertTrue(tied.bills.all{it.periods.isEmpty()})
+        val result=restart(base.matchPayments(listOf(first,last)))
+        assertEquals(base.entries,result.entries)
+        assertEquals(base.balances,result.balances)
+        assertEquals(setOf("one","two"),result.bills.map{it.periods.single().transactionId}.toSet())
+        reject{result.matchPayments(listOf(first,last))}
+    }
+
+    @Test fun coverUsesPostedSplitAmountsReservesScheduledExpensesAndIgnoresFutureIncome(){
+        val month=java.time.YearMonth.from(day)
+        val plan=initialBudget(month).copy(lines=listOf(
+            BudgetLine("short","Short",setOf(food.id),2000),
+            BudgetLine("free","Free",setOf(other.id),10000)))
+        val row=entry("split",-12000).copy(splits=listOf(SplitAllocation(other,3000)))
+        val pending=entry("pending",-4000).copy(category=other,isPlanned=true)
+        val income=pending.copy(id="income",signed=60000)
+        val base=book.copy(entries=listOf(row),planned=listOf(pending,income),refunds=emptyList(),
+            catalog=book.catalog.copy(budget=plan,budgetHistory=emptyList()))
+        val proposal=base.coverShortfall(plan,"short")!!
+        assertEquals(7000L,proposal.shortfall.longValueExact())
+        assertEquals(3000L,proposal.covered)
+        assertEquals(4000L,proposal.outstanding.longValueExact())
+        val after=restart(base.changeBudget(BudgetChange.Layout(plan,proposal.after)))
+        assertEquals(listOf(5000L,7000L),after.catalog.budget!!.lines.map{it.assigned})
+        assertEquals(base.balances,after.balances)
+        assertEquals(base.planned,after.planned)
+        assertNull(after.coverShortfall(plan,"short"))
+        assertEquals(0L,after.coverShortfall(after.catalog.budget!!,"short")!!.covered)
+        reject{after.changeBudget(BudgetChange.Layout(plan,proposal.after))}
+        assertNull(base.copy(asOf=plan.end).coverShortfall(plan,"short"))
+    }
+
+    @Test fun reverseTrashedPaymentOnlyOnceAndKeepAPausedSchedulePaused(){
+        val b=schedule()
+        val original=book.copy(bills=listOf(b))
+        val paid=original.changeBill(BillChange.Pay(b.id,day,true,"autopay"))
+            .changeBill(BillChange.Toggle(b.id))
+        val p=paid.bills.single().periods.single()
+        val trashed=paid.trash("autopay")
+        val after=restart(trashed.changeBill(BillChange.Reverse(b.id,p)))
+        assertEquals(trashed.balances,after.balances)
+        assertEquals(original.balances,after.balances)
+        assertEquals(original.deleted,after.deleted)
+        assertFalse(after.bills.single().active)
+        assertEquals(day,after.bills.single().due)
+        val purged=trashed.changeTrash(TrashChange(TrashAction.Purge,"autopay"))
+        assertEquals(BillPeriod(day,BillPeriodStatus.Paid),purged.bills.single().periods.single())
     }
 }

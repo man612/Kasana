@@ -201,6 +201,7 @@ private fun budgetAmount(digits:String):Long? =
                 }
             }
             BudgetReview(ledger,budget,model)
+            ShortfallReview(ledger,budget,activity,model,session.saving)
             var compare by rememberReading("BudgetPanel.compare"){ mutableStateOf(false) }
             RevealItem(2) {
                 @Composable fun Add(mod:Modifier) {

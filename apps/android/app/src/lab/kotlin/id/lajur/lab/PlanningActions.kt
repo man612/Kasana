@@ -64,9 +64,9 @@ internal fun Ledger.billMatches(b:Bill):List<Entry>{
             InsightFold("bill-reopen",s("Buka kembali periode terakhir","Reopen latest period")){
                 Card{
                     Label(b.name+" · "+period.due,15,true)
-                    Label(s("Jadwal aktif kembali. Transaksi yang sudah dicatat tetap ada. Tautkan kembali jika sudah dibayar agar tidak tercatat dua kali.",
-                        "The schedule resumes. Existing entries are kept. Relink a payment already made to avoid a duplicate."),13,color=s.muted)
-                    Action(s("Aktifkan kembali","Reopen period"),Modifier.fillMaxWidth().testTag("bill-reopen-confirm"),enabled=!busy){
+                    Label(s("Periode kembali belum dibayar. Jadwal yang dijeda tetap dijeda. Tautkan pembayaran lama agar tidak tercatat dua kali.",
+                        "The period becomes unpaid. Paused schedules stay paused. Relink an existing payment to avoid a duplicate."),13,color=s.muted)
+                    Action(s("Buka kembali tanpa menghapus","Reopen and keep entries"),Modifier.fillMaxWidth().testTag("bill-reopen-confirm"),enabled=!busy){
                         model.applyBill(BillChange.Reopen(b.id,period),book)
                     }
                 }
@@ -165,7 +165,7 @@ internal fun Ledger.fundingPreview(amount:Long):List<GoalFunding>{
                 androidx.activity.compose.BackHandler{if(!busy)request=null}
                 val reverse=action is BillChange.Reverse
                 val p=if(action is BillChange.Unlink)action.period else b.periods.last()
-                val row=records[p.transactionId]
+                val row=records[p.transactionId]?:book.deleted.singleOrNull{it.key==p.transactionId}?.entries?.singleOrNull()
                 val preview=remember(book,action){runCatching{book.changeBill(action)}.getOrNull()}
                 Card{
                     Label(b.name+" · "+p.due,15,true)
@@ -173,14 +173,14 @@ internal fun Ledger.fundingPreview(amount:Long):List<GoalFunding>{
                     if(preview==null)Label(s("Catatan berubah atau masih terkait. Periksa tautannya terlebih dahulu.",
                         "Record changed or in use. Check its links first."),14,color=s.red)
                     else if(reverse && row!=null){
-                        Label(s("Periode dibuka kembali. Transaksi otomatis masuk ke sampah.",
-                            "Reopens this period and moves the generated entry to trash."),14)
+                        Label(s("Periode dibuka kembali. Transaksi otomatis dihapus permanen dan tidak bisa dipulihkan.",
+                            "Reopens this period and permanently deletes the generated payment. This cannot be undone."),14)
                         Label(s.money(book.balances.getValue(row.account))+" → "+s.money(preview.balances.getValue(row.account)),15,true,
                             modifier=Modifier.testTag("payment-balance"))
                     }else Label(s("Periode tetap lunas. Transaksi dan saldo tetap sama.",
                         "The period stays paid. The entry and balances stay unchanged."),14)
                     Action(s("Batal","Cancel"),Modifier.fillMaxWidth().testTag("payment-cancel"),enabled=!busy){request=null}
-                    IntentAction(if(reverse)s("Batalkan dan pindahkan ke sampah","Reverse and move to trash")
+                    IntentAction(if(reverse)s("Batalkan dan hapus permanen","Reverse and permanently delete")
                         else s("Lepas tautan","Unlink"),Modifier.fillMaxWidth().testTag("payment-commit"),
                         ActionIntent.Destructive,!busy && preview!=null){model.applyBill(action,book)}
                 }

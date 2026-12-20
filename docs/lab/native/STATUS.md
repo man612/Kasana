@@ -22,6 +22,36 @@ contracts were checked against the router and layouts at 3f19afa.
   A sheet language change does not update book preferences. Actual remote
   authentication and physical lifecycle testing remain outstanding.
 
+### G-N4 / G-N5 · Resume active work · 20 December 2026 WIB
+
+[Run 50557631142](https://github.com/man612/Kasana/actions/runs/50557631142)
+at c32d539 passed 767 app and 63 shared tests. The first correction
+prototype moved generated payments to trash.
+[Run 50558282400](https://github.com/man612/Kasana/actions/runs/50558282400)
+at 37d8065 passed 769 app and 63 shared tests without skips. All 40
+RouteInteractionTest flows now recreate the Android activity during use,
+verify model, ledger and selection continuity, then exercise the output.
+The inventory names the interruption point under host_activity_recreation_step.
+The new in-memory values stay out of the operating system state bundle.
+They expire with the process. The payment review requires confirmation
+again after recreation.
+
+The subsequent billing change follows services/subscriptions/revert-period.ts
+and subscription-period-actions.e2e.ts. Check permanent reversal of an
+eligible generated posting, a previously trashed posting, preservation
+of manually linked entries, and independent unlinking without reopening.
+Only the latest period can be reopened locally. A paused schedule with a
+future due date stays paused. A separate keep-entry operation is available.
+Batch linking rechecks uniqueness across active schedules before publishing
+any changes. Budget proposals cover one deficit from the largest available
+allocations first, reserving scheduled expenses and excluding future income.
+Review the proposed amounts before committing. Neither operation posts cash.
+
+Use the current run manifest for these changes. Activity recreation on a
+host does not establish process recovery, physical input, isolated API and
+database results, or complete route and dialog functionality. All 40 target
+routes retain partial status.
+
 ### G-N4 / G-N5 · Android interaction coverage · 20 December 2026 WIB
 
 [Run 50536145050](https://github.com/man612/Kasana/actions/runs/50536145050)

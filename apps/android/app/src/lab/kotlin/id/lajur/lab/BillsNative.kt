@@ -98,17 +98,22 @@ internal fun Ledger.changeBill(change:BillChange):Ledger{
             // Only a payment created here may affect the ledger. A historical link
             // without provenance is always treated as a user-owned transaction.
             val origin=p.generated?:return reopened
-            val row=entries.singleOrNull{it.id==p.transactionId}?:throw BillFailure(BillIssue.Record)
+            val live=entries.singleOrNull{it.id==p.transactionId}
+            val trashed=deleted.singleOrNull{!it.planned && it.entries.singleOrNull()?.id==p.transactionId}
+            val row=live?:trashed?.entries?.single()?:throw BillFailure(BillIssue.Record)
             checkBill(p.status==BillPeriodStatus.Paid && row.id in appliedDrafts &&
                 origin==GeneratedPayment(row.account.id,row.date,row.signed) &&
                 reopened.protections.standalone(row),BillIssue.Record)
-            return reopened.trash(row.id).reconcileTrackers()
+            // Publish removal and the period together. A second balance reversal
+            // for a payment already in trash would corrupt the account total.
+            val staged=if(live==null)reopened else reopened.trash(row.id)
+            return staged.changeTrash(TrashChange(TrashAction.Purge,row.id)).reconcileTrackers()
         }
         is BillChange.Reopen->{
             val b=old?:throw BillFailure(BillIssue.Missing)
             checkBill(b.periods.lastOrNull()==change.period && change.period.due>=b.start &&
                 (b.end==null || change.period.due<=b.end),BillIssue.Schedule)
-            val prior=b.copy(periods=b.periods.dropLast(1),due=change.period.due,completed=false,active=true)
+            val prior=b.copy(periods=b.periods.dropLast(1),due=change.period.due,completed=false,active=b.active || b.completed || b.due==null)
             checkBill(prior.canSchedule(change.period.due,prior.maxOccurrences),BillIssue.Schedule)
             updated=prior
         }
