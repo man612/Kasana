@@ -2,6 +2,28 @@
 
 ## Target Android 31 Desember 2026 · A1 aktif
 
+[Execution protocol — package closure](EXECUTION-MANDATE.md#execution-protocol--package-closure) · [Rute A1](#a1--pemeriksaan-per-rute) · [Inventaris](#posisi-menurut-inventaris)
+
+**Indeks aktif · IMPLEMENTING · A1**
+
+Cabang `lab/lajur-android-motion-integration-20261216`. Checkpoint FULL sebelum perubahan produk ini [#235](https://github.com/man612/Kasana/actions/runs/50682946888), source `de20642b5666601a1d0d3400a15ecb11db261f20`, tree `68e6dcfdb137b0eb7e363ea461419b91c9e9f2a2`. Cocokkan HEAD aktual dengan manifest run terkait. Jangan mewariskan hasil lama.
+
+| Rute | Tindakan yang masih perlu dibuktikan |
+| --- | --- |
+| R002–004 | Preferensi, cakupan, semua jenis manual, grup dan hak yang dicabut. Uji koreksi saldo awal bersamaan dengan mutasi dan penyesuaian. |
+| R037–038 | Periksa bukti setelah proses mati, perubahan label bersamaan, lampiran, pembayaran terpisah, relasi dan kedaluwarsa. |
+| R048/R050 | Urutan, ikon, hierarki, pemindahan referensi anggaran dan aturan, jadwal, pemicu, riwayat serta notifikasi. |
+| R052/R054 | Benturan penggabungan dan operasi massal, otomasi, lokasi, logo, riwayat berbagai pembayaran dan perubahan izin. |
+
+**Dependensi** · A2 editor dan rincian, B1 sesi, B2 hak akses. Ulangi alur buku lokal Rp125.000 → Rp112.500 → buka ulang → sampah Rp125.000 → pulih Rp112.500 dan perjalanan server dua pengguna. Periksa X1, Back, IME, rotasi, TalkBack dan gerak minimal. Belum ada kandidat dengan bukti lengkap untuk CP4. Penerimaan tetap per rute.
+
+**BLOCKED** · Installer dan staging memerlukan otorisasi tersendiri. Simpan cache hanya baca. Moto G45 belum diuji. Periksa kegagalan Vue terpisah. Jangan menyentuh produksi, data asli, kunci atau paket lama.
+
+**Lanjut dari akar repo** · `git diff --stat de20642 HEAD`, lalu `python3 -B apps/android/tools/roadmap/check.py --batch A1`. Verifikasi ZIP dari SHA yang sama memakai tambahan `--manifest ZIP --source SHA --tree TREE --run-id RUN` sebelum menyiapkan bukti reviewer.
+
+<details>
+<summary>Checkpoint pemulihan sebelum protokol penutupan</summary>
+
 **Tujuan pemilik** · Bisa membuka Lajur. di HP, membuat buku, mencatat uang, menutup aplikasi dan membuka kembali dengan saldo yang benar. Prioritaskan aplikasi Android. Jadwal toko terpisah. Gunakan data rekaan saja. Belum ada bukti instalasi, sesi produksi atau sinkronisasi HP untuk revisi ini.
 
 **Mulai dari sini setiap berganti sesi atau akun** · Cabang `lab/lajur-android-motion-integration-20261216`. Cocokkan HEAD dengan [Actions](https://github.com/man612/Kasana/actions/workflows/android-motion-integration-preview.yml?query=branch%3Alab%2Flajur-android-motion-integration-20261216). Jalankan `python3 -B apps/android/tools/roadmap/check.py --batch A1`. Periksa kegagalan terbaru dulu, lalu [sisa sembilan layar](#a1--pemeriksaan-per-rute). Mandat pemilik 20 Desember menggantikan urutan serial. A1 prioritas, dependensi lintas paket boleh langsung dikerjakan. Syarat CP2–4 tetap berlaku per rute. Angka nol penerimaan penuh tidak menghapus kode yang sudah berjalan.
@@ -15,6 +37,8 @@
 **21 Des · [#234](https://github.com/man612/Kasana/actions/runs/50681471230)** · Gradle berhasil, 44 tes transaksi dan 8 kapasitas lulus, enam kesalahan tipe Vue lama tetap ada. Arsip PNG melewati 32.000.000 byte. Kolektor berikutnya hanya mengompresi ulang IDAT jika perlu, memeriksa byte hasil dekompresi dan mempertahankan hash sumber serta seluruh skenario. Verifikasi ZIP milik HEAD sebelum memakai bukti.
 
 **Uji kandidat** · Cocokkan sumber, pohon Git dan nomor run dengan ZIP. Periksa empat tangkapan `server-connected-*` (rekening, detail, pilihan, hasil belum pasti), kehilangan balasan, putus sebelum kirim, dua penulis, pemulihan di luar halaman, serta saldo saat berpindah tab. Log `LAJUR_METRIC` memuat jumlah baris, mode (0 lama, 1 bertahap), permintaan, mikrodetik, byte alokasi utas dan panjang respons ASCII sintetis. `LAJUR_BACKEND` memisahkan jumlah tes transaksi dari tes kapasitas pendaftaran. Setelah pemanasan, ambil median lima pembacaan baru per mode dengan urutan bergantian. Waktu dan alokasi utas host ini tidak mengukur kecepatan atau puncak RAM HP. Rute tetap parsial sampai pemeriksaan CP2–4 independen. Cek terpisah perubahan hak berbagi, penambahan label massal, mutasi rekening, pemulihan transfer setelah proses mati, aksesibilitas dan instalasi perangkat.
+
+</details>
 
 | Yang bisa dipakai ulang | Yang perlu dituntaskan |
 | --- | --- |
@@ -36,7 +60,7 @@ Tanggal adalah sasaran kerja. Seluruh 80 rute tetap tercatat. Tidak ada penguran
 
 **Bukti acuan sebelum pemulihan** · [266e3e6](https://github.com/man612/Kasana/commit/266e3e657f2736f9537688f58768c2442df3c8d6) · [run 228](https://github.com/man612/Kasana/actions/runs/50628765864) · 841 tes aplikasi dan 63 tes modul bersama lulus di komputer. 579 PNG, 581 checksum. Tanpa APK atau bukti HP. Bukti ini tidak mencakup perubahan berikutnya.
 
-**Validasi kandidat HEAD** · Jangan menyalin hasil di atas. Ambil ZIP dari run yang tepat, bandingkan SHA-256 dengan digest GitHub, lalu jalankan `python3 -B apps/android/tools/roadmap/check.py --batch A1 --manifest ZIP --source SHA --tree TREE --run-id RUN` dengan nilai aktual. Periksa 41 kasus A1, tampilan dasbor, jurnal berkelompok tanggal dan sampah, termasuk rotasi dan pergantian hari. Arus bersih dari transaksi termuat mengecualikan transfer, rencana dan saldo awal. Pengembalian dicatat saat diterima. Nilai ini terpisah dari saldo rekening dan laporan alokasi. Periksa data parsial, hak dan konflik di R002–004, R037–038. Server mengunci baris sampah, tetapi belum menerima versi yang disetujui pengguna. Koreksi, pulihkan dan hapus permanen membutuhkan perbandingan versi dalam transaksi server dan uji dua penulis yang berlomba. Validasi waktu sebelum mengirim saja belum cukup.
+**Validasi kandidat HEAD** · Periksa seluruh kasus wajib dari checker. Ulangi uji dua penulis dengan versi transaksi, bukti perintah, rollback dan pembacaan saldo setelah commit. Periksa rotasi, pergantian hari dan perbedaan saldo dengan arus bersih.
 
 **Penerimaan internal** · Usulan terpisah yang memerlukan persetujuan pemilik. Satu eksekusi manual pada SHA lab hijau, satu paket offline untuk Moto G45 5G, runner standar, data buatan, akses hasil terbatas. Verifikasi lint, Profile, manifest tanpa internet, nama paket, versi, sidik jari penanda tangan, checksum dan pemeriksa pemasangan sebelum pengiriman. Hentikan bila identitas berbeda. Uji pasang dan pembaruan di tempat, tutup proses setelah tersimpan, buka lagi, ketik, rotasi dan ukur animasi. Jangan menghapus aplikasi berdata. Preview tetap tanpa APK. **Penerimaan publik** memerlukan seluruh rute, X1, S, perangkat, keamanan, privasi, kesiapan operasi dan persetujuan pemilik.
 

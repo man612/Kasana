@@ -7,6 +7,19 @@ about Vue/design portability. All original engineering and evidence gates
 remain active. This summary does not turn an experiment into a design approval
 or authorize distribution.
 
+## Execution protocol — package closure
+
+Start at the [single recovery index](STATUS.md). Compare the live lab head to the last proved tree. Keep one writer, synthetic isolated data and the existing budget, branch and installer boundaries. Use the route checker with routes.csv, batches.csv, route-reconstruction.json, receipts.json and X1. Do not replace those ledgers with counts of tests or screens.
+
+Close A1 cash and directories together. Pull in only their actual dependencies. Then work A2 with B1/B2, A3/A4, A5/B3, remaining B1/B2/B4 and cumulative S/X1. While waiting for review, continue independent work. Use small local checkpoints and publish integrated candidates. Never cancel required evidence or reuse test results as fresh evidence.
+
+- **FAST** checks the diff, route checker, compilation and the changed methods with the preview-only guard after SDK preflight.
+- **PACKAGE** exercises every active caller and its state, cancellation, failure, permissions, lifecycle, accessibility, motion and money invariants. Include actual HTTP, database, contention, readback and affected renders. Diagnose the primary exception separately from cleanup.
+- **FULL** keeps all mandatory suites, paired cases, visuals and checksums with no skips. Bind the manifest to exact source, tree and run. Retain the private evidence before expiry. Record duration, cache state, failures, review deltas and remaining risks. Do not infer performance on a phone from host timings.
+- **RELEASE** requires CP5/CP6, authorized installer, device, staging, operations and owner approval. Separate installer, hardware and connected service evidence.
+
+Track IMPLEMENTING or BLOCKED per route. READY_FOR_REVIEW requires complete CP2–3 and applicable resilience evidence for that route. A package needs every route ready. Bind each source anchor to the caller, action, contract, test, result, revision, run, image and digest. Keep dynamic, barrel, slot and manual uncertainties open. Shared evidence covers only identical contracts. Invalidate dependent evidence on change. Only independent CP4 review and a complete receipt permit verified. Separate evidence commits from the code they attest.
+
 ## Stack, scope, roles
 
 - Android-first exploration with Kotlin and real Compose, sharing proven

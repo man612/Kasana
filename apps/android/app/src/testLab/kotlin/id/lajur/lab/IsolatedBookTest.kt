@@ -361,6 +361,19 @@ class IsolatedBookTest {
         hit("manage-confirm")
         node("server-add").assertExists()
         assertTrue(catalog.list(ServerDirectory.Payee).none { it.id in setOf(extraA.id, extraB.id) })
+        stage("bulk-reviewed-modes")
+        hit("manage-payees")
+        hit("manage-mode")
+        hit("manage-mode-off")
+        hit("manage-confirm")
+        node("server-add").assertExists()
+        val disabled = catalog.list(ServerDirectory.Payee)
+        assertTrue(disabled.isNotEmpty() && disabled.all { it.info.mode == "off" })
+        val restoredModes = PayeeManagement(wire).apply(disabled, PayeeBatch.Modes("enforce"))
+        val defaultPayee = restoredModes.single { it.id == payee.id }
+        catalog.save(ServerDirectory.Payee, defaultPayee, defaultPayee.name, info = defaultPayee.info.copy(mode = "hint"))
+        hit("server-reload")
+        node("server-add").assertExists()
         stage("ignored-names")
         val manager = PayeeManagement(wire)
         hit("manage-payees")
@@ -500,8 +513,11 @@ class IsolatedBookTest {
         capture("connected-selection")
         node("batch-tag-find").performTextReplacement(tag.name)
         hit("batch-remove-" + tag.id)
+        val priorTags = wire.reviewedPosts
+        wire.loseReviewedReply = true
         hit("cash-confirm")
         node("cash-refresh").assertExists()
+        assertEquals(priorTags + 1, wire.reviewedPosts)
         val untagged = api.load().posted.single { it.id == purchase.id }
         assertTrue(untagged.tags.isEmpty())
         assertEquals(-10000L, untagged.signed)
@@ -596,8 +612,13 @@ class IsolatedBookTest {
         hit("account-method")
         hit("account-method-qris")
         hit("account-review")
+        val previousWrites = wire.reviewedPosts
+        val previousLookups = wire.proofReads
+        wire.loseReviewedReply = true
         hit("cash-confirm")
         node("cash-refresh").assertExists()
+        assertEquals(previousWrites + 1, wire.reviewedPosts)
+        assertEquals(previousLookups + 1, wire.proofReads)
         val configured = api.load()
         assertEquals(0L, configured.accounts.single { it.id == wallet.id }.balance)
         assertEquals("qris", configured.accounts.single { it.id == wallet.id }.payment)
@@ -902,6 +923,24 @@ class IsolatedBookTest {
         login("androidother@example.test", password, true)
         opened()
         val second = channels.last()
+        stage("manual-account-matrix")
+        val manualBook = ServerCash(second)
+        val baseline = manualBook.load()
+        assertEquals(11, manualKinds.size)
+        val matrix = manualKinds.keys.mapIndexed { index, kind ->
+            val opening = 100L + index
+            val name = "Jenis " + (index + 1)
+            manualBook.create(name, opening, kind).accounts.single { it.name == name }.also { account ->
+                assertEquals(kind, account.kind)
+                assertEquals(opening, account.balance)
+            }
+        }
+        val reloaded = ServerCash(second).load()
+        assertEquals((baseline.accounts + matrix).toSet(), reloaded.accounts.toSet())
+        assertEquals(baseline.serverBalance(null) + 1155L.toBigInteger(), reloaded.serverBalance(null))
+        assertTrue(matrix.all { reloaded.opening[it.id] == it.balance })
+        assertEquals(baseline.posted, reloaded.posted)
+        stage("other-user")
         assertTrue(ServerCash(second).load().accounts.none { it.id == id })
         try {
             val denied = JSONObject(second.exchange("GET", "/accounts/$id", null))

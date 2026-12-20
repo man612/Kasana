@@ -232,3 +232,104 @@ it('commits exactly one of two opposing transfers reviewed against the same bala
   expect((await a.reload()).currentBalance.toNumber()).toBe(winner === 0 ? 850 : 1150);
   expect((await b.reload()).currentBalance.toNumber()).toBe(winner === 0 ? 1150 : 850);
 });
+
+it('locks the opening balance against a simultaneous adjustment and rejects stale settings', async () => {
+  const a = await account();
+  const actor = a.userId;
+  const before = {
+    kind: a.accountCategory,
+    payment: a.defaultPaymentType,
+    credit: a.creditLimit.toNumber(),
+    opening: 1000,
+  };
+  const base = { accounts: [{ id: a.id, balance: 1000 }], rows: [] };
+  const configure: BookCommand = {
+    ...base, command: randomUUID(), operation: 'configure',
+    payload: { before, after: { ...before, opening: 1400 } },
+  };
+  const adjust: BookCommand = {
+    ...base, command: randomUUID(), operation: 'adjust', payload: { targetBalance: 900 },
+  };
+  const winner = await contend(
+    a.id,
+    () => runBookCommand(actor, configure),
+    () => runBookCommand(actor, adjust),
+  );
+  const accepted = winner === 0 ? configure : adjust;
+  const rejected = winner === 0 ? adjust : configure;
+  const proof = await readBookReceipt(actor, accepted.command);
+  expect(await runBookCommand(actor, accepted)).toEqual(proof);
+  await expect(readBookReceipt(actor, rejected.command)).rejects.toBeInstanceOf(NotFoundError);
+  await a.reload();
+  expect(a.initialBalance.toNumber()).toBe(winner === 0 ? 1400 : 1000);
+  expect(a.currentBalance.toNumber()).toBe(winner === 0 ? 1400 : 900);
+  const entries = await findTransactions({
+    access: { creator: actor }, planned: 'include', balanceAdjustments: 'include', completeness: 'all',
+    where: { accountId: a.id },
+  });
+  expect(entries).toHaveLength(winner === 0 ? 0 : 1);
+  const stale = {
+    ...configure, command: randomUUID(), accounts: [{ id: a.id, balance: a.currentBalance.toNumber() }],
+    payload: { ...configure.payload, before: { ...before, opening: 999 } },
+  };
+  await expect(runBookCommand(actor, stale)).rejects.toBeInstanceOf(ConflictError);
+  await expect(readBookReceipt(actor, stale.command)).rejects.toBeInstanceOf(NotFoundError);
+}, 30000);
+
+it('serializes tag membership, rejects a stale batch atomically and preserves both amounts', async () => {
+  const a = await account();
+  const actor = a.userId;
+  const tag = await helpers.createTag({ payload: helpers.buildTagPayload({ name: 'A1 scope' }), raw: true });
+  const keys: string[] = [];
+  for (const amount of [100, 200]) {
+    const [tx] = await helpers.createTransaction({
+      payload: helpers.buildTransactionPayload({ accountId: a.id, amount, transactionType: TRANSACTION_TYPES.expense }),
+      raw: true,
+    });
+    if (!tx) throw Error('Expected saved expense');
+    keys.push(tx.id);
+  }
+  const request: BookCommand = {
+    command: randomUUID(), accounts: [{ id: a.id, balance: 700 }], operation: 'tags',
+    rows: await review(actor, keys),
+    payload: { tag: tag.id, name: tag.name, prior: [[], []], add: true },
+  };
+  await race(actor, request, { ...request, command: randomUUID() });
+  const stale = {
+    ...request, rows: await review(actor, keys), command: randomUUID(),
+    payload: { ...request.payload, add: false, prior: [[tag.id], []] },
+  };
+  await expect(runBookCommand(actor, stale)).rejects.toBeInstanceOf(ConflictError);
+  await expect(readBookReceipt(actor, stale.command)).rejects.toBeInstanceOf(NotFoundError);
+  for (const id of keys) {
+    const saved = await helpers.getTransactionById({ id, raw: true });
+    expect(saved?.tags?.map((item) => item.id)).toContain(tag.id);
+  }
+  expect((await a.reload()).currentBalance.toNumber()).toBe(700);
+}, 30000);
+
+it('rejects expired restore and purge even before retention cleanup runs', async () => {
+  const a = await account();
+  const actor = a.userId;
+  const [tx] = await helpers.createTransaction({
+    payload: helpers.buildTransactionPayload({ accountId: a.id, amount: 100, transactionType: TRANSACTION_TYPES.expense }),
+    raw: true,
+  });
+  if (!tx) throw Error('Expected saved expense');
+  await runBookCommand(actor, {
+    operation: 'trash', command: randomUUID(), accounts: [{ id: a.id, balance: 900 }], rows: await review(actor, [tx.id]),
+  });
+  await connection.sequelize.query(
+    'UPDATE "Transactions" SET "deletedAt" = $past WHERE id = $id AND "deletedAt" IS NOT NULL',
+    { bind: { id: tx.id, past: new Date(Date.UTC(2001, 0, 1)) } },
+  );
+  const rows = await review(actor, [tx.id]);
+  for (const operation of ['restore', 'purge'] as const) {
+    const command = randomUUID();
+    await expect(runBookCommand(actor, { operation, command, accounts: [{ id: a.id, balance: 1000 }], rows }))
+      .rejects.toBeInstanceOf(ConflictError);
+    await expect(readBookReceipt(actor, command)).rejects.toBeInstanceOf(NotFoundError);
+  }
+  expect(await review(actor, [tx.id])).toEqual(rows);
+  expect((await a.reload()).currentBalance.toNumber()).toBe(1000);
+});

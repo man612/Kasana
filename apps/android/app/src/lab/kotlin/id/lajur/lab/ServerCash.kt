@@ -279,7 +279,7 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
     private fun verifyWrite(request: JSONObject?, reply: String, snapshot: CashSnapshot): CashSnapshot {
         if (request == null || !snapshot.truncated) return snapshot
         val op = request.getString("operation")
-        if (op == "trash" || op == "purge") return snapshot
+        if (op == "trash" || op == "purge" || op == "configure") return snapshot
         val ids = JSONObject(reply).getJSONObject("response").getJSONArray("ids")
         val expected = List(ids.length()) { ids.getString(it) }.toMutableSet()
         if (op == "post") {
@@ -299,7 +299,7 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
             // first page and read touched IDs separately. Balance adjustments
             // still compare the entire previous projection before acceptance.
             val next = read(confirming = request != null,
-                firstPage = request != null && request.getString("operation") != "adjust")
+                firstPage = request != null && request.getString("operation") !in setOf("adjust", "configure"))
             verify(reply, verifyWrite(request, reply, next))
             if (request != null) requireNotNull(reviewed).acknowledge(request)
             return next
@@ -336,7 +336,13 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
         if (update.payment != before.payment) patch.put("defaultPaymentType", update.payment ?: JSONObject.NULL)
         if (update.credit != before.credit) patch.put("creditLimit", update.credit)
         if (update.opening != oldOpening) patch.put("initialBalance", update.opening)
-        return applyOnce("PUT", "/accounts/" + before.id, patch) { _, after ->
+        fun encode(value: AccountSettings) = JSONObject().put("kind", value.kind)
+            .put("payment", value.payment ?: JSONObject.NULL).put("credit", value.credit).put("opening", value.opening)
+        val reviewedSettings = JSONObject()
+            .put("before", encode(AccountSettings(before.kind, before.payment, before.credit, oldOpening)))
+            .put("after", encode(update))
+        val command = reviewed?.request("configure", snapshot, emptyList(), before, reviewedSettings)
+        return applyOnce("PUT", "/accounts/" + before.id, patch, command) { _, after ->
             check(expected in after.accounts && after.opening[before.id] == update.opening)
             check(after.posted.filter { it.account == before.id }.toSet() ==
                 snapshot.posted.filter { it.account == before.id }.toSet())
@@ -515,11 +521,14 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
         require(selected.all { it.pair == null && it.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")) &&
             (!add || tag.id in it.tags || it.tags.size < 20) })
         require(tag.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")))
-        val before = load()
+        val before = if (reviewed != null) shown else load()
         shown.checkPostedRevision(before, selected)
         if (tag !in before.tags || !before.posted.containsAll(selected)) throw BookRequestFailure(ServerProblem.Conflict)
         val body = JSONObject().put("transactionIds", JSONArray(selected.map { it.id }))
-        return applyOnce(if (add) "POST" else "DELETE", "/tags/" + tag.id + "/transactions", body) { _, after ->
+        val payload = JSONObject().put("tag", tag.id).put("name", tag.name).put("add", add)
+            .put("prior", JSONArray().also { prior -> selected.forEach { prior.put(JSONArray(it.tags.sorted())) } })
+        val command = reviewed?.request("tags", shown, selected, payload = payload)
+        return applyOnce(if (add) "POST" else "DELETE", "/tags/" + tag.id + "/transactions", body, command) { _, after ->
             check(before.accounts.toSet() == after.accounts.toSet())
             for (row in selected) {
                 val ids = if (add) row.tags + tag.id else row.tags - tag.id

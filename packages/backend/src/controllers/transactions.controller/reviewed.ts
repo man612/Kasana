@@ -1,3 +1,4 @@
+import { ACCOUNT_CATEGORIES, PAYMENT_TYPES } from '@bt/shared/types';
 import { ValidationError } from '@js/errors';
 import { createController } from '@controllers/helpers/controller-factory';
 import { createKeyedTransfer } from '@services/transactions/create-keyed-transfer';
@@ -13,7 +14,28 @@ const review = {
   accounts: z.array(z.strictObject({ id: uuid, balance: z.number().int() })).min(1).max(1000),
   rows: z.array(z.strictObject({ id: uuid, version: uuid })).max(1000),
 };
+const settings = z.strictObject({
+  opening: rupiah,
+  credit: rupiah.nonnegative(),
+  kind: z.enum(ACCOUNT_CATEGORIES),
+  payment: z.enum(PAYMENT_TYPES).nullable(),
+});
 const body = z.discriminatedUnion('operation', [
+  z.strictObject({
+    ...review,
+    operation: z.literal('configure'),
+    payload: z.strictObject({ before: settings, after: settings }),
+  }),
+  z.strictObject({
+    ...review,
+    operation: z.literal('tags'),
+    payload: z.strictObject({
+      tag: uuid,
+      name: z.string().min(1).max(255),
+      add: z.boolean(),
+      prior: z.array(z.array(uuid).max(20)).min(1).max(20),
+    }),
+  }),
   z.strictObject({ ...review, operation: z.literal('post'), payload: createTransactionBodySchema }),
   z.strictObject({ ...review, operation: z.literal('adjust'), payload: z.strictObject({
     targetBalance: rupiah, note: z.string().max(1000).optional(), time: z.string().datetime().optional(),

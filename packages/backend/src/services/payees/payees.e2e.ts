@@ -1,7 +1,8 @@
 import { CATEGORIZATION_MODE, TRANSACTION_TYPES } from '@bt/shared/types';
 import { NONEXISTENT_ID, generateRandomRecordId } from '@common/lib/record-id-helpers';
 import { describe, expect, it } from '@jest/globals';
-import { ERROR_CODES } from '@js/errors';
+import { ConflictError, ERROR_CODES } from '@js/errors';
+import { bulkUpdateCategorizationMode, mergePayees } from './payees.service';
 import * as helpers from '@tests/helpers';
 
 describe('Payees API', () => {
@@ -863,4 +864,23 @@ describe('Payees API', () => {
       expect(after.aliases?.some((a) => a.normalizedName === 'hijack attempt')).toBe(false);
     }, 30000);
   });
+});
+
+it('does not change a payee added after review or silently merge a new alias', async () => {
+  const create = (name: string) => helpers.createPayee({ payload: helpers.buildPayeePayload({ name }), raw: true });
+  const source = await create('A1 Source');
+  const userId = source.userId;
+  const snapshot = (row: typeof source) => ({
+    id: row.id, name: row.name, mode: row.categorizationMode, category: null, aliases: [], tags: [],
+  });
+  const reviewed = [snapshot(source)];
+  const target = await create('A1 Target');
+  await expect(bulkUpdateCategorizationMode({ userId, mode: CATEGORIZATION_MODE.off, reviewed }))
+    .rejects.toBeInstanceOf(ConflictError);
+  expect((await helpers.getPayeeById({ id: target.id, raw: true })).categorizationMode).toBe(target.categorizationMode);
+  const pair = [snapshot(source), snapshot(target)];
+  await helpers.createPayeeAlias({ payeeId: source.id, rawName: 'A1 New Alias', raw: true });
+  await expect(mergePayees({ userId, sourceId: source.id, targetId: target.id, reviewed: pair }))
+    .rejects.toBeInstanceOf(ConflictError);
+  expect((await helpers.getPayeeById({ id: source.id, raw: true })).name).toBe(source.name);
 });

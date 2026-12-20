@@ -25,7 +25,7 @@ internal class ReviewedCommands(private val wire: ReviewedWire) {
     private fun lookup(key: String, reply: String): JSONObject {
         val data = JSONObject(reply).getJSONObject("response")
         check(data.getString("command") == key)
-        check(data.getString("operation") in setOf("adjust", "post", "edit", "trash", "restore", "purge"))
+        check(data.getString("operation") in setOf("adjust", "post", "configure", "tags", "edit", "trash", "restore", "purge"))
         val ids = data.getJSONArray("ids")
         check(ids.length() in 1..1000 && List(ids.length()) {
             UUID.fromString(ids.getString(it)).toString()
@@ -120,7 +120,9 @@ internal class ReviewedCommands(private val wire: ReviewedWire) {
         check(proof.getString("operation") == request.getString("operation"))
         val ids = proof.getJSONArray("ids")
         val expected = request.getJSONArray("rows")
-        if (request.getString("operation") in setOf("post", "adjust")) check(ids.length() == 1)
+        if (request.getString("operation") == "configure") {
+            check(ids.length() == 1 && ids.getString(0) == source)
+        } else if (request.getString("operation") in setOf("post", "adjust")) check(ids.length() == 1)
         else {
             check(ids.length() == expected.length())
             for (i in 0 until ids.length()) check(ids.getString(i) == expected.getJSONObject(i).getString("id"))

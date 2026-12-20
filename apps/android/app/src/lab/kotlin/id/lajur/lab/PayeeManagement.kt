@@ -51,7 +51,12 @@ internal class PayeeManagement(private val http: BookTransport) {
         try {
             val payload = JSONObject()
             val response = when (change) {
-                is PayeeBatch.Modes -> http.exchange("PATCH", "/payees/bulk-categorization-mode", payload.put("mode", change.mode))
+                is PayeeBatch.Modes -> {
+                    if (http is ReviewedWire) payload.put("reviewed", JSONArray().also { list ->
+                        shown.forEach { list.put(it.payeeReview()) }
+                    })
+                    http.exchange("PATCH", "/payees/bulk-categorization-mode", payload.put("mode", change.mode))
+                }
                 is PayeeBatch.Delete -> http.exchange("POST", "/payees/bulk-delete",
                     payload.put("ids", JSONArray(ids.toList())).put("ignoreFuture", change.ignore))
                 // Never force deletion of a payee or alias when adding an ignored name.

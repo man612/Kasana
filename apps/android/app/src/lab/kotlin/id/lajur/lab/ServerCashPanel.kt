@@ -422,7 +422,8 @@ private fun CashReview(action: CashAction, editor: CashEditor) {
             }
         }
     }
-    if (editor.commands?.journal != null && (action is CashAction.Post || action is CashAction.Adjust ||
+    if (editor.commands?.journal != null && (action is CashAction.Configure || action is CashAction.TagRows ||
+        action is CashAction.Post || action is CashAction.Adjust ||
         action is CashAction.Correct || action is CashAction.Trash || action is CashAction.Batch || action is CashAction.Move)) {
         Action(if (editor.rememberCommand) s("Kode pemulihan akan disimpan", "Recovery ID will be saved")
             else s("Simpan kode jika koneksi terputus", "Keep an ID if interrupted"),

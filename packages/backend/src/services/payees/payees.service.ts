@@ -523,7 +523,11 @@ export const deletePayee = withTransaction(async ({ userId, id }: DeletePayeePar
   await Payees.destroy({ where: { id, userId } });
 });
 
+type ReviewedPayee = { id: string; name: string; mode: string };
+const stalePayees = () => new ConflictError({ message: 'Payees changed. Review the selection again.' });
+
 interface MergePayeesParams {
+  reviewed?: (ReviewedPayee & { aliases: string[]; tags: string[]; category: string | null })[];
   userId: number;
   sourceId: string;
   targetId: string;
@@ -534,14 +538,42 @@ interface MergePayeesParams {
  * Target's `defaultCategoryId` wins silently on conflict.
  */
 export const mergePayees = withTransaction(
-  async ({ userId, sourceId, targetId }: MergePayeesParams): Promise<Payees> => {
+  async ({ userId, sourceId, targetId, reviewed }: MergePayeesParams): Promise<Payees> => {
     if (sourceId === targetId) {
       throw new ValidationError({ message: t({ key: 'payees.mergeSelf' }) });
+    }
+    // Lock in canonical order before resolving either alias graph. A second merge
+    // can never reuse a source deleted by a concurrent transaction.
+    const locked = await Payees.findAll({
+      where: { userId, id: [sourceId, targetId] },
+      attributes: ['id'], order: [['id', 'ASC']], lock: true,
+    });
+    if (locked.length !== 2) throw new NotFoundError({ message: t({ key: 'payees.notFound' }) });
+    if (reviewed) {
+      await PayeeAliases.findAll({
+        where: { payeeId: [sourceId, targetId] }, order: [['id', 'ASC']], lock: true,
+      });
+      await PayeeTags.findAll({
+        where: { payeeId: [sourceId, targetId] }, order: [['payeeId', 'ASC'], ['tagId', 'ASC']], lock: true,
+      });
     }
     const [source, target] = await Promise.all([
       loadPayeeOrThrow({ userId, id: sourceId }),
       loadPayeeOrThrow({ userId, id: targetId }),
     ]);
+
+    if (reviewed) {
+      const same = (actual: string[], expected: string[]) =>
+        actual.length === expected.length && new Set(expected).size === expected.length &&
+        actual.every((value) => expected.includes(value));
+      for (const row of [source, target]) {
+        const shown = reviewed.find((item) => item.id === row.id);
+        const aliases = (row.aliases ?? []).filter((a) => a.normalizedName !== row.normalizedName);
+        if (!shown || shown.name !== row.name || shown.mode !== row.categorizationMode ||
+          shown.category !== row.defaultCategoryId || !same(aliases.map((a) => a.id), shown.aliases) ||
+          !same((row.defaultTags ?? []).map((tag) => tag.id), shown.tags)) throw stalePayees();
+      }
+    }
 
     // Move transactions. Every row on the source has to move, including plans and
     // balance adjustments: the source is deleted below and the FK SET NULL would
@@ -683,6 +715,7 @@ export const deletePayeeAlias = withTransaction(
 );
 
 interface BulkUpdateCategorizationModeParams {
+  reviewed?: ReviewedPayee[];
   userId: number;
   mode: CATEGORIZATION_MODE;
 }
@@ -693,7 +726,23 @@ interface BulkUpdateCategorizationModeParams {
  * surface a precise success toast.
  */
 export const bulkUpdateCategorizationMode = withTransaction(
-  async ({ userId, mode }: BulkUpdateCategorizationModeParams): Promise<{ updatedCount: number }> => {
+  async ({ userId, mode, reviewed }: BulkUpdateCategorizationModeParams): Promise<{ updatedCount: number }> => {
+    if (reviewed) {
+      const prior = new Map(reviewed.map((row) => [row.id, row]));
+      const rows = await Payees.findAll({ where: { userId }, order: [['id', 'ASC']], lock: true });
+      if (!rows.length || prior.size !== reviewed.length || rows.length !== prior.size ||
+          rows.some((row) => {
+            const old = prior.get(row.id);
+            return !old || old.name !== row.name || old.mode !== row.categorizationMode;
+          })) throw stalePayees();
+      // A new payee committed after this SELECT must not receive an unreviewed change.
+      const [updatedCount] = await Payees.update(
+        { categorizationMode: mode },
+        { where: { userId, id: rows.map((row) => row.id) } },
+      );
+      if (updatedCount !== rows.length) throw stalePayees();
+      return { updatedCount };
+    }
     const [updatedCount] = await Payees.update({ categorizationMode: mode }, { where: { userId } });
     return { updatedCount };
   },

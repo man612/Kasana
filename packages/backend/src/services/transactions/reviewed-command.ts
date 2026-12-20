@@ -1,12 +1,17 @@
-import { ACCOUNT_TYPES, TRANSACTION_TRANSFER_NATURE, TRANSACTION_TYPES } from '@bt/shared/types';
+import { TRANSACTION_TRASH_RETENTION_DAYS, type ACCOUNT_CATEGORIES, type PAYMENT_TYPES, isDedicatedFlowAccountCategory, ACCOUNT_TYPES, TRANSACTION_TRANSFER_NATURE, TRANSACTION_TYPES } from '@bt/shared/types';
 import { Money } from '@common/types/money';
 import { ConflictError, NotFoundError } from '@js/errors';
 import Accounts from '@models/accounts.model';
+import Tags from '@models/tags.model';
+import TransactionTags from '@models/transaction-tags.model';
 import { findTransactions } from '@models/transactions-query';
 import Transactions from '@models/transactions.model';
 import { deserializeCreateTransaction } from '@root/serializers';
+import { updateAccount } from '@services/accounts.service';
+import { addTransactionsToTag, removeTransactionsFromTag } from '@services/tags/transaction-tags';
 import { adjustAccountBalance } from '@services/accounts/balance-adjustment';
 import { withTransaction } from '@services/common/with-transaction';
+import { addDays } from 'date-fns';
 import { createHash } from 'node:crypto';
 import { Op, QueryTypes } from 'sequelize';
 
@@ -16,12 +21,20 @@ import { deleteTrashed } from './trash/delete-trashed';
 import { restoreTrashed } from './trash/restore-trashed';
 import { updateTransaction } from './update-transaction';
 
+type Settings = {
+  kind: ACCOUNT_CATEGORIES;
+  payment: PAYMENT_TYPES | null;
+  credit: number;
+  opening: number;
+};
 type Reviewed = {
   command: string;
   accounts: { id: string; balance: number }[];
   rows: { id: string; version: string }[];
 };
 export type BookCommand = Reviewed & (
+  | { operation: 'configure'; payload: { before: Settings; after: Settings } }
+  | { operation: 'tags'; payload: { tag: string; name: string; add: boolean; prior: string[][] } }
   | { operation: 'edit'; payload: { note: string; amount?: number } }
   | { operation: 'post'; payload: Parameters<typeof deserializeCreateTransaction>[0] }
   | { operation: 'adjust'; payload: { targetBalance: number; note?: string; time?: string } }
@@ -129,6 +142,8 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
         !Number.isSafeInteger(row.amount.toNumber()) || row.amount.toNumber() <= 0 ||
         (row.transferNature !== TRANSACTION_TRANSFER_NATURE.not_transfer &&
           row.transferNature !== TRANSACTION_TRANSFER_NATURE.common_transfer)) throw conflict();
+    if (trash && row.deletedAt && addDays(row.deletedAt, TRANSACTION_TRASH_RETENTION_DAYS).getTime() <= Date.now())
+      throw conflict();
     return row;
   });
   const pairs = [...new Set(rows.filter((r) => r.transferId).map((r) => r.transferId))];
@@ -150,7 +165,66 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
   const first = checked[0];
   const accountId = ids[0];
   let result = keys;
-  if (input.operation === 'post') {
+  if (input.operation === 'configure') {
+    const [current] = accounts;
+    const { before, after } = input.payload;
+    if (
+      !current || keys.length || accounts.length !== 1 ||
+      isDedicatedFlowAccountCategory(before.kind) || isDedicatedFlowAccountCategory(after.kind) ||
+      current.accountCategory !== before.kind || current.defaultPaymentType !== before.payment ||
+      current.initialBalance.toNumber() !== before.opening || current.creditLimit.toNumber() !== before.credit
+    ) throw conflict();
+    shift(current.id, after.opening - before.opening);
+    await updateAccount({
+      userId: actor,
+      id: current.id,
+      ...(before.opening !== after.opening ? { initialBalance: Money.fromDecimal(after.opening) } : {}),
+      ...(before.payment !== after.payment ? { defaultPaymentType: after.payment } : {}),
+      ...(before.kind !== after.kind ? { accountCategory: after.kind } : {}),
+      ...(before.credit !== after.credit ? { creditLimit: Money.fromDecimal(after.credit) } : {}),
+    });
+    await current.reload();
+    if (
+      current.initialBalance.toNumber() !== after.opening || current.creditLimit.toNumber() !== after.credit ||
+      current.accountCategory !== after.kind || current.defaultPaymentType !== after.payment
+    ) throw conflict();
+    result = [current.id];
+  } else if (input.operation === 'tags') {
+    // The row token alone cannot describe membership in the tag join table.
+    const { tag, name, add, prior } = input.payload;
+    if (
+      !keys.length || keys.length > 20 || prior.length !== keys.length ||
+      checked.some((row) => row.transferId || row.paymentParentId) ||
+      ids.some((id) => !checked.some((row) => row.accountId === id))
+    ) throw conflict();
+    const ownedTag = await Tags.findOne({ where: { id: tag, userId: actor }, lock: true });
+    if (!ownedTag || ownedTag.name !== name) throw conflict();
+    const memberships = () => TransactionTags.findAll({
+      where: { transactionId: keys },
+      order: [['transactionId', 'ASC'], ['tagId', 'ASC']],
+      lock: true,
+    });
+    const previous = await memberships();
+    const desired = keys.map((id, index) => {
+      const expected = prior[index];
+      const actual = previous.filter((link) => link.transactionId === id).map((link) => link.tagId);
+      if (!expected || new Set(expected).size !== expected.length || actual.length !== expected.length ||
+          actual.some((value) => !expected.includes(value))) throw conflict();
+      const next = new Set(actual);
+      if (add) next.add(tag);
+      else next.delete(tag);
+      if (next.size > 20) throw conflict();
+      return next;
+    });
+    const write = add ? addTransactionsToTag : removeTransactionsFromTag;
+    await write({ userId: actor, tagId: tag, transactionIds: keys });
+    const saved = await memberships();
+    keys.forEach((id, index) => {
+      const next = desired[index];
+      const actual = saved.filter((link) => link.transactionId === id);
+      if (!next || next.size !== actual.length || actual.some((link) => !next.has(link.tagId))) throw conflict();
+    });
+  } else if (input.operation === 'post') {
     const body = input.payload;
     if (ids.length !== 1 || !accountId || accountId !== body.accountId || body.transferNature !== TRANSACTION_TRANSFER_NATURE.not_transfer ||
         !Number.isSafeInteger(body.amount) || body.amount < 1 || body.amount > 999_999_999_999 ||

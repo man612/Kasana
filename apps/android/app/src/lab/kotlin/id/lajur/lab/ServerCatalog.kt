@@ -71,6 +71,14 @@ internal data class ServerItem(
     val info: DirectoryInfo = DirectoryInfo()
 )
 
+internal fun ServerItem.payeeReview(includeReferences: Boolean = false): JSONObject {
+    val result = JSONObject().put("id", id).put("name", name).put("mode", info.mode)
+    if (includeReferences) result.put("category", info.category ?: JSONObject.NULL)
+        .put("aliases", org.json.JSONArray(aliases.keys.sorted()))
+        .put("tags", org.json.JSONArray(tagIds.sorted()))
+    return result
+}
+
 internal data class PayeeTotals(val count: Int, val net: java.math.BigDecimal, val first: java.time.Instant?,
     val last: java.time.Instant?, val category: String?)
 
@@ -244,7 +252,12 @@ internal class ServerCatalog(private val transport: BookTransport) {
             when (change) {
                 is PayeeAction.AddAlias -> transport.exchange("POST", "$path/aliases", JSONObject().put("rawName", change.name))
                 is PayeeAction.DropAlias -> transport.exchange("DELETE", "$path/aliases/" + change.id, null)
-                is PayeeAction.Merge -> transport.exchange("POST", "$path/merge", JSONObject().put("targetPayeeId", change.target.id))
+                is PayeeAction.Merge -> {
+                    val body = JSONObject().put("targetPayeeId", change.target.id)
+                    if (transport is ReviewedWire) body.put("reviewed", org.json.JSONArray()
+                        .put(before.payeeReview(true)).put(change.target.payeeReview(true)))
+                    transport.exchange("POST", "$path/merge", body)
+                }
                 PayeeAction.Apply -> transport.exchange("POST", "$path/apply-tags", JSONObject())
             }
             acknowledged()

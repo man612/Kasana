@@ -92,14 +92,25 @@ APPLICATION_DB_DATABASE=android_review JEST_WORKER_ID=1 node_modules/.bin/jest \
     --outputFile="$LAJUR_EXCHANGE/review.json" --runTestsByPath \
     packages/backend/src/services/transactions/reviewed-command.e2e.ts \
     packages/backend/src/services/transactions/trash/trash.e2e.ts \
+    packages/backend/src/services/tags/transaction-tags.e2e.ts \
+    packages/backend/src/services/budget-plans/merge-lines-on-category-delete.e2e.ts \
+    packages/backend/src/services/payees/bulk-delete-payees.e2e.ts \
+    packages/backend/src/services/payees/payee-stats.e2e.ts \
+    packages/backend/src/services/tag-reminders/tag-reminders.e2e.ts \
+    packages/backend/src/services/categories/categories.e2e.ts \
+    packages/backend/src/services/transactions/payment-legs/payment-legs.e2e.ts \
+    packages/backend/src/services/payees/payees.e2e.ts \
     packages/backend/src/services/accounts/balance-adjustment.e2e.ts
 node - "$LAJUR_EXCHANGE" <<'NODE'
 const fs = require('node:fs');
 const dir = process.argv[2];
 const suite = JSON.parse(fs.readFileSync(dir + '/review.json', 'utf8'));
 const tests = suite.testResults.flatMap(test => test.assertionResults);
+for (const test of suite.testResults) {
+  if (!test.assertionResults.length) throw Error('Empty package suite');
+}
 const reviewed = suite.testResults.find(test => test.name.endsWith('/reviewed-command.e2e.ts'));
-if (!suite.success || suite.testResults.length !== 3 || !reviewed || reviewed.assertionResults.length < 7 ||
+if (!suite.success || suite.testResults.length !== 11 || !reviewed || reviewed.assertionResults.length < 10 ||
     suite.numPassedTests !== suite.numTotalTests || tests.length !== suite.numTotalTests ||
     tests.some(test => test.status !== 'passed' || test.invocations > 1)) throw Error('Incomplete review tests');
 fs.writeFileSync(dir + '/review-passed', String(tests.length), { mode: 0o600 });
