@@ -28,6 +28,28 @@ class ConnectedLedgerTest {
         """{"id":"$id","accountId":"a","categoryId":"c","currencyCode":"IDR","transferNature":"not_transfer",
             "transactionType":"expense","paymentType":"cash","amount":12000,"time":"2026-12-20T02:00:00.000Z"}"""
 
+    @Test fun changedRevisionWithIdenticalVisibleDataStopsCorrectionAndDeletion() {
+        var stamp = "2026-12-20T02:00:00Z"
+        val api = ServerCash { method, path, _ ->
+            assertEquals("GET", method)
+            when (path) {
+                "/accounts" -> rows(account(a))
+                "/transactions?limit=100" -> rows(entry("t").dropLast(1) + ""","updatedAt":"$stamp"}""")
+                else -> rows()
+            }
+        }
+        val shown = api.load()
+        val original = shown.posted.single()
+        stamp = "2026-12-20T02:00:01Z"
+        assertEquals(shown.posted, api.load().posted)
+        assertEquals(ServerProblem.Conflict, assertThrows(BookRequestFailure::class.java) {
+            api.correct(a, original, -10000L, "Koreksi", shown)
+        }.problem)
+        assertEquals(ServerProblem.Conflict, assertThrows(BookRequestFailure::class.java) {
+            api.moveSelection(shown, listOf(original), false)
+        }.problem)
+    }
+
     @Test fun oldTrashSelectionCannotRestoreASecondDeletionOfTheSameRecord() {
         var expiry = "2027-01-15T00:00:00Z"
         val api = ServerCash { method, path, _ ->

@@ -36,7 +36,7 @@ internal class LabelRules(private val http: BookTransport) {
             check(row.getString("tagId") == tag.id)
             val settings = row.getJSONObject("settings")
             val threshold = when (row.getString("type")) {
-                "amount_threshold" -> settings.get("amountThreshold").toString().toBigDecimal().longValueExact()
+                "amount_threshold" -> settings.exactRupiah("amountThreshold")
                 "existence_check" -> null
                 else -> throw BookRequestFailure(ServerProblem.Invalid)
             }

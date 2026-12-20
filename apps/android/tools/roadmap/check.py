@@ -148,6 +148,12 @@ def load():
 
 
 A1_CASES = {
+    "changedRevisionWithIdenticalVisibleDataStopsCorrectionAndDeletion",
+    "ambiguousOwnershipAndDuplicateAccountStatesNeverEnterTheBalance",
+    "roundedFloatingAmountsCannotPassAsExactMoney",
+    "closingBetweenCreationAndDispatchCancelsThePendingWrite",
+    "initializationCannotCrossAccountsOrRecycledAddresses",
+    "failedTransportCreationLeavesSignInAvailable",
     "missingDestinationOrAmbiguousLegNeverReleasesTransferHold",
     "stagingRoutesStayUnderAnExactHttpsOriginAndClosedClientsCannotSend",
     "exactBalanceIgnoresJournalProjectionAndRejectsStaleSelection",

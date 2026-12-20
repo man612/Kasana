@@ -194,6 +194,8 @@ class IsolatedBookTest {
         private val port = session.getInt("port").also { require(it in 1024..65535) }
         private val cookie = session.getString(account)
         private val http = OkHttpClient.Builder()
+            // Compose may outlive the disposable Node server’s keep-alive window.
+            .connectionPool(okhttp3.ConnectionPool(0, 1, TimeUnit.SECONDS))
             .proxy(Proxy.NO_PROXY)
             .connectTimeout(5, TimeUnit.SECONDS)
             .callTimeout(12, TimeUnit.SECONDS)
@@ -832,7 +834,7 @@ class IsolatedBookTest {
         node("cash-balance").assertTextEquals("Rp45.000")
         ui.activityRule.scenario.recreate()
         node("cash-balance").assertTextEquals("Rp45.000")
-        val secondDevice = LoopbackLogin(port, independentRequests = true)
+        val secondDevice = LoopbackLogin(port)
         val concurrent = BookLogin(secondDevice)
         concurrent.enter(address, password, false)
         withPeerLogout(concurrent::signOut) {

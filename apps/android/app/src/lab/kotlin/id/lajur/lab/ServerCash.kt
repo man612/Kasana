@@ -23,7 +23,8 @@ internal data class CashSnapshot(
     val expires: Map<String, Instant> = emptyMap(),
     val adjustments: List<AccountAdjustment> = emptyList(),
     val excludedAccounts: Int = 0,
-    val excludedEntries: Int = 0
+    val excludedEntries: Int = 0,
+    val revisions: Map<String, Instant> = emptyMap()
 )
 
 // Never add local amounts to a response or infer a balance from journal rows.
@@ -35,24 +36,31 @@ internal fun CashSnapshot.serverBalance(selection: CashAccount?): java.math.BigI
     return accounts.fold(java.math.BigInteger.ZERO) { sum, a -> sum + a.balance.toBigInteger() }
 }
 
+// Android JSON can return a Double for a decimal token. Once rounded, it
+// cannot be turned back into exact money, even when it looks like an integer.
+internal fun JSONObject.exactRupiah(field: String): Long {
+    val value = get(field)
+    if (value is Double || value is Float) throw ArithmeticException("Inexact rupiah")
+    return value.toString().toBigDecimal().longValueExact()
+}
+
 internal class ServerCash(private val http: BookTransport) {
     private val manual = http is CashCommandChannel
     private fun JSONObject.key(field: String = "id") =
         getString(field).also { require(it.matches(Regex("[a-zA-Z0-9_-]{1,128}"))) }
 
-    // The REST API returns decimal currency units. Never parse via floating point or round fractions.
-    private fun JSONObject.rupiah(field: String) = get(field).toString().toBigDecimal().longValueExact()
     private fun array(path: String) = JSONObject(http.exchange("GET", path, null)).getJSONArray("response")
-    private fun owner(row: JSONObject) = row.optJSONObject("share")?.getBoolean("isOwner") != false
+    private fun owner(row: JSONObject) = row.isNull("share") ||
+        row.optJSONObject("share")?.opt("isOwner") == true
 
     private fun account(row: JSONObject, status: String = "active"): CashAccount? {
         if (!owner(row) || row.optString("type") != "system" || row.optString("currencyCode") != "IDR" ||
             row.optString("status") != status) return null
         val kind = row.optString("accountCategory")
         if (kind !in manualKinds || (!manual && kind != "cash")) return null
-        return CashAccount(row.key(), row.getString("name"), row.rupiah("currentBalance"), kind,
+        return CashAccount(row.key(), row.getString("name"), row.exactRupiah("currentBalance"), kind,
             if (row.isNull("defaultPaymentType")) null else row.getString("defaultPaymentType"),
-            if (row.isNull("creditLimit")) 0L else row.rupiah("creditLimit"))
+            if (row.isNull("creditLimit")) 0L else row.exactRupiah("creditLimit"))
     }
     private fun readAccount(id: String, status: String = "active"): CashAccount {
         val row = JSONObject(http.exchange("GET", "/accounts/$id", null)).getJSONObject("response")
@@ -67,7 +75,7 @@ internal class ServerCash(private val http: BookTransport) {
             (row.optJSONArray("paymentParts")?.length() ?: 0) > 0 ||
             (!transfer && (row.isNull("categoryId") ||
                 (if (manual) row.optString("paymentType") !in paymentKinds else row.optString("paymentType") != "cash")))) return null
-        val amount = row.rupiah("amount")
+        val amount = row.exactRupiah("amount")
         if (amount == 0L) return null
         require(amount > 0)
         val tags = row.optJSONArray("tags") ?: JSONArray()
@@ -91,13 +99,16 @@ internal class ServerCash(private val http: BookTransport) {
         val ids = accounts.map { it.id }.toSet()
         check(accounts.size == ids.size)
         val archived = (0 until all.length()).mapNotNull { account(all.getJSONObject(it), "archived") }
+        if (archived.map { it.id }.toSet().size != archived.size || archived.any { it.id in ids })
+            throw BookRequestFailure(ServerProblem.Conflict)
         val posted = mutableListOf<CashRecord>()
         val plans = mutableListOf<CashRecord>()
         val adjustments = mutableListOf<AccountAdjustment>()
         val opening = (0 until all.length()).map { all.getJSONObject(it) }
             .filter { it.optString("id") in ids && !it.isNull("initialBalance") && account(it) != null }
-            .associate { it.key() to it.rupiah("initialBalance") }
+            .associate { it.key() to it.exactRupiah("initialBalance") }
         val visited = mutableSetOf<String>()
+        val revisions = mutableMapOf<String, Instant>()
         var more = true
         // Paginate by raw rows, including entries excluded from this cash projection.
         while (more && visited.size < 10_000) {
@@ -106,10 +117,12 @@ internal class ServerCash(private val http: BookTransport) {
             check(entries.length() <= 100)
             for (i in 0 until entries.length()) {
                 val row = entries.getJSONObject(i)
-                if (!visited.add(row.key())) throw BookRequestFailure(ServerProblem.Conflict)
+                val id = row.key()
+                if (!visited.add(id)) throw BookRequestFailure(ServerProblem.Conflict)
+                if (!row.isNull("updatedAt")) revisions[id] = Instant.parse(row.getString("updatedAt"))
                 if (manual && row.optBoolean("isBalanceAdjustment") && row.optString("accountId") in ids &&
                     row.optString("currencyCode") == "IDR" && !row.optBoolean("isPlanned")) {
-                    val amount = row.rupiah("amount")
+                    val amount = row.exactRupiah("amount")
                     check(amount > 0)
                     val delta = when (row.getString("transactionType")) {
                         "income" -> amount
@@ -152,12 +165,12 @@ internal class ServerCash(private val http: BookTransport) {
                     linked = links.length() > 0 || row.linked))
             }
         }
-        val rows = posted + trash + plans
-        check(rows.distinctBy { it.id }.size == rows.size)
+        if (trash.any { it.id in visited } || trash.distinctBy { it.id }.size != trash.size)
+            throw BookRequestFailure(ServerProblem.Conflict)
         val categories = ServerCatalog(http).list(ServerDirectory.Category).filterNot { it.locked }
         val payees = ServerCatalog(http).list(ServerDirectory.Payee)
         return CashSnapshot(accounts, posted, trash, categories, more, payees, archived, opening, plans, ServerCatalog(http).list(ServerDirectory.Tag), expires, adjustments,
-            all.length() - accounts.size, visited.size - posted.size - plans.size - adjustments.size)
+            all.length() - accounts.size, visited.size - posted.size - plans.size - adjustments.size, revisions)
     }
 
     private fun applyOnce(method: String, path: String, payload: JSONObject?,
@@ -225,7 +238,7 @@ internal class ServerCash(private val http: BookTransport) {
         checkCurrent(before)
         return applyOnce("POST", "/accounts/" + before.id + "/balance-adjustment", body) { reply, after ->
             val result = JSONObject(reply).getJSONObject("response")
-            check(result.rupiah("previousBalance") == before.balance && result.rupiah("newBalance") == target)
+            check(result.exactRupiah("previousBalance") == before.balance && result.exactRupiah("newBalance") == target)
             val changed = before.copy(balance = target)
             check(account(result.getJSONObject("account")) == changed && changed in after.accounts)
             val id = result.getJSONObject("transaction").key()
@@ -294,6 +307,7 @@ internal class ServerCash(private val http: BookTransport) {
         require(selected.all { it.simple() && it.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")) })
         val latest = load()
         if (restore) shown.checkTrashRevision(latest, selected)
+        else shown.checkPostedRevision(latest, selected)
         val source = if (restore) latest.trash else latest.posted
         val expected = selected.groupBy { it.account }.map { (key, rows) ->
             val account = shown.accounts.single { it.id == key }
@@ -375,7 +389,10 @@ internal class ServerCash(private val http: BookTransport) {
         val selected = shown.moveGroup(row, restore)
         val current = load()
         if (restore) shown.checkTrashRevision(current, listOf(row))
-        else if (current.moveGroup(row, false) != selected) throw BookRequestFailure(ServerProblem.Conflict)
+        else {
+            shown.checkPostedRevision(current, selected)
+            if (current.moveGroup(row, false) != selected) throw BookRequestFailure(ServerProblem.Conflict)
+        }
         val expected = selected.map { leg ->
             val account = shown.accounts.single { it.id == leg.account }
             if (account !in current.accounts) throw BookRequestFailure(ServerProblem.Conflict)
@@ -458,6 +475,7 @@ internal class ServerCash(private val http: BookTransport) {
         val latest = load()
         if (before !in latest.accounts || original !in latest.posted) throw BookRequestFailure(ServerProblem.Conflict)
         val opposite = latest.counterpart(original)
+        shown?.checkPostedRevision(latest, listOfNotNull(original, opposite))
         val other = opposite?.let { peer -> latest.accounts.single { it.id == peer.account } }
         if (opposite != null && (shown == null || shown.counterpart(original) != opposite || other == null || other !in shown.accounts))
             throw BookRequestFailure(ServerProblem.Conflict)
@@ -478,6 +496,13 @@ internal class ServerCash(private val http: BookTransport) {
         }
     }
 }
+// Catch edits followed by an apparent return to the original values.
+// Compare only the selected rows. The server still needs an atomic precondition.
+private fun CashSnapshot.checkPostedRevision(current: CashSnapshot, rows: List<CashRecord>) {
+    if (rows.any { it !in posted || revisions[it.id] != current.revisions[it.id] })
+        throw BookRequestFailure(ServerProblem.Conflict)
+}
+
 // Another client may restore and delete the very same IDs between review
 // and confirmation. Compare the deletion window on both legs when supplied.
 // This preflight cannot replace an atomic version check on the server.
@@ -539,7 +564,7 @@ internal fun verifyTransferReceipt(response: String, order: TransferOrder): Stri
     check(debit.getString("account") == order.from.id && credit.getString("account") == order.to.id)
     check(debit.getString("row").isNotBlank() && credit.getString("row").isNotBlank())
     check(debit.getString("row") != credit.getString("row"))
-    check(debit.get("signedRupiah").toString().toBigDecimal().longValueExact() == -order.amount)
-    check(credit.get("signedRupiah").toString().toBigDecimal().longValueExact() == order.amount)
+    check(debit.exactRupiah("signedRupiah") == -order.amount)
+    check(credit.exactRupiah("signedRupiah") == order.amount)
     return debit.getString("pair").also { check(it.isNotBlank() && it == credit.getString("pair")) }
 }

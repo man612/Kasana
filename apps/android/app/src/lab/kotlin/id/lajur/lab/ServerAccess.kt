@@ -10,7 +10,14 @@ internal interface SessionChannel : BookTransport {
     fun clear()
 }
 
+// Memory only. A second sign-in must prove both the address and the same server identity.
+internal class BookSetup(val owner: String, val address: String) {
+    fun matches(input: String) = address == input.trim().lowercase()
+}
+internal class BookNotInitialized(val setup: BookSetup) : Exception()
+
 internal class BookLogin(private val wire: SessionChannel) {
+    private var registering = false
     private var owner: String? = null
     private var session: String? = null
     private var address: String? = null
@@ -27,12 +34,13 @@ internal class BookLogin(private val wire: SessionChannel) {
         val user = JSONObject(wire.exchange("POST", path, body)).getJSONObject("user")
         check(user.getString("email") == email)
         owner = user.getString("id").also { check(it.isNotBlank()) }
+        registering = register
         address = email
         verify()
     }
 
     // Reopening a partially initialized account must never reset the base of an existing book.
-    fun prepareBook(initialize: Boolean) {
+    fun prepareBook(approval: BookSetup? = null) {
         verify()
         fun base(): String? {
             val reply = read("/user/currencies/base")
@@ -40,8 +48,10 @@ internal class BookLogin(private val wire: SessionChannel) {
             return if (reply.isNull("response")) null else reply.getJSONObject("response").getString("currencyCode")
         }
         val current = base()
-        if (current == null && !initialize) throw BookNotInitialized()
         if (current == null) {
+            val subject = BookSetup(requireNotNull(owner), requireNotNull(address))
+            if (!registering && (approval == null || approval.owner != subject.owner ||
+                    !approval.matches(subject.address))) throw BookNotInitialized(subject)
             wire.exchange("POST", "/user/currencies/base", JSONObject().put("currencyCode", "IDR"))
             check(base() == "IDR")
         } else check(current == "IDR")
@@ -117,14 +127,13 @@ internal class BookLogin(private val wire: SessionChannel) {
     }
 
     fun clear() {
+        registering = false
         owner = null
         address = null
         session = null
         wire.clear()
     }
 }
-
-private class BookNotInitialized : Exception()
 
 internal data class LoginOptions(val password: Boolean, val count: Int, val email: Boolean, val external: Boolean)
 
@@ -134,6 +143,9 @@ internal enum class AccessNotice { Initialize, Failed, Expired, SignedOut, Unkno
 internal class ServerAccess(private val create: () -> SessionChannel, parent: CoroutineScope) {
     private val scope = CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job]))
     private var login: BookLogin? = null
+    private var pending: BookSetup? = null
+    val setupAddress get() = pending?.address.orEmpty()
+    fun canInitialize(address: String) = notice == AccessNotice.Initialize && pending?.matches(address) == true
     var directory by mutableStateOf<DirectorySession?>(null)
         private set
     var busy by mutableStateOf(false)
@@ -144,6 +156,7 @@ internal class ServerAccess(private val create: () -> SessionChannel, parent: Co
         private set
 
     private fun clear() {
+        pending = null
         directory?.close()
         directory = null
         login?.clear()
@@ -179,16 +192,21 @@ internal class ServerAccess(private val create: () -> SessionChannel, parent: Co
 
     fun enter(address: String, password: String, register: Boolean, initialize: Boolean = false) {
         if (busy || directory != null || !scope.isActive) return
-        busy = true
+        val approval = pending?.takeIf { initialize && !register && canInitialize(address) }
+        pending = null
         notice = null
-        val wire = create()
+        val wire = try { create() } catch (_: Exception) {
+            notice = AccessNotice.Failed
+            return
+        }
+        busy = true
         val candidate = BookLogin(wire)
         scope.launch {
             try {
                 val count = withContext(Dispatchers.IO) {
                     candidate.enter(address.trim().lowercase(), password, register)
                     try {
-                        candidate.prepareBook(register || initialize)
+                        candidate.prepareBook(approval)
                         candidate.devices()
                     } catch (failure: Exception) {
                         runCatching { candidate.signOut() }
@@ -203,7 +221,10 @@ internal class ServerAccess(private val create: () -> SessionChannel, parent: Co
                 throw cancel
             } catch (e: Exception) {
                 notice = when {
-                    e is BookNotInitialized -> AccessNotice.Initialize
+                    e is BookNotInitialized -> {
+                        pending = e.setup
+                        AccessNotice.Initialize
+                    }
                     register && (e as? BookRequestFailure)?.problem == ServerProblem.Forbidden -> AccessNotice.Closed
                     register -> AccessNotice.Unknown
                     else -> AccessNotice.Failed

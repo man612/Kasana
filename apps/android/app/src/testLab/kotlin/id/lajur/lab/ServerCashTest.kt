@@ -17,13 +17,38 @@ class ServerCashTest {
         val server = ServerCash { method, path, _ ->
             assertEquals("GET", method)
             if (path == "/accounts") list(listOf(owned, shared, owned.replace("IDR", "USD"),
-                owned.replace("active", "archived"), owned.replace("cash", "saving")).joinToString())
+                owned.replace("active", "archived").replace("\"a\"", "\"old\""), owned.replace("cash", "saving")).joinToString())
             else list()
         }
         val shown = server.load()
         assertEquals(listOf(before), shown.accounts)
         assertEquals(4, shown.excludedAccounts)
         assertEquals(50000L.toBigInteger(), shown.serverBalance(null))
+    }
+
+    @Test fun ambiguousOwnershipAndDuplicateAccountStatesNeverEnterTheBalance() {
+        for (bad in listOf("false", "[]", "{}", """{"isOwner":"true"}""")) {
+            val row = owned.dropLast(1) + ""","share":$bad}"""
+            val book = ServerCash { _, path, _ -> if (path == "/accounts") list(row) else list() }.load()
+            assertTrue(book.accounts.isEmpty())
+            assertEquals(1, book.excludedAccounts)
+        }
+        val duplicate = ServerCash { _, path, _ ->
+            if (path == "/accounts") list(owned + "," + owned.replace("active", "archived")) else list()
+        }
+        assertEquals(ServerProblem.Conflict, assertThrows(BookRequestFailure::class.java) {
+            duplicate.load()
+        }.problem)
+    }
+
+    @Test fun roundedFloatingAmountsCannotPassAsExactMoney() {
+        val amount = org.json.JSONObject()
+        amount.put("money", "9007199254740993.00")
+        assertEquals(9007199254740993L, amount.exactRupiah("money"))
+        amount.put("money", 9007199254740993L.toDouble())
+        assertThrows(ArithmeticException::class.java) { amount.exactRupiah("money") }
+        amount.put("money", "9223372036854775808")
+        assertThrows(ArithmeticException::class.java) { amount.exactRupiah("money") }
     }
 
     @Test fun exactBalanceIgnoresJournalProjectionAndRejectsStaleSelection() {

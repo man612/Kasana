@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 private fun AccessForm(access: ServerAccess) {
     var register by remember { mutableStateOf(false) }
-    var address by remember { mutableStateOf("") }
+    var address by remember(access.setupAddress) { mutableStateOf(access.setupAddress) }
     var password by remember { mutableStateOf("") }
     var repeat by remember { mutableStateOf("") }
     val wide = Modifier.fillMaxWidth()
@@ -22,7 +22,8 @@ private fun AccessForm(access: ServerAccess) {
         Label(if (register) "Daftar akun uji" else "Masuk ke buku", 25, true)
         Label("Hanya akun @example.test dan data buatan. Buku baru memakai rupiah.", 14)
         Label("Pakai kata sandi uji 8–128 karakter. Pengiriman email dan login pihak ketiga tidak aktif di sini.", 13, color = style.muted)
-        access.notice?.let {
+        val initialize = !register && access.canInitialize(address)
+        access.notice?.takeIf { it != AccessNotice.Initialize || initialize }?.let {
             Label(when (it) {
                 AccessNotice.Initialize -> "Akun ini belum punya mata uang acuan. Masuk lagi dan konfirmasi pembuatan buku IDR."
                 AccessNotice.Expired -> "Sesi berakhir. Masuk kembali."
@@ -39,7 +40,6 @@ private fun AccessForm(access: ServerAccess) {
         if (register) IdentityPasswordField(repeat, "Ulangi kata sandi", "access-confirm") { repeat = it }
         val enabled = address.trim().lowercase().matches(Regex("[a-z0-9._-]{1,60}@example[.]test")) &&
             password.length in 8..128 && (!register || password == repeat)
-        val initialize = !register && access.notice == AccessNotice.Initialize
         Action(if (register) "Buat akun dan buku IDR" else if (initialize) "Masuk dan mulai buku IDR" else "Masuk", wide.testTag("access-go"), true, enabled) {
             access.enter(address, password, register, initialize)
             password = ""

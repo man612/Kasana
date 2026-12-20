@@ -1,5 +1,6 @@
 package id.lajur.lab
 
+import okhttp3.Call
 import okhttp3.ConnectionPool
 import okhttp3.Cookie
 import okhttp3.HttpUrl
@@ -56,11 +57,13 @@ internal class HttpBookChannel(
         .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build()
     private var token: Cookie? = null
     private var disposed = false
+    // Include calls not yet visible to the dispatcher, even during sign-out.
+    private val active = mutableSetOf<Call>()
 
     @Synchronized override fun clear() {
         disposed = true
         token = null
-        client.dispatcher.cancelAll()
+        active.forEach { it.cancel() }
         client.connectionPool.evictAll()
     }
 
@@ -87,24 +90,29 @@ internal class HttpBookChannel(
                     throw BookRequestFailure(ServerProblem.Expired)
                 request.header("Cookie", it.name + "=" + it.value)
             }
-            client.newCall(request.build())
+            client.newCall(request.build()).also { active.add(it) }
         }
-        trace(method, path, "start")
-        return call.execute().use { response ->
-            trace(method, path, response.code.toString())
-            if (!response.isSuccessful) throw httpFailure(response.code)
-            val source = requireNotNull(response.body).source()
-            check(!source.request(2_000_001L))
-            val text = source.readUtf8()
-            val cookies = Cookie.parseAll(url, response.headers).filter { it.name == target.cookieName }
-            synchronized(this) {
-                if (disposed) throw BookRequestFailure(ServerProblem.Expired)
-                for (cookie in cookies) {
-                    check(cookie.matches(url) && (!url.isHttps || (cookie.secure && cookie.httpOnly)))
-                    token = cookie.takeIf { it.value.isNotEmpty() && it.expiresAt > System.currentTimeMillis() }
+        try {
+            trace(method, path, "start")
+            if (call.isCanceled()) throw BookRequestFailure(ServerProblem.Expired)
+            return call.execute().use { response ->
+                trace(method, path, response.code.toString())
+                if (!response.isSuccessful) throw httpFailure(response.code)
+                val source = requireNotNull(response.body).source()
+                check(!source.request(2_000_001L))
+                val text = source.readUtf8()
+                val cookies = Cookie.parseAll(url, response.headers).filter { it.name == target.cookieName }
+                synchronized(this) {
+                    if (disposed) throw BookRequestFailure(ServerProblem.Expired)
+                    for (cookie in cookies) {
+                        check(cookie.matches(url) && (!url.isHttps || (cookie.secure && cookie.httpOnly)))
+                        token = cookie.takeIf { it.value.isNotEmpty() && it.expiresAt > System.currentTimeMillis() }
+                    }
                 }
+                text
             }
-            text
+        } finally {
+            synchronized(this) { active.remove(call) }
         }
     }
 }

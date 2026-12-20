@@ -78,7 +78,7 @@ internal fun verifyPostedTransfer(response: String, key: String, snapshot: CashS
         // or the same record is now also shown in trash or in a plan.
         check(snapshot.accounts.count { it.id == row.account } == 1)
         check(snapshot.trash.none { it.id == row.id } && snapshot.plans.none { it.id == row.id })
-        check(row.signed == leg.get("signedRupiah").toString().toBigDecimal().longValueExact())
+        check(row.signed == leg.exactRupiah("signedRupiah"))
         row
     }
     check(actual.first().signed < 0 && snapshot.counterpart(actual.first()) == actual.last())

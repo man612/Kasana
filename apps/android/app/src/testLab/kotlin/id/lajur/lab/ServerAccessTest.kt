@@ -66,6 +66,19 @@ class ServerAccessTest {
         }.problem)
     }
 
+    @Test fun closingBetweenCreationAndDispatchCancelsThePendingWrite() {
+        lateinit var channel: HttpBookChannel
+        val events = mutableListOf<String>()
+        channel = HttpBookChannel(BookOrigin.fixture(3031)) { _, _, phase ->
+            events.add(phase)
+            if (phase == "start") channel.clear()
+        }
+        assertEquals(ServerProblem.Expired, assertThrows(BookRequestFailure::class.java) {
+            channel.exchange("POST", "/transactions", JSONObject())
+        }.problem)
+        assertEquals(listOf("start"), events)
+    }
+
     @Test fun signupsClosedStopsBeforeWritingCredentials() {
         val wire = Wire().apply { closed = true }
         val e = assertThrows(BookRequestFailure::class.java) {
@@ -78,18 +91,50 @@ class ServerAccessTest {
     @Test fun accountInitializationRequiresConsentAndSurvivesLostAcknowledgement() {
         val wire = Wire(base = null)
         val login = signed(wire)
-        assertThrows(Exception::class.java) { login.prepareBook(false) }
+        val approval = assertThrows(BookNotInitialized::class.java) { login.prepareBook() }.setup
         assertEquals(0, wire.initialized)
         wire.lostReply = true
-        assertThrows(IOException::class.java) { login.prepareBook(true) }
-        login.prepareBook(true)
+        assertThrows(IOException::class.java) { login.prepareBook(approval) }
+        login.prepareBook(approval)
         assertEquals(1, wire.initialized)
         assertEquals("IDR", wire.base)
     }
 
+    @Test fun initializationCannotCrossAccountsOrRecycledAddresses() {
+        val approval = assertThrows(BookNotInitialized::class.java) {
+            signed(Wire(base = null)).prepareBook()
+        }.setup
+        assertTrue(approval.matches(" TEST@example.test "))
+        assertFalse(approval.matches("another@example.test"))
+        val recycled = Wire("new-owner", base = null)
+        val changed = Wire(base = null)
+        assertThrows(BookNotInitialized::class.java) { signed(recycled).prepareBook(approval) }
+        assertThrows(BookNotInitialized::class.java) {
+            signed(changed).prepareBook(BookSetup("owner", "another@example.test"))
+        }
+        assertEquals(0, recycled.initialized + changed.initialized)
+        signed(changed).prepareBook(approval)
+        assertEquals(1, changed.initialized)
+    }
+
+    @Test fun failedTransportCreationLeavesSignInAvailable() {
+        val parent = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined)
+        var attempts = 0
+        val access = ServerAccess({ attempts++; throw IOException() }, parent)
+        try {
+            repeat(2) {
+                access.enter("test@example.test", "sample-only", false)
+                assertFalse(access.busy)
+                assertEquals(AccessNotice.Failed, access.notice)
+                assertNull(access.directory)
+            }
+            assertEquals(2, attempts)
+        } finally { access.close() }
+    }
+
     @Test fun existingForeignBaseCannotBeOverwrittenByOnboarding() {
         val wire = Wire(base = "USD")
-        assertThrows(IllegalStateException::class.java) { signed(wire).prepareBook(true) }
+        assertThrows(IllegalStateException::class.java) { signed(wire).prepareBook(BookSetup("owner", "test@example.test")) }
         assertEquals(0, wire.initialized)
         assertEquals("USD", wire.base)
     }

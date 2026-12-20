@@ -3,14 +3,14 @@ package id.lajur.lab
 import org.json.JSONObject
 
 /** The temporary process binds to loopback. Never retain a session-data cache cookie. */
-internal class LoopbackLogin(private val port: Int, independentRequests: Boolean = false) : SessionChannel, CashCommandChannel {
+internal class LoopbackLogin(port: Int) : SessionChannel, CashCommandChannel {
     companion object {
         // Whitelist only endpoint families and status codes in public CI diagnostics.
         @Volatile var lastStep = "unset"
             private set
     }
     private val channel = HttpBookChannel(
-        BookOrigin.fixture(port), independentRequests
+        BookOrigin.fixture(port), independentRequests = true
     ) { method, path, status ->
         val endpoint = when {
             path.startsWith("/auth/") -> path.substringBefore('?').substringAfter("/auth/").substringBefore('/')
