@@ -256,7 +256,7 @@ internal class ServerCash(private val http: BookTransport) {
     }
     fun post(before: CashAccount, category: ServerItem, signed: Long, note: String,
         payee: ServerItem? = null, part: Pair<ServerItem, Long>? = null, refund: CashRecord? = null,
-        payment: String = "cash", plan: Instant? = null): CashSnapshot {
+        payment: String = "cash", plan: Instant? = null, shown: CashSnapshot? = null): CashSnapshot {
         require(plan == null || (manual && refund == null))
         require(payment in paymentKinds && (manual || payment == "cash"))
         require(signed != 0L && signed in -999_999_999_999L..999_999_999_999L && note.length <= 1000)
@@ -277,7 +277,10 @@ internal class ServerCash(private val http: BookTransport) {
         }
         if (refund != null) {
             require(refund.account == before.id && refund.simple() && signed in 1..-refund.signed && part == null)
-            if (refund !in load().posted) throw BookRequestFailure(ServerProblem.Conflict)
+            val latest = load()
+            if (shown == null || refund !in latest.posted || before !in latest.accounts)
+                throw BookRequestFailure(ServerProblem.Conflict)
+            shown.checkPostedRevision(latest, listOf(refund))
         }
         val payload = JSONObject().put("accountId", before.id).put("categoryId", category.id)
             .put("transactionType", if (signed < 0) "expense" else "income")
@@ -366,12 +369,14 @@ internal class ServerCash(private val http: BookTransport) {
         }
     }
 
-    fun tagSelection(selected: List<CashRecord>, tag: ServerItem, add: Boolean): CashSnapshot {
+    fun tagSelection(selected: List<CashRecord>, tag: ServerItem, add: Boolean,
+        shown: CashSnapshot): CashSnapshot {
         require(selected.size in 1..20 && selected.distinctBy { it.id }.size == selected.size)
         require(selected.all { it.pair == null && it.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")) &&
             (!add || tag.id in it.tags || it.tags.size < 20) })
         require(tag.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")))
         val before = load()
+        shown.checkPostedRevision(before, selected)
         if (tag !in before.tags || !before.posted.containsAll(selected)) throw BookRequestFailure(ServerProblem.Conflict)
         val body = JSONObject().put("transactionIds", JSONArray(selected.map { it.id }))
         return applyOnce(if (add) "POST" else "DELETE", "/tags/" + tag.id + "/transactions", body) { _, after ->
@@ -466,7 +471,7 @@ internal class ServerCash(private val http: BookTransport) {
         }
     }
 
-    fun correct(before: CashAccount, original: CashRecord, signed: Long, note: String, shown: CashSnapshot? = null): CashSnapshot {
+    fun correct(before: CashAccount, original: CashRecord, signed: Long, note: String, shown: CashSnapshot): CashSnapshot {
         require(original.account == before.id && (signed < 0) == (original.signed < 0))
         require(original.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")))
         require(!original.linked || signed == original.signed)
@@ -475,9 +480,9 @@ internal class ServerCash(private val http: BookTransport) {
         val latest = load()
         if (before !in latest.accounts || original !in latest.posted) throw BookRequestFailure(ServerProblem.Conflict)
         val opposite = latest.counterpart(original)
-        shown?.checkPostedRevision(latest, listOfNotNull(original, opposite))
+        shown.checkPostedRevision(latest, listOfNotNull(original, opposite))
         val other = opposite?.let { peer -> latest.accounts.single { it.id == peer.account } }
-        if (opposite != null && (shown == null || shown.counterpart(original) != opposite || other == null || other !in shown.accounts))
+        if (opposite != null && (shown.counterpart(original) != opposite || other == null || other !in shown.accounts))
             throw BookRequestFailure(ServerProblem.Conflict)
         val patch = JSONObject().put("note", note.trim())
         if (signed != original.signed) {

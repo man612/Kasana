@@ -33,6 +33,28 @@ import androidx.compose.ui.unit.dp
 private fun Modifier.tabItem(progress:State<Float>,index:Int)=
     revealAt(progress,index,travel=7f,initialAlpha=.76f)
 
+// A shared heading, with the contribution calculated by the owning ledger.
+@Composable
+internal fun JournalDayHeading(date: java.time.LocalDate, today: java.time.LocalDate,
+    net: java.math.BigInteger, count: Int, transfersOnly: Boolean, modifier: Modifier = Modifier) {
+    val s = style
+    val amount = (if (net.signum() > 0) "+" else "") + s.grossMoney(net)
+    val dayName = date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL,
+        if (s.english) java.util.Locale.ENGLISH else java.util.Locale.forLanguageTag("id-ID"))
+    val dateLabel = if (date == today) s("Hari ini", "Today")
+        else if (date == today.minusDays(1)) s("Kemarin", "Yesterday") else dayName
+    val fullDate = s.day(date) + " " + date.year
+    ValuePair(if (count > 1 && !transfersOnly) amount else "", modifier
+        .padding(horizontal = 6.dp).padding(top = LajurSpacing.inset, bottom = 10.dp)
+        .testTag("journal-day-" + date).clearAndSetSemantics {
+            heading()
+            contentDescription = fullDate + if (transfersOnly) s(", transfer", ", transfers")
+                else s(", arus bersih ", ", net flow ") + amount
+        }, if (net.signum() > 0) s.green else s.muted, 12) {
+        Label(dateLabel + "  ·  " + fullDate, 13, true, if (date == today) s.blue else s.muted)
+    }
+}
+
 @Composable
 internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListState, model: LabModel, renderTab: Tab) {
     val remote by model.directorySession.collectAsState()
@@ -304,20 +326,8 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 records.entries.forEachIndexed { groupIndex, (date, rows) ->
                     if(activityDay==null) item(date.toString(), "day") {
                         val net = remember(summary, date) { summary.netOn(date) }
-                        val amount = s.money(net, true)
-                        val dayName = date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL,
-                            if(s.english) java.util.Locale.ENGLISH else java.util.Locale.forLanguageTag("id-ID"))
-                        val dateLabel = if(date==ledger.asOf) s("Hari ini","Today")
-                            else if(date==ledger.asOf.minusDays(1)) s("Kemarin","Yesterday") else dayName
-                        ValuePair(if(rows.size>1 && filters.kind!=Kind.Transfer)amount else "",Modifier.tabItem(stream,groupIndex+1)
-                            .padding(horizontal=6.dp).padding(top=LajurSpacing.inset,bottom=10.dp).testTag("journal-day-"+date)
-                            .clearAndSetSemantics {
-                                heading()
-                                contentDescription=s.day(date)+" "+date.year+if(filters.kind==Kind.Transfer)s(", transfer",", transfers") else s(", arus bersih ",", net flow ")+amount
-                            },if(net>0)s.green else s.muted,12) {
-                            Label(dateLabel+"  ·  "+s.day(date)+" "+date.year,13,true,
-                                if(date==ledger.asOf)s.blue else s.muted)
-                        }
+                        JournalDayHeading(date, ledger.asOf, net.toBigInteger(), rows.size,
+                            filters.kind == Kind.Transfer, Modifier.tabItem(stream, groupIndex + 1))
                     }
                     itemsIndexed(rows, key = { _, it -> it.id }, contentType = { _, _ -> "entry" }) { index, e ->
                         // Adjacent lazy items share a surface. Keep each receipt independently addressable.

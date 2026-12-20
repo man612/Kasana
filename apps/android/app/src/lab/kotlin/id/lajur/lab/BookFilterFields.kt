@@ -7,7 +7,7 @@ import androidx.compose.ui.platform.testTag
 import java.time.LocalDate
 
 @Composable
-internal fun BookFilterFields(data: CashSnapshot, trashed: Boolean, value: BookFilter, change: (BookFilter) -> Unit) {
+internal fun BookFilterFields(data: CashSnapshot, trashed: Boolean, value: BookFilter, today: LocalDate, change: (BookFilter) -> Unit) {
     val full = Modifier.fillMaxWidth()
     var show by remember(data, trashed) { mutableStateOf(false) }
     val active = value != BookFilter()
@@ -15,7 +15,6 @@ internal fun BookFilterFields(data: CashSnapshot, trashed: Boolean, value: BookF
     if (active) Action("Hapus filter mutasi", full.testTag("period-clear")) { change(BookFilter()) }
     if (!value.valid) Label("Periksa tanggal awal dan akhir. Gunakan format TTTT-BB-HH.", 14, color = style.red)
     if (!show) return
-    val today = LocalDate.now()
     Action("Bulan ini", full.testTag("period-month")) {
         change(value.copy(start = today.withDayOfMonth(1).toString(), end = today.withDayOfMonth(today.lengthOfMonth()).toString()))
     }
@@ -58,15 +57,15 @@ private fun PickMetadata(title: String, key: String, rows: List<ServerItem>, id:
 }
 
 @Composable
-internal fun AccountPlanSummary(data: CashSnapshot, account: CashAccount?, open: (CashAccount) -> Unit) {
+internal fun AccountPlanSummary(data: CashSnapshot, account: CashAccount?, calendar: BookCalendar, open: (CashAccount) -> Unit) {
     if (data.plans.isEmpty()) return
     if (data.truncated) {
         Label("Riwayat tidak lengkap. Perkiraan saldo disembunyikan.", 14)
         return
     }
     val s = style
-    val zone = java.time.ZoneId.systemDefault()
-    val today = LocalDate.now(zone)
+    val zone = calendar.zone
+    val today = calendar.today
     if (account == null) {
         for (a in data.accounts) {
             val negative = remember(data, a, zone, today) {

@@ -321,6 +321,9 @@ internal class LabModel(application: Application, device: BookStore,
         isolatedOwner.value = ServerAccess(create, viewModelScope)
     }
 
+    // One calendar for all projections. No local ledger or identity crosses into a server book.
+    private val observedCalendar = MutableStateFlow(BookCalendar(java.time.LocalDate.now(), java.time.ZoneId.systemDefault()))
+    val bookCalendar = observedCalendar.asStateFlow()
     val storage = BookPersistence(device)
     internal var reviewSnapshot:ReviewSnapshot?=null
 
@@ -337,6 +340,7 @@ internal class LabModel(application: Application, device: BookStore,
     private var pendingClock = false
 
     fun refreshClock(now: java.time.LocalDateTime = java.time.LocalDateTime.now()) {
+        observedCalendar.value = BookCalendar(now.toLocalDate(), java.time.ZoneId.systemDefault())
         val current = mutable.value
         if (!current.startedEmpty) return
         // This read-only panel can cross midnight. Invalidate a stale review

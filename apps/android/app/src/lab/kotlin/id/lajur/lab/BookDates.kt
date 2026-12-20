@@ -4,6 +4,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
+internal data class BookCalendar(val today: LocalDate, val zone: ZoneId)
+
 internal fun bookDay(text: String): LocalDate? = try {
     LocalDate.parse(text.trim()).takeIf { it.year in 1..9999 }
 } catch (_: java.time.DateTimeException) { null }
@@ -54,3 +56,28 @@ internal fun CashSnapshot.planDays(account: CashAccount, start: LocalDate, days:
             PlanDay(day, balance, entries.sortedBy { it.time })
         }
 }
+
+// For a server projection with actual cash movements only. Refunds stay on
+// their own settlement date. No allocation, FX, opening or plan is inferred.
+internal data class PostedFlow(val incoming: java.math.BigInteger, val outgoing: java.math.BigInteger) {
+    val net get() = incoming - outgoing
+}
+
+internal fun List<CashRecord>.postedFlow(): PostedFlow {
+    var incoming = java.math.BigInteger.ZERO
+    var outgoing = java.math.BigInteger.ZERO
+    for (row in this) {
+        if (row.pair != null) continue
+        if (row.signed < 0) outgoing -= row.signed.toBigInteger()
+        else incoming += row.signed.toBigInteger()
+    }
+    return PostedFlow(incoming, outgoing)
+}
+
+internal fun CashSnapshot.monthToDate(today: LocalDate, zone: ZoneId): PostedFlow {
+    val first = today.withDayOfMonth(1)
+    return posted.filter { it.time.atZone(zone).toLocalDate() in first..today }.postedFlow()
+}
+
+internal fun List<CashRecord>.byBookDay(zone: ZoneId) =
+    sortedByDescending { it.time }.groupBy { it.time.atZone(zone).toLocalDate() }

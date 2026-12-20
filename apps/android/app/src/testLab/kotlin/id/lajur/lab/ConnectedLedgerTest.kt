@@ -48,6 +48,9 @@ class ConnectedLedgerTest {
         assertEquals(ServerProblem.Conflict, assertThrows(BookRequestFailure::class.java) {
             api.moveSelection(shown, listOf(original), false)
         }.problem)
+        assertEquals(ServerProblem.Conflict, assertThrows(BookRequestFailure::class.java) {
+            api.tagSelection(listOf(original), ServerItem("work", "Kerja"), true, shown)
+        }.problem)
     }
 
     @Test fun oldTrashSelectionCannotRestoreASecondDeletionOfTheSameRecord() {

@@ -118,6 +118,8 @@ class IsolatedBookTest {
         val expense = saved.posted.single { it.account == account.id && it.note == "Makan siang" }
         assertEquals(-12500L, expense.signed)
         assertEquals(117500L, saved.accounts.single { it.id == account.id }.balance)
+        val day = expense.time.atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        node("journal-day-" + day).assertIsDisplayed()
         capture("cash-journal")
         checkpoint("posted")
         hit("cash-move-" + expense.id)
@@ -137,6 +139,11 @@ class IsolatedBookTest {
         assertEquals(117500L, restored.accounts.single { it.id == account.id }.balance)
         ui.onNodeWithTag("Dashboard").performClick()
         node("cash-balance").assertTextEquals("Rp117.500")
+        val zone = java.time.ZoneId.systemDefault()
+        val today = java.time.LocalDate.now(zone)
+        val expected = restored.posted.filter { it.time.atZone(zone).toLocalDate().withDayOfMonth(1) == today.withDayOfMonth(1) &&
+            !it.time.atZone(zone).toLocalDate().isAfter(today) && it.pair == null }.sumOf { it.signed }
+        node("cash-flow-net").assertTextEquals(Style(false, false).money(expected))
         capture("cash-home")
         checkpoint("restored")
         // Both legs are ordinary, unlinked cash entries. Re-read after cancel, trash and restore.
@@ -741,6 +748,14 @@ class IsolatedBookTest {
         hit("cash-refresh")
         hit("cash-plan-" + planId)
         node("plan-detail").assertTextEquals("Kas utama")
+        val clock = java.time.LocalDateTime.now()
+        ui.runOnIdle { model.refreshClock(clock.plusDays(2)) }
+        ui.onNodeWithTag("cash-plan-" + planId).assertDoesNotExist()
+        ui.onNodeWithTag("plan-detail").assertDoesNotExist()
+        node("cash-balance").assertTextEquals("Rp33.500")
+        ui.runOnIdle { model.refreshClock(clock) }
+        node("cash-plan-" + planId).assertExists()
+        ui.onNodeWithTag("plan-detail").assertDoesNotExist()
         tab("Accounts")
         hit("cash-account-" + id)
         node("account-forecast").assertTextEquals("Rp21.000")

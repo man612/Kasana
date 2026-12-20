@@ -58,15 +58,16 @@ class BookContractTest {
     }
 
     @Test fun tagEditsRefuseConflictingOrDuplicateTargets() {
+        val reviewed = snapshot.copy(posted = listOf(first))
         val tag = ServerItem("tag", "Kantor")
         val server = ServerCash { method, _, _ ->
             check(method == "GET")
             """{"response":[]}"""
         }
-        assertThrows(IllegalArgumentException::class.java) { server.tagSelection(listOf(first, first), tag, false) }
-        assertThrows(IllegalArgumentException::class.java) { server.tagSelection(listOf(debit), tag, true) }
+        assertThrows(IllegalArgumentException::class.java) { server.tagSelection(listOf(first, first), tag, false, reviewed) }
+        assertThrows(IllegalArgumentException::class.java) { server.tagSelection(listOf(debit), tag, true, reviewed) }
         assertEquals(ServerProblem.Conflict, assertThrows(BookRequestFailure::class.java) {
-            server.tagSelection(listOf(first), tag, true)
+            server.tagSelection(listOf(first), tag, true, reviewed)
         }.problem)
     }
 

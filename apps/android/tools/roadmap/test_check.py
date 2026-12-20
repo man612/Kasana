@@ -24,6 +24,17 @@ class RoadmapTests(unittest.TestCase):
                 if name != "-":
                     self.assertTrue((check.ROOT / "packages/backend/src/services" / name).is_dir(), name)
 
+    def test_distinct_motion_frames_can_share_only_matching_png_evidence(self):
+        first = dict(scenario="base", file="png/base.png", bytes=120, width_px=390,
+                     height_px=844, sha256="1" * 64)
+        alias = dict(first, scenario="motion-000")
+        files = {"png/base.png": ("1" * 64, 120, 390, 844)}
+        self.assertEqual({"base", "motion-000"}, check.verify_screens([first, alias], files))
+        for mismatch in (dict(width_px=391), dict(height_px=845), dict(bytes=121),
+                         dict(sha256="2" * 64), dict(scenario="base"), dict(file="missing")):
+            self.assertRaises(ValueError, check.verify_screens, [first, dict(alias, **mismatch)], files)
+        self.assertRaises(ValueError, check.verify_screens, [], files)
+
     def test_missing_route(self):
         self.rows.pop()
         self.assertRaises(ValueError, self.validate)

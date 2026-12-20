@@ -148,6 +148,8 @@ def load():
 
 
 A1_CASES = {
+    "postedFlowIgnoresTransferAndPlansAndKeepsRefundOnSettlementDay",
+    "flowHandlesValuesBeyondLongAndFilteredTransferLegs",
     "changedRevisionWithIdenticalVisibleDataStopsCorrectionAndDeletion",
     "ambiguousOwnershipAndDuplicateAccountStatesNeverEnterTheBalance",
     "roundedFloatingAmountsCannotPassAsExactMoney",
@@ -195,7 +197,23 @@ def verify_a1(cases):
     require(not missing, "A1 missing Android tests: " + ", ".join(missing))
 
 
-def verify_zip(path, source, rows, batch=None):
+def verify_screens(screens, png):
+    # The collector stores a single PNG for identical animation frames. An
+    # alias must still match its file bytes, dimensions and digest exactly.
+    names = set()
+    files = set()
+    for item in screens:
+        scene, name = item["scenario"], item["file"]
+        require(isinstance(scene, str) and scene and scene not in names, "duplicate or blank scene")
+        require(name in png and png[name] == (item["sha256"], item["bytes"],
+                item["width_px"], item["height_px"]), "PNG evidence: " + scene)
+        names.add(scene)
+        files.add(name)
+    require(files and files == set(png), "unlisted image")
+    return names
+
+
+def verify_zip(path, source, rows, batch=None, tree=None, run_id=None):
     require(re.fullmatch("[0-9a-f]{40}", source), "full source SHA required")
     if source == BASE:
         require(hashlib.sha256(path.read_bytes()).hexdigest() == DIGEST, "baseline digest")
@@ -205,15 +223,26 @@ def verify_zip(path, source, rows, batch=None):
         entries = archive.read("sha256sums.txt").decode().splitlines()
         sums = {name: digest for digest, name in (line.split("  ", 1) for line in entries)}
         require(set(sums) == set(names) - {"sha256sums.txt"} and len(entries) == len(sums), "receipt")
+        png = {}
         for name, digest in sums.items():
-            require(hashlib.sha256(archive.read(name)).hexdigest() == digest, name)
+            data = archive.read(name)
+            require(hashlib.sha256(data).hexdigest() == digest, name)
+            if name.endswith(".png"):
+                require(data[:8] == bytes.fromhex("89504e470d0a1a0a") and data[12:16] == b"IHDR", name)
+                png[name] = (digest, len(data), int.from_bytes(data[16:20], "big"),
+                             int.from_bytes(data[20:24], "big"))
         m = json.loads(archive.read("manifest.json"))
+    if tree is not None:
+        require(re.fullmatch("[0-9a-f]{40}", tree) and tree == m["tree_sha"], "source tree")
+    if run_id is not None:
+        require(run_id.isdigit() and run_id == str(m["run_id"]), "workflow run")
+    captures = verify_screens(m["screenshots"], png)
     require(m["source_sha"] == source and m["dataset"] == "synthetic", "source or dataset")
     cases = set()
     total = 0
     for module in ("app", "shared"):
         suite = m["tests"][module]
-        require(len(suite["cases"]) == suite["tests"] > 0, module)
+        require(len(set(suite["cases"])) == len(suite["cases"]) == suite["tests"] > 0, module)
         require(all(suite[k] == 0 for k in ("failures", "errors", "skipped")), module)
         total += suite["tests"]
         cases.update(suite["cases"])
@@ -225,7 +254,6 @@ def verify_zip(path, source, rows, batch=None):
     if batch == "A1":
         verify_a1(m["tests"]["app"]["cases"])
         print("A1: required test cases present. Independent acceptance still checked separately.")
-    captures = {s["scenario"] for s in m["screenshots"] if s["file"] in sums}
     for scene in ("cash-home", "cash-journal", "cash-trash", "payee-tags"):
         require("server-" + scene + "-id-390" in captures, scene)
     print(f"Run {m['run_id']} @ {source}: {total} host tests, {len(sums)} checksums, "
@@ -275,9 +303,11 @@ def main():
     parser.add_argument("--batch", choices=SIZES)
     parser.add_argument("--manifest", type=Path, help="GitHub Actions preview ZIP")
     parser.add_argument("--source", help="expected full commit for a different ZIP")
+    parser.add_argument("--tree", help="expected Git tree for the reviewed source SHA")
+    parser.add_argument("--run-id", help="expected GitHub Actions run ID")
     args = parser.parse_args()
-    if args.source and not args.manifest:
-        parser.error("--source requires --manifest")
+    if (args.source or args.tree or args.run_id) and not args.manifest:
+        parser.error("source, tree and run checks require --manifest")
     subprocess.run([sys.executable, "scripts/lab/native/check-route-reconstruction.py"], cwd=ROOT, check=True)
     rows, batches, counts = load()
     if args.x1 is not None:
@@ -294,7 +324,7 @@ def main():
     if args.manifest:
         if args.batch == "A1" and not args.source:
             parser.error("A1 archive check requires --source with the full reviewed commit")
-        verify_zip(args.manifest, args.source or BASE, rows, args.batch)
+        verify_zip(args.manifest, args.source or BASE, rows, args.batch, args.tree, args.run_id)
     old = STATUS.read_text(encoding="utf8")
     require(old.count(START) == old.count(END) == 1 and old.index(START) < old.index(END), "markers")
     new = old.split(START)[0] + render(rows, batches, counts) + old.split(END)[1]

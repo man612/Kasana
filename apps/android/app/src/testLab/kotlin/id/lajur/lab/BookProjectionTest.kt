@@ -35,6 +35,35 @@ class BookProjectionTest {
         assertTrue(filter.copy(type = "split").accepts(entry.copy(split = true), zone))
     }
 
+    @Test fun postedFlowIgnoresTransferAndPlansAndKeepsRefundOnSettlementDay() {
+        val previous = entry.copy(id = "old", time = entry.time.minusMillis(1))
+        val next = entry.copy(id = "later", time = entry.time.plusSeconds(86400))
+        val refund = entry.copy(id = "partial", linked = true, signed = 500, time = entry.time.plusSeconds(12))
+        val transfer = entry.copy(id = "leg", pair = "p", signed = -5000)
+        val cash = CashSnapshot(listOf(CashAccount("a", "Tunai", 50000)),
+            listOf(previous, entry, next, transfer, refund), emptyList(), emptyList(), false,
+            plans = listOf(entry.copy(id = "plan", signed = 70000)))
+        val today = java.time.LocalDate.of(2026, 3, 1)
+        val flow = cash.monthToDate(today, zone)
+        assertEquals(500L.toBigInteger(), flow.incoming)
+        assertEquals(2000L.toBigInteger(), flow.outgoing)
+        assertEquals((-1500L).toBigInteger(), flow.net)
+        val days = cash.posted.byBookDay(zone)
+        assertEquals(listOf(today.plusDays(1), today, today.minusDays(1)), days.keys.toList())
+        assertEquals(listOf(refund, entry, transfer), days.getValue(today))
+        assertEquals(flow, days.getValue(today).postedFlow())
+        assertEquals(50000L.toBigInteger(), cash.serverBalance(null))
+    }
+
+    @Test fun flowHandlesValuesBeyondLongAndFilteredTransferLegs() {
+        val max = entry.copy(signed = Long.MAX_VALUE)
+        val totals = listOf(max, max.copy(id = "b"), entry.copy(id = "c", signed = Long.MIN_VALUE),
+            entry.copy(id = "leg", pair = "out")).postedFlow()
+        assertEquals(Long.MAX_VALUE.toBigInteger() * 2.toBigInteger(), totals.incoming)
+        assertEquals(Long.MIN_VALUE.toBigInteger().abs(), totals.outgoing)
+        assertEquals((Long.MAX_VALUE - 1).toBigInteger(), totals.net)
+    }
+
     @Test fun plannedTimeKeepsLocalDayIncludingLeapDayAndRejectsSkippedDates() {
         assertEquals(Instant.parse("2028-02-29T05:00:00Z"), plannedTime("2028-02-29", zone))
         assertNull(plannedTime("2026-02-29", zone))
