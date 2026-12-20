@@ -23,60 +23,110 @@ internal fun httpFailure(status: Int) = BookRequestFailure(when (status) {
 
 internal enum class ServerDirectory(val path: String, val update: String) {
     Tag("/tags", "PUT"),
-    Payee("/payees", "PATCH")
+    Payee("/payees", "PATCH"),
+    Category("/categories", "PUT");
+
+    val maxLength get() = if (this == Tag) 100 else 200
 }
 
-internal data class ServerItem(val id: String, val name: String)
+internal data class ServerItem(
+    val id: String,
+    val name: String,
+    val color: String? = null,
+    val locked: Boolean = false,
+    val tagIds: Set<String> = emptySet()
+)
 
 internal class ServerCatalog(private val transport: BookTransport) {
-    private fun parse(row: JSONObject): ServerItem {
+    private fun parse(kind: ServerDirectory, row: JSONObject): ServerItem {
         val id = row.getString("id")
         check(id.matches(Regex("[a-zA-Z0-9_-]{1,128}")))
         val name = row.getString("name")
         check(name.isNotBlank())
-        return ServerItem(id, name)
+        val color = if (kind == ServerDirectory.Payee) null else
+            row.optString("color").takeIf { it.matches(Regex("#[a-fA-F0-9]{6}")) }?.lowercase()
+        val tags = row.optJSONArray("defaultTagIds")
+        val ids = if (tags == null) emptySet() else List(tags.length()) { tags.getString(it) }.toSet()
+        return ServerItem(id, name, color,
+            (kind == ServerDirectory.Category && (row.optString("type") != "custom" ||
+                row.optString("icon").startsWith("arrow-swap"))), ids)
     }
 
     fun list(kind: ServerDirectory): List<ServerItem> {
         val rows = JSONObject(transport.exchange("GET", kind.path, null)).getJSONArray("response")
-        return List(rows.length()) { parse(rows.getJSONObject(it)) }.also { result ->
+        return List(rows.length()) { parse(kind, rows.getJSONObject(it)) }.also { result ->
             check(result.distinctBy { it.id }.size == result.size)
         }
     }
 
     fun detail(kind: ServerDirectory, id: String): ServerItem {
         require(id.matches(Regex("[a-zA-Z0-9_-]{1,128}")))
-        return parse(JSONObject(transport.exchange("GET", "${kind.path}/$id", null))
+        // This API has no GET /categories/:id.
+        if (kind == ServerDirectory.Category) return list(kind).singleOrNull { it.id == id }
+            ?: throw BookRequestFailure(ServerProblem.Missing)
+        return parse(kind, JSONObject(transport.exchange("GET", "${kind.path}/$id", null))
             .getJSONObject("response")).also { check(it.id == id) }
     }
 
     // Preflight stale editors, send once and re-read. A lost acknowledgement is never retried.
-    fun save(kind: ServerDirectory, before: ServerItem?, input: String): List<ServerItem> {
+    fun save(kind: ServerDirectory, before: ServerItem?, input: String, color: String? = null,
+        tagIds: Set<String>? = null): List<ServerItem> {
         val name = input.trim()
-        if (name.length !in 1..100 || name.any { it.isISOControl() }) throw BookRequestFailure(ServerProblem.Invalid)
+        if (name.length !in 1..kind.maxLength || name.any { it.isISOControl() }) throw BookRequestFailure(ServerProblem.Invalid)
+        if (before?.locked == true) throw BookRequestFailure(ServerProblem.Forbidden)
+        if (before != null && kind == ServerDirectory.Tag && coreTag(before.name) && before.name != name)
+            throw BookRequestFailure(ServerProblem.Forbidden)
         if (before != null && detail(kind, before.id) != before) throw BookRequestFailure(ServerProblem.Conflict)
         val payload = JSONObject().put("name", name)
-        if (before == null && kind == ServerDirectory.Tag) payload.put("color", "#0d9488")
-        return write {
+        if (tagIds != null && tagIds != before?.tagIds) {
+            if (kind == ServerDirectory.Tag || (kind == ServerDirectory.Category && tagIds.size > 20) ||
+                tagIds.any { !it.matches(Regex("[a-zA-Z0-9_-]{1,128}")) })
+                throw BookRequestFailure(ServerProblem.Invalid)
+            payload.put("defaultTagIds", org.json.JSONArray(tagIds.toList()))
+        }
+        val chosen = when {
+            kind == ServerDirectory.Payee -> null
+            color != null -> color.lowercase()
+            before == null -> "#0d9488"
+            else -> before.color
+        }
+        if (chosen != null && chosen != before?.color) {
+            if (!chosen.matches(Regex("#[0-9a-f]{6}"))) throw BookRequestFailure(ServerProblem.Invalid)
+            payload.put("color", chosen)
+        }
+        return write { acknowledged ->
             val result = if (before == null) transport.exchange("POST", kind.path, payload)
                 else transport.exchange(kind.update, "${kind.path}/${before.id}", payload)
-            val id = before?.id ?: parse(JSONObject(result).getJSONObject("response")).id
-            list(kind).also { check(it.contains(ServerItem(id, name))) }
+            acknowledged()
+            val id = before?.id ?: parse(kind, JSONObject(result).getJSONObject("response")).id
+            list(kind).also { rows ->
+                val saved = rows.single { it.id == id }
+                check(saved.tagIds == (tagIds ?: before?.tagIds.orEmpty()))
+                check(saved.name == name && (chosen == null || saved.color == chosen))
+            }
         }
     }
 
     fun remove(kind: ServerDirectory, before: ServerItem): List<ServerItem> {
+        if (before.locked || (kind == ServerDirectory.Tag && coreTag(before.name))) throw BookRequestFailure(ServerProblem.Forbidden)
         if (detail(kind, before.id) != before) throw BookRequestFailure(ServerProblem.Conflict)
-        return write {
+        return write { acknowledged ->
             transport.exchange("DELETE", "${kind.path}/${before.id}", null)
+            acknowledged()
             list(kind).also { check(it.none { row -> row.id == before.id }) }
         }
     }
 
-    private fun write(block: () -> List<ServerItem>): List<ServerItem> = try {
-        block()
-    } catch (failure: Exception) {
-        if (failure is BookRequestFailure && failure.problem != ServerProblem.Unavailable) throw failure
-        throw BookRequestFailure(ServerProblem.Unconfirmed)
+    private fun write(block: (() -> Unit) -> List<ServerItem>): List<ServerItem> {
+        var acknowledged = false
+        try {
+            return block { acknowledged = true }
+        } catch (failure: Exception) {
+            // A failing verification GET must not turn a successful write into a safe retry.
+            if (failure is BookRequestFailure && failure.problem == ServerProblem.Expired) throw failure
+            if (!acknowledged && failure is BookRequestFailure && failure.problem != ServerProblem.Unavailable)
+                throw failure
+            throw BookRequestFailure(ServerProblem.Unconfirmed)
+        }
     }
 }

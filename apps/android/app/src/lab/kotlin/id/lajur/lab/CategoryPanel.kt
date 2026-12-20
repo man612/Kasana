@@ -48,6 +48,13 @@ private fun CategoryChoice(c:Category,title:String,selected:Boolean?,tag:String,
 
 @Composable
 internal fun CategoryPanel(session:Session,ledger:Ledger,model:LabModel) {
+    if (session.panel == Panel.Categories) {
+        val remote by model.directorySession.collectAsState()
+        remote?.let {
+            DirectoryServerPanel(it, ServerDirectory.Category)
+            return
+        }
+    }
     val s=style
     val category=ledger.categories.firstOrNull{it.id==session.selectedEntityId}
     val busy=session.saving

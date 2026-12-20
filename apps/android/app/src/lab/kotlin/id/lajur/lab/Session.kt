@@ -297,6 +297,13 @@ internal class LabModel(application: Application, device: BookStore,
     private val mutable = MutableStateFlow(Session())
     val state = mutable.asStateFlow()
     private var generation = 0
+    // Installed only by an isolated host. The offline build contains no network endpoint.
+    private val directoryOwner = MutableStateFlow<DirectorySession?>(null)
+    val directorySession = directoryOwner.asStateFlow()
+    fun connectDirectory(transport: BookTransport?) {
+        directoryOwner.value?.close()
+        directoryOwner.value = transport?.let { DirectorySession(it, viewModelScope) }
+    }
 
     val storage = BookPersistence(device)
     internal var reviewSnapshot:ReviewSnapshot?=null
@@ -331,6 +338,7 @@ internal class LabModel(application: Application, device: BookStore,
 
     fun load() {
         if (mutable.value.ledger != null || (generation > 0 && !mutable.value.failed)) return
+        connectDirectory(null)
         val ticket = ++generation
         mutable.value = Session()
         viewModelScope.launch {
@@ -352,6 +360,7 @@ internal class LabModel(application: Application, device: BookStore,
 
     fun chooseBook(saveOnDevice: Boolean) {
         if (!mutable.value.firstRun || mutable.value.identityLab != null || storage.state.value != DiskStatus.Off) return
+        connectDirectory(null)
         val ticket = ++generation
         mutable.value = Session()
         val initial = emptySession(java.time.LocalDateTime.now())
@@ -371,6 +380,7 @@ internal class LabModel(application: Application, device: BookStore,
 
     fun exploreSample() {
         if (!mutable.value.firstRun || mutable.value.identityLab != null || storage.state.value != DiskStatus.Off) return
+        connectDirectory(null)
         val ticket = ++generation
         mutable.value = Session()
         viewModelScope.launch { loadSample(ticket) }
@@ -388,6 +398,7 @@ internal class LabModel(application: Application, device: BookStore,
 
     fun temporarySample() {
         if (!mutable.value.failed || mutable.value.ledger != null || storage.state.value != DiskStatus.ReadFailed) return
+        connectDirectory(null)
         val ticket = ++generation
         mutable.value = Session()
         viewModelScope.launch { loadSample(ticket) }
@@ -822,6 +833,7 @@ internal class LabModel(application: Application, device: BookStore,
     }
 
     override fun onCleared(){
+        connectDirectory(null)
         stopDocumentWorker()
         super.onCleared()
     }

@@ -22,6 +22,35 @@ contracts were checked against the router and layouts at 3f19afa.
   A sheet language change does not update book preferences. Actual remote
   authentication and physical lifecycle testing remain outstanding.
 
+### G-N5 · Server-backed directory editors · 20 December 2026 WIB
+
+The first [isolated run](https://github.com/man612/Kasana/actions/runs/50561077812)
+failed compiling the test client at 1c7c088. The [transport correction](https://github.com/man612/Kasana/actions/runs/50564914299)
+at 92a9416 uses a test-only HTTP client, bounded reads and no automatic
+connection retry. Its manifest recorded 775 app and 63 shared tests
+with zero errors, failures or skips. The authenticatedCatalogRoundTrip
+test at that revision exercised the Kotlin client directly for tags and
+payees and checked saved and deleted rows in temporary PostgreSQL. It
+did not exercise UI controls. The CI archive SHA-256 was
+90b0da4b1e9e88ccf790e8bb0c8c6f76cda58cc4b768886ab50424dbdc94136d.
+
+The next host scenario exercises Compose controls in TagDirectory,
+PayeeDirectory and Categories on a temporary account. Create, recolor where
+applicable, rename, set default tags, recreate the activity, switch users,
+check the database and cancel then confirm deletion. The server uses the
+repository's test authentication adapter, real HTTP handlers and disposable
+PostgreSQL and Redis. Check IsolatedBookTest.authenticatedCatalogRoundTrip
+in the matching manifest with zero skips before counting this evidence.
+ServerCatalogTest covers rejected edits, ambiguous responses, duplicate
+submission, expiry and late data after a session switch.
+
+The injectable catalog belongs to a single book and never overwrites local
+ledger records. Only the test host installs its loopback transport. Offline
+lab builds still have no Internet permission. A preflight read detects
+existing conflicts but does not serialize concurrent server edits. Full
+directory and dialog behavior, real authentication, device testing and
+production synchronization remain open. The route counts are unchanged.
+
 ### G-N4 / G-N5 · Resume active work · 20 December 2026 WIB
 
 [Run 50557631142](https://github.com/man612/Kasana/actions/runs/50557631142)

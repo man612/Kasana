@@ -54,6 +54,13 @@ internal fun CatalogGroup(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
     val s = style
+    if (panel == Panel.PayeeDirectory || panel == Panel.TagDirectory) {
+        val remote by model.directorySession.collectAsState()
+        remote?.let {
+            DirectoryServerPanel(it, if (panel == Panel.TagDirectory) ServerDirectory.Tag else ServerDirectory.Payee)
+            return
+        }
+    }
     when (panel) {
         Panel.Planned -> {
             var period by remember{mutableStateOf(PlanPeriod.All)}
