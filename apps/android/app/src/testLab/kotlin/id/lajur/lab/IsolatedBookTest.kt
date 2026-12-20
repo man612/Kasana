@@ -159,7 +159,7 @@ class IsolatedBookTest {
         val returned = api.load()
         // The original view of Trash is stale even if another command restored the same IDs.
         assertEquals(ServerProblem.Conflict, assertThrows(BookRequestFailure::class.java) {
-            api.moveSelection(moved.accounts, moved.trash.filter { it.id in ids }, true)
+            api.moveSelection(moved, moved.trash.filter { it.id in ids }, true)
         }.problem)
         assertEquals(2, returned.posted.count { it.id in ids })
         assertTrue(returned.trash.none { it.id in ids })
@@ -214,7 +214,7 @@ class IsolatedBookTest {
         }
     }
 
-    private fun connectedCashCycle(wire: LoopbackLogin, id: String, stage: (String) -> Unit) {
+    private fun connectedCashCycle(wire: LoopbackLogin, peerApi: ServerCash, id: String, stage: (String) -> Unit) {
         val api = ServerCash(wire)
         val catalog = ServerCatalog(wire)
         fun tab(name: String) {
@@ -395,19 +395,38 @@ class IsolatedBookTest {
         assertEquals(child.id, purchase.category)
         assertEquals(setOf(tag.id), purchase.tags)
         stage("correct")
+        val peerView = peerApi.load()
+        val peerAccount = peerView.accounts.single { it.id == purchase.account }
+        assertTrue(purchase in peerView.posted)
         hit("cash-edit-" + purchase.id)
         node("cash-amount").performTextReplacement("10000")
         node("cash-note").performTextReplacement("Sarapan pagi")
         confirm()
         assertEquals(-10000L, api.load().posted.single { it.id == purchase.id }.signed)
+        stage("second-device-stale-edit")
+        assertEquals(ServerProblem.Conflict, assertThrows(BookRequestFailure::class.java) {
+            peerApi.correct(peerAccount, purchase, -9000L, "Edit lama", peerView)
+        }.problem)
+        val fresh = peerApi.load().posted.single { it.id == purchase.id }
+        assertEquals("Sarapan pagi", fresh.note)
+        assertEquals(-10000L, fresh.signed)
         stage("linked-trash")
         hit("cash-move-" + purchase.id)
         hit("cash-confirm")
         hit("cash-trash")
+        val peerTrash = peerApi.load()
+        val discarded = peerTrash.trash.single { it.id == purchase.id }
         hit("cash-move-" + purchase.id)
         hit("cash-confirm")
         node("cash-record-" + purchase.id).assertExists()
         assertEquals(setOf(tag.id), api.load().posted.single { it.id == purchase.id }.tags)
+        stage("second-device-stale-trash")
+        for (purge in listOf(false, true)) {
+            assertEquals(ServerProblem.Conflict, assertThrows(BookRequestFailure::class.java) {
+                peerApi.resolveTrash(peerTrash, listOf(discarded), purge)
+            }.problem)
+        }
+        assertEquals(fresh, peerApi.load().posted.single { it.id == purchase.id })
         stage("tag-unlink")
         hit("cash-select")
         hit("cash-pick-" + purchase.id)
@@ -807,7 +826,14 @@ class IsolatedBookTest {
         node("cash-balance").assertTextEquals("Rp45.000")
         ui.activityRule.scenario.recreate()
         node("cash-balance").assertTextEquals("Rp45.000")
-        connectedCashCycle(channels.last(), id, stage)
+        val secondDevice = LoopbackLogin(port)
+        val concurrent = BookLogin(secondDevice)
+        concurrent.enter(address, password, false)
+        try {
+            connectedCashCycle(channels.last(), ServerCash(secondDevice), id, stage)
+        } finally {
+            concurrent.signOut()
+        }
         stage("foreign-payee")
         val current = ServerCatalog(channels.last()).list(ServerDirectory.Payee).single { it.name == "Warung Uji" }
         val stranger = LoopbackLogin(port)

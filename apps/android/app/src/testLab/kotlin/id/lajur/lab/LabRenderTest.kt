@@ -910,6 +910,23 @@ class LabRenderTest {
         assertSame(prior,ui.activity.model.state.value.ledger)
     }
 
+    @Test fun openingCashCanBeCancelledAndAppliedOnceFromTheStartScreen() {
+        ui.waitUntil(20_000) { ui.activity.model.state.value.firstRun }
+        ui.onNodeWithTag("start-empty").performClick()
+        ui.onNodeWithTag("start-opening").performTextReplacement("75000")
+        ui.onNodeWithTag("start-back").performScrollTo().performClick()
+        ui.onNodeWithTag("start-empty").performScrollTo().performClick()
+        val field = ui.onNodeWithTag("start-opening")
+        assertEquals("", field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        field.performTextReplacement("125000")
+        ui.onNodeWithTag("start-once").performScrollTo().performClick()
+        ui.waitUntil(20_000) { ui.activity.model.state.value.ledger != null }
+        val book = requireNotNull(ui.activity.model.state.value.ledger)
+        assertEquals(125000L, book.balances.values.single())
+        assertTrue(book.entries.isEmpty())
+        assertEquals(DiskStatus.Off, ui.activity.model.storage.state.value)
+    }
+
     @Test fun newBookNeverOpensSampleAndTheFirstEntryReachesTheJournal() {
         ui.waitUntil(20_000) { ui.activity.model.state.value.firstRun }
         ui.onNodeWithText("Rp101.288.000").assertDoesNotExist()

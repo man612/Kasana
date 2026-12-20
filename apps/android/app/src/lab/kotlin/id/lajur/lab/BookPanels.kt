@@ -137,10 +137,16 @@ internal fun BrandName() {
 internal fun StartBook(model: LabModel) {
     val s = style
     var options by remember { mutableStateOf(false) }
-    androidx.activity.compose.BackHandler(options) { options = false }
+    var opening by remember { mutableStateOf("") }
+    val validOpening = firstCashAmount(opening) != null
+    fun cancelSetup() {
+        opening = ""
+        options = false
+    }
+    androidx.activity.compose.BackHandler(options) { cancelSetup() }
     key(options) {
         val show=rememberReveal(options,320)
-        BoxWithConstraints(Modifier.safeDrawingPadding().widthIn(max=480.dp).fillMaxSize()) {
+        BoxWithConstraints(Modifier.safeDrawingPadding().imePadding().widthIn(max=480.dp).fillMaxSize()) {
             val tight=maxWidth<355.dp || maxHeight<720.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.2f
             val minHeight=maxHeight
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min=minHeight)
@@ -157,10 +163,10 @@ internal fun StartBook(model: LabModel) {
                 }
                 Column(Modifier.fillMaxWidth().padding(vertical=16.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                     BookArt(if(options)BookScene.Storage else BookScene.Pocket,
-                        Modifier.fillMaxWidth().height(if(tight)112.dp else if(options)158.dp else 190.dp).revealAt(show,0))
+                        Modifier.fillMaxWidth().height(if(options)84.dp else if(tight)112.dp else 190.dp).revealAt(show,0))
                     Spacer(Modifier.height(18.dp))
                     Column(Modifier.fillMaxWidth().revealAt(show,1),horizontalAlignment=Alignment.CenterHorizontally) {
-                        Label(if(options)s("Simpan di mana?", "Where to save?") else s("Mulai dari nol", "Start from zero"),
+                        Label(if(options)s("Siapkan buku", "Set up your book") else s("Mulai dari nol", "Start from zero"),
                             if(tight)25 else 30,true,modifier=Modifier.semantics { heading() },align=TextAlign.Center)
                         Spacer(Modifier.height(10.dp))
                         Label(if(options)s("Buku ini hanya tersedia di HP ini.", "Your book stays on this device.")
@@ -179,6 +185,13 @@ internal fun StartBook(model: LabModel) {
                             }
                             if(!options)Label(s.money(0L),23,true)
                         }
+                        if(options) {
+                            Label(s("Saldo awal tunai (Rp)", "Opening cash (IDR)"), 14, true)
+                            Field(opening, s("Saldo awal tunai", "Opening cash"), "start-opening", numeric = true) { opening = it }
+                            if (!validOpening) Label(s("Masukkan rupiah bulat, maksimal 12 angka.",
+                                "Enter whole rupiah, up to 12 digits."), 13, color = s.red,
+                                modifier = Modifier.testTag("start-invalid").semantics { liveRegion = LiveRegionMode.Polite })
+                        }
                         if(options) Label(s("Buku dienkripsi. Jika HP hilang atau aplikasi dihapus, buku tidak bisa dipulihkan.",
                             "Your book is encrypted. Losing the device or uninstalling the app loses the book."),13,color=s.muted)
                     }
@@ -186,11 +199,11 @@ internal fun StartBook(model: LabModel) {
                 Column(Modifier.fillMaxWidth().revealAt(show,3).padding(bottom=8.dp),
                     horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){
                     if(options) {
-                        Action(s("Simpan di HP ini","Save on this device"),Modifier.fillMaxWidth().testTag("start-save"),true){model.chooseBook(true)}
-                        Action(s("Gunakan sementara","Use temporarily"),Modifier.fillMaxWidth().testTag("start-once")){model.chooseBook(false)}
+                        Action(s("Simpan di HP ini","Save on this device"),Modifier.fillMaxWidth().testTag("start-save"),true,validOpening){model.chooseBook(true, opening)}
+                        Action(s("Gunakan sementara","Use temporarily"),Modifier.fillMaxWidth().testTag("start-once"),enabled=validOpening){model.chooseBook(false, opening)}
                         Label(s("Catatan sementara hilang saat sesi berakhir.","Temporary entries disappear when the session ends."),
                             13,color=s.muted,align=TextAlign.Center)
-                        Box(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("start-back").motionClick{options=false},contentAlignment=Alignment.Center) {
+                        Box(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("start-back").motionClick{cancelSetup()},contentAlignment=Alignment.Center) {
                             Label(s("Kembali","Back"),14,true)
                         }
                     } else {

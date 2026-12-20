@@ -277,17 +277,14 @@ internal class ServerCash(private val http: BookTransport) {
             check(before.copy(balance = expected) in after.accounts)
         }
     }
-    fun move(before: CashAccount, selected: CashRecord, restore: Boolean): CashSnapshot {
-        return moveSelection(listOf(before), listOf(selected), restore)
-    }
-
-    fun moveSelection(accounts: List<CashAccount>, selected: List<CashRecord>, restore: Boolean): CashSnapshot {
+    fun moveSelection(shown: CashSnapshot, selected: List<CashRecord>, restore: Boolean): CashSnapshot {
         require(selected.size in 1..20 && selected.distinctBy { it.id }.size == selected.size)
         require(selected.all { it.simple() && it.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")) })
         val latest = load()
+        if (restore) shown.checkTrashRevision(latest, selected)
         val source = if (restore) latest.trash else latest.posted
         val expected = selected.groupBy { it.account }.map { (key, rows) ->
-            val account = accounts.single { it.id == key }
+            val account = shown.accounts.single { it.id == key }
             if (account !in latest.accounts || !source.containsAll(rows))
                 throw BookRequestFailure(ServerProblem.Conflict)
             val delta = rows.fold(java.math.BigInteger.ZERO) { total, row -> total + row.signed.toBigInteger() }
@@ -314,8 +311,7 @@ internal class ServerCash(private val http: BookTransport) {
     fun resolveTrash(shown: CashSnapshot, picked: List<CashRecord>, purge: Boolean): CashSnapshot {
         val legs = shown.expandedTrash(picked)
         val current = load()
-        if (current.expandedTrash(picked) != legs || legs.any { current.expires[it.id] != shown.expires[it.id] })
-            throw BookRequestFailure(ServerProblem.Conflict)
+        shown.checkTrashRevision(current, picked)
         val expected = legs.groupBy { it.account }.map { (id, changes) ->
             val account = shown.accounts.single { it.id == id }
             if (account !in current.accounts) throw BookRequestFailure(ServerProblem.Conflict)
@@ -366,7 +362,8 @@ internal class ServerCash(private val http: BookTransport) {
         require(!row.simple() && row.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")))
         val selected = shown.moveGroup(row, restore)
         val current = load()
-        if (current.moveGroup(row, restore) != selected) throw BookRequestFailure(ServerProblem.Conflict)
+        if (restore) shown.checkTrashRevision(current, listOf(row))
+        else if (current.moveGroup(row, false) != selected) throw BookRequestFailure(ServerProblem.Conflict)
         val expected = selected.map { leg ->
             val account = shown.accounts.single { it.id == leg.account }
             if (account !in current.accounts) throw BookRequestFailure(ServerProblem.Conflict)
@@ -469,6 +466,15 @@ internal class ServerCash(private val http: BookTransport) {
         }
     }
 }
+// Another client may restore and delete the very same IDs between review
+// and confirmation. Compare the deletion window on both legs when supplied.
+// This preflight cannot replace an atomic version check on the server.
+internal fun CashSnapshot.checkTrashRevision(current: CashSnapshot, picked: List<CashRecord>) {
+    val reviewed = expandedTrash(picked)
+    if (current.expandedTrash(picked) != reviewed || reviewed.any { expires[it.id] != current.expires[it.id] })
+        throw BookRequestFailure(ServerProblem.Conflict)
+}
+
 internal fun CashSnapshot.expandedTrash(picked: List<CashRecord>): List<CashRecord> {
     require(picked.size in 1..500 && picked.distinctBy { it.id }.size == picked.size)
     val rows = picked.flatMap { moveGroup(it, true) }.distinctBy { it.id }

@@ -101,6 +101,10 @@ def load():
 
 
 A1_CASES = {
+    "startingCashSurvivesEncryptedReopenWithoutPostingIncome",
+    "startingCashRejectsAmbiguousAndOutOfRangeInput",
+    "openingCashCanBeCancelledAndAppliedOnceFromTheStartScreen",
+    "oldTrashSelectionCannotRestoreASecondDeletionOfTheSameRecord",
     "unchangedFutureOrIncompleteCorrectionsNeverWrite",
     "staleBalanceDoesNotOverwriteANewerAccount",
     "lostAdjustmentReplyCannotCreateAnAutomaticSecondWrite",
@@ -178,7 +182,7 @@ def render(rows, batches, counts):
            f"{totals['structural-verified']} struktur navigasi · 96 rute total.", "",
            f"Di luar rute, {files}/237 berkas dan {anchors}/1.364 titik interaksi berstatus verified. "
            f"{manual} berkas tanpa titik terdeteksi tetap perlu dibaca manual.", "",
-           "| Paket | Rute | Lokal + layar¹ | Server terbatas² | Tuntas fungsi | Prasyarat integrasi |",
+           "| Paket | Rute | Lokal + layar¹ | Server lama² | Tuntas fungsi | Prasyarat integrasi |",
            "| --- | ---: | ---: | ---: | ---: | --- |"]
     for b in batches:
         key = b["batch"]
@@ -188,7 +192,7 @@ def render(rows, batches, counts):
             f"{sum(r['pair'] for r in group)} | {sum(bool(r['isolated_scope']) for r in group)} | {done}")
         out.append(f"| [{key} · {b['title']}](#paket-{key.lower()}) | {len(group)} | {cells} | {b['needs']} |")
     out += ["", "¹ Pasangan tes bernama di inventaris. Angka nol berarti belum dipetakan berpasangan.",
-            "² Cakupan terbatas pada skenario acuan 4b1133f. Kolom bukti saling tumpang tindih.",
+            "² Hanya arsip 4b1133f. Lihat pemeriksaan per rute untuk pekerjaan sesudahnya. Kolom bukti saling tumpang tindih.",
             "", "## Daftar kerja per rute", ""]
     for b in batches:
         key = b["batch"]
@@ -233,7 +237,10 @@ def main():
         accepted = sum(bool(r["proof"]) for r in selected)
         print(f"{args.batch} · CP2–4 terverifikasi {accepted}/{total} · tersisa {total - accepted}")
         if args.batch == "A1" and accepted < total:
-            print("A1 belum tuntas. Tetap di A1 dan periksa rincian di STATUS.md sebelum B1.")
+            print("A1 aktif. Gunakan buku lokal dan login uji yang ada. B1 menunggu 9/9.")
+            print("Aplikasi di HP, alur server uji dan rilis dinilai terpisah. Baca awal STATUS.md.")
+            if not args.manifest:
+                print("Belum memeriksa arsip CI. Gunakan --manifest ZIP --source SHA untuk memeriksanya.")
         print(b["needs"], "→", b["exit"], "\nAndroid:", b["android"], "\nAPI:", b["services"])
         for r in rows:
             if r["batch"] == args.batch and not r["proof"]:

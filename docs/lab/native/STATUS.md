@@ -1,12 +1,32 @@
 # Lajur. Android · Mulai di sini
 
-**20 Desember 2026 WIB · Fokus tunggal A1.** Tuntaskan kesembilan rute A1 sebelum mengerjakan paket lain. Pertahankan login uji yang sudah ada sebagai prasyarat. Jangan berpindah ke B1 atau menyebut A1 selesai hanya karena pengujian otomatis lulus.
+## Target Android 31 Desember 2026 · A1 aktif
 
-**Checkpoint A1 · 9 alur diuji, 0 dari 9 rute diterima penuh.** [Kode yang diuji f3d4790](https://github.com/man612/Kasana/commit/f3d47902e59d0c2af4279d7581a3796b765657e7) · [Bukti 50597788208](https://github.com/man612/Kasana/actions/runs/50597788208). Lulus 824 tes Android dan 63 tes bersama di komputer, nol dilewati. SHA, 581 berkas dan keberadaan 24 tes khusus A1 sudah diperiksa. Simulasi hilang balasan setelah transfer Rp5.000 menunjukkan satu pengiriman, dua mutasi, kas Rp30.000 dan dompet Rp5.000. Setelah refund dan pembagian kategori, saldo akhir total Rp33.500. Tes ini menggunakan layanan dan basis data sementara dengan data buatan. Tidak ada pengujian HP, koneksi produksi atau pemasang aplikasi pada hasil ini.
+**Tujuan pemilik** · Bisa membuka Lajur. di HP, membuat buku, mencatat uang, menutup aplikasi dan membuka kembali dengan saldo yang benar. Prioritaskan aplikasi Android. Jadwal toko terpisah. Gunakan data rekaan saja. Belum ada bukti instalasi, sesi produksi atau sinkronisasi HP untuk revisi ini.
 
-**Mulai di sini untuk sesi baru.** Periksa cabang `lab/lajur-android-motion-integration-20261216`, commit terkini dan [Actions yang sesuai](https://github.com/man612/Kasana/actions/workflows/android-motion-integration-preview.yml?query=branch%3Alab%2Flajur-android-motion-integration-20261216). Jalankan `python3 -B apps/android/tools/roadmap/check.py --batch A1`. Baca [daftar A1](#paket-a1), [syarat CP2–4](#arti-checkpoint) dan kolom kanan tabel di bawah. Angka 887 adalah jumlah tes seluruh proyek Android pada SHA di atas. Inventaris masih berisi 80 rute parsial, termasuk sembilan rute A1. Pertahankan syarat penerimaan.
+**Mulai dari sini setiap berganti sesi atau akun** · Cabang `lab/lajur-android-motion-integration-20261216`. Cocokkan HEAD dengan [Actions](https://github.com/man612/Kasana/actions/workflows/android-motion-integration-preview.yml?query=branch%3Alab%2Flajur-android-motion-integration-20261216). Jalankan `python3 -B apps/android/tools/roadmap/check.py --batch A1`. Periksa kegagalan terbaru dulu, lalu [sisa sembilan layar](#a1--pemeriksaan-per-rute). Jangan mulai B1 sampai kesembilan rute lolos CP2–4 dengan bukti dan tinjauan. Login uji yang sudah ada boleh dipakai. Angka nol penerimaan penuh tidak menghapus kode yang sudah berjalan.
 
-**Urutan berikutnya di A1** · Periksa R037/R038 lebih dulu. Uji dua klien yang mengubah transaksi yang sama, kehilangan proses Android dan pemulihan data tertaut. Lalu cocokkan setiap tindakan yang tersisa di sembilan rute dengan acuan, termasuk dialog, izin dan kegagalan. Lengkapi bukti dan minta peninjauan independen. Jangan mengulang pekerjaan yang sudah ada hanya karena status resmi masih parsial. Jangan beralih paket setelah tes lulus.
+| Yang bisa dipakai ulang | Yang perlu dituntaskan |
+| --- | --- |
+| **Di HP** · [Mulai buku](../../../apps/android/app/src/lab/kotlin/id/lajur/lab/BookPanels.kt) → [sesi](../../../apps/android/app/src/lab/kotlin/id/lajur/lab/Session.kt) → [simpan lokal](../../../apps/android/app/src/lab/kotlin/id/lajur/lab/DeviceBook.kt). | Uji pemasangan bersih pada jalur lab yang disetujui. Buku tersimpan harus bisa dibuka setelah proses berhenti. Buku sementara tidak boleh muncul kembali. |
+| **Di server uji** · Android sudah berbicara dengan layanan rekening, transaksi, kategori, label dan penerima melalui pengujian. Lihat [pemasangan rute backend](../../../packages/backend/src/setup-routes.ts). | Pertahankan kontrak web. Uji pergantian pemilik, data usang dan kehilangan balasan. Pisahkan pembuktian di komputer dari sambungan HP. |
+| **Penghubung** · Layar terhubung, pembaca data dan klien pengujian sudah ada. [Manifest](../../../apps/android/app/src/main/AndroidManifest.xml) menghapus izin internet, [konfigurasi](../../../apps/android/app/build.gradle.kts) menonaktifkan release. | Pertahankan lab offline. Rancang varian uji terpisah setelah izin koneksi, tujuan HTTPS dan akun sintetis tersedia. Gunakan satu jalur sesi dan data untuk semua layar. Jangan memasukkan alamat loopback, data contoh atau kredensial tes ke produk. |
+
+### Urutan kerja dan bukti
+
+| Sasaran WIB | Hasil yang bisa dilihat | Bila belum lolos |
+| --- | --- | --- |
+| 20–21 Des | A1 · Satu alur lokal. Saldo awal Rp125.000, belanja Rp12.500, tutup paksa setelah tersimpan, buka lagi Rp112.500, hapus Rp125.000, pulihkan Rp112.500. Pastikan tidak ada pemasukan palsu. | Catat langkah gagal dan perbaiki pada alur yang sama. Pisahkan hasil komputer, APK dan HP. |
+| 22–24 Des | A1 · R037/R038. Dua sesi membaca transaksi, satu mengoreksi lalu memulihkan, sesi lama tidak bisa menimpa atau menghapus permanen. Uji putus balasan dan buka ulang pemulihan transfer. | Jika dua permintaan benar-benar bersamaan, cek dukungan versi di server. Baca ulang sebelum menulis saja belum menjamin operasi serentak aman. |
+| 25–27 Des | A1 · Rekening dan beranda R002–004 lalu direktori R048/R050/R052/R054. Pakai ulang satu buku dan pembanding untuk setiap hasil. Periksa dialog, izin, rotasi, data tertaut, kegagalan dan aksesibilitas per baris. | Tutup per rute dengan bukti lengkap, tinjau independen. Tetap di A1 jika ada yang belum lolos. |
+| 28–30 Des | Ulangi pengujian instalasi, mulai dingin, penyimpanan, HP lambat, teks besar dan pemulihan. **Hanya setelah A1 9/9**, lanjut B1 untuk sesi perangkat dan integrasi layanan bersama. | Bila izin, perangkat atau server uji belum ada, tandai hal itu secara eksplisit. Kerjakan syarat lain yang dapat diuji. |
+| 31 Des | Laporkan tiga hasil secara terpisah — berkas yang dapat dipasang, alur yang terbukti di HP, sambungan server yang terbukti. Sertakan SHA, versi, bukti, dan kegagalan tersisa. | Tanpa artefak terverifikasi jangan sebut siap pasang. Tanpa HP jangan sebut siap dipakai. Tanpa CP6 jangan terbitkan atau gunakan data keuangan nyata. |
+
+Tanggal adalah sasaran kerja. Seluruh 80 rute tetap tercatat. Tidak ada pengurangan cakupan atau janji selesai berdasarkan tanggal. Setelah A1 dan B1, jalankan A2 bersama kontrak transaksi, B2 untuk hak dan kurs, A3/A4 dengan periode yang sama, kemudian A5 dan B3. B4 mengikuti keputusan layanan. Sertakan S dan X1 saat mengubah perilaku. Hindari putaran terpisah untuk kosmetik status. Satu perubahan utuh menyertakan kode, kasus gagal dan pembaruan catatan. Saat CI berjalan, periksa kontrak dan kasus berikutnya dari A1 tanpa menimpa revisi yang diuji.
+
+**Perubahan yang harus dicek di Actions terbaru** · Saldo awal tunai opsional saat membuat buku, validasi, pembukaan kembali terenkripsi, dua sesi pengguna yang sama pada kas dan pemeriksaan perubahan waktu penghapusan. Cari 28 tes wajib A1 di arsip dengan perintah di bawah. Jika hijau, langkah berikutnya ialah membuktikan pemulihan sesudah proses Android benar-benar berhenti, termasuk transfer tanpa pengiriman kedua. Catat versi server yang diperlukan untuk konflik serentak.
+
+**Bukti sebelum perubahan ini** · [0038feb](https://github.com/man612/Kasana/commit/0038feb141526d521cfcfa064f94cdca2c4c765d) · [50598717963](https://github.com/man612/Kasana/actions/runs/50598717963) · 824 Android + 63 bersama, 581 berkas diperiksa, 24 kasus wajib saat itu, tanpa APK atau HP. A1 mencakup 9 alur dan 0/9 diterima penuh pada acuan tersebut. Transfer Rp5.000 menghasilkan dua mutasi dari satu pengiriman. Saldo akhir sesudah pengembalian dan pembagian kategori Rp33.500.
 
 <details>
 <summary>Riwayat pengujian sebelum checkpoint ini</summary>
@@ -88,20 +108,12 @@ Gunakan [filter waktu](../../../apps/android/app/src/lab/kotlin/id/lajur/lab/Boo
 - Perkembangan terakhir setelah pengujian lokal adalah integrasi direktori lalu kas. `IsolatedBookTest.authenticatedCatalogRoundTrip` memakai HTTP, PostgreSQL dan Redis sementara, identitas tiruan dan transport khusus tes. Saldo IDR yang diharapkan berturut-turut 100.000 → 87.500 → 117.500 → 130.000 → 117.500. Periksa ID yang sama setelah pemulihan, tanpa duplikasi, lalu isolasi pengguna kedua. R054 belum masuk skenario ini.
 - Tampilan kas terhubung terbatas pada rekening aktif milik sendiri dalam IDR dan transaksi sederhana. Masih perlu alur dari layar utama, riwayat lengkap, transfer, konflik, sesi sungguhan dan kegagalan jaringan. APK kandidat, login produksi dan perangkat fisik belum dibuktikan oleh proses ini.
 
-## Urutan yang bisa langsung dikerjakan
+## Cara mempercepat tanpa mengulang
 
-| ID | Mulai dan ketergantungan | Hasil yang membuka pekerjaan berikutnya |
-| --- | --- | --- |
-| F0 | Sebelum mengubah aplikasi, cocokkan cabang, SHA, daftar pekerjaan berjalan, [lingkungan](ENVIRONMENT.md), data contoh dan uji awal. | Satu sumber yang dapat diulang. Jika berbeda, catat selisih lalu periksa ulang bukti terdampak. |
-| F1 | Mulai bersama A1. Sepakati kontrak identitas pengguna, buku, rekening, hak akses, uang, kurs, hari lokal, versi data dan status hasil tulis yang belum pasti. | Satu jalur penyimpanan untuk layar utama dengan pemisahan tegas data contoh. Bila koneksi terputus sesudah simpan, baca dan cocokkan hasil sebelum mengulang. |
-| B1 inti | R087 dan R080 bersama F1, lalu R093 bila memakai pengalihan. Gunakan login riil di server uji tanpa data asli. | Masuk → buka buku → kedaluwarsa → masuk ulang → ganti pemilik. Respons terlambat tidak mengubah buku baru. Tetap dihitung di B1. |
-| A1 | Mulai R003 → R037 → R004/R002 → R038. Kerjakan R048/R050/R052 → R054 bersama jalur tersebut. | Buktikan satu siklus penuh dari antarmuka biasa ke basis data dan kembali. Periksa pembatalan, muat ulang, konflik, saldo dan pengguna kedua. |
-| A2–A5 | Siapkan data uji dan hitungan pembanding sejak awal. Setelah kontrak A1 stabil, kerjakan A2, A3 dan A4 bersama dukungan kurs dan periode B2. | Tutup A5 sesudah sumber angka terkait konsisten. Jangan menunggu semua laporan untuk memperbaiki kontrak asal. |
-| B1–B4 | Tuntaskan sisa identitas, pengaturan dan berbagi. Mulai impor dan ekspor setelah format transaksi stabil. Pisahkan layanan dengan keputusan produk terbuka. | Setiap paket punya bukti sendiri. Kegagalan layanan pilihan tidak menghentikan pengujian buku kas. |
-| X1 | Sertakan tindakan di luar rute dan regresi S sejak paket pertama. | Catat pemanggil, kondisi buka, hasil, batal, kesalahan, pemulihan, tombol kembali dan bukti Android per tindakan. |
-| X2 | Rancang jalur uji perangkat sejak awal bersama penanggung jawab rilis. | Proses saat ini hanya menguji di komputer. Syarat perangkat mendahului kandidat APK. Perlu jalur uji internal yang diizinkan terpisah sebelum bukti HP dapat diperoleh. |
-
-**Pembagian kerja** · Penanggung jawab data memegang kontrak dan contoh bersama. Penanggung jawab tiap paket mengerjakan alur utuh termasuk layar, layanan, kesalahan dan bukti. Peninjau mencocokkan data sebelum dan sesudah serta menguji kegagalan secara independen. Satu penulis menggabungkan perubahan bersama di Workspace, Session dan inventaris. Catat ID, penanggung jawab, SHA awal, hambatan, tindakan berikutnya dan tautan bukti pada pekerjaan aktif. Jangan saling menimpa perubahan.
+- **F0** · Untuk satu revisi, periksa satu kali SHA, [lingkungan](ENVIRONMENT.md), hasil CI dan status inventaris. Bukti lama untuk pembanding saja. Pisahkan kegagalan kompilasi, pengujian dan pembuatan berkas.
+- **F1** · Satu sumber per buku. Pertahankan nominal bulat, waktu lokal, identitas pemilik, izin, status simpan dan pencegahan kirim ulang. Jika respons hilang, periksa bukti sebelum mengirim lagi. Ketika sumber berubah, jangan gabungkan buku HP dan server secara otomatis.
+- **X2** · Ikuti [jalur uji dan pemasangan](DISTRIBUTION-UPDATE.md). APK uji sekali pakai berbeda dari kandidat yang bisa diperbarui. Jangan mencopot aplikasi berisi data demi memasang versi bertanda tangan berbeda.
+- **Acuan teknik** · [Now in Android](https://github.com/android/nowinandroid) memisahkan demo dan server. [Architecture Samples](https://github.com/android/architecture-samples) memisahkan sumber uji dan produk. Terapkan pemisahan pada sumber data, gunakan ulang layar dan aturan yang ada. Jangan menyalin seluruh arsitektur.
 
 ## Arti checkpoint
 
@@ -149,9 +161,9 @@ python3 scripts/lab/native/check-route-reconstruction.py --require-complete
 
 Di luar rute, 0/237 berkas dan 0/1.364 titik interaksi berstatus verified. 18 berkas tanpa titik terdeteksi tetap perlu dibaca manual.
 
-| Paket | Rute | Lokal + layar¹ | Server terbatas² | Tuntas fungsi | Prasyarat integrasi |
+| Paket | Rute | Lokal + layar¹ | Server lama² | Tuntas fungsi | Prasyarat integrasi |
 | --- | ---: | ---: | ---: | ---: | --- |
-| [A1 · Buku kas dan direktori](#paket-a1) | 9 | 9 | 8 | 0 | F1 + B1 inti |
+| [A1 · Buku kas dan direktori](#paket-a1) | 9 | 9 | 8 | 0 | F1 + login uji yang sudah ada |
 | [A2 · Kontrol transaksi](#paket-a2) | 6 | 6 | 0 | 0 | A1 + kontrak transfer |
 | [A3 · Anggaran dan rencana](#paket-a3) | 8 | 8 | 0 | 0 | A1 + periode dan kurs B2 |
 | [A4 · Aset dan kewajiban](#paket-a4) | 9 | 9 | 0 | 0 | A1 + kurs B2 |
@@ -163,7 +175,7 @@ Di luar rute, 0/237 berkas dan 0/1.364 titik interaksi berstatus verified. 18 be
 | [S · Regresi navigasi](#paket-s) | 16 | — | — | — | Setiap paket |
 
 ¹ Pasangan tes bernama di inventaris. Angka nol berarti belum dipetakan berpasangan.
-² Cakupan terbatas pada skenario acuan 4b1133f. Kolom bukti saling tumpang tindih.
+² Hanya arsip 4b1133f. Lihat pemeriksaan per rute untuk pekerjaan sesudahnya. Kolom bukti saling tumpang tindih.
 
 ## Daftar kerja per rute
 

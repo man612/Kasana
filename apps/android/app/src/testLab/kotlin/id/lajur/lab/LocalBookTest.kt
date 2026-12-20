@@ -10,6 +10,28 @@ import org.junit.Test
 class LocalBookTest {
     private val ledger by lazy { parseLedger(File(requireNotNull(System.getProperty("lajur.fixture"))).readText()) }
     private fun key()=KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+    @Test fun startingCashSurvivesEncryptedReopenWithoutPostingIncome() {
+        val now = java.time.LocalDateTime.of(2026,12,20,10,15)
+        val initial = emptySession(now, 125000L)
+        val secret = key()
+        val saved = requireNotNull(initial.committedBook())
+        val reopened = requireNotNull(BookCodec.open(BookCodec.seal(saved,secret),secret).session().ledger)
+        assertEquals(now.toLocalDate(), reopened.accounts.single().openingDate)
+        assertEquals(125000L, reopened.balances.values.single())
+        assertTrue(reopened.entries.isEmpty())
+        reopened.verifyBalances()
+    }
+
+    @Test fun startingCashRejectsAmbiguousAndOutOfRangeInput() {
+        assertEquals(0L, firstCashAmount(""))
+        assertEquals(ACCOUNT_INPUT_LIMIT, firstCashAmount("999999999999"))
+        for (input in listOf(" ", "-1", "1e3", "1.25", "1000000000000"))
+            assertNull(firstCashAmount(input))
+        assertThrows(IllegalArgumentException::class.java) {
+            emptySession(java.time.LocalDateTime.now(), -1L)
+        }
+    }
+
     @Test fun explicitlySavedFiltersSurviveEncryptedRestartWithoutTransientSearchAndSource() {
         val prefs=JournalFilter(kind=Kind.Expense,minimum=50000,window=JournalWindow.Quarter)
         val before=Session(ledger=ledger,panel=Panel.Filters,filter="private query")

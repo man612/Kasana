@@ -1,5 +1,5 @@
 batch,title,needs,android,services,exit
-A1,Buku kas dan direktori,F1 + B1 inti,ServerCash ServerCatalog Workspace EntryReview,accounts balances transactions categories tags payees,Buku baru → penerima → transaksi → rincian → sampah → pulihkan → buka ulang. Saldo identik pada tiga layar dan buku lain tetap kosong.
+A1,Buku kas dan direktori,F1 + login uji yang sudah ada,ServerCash ServerCatalog Workspace EntryReview,accounts balances transactions categories tags payees,Buku baru → penerima → transaksi → rincian → sampah → pulihkan → buka ulang. Saldo identik pada tiga layar dan buku lain tetap kosong.
 A2,Kontrol transaksi,A1 + kontrak transfer,TransferReview OptimizationNative AutomationNative TransactionGroups,transaction-groups transactions transaction-automations,Pasangkan transfer lalu rekonsiliasi dan jalankan ulang aturan. Tidak ada entri ganda atau transaksi hilang.
 A3,Anggaran dan rencana,A1 + periode dan kurs B2,BudgetNative BillsNative TrackersNative GoalsNative,budget-plans subscriptions trackers goals,Bayar tagihan dan koreksi nominal. Anggaran dan pelacak berubah sekali serta histori target konsisten.
 A4,Aset dan kewajiban,A1 + kurs B2,LoansNative PortfolioNative VentureNative VehiclesNative,vehicles loans investments venture,Rekonsiliasi perubahan posisi dengan kas dan utang setelah penjualan sebagian dan pembayaran.

@@ -252,8 +252,17 @@ internal data class Session(
 }
 
 // No sample assets, dates, aliases or opening postings enter this path.
-internal fun emptySession(now: java.time.LocalDateTime): Session {
-    val cash = Account(java.util.UUID.randomUUID().toString(), "Tunai", "#32775f", "TN", 0L)
+internal fun firstCashAmount(text: String): Long? = when {
+    text.isEmpty() -> 0L
+    text.wholeInput() -> parseAccountAmount(text)
+    else -> null
+}
+
+// Opening cash is a starting balance, never an income or an adjustment.
+internal fun emptySession(now: java.time.LocalDateTime, opening: Long = 0L): Session {
+    require(opening in 0L..ACCOUNT_INPUT_LIMIT)
+    val cash = Account(java.util.UUID.randomUUID().toString(), "Tunai", "#32775f", "TN", opening,
+        if (opening == 0L) null else now.toLocalDate())
     val types = listOf(
         Category("other", "Lainnya", "#6986bf", "wallet-20-filled"),
         Category("food", "Makan & minum", "#dd8646", "food-20-filled"),
@@ -365,12 +374,13 @@ internal class LabModel(application: Application, device: BookStore,
         }
     }
 
-    fun chooseBook(saveOnDevice: Boolean) {
+    fun chooseBook(saveOnDevice: Boolean, openingText: String = "") {
+        val opening = firstCashAmount(openingText) ?: return
         if (!mutable.value.firstRun || mutable.value.identityLab != null || storage.state.value != DiskStatus.Off) return
         connectDirectory(null)
         val ticket = ++generation
         mutable.value = Session()
-        val initial = emptySession(java.time.LocalDateTime.now())
+        val initial = emptySession(java.time.LocalDateTime.now(), opening)
         if (!saveOnDevice) {
             mutable.value = initial
             return

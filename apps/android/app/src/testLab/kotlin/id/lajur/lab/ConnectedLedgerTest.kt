@@ -15,6 +15,24 @@ class ConnectedLedgerTest {
         """{"id":"$id","accountId":"a","categoryId":"c","currencyCode":"IDR","transferNature":"not_transfer",
             "transactionType":"expense","paymentType":"cash","amount":12000,"time":"2026-12-20T02:00:00.000Z"}"""
 
+    @Test fun oldTrashSelectionCannotRestoreASecondDeletionOfTheSameRecord() {
+        var expiry = "2027-01-15T00:00:00Z"
+        val api = ServerCash { method, path, _ ->
+            assertEquals("GET", method)
+            when (path) {
+                "/accounts" -> rows(account(a))
+                "/transactions/trash" -> rows("""{"expiresAt":"$expiry","transactions":[${entry("t")}]}""")
+                else -> rows()
+            }
+        }
+        val shown = api.load()
+        assertEquals("t", shown.trash.single().id)
+        expiry = "2027-01-16T00:00:00Z"
+        assertEquals(ServerProblem.Conflict, assertThrows(BookRequestFailure::class.java) {
+            api.moveSelection(shown, shown.trash, true)
+        }.problem)
+    }
+
     @Test fun pagesAdvanceAcrossUnsupportedRowsAndStopOnShortPage() {
         val paths = mutableListOf<String>()
         val api = ServerCash { method, path, _ ->
@@ -136,7 +154,7 @@ class ConnectedLedgerTest {
         for (selection in listOf(emptyList(), listOf(row, row), listOf(row.copy(linked = true)),
                 listOf(row.copy(pair = "pair")), listOf(row.copy(split = true)),
                 List(21) { row.copy(id = "row-$it") })) {
-            assertThrows(IllegalArgumentException::class.java) { api.moveSelection(listOf(a), selection, false) }
+            assertThrows(IllegalArgumentException::class.java) { api.moveSelection(CashSnapshot(listOf(a), selection, emptyList(), emptyList(), false), selection, false) }
         }
     }
 }

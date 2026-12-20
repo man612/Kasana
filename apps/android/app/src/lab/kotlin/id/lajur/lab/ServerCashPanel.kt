@@ -226,10 +226,11 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
                         is CashAction.Correct -> server.correct(action.account, action.row, action.signed, action.note, prior)
                         is CashAction.Change -> server.updateAccount(action.account, action.name, action.archive)
                         is CashAction.Transfer -> server.transfer(action.order, action.lookup, marker, remember)
-                        is CashAction.Batch -> server.moveSelection(action.accounts, action.rows, action.restore)
+                        is CashAction.Batch -> server.moveSelection(requireNotNull(prior), action.rows, action.restore)
                         is CashAction.Trash -> server.resolveTrash(requireNotNull(prior), action.picked, action.purge)
                         is CashAction.TagRows -> server.tagSelection(action.rows, action.tag, action.add)
-                        is CashAction.Move -> if (action.row.simple()) server.move(action.account, action.row, action.restore)
+                        is CashAction.Move -> if (action.row.simple()) server.moveSelection(
+                            requireNotNull(prior), listOf(action.row), action.restore)
                             else server.moveLinked(requireNotNull(prior), action.row, action.restore)
                     }
                 }
