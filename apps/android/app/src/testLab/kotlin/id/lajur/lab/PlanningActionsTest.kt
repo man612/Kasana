@@ -147,4 +147,43 @@ class PlanningActionsTest{
         reject{next.changeGoal(GoalChange.Monthly(first.id,0))}
         reject{next.fundingPreview(-5)}
     }
+
+    @Test fun reverseGeneratedPaymentAfterRestartRestoresCashAndReservesTheDraft(){
+        val b=schedule()
+        val original=book.copy(bills=listOf(b))
+        val paid=restart(original.changeBill(BillChange.Pay(b.id,day,true,"pay-1")))
+        val reverse=BillChange.Reverse(b.id,paid.bills.single().periods.single())
+        val back=restart(paid.changeBill(reverse))
+        assertEquals(original.balances,back.balances)
+        assertEquals(original.entries,back.entries)
+        assertEquals(b,back.bills.single())
+        assertEquals("pay-1",back.deleted.last().key)
+        reject{back.changeBill(reverse)}
+        reject{back.changeBill(BillChange.Pay(b.id,day,true,"pay-1"))}
+    }
+    @Test fun unlinkEarlierPeriodRetainsBothPaymentsAndCurrentDue(){
+        val b=schedule().copy(due=day.minusMonths(1))
+        val history=book.copy(bills=listOf(b)).changeBill(BillChange.Pay(b.id,b.due!!,true,"first"))
+            .changeBill(BillChange.Pay(b.id,day,true,"second"))
+        val p=history.bills.single().periods.first()
+        val request=BillChange.Unlink(b.id,p)
+        val released=restart(history.changeBill(request))
+        assertEquals(history.balances,released.balances)
+        assertEquals(history.entries,released.entries)
+        assertEquals(history.bills.single().due,released.bills.single().due)
+        assertEquals(BillPeriod(p.due,BillPeriodStatus.Paid),released.bills.single().periods.first())
+        assertEquals("second",released.bills.single().periods.last().transactionId)
+        reject{released.changeBill(request)}
+    }
+    @Test fun reversingMatchedEntryNeverDeletesItAndEditedGeneratedAmountIsBlocked(){
+        val b=schedule()
+        val original=book.copy(bills=listOf(b),entries=listOf(entry("manual")))
+        val paid=original.changeBill(BillChange.Match(b.id,day,"manual"))
+        val restored=paid.changeBill(BillChange.Reverse(b.id,paid.bills.single().periods.single()))
+        assertEquals(original.entries,restored.entries)
+        assertEquals(original.deleted,restored.deleted)
+        val auto=original.changeBill(BillChange.Pay(b.id,day,true,"generated"))
+        val changed=auto.copy(entries=auto.entries.map{if(it.id=="generated")it.copy(signed=-42)else it})
+        reject{changed.changeBill(BillChange.Reverse(b.id,auto.bills.single().periods.single()))}
+    }
 }

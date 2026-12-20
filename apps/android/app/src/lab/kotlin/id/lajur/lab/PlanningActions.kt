@@ -134,3 +134,57 @@ internal fun Ledger.fundingPreview(amount:Long):List<GoalFunding>{
         }
     }
 }
+
+@Composable internal fun PaymentHistoryActions(book:Ledger,b:Bill,model:LabModel,busy:Boolean){
+    if(b.periods.isEmpty())return
+    val s=style
+    key(book,b){
+        InsightFold("payment-history-actions",s("Koreksi riwayat pembayaran","Correct payment history")){
+            var request by remember { mutableStateOf<BillChange?>(null) }
+            var limit by remember { mutableIntStateOf(8) }
+            val linked=remember(b){b.periods.asReversed().filter{it.transactionId!=null}}
+            val records=remember(book){book.entries.associateBy{it.id}}
+            val action=request
+            if(action==null){
+                val last=b.periods.last()
+                if(last.generated!=null)Action(s("Batalkan pembayaran terakhir","Reverse last payment"),
+                    Modifier.fillMaxWidth().testTag("payment-reverse"),enabled=!busy){
+                    request=BillChange.Reverse(b.id,last)
+                }
+                if(linked.isEmpty())Label(s("Tidak ada transaksi tertaut.","No linked entries."),14)
+                else Label(s("Pilih periode untuk melepas tautan tanpa mengubah saldo.",
+                    "Choose a period to unlink without changing balances."),13)
+                for((i,p) in linked.take(limit).withIndex()){
+                    val e=records[p.transactionId]
+                    CatalogRow(p.due.toString(),e?.let{it.account.name+" · "+it.note}
+                        ?:s("Transaksi tidak tersedia","Entry unavailable"),e?.signed,
+                        modifier=Modifier.testTag("payment-unlink-"+i),open={request=BillChange.Unlink(b.id,p)})
+                }
+                if(limit<linked.size)Action(s("Lainnya","More"),Modifier.fillMaxWidth()){limit+=8}
+            }else{
+                androidx.activity.compose.BackHandler{if(!busy)request=null}
+                val reverse=action is BillChange.Reverse
+                val p=if(action is BillChange.Unlink)action.period else b.periods.last()
+                val row=records[p.transactionId]
+                val preview=remember(book,action){runCatching{book.changeBill(action)}.getOrNull()}
+                Card{
+                    Label(b.name+" · "+p.due,15,true)
+                    if(row!=null)CatalogRow(row.account.name,row.date.toString()+" · "+row.note,row.signed)
+                    if(preview==null)Label(s("Catatan berubah atau masih terkait. Periksa tautannya terlebih dahulu.",
+                        "Record changed or in use. Check its links first."),14,color=s.red)
+                    else if(reverse && row!=null){
+                        Label(s("Periode dibuka kembali. Transaksi otomatis masuk ke sampah.",
+                            "Reopens this period and moves the generated entry to trash."),14)
+                        Label(s.money(book.balances.getValue(row.account))+" → "+s.money(preview.balances.getValue(row.account)),15,true,
+                            modifier=Modifier.testTag("payment-balance"))
+                    }else Label(s("Periode tetap lunas. Transaksi dan saldo tetap sama.",
+                        "The period stays paid. The entry and balances stay unchanged."),14)
+                    Action(s("Batal","Cancel"),Modifier.fillMaxWidth().testTag("payment-cancel"),enabled=!busy){request=null}
+                    IntentAction(if(reverse)s("Batalkan dan pindahkan ke sampah","Reverse and move to trash")
+                        else s("Lepas tautan","Unlink"),Modifier.fillMaxWidth().testTag("payment-commit"),
+                        ActionIntent.Destructive,!busy && preview!=null){model.applyBill(action,book)}
+                }
+            }
+        }
+    }
+}

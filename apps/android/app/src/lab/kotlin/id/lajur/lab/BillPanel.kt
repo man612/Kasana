@@ -222,6 +222,7 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                         row?.signed,open=row?.let{e->{model.update{copy(panel=Panel.Receipt,receipt=e,receiptOrigin=Panel.BillDetail)}}})
                 }
             }}
+            PaymentHistoryActions(ledger,b,model,session.saving)
             BillSettlement(ledger,b,model,session.saving)
             RevealItem(4){IntentAction(s("Hapus jadwal","Delete schedule"),Modifier.fillMaxWidth().testTag("bill-delete"),ActionIntent.Destructive,!session.saving){
                 navigate(Panel.BillDelete)

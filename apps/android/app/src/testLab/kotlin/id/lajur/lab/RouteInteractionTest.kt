@@ -626,4 +626,23 @@ class RouteInteractionTest {
         assertEquals(l,book)
     }
 
+
+    @Test fun reversePaymentShowsBalanceAndRequiresExplicitConfirmation(){
+        start()
+        val bill=scheduled(book)
+        val original=book.copy(bills=listOf(bill))
+        val paid=original.changeBill(BillChange.Pay(bill.id,original.asOf,true,"from-bill"))
+        change{copy(panel=Panel.BillDetail,ledger=paid,selectedBillId=bill.id)}
+        hit("payment-history-actions")
+        hit("payment-reverse")
+        node("payment-balance").assertExists()
+        hit("payment-cancel")
+        assertSame(paid,book)
+        hit("payment-reverse")
+        hit("payment-commit")
+        settle()
+        assertEquals(original.balances,book.balances)
+        assertEquals("from-bill",book.deleted.last().key)
+        assertEquals(original.asOf,book.bills.single().due)
+    }
 }

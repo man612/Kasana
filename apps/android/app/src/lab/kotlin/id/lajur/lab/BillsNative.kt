@@ -20,7 +20,13 @@ internal enum class BillFrequency(val key:String,val weeks:Long,val months:Long,
 }
 internal enum class BillPeriodStatus{Paid,Skipped}
 @kotlinx.serialization.Serializable
-internal data class BillPeriod(val due:LocalDate,val status:BillPeriodStatus,val transactionId:String?=null)
+internal data class BillPeriod(val due:LocalDate,val status:BillPeriodStatus,val transactionId:String?=null,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val generated:GeneratedPayment?=null)
+
+@kotlinx.serialization.Serializable
+internal data class GeneratedPayment(val account:String,val date:LocalDate,val signed:Long)
 internal enum class BillIssue{Invalid,Missing,Schedule,Record}
 internal class BillFailure(val issue:BillIssue):IllegalArgumentException(issue.name)
 internal sealed interface BillChange{
@@ -31,6 +37,8 @@ internal sealed interface BillChange{
     data class Toggle(override val id:String):BillChange
     data class Pay(override val id:String,val due:LocalDate,val createTransaction:Boolean,val key:String):BillChange
     data class Match(override val id:String,val due:LocalDate,val row:String):BillChange
+    data class Unlink(override val id:String,val period:BillPeriod):BillChange
+    data class Reverse(override val id:String,val period:BillPeriod):BillChange
     data class Reopen(override val id:String,val period:BillPeriod):BillChange
     data class Skip(override val id:String,val due:LocalDate):BillChange
     data class Delete(override val id:String):BillChange
@@ -77,6 +85,25 @@ internal fun Ledger.changeBill(change:BillChange):Ledger{
             checkBill(!b.completed,BillIssue.Schedule)
             updated=b.copy(active=!b.active)
         }
+        is BillChange.Unlink->{
+            val b=old?:throw BillFailure(BillIssue.Missing)
+            val p=change.period
+            checkBill(p.transactionId!=null && p.status==BillPeriodStatus.Paid &&
+                b.periods.singleOrNull{it.due==p.due}==p,BillIssue.Record)
+            updated=b.copy(periods=b.periods.map{if(it==p)p.copy(transactionId=null,generated=null)else it})
+        }
+        is BillChange.Reverse->{
+            val p=change.period
+            val reopened=changeBill(BillChange.Reopen(change.id,p))
+            // Only a payment created here may affect the ledger. A historical link
+            // without provenance is always treated as a user-owned transaction.
+            val origin=p.generated?:return reopened
+            val row=entries.singleOrNull{it.id==p.transactionId}?:throw BillFailure(BillIssue.Record)
+            checkBill(p.status==BillPeriodStatus.Paid && row.id in appliedDrafts &&
+                origin==GeneratedPayment(row.account.id,row.date,row.signed) &&
+                reopened.protections.standalone(row),BillIssue.Record)
+            return reopened.trash(row.id).reconcileTrackers()
+        }
         is BillChange.Reopen->{
             val b=old?:throw BillFailure(BillIssue.Missing)
             checkBill(b.periods.lastOrNull()==change.period && change.period.due>=b.start &&
@@ -106,7 +133,11 @@ internal fun Ledger.changeBill(change:BillChange):Ledger{
                 linked=change.key
                 checkBill(next.entries.any{it.id==linked},BillIssue.Record)
             }
-            val period=BillPeriod(due,if(change is BillChange.Skip)BillPeriodStatus.Skipped else BillPeriodStatus.Paid,linked)
+            val origin=if(change is BillChange.Pay && change.createTransaction){
+                val e=next.entries.single{it.id==linked}
+                GeneratedPayment(e.account.id,e.date,e.signed)
+            }else null
+            val period=BillPeriod(due,if(change is BillChange.Skip)BillPeriodStatus.Skipped else BillPeriodStatus.Paid,linked,origin)
             val advanced=b.frequency.after(due,b.anchorDay)
             val consumed=b.historicalPaid.toLong()+b.periods.size+1
             val finishedInstallment=b.type==BillType.Installment&&b.maxOccurrences?.let{consumed>=it}==true
