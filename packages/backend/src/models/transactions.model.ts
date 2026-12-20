@@ -205,6 +205,9 @@ export default class Transactions extends Model {
   @Column(IdColumn())
   declare id: RecordId;
 
+  @Column({ type: DataType.UUID, allowNull: false, defaultValue: DataType.UUIDV4 })
+  declare reviewVersion: string;
+
   @MoneyField({ storage: 'cents' })
   declare amount: Money;
 

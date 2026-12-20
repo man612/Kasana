@@ -1,0 +1,188 @@
+import { ACCOUNT_TYPES, TRANSACTION_TRANSFER_NATURE, TRANSACTION_TYPES } from '@bt/shared/types';
+import { Money } from '@common/types/money';
+import { ConflictError, NotFoundError } from '@js/errors';
+import Accounts from '@models/accounts.model';
+import { findTransactions } from '@models/transactions-query';
+import Transactions from '@models/transactions.model';
+import { deserializeCreateTransaction } from '@root/serializers';
+import { adjustAccountBalance } from '@services/accounts/balance-adjustment';
+import { withTransaction } from '@services/common/with-transaction';
+import { createHash } from 'node:crypto';
+import { Op, QueryTypes } from 'sequelize';
+
+import { createTransaction } from './create-transaction';
+import { deleteTransaction } from './delete-transaction';
+import { deleteTrashed } from './trash/delete-trashed';
+import { restoreTrashed } from './trash/restore-trashed';
+import { updateTransaction } from './update-transaction';
+
+type Reviewed = {
+  command: string;
+  accounts: { id: string; balance: number }[];
+  rows: { id: string; version: string }[];
+};
+export type BookCommand = Reviewed & (
+  | { operation: 'edit'; payload: { note: string; amount?: number } }
+  | { operation: 'post'; payload: Parameters<typeof deserializeCreateTransaction>[0] }
+  | { operation: 'adjust'; payload: { targetBalance: number; note?: string; time?: string } }
+  | { operation: 'trash' | 'restore' | 'purge' }
+);
+type Receipt = { command: string; operation: BookCommand['operation']; ids: string[] };
+type Stored = { accounts: string[]; intent: string; receipt: Receipt | null };
+
+const conflict = () => new ConflictError({ message: 'Book changed. Review this operation again.' });
+const unavailable = () => new NotFoundError({ message: 'Book command unavailable.' });
+const database = () => {
+  if (!Transactions.sequelize) throw unavailable();
+  return Transactions.sequelize;
+};
+
+async function owned(actor: number, ids: string[]) {
+  const accounts = await Accounts.findAll({
+    where: { id: ids, userId: actor, type: ACCOUNT_TYPES.system, currencyCode: 'IDR', status: 'active' },
+    order: [['id', 'ASC']],
+    lock: true,
+  });
+  if (!ids.length || accounts.length !== ids.length) throw unavailable();
+  return accounts;
+}
+
+async function lookup(actor: number, command: string) {
+  const [row] = await database().query<Stored>(
+    'SELECT accounts, intent, receipt FROM "BookCommands" WHERE actor=$actor AND command=$command FOR UPDATE',
+    { bind: { actor, command }, type: QueryTypes.SELECT },
+  );
+  if (!row) throw unavailable();
+  return row;
+}
+
+// Historical acknowledgement only. Always re-authorize, never return old balances or drafts.
+export const readBookReceipt = withTransaction(async (actor: number, command: string) => {
+  const stored = await lookup(actor, command);
+  await owned(actor, stored.accounts);
+  if (!stored.receipt) throw unavailable();
+  return stored.receipt;
+});
+
+// Lock order is command, owned accounts by id, then the reviewed transactions by id.
+// Existing services join this transaction through CLS. A failed postcondition rolls back
+// the whole change including its reservation. Web requests keep their own contract.
+export const runBookCommand = withTransaction(async (actor: number, input: BookCommand): Promise<Receipt> => {
+  const { command, operation } = input;
+  const intent = createHash('sha256').update(JSON.stringify(input)).digest('hex');
+  const ids = input.accounts.map((a) => a.id);
+  const bind = { actor, command, intent, accounts: JSON.stringify(ids) };
+  const inserted = await database().query<{ actor: number }>(
+    `INSERT INTO "BookCommands" (actor,command,intent,accounts) VALUES ($actor,$command,$intent,$accounts::jsonb)
+     ON CONFLICT (actor,command) DO NOTHING RETURNING actor`,
+    { bind, type: QueryTypes.SELECT },
+  );
+  const stored = await lookup(actor, command);
+  if (stored.intent !== intent) throw conflict();
+  const accounts = await owned(actor, ids);
+  if (!inserted.length) {
+    if (!stored.receipt) throw conflict();
+    return stored.receipt;
+  }
+  const balances = new Map(input.accounts.map((a) => [a.id, a.balance]));
+  for (const account of accounts) {
+    if (account.currentBalance.toNumber() !== balances.get(account.id)) throw conflict();
+  }
+  const shift = (id: string, delta: number) => {
+    const initial = balances.get(id);
+    if (initial === undefined || !Number.isSafeInteger(initial + delta)) throw conflict();
+    balances.set(id, initial + delta);
+  };
+  const trash = operation === 'restore' || operation === 'purge';
+  const keys = input.rows.map((row) => row.id);
+  const policy = {
+    planned: 'include' as const, balanceAdjustments: 'include' as const,
+    completeness: 'all' as const, access: { creator: actor }, paranoid: false,
+    order: [['id', 'ASC']] as [string, string][], lock: true,
+  };
+  const rows = keys.length ? await findTransactions({ ...policy, where: { id: keys } }) : [];
+  if (rows.length !== keys.length) throw conflict();
+  const checked = input.rows.map((review) => {
+    const row = rows.find((item) => item.id === review.id);
+    if (!row || row.reviewVersion !== review.version || !ids.includes(row.accountId) ||
+        row.currencyCode !== 'IDR' || row.externalData?.balanceAdjustment || row.isPlanned ||
+        Boolean(row.deletedAt) !== trash || (trash && row.deletionReason !== 'trash') ||
+        !Number.isSafeInteger(row.amount.toNumber()) || row.amount.toNumber() <= 0 ||
+        (row.transferNature !== TRANSACTION_TRANSFER_NATURE.not_transfer &&
+          row.transferNature !== TRANSACTION_TRANSFER_NATURE.common_transfer)) throw conflict();
+    return row;
+  });
+  const pairs = [...new Set(rows.filter((r) => r.transferId).map((r) => r.transferId))];
+  if (rows.some((r) => (r.transferNature === TRANSACTION_TRANSFER_NATURE.common_transfer) !== Boolean(r.transferId)))
+    throw conflict();
+  if (pairs.length) {
+    const peers = await findTransactions({ ...policy, access: 'unscoped-internal', where: { transferId: { [Op.in]: pairs } } });
+    if (peers.length !== pairs.length * 2 || peers.some((r) => !keys.includes(r.id))) throw conflict();
+    for (const pair of pairs) {
+      const legs = rows.filter((r) => r.transferId === pair);
+      if (legs.length !== 2 || legs[0].accountId === legs[1].accountId ||
+          legs[0].transactionType === legs[1].transactionType ||
+          legs[0].amount.toCents() !== legs[1].amount.toCents()) throw conflict();
+    }
+  }
+  const signed = (r: Transactions) => r.transactionType === TRANSACTION_TYPES.expense ? -r.amount.toNumber() : r.amount.toNumber();
+  const first = checked[0];
+  let result = keys;
+  if (input.operation === 'post') {
+    const body = input.payload;
+    if (ids.length !== 1 || ids[0] !== body.accountId || body.transferNature !== TRANSACTION_TRANSFER_NATURE.not_transfer ||
+        !Number.isSafeInteger(body.amount) || body.amount < 1 || body.amount > 999_999_999_999 ||
+        body.applyAutomations || body.commissionRate || body.paymentLegs || body.destinationAccountId ||
+        body.destinationTransactionId || body.originalAmount !== undefined ||
+        (body.refundForTxId ? keys.length !== 1 || first.id !== body.refundForTxId : keys.length !== 0)) throw conflict();
+    const [created, twin] = await createTransaction(deserializeCreateTransaction(body, actor));
+    if (twin || created.accountId !== ids[0] || created.amount.toNumber() !== body.amount) throw conflict();
+    if (!body.isPlanned) shift(ids[0], body.transactionType === TRANSACTION_TYPES.expense ? -body.amount : body.amount);
+    result = [created.id];
+  } else if (input.operation === 'adjust') {
+    if (keys.length || ids.length !== 1) throw conflict();
+    const { targetBalance, note, time } = input.payload;
+    const changed = await adjustAccountBalance({
+      accountId: ids[0], userId: actor, targetBalance: Money.fromDecimal(targetBalance), note,
+      time: time ? new Date(time) : undefined,
+    });
+    if (!changed.transaction) throw conflict();
+    balances.set(ids[0], targetBalance);
+    result = [changed.transaction.id];
+  } else {
+    if (!first || ids.some((id) => !rows.some((r) => r.accountId === id))) throw conflict();
+    const roots = checked.filter((r) => !r.transferId || signed(r) < 0).map((r) => r.id);
+    if (input.operation === 'edit') {
+      if (roots.length !== 1 || roots[0] !== first.id) throw conflict();
+      const { note, amount } = input.payload;
+      if (amount !== undefined && first.refundLinked) throw conflict();
+      const money = amount === undefined ? undefined : Money.fromDecimal(amount);
+      await updateTransaction({ id: first.id, userId: actor, note,
+        ...(money ? { amount: money, ...(first.transferId ? { destinationAmount: money } : {}) } : {}) });
+      if (amount !== undefined) {
+        for (const row of rows) shift(row.accountId, (signed(row) < 0 ? -amount : amount) - signed(row));
+      }
+    } else {
+      if (input.operation === 'trash') {
+        for (const id of roots.sort()) await deleteTransaction({ id, userId: actor });
+      } else if (input.operation === 'restore') {
+        const restored = await restoreTrashed({ userId: actor, transactionIds: roots });
+        if (restored.droppedRefundLinks || restored.restoredIds.length !== keys.length ||
+            restored.restoredIds.some((id) => !keys.includes(id))) throw conflict();
+      } else {
+        const deleted = await deleteTrashed({ userId: actor, transactionIds: roots });
+        if (deleted.deletedIds.length !== keys.length || deleted.deletedIds.some((id) => !keys.includes(id))) throw conflict();
+      }
+      if (input.operation !== 'purge') {
+        for (const row of rows) shift(row.accountId, input.operation === 'restore' ? signed(row) : -signed(row));
+      }
+    }
+  }
+  for (const account of await owned(actor, ids)) {
+    if (account.currentBalance.toNumber() !== balances.get(account.id)) throw conflict();
+  }
+  const receipt = { command, operation, ids: result };
+  await database().query('UPDATE "BookCommands" SET receipt=$receipt::jsonb WHERE actor=$actor AND command=$command',
+    { bind: { ...bind, receipt: JSON.stringify(receipt) } });
+  return receipt;
+});

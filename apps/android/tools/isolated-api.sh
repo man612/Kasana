@@ -46,6 +46,26 @@ export POLYGON_API_KEY=test ALPHA_VANTAGE_API_KEY=test API_LAYER_API_KEYS=test,t
 stage migrations
 node_modules/.bin/ts-node packages/backend/src/tests/run-template-migrations.ts
 docker exec "$pg" createdb -U test -T android_lab-template android_lab-1
+# Separate migrated clone and test-only credentials. Exercise the web contracts
+# and the versioned commands before starting the interactive fixture.
+stage reviewed-writes
+docker exec "$pg" createdb -U test -T android_lab-template android_review-1
+APPLICATION_DB_DATABASE=android_review JEST_WORKER_ID=1 node_modules/.bin/jest \
+    -c packages/backend/jest.config.e2e.ts --runInBand --forceExit --json \
+    --outputFile="$LAJUR_EXCHANGE/review.json" --runTestsByPath \
+    packages/backend/src/services/transactions/reviewed-command.e2e.ts \
+    packages/backend/src/services/transactions/trash/trash.e2e.ts \
+    packages/backend/src/services/accounts/balance-adjustment.e2e.ts
+node - "$LAJUR_EXCHANGE" <<'NODE'
+const fs = require('node:fs');
+const dir = process.argv[2];
+const suite = JSON.parse(fs.readFileSync(dir + '/review.json', 'utf8'));
+const tests = suite.testResults.flatMap(test => test.assertionResults);
+if (!suite.success || suite.testResults.length !== 3 || tests.length < 3 ||
+    suite.numPassedTests !== suite.numTotalTests || tests.length !== suite.numTotalTests ||
+    tests.some(test => test.status !== 'passed' || test.invocations > 1)) throw Error('Incomplete review tests');
+fs.writeFileSync(dir + '/review-passed', String(tests.length), { mode: 0o600 });
+NODE
 stage jest
 fixture=$(mktemp packages/backend/src/tests/native-XXXXXXXX.e2e.ts)
 cp apps/android/tools/isolated-api.e2e.ts "$fixture"

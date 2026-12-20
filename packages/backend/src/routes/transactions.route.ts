@@ -1,3 +1,4 @@
+import { receipt, reviewed } from '@controllers/transactions.controller/reviewed';
 import { ATTACHMENT_MAX_FILE_BYTES, FEATURES } from '@bt/shared/types';
 import { listAttachmentsController, uploadAttachmentController } from '@controllers/attachments.controller';
 import {
@@ -65,6 +66,8 @@ router.get('/refund-recommendations', getRefundRecommendations);
 router.get('/planned-summary', getPlannedSummary);
 router.get('/summary', getTransactionsSummary);
 router.get('/transfer-receipt', getTransferReceipt);
+router.post('/reviewed', checkBaseCurrencyLock, reviewed);
+router.get('/reviewed/receipt', receipt);
 router.get('/transfer-recommendations', getTransferRecommendations);
 router.post('/transfer-recommendations/bulk-scan', checkBaseCurrencyLock, bulkScanTransferRecommendations);
 router.post('/transfer-recommendations/dismiss', checkBaseCurrencyLock, dismissTransferSuggestion);

@@ -10,8 +10,8 @@ const actionSchema = z.object({
   body: z.object({ transactionIds: uniqueRecordIds({ min: 1, max: TRANSACTION_TRASH_ACTION_MAX }) }),
 });
 
-export const getTrashController = createController(z.object({}), async ({ user }) => ({
-  data: await getTrash({ userId: user.id }),
+export const getTrashController = createController(z.object({}), async ({ user, req }) => ({
+  data: await getTrash({ userId: user.id, reviewed: req.get('X-Lajur-Review') === '1' }),
 }));
 
 const restoreSchema = z.object({

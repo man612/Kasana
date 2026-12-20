@@ -23,7 +23,7 @@ const sumForLegs = ({ counts, legs }: { counts: Map<string, number>; legs: Trans
  * The trashed rows the caller can restore or delete, plus their transfer twins on accounts the
  * caller can still reach. Plans stay creator-only. A transfer pair is one entry.
  */
-export const getTrash = async ({ userId }: { userId: number }): Promise<GetTrashResponse> => {
+export const getTrash = async ({ userId, reviewed = false }: { userId: number; reviewed?: boolean }): Promise<GetTrashResponse> => {
   const accessibleIds = await getAccessibleAccountIdsForUser({ userId });
   if (!accessibleIds.length) return [];
 
@@ -63,7 +63,9 @@ export const getTrash = async ({ userId }: { userId: number }): Promise<GetTrash
         id: legs.find((leg) => visibleIdSet.has(leg.id))!.id,
         deletedAt: deletedAt.toISOString(),
         expiresAt: addDays(deletedAt, TRANSACTION_TRASH_RETENTION_DAYS).toISOString(),
-        transactions: serializeTransactions(legs) as unknown as TransactionModel[],
+        transactions: serializeTransactions(legs).map((entry, index) =>
+          reviewed ? { ...entry, reviewVersion: legs[index].reviewVersion } : entry,
+        ) as unknown as TransactionModel[],
         accountNames: Object.fromEntries(legs.map((leg) => [leg.accountId, accountNameById.get(leg.accountId) ?? ''])),
         kept: {
           splits: sumForLegs({ counts: splits, legs }),

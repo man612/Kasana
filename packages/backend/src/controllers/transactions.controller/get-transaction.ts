@@ -35,7 +35,7 @@ const schema = z.object({
   ),
 });
 
-export default createController(schema, async ({ user, query }) => {
+export default createController(schema, async ({ user, query, req }) => {
   const { offset, ...filters } = query;
 
   const transactions = await transactionsService.getTransactions({
@@ -45,5 +45,7 @@ export default createController(schema, async ({ user, query }) => {
   });
 
   // Serialize: convert cents to decimal for API response
-  return { data: serializeTransactions(transactions, { groupViewerId: user.id }) };
+  const data = serializeTransactions(transactions, { groupViewerId: user.id });
+  if (req.get('X-Lajur-Review') !== '1') return { data };
+  return { data: data.map((row, index) => ({ ...row, reviewVersion: transactions[index].reviewVersion })) };
 });

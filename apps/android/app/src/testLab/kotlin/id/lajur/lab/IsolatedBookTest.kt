@@ -947,6 +947,7 @@ class IsolatedBookTest {
             ui.waitUntil(20_000) { model.state.value.ledger != null }
             val local = requireNotNull(model.state.value.ledger)
             val info = JSONObject(awaitFile("session", 540).readText())
+            check(dir.resolve("review-passed").readText().trim().toInt() >= 3)
             val transport = Loopback(info)
             val second = Loopback(info, "second")
             val api = ServerCatalog(transport)
@@ -1044,10 +1045,12 @@ class IsolatedBookTest {
                 "TS2322", "TS18047", "not defined", "Connection refused", "ERR_REQUIRE_ESM", "ERR_REQUIRE_ASYNC_MODULE", "ERR_PACKAGE_PATH_NOT_EXPORTED", "ReferenceError", "ValidationError", "MigrationError", "No tests found", "password authentication failed")
             val logText = if (log.exists()) log.readText() else ""
             val modules = Regex("""/([a-zA-Z0-9_.-]{1,70}[.](?:ts|js|mjs|cjs):[0-9]{1,6})(?::[0-9]+)?[)]?$""")
-            val frames = if (stage == "auth-bootstrap") logText.lineSequence()
+            val frames = if (stage == "auth-bootstrap" || stage == "reviewed-writes" || stage == "migrations") logText.lineSequence()
                 .filter { it.trimStart().startsWith("at ") && ("/node_modules/" in it || "/packages/" in it) }
                 .mapNotNull { modules.find(it)?.groupValues?.get(1) }
                 .distinct().take(10).toList() else emptyList()
+            val checks = Regex("""(reviewed-command|trash|balance-adjustment|reviewed)[.](e2e[.])?ts[:(][0-9]{1,5}|TS[0-9]{4}|ConflictError|NotFoundError|Sequelize[A-Za-z]{1,30}Error|Tests: [0-9]+ failed""")
+                .findAll(logText).map { it.value }.distinct().take(18).toList()
             val problem = (failure as? BookRequestFailure)?.problem
             val line = failure.stackTrace.firstOrNull { it.fileName == "IsolatedBookTest.kt" }?.lineNumber
             val error = model.directorySession.value?.let { session ->
@@ -1057,7 +1060,7 @@ class IsolatedBookTest {
             val access = model.isolatedAccess.value?.notice
             val cleanup = failure.suppressed.map { it.javaClass.simpleName }
             val reason = failure.cause?.javaClass?.simpleName
-            fail("Step $step ${LoopbackLogin.lastStep} $access $control $error $cashProblem at $line / $stage $frames / ${failure.javaClass.simpleName} / $problem / cause=$reason cleanup=$cleanup alive=${child.isAlive} / ${hints.filter { it in logText }}")
+            fail("Step $step ${LoopbackLogin.lastStep} $access $control $error $cashProblem at $line / $stage $checks $frames / ${failure.javaClass.simpleName} / $problem / cause=$reason cleanup=$cleanup alive=${child.isAlive} / ${hints.filter { it in logText }}")
         } finally {
             dir.resolve("abort").createNewFile()
             if (!child.waitFor(20, TimeUnit.SECONDS)) {

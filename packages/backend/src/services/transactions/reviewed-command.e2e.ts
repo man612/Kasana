@@ -1,0 +1,122 @@
+import { TRANSACTION_TRANSFER_NATURE, TRANSACTION_TYPES } from '@bt/shared/types';
+import { expect, it, jest } from '@jest/globals';
+import { ConflictError, NotFoundError } from '@js/errors';
+import Accounts from '@models/accounts.model';
+import { connection } from '@models/index';
+import { findTransactions } from '@models/transactions-query';
+import * as helpers from '@tests/helpers';
+import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
+import { QueryTypes } from 'sequelize';
+
+import { type BookCommand, readBookReceipt, runBookCommand } from './reviewed-command';
+
+jest.retryTimes(0);
+global.BASE_CURRENCY_CODE = 'IDR';
+
+async function account() {
+  const created = await helpers.createAccount({ payload: helpers.buildAccountPayload({ initialBalance: 1000 }), raw: true });
+  const row = await Accounts.findByPk(created.id);
+  if (!row) throw Error('Missing account');
+  return row;
+}
+
+async function review(actor: number, ids: string[]) {
+  const rows = await findTransactions({
+    access: { creator: actor }, planned: 'include', balanceAdjustments: 'include', completeness: 'all',
+    where: { id: ids }, paranoid: false,
+  });
+  return ids.map((id) => ({ id, version: rows.find((r) => r.id === id)!.reviewVersion }));
+}
+
+// Hold the account until two independent DB sessions have reached their lock
+// requests. Do not substitute sequential stale calls or sleep-based ordering.
+async function race(actor: number, left: BookCommand, right: BookCommand) {
+  const db = connection.sequelize;
+  let release!: () => void;
+  let ready!: () => void;
+  const opened = new Promise<void>((resolve) => { ready = resolve; });
+  const barrier = new Promise<void>((resolve) => { release = resolve; });
+  const holder = db.transaction(async () => {
+    await Accounts.findByPk(left.accounts[0].id, { lock: true });
+    ready();
+    await barrier;
+  });
+  await Promise.race([opened, holder]);
+  const results = Promise.allSettled([runBookCommand(actor, left), runBookCommand(actor, right)]);
+  let waiting = 0;
+  try {
+    for (let n = 0; n < 150 && waiting < 2; n++) {
+      const [state] = await db.query<{ total: number }>(
+        "SELECT count(*)::integer AS total FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE '%Accounts%FOR UPDATE%'",
+        { type: QueryTypes.SELECT },
+      );
+      waiting = state.total;
+      if (waiting < 2) await delay(20);
+    }
+  } finally {
+    release();
+    await holder;
+  }
+  const replies = await results;
+  expect(waiting).toBeGreaterThanOrEqual(2);
+  expect(replies.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+  const failure = replies.find((r) => r.status === 'rejected');
+  expect(failure?.status === 'rejected' && failure.reason instanceof ConflictError).toBe(true);
+}
+
+it('serializes two writers and prevents old trash from purging a new deletion', async () => {
+  const a = await account();
+  const [tx] = await helpers.createTransaction({
+    payload: helpers.buildTransactionPayload({ accountId: a.id, amount: 100, transactionType: TRANSACTION_TYPES.expense }),
+    raw: true,
+  });
+  const actor = a.userId;
+  const reviewed = { accounts: [{ id: a.id, balance: 900 }], rows: await review(actor, [tx!.id]) };
+  await race(actor, { ...reviewed, command: randomUUID(), operation: 'edit', payload: { note: 'a' } },
+    { ...reviewed, command: randomUUID(), operation: 'edit', payload: { note: 'b' } });
+  const command = { ...reviewed, rows: await review(actor, [tx!.id]), operation: 'trash' as const, command: randomUUID() };
+  await runBookCommand(actor, command);
+  const removed = { accounts: [{ id: a.id, balance: 1000 }], rows: await review(actor, [tx!.id]) };
+  await runBookCommand(actor, { ...removed, operation: 'restore', command: randomUUID() });
+  await runBookCommand(actor, { ...command, rows: await review(actor, [tx!.id]), command: randomUUID() });
+  await expect(runBookCommand(actor, { ...removed, operation: 'purge', command: randomUUID() })).rejects.toBeInstanceOf(ConflictError);
+  const current = { ...removed, rows: await review(actor, [tx!.id]) };
+  await race(actor, { ...current, command: randomUUID(), operation: 'restore' },
+    { ...current, command: randomUUID(), operation: 'purge' });
+}, 30000);
+
+it('recovers a committed adjustment by command and rejects payload reuse, rollback and another actor', async () => {
+  const a = await account();
+  const request: BookCommand = { command: randomUUID(), operation: 'adjust', payload: { targetBalance: 1500 },
+    accounts: [{ id: a.id, balance: 1000 }], rows: [] };
+  const actor = a.userId;
+  const first = await runBookCommand(actor, request);
+  expect(await readBookReceipt(actor, request.command)).toEqual(first);
+  expect(await runBookCommand(actor, request)).toEqual(first);
+  await expect(runBookCommand(actor, { ...request, payload: { targetBalance: 1600 } })).rejects.toBeInstanceOf(ConflictError);
+  await expect(readBookReceipt(actor + 1, request.command)).rejects.toBeInstanceOf(NotFoundError);
+  const rollback = { ...request, command: randomUUID(), accounts: [{ id: a.id, balance: 1500 }], payload: { targetBalance: 1200 } };
+  await expect(connection.sequelize.transaction(async () => {
+    await runBookCommand(actor, rollback);
+    throw Error('forced rollback');
+  })).rejects.toThrow('forced rollback');
+  await expect(readBookReceipt(actor, rollback.command)).rejects.toBeInstanceOf(NotFoundError);
+  expect((await a.reload()).currentBalance.toNumber()).toBe(1500);
+});
+
+it('requires both transfer legs and both balances before adjusting either side', async () => {
+  const a = await account();
+  const b = await account();
+  const [out, incoming] = await helpers.createTransaction({ payload: {
+    ...helpers.buildTransactionPayload({ accountId: a.id, amount: 100, transactionType: TRANSACTION_TYPES.expense }),
+    destinationAccountId: b.id, destinationAmount: 100, transferNature: TRANSACTION_TRANSFER_NATURE.common_transfer,
+  }, raw: true });
+  const rows = await review(a.userId, [out!.id, incoming!.id]);
+  const edit: BookCommand = { operation: 'edit', payload: { amount: 150, note: 'Pair' }, command: randomUUID(),
+    accounts: [{ id: a.id, balance: 900 }, { id: b.id, balance: 1100 }], rows };
+  await expect(runBookCommand(a.userId, { ...edit, rows: rows.slice(0, 1) })).rejects.toBeInstanceOf(ConflictError);
+  await runBookCommand(a.userId, edit);
+  expect((await a.reload()).currentBalance.toNumber()).toBe(850);
+  expect((await b.reload()).currentBalance.toNumber()).toBe(1150);
+});
