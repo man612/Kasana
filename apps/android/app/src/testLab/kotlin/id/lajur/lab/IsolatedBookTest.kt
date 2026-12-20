@@ -584,9 +584,19 @@ class IsolatedBookTest {
         val store = TransferRecovery(File(ui.activity.application.noBackupFilesDir, "receipts"))
         assertEquals(pending.key, store.find(id))
         hit("cash-inspect")
-        ui.waitUntil(20_000) { !editor.busy }
+        // The uncertainty banner intentionally stays visible during inspection.
+        // Wait for rendered balances so the Compose host drains UI work.
+        ui.waitUntil(20_000) {
+            ui.onAllNodesWithTag("inspection-account-" + id).fetchSemanticsNodes().isNotEmpty()
+        }
+        node("inspection-account-" + id).assertTextEquals("Kas utama · Rp30.000")
+        node("inspection-account-" + wallet.id).assertTextEquals("Dompet · Rp5.000")
+        node("cash-retry").assertIsEnabled()
+        assertFalse(editor.busy)
         val inspected = requireNotNull(editor.inspection)
-        assertEquals(2, inspected.posted.count { it.pair != null })
+        val legs = inspected.posted.filter { it.pair != null }
+        assertEquals(2, legs.size)
+        for (leg in legs) node("inspection-entry-" + leg.id).assertIsDisplayed()
         assertEquals(1, wire.transferWrites)
         assertEquals(setOf(id), store.reconcile(wire, inspected))
         wire.interruptAcknowledgement = false

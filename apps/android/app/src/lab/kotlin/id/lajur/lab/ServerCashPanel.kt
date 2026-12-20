@@ -588,11 +588,13 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                     editor.inspection?.let { snapshot ->
                         Label("Hanya baca. Nominal yang sama belum membuktikan transfer ini berhasil.", 14)
                         val accounts = snapshot.accounts.filter { it.id == order.from.id || it.id == order.to.id }
-                        for (a in accounts) Label(a.name + " · " + s.money(a.balance), 15, true)
+                        for (a in accounts) Label(a.name + " · " + s.money(a.balance), 15, true,
+                            modifier = Modifier.testTag("inspection-account-" + a.id))
                         val rows = snapshot.posted.filter { row -> accounts.any { it.id == row.account } }
                         var limit by remember(snapshot) { mutableIntStateOf(10) }
                         for (row in rows.take(limit)) {
-                            Label(accounts.single { it.id == row.account }.name + " · " + s.money(row.signed), 14, true)
+                            Label(accounts.single { it.id == row.account }.name + " · " + s.money(row.signed), 14, true,
+                                modifier = Modifier.testTag("inspection-entry-" + row.id))
                             Label(row.time.toString() + " · " + row.note, 13)
                         }
                         if (limit < rows.size) Action("Lainnya", full) { limit += 20 }
