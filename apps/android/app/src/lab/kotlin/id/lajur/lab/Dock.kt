@@ -241,7 +241,11 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
             }
         }
         val add = s("Tambah transaksi", "Add transaction")
-        Box(Modifier.size(57.dp).testTag("add").motionClick(onClick = model::openEditor)
+        Box(Modifier.size(57.dp).testTag("add").motionClick(onClick = {
+            val remote = model.directorySession.value
+            if (remote == null) model.openEditor()
+            else if (!remote.expired && model.state.value.panel == null) remote.cash.start(false)
+        })
             .shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false).clip(CircleShape)
             .lensedGlass(source, blur = 8.dp).glassFace(source,s.card,opaque,.66f,fallbackTint=.91f).glassRim(s.dark, opaque)
             .semantics { contentDescription = add },

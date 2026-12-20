@@ -1,5 +1,7 @@
 package id.lajur.lab
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Rule
@@ -27,10 +29,11 @@ class IsolatedBookTest {
     private val model get() = ui.activity.model
     private var control = "start"
     private fun node(tag: String): SemanticsNodeInteraction {
-        control = tag.substringBefore("item-").substringBefore("default-")
+        control = tag.replace(Regex("[0-9a-fA-F]{8}-[0-9a-fA-F-]{27,}"), "id")
         ui.waitUntil(20_000) {
             ui.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() ||
-                ui.onAllNodesWithTag("server-error").fetchSemanticsNodes().isNotEmpty()
+                ui.onAllNodesWithTag("server-error").fetchSemanticsNodes().isNotEmpty() ||
+                ui.onAllNodesWithTag("cash-error").fetchSemanticsNodes().isNotEmpty()
         }
         return ui.onNodeWithTag(tag).performScrollTo()
     }
@@ -55,6 +58,81 @@ class IsolatedBookTest {
         node("server-query").performTextReplacement(item.name)
         node("server-item-" + item.id).assert(hasText(item.name))
         hit("server-item-" + item.id)
+    }
+
+    private fun capture(name: String) {
+        ui.waitForIdle()
+        val bitmap = ui.runOnIdle {
+            val root = ui.activity.window.decorView
+            Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888).also { root.draw(Canvas(it)) }
+        }
+        try {
+            val target = File(requireNotNull(System.getProperty("lajur.previews")), "server-$name-id-390.png")
+            target.parentFile?.mkdirs()
+            bitmap.writeCapture(target)
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    private fun cashCycle(transport: BookTransport, checkpoint: (String) -> Unit) {
+        val api = ServerCash(transport)
+        ui.runOnIdle { model.update { copy(panel = null, tab = Tab.Accounts, english = false) } }
+        ui.waitForIdle()
+        hit("cash-create")
+        node("cash-name").performTextReplacement("Kas harian")
+        node("cash-amount").performTextReplacement("100000")
+        hit("cash-review")
+        hit("cash-confirm")
+        node("cash-balance").assertTextEquals("Rp100.000")
+        val account = api.load().accounts.single { it.name == "Kas harian" }
+        assertEquals(100000L, account.balance)
+        hit("cash-account-" + account.id)
+        node("cash-balance").assertTextEquals("Rp100.000")
+        hit("cash-accounts")
+        ui.onNodeWithTag("Journal").performClick()
+        ui.waitForIdle()
+        node("cash-trash").assertIsEnabled()
+        fun post(amount: String, label: String, income: Boolean) {
+            val category = api.load().categories.first()
+            ui.onNodeWithTag("add").performClick()
+            if (income) hit("cash-in")
+            node("cash-note").performTextReplacement(label)
+            node("cash-amount").performTextReplacement(amount)
+            node("cash-category-search").performTextReplacement(category.name)
+            hit("cash-category-" + category.id)
+            hit("cash-review")
+            hit("cash-confirm")
+            node("cash-trash").assertIsEnabled()
+        }
+        post("12500", "Makan siang", false)
+        assertEquals(87500L, api.load().accounts.single { it.id == account.id }.balance)
+        post("30000", "Pemasukan", true)
+        val saved = api.load()
+        val expense = saved.posted.single { it.account == account.id && it.note == "Makan siang" }
+        assertEquals(-12500L, expense.signed)
+        assertEquals(117500L, saved.accounts.single { it.id == account.id }.balance)
+        capture("cash-journal")
+        checkpoint("posted")
+        hit("cash-move-" + expense.id)
+        hit("cash-back")
+        assertTrue(expense in api.load().posted)
+        hit("cash-move-" + expense.id)
+        hit("cash-confirm")
+        hit("cash-trash")
+        node("cash-record-" + expense.id).assertExists()
+        capture("cash-trash")
+        checkpoint("trashed")
+        hit("cash-move-" + expense.id)
+        hit("cash-confirm")
+        node("cash-record-" + expense.id).assertExists()
+        val restored = api.load()
+        assertTrue(expense in restored.posted && expense !in restored.trash)
+        assertEquals(117500L, restored.accounts.single { it.id == account.id }.balance)
+        ui.onNodeWithTag("Dashboard").performClick()
+        node("cash-balance").assertTextEquals("Rp117.500")
+        capture("cash-home")
+        checkpoint("restored")
     }
 
     private class Loopback(session: JSONObject, account: String = "cookie") : BookTransport {
@@ -136,6 +214,7 @@ class IsolatedBookTest {
                     hit("server-defaults")
                     node("server-find-tag").performTextReplacement(tag.name)
                     hit("server-default-" + tag.id)
+                    if (kind == ServerDirectory.Payee) capture("payee-tags")
                 }
                 if (kind == ServerDirectory.Payee) {
                     ui.activityRule.scenario.recreate()
@@ -180,6 +259,13 @@ class IsolatedBookTest {
                 node("server-add").assertIsEnabled()
                 assertTrue(api.list(kind).none { it.id == item.id })
             }
+            step = "cash"
+            cashCycle(transport) { name ->
+                step = name
+                dir.resolve(name).createNewFile()
+                awaitFile("$name-verified", 30)
+            }
+            assertTrue(ServerCash(second).load().accounts.none { it.name == "Kas harian" })
             assertSame(local, model.state.value.ledger)
             ui.runOnIdle { model.connectDirectory(null) }
             step = "confirm-delete"
@@ -199,7 +285,8 @@ class IsolatedBookTest {
             val error = model.directorySession.value?.let { session ->
                 ServerDirectory.entries.mapNotNull { session[it].problem }
             }
-            fail("Step $step $control $error at $line / $stage / ${failure.javaClass.simpleName} / $problem / ${hints.filter { it in logText }}")
+            val cashProblem = model.directorySession.value?.cash?.error
+            fail("Step $step $control $error $cashProblem at $line / $stage / ${failure.javaClass.simpleName} / $problem / ${hints.filter { it in logText }}")
         } finally {
             dir.resolve("abort").createNewFile()
             if (!child.waitFor(20, TimeUnit.SECONDS)) {

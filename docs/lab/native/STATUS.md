@@ -22,6 +22,25 @@ contracts were checked against the router and layouts at 3f19afa.
   A sheet language change does not update book preferences. Actual remote
   authentication and physical lifecycle testing remain outstanding.
 
+### G-N5 · Cash and journal integration · 20 December 2026 WIB
+
+The connected host uses owned, active IDR cash accounts, simple cash
+transactions, server balances and recoverable single-entry trash. It
+uses the same dock and never saves the remote draft to the offline book.
+The balance comes from the accounts API. Analytics covers the displayed
+subset of the latest 100 records. Shared accounts, transfers, linked
+transactions, full history, investment and other currencies are outside
+this scenario. A read before a write is not a concurrency guarantee.
+Never resubmit an unconfirmed write automatically.
+
+Check the matching manifest for IsolatedBookTest.authenticatedCatalogRoundTrip
+and ServerCashTest before accepting this revision. Expected IDR balances
+are 100000 at creation, 87500 after an expense, 117500 after income,
+130000 with the expense in trash and 117500 after restoring the same ID.
+The fixture also checks database rows and the absence of duplicates.
+The offline build remains disconnected. No live session or physical
+device has been verified. No route changes status based on these flows.
+
 ### G-N5 · Server-backed directory editors · 20 December 2026 WIB
 
 The first [isolated run](https://github.com/man612/Kasana/actions/runs/50561077812)
@@ -34,7 +53,11 @@ payees and checked saved and deleted rows in temporary PostgreSQL. It
 did not exercise UI controls. The CI archive SHA-256 was
 90b0da4b1e9e88ccf790e8bb0c8c6f76cda58cc4b768886ab50424dbdc94136d.
 
-The next host scenario exercises Compose controls in TagDirectory,
+[Run 50566012996](https://github.com/man612/Kasana/actions/runs/50566012996)
+at 6d6377b passed 782 app and 63 shared tests without skips or errors.
+The artifact SHA-256 was
+bcfae1c7bb3d3839decc1b9f372a1b6f3af33a93a445439bdb08347b07060f75.
+The host scenario exercised Compose controls in TagDirectory,
 PayeeDirectory and Categories on a temporary account. Create, recolor where
 applicable, rename, set default tags, recreate the activity, switch users,
 check the database and cancel then confirm deletion. The server uses the

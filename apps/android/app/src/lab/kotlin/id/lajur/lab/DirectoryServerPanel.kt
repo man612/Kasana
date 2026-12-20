@@ -15,6 +15,7 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
     private val job = SupervisorJob(parent.coroutineContext[Job])
     private val scope = CoroutineScope(parent.coroutineContext + job)
     private val catalog = ServerCatalog(transport)
+    val cash = CashEditor(transport, scope) { close() }
     private val directories: Map<ServerDirectory, DirectoryEditor> =
         ServerDirectory.entries.associateWith { DirectoryEditor(it) }
     operator fun get(kind: ServerDirectory) = directories.getValue(kind)
@@ -24,6 +25,7 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
     fun close() {
         expired = true
         job.cancel()
+        cash.close()
         directories.values.forEach { it.clear() }
     }
 
