@@ -8,12 +8,16 @@ import java.time.Instant
 /** Owned manual IDR accounts only. The legacy fixture remains cash only. A partial history must never stand in for a full balance. */
 internal data class CashAccount(val id: String, val name: String, val balance: Long,
     val kind: String = "cash", val payment: String? = null, val credit: Long = 0)
+internal data class PaymentShare(val id: String, val account: String, val amount: Long)
 internal data class CashRecord(
     val id: String, val account: String, val category: String, val signed: Long,
     val note: String, val time: Instant, val payee: String? = null,
     val tags: Set<String> = emptySet(), val split: Boolean = false, val linked: Boolean = false,
-    val pair: String? = null, val payment: String = "cash"
-)
+    val pair: String? = null, val payment: String = "cash",
+    val shares: List<PaymentShare> = emptyList(), val attachment: Boolean = false
+) {
+    val protectedDetails get() = shares.isNotEmpty() || attachment
+}
 internal class JournalCursor(val owner: Any, val ids: Set<String>, val tail: String)
 internal data class CashSnapshot(
     val accounts: List<CashAccount>, val posted: List<CashRecord>, val trash: List<CashRecord>,
@@ -75,13 +79,45 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
         val row = JSONObject(http.exchange("GET", "/accounts/$id", null)).getJSONObject("response")
         return requireNotNull(account(row, status)).also { check(it.id == id) }
     }
-    private fun record(row: JSONObject, ids: Set<String>, planned: Boolean = false): CashRecord? {
+    // Only collapsed, same-currency, independent manual payments can be
+    // expanded. A linked bank row has its own date and its own provenance.
+    private fun payment(row: JSONObject, ids: Set<String>): List<CashRecord> {
+        val parts = row.optJSONArray("paymentParts")
+        if (parts == null || parts.length() == 0) {
+            if (!row.isNull("paymentParentId") || !row.isNull("paymentTotal")) return emptyList()
+            return listOfNotNull(record(row, ids, details = true))
+        }
+        if (parts.length() < 2 || !row.isNull("paymentParentId") || row.isNull("paymentTotal"))
+            return emptyList()
+        val main = record(row, ids, details = true) ?: return emptyList()
+        if (main.pair != null || main.linked || main.split) return emptyList()
+        val shares = List(parts.length()) { i ->
+            val leg = parts.getJSONObject(i)
+            if (leg.opt("isLinked") != false || leg.optString("currencyCode") != "IDR" ||
+                leg.optString("accountId") !in ids) return emptyList()
+            val amount = leg.exactRupiah("amount")
+            if (amount <= 0 || leg.exactRupiah("paymentAmount") != amount) return emptyList()
+            PaymentShare(leg.key("transactionId"), leg.key("accountId"), amount)
+        }
+        if (shares.distinctBy { it.id }.size != shares.size ||
+            shares.distinctBy { it.account }.size != shares.size ||
+            shares.first() != PaymentShare(main.id, main.account, kotlin.math.abs(main.signed)) ||
+            shares.fold(java.math.BigInteger.ZERO) { a, b -> a + b.amount.toBigInteger() } !=
+                row.exactRupiah("paymentTotal").toBigInteger()) throw BookRequestFailure(ServerProblem.Conflict)
+        return shares.map {
+            main.copy(id = it.id, account = it.account, signed = if (main.signed < 0) -it.amount else it.amount,
+                payment = if (it.id == main.id) main.payment else "", shares = shares)
+        }
+    }
+
+    private fun record(row: JSONObject, ids: Set<String>, planned: Boolean = false,
+        details: Boolean = false): CashRecord? {
         val transfer = row.optString("transferNature") == "transfer_between_user_accounts"
         if (row.optString("accountId") !in ids || row.optString("currencyCode") != "IDR" ||
             (!transfer && row.optString("transferNature") != "not_transfer") || row.optBoolean("isPlanned") != planned ||
-            row.optBoolean("isBalanceAdjustment") || row.optBoolean("hasAttachments") ||
+            row.optBoolean("isBalanceAdjustment") || (!details && row.optBoolean("hasAttachments")) ||
             (row.optJSONArray("transactionGroups")?.length() ?: 0) > 0 ||
-            (row.optJSONArray("paymentParts")?.length() ?: 0) > 0 ||
+            (!details && ((row.optJSONArray("paymentParts")?.length() ?: 0) > 0 || !row.isNull("paymentParentId"))) ||
             (!transfer && (row.isNull("categoryId") ||
                 (if (manual) row.optString("paymentType") !in paymentKinds else row.optString("paymentType") != "cash")))) return null
         val amount = row.exactRupiah("amount")
@@ -99,7 +135,8 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
             List(tags.length()) { tags.getJSONObject(it).key() }.toSet(),
             (row.optJSONArray("splits")?.length() ?: 0) > 0, row.optBoolean("refundLinked"),
             if (transfer) row.key("transferId") else null,
-            if (row.isNull("paymentType")) "cash" else row.getString("paymentType"))
+            if (row.isNull("paymentType")) "cash" else row.getString("paymentType"),
+            attachment = row.optBoolean("hasAttachments"))
     }
 
     fun load(next: CashSnapshot? = null): CashSnapshot = read(next)
@@ -161,10 +198,14 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
                     row.optString("currencyCode") == "IDR" && !row.optBoolean("isPlanned")) {
                     adjustments.add(adjustment(row))
                 } else if (row.optBoolean("isPlanned")) record(row, ids, true)?.let { plans.add(it) }
-                else record(row, ids)?.let { posted.add(it) }
+                else posted.addAll(payment(row, ids))
             }
             more = entries.length() == requested
         }
+        val extra = posted.filter { it.shares.isNotEmpty() && it.id != it.shares.first().id }
+        val secondary = extra.map { it.id }.toSet()
+        if (secondary.size != extra.size || secondary.any { it in visited })
+            throw BookRequestFailure(ServerProblem.Conflict)
         val deleted = array("/transactions/trash")
         val trash = mutableListOf<CashRecord>()
         val expires = mutableMapOf<String, Instant>()
@@ -198,7 +239,7 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
                     linked = links.length() > 0 || row.linked))
             }
         }
-        if (trash.any { it.id in visited } || trash.distinctBy { it.id }.size != trash.size)
+        if (trash.any { it.id in visited || it.id in secondary } || trash.distinctBy { it.id }.size != trash.size)
             throw BookRequestFailure(ServerProblem.Conflict)
         val categories = next?.categories ?: ServerCatalog(http).list(ServerDirectory.Category).filterNot { it.locked }
         val payees = next?.payees ?: ServerCatalog(http).list(ServerDirectory.Payee)
@@ -207,7 +248,7 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
             JournalCursor(ownerKey, visited, visited.last()) else null
         if (window) loadedLimit = limit
         return CashSnapshot(accounts, posted, trash, categories, more, payees, archived, opening, plans, tags, expires, adjustments,
-            all.length() - accounts.size, visited.size - posted.size - plans.size - adjustments.size, revisions, versions, continuation)
+            all.length() - accounts.size, visited.size - (posted.size - secondary.size) - plans.size - adjustments.size, revisions, versions, continuation)
     }
 
     private fun adjustment(row: JSONObject): AccountAdjustment {
@@ -518,7 +559,7 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
     fun tagSelection(selected: List<CashRecord>, tag: ServerItem, add: Boolean,
         shown: CashSnapshot): CashSnapshot {
         require(selected.size in 1..20 && selected.distinctBy { it.id }.size == selected.size)
-        require(selected.all { it.pair == null && it.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")) &&
+        require(selected.all { !it.protectedDetails && it.pair == null && it.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")) &&
             (!add || tag.id in it.tags || it.tags.size < 20) })
         require(tag.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")))
         val before = if (reviewed != null) shown else load()
@@ -539,7 +580,7 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
 
     // Transfer twins are expanded by the server. Submit one ID, verify both rows and both balances.
     fun moveLinked(shown: CashSnapshot, row: CashRecord, restore: Boolean): CashSnapshot {
-        require(!row.simple() && row.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")))
+        require(!row.protectedDetails && !row.simple() && row.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")))
         val selected = shown.moveGroup(row, restore)
         val current = if (reviewed != null) shown else load()
         if (restore) shown.checkTrashRevision(current, listOf(row))
@@ -627,7 +668,7 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
     }
 
     fun correct(before: CashAccount, original: CashRecord, signed: Long, note: String, shown: CashSnapshot): CashSnapshot {
-        require(original.account == before.id && (signed < 0) == (original.signed < 0))
+        require(!original.protectedDetails && original.account == before.id && (signed < 0) == (original.signed < 0))
         require(original.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")))
         require(!original.linked || signed == original.signed)
         require(signed != 0L && signed in -999_999_999_999L..999_999_999_999L && note.length <= 1000)
@@ -668,9 +709,12 @@ private fun CashSnapshot.checkPostedRevision(current: CashSnapshot, rows: List<C
 // Another client may restore and delete the very same IDs between review
 // and confirmation. Compare the deletion window on both legs when supplied.
 // This preflight cannot replace an atomic version check on the server.
-internal fun CashSnapshot.checkTrashRevision(current: CashSnapshot, picked: List<CashRecord>) {
+internal fun CashSnapshot.checkTrashRevision(current: CashSnapshot, picked: List<CashRecord>,
+    now: Instant = Instant.now()) {
     val reviewed = expandedTrash(picked)
-    if (current.expandedTrash(picked) != reviewed || reviewed.any { expires[it.id] != current.expires[it.id] })
+    if (current.expandedTrash(picked) != reviewed || reviewed.any {
+            expires[it.id] != current.expires[it.id] || expires[it.id]?.isAfter(now) == false
+        })
         throw BookRequestFailure(ServerProblem.Conflict)
 }
 
@@ -702,7 +746,7 @@ internal fun CashSnapshot.upcoming(today: java.time.LocalDate, zone: java.time.Z
     plans.filter { it.pair == null && it.time.atZone(zone).toLocalDate() in today..today.plusDays(6) }
         .sortedBy { it.time }
 
-internal fun CashRecord.simple() = !split && !linked && pair == null
+internal fun CashRecord.simple() = !protectedDetails && !split && !linked && pair == null
 
 /** Only a transport that can send Idempotency-Key may enable a two-account transfer. */
 internal interface CashCommandChannel : BookTransport {

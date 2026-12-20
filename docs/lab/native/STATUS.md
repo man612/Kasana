@@ -7,6 +7,7 @@
 **Indeks aktif · IMPLEMENTING · A1**
 
 Cabang `lab/lajur-android-motion-integration-20261216`. Checkpoint FULL sebelum perubahan produk ini [#235](https://github.com/man612/Kasana/actions/runs/50682946888), source `de20642b5666601a1d0d3400a15ecb11db261f20`, tree `68e6dcfdb137b0eb7e363ea461419b91c9e9f2a2`. Cocokkan HEAD aktual dengan manifest run terkait. Jangan mewariskan hasil lama.
+Run [#236](https://github.com/man612/Kasana/actions/runs/50696786238) di `61b02fd` gagal pada tipe ID label. Gunakan ID dari baris terkunci. Kandidat berikutnya juga menguji cakupan dasbor per sesi, mutasi dari direktori, rincian lampiran dan pembagian pembayaran IDR. Untuk bukti pemanggil, jalankan `python3 -B apps/android/tools/roadmap/a1_callers.py --manifest ZIP --source SHA --tree TREE --run-id RUN --out /tmp/a1.json` pada checkout yang diuji. Relasi statis, modul perantara dan slot tetap memerlukan pemeriksaan tindakan.
 
 | Rute | Tindakan yang masih perlu dibuktikan |
 | --- | --- |

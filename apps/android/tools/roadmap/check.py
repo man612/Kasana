@@ -148,6 +148,10 @@ def load():
 
 
 A1_CASES = {
+    "homeSelectionNeverWidensOnRefreshOrIncludesAnotherAccountsPlans",
+    "trashExpiresAtTheExactBoundaryIncludingTheOtherLeg",
+    "paymentBreakdownIsExactScopedAndReadOnly",
+    "attachmentsRetainAmountsWithoutEnablingIncompleteEdits",
     "restartVerifiesBothOffPageLegsWithoutAlteringTheVisibleJournal",
     "restoringOldRowsChecksExactIdsOutsideThePageWithoutChangingTheFeed",
     "missingReceiptRequiresDefinitiveSettlementBeforeUnlocking",
@@ -263,7 +267,7 @@ def verify_zip(path, source, rows, batch=None, tree=None, run_id=None):
     for scene in ("cash-home", "cash-journal", "cash-trash", "payee-tags"):
         require("server-" + scene + "-id-390" in captures, scene)
     if batch == "A1":
-        for scene in ("connected-receipt", "connected-account", "connected-unconfirmed", "connected-selection"):
+        for scene in ("connected-receipt", "connected-account", "connected-unconfirmed", "connected-selection", "payee-receipt"):
             require("server-" + scene + "-id-390" in captures, scene)
     print(f"Run {m['run_id']} @ {source}: {total} host tests, {len(sums)} checksums, "
           f"physical={m['physical']}, installer={m['installer']}")

@@ -131,6 +131,8 @@ internal fun ServerJournalRecord(data: CashSnapshot, row: CashRecord, account: C
     val day = s.day(date.toLocalDate()) + " " + date.year
     val timestamp = day + " · " + date.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
     val badges = listOfNotNull(if (transfer) "Transfer" else null,
+        if (row.shares.isNotEmpty()) s("Pembayaran terpisah", "Multiple accounts") else null,
+        if (row.attachment) s("Ada lampiran", "Attachment present") else null,
         if (row.linked) s("Pengembalian tertaut", "Linked refund") else null,
         if (row.split) s("Beberapa kategori", "Multiple categories") else null)
     Column(Modifier.fillMaxWidth().padding(horizontal = LajurSpacing.inset)) {
@@ -162,7 +164,16 @@ internal fun ServerJournalRecord(data: CashSnapshot, row: CashRecord, account: C
                                 data.accounts.find { it.id == peer?.account }?.name ?: s("Belum termuat", "Not loaded"))
                         } else {
                             if (category != null) ReceiptField(s("Kategori", "Category"), category)
-                            ReceiptField(s("Pembayaran", "Payment"), paymentKinds[row.payment] ?: row.payment)
+                            if (row.payment.isNotEmpty()) ReceiptField(s("Pembayaran", "Payment"),
+                                paymentKinds[row.payment] ?: row.payment)
+                            if (row.shares.isNotEmpty()) {
+                                ReceiptField(s("Total pembayaran", "Payment total"),
+                                    s.grossMoney(row.shares.fold(java.math.BigInteger.ZERO) { n, v -> n + v.amount.toBigInteger() }))
+                                for (share in row.shares) ReceiptField(
+                                    data.accounts.single { it.id == share.account }.name, s.money(share.amount))
+                            }
+                            if (row.attachment) Label(s("Isi lampiran tidak diunduh.",
+                                "Attachment content has not been downloaded."), 13, color = s.muted)
                         }
                         payee?.let { ReceiptField(s("Mitra", "Payee / payer"), it) }
                         if (tags.isNotBlank()) ReceiptField(s("Tag", "Tags"), tags)
@@ -174,5 +185,38 @@ internal fun ServerJournalRecord(data: CashSnapshot, row: CashRecord, account: C
                 }
             }
         }
+    }
+}
+
+// Deliberately owned by the signed-in book. No account ID is written to
+// device-wide preferences or carried across sign-out.
+internal data class HomeDisplay(val account: String? = null, val flow: Boolean = true,
+    val plans: Boolean = true, val recent: Boolean = true) {
+    fun scoped(data: CashSnapshot): CashSnapshot? {
+        val id = account ?: return data
+        val selected = data.accounts.singleOrNull { it.id == id } ?: return null
+        return data.copy(accounts = listOf(selected), posted = data.posted.filter { it.account == id },
+            plans = data.plans.filter { it.account == id })
+    }
+}
+
+@Composable
+internal fun HomePreferences(accounts: List<CashAccount>, display: HomeDisplay, set: (HomeDisplay) -> Unit) {
+    val s = style
+    var open by remember { mutableStateOf(false) }
+    Action(if (open) s("Tutup pengaturan", "Close settings") else s("Atur beranda", "Customize home"),
+        Modifier.fillMaxWidth().testTag("home-settings")) { open = !open }
+    if (!open) return
+    Label(s("Pilihan untuk sesi buku ini", "Settings for this book session"), 14, true)
+    if (accounts.isNotEmpty()) BookChoice(s("Rekening", "Account"), "home-scope",
+        mapOf("" to s("Semua rekening aktif", "All active accounts")) + accounts.associate { it.id to it.name },
+        display.account.orEmpty()) { set(display.copy(account = it.ifEmpty { null })) }
+    CatalogGroup {
+        CatalogRow(s("Arus bulan ini", "Monthly flow"), selected = display.flow, multiple = true,
+            modifier = Modifier.testTag("home-flow")) { set(display.copy(flow = !display.flow)) }
+        CatalogRow(s("Rencana 7 hari", "Next 7 days"), selected = display.plans, multiple = true,
+            modifier = Modifier.testTag("home-plans")) { set(display.copy(plans = !display.plans)) }
+        CatalogRow(s("Mutasi terbaru", "Recent activity"), selected = display.recent, multiple = true,
+            modifier = Modifier.testTag("home-recent")) { set(display.copy(recent = !display.recent)) }
     }
 }

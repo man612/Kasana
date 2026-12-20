@@ -28,6 +28,90 @@ class ConnectedLedgerTest {
         """{"id":"$id","accountId":"a","categoryId":"c","currencyCode":"IDR","transferNature":"not_transfer",
             "transactionType":"expense","paymentType":"cash","amount":12000,"time":"2026-12-20T02:00:00.000Z"}"""
 
+    @Test fun homeSelectionNeverWidensOnRefreshOrIncludesAnotherAccountsPlans() {
+        val t = java.time.Instant.parse("2026-12-20T02:00:00Z")
+        val x = CashRecord("x", a.id, "c", -100, "", t)
+        val y = x.copy(id = "y", account = b.id, signed = 105)
+        val data = CashSnapshot(listOf(a, b), listOf(x, y), emptyList(), emptyList(), false,
+            plans = listOf(x.copy(id = "p"), y.copy(id = "q")))
+        val selection = HomeDisplay(b.id)
+        val one = requireNotNull(selection.scoped(data))
+        assertEquals(listOf(y), one.posted)
+        assertEquals("q", one.plans.single().id)
+        assertEquals(0L.toBigInteger(), one.serverBalance(null))
+        assertEquals(105L.toBigInteger(), one.posted.postedFlow().net)
+        assertNull(selection.scoped(data.copy(accounts = listOf(a))))
+        assertSame(data, HomeDisplay().scoped(data))
+        assertEquals(5L.toBigInteger(), data.posted.postedFlow().net)
+    }
+
+    @Test fun trashExpiresAtTheExactBoundaryIncludingTheOtherLeg() {
+        val t = java.time.Instant.parse("2026-12-20T02:00:00Z")
+        val debit = CashRecord("x", a.id, "c", -100, "", t, pair = "p")
+        val credit = debit.copy(id = "y", account = b.id, signed = 100)
+        val data = CashSnapshot(listOf(a, b), emptyList(), listOf(debit, credit), emptyList(), false,
+            expires = mapOf("x" to t.plusSeconds(5), "y" to t))
+        data.checkTrashRevision(data, listOf(debit), t.minusNanos(1))
+        for (now in listOf(t, t.plusNanos(1))) assertEquals(ServerProblem.Conflict,
+            assertThrows(BookRequestFailure::class.java) {
+                data.checkTrashRevision(data, listOf(debit), now)
+            }.problem)
+    }
+
+    @Test fun paymentBreakdownIsExactScopedAndReadOnly() {
+        val parts = org.json.JSONArray()
+        for ((id, source, value) in listOf(Triple("t", "a", 12000), Triple("u", "b", 500))) {
+            parts.put(JSONObject().put("transactionId", id).put("accountId", source).put("amount", value)
+                .put("currencyCode", "IDR").put("paymentAmount", value).put("isLinked", false))
+        }
+        val row = JSONObject(entry("t")).put("paymentParts", parts).put("paymentTotal", 12500)
+        var extra = ""
+        val api = ServerCash { method, path, _ ->
+            assertEquals("GET", method)
+            when {
+                path == "/accounts" -> rows(account(a) + "," + account(b))
+                path.startsWith("/transactions?") -> rows(row.toString() + extra)
+                else -> rows()
+            }
+        }
+        val data = api.load()
+        assertEquals(0, data.excludedEntries)
+        assertEquals(listOf(-12000L, -500L), data.posted.map { it.signed })
+        assertEquals((-12500L).toBigInteger(), data.posted.postedFlow().net)
+        assertEquals(45000L.toBigInteger(), data.serverBalance(null))
+        assertEquals(-500L, requireNotNull(HomeDisplay("b").scoped(data)).posted.single().signed)
+        assertTrue(data.posted.all { !it.simple() && it.protectedDetails })
+        assertThrows(IllegalArgumentException::class.java) { api.correct(a, data.posted.first(), -1, "", data) }
+        parts.getJSONObject(1).put("accountId", "private")
+        assertEquals(1, api.load().excludedEntries)
+        parts.getJSONObject(1).put("accountId", "b").put("isLinked", true)
+        assertTrue(api.load().posted.isEmpty())
+        parts.getJSONObject(1).put("isLinked", false)
+        row.put("paymentTotal", 12501)
+        assertEquals(ServerProblem.Conflict, assertThrows(BookRequestFailure::class.java) { api.load() }.problem)
+        row.put("paymentTotal", 12500)
+        extra = "," + entry("u")
+        assertEquals(ServerProblem.Conflict, assertThrows(BookRequestFailure::class.java) { api.load() }.problem)
+    }
+
+    @Test fun attachmentsRetainAmountsWithoutEnablingIncompleteEdits() {
+        val api = ServerCash { method, path, _ ->
+            assertEquals("GET", method)
+            when {
+                path == "/accounts" -> rows(account(a))
+                path.startsWith("/transactions?") -> rows(JSONObject(entry("x")).put("hasAttachments", true).toString())
+                else -> rows()
+            }
+        }
+        val data = api.load()
+        val row = data.posted.single()
+        assertTrue(row.attachment)
+        assertFalse(row.simple())
+        assertEquals(-12000L, row.signed)
+        assertThrows(IllegalArgumentException::class.java) { api.moveLinked(data, row, false) }
+        assertThrows(IllegalArgumentException::class.java) { api.moveSelection(data, listOf(row), false) }
+    }
+
     @Test fun changedRevisionWithIdenticalVisibleDataStopsCorrectionAndDeletion() {
         var stamp = "2026-12-20T02:00:00Z"
         val api = ServerCash { method, path, _ ->

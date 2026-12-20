@@ -146,6 +146,12 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
       throw conflict();
     return row;
   });
+  // A payment service can propagate edits to other accounts. Single-row
+  // commands have not reviewed those accounts, even if their owner is the same.
+  if (checked.some((row) => row.paymentParentId)) throw conflict();
+  if (keys.length && (await findTransactions({
+    ...policy, access: 'unscoped-internal', where: { paymentParentId: { [Op.in]: keys } },
+  })).length) throw conflict();
   const pairs = [...new Set(rows.filter((r) => r.transferId).map((r) => r.transferId))];
   if (rows.some((r) => (r.transferNature === TRANSACTION_TRANSFER_NATURE.common_transfer) !== Boolean(r.transferId)))
     throw conflict();
@@ -211,13 +217,13 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
       if (!expected || new Set(expected).size !== expected.length || actual.length !== expected.length ||
           actual.some((value) => !expected.includes(value))) throw conflict();
       const next = new Set(actual);
-      if (add) next.add(tag);
-      else next.delete(tag);
+      if (add) next.add(ownedTag.id);
+      else next.delete(ownedTag.id);
       if (next.size > 20) throw conflict();
       return next;
     });
     const write = add ? addTransactionsToTag : removeTransactionsFromTag;
-    await write({ userId: actor, tagId: tag, transactionIds: keys });
+    await write({ userId: actor, tagId: ownedTag.id, transactionIds: checked.map((row) => row.id) });
     const saved = await memberships();
     keys.forEach((id, index) => {
       const next = desired[index];

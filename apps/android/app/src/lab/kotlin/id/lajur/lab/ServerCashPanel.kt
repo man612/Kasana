@@ -35,6 +35,7 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
     private val server = ServerCash(transport, windowed = true)
     val commands get() = server.reviewed
     val groups = BookGroups(transport)
+    var home by mutableStateOf(HomeDisplay())
     var activeTab by mutableStateOf(Tab.Dashboard)
     var data by mutableStateOf<CashSnapshot?>(null)
         private set
@@ -109,6 +110,7 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
     fun close() {
         pending = null
         inspection = null
+        home = HomeDisplay()
         recovered = 0 to 0
         unresolved = emptySet()
         reset()
@@ -135,7 +137,7 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
         if (posting) selected = account ?: data?.accounts?.singleOrNull()
     }
     fun revise(account: CashAccount, row: CashRecord, returning: Boolean) {
-        if ((returning && !row.simple()) || row !in data?.posted.orEmpty() || account.id != row.account || busy || editing) return
+        if (row.protectedDetails || (returning && !row.simple()) || row !in data?.posted.orEmpty() || account.id != row.account || busy || editing) return
         start(false)
         if (!posting) return
         selected = account
@@ -571,6 +573,10 @@ private fun CashForm(editor: CashEditor, data: CashSnapshot) {
 
 @Composable
 private fun EntryActions(editor: CashEditor, data: CashSnapshot, row: CashRecord, account: CashAccount, removed: Boolean) {
+    if (row.protectedDetails) {
+        Label(style("Rincian ini hanya bisa dibaca.", "These details are read-only."), 14)
+        return
+    }
     // A transfer is acted on once, from its debit side, with both legs available.
     if (row.pair != null && (row.signed >= 0 || runCatching { data.moveGroup(row, removed) }.isFailure)) return
     val s = style
@@ -736,9 +742,20 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                     for (a in accounts.filter { it.id in editor.unresolved }) Label(a.name, 14, true)
                 }
                 val posted = data.posted
+                val display = editor.home
+                val home = remember(tab, data, display.account) {
+                    if (tab == Tab.Dashboard) display.scoped(data) else data
+                }
                 if (tab == Tab.Dashboard || tab == Tab.Accounts) {
                     Card {
-                        val selected = account.takeIf { tab == Tab.Accounts }
+                        val selected = if (tab == Tab.Accounts) account else accounts.find { it.id == display.account }
+                        if (home == null) {
+                            Label(s("Rekening pilihan tidak tersedia.", "Selected account unavailable."), 15, true)
+                            Action(s("Tampilkan semua rekening", "Show all accounts"), full.testTag("home-clear")) {
+                                editor.home = display.copy(account = null)
+                            }
+                            return@Card
+                        }
                         Label(selected?.name ?: s("Rekening IDR aktif milikmu", "Your active IDR accounts"), 14)
                         if (accounts.isEmpty()) {
                             Label(s("Belum ada rekening yang sesuai.", "No eligible accounts."), 16, true)
@@ -751,14 +768,15 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                                 modifier = Modifier.testTag("cash-scope"))
                     }
                     if (tab == Tab.Dashboard) {
-                        val plans = remember(data, calendar) { data.upcoming(today, zone) }
-                        if (accounts.isNotEmpty()) {
-                            val flow = remember(data, zone, today) { data.monthToDate(today, zone) }
+                        HomePreferences(accounts, display) { editor.home = it }
+                        val plans = remember(home, calendar) { home?.upcoming(today, zone).orEmpty() }
+                        if (display.flow && home != null && accounts.isNotEmpty()) {
+                            val flow = remember(home, zone, today) { home.monthToDate(today, zone) }
                             PostedFlowCard(s("Arus bersih · ", "Net flow · ") + s.month(java.time.YearMonth.from(today)),
                                 flow, data.truncated || data.excludedAccounts > 0 || data.excludedEntries > 0)
                         }
-                        if (plans.isNotEmpty()) {
-                            var detail by remember(data, calendar) { mutableStateOf<CashRecord?>(null) }
+                        if (display.plans && plans.isNotEmpty()) {
+                            var detail by remember(home, calendar) { mutableStateOf<CashRecord?>(null) }
                             Label(s("Rencana 7 hari · di luar saldo", "Next 7 days · excluded from balance"),
                                 16, true, modifier = Modifier.testTag("cash-plans"))
                             CatalogGroup {
@@ -860,7 +878,7 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                 val sourceRows = when {
                     removed -> data.trash
                     tab == Tab.Accounts -> posted.filter { it.account == account?.id }
-                    tab == Tab.Dashboard -> posted.take(5)
+                    tab == Tab.Dashboard -> home?.posted.orEmpty().take(5)
                     else -> posted
                 }
                 val items = remember(sourceRows, query, scopeId, data, criteria, zone) {
@@ -874,7 +892,8 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                             payees[row.payee].orEmpty().contains(filter, true))
                     }
                 }
-                if (tab != Tab.Accounts || account != null) {
+                if ((tab != Tab.Accounts || account != null) &&
+                    (tab != Tab.Dashboard || (display.recent && home != null))) {
                     Label(if (removed) s("Transaksi yang bisa dipulihkan", "Restorable transactions")
                         else s("Mutasi rekening", "Account activity"), 16, true)
                     if (canFilter && criteria.valid && (criteria != BookFilter() || query.isNotBlank() ||
