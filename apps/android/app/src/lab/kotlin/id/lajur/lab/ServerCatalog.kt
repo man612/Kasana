@@ -29,6 +29,24 @@ internal enum class ServerDirectory(val path: String, val update: String) {
     val maxLength get() = if (this == Tag) 100 else 200
 }
 
+internal val payeeModes = mapOf("enforce" to "Terapkan", "hint" to "Sarankan", "off" to "Nonaktif")
+
+internal data class DirectoryInfo(
+    val icon: String? = null, val description: String? = null, val category: String? = null,
+    val mode: String = "enforce"
+) {
+    fun fields() = mapOf("icon" to icon, "description" to description,
+        "defaultCategoryId" to category, "categorizationMode" to mode)
+
+    fun valid(kind: ServerDirectory) = when (kind) {
+        ServerDirectory.Payee -> icon == null && description == null && mode in payeeModes &&
+            (category == null || category.matches(Regex("[a-zA-Z0-9_-]{1,128}")))
+        else -> category == null && mode == "enforce" && icon.orEmpty().length <= 50 &&
+            icon?.startsWith("arrow-swap") != true && (kind == ServerDirectory.Tag || description == null) &&
+            description.orEmpty().length <= 500
+    }
+}
+
 internal data class ServerItem(
     val id: String,
     val name: String,
@@ -36,7 +54,8 @@ internal data class ServerItem(
     val locked: Boolean = false,
     val tagIds: Set<String> = emptySet(),
     val parent: String? = null,
-    val aliases: Map<String, String> = emptyMap()
+    val aliases: Map<String, String> = emptyMap(),
+    val info: DirectoryInfo = DirectoryInfo()
 )
 
 internal class ServerCatalog(private val transport: BookTransport) {
@@ -60,10 +79,17 @@ internal class ServerCatalog(private val transport: BookTransport) {
                 check(aliases.put(key, alias.getString("rawName")) == null)
             }
         }
+        fun optional(key: String) = if (row.isNull(key)) null else row.getString(key)
+        val info = when (kind) {
+            ServerDirectory.Tag -> DirectoryInfo(optional("icon"), optional("description"))
+            ServerDirectory.Category -> DirectoryInfo(optional("icon"))
+            ServerDirectory.Payee -> DirectoryInfo(category = optional("defaultCategoryId"),
+                mode = optional("categorizationMode") ?: "enforce")
+        }
         return ServerItem(id, name, color,
             (kind == ServerDirectory.Category && (row.optString("type") != "custom" ||
                 row.optString("icon").startsWith("arrow-swap"))), ids,
-            if (kind == ServerDirectory.Category && !row.isNull("parentId")) row.getString("parentId") else null, aliases)
+            if (kind == ServerDirectory.Category && !row.isNull("parentId")) row.getString("parentId") else null, aliases, info)
     }
 
     fun list(kind: ServerDirectory): List<ServerItem> {
@@ -92,7 +118,8 @@ internal class ServerCatalog(private val transport: BookTransport) {
 
     // Preflight stale editors, send once and re-read. A lost acknowledgement is never retried.
     fun save(kind: ServerDirectory, before: ServerItem?, input: String, color: String? = null,
-        tagIds: Set<String>? = null, parent: String? = before?.parent): List<ServerItem> {
+        tagIds: Set<String>? = null, parent: String? = before?.parent,
+        info: DirectoryInfo = before?.info ?: DirectoryInfo()): List<ServerItem> {
         val name = input.trim()
         if (name.length !in 1..kind.maxLength || name.any { it.isISOControl() }) throw BookRequestFailure(ServerProblem.Invalid)
         if (before?.locked == true) throw BookRequestFailure(ServerProblem.Forbidden)
@@ -100,6 +127,13 @@ internal class ServerCatalog(private val transport: BookTransport) {
             throw BookRequestFailure(ServerProblem.Forbidden)
         if (before != null && detail(kind, before.id) != before) throw BookRequestFailure(ServerProblem.Conflict)
         val payload = JSONObject().put("name", name)
+        if (!info.valid(kind)) throw BookRequestFailure(ServerProblem.Invalid)
+        val prior = (before?.info ?: DirectoryInfo()).fields()
+        val changes = info.fields().filter { (key, value) -> prior[key] != value }
+        if (info.category != null && "defaultCategoryId" in changes &&
+            list(ServerDirectory.Category).none { it.id == info.category && !it.locked })
+            throw BookRequestFailure(ServerProblem.Invalid)
+        for ((field, value) in changes) payload.put(field, value ?: JSONObject.NULL)
         if (parent != before?.parent) {
             if (kind != ServerDirectory.Category || !allowedParent(list(kind), before?.id, parent))
                 throw BookRequestFailure(ServerProblem.Invalid)
@@ -129,6 +163,8 @@ internal class ServerCatalog(private val transport: BookTransport) {
             list(kind).also { rows ->
                 val saved = rows.single { it.id == id }
                 check(saved.parent == parent)
+                val fresh = saved.info.fields()
+                check(changes.all { (key, value) -> fresh[key] == value })
                 check(saved.tagIds == (tagIds ?: before?.tagIds.orEmpty()))
                 check(saved.name == name && (chosen == null || saved.color == chosen))
             }

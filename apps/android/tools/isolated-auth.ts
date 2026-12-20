@@ -65,7 +65,8 @@ async function main() {
   const cash = await Accounts.findOne({ where: { name: 'Kas utama' } });
   const wallet = await Accounts.findOne({ where: { name: 'Dompet' } });
   if (!cash || !wallet || cash.userId !== wallet.userId || cash.currentBalance.toNumber() !== 28500 ||
-      wallet.currentBalance.toNumber() !== 5000) throw Error('Balance discrepancy');
+      wallet.accountCategory !== 'digital-wallet' || wallet.defaultPaymentType !== 'qris' ||
+      wallet.initialBalance.toNumber() !== 0 || wallet.currentBalance.toNumber() !== 5000) throw Error('Balance discrepancy');
   const allRows = await Transactions.findAll({ where: { accountId: [cash.id, wallet.id] }, paranoid: false });
   const plans = allRows.filter((row) => row.isPlanned);
   if (plans.length !== 1 || plans[0]!.amount.toNumber() !== 7500 || plans[0]!.deletedAt ||
@@ -80,7 +81,8 @@ async function main() {
   const payee = await Payees.findOne({ where: { name: 'Warung Uji', userId: cash.userId } });
   const tag = await Tags.findOne({ where: { name: 'Belanja harian', userId: cash.userId } });
   const category = await Categories.findOne({ where: { name: 'Warung Android', userId: cash.userId } });
-  if (!payee || !category ||
+  if (!payee || !category || payee.defaultCategoryId !== category.id || payee.categorizationMode !== 'hint' ||
+      tag?.icon !== 'star' || tag.description !== 'Kebutuhan sehari-hari' ||
       await Categories.count({ where: { name: 'Sarapan Android', userId: cash.userId } }) !== 0 ||
       await Payees.count({ where: { name: 'Kios lama', userId: cash.userId } }) !== 0 ||
       await PayeeAliases.count({ where: { payeeId: payee.id, rawName: 'Kios Sarapan' } }) !== 1)

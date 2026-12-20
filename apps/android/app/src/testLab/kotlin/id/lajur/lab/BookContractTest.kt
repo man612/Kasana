@@ -83,4 +83,39 @@ class BookContractTest {
         foreign = true
         assertThrows(IllegalStateException::class.java) { api.detail(ServerDirectory.Payee, "p") }
     }
+
+    @Test fun removingDescriptionOnlySendsAnExplicitNullAndPreservesIcon() {
+        val kind = ServerDirectory.Tag
+        val old = """{"id":"t","name":"Jajan","icon":"star","color":"#4384ce","description":"Lama"}"""
+        var writes = 0
+        val catalog = ServerCatalog { method, path, body ->
+            when (method to path) {
+                "GET" to "/tags/t" -> """{"response":$old}"""
+                "PUT" to "/tags/t" -> {
+                    val fields = requireNotNull(body)
+                    assertTrue(fields.has("description") && fields.isNull("description"))
+                    assertFalse(fields.has("icon"))
+                    writes++
+                    "{}"
+                }
+                "GET" to "/tags" -> """{"response":[{"id":"t","name":"Jajan","icon":"star","color":"#4384ce","description":null}]}"""
+                else -> error("Unexpected request")
+            }
+        }
+        val before = catalog.detail(kind, "t")
+        val info = before.info.copy(description = null)
+        assertEquals(before.copy(info = info), catalog.save(kind, before, before.name, info = info).single())
+        assertEquals(1, writes)
+    }
+
+    @Test fun invalidDirectoryChangesCannotReachTheServer() {
+        val catalog = ServerCatalog { _, _, _ -> error("Unexpected request") }
+        for ((kind, info) in listOf(ServerDirectory.Tag to DirectoryInfo(description = "a".repeat(501)),
+            ServerDirectory.Category to DirectoryInfo(icon = "arrow-swap"),
+            ServerDirectory.Payee to DirectoryInfo(mode = "wrong"),
+            ServerDirectory.Payee to DirectoryInfo(category = "../unknown"))) {
+            val problem = assertThrows(BookRequestFailure::class.java) { catalog.save(kind, null, "X", info = info) }
+            assertEquals(ServerProblem.Invalid, problem.problem)
+        }
+    }
 }

@@ -54,6 +54,11 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
             private set
         var parentId by mutableStateOf<String?>(null)
             private set
+        var info by mutableStateOf(DirectoryInfo())
+            private set
+        fun describe(value: DirectoryInfo) {
+            if (editing && !blocked) info = value
+        }
         var defaults by mutableStateOf(emptySet<String>())
             private set
         var query by mutableStateOf("")
@@ -66,8 +71,8 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
             it.id != original?.id && (kind != ServerDirectory.Category || it.parent == parentId) &&
                 (it.name.equals(name.trim(), true) || it.aliases.values.any { alias -> alias.equals(name.trim(), true) })
         }
-        val canSubmit get() = !blocked && editing && !duplicate && validName() &&
-            (original?.parent != parentId || original?.tagIds.orEmpty() != defaults || original?.name != name.trim() || (kind != ServerDirectory.Payee && original?.color != color))
+        val canSubmit get() = !blocked && editing && !duplicate && validName() && info.valid(kind) &&
+            (original?.info != info || original?.parent != parentId || original?.tagIds.orEmpty() != defaults || original?.name != name.trim() || (kind != ServerDirectory.Payee && original?.color != color))
         val fixedName get() = kind == ServerDirectory.Tag && original?.let { coreTag(it.name) } == true
         val hasChildren get() = kind == ServerDirectory.Category && original != null &&
             rows.orEmpty().any { it.parent == original?.id }
@@ -84,6 +89,7 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
         private fun resetForm() {
             editing = false
             parentId = null
+            info = DirectoryInfo()
             original = null
             name = ""
             color = ""
@@ -97,6 +103,7 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
                 (item != null && rows?.contains(item) != true)) return
             parentId = item?.parent
             original = item
+            info = item?.info ?: DirectoryInfo()
             name = item?.name.orEmpty()
             defaults = item?.tagIds.orEmpty()
             color = item?.color ?: "#4384ce"
@@ -137,7 +144,8 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
             val selected = color
             val ids = if (kind == ServerDirectory.Tag) null else defaults
             val parent = parentId
-            request { catalog.save(kind, before, input, selected, ids, parent) }
+            val metadata = info
+            request { catalog.save(kind, before, input, selected, ids, parent, metadata) }
         }
         fun changePayee(confirmed: ServerItem, action: PayeeAction) {
             if (kind != ServerDirectory.Payee || !editing || original != confirmed || blocked || canSubmit) return
@@ -277,6 +285,7 @@ internal fun DirectoryServerPanel(session: DirectorySession, kind: ServerDirecto
             if (editor.hasChildren) Label(s("Pindahkan subkategori sebelum menghapus induk.",
                 "Move child categories before deleting their parent."), 14)
         }
+        DirectoryOptions(session, editor)
         if (kind != ServerDirectory.Payee) Palette(editor.color, true) { editor.choose(it) }
         if (kind != ServerDirectory.Tag) {
             var expanded by remember(editor) { mutableStateOf(false) }
@@ -453,5 +462,59 @@ private fun PayeeTools(editor: DirectorySession.DirectoryEditor, item: ServerIte
     if (editor.rows.orEmpty().size > 1) {
         Label(s("Gabungkan ke", "Merge into"), 15, true)
         DirectoryTarget(editor.rows.orEmpty(), item, "merge") { proposal = PayeeAction.Merge(it) }
+    }
+}
+
+
+@Composable
+private fun DirectoryOptions(session: DirectorySession, editor: DirectorySession.DirectoryEditor) {
+    val info = editor.info
+    val kind = editor.kind
+    val full = Modifier.fillMaxWidth()
+    var expanded by remember(editor, editor.original) { mutableStateOf(false) }
+    val payee = kind == ServerDirectory.Payee
+    Action(if (payee) "Kategori bawaan" else "Rincian", full.testTag("directory-options")) {
+        expanded = !expanded
+        val categories = session[ServerDirectory.Category]
+        if (payee && expanded && !categories.editing) categories.refresh()
+    }
+    if (!expanded) return
+    if (payee) {
+        val categories = session[ServerDirectory.Category]
+        BookChoice("Aturan kategori", "directory-mode", payeeModes, info.mode) {
+            editor.describe(info.copy(mode = it))
+        }
+        when {
+            categories.busy -> Label("Memuat kategori…", 14)
+            categories.editing -> Label("Selesaikan perubahan kategori dulu.", 14)
+            categories.problem != null -> Action("Muat ulang kategori", full) { categories.refresh() }
+            else -> {
+                val options = categories.rows.orEmpty().filterNot { it.locked }
+                var find by remember { mutableStateOf("") }
+                val selected = options.find { it.id == info.category }
+                Label(selected?.name ?: if (info.category == null) "Tanpa kategori" else "Kategori tidak tersedia", 14)
+                Field(find, "Cari kategori", "directory-find") { find = it }
+                val matches = options.filter { it.name.contains(find.trim(), true) }
+                var limit by remember(find) { mutableIntStateOf(8) }
+                CatalogGroup {
+                    CatalogRow("Tanpa kategori", selected = info.category == null) {
+                        editor.describe(info.copy(category = null))
+                    }
+                    for (item in matches.take(limit)) CatalogRow(item.name, selected = item.id == info.category,
+                        modifier = Modifier.testTag("directory-category-" + item.id)) {
+                        editor.describe(info.copy(category = item.id))
+                    }
+                }
+                if (matches.size > limit) Action("Lainnya", full) { limit += 8 }
+            }
+        }
+    } else {
+        Field(info.icon.orEmpty(), "Nama ikon, misalnya star", "directory-icon") {
+            editor.describe(info.copy(icon = it.takeIf { text -> text.isNotBlank() }))
+        }
+        if (kind == ServerDirectory.Tag) Field(info.description.orEmpty(), "Deskripsi", "directory-description") {
+            editor.describe(info.copy(description = it.takeIf { text -> text.isNotBlank() }))
+        }
+        if (!info.valid(kind)) Label("Periksa nama ikon (maks. 50 karakter) dan deskripsi (maks. 500).", 14, color = style.red)
     }
 }

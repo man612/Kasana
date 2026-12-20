@@ -5,13 +5,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
 
-/** Isolated IDR cash accounts only. A partial history must never stand in for a full balance. */
-internal data class CashAccount(val id: String, val name: String, val balance: Long)
+/** Owned manual IDR accounts only. The legacy fixture remains cash only. A partial history must never stand in for a full balance. */
+internal data class CashAccount(val id: String, val name: String, val balance: Long,
+    val kind: String = "cash", val payment: String? = null, val credit: Long = 0)
 internal data class CashRecord(
     val id: String, val account: String, val category: String, val signed: Long,
     val note: String, val time: Instant, val payee: String? = null,
     val tags: Set<String> = emptySet(), val split: Boolean = false, val linked: Boolean = false,
-    val pair: String? = null
+    val pair: String? = null, val payment: String = "cash"
 )
 internal data class CashSnapshot(
     val accounts: List<CashAccount>, val posted: List<CashRecord>, val trash: List<CashRecord>,
@@ -23,6 +24,7 @@ internal data class CashSnapshot(
 )
 
 internal class ServerCash(private val http: BookTransport) {
+    private val manual = http is CashCommandChannel
     private fun JSONObject.key(field: String = "id") =
         getString(field).also { require(it.matches(Regex("[a-zA-Z0-9_-]{1,128}"))) }
 
@@ -33,8 +35,12 @@ internal class ServerCash(private val http: BookTransport) {
 
     private fun account(row: JSONObject, status: String = "active"): CashAccount? {
         if (!owner(row) || row.optString("type") != "system" || row.optString("currencyCode") != "IDR" ||
-            row.optString("accountCategory") != "cash" || row.optString("status") != status) return null
-        return CashAccount(row.key(), row.getString("name"), row.rupiah("currentBalance"))
+            row.optString("status") != status) return null
+        val kind = row.optString("accountCategory")
+        if (kind !in manualKinds || (!manual && kind != "cash")) return null
+        return CashAccount(row.key(), row.getString("name"), row.rupiah("currentBalance"), kind,
+            if (row.isNull("defaultPaymentType")) null else row.getString("defaultPaymentType"),
+            if (row.isNull("creditLimit")) 0L else row.rupiah("creditLimit"))
     }
     private fun readAccount(id: String, status: String = "active"): CashAccount {
         val row = JSONObject(http.exchange("GET", "/accounts/$id", null)).getJSONObject("response")
@@ -47,7 +53,8 @@ internal class ServerCash(private val http: BookTransport) {
             row.optBoolean("isBalanceAdjustment") || row.optBoolean("hasAttachments") ||
             (row.optJSONArray("transactionGroups")?.length() ?: 0) > 0 ||
             (row.optJSONArray("paymentParts")?.length() ?: 0) > 0 ||
-            (!transfer && (row.optString("paymentType") != "cash" || row.isNull("categoryId")))) return null
+            (!transfer && (row.isNull("categoryId") ||
+                (if (manual) row.optString("paymentType") !in paymentKinds else row.optString("paymentType") != "cash")))) return null
         val amount = row.rupiah("amount")
         if (amount == 0L) return null
         require(amount > 0)
@@ -62,7 +69,8 @@ internal class ServerCash(private val http: BookTransport) {
             if (row.isNull("payeeId")) null else row.key("payeeId"),
             List(tags.length()) { tags.getJSONObject(it).key() }.toSet(),
             (row.optJSONArray("splits")?.length() ?: 0) > 0, row.optBoolean("refundLinked"),
-            if (transfer) row.key("transferId") else null)
+            if (transfer) row.key("transferId") else null,
+            if (row.isNull("paymentType")) "cash" else row.getString("paymentType"))
     }
 
     fun load(): CashSnapshot {
@@ -140,21 +148,47 @@ internal class ServerCash(private val http: BookTransport) {
             throw BookRequestFailure(ServerProblem.Unconfirmed)
         }
     }
-    fun create(name: String, initial: Long): CashSnapshot {
-        require(initial in 0..999_999_999_999L && name.trim().length in 1..100 && name.none { it.isISOControl() })
+    fun create(name: String, initial: Long, kind: String = "cash"): CashSnapshot {
+        require(kind in manualKinds && (manual || kind == "cash"))
+        require(initial in -999_999_999_999L..999_999_999_999L && name.trim().length in 1..100 && name.none { it.isISOControl() })
         val payload = JSONObject().put("type", "system").put("currencyCode", "IDR")
-            .put("accountCategory", "cash").put("initialBalance", initial).put("name", name.trim())
+            .put("accountCategory", kind).put("initialBalance", initial).put("name", name.trim())
         return applyOnce("POST", "/accounts", payload) { reply, after ->
             val id = JSONObject(reply).getJSONObject("response").key()
-            check(CashAccount(id, name.trim(), initial) in after.accounts)
+            val saved = after.accounts.single { it.id == id }
+            check(saved.name == name.trim() && saved.balance == initial && saved.kind == kind)
         }
     }
+    fun configure(before: CashAccount, oldOpening: Long, update: AccountSettings): CashSnapshot {
+        require(manual && update.kind in manualKinds &&
+            (update.payment == null || update.payment in paymentKinds))
+        require(update.credit in 0..999_999_999_999L && update.opening in -999_999_999_999L..999_999_999_999L)
+        val expected = before.copy(kind = update.kind, payment = update.payment, credit = update.credit,
+            balance = checkedSum(before.balance, Math.subtractExact(update.opening, oldOpening)))
+        require(expected != before)
+        val snapshot = load()
+        if (before !in snapshot.accounts || snapshot.opening[before.id] != oldOpening)
+            throw BookRequestFailure(ServerProblem.Conflict)
+        val patch = JSONObject()
+        if (update.kind != before.kind) patch.put("accountCategory", update.kind)
+        if (update.payment != before.payment) patch.put("defaultPaymentType", update.payment ?: JSONObject.NULL)
+        if (update.credit != before.credit) patch.put("creditLimit", update.credit)
+        if (update.opening != oldOpening) patch.put("initialBalance", update.opening)
+        return applyOnce("PUT", "/accounts/" + before.id, patch) { _, after ->
+            check(expected in after.accounts && after.opening[before.id] == update.opening)
+            check(after.posted.filter { it.account == before.id }.toSet() ==
+                snapshot.posted.filter { it.account == before.id }.toSet())
+        }
+    }
+
     private fun checkCurrent(expected: CashAccount) {
         require(expected.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")))
         if (readAccount(expected.id) != expected) throw BookRequestFailure(ServerProblem.Conflict)
     }
     fun post(before: CashAccount, category: ServerItem, signed: Long, note: String,
-        payee: ServerItem? = null, part: Pair<ServerItem, Long>? = null, refund: CashRecord? = null): CashSnapshot {
+        payee: ServerItem? = null, part: Pair<ServerItem, Long>? = null, refund: CashRecord? = null,
+        payment: String = "cash"): CashSnapshot {
+        require(payment in paymentKinds && (manual || payment == "cash"))
         require(signed != 0L && signed in -999_999_999_999L..999_999_999_999L && note.length <= 1000)
         require(!category.locked)
         val expected = checkedSum(before.balance, signed)
@@ -178,7 +212,7 @@ internal class ServerCash(private val http: BookTransport) {
         val payload = JSONObject().put("accountId", before.id).put("categoryId", category.id)
             .put("transactionType", if (signed < 0) "expense" else "income")
             .put("amount", kotlin.math.abs(signed))
-            .put("transferNature", "not_transfer").put("paymentType", "cash").put("note", note.trim())
+            .put("transferNature", "not_transfer").put("paymentType", payment).put("note", note.trim())
             .put("tagIds", JSONArray(tags.toList()))
         payee?.let { payload.put("payeeId", it.id).put("payeeLocked", true) }
         part?.let { payload.put("splits", JSONArray().put(JSONObject().put("categoryId", it.first.id).put("amount", it.second))) }
@@ -188,7 +222,7 @@ internal class ServerCash(private val http: BookTransport) {
             check(saved.length() == 1)
             val id = saved.getJSONObject(0).key()
             val row = after.posted.single { it.id == id }
-            check(row.signed == signed && row.note == note.trim() && row.category == category.id && row.account == before.id)
+            check(row.payment == payment && row.signed == signed && row.note == note.trim() && row.category == category.id && row.account == before.id)
             check(payee == null || row.payee == payee.id)
             check(row.tags.containsAll(tags))
             check(row.split == (part != null))
@@ -302,7 +336,8 @@ internal class ServerCash(private val http: BookTransport) {
         }
     }
 
-    fun transfer(order: TransferOrder, readOnly: Boolean = false): CashSnapshot {
+    fun transfer(order: TransferOrder, readOnly: Boolean = false,
+        recovery: TransferRecovery? = null, rememberCommand: Boolean = false): CashSnapshot {
         val channel = http as? CashCommandChannel ?: throw BookRequestFailure(ServerProblem.Forbidden)
         val debit = order.from.copy(balance = checkedSum(order.from.balance, -order.amount))
         val credit = order.to.copy(balance = checkedSum(order.to.balance, order.amount))
@@ -313,21 +348,29 @@ internal class ServerCash(private val http: BookTransport) {
                 .put("transferNature", "transfer_between_user_accounts").put("paymentType", "cash")
                 .put("amount", order.amount).put("destinationAmount", order.amount)
                 .put("transactionType", "expense").put("note", order.note)
+            if (recovery?.find(order.from.id) != null) throw BookRequestFailure(ServerProblem.Conflict)
+            if (rememberCommand) requireNotNull(recovery).reserve(order)
             try {
                 channel.command(order.key, body)
             } catch (e: BookRequestFailure) {
-                if (e.problem != ServerProblem.Unavailable && e.problem != ServerProblem.Unconfirmed) throw e
+                if (e.problem != ServerProblem.Unavailable && e.problem != ServerProblem.Unconfirmed) {
+                    recovery?.clear(order.from.id, order.key)
+                    throw e
+                }
             } catch (_: java.io.IOException) {
                 // The response may have been lost after commit. Look up the original command only.
             }
         }
         try {
-            val pair = verifyTransferReceipt(channel.command(order.key, null), order)
+            val receipt = channel.command(order.key, null)
+            val pair = verifyTransferReceipt(receipt, order)
             return load().also { snapshot ->
                 check(debit in snapshot.accounts && credit in snapshot.accounts)
                 val legs = snapshot.posted.filter { it.pair == pair }
                 check(legs.size == 2 && legs.single { it.account == debit.id }.signed == -order.amount &&
                     legs.single { it.account == credit.id }.signed == order.amount)
+                verifyPostedTransfer(receipt, order.key, snapshot)
+                recovery?.clear(order.from.id, order.key)
             }
         } catch (e: Exception) {
             if (e is BookRequestFailure && e.problem == ServerProblem.Expired) throw e
