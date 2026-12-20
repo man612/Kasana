@@ -3,6 +3,7 @@ package id.lajur.lab
 import androidx.compose.runtime.*
 import kotlinx.coroutines.*
 import org.json.JSONObject
+import org.json.JSONArray
 
 /** One fresh, memory-only session per attempt. The APK has no network transport. */
 internal interface SessionChannel : BookTransport {
@@ -31,7 +32,7 @@ internal class BookLogin(private val wire: SessionChannel) {
     }
 
     // Reopening a partially initialized account must never reset the base of an existing book.
-    fun prepareBook(register: Boolean) {
+    fun prepareBook(initialize: Boolean) {
         verify()
         fun base(): String? {
             val reply = read("/user/currencies/base")
@@ -39,10 +40,20 @@ internal class BookLogin(private val wire: SessionChannel) {
             return if (reply.isNull("response")) null else reply.getJSONObject("response").getString("currencyCode")
         }
         val current = base()
-        if (current == null && register) {
+        if (current == null && !initialize) throw BookNotInitialized()
+        if (current == null) {
             wire.exchange("POST", "/user/currencies/base", JSONObject().put("currencyCode", "IDR"))
             check(base() == "IDR")
         } else check(current == "IDR")
+    }
+
+    fun methods(): LoginOptions {
+        verify()
+        val enabled = read("/auth/features").getJSONObject("response")
+        val linked = JSONArray(wire.exchange("GET", "/auth/list-accounts", null))
+        val providers = List(linked.length()) { linked.getJSONObject(it).getString("providerId") }.toSet()
+        val external = enabled.getJSONArray("socialProviders").length() > 0 || !enabled.isNull("oidc")
+        return LoginOptions("credential" in providers, providers.size, enabled.getBoolean("emailEnabled"), external)
     }
 
     fun removeWithProof(password: String, fresh: SessionChannel) {
@@ -113,7 +124,11 @@ internal class BookLogin(private val wire: SessionChannel) {
     }
 }
 
-internal enum class AccessNotice { Failed, Expired, SignedOut, Unknown, Changed, Deleted, Closed }
+private class BookNotInitialized : Exception()
+
+internal data class LoginOptions(val password: Boolean, val count: Int, val email: Boolean, val external: Boolean)
+
+internal enum class AccessNotice { Initialize, Failed, Expired, SignedOut, Unknown, Changed, Deleted, Closed }
 
 /** Never share an authenticated client, editor or pending write across identities. */
 internal class ServerAccess(private val create: () -> SessionChannel, parent: CoroutineScope) {
@@ -146,7 +161,23 @@ internal class ServerAccess(private val create: () -> SessionChannel, parent: Co
         }
     }
 
-    fun enter(address: String, password: String, register: Boolean) {
+    suspend fun methods(): LoginOptions? {
+        val current = login ?: return null
+        return try {
+            val options = withContext(Dispatchers.IO) { current.methods() }
+            options.takeIf { current === login }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (e: Exception) {
+            if (current === login && (e as? BookRequestFailure)?.problem == ServerProblem.Expired) {
+                clear()
+                notice = AccessNotice.Expired
+            }
+            null
+        }
+    }
+
+    fun enter(address: String, password: String, register: Boolean, initialize: Boolean = false) {
         if (busy || directory != null || !scope.isActive) return
         busy = true
         notice = null
@@ -157,7 +188,7 @@ internal class ServerAccess(private val create: () -> SessionChannel, parent: Co
                 val count = withContext(Dispatchers.IO) {
                     candidate.enter(address.trim().lowercase(), password, register)
                     try {
-                        candidate.prepareBook(register)
+                        candidate.prepareBook(register || initialize)
                         candidate.devices()
                     } catch (failure: Exception) {
                         runCatching { candidate.signOut() }
@@ -172,6 +203,7 @@ internal class ServerAccess(private val create: () -> SessionChannel, parent: Co
                 throw cancel
             } catch (e: Exception) {
                 notice = when {
+                    e is BookNotInitialized -> AccessNotice.Initialize
                     register && (e as? BookRequestFailure)?.problem == ServerProblem.Forbidden -> AccessNotice.Closed
                     register -> AccessNotice.Unknown
                     else -> AccessNotice.Failed

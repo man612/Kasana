@@ -38,7 +38,7 @@ internal class ServerCash(private val http: BookTransport) {
         return requireNotNull(account(row, status)).also { check(it.id == id) }
     }
     private fun record(row: JSONObject, ids: Set<String>): CashRecord? {
-        val transfer = row.optString("transferNature") == "common_transfer"
+        val transfer = row.optString("transferNature") == "transfer_between_user_accounts"
         if (row.optString("accountId") !in ids || row.optString("currencyCode") != "IDR" ||
             (!transfer && row.optString("transferNature") != "not_transfer") || row.optBoolean("isPlanned") ||
             row.optBoolean("isBalanceAdjustment") || row.optBoolean("hasAttachments") ||
@@ -169,18 +169,36 @@ internal class ServerCash(private val http: BookTransport) {
         }
     }
     fun move(before: CashAccount, selected: CashRecord, restore: Boolean): CashSnapshot {
-        require(selected.simple() && selected.account == before.id && selected.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")))
-        val expected = checkedSum(before.balance, if (restore) selected.signed else Math.negateExact(selected.signed))
+        return moveSelection(listOf(before), listOf(selected), restore)
+    }
+
+    fun moveSelection(accounts: List<CashAccount>, selected: List<CashRecord>, restore: Boolean): CashSnapshot {
+        require(selected.size in 1..20 && selected.distinctBy { it.id }.size == selected.size)
+        require(selected.all { it.simple() && it.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")) })
         val latest = load()
         val source = if (restore) latest.trash else latest.posted
-        if (before !in latest.accounts || selected !in source) throw BookRequestFailure(ServerProblem.Conflict)
-        val payload = if (restore) JSONObject().put("transactionIds", JSONArray().put(selected.id)) else null
-        return applyOnce(if (restore) "POST" else "DELETE",
-            if (restore) "/transactions/trash/restore" else "/transactions/${selected.id}", payload) { _, after ->
-            val result = (if (restore) after.posted else after.trash).single { it.id == selected.id }
-            // Trash carries tag counts, not the expanded tags returned by the journal.
-            check(result.copy(tags = emptySet()) == selected.copy(tags = emptySet()))
-            check(before.copy(balance = expected) in after.accounts)
+        val expected = selected.groupBy { it.account }.map { (key, rows) ->
+            val account = accounts.single { it.id == key }
+            if (account !in latest.accounts || !source.containsAll(rows))
+                throw BookRequestFailure(ServerProblem.Conflict)
+            val delta = rows.fold(java.math.BigInteger.ZERO) { total, row -> total + row.signed.toBigInteger() }
+            val balance = account.balance.toBigInteger() + (if (restore) delta else -delta)
+            account.copy(balance = balance.longValueExact())
+        }
+        val single = !restore && selected.size == 1
+        val payload = if (single) null else JSONObject().put("transactionIds", JSONArray(selected.map { it.id }))
+        val path = when {
+            restore -> "/transactions/trash/restore"
+            single -> "/transactions/" + selected.single().id
+            else -> "/transactions/bulk-delete"
+        }
+        return applyOnce(if (single) "DELETE" else "POST", path, payload) { _, after ->
+            val destination = (if (restore) after.posted else after.trash).associateBy { it.id }
+            for (row in selected) {
+                // Trash contains counts instead of the journal's expanded tag records.
+                check(destination[row.id]?.copy(tags = emptySet()) == row.copy(tags = emptySet()))
+            }
+            check(after.accounts.containsAll(expected))
         }
     }
 
@@ -192,7 +210,7 @@ internal class ServerCash(private val http: BookTransport) {
             checkCurrent(order.from)
             checkCurrent(order.to)
             val body = JSONObject().put("accountId", order.from.id).put("destinationAccountId", order.to.id)
-                .put("transferNature", "common_transfer").put("paymentType", "cash")
+                .put("transferNature", "transfer_between_user_accounts").put("paymentType", "cash")
                 .put("amount", order.amount).put("destinationAmount", order.amount)
                 .put("transactionType", "expense").put("note", order.note)
             try {

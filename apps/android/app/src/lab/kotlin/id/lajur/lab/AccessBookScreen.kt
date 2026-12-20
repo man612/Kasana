@@ -24,6 +24,7 @@ private fun AccessForm(access: ServerAccess) {
         Label("Pakai kata sandi uji 8–128 karakter. Pengiriman email dan login pihak ketiga tidak aktif di sini.", 13, color = style.muted)
         access.notice?.let {
             Label(when (it) {
+                AccessNotice.Initialize -> "Akun ini belum punya mata uang acuan. Masuk lagi dan konfirmasi pembuatan buku IDR."
                 AccessNotice.Expired -> "Sesi berakhir. Masuk kembali."
                 AccessNotice.Deleted -> "Akun uji sudah dihapus."
                 AccessNotice.Closed -> "Server tidak menerima pendaftaran baru."
@@ -38,8 +39,9 @@ private fun AccessForm(access: ServerAccess) {
         if (register) IdentityPasswordField(repeat, "Ulangi kata sandi", "access-confirm") { repeat = it }
         val enabled = address.trim().lowercase().matches(Regex("[a-z0-9._-]{1,60}@example[.]test")) &&
             password.length in 8..128 && (!register || password == repeat)
-        Action(if (register) "Buat akun dan buku IDR" else "Masuk", wide.testTag("access-go"), true, enabled) {
-            access.enter(address, password, register)
+        val initialize = !register && access.notice == AccessNotice.Initialize
+        Action(if (register) "Buat akun dan buku IDR" else if (initialize) "Masuk dan mulai buku IDR" else "Masuk", wide.testTag("access-go"), true, enabled) {
+            access.enter(address, password, register, initialize)
             password = ""
             repeat = ""
         }
@@ -66,6 +68,30 @@ private fun AccessDevices(access: ServerAccess, done: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Label("Keamanan akun uji", 23, true)
         Label("Sesi aktif · " + access.devices, 16, true, modifier = Modifier.testTag("device-count"))
+        if (!deleting && !changing && !confirm) {
+            var showMethods by remember { mutableStateOf(false) }
+            Action("Metode masuk", wide.testTag("device-methods")) { showMethods = !showMethods }
+            if (showMethods) {
+                var data by remember { mutableStateOf<LoginOptions?>(null) }
+                var loading by remember { mutableStateOf(true) }
+                LaunchedEffect(access) {
+                    data = access.methods()
+                    loading = false
+                }
+                val methods = data
+                when {
+                    loading -> Label("Memeriksa metode…", 14)
+                    methods == null -> Label("Metode masuk belum dapat diperiksa.", 14, color = style.red)
+                    else -> {
+                        Label(if (methods.password) "Kata sandi aktif" else "Kata sandi belum diatur",
+                            15, true, modifier = Modifier.testTag("method-state"))
+                        if (methods.count == 1) Label("Pertahankan metode terakhir agar akun tetap bisa dibuka.", 14)
+                        if (!methods.email) Label("Pemulihan lewat email tidak aktif di server uji.", 14)
+                        if (!methods.external) Label("Penyedia login eksternal tidak dikonfigurasi.", 14)
+                    }
+                }
+            }
+        }
         if (deleting) {
             Label("Hapus permanen akun uji beserta seluruh isi buku? Tindakan ini tidak bisa dibatalkan.", 15, true)
             IdentityPasswordField(password, "Verifikasi kata sandi", "delete-password") { password = it }
@@ -92,10 +118,11 @@ private fun AccessDevices(access: ServerAccess, done: () -> Unit) {
             Label("Keluar dari semua perangkat lain? Sesi ini tetap aktif.", 15)
             IntentAction("Cabut sesi lain", wide.testTag("device-confirm"), ActionIntent.Destructive, true) {
                 confirm = false
+                done()
                 access.refresh(true)
             }
         } else {
-            Action("Periksa sesi", wide.testTag("device-refresh")) { access.refresh() }
+            Action("Periksa sesi", wide.testTag("device-refresh")) { done(); access.refresh() }
             Action("Keluar dari perangkat lain", wide.testTag("device-revoke"), enabled = access.devices > 1) { confirm = true }
             Action("Ganti kata sandi", wide.testTag("device-password")) { changing = true }
             Action("Hapus akun uji", wide.testTag("device-delete")) { deleting = true }

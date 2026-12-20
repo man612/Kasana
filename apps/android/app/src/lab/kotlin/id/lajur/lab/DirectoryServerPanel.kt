@@ -52,6 +52,8 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
             private set
         var color by mutableStateOf("")
             private set
+        var parentId by mutableStateOf<String?>(null)
+            private set
         var defaults by mutableStateOf(emptySet<String>())
             private set
         var query by mutableStateOf("")
@@ -61,9 +63,11 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
             ServerProblem.Forbidden, ServerProblem.Unavailable
         )
         val canSubmit get() = !blocked && editing && validName() &&
-            (original?.tagIds.orEmpty() != defaults || original?.name != name.trim() || (kind != ServerDirectory.Payee && original?.color != color))
+            (original?.parent != parentId || original?.tagIds.orEmpty() != defaults || original?.name != name.trim() || (kind != ServerDirectory.Payee && original?.color != color))
         val fixedName get() = kind == ServerDirectory.Tag && original?.let { coreTag(it.name) } == true
-        val canDelete get() = !blocked && editing && original != null && !fixedName
+        val hasChildren get() = kind == ServerDirectory.Category && original != null &&
+            rows.orEmpty().any { it.parent == original?.id }
+        val canDelete get() = !blocked && editing && original != null && !fixedName && !hasChildren
         private fun validName() = name.trim().length in 1..kind.maxLength && name.none { it.isISOControl() }
 
         internal fun clear() {
@@ -75,6 +79,7 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
         }
         private fun resetForm() {
             editing = false
+            parentId = null
             original = null
             name = ""
             color = ""
@@ -86,6 +91,7 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
         fun edit(item: ServerItem?) {
             if (blocked || editing || rows == null || item?.locked == true ||
                 (item != null && rows?.contains(item) != true)) return
+            parentId = item?.parent
             original = item
             name = item?.name.orEmpty()
             defaults = item?.tagIds.orEmpty()
@@ -104,6 +110,12 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
             if (tag.id in defaults) defaults = defaults - tag.id
             else if (kind != ServerDirectory.Category || defaults.size < 20) defaults = defaults + tag.id
         }
+        fun moveUnder(id: String?) {
+            if (kind != ServerDirectory.Category || !editing || blocked ||
+                !allowedParent(rows.orEmpty(), original?.id, id)) return
+            problem = null
+            parentId = id
+        }
         fun choose(value: String) {
             if (editing && !blocked) color = value
         }
@@ -120,7 +132,8 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
             val input = name
             val selected = color
             val ids = if (kind == ServerDirectory.Tag) null else defaults
-            request { catalog.save(kind, before, input, selected, ids) }
+            val parent = parentId
+            request { catalog.save(kind, before, input, selected, ids, parent) }
         }
         fun remove(confirmed: ServerItem) {
             if (!canDelete || original != confirmed) return
@@ -212,6 +225,35 @@ internal fun DirectoryServerPanel(session: DirectorySession, kind: ServerDirecto
         else Field(editor.name, s("Nama", "Name"), "server-name") { editor.rename(it) }
         Label("${editor.name.length} / ${kind.maxLength}", 12,
             color = if (editor.name.length > kind.maxLength) s.red else s.muted)
+        if (kind == ServerDirectory.Category) {
+            val categories = editor.rows.orEmpty()
+            val parent = categories.find { it.id == editor.parentId }
+            var picking by remember(editor, item) { mutableStateOf(false) }
+            Action(s("Induk", "Parent") + " · " + (parent?.name ?: s("Tingkat atas", "Top level")),
+                full.testTag("server-parent")) { picking = !picking }
+            if (picking) {
+                var search by remember { mutableStateOf("") }
+                Field(search, s("Cari induk", "Find parent"), "parent-search") { search = it }
+                Action(s("Tanpa induk", "No parent"), full.testTag("parent-root")) {
+                    editor.moveUnder(null)
+                    picking = false
+                }
+                val choices = remember(categories, item, search) {
+                    categories.filter { it.name.contains(search.trim(), true) && allowedParent(categories, item?.id, it.id) }
+                }
+                var limit by remember(search) { mutableIntStateOf(10) }
+                CatalogGroup {
+                    for (option in choices.take(limit)) CatalogRow(option.name, selected = option.id == editor.parentId,
+                        modifier = Modifier.testTag("parent-" + option.id)) {
+                        editor.moveUnder(option.id)
+                        picking = false
+                    }
+                }
+                if (choices.size > limit) Action(s("Lainnya", "More"), full) { limit += 10 }
+            }
+            if (editor.hasChildren) Label(s("Pindahkan subkategori sebelum menghapus induk.",
+                "Move child categories before deleting their parent."), 14)
+        }
         if (kind != ServerDirectory.Payee) Palette(editor.color, true) { editor.choose(it) }
         if (kind != ServerDirectory.Tag) {
             var expanded by remember(editor) { mutableStateOf(false) }

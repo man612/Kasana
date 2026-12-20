@@ -1,12 +1,31 @@
 # Lajur. Android · Mulai di sini
 
-**Rencana kerja 20 Desember 2026 WIB** · Pada acuan 4b1133f, 0 dari 80 rute fungsi dinyatakan tuntas. Mulai dari integrasi buku kas A1 bersama sesi B1 inti. Tahan kandidat rilis.
+**Rencana kerja 20 Desember 2026 WIB** · Pada acuan 4b1133f, 0 dari 80 rute fungsi dinyatakan tuntas. Integrasi buku kas A1 dan sesi B1 sedang dikerjakan. Tahan kandidat rilis.
 
 [Posisi dan paket](#posisi-menurut-inventaris) · [Cara memperbarui](#cara-memperbarui) · [Inventaris rute](route-reconstruction.json) · [Mandat native](EXECUTION-MANDATE.md) · [Prioritas repositori](../../MAINTENANCE-PRIORITIES.md) · [Syarat keluar](../../MAINTENANCE-EXIT-REGISTER.md)
 
 Cabang kerja Android ini `lab/lajur-android-motion-integration-20261216`. Bagian di atas arsip adalah panduan kerja cabang ini. Inventaris menentukan status resmi tiap rute. Tugas di bawah menerjemahkan mandat G-N0 sampai G-N8 tanpa mengubah syaratnya. Jalur iOS, keputusan desain pemilik dan kesiapan seluruh repositori dinilai terpisah.
 
-## Apa yang berubah
+## G-N5 · A1 dan B1 · 20 Desember 2026 WIB
+
+**Fokus kerja** · Ujian di bawah berjalan di komputer. Periksa [hasil cabang](https://github.com/man612/Kasana/actions/workflows/android-motion-integration-preview.yml?query=branch%3Alab%2Flajur-android-motion-integration-20261216) untuk SHA yang sedang ditinjau sebelum mengutip kelulusan. Tabel otomatis tetap menampilkan skenario lama sebagai pembanding. Status resmi tidak naik hanya karena satu alur berhasil.
+
+[Pengujian Android](../../../apps/android/app/src/testLab/kotlin/id/lajur/lab/IsolatedBookTest.kt) menjalankan dua rangkaian berurutan pada basis data sementara berbeda. Rangkaian pertama tetap menggunakan identitas tiruan. [Rangkaian kedua](../../../apps/android/tools/isolated-auth.ts) menjalankan modul Better Auth di luar Jest dengan PostgreSQL, Redis, alamat loopback dan identitas sintetis. Tidak ada kredensial, izin jaringan, atau alamat produksi baru di APK. Antarmuka terhubung diaktifkan oleh penguji. Jalur ini belum membuktikan perangkat, penyimpanan sesi setelah proses berhenti, atau login produksi.
+
+| Rute | Perubahan yang diuji | Syarat yang masih terbuka |
+| --- | --- | --- |
+| A1 · R002 R003 R004 | Buat, ubah nama, arsipkan, aktifkan lagi dan periksa saldo rekening aktif setelah masuk ulang. | Riwayat penuh lintas jenis akun, berbagi, mata uang lain, rencana dan komponen beranda. |
+| A1 · R037 R038 | Koreksi nominal dan catatan, transfer IDR dengan pemeriksaan bukti, dua kategori, pengembalian sebagian, sampah dan pemulihan ID tunggal atau kelompok. | Konflik perubahan bersamaan di server, berkas lampiran, penyuntingan transaksi kompleks, pemulihan perintah setelah proses terhenti. |
+| A1 · R048 R050 R052 R054 | Kelola direktori, induk kategori, label otomatis dan riwayat penerima. Cocokkan dengan jurnal setelah koreksi dan pemulihan. | Gabung penerima, alias, ubah label massal, pengalihan referensi saat menghapus kategori yang digunakan. |
+| B1 · R079 R080 R081 R082 | Periksa metode, cabut sesi lain, ganti sandi, kosongkan buku saat akses dicabut dan verifikasi ulang identitas sebelum menghapus akun sekali pakai. | Penautan penyedia, pemilihan perangkat satu per satu dan peninjauan keamanan menyeluruh. |
+| B1 · R087 R088 R092 | Pendaftaran terbatas, masuk, keluar, inisialisasi IDR sekali dan penolakan akses rekening lain. | Alur sambutan lengkap, pemulihan proses dan pemeriksaan konfigurasi layanan yang dituju. |
+| B1 · R089 R090 R091 R093 R094 R096 | Tetap di luar alur autentikasi terhubung ini. | Verifikasi email, lupa dan atur ulang sandi, callback, persetujuan OAuth, pemulihan tautan tidak dikenal. |
+
+**Pemeriksaan angka** · Rp45.000 dikurangi belanja yang dikoreksi menjadi Rp10.000 menghasilkan Rp35.000. Transfer Rp5.000 ke dompet kedua mempertahankan total. Pengembalian Rp2.500 dan belanja dua kategori Rp4.000 menghasilkan Rp28.500 dan Rp5.000. Cocokkan total Rp33.500 setelah login ulang, lima baris, tautan label, pecahan, refund dan nol sesi aktif setelah keluar. Buku kas mengambil 100 baris per permintaan hingga 10.000 baris dan membatasi tampilan ke mutasi yang didukung. Jangan menyimpulkan saldo dari jumlah baris itu.
+
+**Riwayat perbaikan** · [Uji berikutnya](https://github.com/man612/Kasana/actions/runs/50587677585) berhasil melewati login, sesi, pemeriksaan pemilik dan koreksi. Server menolak transfer dengan HTTP 422. Android kini memakai nilai API `transfer_between_user_accounts` saat mengirim dan membaca mutasi. [Uji awal](https://github.com/man612/Kasana/actions/runs/50573343883) dan [diagnosis](https://github.com/man612/Kasana/actions/runs/50574219190) tertahan saat memuat model Sequelize. Jalankan skrip layanan terpisah dengan konfigurasi TypeScript backend agar dekorator model dikenali. Jangan mengubah pemetaan modul Jest atau menghilangkan tes lama untuk meloloskan hasil.
+
+## Acuan sebelumnya · 4b1133f
 
 - Acuan kode aplikasi [4b1133f](https://github.com/man612/Kasana/commit/4b1133f0bf5aa9f890508cdb476ce6d7fa673826) · [hasil 50566896731](https://github.com/man612/Kasana/actions/runs/50566896731). 786 tes aplikasi dan 63 tes bersama lulus, nol dilewati. Angka 837 terdahulu sudah tertinggal. SHA-256 arsip pratinjau `8bf0c5a4d154fd9d7fee8d280e232a9764705bed44edcb3510a31f238c10f730`.
 - Dari 80 fungsi parsial pada acuan, 40 punya masing-masing satu tes perilaku lokal dan satu interaksi dengan pembuatan ulang layar di Robolectric. Bukti delapan rute yang menyentuh server merupakan bagian dari 40 itu. Masih ada 32 rute fokus di luar skenario server ini. Untuk 40 lainnya, pasangan bukti belum dipetakan. Jangan simpulkan fiturnya kosong.

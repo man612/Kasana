@@ -68,6 +68,7 @@ class ConnectedLedgerTest {
             override fun command(key: String, payload: JSONObject?): String {
                 assertEquals(order.key, key)
                 if (payload != null) {
+                    assertEquals("transfer_between_user_accounts", payload.getString("transferNature"))
                     posts++
                     throw IOException("lost")
                 }
@@ -82,7 +83,7 @@ class ConnectedLedgerTest {
                     "/accounts/b" -> """{"response":${account(b)}}"""
                     "/accounts" -> rows(account(a.copy(balance = 40000)) + "," + account(b.copy(balance = 5000)))
                     "/transactions?limit=100" -> {
-                        val debit = entry("d").replace("not_transfer", "common_transfer").replace("12000", "5000")
+                        val debit = entry("d").replace("not_transfer", "transfer_between_user_accounts").replace("12000", "5000")
                             .replace("\"categoryId\"", "\"transferId\":\"p\",\"categoryId\"")
                         val credit = debit.replace("\"d\"", "\"c\"").replace("\"a\"", "\"b\"").replace("expense", "income")
                         rows("$debit,$credit")
@@ -111,5 +112,31 @@ class ConnectedLedgerTest {
         login.enter("a@example.test", "synthetic", false)
         id = "other"
         assertEquals(ServerProblem.Expired, assertThrows(BookRequestFailure::class.java) { login.devices() }.problem)
+    }
+
+    @Test fun movingCategoryRechecksDescendantsDepthAndLockedNodes() {
+        val root = ServerItem("r", "Utama")
+        val sub = ServerItem("s", "Anak", parent = "r")
+        val leaf = ServerItem("l", "Cucu", parent = "s")
+        val rows = listOf(root, sub, leaf, ServerItem("x", "Lain"), ServerItem("sys", "Internal", locked = true))
+        assertFalse(allowedParent(rows, "r", "s"))
+        assertFalse(allowedParent(rows, "r", "r"))
+        assertFalse(allowedParent(rows, "r", "x"))
+        assertFalse(allowedParent(rows, "s", "sys"))
+        assertFalse(allowedParent(rows, null, "l"))
+        assertFalse(allowedParent(rows, "x", "missing"))
+        assertTrue(allowedParent(rows, "s", "x"))
+        assertTrue(allowedParent(rows, "l", null))
+        assertTrue(allowedParent(rows, null, "s"))
+    }
+
+    @Test fun batchRefusesDuplicateOrLinkedRowsBeforeSending() {
+        val api = ServerCash { _, _, _ -> error("unexpected request") }
+        val row = CashRecord("r", a.id, "c", -1000, "", java.time.Instant.EPOCH)
+        for (selection in listOf(emptyList(), listOf(row, row), listOf(row.copy(linked = true)),
+                listOf(row.copy(pair = "pair")), listOf(row.copy(split = true)),
+                List(21) { row.copy(id = "row-$it") })) {
+            assertThrows(IllegalArgumentException::class.java) { api.moveSelection(listOf(a), selection, false) }
+        }
     }
 }

@@ -34,7 +34,8 @@ internal data class ServerItem(
     val name: String,
     val color: String? = null,
     val locked: Boolean = false,
-    val tagIds: Set<String> = emptySet()
+    val tagIds: Set<String> = emptySet(),
+    val parent: String? = null
 )
 
 internal class ServerCatalog(private val transport: BookTransport) {
@@ -49,7 +50,8 @@ internal class ServerCatalog(private val transport: BookTransport) {
         val ids = if (tags == null) emptySet() else List(tags.length()) { tags.getString(it) }.toSet()
         return ServerItem(id, name, color,
             (kind == ServerDirectory.Category && (row.optString("type") != "custom" ||
-                row.optString("icon").startsWith("arrow-swap"))), ids)
+                row.optString("icon").startsWith("arrow-swap"))), ids,
+            if (kind == ServerDirectory.Category && !row.isNull("parentId")) row.getString("parentId") else null)
     }
 
     fun list(kind: ServerDirectory): List<ServerItem> {
@@ -70,7 +72,7 @@ internal class ServerCatalog(private val transport: BookTransport) {
 
     // Preflight stale editors, send once and re-read. A lost acknowledgement is never retried.
     fun save(kind: ServerDirectory, before: ServerItem?, input: String, color: String? = null,
-        tagIds: Set<String>? = null): List<ServerItem> {
+        tagIds: Set<String>? = null, parent: String? = before?.parent): List<ServerItem> {
         val name = input.trim()
         if (name.length !in 1..kind.maxLength || name.any { it.isISOControl() }) throw BookRequestFailure(ServerProblem.Invalid)
         if (before?.locked == true) throw BookRequestFailure(ServerProblem.Forbidden)
@@ -78,6 +80,11 @@ internal class ServerCatalog(private val transport: BookTransport) {
             throw BookRequestFailure(ServerProblem.Forbidden)
         if (before != null && detail(kind, before.id) != before) throw BookRequestFailure(ServerProblem.Conflict)
         val payload = JSONObject().put("name", name)
+        if (parent != before?.parent) {
+            if (kind != ServerDirectory.Category || !allowedParent(list(kind), before?.id, parent))
+                throw BookRequestFailure(ServerProblem.Invalid)
+            payload.put("parentId", parent ?: JSONObject.NULL)
+        }
         if (tagIds != null && tagIds != before?.tagIds) {
             if (kind == ServerDirectory.Tag || (kind == ServerDirectory.Category && tagIds.size > 20) ||
                 tagIds.any { !it.matches(Regex("[a-zA-Z0-9_-]{1,128}")) })
@@ -101,6 +108,7 @@ internal class ServerCatalog(private val transport: BookTransport) {
             val id = before?.id ?: parse(kind, JSONObject(result).getJSONObject("response")).id
             list(kind).also { rows ->
                 val saved = rows.single { it.id == id }
+                check(saved.parent == parent)
                 check(saved.tagIds == (tagIds ?: before?.tagIds.orEmpty()))
                 check(saved.name == name && (chosen == null || saved.color == chosen))
             }
@@ -129,4 +137,27 @@ internal class ServerCatalog(private val transport: BookTransport) {
             throw BookRequestFailure(ServerProblem.Unconfirmed)
         }
     }
+}
+
+/** Check the entire moved subtree. A missing ancestor or pre-existing loop is unsafe. */
+internal fun allowedParent(rows: List<ServerItem>, moving: String?, target: String?): Boolean {
+    val byId = rows.associateBy { it.id }
+    if (byId.size != rows.size || (moving != null && byId[moving]?.locked != false)) return false
+    if (target == null) return true
+    if (byId[target]?.locked != false) return false
+    var depth = 0
+    var current: String? = target
+    while (current != null) {
+        if (current == moving || ++depth >= CATEGORY_MAX_DEPTH) return false
+        val node = byId[current] ?: return false
+        current = node.parent
+    }
+    if (moving == null) return true
+    val children = rows.groupBy { it.parent }
+    var level = listOf(moving)
+    while (level.isNotEmpty()) {
+        if (++depth > CATEGORY_MAX_DEPTH) return false
+        level = level.flatMap { parent -> children[parent].orEmpty().map { it.id } }
+    }
+    return true
 }
