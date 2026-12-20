@@ -13,6 +13,7 @@ import kotlinx.coroutines.*
 
 internal sealed interface CashAction {
     data class Create(val name: String, val initial: Long, val kind: String) : CashAction
+    data class Adjust(val account: CashAccount, val target: Long, val note: String, val date: java.time.LocalDate?) : CashAction
     data class Group(val rows: List<BookGroup>, val edit: GroupEdit) : CashAction
     data class Configure(val account: CashAccount, val opening: Long, val update: AccountSettings) : CashAction
     data class Post(val account: CashAccount, val category: ServerItem, val amount: Long, val note: String,
@@ -216,6 +217,7 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
                 val after = withContext(Dispatchers.IO) {
                     when (action) {
                         null -> server.load()
+                        is CashAction.Adjust -> server.adjust(requireNotNull(prior), action.account, action.target, action.note, action.date)
                         is CashAction.Group -> groups.update(action.rows, requireNotNull(prior), action.edit)
                         is CashAction.Create -> server.create(action.name, action.initial, action.kind)
                         is CashAction.Configure -> server.configure(action.account, action.opening, action.update)
@@ -261,6 +263,7 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
 private fun CashReview(action: CashAction, editor: CashEditor) {
     val s = style
     val title = when (action) {
+        is CashAction.Adjust -> s("Sesuaikan saldo", "Adjust balance")
         is CashAction.Group -> when (action.edit) {
             is GroupEdit.Delete -> "Hapus grup"
             is GroupEdit.Save -> "Simpan grup"
@@ -288,6 +291,15 @@ private fun CashReview(action: CashAction, editor: CashEditor) {
                 Label(action.name, 15, true)
                 Label(manualKinds.getValue(action.kind), 14)
                 Label(s.money(action.initial), 23, true)
+            }
+            is CashAction.Adjust -> {
+                Label(action.account.name, 16, true)
+                Label(s.money(action.account.balance) + " → " + s.money(action.target), 19, true)
+                val delta = action.target.toBigInteger() - action.account.balance.toBigInteger()
+                Label("Penyesuaian · " + s.grossMoney(delta), 15)
+                Label(action.date?.toString() ?: "Hari ini", 14)
+                if (action.note.isNotBlank()) Label(action.note, 14)
+                Label("Saldo awal tetap. Selisih disimpan sebagai satu catatan penyesuaian.", 14)
             }
             is CashAction.Group -> {
                 when (val edit = action.edit) {
@@ -674,6 +686,7 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                             val delta = account.balance.toBigInteger() - initial.toBigInteger()
                             Label(s("Perubahan saldo", "Balance change") + " · " + s.grossMoney(delta), 14)
                         }
+                        if (editor.transfers) BalanceAdjustmentFields(editor, account, data)
                         AccountPlanSummary(data, account) { editor.selected = it }
                         var rename by remember(account) { mutableStateOf(account.name) }
                         Field(rename, s("Nama akun", "Account name"), "cash-rename") { rename = it }

@@ -31,9 +31,26 @@ internal class LoopbackLogin(private val port: Int) : SessionChannel, CashComman
     override fun exchange(method: String, path: String, body: JSONObject?): String =
         send(method, path, body, null)
 
-    override fun command(key: String, payload: JSONObject?): String =
-        if (payload == null) send("GET", "/transactions/transfer-receipt", null, key)
-        else send("POST", "/transactions", payload, key)
+    // Test-only fault after the actual server completed the write. The next
+    // receipt read is unavailable too, so the UI must resolve an uncertain result.
+    @Volatile var interruptAcknowledgement = false
+    @Volatile var transferWrites = 0
+        private set
+    @Volatile var lostReply = false
+        private set
+    override fun command(key: String, payload: JSONObject?): String {
+        if (payload == null) {
+            if (interruptAcknowledgement) throw java.io.IOException("offline")
+            return send("GET", "/transactions/transfer-receipt", null, key)
+        }
+        transferWrites++
+        val result = send("POST", "/transactions", payload, key)
+        if (interruptAcknowledgement) {
+            lostReply = true
+            throw java.io.IOException("receipt unavailable")
+        }
+        return result
+    }
 
     private fun send(method: String, path: String, body: JSONObject?, key: String?): String {
         require(path.startsWith("/") && !path.contains(".."))

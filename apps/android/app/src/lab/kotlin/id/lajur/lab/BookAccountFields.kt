@@ -67,3 +67,49 @@ internal fun AccountFields(editor: CashEditor, account: CashAccount, initial: Lo
         if (update != null) editor.preview(CashAction.Configure(account, initial, update))
     }
 }
+
+internal data class AccountAdjustment(val id: String, val account: String, val signed: Long,
+    val note: String, val time: java.time.Instant)
+
+@Composable
+internal fun BalanceAdjustmentFields(editor: CashEditor, account: CashAccount, data: CashSnapshot) {
+    val s = style
+    val full = Modifier.fillMaxWidth()
+    var show by remember(account) { mutableStateOf(false) }
+    Action(s("Sesuaikan saldo", "Adjust balance"), full.testTag("adjust-open")) { show = !show }
+    if (!show) return
+    val history = data.adjustments.filter { it.account == account.id }
+    if (history.isNotEmpty()) {
+        Label(s("Riwayat penyesuaian", "Adjustment history"), 15, true)
+        var limit by remember(history) { mutableIntStateOf(5) }
+        CatalogGroup {
+            for (row in history.take(limit)) CatalogRow(row.note, row.time.atZone(java.time.ZoneId.systemDefault())
+                .toLocalDate().toString(), row.signed, modifier = Modifier.testTag("adjust-record-" + row.id))
+        }
+        if (history.size > limit) Action(s("Lainnya", "More"), full) { limit += 5 }
+    }
+    if (data.truncated) {
+        Label("Riwayat tidak lengkap. Penyesuaian belum tersedia.", 14)
+        return
+    }
+    var target by remember(account) { mutableStateOf("") }
+    var negative by remember(account) { mutableStateOf(false) }
+    var note by remember(account) { mutableStateOf("") }
+    var day by remember(account) { mutableStateOf("") }
+    Label("Saldo sebenarnya (Rp). Selisih dicatat terpisah dari belanja dan pemasukan.", 14)
+    Field(target, "0", "adjust-amount", numeric = true) { target = it }
+    Action(if (negative) "Saldo negatif" else "Saldo positif", full.testTag("adjust-sign")) { negative = !negative }
+    Field(note, "Alasan penyesuaian", "adjust-note") { note = it }
+    Field(day, "Tanggal opsional · TTTT-BB-HH", "adjust-date") { day = it }
+    val date = bookDay(day)
+    val today = java.time.LocalDate.now()
+    val valid = day.isBlank() || (date != null && date <= today &&
+        plannedTime(day, java.time.ZoneId.systemDefault()) != null)
+    if (!valid) Label("Gunakan tanggal hari ini atau sebelumnya.", 14, color = s.red)
+    val value = target.toLongOrNull()?.takeIf { it in 0..999_999_999_999L }?.let { if (negative) -it else it }
+    if (value == account.balance) Label("Saldo sudah sesuai.", 14)
+    Action("Tinjau penyesuaian", full.testTag("adjust-review"), true,
+        valid && value != null && value != account.balance && note.trim().length <= 1000) {
+        if (value != null) editor.preview(CashAction.Adjust(account, value, note.trim(), date))
+    }
+}

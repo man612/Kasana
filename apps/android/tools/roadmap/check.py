@@ -101,6 +101,9 @@ def load():
 
 
 A1_CASES = {
+    "unchangedFutureOrIncompleteCorrectionsNeverWrite",
+    "staleBalanceDoesNotOverwriteANewerAccount",
+    "lostAdjustmentReplyCannotCreateAnAutomaticSecondWrite",
     "projectedBalancesUseDailyCloseAndExcludeOverdueOrForeignPlans",
     "groupsCannotBeMovedIntoDescendantsOrCycles",
     "repeatedAccountInGroupListNeverBecomesTwoBalances",

@@ -20,7 +20,8 @@ internal data class CashSnapshot(
     val payees: List<ServerItem> = emptyList(), val archived: List<CashAccount> = emptyList(),
     val opening: Map<String, Long> = emptyMap(), val plans: List<CashRecord> = emptyList(),
     val tags: List<ServerItem> = emptyList(),
-    val expires: Map<String, Instant> = emptyMap()
+    val expires: Map<String, Instant> = emptyMap(),
+    val adjustments: List<AccountAdjustment> = emptyList()
 )
 
 internal class ServerCash(private val http: BookTransport) {
@@ -81,6 +82,7 @@ internal class ServerCash(private val http: BookTransport) {
         val archived = (0 until all.length()).mapNotNull { account(all.getJSONObject(it), "archived") }
         val posted = mutableListOf<CashRecord>()
         val plans = mutableListOf<CashRecord>()
+        val adjustments = mutableListOf<AccountAdjustment>()
         val opening = (0 until all.length()).map { all.getJSONObject(it) }
             .filter { it.optString("id") in ids && !it.isNull("initialBalance") && account(it) != null }
             .associate { it.key() to it.rupiah("initialBalance") }
@@ -94,7 +96,18 @@ internal class ServerCash(private val http: BookTransport) {
             for (i in 0 until entries.length()) {
                 val row = entries.getJSONObject(i)
                 if (!visited.add(row.key())) throw BookRequestFailure(ServerProblem.Conflict)
-                if (row.optBoolean("isPlanned")) record(row, ids, true)?.let { plans.add(it) }
+                if (manual && row.optBoolean("isBalanceAdjustment") && row.optString("accountId") in ids &&
+                    row.optString("currencyCode") == "IDR" && !row.optBoolean("isPlanned")) {
+                    val amount = row.rupiah("amount")
+                    check(amount > 0)
+                    val delta = when (row.getString("transactionType")) {
+                        "income" -> amount
+                        "expense" -> -amount
+                        else -> throw BookRequestFailure(ServerProblem.Invalid)
+                    }
+                    adjustments.add(AccountAdjustment(row.key(), row.key("accountId"), delta,
+                        if (row.isNull("note")) "" else row.getString("note"), Instant.parse(row.getString("time"))))
+                } else if (row.optBoolean("isPlanned")) record(row, ids, true)?.let { plans.add(it) }
                 else record(row, ids)?.let { posted.add(it) }
             }
             more = entries.length() == 100
@@ -132,7 +145,7 @@ internal class ServerCash(private val http: BookTransport) {
         check(rows.distinctBy { it.id }.size == rows.size)
         val categories = ServerCatalog(http).list(ServerDirectory.Category).filterNot { it.locked }
         val payees = ServerCatalog(http).list(ServerDirectory.Payee)
-        return CashSnapshot(accounts, posted, trash, categories, more, payees, archived, opening, plans, ServerCatalog(http).list(ServerDirectory.Tag), expires)
+        return CashSnapshot(accounts, posted, trash, categories, more, payees, archived, opening, plans, ServerCatalog(http).list(ServerDirectory.Tag), expires, adjustments)
     }
 
     private fun applyOnce(method: String, path: String, payload: JSONObject?,
@@ -178,6 +191,37 @@ internal class ServerCash(private val http: BookTransport) {
             check(expected in after.accounts && after.opening[before.id] == update.opening)
             check(after.posted.filter { it.account == before.id }.toSet() ==
                 snapshot.posted.filter { it.account == before.id }.toSet())
+        }
+    }
+
+    fun adjust(shown: CashSnapshot, before: CashAccount, target: Long, note: String, day: java.time.LocalDate?): CashSnapshot {
+        require(manual && !shown.truncated && target != before.balance && target in -999_999_999_999L..999_999_999_999L)
+        require(before in shown.accounts && note.length <= 1000)
+        val delta = Math.subtractExact(target, before.balance)
+        val body = JSONObject().put("targetBalance", target)
+        if (note.isNotBlank()) body.put("note", note.trim())
+        val zone = java.time.ZoneId.systemDefault()
+        if (day != null) {
+            val today = java.time.LocalDate.now(zone)
+            require(day <= today)
+            if (day < today) body.put("time", requireNotNull(plannedTime(day.toString(), zone)).toString())
+        }
+        val latest = load()
+        if (latest.truncated || before !in latest.accounts || shown.opening[before.id] != latest.opening[before.id] ||
+            shown.adjustments.filter { it.account == before.id }.toSet() != latest.adjustments.filter { it.account == before.id }.toSet())
+            throw BookRequestFailure(ServerProblem.Conflict)
+        checkCurrent(before)
+        return applyOnce("POST", "/accounts/" + before.id + "/balance-adjustment", body) { reply, after ->
+            val result = JSONObject(reply).getJSONObject("response")
+            check(result.rupiah("previousBalance") == before.balance && result.rupiah("newBalance") == target)
+            val changed = before.copy(balance = target)
+            check(account(result.getJSONObject("account")) == changed && changed in after.accounts)
+            val id = result.getJSONObject("transaction").key()
+            val row = after.adjustments.single { it.id == id }
+            check(row.account == before.id && row.signed == delta && (note.isBlank() || row.note == note.trim()))
+            if (day != null) check(row.time.atZone(zone).toLocalDate() == day)
+            check(after.opening == latest.opening && after.posted.toSet() == latest.posted.toSet())
+            check(after.adjustments.size == latest.adjustments.size + 1 && after.adjustments.containsAll(latest.adjustments))
         }
     }
 

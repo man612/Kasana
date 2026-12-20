@@ -73,7 +73,13 @@ async function main() {
   const plans = allRows.filter((row) => row.isPlanned);
   if (plans.length !== 1 || plans[0]!.amount.toNumber() !== 7500 || plans[0]!.deletedAt ||
       plans[0]!.accountId !== cash.id || plans[0]!.userId !== cash.userId) throw Error('Plan discrepancy');
-  const entries = allRows.filter((row) => !row.isPlanned);
+  const adjustments = allRows.filter((row) => row.externalData?.balanceAdjustment === true);
+  if (adjustments.length !== 2 || adjustments.some((row) => row.accountId !== wallet.id ||
+      row.amount.toNumber() !== 2500 || row.userId !== cash.userId || row.deletedAt || row.isPlanned) ||
+      !adjustments.some((row) => row.transactionType === 'income' && row.note === 'Hitung ulang') ||
+      !adjustments.some((row) => row.transactionType === 'expense' && row.note === 'Koreksi hitungan'))
+    throw Error('Adjustment discrepancy');
+  const entries = allRows.filter((row) => !row.isPlanned && !row.externalData?.balanceAdjustment);
   if (entries.length !== 5 || entries.some((row) => row.deletedAt || row.userId !== cash.userId))
     throw Error('Unexpected rows');
   const legs = entries.filter((row) => row.transferId);

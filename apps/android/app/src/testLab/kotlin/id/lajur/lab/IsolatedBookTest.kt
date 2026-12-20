@@ -214,7 +214,7 @@ class IsolatedBookTest {
         }
     }
 
-    private fun connectedCashCycle(wire: SessionChannel, id: String, stage: (String) -> Unit) {
+    private fun connectedCashCycle(wire: LoopbackLogin, id: String, stage: (String) -> Unit) {
         val api = ServerCash(wire)
         val catalog = ServerCatalog(wire)
         fun tab(name: String) {
@@ -516,6 +516,21 @@ class IsolatedBookTest {
         assertEquals("qris", configured.accounts.single { it.id == wallet.id }.payment)
         assertEquals(0L, configured.opening.getValue(wallet.id))
         assertTrue(configured.posted.none { it.account == wallet.id })
+        stage("balance-adjustments")
+        for ((target, description) in listOf(2500L to "Hitung ulang", 0L to "Koreksi hitungan")) {
+            hit("cash-account-" + wallet.id)
+            hit("adjust-open")
+            node("adjust-amount").performTextReplacement(target.toString())
+            node("adjust-note").performTextReplacement(description)
+            hit("adjust-review")
+            hit("cash-confirm")
+            node("cash-refresh").assertExists()
+            val snapshot = api.load()
+            assertEquals(target, snapshot.accounts.single { it.id == wallet.id }.balance)
+            assertEquals(0L, snapshot.opening.getValue(wallet.id))
+            assertEquals(configured.posted.toSet(), snapshot.posted.toSet())
+            assertEquals(if (target == 0L) -2500L else 2500L, snapshot.adjustments.single { it.note == description }.signed)
+        }
         stage("account-groups")
         val groups = BookGroups(wire)
         hit("groups")
@@ -557,8 +572,30 @@ class IsolatedBookTest {
         node("cash-amount").performTextReplacement("5000")
         hit("cash-review")
         hit("save-proof")
+        wire.interruptAcknowledgement = true
         hit("cash-confirm")
+        stage("transfer-interrupted")
+        node("cash-error").assertExists()
+        assertTrue(wire.lostReply)
+        assertEquals(1, wire.transferWrites)
+        val editor = requireNotNull(model.isolatedAccess.value?.directory?.cash)
+        val pending = requireNotNull(editor.pending)
+        assertEquals(ServerProblem.Unconfirmed, editor.error)
+        val store = TransferRecovery(File(ui.activity.application.noBackupFilesDir, "receipts"))
+        assertEquals(pending.key, store.find(id))
+        hit("cash-inspect")
+        ui.waitUntil(20_000) { !editor.busy }
+        val inspected = requireNotNull(editor.inspection)
+        assertEquals(2, inspected.posted.count { it.pair != null })
+        assertEquals(1, wire.transferWrites)
+        assertEquals(setOf(id), store.reconcile(wire, inspected))
+        wire.interruptAcknowledgement = false
+        stage("transfer-receipt")
+        hit("cash-retry")
         node("cash-refresh").assertExists()
+        assertEquals(1, wire.transferWrites)
+        assertNull(editor.pending)
+        assertNull(store.find(id))
         val moved = api.load()
         assertEquals(30000L, moved.accounts.single { it.id == id }.balance)
         assertEquals(5000L, moved.accounts.single { it.id == wallet.id }.balance)
