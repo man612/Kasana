@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# One disposable backend per Android integration run. Never use an existing database.
+set -euo pipefail
+umask 077
+[[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted ]]
+[[ $GITHUB_REPOSITORY == man612/Kasana && $GITHUB_WORKFLOW == 'Lajur Motion Integration Preview' ]]
+[[ $GITHUB_REF == refs/heads/lab/lajur-android-motion-integration-20261216 ]]
+cd "$GITHUB_WORKSPACE"
+[[ ! -e .env.test && ! -e node_modules && ${1:-} == "$RUNNER_TEMP"/lajur-api-* ]]
+export LAJUR_EXCHANGE="$1"
+stage() { echo "$1" > "$LAJUR_EXCHANGE/stage"; }
+pg= redis= fixture=
+cleanup() {
+    if [[ -n $fixture ]]; then rm -f -- "$fixture"; fi
+    if [[ -n $redis ]]; then docker stop -t 3 "$redis" >/dev/null; fi
+    if [[ -n $pg ]]; then docker stop -t 3 "$pg" >/dev/null; fi
+}
+trap cleanup EXIT
+trap 'exit 1' TERM INT
+stage dependencies
+bash patches/runtime-dependencies/stage-ci.sh
+npm ci --cache "$RUNNER_TEMP/lajur-npm-cache" --no-audit --no-fund
+node scripts/check-provider-runtime.cjs
+stage postgres
+export APPLICATION_DB_USERNAME=test APPLICATION_DB_DATABASE=android_lab APPLICATION_DB_DIALECT=postgres
+export APPLICATION_DB_HOST=127.0.0.1 APPLICATION_REDIS_HOST=127.0.0.1
+APPLICATION_DB_PASSWORD=$(openssl rand -hex 24)
+export APPLICATION_DB_PASSWORD
+pg=$(docker run -d --rm -p 127.0.0.1::5432 -e POSTGRES_USER=test \
+    -e POSTGRES_PASSWORD="$APPLICATION_DB_PASSWORD" -e POSTGRES_DB=android_lab-template postgres:16)
+APPLICATION_DB_PORT=$(docker port "$pg" 5432/tcp | cut -d: -f2)
+[[ $APPLICATION_DB_PORT =~ ^[0-9]+$ ]]
+export APPLICATION_DB_PORT
+stage redis
+# The backend's Redis client uses the default port. A collision must fail closed.
+redis=$(docker run -d --rm -p 127.0.0.1:6379:6379 redis:7-alpine)
+for n in {1..60}; do
+    if docker exec "$pg" pg_isready -h 127.0.0.1 -U test -d android_lab-template &&
+        docker exec "$redis" redis-cli ping | grep -q PONG; then break; fi
+    sleep 1
+done
+docker exec "$pg" pg_isready -h 127.0.0.1 -U test -d android_lab-template
+export NODE_ENV=test APPLICATION_HOST=127.0.0.1 APPLICATION_PORT=8081 APPLICATION_JWT_SECRET=test-jwt
+export JEST_WORKERS_AMOUNT=1 SHOW_LOGS_IN_TESTS=false LOGO_DEV_SECRET_KEY=test ADMIN_USERS=test1
+export POLYGON_API_KEY=test ALPHA_VANTAGE_API_KEY=test API_LAYER_API_KEYS=test,test FMP_API_KEY=test COINGECKO_API_KEY=test
+stage migrations
+node_modules/.bin/ts-node packages/backend/src/tests/run-template-migrations.ts
+docker exec "$pg" createdb -U test -T android_lab-template android_lab-1
+stage jest
+fixture=$(mktemp packages/backend/src/tests/native-XXXXXXXX.e2e.ts)
+cp apps/android/tools/isolated-api.e2e.ts "$fixture"
+node_modules/.bin/jest -c packages/backend/jest.config.e2e.ts --runInBand --forceExit --runTestsByPath "$fixture"
+stage complete
