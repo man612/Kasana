@@ -1,5 +1,6 @@
 package id.lajur.lab
 
+import okhttp3.ConnectionPool
 import okhttp3.Cookie
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -9,7 +10,7 @@ import java.net.Proxy
 import java.util.concurrent.TimeUnit
 
 /** The temporary process binds to loopback. Never retain a session-data cache cookie. */
-internal class LoopbackLogin(private val port: Int) : SessionChannel, CashCommandChannel {
+internal class LoopbackLogin(private val port: Int, independentRequests: Boolean = false) : SessionChannel, CashCommandChannel {
     companion object {
         // Whitelist only endpoint families and status codes in public CI diagnostics.
         @Volatile var lastStep = "unset"
@@ -17,6 +18,11 @@ internal class LoopbackLogin(private val port: Int) : SessionChannel, CashComman
     }
     private val client = OkHttpClient.Builder().proxy(Proxy.NO_PROXY)
         .connectTimeout(5, TimeUnit.SECONDS).callTimeout(15, TimeUnit.SECONDS)
+        .apply {
+            // A peer can remain idle while the primary client renders a long UI
+            // sequence. Never replay a write to recover a stale keep-alive.
+            if (independentRequests) connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS))
+        }
         .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build()
     private var credential: String? = null
     private var disposed = false
@@ -26,6 +32,7 @@ internal class LoopbackLogin(private val port: Int) : SessionChannel, CashComman
         disposed = true
         credential = null
         client.dispatcher.cancelAll()
+        client.connectionPool.evictAll()
     }
 
     override fun exchange(method: String, path: String, body: JSONObject?): String =
@@ -62,12 +69,13 @@ internal class LoopbackLogin(private val port: Int) : SessionChannel, CashComman
             if (disposed) throw BookRequestFailure(ServerProblem.Expired)
             credential?.let { request.header("Cookie", it) }
         }
-        return client.newCall(request.build()).execute().use { response ->
-            val endpoint = when {
+        val endpoint = when {
                 path.startsWith("/auth/") -> path.substringBefore('?').substringAfter("/auth/").substringBefore('/')
                 path == "/user/currencies/base" -> "currency"
                 else -> path.substringBefore('?').removePrefix("/").substringBefore('/')
             }
+        lastStep = "$method-$endpoint-start"
+        return client.newCall(request.build()).execute().use { response ->
             lastStep = "$method-$endpoint-" + response.code
             if (!response.isSuccessful) throw httpFailure(response.code)
             val cookies = Cookie.parseAll(response.request.url, response.headers)

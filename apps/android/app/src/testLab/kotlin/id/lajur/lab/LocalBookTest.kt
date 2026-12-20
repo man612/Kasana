@@ -20,6 +20,22 @@ class LocalBookTest {
         assertEquals(125000L, reopened.balances.values.single())
         assertTrue(reopened.entries.isEmpty())
         reopened.verifyBalances()
+        fun cycle(book: Ledger, expected: Long): Ledger {
+            val committed = requireNotNull(initial.copy(ledger = book).committedBook())
+            val current = requireNotNull(BookCodec.open(BookCodec.seal(committed,secret),secret).session().ledger)
+            current.verifyBalances()
+            assertEquals(expected, current.balances.values.single())
+            assertEquals(expected, current.months.first().closing)
+            assertEquals(0L, current.months.first().income)
+            return current
+        }
+        val draft = reopened.begin().copy(digits = "12500", note = "Makan")
+        val posted = cycle(reopened.simulate(draft), 112500L)
+        val removed = cycle(posted.trash(posted.entries.single().id), 125000L)
+        assertTrue(removed.entries.isEmpty())
+        val restored = cycle(removed.restore(removed.deleted.single()), 112500L)
+        assertEquals(posted.entries, restored.entries)
+        assertSame(restored, restored.simulate(draft))
     }
 
     @Test fun startingCashRejectsAmbiguousAndOutOfRangeInput() {

@@ -6,6 +6,19 @@ import org.junit.Test
 import java.io.IOException
 
 class ConnectedLedgerTest {
+    @Test fun logoutCannotHidePrimaryFailureOrPassOnItsOwnFailure() {
+        val original = IllegalStateException()
+        val logout = IOException()
+        val both = assertThrows(IllegalStateException::class.java) {
+            withPeerLogout({ throw logout }) { throw original }
+        }
+        assertSame(original, both)
+        assertSame(logout, both.suppressed.single())
+        assertSame(logout, assertThrows(IOException::class.java) {
+            withPeerLogout({ throw logout }) {}
+        })
+    }
+
     private val a = CashAccount("a", "A", 45000)
     private val b = CashAccount("b", "B", 0)
     private fun account(row: CashAccount) =

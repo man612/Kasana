@@ -106,4 +106,11 @@ val hostTestLauncher = extensions.getByType<org.gradle.jvm.toolchain.JavaToolcha
     .launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) }
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     javaLauncher.set(hostTestLauncher)
+    // One isolated API process, independent host render classes, distinct PNG names.
+    // Keep local defaults and use the existing two-worker budget in preview CI.
+    if (name == "testLabDebugUnitTest" &&
+        System.getenv("GITHUB_WORKFLOW") == "Lajur Motion Integration Preview" &&
+        System.getenv("RUNNER_ENVIRONMENT") == "github-hosted") {
+        maxParallelForks = 2
+    }
 }

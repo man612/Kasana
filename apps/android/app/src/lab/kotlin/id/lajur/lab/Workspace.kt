@@ -242,6 +242,15 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                     if (records.isNotEmpty() || filters.active || filter.isNotBlank())
                         JournalHeader(filter,filters,ledger,summary,model,session.showUpcoming)
                     if (session.saved || session.canUndo) JournalChange(model, session.saved, session.canUndo)
+                    if (ledger.deleted.isNotEmpty() && (records.isEmpty() || session.canUndo)) {
+                        Action(s("Buka sampah", "Open trash") + " · " + ledger.deleted.size,
+                            Modifier.fillMaxWidth().padding(top = 8.dp).testTag("journal-trash")) {
+                            model.update {
+                                if (this.ledger !== ledger || panel != null) this
+                                else copy(panel = Panel.Trash, selectedTrashId = null, trashFailed = false)
+                            }
+                        }
+                    }
                     if (records.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top=4.dp),verticalAlignment=Alignment.CenterVertically) {
                         val allMonths = !filters.active && filter.isBlank()
                         val label = if(allMonths) s(" catatan · semua bulan"," entries · all months") else s(" catatan"," entries")
@@ -525,7 +534,7 @@ private fun BalanceFolio(month: MonthView, model: LabModel) {
                     Modifier.weight(1f).semantics { heading() })
                 ChoiceChevron()
             }
-            FittedRollingMoney(month.closing,32)
+            FittedRollingMoney(month.closing,32,modifier=Modifier.testTag("home-closing"))
             FlowRow(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related),
                 verticalArrangement=Arrangement.spacedBy(2.dp)) {
                 Box(Modifier.background(ink.copy(.10f),RoundedCornerShape(9.dp)).padding(horizontal=7.dp,vertical=3.dp)) {
@@ -688,7 +697,7 @@ private fun AmountColumn(amount: String, ink: Color = style.text) {
 @Composable
 internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null, refunds: RefundIndex? = null, contribution: Long? = null, showDate:Boolean=false) {
     val s = style
-    Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(RoundedCornerShape(13.dp))
+    Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).testTag("journal-record-" + e.id).clip(RoundedCornerShape(13.dp))
         .motionClick { model.update { copy(panel = Panel.Receipt, receipt = e, receiptOrigin = origin) } }.padding(vertical = LajurSpacing.item),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
         Entity(e.category)

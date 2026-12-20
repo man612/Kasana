@@ -918,10 +918,17 @@ class LabRenderTest {
         ui.onNodeWithTag("start-empty").performScrollTo().performClick()
         val field = ui.onNodeWithTag("start-opening")
         assertEquals("", field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        field.performTextReplacement("1000000000000")
+        ui.onNodeWithTag("start-save").assertIsNotEnabled()
+        ui.onNodeWithTag("start-once").assertIsNotEnabled()
         field.performTextReplacement("125000")
+        ui.activityRule.scenario.recreate()
+        ui.onNodeWithTag("start-opening").assertExists()
+        assertEquals("125000", ui.activity.model.cashSetup.value)
         ui.onNodeWithTag("start-once").performScrollTo().performClick()
         ui.waitUntil(20_000) { ui.activity.model.state.value.ledger != null }
         val book = requireNotNull(ui.activity.model.state.value.ledger)
+        assertNull(ui.activity.model.cashSetup.value)
         assertEquals(125000L, book.balances.values.single())
         assertTrue(book.entries.isEmpty())
         assertEquals(DiskStatus.Off, ui.activity.model.storage.state.value)
@@ -1297,6 +1304,88 @@ class LabRenderTest {
         assertEquals(0L, fresh.ledger!!.balances.values.single())
         assertTrue(fresh.ledger!!.entries.isEmpty())
         assertTrue(fresh.ledger!!.accounts.none { it in previous.accounts })
+    }
+
+    @Test @Config(qualifiers = "in-rID-w390dp-h844dp-port-notnight-mdpi")
+    fun savedCashJourneyReopensAndRestoresExactlyOneExpense() {
+        val path = File(ui.activity.cacheDir, "journey-" + java.util.UUID.randomUUID())
+        val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val gate = BookGate()
+        val app = ui.activity.application
+        val models = mutableListOf<LabModel>()
+        fun mount(): LabModel {
+            val host = ui.activity
+            return ui.runOnIdle {
+                models.lastOrNull()?.viewModelScope?.cancel()
+                val disk = AtomicBookStore(android.util.AtomicFile(path), { key }, {})
+                val fresh = LabModel(app,gate.connect(disk))
+                models.add(fresh)
+                host.setContent { androidx.compose.runtime.key(fresh) { LabApp(fresh) } }
+                fresh
+            }
+        }
+        fun stored(model: LabModel, total: Long, count: Int): Ledger {
+            ui.waitUntil(20_000) { ui.runOnIdle {
+                val state = model.state.value
+                !state.saving && state.ledger?.entries?.size == count && model.storage.includes(state)
+            } }
+            val ledger = requireNotNull(model.state.value.ledger)
+            ledger.verifyBalances()
+            assertEquals(total, ledger.balances.values.single())
+            assertEquals(total, ledger.months.first().closing)
+            assertEquals(0L, ledger.months.first().income)
+            assertEquals(12500L * count, ledger.months.first().expense)
+            return ledger
+        }
+        fun home(text: String) {
+            ui.onNodeWithTag("Dashboard").performClick()
+            ui.onNodeWithTag("home-closing", useUnmergedTree = true).assertTextEquals(text).assertIsDisplayed()
+        }
+        try {
+            val temporary = mount()
+            ui.waitUntil(20_000) { temporary.state.value.firstRun }
+            ui.onNodeWithTag("start-empty").performClick()
+            ui.onNodeWithTag("start-opening").performTextReplacement("75000")
+            ui.onNodeWithTag("start-once").performScrollTo().performClick()
+            ui.waitUntil(20_000) { temporary.state.value.ledger != null }
+            assertEquals(75000L, requireNotNull(temporary.state.value.ledger).balances.values.single())
+            assertEquals(DiskStatus.Off, temporary.storage.state.value)
+            assertFalse(path.exists())
+            val first = mount()
+            ui.waitUntil(20_000) { first.state.value.firstRun }
+            assertNull(first.state.value.ledger)
+            ui.onNodeWithTag("start-empty").performClick()
+            ui.onNodeWithTag("start-opening").performTextReplacement("125000")
+            ui.onNodeWithTag("start-save").performScrollTo().performClick()
+            stored(first, 125000L, 0)
+            ui.onNodeWithTag("add").performClick()
+            ui.onNodeWithTag("amount").performTextInput("12500")
+            ui.onNodeWithTag("save").assertIsEnabled().performClick()
+            val entry = stored(first, 112500L, 1).entries.single()
+            home("Rp112.500")
+            val reopened = mount()
+            assertEquals(entry, stored(reopened, 112500L, 1).entries.single())
+            home("Rp112.500")
+            ui.onNodeWithTag("Journal").performClick()
+            ui.onNodeWithTag("journal-record-" + entry.id).performScrollTo().performClick()
+            ui.onNodeWithTag("receipt-delete").performScrollTo().performClick()
+            ui.onNodeWithTag("confirm-delete").performClick()
+            val batch = stored(reopened, 125000L, 0).deleted.single()
+            home("Rp125.000")
+            ui.onNodeWithTag("Journal").performClick()
+            ui.onNodeWithTag("journal-trash").performScrollTo().performClick()
+            ui.onNodeWithTag("trash-row-" + batch.key).performScrollTo().performClick()
+            ui.onNodeWithTag("trash-restore").performScrollTo().performClick()
+            assertEquals(entry, stored(reopened, 112500L, 1).entries.single())
+            val final = mount()
+            val result = stored(final, 112500L, 1)
+            assertTrue(result.deleted.isEmpty())
+            assertEquals(entry, result.entries.single())
+            home("Rp112.500")
+        } finally {
+            ui.runOnIdle { models.forEach { it.viewModelScope.cancel() } }
+            android.util.AtomicFile(path).delete()
+        }
     }
 
     @Test fun encryptedFirstBalanceReopensWithoutBecomingIncome() {

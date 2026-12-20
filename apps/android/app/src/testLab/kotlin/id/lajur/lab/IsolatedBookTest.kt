@@ -21,6 +21,12 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 
+// Closeable.use preserves a primary failure and records a secondary logout
+// failure as suppressed. The outer reporter publishes types, never messages.
+internal fun withPeerLogout(logout: () -> Unit, block: () -> Unit) {
+    java.io.Closeable { logout() }.use { block() }
+}
+
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = RenderBookApplication::class, sdk = [35], qualifiers = "in-rID-w390dp-h844dp-port-night-mdpi")
@@ -826,27 +832,27 @@ class IsolatedBookTest {
         node("cash-balance").assertTextEquals("Rp45.000")
         ui.activityRule.scenario.recreate()
         node("cash-balance").assertTextEquals("Rp45.000")
-        val secondDevice = LoopbackLogin(port)
+        val secondDevice = LoopbackLogin(port, independentRequests = true)
         val concurrent = BookLogin(secondDevice)
         concurrent.enter(address, password, false)
-        try {
+        withPeerLogout(concurrent::signOut) {
             connectedCashCycle(channels.last(), ServerCash(secondDevice), id, stage)
-        } finally {
-            concurrent.signOut()
+            stage("second-device-logout")
         }
         stage("foreign-payee")
         val current = ServerCatalog(channels.last()).list(ServerDirectory.Payee).single { it.name == "Warung Uji" }
         val stranger = LoopbackLogin(port)
         val guest = BookLogin(stranger)
         guest.enter("androidother@example.test", password, false)
-        try {
+        withPeerLogout(guest::signOut) {
             val strangerCatalog = ServerCatalog(stranger)
             assertTrue(strangerCatalog.list(ServerDirectory.Payee).none { it.id == current.id })
             assertTrue(assertThrows(BookRequestFailure::class.java) {
                 strangerCatalog.detail(ServerDirectory.Payee, current.id)
             }.problem in setOf(ServerProblem.Missing, ServerProblem.Forbidden))
             assertTrue(ServerCash(stranger).load().posted.isEmpty())
-        } finally { guest.signOut() }
+            stage("guest-logout")
+        }
         stage("password")
         security()
         hit("device-password")
@@ -1029,7 +1035,9 @@ class IsolatedBookTest {
             }
             val cashProblem = model.directorySession.value?.cash?.error ?: model.isolatedAccess.value?.directory?.cash?.error
             val access = model.isolatedAccess.value?.notice
-            fail("Step $step ${LoopbackLogin.lastStep} $access $control $error $cashProblem at $line / $stage $frames / ${failure.javaClass.simpleName} / $problem / ${hints.filter { it in logText }}")
+            val cleanup = failure.suppressed.map { it.javaClass.simpleName }
+            val reason = failure.cause?.javaClass?.simpleName
+            fail("Step $step ${LoopbackLogin.lastStep} $access $control $error $cashProblem at $line / $stage $frames / ${failure.javaClass.simpleName} / $problem / cause=$reason cleanup=$cleanup alive=${child.isAlive} / ${hints.filter { it in logText }}")
         } finally {
             dir.resolve("abort").createNewFile()
             if (!child.waitFor(20, TimeUnit.SECONDS)) {

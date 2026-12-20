@@ -136,13 +136,11 @@ internal fun BrandName() {
 @Composable
 internal fun StartBook(model: LabModel) {
     val s = style
-    var options by remember { mutableStateOf(false) }
-    var opening by remember { mutableStateOf("") }
+    val setup by model.cashSetup.collectAsState()
+    val options = setup != null
+    val opening = setup.orEmpty()
     val validOpening = firstCashAmount(opening) != null
-    fun cancelSetup() {
-        opening = ""
-        options = false
-    }
+    fun cancelSetup() = model.editCashSetup(null)
     androidx.activity.compose.BackHandler(options) { cancelSetup() }
     key(options) {
         val show=rememberReveal(options,320)
@@ -187,7 +185,7 @@ internal fun StartBook(model: LabModel) {
                         }
                         if(options) {
                             Label(s("Saldo awal tunai (Rp)", "Opening cash (IDR)"), 14, true)
-                            Field(opening, s("Saldo awal tunai", "Opening cash"), "start-opening", numeric = true) { opening = it }
+                            Field(opening, s("Saldo awal tunai", "Opening cash"), "start-opening", numeric = true) { model.editCashSetup(it) }
                             if (!validOpening) Label(s("Masukkan rupiah bulat, maksimal 12 angka.",
                                 "Enter whole rupiah, up to 12 digits."), 13, color = s.red,
                                 modifier = Modifier.testTag("start-invalid").semantics { liveRegion = LiveRegionMode.Polite })
@@ -199,15 +197,15 @@ internal fun StartBook(model: LabModel) {
                 Column(Modifier.fillMaxWidth().revealAt(show,3).padding(bottom=8.dp),
                     horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){
                     if(options) {
-                        Action(s("Simpan di HP ini","Save on this device"),Modifier.fillMaxWidth().testTag("start-save"),true,validOpening){model.chooseBook(true, opening)}
-                        Action(s("Gunakan sementara","Use temporarily"),Modifier.fillMaxWidth().testTag("start-once"),enabled=validOpening){model.chooseBook(false, opening)}
+                        Action(s("Simpan di HP ini","Save on this device"),Modifier.fillMaxWidth().testTag("start-save"),true,validOpening){model.chooseBook(true)}
+                        Action(s("Gunakan sementara","Use temporarily"),Modifier.fillMaxWidth().testTag("start-once"),enabled=validOpening){model.chooseBook(false)}
                         Label(s("Catatan sementara hilang saat sesi berakhir.","Temporary entries disappear when the session ends."),
                             13,color=s.muted,align=TextAlign.Center)
                         Box(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("start-back").motionClick{cancelSetup()},contentAlignment=Alignment.Center) {
                             Label(s("Kembali","Back"),14,true)
                         }
                     } else {
-                        Action(s("Buat buku kosong","Create empty book"),Modifier.fillMaxWidth().testTag("start-empty"),true){options=true}
+                        Action(s("Buat buku kosong","Create empty book"),Modifier.fillMaxWidth().testTag("start-empty"),true){model.editCashSetup("")}
                         Action(s("Jelajahi data contoh","Explore sample data"),Modifier.fillMaxWidth().testTag("start-demo"),onClick=model::exploreSample)
                         Label(s("Versi uji · Gunakan data rekaan saja","Test version · Use sample data only"),12,color=s.muted,align=TextAlign.Center)
                     }

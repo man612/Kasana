@@ -101,6 +101,8 @@ def load():
 
 
 A1_CASES = {
+    "savedCashJourneyReopensAndRestoresExactlyOneExpense",
+    "logoutCannotHidePrimaryFailureOrPassOnItsOwnFailure",
     "startingCashSurvivesEncryptedReopenWithoutPostingIncome",
     "startingCashRejectsAmbiguousAndOutOfRangeInput",
     "openingCashCanBeCancelledAndAppliedOnceFromTheStartScreen",
@@ -237,7 +239,7 @@ def main():
         accepted = sum(bool(r["proof"]) for r in selected)
         print(f"{args.batch} · CP2–4 terverifikasi {accepted}/{total} · tersisa {total - accepted}")
         if args.batch == "A1" and accepted < total:
-            print("A1 aktif. Gunakan buku lokal dan login uji yang ada. B1 menunggu 9/9.")
+            print("A1 prioritas. Kerjakan dependensi A2/B1/B2 bersama alur aktif. Terima setiap rute secara terpisah.")
             print("Aplikasi di HP, alur server uji dan rilis dinilai terpisah. Baca awal STATUS.md.")
             if not args.manifest:
                 print("Belum memeriksa arsip CI. Gunakan --manifest ZIP --source SHA untuk memeriksanya.")

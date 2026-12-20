@@ -374,12 +374,24 @@ internal class LabModel(application: Application, device: BookStore,
         }
     }
 
-    fun chooseBook(saveOnDevice: Boolean, openingText: String = "") {
-        val opening = firstCashAmount(openingText) ?: return
+    // Keep first-use edits only in this ViewModel. Rotation can reattach,
+    // but activity saved state and LocalBook never receive an unfinished value.
+    private val openingDraft = MutableStateFlow<String?>(null)
+    val cashSetup = openingDraft.asStateFlow()
+
+    fun editCashSetup(text: String?) {
+        val current = mutable.value
+        if (current.firstRun && current.identityLab == null && storage.state.value == DiskStatus.Off)
+            openingDraft.value = text?.take(65)
+    }
+
+    fun chooseBook(saveOnDevice: Boolean) {
+        val opening = firstCashAmount(openingDraft.value.orEmpty()) ?: return
         if (!mutable.value.firstRun || mutable.value.identityLab != null || storage.state.value != DiskStatus.Off) return
         connectDirectory(null)
         val ticket = ++generation
         mutable.value = Session()
+        openingDraft.value = null
         val initial = emptySession(java.time.LocalDateTime.now(), opening)
         if (!saveOnDevice) {
             mutable.value = initial
@@ -397,6 +409,7 @@ internal class LabModel(application: Application, device: BookStore,
 
     fun exploreSample() {
         if (!mutable.value.firstRun || mutable.value.identityLab != null || storage.state.value != DiskStatus.Off) return
+        openingDraft.value = null
         connectDirectory(null)
         val ticket = ++generation
         mutable.value = Session()
