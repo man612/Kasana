@@ -12,11 +12,20 @@ internal interface ReviewedWire : BookTransport {
 internal class ReviewedCommands(private val wire: ReviewedWire) {
     var journal: TransferRecovery? = null
     var retain = false
+    private var settled = 0
+    private var cancelled = 0
+    fun takeOutcome(): Pair<Int, Int> {
+        val result = settled to cancelled
+        settled = 0
+        cancelled = 0
+        return result
+    }
     private val pending = mutableMapOf<String, String>()
 
     private fun lookup(key: String, reply: String): JSONObject {
         val data = JSONObject(reply).getJSONObject("response")
         check(data.getString("command") == key)
+        check(data.getString("operation") in setOf("adjust", "post", "edit", "trash", "restore", "purge"))
         val ids = data.getJSONArray("ids")
         check(ids.length() in 1..1000 && List(ids.length()) {
             UUID.fromString(ids.getString(it)).toString()
@@ -29,20 +38,43 @@ internal class ReviewedCommands(private val wire: ReviewedWire) {
         if (pending[source] == key) pending.remove(source)
     }
 
-    // On a new session or restart a stored UUID grants only a receipt lookup.
-    // The signed-in actor must still own all accounts involved.
-    fun resume(accounts: List<CashAccount>) {
+    // Never replay a write. Only a definitive missing receipt permits a
+    // settlement, which races a late delivery under the same database key.
+    private fun reconcile(source: String, key: String): Boolean {
+        val reply = try {
+            wire.receipt(key)
+        } catch (failure: BookRequestFailure) {
+            if (failure.problem != ServerProblem.Missing) throw failure
+            val response = wire.exchange("POST", "/transactions/reviewed/settle",
+                JSONObject().put("command", key).put("source", source))
+            val result = JSONObject(response).getJSONObject("response")
+            if (result.getString("operation") == "cancelled") {
+                check(result.getString("command") == key && result.getString("source") == source)
+                check(result.getJSONArray("ids").length() == 0)
+                return false
+            }
+            response
+        }
+        lookup(key, reply)
+        return true
+    }
+
+    fun resume(accounts: List<CashAccount>): Boolean {
+        var changed = false
         for (account in accounts) {
             val key = pending[account.id] ?: journal?.find(account.id) ?: continue
             try {
-                lookup(key, wire.receipt(key))
+                val committed = reconcile(account.id, key)
                 clear(account.id, key)
+                if (committed) settled++ else cancelled++
+                changed = true
             } catch (failure: Exception) {
                 if (failure is java.util.concurrent.CancellationException ||
                     failure is BookRequestFailure && failure.problem == ServerProblem.Expired) throw failure
                 throw BookRequestFailure(ServerProblem.Unconfirmed)
             }
         }
+        return changed
     }
 
     fun request(op: String, shown: CashSnapshot, rows: List<CashRecord>, account: CashAccount? = null,

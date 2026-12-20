@@ -691,29 +691,9 @@ internal fun Confirmation(title: String, description: String, cancel: String, co
 @Composable
 private fun Receipt(entry: Entry, ledger: Ledger, model: LabModel, session: Session) {
     val s = style
-    RevealItem(0) { Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {
-        Entity(entry.category)
-        FittedRollingMoney(entry.signed,30,if(entry.isCashFlow && entry.signed>0) s.green else s.text,
-            modifier=Modifier.testTag("receipt-amount"),signed=true,align=TextAlign.Center)
-        Label(entry.note.ifBlank { entry.category.name }, 15, true, align=TextAlign.Center)
-        Label(s.day(entry.date) + " " + entry.date.year + " · " + entry.time.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")), 13, color = s.muted)
-        Spacer(Modifier.height(8.dp))
-    } }
-    RevealItem(2) { Column(Modifier.fillMaxWidth().background(s.field, RoundedCornerShape(17.dp)).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        @Composable fun Detail(label: String, value: String) {
-            if (LocalDensity.current.fontScale > 1.15f || value.length>21 || label.length>16) {
-                Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                    Label(label,12,color=s.muted)
-                    Label(value,14,true)
-                }
-            } else Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-                horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                Label(label,13,color=s.muted,modifier=Modifier.weight(1f))
-                Label(value,13,true,modifier=Modifier.weight(1.28f),align=TextAlign.End)
-            }
-        }
+    BookReceipt(JournalItem(entry.note.ifBlank { entry.category.name }, entry.signed, entry.isCashFlow),
+        s.day(entry.date) + " " + entry.date.year + " · " + entry.time.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),
+        mark = { Entity(entry.category) }) {
         @Composable fun AccountDetail(label: String, account: Account) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -726,27 +706,27 @@ private fun Receipt(entry: Entry, ledger: Ledger, model: LabModel, session: Sess
         }
         AccountDetail(s("Rekening", "Account"), entry.account)
         Hairline()
-        Detail(s("Kategori", "Category"), if(entry.balanceAdjustment) s("Penyesuaian saldo","Balance adjustment") else entry.category.name)
+        ReceiptField(s("Kategori", "Category"), if(entry.balanceAdjustment) s("Penyesuaian saldo","Balance adjustment") else entry.category.name)
         Hairline()
-        if(entry.balanceAdjustment) Detail(s("Jenis", "Type"), s("Koreksi saldo · bukan arus kas","Balance correction · not cash flow"))
-        else if(entry.outsideWallet)Detail(s("Jenis","Type"),s("Transfer luar buku","Outside-wallet transfer"))
-        else if (entry.transfer == null) Detail(s("Pembayaran", "Payment"), s.payment(entry.payment))
+        if(entry.balanceAdjustment) ReceiptField(s("Jenis", "Type"), s("Koreksi saldo · bukan arus kas","Balance correction · not cash flow"))
+        else if(entry.outsideWallet)ReceiptField(s("Jenis","Type"),s("Transfer luar buku","Outside-wallet transfer"))
+        else if (entry.transfer == null) ReceiptField(s("Pembayaran", "Payment"), s.payment(entry.payment))
         else {
             val other = (ledger.entries + ledger.planned).firstOrNull { it.transfer == entry.transfer && it.id != entry.id }
             if (other != null) AccountDetail(s("Akun lawan", "Other account"), other.account)
         }
-        ledger.catalog.payee(entry.payeeId)?.let { Hairline(); Detail(s("Mitra", "Payee / payer"), it.name) }
+        ledger.catalog.payee(entry.payeeId)?.let { Hairline(); ReceiptField(s("Mitra", "Payee / payer"), it.name) }
         val tags = ledger.catalog.tags(entry.tagIds)
-        if (tags.isNotEmpty()) { Hairline(); Detail(s("Tag", "Tags"), tags.joinToString(", ") { it.name }) }
-        entry.reference?.let { Hairline(); Detail(s("Referensi", "Reference"), it) }
-        entry.url?.let { Hairline(); Detail("URL", it) }
-        if (entry.isPlanned) { Hairline(); Detail(s("Status", "Status"), s("Terencana", "Planned")) }
+        if (tags.isNotEmpty()) { Hairline(); ReceiptField(s("Tag", "Tags"), tags.joinToString(", ") { it.name }) }
+        entry.reference?.let { Hairline(); ReceiptField(s("Referensi", "Reference"), it) }
+        entry.url?.let { Hairline(); ReceiptField("URL", it) }
+        if (entry.isPlanned) { Hairline(); ReceiptField(s("Status", "Status"), s("Terencana", "Planned")) }
         if (entry.splits.isNotEmpty()) {
             Hairline()
             Label(s("Pembagian kategori", "Category allocations"), 13, true, s.muted)
-            entry.categoryAllocations().forEach { (category, value) -> Detail(category.name, s.money(value, true)) }
+            entry.categoryAllocations().forEach { (category, value) -> ReceiptField(category.name, s.money(value, true)) }
         }
-    } }
+    }
     ReceiptLinks(entry, ledger, model)
     if (entry.refundable() && (entry.signed < 0 || entry.splits.isEmpty())) {
         key(entry.id, ledger.refunds) { RefundPreview(entry, ledger, session, model) }

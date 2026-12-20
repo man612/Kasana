@@ -148,6 +148,7 @@ def load():
 
 
 A1_CASES = {
+    "missingReceiptRequiresDefinitiveSettlementBeforeUnlocking",
     "restartChecksOnlyAnOwnedReceiptAndNeverResendsTheCommand",
     "initialReadKeepsAuthoritativeBalanceAndBoundsWork",
     "continuationRequiresSameOwnerAndUnchangedBoundary",

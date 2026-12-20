@@ -64,6 +64,25 @@ export const readBookReceipt = withTransaction(async (actor: number, command: st
   return stored.receipt;
 });
 
+// A read returning 404 cannot rule out a delayed request. Reserve the same
+// (actor, command) before reporting that no write occurred. This operation
+// never creates a financial entry. The reservation and ownership check commit
+// together. A competing writer either wins first or sees the terminal marker.
+const cancelledIntent = 'x'.repeat(64); // deliberately outside the hex digest alphabet
+export const settleBookCommand = withTransaction(async (actor: number, command: string, source: string) => {
+  await database().query(
+    `INSERT INTO "BookCommands" (actor,command,intent,accounts) VALUES ($actor,$command,$intent,$accounts::jsonb)
+     ON CONFLICT (actor,command) DO NOTHING`,
+    { bind: { actor, command, intent: cancelledIntent, accounts: JSON.stringify([source]) } },
+  );
+  const stored = await lookup(actor, command);
+  if (!stored.accounts.includes(source)) throw unavailable();
+  await owned(actor, stored.accounts);
+  if (stored.receipt) return stored.receipt;
+  if (stored.intent !== cancelledIntent) throw unavailable();
+  return { command, operation: 'cancelled', ids: [], source };
+});
+
 // Lock order is command, owned accounts by id, then the reviewed transactions by id.
 // Existing services join this transaction through CLS. A failed postcondition rolls back
 // the whole change including its reservation. Web requests keep their own contract.

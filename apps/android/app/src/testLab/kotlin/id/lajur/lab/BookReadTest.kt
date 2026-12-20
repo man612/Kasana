@@ -100,4 +100,44 @@ class BookReadTest {
             assertTrue(dir.listFiles()!!.isEmpty())
         } finally { dir.deleteRecursively() }
     }
+
+    @Test fun missingReceiptRequiresDefinitiveSettlementBeforeUnlocking() {
+        val dir = java.nio.file.Files.createTempDirectory("settle").toFile()
+        try {
+            val account = CashAccount("a", "Kas", 10)
+            val recovery = TransferRecovery(dir)
+            val key = java.util.UUID.randomUUID().toString()
+            recovery.reserveKey(account.id, key)
+            val wire = object : ReviewedWire {
+                var offline = true
+                var stale = true
+                var attempts = 0
+                override fun receipt(key: String): String =
+                    throw BookRequestFailure(if (offline) ServerProblem.Unavailable else ServerProblem.Missing)
+                override fun exchange(method: String, path: String, body: JSONObject?): String {
+                    assertEquals("POST", method)
+                    assertEquals("/transactions/reviewed/settle", path)
+                    assertEquals(key, requireNotNull(body).getString("command"))
+                    assertEquals(account.id, body.getString("source"))
+                    assertEquals(2, body.length())
+                    attempts++
+                    val source = if (stale) "other" else account.id
+                    return """{"response":{"command":"$key","operation":"cancelled","source":"$source","ids":[]}}"""
+                }
+            }
+            val client = ReviewedCommands(wire).apply { journal = recovery }
+            assertThrows(BookRequestFailure::class.java) { client.resume(listOf(account)) }
+            assertEquals(0, wire.attempts)
+            wire.offline = false
+            assertThrows(BookRequestFailure::class.java) { client.resume(listOf(account)) }
+            assertEquals(key, recovery.find(account.id))
+            wire.stale = false
+            assertTrue(client.resume(listOf(account)))
+            assertEquals(0 to 1, client.takeOutcome())
+            assertFalse(client.resume(listOf(account)))
+            assertEquals(0 to 0, client.takeOutcome())
+            assertEquals(2, wire.attempts)
+            assertNull(recovery.find(account.id))
+        } finally { dir.deleteRecursively() }
+    }
 }

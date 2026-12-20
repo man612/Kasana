@@ -604,17 +604,8 @@ internal fun SpendingDonut(month: MonthView, modifier: Modifier) {
 @Composable
 private fun AccountLine(account: Account, balance: Long, info: AccountInfo?, open: () -> Unit) {
     val s = style
-    Row(Modifier.fillMaxWidth().heightIn(min = LajurSpacing.rowHeight).clip(RoundedCornerShape(13.dp))
-        .testTag("account-"+account.id).motionClick(onClick = open).padding(horizontal = 4.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
-        AccountMark(account, captioned = true)
-        ValuePair(s.money(balance), Modifier.weight(1f), if (balance < 0) s.red else s.text) {
-            Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
-                Label(account.name,13,true,lines=2)
-                Label(account.withProvider(s.accountKind(info?.kind)),11,color=s.muted)
-            }
-        }
-    }
+    BookAccountLine(account.name, account.withProvider(s.accountKind(info?.kind)), balance,
+        "account-" + account.id, open) { AccountMark(account, captioned = true) }
 }
 
 @Composable
@@ -706,14 +697,9 @@ private fun AmountColumn(amount: String, ink: Color = style.text) {
 @Composable
 internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null, refunds: RefundIndex? = null, contribution: Long? = null, showDate:Boolean=false) {
     val s = style
-    Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).testTag("journal-record-" + e.id).clip(RoundedCornerShape(13.dp))
-        .motionClick { model.update { copy(panel = Panel.Receipt, receipt = e, receiptOrigin = origin) } }.padding(vertical = LajurSpacing.item),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
-        Entity(e.category)
-        ValuePair(s.money(e.signed, true), Modifier.weight(1f),
-            if (!e.isCashFlow) s.muted else if (e.signed > 0) s.green else s.text) {
-          Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
-            Label(e.note.ifBlank { e.category.name }, 14, true, lines=2)
+    BookJournalRow(JournalItem(e.note.ifBlank { e.category.name }, e.signed, e.isCashFlow),
+        tag = "journal-record-" + e.id, mark = { Entity(e.category) },
+        open = { model.update { copy(panel = Panel.Receipt, receipt = e, receiptOrigin = origin) } }) {
             if(e.outsideWallet)Label(s("Transfer luar buku","Outside-wallet transfer"),12,color=s.muted)
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 AccountMark(e.account,17.dp)
@@ -727,8 +713,6 @@ internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null, refunds
                     else s("Bersih ","Net ")+s.money(net,true), 12, color=s.muted,
                     modifier=Modifier.testTag("journal-net-"+e.id))
             }
-          }
-        }
     }
 }
 

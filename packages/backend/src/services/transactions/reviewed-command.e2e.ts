@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { QueryTypes } from 'sequelize';
 
-import { type BookCommand, readBookReceipt, runBookCommand } from './reviewed-command';
+import { type BookCommand, readBookReceipt, runBookCommand, settleBookCommand } from './reviewed-command';
 
 jest.retryTimes(0);
 global.BASE_CURRENCY_CODE = 'IDR';
@@ -119,4 +119,43 @@ it('requires both transfer legs and both balances before adjusting either side',
   await runBookCommand(a.userId, edit);
   expect((await a.reload()).currentBalance.toNumber()).toBe(850);
   expect((await b.reload()).currentBalance.toNumber()).toBe(1150);
+});
+
+it('seals an interrupted command without posting, even after a lost settlement reply', async () => {
+  const a = await account();
+  const request: BookCommand = { operation: 'adjust', command: randomUUID(), accounts: [{ id: a.id, balance: 1000 }],
+    rows: [], payload: { targetBalance: 1200 } };
+  const actor = a.userId;
+  const closed = { command: request.command, source: a.id, operation: 'cancelled', ids: [] };
+  await expect(settleBookCommand(actor, request.command, randomUUID())).rejects.toBeInstanceOf(NotFoundError);
+  expect(await settleBookCommand(actor, request.command, a.id)).toEqual(closed);
+  expect(await settleBookCommand(actor, request.command, a.id)).toEqual(closed);
+  await expect(runBookCommand(actor, request)).rejects.toBeInstanceOf(ConflictError);
+  await expect(readBookReceipt(actor, request.command)).rejects.toBeInstanceOf(NotFoundError);
+  expect((await a.reload()).currentBalance.toNumber()).toBe(1000);
+  const next = { ...request, command: randomUUID() };
+  const saved = await runBookCommand(actor, next);
+  expect(await settleBookCommand(actor, next.command, a.id)).toEqual(saved);
+  await expect(settleBookCommand(actor, next.command, randomUUID())).rejects.toBeInstanceOf(NotFoundError);
+  expect((await a.reload()).currentBalance.toNumber()).toBe(1200);
+});
+
+it('resolves competing settlement and delivery with one durable outcome', async () => {
+  const a = await account();
+  const actor = a.userId;
+  const request: BookCommand = { command: randomUUID(), operation: 'adjust', payload: { targetBalance: 1750 },
+    accounts: [{ id: a.id, balance: 1000 }], rows: [] };
+  const [delivery, settlement] = await Promise.allSettled([
+    runBookCommand(actor, request), settleBookCommand(actor, request.command, a.id),
+  ]);
+  const proof = await settleBookCommand(actor, request.command, a.id);
+  expect(settlement).toEqual({ status: 'fulfilled', value: proof });
+  if (proof.operation === 'cancelled') {
+    expect(delivery.status === 'rejected' && delivery.reason instanceof ConflictError).toBe(true);
+    expect((await a.reload()).currentBalance.toNumber()).toBe(1000);
+  } else {
+    expect(delivery).toEqual({ status: 'fulfilled', value: proof });
+    expect(await readBookReceipt(actor, request.command)).toEqual(proof);
+    expect((await a.reload()).currentBalance.toNumber()).toBe(1750);
+  }
 });

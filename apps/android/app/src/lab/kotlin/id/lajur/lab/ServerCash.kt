@@ -47,7 +47,8 @@ internal fun JSONObject.exactRupiah(field: String): Long {
     return value.toString().toBigDecimal().longValueExact()
 }
 
-internal class ServerCash(private val http: BookTransport, windowed: Boolean = false) {
+internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
+    constructor(http: BookTransport) : this(http, false)
     private val window = windowed && http is ReviewedWire
     private val ownerKey = Any()
     private var loadedLimit = if (window) 250 else 10_000
@@ -105,9 +106,14 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean = f
         val cursor = next?.cursor
         if (next != null && (cursor == null || cursor.owner !== ownerKey))
             throw BookRequestFailure(ServerProblem.Conflict)
-        val all = array("/accounts")
-        val accounts = (0 until all.length()).mapNotNull { account(all.getJSONObject(it)) }
-        reviewed?.resume(accounts)
+        var all = array("/accounts")
+        fun activeAccounts() = (0 until all.length()).mapNotNull { account(all.getJSONObject(it)) }
+        val initialAccounts = activeAccounts()
+        // A delayed commit can land between reading accounts and settling its receipt.
+        val accounts = if (reviewed?.resume(initialAccounts) == true) {
+            all = array("/accounts")
+            activeAccounts()
+        } else initialAccounts
         if (next != null && next.accounts != accounts) throw BookRequestFailure(ServerProblem.Conflict)
         val versions = next?.versions?.toMutableMap() ?: mutableMapOf()
         next?.trash?.forEach { versions.remove(it.id) }

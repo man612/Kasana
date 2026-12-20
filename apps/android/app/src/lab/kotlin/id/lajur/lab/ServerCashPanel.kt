@@ -42,6 +42,10 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
     val transfers = channel != null
     var recovery: TransferRecovery? = null
     var rememberCommand by mutableStateOf(false)
+    var filterGeneration by mutableIntStateOf(0)
+        private set
+    var recovered by mutableStateOf(0 to 0)
+        private set
     var unresolved by mutableStateOf(emptySet<String>())
         private set
     var transferMode by mutableStateOf(false)
@@ -101,6 +105,7 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
     fun close() {
         pending = null
         inspection = null
+        recovered = 0 to 0
         unresolved = emptySet()
         reset()
         trash = false
@@ -244,7 +249,8 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
                 } else emptySet()
                 ensureActive()
                 unresolved = outstanding
-                if (!nextPage) reset()
+                recovered = commands?.takeOutcome() ?: (0 to 0)
+                if (!nextPage) { reset(); filterGeneration++ }
                 pending = null
                 data = after
                 trash = false
@@ -642,6 +648,13 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
             editor.recovery = TransferRecovery(java.io.File(model.getApplication<android.app.Application>().noBackupFilesDir, "receipts"))
         if (!panelOpen && !editor.editing && !session.expired && editor.error == null) editor.reload()
     }
+    val removed = tab == Tab.Journal && editor.trash
+    var query by remember(editor, tab, removed, account?.id, editor.filterGeneration) { mutableStateOf("") }
+    var scopeId by remember(editor, tab, removed, editor.filterGeneration) { mutableStateOf<String?>(null) }
+    var criteria by remember(editor, tab, removed, account?.id, editor.filterGeneration) { mutableStateOf(BookFilter()) }
+    LaunchedEffect(editor, data) {
+        if (data != null && data.accounts.none { it.id == scopeId }) scopeId = null
+    }
     val scroll = key(tab, editor, editor.editing, review, editor.trash, if (editor.editing) null else account?.id, editor.busy) { rememberScrollState() }
     Column(Modifier.fillMaxSize().padding(bottom = if (openDirectory == null) 104.dp else 0.dp)
         .verticalScroll(scroll).padding(top = 18.dp, bottom = 24.dp),
@@ -696,6 +709,14 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
             editor.editing -> CashForm(editor, data)
             else -> {
                 val accounts = data.accounts
+                val (saved, cancelled) = editor.recovered
+                if (saved + cancelled > 0) Card(Modifier.testTag("command-outcome")) {
+                    Label(s("Hasil pemeriksaan", "Recovery result"), 16, true)
+                    if (saved > 0) Label(s("Tersimpan di server · ", "Recorded by server · ") + saved, 14, true, s.green)
+                    if (cancelled > 0) Label(s("Tidak tercatat · ", "Not recorded · ") + cancelled, 14, true)
+                    Label(s("Tidak ada transaksi yang dikirim ulang. Periksa jurnal sebelum mencatat lagi.",
+                        "Nothing was resubmitted. Check your journal before making another entry."), 13)
+                }
                 if (editor.unresolved.isNotEmpty()) {
                     Label("Bukti transfer belum cocok. Periksa jurnal lalu muat ulang. Transfer baru dari rekening ini ditahan.", 14,
                         color = s.red, modifier = Modifier.testTag("pending-receipt"))
@@ -763,8 +784,15 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                     } else if (account == null) {
                         Action(if (editor.transfers) s("Buat rekening", "Create account") else s("Buat akun tunai", "Create cash account"), full.testTag("cash-create"), true) { editor.start(true) }
                         CatalogGroup {
-                            for (a in accounts) CatalogRow(a.name, amount = a.balance,
-                                modifier = Modifier.testTag("cash-account-" + a.id)) { editor.selected = a }
+                            Column(Modifier.fillMaxWidth().padding(horizontal = LajurSpacing.inset)) {
+                                accounts.forEachIndexed { index, a ->
+                                    if (index > 0) Hairline()
+                                    BookAccountLine(a.name, manualKinds[a.kind] ?: a.kind, a.balance,
+                                        "cash-account-" + a.id, { editor.selected = a }) {
+                                        LedgerGlyph(if (a.kind == "credit-card") LajurGlyph.Cards else LajurGlyph.Wallet)
+                                    }
+                                }
+                            }
                         }
                         AccountPlanSummary(data, null, calendar) { editor.selected = it }
                         if (editor.transfers) AccountGroupsPanel(session, editor, data)
@@ -799,9 +827,6 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                     Action(if (editor.trash) s("Kembali ke jurnal", "Return to journal") else s("Buka sampah", "Open trash"),
                         full.testTag("cash-trash")) { editor.trash = !editor.trash }
                 }
-                val removed = tab == Tab.Journal && editor.trash
-                var query by remember(tab, removed, account?.id) { mutableStateOf("") }
-                var scopeId by remember(tab, removed, data.accounts) { mutableStateOf<String?>(null) }
                 if (tab == Tab.Journal) {
                     if (accounts.isNotEmpty()) {
                         Label(s("Saldo akun aktif", "Active accounts") + " · " + s.grossMoney(data.serverBalance(null)),
@@ -817,7 +842,6 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                             modifier = Modifier.testTag("journal-scope-" + a.id)) { scopeId = a.id }
                     }
                 }
-                var criteria by remember(tab, removed, account?.id, data) { mutableStateOf(BookFilter()) }
                 val canFilter = tab == Tab.Journal || (tab == Tab.Accounts && account != null)
                 if (canFilter) BookFilterFields(data, removed, criteria, today) { criteria = it }
                 val sourceRows = when {
@@ -921,6 +945,8 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                     if (grouped && days.isNotEmpty()) Label(s(
                         "Arus harian mengikuti hasil filter, termasuk baris yang belum dibuka. Transfer dikecualikan.",
                         "Daily flow covers filtered results, including collapsed rows. Transfers are excluded."), 13, color = s.muted)
+                    var detail by remember(editor, data, items, choosing, removed) { mutableStateOf<String?>(null) }
+                    BackHandler(detail != null && !panelOpen) { detail = null }
                     CatalogGroup {
                         for (row in visible) {
                             val a = accounts.single { it.id == row.account }
@@ -932,19 +958,16 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                                     Modifier.padding(horizontal = 10.dp))
                             }
                             val name = row.note.ifBlank { data.categories.find { it.id == row.category }?.name ?: a.name }
-                            CatalogRow(name, if (grouped) a.name else a.name + " · " + s.day(date) + " " + date.year, row.signed,
-                                modifier = Modifier.testTag("cash-record-" + row.id))
-                            val inset = Modifier.padding(horizontal = LajurSpacing.inset).padding(bottom = LajurSpacing.related)
-                            row.payee?.let { id -> data.payees.find { it.id == id }?.let { Label(it.name, 14, modifier = inset) } }
-                            if (row.tags.isNotEmpty()) Label(data.tags.filter { it.id in row.tags }
-                                .joinToString(" · ") { it.name }, 13, color = s.muted, modifier = inset)
-                            if (removed) data.expires[row.id]?.let {
-                                val day = it.atZone(zone).toLocalDate()
-                                Label(s("Kedaluwarsa ", "Expires ") + s.day(day) + " " + day.year, 13, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+                            key(row.id) {
+                                ServerJournalRecord(data, row, a, row.time.atZone(zone), grouped, removed,
+                                    expanded = detail == row.id, open = {
+                                        if (choosing && row.simple()) {
+                                            ids = if (row.id in ids) ids - row.id else if (ids.size < 20) ids + row.id else ids
+                                        } else if (!choosing) detail = if (detail == row.id) null else row.id
+                                    }) {
+                                    if (!choosing && tab == Tab.Journal) EntryActions(editor, data, row, a, removed)
+                                }
                             }
-                            if (row.linked) Label(s("Pengembalian tertaut", "Linked refund"), 13, modifier = inset)
-                            if (row.pair != null) Label(s("Transfer", "Transfer"), 13, modifier = inset)
-                            if (row.split) Label(s("Beberapa kategori", "Multiple categories"), 13, modifier = inset)
                             if (choosing && row.simple()) {
                                 CatalogRow(s("Pilih", "Select") + " · " + name, selected = row.id in ids, multiple = true,
                                     modifier = Modifier.testTag("cash-pick-" + row.id),
@@ -952,7 +975,6 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                                         ids = if (row.id in ids) ids - row.id else ids + row.id
                                     }))
                             }
-                            if (!choosing && tab == Tab.Journal) EntryActions(editor, data, row, a, removed)
                             if (row.id != visible.last().id) Hairline()
                         }
                     }

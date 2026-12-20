@@ -1,6 +1,6 @@
 import { ValidationError } from '@js/errors';
 import { createController } from '@controllers/helpers/controller-factory';
-import { readBookReceipt, runBookCommand } from '@services/transactions/reviewed-command';
+import { readBookReceipt, runBookCommand, settleBookCommand } from '@services/transactions/reviewed-command';
 import { z } from 'zod';
 
 import { createTransactionBodySchema } from './schemas';
@@ -33,3 +33,11 @@ export const receipt = createController(z.object({}), async ({ user, req, res })
   if (!key.success) throw new ValidationError({ message: 'Expected a command UUID.' });
   return { data: await readBookReceipt(user.id, key.data) };
 });
+
+export const settle = createController(
+  z.object({ body: z.strictObject({ command: uuid, source: uuid }) }),
+  async ({ user, body, res }) => {
+    res.set('Cache-Control', 'private, no-store');
+    return { data: await settleBookCommand(user.id, body.command, body.source) };
+  },
+);

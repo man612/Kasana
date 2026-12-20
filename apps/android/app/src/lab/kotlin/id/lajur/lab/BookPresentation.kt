@@ -1,0 +1,158 @@
+package id.lajur.lab
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+
+// Presentation only. Identity, permissions, money calculations and writes
+// stay in the owning ledger. No conversion between CashRecord and Entry.
+internal data class JournalItem(val title: String, val signed: Long, val cashFlow: Boolean)
+
+@Composable
+internal fun BookAccountLine(name: String, subtitle: String, balance: Long, tag: String,
+    open: () -> Unit, mark: @Composable () -> Unit) {
+    val s = style
+    Row(Modifier.fillMaxWidth().heightIn(min = LajurSpacing.rowHeight).clip(RoundedCornerShape(13.dp))
+        .testTag(tag).motionClick(onClick = open).padding(horizontal = 4.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
+        mark()
+        ValuePair(s.money(balance), Modifier.weight(1f), if (balance < 0) s.red else s.text) {
+            Column(verticalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
+                Label(name, 13, true, lines = 2)
+                Label(subtitle, 11, color = s.muted)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun BookJournalRow(item: JournalItem, tag: String, mark: @Composable () -> Unit,
+    open: () -> Unit, caption: @Composable () -> Unit) {
+    val s = style
+    Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).testTag(tag).clip(RoundedCornerShape(13.dp))
+        .motionClick(onClick = open).padding(vertical = LajurSpacing.item),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
+        mark()
+        ValuePair(s.money(item.signed, true), Modifier.weight(1f),
+            if (!item.cashFlow) s.muted else if (item.signed > 0) s.green else s.text) {
+            Column(verticalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
+                Label(item.title, 14, true, lines = 2)
+                caption()
+            }
+        }
+    }
+}
+
+@Composable
+internal fun BookReceipt(item: JournalItem, timestamp: String, mark: @Composable () -> Unit,
+    fields: @Composable ColumnScope.() -> Unit) {
+    val s = style
+    RevealItem(0) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {
+            mark()
+            FittedRollingMoney(item.signed, 30, if (item.cashFlow && item.signed > 0) s.green else s.text,
+                modifier = Modifier.testTag("receipt-amount"), signed = true, align = TextAlign.Center)
+            Label(item.title, 15, true, align = TextAlign.Center)
+            Label(timestamp, 13, color = s.muted)
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+    RevealItem(2) {
+        Column(Modifier.fillMaxWidth().background(s.field, RoundedCornerShape(17.dp)).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp), content = fields)
+    }
+}
+
+@Composable
+internal fun ReceiptField(label: String, value: String) {
+    val s = style
+    if (LocalDensity.current.fontScale > 1.15f || value.length>21 || label.length>16) {
+        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+            Label(label,12,color=s.muted)
+            Label(value,14,true)
+        }
+    } else Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        Label(label,13,color=s.muted,modifier=Modifier.weight(1f))
+        Label(value,13,true,modifier=Modifier.weight(1.28f),align=TextAlign.End)
+    }
+}
+
+@Composable
+internal fun LedgerGlyph(glyph: LajurGlyph) {
+    Box(Modifier.size(36.dp).background(style.field, CircleShape), contentAlignment = Alignment.Center) {
+        LajurIcon(glyph, style.blue)
+    }
+}
+
+@Composable
+internal fun ServerJournalRecord(data: CashSnapshot, row: CashRecord, account: CashAccount,
+    date: java.time.ZonedDateTime, grouped: Boolean, removed: Boolean, expanded: Boolean,
+    open: () -> Unit, actions: @Composable () -> Unit) {
+    val s = style
+    val category = data.categories.find { it.id == row.category }?.name
+    val payee = data.payees.find { it.id == row.payee }?.name
+    val tags = data.tags.filter { it.id in row.tags }.joinToString(" · ") { it.name }
+    val transfer = row.pair != null
+    val title = row.note.ifBlank { if (transfer) "Transfer" else category ?: account.name }
+    val item = JournalItem(title, row.signed, !transfer && !removed)
+    val glyph = when {
+        removed -> LajurGlyph.Trash
+        transfer -> LajurGlyph.Transfer
+        row.split -> LajurGlyph.Layers
+        row.linked -> LajurGlyph.Link
+        else -> LajurGlyph.Wallet
+    }
+    val day = s.day(date.toLocalDate()) + " " + date.year
+    val timestamp = day + " · " + date.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+    val badges = listOfNotNull(if (transfer) "Transfer" else null,
+        if (row.linked) s("Pengembalian tertaut", "Linked refund") else null,
+        if (row.split) s("Beberapa kategori", "Multiple categories") else null)
+    Column(Modifier.fillMaxWidth().padding(horizontal = LajurSpacing.inset)) {
+        BookJournalRow(item, "cash-record-" + row.id, { LedgerGlyph(glyph) }, open) {
+            Label(if (grouped) account.name else account.name + " · " + day, 12, color = s.muted, lines = 2)
+            if (payee != null) Label(payee, 12, color = s.muted, lines = 2)
+            if (badges.isNotEmpty()) Label(badges.joinToString(" · "), 12, color = s.muted)
+            if (removed) data.expires[row.id]?.let {
+                val expiry = it.atZone(date.zone).toLocalDate()
+                Label(s("Kedaluwarsa ", "Expires ") + s.day(expiry) + " " + expiry.year, 12, color = s.muted)
+            }
+        }
+        if (expanded) {
+            val reveal = rememberReveal(row.id, 230)
+            CompositionLocalProvider(LocalReveal provides reveal) {
+                Column(Modifier.fillMaxWidth().testTag("cash-detail-" + row.id),
+                    verticalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {
+                    BookReceipt(item, timestamp, { LedgerGlyph(glyph) }) {
+                        ReceiptField(s("Rekening", "Account"), account.name)
+                        if (removed) ReceiptField(s("Status", "Status"), s("Di sampah", "In trash"))
+                        if (transfer) {
+                            val peer = runCatching { data.counterpart(row, if (removed) data.trash else data.posted) }.getOrNull()
+                            ReceiptField(s("Akun lawan", "Other account"),
+                                data.accounts.find { it.id == peer?.account }?.name ?: s("Belum termuat", "Not loaded"))
+                        } else {
+                            if (category != null) ReceiptField(s("Kategori", "Category"), category)
+                            ReceiptField(s("Pembayaran", "Payment"), paymentKinds[row.payment] ?: row.payment)
+                        }
+                        payee?.let { ReceiptField(s("Mitra", "Payee / payer"), it) }
+                        if (tags.isNotBlank()) ReceiptField(s("Tag", "Tags"), tags)
+                        if (badges.isNotEmpty()) ReceiptField(s("Jenis", "Type"), badges.joinToString(" · "))
+                    }
+                    actions()
+                    Action(s("Tutup rincian", "Close details"), Modifier.fillMaxWidth().testTag("cash-detail-close")) { open() }
+                    Spacer(Modifier.height(6.dp))
+                }
+            }
+        }
+    }
+}
