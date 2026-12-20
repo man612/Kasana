@@ -56,3 +56,52 @@ private fun PickMetadata(title: String, key: String, rows: List<ServerItem>, id:
     }
     if (matches.size > limit) Action("Lainnya", full) { limit += 12 }
 }
+
+@Composable
+internal fun AccountPlanSummary(data: CashSnapshot, account: CashAccount?, open: (CashAccount) -> Unit) {
+    if (data.plans.isEmpty()) return
+    if (data.truncated) {
+        Label("Riwayat tidak lengkap. Perkiraan saldo disembunyikan.", 14)
+        return
+    }
+    val s = style
+    val zone = java.time.ZoneId.systemDefault()
+    val today = LocalDate.now(zone)
+    if (account == null) {
+        for (a in data.accounts) {
+            val negative = remember(data, a, zone, today) {
+                data.planDays(a, today, 30, zone).firstOrNull { it.closing.signum() < 0 }
+            }
+            if (negative != null) Action(a.name + " · Perkiraan negatif " + negative.date + " · " +
+                s.grossMoney(negative.closing), Modifier.fillMaxWidth().testTag("negative-" + a.id)) { open(a) }
+        }
+        return
+    }
+    if (data.plans.none { it.account == account.id }) return
+    var days by remember(account) { mutableIntStateOf(30) }
+    val upcoming = remember(data, account, today, zone, days) { data.planDays(account, today, days, zone) }
+    val estimate = upcoming.lastOrNull()?.closing ?: account.balance.toBigInteger()
+    Card {
+        Label("Perkiraan saldo · " + days + " hari", 16, true)
+        Label(s.grossMoney(estimate), 22, true, modifier = Modifier.testTag("account-forecast"))
+        Label("Hanya rencana yang didukung mulai hari ini. Saldo aktual tetap.", 13, color = s.muted)
+        BookChoice("Periode", "account-days", mapOf("7" to "7 hari", "30" to "30 hari", "90" to "90 hari"),
+            days.toString()) { days = it.toInt() }
+        if (upcoming.isEmpty()) Label("Belum ada rencana pada periode ini.", 14)
+        var shown by remember(upcoming) { mutableIntStateOf(7) }
+        for (day in upcoming.take(shown)) {
+            Label(day.date.toString() + " · " + s.grossMoney(day.closing), 14, true,
+                color = if (day.closing.signum() < 0) s.red else s.text)
+            for (entry in day.entries) {
+                var expanded by key(entry.id) { remember { mutableStateOf(false) } }
+                CatalogRow(entry.note.ifBlank { "Rencana" }, amount = entry.signed,
+                    modifier = Modifier.testTag("account-plan-" + entry.id)) { expanded = !expanded }
+                if (expanded) {
+                    val category = data.categories.find { it.id == entry.category }
+                    Label((category?.name ?: "Rencana") + " · " + (paymentKinds[entry.payment] ?: entry.payment), 14)
+                }
+            }
+        }
+        if (shown < upcoming.size) Action("Hari lainnya", Modifier.fillMaxWidth()) { shown += 7 }
+    }
+}

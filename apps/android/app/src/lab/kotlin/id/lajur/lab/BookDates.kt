@@ -40,3 +40,17 @@ internal data class BookFilter(
         }
     }
 }
+
+internal data class PlanDay(val date: LocalDate, val closing: java.math.BigInteger, val entries: List<CashRecord>)
+
+internal fun CashSnapshot.planDays(account: CashAccount, start: LocalDate, days: Int, zone: ZoneId): List<PlanDay> {
+    require(days in 1..366 && account in accounts)
+    val end = start.plusDays(days.toLong() - 1)
+    var balance = account.balance.toBigInteger()
+    return plans.filter { it.account == account.id && it.pair == null }
+        .groupBy { it.time.atZone(zone).toLocalDate() }
+        .filterKeys { it in start..end }.toSortedMap().map { (day, entries) ->
+            for (entry in entries) balance += entry.signed.toBigInteger()
+            PlanDay(day, balance, entries.sortedBy { it.time })
+        }
+}

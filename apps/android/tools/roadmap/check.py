@@ -101,6 +101,12 @@ def load():
 
 
 A1_CASES = {
+    "projectedBalancesUseDailyCloseAndExcludeOverdueOrForeignPlans",
+    "groupsCannotBeMovedIntoDescendantsOrCycles",
+    "repeatedAccountInGroupListNeverBecomesTwoBalances",
+    "unknownGroupOwnershipChangesStopBeforeWrite",
+    "invalidThresholdAndDayAreRejectedAndImmediateScheduleClearsFields",
+    "staleReminderBlocksDeletionAndForeignRulesAreRejected",
     "authenticatedCatalogRoundTrip",
     "planWindowHonorsLocalMidnightAndNeverIncludesTransfer",
     "filterIncludesLocalStartAndEndAndRejectsInvalidInput",

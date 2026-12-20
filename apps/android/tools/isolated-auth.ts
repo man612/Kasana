@@ -20,6 +20,8 @@ import Categories from '@models/categories.model';
 import PayeeAliases from '@models/payee-aliases.model';
 import Payees from '@models/payees.model';
 import Tags from '@models/tags.model';
+import TagReminders from '@models/tag-reminders.model';
+import AccountGroup from '@models/accounts-groups/account-groups.model';
 import TransactionTags from '@models/transaction-tags.model';
 import Splits from '@models/transaction-splits.model';
 import Refunds from '@models/refund-transactions.model';
@@ -83,6 +85,10 @@ async function main() {
   const category = await Categories.findOne({ where: { name: 'Warung Android', userId: cash.userId } });
   if (!payee || !category || payee.defaultCategoryId !== category.id || payee.categorizationMode !== 'hint' ||
       tag?.icon !== 'star' || tag.description !== 'Kebutuhan sehari-hari' ||
+      payee.defaultLocation?.latitude !== -7.25 || payee.defaultLocation?.longitude !== 110.5 ||
+      await AccountGroup.count({ where: { userId: cash.userId, name: ['Harian', 'Belanja'] } }) !== 0 ||
+      await Payees.count({ where: { userId: cash.userId, name: ['Kedai percobaan', 'Toko percobaan'] } }) !== 0 ||
+      await TagReminders.count({ where: { userId: cash.userId, tagId: tag.id } }) !== 0 ||
       await Categories.count({ where: { name: 'Sarapan Android', userId: cash.userId } }) !== 0 ||
       await Payees.count({ where: { name: 'Kios lama', userId: cash.userId } }) !== 0 ||
       await PayeeAliases.count({ where: { payeeId: payee.id, rawName: 'Kios Sarapan' } }) !== 1)

@@ -13,6 +13,7 @@ import kotlinx.coroutines.*
 
 internal sealed interface CashAction {
     data class Create(val name: String, val initial: Long, val kind: String) : CashAction
+    data class Group(val rows: List<BookGroup>, val edit: GroupEdit) : CashAction
     data class Configure(val account: CashAccount, val opening: Long, val update: AccountSettings) : CashAction
     data class Post(val account: CashAccount, val category: ServerItem, val amount: Long, val note: String,
         val payee: ServerItem? = null, val part: Pair<ServerItem, Long>? = null, val refund: CashRecord? = null, val payment: String, val plan: java.time.Instant?) : CashAction
@@ -28,6 +29,7 @@ internal sealed interface CashAction {
 /** Retained during activity recreation. No credentials or pending actions on disk. */
 internal class CashEditor(transport: BookTransport, private val scope: CoroutineScope, private val expire: () -> Unit) {
     private val server = ServerCash(transport)
+    val groups = BookGroups(transport)
     var data by mutableStateOf<CashSnapshot?>(null)
         private set
     var busy by mutableStateOf(false)
@@ -214,6 +216,7 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
                 val after = withContext(Dispatchers.IO) {
                     when (action) {
                         null -> server.load()
+                        is CashAction.Group -> groups.update(action.rows, requireNotNull(prior), action.edit)
                         is CashAction.Create -> server.create(action.name, action.initial, action.kind)
                         is CashAction.Configure -> server.configure(action.account, action.opening, action.update)
                         is CashAction.Post -> server.post(action.account, action.category, action.amount, action.note,
@@ -258,6 +261,11 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
 private fun CashReview(action: CashAction, editor: CashEditor) {
     val s = style
     val title = when (action) {
+        is CashAction.Group -> when (action.edit) {
+            is GroupEdit.Delete -> "Hapus grup"
+            is GroupEdit.Save -> "Simpan grup"
+            is GroupEdit.Member -> "Ubah anggota grup"
+        }
         is CashAction.Create -> s("Buat rekening", "Create account")
         is CashAction.Configure -> s("Perbarui rekening", "Update account")
         is CashAction.Change -> when (action.archive) {
@@ -280,6 +288,24 @@ private fun CashReview(action: CashAction, editor: CashEditor) {
                 Label(action.name, 15, true)
                 Label(manualKinds.getValue(action.kind), 14)
                 Label(s.money(action.initial), 23, true)
+            }
+            is CashAction.Group -> {
+                when (val edit = action.edit) {
+                    is GroupEdit.Save -> {
+                        Label(edit.name.trim(), 17, true)
+                        Label(action.rows.find { it.id == edit.parent }?.name ?: "Tanpa induk", 14)
+                    }
+                    is GroupEdit.Member -> {
+                        Label(edit.account.name, 17, true)
+                        val old = action.rows.find { edit.account.id in it.members }?.name ?: "Tanpa grup"
+                        Label(old + " → " + if (edit.add) edit.group.name else "Tanpa grup", 15)
+                    }
+                    is GroupEdit.Delete -> {
+                        Label(edit.old.name, 17, true)
+                        Label("Grup dihapus permanen. Aturan otomatis terkait dapat dijeda.", 14)
+                    }
+                }
+                Label("Saldo dan mutasi tetap.", 14)
             }
             is CashAction.Configure -> {
                 Label(action.account.name, 17, true)
@@ -371,7 +397,7 @@ private fun CashReview(action: CashAction, editor: CashEditor) {
     var acknowledgement by remember(action) { mutableStateOf("") }
     val irreversible = action is CashAction.Trash && action.purge
     if (irreversible) Field(acknowledgement, s("Ketik HAPUS", "Type DELETE"), "trash-ack") { acknowledgement = it }
-    val removing = irreversible || (action is CashAction.Batch && !action.restore) || (action is CashAction.Move && !action.restore) || (action is CashAction.Change && action.archive == true)
+    val removing = irreversible || (action is CashAction.Group && action.edit is GroupEdit.Delete) || (action is CashAction.Batch && !action.restore) || (action is CashAction.Move && !action.restore) || (action is CashAction.Change && action.archive == true)
     IntentAction(title, Modifier.fillMaxWidth().testTag("cash-confirm"),
         if (removing) ActionIntent.Destructive else ActionIntent.Primary,
         !irreversible || acknowledgement == s("HAPUS", "DELETE")) { editor.confirm(action) }
@@ -633,6 +659,8 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                             for (a in accounts) CatalogRow(a.name, amount = a.balance,
                                 modifier = Modifier.testTag("cash-account-" + a.id)) { editor.selected = a }
                         }
+                        AccountPlanSummary(data, null) { editor.selected = it }
+                        if (editor.transfers) AccountGroupsPanel(session, editor, data)
                         if (data.archived.isNotEmpty()) {
                             Label(s("Diarsipkan", "Archived"), 15, true)
                             for (a in data.archived) Action(a.name + " · " + s("Aktifkan", "Reactivate"),
@@ -646,6 +674,7 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                             val delta = account.balance.toBigInteger() - initial.toBigInteger()
                             Label(s("Perubahan saldo", "Balance change") + " · " + s.grossMoney(delta), 14)
                         }
+                        AccountPlanSummary(data, account) { editor.selected = it }
                         var rename by remember(account) { mutableStateOf(account.name) }
                         Field(rename, s("Nama akun", "Account name"), "cash-rename") { rename = it }
                         Action(s("Ubah nama", "Rename"), full.testTag("cash-change"),
@@ -724,7 +753,7 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                     }
                     if (items.isEmpty() && criteria.valid) Label(if (criteria != BookFilter() || query.isNotBlank())
                         s("Tidak ada hasil.", "No matches.") else s("Belum ada transaksi.", "No entries yet."), 14)
-                    if (removed && items.isNotEmpty()) {
+                    if (removed && items.isNotEmpty() && (items.size > 1 || criteria != BookFilter() || query.isNotBlank() || scopeId != null)) {
                         val reviewed = items.distinctBy { it.pair?.let { key -> "pair-" + key } ?: it.id }
                         Action(s("Pulihkan hasil filter", "Restore matching entries") + " · " + reviewed.size,
                             full.testTag("trash-restore-results"), enabled = reviewed.size <= 500) {
@@ -779,7 +808,7 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                                 .joinToString(" · ") { it.name }, 13, color = s.muted)
                             if (removed) data.expires[row.id]?.let {
                                 val day = it.atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                                Label(s("Kedaluwarsa ", "Expires ") + s.day(day) + " " + day.year, 13)
+                                Label(s("Kedaluwarsa ", "Expires ") + s.day(day) + " " + day.year, 13, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
                             }
                             if (row.linked) Label(s("Pengembalian tertaut", "Linked refund"), 13)
                             if (row.pair != null) Label(s("Transfer", "Transfer"), 13)

@@ -20,6 +20,8 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
     private val catalog = ServerCatalog(transport)
     private val books = ServerCash(transport)
     private val management = PayeeManagement(transport)
+    val rules = LabelRules(transport)
+    fun categoryCount(category: ServerItem) = catalog.categoryCount(category)
     fun history(payee: ServerItem): PayeeHistory {
         val totals = catalog.totals(payee)
         val data = books.load()
@@ -183,13 +185,29 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
             val metadata = info
             request { catalog.save(kind, before, input, selected, ids, parent, metadata) }
         }
+        fun saveRule(tag: ServerItem, shown: List<LabelRule>, before: LabelRule?, next: LabelRule?) {
+            if (kind != ServerDirectory.Tag || blocked || !editing || original != tag || canSubmit) return
+            request {
+                rules.save(tag, shown, before, next)
+                try {
+                    catalog.list(kind)
+                } catch (e: BookRequestFailure) {
+                    if (e.problem == ServerProblem.Expired) throw e
+                    throw BookRequestFailure(ServerProblem.Unconfirmed)
+                }
+            }
+        }
         fun changePayee(confirmed: ServerItem, action: PayeeAction) {
             if (kind != ServerDirectory.Payee || !editing || original != confirmed || blocked || canSubmit) return
             request { catalog.changePayee(confirmed, action) }
         }
-        fun remove(confirmed: ServerItem, replacement: ServerItem? = null) {
+        fun remove(confirmed: ServerItem, replacement: ServerItem? = null, count: Int? = null) {
             if (!canDelete || original != confirmed) return
-            request { catalog.remove(kind, confirmed, replacement) }
+            request {
+                if (kind == ServerDirectory.Category && (count == null || catalog.categoryCount(confirmed) != count))
+                    throw BookRequestFailure(ServerProblem.Conflict)
+                catalog.remove(kind, confirmed, replacement)
+            }
         }
         private fun request(onRead: () -> Unit = {}, readBack: () -> List<ServerItem>) {
             if (expired || busy || !job.isActive) return
@@ -269,8 +287,24 @@ internal fun DirectoryServerPanel(session: DirectorySession, kind: ServerDirecto
         if (confirm && item != null) {
             Label(s("Hapus “${item.name}” dari server?", "Delete “${item.name}” from the server?"), 17, true)
             Label(s("Tindakan ini tidak bisa dibatalkan.", "This cannot be undone."), 14)
+            var count by remember(item) { mutableStateOf<Int?>(null) }
+            var failed by remember(item) { mutableStateOf(false) }
             var replacement by remember(item) { mutableStateOf<ServerItem?>(null) }
             if (kind == ServerDirectory.Category) {
+                LaunchedEffect(item) {
+                    try {
+                        count = withContext(Dispatchers.IO) { session.categoryCount(item) }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        if (e is BookRequestFailure && e.problem == ServerProblem.Expired) session.close() else failed = true
+                    }
+                }
+                Label(when {
+                    failed -> "Jumlah transaksi tidak tersedia. Kembali dan muat ulang."
+                    count == null -> "Memeriksa transaksi terkait…"
+                    else -> "Transaksi terkait · " + count
+                }, 15, true, modifier = Modifier.testTag("category-count"))
                 Label(s("Pilih pengganti untuk memindahkan transaksi terkait. Tanpa pengganti, server menolak penghapusan kategori terpakai.",
                     "Select a replacement to move linked transactions. A used category cannot be removed without one."), 14)
                 DirectoryTarget(editor.rows.orEmpty(), item, "replace") { replacement = it }
@@ -281,8 +315,13 @@ internal fun DirectoryServerPanel(session: DirectorySession, kind: ServerDirecto
                     "Transactions remain. Aliases and references are removed. Related automations may pause."), 14)
             if (kind == ServerDirectory.Tag)
                 Label(s("Label akan dilepas dari transaksi terkait.", "Linked transactions lose this tag."), 14)
-            IntentAction(s("Hapus permanen", "Delete permanently"), full.testTag("server-confirm"),
-                ActionIntent.Destructive, editor.canDelete) { confirm = false; editor.remove(item, replacement) }
+            if (kind != ServerDirectory.Category || count != null) {
+                IntentAction(s("Hapus permanen", "Delete permanently"), full.testTag("server-confirm"),
+                    ActionIntent.Destructive, editor.canDelete && (count == null || count == 0 || replacement != null)) {
+                    confirm = false
+                    editor.remove(item, replacement, count)
+                }
+            }
             Action(s("Kembali", "Go back"), full.testTag("server-keep")) { confirm = false }
             return
         }
@@ -290,6 +329,8 @@ internal fun DirectoryServerPanel(session: DirectorySession, kind: ServerDirecto
             PayeeCashHistory(session, item)
             if (editor.name == item.name && editor.defaults == item.tagIds && editor.info == item.info && editor.locationValid) PayeeTools(editor, item)
         }
+        if (kind == ServerDirectory.Tag && item != null && editor.name == item.name &&
+            editor.color == item.color && editor.info == item.info) LabelReminders(session, editor, item)
         if (editor.fixedName) Label(editor.name, 16, true)
         else Field(editor.name, s("Nama", "Name"), "server-name") { editor.rename(it) }
         Label("${editor.name.length} / ${kind.maxLength}", 12,

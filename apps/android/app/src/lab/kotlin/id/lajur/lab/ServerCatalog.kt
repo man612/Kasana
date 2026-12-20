@@ -204,6 +204,12 @@ internal class ServerCatalog(private val transport: BookTransport) {
         }
     }
 
+    fun categoryCount(item: ServerItem): Int {
+        require(!item.locked && item.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")))
+        return JSONObject(transport.exchange("GET", "/categories/" + item.id + "/transaction-count", null))
+            .getJSONObject("response").getInt("transactionCount").also { check(it >= 0) }
+    }
+
     fun remove(kind: ServerDirectory, before: ServerItem, replacement: ServerItem? = null): List<ServerItem> {
         if (before.locked || (kind == ServerDirectory.Tag && coreTag(before.name))) throw BookRequestFailure(ServerProblem.Forbidden)
         if (detail(kind, before.id) != before) throw BookRequestFailure(ServerProblem.Conflict)
