@@ -1,3 +1,309 @@
+# Lajur. Android · Mulai di sini
+
+**Rencana kerja 20 Desember 2026 WIB** · Pada acuan 4b1133f, 0 dari 80 rute fungsi dinyatakan tuntas. Mulai dari integrasi buku kas A1 bersama sesi B1 inti. Tahan kandidat rilis.
+
+[Posisi dan paket](#posisi-menurut-inventaris) · [Cara memperbarui](#cara-memperbarui) · [Inventaris rute](route-reconstruction.json) · [Mandat native](EXECUTION-MANDATE.md) · [Prioritas repositori](../../MAINTENANCE-PRIORITIES.md) · [Syarat keluar](../../MAINTENANCE-EXIT-REGISTER.md)
+
+Cabang kerja Android ini `lab/lajur-android-motion-integration-20261216`. Bagian di atas arsip adalah panduan kerja cabang ini. Inventaris menentukan status resmi tiap rute. Tugas di bawah menerjemahkan mandat G-N0 sampai G-N8 tanpa mengubah syaratnya. Jalur iOS, keputusan desain pemilik dan kesiapan seluruh repositori dinilai terpisah.
+
+## Apa yang berubah
+
+- Acuan kode aplikasi [4b1133f](https://github.com/man612/Kasana/commit/4b1133f0bf5aa9f890508cdb476ce6d7fa673826) · [hasil 50566896731](https://github.com/man612/Kasana/actions/runs/50566896731). 786 tes aplikasi dan 63 tes bersama lulus, nol dilewati. Angka 837 terdahulu sudah tertinggal. SHA-256 arsip pratinjau `8bf0c5a4d154fd9d7fee8d280e232a9764705bed44edcb3510a31f238c10f730`.
+- Dari 80 fungsi parsial pada acuan, 40 punya masing-masing satu tes perilaku lokal dan satu interaksi dengan pembuatan ulang layar di Robolectric. Bukti delapan rute yang menyentuh server merupakan bagian dari 40 itu. Masih ada 32 rute fokus di luar skenario server ini. Untuk 40 lainnya, pasangan bukti belum dipetakan. Jangan simpulkan fiturnya kosong.
+- Perkembangan terakhir setelah pengujian lokal adalah integrasi direktori lalu kas. `IsolatedBookTest.authenticatedCatalogRoundTrip` memakai HTTP, PostgreSQL dan Redis sementara, identitas tiruan dan transport khusus tes. Saldo IDR yang diharapkan berturut-turut 100.000 → 87.500 → 117.500 → 130.000 → 117.500. Periksa ID yang sama setelah pemulihan, tanpa duplikasi, lalu isolasi pengguna kedua. R054 belum masuk skenario ini.
+- Tampilan kas terhubung terbatas pada rekening aktif milik sendiri dalam IDR dan transaksi sederhana. Masih perlu alur dari layar utama, riwayat lengkap, transfer, konflik, sesi sungguhan dan kegagalan jaringan. APK kandidat, login produksi dan perangkat fisik belum dibuktikan oleh proses ini.
+
+## Urutan yang bisa langsung dikerjakan
+
+| ID | Mulai dan ketergantungan | Hasil yang membuka pekerjaan berikutnya |
+| --- | --- | --- |
+| F0 | Sebelum mengubah aplikasi, cocokkan cabang, SHA, daftar pekerjaan berjalan, [lingkungan](ENVIRONMENT.md), data contoh dan uji awal. | Satu sumber yang dapat diulang. Jika berbeda, catat selisih lalu periksa ulang bukti terdampak. |
+| F1 | Mulai bersama A1. Sepakati kontrak identitas pengguna, buku, rekening, hak akses, uang, kurs, hari lokal, versi data dan status hasil tulis yang belum pasti. | Satu jalur penyimpanan untuk layar utama dengan pemisahan tegas data contoh. Bila koneksi terputus sesudah simpan, baca dan cocokkan hasil sebelum mengulang. |
+| B1 inti | R087 dan R080 bersama F1, lalu R093 bila memakai pengalihan. Gunakan login riil di server uji tanpa data asli. | Masuk → buka buku → kedaluwarsa → masuk ulang → ganti pemilik. Respons terlambat tidak mengubah buku baru. Tetap dihitung di B1. |
+| A1 | Mulai R003 → R037 → R004/R002 → R038. Kerjakan R048/R050/R052 → R054 bersama jalur tersebut. | Buktikan satu siklus penuh dari antarmuka biasa ke basis data dan kembali. Periksa pembatalan, muat ulang, konflik, saldo dan pengguna kedua. |
+| A2–A5 | Siapkan data uji dan hitungan pembanding sejak awal. Setelah kontrak A1 stabil, kerjakan A2, A3 dan A4 bersama dukungan kurs dan periode B2. | Tutup A5 sesudah sumber angka terkait konsisten. Jangan menunggu semua laporan untuk memperbaiki kontrak asal. |
+| B1–B4 | Tuntaskan sisa identitas, pengaturan dan berbagi. Mulai impor dan ekspor setelah format transaksi stabil. Pisahkan layanan dengan keputusan produk terbuka. | Setiap paket punya bukti sendiri. Kegagalan layanan pilihan tidak menghentikan pengujian buku kas. |
+| X1 | Sertakan tindakan di luar rute dan regresi S sejak paket pertama. | Catat pemanggil, kondisi buka, hasil, batal, kesalahan, pemulihan, tombol kembali dan bukti Android per tindakan. |
+| X2 | Rancang jalur uji perangkat sejak awal bersama penanggung jawab rilis. | Proses saat ini hanya menguji di komputer. Syarat perangkat mendahului kandidat APK. Perlu jalur uji internal yang diizinkan terpisah sebelum bukti HP dapat diperoleh. |
+
+**Pembagian kerja** · Penanggung jawab data memegang kontrak dan contoh bersama. Penanggung jawab tiap paket mengerjakan alur utuh termasuk layar, layanan, kesalahan dan bukti. Peninjau mencocokkan data sebelum dan sesudah serta menguji kegagalan secara independen. Satu penulis menggabungkan perubahan bersama di Workspace, Session dan inventaris. Catat ID, penanggung jawab, SHA awal, hambatan, tindakan berikutnya dan tautan bukti pada pekerjaan aktif. Jangan saling menimpa perubahan.
+
+## Arti checkpoint
+
+| Tahap | Kapan lulus | Bukti yang masih dibutuhkan |
+| --- | --- | --- |
+| CP1 · Navigasi | Alamat, pengalihan, akses dan kembali sesuai referensi. | 96 alamat terpetakan. 16 khusus struktur meliputi tujuh pengalihan, lima induk tab, dua indeks adaptif dan dua tata letak. Ulangi S saat alur berubah. |
+| CP2 · Fungsi | Semua tindakan yang berlaku, dialog, validasi, hasil, batal, kosong, memuat, gagal, rotasi dan pemulihan teruji. | G-N3/4 dan [kesetaraan fungsi](FEATURE-PARITY.md). Satu tes lokal dan satu interaksi hanya bukti awal. |
+| CP3 · Data | Antarmuka normal → layanan terisolasi → basis data → muat ulang. Cocokkan catatan, nominal dan kepemilikan. | G-N5. Uji jaringan putus, balasan terlambat, konflik versi dan kirim ulang. Untuk fungsi lokal murni, dokumentasikan alasan, kebenaran hasil dan ketiadaan perubahan server. |
+| CP4 · Ketahanan | Bukti CP2–3 ditinjau, termasuk kehilangan proses, akses lintas buku, sesi, penyimpanan, log dan kegagalan sebagian. | [Model ancaman](SECURITY-THREAT-MODEL.md) dan pemeriksaan independen. Hanya ubah status fungsi setelah seluruh syarat rute terpenuhi. |
+| CP5 · HP | Berkas uji yang sama pada perangkat tercatat. Ukur mulai dingin, gulir, animasi, memori, input, mode hemat gerak, teks besar, TalkBack dan rotasi. | G-N2 dan [G-N6](PERFORMANCE-REPORT.md). Simpan model, versi OS, kondisi, frekuensi, jejak dan hasil ulang. Sertakan instalasi dan [pembaruan G-N7](DISTRIBUTION-UPDATE.md) pada jalur yang diizinkan. |
+| CP6 · Rilis | Semua pemeriksaan sebelumnya, audit keamanan konfigurasi tujuan, privasi, identitas dan tanda tangan, pemulihan, materi toko serta keputusan pemilik. | G-N8. Tinjau kembali persyaratan Play yang berlaku saat pengajuan. Persetujuan pemilik dan publikasi merupakan keputusan terpisah. |
+
+**X1 di luar rute** · [237 berkas kandidat](overlay-source-inventory.json) dari 970 berkas Vue dan [1.364 titik sumber](overlay-action-candidates.json). Satu dialog bisa muncul pada banyak titik. Cari pula pemanggil dinamis dan berkas tanpa titik. Mulai dari editor transaksi, lampiran, pecahan, transfer, refund dan tindakan massal. Lanjutkan per paket, lalu periksa tindakan lintas layar seperti tautan, izin, papan ketik dan aksesibilitas. Catat ID titik, pemicu, paket, hasil dan bukti. Jelaskan titik yang berbagi tindakan yang sama. Jangan menganggap titik yang belum dipetakan sudah lulus.
+
+**Batas produk** · Ikuti [kebijakan data](../../PRE-RELEASE-DATA-POLICY.md). Pemulihan cadangan lama dan lima penyedia bank yang dicabut tetap OWNER_SCOPE_REMOVED. Lunch Flow tetap nonaktif. Pertahankan impor, ekspor, pembatalan, refund dan isolasi pengguna. Jangan gunakan basis data nyata atau bersama. Jangan menyatakan kepatuhan keamanan berdasarkan daftar ini.
+
+## Cara memperbarui
+
+Jalankan dari akar repositori dengan Python 3. Pemeriksa ini pendamping manual untuk inventaris resmi. Perintah terakhir memang harus menolak kandidat selama syarat belum terpenuhi.
+
+```sh
+python3 apps/android/tools/roadmap/check.py --batch A1
+python3 -B -m unittest discover -s apps/android/tools/roadmap
+python3 apps/android/tools/roadmap/check.py --manifest "$PREVIEW_ZIP" --source "$SOURCE_SHA"
+python3 apps/android/tools/roadmap/check.py --write
+python3 apps/android/tools/roadmap/check.py
+python3 scripts/lab/native/check-route-reconstruction.py --require-complete
+```
+
+1. Ambil SHA lengkap dan arsip dari proses GitHub yang sama. Cocokkan SHA-256 unduhan dengan nilai GitHub sebelum memakai arsip baru. Arsip sementara kedaluwarsa setelah satu hari. Pemeriksaan nama metode tidak membuktikan seluruh alur. Simpan ringkasan hasil tanpa data pribadi.
+2. [Rute](../../../apps/android/tools/roadmap/routes.csv) mengikat ID tetap ke alamat. [Paket](../../../apps/android/tools/roadmap/batches.csv) menentukan dependensi, contoh titik mulai dan hasil bersama. Telusuri berkas Kotlin di `apps/android/app/src/lab/kotlin/id/lajur/lab` dan layanan di `packages/backend/src/services`. Contoh penerimaan di bawah adalah target uji. Cocokkan perilaku lengkap dengan komponen web yang ditunjuk inventaris dan keputusan produk.
+3. Perbarui implementasi dan pasangan bukti pada inventaris. Setelah seluruh bukti CP2–4 tersedia, masukkan satu entri di [bukti penutupan](../../../apps/android/tools/roadmap/receipts.json) dengan kunci ID rute dan bidang `path`, `sha` penuh, `run` berupa URL GitHub Actions, `behavior`, `integration`, `failure`, `actions` dan `review`. Cantumkan kasus, hasil terukur, lokasi bukti dan peninjau. Bersamaan dengan itu ubah status resmi menjadi `verified`. Jika regresi, kembalikan ke `partial` dan keluarkan bukti aktif yang tidak berlaku. Riwayat tetap ada di Git.
+4. Bangun ulang tabel dengan `--write`. Pemeriksa memeriksa struktur catatan dan kecocokan inventaris. Peninjau harus membuktikan isi, cakupan dan hubungan SHA dengan hasil uji. Catat hambatan terbuka, perubahan hitungan dan satu langkah berikutnya sebelum berganti sesi. Dilarang mengubah tanda verifikasi perangkat atau tindakan tanpa bukti.
+
+## Acuan dan riwayat
+
+- [START-HERE](START-HERE.md) dan [pratinjau Compose](COMPOSE-RECONSTRUCTION-PREVIEW.md) menjelaskan cabang pendahulu. [Pemeriksaan 16 Desember](RECONSTRUCTION-GATE-2026-12-16.md) merekam angka 87 dan 9 saat itu. [Kandidat gerak](MOTION-INTEGRATION-CANDIDATE.md) mencatat eksperimen APK lama. Gunakan [alur GitHub cabang ini](../../../.github/workflows/android-motion-integration-preview.yml) untuk mengetahui apa yang dibangun sekarang.
+- Dasar pemisahan bukti mengikuti [tingkat pengujian Android](https://developer.android.com/training/testing/fundamentals/strategies), [aksesibilitas Compose](https://developer.android.com/develop/ui/compose/accessibility/testing), [pengukuran performa](https://developer.android.com/topic/performance/benchmarking/benchmarking-overview) dan [OWASP MASVS](https://mas.owasp.org/MASVS/) untuk sesi, penyimpanan, jaringan, platform dan privasi.
+
+<!-- roadmap:start -->
+
+## Posisi menurut inventaris
+
+**0/80 rute fungsi terverifikasi** · 80 parsial · 16 struktur navigasi · 96 rute total.
+
+Di luar rute, 0/237 berkas dan 0/1.364 titik interaksi berstatus verified. 18 berkas tanpa titik terdeteksi tetap perlu dibaca manual.
+
+| Paket | Rute | Lokal + layar¹ | Server terbatas² | Tuntas fungsi | Prasyarat integrasi |
+| --- | ---: | ---: | ---: | ---: | --- |
+| [A1 · Buku kas dan direktori](#paket-a1) | 9 | 9 | 8 | 0 | F1 + B1 inti |
+| [A2 · Kontrol transaksi](#paket-a2) | 6 | 6 | 0 | 0 | A1 + kontrak transfer |
+| [A3 · Anggaran dan rencana](#paket-a3) | 8 | 8 | 0 | 0 | A1 + periode dan kurs B2 |
+| [A4 · Aset dan kewajiban](#paket-a4) | 9 | 9 | 0 | 0 | A1 + kurs B2 |
+| [A5 · Laporan dan perhitungan](#paket-a5) | 8 | 8 | 0 | 0 | A1 + A3 + A4 untuk angka gabungan |
+| [B1 · Identitas dan sesi](#paket-b1) | 13 | 0 | 0 | 0 | F1 untuk login uji |
+| [B2 · Preferensi dan berbagi](#paket-b2) | 8 | 0 | 0 | 0 | B1 + A1 untuk hak atas buku |
+| [B3 · Impor dan ekspor](#paket-b3) | 11 | 0 | 0 | 0 | A1 + A4 untuk R013 |
+| [B4 · Layanan terbatas](#paket-b4) | 8 | 0 | 0 | 0 | B1 + keputusan cakupan per layanan |
+| [S · Regresi navigasi](#paket-s) | 16 | — | — | — | Setiap paket |
+
+¹ Pasangan tes bernama di inventaris. Angka nol berarti belum dipetakan berpasangan.
+² Cakupan terbatas pada skenario acuan 4b1133f. Kolom bukti saling tumpang tindih.
+
+## Daftar kerja per rute
+
+### Paket A1
+
+**Buku kas dan direktori** · Buku baru → penerima → transaksi → rincian → sampah → pulihkan → buka ulang. Saldo identik pada tiga layar dan buku lain tetap kosong.
+
+Mulai di Android · `ServerCash ServerCatalog Workspace EntryReview`
+
+Telusuri layanan · `accounts balances transactions categories tags payees`
+
+| ID dan rute | Fungsi | Bukti server acuan | Contoh penerimaan yang harus dibuktikan |
+| --- | --- | --- | --- |
+| R002 `/dashboard` | Beranda · partial | Saldo setelah pulih | Cocokkan saldo setelah transaksi dan pemulihan, pisahkan rencana tujuh hari dari uang yang sudah masuk. |
+| R003 `/accounts` | Rekening · partial | Buat kas IDR | Buat, ubah dan arsipkan rekening lalu muat ulang daftar tanpa menggandakan saldo. |
+| R004 `/account/:id` | Detail rekening · partial | Saldo kas IDR | Cocokkan mutasi, saldo awal dan saldo akhir setelah edit. Tolak akses rekening pengguna lain. |
+| R037 `/transactions` | Jurnal · partial | Pemasukan dan belanja kas | Simpan, ubah dan batalkan pemasukan, belanja, transfer, pecahan dan refund, cek saldo setelah kirim ulang. |
+| R038 `/transactions/trash` | Sampah · partial | Batal, hapus dan pulihkan satu ID | Batalkan penghapusan, hapus dan pulihkan ID yang sama sekali saja. Uji seleksi banyak dan konflik. |
+| R048 `/settings/categories` | Kategori · partial | Kelola kategori | Ubah hierarki lalu cek transaksi lama, siklus, konflik nama dan penghapusan kategori terpakai. |
+| R050 `/settings/tags` | Label · partial | Kelola label dan warna | Simpan nama dan warna, uji duplikat serta pelepasan label tanpa menghapus transaksi. |
+| R052 `/settings/payees/manage` | Kelola penerima · partial | Kelola penerima dan label bawaan | Buat, ubah, hapus dan muat ulang penerima beserta label bawaan, uji referensi terpakai. |
+| R054 `/settings/payees/:id` | Detail penerima · partial | — | Buka dari daftar, cocokkan transaksi dan total milik penerima setelah edit lalu uji ID asing. |
+
+### Paket A2
+
+**Kontrol transaksi** · Pasangkan transfer lalu rekonsiliasi dan jalankan ulang aturan. Tidak ada entri ganda atau transaksi hilang.
+
+Mulai di Android · `TransferReview OptimizationNative AutomationNative TransactionGroups`
+
+Telusuri layanan · `transaction-groups transactions transaction-automations`
+
+| ID dan rute | Fungsi | Bukti server acuan | Contoh penerimaan yang harus dibuktikan |
+| --- | --- | --- | --- |
+| R039 `/transaction-groups` | Kelompok transaksi · partial | — | Tambah dan lepas anggota lalu hapus kelompok tanpa menghilangkan transaksi atau menggandakan jumlah. |
+| R041 `/transactions/optimizations/transfers` | Pencocokan transfer · partial | — | Cocokkan dua sisi, tolak pasangan ambigu, batalkan dan pastikan saldo gabungan konsisten. |
+| R043 `/transactions/optimizations/reconciliation` | Rekonsiliasi · partial | — | Cocokkan saldo buku dan rekening, tinjau selisih dan pastikan koreksi tidak dibukukan dua kali. |
+| R044 `/transactions/automations` | Daftar otomatisasi · partial | — | Uji urutan, aktif atau nonaktif dan aturan bentrok setelah membuka ulang buku. |
+| R045 `/transactions/automations/new` | Buat otomatisasi · partial | — | Validasi pemicu, tinjau dampak tanpa menulis, lalu simpan satu aturan meski permintaan diulang. |
+| R046 `/transactions/automations/:id` | Edit otomatisasi · partial | — | Pisahkan edit dari pembuatan, uji versi lama, batal dan muat ulang aturan yang sama. |
+
+### Paket A3
+
+**Anggaran dan rencana** · Bayar tagihan dan koreksi nominal. Anggaran dan pelacak berubah sekali serta histori target konsisten.
+
+Mulai di Android · `BudgetNative BillsNative TrackersNative GoalsNative`
+
+Telusuri layanan · `budget-plans subscriptions trackers goals`
+
+| ID dan rute | Fungsi | Bukti server acuan | Contoh penerimaan yang harus dibuktikan |
+| --- | --- | --- | --- |
+| R026 `/budget` | Daftar anggaran · partial | — | Buat periode, cek tumpang tindih dan muat ulang total tanpa memasukkan transfer internal. |
+| R027 `/budget/:planId` | Detail anggaran · partial | — | Ubah batas kategori, periksa sisa setelah refund dan pembatalan serta konflik edit. |
+| R029 `/planned/recurring-payments` | Tagihan berkala · partial | — | Periksa jatuh tempo akhir bulan, tahun kabisat, zona waktu dan status setelah pembayaran. |
+| R030 `/planned/recurring-payments/:id` | Detail tagihan · partial | — | Bayar, lewati dan ubah seri. Uji kirim ulang agar satu periode hanya dibukukan sekali. |
+| R031 `/planned/trackers` | Pelacak · partial | — | Cocokkan total pemakaian dengan transaksi yang lolos filter saat periode berganti. |
+| R032 `/planned/trackers/:id` | Detail pelacak · partial | — | Ubah ambang, uji tepat pada batas dan pastikan peringatan tidak berulang setelah sinkronisasi. |
+| R033 `/goals` | Target tabungan · partial | — | Cocokkan total kemajuan tiap target setelah setor dan tarik tanpa menghitung saldo dua kali. |
+| R034 `/goals/:goalId` | Detail target · partial | — | Ubah nominal dan tenggat, batalkan setoran dan periksa riwayat setelah masuk kembali. |
+
+### Paket A4
+
+**Aset dan kewajiban** · Rekonsiliasi perubahan posisi dengan kas dan utang setelah penjualan sebagian dan pembayaran.
+
+Mulai di Android · `LoansNative PortfolioNative VentureNative VehiclesNative`
+
+Telusuri layanan · `vehicles loans investments venture`
+
+| ID dan rute | Fungsi | Bukti server acuan | Contoh penerimaan yang harus dibuktikan |
+| --- | --- | --- | --- |
+| R005 `/accounts/inventory` | Inventaris · partial | — | Cocokkan nilai per barang dengan total setelah tambah, ubah nilai, hapus dan muat ulang. |
+| R006 `/accounts/vehicles/:id` | Kendaraan · partial | — | Kaitkan biaya ke kendaraan yang tepat, periksa riwayat dan tangani ID hilang. |
+| R009 `/loans` | Pinjaman · partial | — | Buat pinjaman dan cocokkan total sisa pokok setelah pembayaran parsial. |
+| R010 `/loans/:id` | Detail pinjaman · partial | — | Pisahkan pokok dan bunga, batalkan pembayaran lalu cocokkan ulang jurnal dan sisa utang. |
+| R011 `/investments` | Investasi · partial | — | Bandingkan total posisi dan kas di semua portofolio dengan harga dan kurs pada tanggal yang sama. |
+| R012 `/portfolios/:portfolioId` | Portofolio · partial | — | Rekonsiliasi beli, jual, dividen dan biaya dengan jumlah unit dan kas setelah muat ulang. |
+| R014 `/venture` | Modal usaha · partial | — | Cocokkan total dana masuk, pengembalian dan nilai tersisa antarplatform. |
+| R015 `/venture/platforms` | Platform · partial | — | Ubah nama platform, uji konflik dan cegah investasi kehilangan induknya saat dihapus. |
+| R016 `/venture/deals/:dealId` | Detail investasi usaha · partial | — | Catat pencairan sebagian dan penutupan, lalu telusuri hasilnya ke jurnal tanpa hitung ganda. |
+
+### Paket A5
+
+**Laporan dan perhitungan** · Telusuri total sampai transaksi asal lalu cocokkan dengan hitungan independen termasuk bulan tanpa data.
+
+Mulai di Android · `ReportPanels ReportDrilldown FirePanel ContributionReport`
+
+Telusuri layanan · `stats balances exchange-rates`
+
+| ID dan rute | Fungsi | Bukti server acuan | Contoh penerimaan yang harus dibuktikan |
+| --- | --- | --- | --- |
+| R018 `/analytics/trends-comparison` | Perbandingan tren · partial | — | Bandingkan periode beda panjang, batas hari lokal dan persentase saat pembanding nol. |
+| R019 `/analytics/cash-flow` | Arus kas · partial | — | Jumlahkan jurnal per periode, kecualikan transfer internal dan cocokkan pengembalian dana. |
+| R020 `/analytics/net-worth-history` | Riwayat kekayaan · partial | — | Uji saldo historis dikurangi kewajiban pada tanggal lampau setelah koreksi transaksi. |
+| R021 `/analytics/fire` | Kemandirian finansial · partial | — | Verifikasi asumsi, pengeluaran nol, target tak tercapai dan pembulatan dengan contoh hitung mandiri. |
+| R022 `/analytics/net-worth-drivers` | Perubahan kekayaan · partial | — | Telusuri kontribusi kas, utang dan perubahan harga sampai jumlah sama dengan selisih awal dan akhir. |
+| R023 `/analytics/investment-contributions` | Kontribusi investasi · partial | — | Bedakan setoran bersih dari kenaikan harga, dividen dan perpindahan dana antarportofolio. |
+| R024 `/analytics/pivot-report` | Tabel silang · partial | — | Cocokkan baris, kolom, filter dan rincian transaksi dengan total jurnal untuk periode yang sama. |
+| R025 `/analytics/investment-calculator` | Kalkulator investasi · partial | — | Uji bunga nol, setoran rutin, pembulatan dan input tidak valid tanpa mengubah saldo. |
+
+### Paket B1
+
+**Identitas dan sesi** · Masuk tanpa autentikasi tiruan lalu ganti pengguna dan cabut sesi. Draf lama dan respons terlambat tidak boleh muncul.
+
+Mulai di Android · `IdentityPanel Session SecurityPanels ConsentPanels`
+
+Telusuri layanan · `user email`
+
+| ID dan rute | Fungsi | Bukti server acuan | Contoh penerimaan yang harus dibuktikan |
+| --- | --- | --- | --- |
+| R079 `/settings/security/login-methods` | Metode masuk · partial | — | Uji penautan dan pelepasan setelah verifikasi ulang, cegah hilangnya metode masuk terakhir. |
+| R080 `/settings/security/sessions` | Sesi · partial | — | Bedakan sesi sendiri dan perangkat lain, cabut akses serta pastikan sesi lama benar-benar ditolak. |
+| R081 `/settings/security/password` | Kata sandi · partial | — | Verifikasi ulang, tolak input salah, uji perubahan dan kebijakan sesi lama tanpa mencatat rahasia. |
+| R082 `/settings/security/danger` | Hapus akun · partial | — | Uji pembatalan, verifikasi ulang dan penghapusan hanya pada akun uji sekali pakai, lalu cek pencabutan akses. |
+| R087 `/sign-in` | Masuk · partial | — | Uji login server uji tanpa tiruan, sesi kedaluwarsa, masuk ulang, logout dan pemisahan dua buku. |
+| R088 `/sign-up` | Daftar · partial | — | Cegah akun ganda saat pengiriman diulang, cek validasi dan transisi ke verifikasi. |
+| R089 `/verify-email` | Verifikasi email · partial | — | Uji tautan sekali pakai, kedaluwarsa, kirim ulang dan pemulihan setelah aplikasi ditutup. |
+| R090 `/forgot-password` | Lupa kata sandi · partial | — | Samakan respons akun dikenal dan asing, uji batas kirim dan pemulihan kegagalan. |
+| R091 `RESET_PASSWORD_PATH` | Atur ulang sandi · partial | — | Uji token sekali pakai, kedaluwarsa dan sesi lama menggunakan tautan uji. |
+| R092 `/welcome` | Sambutan · partial | — | Uji pengguna baru dan lama, ulangi setelah terputus tanpa membuat buku awal ganda. |
+| R093 `/auth/callback` | Kembali dari login · partial | — | Cocokkan permintaan awal dan tujuan kembali, tangani pembatalan dan respons berulang. |
+| R094 `/oauth/authorize` | Izin OAuth · partial | — | Uji cakupan, tujuan kembali terdaftar, penolakan, pemberian dan pencabutan izin. |
+| R096 `/:pathMatch(.*)*` | Alamat tak dikenal · partial | — | Pulihkan ke daftar aman sesuai profil, uji tautan masuk dan pastikan data mentah tidak tampil. |
+
+### Paket B2
+
+**Preferensi dan berbagi** · Periksa dua anggota dengan peran berbeda lalu cabut akses dan buka ulang. Preferensi dan izin tetap terpisah.
+
+Mulai di Android · `CurrencyPanel GeneralPanel DisplayPreferences SharingNative`
+
+Telusuri layanan · `user-settings currencies sharing`
+
+| ID dan rute | Fungsi | Bukti server acuan | Contoh penerimaan yang harus dibuktikan |
+| --- | --- | --- | --- |
+| R053 `/settings/payees/settings` | Preferensi penerima · partial | — | Ubah aturan pengisian otomatis, periksa transaksi baru dan pastikan riwayat tidak ditimpa. |
+| R055 `/settings/currencies` | Mata uang · partial | — | Uji kurs hilang, pembulatan dan perubahan mata uang acuan tanpa mengubah nilai asli transaksi. |
+| R056 `/settings/accounts` | Pengaturan rekening · partial | — | Uji urutan, grup bertingkat, arsip dan rekening bawaan setelah berganti buku. |
+| R068 `/settings/appearance` | Tampilan · partial | — | Ganti tema, ukuran teks dan tata letak, lalu uji rotasi, kontras dan buka ulang. |
+| R069 `/settings/language` | Bahasa · partial | — | Ganti bahasa, cek format nominal dan tanggal, lalu buka ulang tanpa kehilangan draf. |
+| R070 `/settings/general` | Umum · partial | — | Uji awal periode, zona waktu dan preferensi setelah keluar dan masuk akun berbeda. |
+| R084 `/settings/shared-with-me` | Dibagikan ke saya · partial | — | Terima dan tolak undangan, uji baca saja serta hilangnya akses setelah dicabut. |
+| R085 `/settings/household` | Rumah tangga · partial | — | Uji hak pemilik dan anggota, perpindahan buku serta pencabutan saat draf masih terbuka. |
+
+### Paket B3
+
+**Impor dan ekspor** · Impor berkas contoh dua kali lalu ekspor dan batalkan impor. Jumlah dan saldo harus dapat ditelusuri per baris.
+
+Mulai di Android · `CsvImportNative RegisterImportNative DataExportNative PortfolioImportNative`
+
+Telusuri layanan · `import-export data-export investments`
+
+| ID dan rute | Fungsi | Bukti server acuan | Contoh penerimaan yang harus dibuktikan |
+| --- | --- | --- | --- |
+| R013 `/portfolios/:portfolioId/import-transactions` | Impor portofolio · partial | — | Tinjau simbol dan tanggal, tolak baris rusak, cegah duplikat dan pastikan hanya portofolio tujuan berubah. |
+| R058 `/settings/data-management/import` | Pusat impor · partial | — | Pilih sumber, tolak izin, batalkan lalu mulai ulang tanpa perubahan buku. |
+| R059 `/settings/data-management/export` | Pusat ekspor · partial | — | Cek isi, format, pemilik buku dan kegagalan menulis berkas tanpa meninggalkan salinan terbuka. |
+| R060 `/settings/data-management/export/configure` | Konfigurasi ekspor · partial | — | Uji pilihan kolom, akun dan rentang waktu lalu cocokkan sampel dengan berkas hasil. |
+| R061 `/settings/data-management/import/csv` | CSV · partial | — | Uji pemisah, tanda kutip, desimal lokal, tanggal dan baris rusak sebelum persetujuan impor. |
+| R062 `/settings/data-management/import/text-source` | Teks sumber · partial | — | Tinjau hasil pemetaan teks, perbaiki baris cacat dan batalkan tanpa menyimpan input sensitif. |
+| R063 `/settings/data-management/import/ynab` | YNAB · partial | — | Petakan akun, transfer berpasangan dan kategori tanpa menduplikasi transaksi pada impor kedua. |
+| R064 `/settings/data-management/import/budget-bakers-wallet` | BudgetBakers Wallet · partial | — | Cocokkan tanda nominal, akun dan mata uang dengan contoh ekspor yang diketahui. |
+| R065 `/settings/data-management/import/ms-money` | Microsoft Money · partial | — | Uji tanggal, saldo awal, transaksi terpecah dan akun tidak dikenal dengan sampel acuan. |
+| R066 `/settings/data-management/import/ofx` | OFX · partial | — | Uji identitas transaksi FITID, zona waktu, berkas rusak dan pengulangan impor. |
+| R067 `/settings/data-management/import/history` | Riwayat impor · partial | — | Cocokkan jumlah berhasil dan gagal, batalkan satu impor tanpa mengubah entri di luar kelompoknya. |
+
+### Paket B4
+
+**Layanan terbatas** · Verifikasi penolakan tanpa izin dan kegagalan aman. Semua efek keluar tetap pada layanan uji.
+
+Mulai di Android · `ServiceBoundaryPanels AiConfigurationPanels AiCategorizationPanel GrantProjection`
+
+Telusuri layanan · `entitlements billing admin ai ai-categorization`
+
+| ID dan rute | Fungsi | Bukti server acuan | Contoh penerimaan yang harus dibuktikan |
+| --- | --- | --- | --- |
+| R008 `/accounts/integrations/:connectionId` | Detail koneksi · partial | — | Pastikan hak pemilik, status terputus dan pencabutan izin tanpa mengaktifkan penyedia lama. |
+| R040 `/transactions/optimizations` | Pusat optimasi · partial | — | Periksa jumlah saran per jenis, akses tanpa izin dan pembaruan setelah saran diproses. |
+| R042 `/transactions/optimizations/ai-categorization` | Kategori otomatis AI · partial | — | Minta persetujuan, tinjau saran dan tolak perubahan saat layanan gagal atau izin dicabut. |
+| R049 `/settings/plan-billing` | Paket dan tagihan · partial | — | Baca hak dari server, uji kedaluwarsa dan pembatalan dengan data uji tanpa pembayaran sungguhan. |
+| R071 `/settings/admin` | Administrasi · partial | — | Uji penolakan pengguna biasa dan pratinjau admin terbatas dengan penerima sintetis tanpa pengiriman. |
+| R073 `/settings/ai/features` | Fitur AI · partial | — | Matikan izin per fitur dan verifikasi data tidak dikirim saat izin mati atau layanan gagal. |
+| R074 `/settings/ai/models` | Model AI · partial | — | Uji pilihan model tersedia dan hilang, batas penggunaan dan kesalahan tanpa membocorkan kunci. |
+| R075 `/settings/ai/connected-apps` | Aplikasi terhubung · partial | — | Tampilkan cakupan izin, batalkan lalu cabut akses dan verifikasi permintaan berikutnya ditolak. |
+
+### Paket S
+
+**Regresi navigasi** · Ulangi pengalihan dan tombol kembali pada profil tamu dan pemilik serta layar sempit dan lebar.
+
+Mulai di Android · `Navigation SectionTabs AdaptiveSections Workspace`
+
+Telusuri layanan · `-`
+
+| ID dan rute | Fungsi | Bukti server acuan | Contoh penerimaan yang harus dibuktikan |
+| --- | --- | --- | --- |
+| R001 `/app` | Tata letak aplikasi · structural-verified | — | Buka /app dari enam profil, kembali dari jurnal dan pertahankan posisi gulir. |
+| R007 `/accounts/integrations` | Alih koneksi · structural-verified | — | Pastikan alamat koneksi lama menuju daftar rekening tanpa memulai koneksi. |
+| R017 `/analytics` | Indeks analitik · structural-verified | — | Pindah layar sempit dan lebar, cek tujuan awal, pilihan, delapan laporan dan tombol kembali. |
+| R028 `/planned` | Indeks rencana · structural-verified | — | Pindah tab tagihan dan pelacak lalu kembali dari detail ke daftar yang sesuai. |
+| R035 `/planned/subscriptions` | Alih langganan · structural-verified | — | Buka tautan langganan lama ke daftar tagihan tanpa mencatat pembayaran. |
+| R036 `/planned/subscriptions/:id` | Alih detail langganan · structural-verified | — | Teruskan ID ke detail tagihan dan pulihkan ke daftar jika ID tidak dikenal. |
+| R047 `/settings` | Indeks pengaturan · structural-verified | — | Pastikan pilihan dan hak akses konsisten saat ukuran layar berubah dan saat kembali. |
+| R051 `/settings/payees` | Tab penerima · structural-verified | — | Pindah antara kelola dan preferensi tanpa mengubah data atau kehilangan pilihan. |
+| R057 `/settings/data-management` | Tab pengelolaan data · structural-verified | — | Berpindah tab tanpa membuka pemilih berkas atau menulis apa pun. |
+| R072 `/settings/ai` | Tab AI · structural-verified | — | Arahkan tiap tab secara konsisten tanpa mengirim permintaan layanan ketika tab dibuka. |
+| R076 `/settings/ai/keys` | Alih kunci AI · structural-verified | — | Arahkan ke model tanpa membuka atau menyalin rahasia. |
+| R077 `/settings/ai/endpoints` | Alih alamat AI · structural-verified | — | Arahkan ke model dan pastikan tidak ada permintaan eksternal otomatis. |
+| R078 `/settings/security` | Tab keamanan · structural-verified | — | Pindah tab tanpa memperbarui kredensial, mengakhiri sesi atau menghapus akun. |
+| R083 `/settings/ai-integrations` | Alih integrasi AI · structural-verified | — | Masuk ke daftar aplikasi terhubung tanpa memberikan izin baru. |
+| R086 `/auth` | Tata letak masuk · structural-verified | — | Uji profil tamu, kembali dan pemulihan layar tanpa melakukan autentikasi otomatis. |
+| R095 `/` | Alih beranda · structural-verified | — | Buka akar ke beranda dan periksa riwayat tombol kembali. |
+
+<!-- roadmap:end -->
+
+---
+
+# Arsip kronologis · angka dan instruksi lama berlaku pada revisi masing-masing
+
 # Native checkpoint history
 
 ## Android route inventory · 20 December 2026 WIB

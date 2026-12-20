@@ -1,0 +1,203 @@
+"""Generate the Android work queue. This does not grant device or release approval."""
+import argparse
+import csv
+import hashlib
+import json
+import re
+import subprocess
+import sys
+import zipfile
+from collections import Counter
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[3]
+DOC = ROOT / "docs/lab/native"
+STATUS = DOC / "STATUS.md"
+START = "<!-- roadmap:start -->"
+END = "<!-- roadmap:end -->"
+SIZES = dict(A1=9, A2=6, A3=8, A4=9, A5=8, B1=13, B2=8, B3=11, B4=8, S=16)
+BASE = "4b1133f0bf5aa9f890508cdb476ce6d7fa673826"
+DIGEST = "8bf0c5a4d154fd9d7fee8d280e232a9764705bed44edcb3510a31f238c10f730"
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def table(name):
+    with (HERE / name).open(encoding="utf8", newline="") as file:
+        return list(csv.DictReader(file))
+
+
+def inventory(name):
+    return json.loads((DOC / (name + ".json")).read_text(encoding="utf8"))
+
+
+def validate(rows, batches, routes, proofs):
+    require(Counter(r["batch"] for r in rows) == SIZES, "batch drift")
+    require([b["batch"] for b in batches] == list(SIZES), "batch definitions")
+    ids = {r["id"] for r in rows}
+    require(ids == {f"R{i:03}" for i in range(1, 97)}, "missing or duplicate ID")
+    require(isinstance(proofs, dict) and proofs.keys() <= ids, "unknown proof")
+    by_path = {r["path"]: r for r in routes}
+    require(len(by_path) == len(routes) == len({r["path"] for r in rows}) == 96, "paths")
+    pairs = [r for r in rows if r["batch"].startswith("A")]
+    for method in ("local_behavior_test", "host_interaction_test"):
+        require(len({by_path[r["path"]].get(method) for r in pairs}) == 40, "reused focus test")
+    require({r["id"] for r in rows if r["isolated_scope"]} ==
+            {"R002", "R003", "R004", "R037", "R038", "R048", "R050", "R052"}, "baseline server scope")
+    for item in rows:
+        rid = item["id"]
+        r = by_path[item["path"]]
+        require(routes[int(rid[1:]) - 1]["path"] == item["path"], rid + " reassigned")
+        require(item["title"] and item["acceptance"] and r["implementation"], rid)
+        structural = item["batch"] == "S"
+        require(r["status"] in ({"structural-verified"} if structural else {"partial", "verified"}), rid)
+        pair = bool(r.get("local_behavior_test") and r.get("host_interaction_test"))
+        require(pair or not item["batch"].startswith("A"), rid + " lost local evidence")
+        proof = proofs.get(rid, {})
+        if rid in proofs:
+            require(not structural and pair and isinstance(proof, dict), rid)
+            require(re.fullmatch("[0-9a-f]{40}", proof["sha"]), rid + " source")
+            require(re.fullmatch("https://github.com/man612/Kasana/actions/runs/[1-9][0-9]*",
+                                 proof["run"]), rid + " run")
+            for key in ("behavior", "integration", "failure", "actions", "review"):
+                require(isinstance(proof[key], str) and len(proof[key].strip()) >= 12, rid + " " + key)
+            require(proof["path"] == item["path"], rid + " proof path")
+        require((r["status"] == "verified") == (rid in proofs), rid + " review mismatch")
+        item.update(r, pair=pair, proof=proof)
+
+
+def validate_actions(router, files, actions):
+    require(router["oracle_commit"] == files["oracle_commit"] == actions["oracle_commit"], "oracle drift")
+    sources = files["candidate_files"]
+    index = {f["path"]: f["sha"] for f in actions["files"]}
+    require(len(index) == len(sources) == len(actions["files"]) == actions["file_count"] == 237,
+            "file inventory drift")
+    require(index == {s["path"]: s["sha"] for s in sources}, "file identity")
+    anchors = [a for f in actions["files"] for a in f["anchors"]]
+    require(len(anchors) == len({a["id"] for a in anchors}) == actions["anchor_count"] == 1364,
+            "action inventory drift")
+    file_ok = sum(f["status"] == "verified" for f in sources)
+    action_ok = sum(a["status"] == "verified" for a in anchors)
+    require(action_ok == actions["verified"], "action count")
+    require(not router["non_route_flows_verified"] or (file_ok == 237 and action_ok == 1364),
+            "non-route review incomplete")
+    return file_ok, action_ok, sum(not f["anchors"] for f in actions["files"])
+
+
+def load():
+    router = inventory("route-reconstruction")
+    blob = subprocess.check_output(["git", "hash-object", "packages/frontend/src/routes/index.ts"],
+                                   cwd=ROOT, text=True).strip()
+    require(blob == router["router_blob"], "router changed, reconcile IDs and references")
+    rows, batches = table("routes.csv"), table("batches.csv")
+    validate(rows, batches, router["routes"], json.loads((HERE / "receipts.json").read_text()))
+    counts = validate_actions(router, inventory("overlay-source-inventory"),
+                              inventory("overlay-action-candidates"))
+    return rows, batches, counts
+
+
+def verify_zip(path, source, rows):
+    require(re.fullmatch("[0-9a-f]{40}", source), "full source SHA required")
+    if source == BASE:
+        require(hashlib.sha256(path.read_bytes()).hexdigest() == DIGEST, "baseline digest")
+    with zipfile.ZipFile(path) as archive:
+        names = archive.namelist()
+        require(len(set(names)) == len(names), "duplicate archive member")
+        entries = archive.read("sha256sums.txt").decode().splitlines()
+        sums = {name: digest for digest, name in (line.split("  ", 1) for line in entries)}
+        require(set(sums) == set(names) - {"sha256sums.txt"} and len(entries) == len(sums), "receipt")
+        for name, digest in sums.items():
+            require(hashlib.sha256(archive.read(name)).hexdigest() == digest, name)
+        m = json.loads(archive.read("manifest.json"))
+    require(m["source_sha"] == source and m["dataset"] == "synthetic", "source or dataset")
+    cases = set()
+    total = 0
+    for module in ("app", "shared"):
+        suite = m["tests"][module]
+        require(len(suite["cases"]) == suite["tests"] > 0, module)
+        require(all(suite[k] == 0 for k in ("failures", "errors", "skipped")), module)
+        total += suite["tests"]
+        cases.update(suite["cases"])
+    for row in rows:
+        for key in ("local_behavior_test", "host_interaction_test"):
+            if row.get(key):
+                require(row[key].split(".")[-1] in cases, row["id"] + " " + key)
+    require("authenticatedCatalogRoundTrip" in m["tests"]["app"]["cases"], "isolated case")
+    captures = {s["scenario"] for s in m["screenshots"] if s["file"] in sums}
+    for scene in ("cash-home", "cash-journal", "cash-trash", "payee-tags"):
+        require("server-" + scene + "-id-390" in captures, scene)
+    print(f"Run {m['run_id']} @ {source}: {total} host tests, {len(sums)} checksums, "
+          f"physical={m['physical']}, installer={m['installer']}")
+
+
+def render(rows, batches, counts):
+    files, anchors, manual = counts
+    totals = Counter(r["status"] for r in rows)
+    out = [START, "", "## Posisi menurut inventaris", "",
+           f"**{totals['verified']}/80 rute fungsi terverifikasi** · {totals['partial']} parsial · "
+           f"{totals['structural-verified']} struktur navigasi · 96 rute total.", "",
+           f"Di luar rute, {files}/237 berkas dan {anchors}/1.364 titik interaksi berstatus verified. "
+           f"{manual} berkas tanpa titik terdeteksi tetap perlu dibaca manual.", "",
+           "| Paket | Rute | Lokal + layar¹ | Server terbatas² | Tuntas fungsi | Prasyarat integrasi |",
+           "| --- | ---: | ---: | ---: | ---: | --- |"]
+    for b in batches:
+        key = b["batch"]
+        group = [r for r in rows if r["batch"] == key]
+        done = sum(r["status"] == "verified" for r in group)
+        cells = "— | — | —" if key == "S" else (
+            f"{sum(r['pair'] for r in group)} | {sum(bool(r['isolated_scope']) for r in group)} | {done}")
+        out.append(f"| [{key} · {b['title']}](#paket-{key.lower()}) | {len(group)} | {cells} | {b['needs']} |")
+    out += ["", "¹ Pasangan tes bernama di inventaris. Angka nol berarti belum dipetakan berpasangan.",
+            "² Cakupan terbatas pada skenario acuan 4b1133f. Kolom bukti saling tumpang tindih.",
+            "", "## Daftar kerja per rute", ""]
+    for b in batches:
+        key = b["batch"]
+        out += [f"### Paket {key}", "", f"**{b['title']}** · {b['exit']}", "",
+                f"Mulai di Android · `{b['android']}`", "", f"Telusuri layanan · `{b['services']}`", "",
+                "| ID dan rute | Fungsi | Bukti server acuan | Contoh penerimaan yang harus dibuktikan |",
+                "| --- | --- | --- | --- |"]
+        for r in rows:
+            if r["batch"] == key:
+                state = f"[verified]({r['proof']['run']})" if r["proof"] else r["status"]
+                out.append(f"| {r['id']} `{r['path']}` | {r['title']} · {state} | "
+                           f"{r['isolated_scope'] or '—'} | {r['acceptance']} |")
+        out.append("")
+    return "\n".join(out + [END])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--write", action="store_true")
+    parser.add_argument("--batch", choices=SIZES)
+    parser.add_argument("--manifest", type=Path, help="GitHub Actions preview ZIP")
+    parser.add_argument("--source", help="expected full commit for a different ZIP")
+    args = parser.parse_args()
+    if args.source and not args.manifest:
+        parser.error("--source requires --manifest")
+    subprocess.run([sys.executable, "scripts/lab/native/check-route-reconstruction.py"], cwd=ROOT, check=True)
+    rows, batches, counts = load()
+    if args.manifest:
+        verify_zip(args.manifest, args.source or BASE, rows)
+    old = STATUS.read_text(encoding="utf8")
+    require(old.count(START) == old.count(END) == 1 and old.index(START) < old.index(END), "markers")
+    new = old.split(START)[0] + render(rows, batches, counts) + old.split(END)[1]
+    if args.write:
+        STATUS.write_text(new, encoding="utf8")
+    require(args.write or new == old, "STATUS.md drift, rerun with --write")
+    if args.batch:
+        b = next(b for b in batches if b["batch"] == args.batch)
+        print(b["needs"], "→", b["exit"], "\nAndroid:", b["android"], "\nAPI:", b["services"])
+        for r in rows:
+            if r["batch"] == args.batch and not r["proof"]:
+                print(r["id"], r["path"], r["title"], "·", r["acceptance"])
+                print(" ", r["component"], r.get("local_behavior_test", "—"),
+                      r.get("host_interaction_test", "—"), "·", r["isolated_scope"] or "—")
+    print("Roadmap consistent. Release gate not evaluated.")
+
+
+if __name__ == "__main__":
+    main()
