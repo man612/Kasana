@@ -35,7 +35,8 @@ internal data class ServerItem(
     val color: String? = null,
     val locked: Boolean = false,
     val tagIds: Set<String> = emptySet(),
-    val parent: String? = null
+    val parent: String? = null,
+    val aliases: Map<String, String> = emptyMap()
 )
 
 internal class ServerCatalog(private val transport: BookTransport) {
@@ -48,17 +49,36 @@ internal class ServerCatalog(private val transport: BookTransport) {
             row.optString("color").takeIf { it.matches(Regex("#[a-fA-F0-9]{6}")) }?.lowercase()
         val tags = row.optJSONArray("defaultTagIds")
         val ids = if (tags == null) emptySet() else List(tags.length()) { tags.getString(it) }.toSet()
+        val aliases = mutableMapOf<String, String>()
+        if (kind == ServerDirectory.Payee) row.optJSONArray("aliases")?.let { entries ->
+            for (index in 0 until entries.length()) {
+                val alias = entries.getJSONObject(index)
+                check(alias.getString("payeeId") == id)
+                if (alias.getBoolean("isCanonical")) continue
+                val key = alias.getString("id")
+                check(key.matches(Regex("[a-zA-Z0-9_-]{1,128}")))
+                check(aliases.put(key, alias.getString("rawName")) == null)
+            }
+        }
         return ServerItem(id, name, color,
             (kind == ServerDirectory.Category && (row.optString("type") != "custom" ||
                 row.optString("icon").startsWith("arrow-swap"))), ids,
-            if (kind == ServerDirectory.Category && !row.isNull("parentId")) row.getString("parentId") else null)
+            if (kind == ServerDirectory.Category && !row.isNull("parentId")) row.getString("parentId") else null, aliases)
     }
 
     fun list(kind: ServerDirectory): List<ServerItem> {
-        val rows = JSONObject(transport.exchange("GET", kind.path, null)).getJSONArray("response")
-        return List(rows.length()) { parse(kind, rows.getJSONObject(it)) }.also { result ->
-            check(result.distinctBy { it.id }.size == result.size)
+        val found = linkedMapOf<String, ServerItem>()
+        while (true) {
+            val path = if (found.isEmpty()) kind.path else kind.path + "?limit=200&offset=" + found.size
+            val rows = JSONObject(transport.exchange("GET", path, null)).getJSONArray("response")
+            for (i in 0 until rows.length()) {
+                val item = parse(kind, rows.getJSONObject(i))
+                check(found.put(item.id, item) == null)
+            }
+            // /payees defaults to 50; subsequent requests explicitly ask for 200.
+            if (kind != ServerDirectory.Payee || rows.length() < (if (path == kind.path) 50 else 200)) break
         }
+        return found.values.toList()
     }
 
     fun detail(kind: ServerDirectory, id: String): ServerItem {
@@ -115,13 +135,65 @@ internal class ServerCatalog(private val transport: BookTransport) {
         }
     }
 
-    fun remove(kind: ServerDirectory, before: ServerItem): List<ServerItem> {
+    fun remove(kind: ServerDirectory, before: ServerItem, replacement: ServerItem? = null): List<ServerItem> {
         if (before.locked || (kind == ServerDirectory.Tag && coreTag(before.name))) throw BookRequestFailure(ServerProblem.Forbidden)
         if (detail(kind, before.id) != before) throw BookRequestFailure(ServerProblem.Conflict)
+        val body = replacement?.let {
+            require(kind == ServerDirectory.Category && !it.locked && it.id != before.id)
+            if (detail(kind, it.id) != it) throw BookRequestFailure(ServerProblem.Conflict)
+            JSONObject().put("replaceWithCategoryId", it.id)
+        }
         return write { acknowledged ->
-            transport.exchange("DELETE", "${kind.path}/${before.id}", null)
+            transport.exchange("DELETE", "${kind.path}/${before.id}", body)
             acknowledged()
             list(kind).also { check(it.none { row -> row.id == before.id }) }
+        }
+    }
+
+    fun changePayee(before: ServerItem, change: PayeeAction): List<ServerItem> {
+        val kind = ServerDirectory.Payee
+        if (detail(kind, before.id) != before) throw BookRequestFailure(ServerProblem.Conflict)
+        val path = kind.path + "/" + before.id
+        val books = ServerCash(transport)
+        val snapshot = if (change is PayeeAction.Merge || change == PayeeAction.Apply) books.load() else null
+        if (change is PayeeAction.Merge) {
+            require(change.target.id != before.id)
+            if (detail(kind, change.target.id) != change.target) throw BookRequestFailure(ServerProblem.Conflict)
+        }
+        if (change is PayeeAction.AddAlias) require(change.name.isNotBlank() && change.name.length <= 500 &&
+            change.name.none { it.isISOControl() })
+        if (change is PayeeAction.DropAlias) require(change.id in before.aliases &&
+            change.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")))
+        if (change == PayeeAction.Apply) require(before.tagIds.isNotEmpty())
+        return write { acknowledged ->
+            when (change) {
+                is PayeeAction.AddAlias -> transport.exchange("POST", "$path/aliases", JSONObject().put("rawName", change.name))
+                is PayeeAction.DropAlias -> transport.exchange("DELETE", "$path/aliases/" + change.id, null)
+                is PayeeAction.Merge -> transport.exchange("POST", "$path/merge", JSONObject().put("targetPayeeId", change.target.id))
+                PayeeAction.Apply -> transport.exchange("POST", "$path/apply-tags", JSONObject())
+            }
+            acknowledged()
+            val result = list(kind)
+            val saved = result.singleOrNull { it.id == before.id }
+            when (change) {
+                is PayeeAction.AddAlias -> check(change.name in requireNotNull(saved).aliases.values)
+                is PayeeAction.DropAlias -> check(change.id !in requireNotNull(saved).aliases)
+                is PayeeAction.Merge -> check(saved == null && result.any { it.id == change.target.id })
+                PayeeAction.Apply -> check(saved == before)
+            }
+            if (snapshot != null) {
+                val after = books.load()
+                check(snapshot.accounts.toSet() == after.accounts.toSet())
+                val next = (after.posted + after.plans).associateBy { it.id }
+                for (row in (snapshot.posted + snapshot.plans).filter { it.payee == before.id }) {
+                    val expected = when (change) {
+                        is PayeeAction.Merge -> row.copy(payee = change.target.id)
+                        else -> row.copy(tags = row.tags + before.tagIds)
+                    }
+                    check(next[row.id] == expected)
+                }
+            }
+            result
         }
     }
 
@@ -160,4 +232,11 @@ internal fun allowedParent(rows: List<ServerItem>, moving: String?, target: Stri
         level = level.flatMap { parent -> children[parent].orEmpty().map { it.id } }
     }
     return true
+}
+
+internal sealed interface PayeeAction {
+    data class AddAlias(val name: String) : PayeeAction
+    data class DropAlias(val id: String) : PayeeAction
+    data class Merge(val target: ServerItem) : PayeeAction
+    data object Apply : PayeeAction
 }

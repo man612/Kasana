@@ -165,16 +165,16 @@ internal fun AccessBookScreen(access: ServerAccess, model: LabModel) {
                     DirectoryServerPanel(directory, current)
                 }
             }
-            else -> Box(Modifier.fillMaxSize()) {
+            else -> Column(Modifier.fillMaxSize()) {
                 BackHandler(!cash.editing && cash.selected == null && !cash.trash && tab != Tab.Dashboard) {
                     tab = Tab.Dashboard
                 }
-                Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+                Column(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp)) {
                     if (!cash.editing) Action("Sesi", Modifier.fillMaxWidth().testTag("book-devices"),
                         enabled = !cash.busy) { devices = true }
                     ServerCashPanel(directory, tab, model, false) { panel = it }
                 }
-                if (!cash.editing) Dock(tab, model, true, Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
+                if (!cash.editing) Dock(tab, model, true, Modifier.align(androidx.compose.ui.Alignment.CenterHorizontally),
                     selectBookTab = { destination ->
                         if (!cash.busy) {
                             cash.reset()

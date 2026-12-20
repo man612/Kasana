@@ -19,6 +19,8 @@ internal sealed interface CashAction {
     data class Correct(val account: CashAccount, val row: CashRecord, val signed: Long, val note: String) : CashAction
     data class Transfer(val order: TransferOrder, val lookup: Boolean = false) : CashAction
     data class Batch(val accounts: List<CashAccount>, val rows: List<CashRecord>, val restore: Boolean) : CashAction
+    data class Trash(val picked: List<CashRecord>, val purge: Boolean) : CashAction
+    data class TagRows(val tag: ServerItem, val rows: List<CashRecord>, val add: Boolean) : CashAction
     data class Move(val account: CashAccount, val row: CashRecord, val restore: Boolean) : CashAction
 }
 
@@ -166,7 +168,10 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
                         is CashAction.Change -> server.updateAccount(action.account, action.name, action.archive)
                         is CashAction.Transfer -> server.transfer(action.order, action.lookup)
                         is CashAction.Batch -> server.moveSelection(action.accounts, action.rows, action.restore)
-                        is CashAction.Move -> server.move(action.account, action.row, action.restore)
+                        is CashAction.Trash -> server.resolveTrash(requireNotNull(data), action.picked, action.purge)
+                        is CashAction.TagRows -> server.tagSelection(action.rows, action.tag, action.add)
+                        is CashAction.Move -> if (action.row.simple()) server.move(action.account, action.row, action.restore)
+                            else server.moveLinked(requireNotNull(data), action.row, action.restore)
                     }
                 }
                 ensureActive()
@@ -204,6 +209,8 @@ private fun CashReview(action: CashAction, editor: CashEditor) {
         is CashAction.Correct -> s("Koreksi transaksi", "Correct transaction")
         is CashAction.Transfer -> s("Transfer antar akun", "Transfer between accounts")
         is CashAction.Post -> if (action.refund != null) s("Catat pengembalian", "Record refund") else if (action.amount > 0) s("Catat pemasukan", "Record income") else s("Catat pengeluaran", "Record expense")
+        is CashAction.Trash -> if (action.purge) s("Hapus permanen", "Delete permanently") else s("Pulihkan pilihan", "Restore selection")
+        is CashAction.TagRows -> if (action.add) s("Tambahkan label", "Add tag") else s("Lepas label", "Remove tag")
         is CashAction.Batch -> if (action.restore) s("Pulihkan pilihan", "Restore selection") else s("Pindahkan pilihan ke sampah", "Trash selection")
         is CashAction.Move -> if (action.restore) s("Pulihkan transaksi", "Restore entry") else s("Pindahkan ke sampah", "Move to trash")
     }
@@ -247,6 +254,22 @@ private fun CashReview(action: CashAction, editor: CashEditor) {
                 Label(s.money(action.amount, true), 23, true)
                 if (action.note.isNotBlank()) Label(action.note, 14)
             }
+            is CashAction.Trash -> {
+                val shown = requireNotNull(editor.data)
+                val legs = shown.expandedTrash(action.picked)
+                if (action.purge) Label(s("Tidak dapat dibatalkan. Saldo tidak berubah.",
+                    "Cannot be undone. Balances stay the same."), 15, true, color = s.red)
+                for ((id, rows) in legs.groupBy { it.account }) {
+                    val a = shown.accounts.single { it.id == id }
+                    val next = rows.fold(a.balance.toBigInteger()) { total, row -> total + row.signed.toBigInteger() }
+                    Label(a.name + " · " + s.money(a.balance) + if (action.purge) "" else " → " + s.grossMoney(next), 15, true)
+                    for (row in rows) Label(row.note + " · " + s.money(row.signed, true), 14)
+                }
+            }
+            is CashAction.TagRows -> {
+                Label(action.tag.name, 16, true)
+                for (row in action.rows) Label(row.note + " · " + s.money(row.signed, true), 14)
+            }
             is CashAction.Batch -> {
                 Label(action.rows.size.toString() + s(" transaksi", " entries"), 16, true)
                 for (row in action.rows) {
@@ -255,15 +278,24 @@ private fun CashReview(action: CashAction, editor: CashEditor) {
                 }
             }
             is CashAction.Move -> {
-                Label(action.account.name, 15)
-                Label(s.money(action.row.signed, true), 23, true)
-                if (action.row.note.isNotBlank()) Label(action.row.note, 14)
+                val shown = requireNotNull(editor.data)
+                for (leg in shown.moveGroup(action.row, action.restore)) {
+                    Label(shown.accounts.single { it.id == leg.account }.name, 15)
+                    Label(s.money(leg.signed, true), 23, true)
+                    Label(leg.note, 14)
+                }
+                if (action.row.linked) Label(s("Kaitan pengembalian ikut berubah.", "Refund link is affected."), 14)
+                if (action.row.split) Label(s("Termasuk pembagian kategori.", "Includes category splits."), 14)
             }
         }
     }
-    val removing = (action is CashAction.Batch && !action.restore) || (action is CashAction.Move && !action.restore) || (action is CashAction.Change && action.archive == true)
+    var acknowledgement by remember(action) { mutableStateOf("") }
+    val irreversible = action is CashAction.Trash && action.purge
+    if (irreversible) Field(acknowledgement, s("Ketik HAPUS", "Type DELETE"), "trash-ack") { acknowledgement = it }
+    val removing = irreversible || (action is CashAction.Batch && !action.restore) || (action is CashAction.Move && !action.restore) || (action is CashAction.Change && action.archive == true)
     IntentAction(title, Modifier.fillMaxWidth().testTag("cash-confirm"),
-        if (removing) ActionIntent.Destructive else ActionIntent.Primary, true) { editor.confirm(action) }
+        if (removing) ActionIntent.Destructive else ActionIntent.Primary,
+        !irreversible || acknowledgement == s("HAPUS", "DELETE")) { editor.confirm(action) }
     Action(s("Kembali", "Back"), Modifier.fillMaxWidth().testTag("cash-back")) { editor.back() }
 }
 
@@ -320,7 +352,8 @@ private fun CashForm(editor: CashEditor, data: CashSnapshot) {
                 Action(payee.name + " ×", full.testTag("cash-clear-payee")) { editor.payee = null }
             }
             if (query.isNotBlank()) CatalogGroup {
-                for (item in data.payees.filter { it.name.contains(query.trim(), true) }.take(12))
+                for (item in data.payees.filter { it.name.contains(query.trim(), true) ||
+                        it.aliases.values.any { alias -> alias.contains(query.trim(), true) } }.take(12))
                     CatalogRow(item.name, modifier = Modifier.testTag("cash-payee-" + item.id)) {
                         editor.payee = item
                         query = ""
@@ -382,7 +415,7 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
         if (!panelOpen && !editor.editing && !session.expired && editor.error == null) editor.reload()
     }
     val scroll = key(tab, editor, editor.editing, review, editor.trash, if (editor.editing) null else account?.id, editor.busy) { rememberScrollState() }
-    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(top = 18.dp, bottom = 122.dp),
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(top = 18.dp, bottom = if (openDirectory == null) 122.dp else 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Label(s("Server uji · Tunai IDR", "Test server · IDR cash"), 13, true, s.muted)
         Label(when {
@@ -527,16 +560,45 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                         }
                     }
                     if (items.isEmpty()) Label(s("Belum ada transaksi.", "No entries yet."), 14)
+                    if (removed && items.isNotEmpty()) {
+                        val reviewed = items.distinctBy { it.pair?.let { key -> "pair-" + key } ?: it.id }
+                        Action(s("Pulihkan hasil filter", "Restore matching entries") + " · " + reviewed.size,
+                            full.testTag("trash-restore-results"), enabled = reviewed.size <= 500) {
+                            editor.preview(CashAction.Trash(reviewed, false))
+                        }
+                        Action(s("Hapus permanen hasil filter", "Purge matching entries") + " · " + reviewed.size,
+                            full.testTag("trash-purge-results"), enabled = reviewed.size <= 500) {
+                            editor.preview(CashAction.Trash(reviewed, true))
+                        }
+                        if (reviewed.size > 500) Label(s("Persempit filter hingga 500 entri.",
+                            "Narrow the filter to 500 entries."), 14)
+                    }
                     var choosing by remember(items, removed) { mutableStateOf(false) }
                     var ids by remember(items, removed) { mutableStateOf(emptySet<String>()) }
-                    if (tab == Tab.Journal && items.count { it.simple() } >= 2) {
+                    if (tab == Tab.Journal && items.any { it.simple() }) {
                         Action(if (choosing) s("Batal memilih", "Cancel selection") else s("Pilih beberapa", "Select multiple"),
                             full.testTag("cash-select")) { choosing = !choosing; ids = emptySet() }
                         if (choosing) {
                             val selected = items.filter { it.id in ids }
                             Action(s("Tinjau pilihan", "Review selection") + " · " + ids.size + "/20",
                                 full.testTag("cash-batch"), true, selected.isNotEmpty()) {
-                                editor.preview(CashAction.Batch(accounts, selected, removed))
+                                if (removed) editor.preview(CashAction.Trash(selected, false))
+                                else editor.preview(CashAction.Batch(accounts, selected, false))
+                            }
+                            if (!removed && selected.isNotEmpty() && data.tags.isNotEmpty()) {
+                                var find by remember { mutableStateOf("") }
+                                Field(find, s("Cari label", "Find tag"), "batch-tag-find") { find = it }
+                                for (tag in data.tags.filter { it.name.contains(find.trim(), true) }.take(8)) {
+                                    if (selected.any { tag.id !in it.tags }) Action(s("Tambahkan ", "Add ") + tag.name,
+                                        full.testTag("batch-add-" + tag.id),
+                                        enabled = selected.all { tag.id in it.tags || it.tags.size < 20 }) {
+                                        editor.preview(CashAction.TagRows(tag, selected, true))
+                                    }
+                                    if (selected.any { tag.id in it.tags }) Action(s("Lepas ", "Remove ") + tag.name,
+                                        full.testTag("batch-remove-" + tag.id)) {
+                                        editor.preview(CashAction.TagRows(tag, selected, false))
+                                    }
+                                }
                             }
                         }
                     }
@@ -549,6 +611,12 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                             CatalogRow(name, a.name + " · " + s.day(date) + " " + date.year, row.signed,
                                 modifier = Modifier.testTag("cash-record-" + row.id))
                             row.payee?.let { id -> data.payees.find { it.id == id }?.let { Label(it.name, 14) } }
+                            if (row.tags.isNotEmpty()) Label(data.tags.filter { it.id in row.tags }
+                                .joinToString(" · ") { it.name }, 13, color = s.muted)
+                            if (removed) data.expires[row.id]?.let {
+                                val day = it.atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+                                Label(s("Kedaluwarsa ", "Expires ") + s.day(day) + " " + day.year, 13)
+                            }
                             if (row.linked) Label(s("Pengembalian tertaut", "Linked refund"), 13)
                             if (row.pair != null) Label(s("Transfer", "Transfer"), 13)
                             if (row.split) Label(s("Beberapa kategori", "Multiple categories"), 13)
@@ -565,8 +633,17 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                                 if (row.simple() && row.signed < 0) Action(s("Pengembalian", "Refund"),
                                     full.testTag("cash-refund-" + row.id)) { editor.revise(a, row, true) }
                             }
-                            if (!choosing && tab == Tab.Journal && row.simple()) Action(if (removed) s("Pulihkan", "Restore") else s("Pindah ke sampah", "Move to trash"),
-                                full.testTag("cash-move-" + row.id)) { editor.preview(CashAction.Move(a, row, removed)) }
+                            if (!choosing && tab == Tab.Journal && (row.pair == null ||
+                                    (row.signed < 0 && runCatching { data.moveGroup(row, removed) }.isSuccess))) Action(if (removed) s("Pulihkan", "Restore") else s("Pindah ke sampah", "Move to trash"),
+                                full.testTag("cash-move-" + row.id)) {
+                                if (removed) editor.preview(CashAction.Trash(listOf(row), false))
+                                else editor.preview(CashAction.Move(a, row, false))
+                            }
+                            if (!choosing && removed && (row.pair == null || row.signed < 0)) {
+                                Action(s("Hapus permanen", "Delete permanently"), full.testTag("trash-purge-" + row.id)) {
+                                    editor.preview(CashAction.Trash(listOf(row), true))
+                                }
+                            }
                         }
                     }
                     if (items.size > shown) Action(s("Lainnya", "More"), full.testTag("cash-more")) { shown += 25 }

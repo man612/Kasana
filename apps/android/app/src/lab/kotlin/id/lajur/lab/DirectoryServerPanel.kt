@@ -62,7 +62,11 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
             ServerProblem.Unconfirmed, ServerProblem.Missing, ServerProblem.Conflict,
             ServerProblem.Forbidden, ServerProblem.Unavailable
         )
-        val canSubmit get() = !blocked && editing && validName() &&
+        val duplicate get() = rows.orEmpty().any {
+            it.id != original?.id && (kind != ServerDirectory.Category || it.parent == parentId) &&
+                (it.name.equals(name.trim(), true) || it.aliases.values.any { alias -> alias.equals(name.trim(), true) })
+        }
+        val canSubmit get() = !blocked && editing && !duplicate && validName() &&
             (original?.parent != parentId || original?.tagIds.orEmpty() != defaults || original?.name != name.trim() || (kind != ServerDirectory.Payee && original?.color != color))
         val fixedName get() = kind == ServerDirectory.Tag && original?.let { coreTag(it.name) } == true
         val hasChildren get() = kind == ServerDirectory.Category && original != null &&
@@ -135,9 +139,13 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
             val parent = parentId
             request { catalog.save(kind, before, input, selected, ids, parent) }
         }
-        fun remove(confirmed: ServerItem) {
+        fun changePayee(confirmed: ServerItem, action: PayeeAction) {
+            if (kind != ServerDirectory.Payee || !editing || original != confirmed || blocked || canSubmit) return
+            request { catalog.changePayee(confirmed, action) }
+        }
+        fun remove(confirmed: ServerItem, replacement: ServerItem? = null) {
             if (!canDelete || original != confirmed) return
-            request { catalog.remove(kind, confirmed) }
+            request { catalog.remove(kind, confirmed, replacement) }
         }
         private fun request(readBack: () -> List<ServerItem>) {
             if (expired || busy || !job.isActive) return
@@ -215,12 +223,27 @@ internal fun DirectoryServerPanel(session: DirectorySession, kind: ServerDirecto
         if (confirm && item != null) {
             Label(s("Hapus “${item.name}” dari server?", "Delete “${item.name}” from the server?"), 17, true)
             Label(s("Tindakan ini tidak bisa dibatalkan.", "This cannot be undone."), 14)
+            var replacement by remember(item) { mutableStateOf<ServerItem?>(null) }
+            if (kind == ServerDirectory.Category) {
+                Label(s("Pilih pengganti untuk memindahkan transaksi terkait. Tanpa pengganti, server menolak penghapusan kategori terpakai.",
+                    "Select a replacement to move linked transactions. A used category cannot be removed without one."), 14)
+                DirectoryTarget(editor.rows.orEmpty(), item, "replace") { replacement = it }
+                replacement?.let { target -> Label(s("Pindahkan ke ", "Move to ") + target.name, 15, true) }
+            }
+            if (kind == ServerDirectory.Payee)
+                Label(s("Riwayat transaksi tetap ada. Gunakan Gabungkan untuk mempertahankan kaitannya.",
+                    "Transactions remain. Merge instead to keep links."), 14)
+            if (kind == ServerDirectory.Tag)
+                Label(s("Label akan dilepas dari transaksi terkait.", "Linked transactions lose this tag."), 14)
             IntentAction(s("Hapus permanen", "Delete permanently"), full.testTag("server-confirm"),
-                ActionIntent.Destructive, editor.canDelete) { confirm = false; editor.remove(item) }
+                ActionIntent.Destructive, editor.canDelete) { confirm = false; editor.remove(item, replacement) }
             Action(s("Kembali", "Go back"), full.testTag("server-keep")) { confirm = false }
             return
         }
-        if (kind == ServerDirectory.Payee && item != null) PayeeCashHistory(session, item)
+        if (kind == ServerDirectory.Payee && item != null) {
+            PayeeCashHistory(session, item)
+            if (editor.name == item.name && editor.defaults == item.tagIds) PayeeTools(editor, item)
+        }
         if (editor.fixedName) Label(editor.name, 16, true)
         else Field(editor.name, s("Nama", "Name"), "server-name") { editor.rename(it) }
         Label("${editor.name.length} / ${kind.maxLength}", 12,
@@ -289,6 +312,8 @@ internal fun DirectoryServerPanel(session: DirectorySession, kind: ServerDirecto
                 }
             }
         }
+        if (editor.duplicate) Label(s("Nama sudah dipakai.", "Name already in use."), 14, color = s.red,
+            modifier = Modifier.testTag("server-duplicate"))
         Action(s("Simpan", "Save"), full.testTag("server-save"), true, editor.canSubmit) { editor.save() }
         Action(s("Batal", "Cancel"), full.testTag("server-cancel")) { editor.cancel() }
         if (item != null && !editor.fixedName) IntentAction(s("Hapus", "Delete"), full.testTag("server-delete"),
@@ -301,7 +326,8 @@ internal fun DirectoryServerPanel(session: DirectorySession, kind: ServerDirecto
         Action(s("Muat ulang", "Reload"), Modifier.weight(1f).testTag("server-reload")) { editor.refresh() }
     }
     Field(editor.query, s("Cari nama", "Search by name"), "server-query") { editor.search(it) }
-    val visible = remember(rows, editor.query) { rows.filter { it.name.contains(editor.query.trim(), true) } }
+    val visible = remember(rows, editor.query) { rows.filter { it.name.contains(editor.query.trim(), true) ||
+        it.aliases.values.any { alias -> alias.contains(editor.query.trim(), true) } } }
     var limit by remember(editor, rows, editor.query) { mutableIntStateOf(20) }
     if (visible.isEmpty()) Label(if (rows.isEmpty()) s("Belum ada data.", "No data yet.")
         else s("Nama tidak ditemukan.", "No results."), 14)
@@ -362,5 +388,70 @@ private fun PayeeCashHistory(session: DirectorySession, item: ServerItem) {
             }
             if (rows.size > shown) Action(s("Lainnya", "More"), full) { shown += 10 }
         }
+    }
+}
+
+@Composable
+private fun DirectoryTarget(rows: List<ServerItem>, source: ServerItem, prefix: String, select: (ServerItem) -> Unit) {
+    val s = style
+    var query by remember(source) { mutableStateOf("") }
+    Field(query, s("Cari tujuan", "Find destination"), prefix + "-find") { query = it }
+    if (query.isBlank()) return
+    val options = rows.filter { !it.locked && it.id != source.id && it.name.contains(query.trim(), true) }
+    var limit by remember(query) { mutableIntStateOf(10) }
+    if (options.isEmpty()) Label(s("Tidak ada tujuan yang cocok.", "No matching destination."), 14)
+    CatalogGroup {
+        for (row in options.take(limit)) CatalogRow(row.name, modifier = Modifier.testTag(prefix + "-" + row.id)) {
+            select(row)
+            query = ""
+        }
+    }
+    if (options.size > limit) Action(s("Lainnya", "More"), Modifier.fillMaxWidth()) { limit += 10 }
+}
+
+@Composable
+private fun PayeeTools(editor: DirectorySession.DirectoryEditor, item: ServerItem) {
+    val s = style
+    val full = Modifier.fillMaxWidth()
+    var opened by remember(item) { mutableStateOf(false) }
+    var raw by remember(item) { mutableStateOf("") }
+    var proposal by remember(item) { mutableStateOf<PayeeAction?>(null) }
+    Action(s("Alias, label dan penggabungan", "Aliases, tags and merging"), full.testTag("payee-tools")) {
+        opened = !opened
+        proposal = null
+    }
+    if (!opened) return
+    val action = proposal
+    if (action != null) {
+        val message = when (action) {
+            is PayeeAction.AddAlias -> s("Tambah alias ", "Add alias ") + action.name
+            is PayeeAction.DropAlias -> s("Lepas alias ", "Remove alias ") + item.aliases.getValue(action.id)
+            is PayeeAction.Merge -> s("Gabungkan seluruh transaksi dan alias ke ", "Move transactions and aliases to ") +
+                action.target.name + s(". Penerima asal akan dihapus. Tidak bisa dibatalkan.",
+                    ". The original payee will be removed permanently.")
+            PayeeAction.Apply -> s("Tambahkan label bawaan ke seluruh transaksi dan rencana penerima ini? Label lama tetap ada.",
+                "Add defaults to all existing entries and plans? Existing tags are kept.")
+        }
+        Label(item.name + " · " + message, 15, true)
+        IntentAction(s("Konfirmasi", "Confirm"), full.testTag("payee-confirm"),
+            if (action is PayeeAction.Merge || action is PayeeAction.DropAlias) ActionIntent.Destructive
+            else ActionIntent.Primary, true) { editor.changePayee(item, action) }
+        Action(s("Batal", "Cancel"), full.testTag("payee-cancel")) { proposal = null }
+        return
+    }
+    for ((key, name) in item.aliases) Action(s("Lepas ", "Remove ") + name, full.testTag("alias-drop-" + key)) {
+        proposal = PayeeAction.DropAlias(key)
+    }
+    Field(raw, s("Nama lain", "Alias"), "alias-name") { raw = it.take(500) }
+    val clean = raw.trim()
+    Action(s("Tambah alias", "Add alias"), full.testTag("alias-add"), enabled = clean.isNotEmpty() &&
+        clean.none { it.isISOControl() } && editor.rows.orEmpty().none { row ->
+            row.name.equals(clean, true) || row.aliases.values.any { it.equals(clean, true) }
+        }) { proposal = PayeeAction.AddAlias(clean) }
+    if (item.tagIds.isNotEmpty()) Action(s("Terapkan label ke riwayat", "Apply tags to history"),
+        full.testTag("payee-apply")) { proposal = PayeeAction.Apply }
+    if (editor.rows.orEmpty().size > 1) {
+        Label(s("Gabungkan ke", "Merge into"), 15, true)
+        DirectoryTarget(editor.rows.orEmpty(), item, "merge") { proposal = PayeeAction.Merge(it) }
     }
 }

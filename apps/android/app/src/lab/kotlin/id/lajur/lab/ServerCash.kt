@@ -17,7 +17,9 @@ internal data class CashSnapshot(
     val accounts: List<CashAccount>, val posted: List<CashRecord>, val trash: List<CashRecord>,
     val categories: List<ServerItem>, val truncated: Boolean,
     val payees: List<ServerItem> = emptyList(), val archived: List<CashAccount> = emptyList(),
-    val opening: Map<String, Long> = emptyMap(), val plans: List<CashRecord> = emptyList()
+    val opening: Map<String, Long> = emptyMap(), val plans: List<CashRecord> = emptyList(),
+    val tags: List<ServerItem> = emptyList(),
+    val expires: Map<String, Instant> = emptyMap()
 )
 
 internal class ServerCash(private val http: BookTransport) {
@@ -90,19 +92,39 @@ internal class ServerCash(private val http: BookTransport) {
             more = entries.length() == 100
         }
         val deleted = array("/transactions/trash")
-        val trash = (0 until deleted.length()).mapNotNull {
-            val group = deleted.getJSONObject(it)
+        val trash = mutableListOf<CashRecord>()
+        val expires = mutableMapOf<String, Instant>()
+        for (index in 0 until deleted.length()) {
+            val group = deleted.getJSONObject(index)
             val legs = group.getJSONArray("transactions")
             val kept = group.optJSONObject("kept")
-            if (legs.length() != 1 || (group.optJSONArray("links")?.length() ?: 0) > 0 ||
-                (kept?.optInt("splits") ?: 0) > 0 || (kept?.optInt("attachments") ?: 0) > 0) null
-            else record(legs.getJSONObject(0), ids)
+            val links = group.optJSONArray("links") ?: JSONArray()
+            if (legs.length() !in 1..2 || (kept?.optInt("attachments") ?: 0) != 0 ||
+                (0 until links.length()).any {
+                    val link = links.getJSONObject(it)
+                    link.optString("kind") != "refund" || link.optBoolean("counterpartInTrash")
+                }) continue
+            val recovered = (0 until legs.length()).mapNotNull { record(legs.getJSONObject(it), ids) }
+            if (recovered.size != legs.length()) continue
+            if (!group.isNull("expiresAt")) {
+                val expiry = Instant.parse(group.getString("expiresAt"))
+                for (row in recovered) expires[row.id] = expiry
+            }
+            if (recovered.size == 2) {
+                val (a, b) = recovered
+                if (a.pair != null && a.pair == b.pair && a.signed == -b.signed && a.account != b.account &&
+                    links.length() == 0 && (kept?.optInt("splits") ?: 0) == 0) trash.addAll(recovered)
+            } else {
+                val row = recovered.single()
+                if (row.pair == null) trash.add(row.copy(split = (kept?.optInt("splits") ?: 0) > 0,
+                    linked = links.length() > 0 || row.linked))
+            }
         }
         val rows = posted + trash + plans
         check(rows.distinctBy { it.id }.size == rows.size)
         val categories = ServerCatalog(http).list(ServerDirectory.Category).filterNot { it.locked }
         val payees = ServerCatalog(http).list(ServerDirectory.Payee)
-        return CashSnapshot(accounts, posted, trash, categories, more, payees, archived, opening, plans)
+        return CashSnapshot(accounts, posted, trash, categories, more, payees, archived, opening, plans, ServerCatalog(http).list(ServerDirectory.Tag), expires)
     }
 
     private fun applyOnce(method: String, path: String, payload: JSONObject?,
@@ -208,6 +230,78 @@ internal class ServerCash(private val http: BookTransport) {
         }
     }
 
+    fun resolveTrash(shown: CashSnapshot, picked: List<CashRecord>, purge: Boolean): CashSnapshot {
+        val legs = shown.expandedTrash(picked)
+        val current = load()
+        if (current.expandedTrash(picked) != legs || legs.any { current.expires[it.id] != shown.expires[it.id] })
+            throw BookRequestFailure(ServerProblem.Conflict)
+        val expected = legs.groupBy { it.account }.map { (id, changes) ->
+            val account = shown.accounts.single { it.id == id }
+            if (account !in current.accounts) throw BookRequestFailure(ServerProblem.Conflict)
+            if (purge) account else account.copy(balance = changes.fold(account.balance.toBigInteger()) {
+                sum, leg -> sum + leg.signed.toBigInteger()
+            }.longValueExact())
+        }
+        // Use the reviewed IDs, never a wildcard that would affect new arrivals.
+        val ids = legs.filter { it.pair == null || it.signed < 0 }.map { it.id }
+        require(ids.size in 1..500)
+        val path = if (purge) "/transactions/trash/delete" else "/transactions/trash/restore"
+        return applyOnce("POST", path, JSONObject().put("transactionIds", JSONArray(ids))) { reply, after ->
+            val result = JSONObject(reply).getJSONObject("response")
+            val returned = result.getJSONArray(if (purge) "deletedIds" else "restoredIds")
+            check(returned.length() == legs.size && List(returned.length()) { returned.getString(it) }.toSet() ==
+                legs.map { it.id }.toSet())
+            if (!purge) check(result.getInt("droppedRefundLinks") == 0)
+            check(after.accounts.containsAll(expected))
+            val active = after.posted.associateBy { it.id }
+            val remaining = after.trash.map { it.id }.toSet()
+            for (leg in legs) {
+                check(leg.id !in remaining)
+                if (purge) check(leg.id !in active)
+                else check(active[leg.id]?.copy(tags = emptySet()) == leg.copy(tags = emptySet()))
+            }
+        }
+    }
+
+    fun tagSelection(selected: List<CashRecord>, tag: ServerItem, add: Boolean): CashSnapshot {
+        require(selected.size in 1..20 && selected.distinctBy { it.id }.size == selected.size)
+        require(selected.all { it.pair == null && it.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")) &&
+            (!add || tag.id in it.tags || it.tags.size < 20) })
+        require(tag.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")))
+        val before = load()
+        if (tag !in before.tags || !before.posted.containsAll(selected)) throw BookRequestFailure(ServerProblem.Conflict)
+        val body = JSONObject().put("transactionIds", JSONArray(selected.map { it.id }))
+        return applyOnce(if (add) "POST" else "DELETE", "/tags/" + tag.id + "/transactions", body) { _, after ->
+            check(before.accounts.toSet() == after.accounts.toSet())
+            for (row in selected) {
+                val ids = if (add) row.tags + tag.id else row.tags - tag.id
+                check(row.copy(tags = ids) in after.posted)
+            }
+        }
+    }
+
+    // Transfer twins are expanded by the server. Submit one ID, verify both rows and both balances.
+    fun moveLinked(shown: CashSnapshot, row: CashRecord, restore: Boolean): CashSnapshot {
+        require(!row.simple() && row.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")))
+        val selected = shown.moveGroup(row, restore)
+        val current = load()
+        if (current.moveGroup(row, restore) != selected) throw BookRequestFailure(ServerProblem.Conflict)
+        val expected = selected.map { leg ->
+            val account = shown.accounts.single { it.id == leg.account }
+            if (account !in current.accounts) throw BookRequestFailure(ServerProblem.Conflict)
+            account.copy(balance = checkedSum(account.balance, if (restore) leg.signed else Math.negateExact(leg.signed)))
+        }
+        val payload = if (restore) JSONObject().put("transactionIds", JSONArray().put(row.id)) else null
+        return applyOnce(if (restore) "POST" else "DELETE",
+            if (restore) "/transactions/trash/restore" else "/transactions/" + row.id, payload) { _, after ->
+            val destination = if (restore) after.posted else after.trash
+            for (leg in selected) {
+                check(destination.single { it.id == leg.id }.copy(tags = emptySet()) == leg.copy(tags = emptySet()))
+            }
+            check(after.accounts.containsAll(expected))
+        }
+    }
+
     fun transfer(order: TransferOrder, readOnly: Boolean = false): CashSnapshot {
         val channel = http as? CashCommandChannel ?: throw BookRequestFailure(ServerProblem.Forbidden)
         val debit = order.from.copy(balance = checkedSum(order.from.balance, -order.amount))
@@ -285,9 +379,23 @@ internal class ServerCash(private val http: BookTransport) {
         }
     }
 }
-internal fun CashSnapshot.counterpart(row: CashRecord): CashRecord? {
+internal fun CashSnapshot.expandedTrash(picked: List<CashRecord>): List<CashRecord> {
+    require(picked.size in 1..500 && picked.distinctBy { it.id }.size == picked.size)
+    val rows = picked.flatMap { moveGroup(it, true) }.distinctBy { it.id }
+    require(rows.all { it.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")) })
+    return rows
+}
+
+internal fun CashSnapshot.moveGroup(row: CashRecord, restore: Boolean): List<CashRecord> {
+    val source = if (restore) trash else posted
+    if (row !in source) throw BookRequestFailure(ServerProblem.Conflict)
+    val other = counterpart(row, source)
+    return if (other == null) listOf(row) else listOf(row, other)
+}
+
+internal fun CashSnapshot.counterpart(row: CashRecord, source: List<CashRecord> = posted): CashRecord? {
     val pair = row.pair ?: return null
-    val both = posted.filter { it.pair == pair }
+    val both = source.filter { it.pair == pair }
     val other = both.singleOrNull { it.id != row.id }
     if (both.size != 2 || row !in both || other == null || other.account == row.account ||
         row.signed == Long.MIN_VALUE || other.signed != -row.signed)

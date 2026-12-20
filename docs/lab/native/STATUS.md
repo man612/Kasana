@@ -10,7 +10,25 @@
 
 Cabang kerja Android ini `lab/lajur-android-motion-integration-20261216`. Bagian di atas arsip adalah panduan kerja cabang ini. Inventaris menentukan status resmi tiap rute. Tugas di bawah menerjemahkan mandat G-N0 sampai G-N8 tanpa mengubah syaratnya. Jalur iOS, keputusan desain pemilik dan kesiapan seluruh repositori dinilai terpisah.
 
-## G-N5 · A1 dan B1 · 20 Desember 2026 WIB
+## A1 · Pemeriksaan per rute
+
+**Cara membaca** · Kolom tengah merujuk ke kode dan skenario yang harus dijalankan ulang pada SHA aktif. Tanda lulus satu skenario tidak meluluskan seluruh rute. Periksa [alur antarmuka](../../../apps/android/app/src/testLab/kotlin/id/lajur/lab/IsolatedBookTest.kt), [kas](../../../apps/android/app/src/lab/kotlin/id/lajur/lab/ServerCash.kt), [direktori](../../../apps/android/app/src/lab/kotlin/id/lajur/lab/ServerCatalog.kt), [pengujian kontrak](../../../apps/android/app/src/testLab/kotlin/id/lajur/lab/BookContractTest.kt) dan [pemeriksaan PostgreSQL](../../../apps/android/tools/isolated-auth.ts).
+
+| Rute | Pemeriksaan yang dapat diulang | Periksa sebelum menutup rute |
+| --- | --- | --- |
+| R002 Beranda | Bandingkan saldo dengan rekening dan jurnal. Rencana Rp7.500 esok hari hanya masuk bagian rencana. Uji batas hari 0 dan 6 di zona lokal. | Tata letak widget, preferensi dan cakupan akun di luar kas. |
+| R003 Rekening | Buat kas, ubah nama, arsipkan, aktifkan lagi, buka ulang. Pastikan daftar dan saldo tidak ganda. | Jenis rekening lain, grup dan peran yang berlaku. |
+| R004 Rincian | Bandingkan saldo awal Rp45.000, akhir Rp28.500 dan mutasi. Tolak pembacaan rekening oleh pengguna kedua. | Penyesuaian saldo, histori dan rentang waktu lengkap. |
+| R037 Jurnal | Filter rekening dan penerima, koreksi transfer Rp5.000 → Rp6.000 → Rp5.000, periksa dua sisi. Uji respons hilang dan pembacaan bukti tanpa pengiriman kedua. | Pemulihan setelah proses mati, lampiran, pembayaran terpisah dan perubahan bersamaan. |
+| R038 Sampah | Batalkan, pulihkan ID tunggal dan kelompok, tolak pemulihan ulang dari daftar lama. Bandingkan semua baris setelah memulihkan transfer, pecahan dan refund. | Kedaluwarsa aktual, semua kaitan lintas modul dan konflik selama permintaan. |
+| R048 Kategori | Cegah nama ganda, siklus dan induk terlalu dalam. Alihkan transaksi lama saat menghapus kategori anak yang sudah dipakai. | Periksa urutan, ikon serta dampak pada aturan dan anggaran. |
+| R050 Label | Simpan warna, cegah duplikat, lepas label tanpa menghapus transaksi. Terapkan lagi dari penerima dan cek tabel relasi. | Pengingat dan riwayat seluruh tipe transaksi. |
+| R052 Kelola penerima | Tambah alias, batalkan lalu setujui penggabungan. Periksa transaksi dan alias pindah, ID asal hilang. | Penanganan massal, konflik saat penggabungan dan nama diabaikan. |
+| R054 Rincian penerima | Buka dari daftar, periksa nominal setelah koreksi, tolak ID pengguna lain. Direktori melanjutkan setelah 50 nama. | Rincian lintas tipe pembayaran, lokasi, logo dan hak yang berubah saat dibuka. |
+
+**Pemisahan tanggung jawab** · A1 harus menjaga nominal dan hak yang dipakai layar A1. Pengaturan kurs dan undangan memiliki rute sendiri di B2. Jangan memulai B2 untuk mengisi tabel ini. Periksa fungsi acuan dan semua dialog yang dipanggil dari rute terkait. Tinjau penerimaan per tindakan, jangan menandai satu berkas penuh hanya dari satu tes. Setelah pengujian, periksa `manifest.json`, SHA dan hasil baca database, lalu perbarui [inventaris](route-reconstruction.json) dan [bukti](../../../apps/android/tools/roadmap/receipts.json) hanya jika CP2–4 benar-benar terpenuhi. Angka 71 adalah konsekuensi sembilan kelulusan, bukan kuota.
+
+## Arsip G-N5 · A1 dan B1 · acuan a79a10e
 
 **Fokus kerja** · Ujian di bawah berjalan di komputer. Periksa [hasil cabang](https://github.com/man612/Kasana/actions/workflows/android-motion-integration-preview.yml?query=branch%3Alab%2Flajur-android-motion-integration-20261216) untuk SHA yang sedang ditinjau sebelum mengutip kelulusan. Tabel otomatis tetap menampilkan skenario lama sebagai pembanding. Status resmi tidak naik hanya karena satu alur berhasil.
 

@@ -16,6 +16,8 @@ import { setupRoutes } from '@root/setup-routes';
 import { connection } from '@models/index';
 import Accounts from '@models/accounts.model';
 import Transactions from '@models/transactions.model';
+import Categories from '@models/categories.model';
+import PayeeAliases from '@models/payee-aliases.model';
 import Payees from '@models/payees.model';
 import Tags from '@models/tags.model';
 import TransactionTags from '@models/transaction-tags.model';
@@ -77,9 +79,15 @@ async function main() {
   stage('connected-links');
   const payee = await Payees.findOne({ where: { name: 'Warung Uji', userId: cash.userId } });
   const tag = await Tags.findOne({ where: { name: 'Belanja harian', userId: cash.userId } });
+  const category = await Categories.findOne({ where: { name: 'Warung Android', userId: cash.userId } });
+  if (!payee || !category ||
+      await Categories.count({ where: { name: 'Sarapan Android', userId: cash.userId } }) !== 0 ||
+      await Payees.count({ where: { name: 'Kios lama', userId: cash.userId } }) !== 0 ||
+      await PayeeAliases.count({ where: { payeeId: payee.id, rawName: 'Kios Sarapan' } }) !== 1)
+    throw Error('Directory discrepancy');
   const expense = entries.find((row) => row.note === 'Sarapan pagi');
   const split = entries.find((row) => row.note === 'Gabungan');
-  if (!payee || !tag || !expense || !split || expense.payeeId !== payee.id || expense.amount.toNumber() !== 10000 ||
+  if (!payee || !tag || !expense || !split || expense.categoryId !== category.id || expense.payeeId !== payee.id || expense.amount.toNumber() !== 10000 ||
       await TransactionTags.count({ where: { transactionId: expense.id, tagId: tag.id } }) !== 1 ||
       await Splits.count({ where: { transactionId: split.id } }) !== 1 ||
       await Refunds.count() !== 1) throw Error('Link discrepancy');
