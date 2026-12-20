@@ -95,6 +95,7 @@ dependencies {
     implementation(libs.lifecycle.compose)
     testImplementation(libs.junit)
     testImplementation(libs.test.json)
+    testImplementation("com.squareup.okhttp3:okhttp:4.12.0")
     testImplementation(libs.robolectric)
     testImplementation(libs.compose.test)
 }
