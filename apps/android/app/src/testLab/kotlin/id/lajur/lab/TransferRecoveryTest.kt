@@ -77,4 +77,41 @@ class TransferRecoveryTest {
             assertThrows(IllegalArgumentException::class.java) { api.create("X", 1000L, kind) }
         }
     }
+    @Test fun restartVerifiesBothOffPageLegsWithoutAlteringTheVisibleJournal() {
+        val store = TransferRecovery(temp.newFolder())
+        store.reserve(transfer)
+        val partial = book.copy(posted = emptyList(), truncated = true)
+        val wire = object : ReviewedWire, CashCommandChannel {
+            var wrongAmount = true
+            var lookups = 0
+            var reads = 0
+            override fun receipt(key: String): String = error("wrong receipt type")
+            override fun command(key: String, payload: JSONObject?): String {
+                assertNull(payload)
+                assertEquals(transfer.key, key)
+                lookups++
+                return this@TransferRecoveryTest.receipt
+            }
+            override fun exchange(method: String, path: String, body: JSONObject?): String {
+                assertEquals("GET", method)
+                assertEquals("/transactions/by-ids?ids=row1,row2", path)
+                assertNull(body)
+                reads++
+                val value = if (wrongAmount) 7501 else 7500
+                return """{"response":[
+                    {"id":"row2","accountId":"to","currencyCode":"IDR","transferId":"pair","transferNature":"transfer_between_user_accounts","transactionType":"income","amount":$value,"time":"1970-01-01T00:00:00Z"},
+                    {"id":"row1","accountId":"from","currencyCode":"IDR","transferId":"pair","transferNature":"transfer_between_user_accounts","transactionType":"expense","amount":7500,"time":"1970-01-01T00:00:00Z"}
+                ]}"""
+            }
+        }
+        val server = ServerCash(wire, true)
+        assertEquals(setOf(a.id), store.reconcile(wire, partial, server))
+        assertEquals(transfer.key, store.find(a.id))
+        wire.wrongAmount = false
+        assertTrue(store.reconcile(wire, partial, server).isEmpty())
+        assertNull(store.find(a.id))
+        assertTrue(partial.posted.isEmpty())
+        assertEquals(2, wire.lookups)
+        assertEquals(2, wire.reads)
+    }
 }

@@ -74,7 +74,7 @@ const dir = process.argv[2];
 const suite = JSON.parse(fs.readFileSync(dir + '/review.json', 'utf8'));
 const tests = suite.testResults.flatMap(test => test.assertionResults);
 const reviewed = suite.testResults.find(test => test.name.endsWith('/reviewed-command.e2e.ts'));
-if (!suite.success || suite.testResults.length !== 3 || !reviewed || reviewed.assertionResults.length < 6 ||
+if (!suite.success || suite.testResults.length !== 3 || !reviewed || reviewed.assertionResults.length < 7 ||
     suite.numPassedTests !== suite.numTotalTests || tests.length !== suite.numTotalTests ||
     tests.some(test => test.status !== 'passed' || test.invocations > 1)) throw Error('Incomplete review tests');
 fs.writeFileSync(dir + '/review-passed', String(tests.length), { mode: 0o600 });

@@ -7,6 +7,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import id.lajur.mobile.parseLabAmount
 import kotlinx.coroutines.*
@@ -246,7 +249,7 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
                     }
                 }
                 val outstanding = if (marker != null && channel != null) withContext(Dispatchers.IO) {
-                    marker.reconcile(channel, after)
+                    marker.reconcile(channel, after, server)
                 } else emptySet()
                 ensureActive()
                 unresolved = outstanding
@@ -684,7 +687,8 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                     ServerProblem.Forbidden -> s("Akses ditolak.", "Access denied.")
                     ServerProblem.Invalid -> s("Isian ditolak server.", "Server rejected the input.")
                     else -> s("Tidak dapat memuat data.", "Could not load data.")
-                }, 14, color = s.red, modifier = Modifier.testTag("cash-error"))
+                }, 14, color = s.red, modifier = Modifier.testTag("cash-error")
+                    .semantics { liveRegion = LiveRegionMode.Polite })
                 Action(if (editor.pending != null) s("Periksa bukti transfer", "Check transfer receipt") else s("Baca ulang", "Reload"), full.testTag("cash-retry"), enabled = !editor.busy) { editor.reload() }
                 editor.pending?.let { order ->
                     Action("Lihat saldo dan jurnal", full.testTag("cash-inspect"), enabled = !editor.busy) { editor.inspect() }
@@ -718,7 +722,7 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
             else -> {
                 val accounts = data.accounts
                 val (saved, cancelled) = editor.recovered
-                if (saved + cancelled > 0) Card(Modifier.testTag("command-outcome")) {
+                if (saved + cancelled > 0) Card(Modifier.testTag("command-outcome").semantics { liveRegion = LiveRegionMode.Polite }) {
                     Label(s("Hasil pemeriksaan", "Recovery result"), 16, true)
                     if (saved > 0) Label(s("Tersimpan di server · ", "Recorded by server · ") + saved, 14, true, s.green)
                     if (cancelled > 0) Label(s("Tidak tercatat · ", "Not recorded · ") + cancelled, 14, true)
@@ -965,23 +969,17 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                                 JournalDayHeading(date, today, flow.net, dayRows.size, dayRows.all { it.pair != null },
                                     Modifier.padding(horizontal = 10.dp))
                             }
-                            val name = row.note.ifBlank { data.categories.find { it.id == row.category }?.name ?: a.name }
                             key(row.id) {
                                 ServerJournalRecord(data, row, a, row.time.atZone(zone), grouped, removed,
-                                    expanded = detail == row.id, open = {
+                                    expanded = detail == row.id, choosing = choosing,
+                                    picked = row.id in ids, atLimit = ids.size >= 20, open = {
                                         if (choosing && row.simple()) {
                                             ids = if (row.id in ids) ids - row.id else if (ids.size < 20) ids + row.id else ids
                                         } else if (!choosing) detail = if (detail == row.id) null else row.id
                                     }) {
-                                    if (!choosing && tab == Tab.Journal) EntryActions(editor, data, row, a, removed)
+                                    if (!choosing && (tab == Tab.Journal || tab == Tab.Accounts && account != null))
+                                        EntryActions(editor, data, row, a, removed)
                                 }
-                            }
-                            if (choosing && row.simple()) {
-                                CatalogRow(s("Pilih", "Select") + " · " + name, selected = row.id in ids, multiple = true,
-                                    modifier = Modifier.testTag("cash-pick-" + row.id),
-                                    open = if (ids.size == 20 && row.id !in ids) null else ({
-                                        ids = if (row.id in ids) ids - row.id else ids + row.id
-                                    }))
                             }
                             if (row.id != visible.last().id) Hairline()
                         }

@@ -183,7 +183,7 @@ internal class BookNavigation(
 
 @Composable
 internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelOpen: Boolean, swipe: Boolean,
-    navigation: BookNavigation? = null, showDock: Boolean = true,
+    navigation: BookNavigation? = null, showDock: Boolean = true, canAdd: Boolean = true,
     header: @Composable () -> Unit = {}, overlay: @Composable () -> Unit = {},
     content: @Composable (Tab) -> Unit) {
     val theme = style
@@ -217,7 +217,7 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
                         0f to theme.canvas.copy(alpha = 0f), .52f to theme.canvas.copy(alpha = .24f),
                         1f to theme.canvas.copy(alpha = .58f))))
                 Dock(active, model, opaque, Modifier.align(Alignment.BottomCenter),
-                    selectBookTab = navigation?.choose, addToBook = navigation?.add)
+                    selectBookTab = navigation?.choose, addToBook = navigation?.add, canAdd = canAdd)
             }
         }
         overlay()

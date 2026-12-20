@@ -183,6 +183,7 @@ internal fun AccessBookScreen(access: ServerAccess, model: LabModel) {
                 BindServerBook(directory, model, false)
                 BookWorkspace(model, tab, opaque = true, panelOpen = false,
                     swipe = !cash.editing && !cash.busy, navigation = navigation, showDock = !cash.editing,
+                    canAdd = !cash.trash && !cash.busy && cash.error == null && cash.data != null,
                     header = {
                         if (!cash.editing) Action("Sesi", Modifier.fillMaxWidth().testTag("book-devices"),
                             enabled = !cash.busy) { devices = true }

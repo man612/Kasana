@@ -102,7 +102,9 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
             if (row.isNull("paymentType")) "cash" else row.getString("paymentType"))
     }
 
-    fun load(next: CashSnapshot? = null): CashSnapshot {
+    fun load(next: CashSnapshot? = null): CashSnapshot = read(next)
+
+    private fun read(next: CashSnapshot? = null, confirming: Boolean = false, firstPage: Boolean = false): CashSnapshot {
         val cursor = next?.cursor
         if (next != null && (cursor == null || cursor.owner !== ownerKey))
             throw BookRequestFailure(ServerProblem.Conflict)
@@ -110,7 +112,7 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
         fun activeAccounts() = (0 until all.length()).mapNotNull { account(all.getJSONObject(it)) }
         val initialAccounts = activeAccounts()
         // A delayed commit can land between reading accounts and settling its receipt.
-        val accounts = if (reviewed?.resume(initialAccounts) == true) {
+        val accounts = if (!confirming && reviewed?.resume(initialAccounts) == true) {
             all = array("/accounts")
             activeAccounts()
         } else initialAccounts
@@ -130,7 +132,11 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
             .associate { it.key() to it.exactRupiah("initialBalance") }
         val visited = cursor?.ids?.toMutableSet() ?: linkedSetOf()
         val revisions = next?.revisions?.toMutableMap() ?: mutableMapOf()
-        val limit = if (cursor != null) minOf(10_000, visited.size + pageSize) else loadedLimit
+        val limit = when {
+            cursor != null -> minOf(10_000, visited.size + pageSize)
+            firstPage && window -> pageSize
+            else -> loadedLimit
+        }
         var more = true
         // Paginate by raw rows, including entries excluded from this cash projection.
         while (more && visited.size < limit) {
@@ -254,6 +260,22 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
             adjustments = snapshot.adjustments + changes, cursor = null)
     }
 
+    fun transferEvidence(snapshot: CashSnapshot, receipt: String, key: String, source: String): CashSnapshot {
+        if (reviewed == null || !snapshot.truncated) return snapshot
+        val proof = JSONObject(receipt).getJSONObject("response")
+        check(proof.getString("command") == key)
+        val legs = proof.getJSONArray("legs")
+        check(legs.length() == 2 && legs.getJSONObject(0).key("account") == source)
+        val accounts = snapshot.accounts.map { it.id }.toSet()
+        val ids = List(2) { i ->
+            val leg = legs.getJSONObject(i)
+            check(leg.key("account") in accounts)
+            leg.key("row")
+        }.toSet()
+        check(ids.size == 2)
+        return evidence(snapshot, ids)
+    }
+
     private fun verifyWrite(request: JSONObject?, reply: String, snapshot: CashSnapshot): CashSnapshot {
         if (request == null || !snapshot.truncated) return snapshot
         val op = request.getString("operation")
@@ -273,7 +295,14 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
         try {
             val reply = if (request != null) requireNotNull(reviewed).send(request) else http.exchange(method, path, payload)
             sent = true
-            return load().also { verify(reply, verifyWrite(request, reply, it)) }
+            // A reviewed journal write invalidates the old cursor. Refresh the
+            // first page and read touched IDs separately. Balance adjustments
+            // still compare the entire previous projection before acceptance.
+            val next = read(confirming = request != null,
+                firstPage = request != null && request.getString("operation") != "adjust")
+            verify(reply, verifyWrite(request, reply, next))
+            if (request != null) requireNotNull(reviewed).acknowledge(request)
+            return next
         } catch (failure: Exception) {
             if (failure is java.util.concurrent.CancellationException) throw failure
             if (failure is BookRequestFailure && (failure.problem == ServerProblem.Expired ||
@@ -558,10 +587,8 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
         try {
             val receipt = channel.command(order.key, null)
             val pair = verifyTransferReceipt(receipt, order)
-            return load().also { visible ->
-                val legsProof = JSONObject(receipt).getJSONObject("response").getJSONArray("legs")
-                val snapshot = if (reviewed == null) visible else evidence(visible,
-                    List(legsProof.length()) { legsProof.getJSONObject(it).getString("row") }.toSet())
+            return read(firstPage = true).also { visible ->
+                val snapshot = transferEvidence(visible, receipt, order.key, order.from.id)
                 check(debit in snapshot.accounts && credit in snapshot.accounts)
                 val legs = snapshot.posted.filter { it.pair == pair }
                 check(legs.size == 2 && legs.single { it.account == debit.id }.signed == -order.amount &&

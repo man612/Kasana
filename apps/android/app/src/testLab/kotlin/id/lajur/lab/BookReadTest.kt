@@ -35,7 +35,14 @@ class BookReadTest {
         val counter = Class.forName("com.sun.management.ThreadMXBean").getMethod("getCurrentThreadAllocatedBytes")
         fun allocated() = counter.invoke(bean) as Long
         for (n in listOf(100, 1000, 10000)) {
-            for (mode in 0..1) {
+            // Discard a warm-up for each mode. Alternate execution order, use
+            // fresh transports on every read and report medians, never minima.
+            val times = Array(2) { mutableListOf<Long>() }
+            val allocations = Array(2) { mutableListOf<Long>() }
+            val requests = IntArray(2)
+            val lengths = IntArray(2)
+            for (round in 0..5) for (slot in 0..1) {
+                val mode = (slot + round) % 2
                 val wire = if (mode == 0) Synthetic(n) else Window(n)
                 val service = ServerCash(wire, mode == 1)
                 val before = allocated()
@@ -43,11 +50,24 @@ class BookReadTest {
                 val data = service.load()
                 val micros = (System.nanoTime() - start) / 1000
                 val delta = allocated() - before
-                println("LAJUR_METRIC $n $mode ${wire.calls} $micros $delta ${wire.bytes}")
                 assertEquals(if (mode == 0) minOf(n / 100 + 1, 100) + 5 else 6, wire.calls)
                 assertEquals(if (mode == 0) n else minOf(250, n), data.posted.size)
                 assertEquals(4711L, data.accounts.single().balance)
                 assertEquals(n == 10000 || mode == 1 && n > 250, data.truncated)
+                if (round == 0) {
+                    requests[mode] = wire.calls
+                    lengths[mode] = wire.bytes
+                } else {
+                    assertEquals(requests[mode], wire.calls)
+                    assertEquals(lengths[mode], wire.bytes)
+                    times[mode].add(micros)
+                    allocations[mode].add(delta)
+                }
+            }
+            for (mode in 0..1) {
+                val micros = times[mode].sorted()[2]
+                val delta = allocations[mode].sorted()[2]
+                println("LAJUR_METRIC $n $mode ${requests[mode]} $micros $delta ${lengths[mode]}")
             }
         }
     }
@@ -152,12 +172,17 @@ class BookReadTest {
             val wire = object : Synthetic(10000), ReviewedWire {
                 var reads = 0
                 var writes = 0
-                override fun receipt(key: String): String = error("unexpected receipt read")
+                var proof = ""
+                override fun receipt(key: String): String {
+                    assertEquals(proof, key)
+                    return """{"response":{"operation":"restore","command":"$key","ids":["$id"]}}"""
+                }
                 override fun exchange(method: String, path: String, body: JSONObject?): String {
                     if (path == "/transactions/reviewed") {
                         writes++
                         assertEquals("POST", method)
                         val command = requireNotNull(body).getString("command")
+                        proof = command
                         assertEquals("restore", body.getString("operation"))
                         return """{"response":{"operation":"restore","command":"$command","ids":["$id"]}}"""
                     }
@@ -179,17 +204,29 @@ class BookReadTest {
                 }
             }
             val server = ServerCash(wire, true)
+            val commands = requireNotNull(server.reviewed)
             if (mode == "ok") {
+                var feed = server.load()
+                while (feed.cursor != null) feed = server.load(feed)
+                assertEquals(10000, feed.posted.size)
+                wire.calls = 0
                 val result = server.resolveTrash(shown, listOf(old), false)
                 assertEquals(250, result.posted.size)
                 assertTrue(result.truncated)
                 assertFalse(result.posted.contains(old))
                 assertEquals(4711L, result.accounts.single().balance)
                 assertEquals(250, result.cursor!!.ids.size)
+                assertFalse(commands.resume(result.accounts))
+                assertEquals(0 to 0, commands.takeOutcome())
             } else {
                 assertEquals(ServerProblem.Unconfirmed, assertThrows(BookRequestFailure::class.java) {
                     server.resolveTrash(shown, listOf(old), false)
                 }.problem)
+                // The server acknowledged a write but the readback was invalid.
+                // Retain the key until receipt-only recovery explicitly succeeds.
+                assertTrue(commands.resume(shown.accounts))
+                assertEquals(1 to 0, commands.takeOutcome())
+                assertFalse(commands.resume(shown.accounts))
             }
             assertEquals(1, wire.reads)
             assertEquals(1, wire.writes)

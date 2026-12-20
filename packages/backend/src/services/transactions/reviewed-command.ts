@@ -139,34 +139,37 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
     if (peers.length !== pairs.length * 2 || peers.some((r) => !keys.includes(r.id))) throw conflict();
     for (const pair of pairs) {
       const legs = rows.filter((r) => r.transferId === pair);
-      if (legs.length !== 2 || legs[0].accountId === legs[1].accountId ||
-          legs[0].transactionType === legs[1].transactionType ||
-          legs[0].amount.toCents() !== legs[1].amount.toCents()) throw conflict();
+      const [left, right] = legs;
+      if (
+        legs.length !== 2 || !left || !right || left.accountId === right.accountId ||
+        left.transactionType === right.transactionType || left.amount.toCents() !== right.amount.toCents()
+      ) throw conflict();
     }
   }
   const signed = (r: Transactions) => r.transactionType === TRANSACTION_TYPES.expense ? -r.amount.toNumber() : r.amount.toNumber();
   const first = checked[0];
+  const accountId = ids[0];
   let result = keys;
   if (input.operation === 'post') {
     const body = input.payload;
-    if (ids.length !== 1 || ids[0] !== body.accountId || body.transferNature !== TRANSACTION_TRANSFER_NATURE.not_transfer ||
+    if (ids.length !== 1 || !accountId || accountId !== body.accountId || body.transferNature !== TRANSACTION_TRANSFER_NATURE.not_transfer ||
         !Number.isSafeInteger(body.amount) || body.amount < 1 || body.amount > 999_999_999_999 ||
         body.applyAutomations || body.commissionRate || body.paymentLegs || body.destinationAccountId ||
         body.destinationTransactionId || body.originalAmount !== undefined ||
-        (body.refundForTxId ? keys.length !== 1 || first.id !== body.refundForTxId : keys.length !== 0)) throw conflict();
+        (body.refundForTxId ? keys.length !== 1 || first?.id !== body.refundForTxId : keys.length !== 0)) throw conflict();
     const [created, twin] = await createTransaction(deserializeCreateTransaction(body, actor));
-    if (twin || created.accountId !== ids[0] || created.amount.toNumber() !== body.amount) throw conflict();
-    if (!body.isPlanned) shift(ids[0], body.transactionType === TRANSACTION_TYPES.expense ? -body.amount : body.amount);
+    if (twin || created.accountId !== accountId || created.amount.toNumber() !== body.amount) throw conflict();
+    if (!body.isPlanned) shift(accountId, body.transactionType === TRANSACTION_TYPES.expense ? -body.amount : body.amount);
     result = [created.id];
   } else if (input.operation === 'adjust') {
-    if (keys.length || ids.length !== 1) throw conflict();
+    if (keys.length || ids.length !== 1 || !accountId) throw conflict();
     const { targetBalance, note, time } = input.payload;
     const changed = await adjustAccountBalance({
-      accountId: ids[0], userId: actor, targetBalance: Money.fromDecimal(targetBalance), note,
+      accountId, userId: actor, targetBalance: Money.fromDecimal(targetBalance), note,
       time: time ? new Date(time) : undefined,
     });
     if (!changed.transaction) throw conflict();
-    balances.set(ids[0], targetBalance);
+    balances.set(accountId, targetBalance);
     result = [changed.transaction.id];
   } else {
     if (!first || ids.some((id) => !rows.some((r) => r.accountId === id))) throw conflict();

@@ -125,7 +125,15 @@ internal class ReviewedCommands(private val wire: ReviewedWire) {
             check(ids.length() == expected.length())
             for (i in 0 until ids.length()) check(ids.getString(i) == expected.getJSONObject(i).getString("id"))
         }
-        clear(source, key)
+        // The receipt acknowledges a commit. Keep the key until the caller
+        // also validates the resulting accounts and affected records.
         return result
+    }
+
+    fun acknowledge(request: JSONObject) {
+        val source = request.getJSONArray("accounts").getJSONObject(0).getString("id")
+        val key = request.getString("command")
+        check(pending[source] == key)
+        clear(source, key)
     }
 }

@@ -92,7 +92,7 @@ internal fun animationsDisabled(): Boolean {
 
 @Composable
 internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modifier,
-    selectBookTab: ((Tab) -> Unit)? = null, addToBook: (() -> Unit)? = null) {
+    selectBookTab: ((Tab) -> Unit)? = null, addToBook: (() -> Unit)? = null, canAdd: Boolean = true) {
     val choose by rememberUpdatedState<(Tab) -> Unit>({ destination ->
         if (selectBookTab != null) selectBookTab(destination)
         else model.update { copy(tab = destination, saved = false) }
@@ -246,7 +246,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
             }
         }
         val add = s("Tambah transaksi", "Add transaction")
-        Box(Modifier.size(57.dp).testTag("add").motionClick(onClick = {
+        Box(Modifier.size(57.dp).testTag("add").motionClick(enabled = canAdd, onClick = {
             val remote = model.directorySession.value
             if (addToBook != null) addToBook()
             else if (remote == null) model.openEditor()
@@ -257,8 +257,9 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
             .semantics { contentDescription = add },
             contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(24.dp)) {
-                drawLine(s.text, Offset(0f, center.y), Offset(size.width, center.y), 1.6.dp.toPx(), StrokeCap.Round)
-                drawLine(s.text, Offset(center.x, 0f), Offset(center.x, size.height), 1.6.dp.toPx(), StrokeCap.Round)
+                val ink = if (canAdd) s.text else s.muted.copy(alpha = .5f)
+                drawLine(ink, Offset(0f, center.y), Offset(size.width, center.y), 1.6.dp.toPx(), StrokeCap.Round)
+                drawLine(ink, Offset(center.x, 0f), Offset(center.x, size.height), 1.6.dp.toPx(), StrokeCap.Round)
             }
         }
     }

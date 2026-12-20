@@ -160,7 +160,11 @@ class IsolatedBookTest {
         fun chooseBoth() {
             hit("cash-select")
             node("cash-batch").assertIsNotEnabled()
-            for (id in ids) hit("cash-pick-" + id)
+            for (id in ids) {
+                node("cash-pick-" + id).assertIsOff()
+                hit("cash-pick-" + id)
+                node("cash-pick-" + id).assertIsOn()
+            }
             node("cash-batch").assertTextEquals("Tinjau pilihan · 2/20")
             hit("cash-batch")
         }
@@ -492,6 +496,8 @@ class IsolatedBookTest {
         stage("tag-unlink")
         hit("cash-select")
         hit("cash-pick-" + purchase.id)
+        node("cash-pick-" + purchase.id).assertIsOn()
+        capture("connected-selection")
         node("batch-tag-find").performTextReplacement(tag.name)
         hit("batch-remove-" + tag.id)
         hit("cash-confirm")
@@ -659,6 +665,7 @@ class IsolatedBookTest {
         node("cash-error").assertExists()
         assertTrue(wire.lostReply)
         assertEquals(1, wire.transferWrites)
+        ui.onNodeWithTag("add").assertIsNotEnabled()
         capture("connected-unconfirmed")
         val editor = requireNotNull(model.isolatedAccess.value?.directory?.cash)
         val pending = requireNotNull(editor.pending)
@@ -765,6 +772,11 @@ class IsolatedBookTest {
         node("cash-opening").assertTextEquals("Saldo awal · Rp45.000")
         node("cash-balance").assertTextEquals("Rp28.500")
         capture("connected-account")
+        hit("cash-record-" + purchase.id)
+        node("cash-edit-" + purchase.id).assertIsEnabled()
+        node("cash-move-" + purchase.id).assertIsEnabled()
+        hit("cash-record-" + purchase.id)
+        node("cash-balance").assertTextEquals("Rp28.500")
         stage("period")
         node("filtered-net").assertTextEquals("4 mutasi · −Rp16.500")
         hit("period-toggle")
@@ -1108,11 +1120,13 @@ class IsolatedBookTest {
                 .filter { it.trimStart().startsWith("at ") && ("/node_modules/" in it || "/packages/" in it) }
                 .mapNotNull { modules.find(it)?.groupValues?.get(1) }
                 .distinct().take(10).toList() else emptyList()
-            val checks = Regex("""(reviewed-command|trash|balance-adjustment|reviewed)[.](e2e[.])?ts[:(][0-9]{1,5}|TS[0-9]{4}|ConflictError|NotFoundError|Sequelize[A-Za-z]{1,30}Error|Tests: [0-9]+ failed""")
+            val checks = Regex("""(reviewed-command|trash|balance-adjustment|reviewed)[.](e2e[.])?ts[:(][0-9]{1,5}|TS[0-9]{4,5}|ConflictError|NotFoundError|Sequelize[A-Za-z]{1,30}Error|Tests: [0-9]+ failed""")
                 .findAll(logText).map { it.value }.distinct().take(18).toList()
+            val diagnostics = if (stage == "source-types") logText.lineSequence()
+                .filter { "error TS" in it }.joinToString("\n") else logText
             val sourceIssues = if (stage == "source-types" || stage == "source-lint")
-                Regex("""[A-Za-z0-9_.-]{1,60}[.](?:ts|vue|mjs|js)[(:][0-9]{1,6}|TS[0-9]{4}|[0-9]+ errors?""")
-                    .findAll(logText).map { it.value }.distinct().take(12).toList() else emptyList()
+                Regex("""[A-Za-z0-9_.-]{1,60}[.](?:ts|vue|mjs|js)[(:][0-9]{1,6}|TS[0-9]{4,5}|[0-9]+ errors?""")
+                    .findAll(diagnostics).map { it.value }.distinct().take(32).toList() else emptyList()
             val problem = (failure as? BookRequestFailure)?.problem
             val line = failure.stackTrace.firstOrNull { it.fileName == "IsolatedBookTest.kt" }?.lineNumber
             val error = model.directorySession.value?.let { session ->

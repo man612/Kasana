@@ -10,6 +10,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
@@ -36,10 +38,22 @@ internal fun BookAccountLine(name: String, subtitle: String, balance: Long, tag:
 
 @Composable
 internal fun BookJournalRow(item: JournalItem, tag: String, mark: @Composable () -> Unit,
-    open: () -> Unit, caption: @Composable () -> Unit) {
+    open: () -> Unit, expanded: Boolean? = null, selected: Boolean? = null,
+    enabled: Boolean = true, caption: @Composable () -> Unit) {
     val s = style
+    val state = when (expanded) {
+        true -> s("Detail terbuka", "Details expanded")
+        false -> s("Detail tertutup", "Details collapsed")
+        null -> null
+    }
+    val action = when {
+        selected != null -> Modifier.motionCheckbox(selected, enabled, open)
+        !enabled -> Modifier
+        state != null -> Modifier.semantics { stateDescription = state }.motionClick(onClick = open)
+        else -> Modifier.motionClick(onClick = open)
+    }
     Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).testTag(tag).clip(RoundedCornerShape(13.dp))
-        .motionClick(onClick = open).padding(vertical = LajurSpacing.item),
+        .then(action).padding(vertical = LajurSpacing.item),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
         mark()
         ValuePair(s.money(item.signed, true), Modifier.weight(1f),
@@ -98,6 +112,7 @@ internal fun LedgerGlyph(glyph: LajurGlyph) {
 @Composable
 internal fun ServerJournalRecord(data: CashSnapshot, row: CashRecord, account: CashAccount,
     date: java.time.ZonedDateTime, grouped: Boolean, removed: Boolean, expanded: Boolean,
+    choosing: Boolean, picked: Boolean, atLimit: Boolean,
     open: () -> Unit, actions: @Composable () -> Unit) {
     val s = style
     val category = data.categories.find { it.id == row.category }?.name
@@ -119,7 +134,12 @@ internal fun ServerJournalRecord(data: CashSnapshot, row: CashRecord, account: C
         if (row.linked) s("Pengembalian tertaut", "Linked refund") else null,
         if (row.split) s("Beberapa kategori", "Multiple categories") else null)
     Column(Modifier.fillMaxWidth().padding(horizontal = LajurSpacing.inset)) {
-        BookJournalRow(item, "cash-record-" + row.id, { LedgerGlyph(glyph) }, open) {
+        val pick = choosing && row.simple()
+        BookJournalRow(item, (if (pick) "cash-pick-" else "cash-record-") + row.id,
+            { if (pick) SelectionGlyph(picked) else LedgerGlyph(glyph) }, open,
+            expanded = if (choosing) null else expanded, selected = if (pick) picked else null,
+            enabled = !choosing || (pick && (picked || !atLimit))) {
+            if (choosing && !pick) Label(s("Kelola satu per satu", "Manage individually"), 12, color = s.muted)
             Label(if (grouped) account.name else account.name + " · " + day, 12, color = s.muted, lines = 2)
             if (payee != null) Label(payee, 12, color = s.muted, lines = 2)
             if (badges.isNotEmpty()) Label(badges.joinToString(" · "), 12, color = s.muted)

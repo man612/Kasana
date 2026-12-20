@@ -47,13 +47,14 @@ internal class TransferRecovery(private val directory: File) {
 
     // An inaccessible source from another book is never queried. The server
     // scopes receipt lookup to the authenticated actor.
-    fun reconcile(channel: CashCommandChannel, snapshot: CashSnapshot): Set<String> {
+    fun reconcile(channel: CashCommandChannel, snapshot: CashSnapshot, server: ServerCash? = null): Set<String> {
         val unresolved = mutableSetOf<String>()
         for (source in snapshot.accounts) {
             try {
                 val key = find(source.id) ?: continue
                 val receipt = channel.command(key, null)
-                val debit = verifyPostedTransfer(receipt, key, snapshot)
+                val proof = server?.transferEvidence(snapshot, receipt, key, source.id) ?: snapshot
+                val debit = verifyPostedTransfer(receipt, key, proof)
                 check(debit.account == source.id)
                 clear(source.id, key)
             } catch (failure: Exception) {

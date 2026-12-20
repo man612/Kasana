@@ -33,19 +33,20 @@ async function review(actor: number, ids: string[]) {
 
 // Hold the account until two independent DB sessions have reached their lock
 // requests. Do not substitute sequential stale calls or sleep-based ordering.
-async function race(actor: number, left: BookCommand, right: BookCommand) {
-  const db = connection.sequelize;
+async function contend(accountId: string, left: () => Promise<unknown>, right: () => Promise<unknown>) {
+  const db = Accounts.sequelize;
+  if (!db) throw Error('Missing test connection');
   let release!: () => void;
   let ready!: () => void;
   const opened = new Promise<void>((resolve) => { ready = resolve; });
   const barrier = new Promise<void>((resolve) => { release = resolve; });
   const holder = db.transaction(async () => {
-    await Accounts.findByPk(left.accounts[0].id, { lock: true });
+    await Accounts.findByPk(accountId, { lock: true });
     ready();
     await barrier;
   });
   await Promise.race([opened, holder]);
-  const results = Promise.allSettled([runBookCommand(actor, left), runBookCommand(actor, right)]);
+  const results = Promise.allSettled([left(), right()]);
   let waiting = 0;
   try {
     for (let n = 0; n < 150 && waiting < 2; n++) {
@@ -53,6 +54,7 @@ async function race(actor: number, left: BookCommand, right: BookCommand) {
         "SELECT count(*)::integer AS total FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE '%Accounts%FOR UPDATE%'",
         { type: QueryTypes.SELECT },
       );
+      if (!state) throw Error('Missing database lock count');
       waiting = state.total;
       if (waiting < 2) await delay(20);
     }
@@ -65,6 +67,13 @@ async function race(actor: number, left: BookCommand, right: BookCommand) {
   expect(replies.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
   const failure = replies.find((r) => r.status === 'rejected');
   expect(failure?.status === 'rejected' && failure.reason instanceof ConflictError).toBe(true);
+  return replies[0].status === 'fulfilled' ? 0 : 1;
+}
+
+async function race(actor: number, left: BookCommand, right: BookCommand) {
+  const [source] = left.accounts;
+  if (!source) throw Error('Missing reviewed account');
+  await contend(source.id, () => runBookCommand(actor, left), () => runBookCommand(actor, right));
 }
 
 it('serializes two writers and prevents old trash from purging a new deletion', async () => {
@@ -185,4 +194,41 @@ it('prevents a stale direct transfer and binds both reviewed balances to the ori
   expect((await getTransferReceipt({ actor, key })).legs).toHaveLength(2);
   expect((await a.reload()).currentBalance.toNumber()).toBe(850);
   expect((await b.reload()).currentBalance.toNumber()).toBe(1150);
+});
+
+it('commits exactly one of two opposing transfers reviewed against the same balances', async () => {
+  const a = await account();
+  const b = await account();
+  const actor = a.userId;
+  const order = (from: string, to: string) => ({
+    actor,
+    key: randomUUID(),
+    review: { source: 1000, destination: 1000 },
+    body: createTransactionBodySchema.parse({
+      accountId: from,
+      destinationAccountId: to,
+      transferNature: TRANSACTION_TRANSFER_NATURE.common_transfer,
+      amount: 150,
+      destinationAmount: 150,
+      paymentType: 'cash',
+      transactionType: TRANSACTION_TYPES.expense,
+      note: 'Transfer',
+    }),
+  });
+  const forward = order(a.id, b.id);
+  const reverse = order(b.id, a.id);
+  const winner = await contend(
+    a.id,
+    () => createKeyedTransfer(forward),
+    () => createKeyedTransfer(reverse),
+  );
+  const accepted = winner === 0 ? forward : reverse;
+  const rejected = winner === 0 ? reverse : forward;
+  const proof = await getTransferReceipt({ actor, key: accepted.key });
+  expect(proof.legs).toHaveLength(2);
+  await expect(getTransferReceipt({ actor, key: rejected.key })).rejects.toBeInstanceOf(NotFoundError);
+  await createKeyedTransfer(accepted);
+  expect(await getTransferReceipt({ actor, key: accepted.key })).toEqual(proof);
+  expect((await a.reload()).currentBalance.toNumber()).toBe(winner === 0 ? 850 : 1150);
+  expect((await b.reload()).currentBalance.toNumber()).toBe(winner === 0 ? 1150 : 850);
 });
