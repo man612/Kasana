@@ -32,7 +32,32 @@ node scripts/check-provider-runtime.cjs
 stage source-lint
 npm run lint
 stage source-types
-npm run typecheck
+npm -w budget-tracker-be run typecheck
+
+# Check the frozen Vue fallback separately from Android admission. Report
+# diagnostics even on successful Android runs. Fail on tooling faults and
+# on anything beyond the two pre-existing locations recorded in STATUS.md.
+stage legacy-web-types
+web_log="$LAJUR_EXCHANGE/web-types.log"
+if npm -w budget-tracker-fe run typecheck >"$web_log" 2>&1; then
+    echo 0 > "$LAJUR_EXCHANGE/web-errors"
+else
+    node - "$web_log" <<'NODE'
+const fs = require('node:fs');
+const log = fs.readFileSync(process.argv[2], 'utf8');
+const errors = log.split(/\r?\n/).filter(line => /error TS\d+/.test(line));
+const locations = [
+  /(?:^|\/)immediate-section-transition\.vue\(24,\d+\): error TS2304:/,
+  /(?:^|\/)subscriptions-overview\.vue\(414,\d+\): error TS2532:/,
+];
+if (errors.length === 0 || errors.length > 6 ||
+    errors.some(line => !locations.some(location => location.test(line))) ||
+    /out of memory|heap limit|SIGKILL|uncaught exception/i.test(log)) {
+  throw Error('Unexpected legacy web diagnostics');
+}
+fs.writeFileSync(process.env.LAJUR_EXCHANGE + '/web-errors', String(errors.length));
+NODE
+fi
 stage postgres
 export APPLICATION_DB_USERNAME=test APPLICATION_DB_DATABASE=android_lab APPLICATION_DB_DIALECT=postgres
 export APPLICATION_DB_HOST=127.0.0.1 APPLICATION_REDIS_HOST=127.0.0.1

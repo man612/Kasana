@@ -10,6 +10,8 @@
 
 **Bukti acuan** · [#230](https://github.com/man612/Kasana/actions/runs/50677241114) pada `2fce7a5` lulus 845 tes aplikasi dan 63 tes bersama. Arsip berisi 579 PNG dan 581 checksum. Angka tersebut hanya untuk acuan itu. Perubahan berikutnya perlu bukti dari HEAD sendiri.
 
+**Pemeriksaan tipe** · [#233](https://github.com/man612/Kasana/actions/runs/50680430875) sudah melewati tipe backend. Vue lama gagal pada `immediate-section-transition.vue` baris 24 dan `subscriptions-overview.vue` baris 414. Keduanya sudah tercatat sebelum pemulihan. Jangan ubah Vue dalam mandat Android. `LAJUR_LEGACY_WEB_TYPE_ERRORS` di atas nol berarti pemeriksaan web tetap gagal walaupun host Android lulus. Periksa hasil web dan rilis secara terpisah.
+
 **Uji kandidat** · Cocokkan sumber, pohon Git dan nomor run dengan ZIP. Periksa empat tangkapan `server-connected-*` (rekening, detail, pilihan, hasil belum pasti), kehilangan balasan, putus sebelum kirim, dua penulis, pemulihan di luar halaman, serta saldo saat berpindah tab. Log `LAJUR_METRIC` memuat jumlah baris, mode (0 lama, 1 bertahap), permintaan, mikrodetik, byte alokasi utas dan panjang respons ASCII sintetis. `LAJUR_BACKEND` memisahkan jumlah tes transaksi dari tes kapasitas pendaftaran. Setelah pemanasan, ambil median lima pembacaan baru per mode dengan urutan bergantian. Waktu dan alokasi utas host ini tidak mengukur kecepatan atau puncak RAM HP. Rute tetap parsial sampai pemeriksaan CP2–4 independen. Cek terpisah perubahan hak berbagi, penambahan label massal, mutasi rekening, pemulihan transfer setelah proses mati, aksesibilitas dan instalasi perangkat.
 
 | Yang bisa dipakai ulang | Yang perlu dituntaskan |
