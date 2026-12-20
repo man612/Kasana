@@ -1313,6 +1313,8 @@ class LabRenderTest {
         val gate = BookGate()
         val app = ui.activity.application
         val models = mutableListOf<LabModel>()
+        // The activity still owns its default ViewModel. Synchronize every
+        // replacement with the Compose main thread, including first load.
         fun mount(): LabModel {
             val host = ui.activity
             return ui.runOnIdle {
@@ -1343,16 +1345,16 @@ class LabRenderTest {
         }
         try {
             val temporary = mount()
-            ui.waitUntil(20_000) { temporary.state.value.firstRun }
+            ui.waitUntil(20_000) { ui.runOnIdle { temporary.state.value.firstRun } }
             ui.onNodeWithTag("start-empty").performClick()
             ui.onNodeWithTag("start-opening").performTextReplacement("75000")
             ui.onNodeWithTag("start-once").performScrollTo().performClick()
-            ui.waitUntil(20_000) { temporary.state.value.ledger != null }
+            ui.waitUntil(20_000) { ui.runOnIdle { temporary.state.value.ledger != null } }
             assertEquals(75000L, requireNotNull(temporary.state.value.ledger).balances.values.single())
             assertEquals(DiskStatus.Off, temporary.storage.state.value)
             assertFalse(path.exists())
             val first = mount()
-            ui.waitUntil(20_000) { first.state.value.firstRun }
+            ui.waitUntil(20_000) { ui.runOnIdle { first.state.value.firstRun } }
             assertNull(first.state.value.ledger)
             ui.onNodeWithTag("start-empty").performClick()
             ui.onNodeWithTag("start-opening").performTextReplacement("125000")

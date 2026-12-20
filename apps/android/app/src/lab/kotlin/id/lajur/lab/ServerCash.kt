@@ -21,8 +21,19 @@ internal data class CashSnapshot(
     val opening: Map<String, Long> = emptyMap(), val plans: List<CashRecord> = emptyList(),
     val tags: List<ServerItem> = emptyList(),
     val expires: Map<String, Instant> = emptyMap(),
-    val adjustments: List<AccountAdjustment> = emptyList()
+    val adjustments: List<AccountAdjustment> = emptyList(),
+    val excludedAccounts: Int = 0,
+    val excludedEntries: Int = 0
 )
+
+// Never add local amounts to a response or infer a balance from journal rows.
+internal fun CashSnapshot.serverBalance(selection: CashAccount?): java.math.BigInteger {
+    if (selection != null) {
+        if (selection !in accounts) throw BookRequestFailure(ServerProblem.Conflict)
+        return selection.balance.toBigInteger()
+    }
+    return accounts.fold(java.math.BigInteger.ZERO) { sum, a -> sum + a.balance.toBigInteger() }
+}
 
 internal class ServerCash(private val http: BookTransport) {
     private val manual = http is CashCommandChannel
@@ -145,7 +156,8 @@ internal class ServerCash(private val http: BookTransport) {
         check(rows.distinctBy { it.id }.size == rows.size)
         val categories = ServerCatalog(http).list(ServerDirectory.Category).filterNot { it.locked }
         val payees = ServerCatalog(http).list(ServerDirectory.Payee)
-        return CashSnapshot(accounts, posted, trash, categories, more, payees, archived, opening, plans, ServerCatalog(http).list(ServerDirectory.Tag), expires, adjustments)
+        return CashSnapshot(accounts, posted, trash, categories, more, payees, archived, opening, plans, ServerCatalog(http).list(ServerDirectory.Tag), expires, adjustments,
+            all.length() - accounts.size, visited.size - posted.size - plans.size - adjustments.size)
     }
 
     private fun applyOnce(method: String, path: String, payload: JSONObject?,

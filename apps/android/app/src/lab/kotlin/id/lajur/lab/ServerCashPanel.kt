@@ -622,11 +622,17 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                 val posted = data.posted
                 if (tab == Tab.Dashboard || tab == Tab.Accounts) {
                     Card {
-                        Label(if (tab == Tab.Accounts && account != null) account.name
-                            else s("Saldo akun aktif", "Active account balance"), 14)
-                        val total = accounts.fold(java.math.BigInteger.ZERO) { sum, a -> sum + a.balance.toBigInteger() }
-                        Label(if (tab == Tab.Accounts && account != null) s.money(account.balance)
-                            else s.grossMoney(total), 26, true, modifier = Modifier.testTag("cash-balance"))
+                        val selected = account.takeIf { tab == Tab.Accounts }
+                        Label(selected?.name ?: s("Rekening IDR aktif milikmu", "Your active IDR accounts"), 14)
+                        if (accounts.isEmpty()) {
+                            Label(s("Belum ada rekening yang sesuai.", "No eligible accounts."), 16, true)
+                        } else if (selected == null || selected in accounts) {
+                            BookBalanceAmount(data.serverBalance(selected), 26, Modifier.testTag("cash-balance"))
+                        } else Label(s("Rekening berubah. Muat ulang.", "Account changed. Refresh."), 15)
+                        if (selected == null && data.excludedAccounts > 0)
+                            Label(s("Di luar jumlah ini · ", "Excluded from this total · ") +
+                                data.excludedAccounts + s(" rekening", " accounts"), 13, color = s.muted,
+                                modifier = Modifier.testTag("cash-scope"))
                     }
                     if (tab == Tab.Dashboard) {
                         val zone = java.time.ZoneId.systemDefault()
@@ -755,7 +761,11 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                             else "Selisih baris yang ditampilkan, termasuk transfer. Saldo di atas tetap saldo rekening.", 13)
                     }
                     if (!removed && data.truncated) Label(s("Riwayat dibatasi 10.000 entri.", "Limited to 10,000 entries."), 13)
-                    if (!removed) Label(s("Hanya mutasi akun aktif yang didukung.", "Supported active account entries only."), 13, color = s.muted)
+                    if (!removed) Label(if (data.excludedEntries > 0)
+                        s("Sebagian riwayat di luar cakupan · ", "History outside this view · ") + data.excludedEntries +
+                            s(" baris", " rows")
+                        else s("Hanya mutasi akun aktif yang didukung.", "Supported active account entries only."),
+                        13, color = s.muted, modifier = Modifier.testTag("history-scope"))
                     if (tab == Tab.Analysis) Label(s("Hanya transaksi tunai sederhana di daftar ini.",
                         "Simple cash transactions in this list only."), 13, color = s.muted)
                     if (tab == Tab.Analysis) {
@@ -768,7 +778,10 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                         }
                     }
                     if (items.isEmpty() && criteria.valid) Label(if (criteria != BookFilter() || query.isNotBlank())
-                        s("Tidak ada hasil.", "No matches.") else s("Belum ada transaksi.", "No entries yet."), 14)
+                        s("Tidak ada hasil.", "No matches.")
+                        else if (data.excludedEntries > 0 || data.truncated || removed)
+                            s("Tidak ada transaksi dalam tampilan ini.", "No entries in this view.")
+                        else s("Belum ada transaksi.", "No entries yet."), 14)
                     if (removed && items.isNotEmpty() && (items.size > 1 || criteria != BookFilter() || query.isNotBlank() || scopeId != null)) {
                         val reviewed = items.distinctBy { it.pair?.let { key -> "pair-" + key } ?: it.id }
                         Action(s("Pulihkan hasil filter", "Restore matching entries") + " · " + reviewed.size,

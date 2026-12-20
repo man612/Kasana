@@ -147,8 +147,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                         val total = remember(ledger) { AccountMix(ledger.activeBalances()).net }
                         Label(if(ledger.catalog.accounts.values.any{it.archived})s("Saldo aktif","Active balance")else s("Saldo bersih","Net balance"), 12, color=s.muted)
                         if (session.walletHidden) Label("••••••",29,true)
-                        else if (total.bitLength() <= 63) FittedRollingMoney(total.toLong(),29)
-                        else Label(s.grossMoney(total),20,true)
+                        else BookBalanceAmount(total, 29)
                     } else AccountPortfolio(ledger) { account ->
                         model.update { openJournal(JournalFilter(accountId=account.id)).copy(groupReturnId=null) }
                     }
@@ -534,7 +533,7 @@ private fun BalanceFolio(month: MonthView, model: LabModel) {
                     Modifier.weight(1f).semantics { heading() })
                 ChoiceChevron()
             }
-            FittedRollingMoney(month.closing,32,modifier=Modifier.testTag("home-closing"))
+            BookBalanceAmount(month.closing.toBigInteger(), 32, Modifier.testTag("home-closing"))
             FlowRow(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related),
                 verticalArrangement=Arrangement.spacedBy(2.dp)) {
                 Box(Modifier.background(ink.copy(.10f),RoundedCornerShape(9.dp)).padding(horizontal=7.dp,vertical=3.dp)) {

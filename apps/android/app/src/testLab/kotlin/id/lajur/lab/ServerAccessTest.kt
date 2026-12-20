@@ -46,6 +46,26 @@ class ServerAccessTest {
 
     private fun signed(wire: Wire) = BookLogin(wire).also { it.enter("test@example.test", "sample-only", false) }
 
+    @Test fun stagingRoutesStayUnderAnExactHttpsOriginAndClosedClientsCannotSend() {
+        for (invalid in listOf("http://a.example.test", "https://a.example.test/path",
+            "https://user@a.example.test", "https://a.example.test:443", "https://127.0.0.1",
+            "https://a.example.test?next=other", "https://a.example.test#fragment")) {
+            assertThrows(IllegalArgumentException::class.java) { BookOrigin.staging(invalid) }
+        }
+        val target = BookOrigin.staging("https://a.example.test")
+        assertEquals("https://a.example.test/api/v1/transactions?limit=100&offset=20",
+            target.resolve("/transactions?limit=100&offset=20").toString())
+        for (invalid in listOf("//other.example.test", "/../accounts", "/%2e%2e/accounts",
+            "/accounts#fragment", "/auth//sign-out", "https://other.example.test/")) {
+            assertThrows(IllegalArgumentException::class.java) { target.resolve(invalid) }
+        }
+        val channel = HttpBookChannel(target)
+        channel.clear()
+        assertEquals(ServerProblem.Expired, assertThrows(BookRequestFailure::class.java) {
+            channel.exchange("GET", "/accounts", null)
+        }.problem)
+    }
+
     @Test fun signupsClosedStopsBeforeWritingCredentials() {
         val wire = Wire().apply { closed = true }
         val e = assertThrows(BookRequestFailure::class.java) {

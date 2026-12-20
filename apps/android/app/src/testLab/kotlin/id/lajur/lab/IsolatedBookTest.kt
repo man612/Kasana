@@ -1011,6 +1011,9 @@ class IsolatedBookTest {
             step = "confirm-delete"
             dir.resolve("deleted").createNewFile()
             val port = awaitFile("auth-port", 120).readText().trim().toInt()
+            step = "signup-capacity"
+            val capacityCount = dir.resolve("capacity-passed").readText().trim().toInt()
+            check(capacityCount >= 8)
             realLoginCycle(port) { step = it }
             dir.resolve("auth-finished").createNewFile()
             check(child.waitFor(60, TimeUnit.SECONDS) && child.exitValue() == 0)

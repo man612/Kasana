@@ -70,6 +70,50 @@ def validate(rows, batches, routes, proofs):
         item.update(r, pair=pair, proof=proof)
 
 
+# Suggestions for reuse. A component test alone cannot establish what
+# happened to a transaction or prove the Android caller's accessibility.
+SHARED = {
+    "information": ("Label / semantics", "Expose the same explanation without hover", None),
+    "overlay": ("Overlay", "Focus, single backdrop, Back, cancellation and IME",
+                "keyboardCanCheckReceiptAndDismissWithoutMutatingLedger"),
+    "amount": ("AmountInput", "Grouping, cursor and validation",
+               "groupedPasteCancelSplitAndSaveAnotherOnlyOnce"),
+    "selection": ("CatalogRow / Action", "Check selected state, dismissal and keyboard focus",
+                  "keyboardTabsWrapRestoreFocusAndCloseDoesNotReplayHistory"),
+    "field": ("Field", "Check IME, invalid input, error announcement and recovery",
+              "openingCashCanBeCancelledAndAppliedOnceFromTheStartScreen"),
+    "action": ("Action / IntentAction", "Check label, touch, busy, disabled and single activation",
+               "newBookNeverOpensSampleAndTheFirstEntryReachesTheJournal"),
+    "manual": ("Inspect caller", "Resolve dynamic target, slots and platform equivalent", None),
+}
+
+
+def action_plan(files):
+    for file in files:
+        for anchor in file["anchors"]:
+            tag = anchor["tag"].lower()
+            if "tooltip" in tag:
+                kind = "information"
+            elif "amount" in tag:
+                kind = "amount"
+            elif any(k in tag for k in ("dialog", "drawer", "popover", "sheet", "modal")):
+                kind = "overlay"
+            elif any(k in tag for k in ("checkbox", "switch", "tabs", "select", "picker")):
+                kind = "selection"
+            elif "field" in tag or tag == "input":
+                kind = "field"
+            elif "button" in tag or tag == "form":
+                kind = "action"
+            else:
+                kind = "manual"
+            component, scope, candidate = SHARED[kind]
+            yield {"id": anchor["id"], "file_sha": file["sha"], "tag": anchor["tag"],
+                   "events": anchor["events"], "models": anchor["models"], "group": kind,
+                   "inspect": component, "shared_check": scope, "example_test": candidate,
+                   "required": "Trace caller, result, cancellation, failure and side effects independently",
+                   "inventory": anchor["status"]}
+
+
 def validate_actions(router, files, actions):
     require(router["oracle_commit"] == files["oracle_commit"] == actions["oracle_commit"], "oracle drift")
     sources = files["candidate_files"]
@@ -80,6 +124,9 @@ def validate_actions(router, files, actions):
     anchors = [a for f in actions["files"] for a in f["anchors"]]
     require(len(anchors) == len({a["id"] for a in anchors}) == actions["anchor_count"] == 1364,
             "action inventory drift")
+    require(all(a["id"] == f'{f["path"]}:{a["line"]}:{a["column"]}'
+                for f in actions["files"] for a in f["anchors"]), "anchor provenance")
+    require(all(a["status"] in {"candidate-unverified", "verified"} for a in anchors), "anchor disposition")
     file_ok = sum(f["status"] == "verified" for f in sources)
     action_ok = sum(a["status"] == "verified" for a in anchors)
     require(action_ok == actions["verified"], "action count")
@@ -101,6 +148,9 @@ def load():
 
 
 A1_CASES = {
+    "missingDestinationOrAmbiguousLegNeverReleasesTransferHold",
+    "stagingRoutesStayUnderAnExactHttpsOriginAndClosedClientsCannotSend",
+    "exactBalanceIgnoresJournalProjectionAndRejectsStaleSelection",
     "savedCashJourneyReopensAndRestoresExactlyOneExpense",
     "logoutCannotHidePrimaryFailureOrPassOnItsOwnFailure",
     "startingCashSurvivesEncryptedReopenWithoutPostingIncome",
@@ -214,6 +264,8 @@ def render(rows, batches, counts):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true")
+    parser.add_argument("--x1", nargs="?", const="", metavar="FILTER",
+                        help="List shared contract groups or inspect matching anchors, never grants acceptance")
     parser.add_argument("--batch", choices=SIZES)
     parser.add_argument("--manifest", type=Path, help="GitHub Actions preview ZIP")
     parser.add_argument("--source", help="expected full commit for a different ZIP")
@@ -222,6 +274,17 @@ def main():
         parser.error("--source requires --manifest")
     subprocess.run([sys.executable, "scripts/lab/native/check-route-reconstruction.py"], cwd=ROOT, check=True)
     rows, batches, counts = load()
+    if args.x1 is not None:
+        files = inventory("overlay-action-candidates")["files"]
+        planned = list(action_plan(files))
+        print("X1 · planning only", dict(Counter(a["group"] for a in planned)))
+        if args.x1:
+            for a in planned:
+                if args.x1.lower() in (a["id"] + " " + a["tag"] + " " + a["group"]).lower():
+                    print(json.dumps(a, ensure_ascii=False))
+            for f in files:
+                if not f["anchors"] and args.x1.lower() in f["path"].lower():
+                    print("Inspect manually:", f["path"], f["sha"])
     if args.manifest:
         if args.batch == "A1" and not args.source:
             parser.error("A1 archive check requires --source with the full reviewed commit")

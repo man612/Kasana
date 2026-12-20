@@ -50,6 +50,24 @@ stage jest
 fixture=$(mktemp packages/backend/src/tests/native-XXXXXXXX.e2e.ts)
 cp apps/android/tools/isolated-api.e2e.ts "$fixture"
 node_modules/.bin/jest -c packages/backend/jest.config.e2e.ts --runInBand --forceExit --runTestsByPath "$fixture"
+# Exercise the repository's actual signup trigger in a separate disposable
+# clone. Neither the first financial book nor the auth book is a test target.
+stage signup-capacity
+docker exec "$pg" createdb -U test -T android_lab-template android_capacity-1
+APPLICATION_DB_DATABASE=android_capacity JEST_WORKER_ID=1 node_modules/.bin/jest \
+    -c packages/backend/jest.config.e2e.ts --runInBand --forceExit --json \
+    --outputFile="$LAJUR_EXCHANGE/capacity.json" --runTestsByPath \
+    packages/backend/src/services/user/signup-capacity.e2e.ts
+node - "$LAJUR_EXCHANGE" <<'NODE'
+const fs = require('node:fs');
+const dir = process.argv[2];
+const suite = JSON.parse(fs.readFileSync(dir + '/capacity.json', 'utf8'));
+const cases = suite.testResults.flatMap(test => test.assertionResults);
+if (!suite.success || suite.numTotalTests < 8 || suite.numPassedTests !== suite.numTotalTests ||
+    cases.length !== suite.numTotalTests || cases.some(test => test.status !== 'passed' || test.invocations > 1))
+  throw Error('Signup capacity evidence incomplete');
+fs.writeFileSync(dir + '/capacity-passed', String(cases.length), { mode: 0o600 });
+NODE
 stage auth-bootstrap
 docker exec "$pg" createdb -U test -T android_lab-template android_lab-2
 export JEST_WORKER_ID=2 AUTH_ORIGIN=https://localhost:8100

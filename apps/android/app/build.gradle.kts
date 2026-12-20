@@ -44,6 +44,9 @@ android {
         }
     }
     sourceSets["lab"].assets.srcDir(ledgerAssets)
+    // Not packaged in Lab. A separately reviewed staging variant can consume
+    // this transport without the loopback fixture, cookies or test fault switches.
+    sourceSets.maybeCreate("testLab").java.srcDir("src/connected/kotlin")
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

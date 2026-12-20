@@ -63,6 +63,27 @@ class RoadmapTests(unittest.TestCase):
         self.rows[53]["isolated_scope"] = "Detail"
         self.assertRaises(ValueError, self.validate)
 
+    def test_x1_planning_keeps_source_identity_and_never_confers_acceptance(self):
+        import re
+        source = check.inventory("overlay-action-candidates")
+        plan = list(check.action_plan(source["files"]))
+        self.assertEqual(1364, len(plan))
+        self.assertEqual(1364, len({a["id"] for a in plan}))
+        hints = [a for a in plan if a["tag"] == "DesktopOnlyTooltip"]
+        self.assertEqual(37, len(hints))
+        self.assertTrue(all(a["group"] == "information" and not a["example_test"] for a in hints))
+        tests = (check.ROOT / "apps/android/app/src/testLab/kotlin/id/lajur/lab/LabRenderTest.kt").read_text()
+        for name in {a["example_test"] for a in plan if a["example_test"]}:
+            self.assertRegex(tests, r"\bfun\s+" + re.escape(name) + r"\s*\(")
+        original = {a["id"]: a["status"] for f in source["files"] for a in f["anchors"]}
+        self.assertEqual(original, {a["id"]: a["inventory"] for a in plan})
+
+    def test_wrong_anchor_coordinates_rejected(self):
+        actions = check.inventory("overlay-action-candidates")
+        actions["files"][0]["anchors"][0]["line"] += 1
+        self.assertRaises(ValueError, check.validate_actions, self.router,
+                          check.inventory("overlay-source-inventory"), actions)
+
     def test_empty_actions(self):
         actions = check.inventory("overlay-action-candidates")
         actions["files"] = []

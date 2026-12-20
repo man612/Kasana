@@ -74,6 +74,10 @@ internal fun verifyPostedTransfer(response: String, key: String, snapshot: CashS
         val leg = legs.getJSONObject(index)
         val row = snapshot.posted.single { it.id == leg.getString("row") }
         check(row.account == leg.getString("account") && row.pair != null && row.pair == leg.getString("pair"))
+        // A cached leg is insufficient if an account left this actor's scope,
+        // or the same record is now also shown in trash or in a plan.
+        check(snapshot.accounts.count { it.id == row.account } == 1)
+        check(snapshot.trash.none { it.id == row.id } && snapshot.plans.none { it.id == row.id })
         check(row.signed == leg.get("signedRupiah").toString().toBigDecimal().longValueExact())
         row
     }

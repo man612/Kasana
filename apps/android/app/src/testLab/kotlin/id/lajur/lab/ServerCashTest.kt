@@ -20,7 +20,21 @@ class ServerCashTest {
                 owned.replace("active", "archived"), owned.replace("cash", "saving")).joinToString())
             else list()
         }
-        assertEquals(listOf(before), server.load().accounts)
+        val shown = server.load()
+        assertEquals(listOf(before), shown.accounts)
+        assertEquals(4, shown.excludedAccounts)
+        assertEquals(50000L.toBigInteger(), shown.serverBalance(null))
+    }
+
+    @Test fun exactBalanceIgnoresJournalProjectionAndRejectsStaleSelection() {
+        val first = before.copy(balance = Long.MAX_VALUE)
+        val next = first.copy(id = "next")
+        val book = CashSnapshot(listOf(first, next), emptyList(), emptyList(), emptyList(), true)
+        assertEquals(Long.MAX_VALUE.toBigInteger() * 2.toBigInteger(), book.serverBalance(null))
+        assertEquals(Long.MAX_VALUE.toBigInteger(), book.serverBalance(first))
+        assertEquals(ServerProblem.Conflict, assertThrows(BookRequestFailure::class.java) {
+            book.serverBalance(before)
+        }.problem)
     }
 
     @Test fun fractionIsNeverRoundedToWholeRupiah() {

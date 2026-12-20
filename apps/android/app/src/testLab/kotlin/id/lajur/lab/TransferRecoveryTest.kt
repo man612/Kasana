@@ -58,6 +58,19 @@ class TransferRecoveryTest {
         assertEquals(transfer.key, store.find(a.id))
     }
 
+    @Test fun missingDestinationOrAmbiguousLegNeverReleasesTransferHold() {
+        val store = TransferRecovery(temp.newFolder())
+        store.reserve(transfer)
+        val channel = Probe(receipt)
+        for (stale in listOf(book.copy(accounts = listOf(a)), book.copy(trash = listOf(credit)),
+                book.copy(plans = listOf(debit)), book.copy(accounts = book.accounts + b))) {
+            assertEquals(setOf(a.id), store.reconcile(channel, stale))
+            assertEquals(transfer.key, store.find(a.id))
+        }
+        assertTrue(store.reconcile(channel, book).isEmpty())
+        assertNull(store.find(a.id))
+    }
+
     @Test fun unsupportedAccountSidecarsAreNeverCreatedByTheManualFlow() {
         val api = ServerCash(Probe(receipt))
         for (kind in listOf("vehicle", "loan", "invalid")) {

@@ -225,6 +225,21 @@ internal fun RollingMoney(
 
 // Fit a whole financial number to its measured card, without wrapping a digit
 // or claiming a rounded/abbreviated number is the exact balance.
+// Both sources retain exact totals. Only the representation is shared.
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun BookBalanceAmount(total: java.math.BigInteger, size: Int, modifier: Modifier = Modifier) {
+    if (total.bitLength() <= 63) {
+        FittedRollingMoney(total.longValueExact(), size, modifier = modifier)
+    } else {
+        val s = style
+        BasicText(s.grossMoney(total), modifier.fillMaxWidth(),
+            style = TextStyle(color = s.text, fontSize = size.sp, fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum"), autoSize = TextAutoSize.StepBased(
+                    minFontSize = 13.sp, maxFontSize = size.sp, stepSize = .5.sp))
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun FittedRollingMoney(value: Long, size: Int, color: Color = style.text,
