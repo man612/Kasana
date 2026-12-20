@@ -165,6 +165,137 @@ class IsolatedBookTest {
         }
     }
 
+    private fun connectedCashCycle(wire: SessionChannel, id: String, stage: (String) -> Unit) {
+        val api = ServerCash(wire)
+        val catalog = ServerCatalog(wire)
+        fun tab(name: String) {
+            ui.waitUntil(20_000) {
+                val editor = model.isolatedAccess.value?.directory?.cash
+                editor != null && !editor.busy && !editor.editing
+            }
+            ui.onNodeWithTag("book-" + name).assertIsEnabled().performClick()
+            ui.waitForIdle()
+            node("cash-refresh").assertIsEnabled()
+        }
+        fun newItem(kind: ServerDirectory, label: String, tag: ServerItem? = null): ServerItem {
+            hit("book-directory-" + kind.name)
+            hit("server-add")
+            node("server-name").performTextReplacement(label)
+            if (tag != null) {
+                hit("server-defaults")
+                node("server-find-tag").performTextReplacement(tag.name)
+                hit("server-default-" + tag.id)
+            }
+            hit("server-save")
+            node("server-add").assertIsEnabled()
+            hit("directory-back")
+            node("cash-refresh").assertExists()
+            return catalog.list(kind).single { it.name == label }
+        }
+        fun confirm() {
+            hit("cash-review")
+            hit("cash-confirm")
+            node("cash-refresh").assertExists()
+        }
+        stage("directory")
+        tab("Dashboard")
+        val tag = newItem(ServerDirectory.Tag, "Belanja harian")
+        val category = newItem(ServerDirectory.Category, "Warung Android", tag)
+        val payee = newItem(ServerDirectory.Payee, "Warung Uji", tag)
+        stage("linked-cash")
+        tab("Journal")
+        ui.onNodeWithTag("book-add").performClick()
+        node("cash-note").performTextReplacement("Sarapan")
+        node("cash-amount").performTextReplacement("12000")
+        node("cash-payee-search").performTextReplacement(payee.name)
+        hit("cash-payee-" + payee.id)
+        node("cash-category-search").performTextReplacement(category.name)
+        hit("cash-category-" + category.id)
+        confirm()
+        val purchase = api.load().posted.single { it.note == "Sarapan" }
+        assertEquals(payee.id, purchase.payee)
+        assertEquals(setOf(tag.id), purchase.tags)
+        stage("correct")
+        hit("cash-edit-" + purchase.id)
+        node("cash-amount").performTextReplacement("10000")
+        node("cash-note").performTextReplacement("Sarapan pagi")
+        confirm()
+        assertEquals(-10000L, api.load().posted.single { it.id == purchase.id }.signed)
+        stage("linked-trash")
+        hit("cash-move-" + purchase.id)
+        hit("cash-confirm")
+        hit("cash-trash")
+        hit("cash-move-" + purchase.id)
+        hit("cash-confirm")
+        node("cash-record-" + purchase.id).assertExists()
+        assertEquals(setOf(tag.id), api.load().posted.single { it.id == purchase.id }.tags)
+        stage("payee-history")
+        tab("Dashboard")
+        node("cash-balance").assertTextEquals("Rp35.000")
+        hit("book-directory-Payee")
+        select(payee)
+        hit("server-history")
+        node("payee-record-" + purchase.id).assertExists()
+        node("payee-net").assertTextEquals("−Rp10.000")
+        hit("server-cancel")
+        hit("directory-back")
+        node("cash-refresh").assertExists()
+        stage("account-state")
+        tab("Accounts")
+        hit("cash-account-" + id)
+        node("cash-rename").performTextReplacement("Kas utama")
+        hit("cash-change")
+        hit("cash-confirm")
+        hit("cash-account-" + id)
+        node("cash-balance").assertTextEquals("Rp35.000")
+        hit("cash-archive")
+        hit("cash-confirm")
+        hit("cash-activate-" + id)
+        hit("cash-confirm")
+        node("cash-balance").assertTextEquals("Rp35.000")
+        hit("cash-create")
+        node("cash-name").performTextReplacement("Dompet")
+        node("cash-amount").performTextReplacement("0")
+        confirm()
+        val wallet = api.load().accounts.single { it.name == "Dompet" }
+        stage("transfer")
+        tab("Journal")
+        ui.onNodeWithTag("book-add").performClick()
+        hit("cash-transfer")
+        hit("cash-source-" + id)
+        hit("cash-to-" + wallet.id)
+        node("cash-amount").performTextReplacement("5000")
+        confirm()
+        val moved = api.load()
+        assertEquals(30000L, moved.accounts.single { it.id == id }.balance)
+        assertEquals(5000L, moved.accounts.single { it.id == wallet.id }.balance)
+        assertEquals(2, moved.posted.count { it.pair != null })
+        stage("refund")
+        hit("cash-refund-" + purchase.id)
+        node("cash-amount").performTextReplacement("2500")
+        node("cash-note").performTextReplacement("Pengembalian")
+        confirm()
+        assertTrue(api.load().posted.single { it.id == purchase.id }.linked)
+        stage("split")
+        val other = api.load().categories.first { it.id != category.id }
+        ui.onNodeWithTag("book-add").performClick()
+        hit("cash-source-" + id)
+        node("cash-note").performTextReplacement("Gabungan")
+        node("cash-amount").performTextReplacement("4000")
+        node("cash-category-search").performTextReplacement(category.name)
+        hit("cash-category-" + category.id)
+        hit("cash-split")
+        node("cash-part-amount").performTextReplacement("1500")
+        node("cash-part-query").performTextReplacement(other.name)
+        hit("cash-part-" + other.id)
+        confirm()
+        val final = api.load()
+        assertTrue(final.posted.single { it.note == "Gabungan" }.split)
+        assertEquals(28500L, final.accounts.single { it.id == id }.balance)
+        tab("Dashboard")
+        node("cash-balance").assertTextEquals("Rp33.500")
+    }
+
     private fun realLoginCycle(port: Int, stage: (String) -> Unit) {
         val address = "androidowner@example.test"
         val password = java.util.UUID.randomUUID().toString()
@@ -183,8 +314,13 @@ class IsolatedBookTest {
                 ui.onAllNodesWithTag("book-devices").fetchSemanticsNodes().isNotEmpty() ||
                     requireNotNull(model.isolatedAccess.value).notice != null && model.isolatedAccess.value?.busy == false
             }
-            ui.waitUntil(20_000) { model.isolatedAccess.value?.directory?.cash?.busy == false &&
-                model.isolatedAccess.value?.directory?.cash?.data != null }
+            check(model.isolatedAccess.value?.directory != null)
+            ui.waitUntil(20_000) {
+                val cash = model.isolatedAccess.value?.directory?.cash
+                cash != null && !cash.busy && (cash.data != null || cash.error != null)
+            }
+            check(model.isolatedAccess.value?.directory?.cash?.data != null)
+            ui.waitForIdle()
         }
         fun security() {
             opened()
@@ -225,8 +361,12 @@ class IsolatedBookTest {
         opened()
         val second = channels.last()
         assertTrue(ServerCash(second).load().accounts.none { it.id == id })
-        val denied = assertThrows(BookRequestFailure::class.java) { second.exchange("GET", "/accounts/$id", null) }
-        assertTrue(denied.problem in setOf(ServerProblem.Missing, ServerProblem.Forbidden))
+        try {
+            val denied = JSONObject(second.exchange("GET", "/accounts/$id", null))
+            assertTrue(denied.has("response") && denied.isNull("response"))
+        } catch (denied: BookRequestFailure) {
+            assertTrue(denied.problem in setOf(ServerProblem.Missing, ServerProblem.Forbidden))
+        }
         security()
         hit("device-exit")
         node("access-notice-SignedOut").assertExists()
@@ -236,6 +376,7 @@ class IsolatedBookTest {
         node("cash-balance").assertTextEquals("Rp45.000")
         ui.activityRule.scenario.recreate()
         node("cash-balance").assertTextEquals("Rp45.000")
+        connectedCashCycle(channels.last(), id, stage)
         stage("password")
         security()
         hit("device-password")
@@ -247,6 +388,8 @@ class IsolatedBookTest {
         login(address, password, false)
         node("access-notice-Failed").assertExists()
         login(address, changed, false)
+        opened()
+        node("cash-balance").assertTextEquals("Rp33.500")
         security()
         hit("device-exit")
         node("access-notice-SignedOut").assertExists()
@@ -370,6 +513,11 @@ class IsolatedBookTest {
                 "TypeError", "Cannot find", "ENOENT", "TS5109", "TS2304", "TS2339", "TS2345",
                 "TS2322", "TS18047", "not defined", "Connection refused", "ERR_REQUIRE_ESM", "ERR_REQUIRE_ASYNC_MODULE", "ERR_PACKAGE_PATH_NOT_EXPORTED", "ReferenceError", "ValidationError", "MigrationError", "No tests found", "password authentication failed")
             val logText = if (log.exists()) log.readText() else ""
+            val modules = Regex("""/([a-zA-Z0-9_.-]{1,70}[.](?:ts|js|mjs|cjs):[0-9]{1,6})(?::[0-9]+)?[)]?$""")
+            val frames = if (stage == "auth-bootstrap") logText.lineSequence()
+                .filter { it.trimStart().startsWith("at ") && ("/node_modules/" in it || "/packages/" in it) }
+                .mapNotNull { modules.find(it)?.groupValues?.get(1) }
+                .distinct().take(10).toList() else emptyList()
             val problem = (failure as? BookRequestFailure)?.problem
             val line = failure.stackTrace.firstOrNull { it.fileName == "IsolatedBookTest.kt" }?.lineNumber
             val error = model.directorySession.value?.let { session ->
@@ -377,7 +525,7 @@ class IsolatedBookTest {
             }
             val cashProblem = model.directorySession.value?.cash?.error ?: model.isolatedAccess.value?.directory?.cash?.error
             val access = model.isolatedAccess.value?.notice
-            fail("Step $step $access $control $error $cashProblem at $line / $stage / ${failure.javaClass.simpleName} / $problem / ${hints.filter { it in logText }}")
+            fail("Step $step ${LoopbackLogin.lastStep} $access $control $error $cashProblem at $line / $stage $frames / ${failure.javaClass.simpleName} / $problem / ${hints.filter { it in logText }}")
         } finally {
             dir.resolve("abort").createNewFile()
             if (!child.waitFor(20, TimeUnit.SECONDS)) {

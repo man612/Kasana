@@ -15,6 +15,14 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
     private val job = SupervisorJob(parent.coroutineContext[Job])
     private val scope = CoroutineScope(parent.coroutineContext + job)
     private val catalog = ServerCatalog(transport)
+    private val books = ServerCash(transport)
+    fun history(payee: ServerItem): Pair<List<CashRecord>, Boolean> {
+        if (catalog.detail(ServerDirectory.Payee, payee.id) != payee)
+            throw BookRequestFailure(ServerProblem.Conflict)
+        val data = books.load()
+        if (payee !in data.payees) throw BookRequestFailure(ServerProblem.Conflict)
+        return data.posted.filter { it.payee == payee.id } to data.truncated
+    }
     val cash = CashEditor(transport, scope) { close() }
     private val directories: Map<ServerDirectory, DirectoryEditor> =
         ServerDirectory.entries.associateWith { DirectoryEditor(it) }
@@ -199,6 +207,7 @@ internal fun DirectoryServerPanel(session: DirectorySession, kind: ServerDirecto
             Action(s("Kembali", "Go back"), full.testTag("server-keep")) { confirm = false }
             return
         }
+        if (kind == ServerDirectory.Payee && item != null) PayeeCashHistory(session, item)
         if (editor.fixedName) Label(editor.name, 16, true)
         else Field(editor.name, s("Nama", "Name"), "server-name") { editor.rename(it) }
         Label("${editor.name.length} / ${kind.maxLength}", 12,
@@ -263,4 +272,53 @@ internal fun DirectoryServerPanel(session: DirectorySession, kind: ServerDirecto
         }
     }
     if (limit < visible.size) Action(s("Tampilkan lagi", "Show more"), full) { limit += 20 }
+}
+
+@Composable
+private fun PayeeCashHistory(session: DirectorySession, item: ServerItem) {
+    val s = style
+    var opened by remember(session, item) { mutableStateOf(false) }
+    var result by remember(session, item) { mutableStateOf<Pair<List<CashRecord>, Boolean>?>(null) }
+    var error by remember(session, item) { mutableStateOf(false) }
+    val full = Modifier.fillMaxWidth()
+    Action(if (opened) s("Tutup riwayat", "Close history") else s("Rincian penerima", "Payee details"),
+        full.testTag("server-history")) {
+        result = null
+        error = false
+        opened = !opened
+    }
+    if (!opened) return
+    LaunchedEffect(session, item) {
+        try {
+            val read = withContext(Dispatchers.IO) { session.history(item) }
+            ensureActive()
+            if (!session.expired) result = read
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (e: Exception) {
+            if ((e as? BookRequestFailure)?.problem == ServerProblem.Expired) session.close()
+            else error = true
+        }
+    }
+    val history = result
+    when {
+        error -> Label(s("Riwayat tidak tersedia. Muat ulang daftar.", "History unavailable. Reload the list."), 14, color = s.red)
+        history == null -> Label(s("Memuat riwayat…", "Loading history…"), 14)
+        else -> {
+            val rows = history.first
+            val total = rows.filter { it.pair == null }.fold(java.math.BigInteger.ZERO) { t, r -> t + r.signed.toBigInteger() }
+            Label(item.name + " · " + rows.size, 16, true, modifier = Modifier.testTag("payee-count"))
+            Label(s("Selisih kas aktif tanpa transfer", "Net active cash excluding transfers"), 14)
+            Label(s.grossMoney(total), 20, true, modifier = Modifier.testTag("payee-net"))
+            Label(if (history.second) s("Sebagian dari 10.000 transaksi terbaru.", "Subset of latest 10,000 entries.")
+                else s("Hanya mutasi tunai yang didukung.", "Supported cash entries only."), 13, color = s.muted)
+            var shown by remember { mutableIntStateOf(10) }
+            CatalogGroup {
+                for (row in rows.take(shown)) CatalogRow(row.note.ifBlank { item.name },
+                    row.time.atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString(), row.signed,
+                    modifier = Modifier.testTag("payee-record-" + row.id))
+            }
+            if (rows.size > shown) Action(s("Lainnya", "More"), full) { shown += 10 }
+        }
+    }
 }

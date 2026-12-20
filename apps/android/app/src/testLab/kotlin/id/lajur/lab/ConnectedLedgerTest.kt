@@ -1,0 +1,115 @@
+package id.lajur.lab
+
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.IOException
+
+class ConnectedLedgerTest {
+    private val a = CashAccount("a", "A", 45000)
+    private val b = CashAccount("b", "B", 0)
+    private fun account(row: CashAccount) =
+        """{"id":"${row.id}","name":"${row.name}","type":"system","currencyCode":"IDR","accountCategory":"cash","status":"active","currentBalance":${row.balance}}"""
+    private fun rows(records: String = "") = """{"response":[$records]}"""
+    private fun entry(id: String) =
+        """{"id":"$id","accountId":"a","categoryId":"c","currencyCode":"IDR","transferNature":"not_transfer",
+            "transactionType":"expense","paymentType":"cash","amount":12000,"time":"2026-12-20T02:00:00.000Z"}"""
+
+    @Test fun pagesAdvanceAcrossUnsupportedRowsAndStopOnShortPage() {
+        val paths = mutableListOf<String>()
+        val api = ServerCash { method, path, _ ->
+            assertEquals("GET", method)
+            when {
+                path == "/accounts" -> rows(account(a))
+                path.startsWith("/transactions?") -> {
+                    paths.add(path)
+                    if (paths.size == 1) rows((1..100).joinToString(",") {
+                        if (it == 2) entry("t2") else """{"id":"t$it","accountId":"shared"}"""
+                    }) else rows(entry("t101"))
+                }
+                else -> rows()
+            }
+        }
+        val snapshot = api.load()
+        assertEquals(listOf("/transactions?limit=100", "/transactions?limit=100&offset=100"), paths)
+        assertEquals(listOf("t2", "t101"), snapshot.posted.map { it.id })
+        assertFalse(snapshot.truncated)
+    }
+
+    @Test fun repeatedPagesFailInsteadOfCountingRowsTwice() {
+        val api = ServerCash { _, path, _ ->
+            if (path.startsWith("/transactions?")) rows((1..100).joinToString(",") { entry("t$it") })
+            else rows()
+        }
+        assertEquals(ServerProblem.Conflict, assertThrows(BookRequestFailure::class.java) { api.load() }.problem)
+    }
+
+    private fun receipt(key: String) = """{"response":{"command":"$key","legs":[
+        {"row":"d","account":"a","pair":"p","signedRupiah":-5000},
+        {"row":"c","account":"b","pair":"p","signedRupiah":5000}]}}"""
+
+    @Test fun receiptBindsBothLegsAccountsAmountAndCommand() {
+        val order = TransferOrder(a, b, 5000, "")
+        val valid = receipt(order.key)
+        assertEquals("p", verifyTransferReceipt(valid, order))
+        for (wrong in listOf(valid.replace("5000", "6000"), valid.replace(order.key, "other"),
+            valid.replace("\"b\"", "\"a\""), valid.replace("\"c\"", "\"d\""),
+            valid.replaceFirst("\"p\"", "\"q\""))) {
+            assertThrows(IllegalStateException::class.java) { verifyTransferReceipt(wrong, order) }
+        }
+        assertThrows(IllegalArgumentException::class.java) { TransferOrder(a, a, 1, "") }
+    }
+
+    @Test fun lostResponseOnlyReadsReceiptAndNeverPostsAgain() {
+        val order = TransferOrder(a, b, 5000, "Pindah")
+        var posts = 0
+        var reads = 0
+        val api = ServerCash(object : CashCommandChannel {
+            override fun command(key: String, payload: JSONObject?): String {
+                assertEquals(order.key, key)
+                if (payload != null) {
+                    posts++
+                    throw IOException("lost")
+                }
+                reads++
+                if (reads == 1) throw httpFailure(404)
+                return receipt(key)
+            }
+            override fun exchange(method: String, path: String, body: JSONObject?): String {
+                assertEquals("GET", method)
+                return when (path) {
+                    "/accounts/a" -> """{"response":${account(a)}}"""
+                    "/accounts/b" -> """{"response":${account(b)}}"""
+                    "/accounts" -> rows(account(a.copy(balance = 40000)) + "," + account(b.copy(balance = 5000)))
+                    "/transactions?limit=100" -> {
+                        val debit = entry("d").replace("not_transfer", "common_transfer").replace("12000", "5000")
+                            .replace("\"categoryId\"", "\"transferId\":\"p\",\"categoryId\"")
+                        val credit = debit.replace("\"d\"", "\"c\"").replace("\"a\"", "\"b\"").replace("expense", "income")
+                        rows("$debit,$credit")
+                    }
+                    else -> rows()
+                }
+            }
+        })
+        assertEquals(ServerProblem.Unconfirmed, assertThrows(BookRequestFailure::class.java) { api.transfer(order) }.problem)
+        assertEquals(45000L, api.transfer(order, true).accounts.sumOf { it.balance })
+        assertEquals(1, posts)
+        assertEquals(2, reads)
+    }
+
+    @Test fun mismatchedIdentityOrRotatedSessionDoesNotOpenAnotherBook() {
+        var id = "original"
+        val channel = object : SessionChannel {
+            override fun clear() {}
+            override fun exchange(method: String, path: String, body: JSONObject?) = when (path) {
+                "/auth/sign-in/email" -> """{"user":{"id":"u","email":"a@example.test"}}"""
+                "/auth/get-session?disableCookieCache=true" -> """{"session":{"id":"$id","userId":"u"},"user":{"id":"u"}}"""
+                else -> error("Unexpected session endpoint")
+            }
+        }
+        val login = BookLogin(channel)
+        login.enter("a@example.test", "synthetic", false)
+        id = "other"
+        assertEquals(ServerProblem.Expired, assertThrows(BookRequestFailure::class.java) { login.devices() }.problem)
+    }
+}

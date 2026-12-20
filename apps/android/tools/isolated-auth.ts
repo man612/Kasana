@@ -1,11 +1,27 @@
 // Run outside Jest. Its integration preset substitutes the authentication module.
 import '@root/bootstrap';
 import { redisReady } from '@root/redis-client';
-import { connection } from '@models/index';
-import { authPool } from '@config/auth';
-import { i18nextReady } from '@i18n/index';
+// Preserve the backend entry point's import order, including its models and decorators.
+// Do not run background schedules or listen on non-loopback interfaces.
+import '@root/background-jobs';
+import '@root/services/ai-categorization';
+import '@root/services/brand-logos';
+import '@root/services/exchange-rates/providers';
+import '@root/services/payees';
+import '@root/services/subscriptions';
+import '@root/services/tag-reminders';
 import { setupMiddleware } from '@root/setup-middleware';
 import { setupRoutes } from '@root/setup-routes';
+import { connection } from '@models/index';
+import Accounts from '@models/accounts.model';
+import Transactions from '@models/transactions.model';
+import Payees from '@models/payees.model';
+import Tags from '@models/tags.model';
+import TransactionTags from '@models/transaction-tags.model';
+import Splits from '@models/transaction-splits.model';
+import Refunds from '@models/refund-transactions.model';
+import { authPool } from '@config/auth';
+import { i18nextReady } from '@i18n/index';
 import express from 'express';
 import { existsSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -40,6 +56,26 @@ async function main() {
   const users = await authPool.query('SELECT id FROM ba_user');
   const sessions = await authPool.query('SELECT id FROM ba_session WHERE "expiresAt" > NOW()');
   if (users.rowCount !== 2 || sessions.rowCount !== 0) throw Error('Session isolation check failed');
+  stage('connected-balances');
+  const cash = await Accounts.findOne({ where: { name: 'Kas utama' } });
+  const wallet = await Accounts.findOne({ where: { name: 'Dompet' } });
+  if (!cash || !wallet || cash.userId !== wallet.userId || cash.currentBalance.toNumber() !== 28500 ||
+      wallet.currentBalance.toNumber() !== 5000) throw Error('Balance discrepancy');
+  const entries = await Transactions.findAll({ where: { accountId: [cash.id, wallet.id] }, paranoid: false });
+  if (entries.length !== 5 || entries.some((row) => row.deletedAt || row.userId !== cash.userId))
+    throw Error('Unexpected rows');
+  const legs = entries.filter((row) => row.transferId);
+  if (legs.length !== 2 || legs[0]!.transferId !== legs[1]!.transferId ||
+      legs.some((row) => row.amount.toNumber() !== 5000)) throw Error('Transfer discrepancy');
+  stage('connected-links');
+  const payee = await Payees.findOne({ where: { name: 'Warung Uji', userId: cash.userId } });
+  const tag = await Tags.findOne({ where: { name: 'Belanja harian', userId: cash.userId } });
+  const expense = entries.find((row) => row.note === 'Sarapan pagi');
+  const split = entries.find((row) => row.note === 'Gabungan');
+  if (!payee || !tag || !expense || !split || expense.payeeId !== payee.id || expense.amount.toNumber() !== 10000 ||
+      await TransactionTags.count({ where: { transactionId: expense.id, tagId: tag.id } }) !== 1 ||
+      await Splits.count({ where: { transactionId: split.id } }) !== 1 ||
+      await Refunds.count() !== 1) throw Error('Link discrepancy');
   listener.close();
 }
 main().then(() => process.exit(0), () => process.exit(1));
