@@ -140,4 +140,60 @@ class BookReadTest {
             assertNull(recovery.find(account.id))
         } finally { dir.deleteRecursively() }
     }
+
+    @Test fun restoringOldRowsChecksExactIdsOutsideThePageWithoutChangingTheFeed() {
+        val id = java.util.UUID.randomUUID().toString()
+        val before = CashAccount("a", "Kas", 4712)
+        val date = java.time.Instant.parse("2024-01-01T02:00:00Z")
+        val old = CashRecord(id, "a", "c", -1, "", date)
+        val shown = CashSnapshot(listOf(before), emptyList(), listOf(old), emptyList(), true,
+            versions = mapOf(id to java.util.UUID.randomUUID().toString()))
+        for (mode in listOf("ok", "other", "missing", "duplicate", "wrong-owner")) {
+            val wire = object : Synthetic(10000), ReviewedWire {
+                var reads = 0
+                var writes = 0
+                override fun receipt(key: String): String = error("unexpected receipt read")
+                override fun exchange(method: String, path: String, body: JSONObject?): String {
+                    if (path == "/transactions/reviewed") {
+                        writes++
+                        assertEquals("POST", method)
+                        val command = requireNotNull(body).getString("command")
+                        assertEquals("restore", body.getString("operation"))
+                        return """{"response":{"operation":"restore","command":"$command","ids":["$id"]}}"""
+                    }
+                    if (path.startsWith("/transactions/by-ids")) {
+                        assertEquals("/transactions/by-ids?ids=$id", path)
+                        assertEquals("GET", method)
+                        reads++
+                        val key = if (mode == "other") "different" else id
+                        val owner = if (mode == "wrong-owner") "b" else "a"
+                        val entry = """{"id":"$key","accountId":"$owner","currencyCode":"IDR","categoryId":"c","transferNature":"not_transfer","paymentType":"cash","transactionType":"expense","amount":1,"time":"$date"}"""
+                        val rows = when (mode) {
+                            "duplicate" -> "$entry,$entry"
+                            "missing" -> ""
+                            else -> entry
+                        }
+                        return """{"response":[$rows]}"""
+                    }
+                    return super<Synthetic>.exchange(method, path, body)
+                }
+            }
+            val server = ServerCash(wire, true)
+            if (mode == "ok") {
+                val result = server.resolveTrash(shown, listOf(old), false)
+                assertEquals(250, result.posted.size)
+                assertTrue(result.truncated)
+                assertFalse(result.posted.contains(old))
+                assertEquals(4711L, result.accounts.single().balance)
+                assertEquals(250, result.cursor!!.ids.size)
+            } else {
+                assertEquals(ServerProblem.Unconfirmed, assertThrows(BookRequestFailure::class.java) {
+                    server.resolveTrash(shown, listOf(old), false)
+                }.problem)
+            }
+            assertEquals(1, wire.reads)
+            assertEquals(1, wire.writes)
+            assertEquals(6, wire.calls)
+        }
+    }
 }

@@ -1,4 +1,4 @@
-import { TRANSACTION_TRANSFER_NATURE, TRANSACTION_TYPES } from '@bt/shared/types';
+import { ACCOUNT_TYPES, TRANSACTION_TRANSFER_NATURE, TRANSACTION_TYPES } from '@bt/shared/types';
 import { ConflictError, NotFoundError, ValidationError } from '@js/errors';
 import Accounts from '@models/accounts.model';
 import { countTransactions, findTransactions } from '@models/transactions-query';
@@ -39,7 +39,9 @@ async function requireOnlyPair(actor: number, transferId: Transactions['transfer
 // An opt-in, narrow contract. Keys identify intent, never amount + time.
 // CLS joins createTransaction and its balance hooks to the reservation.
 export const createKeyedTransfer = withTransaction(
-  async ({ actor, key, body }: { actor: number; key: string; body: Body }) => {
+  async ({ actor, key, body, review }: {
+    actor: number; key: string; body: Body; review?: { source: number; destination: number };
+  }) => {
     const to = body.destinationAccountId;
     if (
       !z.string().uuid().safeParse(key).success ||
@@ -66,7 +68,7 @@ export const createKeyedTransfer = withTransaction(
     const db = Transactions.sequelize;
     if (!db) throw new Error('Transfer storage unavailable');
     // The controller passes the validated Zod object in schema order.
-    const bind = { actor, key, intent: digest(body) };
+    const bind = { actor, key, intent: digest(review ? { body, review } : body) };
     const inserted = await db.query<{ actor: number }>(
       `INSERT INTO "TransferCommands" (actor, command, intent) VALUES ($actor, $key, $intent)
        ON CONFLICT (actor, command) DO NOTHING RETURNING actor`,
@@ -90,10 +92,26 @@ export const createKeyedTransfer = withTransaction(
     );
     if (!record || record.intent !== bind.intent) throw conflict();
 
+    // Check the exact balances shown in the review while holding both account
+    // locks. A replay validates the stored intent, never the old balances.
+    const source = accounts.find((a) => a.id === body.accountId);
+    const destination = accounts.find((a) => a.id === to);
+    if (review && (!source || !destination || accounts.some((a) =>
+      a.status !== 'active' || a.type !== ACCOUNT_TYPES.system))) throw conflict();
     let { debit, credit } = record;
     if (inserted.length) {
+      if (review && (source?.currentBalance.toNumber() !== review.source ||
+        destination?.currentBalance.toNumber() !== review.destination ||
+        !Number.isSafeInteger(review.source - body.amount) ||
+        !Number.isSafeInteger(review.destination + body.amount))) throw conflict();
       const [first, second] = await createTransaction(deserializeCreateTransaction(body, actor));
       if (!second) throw conflict();
+      if (review && source && destination) {
+        await source.reload();
+        await destination.reload();
+        if (source.currentBalance.toNumber() !== review.source - body.amount ||
+            destination.currentBalance.toNumber() !== review.destination + body.amount) throw conflict();
+      }
       debit = first.id;
       credit = second.id;
     }

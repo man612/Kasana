@@ -158,43 +158,71 @@ internal fun LabApp(model: LabModel) {
                     key(tab, journalKey.takeIf{tab==Tab.Journal}) { rememberLazyListState() }
                 }
 
-                val canvas = animateColorAsState(theme.canvas, animationSpec = if (reduced) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(220), label = "Theme")
-                val glass = rememberGlassSource(!shell.opaqueDock)
-                CompositionLocalProvider(LocalGlassSource provides glass) {
-                Box(Modifier.fillMaxSize().drawBehind { drawRect(canvas.value) }.safeDrawingPadding()
-                    .then(if (shell.hasPanel) Modifier.clearAndSetSemantics {} else Modifier).testTag("main"), contentAlignment = Alignment.TopCenter) {
-                    Column(Modifier.widthIn(max = 720.dp).fillMaxSize().captureGlass(glass)
-                        .background(theme.canvas).padding(horizontal = 12.dp)) {
-                        StorageNotice(model)
-                        AnimatedContent(shell.tab, modifier = Modifier.weight(1f).testTag("workspace-swipe").workspaceSwipe(
-                            shell.tab, !shell.hasPanel && shell.swipeTabs, model), transitionSpec = {
-                            val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
-                            if (reduced) (EnterTransition.None togetherWith ExitTransition.None)
-                            // Never cross-fade two complete toolbars or two sets of amounts.
-                            // The new tab owns input immediately, even on rapid reversals.
-                            else slideInHorizontally(spring(.91f, 540f)) { direction * it / 30 } togetherWith
-                                ExitTransition.None
-                        }, label = "Workspace transition") { shownTab ->
-                            if (shownTab == shell.tab) {
-                                Workspace(session, ledger, scrolls[shownTab.ordinal], model, shownTab)
-                            }
-                        }
-                    }
-                    // The scroll viewport and glass source continue to the bottom.
-                    // A light scrim attenuates only the region behind the controls.
-                    Spacer(Modifier.align(Alignment.BottomCenter).widthIn(max=720.dp).fillMaxWidth()
-                        .height(84.dp).background(Brush.verticalGradient(
-                            0f to theme.canvas.copy(alpha=0f), .52f to theme.canvas.copy(alpha=.24f),
-                            1f to theme.canvas.copy(alpha=.58f))))
-                    Dock(shell.tab, model, shell.opaqueDock, Modifier.align(Alignment.BottomCenter))
-                }
-                ActivePanel(session, ledger, model)
+                val remote by model.directorySession.collectAsStateWithLifecycle()
+                remote?.let { BindServerBook(it, model, shell.hasPanel) }
+                BookWorkspace(model, shell.tab, shell.opaqueDock, shell.hasPanel, shell.swipeTabs,
+                    header = { if (remote == null) StorageNotice(model) },
+                    overlay = { ActivePanel(session, ledger, model) }) { shownTab ->
+                    val owner = remote
+                    if (owner == null) Workspace(session, ledger, scrolls[shownTab.ordinal], model, shownTab)
+                    else key(owner) { ServerCashPanel(owner, shownTab, model, shell.hasPanel) }
                 }
             }
         }
     }
 }
 
+
+// Actions for a signed-in book are supplied together. A connected workspace
+// must never let the dock, a swipe or the add button fall back to local state.
+internal class BookNavigation(
+    val owner: DirectorySession,
+    val choose: (Tab) -> Unit,
+    val add: () -> Unit
+)
+
+@Composable
+internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelOpen: Boolean, swipe: Boolean,
+    navigation: BookNavigation? = null, showDock: Boolean = true,
+    header: @Composable () -> Unit = {}, overlay: @Composable () -> Unit = {},
+    content: @Composable (Tab) -> Unit) {
+    val theme = style
+    val reduced = LocalReducedMotion.current
+    val canvas = animateColorAsState(theme.canvas,
+        animationSpec = if (reduced) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(220),
+        label = "Theme")
+    val glass = rememberGlassSource(!opaque)
+    val currentNavigation by rememberUpdatedState(navigation)
+    CompositionLocalProvider(LocalGlassSource provides glass) {
+        Box(Modifier.fillMaxSize().drawBehind { drawRect(canvas.value) }.safeDrawingPadding()
+            .then(if (panelOpen) Modifier.clearAndSetSemantics {} else Modifier)
+            .testTag("main"), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = 720.dp).fillMaxSize().captureGlass(glass)
+                .background(theme.canvas).padding(horizontal = 12.dp)) {
+                header()
+                AnimatedContent(active, modifier = Modifier.weight(1f).testTag("workspace-swipe").workspaceSwipe(
+                    active, !panelOpen && swipe, model, navigation?.owner) { destination ->
+                        currentNavigation?.choose?.invoke(destination)
+                    }, transitionSpec = {
+                    val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
+                    if (reduced) EnterTransition.None togetherWith ExitTransition.None
+                    else slideInHorizontally(spring(.91f, 540f)) { direction * it / 30 } togetherWith ExitTransition.None
+                }, label = "Workspace transition") { shown ->
+                    if (shown == active) content(shown)
+                }
+            }
+            if (showDock) {
+                Spacer(Modifier.align(Alignment.BottomCenter).widthIn(max = 720.dp).fillMaxWidth()
+                    .height(84.dp).background(Brush.verticalGradient(
+                        0f to theme.canvas.copy(alpha = 0f), .52f to theme.canvas.copy(alpha = .24f),
+                        1f to theme.canvas.copy(alpha = .58f))))
+                Dock(active, model, opaque, Modifier.align(Alignment.BottomCenter),
+                    selectBookTab = navigation?.choose, addToBook = navigation?.add)
+            }
+        }
+        overlay()
+    }
+}
 
 internal data class ShellState(
     val ledger: Ledger?, val tab: Tab, val dark: Boolean?, val failed: Boolean,

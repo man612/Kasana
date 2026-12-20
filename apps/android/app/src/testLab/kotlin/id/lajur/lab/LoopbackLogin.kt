@@ -20,7 +20,10 @@ internal class LoopbackLogin(port: Int) : SessionChannel, CashCommandChannel, Re
         lastStep = "$method-$endpoint-$status"
     }
 
+    @Volatile var interruptBeforeDelivery = false
+    @Volatile var settlements = 0
     @Volatile var loseReviewedReply = false
+    @Volatile var accountReads = 0
     @Volatile var reviewedPosts = 0
     @Volatile var proofReads = 0
     override fun receipt(key: String): String {
@@ -29,6 +32,12 @@ internal class LoopbackLogin(port: Int) : SessionChannel, CashCommandChannel, Re
     }
     override fun clear() = channel.clear()
     override fun exchange(method: String, path: String, body: JSONObject?): String {
+        if (method == "GET" && path == "/accounts") accountReads++
+        if (method == "POST" && path == "/transactions/reviewed" && interruptBeforeDelivery) {
+            interruptBeforeDelivery = false
+            throw java.io.IOException("interrupted before dispatch")
+        }
+        if (method == "POST" && path == "/transactions/reviewed/settle") settlements++
         val result = channel.exchange(method, path, body)
         if (method == "POST" && path == "/transactions/reviewed") {
             reviewedPosts++

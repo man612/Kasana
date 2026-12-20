@@ -120,7 +120,7 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
             override fun onOutput(testDescriptor: org.gradle.api.tasks.testing.TestDescriptor,
                                   outputEvent: org.gradle.api.tasks.testing.TestOutputEvent) {
                 val line = outputEvent.message.trim()
-                if (line.matches(Regex("LAJUR_METRIC [0-9 ]{1,160}"))) metrics.lifecycle(line)
+                if (line.matches(Regex("LAJUR_(METRIC|BACKEND) [0-9 ]{1,160}"))) metrics.lifecycle(line)
             }
         })
     }

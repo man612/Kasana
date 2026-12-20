@@ -17,10 +17,22 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 1' TERM INT
+# Verify the full checkout before opening an isolated database. Never print
+# rendered Compose configuration or attach package-manager logs.
+stage public-identity
+node scripts/check-public-identity.mjs
+stage documentation
+node scripts/check-doc-links.mjs
+stage compose-boundaries
+node scripts/check-compose-boundaries.mjs
 stage dependencies
 bash patches/runtime-dependencies/stage-ci.sh
 npm ci --cache "$RUNNER_TEMP/lajur-npm-cache" --no-audit --no-fund
 node scripts/check-provider-runtime.cjs
+stage source-lint
+npm run lint
+stage source-types
+npm run typecheck
 stage postgres
 export APPLICATION_DB_USERNAME=test APPLICATION_DB_DATABASE=android_lab APPLICATION_DB_DIALECT=postgres
 export APPLICATION_DB_HOST=127.0.0.1 APPLICATION_REDIS_HOST=127.0.0.1
@@ -61,7 +73,8 @@ const fs = require('node:fs');
 const dir = process.argv[2];
 const suite = JSON.parse(fs.readFileSync(dir + '/review.json', 'utf8'));
 const tests = suite.testResults.flatMap(test => test.assertionResults);
-if (!suite.success || suite.testResults.length !== 3 || tests.length < 3 ||
+const reviewed = suite.testResults.find(test => test.name.endsWith('/reviewed-command.e2e.ts'));
+if (!suite.success || suite.testResults.length !== 3 || !reviewed || reviewed.assertionResults.length < 6 ||
     suite.numPassedTests !== suite.numTotalTests || tests.length !== suite.numTotalTests ||
     tests.some(test => test.status !== 'passed' || test.invocations > 1)) throw Error('Incomplete review tests');
 fs.writeFileSync(dir + '/review-passed', String(tests.length), { mode: 0o600 });

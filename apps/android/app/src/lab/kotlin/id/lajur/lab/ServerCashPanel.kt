@@ -32,6 +32,7 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
     private val server = ServerCash(transport, windowed = true)
     val commands get() = server.reviewed
     val groups = BookGroups(transport)
+    var activeTab by mutableStateOf(Tab.Dashboard)
     var data by mutableStateOf<CashSnapshot?>(null)
         private set
     var busy by mutableStateOf(false)
@@ -626,6 +627,22 @@ private fun PostedFlowCard(title: String, flow: PostedFlow, partial: Boolean) {
     }
 }
 
+// Bind at the book boundary, outside AnimatedContent. A tab change must
+// neither discard a draft nor refetch every account and directory.
+@Composable
+internal fun BindServerBook(session: DirectorySession, model: LabModel, panelOpen: Boolean) {
+    val editor = session.cash
+    LaunchedEffect(editor, panelOpen) {
+        editor.commands?.let { commands ->
+            if (commands.journal == null) commands.journal = TransferRecovery(
+                java.io.File(model.getApplication<android.app.Application>().noBackupFilesDir, "book-commands"))
+        }
+        if (editor.transfers && editor.recovery == null)
+            editor.recovery = TransferRecovery(java.io.File(model.getApplication<android.app.Application>().noBackupFilesDir, "receipts"))
+        if (!panelOpen && !editor.editing && !session.expired && editor.error == null) editor.reload()
+    }
+}
+
 @Composable
 internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabModel, panelOpen: Boolean,
     openDirectory: ((ServerDirectory) -> Unit)? = null) {
@@ -639,15 +656,6 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
     val review = editor.review
     val account = editor.selected
     BackHandler(!panelOpen && (editor.editing || account != null || editor.trash)) { editor.back() }
-    LaunchedEffect(editor, panelOpen) {
-        editor.commands?.let { commands ->
-            if (commands.journal == null) commands.journal = TransferRecovery(
-                java.io.File(model.getApplication<android.app.Application>().noBackupFilesDir, "book-commands"))
-        }
-        if (editor.transfers && editor.recovery == null)
-            editor.recovery = TransferRecovery(java.io.File(model.getApplication<android.app.Application>().noBackupFilesDir, "receipts"))
-        if (!panelOpen && !editor.editing && !session.expired && editor.error == null) editor.reload()
-    }
     val removed = tab == Tab.Journal && editor.trash
     var query by remember(editor, tab, removed, account?.id, editor.filterGeneration) { mutableStateOf("") }
     var scopeId by remember(editor, tab, removed, editor.filterGeneration) { mutableStateOf<String?>(null) }
@@ -656,7 +664,7 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
         if (data != null && data.accounts.none { it.id == scopeId }) scopeId = null
     }
     val scroll = key(tab, editor, editor.editing, review, editor.trash, if (editor.editing) null else account?.id, editor.busy) { rememberScrollState() }
-    Column(Modifier.fillMaxSize().padding(bottom = if (openDirectory == null) 104.dp else 0.dp)
+    Column(Modifier.fillMaxSize().padding(bottom = if (openDirectory != null && editor.editing) 0.dp else 104.dp)
         .verticalScroll(scroll).padding(top = 18.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Label(s("Server uji · IDR", "Test server · IDR"), 13, true, s.muted)

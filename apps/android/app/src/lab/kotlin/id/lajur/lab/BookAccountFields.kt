@@ -89,8 +89,12 @@ internal fun BalanceAdjustmentFields(editor: CashEditor, account: CashAccount, d
         if (history.size > limit) Action(s("Lainnya", "More"), full) { limit += 5 }
     }
     if (data.truncated) {
-        Label("Riwayat tidak lengkap. Penyesuaian belum tersedia.", 14)
-        return
+        if (editor.commands == null) {
+            Label("Riwayat tidak lengkap. Penyesuaian belum tersedia.", 14)
+            return
+        }
+        Label(s("Riwayat yang tampil sebagian. Penyesuaian memakai saldo rekening yang diperiksa server.",
+            "History is partial. Adjustments use the account balance checked by the server."), 14)
     }
     var target by remember(account) { mutableStateOf("") }
     var negative by remember(account) { mutableStateOf(false) }

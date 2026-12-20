@@ -149,7 +149,7 @@ internal fun AccessBookScreen(access: ServerAccess, model: LabModel) {
     }
     key(directory) {
         var devices by remember { mutableStateOf(false) }
-        var tab by remember { mutableStateOf(Tab.Dashboard) }
+        val tab = directory.cash.activeTab
         var panel by remember { mutableStateOf<ServerDirectory?>(null) }
         val cash = directory.cash
         val current = panel
@@ -165,24 +165,30 @@ internal fun AccessBookScreen(access: ServerAccess, model: LabModel) {
                     DirectoryServerPanel(directory, current)
                 }
             }
-            else -> Column(Modifier.fillMaxSize()) {
+            else -> {
                 BackHandler(!cash.editing && cash.selected == null && !cash.trash && tab != Tab.Dashboard) {
-                    tab = Tab.Dashboard
+                    if (!cash.busy) cash.activeTab = Tab.Dashboard
                 }
-                Column(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp)) {
-                    if (!cash.editing) Action("Sesi", Modifier.fillMaxWidth().testTag("book-devices"),
-                        enabled = !cash.busy) { devices = true }
-                    ServerCashPanel(directory, tab, model, false) { panel = it }
-                }
-                if (!cash.editing) Dock(tab, model, true, Modifier.align(androidx.compose.ui.Alignment.CenterHorizontally),
-                    selectBookTab = { destination ->
-                        if (!cash.busy) {
+                val navigation = remember(directory) {
+                    BookNavigation(directory, choose = { destination ->
+                        if (access.directory === directory && !directory.expired && !cash.busy && !cash.editing) {
                             cash.reset()
                             cash.trash = false
-                            tab = destination
+                            cash.activeTab = destination
                         }
-                    },
-                    addToBook = { if (!cash.trash && !directory.expired) cash.start(false) })
+                    }, add = {
+                        if (access.directory === directory && !directory.expired && !cash.trash) cash.start(false)
+                    })
+                }
+                BindServerBook(directory, model, false)
+                BookWorkspace(model, tab, opaque = true, panelOpen = false,
+                    swipe = !cash.editing && !cash.busy, navigation = navigation, showDock = !cash.editing,
+                    header = {
+                        if (!cash.editing) Action("Sesi", Modifier.fillMaxWidth().testTag("book-devices"),
+                            enabled = !cash.busy) { devices = true }
+                    }) { shown ->
+                    ServerCashPanel(directory, shown, model, false) { panel = it }
+                }
             }
         }
     }

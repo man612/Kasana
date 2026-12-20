@@ -57,11 +57,6 @@ internal fun JournalDayHeading(date: java.time.LocalDate, today: java.time.Local
 
 @Composable
 internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListState, model: LabModel, renderTab: Tab) {
-    val remote by model.directorySession.collectAsState()
-    remote?.let {
-        ServerCashPanel(it, renderTab, model, source.value.panel != null)
-        return
-    }
     val session by remember(source) { derivedStateOf(structuralEqualityPolicy()) { source.value.workspace() } }
     val month = ledger.months[session.offset.coerceIn(0, ledger.months.lastIndex)]
     val tab = renderTab

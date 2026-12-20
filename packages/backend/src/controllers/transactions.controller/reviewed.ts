@@ -1,5 +1,6 @@
 import { ValidationError } from '@js/errors';
 import { createController } from '@controllers/helpers/controller-factory';
+import { createKeyedTransfer } from '@services/transactions/create-keyed-transfer';
 import { readBookReceipt, runBookCommand, settleBookCommand } from '@services/transactions/reviewed-command';
 import { z } from 'zod';
 
@@ -40,4 +41,17 @@ export const settle = createController(
     res.set('Cache-Control', 'private, no-store');
     return { data: await settleBookCommand(user.id, body.command, body.source) };
   },
+);
+
+const safeBalance = z.number().int().min(Number.MIN_SAFE_INTEGER).max(Number.MAX_SAFE_INTEGER);
+export const reviewedTransfer = createController(
+  z.object({ body: z.strictObject({
+    review: z.strictObject({ source: safeBalance, destination: safeBalance }),
+    payload: createTransactionBodySchema,
+  }) }),
+  async ({ user, body, req }) => ({
+    data: await createKeyedTransfer({
+      actor: user.id, key: req.get('Idempotency-Key') ?? '', body: body.payload, review: body.review,
+    }),
+  }),
 );

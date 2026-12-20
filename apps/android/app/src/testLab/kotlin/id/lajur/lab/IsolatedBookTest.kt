@@ -409,7 +409,10 @@ class IsolatedBookTest {
         hit("directory-back")
         node("cash-refresh").assertExists()
         stage("linked-cash")
+        val readsAtHome = wire.accountReads
+        tab("Accounts")
         tab("Journal")
+        assertEquals(readsAtHome, wire.accountReads)
         ui.onNodeWithTag("add").performClick()
         node("cash-note").performTextReplacement("Sarapan")
         node("cash-amount").performTextReplacement("12000")
@@ -427,12 +430,32 @@ class IsolatedBookTest {
         assertEquals(oldPayee.id, purchase.payee)
         assertEquals(child.id, purchase.category)
         assertEquals(setOf(tag.id), purchase.tags)
+        stage("interrupted-before-send")
+        hit("cash-record-" + purchase.id)
+        hit("cash-edit-" + purchase.id)
+        node("cash-amount").performTextReplacement("11000")
+        hit("cash-review")
+        hit("save-command")
+        wire.interruptBeforeDelivery = true
+        hit("cash-confirm")
+        node("cash-error").assertExists()
+        val markerStore = TransferRecovery(File(ui.activity.application.noBackupFilesDir, "book-commands"))
+        assertNotNull(markerStore.find(purchase.account))
+        assertFalse(wire.interruptBeforeDelivery)
+        hit("cash-retry")
+        node("command-outcome").assertExists()
+        assertNull(markerStore.find(purchase.account))
+        assertEquals(1, wire.settlements)
+        assertEquals(writesBefore + 1, wire.reviewedPosts)
+        assertEquals(purchase, api.load().posted.single { it.id == purchase.id })
         stage("correct")
         val peerView = peerApi.load()
         val peerAccount = peerView.accounts.single { it.id == purchase.account }
         assertTrue(purchase in peerView.posted)
         hit("cash-record-" + purchase.id)
         node("cash-detail-" + purchase.id).assertExists()
+        node("receipt-amount").assertIsDisplayed()
+        capture("connected-receipt")
         hit("cash-edit-" + purchase.id)
         node("cash-amount").performTextReplacement("10000")
         node("cash-note").performTextReplacement("Sarapan pagi")
@@ -636,6 +659,7 @@ class IsolatedBookTest {
         node("cash-error").assertExists()
         assertTrue(wire.lostReply)
         assertEquals(1, wire.transferWrites)
+        capture("connected-unconfirmed")
         val editor = requireNotNull(model.isolatedAccess.value?.directory?.cash)
         val pending = requireNotNull(editor.pending)
         assertEquals(ServerProblem.Unconfirmed, editor.error)
@@ -740,6 +764,7 @@ class IsolatedBookTest {
         hit("cash-account-" + id)
         node("cash-opening").assertTextEquals("Saldo awal · Rp45.000")
         node("cash-balance").assertTextEquals("Rp28.500")
+        capture("connected-account")
         stage("period")
         node("filtered-net").assertTextEquals("4 mutasi · −Rp16.500")
         hit("period-toggle")
@@ -979,7 +1004,8 @@ class IsolatedBookTest {
             ui.waitUntil(20_000) { model.state.value.ledger != null }
             val local = requireNotNull(model.state.value.ledger)
             val info = JSONObject(awaitFile("session", 540).readText())
-            check(dir.resolve("review-passed").readText().trim().toInt() >= 3)
+            val reviewCount = dir.resolve("review-passed").readText().trim().toInt()
+            check(reviewCount >= 6)
             val transport = Loopback(info)
             val second = Loopback(info, "second")
             val api = ServerCatalog(transport)
@@ -1068,6 +1094,7 @@ class IsolatedBookTest {
             dir.resolve("auth-finished").createNewFile()
             check(child.waitFor(60, TimeUnit.SECONDS) && child.exitValue() == 0)
             check(dir.resolve("stage").readText().trim() == "complete")
+            println("LAJUR_BACKEND $reviewCount $capacityCount")
         } catch (failure: Throwable) {
             // Report only known error categories. Server logs can contain session credentials.
             val stage = dir.resolve("stage").takeIf { it.exists() }?.readText()?.trim()?.takeIf { it.matches(Regex("[a-z-]{1,32}")) }
@@ -1083,6 +1110,9 @@ class IsolatedBookTest {
                 .distinct().take(10).toList() else emptyList()
             val checks = Regex("""(reviewed-command|trash|balance-adjustment|reviewed)[.](e2e[.])?ts[:(][0-9]{1,5}|TS[0-9]{4}|ConflictError|NotFoundError|Sequelize[A-Za-z]{1,30}Error|Tests: [0-9]+ failed""")
                 .findAll(logText).map { it.value }.distinct().take(18).toList()
+            val sourceIssues = if (stage == "source-types" || stage == "source-lint")
+                Regex("""[A-Za-z0-9_.-]{1,60}[.](?:ts|vue|mjs|js)[(:][0-9]{1,6}|TS[0-9]{4}|[0-9]+ errors?""")
+                    .findAll(logText).map { it.value }.distinct().take(12).toList() else emptyList()
             val problem = (failure as? BookRequestFailure)?.problem
             val line = failure.stackTrace.firstOrNull { it.fileName == "IsolatedBookTest.kt" }?.lineNumber
             val error = model.directorySession.value?.let { session ->
@@ -1092,7 +1122,7 @@ class IsolatedBookTest {
             val access = model.isolatedAccess.value?.notice
             val cleanup = failure.suppressed.map { it.javaClass.simpleName }
             val reason = failure.cause?.javaClass?.simpleName
-            fail("Step $step ${LoopbackLogin.lastStep} $access $control $error $cashProblem at $line / $stage $checks $frames / ${failure.javaClass.simpleName} / $problem / cause=$reason cleanup=$cleanup alive=${child.isAlive} / ${hints.filter { it in logText }}")
+            fail("Step $step ${LoopbackLogin.lastStep} $access $control $error $cashProblem at $line / $stage $checks $frames $sourceIssues / ${failure.javaClass.simpleName} / $problem / cause=$reason cleanup=$cleanup alive=${child.isAlive} / ${hints.filter { it in logText }}")
         } finally {
             dir.resolve("abort").createNewFile()
             if (!child.waitFor(20, TimeUnit.SECONDS)) {

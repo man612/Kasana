@@ -63,7 +63,7 @@ internal class BookOrigin private constructor(
             "/auth/(sign-in/email|sign-up/email|features|signups-open|list-accounts|sign-out|change-password|revoke-other-sessions)",
             "/user/(currencies/base|sessions|delete)",
             "/accounts(/$id(/balance-adjustment)?)?",
-            "/transactions/(trash(/(delete|restore))?|reviewed(/(receipt|settle))?|transfer-receipt|bulk-delete)",
+            "/transactions/(trash(/(delete|restore))?|reviewed(/(receipt|settle|transfer))?|transfer-receipt|bulk-delete)",
             "/account-group/$id(/(accounts|add-account/$id))?",
             "/tags/$id(/(transactions|reminders(/$id)?))?",
             "/categories/$id(/transaction-count)?",
@@ -121,7 +121,7 @@ internal class HttpBookChannel(
     override fun command(key: String, payload: JSONObject?): String {
         require(java.util.UUID.fromString(key).toString() == key)
         return if (payload == null) send("GET", "/transactions/transfer-receipt", null, key)
-            else send("POST", "/transactions", payload, key)
+            else send("POST", "/transactions/reviewed/transfer", payload, key)
     }
 
     private fun send(method: String, path: String, body: JSONObject?, key: String?): String {

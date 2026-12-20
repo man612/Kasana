@@ -1,4 +1,5 @@
 import { TRANSACTION_TRANSFER_NATURE, TRANSACTION_TYPES } from '@bt/shared/types';
+import { createTransactionBodySchema } from '@controllers/transactions.controller/schemas';
 import { expect, it, jest } from '@jest/globals';
 import { ConflictError, NotFoundError } from '@js/errors';
 import Accounts from '@models/accounts.model';
@@ -9,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { QueryTypes } from 'sequelize';
 
+import { createKeyedTransfer, getTransferReceipt } from './create-keyed-transfer';
 import { type BookCommand, readBookReceipt, runBookCommand, settleBookCommand } from './reviewed-command';
 
 jest.retryTimes(0);
@@ -158,4 +160,29 @@ it('resolves competing settlement and delivery with one durable outcome', async 
     expect(await readBookReceipt(actor, request.command)).toEqual(proof);
     expect((await a.reload()).currentBalance.toNumber()).toBe(1750);
   }
+});
+
+it('prevents a stale direct transfer and binds both reviewed balances to the original intent', async () => {
+  const a = await account();
+  const b = await account();
+  const key = randomUUID();
+  const actor = a.userId;
+  const body = createTransactionBodySchema.parse({
+    accountId: a.id, destinationAccountId: b.id, transferNature: TRANSACTION_TRANSFER_NATURE.common_transfer,
+    amount: 150, destinationAmount: 150, paymentType: 'cash', transactionType: TRANSACTION_TYPES.expense, note: 'Transfer',
+  });
+  const command = { actor, key, body, review: { source: 1000, destination: 1000 } };
+  for (const review of [{ source: 999, destination: 1000 }, { source: 1000, destination: 1001 }]) {
+    await expect(createKeyedTransfer({ ...command, review })).rejects.toBeInstanceOf(ConflictError);
+    await expect(getTransferReceipt({ actor, key })).rejects.toBeInstanceOf(NotFoundError);
+    expect((await a.reload()).currentBalance.toNumber()).toBe(1000);
+    expect((await b.reload()).currentBalance.toNumber()).toBe(1000);
+  }
+  const first = await createKeyedTransfer(command);
+  expect(await createKeyedTransfer(command)).toEqual(first);
+  await expect(createKeyedTransfer({ ...command, review: { source: 850, destination: 1150 } }))
+    .rejects.toBeInstanceOf(ConflictError);
+  expect((await getTransferReceipt({ actor, key })).legs).toHaveLength(2);
+  expect((await a.reload()).currentBalance.toNumber()).toBe(850);
+  expect((await b.reload()).currentBalance.toNumber()).toBe(1150);
 });

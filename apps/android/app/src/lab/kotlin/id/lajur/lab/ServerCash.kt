@@ -153,15 +153,7 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
                 if (!row.isNull("updatedAt")) revisions[id] = Instant.parse(row.getString("updatedAt"))
                 if (manual && row.optBoolean("isBalanceAdjustment") && row.optString("accountId") in ids &&
                     row.optString("currencyCode") == "IDR" && !row.optBoolean("isPlanned")) {
-                    val amount = row.exactRupiah("amount")
-                    check(amount > 0)
-                    val delta = when (row.getString("transactionType")) {
-                        "income" -> amount
-                        "expense" -> -amount
-                        else -> throw BookRequestFailure(ServerProblem.Invalid)
-                    }
-                    adjustments.add(AccountAdjustment(row.key(), row.key("accountId"), delta,
-                        if (row.isNull("note")) "" else row.getString("note"), Instant.parse(row.getString("time"))))
+                    adjustments.add(adjustment(row))
                 } else if (row.optBoolean("isPlanned")) record(row, ids, true)?.let { plans.add(it) }
                 else record(row, ids)?.let { posted.add(it) }
             }
@@ -212,13 +204,76 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
             all.length() - accounts.size, visited.size - posted.size - plans.size - adjustments.size, revisions, versions, continuation)
     }
 
+    private fun adjustment(row: JSONObject): AccountAdjustment {
+        val amount = row.exactRupiah("amount")
+        check(amount > 0)
+        val delta = when (row.getString("transactionType")) {
+            "income" -> amount
+            "expense" -> -amount
+            else -> throw BookRequestFailure(ServerProblem.Invalid)
+        }
+        return AccountAdjustment(row.key(), row.key("accountId"), delta,
+            if (row.isNull("note")) "" else row.getString("note"), Instant.parse(row.getString("time")))
+    }
+
+    // A restored or backdated record can fall outside the visible window.
+    // Fetch only its IDs for verification. Never splice that evidence into
+    // the feed, its pagination cursor, forecasts or the user's flow totals.
+    private fun evidence(snapshot: CashSnapshot, ids: Set<String>): CashSnapshot {
+        if (!snapshot.truncated || ids.isEmpty()) return snapshot
+        val known = snapshot.posted.mapTo(mutableSetOf()) { it.id }
+        snapshot.plans.mapTo(known) { it.id }
+        snapshot.adjustments.mapTo(known) { it.id }
+        val missing = ids - known
+        if (missing.isEmpty()) return snapshot
+        check(snapshot.trash.none { it.id in missing })
+        val accounts = snapshot.accounts.map { it.id }.toSet()
+        val actual = mutableListOf<CashRecord>()
+        val plans = mutableListOf<CashRecord>()
+        val changes = mutableListOf<AccountAdjustment>()
+        for (batch in missing.chunked(50)) {
+            val expected = batch.toMutableSet()
+            val result = array("/transactions/by-ids?ids=" + batch.joinToString(","))
+            check(result.length() == expected.size)
+            for (n in 0 until result.length()) {
+                val row = result.getJSONObject(n)
+                check(expected.remove(row.key()) && row.key("accountId") in accounts && row.getString("currencyCode") == "IDR")
+                val planned = row.optBoolean("isPlanned")
+                when {
+                    row.optBoolean("isBalanceAdjustment") -> {
+                        check(manual && !planned)
+                        changes.add(adjustment(row))
+                    }
+                    planned -> plans.add(requireNotNull(record(row, accounts, true)))
+                    else -> actual.add(requireNotNull(record(row, accounts)))
+                }
+            }
+            check(expected.isEmpty())
+        }
+        return snapshot.copy(posted = snapshot.posted + actual, plans = snapshot.plans + plans,
+            adjustments = snapshot.adjustments + changes, cursor = null)
+    }
+
+    private fun verifyWrite(request: JSONObject?, reply: String, snapshot: CashSnapshot): CashSnapshot {
+        if (request == null || !snapshot.truncated) return snapshot
+        val op = request.getString("operation")
+        if (op == "trash" || op == "purge") return snapshot
+        val ids = JSONObject(reply).getJSONObject("response").getJSONArray("ids")
+        val expected = List(ids.length()) { ids.getString(it) }.toMutableSet()
+        if (op == "post") {
+            val rows = request.getJSONArray("rows")
+            for (i in 0 until rows.length()) expected.add(rows.getJSONObject(i).key())
+        }
+        return evidence(snapshot, expected)
+    }
+
     private fun applyOnce(method: String, path: String, payload: JSONObject?,
         request: JSONObject? = null, verify: (String, CashSnapshot) -> Unit): CashSnapshot {
         var sent = false
         try {
             val reply = if (request != null) requireNotNull(reviewed).send(request) else http.exchange(method, path, payload)
             sent = true
-            return load().also { verify(reply, it) }
+            return load().also { verify(reply, verifyWrite(request, reply, it)) }
         } catch (failure: Exception) {
             if (failure is java.util.concurrent.CancellationException) throw failure
             if (failure is BookRequestFailure && (failure.problem == ServerProblem.Expired ||
@@ -260,7 +315,7 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
     }
 
     fun adjust(shown: CashSnapshot, before: CashAccount, target: Long, note: String, day: java.time.LocalDate?): CashSnapshot {
-        require(manual && !shown.truncated && target != before.balance && target in -999_999_999_999L..999_999_999_999L)
+        require(manual && (!shown.truncated || reviewed != null) && target != before.balance && target in -999_999_999_999L..999_999_999_999L)
         require(before in shown.accounts && note.length <= 1000)
         val delta = Math.subtractExact(target, before.balance)
         val body = JSONObject().put("targetBalance", target)
@@ -272,7 +327,7 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
             if (day < today) body.put("time", requireNotNull(plannedTime(day.toString(), zone)).toString())
         }
         val latest = if (reviewed != null) shown else load()
-        if (latest.truncated || before !in latest.accounts || shown.opening[before.id] != latest.opening[before.id] ||
+        if ((latest.truncated && reviewed == null) || before !in latest.accounts || shown.opening[before.id] != latest.opening[before.id] ||
             shown.adjustments.filter { it.account == before.id }.toSet() != latest.adjustments.filter { it.account == before.id }.toSet())
             throw BookRequestFailure(ServerProblem.Conflict)
         if (reviewed == null) checkCurrent(before)
@@ -289,8 +344,14 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
             val row = after.adjustments.single { it.id == id }
             check(row.account == before.id && row.signed == delta && (note.isBlank() || row.note == note.trim()))
             if (day != null) check(row.time.atZone(zone).toLocalDate() == day)
-            check(after.opening == latest.opening && after.posted.toSet() == latest.posted.toSet())
-            check(after.adjustments.size == latest.adjustments.size + 1 && after.adjustments.containsAll(latest.adjustments))
+            check(after.opening == latest.opening)
+            if (!latest.truncated) {
+                check(after.posted.toSet() == latest.posted.toSet())
+                check(after.adjustments.size == latest.adjustments.size + 1 && after.adjustments.containsAll(latest.adjustments))
+            } else {
+                check(request != null && latest.adjustments.none { it.id == id })
+                check(after.posted.all { it in latest.posted } && after.adjustments.all { it.id == id || it in latest.adjustments })
+            }
         }
     }
 
@@ -471,8 +532,10 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
         val debit = order.from.copy(balance = checkedSum(order.from.balance, -order.amount))
         val credit = order.to.copy(balance = checkedSum(order.to.balance, order.amount))
         if (!readOnly) {
-            checkCurrent(order.from)
-            checkCurrent(order.to)
+            if (reviewed == null) {
+                checkCurrent(order.from)
+                checkCurrent(order.to)
+            }
             val body = JSONObject().put("accountId", order.from.id).put("destinationAccountId", order.to.id)
                 .put("transferNature", "transfer_between_user_accounts").put("paymentType", "cash")
                 .put("amount", order.amount).put("destinationAmount", order.amount)
@@ -480,7 +543,9 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
             if (recovery?.find(order.from.id) != null) throw BookRequestFailure(ServerProblem.Conflict)
             if (rememberCommand) requireNotNull(recovery).reserve(order)
             try {
-                channel.command(order.key, body)
+                val payload = if (reviewed == null) body else JSONObject().put("payload", body)
+                    .put("review", JSONObject().put("source", order.from.balance).put("destination", order.to.balance))
+                channel.command(order.key, payload)
             } catch (e: BookRequestFailure) {
                 if (e.problem != ServerProblem.Unavailable && e.problem != ServerProblem.Unconfirmed) {
                     recovery?.clear(order.from.id, order.key)
@@ -493,7 +558,10 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
         try {
             val receipt = channel.command(order.key, null)
             val pair = verifyTransferReceipt(receipt, order)
-            return load().also { snapshot ->
+            return load().also { visible ->
+                val legsProof = JSONObject(receipt).getJSONObject("response").getJSONArray("legs")
+                val snapshot = if (reviewed == null) visible else evidence(visible,
+                    List(legsProof.length()) { legsProof.getJSONObject(it).getString("row") }.toSet())
                 check(debit in snapshot.accounts && credit in snapshot.accounts)
                 val legs = snapshot.posted.filter { it.pair == pair }
                 check(legs.size == 2 && legs.single { it.account == debit.id }.signed == -order.amount &&
