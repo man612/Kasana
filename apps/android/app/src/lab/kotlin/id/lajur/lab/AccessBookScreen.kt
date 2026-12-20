@@ -21,9 +21,12 @@ private fun AccessForm(access: ServerAccess) {
         Label("Lajur. · Server uji", 14, true, style.muted)
         Label(if (register) "Daftar akun uji" else "Masuk ke buku", 25, true)
         Label("Hanya akun @example.test dan data buatan. Buku baru memakai rupiah.", 14)
+        Label("Pakai kata sandi uji 8–128 karakter. Pengiriman email dan login pihak ketiga tidak aktif di sini.", 13, color = style.muted)
         access.notice?.let {
             Label(when (it) {
                 AccessNotice.Expired -> "Sesi berakhir. Masuk kembali."
+                AccessNotice.Deleted -> "Akun uji sudah dihapus."
+                AccessNotice.Closed -> "Server tidak menerima pendaftaran baru."
                 AccessNotice.Failed -> "Belum bisa masuk. Periksa akun dan koneksi."
                 AccessNotice.SignedOut -> "Sesi ditutup."
                 AccessNotice.Changed -> "Kata sandi diganti. Masuk kembali."
@@ -51,6 +54,8 @@ private fun AccessForm(access: ServerAccess) {
 @Composable
 private fun AccessDevices(access: ServerAccess, done: () -> Unit) {
     var confirm by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    var acknowledgement by remember { mutableStateOf("") }
     var changing by remember { mutableStateOf(false) }
     var password by remember { mutableStateOf("") }
     var next by remember { mutableStateOf("") }
@@ -61,7 +66,17 @@ private fun AccessDevices(access: ServerAccess, done: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Label("Keamanan akun uji", 23, true)
         Label("Sesi aktif · " + access.devices, 16, true, modifier = Modifier.testTag("device-count"))
-        if (changing) {
+        if (deleting) {
+            Label("Hapus permanen akun uji beserta seluruh isi buku? Tindakan ini tidak bisa dibatalkan.", 15, true)
+            IdentityPasswordField(password, "Verifikasi kata sandi", "delete-password") { password = it }
+            Field(acknowledgement, "Ketik HAPUS", "delete-ack") { acknowledgement = it }
+            IntentAction("Hapus permanen", wide.testTag("delete-confirm"), ActionIntent.Destructive,
+                acknowledgement == "HAPUS" && password.length in 8..128) {
+                access.deleteTestAccount(acknowledgement, password)
+                password = ""
+                acknowledgement = ""
+            }
+        } else if (changing) {
             Label("Semua perangkat akan keluar. Masuk ulang dengan kata sandi baru.", 14)
             IdentityPasswordField(password, "Kata sandi saat ini", "device-old") { password = it }
             IdentityPasswordField(next, "Kata sandi baru", "device-new") { next = it }
@@ -83,6 +98,7 @@ private fun AccessDevices(access: ServerAccess, done: () -> Unit) {
             Action("Periksa sesi", wide.testTag("device-refresh")) { access.refresh() }
             Action("Keluar dari perangkat lain", wide.testTag("device-revoke"), enabled = access.devices > 1) { confirm = true }
             Action("Ganti kata sandi", wide.testTag("device-password")) { changing = true }
+            Action("Hapus akun uji", wide.testTag("device-delete")) { deleting = true }
             Action("Keluar dari akun", wide.testTag("device-exit")) { access.exit() }
         }
         Action("Kembali ke buku", wide.testTag("device-back")) { done() }

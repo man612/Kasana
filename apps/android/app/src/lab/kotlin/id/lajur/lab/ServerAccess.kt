@@ -12,18 +12,53 @@ internal interface SessionChannel : BookTransport {
 internal class BookLogin(private val wire: SessionChannel) {
     private var owner: String? = null
     private var session: String? = null
+    private var address: String? = null
+    private fun read(path: String) = JSONObject(wire.exchange("GET", path, null))
 
     fun enter(email: String, password: String, register: Boolean) {
         require(owner == null && email.matches(Regex("[a-z0-9._-]{1,60}@example[.]test")) &&
             password.length in 8..128)
+        if (register && !read("/auth/signups-open").getJSONObject("response").getBoolean("signupsOpen"))
+            throw BookRequestFailure(ServerProblem.Forbidden)
         val body = JSONObject().put("email", email).put("password", password)
         if (register) body.put("name", email.substringBefore('@'))
         val path = if (register) "/auth/sign-up/email" else "/auth/sign-in/email"
         val user = JSONObject(wire.exchange("POST", path, body)).getJSONObject("user")
         check(user.getString("email") == email)
         owner = user.getString("id").also { check(it.isNotBlank()) }
+        address = email
         verify()
-        if (register) wire.exchange("POST", "/user/currencies/base", JSONObject().put("currencyCode", "IDR"))
+    }
+
+    // Reopening a partially initialized account must never reset the base of an existing book.
+    fun prepareBook(register: Boolean) {
+        verify()
+        fun base(): String? {
+            val reply = read("/user/currencies/base")
+            check(reply.has("response"))
+            return if (reply.isNull("response")) null else reply.getJSONObject("response").getString("currencyCode")
+        }
+        val current = base()
+        if (current == null && register) {
+            wire.exchange("POST", "/user/currencies/base", JSONObject().put("currencyCode", "IDR"))
+            check(base() == "IDR")
+        } else check(current == "IDR")
+    }
+
+    fun removeWithProof(password: String, fresh: SessionChannel) {
+        val proof = BookLogin(fresh)
+        try {
+            verify()
+            proof.enter(requireNotNull(address), password, false)
+            check(proof.owner != null && proof.owner == owner)
+            verify()
+            wire.exchange("DELETE", "/user/delete", null)
+            val state = wire.exchange("GET", "/auth/get-session?disableCookieCache=true", null)
+            check(state.trim() == "null" || state.isBlank())
+        } finally {
+            if (proof.owner != null) runCatching { proof.signOut() }
+            proof.clear()
+        }
     }
 
     private fun verify() {
@@ -72,12 +107,13 @@ internal class BookLogin(private val wire: SessionChannel) {
 
     fun clear() {
         owner = null
+        address = null
         session = null
         wire.clear()
     }
 }
 
-internal enum class AccessNotice { Failed, Expired, SignedOut, Unknown, Changed }
+internal enum class AccessNotice { Failed, Expired, SignedOut, Unknown, Changed, Deleted, Closed }
 
 /** Never share an authenticated client, editor or pending write across identities. */
 internal class ServerAccess(private val create: () -> SessionChannel, parent: CoroutineScope) {
@@ -120,7 +156,13 @@ internal class ServerAccess(private val create: () -> SessionChannel, parent: Co
             try {
                 val count = withContext(Dispatchers.IO) {
                     candidate.enter(address.trim().lowercase(), password, register)
-                    candidate.devices()
+                    try {
+                        candidate.prepareBook(register)
+                        candidate.devices()
+                    } catch (failure: Exception) {
+                        runCatching { candidate.signOut() }
+                        throw failure
+                    }
                 }
                 ensureActive()
                 login = candidate
@@ -128,8 +170,12 @@ internal class ServerAccess(private val create: () -> SessionChannel, parent: Co
                 directory = DirectorySession(wire, scope)
             } catch (cancel: CancellationException) {
                 throw cancel
-            } catch (_: Exception) {
-                notice = if (register) AccessNotice.Unknown else AccessNotice.Failed
+            } catch (e: Exception) {
+                notice = when {
+                    register && (e as? BookRequestFailure)?.problem == ServerProblem.Forbidden -> AccessNotice.Closed
+                    register -> AccessNotice.Unknown
+                    else -> AccessNotice.Failed
+                }
             } finally {
                 if (login !== candidate) candidate.clear()
                 busy = false
@@ -161,7 +207,19 @@ internal class ServerAccess(private val create: () -> SessionChannel, parent: Co
         }
     }
 
+    fun deleteTestAccount(confirmation: String, password: String) {
+        if (confirmation != "HAPUS" || password.length !in 8..128) return
+        finish(AccessNotice.Deleted) { it.removeWithProof(password, create()) }
+    }
+
     fun exit(change: Pair<String, String>? = null) {
+        finish(if (change == null) AccessNotice.SignedOut else AccessNotice.Changed) { current ->
+            try { change?.let { current.changePassword(it.first, it.second) } }
+            finally { current.signOut() }
+        }
+    }
+
+    private fun finish(success: AccessNotice, operation: (BookLogin) -> Unit) {
         val current = login ?: return
         if (busy || !scope.isActive) return
         busy = true
@@ -171,10 +229,13 @@ internal class ServerAccess(private val create: () -> SessionChannel, parent: Co
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    try { change?.let { current.changePassword(it.first, it.second) } }
-                    finally { current.signOut() }
+                    try { operation(current) }
+                    catch (failure: Exception) {
+                        if (success == AccessNotice.Deleted) runCatching { current.signOut() }
+                        throw failure
+                    }
                 }
-                notice = if (change == null) AccessNotice.SignedOut else AccessNotice.Changed
+                notice = success
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (_: Exception) {

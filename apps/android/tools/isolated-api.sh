@@ -57,6 +57,6 @@ BETTER_AUTH_SECRET=$(openssl rand -hex 32)
 export BETTER_AUTH_SECRET
 (
     cd packages/backend
-    ../../node_modules/.bin/ts-node -T -r tsconfig-paths/register ../../apps/android/tools/isolated-auth.ts
+    ../../node_modules/.bin/ts-node --project tsconfig.json -T -r tsconfig-paths/register ../../apps/android/tools/isolated-auth.ts
 )
 stage complete

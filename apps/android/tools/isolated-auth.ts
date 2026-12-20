@@ -1,4 +1,5 @@
 // Run outside Jest. Its integration preset substitutes the authentication module.
+import "reflect-metadata";
 import '@root/bootstrap';
 import { redisReady } from '@root/redis-client';
 // Preserve the backend entry point's import order, including its models and decorators.
@@ -53,7 +54,9 @@ async function main() {
     await delay(100);
   }
   stage('auth-database');
-  const users = await authPool.query('SELECT id FROM ba_user');
+  const users = await authPool.query('SELECT email FROM ba_user');
+  const addresses = users.rows.map((user) => user.email).sort();
+  if (addresses.join(',') !== 'androidother@example.test,androidowner@example.test') throw Error('Wrong users');
   const sessions = await authPool.query('SELECT id FROM ba_session WHERE "expiresAt" > NOW()');
   if (users.rowCount !== 2 || sessions.rowCount !== 0) throw Error('Session isolation check failed');
   stage('connected-balances');
