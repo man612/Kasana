@@ -305,6 +305,13 @@ internal class LabModel(application: Application, device: BookStore,
         directoryOwner.value = transport?.let { DirectorySession(it, viewModelScope) }
     }
 
+    private val isolatedOwner = MutableStateFlow<ServerAccess?>(null)
+    val isolatedAccess = isolatedOwner.asStateFlow()
+    fun installIsolatedAccess(create: () -> SessionChannel) {
+        check(directoryOwner.value == null && isolatedOwner.value == null)
+        isolatedOwner.value = ServerAccess(create, viewModelScope)
+    }
+
     val storage = BookPersistence(device)
     internal var reviewSnapshot:ReviewSnapshot?=null
 
@@ -833,6 +840,7 @@ internal class LabModel(application: Application, device: BookStore,
     }
 
     override fun onCleared(){
+        isolatedOwner.value?.close()
         connectDirectory(null)
         stopDocumentWorker()
         super.onCleared()

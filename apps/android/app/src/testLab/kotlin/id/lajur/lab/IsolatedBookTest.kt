@@ -165,6 +165,93 @@ class IsolatedBookTest {
         }
     }
 
+    private fun realLoginCycle(port: Int, stage: (String) -> Unit) {
+        val address = "androidowner@example.test"
+        val password = java.util.UUID.randomUUID().toString()
+        val changed = java.util.UUID.randomUUID().toString()
+        val channels = mutableListOf<LoopbackLogin>()
+        ui.runOnIdle { model.installIsolatedAccess { LoopbackLogin(port).also { channels.add(it) } } }
+        fun login(email: String, secret: String, register: Boolean) {
+            node("access-email").performTextReplacement(email)
+            if (register) hit("access-switch")
+            node("access-password").performTextReplacement(secret)
+            if (register) node("access-confirm").performTextReplacement(secret)
+            hit("access-go")
+        }
+        fun opened() {
+            ui.waitUntil(20_000) {
+                ui.onAllNodesWithTag("book-devices").fetchSemanticsNodes().isNotEmpty() ||
+                    requireNotNull(model.isolatedAccess.value).notice != null && model.isolatedAccess.value?.busy == false
+            }
+            ui.waitUntil(20_000) { model.isolatedAccess.value?.directory?.cash?.busy == false &&
+                model.isolatedAccess.value?.directory?.cash?.data != null }
+        }
+        fun security() {
+            opened()
+            ui.onNodeWithTag("book-devices").assertIsEnabled().performClick()
+            ui.waitForIdle()
+        }
+        stage("register")
+        login(address, password, true)
+        opened()
+        val first = channels.last()
+        ui.onNodeWithTag("book-Accounts").performClick()
+        hit("cash-create")
+        node("cash-name").performTextReplacement("Buku privat")
+        node("cash-amount").performTextReplacement("45000")
+        hit("cash-review")
+        hit("cash-confirm")
+        node("cash-balance").assertTextEquals("Rp45.000")
+        val id = ServerCash(first).load().accounts.single { it.name == "Buku privat" }.id
+        stage("sessions")
+        val peer = LoopbackLogin(port)
+        BookLogin(peer).enter(address, password, false)
+        security()
+        hit("device-refresh")
+        security()
+        node("device-count").assertTextEquals("Sesi aktif · 2")
+        hit("device-revoke")
+        hit("device-confirm")
+        security()
+        node("device-count").assertTextEquals("Sesi aktif · 1")
+        assertEquals(ServerProblem.Expired, assertThrows(BookRequestFailure::class.java) {
+            peer.exchange("GET", "/accounts", null)
+        }.problem)
+        peer.clear()
+        hit("device-exit")
+        node("access-notice-SignedOut").assertExists()
+        stage("other-user")
+        login("androidother@example.test", password, true)
+        opened()
+        val second = channels.last()
+        assertTrue(ServerCash(second).load().accounts.none { it.id == id })
+        val denied = assertThrows(BookRequestFailure::class.java) { second.exchange("GET", "/accounts/$id", null) }
+        assertTrue(denied.problem in setOf(ServerProblem.Missing, ServerProblem.Forbidden))
+        security()
+        hit("device-exit")
+        node("access-notice-SignedOut").assertExists()
+        stage("login")
+        login(address, password, false)
+        opened()
+        node("cash-balance").assertTextEquals("Rp45.000")
+        ui.activityRule.scenario.recreate()
+        node("cash-balance").assertTextEquals("Rp45.000")
+        stage("password")
+        security()
+        hit("device-password")
+        node("device-old").performTextReplacement(password)
+        node("device-new").performTextReplacement(changed)
+        node("device-again").performTextReplacement(changed)
+        hit("device-change")
+        node("access-notice-Changed").assertExists()
+        login(address, password, false)
+        node("access-notice-Failed").assertExists()
+        login(address, changed, false)
+        security()
+        hit("device-exit")
+        node("access-notice-SignedOut").assertExists()
+    }
+
     @Test fun authenticatedCatalogRoundTrip() {
         assumeTrue("Only the isolated public lab runner starts disposable services",
             System.getenv("GITHUB_WORKFLOW") == "Lajur Motion Integration Preview" &&
@@ -270,6 +357,9 @@ class IsolatedBookTest {
             ui.runOnIdle { model.connectDirectory(null) }
             step = "confirm-delete"
             dir.resolve("deleted").createNewFile()
+            val port = awaitFile("auth-port", 120).readText().trim().toInt()
+            realLoginCycle(port) { step = it }
+            dir.resolve("auth-finished").createNewFile()
             check(child.waitFor(60, TimeUnit.SECONDS) && child.exitValue() == 0)
             check(dir.resolve("stage").readText().trim() == "complete")
         } catch (failure: Throwable) {
@@ -278,15 +368,16 @@ class IsolatedBookTest {
             val hints = listOf("Cannot find module", "ECONNREFUSED", "EACCES", "not found", "npm error",
                 "TS2307", "SyntaxError", "ENOSPC", "timeout", "Invalid", "already in use", "does not exist",
                 "TypeError", "Cannot find", "ENOENT", "TS5109", "TS2304", "TS2339", "TS2345",
-                "TS2322", "TS18047", "not defined", "Connection refused", "ValidationError", "MigrationError", "No tests found", "password authentication failed")
+                "TS2322", "TS18047", "not defined", "Connection refused", "ERR_REQUIRE_ESM", "ERR_REQUIRE_ASYNC_MODULE", "ERR_PACKAGE_PATH_NOT_EXPORTED", "ReferenceError", "ValidationError", "MigrationError", "No tests found", "password authentication failed")
             val logText = if (log.exists()) log.readText() else ""
             val problem = (failure as? BookRequestFailure)?.problem
             val line = failure.stackTrace.firstOrNull { it.fileName == "IsolatedBookTest.kt" }?.lineNumber
             val error = model.directorySession.value?.let { session ->
                 ServerDirectory.entries.mapNotNull { session[it].problem }
             }
-            val cashProblem = model.directorySession.value?.cash?.error
-            fail("Step $step $control $error $cashProblem at $line / $stage / ${failure.javaClass.simpleName} / $problem / ${hints.filter { it in logText }}")
+            val cashProblem = model.directorySession.value?.cash?.error ?: model.isolatedAccess.value?.directory?.cash?.error
+            val access = model.isolatedAccess.value?.notice
+            fail("Step $step $access $control $error $cashProblem at $line / $stage / ${failure.javaClass.simpleName} / $problem / ${hints.filter { it in logText }}")
         } finally {
             dir.resolve("abort").createNewFile()
             if (!child.waitFor(20, TimeUnit.SECONDS)) {

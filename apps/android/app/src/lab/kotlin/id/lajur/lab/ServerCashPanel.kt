@@ -202,7 +202,8 @@ private fun CashForm(editor: CashEditor, data: CashSnapshot) {
 }
 
 @Composable
-internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabModel, panelOpen: Boolean) {
+internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabModel, panelOpen: Boolean,
+    openDirectory: ((ServerDirectory) -> Unit)? = null) {
     val s = style
     val editor = session.cash
     val data = editor.data
@@ -252,9 +253,18 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                     }
                     if (tab == Tab.Dashboard) {
                         CatalogGroup {
-                            CatalogRow(s("Tag", "Tags")) { model.update { copy(panel = Panel.TagDirectory) } }
-                            CatalogRow(s("Penerima", "Payees")) { model.update { copy(panel = Panel.PayeeDirectory) } }
-                            CatalogRow(s("Kategori", "Categories")) { model.update { copy(panel = Panel.Categories) } }
+                            CatalogRow(s("Tag", "Tags")) {
+                                if (openDirectory != null) openDirectory(ServerDirectory.Tag)
+                                else model.update { copy(panel = Panel.TagDirectory) }
+                            }
+                            CatalogRow(s("Penerima", "Payees")) {
+                                if (openDirectory != null) openDirectory(ServerDirectory.Payee)
+                                else model.update { copy(panel = Panel.PayeeDirectory) }
+                            }
+                            CatalogRow(s("Kategori", "Categories")) {
+                                if (openDirectory != null) openDirectory(ServerDirectory.Category)
+                                else model.update { copy(panel = Panel.Categories) }
+                            }
                         }
                     } else if (account == null) {
                         Action(s("Buat akun tunai", "Create cash account"), full.testTag("cash-create"), true) { editor.start(true) }

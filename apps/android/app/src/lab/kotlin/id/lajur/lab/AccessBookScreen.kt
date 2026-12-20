@@ -1,0 +1,147 @@
+package id.lajur.lab
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+
+@Composable
+private fun AccessForm(access: ServerAccess) {
+    var register by remember { mutableStateOf(false) }
+    var address by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var repeat by remember { mutableStateOf("") }
+    val wide = Modifier.fillMaxWidth()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Label("Lajur. · Server uji", 14, true, style.muted)
+        Label(if (register) "Daftar akun uji" else "Masuk ke buku", 25, true)
+        Label("Hanya akun @example.test dan data buatan. Buku baru memakai rupiah.", 14)
+        access.notice?.let {
+            Label(when (it) {
+                AccessNotice.Expired -> "Sesi berakhir. Masuk kembali."
+                AccessNotice.Failed -> "Belum bisa masuk. Periksa akun dan koneksi."
+                AccessNotice.SignedOut -> "Sesi ditutup."
+                AccessNotice.Changed -> "Kata sandi diganti. Masuk kembali."
+                AccessNotice.Unknown -> "Hasil belum terkonfirmasi. Periksa sesi sebelum mencoba lagi."
+            }, 14, true, modifier = Modifier.testTag("access-notice-" + it.name))
+        }
+        Field(address, "Email uji", "access-email") { address = it.take(80) }
+        IdentityPasswordField(password, "Kata sandi", "access-password") { password = it }
+        if (register) IdentityPasswordField(repeat, "Ulangi kata sandi", "access-confirm") { repeat = it }
+        val enabled = address.trim().lowercase().matches(Regex("[a-z0-9._-]{1,60}@example[.]test")) &&
+            password.length in 8..128 && (!register || password == repeat)
+        Action(if (register) "Buat akun dan buku IDR" else "Masuk", wide.testTag("access-go"), true, enabled) {
+            access.enter(address, password, register)
+            password = ""
+            repeat = ""
+        }
+        Action(if (register) "Sudah punya akun" else "Buat akun uji", wide.testTag("access-switch")) {
+            register = !register
+            password = ""
+            repeat = ""
+        }
+    }
+}
+
+@Composable
+private fun AccessDevices(access: ServerAccess, done: () -> Unit) {
+    var confirm by remember { mutableStateOf(false) }
+    var changing by remember { mutableStateOf(false) }
+    var password by remember { mutableStateOf("") }
+    var next by remember { mutableStateOf("") }
+    var again by remember { mutableStateOf("") }
+    val wide = Modifier.fillMaxWidth()
+    BackHandler { done() }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Label("Keamanan akun uji", 23, true)
+        Label("Sesi aktif · " + access.devices, 16, true, modifier = Modifier.testTag("device-count"))
+        if (changing) {
+            Label("Semua perangkat akan keluar. Masuk ulang dengan kata sandi baru.", 14)
+            IdentityPasswordField(password, "Kata sandi saat ini", "device-old") { password = it }
+            IdentityPasswordField(next, "Kata sandi baru", "device-new") { next = it }
+            IdentityPasswordField(again, "Ulangi kata sandi baru", "device-again") { again = it }
+            Action("Ganti dan keluar", wide.testTag("device-change"), true,
+                password.length >= 8 && next.length >= 8 && next != password && next == again) {
+                access.exit(password to next)
+                password = ""
+                next = ""
+                again = ""
+            }
+        } else if (confirm) {
+            Label("Keluar dari semua perangkat lain? Sesi ini tetap aktif.", 15)
+            IntentAction("Cabut sesi lain", wide.testTag("device-confirm"), ActionIntent.Destructive, true) {
+                confirm = false
+                access.refresh(true)
+            }
+        } else {
+            Action("Periksa sesi", wide.testTag("device-refresh")) { access.refresh() }
+            Action("Keluar dari perangkat lain", wide.testTag("device-revoke"), enabled = access.devices > 1) { confirm = true }
+            Action("Ganti kata sandi", wide.testTag("device-password")) { changing = true }
+            Action("Keluar dari akun", wide.testTag("device-exit")) { access.exit() }
+        }
+        Action("Kembali ke buku", wide.testTag("device-back")) { done() }
+    }
+}
+
+@Composable
+internal fun AccessBookScreen(access: ServerAccess, model: LabModel) {
+    val directory = access.directory
+    if (access.busy) {
+        Label("Memeriksa sesi…", 16, modifier = Modifier.padding(24.dp))
+        return
+    }
+    if (directory == null) {
+        AccessForm(access)
+        return
+    }
+    if (directory.expired) {
+        LaunchedEffect(directory) { access.expired() }
+        return
+    }
+    key(directory) {
+        var devices by remember { mutableStateOf(false) }
+        var tab by remember { mutableStateOf(Tab.Dashboard) }
+        var panel by remember { mutableStateOf<ServerDirectory?>(null) }
+        val cash = directory.cash
+        val current = panel
+        when {
+            devices -> AccessDevices(access) { devices = false }
+            current != null -> {
+                val editor = directory[current]
+                val back = { if (editor.editing) editor.cancel() else if (!editor.busy) panel = null }
+                BackHandler { back() }
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Action("Kembali", Modifier.fillMaxWidth().testTag("directory-back"), enabled = !editor.busy) { back() }
+                    DirectoryServerPanel(directory, current)
+                }
+            }
+            else -> Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+                if (!cash.editing) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        for (destination in listOf(Tab.Dashboard, Tab.Accounts, Tab.Journal)) {
+                            Action(style.tab(destination), Modifier.weight(1f).testTag("book-" + destination.name),
+                                destination == tab, !cash.busy) {
+                                cash.reset()
+                                cash.trash = false
+                                tab = destination
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Action("Sesi", Modifier.weight(1f).testTag("book-devices"), enabled = !cash.busy) { devices = true }
+                        Action("Tambah", Modifier.weight(1f).testTag("book-add"), true,
+                            !cash.busy && cash.data != null && !cash.trash) { cash.start(false) }
+                    }
+                }
+                ServerCashPanel(directory, tab, model, false) { panel = it }
+            }
+        }
+    }
+}

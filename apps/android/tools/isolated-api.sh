@@ -50,4 +50,13 @@ stage jest
 fixture=$(mktemp packages/backend/src/tests/native-XXXXXXXX.e2e.ts)
 cp apps/android/tools/isolated-api.e2e.ts "$fixture"
 node_modules/.bin/jest -c packages/backend/jest.config.e2e.ts --runInBand --forceExit --runTestsByPath "$fixture"
+stage auth-bootstrap
+docker exec "$pg" createdb -U test -T android_lab-template android_lab-2
+export JEST_WORKER_ID=2 AUTH_ORIGIN=https://localhost:8100
+BETTER_AUTH_SECRET=$(openssl rand -hex 32)
+export BETTER_AUTH_SECRET
+(
+    cd packages/backend
+    ../../node_modules/.bin/ts-node -T -r tsconfig-paths/register ../../apps/android/tools/isolated-auth.ts
+)
 stage complete

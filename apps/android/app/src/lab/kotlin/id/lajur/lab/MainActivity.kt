@@ -83,7 +83,8 @@ class MainActivity : ComponentActivity() {
             // a saved book is opened. Keep it secure for this activity lifetime.
             val current = model.state.collectAsStateWithLifecycle()
             val blankOrigin by remember(current) { derivedStateOf { current.value.startedEmpty || current.value.identityLab != null } }
-            if (storage != DiskStatus.Off || blankOrigin) SideEffect {
+            val access by model.isolatedAccess.collectAsStateWithLifecycle()
+            if (access != null || storage != DiskStatus.Off || blankOrigin) SideEffect {
                 window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
             CompositionLocalProvider(LocalReviewMemory provides readings){
@@ -100,6 +101,16 @@ class MainActivity : ComponentActivity() {
 @Composable
 internal fun LabApp(model: LabModel) {
     val session = model.state.collectAsStateWithLifecycle()
+    val isolated by model.isolatedAccess.collectAsStateWithLifecycle()
+    isolated?.let { access ->
+        val theme = Style(isSystemInDarkTheme(), false, session.value.shell().accent)
+        CompositionLocalProvider(LocalStyle provides theme, LocalReducedMotion provides animationsDisabled()) {
+            Box(Modifier.fillMaxSize().background(theme.canvas).safeDrawingPadding().imePadding()) {
+                AccessBookScreen(access, model)
+            }
+        }
+        return
+    }
     // Keep the registry and saved launch state independent of modal transitions.
     val picker by remember(session){derivedStateOf { session.value.importRequest }}
     ImportPicker(picker,model)
