@@ -115,5 +115,13 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
         System.getenv("GITHUB_WORKFLOW") == "Lajur Motion Integration Preview" &&
         System.getenv("RUNNER_ENVIRONMENT") == "github-hosted") {
         maxParallelForks = 2
+        val metrics = logger
+        addTestOutputListener(object : org.gradle.api.tasks.testing.TestOutputListener {
+            override fun onOutput(testDescriptor: org.gradle.api.tasks.testing.TestDescriptor,
+                                  outputEvent: org.gradle.api.tasks.testing.TestOutputEvent) {
+                val line = outputEvent.message.trim()
+                if (line.matches(Regex("LAJUR_METRIC [0-9 ]{1,160}"))) metrics.lifecycle(line)
+            }
+        })
     }
 }

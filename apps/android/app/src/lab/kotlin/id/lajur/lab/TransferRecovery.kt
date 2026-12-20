@@ -24,14 +24,17 @@ internal class TransferRecovery(private val directory: File) {
         return marker.readText().also { check(UUID.fromString(it).toString() == it) }
     }
 
-    fun reserve(order: TransferOrder) = synchronized(lock) {
+    fun reserve(order: TransferOrder) = reserveKey(order.from.id, order.key)
+
+    fun reserveKey(source: String, key: String) = synchronized(lock) {
+        require(UUID.fromString(key).toString() == key)
         check(directory.isDirectory || directory.mkdirs())
-        val marker = file(order.from.id)
+        val marker = file(source)
         if (marker.exists()) throw BookRequestFailure(ServerProblem.Conflict)
         val temp = File.createTempFile("receipt", ".tmp", directory)
         try {
             FileOutputStream(temp).use {
-                it.write(order.key.toByteArray())
+                it.write(key.toByteArray())
                 it.fd.sync()
             }
             check(temp.renameTo(marker))

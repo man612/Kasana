@@ -3,7 +3,7 @@ package id.lajur.lab
 import org.json.JSONObject
 
 /** The temporary process binds to loopback. Never retain a session-data cache cookie. */
-internal class LoopbackLogin(port: Int) : SessionChannel, CashCommandChannel {
+internal class LoopbackLogin(port: Int) : SessionChannel, CashCommandChannel, ReviewedWire {
     companion object {
         // Whitelist only endpoint families and status codes in public CI diagnostics.
         @Volatile var lastStep = "unset"
@@ -20,9 +20,25 @@ internal class LoopbackLogin(port: Int) : SessionChannel, CashCommandChannel {
         lastStep = "$method-$endpoint-$status"
     }
 
+    @Volatile var loseReviewedReply = false
+    @Volatile var reviewedPosts = 0
+    @Volatile var proofReads = 0
+    override fun receipt(key: String): String {
+        proofReads++
+        return channel.receipt(key)
+    }
     override fun clear() = channel.clear()
-    override fun exchange(method: String, path: String, body: JSONObject?): String =
-        channel.exchange(method, path, body)
+    override fun exchange(method: String, path: String, body: JSONObject?): String {
+        val result = channel.exchange(method, path, body)
+        if (method == "POST" && path == "/transactions/reviewed") {
+            reviewedPosts++
+            if (loseReviewedReply) {
+                loseReviewedReply = false
+                throw java.io.IOException("lost acknowledgement")
+            }
+        }
+        return result
+    }
 
     // Test-only fault after the actual server completed the write. The next
     // receipt read is unavailable too, so the UI must resolve an uncertain result.

@@ -148,6 +148,9 @@ def load():
 
 
 A1_CASES = {
+    "restartChecksOnlyAnOwnedReceiptAndNeverResendsTheCommand",
+    "initialReadKeepsAuthoritativeBalanceAndBoundsWork",
+    "continuationRequiresSameOwnerAndUnchangedBoundary",
     "postedFlowIgnoresTransferAndPlansAndKeepsRefundOnSettlementDay",
     "flowHandlesValuesBeyondLongAndFilteredTransferLegs",
     "changedRevisionWithIdenticalVisibleDataStopsCorrectionAndDeletion",

@@ -56,9 +56,15 @@ class ServerAccessTest {
         assertEquals("https://a.example.test/api/v1/transactions?limit=100&offset=20",
             target.resolve("/transactions?limit=100&offset=20").toString())
         for (invalid in listOf("//other.example.test", "/../accounts", "/%2e%2e/accounts",
-            "/accounts#fragment", "/auth//sign-out", "https://other.example.test/")) {
+            "/transactions?limit=1&limit=3", "/user/delete?next=true", "/transactions?from=2026-12-20",
+            "/transactions?offset=-1", "/transactions?limit=1001", "/transactions?to=2026-12-20T00%3A00%3A00Z%26limit=2",
+            "/admin", "/accounts#fragment", "/auth//sign-out", "https://other.example.test/")) {
             assertThrows(IllegalArgumentException::class.java) { target.resolve(invalid) }
         }
+        val date = "2026-12-20T12:34:56.000Z"
+        val period = target.resolve("/transactions?from=" + date + "&to=" + date.replace(":", "%3A"))
+        assertEquals(date, period.queryParameter("from"))
+        assertEquals(date, period.queryParameter("to"))
         val channel = HttpBookChannel(target)
         channel.clear()
         assertEquals(ServerProblem.Expired, assertThrows(BookRequestFailure::class.java) {

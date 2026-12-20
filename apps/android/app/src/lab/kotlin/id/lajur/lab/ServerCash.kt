@@ -14,6 +14,7 @@ internal data class CashRecord(
     val tags: Set<String> = emptySet(), val split: Boolean = false, val linked: Boolean = false,
     val pair: String? = null, val payment: String = "cash"
 )
+internal class JournalCursor(val owner: Any, val ids: Set<String>, val tail: String)
 internal data class CashSnapshot(
     val accounts: List<CashAccount>, val posted: List<CashRecord>, val trash: List<CashRecord>,
     val categories: List<ServerItem>, val truncated: Boolean,
@@ -24,7 +25,9 @@ internal data class CashSnapshot(
     val adjustments: List<AccountAdjustment> = emptyList(),
     val excludedAccounts: Int = 0,
     val excludedEntries: Int = 0,
-    val revisions: Map<String, Instant> = emptyMap()
+    val revisions: Map<String, Instant> = emptyMap(),
+    val versions: Map<String, String> = emptyMap(),
+    val cursor: JournalCursor? = null
 )
 
 // Never add local amounts to a response or infer a balance from journal rows.
@@ -44,7 +47,12 @@ internal fun JSONObject.exactRupiah(field: String): Long {
     return value.toString().toBigDecimal().longValueExact()
 }
 
-internal class ServerCash(private val http: BookTransport) {
+internal class ServerCash(private val http: BookTransport, windowed: Boolean = false) {
+    private val window = windowed && http is ReviewedWire
+    private val ownerKey = Any()
+    private var loadedLimit = if (window) 250 else 10_000
+    private val pageSize = if (http is ReviewedWire) (if (window) 250 else 500) else 100
+    val reviewed = (http as? ReviewedWire)?.let { ReviewedCommands(it) }
     private val manual = http is CashCommandChannel
     private fun JSONObject.key(field: String = "id") =
         getString(field).also { require(it.matches(Regex("[a-zA-Z0-9_-]{1,128}"))) }
@@ -93,32 +101,49 @@ internal class ServerCash(private val http: BookTransport) {
             if (row.isNull("paymentType")) "cash" else row.getString("paymentType"))
     }
 
-    fun load(): CashSnapshot {
+    fun load(next: CashSnapshot? = null): CashSnapshot {
+        val cursor = next?.cursor
+        if (next != null && (cursor == null || cursor.owner !== ownerKey))
+            throw BookRequestFailure(ServerProblem.Conflict)
         val all = array("/accounts")
         val accounts = (0 until all.length()).mapNotNull { account(all.getJSONObject(it)) }
+        reviewed?.resume(accounts)
+        if (next != null && next.accounts != accounts) throw BookRequestFailure(ServerProblem.Conflict)
+        val versions = next?.versions?.toMutableMap() ?: mutableMapOf()
+        next?.trash?.forEach { versions.remove(it.id) }
         val ids = accounts.map { it.id }.toSet()
         check(accounts.size == ids.size)
         val archived = (0 until all.length()).mapNotNull { account(all.getJSONObject(it), "archived") }
         if (archived.map { it.id }.toSet().size != archived.size || archived.any { it.id in ids })
             throw BookRequestFailure(ServerProblem.Conflict)
-        val posted = mutableListOf<CashRecord>()
-        val plans = mutableListOf<CashRecord>()
-        val adjustments = mutableListOf<AccountAdjustment>()
+        val posted = next?.posted?.toMutableList() ?: mutableListOf()
+        val plans = next?.plans?.toMutableList() ?: mutableListOf()
+        val adjustments = next?.adjustments?.toMutableList() ?: mutableListOf()
         val opening = (0 until all.length()).map { all.getJSONObject(it) }
             .filter { it.optString("id") in ids && !it.isNull("initialBalance") && account(it) != null }
             .associate { it.key() to it.exactRupiah("initialBalance") }
-        val visited = mutableSetOf<String>()
-        val revisions = mutableMapOf<String, Instant>()
+        val visited = cursor?.ids?.toMutableSet() ?: linkedSetOf()
+        val revisions = next?.revisions?.toMutableMap() ?: mutableMapOf()
+        val limit = if (cursor != null) minOf(10_000, visited.size + pageSize) else loadedLimit
         var more = true
         // Paginate by raw rows, including entries excluded from this cash projection.
-        while (more && visited.size < 10_000) {
-            val offset = visited.size
-            val entries = array("/transactions?limit=100" + if (offset == 0) "" else "&offset=$offset")
-            check(entries.length() <= 100)
-            for (i in 0 until entries.length()) {
+        while (more && visited.size < limit) {
+            val overlap = if (reviewed != null && visited.isNotEmpty()) 1 else 0
+            val offset = visited.size - overlap
+            val requested = minOf(pageSize, limit - visited.size) + overlap
+            val entries = array("/transactions?limit=$requested" + if (offset == 0) "" else "&offset=$offset")
+            check(entries.length() <= requested)
+            if (overlap == 1) {
+                val last = entries.optJSONObject(0)
+                val tail = visited.last()
+                if (last == null || last.key() != tail || last.optString("reviewVersion") != versions[tail])
+                    throw BookRequestFailure(ServerProblem.Conflict)
+            }
+            for (i in overlap until entries.length()) {
                 val row = entries.getJSONObject(i)
                 val id = row.key()
                 if (!visited.add(id)) throw BookRequestFailure(ServerProblem.Conflict)
+                if (!row.isNull("reviewVersion")) versions[id] = row.getString("reviewVersion")
                 if (!row.isNull("updatedAt")) revisions[id] = Instant.parse(row.getString("updatedAt"))
                 if (manual && row.optBoolean("isBalanceAdjustment") && row.optString("accountId") in ids &&
                     row.optString("currencyCode") == "IDR" && !row.optBoolean("isPlanned")) {
@@ -134,7 +159,7 @@ internal class ServerCash(private val http: BookTransport) {
                 } else if (row.optBoolean("isPlanned")) record(row, ids, true)?.let { plans.add(it) }
                 else record(row, ids)?.let { posted.add(it) }
             }
-            more = entries.length() == 100
+            more = entries.length() == requested
         }
         val deleted = array("/transactions/trash")
         val trash = mutableListOf<CashRecord>()
@@ -151,6 +176,10 @@ internal class ServerCash(private val http: BookTransport) {
                 }) continue
             val recovered = (0 until legs.length()).mapNotNull { record(legs.getJSONObject(it), ids) }
             if (recovered.size != legs.length()) continue
+            for (i in recovered.indices) {
+                val leg = legs.getJSONObject(i)
+                if (!leg.isNull("reviewVersion")) versions[recovered[i].id] = leg.getString("reviewVersion")
+            }
             if (!group.isNull("expiresAt")) {
                 val expiry = Instant.parse(group.getString("expiresAt"))
                 for (row in recovered) expires[row.id] = expiry
@@ -167,20 +196,25 @@ internal class ServerCash(private val http: BookTransport) {
         }
         if (trash.any { it.id in visited } || trash.distinctBy { it.id }.size != trash.size)
             throw BookRequestFailure(ServerProblem.Conflict)
-        val categories = ServerCatalog(http).list(ServerDirectory.Category).filterNot { it.locked }
-        val payees = ServerCatalog(http).list(ServerDirectory.Payee)
-        return CashSnapshot(accounts, posted, trash, categories, more, payees, archived, opening, plans, ServerCatalog(http).list(ServerDirectory.Tag), expires, adjustments,
-            all.length() - accounts.size, visited.size - posted.size - plans.size - adjustments.size, revisions)
+        val categories = next?.categories ?: ServerCatalog(http).list(ServerDirectory.Category).filterNot { it.locked }
+        val payees = next?.payees ?: ServerCatalog(http).list(ServerDirectory.Payee)
+        val tags = next?.tags ?: ServerCatalog(http).list(ServerDirectory.Tag)
+        val continuation = if (window && more && visited.size < 10_000)
+            JournalCursor(ownerKey, visited, visited.last()) else null
+        if (window) loadedLimit = limit
+        return CashSnapshot(accounts, posted, trash, categories, more, payees, archived, opening, plans, tags, expires, adjustments,
+            all.length() - accounts.size, visited.size - posted.size - plans.size - adjustments.size, revisions, versions, continuation)
     }
 
     private fun applyOnce(method: String, path: String, payload: JSONObject?,
-        verify: (String, CashSnapshot) -> Unit): CashSnapshot {
+        request: JSONObject? = null, verify: (String, CashSnapshot) -> Unit): CashSnapshot {
         var sent = false
         try {
-            val reply = http.exchange(method, path, payload)
+            val reply = if (request != null) requireNotNull(reviewed).send(request) else http.exchange(method, path, payload)
             sent = true
             return load().also { verify(reply, it) }
         } catch (failure: Exception) {
+            if (failure is java.util.concurrent.CancellationException) throw failure
             if (failure is BookRequestFailure && (failure.problem == ServerProblem.Expired ||
                 (!sent && failure.problem != ServerProblem.Unavailable))) throw failure
             throw BookRequestFailure(ServerProblem.Unconfirmed)
@@ -231,17 +265,21 @@ internal class ServerCash(private val http: BookTransport) {
             require(day <= today)
             if (day < today) body.put("time", requireNotNull(plannedTime(day.toString(), zone)).toString())
         }
-        val latest = load()
+        val latest = if (reviewed != null) shown else load()
         if (latest.truncated || before !in latest.accounts || shown.opening[before.id] != latest.opening[before.id] ||
             shown.adjustments.filter { it.account == before.id }.toSet() != latest.adjustments.filter { it.account == before.id }.toSet())
             throw BookRequestFailure(ServerProblem.Conflict)
-        checkCurrent(before)
-        return applyOnce("POST", "/accounts/" + before.id + "/balance-adjustment", body) { reply, after ->
+        if (reviewed == null) checkCurrent(before)
+        val request = reviewed?.request("adjust", shown, emptyList(), before, body)
+        return applyOnce("POST", "/accounts/" + before.id + "/balance-adjustment", body, request) { reply, after ->
             val result = JSONObject(reply).getJSONObject("response")
-            check(result.exactRupiah("previousBalance") == before.balance && result.exactRupiah("newBalance") == target)
             val changed = before.copy(balance = target)
-            check(account(result.getJSONObject("account")) == changed && changed in after.accounts)
-            val id = result.getJSONObject("transaction").key()
+            check(changed in after.accounts)
+            val id = if (request != null) result.getJSONArray("ids").getString(0) else {
+                check(result.exactRupiah("previousBalance") == before.balance && result.exactRupiah("newBalance") == target)
+                check(account(result.getJSONObject("account")) == changed)
+                result.getJSONObject("transaction").key()
+            }
             val row = after.adjustments.single { it.id == id }
             check(row.account == before.id && row.signed == delta && (note.isBlank() || row.note == note.trim()))
             if (day != null) check(row.time.atZone(zone).toLocalDate() == day)
@@ -277,7 +315,7 @@ internal class ServerCash(private val http: BookTransport) {
         }
         if (refund != null) {
             require(refund.account == before.id && refund.simple() && signed in 1..-refund.signed && part == null)
-            val latest = load()
+            val latest = if (reviewed != null) requireNotNull(shown) else load()
             if (shown == null || refund !in latest.posted || before !in latest.accounts)
                 throw BookRequestFailure(ServerProblem.Conflict)
             shown.checkPostedRevision(latest, listOf(refund))
@@ -291,10 +329,14 @@ internal class ServerCash(private val http: BookTransport) {
         payee?.let { payload.put("payeeId", it.id).put("payeeLocked", true) }
         part?.let { payload.put("splits", JSONArray().put(JSONObject().put("categoryId", it.first.id).put("amount", it.second))) }
         refund?.let { payload.put("refundForTxId", it.id).put("refundForAmount", signed) }
-        return applyOnce("POST", "/transactions", payload) { reply, after ->
-            val saved = JSONObject(reply).getJSONArray("response")
-            check(saved.length() == 1)
-            val id = saved.getJSONObject(0).key()
+        val request = reviewed?.request("post", requireNotNull(shown), listOfNotNull(refund), before, payload)
+        return applyOnce("POST", "/transactions", payload, request) { reply, after ->
+            val id = if (request != null) JSONObject(reply).getJSONObject("response").getJSONArray("ids").getString(0)
+            else {
+                val saved = JSONObject(reply).getJSONArray("response")
+                check(saved.length() == 1)
+                saved.getJSONObject(0).key()
+            }
             val row = (if (plan == null) after.posted else after.plans).single { it.id == id }
             if (plan != null) check(row.time == plan && after.posted.none { it.id == id })
             check(row.payment == payment && row.signed == signed && row.note == note.trim() && row.category == category.id && row.account == before.id)
@@ -308,7 +350,7 @@ internal class ServerCash(private val http: BookTransport) {
     fun moveSelection(shown: CashSnapshot, selected: List<CashRecord>, restore: Boolean): CashSnapshot {
         require(selected.size in 1..20 && selected.distinctBy { it.id }.size == selected.size)
         require(selected.all { it.simple() && it.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")) })
-        val latest = load()
+        val latest = if (reviewed != null) shown else load()
         if (restore) shown.checkTrashRevision(latest, selected)
         else shown.checkPostedRevision(latest, selected)
         val source = if (restore) latest.trash else latest.posted
@@ -327,7 +369,8 @@ internal class ServerCash(private val http: BookTransport) {
             single -> "/transactions/" + selected.single().id
             else -> "/transactions/bulk-delete"
         }
-        return applyOnce(if (single) "DELETE" else "POST", path, payload) { _, after ->
+        return applyOnce(if (single) "DELETE" else "POST", path, payload,
+            reviewed?.request(if (restore) "restore" else "trash", shown, selected)) { _, after ->
             val destination = (if (restore) after.posted else after.trash).associateBy { it.id }
             for (row in selected) {
                 // Trash contains counts instead of the journal's expanded tag records.
@@ -339,7 +382,7 @@ internal class ServerCash(private val http: BookTransport) {
 
     fun resolveTrash(shown: CashSnapshot, picked: List<CashRecord>, purge: Boolean): CashSnapshot {
         val legs = shown.expandedTrash(picked)
-        val current = load()
+        val current = if (reviewed != null) shown else load()
         shown.checkTrashRevision(current, picked)
         val expected = legs.groupBy { it.account }.map { (id, changes) ->
             val account = shown.accounts.single { it.id == id }
@@ -352,12 +395,13 @@ internal class ServerCash(private val http: BookTransport) {
         val ids = legs.filter { it.pair == null || it.signed < 0 }.map { it.id }
         require(ids.size in 1..500)
         val path = if (purge) "/transactions/trash/delete" else "/transactions/trash/restore"
-        return applyOnce("POST", path, JSONObject().put("transactionIds", JSONArray(ids))) { reply, after ->
+        return applyOnce("POST", path, JSONObject().put("transactionIds", JSONArray(ids)),
+            reviewed?.request(if (purge) "purge" else "restore", shown, legs)) { reply, after ->
             val result = JSONObject(reply).getJSONObject("response")
-            val returned = result.getJSONArray(if (purge) "deletedIds" else "restoredIds")
+            val returned = result.getJSONArray(if (reviewed != null) "ids" else if (purge) "deletedIds" else "restoredIds")
             check(returned.length() == legs.size && List(returned.length()) { returned.getString(it) }.toSet() ==
                 legs.map { it.id }.toSet())
-            if (!purge) check(result.getInt("droppedRefundLinks") == 0)
+            if (!purge && reviewed == null) check(result.getInt("droppedRefundLinks") == 0)
             check(after.accounts.containsAll(expected))
             val active = after.posted.associateBy { it.id }
             val remaining = after.trash.map { it.id }.toSet()
@@ -392,7 +436,7 @@ internal class ServerCash(private val http: BookTransport) {
     fun moveLinked(shown: CashSnapshot, row: CashRecord, restore: Boolean): CashSnapshot {
         require(!row.simple() && row.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")))
         val selected = shown.moveGroup(row, restore)
-        val current = load()
+        val current = if (reviewed != null) shown else load()
         if (restore) shown.checkTrashRevision(current, listOf(row))
         else {
             shown.checkPostedRevision(current, selected)
@@ -405,7 +449,8 @@ internal class ServerCash(private val http: BookTransport) {
         }
         val payload = if (restore) JSONObject().put("transactionIds", JSONArray().put(row.id)) else null
         return applyOnce(if (restore) "POST" else "DELETE",
-            if (restore) "/transactions/trash/restore" else "/transactions/" + row.id, payload) { _, after ->
+            if (restore) "/transactions/trash/restore" else "/transactions/" + row.id, payload,
+            reviewed?.request(if (restore) "restore" else "trash", shown, selected)) { _, after ->
             val destination = if (restore) after.posted else after.trash
             for (leg in selected) {
                 check(destination.single { it.id == leg.id }.copy(tags = emptySet()) == leg.copy(tags = emptySet()))
@@ -477,7 +522,7 @@ internal class ServerCash(private val http: BookTransport) {
         require(!original.linked || signed == original.signed)
         require(signed != 0L && signed in -999_999_999_999L..999_999_999_999L && note.length <= 1000)
         val expected = checkedSum(before.balance, Math.subtractExact(signed, original.signed))
-        val latest = load()
+        val latest = if (reviewed != null) shown else load()
         if (before !in latest.accounts || original !in latest.posted) throw BookRequestFailure(ServerProblem.Conflict)
         val opposite = latest.counterpart(original)
         shown.checkPostedRevision(latest, listOfNotNull(original, opposite))
@@ -489,7 +534,9 @@ internal class ServerCash(private val http: BookTransport) {
             patch.put("amount", kotlin.math.abs(signed))
             if (opposite != null) patch.put("destinationAmount", kotlin.math.abs(signed))
         }
-        return applyOnce("PUT", "/transactions/" + original.id, patch) { _, after ->
+        val request = reviewed?.request("edit", shown, listOfNotNull(original, opposite),
+            payload = JSONObject(patch.toString()).apply { remove("destinationAmount") })
+        return applyOnce("PUT", "/transactions/" + original.id, patch, request) { _, after ->
             check(original.copy(signed = signed, note = note.trim()) in after.posted)
             if (opposite != null && other != null) {
                 val change = Math.subtractExact(original.signed, signed)

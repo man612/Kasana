@@ -29,7 +29,8 @@ internal sealed interface CashAction {
 
 /** Retained during activity recreation. No credentials or pending actions on disk. */
 internal class CashEditor(transport: BookTransport, private val scope: CoroutineScope, private val expire: () -> Unit) {
-    private val server = ServerCash(transport)
+    private val server = ServerCash(transport, windowed = true)
+    val commands get() = server.reviewed
     val groups = BookGroups(transport)
     var data by mutableStateOf<CashSnapshot?>(null)
         private set
@@ -204,7 +205,10 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
         }
     }
     fun reload() = run(pending?.let { CashAction.Transfer(it, true) })
-    private fun run(action: CashAction?) {
+    fun more() {
+        if (!editing && pending == null && data?.cursor != null) run(null, nextPage = true)
+    }
+    private fun run(action: CashAction?, nextPage: Boolean = false) {
         if (busy || !scope.isActive) return
         busy = true
         error = null
@@ -215,8 +219,9 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
         scope.launch {
             try {
                 val after = withContext(Dispatchers.IO) {
+                    commands?.retain = remember
                     when (action) {
-                        null -> server.load()
+                        null -> server.load(if (nextPage) requireNotNull(prior) else null)
                         is CashAction.Adjust -> server.adjust(requireNotNull(prior), action.account, action.target, action.note, action.date)
                         is CashAction.Group -> groups.update(action.rows, requireNotNull(prior), action.edit)
                         is CashAction.Create -> server.create(action.name, action.initial, action.kind)
@@ -239,7 +244,7 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
                 } else emptySet()
                 ensureActive()
                 unresolved = outstanding
-                reset()
+                if (!nextPage) reset()
                 pending = null
                 data = after
                 trash = false
@@ -406,6 +411,14 @@ private fun CashReview(action: CashAction, editor: CashEditor) {
                 if (action.row.split) Label(s("Termasuk pembagian kategori.", "Includes category splits."), 14)
             }
         }
+    }
+    if (editor.commands?.journal != null && (action is CashAction.Post || action is CashAction.Adjust ||
+        action is CashAction.Correct || action is CashAction.Trash || action is CashAction.Batch || action is CashAction.Move)) {
+        Action(if (editor.rememberCommand) s("Kode pemulihan akan disimpan", "Recovery ID will be saved")
+            else s("Simpan kode jika koneksi terputus", "Keep an ID if interrupted"),
+            Modifier.fillMaxWidth().testTag("save-command")) { editor.rememberCommand = !editor.rememberCommand }
+        if (editor.rememberCommand) Label(s("Hanya kode acak sampai hasil dikonfirmasi. Transaksi tidak dikirim ulang.",
+            "Only a random ID until confirmed. No automatic resend."), 13)
     }
     var acknowledgement by remember(action) { mutableStateOf("") }
     val irreversible = action is CashAction.Trash && action.purge
@@ -621,6 +634,10 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
     val account = editor.selected
     BackHandler(!panelOpen && (editor.editing || account != null || editor.trash)) { editor.back() }
     LaunchedEffect(editor, panelOpen) {
+        editor.commands?.let { commands ->
+            if (commands.journal == null) commands.journal = TransferRecovery(
+                java.io.File(model.getApplication<android.app.Application>().noBackupFilesDir, "book-commands"))
+        }
         if (editor.transfers && editor.recovery == null)
             editor.recovery = TransferRecovery(java.io.File(model.getApplication<android.app.Application>().noBackupFilesDir, "receipts"))
         if (!panelOpen && !editor.editing && !session.expired && editor.error == null) editor.reload()
@@ -831,7 +848,11 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                         Label(if (removed) "Nilai baris dalam sampah. Pemulihan transfer menyertakan kedua sisi."
                             else "Selisih baris yang ditampilkan, termasuk transfer. Saldo di atas tetap saldo rekening.", 13)
                     }
-                    if (!removed && data.truncated) Label(s("Riwayat dibatasi 10.000 entri.", "Limited to 10,000 entries."), 13)
+                    if (!removed && data.cursor != null) {
+                        Label(s("Sebagian riwayat sudah dimuat. Filter berlaku pada baris yang dimuat.",
+                            "Partial history. Filters apply to loaded rows."), 13)
+                        Action(s("Muat riwayat sebelumnya", "Load earlier history"), full.testTag("history-next")) { editor.more() }
+                    } else if (!removed && data.truncated) Label(s("Riwayat dibatasi 10.000 entri.", "Limited to 10,000 entries."), 13)
                     if (!removed) Label(if (data.excludedEntries > 0)
                         s("Sebagian riwayat di luar cakupan · ", "History outside this view · ") + data.excludedEntries +
                             s(" baris", " rows")

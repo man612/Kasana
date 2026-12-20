@@ -404,7 +404,12 @@ class IsolatedBookTest {
         hit("cash-payee-" + oldPayee.id)
         node("cash-category-search").performTextReplacement(child.name)
         hit("cash-category-" + child.id)
+        val writesBefore = wire.reviewedPosts
+        val readsBefore = wire.proofReads
+        wire.loseReviewedReply = true
         confirm()
+        assertEquals(writesBefore + 1, wire.reviewedPosts)
+        assertEquals(readsBefore + 1, wire.proofReads)
         val purchase = api.load().posted.single { it.note == "Sarapan" }
         assertEquals(oldPayee.id, purchase.payee)
         assertEquals(child.id, purchase.category)
