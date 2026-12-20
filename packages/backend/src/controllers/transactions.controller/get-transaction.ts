@@ -1,7 +1,7 @@
 import { SORT_DIRECTIONS, TRANSACTION_SORT_FIELD } from '@bt/shared/types';
 import { booleanQuery, withDateOrder } from '@common/lib/zod/custom-types';
 import { createController } from '@controllers/helpers/controller-factory';
-import { serializeTransactions } from '@root/serializers';
+import { serializeTransaction } from '@root/serializers/transactions.serializer';
 import * as transactionsService from '@services/transactions';
 import { z } from 'zod';
 
@@ -44,8 +44,11 @@ export default createController(schema, async ({ user, query, req }) => {
     userId: user.id,
   });
 
-  // Serialize: convert cents to decimal for API response
-  const data = serializeTransactions(transactions, { groupViewerId: user.id });
-  if (req.get('X-Lajur-Review') !== '1') return { data };
-  return { data: data.map((row, index) => ({ ...row, reviewVersion: transactions[index].reviewVersion })) };
+  // Keep the review token attached to the same row as its ID and amount.
+  const reviewed = req.get('X-Lajur-Review') === '1';
+  const data = transactions.map((transaction) => {
+    const row = serializeTransaction(transaction, { groupViewerId: user.id });
+    return reviewed ? { ...row, reviewVersion: transaction.reviewVersion } : row;
+  });
+  return { data };
 });

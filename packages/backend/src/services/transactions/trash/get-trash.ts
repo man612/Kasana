@@ -5,7 +5,7 @@ import TransactionAttachments from '@models/transaction-attachments.model';
 import TransactionSplits from '@models/transaction-splits.model';
 import TransactionTags from '@models/transaction-tags.model';
 import type Transactions from '@models/transactions.model';
-import { serializeTransactions } from '@root/serializers/transactions.serializer';
+import { serializeTransaction } from '@root/serializers/transactions.serializer';
 import { getAccessibleAccountIdsForUser } from '@services/sharing/auth/get-accessible-account-ids.service';
 import { addDays } from 'date-fns';
 import { type GroupedCountResultItem, Op } from 'sequelize';
@@ -63,9 +63,10 @@ export const getTrash = async ({ userId, reviewed = false }: { userId: number; r
         id: legs.find((leg) => visibleIdSet.has(leg.id))!.id,
         deletedAt: deletedAt.toISOString(),
         expiresAt: addDays(deletedAt, TRANSACTION_TRASH_RETENTION_DAYS).toISOString(),
-        transactions: serializeTransactions(legs).map((entry, index) =>
-          reviewed ? { ...entry, reviewVersion: legs[index].reviewVersion } : entry,
-        ) as unknown as TransactionModel[],
+        transactions: legs.map((leg) => {
+          const entry = serializeTransaction(leg);
+          return reviewed ? { ...entry, reviewVersion: leg.reviewVersion } : entry;
+        }) as unknown as TransactionModel[],
         accountNames: Object.fromEntries(legs.map((leg) => [leg.accountId, accountNameById.get(leg.accountId) ?? ''])),
         kept: {
           splits: sumForLegs({ counts: splits, legs }),
