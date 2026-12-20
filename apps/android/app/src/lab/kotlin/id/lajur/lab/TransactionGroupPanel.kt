@@ -23,9 +23,9 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
     fun navigate(panel:Panel,id:String?=group?.id) = model.update {copy(panel=panel,selectedGroupId=id,groupIssue=null)}
     when(session.panel) {
         Panel.Groups -> {
-            var query by remember{mutableStateOf("")}
-            var order by remember{mutableIntStateOf(0)}
-            var ordering by remember{mutableStateOf(false)}
+            var query by rememberReading("TransactionGroupPanel.query"){mutableStateOf("")}
+            var order by rememberReading("TransactionGroupPanel.order"){mutableIntStateOf(0)}
+            var ordering by rememberReading("TransactionGroupPanel.ordering"){mutableStateOf(false)}
             val sortOptions=listOf(s("Terbaru","Newest"),s("Terlama","Oldest"),s("Nama A–Z","Name A–Z"),
                 s("Nama Z–A","Name Z–A"),s("Nominal terbesar","Highest amount"),s("Nominal terkecil","Lowest amount"))
             val sorted=remember(ledger,query,order) {
@@ -101,12 +101,12 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
             val editing=session.panel==Panel.GroupEdit
             if(!creating && group==null) return
             val id=remember {group?.id ?: UUID.randomUUID().toString()}
-            var name by remember{mutableStateOf(group?.name.orEmpty())}
-            var note by remember{mutableStateOf(group?.note.orEmpty())}
-            var symbol by remember{mutableStateOf(group?.symbol?:GroupSymbol.Layers)}
-            var color by remember{mutableStateOf(group?.color ?: "#4384ce")}
-            var selected by remember{mutableStateOf(emptySet<String>())}
-            var query by remember{mutableStateOf("")}
+            var name by rememberReading("TransactionGroupPanel.name"){mutableStateOf(group?.name.orEmpty())}
+            var note by rememberReading("TransactionGroupPanel.note"){mutableStateOf(group?.note.orEmpty())}
+            var symbol by rememberReading("TransactionGroupPanel.symbol"){mutableStateOf(group?.symbol?:GroupSymbol.Layers)}
+            var color by rememberReading("TransactionGroupPanel.color"){mutableStateOf(group?.color ?: "#4384ce")}
+            var selected by rememberReading("TransactionGroupPanel.selected"){mutableStateOf(emptySet<String>())}
+            var query by rememberReading("TransactionGroupPanel.query.2"){mutableStateOf("")}
             var shown by remember(query){mutableIntStateOf(12)}
             val alreadyGrouped=remember(ledger){ledger.catalog.groups.flatMap{it.transactionIds}.toSet()}
             // Selection is pair-atomic, and only eligible live/planned IDs are shown.

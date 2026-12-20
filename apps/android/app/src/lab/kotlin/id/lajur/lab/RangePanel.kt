@@ -26,13 +26,13 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
 @Composable internal fun RangePanel(book:Ledger,month:MonthView,kind:ReportKind,model:LabModel){
     val s=style
     InsightFold("range-open",s("Analisis rentang tanggal","Custom date report")){
-        var from by remember(month){mutableStateOf(month.month.atDay(1).toString())}
-        var to by remember(month){mutableStateOf(month.points.last().date.toString())}
-        var account by remember(book){mutableStateOf<String?>(null)}
-        var axis by remember(kind){mutableStateOf(if(kind in setOf(ReportKind.NetWorth,ReportKind.Drivers))PivotAxis.Account else PivotAxis.Category)}
+        var from by rememberReading("RangePanel.from",month){mutableStateOf(month.month.atDay(1).toString())}
+        var to by rememberReading("RangePanel.to",month){mutableStateOf(month.points.last().date.toString())}
+        var account by rememberReading("RangePanel.account",book){mutableStateOf<String?>(null)}
+        var axis by rememberReading("RangePanel.axis",kind){mutableStateOf(if(kind in setOf(ReportKind.NetWorth,ReportKind.Drivers))PivotAxis.Account else PivotAxis.Category)}
         val prefs=if(kind==ReportKind.CashFlow)model.state.value.general else GeneralPrefs()
         val span=parseReportSpan(from,to,account,book)
-        var cursor by remember(book,month,kind,prefs.payday){mutableStateOf<ReportWindow?>(null)}
+        var cursor by rememberReading("RangePanel.cursor",book,month,kind,prefs.payday){mutableStateOf<ReportWindow?>(null)}
         val current=cursor ?: span?.window(prefs.payday)
         fun choose(value:ReportWindow){
             val visible=value.observed(book.asOf,account) ?:return
@@ -40,9 +40,9 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
             from=visible.from.toString()
             to=visible.through.toString()
         }
-        var lastRun by remember(book){mutableStateOf<ReportSpan?>(null)}
+        var lastRun by rememberReading("RangePanel.lastRun",book){mutableStateOf<ReportSpan?>(null)}
         val applied=lastRun?.takeIf{it==span}
-        var grid by remember(kind){mutableStateOf(GridOptions())}
+        var grid by rememberReading("RangePanel.grid",kind){mutableStateOf(GridOptions())}
         if(kind==ReportKind.Pivot)GridSettings(grid){grid=it}
         if(kind==ReportKind.Pivot)PivotBookmarks(model,book,span,axis,grid){window,dimension,saved->
             grid=saved
@@ -172,7 +172,7 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
         }
     }
     if(kind==ReportKind.Trends && r.count>0)InsightFold("trend-granularity",s("Grafik per periode","Chart by period")){
-        var width by remember{mutableIntStateOf(1)}
+        var width by rememberReading("RangePanel.width"){mutableIntStateOf(1)}
         for((n,title) in listOf(1 to s("Bulanan","Monthly"),3 to s("Triwulanan","Quarterly"),12 to s("Tahunan","Yearly")))
             CatalogRow(title,selected=width==n,modifier=Modifier.testTag("trend-width-"+n),open={width=n})
         val groups=remember(r,width){r.trendGroups(width)}
@@ -257,7 +257,7 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
 @Composable private fun RangeComparison(book:Ledger,current:RangeReport,previous:RangeReport,show:(JournalFilter)->Unit){
     val s=style
     InsightFold("range-compare",s("Bandingkan perubahan · ","Compare changes · ")+s.dimension(current.axis)){
-        var metric by remember{mutableStateOf(FlowMetric.Expense)}
+        var metric by rememberReading("RangePanel.metric"){mutableStateOf(FlowMetric.Expense)}
         for(option in FlowMetric.entries){
             val label=when(option){
                 FlowMetric.Expense->s("Pengeluaran","Expenses")

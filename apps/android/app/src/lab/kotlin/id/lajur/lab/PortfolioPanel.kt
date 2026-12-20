@@ -106,8 +106,8 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
         Panel.PortfolioDetail->{
             val p=portfolio?:return
             val balance=remember(p,ledger.asOf){p.balance(ledger.asOf)}
-            var tab by remember(p.id){mutableIntStateOf(0)}
-            var search by remember(p.id){mutableStateOf("")}
+            var tab by rememberReading("PortfolioPanel.tab",p.id){mutableIntStateOf(0)}
+            var search by rememberReading("PortfolioPanel.search",p.id){mutableStateOf("")}
             RevealItem(0){PortfolioSummary(p,balance)}
             CapitalHistory(ledger,listOf(p),"book-capital")
             if(p.events.isNotEmpty())InsightFold("portfolio-income",s("Dividen dan biaya bulanan","Monthly dividends and fees")){
@@ -292,8 +292,8 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
 }
 @Composable internal fun ContributionsPanel(ledger:Ledger,model:LabModel){
     val s=style
-    var months by remember{mutableIntStateOf(12)}
-    var ids by remember{mutableStateOf(emptySet<String>())}
+    var months by rememberReading("PortfolioPanel.months"){mutableIntStateOf(12)}
+    var ids by rememberReading("PortfolioPanel.ids"){mutableStateOf(emptySet<String>())}
     val portfolios=ledger.catalog.portfolios.filter{it.enabled}
     if(portfolios.isEmpty()){
         EmptyPanel(LajurGlyph.Chart,s("Belum ada portofolio aktif","No active portfolios"),
@@ -302,7 +302,7 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
             Action(s("Buka investasi","Open investments"),Modifier.fillMaxWidth().testTag("contrib-investments"),true){model.update{copy(panel=Panel.Investments)}}
         };return
     }
-    var quarters by remember { mutableStateOf(false) }
+    var quarters by rememberReading("PortfolioPanel.quarters"){ mutableStateOf(false) }
     val report=remember(ledger,ids,months,quarters){ledger.capitalReport(ids,months,quarters)}
     val series=report.periods.map{it.from to it.net}
     RevealItem(1){Card{

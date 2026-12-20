@@ -31,6 +31,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 class MainActivity : ComponentActivity() {
     internal val model: LabModel by viewModels()
+    private val readings=ReviewMemory()
+
+    override fun onSaveInstanceState(outState:Bundle){
+        // Compose may have disposed its tree by onDestroy. Capture while mounted.
+        model.reviewSnapshot=readings.snapshot(model.state.value)
+        super.onSaveInstanceState(outState)
+    }
+
+    override fun onDestroy(){
+        if(!isChangingConfigurations)model.reviewSnapshot=null
+        super.onDestroy()
+    }
+
     private val clockEvents = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
             model.refreshClock()
@@ -60,6 +73,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        readings.restore(model.reviewSnapshot,model.state.value)
+        model.reviewSnapshot=null
         enableEdgeToEdge()
         if (!BuildConfig.LAB_CAPTURE_ALLOWED) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         setContent {
@@ -71,7 +86,13 @@ class MainActivity : ComponentActivity() {
             if (storage != DiskStatus.Off || blankOrigin) SideEffect {
                 window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
-            LabApp(model)
+            CompositionLocalProvider(LocalReviewMemory provides readings){
+                LabApp(model)
+                // Some controls return only after the report has been recomputed.
+                // Never carry their values into a different session or selection.
+                val owner=current.value
+                SideEffect { readings.checkOwner(owner) }
+            }
         }
     }
 }

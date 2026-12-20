@@ -46,9 +46,9 @@ private fun Style.binName(kind:BinFilter)=when(kind){
 @Composable internal fun TrashSelection(book:Ledger,session:Session,model:LabModel,close:()->Unit){
     val s=style
     key(book){
-        var query by remember{mutableStateOf("")}
-        var kind by remember{mutableStateOf(BinFilter.All)}
-        var oldest by remember{mutableStateOf(false)}
+        var query by rememberReading("TrashSelection.query"){mutableStateOf("")}
+        var kind by rememberReading("TrashSelection.kind"){mutableStateOf(BinFilter.All)}
+        var oldest by rememberReading("TrashSelection.oldest"){mutableStateOf(false)}
         var ids by remember(query,kind){mutableStateOf(emptySet<String>())}
         var review by remember(ids){mutableStateOf<TrashAction?>(null)}
         var limit by remember(query,kind,oldest){mutableIntStateOf(10)}

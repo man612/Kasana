@@ -37,7 +37,7 @@ internal fun JournalQuery.restrict(day:LocalDate,row:RecordPeriod):JournalFilter
 @Composable internal fun JournalPeriods(query:JournalQuery,book:Ledger,summary:JournalResult,model:LabModel){
     val s=style
     InsightFold("journal-periods",s("Kelompokkan menurut waktu","Group by time")){
-        var period by remember{mutableStateOf(GridPeriod.Month)}
+        var period by rememberReading("RecordReview.period"){mutableStateOf(GridPeriod.Month)}
         PeriodPicker(period,"journal-bucket"){period=it}
         var count by remember(period,query){mutableIntStateOf(6)}
         val groups=remember(summary,period){summary.periods(period)}

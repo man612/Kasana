@@ -58,7 +58,7 @@ internal fun CategoryPanel(session:Session,ledger:Ledger,model:LabModel) {
     @Composable fun Error() { session.categoryIssue?.let{Label(s.categoryIssue(it),13,color=s.red)} }
     when(session.panel) {
         Panel.Categories -> {
-            var query by remember{mutableStateOf("")}
+            var query by rememberReading("CategoryPanel.query"){mutableStateOf("")}
             RevealItem(0){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f)){Label(s("Kelola pengelompokan transaksi","Organize transactions"),13,color=s.muted)}
                 Action(s("Tambah","Add"),Modifier.testTag("category-add"),true){create(null)}
@@ -66,7 +66,7 @@ internal fun CategoryPanel(session:Session,ledger:Ledger,model:LabModel) {
             RevealItem(1){Field(query,s("Cari kategori","Search categories"),"category-search"){query=it.take(100)}}
             val sourceBook=ledger
             if(query.isBlank())InsightFold("category-move",s("Urutkan dalam grup","Reorder within parent")){
-                var moving by remember{mutableStateOf<String?>(null)}
+                var moving by rememberReading("CategoryPanel.moving"){mutableStateOf<String?>(null)}
                 for(c in ordered){
                     CatalogRow(ledger.categoryPath(c.id),selected=moving==c.id,modifier=Modifier.testTag("move-select-"+c.id),open={moving=c.id})
                     if(moving==c.id){

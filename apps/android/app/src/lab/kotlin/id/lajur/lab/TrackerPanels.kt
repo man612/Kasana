@@ -38,16 +38,16 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
 
 @Composable internal fun TrackerDirectory(ledger:Ledger,model:LabModel){
     val s=style
-    var query by remember{mutableStateOf("")}
-    var archived by remember{mutableStateOf(false)}
+    var query by rememberReading("TrackerPanels.query"){mutableStateOf("")}
+    var archived by rememberReading("TrackerPanels.archived"){mutableStateOf(false)}
     RevealItem(0){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
         Box(Modifier.weight(1f)){Field(query,s("Cari pelacak","Find trackers"),"tracker-search"){query=it.take(100)}}
         Action(s("Tambah","Add"),Modifier.testTag("tracker-create"),true){model.update{copy(panel=Panel.TrackerCreate,selectedEntityId=null,trackerIssue=null)}}
     }}
-    var mode by remember{mutableStateOf(TrackerMode.All)}
-    var expanded by remember{mutableStateOf(false)}
-    var allEnded by remember{mutableStateOf(false)}
-    var attention by remember{mutableStateOf(false)}
+    var mode by rememberReading("TrackerPanels.mode"){mutableStateOf(TrackerMode.All)}
+    var expanded by rememberReading("TrackerPanels.expanded"){mutableStateOf(false)}
+    var allEnded by rememberReading("TrackerPanels.allEnded"){mutableStateOf(false)}
+    var attention by rememberReading("TrackerPanels.attention"){mutableStateOf(false)}
     val sections=remember(ledger,query,mode,archived,allEnded,attention){
         val list=ledger.trackerSections(query,mode,archived,allEnded)
         if(!attention)list else list.mapNotNull{group->

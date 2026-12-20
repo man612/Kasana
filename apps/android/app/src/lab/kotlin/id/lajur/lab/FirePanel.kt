@@ -99,7 +99,7 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
 }
 @Composable internal fun FirePanel(session:Session,ledger:Ledger,model:LabModel){
     val s=style
-    var lookback by remember{mutableIntStateOf(12)}
+    var lookback by rememberReading("FirePanel.lookback"){mutableIntStateOf(12)}
     val seed=remember(ledger,lookback){ledger.fireSeed(lookback)}
     val marks=remember(ledger){ledger.investmentMarks(ledger.asOf)}
     val local=remember(ledger){ledger.fireSources(marks)}
@@ -108,8 +108,8 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
     fun edit(change:FireDraft.()->FireDraft)=model.update{copy(fireDraft=(fireDraft?:initial).change())}
     val params=remember(draft){draft.params()}
     val plan=remember(params){params?.let(::estimateFire)}
-    var assumptions by remember{mutableStateOf(plan==null)}
-    var sourceOpen by remember{mutableStateOf(false)}
+    var assumptions by rememberReading("FirePanel.assumptions"){mutableStateOf(plan==null)}
+    var sourceOpen by rememberReading("FirePanel.sourceOpen"){mutableStateOf(false)}
     RevealItem(1){Card{
         PanelHeading(LajurGlyph.Target,s("Target dana","Target fund"),s.fireTarget(draft.target))
         if(plan==null){

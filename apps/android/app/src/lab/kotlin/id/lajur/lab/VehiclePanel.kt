@@ -100,7 +100,7 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
         Panel.VehicleDetail->{
             if(p==null||a==null)return
             val current=ledger.vehicleBalance(p.id)
-            var tab by remember{mutableIntStateOf(0)}
+            var tab by rememberReading("VehiclePanel.tab"){mutableIntStateOf(0)}
             RevealItem(0){Card{
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
                     Badge(vehicleGlyph(p.method.type),pigment(a.color))
@@ -118,7 +118,7 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
             InsightFold("vehicle-estimates",s("Perkiraan lima tahun","Five-year outlook")){
                 Label(s("Metode saat ini, tanpa penyesuaian baru. Harga pasar bisa berbeda.",
                     "Current method, no new adjustments. Market prices may differ."),13,color=s.muted)
-                var cutoff by remember(p){mutableStateOf(ledger.asOf.toString())}
+                var cutoff by rememberReading("VehiclePanel.cutoff",p){mutableStateOf(ledger.asOf.toString())}
                 Label(s("Tanggal penilaian","Valuation date"),14)
                 Field(cutoff,"YYYY-MM-DD","vehicle-cutoff"){cutoff=it.take(10)}
                 val at=runCatching{java.time.LocalDate.parse(cutoff)}.getOrNull()

@@ -201,7 +201,7 @@ private fun budgetAmount(digits:String):Long? =
                 }
             }
             BudgetReview(ledger,budget,model)
-            var compare by remember { mutableStateOf(false) }
+            var compare by rememberReading("BudgetPanel.compare"){ mutableStateOf(false) }
             RevealItem(2) {
                 @Composable fun Add(mod:Modifier) {
                     Action(s("Tambah alokasi","Add allocation"),mod.testTag("budget-create"),true) {
@@ -304,12 +304,12 @@ private fun budgetAmount(digits:String):Long? =
             val creating=session.panel==Panel.BudgetLineCreate
             if(!creating&&line==null)return
             val id=session.selectedBudgetLineId?:return
-            var initialDigits by remember(id){mutableStateOf("")}
+            var initialDigits by rememberReading("BudgetPanel.initialDigits",id){mutableStateOf("")}
             val initialAmount=if(initialDigits.isEmpty())0L else budgetAmount(initialDigits)
-            var name by remember{mutableStateOf(line?.name.orEmpty())}
-            var categories by remember{mutableStateOf(line?.categoryIds.orEmpty())}
-            var groupId by remember{mutableStateOf(line?.groupId)}
-            var groupsOpen by remember{mutableStateOf(false)}
+            var name by rememberReading("BudgetPanel.name"){mutableStateOf(line?.name.orEmpty())}
+            var categories by rememberReading("BudgetPanel.categories"){mutableStateOf(line?.categoryIds.orEmpty())}
+            var groupId by rememberReading("BudgetPanel.groupId"){mutableStateOf(line?.groupId)}
+            var groupsOpen by rememberReading("BudgetPanel.groupsOpen"){mutableStateOf(false)}
             val choices=remember(ledger,budget,id){ledger.orderedCategories().filterNot{it.protected}}
             FormWithPinnedAction(body={
                 RevealItem(0){Card{
@@ -379,7 +379,7 @@ private fun budgetAmount(digits:String):Long? =
         }
         Panel.BudgetAssign->{
             if(line==null)return
-            var digits by remember{mutableStateOf(line.assigned.toString())}
+            var digits by rememberReading("BudgetPanel.digits"){mutableStateOf(line.assigned.toString())}
             val parsed=budgetAmount(digits)
             RevealItem(0){Card{
                 Label(line.name,18,true)
@@ -394,7 +394,7 @@ private fun budgetAmount(digits:String):Long? =
             }}
         }
         Panel.BudgetRename->{
-            var name by remember{mutableStateOf(budget.name)}
+            var name by rememberReading("BudgetPanel.name.2"){mutableStateOf(budget.name)}
             RevealItem(0){Field(name,s("Nama anggaran","Budget name"),"budget-rename-name"){name=it.take(100)}}
             Error()
             RevealItem(1){Action(s("Simpan nama","Save name"),Modifier.fillMaxWidth().testTag("budget-rename-save"),true,!session.saving&&name.isNotBlank()){
@@ -416,7 +416,7 @@ private fun budgetAmount(digits:String):Long? =
 @Composable
 private fun CompareBudget(ledger:Ledger, plan:BudgetPlan) {
     val s=style
-    var distance by remember { mutableIntStateOf(1) }
+    var distance by rememberReading("BudgetPanel.distance"){ mutableIntStateOf(1) }
     val (current,prior)=remember(ledger,plan,distance) { ledger.compareBudget(plan,distance) }
     ComparisonGap("budget",distance,ledger.months.lastIndex) { distance=it }
     val days=current.plan.end.minusDays(1).dayOfMonth
@@ -437,7 +437,7 @@ private fun CompareBudget(ledger:Ledger, plan:BudgetPlan) {
 
 @Composable private fun BudgetHistory(book:Ledger,model:LabModel) {
     val s=style
-    var open by remember(book.catalog.budget?.id){mutableStateOf<String?>(null)}
+    var open by rememberReading("BudgetPanel.open",book.catalog.budget?.id){mutableStateOf<String?>(null)}
     Label(s("Riwayat anggaran","Budget history"),15,true,modifier=Modifier.padding(start=5.dp))
     CatalogGroup {
         book.catalog.budgetHistory.asReversed().forEachIndexed { index,old ->

@@ -299,6 +299,7 @@ internal class LabModel(application: Application, device: BookStore,
     private var generation = 0
 
     val storage = BookPersistence(device)
+    internal var reviewSnapshot:ReviewSnapshot?=null
 
     init {
         storage.start(viewModelScope, state)

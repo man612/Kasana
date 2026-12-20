@@ -56,7 +56,7 @@ internal fun Map<Account,List<ScheduledDay>>.shortfalls()=mapNotNull{(a,days)->
 @Composable internal fun AccountRisk(book:Ledger,model:LabModel){
     val s=style
     InsightFold("account-risk",s("Saldo negatif setelah rencana","Negative balances after plans")){
-        var horizon by remember{mutableIntStateOf(30)}
+        var horizon by rememberReading("AssetReview.horizon"){mutableIntStateOf(30)}
         for(n in listOf(7,30,90))CatalogRow(n.toString()+s(" hari ke depan"," days ahead"),
             modifier=Modifier.testTag("risk-window-"+n),selected=horizon==n,open={horizon=n})
         val rows=remember(book,horizon){book.forwardBalances(horizon).shortfalls()}
@@ -73,7 +73,7 @@ internal fun Map<Account,List<ScheduledDay>>.shortfalls()=mapNotNull{(a,days)->
     val s=style
     if(book.isArchived(account.id))return
     InsightFold("account-forecast",s("Proyeksi saldo harian","Daily balance projection")){
-        var horizon by remember{mutableIntStateOf(30)}
+        var horizon by rememberReading("AssetReview.horizon.2"){mutableIntStateOf(30)}
         for(n in listOf(7,30,90))CatalogRow(n.toString()+s(" hari ke depan"," days ahead"),modifier=Modifier.testTag("forecast-window-"+n),selected=horizon==n,open={horizon=n})
         val rows=remember(book,account,horizon){book.forwardBalances(horizon)[account].orEmpty()}
         Label(s("Hanya transaksi terencana. Saldo tercatat tetap.","Planned entries only. Posted balance stays unchanged."),13,color=s.muted)
@@ -132,7 +132,7 @@ internal fun LoanProfile.prepayment(amount:Long,extra:Long):Pair<Int,Long>?{
 @Composable internal fun ExtraPrincipal(profile:LoanProfile,amount:Long,book:Ledger,model:LabModel){
     val s=style
     InsightFold("extra-principal",s("Simulasi pelunasan sebagian","One-time principal payment")){
-        var raw by remember{mutableStateOf("")}
+        var raw by rememberReading("AssetReview.raw"){mutableStateOf("")}
         Field(raw,s("Bayar tambahan","Extra payment"),"loan-extra"){raw=it.filter{c->c in '0'..'9'}.take(12)}
         val change=remember(profile,amount,raw){raw.toLongOrNull()?.let{profile.prepayment(amount,it)}}
         Label(s("Cicilan tetap, tanpa penalti. Simulasi ini tidak mencatat pembayaran.",

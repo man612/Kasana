@@ -18,6 +18,22 @@ class RouteInteractionTest {
     @get:Rule val ui=createAndroidComposeRule<MainActivity>()
     private val model get()=ui.activity.model
     private val state get()=model.state.value
+    private fun recreateScreen(){
+        ui.waitForIdle()
+        val old=ui.activity
+        val previous=model
+        val before=state
+        ui.activityRule.scenario.recreate()
+        ui.waitForIdle()
+        assertNotSame(old,ui.activity)
+        assertSame(previous,model)
+        assertSame(before.ledger,book)
+        assertEquals(before.panel,state.panel)
+        assertEquals(before.tab,state.tab)
+        assertEquals(before.filters,state.filters)
+        assertEquals(before.autoDraft,state.autoDraft)
+        assertEquals(before.selectedEntityId,state.selectedEntityId)
+    }
     private val book get()=requireNotNull(state.ledger)
     private fun start(){
         ui.waitUntil(20000){state.firstRun || state.failed}
@@ -57,6 +73,8 @@ class RouteInteractionTest {
         hit("grid-settings")
         hit("grid-by-Leaf")
         hit("grid-period-Quarter")
+        recreateScreen()
+        node("grid-period-Quarter").assertIsSelected()
         hit("pivot-bookmarks")
         enter("pivot-name","Quarter")
         hit("pivot-save")
@@ -84,6 +102,7 @@ class RouteInteractionTest {
         val tag="series-"+kind.name
         hit(tag)
         hit(tag+"-Week")
+        recreateScreen()
         node(tag+"-Week").assertIsSelected()
         val m=book.months.first()
         val bounds=ReportSpan(m.month.atDay(1),m.points.last().date).columns(GridPeriod.Week)!!.last()
@@ -108,6 +127,8 @@ class RouteInteractionTest {
         hit(tag)
         hit(tag+"-Week")
         enter(tag+"-from",funded.asOf.toString())
+        recreateScreen()
+        node(tag+"-Week").assertIsSelected()
         node(tag+"-sum").assertTextEquals("Setoran bersih Rp75")
         assertEquals(175L,book.portfolio("active")!!.balance(book.asOf).cash)
         assertSame(funded,book)
@@ -130,6 +151,7 @@ class RouteInteractionTest {
         hit("budget-create")
         hit("suggest-allocation")
         hit("suggest-"+category.id)
+        recreateScreen()
         node("budget-line-name").assertTextContains(category.name)
         assertSame(current,book)
         fixedButton("budget-line-save")
@@ -150,6 +172,7 @@ class RouteInteractionTest {
         change{copy(panel=Panel.Budget)}
         hit("budget-account")
         hit("alloc-account-"+group.key.id)
+        recreateScreen()
         hit("alloc-line-"+part.key.id)
         assertEquals(group.key.id,state.filters.accountId)
         assertEquals(JournalSource.Budget(part.key.id),state.filters.source)
@@ -166,6 +189,8 @@ class RouteInteractionTest {
         hit("bill-window")
         hit("bill-sort-Amount")
         hit("bill-next-30")
+        recreateScreen()
+        node("bill-sort-Amount").assertIsSelected()
         node("bill-row-test").assertExists()
         node("bill-row-last").assertExists()
         ui.onNodeWithTag("bill-row-later").assertDoesNotExist()
@@ -183,6 +208,7 @@ class RouteInteractionTest {
         val bill=scheduled(original).copy(periods=listOf(BillPeriod(row.date,BillPeriodStatus.Paid,row.id)))
         change{copy(panel=Panel.BillDetail,ledger=original.copy(bills=listOf(bill)),selectedBillId=bill.id)}
         hit("bill-posted")
+        recreateScreen()
         hit("bill-paid-"+row.id)
         assertEquals(Panel.Receipt,state.panel)
         assertEquals(row,state.receipt)
@@ -200,6 +226,7 @@ class RouteInteractionTest {
         change{copy(ledger=l,panel=Panel.Trackers)}
         hit("tracker-filters")
         hit("tracker-risk")
+        recreateScreen()
         ui.onNodeWithTag("tracker-ok").assertDoesNotExist()
         hit("tracker-risk-item")
         assertEquals(Panel.TrackerDetail,state.panel)
@@ -212,6 +239,7 @@ class RouteInteractionTest {
         val row=l.trackerRows(tracker).single()
         change{copy(ledger=l,panel=Panel.TrackerDetail,selectedEntityId=tracker.id)}
         hit("tracker-timeline")
+        recreateScreen()
         hit("tracker-day-"+row.date)
         assertEquals(row.date,state.filters.from)
         assertEquals(row.date,state.filters.until)
@@ -227,6 +255,8 @@ class RouteInteractionTest {
         change{copy(ledger=l,panel=Panel.Goals)}
         hit("goal-status")
         hit("goal-status-3")
+        recreateScreen()
+        node("goal-status-3").assertIsSelected()
         ui.onNodeWithTag("goal-future").assertDoesNotExist()
         hit("goal-late")
         assertEquals("late",state.selectedEntityId)
@@ -238,6 +268,7 @@ class RouteInteractionTest {
         change{copy(ledger=l,panel=Panel.GoalDetail,selectedEntityId="future")}
         hit("goal-scenario")
         enter("scenario-amount","40000")
+        recreateScreen()
         hit("goal-adopt")
         assertSame(l,book)
         hit("goal-adopt-save")
@@ -270,6 +301,7 @@ class RouteInteractionTest {
         val l=projected(book)
         change{copy(ledger=l,tab=Tab.Dashboard)}
         workspaceItem("week-ahead")
+        recreateScreen()
         workspaceItem("week-item-scheduled")
         assertEquals(l.planned.single(),state.receipt)
         assertEquals(Panel.Receipt,state.panel)
@@ -281,6 +313,8 @@ class RouteInteractionTest {
         change{copy(ledger=l,tab=Tab.Accounts)}
         workspaceItem("account-risk")
         workspaceItem("risk-window-7")
+        recreateScreen()
+        node("risk-window-7").assertIsSelected()
         val account=l.planned.single().account
         workspaceItem("risk-account-"+account.id)
         assertEquals(account.id,state.selectedAccountId)
@@ -294,6 +328,8 @@ class RouteInteractionTest {
         change{copy(ledger=l,panel=Panel.AccountDetail,selectedAccountId=account.id)}
         hit("account-forecast")
         hit("forecast-window-7")
+        recreateScreen()
+        node("forecast-window-7").assertIsSelected()
         hit("forecast-plan-scheduled")
         assertEquals(l.planned.single(),state.receipt)
         change{back()}
@@ -308,6 +344,7 @@ class RouteInteractionTest {
         val l=car(book)
         change{copy(ledger=l,panel=Panel.Inventory)}
         hit("vehicle-cost")
+        recreateScreen()
         hit("vehicle-cost-car")
         assertEquals(Panel.VehicleDetail,state.panel)
         assertEquals("car",state.selectedVehicleId)
@@ -322,6 +359,7 @@ class RouteInteractionTest {
         enter("vehicle-cutoff",profile.purchaseDate.minusDays(1).toString())
         ui.onNodeWithTag("vehicle-at").assertDoesNotExist()
         enter("vehicle-cutoff",profile.purchaseDate.toString())
+        recreateScreen()
         node("vehicle-at").assertTextEquals(Style(true,false).money(profile.purchasePrice))
         assertSame(l,book)
     }
@@ -337,6 +375,7 @@ class RouteInteractionTest {
         change{copy(ledger=l,panel=Panel.Loans)}
         hit("loan-calendar")
         hit("instalment-"+plan.months.keys.first())
+        recreateScreen()
         hit("instalment-loan-loan")
         assertEquals("loan",state.selectedLoanId)
         assertEquals(Panel.LoanDetail,state.panel)
@@ -347,6 +386,7 @@ class RouteInteractionTest {
         change{copy(ledger=l,panel=Panel.LoanDetail,selectedLoanId="loan")}
         hit("extra-principal")
         enter("loan-extra","2000000")
+        recreateScreen()
         hit("extra-review")
         node("loan-amount").assertTextContains("2000000")
         assertEquals(Panel.LoanPay,state.panel)
@@ -366,6 +406,7 @@ class RouteInteractionTest {
         val l=invested(book)
         change{copy(ledger=l,panel=Panel.Venture)}
         hit("venture-exits")
+        recreateScreen()
         hit("venture-date-sample")
         assertEquals("sample",state.ventureDealId)
         assertEquals(Panel.VentureDealDetail,state.panel)
@@ -375,6 +416,7 @@ class RouteInteractionTest {
         val l=invested(book)
         change{copy(ledger=l,panel=Panel.VenturePlatforms)}
         hit("platform-review-example")
+        recreateScreen()
         hit("platform-deal-sample")
         assertEquals("sample",state.ventureDealId)
         change{back()}
@@ -388,6 +430,7 @@ class RouteInteractionTest {
         hit("venture-cutoff")
         node("venture-events-at").assertTextEquals("Peristiwa tercatat 2")
         enter("venture-date-review",l.asOf.minusDays(3).toString())
+        recreateScreen()
         node("venture-events-at").assertTextEquals("Peristiwa tercatat 1")
         enter("venture-date-review",l.asOf.plusDays(1).toString())
         ui.onNodeWithTag("venture-events-at").assertDoesNotExist()
@@ -402,6 +445,7 @@ class RouteInteractionTest {
         change{copy(panel=Panel.Report,report=ReportKind.Fire)}
         hit("fire-configure")
         hit("fire-history-details")
+        recreateScreen()
         hit("fire-month-"+m.month)
         assertEquals(Tab.Journal,state.tab)
         val entries=l.journalResult(state.journalQuery(l))
@@ -417,6 +461,7 @@ class RouteInteractionTest {
         hit("projection-configure")
         enter("projection-contribution","60000")
         hit("projection-to-plan")
+        recreateScreen()
         assertEquals(prior,state.fireDraft)
         hit("projection-send")
         assertEquals(ReportKind.Fire,state.report)
@@ -435,6 +480,8 @@ class RouteInteractionTest {
         val row=l.journalResult(state.journalQuery(l)).periods(GridPeriod.Week).first()
         workspaceItem("journal-periods")
         hit("journal-bucket-Week")
+        recreateScreen()
+        node("journal-bucket-Week").assertIsSelected()
         hit("journal-bucket-row-0")
         assertEquals(e.note,state.filter)
         assertEquals(e.account.id,state.filters.accountId)
@@ -449,6 +496,8 @@ class RouteInteractionTest {
         change{copy(ledger=l,panel=Panel.Trash)}
         hit("trash-row-"+row.id)
         hit("trash-impact")
+        recreateScreen()
+        node("trash-impact").assertExists()
         assertSame(l,book)
         hit("trash-restore")
         settle()
@@ -471,6 +520,8 @@ class RouteInteractionTest {
         hit("group-edit")
         hit("group-symbol")
         hit("group-symbol-Trip")
+        recreateScreen()
+        node("group-symbol-Trip").assertIsSelected()
         fixedButton("group-save")
         settle()
         assertEquals(GroupSymbol.Trip,book.catalog.groups.single().symbol)
@@ -489,6 +540,8 @@ class RouteInteractionTest {
         enter("scan-until",l.asOf.toString())
         hit("transfer-scan")
         settle()
+        recreateScreen()
+        node("scan-until").assertTextContains(l.asOf.toString())
         assertEquals(1,state.optimizeScan!!.size)
         hit("transfer-scope")
         hit("scan-skip-0")
@@ -509,6 +562,7 @@ class RouteInteractionTest {
         change{copy(ledger=l,panel=Panel.Reconciliation)}
         hit("reconcile-group-0")
         hit("reconcile-keep-out")
+        recreateScreen()
         assertSame(l,book)
         fixedButton("reconcile-confirm")
         settle()
@@ -527,6 +581,7 @@ class RouteInteractionTest {
         change{copy(ledger=l,panel=Panel.Automations)}
         hit("auto-filter")
         hit("auto-filter-2")
+        recreateScreen()
         ui.onNodeWithTag("auto-rule-a").assertDoesNotExist()
         hit("auto-rule-b")
         assertEquals("b",state.autoDraft!!.id)
@@ -539,6 +594,7 @@ class RouteInteractionTest {
         hit("auto-create")
         hit("rule-from-entry")
         hit("rule-seed-0")
+        recreateScreen()
         val draft=state.autoDraft!!
         assertEquals(l.entries.first().account.id,draft.conditions.last().ids.single())
         assertSame(l,book)
@@ -553,6 +609,7 @@ class RouteInteractionTest {
         hit("auto-rule-a")
         enter("auto-a-0-note","Evening")
         hit("rule-impact")
+        recreateScreen()
         node("rule-revised").assertTextEquals("Hasil berubah 2")
         assertSame(l,book)
         fixedButton("auto-save")
@@ -568,6 +625,7 @@ class RouteInteractionTest {
         change{copy(panel=Panel.Categories)}
         hit("category-move")
         hit("move-select-"+siblings[1].id)
+        recreateScreen()
         hit("move-category--1")
         node("move-category--1").assertIsNotEnabled()
         assertEquals(siblings[1].id,book.orderedCategories().first().id)
@@ -578,6 +636,7 @@ class RouteInteractionTest {
         val id=book.catalog.tags.first().id
         change{copy(panel=Panel.TagDirectory,tagAlerts=listOf(TagAlert(id,TagCadence.Immediate)))}
         hit("tag-calendar")
+        recreateScreen()
         hit("reminder-0")
         assertEquals(id,state.selectedEntityId)
         assertEquals(Panel.TagDetail,state.panel)
@@ -596,6 +655,7 @@ class RouteInteractionTest {
         hit("payee-batch")
         hit("payee-batch-mode-Off")
         hit("batch-payee-"+first.id)
+        recreateScreen()
         hit("payee-batch-review")
         assertSame(original,book)
         hit("payee-batch-apply")
@@ -613,6 +673,7 @@ class RouteInteractionTest {
             catalog=original.catalog.copy(payees=listOf(p)+original.catalog.payees.drop(1)))
         change{copy(ledger=l,panel=Panel.PayeeDetail,selectedEntityId=p.id)}
         hit("existing-payee-tags")
+        recreateScreen()
         hit("existing-review")
         assertSame(l,book)
         hit("existing-cancel")
@@ -636,6 +697,10 @@ class RouteInteractionTest {
         hit("payment-history-actions")
         hit("payment-reverse")
         node("payment-balance").assertExists()
+        recreateScreen()
+        ui.onNodeWithTag("payment-commit").assertDoesNotExist()
+        assertSame(paid,book)
+        hit("payment-reverse")
         hit("payment-cancel")
         assertSame(paid,book)
         hit("payment-reverse")

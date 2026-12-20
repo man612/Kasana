@@ -59,15 +59,15 @@ internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
     val s = style
     val reduced = LocalReducedMotion.current
     val currentBalance=ledger.balances.values.sum().coerceAtLeast(0L)
-    var initial by remember { mutableStateOf(currentBalance.toString()) }
-    var contribution by remember { mutableStateOf(ledger.averageContribution(6).toString()) }
-    var years by remember { mutableStateOf("10") }
-    var rate by remember { mutableStateOf("10") }
-    var inflation by remember { mutableFloatStateOf(3f) }
-    var seedPeriod by remember { mutableIntStateOf(6) }
-    var preset by remember { mutableStateOf("sp500") }
-    var expanded by remember { mutableStateOf(false) }
-    var showPresets by remember { mutableStateOf(false) }
+    var initial by rememberReading("InvestmentCalculator.initial"){ mutableStateOf(currentBalance.toString()) }
+    var contribution by rememberReading("InvestmentCalculator.contribution"){ mutableStateOf(ledger.averageContribution(6).toString()) }
+    var years by rememberReading("InvestmentCalculator.years"){ mutableStateOf("10") }
+    var rate by rememberReading("InvestmentCalculator.rate"){ mutableStateOf("10") }
+    var inflation by rememberReading("InvestmentCalculator.inflation"){ mutableFloatStateOf(3f) }
+    var seedPeriod by rememberReading("InvestmentCalculator.seedPeriod"){ mutableIntStateOf(6) }
+    var preset by rememberReading("InvestmentCalculator.preset"){ mutableStateOf("sp500") }
+    var expanded by rememberReading("InvestmentCalculator.expanded"){ mutableStateOf(false) }
+    var showPresets by rememberReading("InvestmentCalculator.showPresets"){ mutableStateOf(false) }
     val params=remember(initial,contribution,years,rate,inflation) {
         InvestmentProjectionParams(initial.ifEmpty{"0"}.takeIf { it.wholeInput(16) }?.toDoubleOrNull() ?: Double.NaN,
             contribution.ifEmpty{"0"}.takeIf { it.wholeInput(16) }?.toDoubleOrNull() ?: Double.NaN,

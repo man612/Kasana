@@ -49,9 +49,9 @@ internal fun Ledger.projectBills(account:Account,length:Int,includeIncome:Boolea
     InsightFold("bill-simulation",s("Simulasi saldo per rekening","Balance by account")){
         val accounts=remember(book){book.manualAccounts()}
         if(accounts.isEmpty())return@InsightFold
-        var selected by remember(book){mutableStateOf(accounts.first())}
-        var length by remember{mutableIntStateOf(30)}
-        var income by remember{mutableStateOf(true)}
+        var selected by rememberReading("BillBalances.selected",book){mutableStateOf(accounts.first())}
+        var length by rememberReading("BillBalances.length"){mutableIntStateOf(30)}
+        var income by rememberReading("BillBalances.income"){mutableStateOf(true)}
         val projection=remember(book,selected,length,income){book.projectBills(selected,length,income)}
         val unassigned=remember(book){val ids=accounts.map{it.id}.toSet()
             book.activeBills().count{it.accountId !in ids}}

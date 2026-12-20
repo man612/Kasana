@@ -81,7 +81,7 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
                 Action(s("Tambah investasi usaha","Add venture deal"),Modifier.fillMaxWidth().testTag("venture-create"),true,deals.size<100){model.update{copy(panel=Panel.VentureDealEditor,ventureDealId=null,ventureError=false)}}
                 Action(s("Kelola platform","Manage platforms"),Modifier.fillMaxWidth().testTag("venture-platforms")){model.update{copy(panel=Panel.VenturePlatforms,venturePlatformId=null,ventureError=false)}}
             }}
-            var query by remember{mutableStateOf("")}
+            var query by rememberReading("VenturePanel.query"){mutableStateOf("")}
             if(deals.isNotEmpty())InsightFold("venture-exits",s("Jadwal keluar","Expected exits")){
                 val schedule=remember(ledger){ledger.ventureExits()}
                 if(schedule.isEmpty())Label(s("Belum ada jadwal keluar.","No expected exits."),14)
@@ -223,7 +223,7 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
             val d=deal?:return
             val m=remember(d,ledger.asOf){d.metrics(ledger.asOf)}
             if(d.events.isNotEmpty())InsightFold("venture-cutoff",s("Posisi pada tanggal","Position as of")){
-                var text by remember(d){mutableStateOf(ledger.asOf.toString())}
+                var text by rememberReading("VenturePanel.text",d){mutableStateOf(ledger.asOf.toString())}
                 Field(text,"YYYY-MM-DD","venture-date-review"){text=it.take(10)}
                 val state=remember(d,text){runCatching{java.time.LocalDate.parse(text)}.getOrNull()
                     ?.takeIf{it<=ledger.asOf}?.let{d.historyAt(it)}}

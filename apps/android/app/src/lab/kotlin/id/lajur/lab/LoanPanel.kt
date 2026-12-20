@@ -55,7 +55,7 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
             val all=ledger.catalog.loans
             val tracked=all.filterNot{it.archived}
             val total=tracked.fold(0L){sum,p->checkedSum(sum,ledger.outstanding(p.id))}
-            var archivedOpen by remember{mutableStateOf(false)}
+            var archivedOpen by rememberReading("LoanPanel.archivedOpen"){mutableStateOf(false)}
             @Composable fun Create() {
                 Action(s("Tambah pinjaman","Add loan"),Modifier.fillMaxWidth().testTag("loan-create"),true){
                     model.update{copy(panel=Panel.LoanCreate,selectedLoanId=null,selectedLoanPaymentId=null,loanIssue=null)}
@@ -91,7 +91,7 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                 val plan=remember(ledger){ledger.loanCalendar()}
                 Label(s("Pokok dan bunga, mulai bulan ini.","Principal and interest, starting this month."),13,color=s.muted)
                 if(plan.missing>0)Label(s("Tanpa jadwal yang bisa dihitung · ","Unscheduled loans · ")+plan.missing,14,true)
-                var shown by remember(ledger){mutableStateOf<java.time.YearMonth?>(null)}
+                var shown by rememberReading("LoanPanel.shown",ledger){mutableStateOf<java.time.YearMonth?>(null)}
                 for((period,n) in plan.months){
                     CatalogRow(s.month(period),s.grossMoney(n),selected=shown==period,
                         modifier=Modifier.testTag("instalment-"+period),open={shown=if(shown==period)null else period})

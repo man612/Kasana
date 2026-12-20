@@ -34,8 +34,8 @@ private fun Style.goalIssue(issue:GoalIssue)=when(issue){
 
 @Composable internal fun GoalDirectory(ledger:Ledger,model:LabModel){
     val s=style
-    var query by remember{mutableStateOf("")}
-    var archived by remember{mutableStateOf(false)}
+    var query by rememberReading("GoalPanels.query"){mutableStateOf("")}
+    var archived by rememberReading("GoalPanels.archived"){mutableStateOf(false)}
     RevealItem(0){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
         Box(Modifier.weight(1f)){Field(query,s("Cari tujuan","Find goals"),"goal-search"){query=it.take(100)}}
         Action(s("Tambah","Add"),Modifier.testTag("goal-create"),true){model.update{copy(panel=Panel.GoalCreate,selectedEntityId=null,goalIssue=null)}}
@@ -45,10 +45,10 @@ private fun Style.goalIssue(issue:GoalIssue)=when(issue){
         Action(s("Arsip","Archived"),Modifier.weight(1f).testTag("goal-archived"),archived){archived=true}
     }}
     if(!archived && query.isBlank())SavingCapacity(ledger,model)
-    var urgent by remember{mutableStateOf(false)}
+    var urgent by rememberReading("GoalPanels.urgent"){mutableStateOf(false)}
     if(!archived && ledger.catalog.goals.size>1)CatalogRow(s("Dahulukan target terdekat","Prioritize upcoming deadlines"),
         selected=urgent,multiple=true,modifier=Modifier.testTag("goal-order"),open={urgent=!urgent})
-    var filter by remember(archived){mutableStateOf(0)}
+    var filter by rememberReading("GoalPanels.filter",archived){mutableStateOf(0)}
     if(!archived && ledger.catalog.goals.isNotEmpty())InsightFold("goal-status",s("Filter progres","Filter progress")){
         for((i,label) in listOf(s("Semua","All"),s("Belum tercapai","In progress"),s("Saldo mencapai target","At target"),
             s("Lewat tenggat","Overdue"),s("Dijeda","Paused")).withIndex())

@@ -139,8 +139,8 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
                     s("Contoh aturan untuk catatan berisi “kopi” bisa memilih kategori Makan & minum.",
                         "A rule for notes containing “coffee” could assign Food & drinks."))
             }
-            var filter by remember{mutableIntStateOf(0)}
-            var query by remember{mutableStateOf("")}
+            var filter by rememberReading("AutomationPanel.filter"){mutableIntStateOf(0)}
+            var query by rememberReading("AutomationPanel.query"){mutableStateOf("")}
             if(ledger.catalog.automations.isNotEmpty())InsightFold("auto-filter",s("Cari dan filter status","Search and filter rules")){
                 Field(query,s("Nama aturan","Rule name"),"auto-query"){query=it.take(120)}
                 for((index,name) in listOf(s("Semua","All"),s("Aktif","Enabled"),s("Nonaktif","Disabled"),s("Perlu diperbaiki","Needs repair")).withIndex())

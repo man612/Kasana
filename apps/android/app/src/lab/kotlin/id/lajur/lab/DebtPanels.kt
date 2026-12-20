@@ -25,7 +25,7 @@ private fun Style.debtPercent(n:Double)=String.format(if(english)Locale.US else 
             val counted=totals.items.count{it.interest!=null}
             Label(s("Proyeksi bunga tersedia untuk ","Interest available for ")+counted+" / "+totals.items.size,13,color=s.muted)
         }
-        var highest by remember{mutableStateOf(false)}
+        var highest by rememberReading("DebtPanels.highest"){mutableStateOf(false)}
         Action(if(highest)s("Urutkan menurut jadwal","Order by due date")else s("Dahulukan bunga tertinggi","Highest rate first"),
             Modifier.fillMaxWidth().testTag("debt-order")){highest=!highest}
         val rows=if(highest)totals.items.sortedByDescending{it.loan.annualRate} else totals.items
@@ -70,8 +70,8 @@ private fun Style.debtPercent(n:Double)=String.format(if(english)Locale.US else 
     val balance=book.outstanding(p.id)
     key(book,p){
         InsightFold("debt-sim",s("Simulasi dan jadwal pelunasan","Payoff and installments")){
-            var digits by remember{mutableStateOf(p.plannedPayment?.toString().orEmpty())}
-            var term by remember{mutableStateOf("")}
+            var digits by rememberReading("DebtPanels.digits"){mutableStateOf(p.plannedPayment?.toString().orEmpty())}
+            var term by rememberReading("DebtPanels.term"){mutableStateOf("")}
             var review by remember(digits){mutableStateOf(false)}
             val amount=parseLabAmount(digits)
             val rows=remember(amount){amount?.let{p.schedule(balance,book.asOf,it)}.orEmpty()}

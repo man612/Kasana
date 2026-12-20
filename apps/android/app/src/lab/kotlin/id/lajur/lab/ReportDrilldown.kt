@@ -81,7 +81,7 @@ internal fun Ledger.billWindow():List<DueItem>{
 @Composable internal fun FlowDetails(book:Ledger,month:MonthView,model:LabModel){
     val s=style
     key(month.month){InsightFold("flow-details",s("Rincian hari dan pekan","Daily and weekly detail")){
-        var daily by remember{mutableStateOf(false)}
+        var daily by rememberReading("ReportDrilldown.daily"){mutableStateOf(false)}
         val parts=remember(book,month,daily){book.flowIntervals(month,if(daily)1 else 7)}
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
             Action(s("7 hari","7 days"),Modifier.weight(1f).testTag("flow-week"),!daily){daily=false}

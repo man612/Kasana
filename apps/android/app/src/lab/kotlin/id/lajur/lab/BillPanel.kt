@@ -56,10 +56,10 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
     @Composable fun Error(){session.billIssue?.let{Label(s.billIssue(it),13,color=s.red)}}
     when(session.panel){
         Panel.Bills->{
-            var query by remember{mutableStateOf("")}
-            var activeOnly by remember{mutableStateOf(true)}
-            var type by remember{mutableStateOf<BillType?>(null)}
-            var typesOpen by remember{mutableStateOf(false)}
+            var query by rememberReading("BillPanel.query"){mutableStateOf("")}
+            var activeOnly by rememberReading("BillPanel.activeOnly"){mutableStateOf(true)}
+            var type by rememberReading("BillPanel.type"){mutableStateOf<BillType?>(null)}
+            var typesOpen by rememberReading("BillPanel.typesOpen"){mutableStateOf(false)}
             @Composable fun Create() {
                 Action(s("Tambah jadwal","Add schedule"),Modifier.fillMaxWidth().testTag("bill-create"),true){
                     model.update{copy(panel=Panel.BillCreate,selectedBillId=null,billIssue=null)}
@@ -98,9 +98,9 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                 CatalogRow(s("Semua jenis","All types"),open={type=null;typesOpen=false})
                 BillType.entries.forEach{t->SheetRule();CatalogRow(s.billType(t),open={type=t;typesOpen=false})}
             }}
-            var from by remember{mutableStateOf("")}
-            var through by remember{mutableStateOf("")}
-            var sort by remember{mutableStateOf(ScheduleSort.Due)}
+            var from by rememberReading("BillPanel.from"){mutableStateOf("")}
+            var through by rememberReading("BillPanel.through"){mutableStateOf("")}
+            var sort by rememberReading("BillPanel.sort"){mutableStateOf(ScheduleSort.Due)}
             val start=runCatching{LocalDate.parse(from)}.getOrNull()
             val last=runCatching{LocalDate.parse(through)}.getOrNull()
             val valid=(from.isEmpty() || start!=null) && (through.isEmpty() || last!=null) &&
@@ -181,7 +181,7 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
             }}
             if(b.periods.isNotEmpty())InsightFold("bill-timing",s("Ketepatan pembayaran","Payment timing")){
                 val records=remember(ledger,b){ledger.paymentTimeline(b)}
-                var late by remember{mutableStateOf(false)}
+                var late by rememberReading("BillPanel.late"){mutableStateOf(false)}
                 val overdue=records.count{(it.offset?:0)>0}
                 CatalogRow(s("Terlambat","Late")+" · "+overdue,selected=late,multiple=true,open={late=!late})
                 for(item in records){

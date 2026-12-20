@@ -71,8 +71,8 @@ internal fun InvestmentHistory(ledger: Ledger, month: MonthView) {
 @Composable
 private fun InvestmentChoices(marks: List<InvestmentMark>, closing: Long) {
     val s = style
-    var selected by remember { mutableStateOf(emptySet<String>()) }
-    var page by remember { mutableIntStateOf(0) }
+    var selected by rememberReading("InvestmentHistory.selected"){ mutableStateOf(emptySet<String>()) }
+    var page by rememberReading("InvestmentHistory.page"){ mutableIntStateOf(0) }
     if (marks.isEmpty()) {
         Label(s("Belum ada investasi aktif pada tanggal ini.","No active investments at this date."),13,color=s.muted)
         return

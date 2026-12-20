@@ -184,10 +184,10 @@ import androidx.compose.ui.unit.dp
                 s("Batal","Cancel"),s("Pulihkan","Restore"),"reconcile-restore-confirm",!session.saving&&ledger.canRestoreReconcile(event),session.optimizeError,{model.update{back()}},ActionIntent.Primary){model.commitOptimization()}
         }
         Panel.TransferScan->FormWithPinnedAction({
-            var source by remember{mutableStateOf<String?>(null)}
-            var destination by remember{mutableStateOf<String?>(null)}
-            var since by remember{mutableStateOf("")}
-            var until by remember{mutableStateOf("")}
+            var source by rememberReading("OptimizationPanel.source"){mutableStateOf<String?>(null)}
+            var destination by rememberReading("OptimizationPanel.destination"){mutableStateOf<String?>(null)}
+            var since by rememberReading("OptimizationPanel.since"){mutableStateOf("")}
+            var until by rememberReading("OptimizationPanel.until"){mutableStateOf("")}
             val from=runCatching{java.time.LocalDate.parse(since)}.getOrNull()
             val through=runCatching{java.time.LocalDate.parse(until)}.getOrNull()
             val valid=(since.isEmpty() || from!=null) && (until.isEmpty() || through!=null) &&
@@ -220,7 +220,7 @@ import androidx.compose.ui.unit.dp
                 if(!valid)Label(s("Periksa rentang tanggal.","Check the date range."),13,color=s.red)
             }
             session.optimizeScan?.let{candidates->
-                var skipped by remember(candidates){mutableStateOf(emptySet<String>())}
+                var skipped by rememberReading("OptimizationPanel.skipped",candidates){mutableStateOf(emptySet<String>())}
                 val matches=candidates.filter{it.outgoing.id !in skipped}
                 Label(matches.size.toString()+s(" kemungkinan pasangan"," possible pairs"),14,true)
                 if(skipped.isNotEmpty())Action(s("Tampilkan yang dilewati","Show skipped"),Modifier.fillMaxWidth().testTag("scan-reset-skipped")){skipped=emptySet()}

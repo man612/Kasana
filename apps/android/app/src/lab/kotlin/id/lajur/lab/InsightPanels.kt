@@ -10,7 +10,7 @@ import id.lajur.mobile.parseLabAmount
 
 @Composable internal fun InsightFold(tag:String,title:String,content:@Composable ()->Unit){
     val s=style
-    var expanded by remember(tag){mutableStateOf(false)}
+    var expanded by rememberReading("fold."+tag,tag){mutableStateOf(false)}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
         Action(if(expanded)s("Tutup · ","Close · ")+title else title,Modifier.fillMaxWidth().testTag(tag)
             .semantics{stateDescription=if(expanded)s("Terbuka","Expanded")else s("Tertutup","Collapsed")}){expanded=!expanded}
@@ -74,7 +74,7 @@ import id.lajur.mobile.parseLabAmount
     key(g.id){InsightFold("goal-scenario",s("Simulasi tabungan","Savings simulation")){
         val need=remember(book,g){book.goalNeed(g)}
         val history=remember(book,g){book.goalHistory(g)}
-        var digits by remember(g){mutableStateOf(g.plannedMonthly?.toString().orEmpty())}
+        var digits by rememberReading("InsightPanels.digits",g){mutableStateOf(g.plannedMonthly?.toString().orEmpty())}
         val pace=if(digits.isBlank())history.pace else parseLabAmount(digits)
         val eta=monthsToSave(need.remaining,pace)
         Card{

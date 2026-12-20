@@ -111,9 +111,9 @@ internal fun Ledger.windowSeries(span:ReportSpan,period:GridPeriod,portfolios:Li
         else->return
     }
     InsightFold(tag,title){
-        var period by remember{mutableStateOf(GridPeriod.Month)}
-        var selected by remember(book){mutableStateOf(emptySet<String>())}
-        var category by remember(book){mutableStateOf<String?>(null)}
+        var period by rememberReading("WindowSeries.period"+tag){mutableStateOf(GridPeriod.Month)}
+        var selected by rememberReading("WindowSeries.selected"+tag,book){mutableStateOf(emptySet<String>())}
+        var category by rememberReading("WindowSeries.category"+tag,book){mutableStateOf<String?>(null)}
         val choices=book.catalog.portfolios.filter{it.enabled}
         val wealth=kind==ReportKind.NetWorth
         val drivers=kind==ReportKind.Drivers
@@ -190,9 +190,9 @@ internal fun Ledger.windowSeries(span:ReportSpan,period:GridPeriod,portfolios:Li
     if(list.isEmpty())return
     val s=style
     InsightFold(tag,s("Riwayat setoran dan hasil","Deposit and growth history")){
-        var start by remember(book){mutableStateOf(book.asOf.withDayOfYear(1).toString())}
-        var end by remember(book){mutableStateOf(book.asOf.toString())}
-        var period by remember{mutableStateOf(GridPeriod.Month)}
+        var start by rememberReading("WindowSeries.start"+tag,book){mutableStateOf(book.asOf.withDayOfYear(1).toString())}
+        var end by rememberReading("WindowSeries.end"+tag,book){mutableStateOf(book.asOf.toString())}
+        var period by rememberReading("WindowSeries.period.2"+tag){mutableStateOf(GridPeriod.Month)}
         Field(start,s("Dari tanggal","From date"),tag+"-from"){start=it.take(10)}
         Field(end,s("Sampai tanggal","Through date"),tag+"-to"){end=it.take(10)}
         PeriodPicker(period,tag){period=it}

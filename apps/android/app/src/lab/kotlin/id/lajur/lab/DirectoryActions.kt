@@ -46,8 +46,8 @@ internal fun Session.reminderSequence(book:Ledger,query:String):List<Pair<TxTag,
 @Composable internal fun PayeeModes(book:Ledger,model:LabModel,query:String){
     val s=style
     InsightFold("payee-batch",s("Atur kategori beberapa penerima","Set category modes for selected payees")){
-        var selection by remember(book,query){mutableStateOf(emptySet<String>())}
-        var mode by remember{mutableStateOf(PayeeCategoryMode.Hint)}
+        var selection by rememberReading("DirectoryActions.selection",book,query){mutableStateOf(emptySet<String>())}
+        var mode by rememberReading("DirectoryActions.mode"){mutableStateOf(PayeeCategoryMode.Hint)}
         var review by remember(book,query){mutableStateOf(false)}
         val rows=remember(book,query){book.catalog.payees.filter{it.name.contains(query,true)||it.aliases.any{a->a.contains(query,true)}}}
         if(review){

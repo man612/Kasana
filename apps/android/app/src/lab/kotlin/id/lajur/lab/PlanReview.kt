@@ -66,7 +66,7 @@ internal fun Ledger.accountBudget(plan:BudgetPlan):Map<Account,Map<BudgetLine,Bi
     }
     InsightFold("budget-account",s("Alokasi per rekening","Allocation activity by account")){
         val parts=remember(book,plan){book.accountBudget(plan)}
-        var account by remember(book,plan){mutableStateOf<Account?>(null)}
+        var account by rememberReading("PlanReview.account",book,plan){mutableStateOf<Account?>(null)}
         if(parts.isEmpty())Label(s("Belum ada aktivitas.","No activity yet."),14)
         for((a,lines) in parts){
             CatalogRow(a.name,s.grossMoney(lines.values.sumOf{it}),modifier=Modifier.testTag("alloc-account-"+a.id),selected=account==a,open={account=if(account==a)null else a})

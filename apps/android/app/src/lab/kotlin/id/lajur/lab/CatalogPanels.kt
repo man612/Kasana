@@ -141,7 +141,7 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
         Panel.Goals -> GoalDirectory(ledger,model)
         Panel.Trackers -> TrackerDirectory(ledger,model)
         Panel.PayeeDirectory -> {
-            var query by remember { mutableStateOf("") }
+            var query by rememberReading("CatalogPanels.query"){ mutableStateOf("") }
             RevealItem(0) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { Field(query,s("Cari penerima", "Find payee"),"directory-payee-search"){query=it.take(200)} }
@@ -162,7 +162,7 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
             }
         }
         Panel.TagDirectory -> {
-            var query by remember { mutableStateOf("") }
+            var query by rememberReading("CatalogPanels.query.2"){ mutableStateOf("") }
             RevealItem(0) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { Field(query,s("Cari tag", "Find tag"),"directory-tag-search"){query=it.take(100)} }
