@@ -1,4 +1,5 @@
 """Package actual Compose test screenshots; never retain an Android installer."""
+import ctypes
 import hashlib
 import html
 import json
@@ -57,6 +58,75 @@ def dimensions(data):
     raise ValueError("truncated PNG")
 
 
+def compact_png(data, lib, encoder):
+    """Repack only a single IDAT from the host encoder. Never change scanlines."""
+    offset = 8
+    while data[offset + 4:offset + 8] != b"IDAT":
+        offset += struct.unpack_from(">I", data, offset)[0] + 12
+    length = struct.unpack_from(">I", data, offset)[0]
+    end = offset + 12 + length
+    if data[end + 4:end + 8] != b"IEND" or not length:
+        return data
+    stream = zlib.decompressobj()
+    original = stream.decompress(data[offset + 8:end - 4], 32_000_000)
+    if not stream.eof or stream.unused_data:
+        return data
+    out = ctypes.create_string_buffer(length)
+    size = lib.libdeflate_zlib_compress(encoder, original, len(original), out, length)
+    if not 0 < size < length:
+        return data
+    chunk = b"IDAT" + out.raw[:size]
+    if zlib.decompress(chunk[4:]) != original:
+        raise ValueError("changed PNG scanlines")
+    result = data[:offset] + struct.pack(">I", size) + chunk + struct.pack(">I", zlib.crc32(chunk)) + data[end:]
+    if dimensions(result) != dimensions(data):
+        raise ValueError("changed PNG dimensions")
+    return result if len(result) >= 1024 else data
+
+
+def pack_to_budget(stored, records, budget):
+    # Ubuntu runner system library only. No downloads or changes to the test
+    # output. Keep every logical scene and bind aliases to the same packed bytes.
+    total = sum(stored.values())
+    packed = {}
+    if total <= budget:
+        return packed
+    expected = {Path(row["file"]).name: row["sha256"] for _, row in records}
+    lib = ctypes.CDLL("libdeflate.so.0")
+    ptr, size = ctypes.c_void_p, ctypes.c_size_t
+    lib.libdeflate_alloc_compressor.argtypes = [ctypes.c_int]
+    lib.libdeflate_alloc_compressor.restype = ptr
+    lib.libdeflate_zlib_compress.argtypes = [ptr, ptr, size, ptr, size]
+    lib.libdeflate_zlib_compress.restype = size
+    lib.libdeflate_free_compressor.argtypes = [ptr]
+    lib.libdeflate_free_compressor.restype = None
+    encoder = lib.libdeflate_alloc_compressor(12)
+    if not encoder:
+        raise MemoryError("unable to allocate preview compressor")
+    try:
+        for file in sorted(stored, key=stored.get, reverse=True):
+            original = file.read_bytes()
+            if hashlib.sha256(original).hexdigest() != expected[file.name]:
+                raise ValueError("preview source changed during collection")
+            candidate = compact_png(original, lib, encoder)
+            if len(candidate) >= len(original):
+                continue
+            packed[file.name] = candidate
+            stored[file] = len(candidate)
+            if sum(stored.values()) <= budget:
+                break
+    finally:
+        lib.libdeflate_free_compressor(encoder)
+    for _, row in records:
+        candidate = packed.get(Path(row["file"]).name)
+        if candidate is not None:
+            row["source_png_sha256"] = row["sha256"]
+            row["sha256"] = hashlib.sha256(candidate).hexdigest()
+            row["bytes"] = len(candidate)
+    print(f"lossless_preview_bytes={total}->{sum(stored.values())} repacked={len(packed)}")
+    return packed
+
+
 def main():
     out = Path(sys.argv[1])
     if out.exists():
@@ -112,11 +182,16 @@ def main():
         else:
             by_digest[row["sha256"]] = file
             stored[file] = row["bytes"]
+    packed = pack_to_budget(stored, records, 32_000_000)
     if sum(stored.values()) > 32_000_000:
         raise SystemExit("preview archive exceeds the allowed budget")
     (out / "png").mkdir(parents=True)
     for file in stored:
-        shutil.copyfile(file, out / "png" / file.name)
+        dest = out / "png" / file.name
+        if file.name in packed:
+            dest.write_bytes(packed[file.name])
+        else:
+            shutil.copyfile(file, dest)
     for file, row in records:
         figures.append(f'<figure><img src="{row["file"]}" alt="{file.stem}"><figcaption>{file.stem} · '
                        f'{row["width_px"]} × {row["height_px"]} px</figcaption></figure>')
