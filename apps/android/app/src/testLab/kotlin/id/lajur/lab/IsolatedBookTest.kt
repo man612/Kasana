@@ -156,6 +156,10 @@ class IsolatedBookTest {
         hit("cash-confirm")
         node("cash-refresh").assertExists()
         val returned = api.load()
+        // The original view of Trash is stale even if another command restored the same IDs.
+        assertEquals(ServerProblem.Conflict, assertThrows(BookRequestFailure::class.java) {
+            api.moveSelection(moved.accounts, moved.trash.filter { it.id in ids }, true)
+        }.problem)
         assertEquals(2, returned.posted.count { it.id in ids })
         assertTrue(returned.trash.none { it.id in ids })
         assertEquals(117500L, returned.accounts.single { it.id == account.id }.balance)
@@ -199,7 +203,7 @@ class IsolatedBookTest {
                 val editor = model.isolatedAccess.value?.directory?.cash
                 editor != null && !editor.busy && !editor.editing
             }
-            ui.onNodeWithTag("book-" + name).assertIsEnabled().performClick()
+            ui.onNodeWithTag(name).assertIsEnabled().performClick()
             ui.waitForIdle()
             node("cash-refresh").assertIsEnabled()
         }
@@ -252,7 +256,7 @@ class IsolatedBookTest {
         node("cash-refresh").assertExists()
         stage("linked-cash")
         tab("Journal")
-        ui.onNodeWithTag("book-add").performClick()
+        ui.onNodeWithTag("add").performClick()
         node("cash-note").performTextReplacement("Sarapan")
         node("cash-amount").performTextReplacement("12000")
         node("cash-payee-search").performTextReplacement(payee.name)
@@ -308,7 +312,7 @@ class IsolatedBookTest {
         val wallet = api.load().accounts.single { it.name == "Dompet" }
         stage("transfer")
         tab("Journal")
-        ui.onNodeWithTag("book-add").performClick()
+        ui.onNodeWithTag("add").performClick()
         hit("cash-transfer")
         hit("cash-source-" + id)
         hit("cash-to-" + wallet.id)
@@ -318,6 +322,17 @@ class IsolatedBookTest {
         assertEquals(30000L, moved.accounts.single { it.id == id }.balance)
         assertEquals(5000L, moved.accounts.single { it.id == wallet.id }.balance)
         assertEquals(2, moved.posted.count { it.pair != null })
+        stage("transfer-edit")
+        val debit = moved.posted.single { it.pair != null && it.account == id }
+        for (value in listOf(6000L, 5000L)) {
+            hit("cash-edit-" + debit.id)
+            node("cash-amount").performTextReplacement(value.toString())
+            confirm()
+            val snapshot = api.load()
+            assertEquals(35000L - value, snapshot.accounts.single { it.id == id }.balance)
+            assertEquals(value, snapshot.accounts.single { it.id == wallet.id }.balance)
+            assertEquals(2, snapshot.posted.count { it.pair == debit.pair })
+        }
         stage("refund")
         hit("cash-refund-" + purchase.id)
         node("cash-amount").performTextReplacement("2500")
@@ -326,7 +341,7 @@ class IsolatedBookTest {
         assertTrue(api.load().posted.single { it.id == purchase.id }.linked)
         stage("split")
         val other = api.load().categories.first { it.id != category.id }
-        ui.onNodeWithTag("book-add").performClick()
+        ui.onNodeWithTag("add").performClick()
         hit("cash-source-" + id)
         node("cash-note").performTextReplacement("Gabungan")
         node("cash-amount").performTextReplacement("4000")
@@ -340,7 +355,33 @@ class IsolatedBookTest {
         val final = api.load()
         assertTrue(final.posted.single { it.note == "Gabungan" }.split)
         assertEquals(28500L, final.accounts.single { it.id == id }.balance)
+        stage("closing-balances")
+        node("journal-total").assertTextEquals("Saldo akun aktif · Rp33.500")
+        hit("journal-scope-" + wallet.id)
+        ui.onNodeWithTag("cash-record-" + purchase.id).assertDoesNotExist()
+        hit("journal-all")
+        node("journal-find").performTextReplacement("Warung Uji")
+        node("cash-record-" + purchase.id).assertExists()
+        ui.onNodeWithTag("cash-record-" + debit.id).assertDoesNotExist()
+        tab("Accounts")
+        node("cash-balance").assertTextEquals("Rp33.500")
+        hit("cash-account-" + id)
+        node("cash-opening").assertTextEquals("Saldo awal · Rp45.000")
+        node("cash-balance").assertTextEquals("Rp28.500")
+        hit("cash-accounts")
+        hit("cash-account-" + wallet.id)
+        node("cash-balance").assertTextEquals("Rp5.000")
+        stage("plans")
+        val planned = JSONObject().put("accountId", id).put("categoryId", category.id)
+            .put("transactionType", "expense").put("paymentType", "cash").put("amount", 7500)
+            .put("transferNature", "not_transfer").put("note", "Besok").put("isPlanned", true)
+            .put("time", java.time.Instant.now().plusSeconds(86400).toString())
+        val planId = JSONObject(wire.exchange("POST", "/transactions", planned))
+            .getJSONArray("response").getJSONObject(0).getString("id")
         tab("Dashboard")
+        hit("cash-refresh")
+        node("cash-plan-" + planId).assertExists()
+        ui.onNodeWithTag("cash-record-" + planId).assertDoesNotExist()
         node("cash-balance").assertTextEquals("Rp33.500")
     }
 
@@ -379,7 +420,7 @@ class IsolatedBookTest {
         login(address, password, true)
         opened()
         val first = channels.last()
-        ui.onNodeWithTag("book-Accounts").performClick()
+        ui.onNodeWithTag("Accounts").performClick()
         hit("cash-create")
         node("cash-name").performTextReplacement("Buku privat")
         node("cash-amount").performTextReplacement("45000")

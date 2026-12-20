@@ -64,7 +64,11 @@ async function main() {
   const wallet = await Accounts.findOne({ where: { name: 'Dompet' } });
   if (!cash || !wallet || cash.userId !== wallet.userId || cash.currentBalance.toNumber() !== 28500 ||
       wallet.currentBalance.toNumber() !== 5000) throw Error('Balance discrepancy');
-  const entries = await Transactions.findAll({ where: { accountId: [cash.id, wallet.id] }, paranoid: false });
+  const allRows = await Transactions.findAll({ where: { accountId: [cash.id, wallet.id] }, paranoid: false });
+  const plans = allRows.filter((row) => row.isPlanned);
+  if (plans.length !== 1 || plans[0]!.amount.toNumber() !== 7500 || plans[0]!.deletedAt ||
+      plans[0]!.accountId !== cash.id || plans[0]!.userId !== cash.userId) throw Error('Plan discrepancy');
+  const entries = allRows.filter((row) => !row.isPlanned);
   if (entries.length !== 5 || entries.some((row) => row.deletedAt || row.userId !== cash.userId))
     throw Error('Unexpected rows');
   const legs = entries.filter((row) => row.transferId);

@@ -91,7 +91,12 @@ internal fun animationsDisabled(): Boolean {
 }
 
 @Composable
-internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modifier) {
+internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modifier,
+    selectBookTab: ((Tab) -> Unit)? = null, addToBook: (() -> Unit)? = null) {
+    val choose by rememberUpdatedState<(Tab) -> Unit>({ destination ->
+        if (selectBookTab != null) selectBookTab(destination)
+        else model.update { copy(tab = destination, saved = false) }
+    })
     val s = style
     val source = LocalGlassSource.current.takeUnless { opaque }
     val large = LocalDensity.current.fontScale > 1.2f
@@ -131,7 +136,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                             onDragCancel = { dragged = null },
                             onDragEnd = {
                                 val pick = dragged?.roundToInt()?.coerceIn(0, Tabs - 1)
-                                if (pick != null) model.update { copy(tab = Tab.entries[pick], saved = false) }
+                                if (pick != null) choose(Tab.entries[pick])
                                 dragged = null
                             }
                         ) { change, _ ->
@@ -174,7 +179,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                         Layout(
                             modifier = Modifier.testTag(tab.name).clip(CircleShape)
                                 .selectable(selected = selected, role = Role.Tab, interactionSource = press, indication = null) {
-                                    model.update { copy(tab = tab, saved = false) }
+                                    choose(tab)
                                 }
                                 .semantics { contentDescription = name },
                             content = {
@@ -243,7 +248,8 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
         val add = s("Tambah transaksi", "Add transaction")
         Box(Modifier.size(57.dp).testTag("add").motionClick(onClick = {
             val remote = model.directorySession.value
-            if (remote == null) model.openEditor()
+            if (addToBook != null) addToBook()
+            else if (remote == null) model.openEditor()
             else if (!remote.expired && model.state.value.panel == null) remote.cash.start(false)
         })
             .shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false).clip(CircleShape)

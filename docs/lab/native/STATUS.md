@@ -1,6 +1,10 @@
 # Lajur. Android · Mulai di sini
 
-**Rencana kerja 20 Desember 2026 WIB** · Pada acuan 4b1133f, 0 dari 80 rute fungsi dinyatakan tuntas. Integrasi buku kas A1 dan sesi B1 sedang dikerjakan. Tahan kandidat rilis.
+**20 Desember 2026 WIB · Fokus tunggal A1.** Tuntaskan kesembilan rute A1 sebelum mengerjakan paket lain. Pertahankan login uji yang sudah ada sebagai prasyarat. Jangan berpindah ke B1 atau menyebut A1 selesai hanya karena pengujian otomatis lulus.
+
+**Mulai dari sini untuk sesi baru.** Periksa cabang `lab/lajur-android-motion-integration-20261216`, commit terkini dan hasil Actions yang cocok. Baca [daftar A1](#paket-a1), [syarat CP2–4](#arti-checkpoint) dan tabel pemeriksaan di bawah. Jalankan `python3 apps/android/tools/roadmap/check.py --batch A1`. Bukti terpisah untuk layar, layanan, kegagalan dan tinjauan wajib cocok dengan kode masing-masing. Buka kembali masalah yang belum terbukti. Jangan mengubah angka dengan mengurangi syarat. Status rilis, perangkat dan keputusan desain tetap terpisah.
+
+**Acuan lulus sebelum perluasan A1** · [a79a10e](https://github.com/man612/Kasana/commit/a79a10e9e3af77ec4c56157bf101404f0323f29a) · [50588487728](https://github.com/man612/Kasana/actions/runs/50588487728) · 798 tes Android + 63 tes bersama, nol dilewati. Integrasi menggunakan data buatan, koneksi lokal yang dipasang oleh penguji dan basis data sementara. Aplikasi luring tidak memperoleh izin internet. Inventaris masih 80 parsial, termasuk 9 dari 9 di A1.
 
 [Posisi dan paket](#posisi-menurut-inventaris) · [Cara memperbarui](#cara-memperbarui) · [Inventaris rute](route-reconstruction.json) · [Mandat native](EXECUTION-MANDATE.md) · [Prioritas repositori](../../MAINTENANCE-PRIORITIES.md) · [Syarat keluar](../../MAINTENANCE-EXIT-REGISTER.md)
 

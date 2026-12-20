@@ -96,7 +96,7 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
         if (posting) selected = account ?: data?.accounts?.singleOrNull()
     }
     fun revise(account: CashAccount, row: CashRecord, returning: Boolean) {
-        if (!row.simple() || row !in data?.posted.orEmpty() || account.id != row.account || busy || editing) return
+        if ((returning && !row.simple()) || row !in data?.posted.orEmpty() || account.id != row.account || busy || editing) return
         start(false)
         if (!posting) return
         selected = account
@@ -122,6 +122,7 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
         val signed = if (income) value else -value
         correcting?.let {
             if (signed == it.signed && note.trim() == it.note) return null
+            if (it.linked && signed != it.signed) return null
             return CashAction.Correct(account, it, signed, note.trim())
         }
         if (transferMode) {
@@ -161,7 +162,7 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
                         is CashAction.Create -> server.create(action.name, action.initial)
                         is CashAction.Post -> server.post(action.account, action.category, action.amount, action.note,
                             action.payee, action.part, action.refund)
-                        is CashAction.Correct -> server.correct(action.account, action.row, action.signed, action.note)
+                        is CashAction.Correct -> server.correct(action.account, action.row, action.signed, action.note, data)
                         is CashAction.Change -> server.updateAccount(action.account, action.name, action.archive)
                         is CashAction.Transfer -> server.transfer(action.order, action.lookup)
                         is CashAction.Batch -> server.moveSelection(action.accounts, action.rows, action.restore)
@@ -224,6 +225,12 @@ private fun CashReview(action: CashAction, editor: CashEditor) {
                 Label(action.account.name, 15)
                 Label(s.money(action.row.signed, true) + " → " + s.money(action.signed, true), 18, true)
                 Label(action.row.note + " → " + action.note, 14)
+                if (action.row.pair != null) {
+                    val snapshot = requireNotNull(editor.data)
+                    val peer = requireNotNull(snapshot.counterpart(action.row))
+                    val other = snapshot.accounts.single { it.id == peer.account }
+                    Label(other.name + " · " + s.money(peer.signed, true) + " → " + s.money(-action.signed, true), 15, true)
+                }
             }
             is CashAction.Transfer -> {
                 Label(action.order.from.name + " → " + action.order.to.name, 16, true)
@@ -302,7 +309,9 @@ private fun CashForm(editor: CashEditor, data: CashSnapshot) {
         Field(editor.note, s("Catatan", "Note"), "cash-note") { editor.note = it }
         Label(s("Nominal (Rp)", "Amount (IDR)"), 14)
     }
-    Field(editor.amount, "0", "cash-amount", numeric = true) { editor.amount = it }
+    if (editor.correcting?.linked == true) Label(s("Nominal tertaut pengembalian", "Refund-linked amount") +
+        " · " + s.money(requireNotNull(editor.correcting).signed), 14)
+    else Field(editor.amount, "0", "cash-amount", numeric = true) { editor.amount = it }
     if (!editor.creating && !editor.transferMode && editor.correcting == null) {
         if (data.payees.isNotEmpty()) {
             var query by remember { mutableStateOf("") }
@@ -410,6 +419,17 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                             else s.grossMoney(total), 26, true, modifier = Modifier.testTag("cash-balance"))
                     }
                     if (tab == Tab.Dashboard) {
+                        val zone = java.time.ZoneId.systemDefault()
+                        val plans = data.upcoming(java.time.LocalDate.now(zone), zone)
+                        if (plans.isNotEmpty()) {
+                            Label(s("Rencana 7 hari · di luar saldo", "Next 7 days · excluded from balance"),
+                                16, true, modifier = Modifier.testTag("cash-plans"))
+                            CatalogGroup {
+                                for (plan in plans) CatalogRow(plan.note.ifBlank { accounts.single { it.id == plan.account }.name },
+                                    s.day(plan.time.atZone(zone).toLocalDate()), plan.signed,
+                                    modifier = Modifier.testTag("cash-plan-" + plan.id))
+                            }
+                        }
                         CatalogGroup {
                             CatalogRow(s("Tag", "Tags"), modifier = Modifier.testTag("book-directory-Tag")) {
                                 if (openDirectory != null) openDirectory(ServerDirectory.Tag)
@@ -436,6 +456,12 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                                 full.testTag("cash-activate-" + a.id)) { editor.preview(CashAction.Change(a, a.name, false)) }
                         }
                     } else {
+                        data.opening[account.id]?.let { initial ->
+                            Label(s("Saldo awal", "Opening balance") + " · " + s.money(initial), 14,
+                                modifier = Modifier.testTag("cash-opening"))
+                            val delta = account.balance.toBigInteger() - initial.toBigInteger()
+                            Label(s("Perubahan saldo", "Balance change") + " · " + s.grossMoney(delta), 14)
+                        }
                         var rename by remember(account) { mutableStateOf(account.name) }
                         Field(rename, s("Nama akun", "Account name"), "cash-rename") { rename = it }
                         Action(s("Ubah nama", "Rename"), full.testTag("cash-change"),
@@ -453,11 +479,36 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                         full.testTag("cash-trash")) { editor.trash = !editor.trash }
                 }
                 val removed = tab == Tab.Journal && editor.trash
-                val items = when {
+                var query by remember(tab, removed, account?.id) { mutableStateOf("") }
+                var scopeId by remember(tab, removed, data.accounts) { mutableStateOf<String?>(null) }
+                if (tab == Tab.Journal) {
+                    Label(s("Saldo akun aktif", "Active accounts") + " · " +
+                        s.grossMoney(accounts.fold(java.math.BigInteger.ZERO) { sum, a -> sum + a.balance.toBigInteger() }),
+                        15, true, modifier = Modifier.testTag("journal-total"))
+                    Field(query, s("Cari catatan, kategori, penerima", "Find note, category, payee"), "journal-find") { query = it }
+                    if (accounts.size > 1) CatalogGroup {
+                        CatalogRow(s("Semua akun", "All accounts"), selected = scopeId == null,
+                            modifier = Modifier.testTag("journal-all")) { scopeId = null }
+                        for (a in accounts) CatalogRow(a.name, amount = a.balance, selected = scopeId == a.id,
+                            modifier = Modifier.testTag("journal-scope-" + a.id)) { scopeId = a.id }
+                    }
+                }
+                val sourceRows = when {
                     removed -> data.trash
                     tab == Tab.Accounts -> posted.filter { it.account == account?.id }
                     tab == Tab.Dashboard -> posted.take(5)
                     else -> posted
+                }
+                val items = remember(sourceRows, query, scopeId, data) {
+                    val filter = query.trim()
+                    val payees = data.payees.associate { it.id to it.name }
+                    val categories = data.categories.associate { it.id to it.name }
+                    sourceRows.filter { row ->
+                        (scopeId == null || scopeId == row.account) &&
+                            (filter.isEmpty() || row.note.contains(filter, true) ||
+                            categories[row.category].orEmpty().contains(filter, true) ||
+                            payees[row.payee].orEmpty().contains(filter, true))
+                    }
                 }
                 if (tab != Tab.Accounts || account != null) {
                     Label(if (removed) s("Transaksi yang bisa dipulihkan", "Restorable transactions")
@@ -508,9 +559,10 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                                         ids = if (row.id in ids) ids - row.id else ids + row.id
                                     }))
                             }
-                            if (!choosing && tab == Tab.Journal && !removed && row.simple()) {
+                            if (!choosing && tab == Tab.Journal && !removed && (row.pair == null ||
+                                    (row.signed < 0 && runCatching { data.counterpart(row) }.isSuccess))) {
                                 Action(s("Koreksi", "Correct"), full.testTag("cash-edit-" + row.id)) { editor.revise(a, row, false) }
-                                if (row.signed < 0) Action(s("Pengembalian", "Refund"),
+                                if (row.simple() && row.signed < 0) Action(s("Pengembalian", "Refund"),
                                     full.testTag("cash-refund-" + row.id)) { editor.revise(a, row, true) }
                             }
                             if (!choosing && tab == Tab.Journal && row.simple()) Action(if (removed) s("Pulihkan", "Restore") else s("Pindah ke sampah", "Move to trash"),

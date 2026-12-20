@@ -165,25 +165,24 @@ internal fun AccessBookScreen(access: ServerAccess, model: LabModel) {
                     DirectoryServerPanel(directory, current)
                 }
             }
-            else -> Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
-                if (!cash.editing) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        for (destination in listOf(Tab.Dashboard, Tab.Accounts, Tab.Journal)) {
-                            Action(style.tab(destination), Modifier.weight(1f).testTag("book-" + destination.name),
-                                destination == tab, !cash.busy) {
-                                cash.reset()
-                                cash.trash = false
-                                tab = destination
-                            }
-                        }
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Action("Sesi", Modifier.weight(1f).testTag("book-devices"), enabled = !cash.busy) { devices = true }
-                        Action("Tambah", Modifier.weight(1f).testTag("book-add"), true,
-                            !cash.busy && cash.data != null && !cash.trash) { cash.start(false) }
-                    }
+            else -> Box(Modifier.fillMaxSize()) {
+                BackHandler(!cash.editing && cash.selected == null && !cash.trash && tab != Tab.Dashboard) {
+                    tab = Tab.Dashboard
                 }
-                ServerCashPanel(directory, tab, model, false) { panel = it }
+                Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+                    if (!cash.editing) Action("Sesi", Modifier.fillMaxWidth().testTag("book-devices"),
+                        enabled = !cash.busy) { devices = true }
+                    ServerCashPanel(directory, tab, model, false) { panel = it }
+                }
+                if (!cash.editing) Dock(tab, model, true, Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
+                    selectBookTab = { destination ->
+                        if (!cash.busy) {
+                            cash.reset()
+                            cash.trash = false
+                            tab = destination
+                        }
+                    },
+                    addToBook = { if (!cash.trash && !directory.expired) cash.start(false) })
             }
         }
     }
