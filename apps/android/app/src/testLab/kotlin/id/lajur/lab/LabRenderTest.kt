@@ -1504,7 +1504,7 @@ class LabRenderTest {
         assertTrue("Empty render: $name", colors.size >= 16)
         if(name in setOf("proof-expired-id-390","proof-revoked-id-390","proof-signedout-id-390","proof-stale-id-390")){
             // Check real pixels over the dashboard, not just node visibility.
-            val canvas=android.graphics.Color.rgb(8,8,9)
+            val canvas=android.graphics.Color.rgb(11,12,14)
             for(y in 18 until 160 step 3)for(x in 18 until bitmap.width-18 step 3)
                 assertEquals("Backdrop leaked at $x,$y for $name",canvas,bitmap.getPixel(x,y))
         }

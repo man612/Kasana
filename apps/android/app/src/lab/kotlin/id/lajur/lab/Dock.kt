@@ -115,7 +115,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
     val held = heldStates.any { it.value } || dragged != null
     val pulse = animateFloatAsState(if (held && !reduce) 1f else 0f,
         if (reduce) androidx.compose.animation.core.snap() else
-            spring(dampingRatio = .75f, stiffness = 630f), label = "Dock light")
+            spring(dampingRatio = Motion.TravelDamping, stiffness = Motion.LayoutStiffness), label = "Dock light")
 
     Row(modifier.widthIn(max = 490.dp).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -173,7 +173,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                         val press = presses[index]
                         val held by heldStates[index]
                         val scale = if (reduce) rememberUpdatedState(1f) else animateFloatAsState(
-                            if (held) .88f else 1f, spring(dampingRatio = .86f, stiffness = 720f),
+                            if (held) .955f else 1f, Motion.pressSpec(held, reduce),
                             label = "Dock press"
                         )
                         Layout(
@@ -246,7 +246,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
             }
         }
         val add = s("Tambah transaksi", "Add transaction")
-        Box(Modifier.size(57.dp).testTag("add").motionClick(enabled = canAdd, onClick = {
+        Box(Modifier.size(60.dp).testTag("add").motionClick(enabled = canAdd, onClick = {
             val remote = model.directorySession.value
             if (addToBook != null) addToBook()
             else if (remote == null) model.openEditor()

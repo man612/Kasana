@@ -103,7 +103,9 @@ private fun destinations(s: Style, model: LabModel, beta: Boolean): List<Pair<St
             model.update { copy(panel=Panel.RouteCheck) }
         }
     )
-    return listOf("" to shortcuts) + features + listOf(s("Laporan","Reports") to reports, s("Laboratorium","Lab") to tools)
+    val visibleTools = if(beta) tools.filter { it.tag == "settings-index-open" } else tools
+    return listOf("" to shortcuts) + features + listOf(s("Laporan","Reports") to reports,
+        (if(beta) s("Pengaturan","Settings") else s("Laboratorium","Lab")) to visibleTools)
 }
 
 // These shortcuts share the same guarded, book-scoped dispatch as the
@@ -157,15 +159,16 @@ internal fun SearchEntry(value: String, hint: String, tag: String, change: (Stri
 private fun DestinationTile(item: Destination, tone: Color, mod: Modifier) {
     val s=style
     Row(mod.heightIn(min=LajurSpacing.rowHeight).testTag(item.tag).motionClick(onClick=item.open)
-        .clip(RoundedCornerShape(17.dp)).background(s.field)
+        .clip(RoundedCornerShape(20.dp)).background(s.sheetCard)
         .padding(horizontal=LajurSpacing.item,vertical=14.dp), verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(9.dp)) {
         Box(Modifier.size(32.dp).background(tone.copy(alpha=.11f),RoundedCornerShape(10.dp)),
             contentAlignment=Alignment.Center) { LajurIcon(item.glyph,tone,Modifier.size(19.dp)) }
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-            Label(item.title, 13, true)
+            Label(item.title, 14, true)
             item.scope?.let { Label(it, 11, color = s.muted) }
         }
+        ChoiceChevron()
     }
 }
 
@@ -218,7 +221,7 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
         change(it)
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = if (maxWidth >= 306.dp && LocalDensity.current.fontScale <= 1.12f) 2 else 1
+        val columns = if (maxWidth >= 346.dp && LocalDensity.current.fontScale <= 1.12f) 2 else 1
         val reveal = LocalReveal.current
         LazyColumn(Modifier.fillMaxSize().softEdges(list,style.popup).testTag("menu-list"),state=list,
             verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(bottom=LajurSpacing.inset)) {
@@ -228,7 +231,7 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                     s("Coba nama rekening, laporan, atau menu lain.","Try another account, report or menu name."),
                     Modifier.testTag("menu-count").semantics { liveRegion = LiveRegionMode.Polite }) {
                     Action(s("Hapus pencarian","Clear search"), Modifier.fillMaxWidth().testTag("menu-clear-empty")) { change("") }
-                } else Label(if (query.isBlank()) s("Data simulasi · offline","Synthetic data · offline")
+                } else Label(if (query.isBlank()) if(session.startedEmpty) s("Buku di perangkat · offline","On-device book · offline") else s("Data simulasi · offline","Synthetic data · offline")
                     else s("$count hasil","$count results"),12,color=s.muted,
                     modifier=Modifier.testTag("menu-count").semantics { liveRegion=LiveRegionMode.Polite })
             }
@@ -246,7 +249,7 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
             }
             groups.forEachIndexed { index, (title,items) ->
                 if (title.isNotEmpty()) item("section-$title","heading") {
-                    Label(title,14,true,modifier=Modifier.padding(top=8.dp).semantics { heading() })
+                    Label(title,17,true,modifier=Modifier.padding(top=12.dp).semantics { heading() })
                 }
                 items.chunked(columns).forEach { pair ->
                     item(pair.joinToString { it.tag },"pair") {

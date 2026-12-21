@@ -46,7 +46,7 @@ private fun ShareRing(amount:Long,total:Long,modifier:Modifier) {
     val ratio=if(total>0) (amount.toDouble()/total).toFloat().coerceIn(0f,1f) else 0f
     val arc=animateFloatAsState(ratio,if(LocalReducedMotion.current) snap() else spring(.96f,360f),
         label="Largest expense share")
-    val reveal=rememberReveal(Unit,380)
+    val reveal=rememberReveal(Unit,Motion.ChartDuration)
     Box(modifier,contentAlignment=Alignment.Center) {
         Canvas(Modifier.matchParentSize()) {
             val width=size.minDimension*.105f
@@ -123,7 +123,7 @@ private fun Insight(id:String,modifier:Modifier,title:String,amount:Long,period:
         compact -> 40.dp
         else -> 44.dp
     }
-    Column(modifier.testTag("insight-$id").clip(RoundedCornerShape(20.dp)).background(s.card)
+    Column(modifier.testTag("insight-$id").clip(RoundedCornerShape(LajurSpacing.cardRadius)).background(s.card)
         .motionClick(onClick=open).padding(if(compact)12.dp else 14.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(6.dp)) {

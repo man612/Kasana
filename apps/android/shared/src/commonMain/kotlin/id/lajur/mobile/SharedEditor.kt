@@ -1,6 +1,8 @@
 package id.lajur.mobile
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -68,9 +70,14 @@ fun AmountInput(
     // Center the editable run, not a mirror of its value. Preserve the full-width touch
     // target, native selection and horizontal scrolling for long numbers / large type.
     // Keep the input semantics and gesture area outside the decoration inset.
-    val surface = if (centered) Modifier else Modifier.background(field, RoundedCornerShape(17.dp))
+    var focused by remember { mutableStateOf(false) }
+    val surface = if (centered) Modifier else Modifier.background(field, RoundedCornerShape(18.dp))
+    // Focus ownership is immediate and follows native IME/selection. Keep this
+    // static outline on the portable input; the Android sheet handles travel.
+    val focusOutline = Modifier.border(1.dp, if(focused) ink.copy(alpha=.44f) else Color.Transparent,
+        RoundedCornerShape(18.dp))
     BasicTextField(value, change, Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = label }
-        .heightIn(min = 52.dp).then(surface), enabled = enabled,
+        .onFocusChanged { focused = it.isFocused }.heightIn(min = 52.dp).then(surface).then(focusOutline), enabled = enabled,
         textStyle = type, cursorBrush = SolidColor(ink), singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         visualTransformation = grouping,

@@ -128,9 +128,9 @@ internal fun MonthlyBars(ledger: Ledger, month: MonthView, model: LabModel) {
     val start=(active/6)*6
     val periods=remember(ledger,start) { months.drop(start).take(6).reversed() }
     val ceiling=periods.maxOf { maxOf(it.income,it.expense) }.coerceAtLeast(1L)
-    val reveal=rememberReveal(periods,380)
+    val reveal=rememberReveal(periods,Motion.ChartDuration)
     val target=(periods.lastIndex-(active-start)).toFloat()
-    val highlight=animateFloatAsState(target,if(reduced)snap() else spring(.9f,560f),label="Selected bar pair")
+    val highlight=animateFloatAsState(target,if(reduced)snap() else spring(Motion.TravelDamping,Motion.TravelStiffness),label="Selected bar pair")
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val scroll=rememberScrollState()
         val scale=LocalDensity.current.fontScale

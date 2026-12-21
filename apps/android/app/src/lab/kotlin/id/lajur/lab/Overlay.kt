@@ -6,6 +6,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -306,19 +308,19 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     var drag by remember(panel,activeExercise) { mutableFloatStateOf(0f) }
     // Editor fields, template actions and Save share the sheet travel. Do
     // not run a second stagger over an already moving input surface.
-    val contentReveal = if (panel == Panel.Editor || alert) null else rememberReveal(panel, if (internalPicker) 155 else 290)
-    val dialogScale = if (alert && !reduced) rememberReveal(panel, 145) else null
+    val contentReveal = if (panel == Panel.Editor || alert) null else rememberReveal(panel, if (internalPicker) Motion.PickerDuration else Motion.RevealDuration)
+    val dialogScale = if (alert && !reduced) rememberReveal(panel, Motion.PickerDuration) else null
     val dim = remember { Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(closing, reduced) {
         val target = if (closing) 0f else 1f
-        if (reduced) dim.snapTo(target) else dim.animateTo(target, spring(.95f, 600f))
+        if (reduced) dim.snapTo(target) else dim.animateTo(target, tween(if(closing) Motion.SheetExit else Motion.SheetEnter,easing=FastOutSlowInEasing))
     }
     val closed by rememberUpdatedState(onClosed)
     LaunchedEffect(reduced, closing) {
         val target = if (closing) 0f else 1f
         if (reduced) reveal.snapTo(target)
-        else reveal.animateTo(target, spring(dampingRatio = if (closing) .95f else .81f,
-            stiffness = if (closing) 820f else 510f, visibilityThreshold = .001f))
+        else reveal.animateTo(target, tween(if(closing) Motion.SheetExit else if(alert || picker) Motion.PickerDuration else Motion.SheetEnter,
+            easing=FastOutSlowInEasing))
         if (closing) closed()
     }
     // Restrict dismissal to the header. A list scroll, slider scrub or text selection
@@ -331,7 +333,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 drag = 0f
                 if (!reduced) launch {
                     recoil.snapTo(distance)
-                    recoil.animateTo(0f, spring(.91f, 570f))
+                    recoil.animateTo(0f, spring(Motion.TravelDamping, Motion.TravelStiffness))
                 }
             }
             detectVerticalDragGestures(
@@ -365,7 +367,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
         val heightMotion = if (reduced || imeVisible || alert) Modifier else
             // The parent pins the bottom. Keep the handle and heading flush
             // with the moving top edge instead of leaving an empty upper panel.
-            Modifier.animateContentSize(spring(.86f, 408f), alignment = Alignment.TopCenter)
+            Modifier.animateContentSize(spring(Motion.TravelDamping, Motion.LayoutStiffness), alignment = Alignment.TopCenter)
         LaunchedEffect(panel, closing, review) {
             if (closing || panel != Panel.Editor || review != null) { focus.clearFocus(force = true); keyboard?.hide() }
         }
@@ -385,7 +387,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     // Translate the entire material surface. Fading its layer would
                     // blend the form text with whichever chart sits behind it.
                     // The same path must also work when a close reverses mid-flight.
-                    val travel = remaining * remaining
+                    val travel = remaining
                     translationX = if (directory) (size.width + 20.dp.toPx()) * travel else 0f
                     translationY = when {
                         directory -> 0f
@@ -420,7 +422,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                         Spacer(Modifier.height(8.dp))
                         Box(Modifier.size(36.dp, 4.dp).background(s.muted.copy(.48f), CircleShape))
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Label(title, 17, true, modifier = Modifier.weight(1f).semantics { heading() })
+                            Label(title, 22, true, modifier = Modifier.weight(1f).semantics { heading() })
                             if (panel == Panel.Editor && review == null && session.draft?.templateVisible() == true) {
                                 TemplateShortcut(templateFocus, !session.saving && !closing) {
                                     opener = Panel.Templates
@@ -744,12 +746,13 @@ private fun Receipt(entry: Entry, ledger: Ledger, model: LabModel, session: Sess
         }
     }
     if(!(entry.balanceAdjustment&&(ledger.loan(entry.account.id)!=null||ledger.vehicle(entry.account.id)!=null))&&ledger.paymentLoan(entry)?.archived!=true&&!ledger.isLinkedLoanPayment(entry)) RevealItem(4) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            IntentAction(s("Hapus", "Delete"), Modifier.weight(1f).testTag("receipt-delete"),
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {
+            if(!entry.balanceAdjustment && !entry.outsideWallet && !ledger.refundIndex.linked(entry.id)) Action(s("Ubah", "Edit"), Modifier.fillMaxWidth().testTag("receipt-edit"), primary = true, onClick = model::editReceipt)
+            Hairline()
+            IntentAction(s("Hapus", "Delete"), Modifier.fillMaxWidth().testTag("receipt-delete"),
                 ActionIntent.Destructive, !session.saving) {
                 model.update { if (panel == Panel.Receipt) copy(panel = Panel.Delete) else this }
             }
-            if(!entry.balanceAdjustment && !entry.outsideWallet && !ledger.refundIndex.linked(entry.id)) Action(s("Ubah", "Edit"), Modifier.weight(1f).testTag("receipt-edit"), primary = true, onClick = model::editReceipt)
         }
     }
     OutsideWallet(entry,ledger,model)

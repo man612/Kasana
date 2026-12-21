@@ -28,7 +28,7 @@ internal fun ComparisonGap(tag: String, selected: Int, available: Int, choose: (
     val values=listOf(1,3,6)
     val target=values.indexOf(selected).coerceAtLeast(0).toFloat()
     val phase=if (LocalReducedMotion.current) rememberUpdatedState(target)
-        else animateFloatAsState(target,spring(.86f,490f),label="Compare months")
+        else animateFloatAsState(target,spring(Motion.TravelDamping,Motion.TravelStiffness),label="Compare months")
     Row(Modifier.fillMaxWidth().selectableGroup().background(s.field,RoundedCornerShape(24.dp))
         .padding(3.dp).drawBehind {
             val cell=size.width/values.size
@@ -173,7 +173,7 @@ internal fun PivotPanel(ledger:Ledger,month:MonthView,model:LabModel) {
                         }
                     }
                     val turn=animateFloatAsState(if(expanded==i)90f else 0f,
-                        if(LocalReducedMotion.current) androidx.compose.animation.core.snap() else spring(.85f,440f),label="Expand group")
+                        if(LocalReducedMotion.current) androidx.compose.animation.core.snap() else spring(Motion.TravelDamping,Motion.LayoutStiffness),label="Expand group")
                     Box(Modifier.graphicsLayer { rotationZ=turn.value }) { ChoiceChevron() }
                 }
                 if (line.income>0 && line.expense>0) {

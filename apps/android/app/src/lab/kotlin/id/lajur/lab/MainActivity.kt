@@ -10,6 +10,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.*
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -206,7 +208,7 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
             .then(if (panelOpen) Modifier.clearAndSetSemantics {} else Modifier)
             .testTag("main"), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxSize().captureGlass(glass)
-                .background(theme.canvas).padding(horizontal = 12.dp)) {
+                .background(theme.canvas).padding(horizontal = 16.dp)) {
                 header()
                 AnimatedContent(active, modifier = Modifier.weight(1f).testTag("workspace-swipe").workspaceSwipe(
                     active, !panelOpen && swipe, model, navigation?.owner) { destination ->
@@ -214,7 +216,9 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
                     }, transitionSpec = {
                     val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
                     if (reduced) EnterTransition.None togetherWith ExitTransition.None
-                    else slideInHorizontally(spring(.91f, 540f)) { direction * it / 30 } togetherWith ExitTransition.None
+                    else (slideInHorizontally(tween(Motion.DestinationEnter,easing=FastOutSlowInEasing)) { direction * it / 12 } +
+                        fadeIn(tween(Motion.DestinationExit), initialAlpha = .86f)) togetherWith
+                        fadeOut(tween(Motion.DestinationExit))
                 }, label = "Workspace transition") { shown ->
                     if (shown == active) content(shown)
                 }

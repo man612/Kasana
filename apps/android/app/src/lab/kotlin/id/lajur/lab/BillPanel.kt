@@ -78,7 +78,7 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                 if(expenses.isNotEmpty() && expenses.all { it.expectedAmount==null }) {
                     Label(s("Nominal belum diisi","Amounts not set"),18,true)
                 } else {
-                    FittedRollingMoney(ledger.bills.monthly(),28)
+                    FittedRollingMoney(ledger.bills.monthly(),34)
                     ValuePair(s.money(ledger.bills.yearly())) {
                         Label(s("Per tahun","Per year"),13,color=s.muted)
                     }
@@ -94,7 +94,7 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                 Action(if(activeOnly)s("Aktif","Active")else s("Semua status","All statuses"),Modifier.weight(1f).testTag("bill-active-filter"),activeOnly){activeOnly=!activeOnly}
                 Action(type?.let{s.billType(it)}?:s("Semua jenis","All types"),Modifier.weight(1f)){typesOpen=!typesOpen}
             }}
-            AnimatedVisibility(typesOpen){CatalogGroup{
+            MotionVisibility(typesOpen){CatalogGroup{
                 CatalogRow(s("Semua jenis","All types"),open={type=null;typesOpen=false})
                 BillType.entries.forEach{t->SheetRule();CatalogRow(s.billType(t),open={type=t;typesOpen=false})}
             }}
@@ -262,10 +262,10 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                 }}
                 RevealItem(1){CatalogGroup{
                     CatalogRow(s("Jenis","Type"),s.billType(type),modifier=Modifier.testTag("bill-type"),open={expand("type")})
-                    AnimatedVisibility(open=="type"){Column{BillType.entries.forEach{t->SheetRule();CatalogRow(s.billType(t),open={type=t;open=null})}}}
+                    MotionVisibility(open=="type"){Column{BillType.entries.forEach{t->SheetRule();CatalogRow(s.billType(t),open={type=t;open=null})}}}
                     SheetRule()
                     CatalogRow(s("Frekuensi","Frequency"),s.frequency(frequency),modifier=Modifier.testTag("bill-frequency"),open={expand("frequency")})
-                    AnimatedVisibility(open=="frequency"){Column{BillFrequency.entries.forEach{f->SheetRule();CatalogRow(s.frequency(f),open={frequency=f;open=null})}}}
+                    MotionVisibility(open=="frequency"){Column{BillFrequency.entries.forEach{f->SheetRule();CatalogRow(s.frequency(f),open={frequency=f;open=null})}}}
                 }}
                 RevealItem(2){PlanningDate(start,null,"bill-start",s("Tanggal mulai","Start date"),ledger.asOf){start=it?:ledger.asOf}}
                 RevealItem(3){PlanningDate(due,start,"bill-due",s("Jatuh tempo berikutnya","Next due date"),ledger.asOf){due=it}}
@@ -275,14 +275,14 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                 RevealItem(6){CatalogGroup{
                     CatalogRow(s("Rekening","Account"),ledger.accounts.firstOrNull{it.id==account}?.name?:s("Tidak ditentukan","Not set"),
                         modifier=Modifier.testTag("bill-account"),open={expand("account")})
-                    AnimatedVisibility(open=="account"){Column{
+                    MotionVisibility(open=="account"){Column{
                         CatalogRow(s("Tidak ditentukan","Not set"),open={account=null;open=null})
                         ledger.manualAccounts().forEach{a->SheetRule();CatalogRow(a.name,account=a,modifier=Modifier.testTag("bill-account-"+a.id),open={account=a.id;open=null})}
                     }}
                     SheetRule()
                     CatalogRow(s("Kategori","Category"),ledger.categories.firstOrNull{it.id==category}?.name?:s("Tidak ditentukan","Not set"),
                         modifier=Modifier.testTag("bill-category"),open={expand("category")})
-                    AnimatedVisibility(open=="category"){Column{
+                    MotionVisibility(open=="category"){Column{
                         CatalogRow(s("Tidak ditentukan","Not set"),open={category=null;open=null})
                         ledger.orderedCategories().filter{!it.protected}.forEach{c->SheetRule();CatalogRow(ledger.categoryPath(c.id),
                             modifier=Modifier.testTag("bill-category-"+c.id),open={category=c.id;open=null})}

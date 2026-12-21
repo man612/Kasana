@@ -149,9 +149,12 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
                 verticalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterVertically)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                     Label(title,12,color=s.muted,modifier=Modifier.weight(1f,fill=false))
-                    Box(Modifier.graphicsLayer { rotationZ=if(showTotals) -90f else 90f }) { ChoiceChevron() }
+                    val rotation=animateFloatAsState(if(showTotals) -90f else 90f,
+                        if(LocalReducedMotion.current) androidx.compose.animation.core.snap() else spring(Motion.TravelDamping,Motion.TravelStiffness),
+                        label="Journal summary disclosure")
+                    Box(Modifier.graphicsLayer { rotationZ=rotation.value }) { ChoiceChevron() }
                 }
-                FittedRollingMoney(value,23,modifier=Modifier.testTag("journal-net"))
+                FittedRollingMoney(value,30,modifier=Modifier.testTag("journal-net"))
             }
         }
         @Composable fun Plans() {
@@ -241,7 +244,7 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
         val expanded=panel==key
         val target=if(expanded) 90f else 0f
         val angle=if(LocalReducedMotion.current) rememberUpdatedState(target)
-            else animateFloatAsState(target,spring(.9f,540f),label="Filter disclosure")
+            else animateFloatAsState(target,spring(Motion.TravelDamping,Motion.LayoutStiffness),label="Filter disclosure")
         Row(Modifier.fillMaxWidth().heightIn(min=53.dp).testTag("filter-"+key)
             .semantics { stateDescription=if(expanded) s("Terbuka","Expanded") else s("Tertutup","Collapsed") }
             .motionClick { panel=if(expanded) "" else key }.padding(horizontal=12.dp,vertical=8.dp),

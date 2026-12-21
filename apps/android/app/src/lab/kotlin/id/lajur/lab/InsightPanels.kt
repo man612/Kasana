@@ -11,7 +11,7 @@ import id.lajur.mobile.parseLabAmount
 @Composable internal fun InsightFold(tag:String,title:String,content:@Composable ()->Unit){
     val s=style
     var expanded by rememberReading("fold."+tag,tag){mutableStateOf(false)}
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
+    Column(Modifier.fillMaxWidth().resizeForContent(),verticalArrangement=Arrangement.spacedBy(8.dp)){
         Action(if(expanded)s("Tutup · ","Close · ")+title else title,Modifier.fillMaxWidth().testTag(tag)
             .semantics{stateDescription=if(expanded)s("Terbuka","Expanded")else s("Tertutup","Collapsed")}){expanded=!expanded}
         if(expanded)content()

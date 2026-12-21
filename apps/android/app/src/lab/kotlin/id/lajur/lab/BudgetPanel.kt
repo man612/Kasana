@@ -187,7 +187,7 @@ private fun budgetAmount(digits:String):Long? =
                 }
                 Spacer(Modifier.height(3.dp))
                 Label(s("Sisa anggaran","Budget remaining"),13,color=s.muted)
-                FittedRollingMoney(remaining,30,if(remaining<0)s.red else s.text)
+                FittedRollingMoney(remaining,34,if(remaining<0)s.red else s.text)
                 Meter((-net).coerceAtLeast(0),assigned,if(remaining<0)s.red else s.green)
             }}
             RevealItem(1) {
@@ -261,7 +261,7 @@ private fun budgetAmount(digits:String):Long? =
                 Label(line.name,22,true)
                 Label(s.day(budget.start)+" – "+s.day(budget.end.minusDays(1)),13,color=s.muted)
                 Label(s("Sisa anggaran","Budget remaining"),12,color=s.muted)
-                FittedRollingMoney(remaining,30,if(remaining<0)s.red else s.text)
+                FittedRollingMoney(remaining,34,if(remaining<0)s.red else s.text)
                 Meter((-net).coerceAtLeast(0),line.assigned,if(remaining<0)s.red else s.green)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     Action(s("Atur nominal","Set amount"),Modifier.weight(1f).testTag("budget-assign"),true){navigate(Panel.BudgetAssign)}
@@ -325,7 +325,7 @@ private fun budgetAmount(digits:String):Long? =
                 if(budget.groups.isNotEmpty() || groupId!=null) RevealItem(1){CatalogGroup{
                     CatalogRow(s("Grup","Group"),budget.groups.firstOrNull{it.id==groupId}?.name?:s("Tanpa grup","Ungrouped"),
                         modifier=Modifier.testTag("budget-line-group"),open={groupsOpen=!groupsOpen})
-                    AnimatedVisibility(groupsOpen){Column{
+                    MotionVisibility(groupsOpen){Column{
                         SheetRule();CatalogRow(s("Tanpa grup","Ungrouped"),open={groupId=null;groupsOpen=false})
                         budget.groups.forEach{group->SheetRule();CatalogRow(group.name,modifier=Modifier.testTag("budget-group-"+group.id),open={groupId=group.id;groupsOpen=false})}
                     }}

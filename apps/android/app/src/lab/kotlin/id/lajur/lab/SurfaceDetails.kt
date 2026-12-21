@@ -53,7 +53,7 @@ internal fun Modifier.softEdges(state:ScrollableState, surface:Color, bottom:Boo
 @Composable internal fun RatioRail(values:List<Pair<Double,Color>>,modifier:Modifier=Modifier) {
     val total=values.sumOf { it.first.coerceAtLeast(0.0) }
     val base=style.text.copy(.09f)
-    val clock=rememberReveal(values,390)
+    val clock=rememberReveal(values,Motion.ChartDuration)
     Canvas(modifier.fillMaxWidth().height(7.dp)) {
         val r=CornerRadius(size.height/2)
         drawRoundRect(base,cornerRadius=r)

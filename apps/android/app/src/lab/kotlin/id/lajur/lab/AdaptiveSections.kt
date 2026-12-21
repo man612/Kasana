@@ -104,7 +104,7 @@ internal fun twoPaneSize(width:Int,height:Int,scale:Float)=width>=840 && height>
             focus[index].requestFocus()
             true
         }
-        .selectable(selected,enabled=enabled,role=if(rail)Role.Tab else Role.Button,onClick=open)
+        .motionSelect(selected,enabled=enabled,role=if(rail)Role.Tab else Role.Button,onClick=open)
         .semantics {
             collectionItemInfo=CollectionItemInfo(row,1,0,1)
             if(compact)contentDescription=title

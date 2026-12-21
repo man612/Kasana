@@ -4,6 +4,9 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -122,6 +125,18 @@ internal fun DeckToggle(cards: Boolean, change: () -> Unit) {
     }
 }
 
+// A drag only changes card presentation; committing a selected source or
+// creating a transaction still requires its own explicit action.
+internal fun deckSwipeIndex(current:Int,count:Int,distanceDp:Float,velocityDp:Float):Int? {
+    if(count<2 || current !in 0 until count || !distanceDp.isFinite() || !velocityDp.isFinite()) return null
+    val direction=when {
+        abs(distanceDp)>=64f -> distanceDp
+        abs(distanceDp)>=20f && abs(velocityDp)>=950f -> velocityDp
+        else -> return null
+    }
+    return Math.floorMod(current + (if(direction<0f) 1 else -1),count)
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden:Boolean) {
@@ -136,12 +151,15 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden
     val front = accounts.find { it.id==focus } ?: accounts.last()
     val stack = remember(accounts,front) { accounts.filterNot { it==front } + front }
     val reduced = LocalReducedMotion.current
-    val reveal = rememberReveal(order, 420)
+    val reveal = rememberReveal(order, 500)
     val requester = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
     val s=style
     val density=LocalDensity.current
     val scale=density.fontScale
+    var dragOwner by remember(order,accounts,reduced) { mutableStateOf<String?>(null) }
+    var dragOffset by remember(order,accounts,reduced) { mutableFloatStateOf(0f) }
+    var dragging by remember(order,accounts,reduced) { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxWidth().testTag("wallet-deck")) {
         val large=scale>1.23f || maxWidth<317.dp || accounts.any { s.money(book.balances.getValue(it)).length > 16 }
         // Quantize once. Rounding (index * peek) independently of each
@@ -155,20 +173,47 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden
             stack.forEachIndexed { i,account ->
                 key(account.id) {
                     val open=account==front
-                    val slot=animateFloatAsState(i.toFloat(), if(reduced) snap() else spring(.91f,400f),label="Deck position")
-                    val lift=animateFloatAsState(if(open)1f else 0f,if(reduced) snap() else spring(.86f,380f),label="Card lift")
-                    // All cards stay full size. Only the offset and draw order change.
+                    val slot=animateFloatAsState(i.toFloat(), if(reduced) snap() else spring(Motion.TravelDamping,240f),label="Deck position")
+                    val lift=animateFloatAsState(if(open)1f else 0f,if(reduced) snap() else spring(Motion.TravelDamping,260f),label="Card lift")
+                    val horizontal=animateFloatAsState(if(dragOwner==account.id && !reduced)dragOffset else 0f,
+                        if(reduced || dragging && dragOwner==account.id) snap() else spring(Motion.TravelDamping,240f),
+                        label="Deck swipe settle")
+                    val dragGesture=if(open && accounts.size>1) Modifier.pointerInput(account.id,order,accounts,reduced) {
+                        val tracker=VelocityTracker()
+                        fun clear() { dragging=false; dragOffset=0f }
+                        detectHorizontalDragGestures(
+                            onDragStart={ tracker.resetTracking(); dragOwner=account.id; dragOffset=0f; dragging=true },
+                            onDragCancel={ clear() },
+                            onDragEnd={
+                                val velocity=tracker.calculateVelocity().x/this.density
+                                val current=accounts.indexOf(account)
+                                val next=deckSwipeIndex(current,accounts.size,dragOffset/this.density,velocity)
+                                clear()
+                                if(next!=null) {
+                                    focus=accounts[next].id
+                                    scope.launch { requester.bringIntoView(visible) }
+                                }
+                            }
+                        ) { change,dx ->
+                            tracker.addPosition(change.uptimeMillis,change.position)
+                            dragOffset=(dragOffset+dx).coerceIn(-112.dp.toPx(),112.dp.toPx())
+                            change.consume()
+                        }
+                    } else Modifier
+                    // All cards stay full size. Offset follows the finger in the
+                    // draw phase; release retargets selection once, never a write.
                     val surface=Modifier.fillMaxWidth().height(height)
-                        .offset { androidx.compose.ui.unit.IntOffset(0,(peekPx*slot.value).roundToInt()) }
+                        .offset { androidx.compose.ui.unit.IntOffset(0,(peekPx*slot.value).roundToInt()) }.then(dragGesture)
                         .testTag("face-"+account.id).revealAt(reveal,i,8f,.86f)
                         .graphicsLayer {
                             val amount = (lift.value*(1f-lift.value)).coerceIn(0f,.25f)
-                            rotationZ=if(open) -5f*amount else 0f
+                            translationX=horizontal.value
+                            rotationZ=if(open) -5f*amount + horizontal.value/24.dp.toPx() else 0f
                             scaleX=1f-.10f*amount
                         }
                     WalletCard(account,book,open,peek,large,hidden,surface,lift,{
-                        if (open) model.update { copy(panel=Panel.AccountDetail,selectedAccountId=account.id,groupReturnId=null) }
-                        else {
+                        if (open && !hidden) model.update { copy(panel=Panel.AccountDetail,selectedAccountId=account.id,groupReturnId=null) }
+                        else if(!open) {
                             focus=account.id
                             // The list scrolls under the floating dock. Reserve its full clearance
                             // in the requested rectangle, without adding a gap between list items.
@@ -194,7 +239,7 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
     modifier:Modifier,lift:State<Float>,select:()->Unit,record:()->Unit) {
     val s=style
     val kind=book.catalog.accounts[account.id]?.kind
-    val shape=RoundedCornerShape(18.dp)
+    val shape=RoundedCornerShape(22.dp)
     val art=account.artwork()
     val brand=account.institution()
     val amount=s.money(book.balances.getValue(account))
@@ -228,8 +273,8 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
             }
         }
         val top=Modifier.fillMaxWidth().height(peek).testTag("wallet-"+account.id)
-            .semantics { stateDescription=state; onClick(action,null); contentDescription=if(hidden) s("Kartu","Card") else account.name }
-            .motionClick(onClick=select).padding(horizontal=15.dp)
+            .semantics { stateDescription=state; if(!front || !hidden) onClick(action,null); contentDescription=if(hidden) s("Kartu","Card") else account.name }
+            .motionClick(enabled=!front || !hidden,onClick=select).padding(horizontal=15.dp)
         val issued=art?.resource!=null
         if (issued) {
             Box(top,contentAlignment=if(brand==Institution.Bca) Alignment.BottomStart else Alignment.CenterStart) {
@@ -292,7 +337,7 @@ internal fun WalletVisibility(hidden:Boolean,toggle:()->Unit) {
     val label=if(hidden) s("Tampilkan saldo dan tindakan","Show balances and actions")
         else s("Sembunyikan saldo dan tindakan","Hide balances and actions")
     val blink=animateFloatAsState(if(hidden)1f else 0f,
-        if(LocalReducedMotion.current) snap() else spring(.86f,520f),label="Wallet eye")
+        if(LocalReducedMotion.current) snap() else spring(Motion.TravelDamping,Motion.TravelStiffness),label="Wallet eye")
     Box(Modifier.size(48.dp).testTag("wallet-visibility").semantics { contentDescription=label }
         .motionClick(onClick=toggle),contentAlignment=Alignment.Center) {
         Canvas(Modifier.size(36.dp).background(if(hidden)s.blue.copy(.17f) else s.card,CircleShape).padding(7.dp)) {

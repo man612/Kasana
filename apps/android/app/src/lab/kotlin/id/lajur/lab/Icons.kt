@@ -118,7 +118,7 @@ internal enum class LajurGlyph { Loan, Layers, Dial, Clock, Gauge, Cards, Activi
     val s=style
     val reduced=LocalReducedMotion.current
     val phase=animateFloatAsState(if(selected)1f else 0f,
-        if(reduced)snap() else spring(dampingRatio=.78f,stiffness=510f),label="Selection glyph")
+        if(reduced)snap() else spring(dampingRatio=Motion.TravelDamping,stiffness=Motion.TravelStiffness),label="Selection glyph")
     Canvas(modifier.size(34.dp)){
         val p=phase.value.coerceIn(0f,1f)
         val r=minOf(size.width,size.height)*.31f

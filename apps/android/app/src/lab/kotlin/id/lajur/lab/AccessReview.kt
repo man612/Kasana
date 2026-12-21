@@ -56,7 +56,7 @@ internal class RouteReview(private val origin:Session,private val request:Compat
             for(profile in RouteProfile.entries){
                 val selected=profile==review.profile
                 Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("access-"+profile.name)
-                    .selectable(selected,role=Role.RadioButton){update(review.select(profile))}
+                    .motionSelect(selected,role=Role.RadioButton){update(review.select(profile))}
                     .padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
                     Label(s(profile.id,profile.en),14,selected,if(selected)s.blue else s.text,Modifier.weight(1f))
                     if(selected)Label("✓",16,true,s.blue,Modifier.clearAndSetSemantics{})

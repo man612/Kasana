@@ -113,7 +113,7 @@ import androidx.compose.ui.unit.dp
     Column {
         Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("import-notes")
             .semantics { stateDescription=if(open)s("Terbuka","Expanded") else s("Tertutup","Collapsed") }
-            .clickable(role=Role.Button){open=!open},verticalAlignment=Alignment.CenterVertically) {
+            .motionClick(role=Role.Button){open=!open},verticalAlignment=Alignment.CenterVertically) {
             Label(if(open)s("Tutup panduan","Hide guide")else s("Panduan file","File guide"),13,true,
                 modifier=Modifier.weight(1f))
             Label(if(open)"−" else "+",19,color=s.muted,modifier=Modifier.padding(horizontal=10.dp).clearAndSetSemantics{})
@@ -133,7 +133,7 @@ import androidx.compose.ui.unit.dp
                 source->if(s.dark)androidx.compose.ui.graphics.Color(0xff404044) else s.card
                 else->s.text
             })
-            .testTag(tags[i]).selectable(checked,enabled,Role.RadioButton){select(i)}
+            .testTag(tags[i]).motionSelect(checked,enabled,Role.RadioButton){select(i)}
             .semantics{if(spoken[i]!=labels[i])contentDescription=spoken[i]}
             .padding(horizontal=8.dp,vertical=8.dp),contentAlignment=Alignment.Center){
             Label(labels[i],13,checked || !source,if(checked && !source)s.actionText else s.text)
@@ -162,7 +162,7 @@ import androidx.compose.ui.unit.dp
             val selected=choice==order
             if(index>0)Box(Modifier.padding(start=46.dp,end=14.dp).fillMaxWidth().height(1.dp).background(s.muted.copy(alpha=.16f)))
             Row(Modifier.fillMaxWidth().heightIn(min=52.dp).testTag("date-order-"+order.name)
-                .selectable(selected,enabled,Role.RadioButton){select(order)}
+                .motionSelect(selected,enabled,Role.RadioButton){select(order)}
                 .padding(horizontal=14.dp,vertical=9.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
                 Canvas(Modifier.size(20.dp)){

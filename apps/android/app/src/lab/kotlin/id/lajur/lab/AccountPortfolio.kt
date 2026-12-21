@@ -44,7 +44,7 @@ internal fun AccountPortfolio(ledger:Ledger, journal:(Account)->Unit) {
     val possible=mix.positive.isNotEmpty() || mix.negative.isNotEmpty()
     val reduced=LocalReducedMotion.current
     val turn=animateFloatAsState(if(expanded) -90f else 90f,
-        if(reduced) snap() else spring(.88f,540f),label="Account composition")
+        if(reduced) snap() else spring(Motion.TravelDamping,Motion.TravelStiffness),label="Account composition")
     val percent=remember(s.english) {
         NumberFormat.getPercentInstance(if(s.english) Locale.ENGLISH else Locale.forLanguageTag("id-ID"))
             .apply { maximumFractionDigits=1 }
@@ -61,7 +61,7 @@ internal fun AccountPortfolio(ledger:Ledger, journal:(Account)->Unit) {
                 Label(if(count==ledger.accounts.size)s("Saldo bersih","Account portfolio")else s("Saldo aktif","Active balance"),13,true,s.muted,Modifier.weight(1f))
                 Label(s("$count akun",if(count==1) "1 account" else "$count accounts"),12,color=s.muted)
             }
-            if(mix.net.bitLength()<=63) FittedRollingMoney(mix.net.toLong(),31)
+            if(mix.net.bitLength()<=63) FittedRollingMoney(mix.net.toLong(),35)
             else Label(s.grossMoney(mix.net),20,true)
             if (mix.positive.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))

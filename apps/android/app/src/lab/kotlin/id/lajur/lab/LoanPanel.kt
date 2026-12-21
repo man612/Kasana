@@ -112,7 +112,7 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                 RevealItem(3){CatalogGroup{
                     CatalogRow(s("Diarsipkan","Archived"),archived.size.toString(),modifier=Modifier.testTag("loan-archived"),open={archivedOpen=!archivedOpen})
                 }}
-                AnimatedVisibility(archivedOpen){Rows(archived,s("Pinjaman diarsipkan","Archived loans"),4)}
+                MotionVisibility(archivedOpen){Rows(archived,s("Pinjaman diarsipkan","Archived loans"),4)}
             }
         }
         Panel.LoanDetail->{
@@ -262,7 +262,7 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                 RevealItem(1){CatalogGroup{
                     CatalogRow(s("Rekening sumber","Source account"),source?.name?:s("Pilih rekening","Choose account"),
                         account=source,modifier=Modifier.testTag("loan-source"),open={options=!options})
-                    AnimatedVisibility(options){Column{sources.forEach{a->
+                    MotionVisibility(options){Column{sources.forEach{a->
                         SheetRule();CatalogRow(a.name,s.money(ledger.balances.getValue(a)),account=a,modifier=Modifier.testTag("loan-source-"+a.id),
                             open={selected=a.id;options=false})
                     }}}
@@ -431,7 +431,7 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
         RevealItem(0){Card{
             Label(s("Nama pinjaman","Loan name"),12,true,s.muted);Field(name,s("Nama","Name"),"loan-name"){name=it.take(200)}
             CatalogRow(s("Jenis","Type"),s.loanType(type),modifier=Modifier.testTag("loan-type"),open=if(creating)({typesOpen=!typesOpen})else null)
-            AnimatedVisibility(typesOpen){CatalogGroup{LoanKind.entries.forEachIndexed{i,k->
+            MotionVisibility(typesOpen){CatalogGroup{LoanKind.entries.forEachIndexed{i,k->
                 if(i>0)SheetRule()
                 CatalogRow(s.loanType(k),modifier=Modifier.testTag("loan-type-"+k.key),open={type=k;typesOpen=false})
             }}}

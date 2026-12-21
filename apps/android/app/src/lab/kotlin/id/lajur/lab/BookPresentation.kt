@@ -77,15 +77,15 @@ internal fun BookReceipt(item: JournalItem, timestamp: String, mark: @Composable
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {
             mark()
-            FittedRollingMoney(item.signed, 30, if (item.cashFlow && item.signed > 0) s.green else s.text,
+            FittedRollingMoney(item.signed, 36, if (item.cashFlow && item.signed > 0) s.green else s.text,
                 modifier = Modifier.testTag("receipt-amount"), signed = true, align = TextAlign.Center)
-            Label(item.title, 15, true, align = TextAlign.Center)
+            Label(item.title, 18, true, align = TextAlign.Center)
             Label(timestamp, 13, color = s.muted)
             Spacer(Modifier.height(8.dp))
         }
     }
     RevealItem(2) {
-        Column(Modifier.fillMaxWidth().background(s.field, RoundedCornerShape(17.dp)).padding(14.dp),
+        Column(Modifier.fillMaxWidth().background(s.sheetCard, RoundedCornerShape(LajurSpacing.cardRadius)).padding(LajurSpacing.inset),
             verticalArrangement = Arrangement.spacedBy(12.dp), content = fields)
     }
 }

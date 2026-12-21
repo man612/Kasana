@@ -1,6 +1,12 @@
 package id.lajur.lab
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -48,11 +54,26 @@ import androidx.compose.ui.unit.Dp
 
 // One motion vocabulary. Domain state and touch targets never wait for motion.
 internal object Motion {
-    const val PressDamping = .73f
-    const val PressStiffness = 690f
-    const val TravelDamping = .79f
-    const val TravelStiffness = 380f
-    const val RevealDuration = 360
+    const val PressDamping = .83f
+    const val PressStiffness = 420f
+    const val TravelDamping = .88f
+    const val TravelStiffness = 290f
+    const val LayoutStiffness = 410f
+    const val PressDuration = 115
+    const val DestinationEnter = 420
+    const val DestinationExit = 260
+    const val SheetEnter = 480
+    const val SheetExit = 260
+    const val PickerDuration = 320
+    const val ExpansionDuration = 280
+    const val ChartDuration = 560
+    const val RevealDuration = 440
+
+    fun pressSpec(pressed: Boolean, reduced: Boolean): AnimationSpec<Float> = when {
+        reduced -> snap()
+        pressed -> tween(PressDuration, easing = FastOutSlowInEasing)
+        else -> spring(PressDamping, PressStiffness)
+    }
     const val MaximumStagger = 5
 
     fun smooth(value: Float): Float {
@@ -85,6 +106,17 @@ internal object Motion {
 
 internal val LocalReducedMotion = staticCompositionLocalOf { false }
 internal val LocalReveal = staticCompositionLocalOf<State<Float>?> { null }
+
+// Expansion is shared across the settings, budget, account and directory
+// callers. Reduced motion removes transition travel, not the requested state.
+@Composable
+internal fun MotionVisibility(visible: Boolean, content: @Composable AnimatedVisibilityScope.() -> Unit) {
+    val reduced = LocalReducedMotion.current
+    AnimatedVisibility(visible,
+        enter = if(reduced) EnterTransition.None else expandVertically(tween(Motion.ExpansionDuration), expandFrom=Alignment.Top) + fadeIn(tween(Motion.ExpansionDuration)),
+        exit = if(reduced) ExitTransition.None else shrinkVertically(tween(Motion.ExpansionDuration), shrinkTowards=Alignment.Top) + fadeOut(tween(Motion.ExpansionDuration)),
+        content = content)
+}
 
 @Composable
 internal fun rememberReveal(identity: Any?, duration: Int = Motion.RevealDuration): State<Float> {
@@ -126,7 +158,7 @@ internal fun Modifier.motionClick(
     val pressed by source.collectIsPressedAsState()
     val scale = animateFloatAsState(
         if (pressed && enabled && !reduced) .965f else 1f,
-        if (reduced) snap() else spring(Motion.PressDamping, Motion.PressStiffness),
+        Motion.pressSpec(pressed, reduced),
         label = "Press feedback"
     )
     clickable(source, indication = null, enabled = enabled, role = role, onClick = onClick)
@@ -143,7 +175,7 @@ internal fun Modifier.motionSelect(
     val pressed by source.collectIsPressedAsState()
     val scale = animateFloatAsState(
         if (pressed && enabled && !reduced) .965f else 1f,
-        if (reduced) snap() else spring(Motion.PressDamping, Motion.PressStiffness),
+        Motion.pressSpec(pressed, reduced),
         label = "Selection press"
     )
     selectable(selected, interactionSource = source, indication = null, enabled = enabled,
@@ -154,8 +186,8 @@ internal fun Modifier.motionToggle(value: Boolean, enabled: Boolean, onClick: ()
     val reduced = LocalReducedMotion.current
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val scale = animateFloatAsState(if (pressed && enabled && !reduced) .94f else 1f,
-        if (reduced) snap() else spring(Motion.PressDamping, Motion.PressStiffness), label = "Toggle press")
+    val scale = animateFloatAsState(if (pressed && enabled && !reduced) .965f else 1f,
+        Motion.pressSpec(pressed, reduced), label = "Toggle press")
     toggleable(value, source, indication = null, enabled = enabled, role = Role.Switch,
         onValueChange = { onClick() }).graphicsLayer { scaleX = scale.value; scaleY = scale.value }
 }
@@ -165,7 +197,7 @@ internal fun Modifier.motionCheckbox(checked:Boolean,enabled:Boolean=true,onClic
     val interaction=remember{MutableInteractionSource()}
     val pressed by interaction.collectIsPressedAsState()
     val scale=animateFloatAsState(if(pressed&&enabled&&!reduced).965f else 1f,
-        if(reduced)snap() else spring(Motion.PressDamping,Motion.PressStiffness),label="Checkbox press")
+        Motion.pressSpec(pressed,reduced),label="Checkbox press")
     toggleable(checked,interaction,indication=null,enabled=enabled,role=Role.Checkbox,onValueChange={onClick()})
         .graphicsLayer{scaleX=scale.value;scaleY=scale.value}
 }
@@ -179,7 +211,7 @@ private fun CurrentAmount(value: Long, modifier: Modifier, content: @Composable 
     val emphasis = remember(value) { Animatable(if (previous == value) 1f else 0f) }
     LaunchedEffect(value) {
         previous = value
-        if (emphasis.value < 1f) emphasis.animateTo(1f, tween(170, easing = FastOutSlowInEasing))
+        if (emphasis.value < 1f) emphasis.animateTo(1f, tween(260, easing = FastOutSlowInEasing))
     }
     Box(modifier.graphicsLayer {
         val remaining = 1f - emphasis.value
@@ -198,29 +230,10 @@ internal fun RollingMoney(
         return
     }
     val amount = s.money(value, signed)
-    val measurer = rememberTextMeasurer()
-    val textStyle = TextStyle(fontSize = typeSize(size).sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
-    val density = LocalDensity.current
-    val measured = measurer.measure(AnnotatedString(amount), textStyle).size.width
-    val digit = with(density) { measurer.measure(AnnotatedString("0"), textStyle).size.width.toDp() }
-    val available = with(density) { (LocalConfiguration.current.screenWidthDp - 110).coerceAtLeast(120).dp.toPx() }
+    // An animated mix of old and new digits is not a valid posted amount.
+    // Commit the complete formatted run immediately; animate only its emphasis.
     val semanticModifier = modifier.clearAndSetSemantics { text = AnnotatedString(amount) }
-    // Do not use a subcompose layout here: bento rows require intrinsic measurement.
-    // Smaller or tightly constrained amounts preserve the whole-run transition.
-    if (size < 28 || available < measured + amount.length || amount.length > 22) {
-        CurrentAmount(value, semanticModifier) { Label(amount, size, true, color) }
-    } else Row(semanticModifier, verticalAlignment = Alignment.CenterVertically) {
-        amount.forEachIndexed { index, char ->
-            key(amount.lastIndex - index) {
-                if (!char.isDigit()) Label(char.toString(), size, true, color)
-                else AnimatedContent(char, modifier = Modifier.width(digit).clipToBounds(), transitionSpec = {
-                    val dir = if (targetState >= initialState) 1 else -1
-                    (slideInVertically(tween(235, easing = FastOutSlowInEasing)) { dir * it } + fadeIn(tween(180))) togetherWith
-                        (slideOutVertically(tween(200, easing = FastOutSlowInEasing)) { -dir * it } + fadeOut(tween(145)))
-                }, label = "Digit roll") { c -> Label(c.toString(), size, true, color) }
-            }
-        }
-    }
+    CurrentAmount(value, semanticModifier) { Label(amount, size, true, color) }
 }
 
 // Fit a whole financial number to its measured card, without wrapping a digit

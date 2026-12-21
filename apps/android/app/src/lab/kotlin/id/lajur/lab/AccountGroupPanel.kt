@@ -55,7 +55,7 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
                         if(children.isNotEmpty()||accounts.isNotEmpty())Action(if(g.id in expanded)s("Tutup","Close")else s("Buka","Open"),
                             Modifier.testTag("ag-expand-"+g.id)){expanded=if(g.id in expanded)expanded-g.id else expanded+g.id}
                     }
-                    AnimatedVisibility(g.id in expanded){Column{
+                    MotionVisibility(g.id in expanded){Column{
                         children.forEach{child->Branch(child,depth+1)}
                         accounts.forEach{a->CatalogRow(a.name,s.accountCaption(ledger,a.id),ledger.balances.getValue(a),
                             account=a,modifier=Modifier.padding(start=10.dp),glyph=LajurGlyph.Wallet,open={model.update{openGroupedAccount(a,g.id,ledger.loan(a.id)!=null)}})}

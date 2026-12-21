@@ -79,13 +79,18 @@ internal fun Editor(
             else -> Unit
         }
     }
-    RevealItem(0) { Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+    RevealItem(0) { KindTrack(draft.kind, saving=saving, planned=draft.isPlanned || draft.splits.isNotEmpty()) { next ->
+        val needsConfirmation = next == Kind.Transfer && draft.payeeId != null
+        askTransfer(needsConfirmation)
+        if (!needsConfirmation && next != null) edit { changeKind(next, ledger) }
+    } }
+    RevealItem(1) { Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             // Budget a whole grouped run including the currency and caret. Keep the same
             // editable node and selection, including at the 9 -> 10 digit boundary.
             val length = draft.digits.length.coerceIn(1,12)
             val em = 1.7f + length * .59f + ((length - 1) / 3) * .3f
-            val font = ((maxWidth.value - 6f) / (em * LocalDensity.current.fontScale)).toInt().coerceIn(12,32)
+            val font = ((maxWidth.value - 6f) / (em * LocalDensity.current.fontScale)).toInt().coerceIn(12,38)
             AmountInput(draft.digits, s("Jumlah rupiah", "Amount in rupiah"), "amount",
                 s.text, s.field, s.muted, centered = true, enabled = !saving, fieldFontSize=font,
                 groupSeparator=if(s.english) ',' else '.') { edit { copy(digits = entryDigits(it, s.english)) } }
@@ -107,11 +112,6 @@ internal fun Editor(
         }
         if(dateIssue!=null)Label(s.draftDateMessage(dateIssue),12,color=s.red,align=TextAlign.Center,
             modifier=Modifier.testTag("entry-date-error").semantics{liveRegion=LiveRegionMode.Polite})
-    } }
-    RevealItem(1) { KindTrack(draft.kind, saving=saving, planned=draft.isPlanned || draft.splits.isNotEmpty()) { next ->
-        val needsConfirmation = next == Kind.Transfer && draft.payeeId != null
-        askTransfer(needsConfirmation)
-        if (!needsConfirmation && next != null) edit { changeKind(next, ledger) }
     } }
     if (confirmTransfer) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -256,7 +256,7 @@ internal fun Editor(
                         Label(hint, 12, color = if (locked) s.red else s.muted, lines = 2)
                 }
                 val turn = if (reduced) rememberUpdatedState(if (expanded) 90f else 0f)
-                    else animateFloatAsState(if (expanded) 90f else 0f, spring(.84f,520f),label="Details arrow")
+                    else animateFloatAsState(if (expanded) 90f else 0f, spring(Motion.TravelDamping,Motion.LayoutStiffness),label="Details arrow")
                 Box(Modifier.graphicsLayer { rotationZ=turn.value }) { ChoiceChevron() }
             }
             AnimatedVisibility(expanded,
@@ -354,7 +354,7 @@ internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean
     val slots = Kind.entries.size + if (includeAll) 1 else 0
     val target = (kind?.ordinal?.plus(if (includeAll) 1 else 0) ?: 0).toFloat()
     val phase = if (reduced) rememberUpdatedState(target) else animateFloatAsState(
-        target, spring(Motion.TravelDamping, 490f), label = "Transaction kind")
+        target, spring(Motion.TravelDamping, Motion.TravelStiffness), label = "Transaction kind")
     val scale = LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val kindSize = if (includeAll || scale > 1.25f) 12 else 13
@@ -384,9 +384,9 @@ internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean
             // Keep every type visible with enlarged fonts. Animate the two axes
             // independently so a diagonal move never stops in a third segment.
             val x = animateFloatAsState(target % 2f, if (reduced) androidx.compose.animation.core.snap()
-                else spring(Motion.TravelDamping, 490f), label="Journal type column")
+                else spring(Motion.TravelDamping, Motion.TravelStiffness), label="Journal type column")
             val y = animateFloatAsState((target.toInt()/2).toFloat(), if (reduced) androidx.compose.animation.core.snap()
-                else spring(Motion.TravelDamping, 490f), label="Journal type row")
+                else spring(Motion.TravelDamping, Motion.TravelStiffness), label="Journal type row")
             Column(Modifier.selectableGroup().fillMaxWidth().height(IntrinsicSize.Min)
                 .clip(RoundedCornerShape(21.dp)).background(s.field).padding(3.dp).drawBehind {
                     val left = x.value.coerceIn(0f,1f)

@@ -148,14 +148,14 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
             }
         }
         Action(if(assumptions)s("Tutup asumsi","Close assumptions")else s("Atur asumsi","Edit assumptions"),Modifier.fillMaxWidth().testTag("fire-configure")){assumptions=!assumptions}
-        AnimatedVisibility(assumptions){
+        MotionVisibility(assumptions){
             Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Label(s("Aset likuid (IDR)","Liquid assets (IDR)"),13,true)
                 Field(draft.assets,s("Aset","Assets"),"fire-assets",true,18){edit{copy(assets=it)}}
                 Label(s("Kewajiban tetap (IDR)","Fixed liabilities (IDR)"),13,true)
                 Field(draft.debts,s("Kewajiban","Liabilities"),"fire-debt",true,18){edit{copy(debts=it)}}
                 Action(if(sourceOpen)s("Tutup sumber saldo","Close sources")else s("Pilih sumber saldo","Choose balance sources"),Modifier.fillMaxWidth().testTag("fire-source-choice")){sourceOpen=!sourceOpen}
-                AnimatedVisibility(sourceOpen){
+                MotionVisibility(sourceOpen){
                     Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
                         CatalogGroup{
                             CatalogRow(s("Akun lokal","Local accounts"),s("Aset dan kewajiban","Assets and liabilities"),local.cashAssets-local.cashDebt)

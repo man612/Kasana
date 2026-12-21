@@ -148,7 +148,7 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
     RevealItem(2) { CatalogGroup {
         CatalogRow(s("Jenis akun","Account type"),s.accountKind(kind.key),glyph=LajurGlyph.Wallet,
             modifier=Modifier.testTag("account-kind"),open=if(enabled) ({chooseKind=!chooseKind}) else null)
-        AnimatedVisibility(chooseKind) {
+        MotionVisibility(chooseKind) {
             Column {
                 ManualAccountKind.entries.forEach{type->
                     SheetRule();CatalogRow(s(type.id,type.en),if(type==kind)s("Dipilih","Selected") else null,
@@ -159,7 +159,7 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
         SheetRule()
         CatalogRow(s("Metode pembayaran bawaan","Default payment"),payment?.let{s.payment(it)} ?: s("Tidak ada","None"),
             glyph=LajurGlyph.Transfer,modifier=Modifier.testTag("account-payment"),open={choosePayment=!choosePayment})
-        AnimatedVisibility(choosePayment) {
+        MotionVisibility(choosePayment) {
             Column {
                 (listOf<String?>(null)+payments).forEach{value->
                     SheetRule();CatalogRow(value?.let{s.payment(it)} ?: s("Tidak ada","None"),
@@ -208,7 +208,7 @@ internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
         }
         Spacer(Modifier.height(8.dp))
         Label(s("Saldo aktual","Current balance"),12,color=s.muted)
-        FittedRollingMoney(balance,30,modifier=Modifier.testTag("account-balance"))
+        FittedRollingMoney(balance,36,modifier=Modifier.testTag("account-balance"))
         if((info?.creditLimit ?: 0)>0) Label(s("Limit kredit ","Credit limit ")+s.money(info!!.creditLimit),12,color=s.muted)
         SheetRule()
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -219,7 +219,18 @@ internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
                 model.update{copy(panel=Panel.AccountAdjust,saveFailed=false)}
             }
         }
-        AnimatedVisibility(session.correctionUndoAccountId==account.id && session.undoLedger!=null) {
+        if(ledger.activeManual().any { it.id==account.id } && ledger.activeManual().size>1) {
+            Action(s("Transfer","Transfer"),Modifier.fillMaxWidth().testTag("account-transfer")) {
+                model.update {
+                    val next=contextEntry(ledger,Panel.AccountDetail)
+                    if(next===this) this else {
+                        val draft=next.draft?.changeKind(Kind.Transfer,ledger) ?: return@update this
+                        next.copy(draft=draft,original=draft)
+                    }
+                }
+            }
+        }
+        MotionVisibility(session.correctionUndoAccountId==account.id && session.undoLedger!=null) {
             Action(s("Urungkan perubahan saldo","Undo balance change"),Modifier.fillMaxWidth().testTag("account-undo-adjustment"),
                 onClick=model::undoAccountCorrection)
         }

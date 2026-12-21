@@ -60,7 +60,7 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
     val session by remember(source) { derivedStateOf(structuralEqualityPolicy()) { source.value.workspace() } }
     val month = ledger.months[session.offset.coerceIn(0, ledger.months.lastIndex)]
     val tab = renderTab
-    val reveal = rememberReveal(tab,260)
+    val reveal = rememberReveal(tab,Motion.RevealDuration)
     val filter = session.filter
     val filters = session.filters
     val paired = usePairedWidgets()
@@ -86,6 +86,7 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, session: WorkspaceState,
     month: MonthView, paired: Boolean, result: JournalResult?, reveal: State<Float>, model: LabModel, activityDay:java.time.LocalDate?,
@@ -93,7 +94,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
     val s = style
     val filter = session.filter
     val filters = session.filters
-    val stream = rememberReveal(filters to filter, 300)
+    val stream = rememberReveal(filters to filter, Motion.RevealDuration)
     LazyColumn(state = scroll, modifier = Modifier.fillMaxSize().softEdges(scroll,s.canvas,false).testTag("workspace"),
         contentPadding = PaddingValues(top = LajurSpacing.related, bottom = 104.dp)) {
         when (tab) {
@@ -160,11 +161,14 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
             }
             Tab.Accounts -> {
                 item("account-folio") { Column(Modifier.tabItem(reveal, 0)) {
-                    if (session.walletMode) {
+                    if (session.walletMode) Card {
                         val total = remember(ledger) { AccountMix(ledger.activeBalances()).net }
-                        Label(if(ledger.catalog.accounts.values.any{it.archived})s("Saldo aktif","Active balance")else s("Saldo bersih","Net balance"), 12, color=s.muted)
-                        if (session.walletHidden) Label("••••••",29,true)
-                        else BookBalanceAmount(total, 29)
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                            Label(if(ledger.catalog.accounts.values.any{it.archived})s("Saldo aktif","Active balance")else s("Saldo bersih","Net balance"), 13, true, s.muted, Modifier.weight(1f))
+                            Label(ledger.activeBalances().size.toString()+s(" akun"," accounts"),12,color=s.muted)
+                        }
+                        if (session.walletHidden) Label("••••••",34,true)
+                        else BookBalanceAmount(total, 34)
                     } else AccountPortfolio(ledger) { account ->
                         model.update { openJournal(JournalFilter(accountId=account.id)).copy(groupReturnId=null) }
                     }
@@ -235,7 +239,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 if(!session.walletMode && ledger.catalog.accounts.values.any { it.creditLimit>0 }) {
                     item("credit-usage") { Column(Modifier.padding(top=12.dp)) { CreditOverview(ledger,model) } }
                 }
-                if(ledger.planned.isNotEmpty())item("account-risk"){AccountRisk(ledger,model)}
+                if(ledger.planned.isNotEmpty() && !(session.walletMode && session.walletHidden))item("account-risk"){AccountRisk(ledger,model)}
                 item("account-navigation") {
                     Column(Modifier.tabItem(reveal, 2)) {
                         Section(s("Akun & aset lainnya", "Accounts & assets"), Modifier.padding(top = LajurSpacing.section, bottom = LajurSpacing.item))
@@ -326,9 +330,9 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                     }
                     itemsIndexed(rows, key = { _, it -> it.id }, contentType = { _, _ -> "entry" }) { index, e ->
                         // Adjacent lazy items share a surface. Keep each receipt independently addressable.
-                        val top=if(index==0)18.dp else 0.dp
-                        val bottom=if(index==rows.lastIndex)18.dp else 0.dp
-                        Column(Modifier.tabItem(stream,groupIndex+1).fillMaxWidth()
+                        val top=if(index==0)22.dp else 0.dp
+                        val bottom=if(index==rows.lastIndex)22.dp else 0.dp
+                        Column(Modifier.then(if(LocalReducedMotion.current) Modifier else Modifier.animateItem(fadeInSpec=androidx.compose.animation.core.tween(Motion.DestinationExit),fadeOutSpec=null,placementSpec=spring(Motion.TravelDamping,Motion.LayoutStiffness))).tabItem(stream,groupIndex+1).fillMaxWidth()
                             .clip(RoundedCornerShape(top,top,bottom,bottom)).background(s.card)
                             .padding(horizontal=LajurSpacing.inset)) {
                             EntryLine(e, model, refunds=ledger.refundIndex,
@@ -419,7 +423,7 @@ private fun WorkspaceToolbar(tab: Tab, state: WorkspaceState, model: LabModel, p
         }
         // Reserve two full arrow targets plus the month label before allocating a title.
         val compactHome = (tab==Tab.Dashboard && scale<=1.35f && maxWidth<(192+reserve*scale).dp) ||
-            (tab==Tab.Journal && monthly && scale<=1.25f && maxWidth>=330.dp && maxWidth<(192+reserve*scale).dp)
+            (tab==Tab.Journal && monthly && scale<=1.25f && maxWidth>=310.dp && maxWidth<(192+reserve*scale).dp)
         val wrap = dated && !compactHome && maxWidth < ((if (hasTool) 192 else 144) + reserve * scale).dp
         Column {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -427,7 +431,7 @@ private fun WorkspaceToolbar(tab: Tab, state: WorkspaceState, model: LabModel, p
                     period()
                     Spacer(Modifier.weight(1f))
                 } else {
-                    Label(title,20,true,modifier=Modifier.weight(1f).semantics { heading() })
+                    Label(title,26,true,modifier=Modifier.weight(1f).semantics { heading() })
                     if (dated && !wrap) period()
                 }
                 if (tab==Tab.Accounts && state.walletMode) WalletVisibility(state.walletHidden) {
@@ -452,7 +456,7 @@ private fun WorkspaceToolbar(tab: Tab, state: WorkspaceState, model: LabModel, p
                     model.update { copy(panel = Panel.Directory) }
                 }
             }
-            if (wrap) period()
+            if (wrap) Box(Modifier.fillMaxWidth().padding(top=4.dp)) { period() }
         }
     }
 }
@@ -524,16 +528,21 @@ private fun RecentActivity(month: MonthView,ledger: Ledger,model: LabModel,count
     Column(Modifier.fillMaxWidth().testTag("widget-latest-records").clip(RoundedCornerShape(20.dp))
         .background(s.card).padding(horizontal=LajurSpacing.inset,vertical=LajurSpacing.related)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-            Label(s("Transaksi terbaru","Recent activity"),14,true,modifier=Modifier.weight(1f))
+            Label(s("Transaksi terbaru","Recent activity"),16,true,modifier=Modifier.weight(1f))
             BareAction(s("Semua  ›","See all  ›"),Modifier.testTag("all-transactions")) {
                 model.update { openJournal(JournalFilter()) }
             }
         }
         if(month.entries.isEmpty()) Label(s("Belum ada transaksi bulan ini.","No records this month."),
             13,color=s.muted,modifier=Modifier.padding(bottom=10.dp))
-        month.entries.take(count).forEachIndexed { index,row ->
-            if (index>0) Box(Modifier.padding(start=52.dp)) { Hairline() }
-            EntryLine(row,model,refunds=ledger.refundIndex,showDate=true)
+        month.entries.take(count).groupBy { it.date }.forEach { (day,rows) ->
+            Label(s.day(day),12,true,s.muted,Modifier.padding(top=8.dp,bottom=2.dp).semantics { heading() })
+            rows.forEachIndexed { index,row ->
+                key(row.id) {
+                    if (index>0) Box(Modifier.padding(start=52.dp)) { Hairline() }
+                    EntryLine(row,model,refunds=ledger.refundIndex)
+                }
+            }
         }
     }
 }
@@ -549,11 +558,13 @@ private fun BalanceFolio(month: MonthView, model: LabModel) {
         Column(Modifier.fillMaxWidth().testTag("balance").motionClick { model.update { copy(panel=Panel.Trend) } },
             verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Label(s("Saldo rekening","Account balance"),13,true,s.muted,
-                    Modifier.weight(1f).semantics { heading() })
+                Column(Modifier.weight(1f)) {
+                    Label(s("Saldo rekening","Account balance"),14,true,s.muted,
+                        Modifier.semantics { heading() })
+                }
                 ChoiceChevron()
             }
-            BookBalanceAmount(month.closing.toBigInteger(), 32, Modifier.testTag("home-closing"))
+            BookBalanceAmount(month.closing.toBigInteger(), 36, Modifier.testTag("home-closing"))
             FlowRow(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related),
                 verticalArrangement=Arrangement.spacedBy(2.dp)) {
                 Box(Modifier.background(ink.copy(.10f),RoundedCornerShape(9.dp)).padding(horizontal=7.dp,vertical=3.dp)) {
@@ -562,7 +573,7 @@ private fun BalanceFolio(month: MonthView, model: LabModel) {
                 Label(s("sejak awal bulan","since month start"),11,color=s.muted,modifier=Modifier.padding(vertical=2.dp))
             }
         }
-        Trend(month,Modifier.fillMaxWidth().height(58.dp).motionClick {
+        Trend(month,Modifier.fillMaxWidth().height(60.dp).motionClick {
             model.update { copy(panel=Panel.Trend) }
         })
         @Composable fun Shortcut(label:String,mod:Modifier,go:()->Unit) {
@@ -628,10 +639,10 @@ private fun CashFlow(month: MonthView, ledger: Ledger, model: LabModel) {
             .motionClick { model.update { copy(panel=Panel.Report,report=ReportKind.CashFlow) } },
             verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Label(s("Arus kas bersih","Net cash flow"),13,true,s.muted,Modifier.weight(1f))
+                Label(s("Arus kas bersih","Net cash flow"),14,true,s.muted,Modifier.weight(1f))
                 ChoiceChevron()
             }
-            FittedRollingMoney(net,30,if(net<0)s.red else s.text,signed=true)
+            FittedRollingMoney(net,34,if(net<0)s.red else s.text,signed=true)
             Label(s("Tanpa transfer dan koreksi saldo","Excludes transfers and balance corrections"),11,color=s.muted)
         }
         MonthlyBars(ledger,month,model)
@@ -684,7 +695,7 @@ private fun CategoryLine(category: Category, amount: Long, total: Long) {
         Entity(category)
         ValuePair(style.money(amount), Modifier.weight(1f)) {
           Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Label(category.name, 12, true)
+            Label(category.name, 13, true)
             if (total > 0) Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(style.field)) {
                 Box(Modifier.fillMaxWidth((amount.toDouble() / total).toFloat().coerceIn(0f, 1f)).fillMaxHeight().background(tone))
             }
@@ -733,7 +744,7 @@ internal fun Trend(month: MonthView, modifier: Modifier, selected: Int = month.p
     val s = style
     val description = s.day(points[selected].date) + ": " + s.money(points[selected].value)
     val reduced = LocalReducedMotion.current
-    val chartReveal = rememberReveal(month.month, 300)
+    val chartReveal = rememberReveal(month.month, Motion.ChartDuration)
     val visualSelection = animateFloatAsState(selected.toFloat(),
         if (reduced || tracking) snap() else spring(.90f, 500f), label = "Trend marker")
     Spacer(modifier.semantics { contentDescription = description }.padding(6.dp).drawWithCache {

@@ -61,7 +61,7 @@ internal fun SmallToggle(value: Boolean, enabled: Boolean, tag: String, label: S
     val s = style
     val reduced = LocalReducedMotion.current
     val position = animateFloatAsState(if (value) 1f else 0f,
-        if (reduced) snap() else spring(Motion.TravelDamping, 440f), label = "Switch thumb")
+        if (reduced) snap() else spring(Motion.TravelDamping, Motion.TravelStiffness), label = "Switch thumb")
     Box(Modifier.size(60.dp, 48.dp).testTag(tag)
         .then(if (label == null) Modifier else Modifier.semantics { contentDescription=label })
         .motionToggle(value, enabled, onClick = toggle),

@@ -6,6 +6,10 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -118,8 +122,11 @@ internal fun SectionTabs(session: Session, model: LabModel) {
                         val selected = link.target == origin
                         val tag = if (link.target == Panel.PayeeSettings) "payee-settings" else "section-" + link.target.name
                         val index = links.indexOf(link)
+                        val fill = animateColorAsState(if(selected) s.card else Color.Transparent,
+                            if(LocalReducedMotion.current) snap() else tween(Motion.PickerDuration),
+                            label="Section selection")
                         Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(13.dp))
-                            .then(if (selected) Modifier.background(s.card) else Modifier)
+                            .background(fill.value)
                             .testTag(tag).semantics {
                                 collectionItemInfo = CollectionItemInfo(index / columns, 1, index % columns, 1)
                                 if (warning && link.target == Panel.AiModels) stateDescription = caution
@@ -139,7 +146,7 @@ internal fun SectionTabs(session: Session, model: LabModel) {
                                     if (changed === this) this else changed.copy(sectionKeyboardFocus = target)
                                 }
                                 true
-                            }.selectable(selected, enabled = enabled, role = Role.Tab) {
+                            }.motionSelect(selected, enabled = enabled, role = Role.Tab) {
                                 model.update { switchSection(origin, link.target, session.ledger) }
                             }.padding(6.dp), contentAlignment = Alignment.Center) {
                             Label(labels.getValue(link.target), 13, selected, if (selected) s.blue else s.text,

@@ -37,7 +37,7 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
             } }
             RevealItem(1) { CatalogGroup {
                 CatalogRow(s("Urutkan","Sort"),sortOptions[order],modifier=Modifier.testTag("group-sort"),open={ordering=!ordering})
-                AnimatedVisibility(ordering){Column{sortOptions.forEachIndexed{i,label->
+                MotionVisibility(ordering){Column{sortOptions.forEachIndexed{i,label->
                     SheetRule();CatalogRow(label,if(i==order)s("Dipilih","Selected") else null,open={order=i;ordering=false})
                 }}}
             } }

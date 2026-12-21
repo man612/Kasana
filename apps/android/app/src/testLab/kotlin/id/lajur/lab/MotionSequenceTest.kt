@@ -26,6 +26,17 @@ class MotionSequenceTest {
             assertEquals(Motion.reveal(p, Motion.MaximumStagger), Motion.reveal(p, 572), 0f)
         }
     }
+    @Test fun deckGestureCommitsOnlyAfterDistanceOrVelocityThreshold() {
+        assertNull(deckSwipeIndex(0,3,19f,2000f))
+        assertNull(deckSwipeIndex(0,3,40f,300f))
+        assertNull(deckSwipeIndex(0,1,-120f,-2000f))
+        assertNull(deckSwipeIndex(3,3,100f,1000f))
+        assertNull(deckSwipeIndex(0,3,Float.NaN,0f))
+        assertEquals(1,deckSwipeIndex(0,3,-75f,0f))
+        assertEquals(2,deckSwipeIndex(0,3,72f,0f))
+        assertEquals(0,deckSwipeIndex(2,3,-28f,-1200f))
+    }
+
     @Test fun scrubbingIsContinuousAndClampedAcrossWidths() {
         for (width in listOf(190f, 238f, 290f, 360f)) {
             assertEquals(0f, dockScrubProgress(width, -100f), 0f)

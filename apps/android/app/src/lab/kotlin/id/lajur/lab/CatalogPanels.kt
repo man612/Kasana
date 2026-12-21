@@ -1,5 +1,7 @@
 package id.lajur.lab
 
+import id.lajur.mobile.checkedSum
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.snap
@@ -48,7 +50,7 @@ internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? =
 
 @Composable
 internal fun CatalogGroup(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(if(LocalSheetContent.current)style.sheetCard else style.card), content = content)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(LajurSpacing.cardRadius)).background(if(LocalSheetContent.current)style.sheetCard else style.card), content = content)
 }
 
 @Composable
@@ -72,8 +74,36 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
                     model.update { contextEntry(ledger, Panel.Planned) }
                 }
             }
+            RevealItem(0) { Card {
+                Label(s("Perencanaan keuangan","Financial planning"),18,true)
+                val budget=ledger.catalog.budget
+                if(budget!=null) {
+                    val remaining=remember(ledger,budget) {
+                        val assigned=budget.lines.fold(0L){sum,line->checkedSum(sum,line.assigned)}
+                        val net=budget.lines.fold(0L){sum,line->checkedSum(sum,ledger.budgetNet(line,budget))}
+                        checkedSum(assigned,net)
+                    }
+                    Label(s("Sisa anggaran","Budget remaining"),12,color=s.muted)
+                    FittedRollingMoney(remaining,32,if(remaining<0)s.red else s.text)
+                }
+                CatalogGroup {
+                    CatalogRow(s("Anggaran","Budget"),glyph=LajurGlyph.Dial,modifier=Modifier.testTag("planning-budget"),
+                        open={model.update{openFeature(FeatureRoute.Budget)}})
+                    SheetRule()
+                    val due=ledger.bills.firstExpenseDue()
+                    CatalogRow(s("Tagihan rutin","Recurring bills"),due?.let{s("Berikutnya · ","Next · ")+s.day(it.due!!)},
+                        glyph=LajurGlyph.Calendar,modifier=Modifier.testTag("planning-bills"),
+                        open={model.update{openFeature(FeatureRoute.Subscriptions)}})
+                    SheetRule()
+                    CatalogRow(s("Pelacak","Trackers"),glyph=LajurGlyph.Activity,modifier=Modifier.testTag("planning-trackers"),
+                        open={model.update{openFeature(FeatureRoute.Trackers)}})
+                    SheetRule()
+                    CatalogRow(s("Tujuan","Goals"),glyph=LajurGlyph.Target,modifier=Modifier.testTag("planning-goals"),
+                        open={model.update{openFeature(FeatureRoute.Goals)}})
+                }
+            } }
             if(ledger.planned.isEmpty()) {
-                RevealItem(0) {
+                RevealItem(1) {
                     EmptyPanel(LajurGlyph.Calendar,s("Belum ada transaksi terencana","No planned records"),
                         s("Jadwalkan pemasukan atau pengeluaran. Saldo baru berubah saat transaksi dicatat.",
                             "Schedule income or spending. Your balance changes only when you post it.")) { ScheduleEntry() }
@@ -91,7 +121,7 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
                 ValuePair(matching.size.toString()+s(" rencana"," planned"),ink=s.muted,size=12) {
                     Label(s("Selisih terencana","Planned net flow"),13,color=s.muted)
                 }
-                Money(totals.net,26,s.text,signed=true)
+                Money(totals.net,34,s.text,signed=true)
                 if(schedule.isNotEmpty()) {
                     RatioRail(listOf(incoming.toDouble() to s.green,outgoing.toDouble() to s.red))
                     Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {

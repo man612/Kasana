@@ -268,7 +268,7 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
             Field(name,s("Nama","Name"),"vehicle-name"){name=it.take(200)}
             CatalogRow(s("Jenis kendaraan","Vehicle type"),approvedType?.let{s.vehicleType(it)}?:s("Pilih jenis","Choose type"),
                 glyph=vehicleGlyph(approvedType),modifier=Modifier.testTag("vehicle-type"),open={typeOpen=!typeOpen})
-            AnimatedVisibility(typeOpen){
+            MotionVisibility(typeOpen){
                 Column(verticalArrangement=Arrangement.spacedBy(5.dp)){
                     Field(query,s("Cari jenis kendaraan","Search vehicle type"),"vehicle-type-search"){query=it}
                     val matches=VehicleType.entries.filter{query.isBlank()||s.vehicleType(it).contains(query,true)||it.key.contains(query,true)}
@@ -309,13 +309,13 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
             Label(s("Penilaian","Valuation"),15,true)
             CatalogRow(s("Metode depresiasi","Depreciation method"),approvedPreset?.let{s.vehiclePreset(it)}?:s("Pilih jenis kendaraan dahulu","Choose vehicle type first"),
                 modifier=Modifier.testTag("vehicle-preset"),open=if(approvedType!=null)({presetOpen=!presetOpen})else null)
-            AnimatedVisibility(presetOpen&&approvedType!=null){CatalogGroup{
+            MotionVisibility(presetOpen&&approvedType!=null){CatalogGroup{
                 approvedType?.presets()?.forEachIndexed{i,v->
                     if(i>0)SheetRule()
                     CatalogRow(s.vehiclePreset(v),modifier=Modifier.testTag("vehicle-preset-"+v.key),selected=v==preset,open={preset=v;presetOpen=false})
                 }
             }}
-            AnimatedVisibility(approvedPreset?.hasRate==true){Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
+            MotionVisibility(approvedPreset?.hasRate==true){Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
                 Label(s("Depresiasi tahunan (%)","Annual depreciation (%)"),12,true,s.muted)
                 Field(rate,"0","vehicle-rate"){rate=it.filter{c->c.isDigit()||c=='.'||c==','}.take(7)}
             }}

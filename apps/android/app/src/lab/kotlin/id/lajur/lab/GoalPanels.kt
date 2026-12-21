@@ -111,7 +111,7 @@ private fun Style.goalIssue(issue:GoalIssue)=when(issue){
     CatalogGroup{
         CatalogRow(title ?: s("Tanggal target","Target date"),value?.let{s.day(it)+" "+it.year} ?: s("Tidak ditentukan","Not set"),
             modifier=Modifier.testTag(tag),open={expanded=!expanded})
-        AnimatedVisibility(expanded){
+        MotionVisibility(expanded){
             Column(Modifier.padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                     Action("‹",Modifier.width(48.dp),enabled=earliest==null||month.atDay(1)>earliest){month=month.minusMonths(1)}
@@ -210,7 +210,7 @@ private fun ShareEdit.asShare(account:String):GoalShare?{
         RevealItem(3){CatalogGroup{
             CatalogRow(s("Alokasi akun","Account allocations"),links.size.toString()+" "+s("akun","accounts"),
                 modifier=Modifier.testTag("goal-allocations"),open={allocationsOpen=!allocationsOpen})
-            AnimatedVisibility(allocationsOpen){
+            MotionVisibility(allocationsOpen){
                 Column(Modifier.padding(horizontal=10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     eligible.forEach{account->
                         val linked=links[account.id]

@@ -94,7 +94,7 @@ private fun Style.kindLabel(kind:RegisterKind)=when(kind){
         }
         SheetRule()
         Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("register-details")
-            .clickable(role=Role.Button,onClick=open),verticalAlignment=Alignment.CenterVertically){
+            .motionClick(role=Role.Button,onClick=open),verticalAlignment=Alignment.CenterVertically){
             Label(s("Periksa transaksi","Inspect entries"),14,true,s.blue,Modifier.weight(1f))
             Label("›",22,color=s.blue,modifier=Modifier.clearAndSetSemantics{})
         }
@@ -125,7 +125,7 @@ private fun Style.kindLabel(kind:RegisterKind)=when(kind){
     Column(Modifier.fillMaxWidth().testTag("register-row-"+r.index)
         .semantics(mergeDescendants=true){
             if(expandable)stateDescription=if(expanded)s("Terbuka","Expanded") else s("Tertutup","Collapsed")
-        }.then(if(expandable)Modifier.clickable(role=Role.Button,onClickLabel=s("Rincian","Details")){expanded=!expanded} else Modifier)
+        }.then(if(expandable)Modifier.semantics { onClick(s("Rincian","Details"),null) }.motionClick(role=Role.Button){expanded=!expanded} else Modifier)
         .padding(vertical=10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
         Label(s.day(day)+" "+day.year+"   ·   "+ref,12,color=s.muted)
         ValuePair(amount,ink=tone,size=15){Label(title,15,true,lines=if(expanded)Int.MAX_VALUE else 2)}
@@ -162,7 +162,7 @@ private fun Style.kindLabel(kind:RegisterKind)=when(kind){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
                     horizontalArrangement=Arrangement.spacedBy(12.dp)){
                     Row(Modifier.weight(1f).heightIn(min=48.dp).testTag("register-picker")
-                        .clickable(role=Role.Button){picking=!picking}
+                        .motionClick(role=Role.Button){picking=!picking}
                         .semantics{stateDescription=if(picking)s("Terbuka","Expanded") else s("Tertutup","Collapsed")},
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
                         Label(s("Jenis · ","Type · ")+title(filter),14,true,s.blue,Modifier.weight(1f,fill=false))
@@ -183,7 +183,7 @@ private fun Style.kindLabel(kind:RegisterKind)=when(kind){
                 LazyColumn(Modifier.fillMaxWidth().weight(1f,fill=false).selectableGroup().testTag("register-options")){
                     items(choices){kind->
                         Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("register-kind-"+(kind?.name?:"All"))
-                            .selectable(kind==filter,role=Role.RadioButton){filter=kind;picking=false},
+                            .motionSelect(kind==filter,role=Role.RadioButton){filter=kind;picking=false},
                             verticalAlignment=Alignment.CenterVertically){
                             Label(title(kind),14,kind==filter,modifier=Modifier.weight(1f))
                             if(kind==filter)SelectionGlyph(true,Modifier.size(20.dp))
@@ -210,7 +210,7 @@ private fun Style.kindLabel(kind:RegisterKind)=when(kind){
 @Composable private fun RegisterFilter(label:String,tag:String,chosen:Boolean,apply:()->Unit){
     val s=style
     Box(Modifier.heightIn(min=48.dp).testTag("register-kind-"+tag)
-        .selectable(chosen,role=Role.RadioButton,onClick=apply),contentAlignment=Alignment.Center){
+        .motionSelect(chosen,role=Role.RadioButton,onClick=apply),contentAlignment=Alignment.Center){
         Label(label,13,chosen,if(chosen)s.actionText else s.text,
             Modifier.background(if(chosen)s.text else s.field,androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
                 .padding(horizontal=14.dp,vertical=8.dp))

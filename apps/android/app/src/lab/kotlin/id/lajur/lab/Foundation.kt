@@ -57,7 +57,9 @@ internal object LajurSpacing {
     val related=8.dp
     val item=12.dp
     val inset=16.dp
-    val section=20.dp
+    val section=24.dp
+    val cardRadius=24.dp
+    val fieldRadius=18.dp
     val rowHeight=64.dp
 }
 
@@ -65,20 +67,20 @@ internal class Style(val dark: Boolean, val english: Boolean, val accent: Interf
     // Canonical mobile Lajur overrides in styles/worthful-lab.css, not the
     // warmer legacy theme-tokens.css palette. Keep content solid and use
     // material effects only on navigation and overlays.
-    val canvas = if (dark) Color(0xff080809) else Color(0xfff2f2f7)
-    val card = if (dark) Color(0xff1c1c1e) else Color.White
-    val field = if (dark) Color(0xff29292c) else Color(0xffededf0)
-    val text = if (dark) Color(0xfff5f5f7) else Color(0xff1c1c1e)
-    val muted = if (dark) Color(0xffa1a1aa) else Color(0xff68686f)
+    val canvas = if (dark) Color(0xff0b0c0e) else Color(0xfff2f2f7)
+    val card = if (dark) Color(0xff1b1d20) else Color.White
+    val field = if (dark) Color(0xff292c30) else Color(0xffededf0)
+    val text = if (dark) Color(0xfff4f4f5) else Color(0xff1c1c1e)
+    val muted = if (dark) Color(0xffa4a8b0) else Color(0xff68686f)
     // Solid content tier inside a translucent control layer. Never refract
     // transaction text or amount cells; distinguish cards from the sheet face.
-    val sheetCard = if(dark) Color(0xff232326) else Color(0xfff7f7fa)
-    val popup = if (dark) Color(0xff1c1c1e) else Color.White
-    val actionText = if(dark) Color(0xff1c1c1e) else Color(0xfff5f5f7)
+    val sheetCard = if(dark) Color(0xff24272a) else Color(0xfff7f7fa)
+    val popup = if (dark) Color(0xff1b1d20) else Color.White
+    val actionText = if(dark) Color(0xff1c1c1e) else Color(0xfff4f4f5)
     // Slightly adjust the original accent shades for normal-size text on
     // the densest field surface; hue/financial semantics stay unchanged.
-    val green = if (dark) Color(0xff35b779) else Color(0xff1b794b)
-    val red = if (dark) Color(0xffeb7275) else Color(0xffb83742)
+    val green = if (dark) Color(0xff73c99d) else Color(0xff1b794b)
+    val red = if (dark) Color(0xffe69a9a) else Color(0xffb83742)
     val blue = accent.ink(dark)
     private val locale = if (english) Locale.ENGLISH else Locale.forLanguageTag("id-ID")
     private val number = NumberFormat.getIntegerInstance(locale)
@@ -149,7 +151,7 @@ internal fun ValuePair(amount: String, modifier: Modifier = Modifier, ink: Color
 
 @Composable
 internal fun Modifier.resizeForContent(): Modifier =
-    if (LocalReducedMotion.current) this else animateContentSize(spring(.9f, 510f))
+    if (LocalReducedMotion.current) this else animateContentSize(spring(Motion.TravelDamping, Motion.LayoutStiffness))
 
 @Composable
 internal fun Action(
@@ -177,7 +179,7 @@ internal fun IntentAction(title: String, modifier: Modifier, intent: ActionInten
     val foreground = when { !enabled -> s.muted; intent == ActionIntent.Primary -> s.actionText; intent == ActionIntent.Destructive -> s.red; else -> s.text }
     val reduced = LocalReducedMotion.current
     val ready = if (intent == ActionIntent.Primary && !reduced)
-        animateFloatAsState(if (enabled) 1f else 0f, spring(.83f,510f), label="Action readiness") else null
+        animateFloatAsState(if (enabled) 1f else 0f, spring(Motion.TravelDamping,Motion.TravelStiffness), label="Action readiness") else null
     Box(modifier.heightIn(min = 48.dp).motionClick(enabled = enabled, onClick = onClick)
         .then(if (ready == null) Modifier else Modifier.graphicsLayer {
             val pulse = ready.value.coerceIn(0f,1f)
@@ -212,10 +214,10 @@ internal fun TextEntry(value: String, hint: String, tag: String, lines: Int = 1,
     var focused by remember { mutableStateOf(false) }
     val target = if (focused) 1f else 0f
     val focus = if (LocalReducedMotion.current) rememberUpdatedState(target)
-        else animateFloatAsState(target, spring(.9f, 600f), label="Field focus")
+        else animateFloatAsState(target, spring(Motion.TravelDamping, Motion.TravelStiffness), label="Field focus")
     BasicTextField(value, change, Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = fieldDescription }
         .onFocusChanged { focused = it.isFocused }
-        .heightIn(min = 52.dp).background(s.field, RoundedCornerShape(17.dp))
+        .heightIn(min = 52.dp).background(s.field, RoundedCornerShape(LajurSpacing.fieldRadius))
         .drawWithContent {
             drawContent()
             val progress = focus.value.coerceIn(0f,1f)
@@ -279,7 +281,7 @@ internal fun ScrollableFormWithPinnedAction(scroll:ScrollState,body:@Composable 
 
 @Composable
 internal fun Card(modifier: Modifier = Modifier, body: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if(LocalSheetContent.current)style.sheetCard else style.card).padding(LajurSpacing.inset),
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(LajurSpacing.cardRadius)).background(if(LocalSheetContent.current)style.sheetCard else style.card).padding(LajurSpacing.inset),
         verticalArrangement = Arrangement.spacedBy(LajurSpacing.related), content = body)
 }
 

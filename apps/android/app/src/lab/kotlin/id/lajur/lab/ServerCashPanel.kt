@@ -550,7 +550,7 @@ private fun CashForm(editor: CashEditor, data: CashSnapshot) {
     }
     if (editor.correcting?.linked == true) Label(s("Nominal tertaut pengembalian", "Refund-linked amount") +
         " · " + s.money(requireNotNull(editor.correcting).signed), 14)
-    else Field(editor.amount, "0", "cash-amount", numeric = true) { editor.amount = it }
+    else Field(editor.amount, "0", "cash-amount", numeric = true, amountSize=34) { editor.amount = it }
     if (editor.correcting?.shares?.size == 2) {
         Label(editor.additional?.name.orEmpty() + " · " + s("Nominal (Rp)", "Amount (IDR)"), 14)
         Field(editor.contribution, "0", "cash-edit-second", numeric = true) { editor.contribution = it }
@@ -688,7 +688,7 @@ private fun PostedFlowCard(title: String, flow: PostedFlow, partial: Boolean) {
     val s = style
     Card {
         Label(title, 14, true, s.muted)
-        BookBalanceAmount(flow.net, 22, Modifier.testTag("cash-flow-net"))
+        BookBalanceAmount(flow.net, 32, Modifier.testTag("cash-flow-net"))
         ValuePair(s.grossMoney(flow.incoming), ink = s.green, size = 15) {
             Label(s("Uang masuk", "Cash in"), 14)
         }
@@ -748,7 +748,7 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
             editor.posting -> s("Transaksi", "Transaction")
             editor.trash && tab == Tab.Journal -> s("Sampah", "Trash")
             else -> s.tab(tab)
-        }, 24, true)
+        }, 27, true)
         when {
             session.expired -> Label(s("Sesi berakhir.", "Session expired."), 15)
             editor.error != null -> {
@@ -825,7 +825,7 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                         if (accounts.isEmpty()) {
                             Label(s("Belum ada rekening yang sesuai.", "No eligible accounts."), 16, true)
                         } else if (selected == null || selected in accounts) {
-                            BookBalanceAmount(data.serverBalance(selected), 26, Modifier.testTag("cash-balance"))
+                            BookBalanceAmount(data.serverBalance(selected), 36, Modifier.testTag("cash-balance"))
                         } else Label(s("Rekening berubah. Muat ulang.", "Account changed. Refresh."), 15)
                         if (selected == null && data.excludedAccounts > 0)
                             Label(s("Di luar jumlah ini · ", "Excluded from this total · ") +

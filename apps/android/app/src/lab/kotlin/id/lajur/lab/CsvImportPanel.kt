@@ -108,7 +108,7 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                                 CatalogGroup{
                                     CatalogRow(label,value?:s("Tidak dipetakan","Not mapped"),modifier=Modifier.testTag("csv-map-"+key),
                                         open={if(!session.saving)open=if(open==key)null else key})
-                                    AnimatedVisibility(open==key){Column{
+                                    MotionVisibility(open==key){Column{
                                         if(optional){SheetRule();CatalogRow(s("Tidak dipetakan","Not mapped"),selected=value==null,open={select(null);open=null})}
                                         t.headers.take(200).forEach{h->SheetRule();CatalogRow(h,selected=h==value,
                                             modifier=Modifier.testTag("csv-map-"+key+"-"+h),open={select(h);open=null})}
@@ -157,12 +157,12 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                                 val target = ledger.accounts.firstOrNull { it.id == map.accountId }
                                 CatalogRow(s("Rekening tujuan","Target account"),target?.name ?: s("Pilih","Choose"),account=target,
                                     modifier=Modifier.testTag("csv-account"),open={open=if(open=="account")null else "account"})
-                                AnimatedVisibility(open=="account"){Column{ledger.manualAccounts().forEach{a->
+                                MotionVisibility(open=="account"){Column{ledger.manualAccounts().forEach{a->
                                     SheetRule();CatalogRow(a.name,selected=a.id==map.accountId,account=a,modifier=Modifier.testTag("csv-account-"+a.id),open={update(map.copy(accountId=a.id));open=null})
                                 }}}
                                 SheetRule()
                                 CatalogRow(s("Kategori","Category"),ledger.categoryPath(map.categoryId),modifier=Modifier.testTag("csv-category"),open={open=if(open=="category")null else "category"})
-                                AnimatedVisibility(open=="category"){Column{ledger.orderedCategories().filterNot{it.protected}.forEach{c->
+                                MotionVisibility(open=="category"){Column{ledger.orderedCategories().filterNot{it.protected}.forEach{c->
                                     SheetRule();CatalogRow(ledger.categoryPath(c.id),selected=c.id==map.categoryId,modifier=Modifier.testTag("csv-category-"+c.id),open={update(map.copy(categoryId=c.id));open=null})
                                 }}}
                             }

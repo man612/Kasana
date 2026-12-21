@@ -125,7 +125,7 @@ internal fun MetadataPanel(session: Session, ledger: Ledger, model: LabModel) {
                     SheetRule()
                     CatalogRow(s("Tag bawaan","Default tags"),if(defaultTags.isEmpty())s("Tidak ada","None")else ledger.catalog.tags(defaultTags).joinToString(", "){it.name},
                         modifier=Modifier.testTag("metadata-payee-tags"),open={tagSelecting=!tagSelecting})
-                    androidx.compose.animation.AnimatedVisibility(tagSelecting){
+                    MotionVisibility(tagSelecting){
                         Column{
                             ledger.catalog.tags.forEach{tag->SheetRule()
                                 CatalogRow(tag.name,if(defaultTags.contains(tag.id))"✓"else null,

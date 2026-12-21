@@ -33,7 +33,7 @@ internal fun ProjectionChart(points:List<ProjectionSample>,initial:Int,tag:Strin
     var index by remember(points) { mutableIntStateOf(initial.coerceIn(points.indices)) }
     val current=points[index]
     val peak=remember(points){points.maxOf{it.value}.coerceAtLeast(1)}
-    val reveal=rememberReveal(points,410)
+    val reveal=rememberReveal(points,Motion.ChartDuration)
     val marker=androidx.compose.animation.core.animateFloatAsState(
         if(index==initial) 1f else 0f,
         if(LocalReducedMotion.current) androidx.compose.animation.core.snap()
