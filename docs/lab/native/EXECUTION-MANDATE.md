@@ -1,5 +1,19 @@
 # Lajur. Native — consolidated execution mandate
 
+## OWNER-ANDROID-BETA-66-20261221
+
+21 December 2026 WIB. This decision supersedes the 80-native-route prerequisite for the **initial free Android beta only**. All 96 original IDs and the complete parity backlog remain. See [release scope](../../../apps/android/tools/roadmap/release-scope.csv) and [active index](STATUS.md). Source maps, receipts, X1, D039/D040, motion, access, financial invariants, automated and physical checks remain in force. Keep one writer, Rp0, lab branch only. No merge, live users, deployment, production access, permanent signing or release permission.
+
+* FULL_NATIVE_PARITY keeps the original 80 CP2–4 decisions and 1,364 X1 anchors. B focus pairs identify real tests, never acceptance.
+* BETA_SCOPE requires 66 native routes with every retained action, 14 individually tested boundaries and 16 structural regressions. Verify UI, direct links, offline behaviour, Back, other users and server effects. No grants or inferred deferrals from shared widgets. Review dynamic calls, slots and re-exports by hand. Keep separate exact path, disposition, source, tree, run, artifact digest and action evidence with real independent CP4 review. Validate review identity and artifacts outside the schema checker.
+* PUBLIC_READY also requires CP5 and CP6 including physical lifecycle, accessibility, performance, installer, stable upgrades, recovery, real staging HTTPS, privacy, deletion, licensing, operator and channel proof. Keep #49 and the public clean-bootstrap and pre-release data policies. Verify empty isolated DB, volumes, cache and attachments before migrations. Never reset nonempty data. #45 deferred only on a proven fresh target. Require capacity, mail, link, abuse and cache isolation checks, offsite encrypted backup and actual independent restore, monitoring and incident procedures. Registration stays closed. RELEASE_ADMITTED requires a separate owner decision.
+
+W1 combines A1 and B1, pulling in needed B2 permissions, dates and FX. W2 joins A2, B2 and R040 including manual transfers and reconciliation. W3 covers A3 and A4, including user bills R029/R030 and manual investments. W4 joins A5 and B3 including R058–061 and R067, CSV, export, history and undo. Apply S and all boundaries across waves. Keep ordinary login R079/R087–093, deletion R082 and existing revocation paths. No web fallback without evidence on target. Do not grant a paid plan, trial or AI access.
+
+P1 after stable beta, recovery and owner channel decision only: reconsider R049 at Rp49.000/month with server verification, expiry, revocation and support. P2 restores advanced formats R013/R062–066 by demand with the existing parsers. P3 revisits AI R042/R073/R074, apps R075, consent R094 and native admin R071 after privacy, cost and security review. R008 does not reactivate retired providers. Keep history and record a new owner decision for any future scope change.
+
+## Earlier mandates
+
 Canonical index for the Android master mandate, iOS Readiness Addendum,
 Native-First Design Evolution, and the owner's strategic clarification of
 15 December 2026 at 23:45 WIB. The later clarification controls any conflict

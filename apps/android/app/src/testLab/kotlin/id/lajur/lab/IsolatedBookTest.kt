@@ -229,6 +229,29 @@ class IsolatedBookTest {
             .build()
         init { require(session.getString("prefix") == "/api/v1") }
 
+        fun verifyBetaLimits() {
+            val endpoints = listOf("/billing/checkout", "/billing/portal", "/billing/apple/transactions",
+                "/user/feature-trials/test", "/user/ai/categorization/trigger", "/user/settings/ai/connections",
+                "/auth/oauth2/register", "/auth/oauth2/token", "/auth/oauth2/consent", "/import/ai-map-categories",
+                "/import/text-source/extract", "/import/ynab/parse", "/import/budget-bakers-wallet/parse",
+                "/import/ofx/upload", "/import/ms-money/upload", "/investments/transactions-import/execute",
+                "/bank-data-providers/retired/connect", "/user/settings")
+            for (path in endpoints) {
+                val request = Request.Builder().url("http://127.0.0.1:$port/api/v1$path")
+                    .header("Cookie", cookie).header("Origin", "https://localhost:8100")
+                    .header("Content-Type", "application/json")
+                    .method(if (path == "/user/settings") "PATCH" else "POST",
+                        (if (path == "/user/settings") """{"ai":{}}""" else "{}").toRequestBody())
+                    .build()
+                http.newCall(request).execute().use { reply ->
+                    assertEquals(path, 403, reply.code)
+                    assertEquals(path, "BETA_UNAVAILABLE", JSONObject(requireNotNull(reply.body).string()).getString("code"))
+                }
+            }
+            check(JSONObject(exchange("GET", "/user/settings", null)).has("response"))
+            check(JSONObject(exchange("GET", "/subscriptions", null)).has("response"))
+        }
+
         override fun exchange(method: String, path: String, body: JSONObject?): String {
             require(path.startsWith("/") && !path.contains(".."))
             val request = Request.Builder()
@@ -1127,6 +1150,16 @@ class IsolatedBookTest {
         hit("directory-back")
         node("cash-balance").assertTextEquals("Rp1.055")
         assertEquals(attempts + 1, second.reviewedPosts)
+        hit("home-settings")
+        hit("home-order")
+        hit("home-recent")
+        hit("home-save")
+        node("home-saved").assertIsNotEnabled()
+        val otherLayout = listOf("plans", "flow")
+        assertEquals(otherLayout, ServerHomeSettings(second).load().widgets())
+        ui.onNodeWithTag("cash-record-" + twoPaymentRows.first().id).assertDoesNotExist()
+        node("cash-balance").assertTextEquals("Rp1.055")
+        hit("home-settings")
         stage("other-user")
         assertTrue(ServerCash(second).load().accounts.none { it.id == id })
         try {
@@ -1157,6 +1190,8 @@ class IsolatedBookTest {
         val guest = BookLogin(stranger)
         guest.enter("androidother@example.test", password, false)
         withPeerLogout(guest::signOut) {
+            assertEquals(otherLayout, ServerHomeSettings(stranger).load().widgets())
+            assertEquals(HomeDisplay(), ServerHomeSettings(channels.last()).load())
             val strangerCatalog = ServerCatalog(stranger)
             assertTrue(strangerCatalog.list(ServerDirectory.Payee).none { it.id == current.id })
             assertTrue(assertThrows(BookRequestFailure::class.java) {
@@ -1249,6 +1284,9 @@ class IsolatedBookTest {
             println("LAJUR_LEGACY_WEB_TYPE_ERRORS $webErrors")
             val transport = Loopback(info)
             val second = Loopback(info, "second")
+            step = "free-beta"
+            transport.verifyBetaLimits()
+            second.verifyBetaLimits()
             val api = ServerCatalog(transport)
             ui.runOnIdle { model.connectDirectory(transport) }
             val saved = ServerDirectory.entries.associateWith { kind ->

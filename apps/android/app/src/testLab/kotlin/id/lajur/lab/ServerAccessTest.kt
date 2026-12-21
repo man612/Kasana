@@ -13,6 +13,9 @@ class ServerAccessTest {
         var initialized = 0
         var deleted = 0
         var registrations = 0
+        var devices = """[{"id":"active","userId":"owner"}]"""
+        var revocations = 0
+        var changes = 0
         override fun clear() { cleared = true }
         override fun exchange(method: String, path: String, body: JSONObject?): String {
             check(!cleared)
@@ -31,6 +34,17 @@ class ServerAccessTest {
                     if (lostReply) throw IOException("lost")
                     "{}"
                 } else if (base == null) """{"response":null}""" else """{"response":{"currencyCode":"$base"}}"""
+                "/user/sessions" -> """{"response":$devices}"""
+                "/auth/revoke-other-sessions" -> {
+                    check(method == "POST")
+                    revocations++
+                    "{}"
+                }
+                "/auth/change-password" -> {
+                    check(method == "POST" && requireNotNull(body).getBoolean("revokeOtherSessions"))
+                    changes++
+                    "{}"
+                }
                 "/auth/features" -> """{"response":{"emailEnabled":false,"socialProviders":[],"oidc":null}}"""
                 "/auth/list-accounts" -> """[{"providerId":"credential"}]"""
                 "/auth/sign-out" -> """{"success":true}"""
@@ -143,6 +157,32 @@ class ServerAccessTest {
         assertThrows(IllegalStateException::class.java) { signed(wire).prepareBook(BookSetup("owner", "test@example.test")) }
         assertEquals(0, wire.initialized)
         assertEquals("USD", wire.base)
+    }
+
+    @Test fun sessionReadbackRequiresOnlyTheCurrentOwnerAndUniqueDevices() {
+        val wire = Wire()
+        val login = signed(wire)
+        val own = """{"id":"active","userId":"owner"}"""
+        for (extra in listOf(own, """{"id":"x","userId":"foreign"}""", """{"id":"","userId":"owner"}""")) {
+            wire.devices = "[$own,$extra]"
+            assertThrows(IllegalStateException::class.java) { login.devices() }
+        }
+        wire.devices = """[$own,{"id":"other","userId":"owner"}]"""
+        assertEquals(2, login.devices())
+        assertThrows(IllegalStateException::class.java) { login.revokeOthers() }
+        wire.devices = "[$own]"
+        assertEquals(1, login.devices())
+        assertEquals(1, wire.revocations)
+    }
+
+    @Test fun passwordChangeRechecksSessionAndRequestsRevocation() {
+        val wire = Wire()
+        val login = signed(wire)
+        assertThrows(IllegalArgumentException::class.java) { login.changePassword("same-test", "same-test") }
+        login.changePassword("old-test", "new-test")
+        wire.deleted++
+        assertThrows(BookRequestFailure::class.java) { login.changePassword("old-test", "new-test") }
+        assertEquals(1, wire.changes)
     }
 
     @Test fun loginMethodsReflectServerCapabilities() {

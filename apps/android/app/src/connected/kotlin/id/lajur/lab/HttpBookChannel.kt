@@ -61,7 +61,7 @@ internal class BookOrigin private constructor(
         private const val id = "[A-Za-z0-9_-]{1,128}"
         private val routes = listOf(
             "/auth/(sign-in/email|sign-up/email|features|signups-open|list-accounts|sign-out|change-password|revoke-other-sessions)",
-            "/user/(currencies/base|sessions|delete)",
+            "/user/(currencies/base|sessions|delete|settings)",
             "/accounts(/$id(/balance-adjustment)?)?",
             "/transactions/(trash(/(delete|restore))?|reviewed(/(receipt|settle|transfer))?|transfer-receipt|bulk-delete)",
             "/account-group/$id(/(accounts|add-account/$id))?",

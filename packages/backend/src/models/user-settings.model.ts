@@ -160,7 +160,16 @@ const ZodDashboardWidgetSchema = z
     }
   });
 
+// Android shows a subset of the dashboard. Never replace the desktop widget collection.
+// The array is ordered, omission hides a card, and the journal stays below the summary.
+const mobileWidgets = z
+  .array(z.enum(['flow', 'plans', 'recent']))
+  .max(3)
+  .refine((items) => new Set(items).size === items.length && (!items.includes('recent') || items.at(-1) === 'recent'))
+  .optional();
+
 const ZodDashboardSettingsSchema = z.object({
+  mobileWidgets,
   widgets: z.array(ZodDashboardWidgetSchema).default([]),
 });
 
@@ -442,6 +451,7 @@ export const ZodSettingsPatchSchema = z.object({
     .optional(),
   dashboard: z
     .object({
+      mobileWidgets,
       widgets: z.array(ZodDashboardWidgetSchema).optional(),
     })
     .optional(),

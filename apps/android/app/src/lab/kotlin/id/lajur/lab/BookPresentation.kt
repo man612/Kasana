@@ -194,7 +194,15 @@ internal fun ServerJournalRecord(data: CashSnapshot, row: CashRecord, account: C
 // Deliberately owned by the signed-in book. No account ID is written to
 // device-wide preferences or carried across sign-out.
 internal data class HomeDisplay(val account: String? = null, val flow: Boolean = true,
-    val plans: Boolean = true, val recent: Boolean = true, val period: FlowPeriod = FlowPeriod()) {
+    val plans: Boolean = true, val recent: Boolean = true, val period: FlowPeriod = FlowPeriod(),
+    val plansFirst: Boolean = false) {
+    fun widgets() = buildList {
+        if (plans && plansFirst) add("plans")
+        if (flow) add("flow")
+        if (plans && !plansFirst) add("plans")
+        if (recent) add("recent")
+    }
+
     fun scoped(data: CashSnapshot): CashSnapshot? {
         val id = account ?: return data
         val selected = data.accounts.singleOrNull { it.id == id } ?: return null
@@ -204,7 +212,7 @@ internal data class HomeDisplay(val account: String? = null, val flow: Boolean =
 }
 
 @Composable
-internal fun HomePreferences(accounts: List<CashAccount>, display: HomeDisplay, today: java.time.LocalDate, set: (HomeDisplay) -> Unit) {
+internal fun HomePreferences(accounts: List<CashAccount>, display: HomeDisplay, today: java.time.LocalDate, layout: HomeSettings?, set: (HomeDisplay) -> Unit) {
     val s = style
     var open by remember { mutableStateOf(false) }
     Action(if (open) s("Tutup pengaturan", "Close settings") else s("Atur beranda", "Customize home"),
@@ -221,6 +229,27 @@ internal fun HomePreferences(accounts: List<CashAccount>, display: HomeDisplay, 
             modifier = Modifier.testTag("home-plans")) { set(display.copy(plans = !display.plans)) }
         CatalogRow(s("Mutasi terbaru", "Recent activity"), selected = display.recent, multiple = true,
             modifier = Modifier.testTag("home-recent")) { set(display.copy(recent = !display.recent)) }
+    }
+    if (display.plans && display.flow) {
+        Action(if (display.plansFirst) s("Dahulukan arus bersih", "Show flow first")
+            else s("Dahulukan rencana", "Show plans first"),
+            Modifier.fillMaxWidth().testTag("home-order")) { set(display.copy(plansFirst = !display.plansFirst)) }
+    }
+    if (layout != null) {
+        Label(s("Hanya susunan kartu yang tersimpan di akun ini. Rekening dan periode tetap sementara.",
+            "Only the card layout is saved to this account. Account and dates stay temporary."), 13, color = s.muted)
+        val saved = layout.confirmed == display.widgets()
+        if (layout.failed) {
+            Label(s("Susunan belum terkonfirmasi. Muat ulang sebelum menyimpan.",
+                "Layout unconfirmed. Reload before saving."), 14, color = s.red)
+        }
+        Action(when {
+            layout.pending -> s("Memeriksa…", "Checking…")
+            layout.failed -> s("Muat susunan tersimpan", "Reload saved layout")
+            saved -> s("Sesuai susunan akun", "Matches account layout")
+            else -> s("Simpan susunan", "Save layout")
+        }, Modifier.fillMaxWidth().testTag(if (saved && !layout.failed) "home-saved" else "home-save"),
+            enabled = !layout.pending && (!saved || layout.failed)) { layout.sync(display, set) }
     }
     if (display.flow) FlowPeriodEditor(display.period, today) { set(display.copy(period = it)) }
 }

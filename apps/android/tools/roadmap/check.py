@@ -35,6 +35,51 @@ def inventory(name):
     return json.loads((DOC / (name + ".json")).read_text(encoding="utf8"))
 
 
+# Pin the independently selectable B focus cases to their original paths. New pairs
+# require deliberate review here as well as in the route inventory.
+B_FOCUS = {'R070': ['/settings/general', 'AccountNativeTest.paydaySpansLeapDaysNewYearsAndPreservesOtherFilters', 'LabRenderTest.paydayPreferenceOpensAnInclusiveJournalAndIsAvailableFromDateFilters'],
+           'R079': ['/settings/security/login-methods', 'ServerAccessTest.loginMethodsReflectServerCapabilities', 'LabRenderTest.securityMethodsProtectLastMethodAndPermitOnlySyntheticPasswordSetup'],
+           'R080': ['/settings/security/sessions', 'ServerAccessTest.sessionReadbackRequiresOnlyTheCurrentOwnerAndUniqueDevices', 'LabRenderTest.securityRevokesOnlyOtherSyntheticSessions'],
+           'R081': ['/settings/security/password', 'ServerAccessTest.passwordChangeRechecksSessionAndRequestsRevocation', 'IsolatedBookTest.authenticatedCatalogRoundTrip'],
+           'R082': ['/settings/security/danger', 'ServerAccessTest.deletionProofMustMatchCurrentOwnerAndMustBeDisposed', 'LabRenderTest.dangerZoneRequiresExactTextAndSharingAcknowledgementButNeverDeletes'],
+           'R084': ['/settings/shared-with-me', 'SharingNativeTest.inboxAcceptsOnlyEligibleSyntheticRecipientAndLeavesAccepted', 'LabRenderTest.sharingInboxGuardsCurrencyAndSupportsAcceptLeaveWithoutLedgerChanges'],
+           'R085': ['/settings/household', 'SharingNativeTest.invitationsAndHouseholdPermissionsStayBounded', 'LabRenderTest.householdInvitationAndPermissionFlowsAreLocalAndGuarded'],
+           'R087': ['/sign-in', 'ConnectedLedgerTest.mismatchedIdentityOrRotatedSessionDoesNotOpenAnotherBook', 'LabRenderTest.firstRunCanTryIdentityButCannotStartOrWriteABookUntilExit'],
+           'R088': ['/sign-up', 'ServerAccessTest.signupsClosedStopsBeforeWritingCredentials', 'LabRenderTest.narrowIdentityRejectsMismatchAndClearsFieldsBetweenPages'],
+           'R089': ['/verify-email', 'IdentityFlowTest.signupVerificationAndCurrencyRequireMatchingServerReplies', 'LabRenderTest.sampleIdentitySignupVerificationAndCurrencyNeverExposeOrMutateLedger'],
+           'R090': ['/forgot-password', 'RouteCoverageTest.resetAndRecoveryRemainAvailableAcrossAllSampleAccessStates', 'LabRenderTest.lightIdentityAndDeniedLinkOfferRecoveryWithoutOpeningTheLedger'],
+           'R091': ['RESET_PASSWORD_PATH', 'IdentityFlowTest.passwordResetDoesNotGrantSessionAndDiscardsOldReply', 'LabRenderTest.sampleIdentityResetRequiresIssuedLinkAndReturnsToSignIn'],
+           'R092': ['/welcome', 'ServerAccessTest.accountInitializationRequiresConsentAndSurvivesLostAcknowledgement', 'LabRenderTest.currencyRequirementInterceptsTheAppWithoutGrantingPersistentAccess'],
+           'R093': ['/auth/callback', 'ConsentContractTest.callbackCorrelatesAndNeverAcceptsArbitraryDestination', 'LabRenderTest.oauthCallbackResultIsTypedAndCannotGrantRealSession'],
+           'R096': ['/:pathMatch(.*)*', 'RouteCoverageTest.guestFallbackOnlyAcceptsPlainInternalPathsAndNeverReplaysInput', 'LabRenderTest.unknownPageRecoveryIsPrivateAndOnlyOffersRealExits']}
+
+
+def validate_b_focus(rows, by_path):
+    local = ROOT / "apps/android/app/src/testLab/kotlin/id/lajur/lab"
+    shared = ROOT / "apps/android/shared/src/commonTest/kotlin/id/lajur/mobile"
+    seen = set()
+    for row in rows:
+        route = by_path[row["path"]]
+        tests = [route.get(k) for k in ("local_behavior_test", "host_interaction_test")]
+        if row["batch"].startswith("B"):
+            rid = row["id"]
+            if rid not in B_FOCUS:
+                require(tests == [None, None], rid + " unregistered B focus")
+                continue
+            require([row["path"], *tests] == B_FOCUS[rid], rid + " focus drift")
+            for index, test in enumerate(tests):
+                require(isinstance(test, str) and re.fullmatch(r"\w+Test\.\w+", test), rid)
+                suite, method = test.split(".")
+                paths = [root / (suite + ".kt") for root in ([local] if index else [local, shared])]
+                sources = [p.read_text() for p in paths if p.is_file()]
+                require(len(sources) == 1 and re.search(r"\bclass\s+" + suite + r"\b", sources[0])
+                        and re.search(r"(?m)^\s*@Test\s+(?:@Config\([^\n]*\)\s+)?fun\s+" +
+                                      method + r"\s*\(", sources[0]), rid + " no @Test " + test)
+        for test in filter(None, tests):
+            require(test not in seen, row["id"] + " reused method")
+            seen.add(test)
+
+
 def validate(rows, batches, routes, proofs):
     require(Counter(r["batch"] for r in rows) == SIZES, "batch drift")
     require([b["batch"] for b in batches] == list(SIZES), "batch definitions")
@@ -43,6 +88,7 @@ def validate(rows, batches, routes, proofs):
     require(isinstance(proofs, dict) and proofs.keys() <= ids, "unknown proof")
     by_path = {r["path"]: r for r in routes}
     require(len(by_path) == len(routes) == len({r["path"] for r in rows}) == 96, "paths")
+    validate_b_focus(rows, by_path)
     pairs = [r for r in rows if r["batch"].startswith("A")]
     for method in ("local_behavior_test", "host_interaction_test"):
         require(len({by_path[r["path"]].get(method) for r in pairs}) == 40, "reused focus test")

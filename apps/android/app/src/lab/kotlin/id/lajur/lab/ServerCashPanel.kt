@@ -37,6 +37,8 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
     val commands get() = server.reviewed
     val groups = BookGroups(transport)
     var home by mutableStateOf(HomeDisplay())
+    val layout = if (transport is SessionChannel && transport is ReviewedWire)
+        HomeSettings(transport, scope, expire) else null
     var activeTab by mutableStateOf(Tab.Dashboard)
     var data by mutableStateOf<CashSnapshot?>(null)
         private set
@@ -117,6 +119,7 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
     fun close() {
         pending = null
         inspection = null
+        layout?.close()
         home = HomeDisplay()
         recovered = 0 to 0
         unresolved = emptySet()
@@ -268,6 +271,8 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
                 val outstanding = if (marker != null && channel != null) withContext(Dispatchers.IO) {
                     marker.reconcile(channel, after, server)
                 } else emptySet()
+                ensureActive()
+                if (prior == null && action == null) layout?.initial { home = it }
                 ensureActive()
                 unresolved = outstanding
                 recovered = commands?.takeOutcome() ?: (0 to 0)
@@ -795,39 +800,43 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                                 modifier = Modifier.testTag("cash-scope"))
                     }
                     if (tab == Tab.Dashboard) {
-                        HomePreferences(accounts, display, today) { editor.home = it }
-                        val plans = remember(home, calendar) { home?.upcoming(today, zone).orEmpty() }
-                        if (display.flow && home != null && accounts.isNotEmpty()) {
-                            val span = display.period.window(today).observed(today, display.account)
-                            if (span == null) Label(s("Periksa periode arus.", "Check flow dates."), 14, color = s.red)
-                            else {
-                                val flow = remember(home, zone, span) { home.flowFor(span, zone) }
-                                val title = if (display.period == FlowPeriod()) s.month(java.time.YearMonth.from(today))
-                                    else span.from.toString() + " – " + span.through.toString()
-                                PostedFlowCard(s("Arus bersih · ", "Net flow · ") + title,
-                                    flow, data.truncated || data.excludedAccounts > 0 || data.excludedEntries > 0)
-                            }
+                        HomePreferences(accounts, display, today, editor.layout) {
+                            if (editor.home == display) editor.home = it
                         }
-                        if (display.plans && plans.isNotEmpty()) {
-                            var detail by remember(home, calendar) { mutableStateOf<CashRecord?>(null) }
-                            Label(s("Rencana 7 hari · di luar saldo", "Next 7 days · excluded from balance"),
-                                16, true, modifier = Modifier.testTag("cash-plans"))
-                            CatalogGroup {
-                                for (plan in plans) CatalogRow(plan.note.ifBlank { accounts.single { it.id == plan.account }.name },
-                                    s.day(plan.time.atZone(zone).toLocalDate()), plan.signed,
-                                    modifier = Modifier.testTag("cash-plan-" + plan.id)) {
-                                    detail = if (detail == plan) null else plan
+                        val plans = remember(home, calendar) { home?.upcoming(today, zone).orEmpty() }
+                        for (widget in display.widgets().filterNot { it == "recent" }) key(widget) {
+                            if (widget == "flow" && home != null && accounts.isNotEmpty()) {
+                                val span = display.period.window(today).observed(today, display.account)
+                                if (span == null) Label(s("Periksa periode arus.", "Check flow dates."), 14, color = s.red)
+                                else {
+                                    val flow = remember(home, zone, span) { home.flowFor(span, zone) }
+                                    val title = if (display.period == FlowPeriod()) s.month(java.time.YearMonth.from(today))
+                                        else span.from.toString() + " – " + span.through.toString()
+                                    PostedFlowCard(s("Arus bersih · ", "Net flow · ") + title,
+                                        flow, data.truncated || data.excludedAccounts > 0 || data.excludedEntries > 0)
                                 }
                             }
-                            detail?.let { row ->
-                                Card {
-                                    Label(accounts.single { it.id == row.account }.name, 16, true,
-                                        modifier = Modifier.testTag("plan-detail"))
-                                    Label(row.note, 15)
-                                    data.categories.find { it.id == row.category }?.let { Label(it.name, 14) }
-                                    Label(row.time.atZone(zone).toLocalDate().toString() + " · " +
-                                        s.money(row.signed, true), 15)
-                                    Label("Saldo tidak berubah saat membuka rencana ini.", 13)
+                            if (widget == "plans" && plans.isNotEmpty()) {
+                                var detail by remember(home, calendar) { mutableStateOf<CashRecord?>(null) }
+                                Label(s("Rencana 7 hari · di luar saldo", "Next 7 days · excluded from balance"),
+                                    16, true, modifier = Modifier.testTag("cash-plans"))
+                                CatalogGroup {
+                                    for (plan in plans) CatalogRow(plan.note.ifBlank { accounts.single { it.id == plan.account }.name },
+                                        s.day(plan.time.atZone(zone).toLocalDate()), plan.signed,
+                                        modifier = Modifier.testTag("cash-plan-" + plan.id)) {
+                                        detail = if (detail == plan) null else plan
+                                    }
+                                }
+                                detail?.let { row ->
+                                    Card {
+                                        Label(accounts.single { it.id == row.account }.name, 16, true,
+                                            modifier = Modifier.testTag("plan-detail"))
+                                        Label(row.note, 15)
+                                        data.categories.find { it.id == row.category }?.let { Label(it.name, 14) }
+                                        Label(row.time.atZone(zone).toLocalDate().toString() + " · " +
+                                            s.money(row.signed, true), 15)
+                                        Label("Saldo tidak berubah saat membuka rencana ini.", 13)
+                                    }
                                 }
                             }
                         }

@@ -90,6 +90,7 @@ docker exec "$pg" createdb -U test -T android_lab-template android_review-1
 APPLICATION_DB_DATABASE=android_review JEST_WORKER_ID=1 node_modules/.bin/jest \
     -c packages/backend/jest.config.e2e.ts --runInBand --forceExit --json \
     --outputFile="$LAJUR_EXCHANGE/review.json" --runTestsByPath \
+    packages/backend/src/services/user-settings/patch-settings.e2e.ts \
     packages/backend/src/services/transactions/reviewed-command.e2e.ts \
     packages/backend/src/services/transactions/trash/trash.e2e.ts \
     packages/backend/src/services/tags/transaction-tags.e2e.ts \
@@ -115,7 +116,7 @@ for (const test of suite.testResults) {
   if (!test.assertionResults.length) throw Error('Empty package suite');
 }
 const reviewed = suite.testResults.find(test => test.name.endsWith('/reviewed-command.e2e.ts'));
-if (!suite.success || suite.testResults.length !== 16 || !reviewed || reviewed.assertionResults.length < 10 ||
+if (!suite.success || suite.testResults.length !== 17 || !reviewed || reviewed.assertionResults.length < 10 ||
     suite.numPassedTests !== suite.numTotalTests || tests.length !== suite.numTotalTests ||
     tests.some(test => test.status !== 'passed' || test.invocations > 1)) throw Error('Incomplete review tests');
 fs.writeFileSync(dir + '/review-passed', String(tests.length), { mode: 0o600 });
@@ -123,7 +124,7 @@ NODE
 stage jest
 fixture=$(mktemp packages/backend/src/tests/native-XXXXXXXX.e2e.ts)
 cp apps/android/tools/isolated-api.e2e.ts "$fixture"
-node_modules/.bin/jest -c packages/backend/jest.config.e2e.ts --runInBand --forceExit --runTestsByPath "$fixture"
+LAJUR_ISOLATED_FREE_BETA=1 node_modules/.bin/jest -c packages/backend/jest.config.e2e.ts --runInBand --forceExit --runTestsByPath "$fixture"
 # Exercise the repository's actual signup trigger in a separate disposable
 # clone. Neither the first financial book nor the auth book is a test target.
 stage signup-capacity

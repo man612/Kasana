@@ -12,6 +12,20 @@ const dropSeededSettingsRow = async () => {
 };
 
 describe('Patch user settings', () => {
+  it('keeps mobile layout across unrelated updates and rejects malformed ordering atomically', async () => {
+    const dashboard = { mobileWidgets: ['plans', 'flow', 'recent'] };
+    await helpers.patchUserSettings({ patch: { dashboard }, raw: true });
+    await helpers.patchUserSettings({ patch: { dashboard: { widgets: [] } }, raw: true });
+    for (const invalid of [['flow', 'flow'], ['recent', 'plans'], ['accounts']]) {
+      const result = await helpers.patchUserSettings({ patch: { dashboard: { mobileWidgets: invalid } } });
+      expect(result.statusCode).toBe(ERROR_CODES.ValidationError);
+    }
+    const saved = await helpers.getUserSettings({ raw: true });
+    expect(saved.dashboard).toEqual({ ...dashboard, widgets: [] });
+    await helpers.patchUserSettings({ patch: { dashboard: { mobileWidgets: [] } }, raw: true });
+    expect((await helpers.getUserSettings({ raw: true })).dashboard).toEqual({ mobileWidgets: [], widgets: [] });
+  });
+
   it.each([[[1, 2, 3]], [[9]], [[]]])('rejects sync hours %j', async (bankSyncHoursUtc) => {
     const response = await helpers.patchUserSettings({ patch: { bankSyncHoursUtc } });
 

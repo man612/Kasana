@@ -65,6 +65,44 @@ export function setupRoutes(app: Express) {
     res.json({ status: 'ok' });
   });
 
+  // Exercise the free release scope only on the disposable Android database.
+  // No client flag, change to existing grants, or implicit adoption on a live installation.
+  if (process.env.NODE_ENV === 'test' && process.env.LAJUR_ISOLATED_FREE_BETA === '1') {
+    const deny = (_req: Request, res: Response) => {
+      res.status(403).set('Cache-Control', 'no-store').json({ code: 'BETA_UNAVAILABLE' });
+    };
+    for (const path of [
+      '/billing',
+      '/user/feature-trials',
+      '/user/ai',
+      '/user/settings/ai',
+      '/user/settings/mcp/toolsets',
+      '/investments/transactions-import',
+      '/import/ai-map-categories',
+      '/import/text-source',
+      '/import/ynab',
+      '/import/budget-bakers-wallet',
+      '/import/ms-money',
+      '/import/ofx',
+    ]) {
+      app.use(API_PREFIX + path, deny);
+    }
+    app.use('/mcp', deny);
+    app.use(API_PREFIX + '/auth/oauth2', (req, res, next) => {
+      if (req.method === 'POST' && req.path === '/revoke') return next();
+      deny(req, res);
+    });
+    app.use(API_PREFIX + '/bank-data-providers', (req, res, next) => {
+      if (req.method === 'GET' && /^\/connections(\/[^/]+)?\/?$/.test(req.path)) return next();
+      if (req.method === 'DELETE' && /^\/connections\/[^/]+\/?$/.test(req.path)) return next();
+      deny(req, res);
+    });
+    app.all(API_PREFIX + '/user/settings', (req, res, next) => {
+      if (req.body && Object.hasOwn(req.body, 'ai')) return deny(req, res);
+      next();
+    });
+  }
+
   // Better-auth extensions (wraps server-side only APIs like setPassword)
   // Must be mounted BEFORE better-auth handler to take precedence
   app.use(`${API_PREFIX}/auth`, betterAuthExtensionsRoutes);

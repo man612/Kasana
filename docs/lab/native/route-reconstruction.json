@@ -927,7 +927,9 @@
       "component": "@/pages/settings/subpages/general/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.General: native transaction default source and payment preferences feed actual editor, per-account default priority, upcoming journal preview toggle; planned list remains reachable. Local payday (1–28), next payday and inclusive journal range. Opted-in credit display basis and fallback for an archived default. Other credit settings, category semantics, bank sync, onboarding, optional fields, unrealized loss alerts, remote settings persistence remain open."
+      "implementation": "Panel.General: native transaction default source and payment preferences feed actual editor, per-account default priority, upcoming journal preview toggle; planned list remains reachable. Local payday (1–28), next payday and inclusive journal range. Opted-in credit display basis and fallback for an archived default. Other credit settings, category semantics, bank sync, onboarding, optional fields, unrealized loss alerts, remote settings persistence remain open.",
+      "local_behavior_test": "AccountNativeTest.paydaySpansLeapDaysNewYearsAndPreservesOtherFilters",
+      "host_interaction_test": "LabRenderTest.paydayPreferenceOpensAnInclusiveJournalAndIsAvailableFromDateFilters"
     },
     {
       "line": 495,
@@ -1040,7 +1042,9 @@
       "component": "@/pages/settings/subpages/security/pages/login-methods.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Native synthetic methods projection, guarded removal, passkey rename and last-method protection; no provider linking or genuine passkey creation without server/OS association."
+      "implementation": "Read server login capabilities and protect the last synthetic method. Provider linking and physical proof open.",
+      "local_behavior_test": "ServerAccessTest.loginMethodsReflectServerCapabilities",
+      "host_interaction_test": "LabRenderTest.securityMethodsProtectLastMethodAndPermitOnlySyntheticPasswordSetup"
     },
     {
       "line": 540,
@@ -1050,7 +1054,9 @@
       "component": "@/pages/settings/subpages/security/pages/sessions.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Native session list, current device protection, confirmation and single/all-other sample revocation; no genuine server session credentials or revoke endpoint."
+      "implementation": "Isolated server session count, current device check, revoke others with readback. Individual revocation and real devices open.",
+      "local_behavior_test": "ServerAccessTest.sessionReadbackRequiresOnlyTheCurrentOwnerAndUniqueDevices",
+      "host_interaction_test": "LabRenderTest.securityRevokesOnlyOtherSyntheticSessions"
     },
     {
       "line": 545,
@@ -1060,7 +1066,9 @@
       "component": "@/pages/settings/subpages/security/pages/password.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Native masked current/new/confirmation validation and explicit synthetic OAuth-only setup/change results; no real password persistence or server call."
+      "implementation": "Isolated server password change with session verification, revocation request and sign-in cycle. Physical and recovery proof open.",
+      "local_behavior_test": "ServerAccessTest.passwordChangeRechecksSessionAndRequestsRevocation",
+      "host_interaction_test": "IsolatedBookTest.authenticatedCatalogRoundTrip"
     },
     {
       "line": 550,
@@ -1070,7 +1078,9 @@
       "component": "@/pages/settings/subpages/security/pages/danger-zone.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Native dry-run destructive confirmation, exact phrase/email and explicit sharing acknowledgement. No deletion of the financial fixture or live data; actual sharing/deletion/billing preflight and server mutation open."
+      "implementation": "Synthetic local confirmation and isolated test account deletion with fresh same-owner proof. Public deletion, recovery and sharing impact open.",
+      "local_behavior_test": "ServerAccessTest.deletionProofMustMatchCurrentOwnerAndMustBeDisposed",
+      "host_interaction_test": "LabRenderTest.dangerZoneRequiresExactTextAndSharingAcknowledgementButNeverDeletes"
     },
     {
       "line": 557,
@@ -1090,7 +1100,9 @@
       "component": "@/pages/shared-with-me/shared-with-me.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Dedicated received sample resource groups, invitation review, recipient/expiry/base-currency guards, accept/decline and leave confirmation. No real account/tracker access, invite tokens or server permission checks."
+      "implementation": "Dedicated received sample resource groups, invitation review, recipient/expiry/base-currency guards, accept/decline and leave confirmation. No real account/tracker access, invite tokens or server permission checks.",
+      "local_behavior_test": "SharingNativeTest.inboxAcceptsOnlyEligibleSyntheticRecipientAndLeavesAccepted",
+      "host_interaction_test": "LabRenderTest.sharingInboxGuardsCurrencyAndSupportsAcceptLeaveWithoutLedgerChanges"
     },
     {
       "line": 567,
@@ -1100,7 +1112,9 @@
       "component": "@/pages/settings/subpages/household/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Dedicated sample household member edit/revoke, read/write and own/all scope, bounded IDR test invitations with resend/cancel and received household list. No emails, tokens, seat entitlement, back-invite or cross-tenant mutations."
+      "implementation": "Dedicated sample household member edit/revoke, read/write and own/all scope, bounded IDR test invitations with resend/cancel and received household list. No emails, tokens, seat entitlement, back-invite or cross-tenant mutations.",
+      "local_behavior_test": "SharingNativeTest.invitationsAndHouseholdPermissionsStayBounded",
+      "host_interaction_test": "LabRenderTest.householdInvitationAndPermissionFlowsAreLocalAndGuarded"
     },
     {
       "line": 577,
@@ -1120,7 +1134,9 @@
       "component": "@/pages/auth/login.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Native fullscreen isolated IdentityScreen with masked ephemeral inputs, sample-only adapter, invalid/rejected states and guarded authenticated result. Real Better Auth transport/cookies/providers/session authorization remain unimplemented."
+      "implementation": "Offline synthetic identity exercise plus isolated server email login with session and book checks. External providers and device proof open.",
+      "local_behavior_test": "ConnectedLedgerTest.mismatchedIdentityOrRotatedSessionDoesNotOpenAnotherBook",
+      "host_interaction_test": "LabRenderTest.firstRunCanTryIdentityButCannotStartOrWriteABookUntilExit"
     },
     {
       "line": 590,
@@ -1130,7 +1146,9 @@
       "component": "@/pages/auth/register.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Native form, 8–128 character validation and matching confirmation, explicit test-only signup result and verification transition. No server account creation."
+      "implementation": "Isolated signup checks capacity and supports separate base setup. Offline simulated verification is not mail delivery.",
+      "local_behavior_test": "ServerAccessTest.signupsClosedStopsBeforeWritingCredentials",
+      "host_interaction_test": "LabRenderTest.narrowIdentityRejectsMismatchAndClearsFieldsBetweenPages"
     },
     {
       "line": 597,
@@ -1140,7 +1158,9 @@
       "component": "@/pages/auth/verify-email.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Typed verification-pending state, explicit synthetic verified response, resend cooldown, no email delivery. Server verification and pending session restoration open."
+      "implementation": "Typed verification-pending state, explicit synthetic verified response, resend cooldown, no email delivery. Server verification and pending session restoration open.",
+      "local_behavior_test": "IdentityFlowTest.signupVerificationAndCurrencyRequireMatchingServerReplies",
+      "host_interaction_test": "LabRenderTest.sampleIdentitySignupVerificationAndCurrencyNeverExposeOrMutateLedger"
     },
     {
       "line": 603,
@@ -1150,7 +1170,9 @@
       "component": "@/pages/auth/forgot-password.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Native generic sample reset request, resend cooldown and explicitly issued simulated link; no actual mail or token."
+      "implementation": "Native generic sample reset request, resend cooldown and explicitly issued simulated link; no actual mail or token.",
+      "local_behavior_test": "RouteCoverageTest.resetAndRecoveryRemainAvailableAcrossAllSampleAccessStates",
+      "host_interaction_test": "LabRenderTest.lightIdentityAndDeniedLinkOfferRecoveryWithoutOpeningTheLedger"
     },
     {
       "line": 610,
@@ -1160,7 +1182,9 @@
       "component": "@/pages/auth/reset-password.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Guarded reset state, two masked ephemeral fields, one-use authorized fixture entry, guest transition after success; production trusted link/token and server session revocation open."
+      "implementation": "Guarded reset state, two masked ephemeral fields, one-use authorized fixture entry, guest transition after success; production trusted link/token and server session revocation open.",
+      "local_behavior_test": "IdentityFlowTest.passwordResetDoesNotGrantSessionAndDiscardsOldReply",
+      "host_interaction_test": "LabRenderTest.sampleIdentityResetRequiresIssuedLinkAndReturnsToSignIn"
     },
     {
       "line": 616,
@@ -1170,7 +1194,9 @@
       "component": "@/pages/auth/welcome.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Native IDR-only base currency step, authenticated-result guard and explicit currency-confirmation reply. Production profile/currency API open."
+      "implementation": "Isolated IDR onboarding with consent and lost-response recovery. Other currencies, external login and real devices open.",
+      "local_behavior_test": "ServerAccessTest.accountInitializationRequiresConsentAndSurvivesLostAcknowledgement",
+      "host_interaction_test": "LabRenderTest.currencyRequirementInterceptsTheAppWithoutGrantingPersistentAccess"
     },
     {
       "line": 623,
@@ -1180,7 +1206,9 @@
       "component": "@/pages/auth/oauth-callback.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Sheet-local language choice. Typed correlation/origin/result contract and native synthetic one-use callback result review. No URL intake, external redirect, real cookie or authorization-code exchange; verified App Links/server session validation open."
+      "implementation": "Sheet-local language choice. Typed correlation/origin/result contract and native synthetic one-use callback result review. No URL intake, external redirect, real cookie or authorization-code exchange; verified App Links/server session validation open.",
+      "local_behavior_test": "ConsentContractTest.callbackCorrelatesAndNeverAcceptsArbitraryDestination",
+      "host_interaction_test": "LabRenderTest.oauthCallbackResultIsTypedAndCannotGrantRealSession"
     },
     {
       "line": 629,
@@ -1210,7 +1238,9 @@
       "component": "@/pages/not-found/not-found.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Contextual retry, guest fallback for unknown internal paths, home, known list recovery for 14 detail paths, source-aware Back and fixed route hints. No raw path echo. External intents and live account recovery remain open."
+      "implementation": "Contextual retry, guest fallback for unknown internal paths, home, known list recovery for 14 detail paths, source-aware Back and fixed route hints. No raw path echo. External intents and live account recovery remain open.",
+      "local_behavior_test": "RouteCoverageTest.guestFallbackOnlyAcceptsPlainInternalPathsAndNeverReplaysInput",
+      "host_interaction_test": "LabRenderTest.unknownPageRecoveryIsPrivateAndOnlyOffersRealExits"
     }
   ]
 }

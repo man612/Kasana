@@ -100,7 +100,7 @@ internal class BookLogin(private val wire: SessionChannel) {
         val ids = List(all.length()) {
             val device = all.getJSONObject(it)
             check(device.getString("userId") == owner)
-            device.getString("id")
+            device.getString("id").also { id -> check(id.isNotBlank()) }
         }
         check(ids.distinct().size == ids.size && session in ids)
         return ids.size

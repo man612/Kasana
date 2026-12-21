@@ -1,10 +1,32 @@
 # Lajur. Android · Mulai di sini
 
-## Target Android 31 Desember 2026 · A1 aktif
+## Target Android 31 Desember 2026 · W1 aktif
+
+**IMPLEMENTING · beta gratis** · [OWNER-ANDROID-BETA-66-20261221](EXECUTION-MANDATE.md#owner-android-beta-66-20261221) · [96 identitas](../../../apps/android/tools/roadmap/release-scope.csv) · [Rute A1](#a1--pemeriksaan-per-rute) · [Inventaris parity](#posisi-menurut-inventaris)
+
+Cabang `lab/lajur-android-motion-integration-20261216`. Acuan sebelum perubahan cakupan [#242](https://github.com/man612/Kasana/actions/runs/50721850219), source `d7f40b7cd899d1dbe9d4d1fac2ab3b658da41044`, tree `5e1a9925a90de4d3af608b2f77748a55f518ae54`. Perbaikan PeriodRail setelah #241 lulus. Host 922 tes, 592 PNG, 608 skenario dan 594 checksum. Backend 259 tes dan kapasitas signup 8. Cache 956 berkas. Enam kesalahan tipe Vue masih terbuka. Profile offline 0.1.242 lulus, SHA-256 APK `890081c6923720f4edb2739b5a05b3257030382ef000d4572c24d6a5e79cea61`. Cocokkan HEAD dengan [run aktual](https://github.com/man612/Kasana/actions/workflows/android-motion-integration-preview.yml) dan manifest baru. Bukti tidak diwariskan.
+
+| Gerbang | Posisi | Syarat berikutnya |
+| --- | --- | --- |
+| FULL_NATIVE_PARITY | 0/80, A1 0/9 | CP2–4 asli dan X1. Semua rute parsial tetap terbuka. |
+| BETA_SCOPE | 0/66 native, 0/14 batas, 16/16 struktur lama | Uji ulang 16 struktur. Verifikasi tindakan aktif, penolakan aman, perangkat dan bukti independen. |
+| PUBLIC_READY | Tertutup | BETA_SCOPE, CP5/6, #49, operator dan pemulihan. RELEASE_ADMITTED memerlukan keputusan pemilik. |
+
+**Urutan** · W1 A1 + B1 (9 + 12), W2 A2 + B2 + R040 (6 + 8 + 1), W3 A3 + A4 (8 + 9), W4 A5 + B3 (8 + 5). Hak, periode dan kurs B2 mengikuti kebutuhan. S dan 14 batas diuji di setiap gelombang. Target Desember adalah bukti installer, perangkat dan staging. Tidak ada janji publik atau pembayaran.
+
+**Pekerjaan W1** · Uji server dua pengguna untuk susunan beranda, sesi, penolakan API dan pembacaan ulang. Lengkapi grup, hak, periode dan penyesuaian R002–004. Periksa mati proses, lampiran, koreksi dua rekening, refund, pemulihan dan kedaluwarsa R037–038. Selesaikan hierarki, ikon, pengurutan, aturan, jadwal, notifikasi dan referensi R048/R050. Lengkapi lokasi, logo, otomasi, batal dan perubahan izin R052/R054. Pertahankan konkurensi dan bukti uang #242.
+
+**Verifikasi dari akar repo** · Jalankan `python3 -B apps/android/tools/roadmap/check.py --batch A1`, `python3 -B apps/android/tools/roadmap/beta_scope.py` dan `python3 -B -m unittest discover -s apps/android/tools/roadmap`. Tambahkan `--manifest ZIP --source SHA --tree TREE --run-id RUN` untuk bukti tepat. Pemeriksa beta dengan `--require-complete --checkout DIREKTORI_ORACLE` menolak bukti yang belum lengkap. Periksa keaslian referensi manual. Buat daftar pemanggil dengan `python3 -B apps/android/tools/roadmap/a1_callers.py --all-imports --checkout DIREKTORI_ORACLE --out /tmp/a1.json` pada oracle `3f19afa12a51723886f3807238986538edc23b91`. A1 menjangkau 705 titik termasuk 338 lebih dalam. X1 global 237 berkas, 1.364 titik dan 18 berkas manual. Ketiadaan catatan berarti UNRESOLVED.
+
+**Batas pengujian** · Kebijakan server uji hanya diaktifkan pada fixture Android terisolasi. Origin dan izin build staging, HP fisik Moto G45 dan reviewer independen masih terbuka. Profile sampel offline `id.lajur.lab.profile.sample` khusus instalasi baru, kunci sementara dan artefak satu hari. Jangan menimpa buku. Pertahankan cache dependensi lab saja. Pendaftaran publik tetap tertutup.
+
+<details>
+<summary>Arsip sebelum keputusan beta 66</summary>
+
 
 [Execution protocol — package closure](EXECUTION-MANDATE.md#execution-protocol--package-closure) · [Rute A1](#a1--pemeriksaan-per-rute) · [Inventaris](#posisi-menurut-inventaris)
 
-**Indeks aktif · IMPLEMENTING · A1**
+**Arsip · A1**
 
 Cabang `lab/lajur-android-motion-integration-20261216`. Checkpoint FULL host [#240](https://github.com/man612/Kasana/actions/runs/50719008005), source `dccd6ffeada8ad7680ce872f90e90bab1b5c20b2`, tree `18855f260854a1549247c353408024adc6a88994`. Host lulus dengan 919 tes, 590 PNG, 592 checksum dan 606 skenario. Backend 259 tes, kuota pendaftaran 8 tes. Cache 956 berkas. Host 595 detik. Profile sampel #240 lulus dengan paket offline versi 0.1.240, tanpa izin internet, debug atau backup. SHA-256 APK `47a33f1bc98ff44c71462cc4143c2714a2410837ae276a7fc1068f09f7332b15`. Perangkat fisik belum diuji. Enam galat web lama. Cocokkan HEAD aktual dengan manifest run terkait. Jangan mewariskan hasil lama.
 Run [#236](https://github.com/man612/Kasana/actions/runs/50696786238) di `61b02fd` gagal pada tipe ID label. Gunakan ID dari baris terkunci. Perbaikan pada #237 lulus bersama tes cakupan dasbor per sesi, mutasi dari direktori, rincian lampiran dan pembagian pembayaran IDR. Untuk bukti pemanggil, jalankan `python3 -B apps/android/tools/roadmap/a1_callers.py --all-imports --manifest ZIP --source SHA --tree TREE --run-id RUN --out /tmp/a1.json` pada checkout yang diuji. Baca sumber Vue pada oracle `3f19afa12a51723886f3807238986538edc23b91` melalui `--checkout DIREKTORI` bila checkout aktif berbeda. Relasi literal dari 233 berkas menjangkau 705 titik unik di 85 kandidat, termasuk 338 titik di luar dua tingkat pertama. Simpan seluruh pemanggil langsung, telusuri setiap alur dan periksa modul perantara, slot serta pemanggilan dinamis secara manual. Angka ini tidak menyatakan jumlah fungsi atau kelulusan.
@@ -27,6 +49,9 @@ Run [#236](https://github.com/man612/Kasana/actions/runs/50696786238) di `61b02f
 **BLOCKED** · Uji fisik Moto G45, origin staging dan review independen. Periksa kegagalan Vue terpisah. Jangan menyentuh produksi, data asli, kunci tetap atau paket lama.
 
 **Lanjut dari akar repo** · `git diff --stat de20642 HEAD`, lalu `python3 -B apps/android/tools/roadmap/check.py --batch A1`. Verifikasi ZIP dari SHA yang sama memakai tambahan `--manifest ZIP --source SHA --tree TREE --run-id RUN` sebelum menyiapkan bukti reviewer.
+
+
+</details>
 
 <details>
 <summary>Checkpoint pemulihan sebelum protokol penutupan</summary>
@@ -229,8 +254,8 @@ Di luar rute, 0/237 berkas dan 0/1.364 titik interaksi berstatus verified. 18 be
 | [A3 · Anggaran dan rencana](#paket-a3) | 8 | 8 | 0 | 0 | A1 + periode dan kurs B2 |
 | [A4 · Aset dan kewajiban](#paket-a4) | 9 | 9 | 0 | 0 | A1 + kurs B2 |
 | [A5 · Laporan dan perhitungan](#paket-a5) | 8 | 8 | 0 | 0 | A1 + A3 + A4 untuk angka gabungan |
-| [B1 · Identitas dan sesi](#paket-b1) | 13 | 0 | 0 | 0 | F1 untuk login uji |
-| [B2 · Preferensi dan berbagi](#paket-b2) | 8 | 0 | 0 | 0 | B1 + A1 untuk hak atas buku |
+| [B1 · Identitas dan sesi](#paket-b1) | 13 | 12 | 0 | 0 | F1 untuk login uji |
+| [B2 · Preferensi dan berbagi](#paket-b2) | 8 | 3 | 0 | 0 | B1 + A1 untuk hak atas buku |
 | [B3 · Impor dan ekspor](#paket-b3) | 11 | 0 | 0 | 0 | A1 + A4 untuk R013 |
 | [B4 · Layanan terbatas](#paket-b4) | 8 | 0 | 0 | 0 | B1 + keputusan cakupan per layanan |
 | [S · Regresi navigasi](#paket-s) | 16 | — | — | — | Setiap paket |
