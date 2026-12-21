@@ -16,6 +16,8 @@ Run [#236](https://github.com/man612/Kasana/actions/runs/50696786238) di `61b02f
 | R048/R050 | Urutan, ikon, hierarki, pemindahan referensi anggaran dan aturan, jadwal, pemicu, riwayat serta notifikasi. |
 | R052/R054 | Benturan dua tujuan gabung diuji pada #240. Periksa pembatalan, operasi massal, otomasi, lokasi, logo, riwayat berbagai pembayaran dan perubahan izin. |
 
+**Diagnosis** · [#241](https://github.com/man612/Kasana/actions/runs/50721341954) gagal kompilasi sebelum pengujian. Pisahkan dua perbandingan navigasi periode Kotlin. Wajib ulangi FULL dan Profile untuk revisi berikutnya.
+
 **Perbandingan** · [#239](https://github.com/man612/Kasana/actions/runs/50716308356) di `e98f1a7` lulus host dalam 607 detik, 918 tes, 197 backend dan 8 kapasitas. Profile gagal pada tiga pembacaan StateFlow. #240 mengamati status saat aplikasi aktif. Tinjau bukti masing-masing run secara terpisah.
 
 **Dependensi** · A2 editor dan rincian, B1 sesi, B2 hak akses. Ulangi alur buku lokal Rp125.000 → Rp112.500 → buka ulang → sampah Rp125.000 → pulih Rp112.500 dan perjalanan server dua pengguna. Periksa X1, Back, IME, rotasi, TalkBack dan gerak minimal. Belum ada kandidat dengan bukti lengkap untuk CP4. Penerimaan tetap per rute.

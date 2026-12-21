@@ -486,9 +486,11 @@ private fun ToolbarAction(label: String, glyph: LajurGlyph?, modifier: Modifier 
 @Composable
 private fun PeriodRail(month: MonthView, offset: Int, last: Int, open: () -> Unit, change: (Int) -> Unit) {
     val s = style
+    val canGoBack = offset < last
+    val canGoForward = offset > 0
     BookPeriodRail(month.month, s.month(month.month), "period-picker",
         s("Bulan sebelumnya", "Previous month"), s("Bulan berikutnya", "Next month"),
-        offset < last, offset > 0, open, { change(offset + 1) }, { change(offset - 1) })
+        canGoBack, canGoForward, open, { change(offset + 1) }, { change(offset - 1) })
 }
 
 // Navigation and motion are shared. Each surface decides its own calendar,
