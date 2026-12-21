@@ -3,13 +3,7 @@ package id.lajur.lab
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.provider.Settings
-import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import java.io.File
@@ -181,36 +175,47 @@ class U0RenderTest {
 
     @Test fun exactPostedAmountAtEveryClockSampleIncludingRapidRetarget() {
         Settings.Global.putFloat(ui.activity.contentResolver,Settings.Global.ANIMATOR_DURATION_SCALE,1f)
-        var amount by mutableLongStateOf(1250000L)
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
         val theme=Style(true,false)
-        ui.runOnIdle {
-            ui.activity.setContent {
-                CompositionLocalProvider(LocalStyle provides theme,LocalReducedMotion provides false) {
-                    Column(Modifier.fillMaxSize().background(theme.canvas)) {
-                        Card {
-                            Label("Saldo aktual",14,true)
-                            RollingMoney(amount,36,modifier=Modifier.testTag("u0-exact-money"))
-                        }
-                    }
-                }
-            }
+        val month=book.months.first().month
+        val income=book.journalResult(JournalQuery("",JournalFilter(kind=Kind.Income),month)).income
+        val expense=book.journalResult(JournalQuery("",JournalFilter(kind=Kind.Expense),month)).expense
+        val original=theme.money(book.allJournalRows.net)
+        assertNotEquals(theme.money(income),theme.money(expense))
+        assertNotEquals(original,theme.money(income))
+        ui.runOnIdle { model.update { copy(tab=Tab.Journal) } }
+        val node=ui.onNodeWithTag("journal-net",useUnmergedTree=true)
+        node.assertTextEquals(original)
+        val underAmount=hasAnyAncestor(hasTestTag("journal-net"))
+        fun exact(current:String,previous:String) {
+            node.assertTextEquals(current)
+            ui.onAllNodes(underAmount and hasText(previous),useUnmergedTree=true).assertCountEquals(0)
+            ui.onAllNodes(underAmount and hasText(current),useUnmergedTree=true).assertCountEquals(1)
+            assertSame(book,model.state.value.ledger)
         }
-        ui.waitForIdle()
-        val node=ui.onNodeWithTag("u0-exact-money")
-        node.assertTextEquals(theme.money(amount))
+        // Drive the actual journal and its lifecycle-collected state rather
+        // than replacing Activity content (detached custom test-clock root).
         ui.mainClock.autoAdvance=false
         try {
             capture("motion-u0-exact-000")
-            ui.runOnIdle { amount=1237500L }
-            for(frame in 1..8) {
-                ui.mainClock.advanceTimeBy(32)
-                if(frame==3) ui.runOnIdle { amount=123456789012L }
-                ui.mainClock.advanceTimeByFrame()
-                node.assertTextEquals(theme.money(amount))
-                capture("motion-u0-exact-"+(frame*32).toString().padStart(3,'0'))
-            }
-            ui.mainClock.advanceTimeBy(500)
-            node.assertTextEquals("Rp123.456.789.012")
+            ui.onNodeWithTag("quick-Income").assertIsDisplayed().performTouchInput { click() }
+            ui.mainClock.advanceTimeBy(96)
+            ui.onNodeWithTag("quick-Income").assertIsSelected()
+            exact(theme.money(income),original)
+            capture("motion-u0-exact-096")
+            ui.mainClock.advanceTimeBy(48)
+            exact(theme.money(income),original)
+            capture("motion-u0-exact-144")
+            // Retarget before the 260ms emphasis can settle.
+            ui.onNodeWithTag("quick-Expense").assertIsDisplayed().performTouchInput { click() }
+            ui.mainClock.advanceTimeBy(96)
+            ui.onNodeWithTag("quick-Expense").assertIsSelected()
+            exact(theme.money(expense),theme.money(income))
+            capture("motion-u0-exact-retarget-096")
+            ui.mainClock.advanceTimeBy(320)
+            exact(theme.money(expense),theme.money(income))
             capture("motion-u0-exact-end")
         } finally { ui.mainClock.autoAdvance=true }
     }
