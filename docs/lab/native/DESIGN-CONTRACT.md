@@ -2,6 +2,10 @@
 
 Use the [native handoff](../native-handoff/START-HERE.md) and [D039 / D040 reference history](https://github.com/man612/Kasana/tree/b98904ce616659172d7a3193a0cb4bd032baaa55/docs) together. The native decisions supersede conflicting **web** defaults. This is a source map, not a verdict on visual fidelity.
 
+## Active U0 design evolution — 22 December 2026
+
+[OWNER-ANDROID-DELIVERY-20261222](DELIVERY-ROADMAP-20261222.md#2-u0--complete-product-wide-ui--living-motion-package-next-execution) defines the next implementation package, typography/spacing, nine compositions, whole-product motion language, adaptive states and same-source APK proof. New dark token and timing ranges are tunable proposals in the D039 graphite direction, not a preapproved final visual result. Preserve the D039/D040 financial semantics, distinct identity, system font, navigation, direct Add, accessibility and glass safety constraints. U0 supersedes older appearance defaults only as specified; exact device/owner visual and performance review remains open.
+
 ## Decisions and implementation
 
 | Decision | Implementation in the synthetic candidate | Verification still required |

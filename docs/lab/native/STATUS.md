@@ -1,8 +1,10 @@
 # Lajur. Android · Mulai di sini
 
-## Target Android 31 Desember 2026 · W1 aktif
+## Target Android 31 Desember 2026 · U0 aktif
 
-**IMPLEMENTING · beta gratis** · [OWNER-ANDROID-BETA-66-20261221](EXECUTION-MANDATE.md#owner-android-beta-66-20261221) · [96 identitas](../../../apps/android/tools/roadmap/release-scope.csv) · [Rute A1](#a1--pemeriksaan-per-rute) · [Inventaris parity](#posisi-menurut-inventaris)
+**IMPLEMENTING · beta gratis** · [Mandat delivery U0 + D1–D8](DELIVERY-ROADMAP-20261222.md) · [OWNER-ANDROID-BETA-66-20261221](EXECUTION-MANDATE.md#owner-android-beta-66-20261221) · [96 identitas](../../../apps/android/tools/roadmap/release-scope.csv) · [Rute A1](#a1--pemeriksaan-per-rute) · [Inventaris parity](#posisi-menurut-inventaris)
+
+**Acuan sumber terakhir terbukti #245** · 2dcd0db99facf903e56add5c9e9a2a9bba6c00e4, tree 6fe7e8535dbcaa4683dc5f04c4f132504103ae18. Host 931 (868 app + 63 shared), backend 297, kapasitas 8, visual 609 skenario/593 PNG; 137 hash frame sama dengan #242; Profile offline 0.1.245 lulus. Ini bukan bukti kelancaran di HP atau penerimaan rute. Roadmap docs-only 22 Desember bukan source yang diuji; kandidat kode berikutnya wajib FULL dan APK offline dari SHA tepat. Gerbang native dan A1 masih 0; regresi S baru juga belum memiliki receipt.
 
 Cabang `lab/lajur-android-motion-integration-20261216`. Acuan sebelum perubahan cakupan [#242](https://github.com/man612/Kasana/actions/runs/50721850219), source `d7f40b7cd899d1dbe9d4d1fac2ab3b658da41044`, tree `5e1a9925a90de4d3af608b2f77748a55f518ae54`. Perbaikan PeriodRail setelah #241 lulus. Host 922 tes, 592 PNG, 608 skenario dan 594 checksum. Backend 259 tes dan kapasitas signup 8. Cache 956 berkas. Enam kesalahan tipe Vue masih terbuka. Profile offline 0.1.242 lulus, SHA-256 APK `890081c6923720f4edb2739b5a05b3257030382ef000d4572c24d6a5e79cea61`. Cocokkan HEAD dengan [run aktual](https://github.com/man612/Kasana/actions/workflows/android-motion-integration-preview.yml) dan manifest baru. Bukti tidak diwariskan.
 
@@ -12,7 +14,7 @@ Cabang `lab/lajur-android-motion-integration-20261216`. Acuan sebelum perubahan 
 | BETA_SCOPE | 0/66 native, 0/14 batas, 16/16 struktur lama | Uji ulang 16 struktur. Verifikasi tindakan aktif, penolakan aman, perangkat dan bukti independen. |
 | PUBLIC_READY | Tertutup | BETA_SCOPE, CP5/6, #49, operator dan pemulihan. RELEASE_ADMITTED memerlukan keputusan pemilik. |
 
-**Urutan** · W1 A1 + B1 (9 + 12), W2 A2 + B2 + R040 (6 + 8 + 1), W3 A3 + A4 (8 + 9), W4 A5 + B3 (8 + 5). Hak, periode dan kurs B2 mengikuti kebutuhan. S dan 14 batas diuji di setiap gelombang. Target Desember adalah bukti installer, perangkat dan staging. Tidak ada janji publik atau pembayaran.
+**Urutan aktif** · U0 UI/UX + motion menyeluruh beserta APK Profile offline → D2 kas harian (9) dengan dependensi D1/D3 sejak perlu → sisa D1/D3, D4, D5/D6, D8, D7 menurut dependensi nyata. [Peta 8 paket](../../../apps/android/tools/roadmap/delivery-packages.csv) mencakup 66 native tepat. W1–W4 tetap historis untuk pemetaan dependensi. S dan 14 batas tetap diuji. Satu paket utuh per putaran sebagai target, bukan klaim selesai tanpa bukti. Tidak ada janji publik atau pembayaran.
 
 **Diagnosis #243** · [2a7258d](https://github.com/man612/Kasana/actions/runs/50785080454), 1 gagal dari 864 tes aplikasi. Penolakan HTTP 403 tidak selalu membawa kode beta. Uji penolakan cookie lintas origin dan penolakan kebijakan beta secara terpisah. Profile tidak berjalan. Periksa run pengganti sebelum menilai perubahan.
 
@@ -20,7 +22,7 @@ Cabang `lab/lajur-android-motion-integration-20261216`. Acuan sebelum perubahan 
 
 **Cakupan tes** · 66 pasangan fokus terdaftar. B1 12, B2 8, B3 5 dan B4 1. Rute terbatas tetap memerlukan bukti penolakan dan tindakan yang dipertahankan. Jalankan pemeriksa beta dengan tambahan `--queue /tmp/antrean-baru.jsonl --checkout DIREKTORI_ORACLE` untuk menyiapkan daftar A1. Tiap entri yang belum diperiksa tetap UNRESOLVED.
 
-**Pekerjaan W1** · Uji server dua pengguna untuk susunan beranda, sesi, penolakan API dan pembacaan ulang. Lengkapi grup, hak, periode dan penyesuaian R002–004. Periksa mati proses, lampiran, koreksi dua rekening, refund, pemulihan dan kedaluwarsa R037–038. Selesaikan hierarki, ikon, pengurutan, aturan, jadwal, notifikasi dan referensi R048/R050. Lengkapi lokasi, logo, otomasi, batal dan perubahan izin R052/R054. Pertahankan konkurensi dan bukti uang #242.
+**Backlog kas/identitas yang diteruskan ke D2/D1/D3** · Uji server dua pengguna untuk susunan beranda, sesi, penolakan API dan pembacaan ulang. Lengkapi grup, hak, periode dan penyesuaian R002–004. Periksa mati proses, lampiran, koreksi dua rekening, refund, pemulihan dan kedaluwarsa R037–038. Selesaikan hierarki, ikon, pengurutan, aturan, jadwal, notifikasi dan referensi R048/R050. Lengkapi lokasi, logo, otomasi, batal dan perubahan izin R052/R054. Pertahankan konkurensi dan bukti uang #242.
 
 **Verifikasi dari akar repo** · Jalankan `python3 -B apps/android/tools/roadmap/check.py --batch A1`, `python3 -B apps/android/tools/roadmap/beta_scope.py` dan `python3 -B -m unittest discover -s apps/android/tools/roadmap`. Tambahkan `--manifest ZIP --source SHA --tree TREE --run-id RUN` untuk bukti tepat. Pemeriksa beta dengan `--require-complete --checkout DIREKTORI_ORACLE` menolak bukti yang belum lengkap. Periksa keaslian referensi manual. Buat daftar pemanggil dengan `python3 -B apps/android/tools/roadmap/a1_callers.py --all-imports --checkout DIREKTORI_ORACLE --out /tmp/a1.json` pada oracle `3f19afa12a51723886f3807238986538edc23b91`. A1 menjangkau 705 titik termasuk 338 lebih dalam. X1 global 237 berkas, 1.364 titik dan 18 berkas manual. Ketiadaan catatan berarti UNRESOLVED.
 
