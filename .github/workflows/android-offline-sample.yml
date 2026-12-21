@@ -1,0 +1,77 @@
+name: Offline synthetic Android Profile sample
+on:
+  workflow_call:
+permissions:
+  contents: read
+
+jobs:
+  profile:
+    if: >-
+      github.event_name == 'push' && github.repository == 'man612/Kasana' &&
+      github.workflow == 'Lajur Motion Integration Preview' &&
+      github.ref == 'refs/heads/lab/lajur-android-motion-integration-20261216'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      LAJUR_ANDROID_EXPECTED_SHA: ${{ github.sha }}
+      TZ: Asia/Jakarta
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/setup-java@f2beeb24e141e01a676f977032f5a29d81c9e27e # v5.1.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          check-latest: false
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+        with:
+          validate-wrappers: true
+          cache-disabled: true
+      - name: Restore only Gradle downloads for this lab
+        id: deps
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/lajur-deps
+          key: lajur-android-motion-v1-${{ runner.os }}-${{ runner.arch }}-jdk17-${{ hashFiles('apps/android/gradle/**', 'apps/android/**/*.gradle.kts', 'apps/android/gradle.properties', 'scripts/lab/native-preview/lab-dependencies.py', '.nvmrc') }}
+      - name: Verify distribution and downloaded dependencies
+        env:
+          HIT: ${{ steps.deps.outputs.cache-hit }}
+        run: |
+          echo "LAJUR_GRADLE_CACHE ${HIT:-false}"
+          python3 scripts/lab/native-preview/lab-dependencies.py prepare
+      - name: Check the sample contract on the host-tested source
+        run: |
+          bash scripts/lab/native/preflight.sh --require-sdk
+          python3 scripts/lab/native/test-check-profile-apk.py -v
+          python3 scripts/lab/native/test-check-native-pages.py -v
+      - name: Assemble and lint only the offline sample, merge Debug manifest for comparison
+        working-directory: apps/android
+        run: |
+          ./gradlew --no-daemon --no-build-cache --max-workers=2 --stacktrace \
+            -PlabVersionCode="$GITHUB_RUN_NUMBER" -PlabProfileTrack=sample \
+            :app:processLabDebugMainManifest :app:assembleLabProfile :app:lintLabProfile
+      - name: Verify R8, manifest and native pages with a one-use sample signer
+        env:
+          LAJUR_COMPARE_MERGED_DEBUG: '1'
+        run: |
+          bash scripts/lab/native/collect-profile-evidence.sh sample "$GITHUB_RUN_NUMBER" "$RUNNER_TEMP/profile"
+          test "$(find "$RUNNER_TEMP/profile" -type f | wc -l)" -eq 6
+      - name: Retain only the offline sample and its public verification evidence
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: lajur-offline-profile-sample-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/profile/lajur-lab-profile-sample.apk
+            ${{ runner.temp }}/profile/profile-manifest.xml
+            ${{ runner.temp }}/profile/profile.txt
+            ${{ runner.temp }}/profile/provenance.txt
+            ${{ runner.temp }}/profile/signature.txt
+            ${{ runner.temp }}/profile/sha256sums.txt
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0

@@ -29,6 +29,10 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
+internal fun interface SyntheticSessionFactory {
+    fun open(): SessionChannel
+}
+
 class MainActivity : ComponentActivity() {
     internal val model: LabModel by viewModels()
     private val readings=ReviewMemory()
@@ -73,6 +77,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val synthetic = application as? SyntheticSessionFactory
+        if (synthetic != null && model.isolatedAccess.value == null) {
+            model.installIsolatedAccess(synthetic::open)
+        }
         readings.restore(model.reviewSnapshot,model.state.value)
         model.reviewSnapshot=null
         enableEdgeToEdge()

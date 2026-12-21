@@ -148,6 +148,8 @@ def load():
 
 
 A1_CASES = {
+    "triggerTimeIsServerMetadataAndNeverEntersAnEdit",
+    "initialsRemainExclusiveToPayeesAndColorsAreValidated",
     "homeSelectionNeverWidensOnRefreshOrIncludesAnotherAccountsPlans",
     "trashExpiresAtTheExactBoundaryIncludingTheOtherLeg",
     "paymentBreakdownIsExactScopedAndReadOnly",

@@ -6,19 +6,21 @@
 
 **Indeks aktif · IMPLEMENTING · A1**
 
-Cabang `lab/lajur-android-motion-integration-20261216`. Checkpoint FULL sebelum perubahan produk ini [#235](https://github.com/man612/Kasana/actions/runs/50682946888), source `de20642b5666601a1d0d3400a15ecb11db261f20`, tree `68e6dcfdb137b0eb7e363ea461419b91c9e9f2a2`. Cocokkan HEAD aktual dengan manifest run terkait. Jangan mewariskan hasil lama.
-Run [#236](https://github.com/man612/Kasana/actions/runs/50696786238) di `61b02fd` gagal pada tipe ID label. Gunakan ID dari baris terkunci. Kandidat berikutnya juga menguji cakupan dasbor per sesi, mutasi dari direktori, rincian lampiran dan pembagian pembayaran IDR. Untuk bukti pemanggil, jalankan `python3 -B apps/android/tools/roadmap/a1_callers.py --manifest ZIP --source SHA --tree TREE --run-id RUN --out /tmp/a1.json` pada checkout yang diuji. Relasi statis, modul perantara dan slot tetap memerlukan pemeriksaan tindakan.
+Cabang `lab/lajur-android-motion-integration-20261216`. Checkpoint FULL sebelum perubahan produk ini [#237](https://github.com/man612/Kasana/actions/runs/50697558335), source `134e7a170755ac5ef948c14c18d54683eee8e93a`, tree `3376fb15095028f228d2a8d498cfdde7d678d258`. Cocokkan HEAD aktual dengan manifest run terkait. Jangan mewariskan hasil lama.
+Run [#236](https://github.com/man612/Kasana/actions/runs/50696786238) di `61b02fd` gagal pada tipe ID label. Gunakan ID dari baris terkunci. Perbaikan pada #237 lulus bersama tes cakupan dasbor per sesi, mutasi dari direktori, rincian lampiran dan pembagian pembayaran IDR. Untuk bukti pemanggil, jalankan `python3 -B apps/android/tools/roadmap/a1_callers.py --manifest ZIP --source SHA --tree TREE --run-id RUN --out /tmp/a1.json` pada checkout yang diuji. Relasi statis, modul perantara dan slot tetap memerlukan pemeriksaan tindakan.
 
 | Rute | Tindakan yang masih perlu dibuktikan |
 | --- | --- |
-| R002–004 | Preferensi, cakupan, semua jenis manual, grup dan hak yang dicabut. Uji koreksi saldo awal bersamaan dengan mutasi dan penyesuaian. |
-| R037–038 | Periksa bukti setelah proses mati, perubahan label bersamaan, lampiran, pembayaran terpisah, relasi dan kedaluwarsa. |
+| R002–004 | Lanjutkan persistensi preferensi, cakupan grup dan pencabutan hak setelah matriks 11 jenis manual. Uji koreksi saldo awal bersamaan dengan mutasi dan penyesuaian. |
+| R037–038 | Uji proses mati di HP, operasi lampiran, pembayaran terpisah di luar baca IDR, kedaluwarsa dan referensi lintas izin. |
 | R048/R050 | Urutan, ikon, hierarki, pemindahan referensi anggaran dan aturan, jadwal, pemicu, riwayat serta notifikasi. |
 | R052/R054 | Benturan penggabungan dan operasi massal, otomasi, lokasi, logo, riwayat berbagai pembayaran dan perubahan izin. |
 
 **Dependensi** · A2 editor dan rincian, B1 sesi, B2 hak akses. Ulangi alur buku lokal Rp125.000 → Rp112.500 → buka ulang → sampah Rp125.000 → pulih Rp112.500 dan perjalanan server dua pengguna. Periksa X1, Back, IME, rotasi, TalkBack dan gerak minimal. Belum ada kandidat dengan bukti lengkap untuk CP4. Penerimaan tetap per rute.
 
-**BLOCKED** · Installer dan staging memerlukan otorisasi tersendiri. Simpan cache hanya baca. Moto G45 belum diuji. Periksa kegagalan Vue terpisah. Jangan menyentuh produksi, data asli, kunci atau paket lama.
+**Otorisasi 21 Des** · Khusus push lab, simpan hanya ZIP distribusi Gradle terverifikasi dan dependensi. Sesudah FULL pada SHA yang sama, job terpisah boleh menghasilkan Profile offline sintetis `id.lajur.lab.profile.sample` dengan versi nomor run, kunci sekali pakai dan artefak publik satu hari. Instalasi baru saja. Jangan hapus atau timpa buku yang ada. Staging `id.lajur.lab.staging` terpisah dan nonaktif tanpa origin HTTPS sintetis dari pemilik. Tanpa deploy atau distribusi staging.
+
+**BLOCKED** · Uji fisik Moto G45, origin staging dan review independen. Periksa kegagalan Vue terpisah. Jangan menyentuh produksi, data asli, kunci tetap atau paket lama.
 
 **Lanjut dari akar repo** · `git diff --stat de20642 HEAD`, lalu `python3 -B apps/android/tools/roadmap/check.py --batch A1`. Verifikasi ZIP dari SHA yang sama memakai tambahan `--manifest ZIP --source SHA --tree TREE --run-id RUN` sebelum menyiapkan bukti reviewer.
 

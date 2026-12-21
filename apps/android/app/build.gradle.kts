@@ -9,6 +9,16 @@ val labVersion = providers.gradleProperty("labVersionCode").orElse("1").get().to
 require(labVersion in 1..2_100_000_000)
 val profileTrack = providers.gradleProperty("labProfileTrack").orElse("sample").get()
 require(profileTrack in setOf("sample", "stable"))
+// Provisioned only by the owner of a dedicated synthetic HTTPS service.
+// No default host, no runtime URL override, and no staging variant in preview.
+val stagingOrigin = providers.environmentVariable("LAJUR_APPROVED_SYNTHETIC_ORIGIN").orNull
+if (stagingOrigin != null) {
+    require(stagingOrigin.length <= 261 &&
+        stagingOrigin.matches(Regex("https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?[.])+[a-z]{2,63}")) &&
+        !stagingOrigin.endsWith(".localhost") && !stagingOrigin.endsWith(".invalid")) {
+        "Supply the approved synthetic HTTPS origin only"
+    }
+}
 val ledgerAssets = layout.buildDirectory.dir("generated/fixtures/lab")
 val transferContract = rootProject.file("../../packages/backend/src/tests/fixtures/lajur-transfer.json")
 val previews = layout.buildDirectory.dir("previews")
@@ -30,6 +40,14 @@ android {
     }
     buildTypes {
         getByName("debug") { buildConfigField("boolean", "LAB_CAPTURE_ALLOWED", "true") }
+        if (stagingOrigin != null) create("staging") {
+            initWith(getByName("release"))
+            signingConfig = null
+            isDebuggable = false
+            applicationIdSuffix = ".staging"
+            matchingFallbacks += "release"
+            buildConfigField("String", "STAGING_ORIGIN", "\"" + stagingOrigin + "\"")
+        }
         // Optimized local measurement fixture, not a production Android release.
         create("profile") {
             initWith(getByName("release"))
@@ -44,8 +62,8 @@ android {
         }
     }
     sourceSets["lab"].assets.srcDir(ledgerAssets)
-    // Not packaged in Lab. A separately reviewed staging variant can consume
-    // this transport without the loopback fixture, cookies or test fault switches.
+    // Debug and Profile package neither the HTTP transport nor the staging bootstrap.
+    if (stagingOrigin != null) sourceSets.maybeCreate("staging").java.srcDir("src/connected/kotlin")
     sourceSets.maybeCreate("testLab").java.srcDir("src/connected/kotlin")
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
@@ -69,7 +87,7 @@ android {
     }
 }
 
-// Only Debug and the explicitly synthetic Profile build types produce app variants.
+// Never enable an ordinary release variant in this lab.
 androidComponents.beforeVariants(androidComponents.selector().withBuildType("release")) {
     it.enable = false
 }
@@ -98,6 +116,7 @@ dependencies {
     implementation(libs.lifecycle.compose)
     testImplementation(libs.junit)
     testImplementation(libs.test.json)
+    if (stagingOrigin != null) add("stagingImplementation", "com.squareup.okhttp3:okhttp:4.12.0")
     testImplementation("com.squareup.okhttp3:okhttp:4.12.0")
     testImplementation(libs.robolectric)
     testImplementation(libs.compose.test)

@@ -46,15 +46,26 @@ internal data class PayeePoint(val lat: Double, val lon: Double) {
 
 internal data class DirectoryInfo(
     val icon: String? = null, val description: String? = null, val category: String? = null,
-    val mode: String = "enforce", val point: PayeePoint? = null
+    val mode: String = "enforce", val point: PayeePoint? = null,
+    val initials: String? = null, val ink: String? = null
 ) {
     fun fields() = mapOf("icon" to icon, "description" to description,
-        "defaultCategoryId" to category, "categorizationMode" to mode)
+        "defaultCategoryId" to category, "categorizationMode" to mode,
+        "logoInitials" to initials, "logoColor" to ink)
+
+    fun validLogo() = if (initials == null) ink == null else
+        initials.isNotBlank() && initials == initials.trim() && initials.none { it.isISOControl() } &&
+            initials.codePointCount(0, initials.length) <= 16 &&
+            java.text.BreakIterator.getCharacterInstance(java.util.Locale.ROOT).run {
+                setText(initials)
+                next(3) == java.text.BreakIterator.DONE
+            } &&
+            (ink == null || ink.matches(Regex("#[a-f0-9]{6}")))
 
     fun valid(kind: ServerDirectory) = when (kind) {
-        ServerDirectory.Payee -> icon == null && description == null && mode in payeeModes &&
+        ServerDirectory.Payee -> icon == null && description == null && validLogo() && mode in payeeModes &&
             (category == null || category.matches(Regex("[a-zA-Z0-9_-]{1,128}")))
-        else -> point == null && category == null && mode == "enforce" && icon.orEmpty().length <= 50 &&
+        else -> initials == null && ink == null && point == null && category == null && mode == "enforce" && icon.orEmpty().length <= 50 &&
             icon?.startsWith("arrow-swap") != true && (kind == ServerDirectory.Tag || description == null) &&
             description.orEmpty().length <= 500
     }
@@ -123,6 +134,9 @@ internal class ServerCatalog(private val transport: BookTransport) {
             ServerDirectory.Category -> DirectoryInfo(optional("icon"))
             ServerDirectory.Payee -> DirectoryInfo(category = optional("defaultCategoryId"),
                 mode = optional("categorizationMode") ?: "enforce",
+                initials = optional("logoInitials"),
+                ink = if (row.isNull("logoInitials")) null else optional("logoColor")
+                    ?.lowercase()?.takeIf { it.matches(Regex("#[a-f0-9]{6}")) },
                 point = row.optJSONObject("defaultLocation")?.let { PayeePoint(it.getDouble("latitude"), it.getDouble("longitude")) })
         }
         return ServerItem(id, name, color,

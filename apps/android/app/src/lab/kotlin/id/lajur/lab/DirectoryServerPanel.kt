@@ -1,6 +1,11 @@
 package id.lajur.lab
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -453,9 +458,14 @@ internal fun DirectoryServerPanel(session: DirectorySession, kind: ServerDirecto
             if (i > 0) SheetRule()
             val subtitle = listOfNotNull(if (item.locked) s("Kategori sistem", "System category") else null,
                 byId[item.parent]?.name, item.info.description?.take(100)).joinToString(" · ")
-            CatalogRow(item.name, subtitle.ifBlank { null }, glyph = directoryGlyph(item.info.icon),
-                tint = item.color?.let { pigment(it) }, modifier = Modifier.testTag("server-item-" + item.id),
-                open = if (item.locked) null else ({ editor.edit(item) }))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (item.info.initials != null) PayeeMonogram(item.info)
+                Box(Modifier.weight(1f)) {
+                    CatalogRow(item.name, subtitle.ifBlank { null }, glyph = directoryGlyph(item.info.icon),
+                        tint = item.color?.let { pigment(it) }, modifier = Modifier.testTag("server-item-" + item.id),
+                        open = if (item.locked) null else ({ editor.edit(item) }))
+                }
+            }
         }
     }
     if (limit < visible.size) Action(s("Tampilkan lagi", "Show more"), full) { limit += 20 }
@@ -618,6 +628,22 @@ private fun DirectoryOptions(session: DirectorySession, editor: DirectorySession
     if (!expanded) return
     if (payee) {
         val categories = session[ServerDirectory.Category]
+        val s = style
+        Label(s("Logo inisial", "Initials logo"), 15, true)
+        Label(s("Menyimpan inisial akan mengganti logo lama.", "Saving initials replaces the current logo."), 13,
+            color = s.muted)
+        Field(info.initials.orEmpty(), s("Satu atau dua karakter", "One or two characters"), "payee-initials") {
+            val initials = it.takeIf { value -> value.isNotEmpty() }
+            editor.describe(info.copy(initials = initials, ink = if (initials == null) null else info.ink ?: "#4384ce"))
+        }
+        if (info.initials != null) {
+            if (info.validLogo()) PayeeMonogram(info)
+            else Label(s("Periksa panjang inisial dan spasi.", "Check length and spaces."), 14, color = s.red)
+            Palette(info.ink ?: "#4384ce", true) { editor.describe(info.copy(ink = it.lowercase())) }
+            Action(s("Hapus inisial", "Clear initials"), full.testTag("payee-clear-logo")) {
+                editor.describe(info.copy(initials = null, ink = null))
+            }
+        }
         Label("Lokasi bawaan (opsional). Koordinat yang diisi akan disimpan di server.", 14)
         Field(editor.latitude, "Lintang −90 hingga 90", "payee-lat") { editor.locate(it, editor.longitude) }
         Field(editor.longitude, "Bujur −180 hingga 180", "payee-lon") { editor.locate(editor.latitude, it) }
@@ -671,4 +697,15 @@ internal fun directoryGlyph(icon: String?) = when (icon) {
     "tag" -> LajurGlyph.Tag
     "plane" -> LajurGlyph.Plane
     else -> null
+}
+
+@Composable
+private fun PayeeMonogram(info: DirectoryInfo) {
+    val text = info.initials ?: return
+    val background = pigment(info.ink ?: "#4384ce")
+    Box(Modifier.padding(start = LajurSpacing.inset).sizeIn(minWidth = 40.dp, minHeight = 40.dp)
+        .background(background, CircleShape).padding(8.dp), contentAlignment = Alignment.Center) {
+        Label(text, 14, true, if (background.luminance() > .179f) Color.Black else Color.White,
+            modifier = Modifier.testTag("payee-monogram"), lines = 1)
+    }
 }

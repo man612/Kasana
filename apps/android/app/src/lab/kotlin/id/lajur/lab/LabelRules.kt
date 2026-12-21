@@ -24,12 +24,17 @@ internal data class LabelRule(val id: String?, val threshold: Long?, val frequen
         .put("settings", JSONObject().apply { threshold?.let { put("amountThreshold", it) } })
 }
 
+// Delivery metadata can advance without changing the user's editable rule.
+internal data class RuleActivity(val rule: LabelRule, val triggered: java.time.Instant?)
+
 internal class LabelRules(private val http: BookTransport) {
     private fun path(tag: ServerItem): String {
         require(tag.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")))
         return "/tags/" + tag.id + "/reminders"
     }
-    fun list(tag: ServerItem): List<LabelRule> {
+    fun list(tag: ServerItem): List<LabelRule> = activity(tag).map { it.rule }
+
+    fun activity(tag: ServerItem): List<RuleActivity> {
         val rows = JSONObject(http.exchange("GET", path(tag), null)).getJSONArray("response")
         return List(rows.length()) { index ->
             val row = rows.getJSONObject(index)
@@ -41,10 +46,12 @@ internal class LabelRules(private val http: BookTransport) {
                 else -> throw BookRequestFailure(ServerProblem.Invalid)
             }
             check(settings.length() == if (threshold == null) 0 else 1)
-            LabelRule(row.getString("id"), threshold,
+            val rule = LabelRule(row.getString("id"), threshold,
                 if (row.isNull("frequency")) "" else row.getString("frequency"),
                 if (row.isNull("dayOfMonth")) null else row.getInt("dayOfMonth"), row.getBoolean("isEnabled"))
-        }.also { check(it.distinctBy { row -> row.id }.size == it.size) }
+            RuleActivity(rule, if (row.isNull("lastTriggeredAt")) null else
+                java.time.Instant.parse(row.getString("lastTriggeredAt")))
+        }.also { check(it.distinctBy { row -> row.rule.id }.size == it.size) }
     }
     fun save(tag: ServerItem, shown: List<LabelRule>, old: LabelRule?, next: LabelRule?) {
         require((old != null || next != null) && (next == null || next.id == old?.id))
@@ -82,30 +89,39 @@ internal fun LabelReminders(session: DirectorySession, editor: DirectorySession.
     val full = Modifier.fillMaxWidth()
     Action("Pengingat label", full.testTag("rules-open")) { opened = !opened }
     if (!opened) return
-    var result by remember(tag) { mutableStateOf<List<LabelRule>?>(null) }
+    var result by remember(tag) { mutableStateOf<List<RuleActivity>?>(null) }
     var failed by remember(tag) { mutableStateOf(false) }
     LaunchedEffect(tag) {
         try {
-            result = withContext(Dispatchers.IO) { session.rules.list(tag) }
+            result = withContext(Dispatchers.IO) { session.rules.activity(tag) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             if (e is BookRequestFailure && e.problem == ServerProblem.Expired) session.close() else failed = true
         }
     }
-    val rows = result
-    if (rows == null) {
+    val history = result
+    if (history == null) {
         Label(if (failed) "Pengingat tidak tersedia. Tutup dan buka lagi untuk mencoba." else "Memuat pengingat…", 14)
         return
     }
+    val rows = remember(history) { history.map { it.rule } }
     var editing by remember(rows) { mutableStateOf(false) }
     var old by remember(rows) { mutableStateOf<LabelRule?>(null) }
     if (!editing) {
-        for (rule in rows) {
+        val s = style
+        for ((rule, triggered) in history) {
             val amount = rule.threshold?.let { style.money(it) } ?: "Ada transaksi"
             Action(amount + " · " + reminderPeriods[rule.frequency] + if (rule.enabled) " · Aktif" else " · Nonaktif",
                 full.testTag("rule-" + rule.id)) { old = rule; editing = true }
+            val last = triggered?.atZone(java.time.ZoneId.systemDefault())
+            Label(if (last == null) s("Belum ada pemicu tercatat", "No recorded trigger")
+                else s("Terakhir dipicu · ", "Last triggered · ") + s.day(last.toLocalDate()) + " " +
+                    last.format(java.time.format.DateTimeFormatter.ofPattern("yyyy · HH:mm z")), 13,
+                color = s.muted, modifier = Modifier.testTag("rule-last-" + rule.id))
         }
+        if (rows.isNotEmpty()) Label(s("Pemicu dicatat oleh server. Pengiriman ke HP belum dikonfirmasi.",
+            "The server records triggers. Device delivery is unconfirmed."), 13)
         if (rows.isEmpty()) Label("Belum ada pengingat.", 14)
         Action("Tambah pengingat", full.testTag("rule-add")) { old = null; editing = true }
         return

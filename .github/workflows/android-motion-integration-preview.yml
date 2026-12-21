@@ -40,7 +40,19 @@ jobs:
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
         with:
           validate-wrappers: true
-          cache-read-only: true
+          cache-disabled: true
+      - name: Restore only Gradle downloads for this lab
+        id: deps
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/lajur-deps
+          key: lajur-android-motion-v1-${{ runner.os }}-${{ runner.arch }}-jdk17-${{ hashFiles('apps/android/gradle/**', 'apps/android/**/*.gradle.kts', 'apps/android/gradle.properties', 'scripts/lab/native-preview/lab-dependencies.py', '.nvmrc') }}
+      - name: Verify distribution and downloaded dependencies
+        env:
+          HIT: ${{ steps.deps.outputs.cache-hit }}
+        run: |
+          echo "LAJUR_GRADLE_CACHE ${HIT:-false}"
+          python3 scripts/lab/native-preview/lab-dependencies.py prepare
       - name: Preflight source and preinstalled SDK (no installer build)
         run: |
           bash scripts/lab/native/preflight.sh --require-sdk
@@ -74,6 +86,20 @@ jobs:
           if-no-files-found: ignore
       - name: Verify and retain only synthetic PNG previews and receipts
         run: python3 scripts/lab/native-preview/collect-preview.py "$RUNNER_TEMP/lajur-compose-preview"
+      - name: Check A1 cases and evidence against this exact checkout
+        run: |
+          (cd "$RUNNER_TEMP/lajur-compose-preview" && zip -q -0 -r -D "$RUNNER_TEMP/check.zip" .)
+          python3 -B apps/android/tools/roadmap/check.py --batch A1 --manifest "$RUNNER_TEMP/check.zip" \
+            --source "$GITHUB_SHA" --tree "$(git rev-parse HEAD^{tree})" --run-id "$GITHUB_RUN_ID"
+      - name: Collect verified downloads after all checks
+        if: steps.deps.outputs.cache-hit != 'true'
+        run: python3 scripts/lab/native-preview/lab-dependencies.py collect
+      - name: Save only the verified distribution ZIP and dependency artifacts
+        if: steps.deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/lajur-deps
+          key: ${{ steps.deps.outputs.cache-primary-key }}
       - name: Publish actual Compose preview (no APK)
         id: preview
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
@@ -93,3 +119,13 @@ jobs:
             printf '[Preview ZIP](%s) · SHA-256 `%s`\n\n' "$URL" "$DIGEST"
             echo 'Actual Android Compose UI run by Robolectric on synthetic data. Not handset, GPU, or performance evidence.'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  sample:
+    needs: host-render
+    if: >-
+      needs.host-render.result == 'success' && github.event_name == 'push' &&
+      github.repository == 'man612/Kasana' && github.event.repository.private == false &&
+      github.ref == 'refs/heads/lab/lajur-android-motion-integration-20261216'
+    uses: ./.github/workflows/android-offline-sample.yml
+    permissions:
+      contents: read

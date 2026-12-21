@@ -37,6 +37,11 @@ build="$repo/apps/android/app/build/outputs"
 unsigned="$build/apk/lab/profile/app-lab-profile-unsigned.apk"
 debug="$build/apk/lab/debug/app-lab-debug.apk"
 mapping="$build/mapping/labProfile/mapping.txt"
+if [[ "$track" == sample && "${LAJUR_COMPARE_MERGED_DEBUG:-0}" == 1 ]]; then
+  # The sample-only workflow may merge the comparison manifest, never package Debug.
+  debug="$repo/apps/android/app/build/intermediates/merged_manifest/labDebug/processLabDebugMainManifest/AndroidManifest.xml"
+  [[ ! -e "$build/apk/lab/debug" && "$GITHUB_REF" == refs/heads/lab/lajur-android-motion-integration-20261216 ]]
+fi
 for file in "$unsigned" "$debug" "$mapping"; do
   [[ -s "$file" && ! -L "$file" ]] || { echo "Missing required build output: ${file##*/}" >&2; exit 1; }
 done
@@ -98,7 +103,11 @@ actual_fingerprint=$(awk '/^Signer #[0-9]+ certificate SHA-256 digest: /{print $
   echo 'Profile APK certificate mismatch. Do not publish.' >&2; exit 1;
 }
 "$analyzer" manifest print "$signed" > "$tmp/profile-manifest.xml"
-"$analyzer" manifest print "$debug" > "$tmp/debug-manifest.xml"
+if [[ "$debug" == *.xml ]]; then
+  cp -- "$debug" "$tmp/debug-manifest.xml"
+else
+  "$analyzer" manifest print "$debug" > "$tmp/debug-manifest.xml"
+fi
 python3 "$repo/scripts/lab/native/check-profile-apk.py" "$track" "$version" "$tmp/profile-manifest.xml" "$tmp/debug-manifest.xml" "$mapping" > "$tmp/profile.txt"
 
 python3 "$repo/scripts/lab/native/check-native-pages.py" "$signed" >> "$tmp/profile.txt"

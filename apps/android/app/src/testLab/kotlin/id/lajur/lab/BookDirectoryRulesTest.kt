@@ -66,6 +66,28 @@ class BookDirectoryRulesTest {
         assertFalse(wire.getBoolean("isEnabled"))
     }
 
+    @Test fun triggerTimeIsServerMetadataAndNeverEntersAnEdit() {
+        val rules = LabelRules { method, _, _ ->
+            assertEquals("GET", method)
+            """{"response":[{"id":"r","tagId":"t","type":"existence_check","settings":{},
+                "isEnabled":true,"lastTriggeredAt":"2026-12-20T23:00:00Z"}]}"""
+        }
+        val activity = rules.activity(tag).single()
+        assertEquals(java.time.Instant.parse("2026-12-20T23:00:00Z"), activity.triggered)
+        assertFalse(activity.rule.wire().has("lastTriggeredAt"))
+    }
+
+    @Test fun initialsRemainExclusiveToPayeesAndColorsAreValidated() {
+        val info = DirectoryInfo(initials = "BU", ink = "#4384ce")
+        assertTrue(info.valid(ServerDirectory.Payee))
+        assertFalse(info.valid(ServerDirectory.Tag))
+        assertFalse(info.valid(ServerDirectory.Category))
+        assertFalse(info.copy(initials = "ABC").validLogo())
+        assertFalse(info.copy(initials = null).validLogo())
+        assertFalse(info.copy(ink = "invalid").validLogo())
+        assertFalse(info.copy(initials = " A").validLogo())
+    }
+
     @Test fun staleReminderBlocksDeletionAndForeignRulesAreRejected() {
         val record = """{"id":"r","tagId":"t","type":"amount_threshold","settings":{"amountThreshold":10000},
             "frequency":"monthly","dayOfMonth":25,"isEnabled":false}"""
