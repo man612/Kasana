@@ -33,6 +33,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -327,7 +328,9 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     // must never move the window. Cancellation springs home, not through a dirty guard.
     val handle = Modifier.testTag("sheet-handle").pointerInput(panel, activeExercise, session.saving, reduced, closing) {
         if (session.saving || closing) return@pointerInput
+        val pixelsPerDp=density
         coroutineScope {
+            val velocity=VelocityTracker()
             fun restore() {
                 val distance = drag
                 drag = 0f
@@ -337,12 +340,16 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 }
             }
             detectVerticalDragGestures(
-                onDragStart = { drag = recoil.value; launch { recoil.snapTo(0f) } },
+                onDragStart = { velocity.resetTracking(); drag = recoil.value; launch { recoil.snapTo(0f) } },
                 onDragCancel = { restore() },
-                onDragEnd = { if (drag >= 64.dp.toPx()) exit() else restore() },
+                onDragEnd = {
+                    if (sheetShouldDismiss(drag/pixelsPerDp,velocity.calculateVelocity().y/pixelsPerDp)) exit()
+                    else restore()
+                },
                 onVerticalDrag = { change, dy ->
                     change.consume()
                     drag = (drag + dy).coerceIn(0f, 124.dp.toPx())
+                    velocity.addPosition(change.uptimeMillis,Offset(0f,drag))
                 }
             )
         }

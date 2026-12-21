@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
@@ -111,12 +112,14 @@ class MainActivity : ComponentActivity() {
 @Composable
 internal fun LabApp(model: LabModel) {
     val session = model.state.collectAsStateWithLifecycle()
+    // Privacy is a presentation boundary, not a change to the book or its values.
+    val privateMoney by remember(session) { derivedStateOf { session.value.walletHidden } }
     val isolated by model.isolatedAccess.collectAsStateWithLifecycle()
     isolated?.let { access ->
         val theme = Style(isSystemInDarkTheme(), false, session.value.shell().accent)
         CompositionLocalProvider(LocalStyle provides theme, LocalReducedMotion provides animationsDisabled()) {
             Box(Modifier.fillMaxSize().background(theme.canvas).safeDrawingPadding().imePadding()) {
-                AccessBookScreen(access, model)
+                if(privateMoney) PrivateMoneyCover(model) else AccessBookScreen(access, model)
             }
         }
         return
@@ -147,11 +150,11 @@ internal fun LabApp(model: LabModel) {
                 else if (shell.failed) BookUnavailable(model.storage.state.collectAsStateWithLifecycle().value == DiskStatus.ReadFailed, model::load, model::temporarySample)
                 else CircularProgressIndicator(color = theme.text)
             } else if (shell.clockConflict) {
-                ClockReview(ledger, model)
+                if(privateMoney) PrivateMoneyCover(model) else ClockReview(ledger, model)
             } else {
                 val wide=wideSections()
-                LaunchedEffect(wide,shell.tab) {
-                    if(wide && shell.tab==Tab.Analysis) model.update {
+                LaunchedEffect(wide,shell.tab,privateMoney) {
+                    if(wide && shell.tab==Tab.Analysis && !privateMoney) model.update {
                         if(tab!=Tab.Analysis || panel!=null || !sectionReady() || this.ledger!==ledger)this
                         else copy(panel=Panel.Report,report=ReportKind.Trends)
                     }
@@ -170,11 +173,20 @@ internal fun LabApp(model: LabModel) {
 
                 val remote by model.directorySession.collectAsStateWithLifecycle()
                 remote?.let { BindServerBook(it, model, shell.hasPanel) }
-                BookWorkspace(model, shell.tab, shell.opaqueDock, shell.hasPanel, shell.swipeTabs,
+                BookWorkspace(model, shell.tab, shell.opaqueDock || privateMoney, shell.hasPanel, shell.swipeTabs,
+                    canAdd = !privateMoney,
                     header = { if (remote == null) StorageNotice(model) },
-                    overlay = { ActivePanel(session, ledger, model) }) { shownTab ->
+                    overlay = {
+                        // No retained panel snapshot, blurred background or financial semantics
+                        // may survive an explicit hide action. A pending draft stays in the model.
+                        if(privateMoney) {
+                            if(shell.hasPanel) PrivateMoneyCover(model, modal=true)
+                        } else ActivePanel(session, ledger, model)
+                    }) { shownTab ->
                     val owner = remote
-                    if (owner == null) Workspace(session, ledger, scrolls[shownTab.ordinal], model, shownTab)
+                    if(privateMoney && (owner!=null || shownTab!=Tab.Accounts))
+                        PrivateMoneyCover(model, title=style.tab(shownTab))
+                    else if (owner == null) Workspace(session, ledger, scrolls[shownTab.ordinal], model, shownTab)
                     else key(owner) { ServerCashPanel(owner, shownTab, model, shell.hasPanel) }
                 }
             }
@@ -182,6 +194,36 @@ internal fun LabApp(model: LabModel) {
     }
 }
 
+
+// Unreviewed financial views are deliberately not mounted in private mode.
+// Opacity and blurred/animated stale content are not privacy boundaries.
+@Composable
+private fun PrivateMoneyCover(model:LabModel,title:String?=null,modal:Boolean=false) {
+    val s=style
+    val reveal={model.update { copy(walletHidden=false) }}
+    val leave={model.update { back() }}
+    if(modal) BackHandler { leave() }
+    Box(Modifier.fillMaxSize().background(s.canvas).then(if(modal)Modifier.safeDrawingPadding() else Modifier)
+        .testTag(if(modal)"private-money-modal" else "private-money-cover"), contentAlignment=Alignment.TopCenter) {
+        if(modal) Box(Modifier.matchParentSize().pointerInput(Unit) {
+            awaitPointerEventScope { while(true) awaitPointerEvent().changes.forEach { it.consume() } }
+        })
+        Column(Modifier.widthIn(max=480.dp).fillMaxWidth().padding(16.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement=Arrangement.spacedBy(16.dp)) {
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                Label(title?:s("Privasi saldo","Balance privacy"),26,true,modifier=Modifier.weight(1f))
+                WalletVisibility(true,reveal)
+            }
+            Card {
+                Label(s("Saldo disembunyikan","Balances hidden"),18,true)
+                Label(s("Tampilkan saldo untuk melihat rincian, grafik, dan melakukan tindakan keuangan.",
+                    "Show balances to view details, charts and perform financial actions."),14,color=s.muted)
+                Action(s("Tampilkan saldo","Show balances"),Modifier.fillMaxWidth().testTag(if(modal)"private-modal-reveal" else "private-money-reveal"),true,onClick=reveal)
+                if(modal) Action(s("Kembali","Back"),Modifier.fillMaxWidth().testTag("private-money-back"),onClick=leave)
+            }
+        }
+    }
+}
 
 // Actions for a signed-in book are supplied together. A connected workspace
 // must never let the dock, a swipe or the add button fall back to local state.

@@ -104,6 +104,12 @@ internal object Motion {
     }
 }
 
+// A short fast downward gesture may close the sheet; incidental or upward
+// motion always returns it to its original position via the existing guard.
+internal fun sheetShouldDismiss(distanceDp:Float,velocityDp:Float):Boolean =
+    distanceDp.isFinite() && velocityDp.isFinite() && velocityDp > -900f &&
+        (distanceDp>=64f || distanceDp>=24f && velocityDp>=900f)
+
 internal val LocalReducedMotion = staticCompositionLocalOf { false }
 internal val LocalReveal = staticCompositionLocalOf<State<Float>?> { null }
 

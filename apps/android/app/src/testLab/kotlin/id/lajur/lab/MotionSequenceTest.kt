@@ -37,6 +37,16 @@ class MotionSequenceTest {
         assertEquals(0,deckSwipeIndex(2,3,-28f,-1200f))
     }
 
+    @Test fun sheetVelocityDoesNotDismissOnIncidentalOrUpwardTravel() {
+        assertFalse(sheetShouldDismiss(23f,2000f))
+        assertFalse(sheetShouldDismiss(40f,-1800f))
+        assertFalse(sheetShouldDismiss(95f,-900f))
+        assertFalse(sheetShouldDismiss(40f,899f))
+        assertFalse(sheetShouldDismiss(Float.NaN,1200f))
+        assertTrue(sheetShouldDismiss(64f,0f))
+        assertTrue(sheetShouldDismiss(24f,900f))
+    }
+
     @Test fun scrubbingIsContinuousAndClampedAcrossWidths() {
         for (width in listOf(190f, 238f, 290f, 360f)) {
             assertEquals(0f, dockScrubProgress(width, -100f), 0f)
