@@ -75,9 +75,50 @@ internal fun List<CashRecord>.postedFlow(): PostedFlow {
 }
 
 internal fun CashSnapshot.monthToDate(today: LocalDate, zone: ZoneId): PostedFlow {
-    val first = today.withDayOfMonth(1)
-    return posted.filter { it.time.atZone(zone).toLocalDate() in first..today }.postedFlow()
+    return flowFor(ReportSpan(today.withDayOfMonth(1), today), zone)
 }
 
 internal fun List<CashRecord>.byBookDay(zone: ZoneId) =
     sortedByDescending { it.time }.groupBy { it.time.atZone(zone).toLocalDate() }
+
+// A relative choice rolls over with the book's local day. A reviewed range
+// stays fixed until explicitly reset, even after the activity is recreated.
+internal enum class FlowRange(val months: Long = 0) {
+    Current(1), Three(3), Six(6), Twelve(12), Year, PreviousYear
+}
+
+internal data class FlowPeriod(val range: FlowRange = FlowRange.Current, val payday: Int = 1,
+    val fixed: ReportWindow? = null) {
+    init { require(payday in 1..28) }
+
+    fun window(today: LocalDate): ReportWindow {
+        fixed?.let { return it }
+        val jan = today.withDayOfYear(1)
+        return when (range) {
+            FlowRange.Year -> ReportWindow(jan, jan.plusYears(1).minusDays(1), 12)
+            FlowRange.PreviousYear -> ReportWindow(jan.minusYears(1), jan.minusDays(1), 12)
+            else -> {
+                val cycle = GeneralPrefs(payday = payday).cycle(today)
+                ReportWindow(cycle.next.minusMonths(range.months), cycle.next.minusDays(1), range.months)
+            }
+        }
+    }
+
+    fun shift(forward: Boolean, today: LocalDate): FlowPeriod? {
+        val current = window(today)
+        if (forward && current.end >= today) return null
+        val next = current.shift(forward, today) ?: return null
+        return copy(fixed = next)
+    }
+
+    fun custom(start: String, end: String, today: LocalDate): FlowPeriod? {
+        val a = bookDay(start) ?: return null
+        val b = bookDay(end) ?: return null
+        if (a > b || b > today) return null
+        return copy(fixed = ReportSpan(a, b).window(payday))
+    }
+}
+
+internal fun CashSnapshot.flowFor(span: ReportSpan, zone: ZoneId) =
+    posted.filter { (span.account == null || it.account == span.account) &&
+        it.time.atZone(zone).toLocalDate() in span.from..span.through }.postedFlow()

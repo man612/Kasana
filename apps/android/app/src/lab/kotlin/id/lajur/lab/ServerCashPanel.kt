@@ -412,6 +412,10 @@ private fun CashReview(action: CashAction, editor: CashEditor) {
             is CashAction.Trash -> {
                 val shown = requireNotNull(editor.data)
                 val legs = shown.expandedTrash(action.picked)
+                Label(s("Pilihan yang ditinjau · ", "Reviewed selection · ") +
+                    action.picked.size + s(" kelompok, ", " groups, ") + legs.size + s(" mutasi", " entries"), 14, true)
+                if (legs.any { it.pair != null }) Label(s("Kedua sisi transfer ikut diproses.",
+                    "Both sides of each transfer are included."), 14)
                 if (action.purge) Label(s("Tidak dapat dibatalkan. Saldo tidak berubah.",
                     "Cannot be undone. Balances stay the same."), 15, true, color = s.red)
                 for ((id, rows) in legs.groupBy { it.account }) {
@@ -791,12 +795,18 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                                 modifier = Modifier.testTag("cash-scope"))
                     }
                     if (tab == Tab.Dashboard) {
-                        HomePreferences(accounts, display) { editor.home = it }
+                        HomePreferences(accounts, display, today) { editor.home = it }
                         val plans = remember(home, calendar) { home?.upcoming(today, zone).orEmpty() }
                         if (display.flow && home != null && accounts.isNotEmpty()) {
-                            val flow = remember(home, zone, today) { home.monthToDate(today, zone) }
-                            PostedFlowCard(s("Arus bersih · ", "Net flow · ") + s.month(java.time.YearMonth.from(today)),
-                                flow, data.truncated || data.excludedAccounts > 0 || data.excludedEntries > 0)
+                            val span = display.period.window(today).observed(today, display.account)
+                            if (span == null) Label(s("Periksa periode arus.", "Check flow dates."), 14, color = s.red)
+                            else {
+                                val flow = remember(home, zone, span) { home.flowFor(span, zone) }
+                                val title = if (display.period == FlowPeriod()) s.month(java.time.YearMonth.from(today))
+                                    else span.from.toString() + " – " + span.through.toString()
+                                PostedFlowCard(s("Arus bersih · ", "Net flow · ") + title,
+                                    flow, data.truncated || data.excludedAccounts > 0 || data.excludedEntries > 0)
+                            }
                         }
                         if (display.plans && plans.isNotEmpty()) {
                             var detail by remember(home, calendar) { mutableStateOf<CashRecord?>(null) }
@@ -898,6 +908,12 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                     }
                 }
                 val canFilter = tab == Tab.Journal || (tab == Tab.Accounts && account != null)
+                if (removed && data.excludedTrashGroups > 0) {
+                    Label(s("Di luar tampilan ini · ", "Outside this view · ") + data.excludedTrashGroups +
+                        s(" kelompok. Transaksi tersebut tidak ikut dipulihkan atau dihapus.",
+                            " groups. They will not be restored or permanently deleted."),
+                        14, true, modifier = Modifier.testTag("trash-scope"))
+                }
                 if (canFilter) BookFilterFields(data, removed, criteria, today) { criteria = it }
                 val sourceRows = when {
                     removed -> data.trash

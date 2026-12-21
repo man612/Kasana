@@ -36,7 +36,8 @@ internal data class CashSnapshot(
     val revisions: Map<String, Instant> = emptyMap(),
     val versions: Map<String, String> = emptyMap(),
     val cursor: JournalCursor? = null,
-    val received: List<ReceivedAccount> = emptyList()
+    val received: List<ReceivedAccount> = emptyList(),
+    val excludedTrashGroups: Int = 0
 )
 
 // Never add local amounts to a response or infer a balance from journal rows.
@@ -235,6 +236,7 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
             throw BookRequestFailure(ServerProblem.Conflict)
         val deleted = array("/transactions/trash")
         val trash = mutableListOf<CashRecord>()
+        var includedGroups = 0
         val expires = mutableMapOf<String, Instant>()
         for (index in 0 until deleted.length()) {
             val group = deleted.getJSONObject(index)
@@ -246,16 +248,10 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
                     val link = links.getJSONObject(it)
                     link.optString("kind") != "refund" || link.optBoolean("counterpartInTrash")
                 }) continue
+            if ((0 until legs.length()).any { !legs.getJSONObject(it).isNull("paymentTotal") }) continue
             val recovered = (0 until legs.length()).mapNotNull { record(legs.getJSONObject(it), ids) }
             if (recovered.size != legs.length()) continue
-            for (i in recovered.indices) {
-                val leg = legs.getJSONObject(i)
-                if (!leg.isNull("reviewVersion")) versions[recovered[i].id] = leg.getString("reviewVersion")
-            }
-            if (!group.isNull("expiresAt")) {
-                val expiry = Instant.parse(group.getString("expiresAt"))
-                for (row in recovered) expires[row.id] = expiry
-            }
+            val previousSize = trash.size
             if (recovered.size == 2) {
                 val (a, b) = recovered
                 if (a.pair != null && a.pair == b.pair && a.signed == -b.signed && a.account != b.account &&
@@ -264,6 +260,16 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
                 val row = recovered.single()
                 if (row.pair == null) trash.add(row.copy(split = (kept?.optInt("splits") ?: 0) > 0,
                     linked = links.length() > 0 || row.linked))
+            }
+            if (trash.size == previousSize) continue
+            includedGroups++
+            for (i in recovered.indices) {
+                val leg = legs.getJSONObject(i)
+                if (!leg.isNull("reviewVersion")) versions[recovered[i].id] = leg.getString("reviewVersion")
+            }
+            if (!group.isNull("expiresAt")) {
+                val expiry = Instant.parse(group.getString("expiresAt"))
+                for (row in recovered) expires[row.id] = expiry
             }
         }
         if (trash.any { it.id in visited || it.id in secondary } || trash.distinctBy { it.id }.size != trash.size)
@@ -275,7 +281,7 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
             JournalCursor(ownerKey, visited, visited.last()) else null
         if (window) loadedLimit = limit
         return CashSnapshot(accounts, posted, trash, categories, more, payees, archived, opening, plans, tags, expires, adjustments,
-            all.length() - accounts.size, visited.size - (posted.size - secondary.size) - plans.size - adjustments.size, revisions, versions, continuation, received)
+            all.length() - accounts.size, visited.size - (posted.size - secondary.size) - plans.size - adjustments.size, revisions, versions, continuation, received, deleted.length() - includedGroups)
     }
 
     private fun adjustment(row: JSONObject): AccountAdjustment {
@@ -760,7 +766,8 @@ internal fun CashSnapshot.checkTrashRevision(current: CashSnapshot, picked: List
     now: Instant = Instant.now()) {
     val reviewed = expandedTrash(picked)
     if (current.expandedTrash(picked) != reviewed || reviewed.any {
-            expires[it.id] != current.expires[it.id] || expires[it.id]?.isAfter(now) == false
+            versions[it.id] != current.versions[it.id] ||
+                expires[it.id] != current.expires[it.id] || expires[it.id]?.isAfter(now) == false
         })
         throw BookRequestFailure(ServerProblem.Conflict)
 }
@@ -768,7 +775,7 @@ internal fun CashSnapshot.checkTrashRevision(current: CashSnapshot, picked: List
 internal fun CashSnapshot.expandedTrash(picked: List<CashRecord>): List<CashRecord> {
     require(picked.size in 1..500 && picked.distinctBy { it.id }.size == picked.size)
     val rows = picked.flatMap { moveGroup(it, true) }.distinctBy { it.id }
-    require(rows.all { it.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")) })
+    require(rows.all { !it.protectedDetails && it.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")) })
     return rows
 }
 

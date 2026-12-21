@@ -194,7 +194,7 @@ internal fun ServerJournalRecord(data: CashSnapshot, row: CashRecord, account: C
 // Deliberately owned by the signed-in book. No account ID is written to
 // device-wide preferences or carried across sign-out.
 internal data class HomeDisplay(val account: String? = null, val flow: Boolean = true,
-    val plans: Boolean = true, val recent: Boolean = true) {
+    val plans: Boolean = true, val recent: Boolean = true, val period: FlowPeriod = FlowPeriod()) {
     fun scoped(data: CashSnapshot): CashSnapshot? {
         val id = account ?: return data
         val selected = data.accounts.singleOrNull { it.id == id } ?: return null
@@ -204,7 +204,7 @@ internal data class HomeDisplay(val account: String? = null, val flow: Boolean =
 }
 
 @Composable
-internal fun HomePreferences(accounts: List<CashAccount>, display: HomeDisplay, set: (HomeDisplay) -> Unit) {
+internal fun HomePreferences(accounts: List<CashAccount>, display: HomeDisplay, today: java.time.LocalDate, set: (HomeDisplay) -> Unit) {
     val s = style
     var open by remember { mutableStateOf(false) }
     Action(if (open) s("Tutup pengaturan", "Close settings") else s("Atur beranda", "Customize home"),
@@ -215,13 +215,14 @@ internal fun HomePreferences(accounts: List<CashAccount>, display: HomeDisplay, 
         mapOf("" to s("Semua rekening aktif", "All active accounts")) + accounts.associate { it.id to it.name },
         display.account.orEmpty()) { set(display.copy(account = it.ifEmpty { null })) }
     CatalogGroup {
-        CatalogRow(s("Arus bulan ini", "Monthly flow"), selected = display.flow, multiple = true,
+        CatalogRow(s("Arus bersih", "Net flow"), selected = display.flow, multiple = true,
             modifier = Modifier.testTag("home-flow")) { set(display.copy(flow = !display.flow)) }
         CatalogRow(s("Rencana 7 hari", "Next 7 days"), selected = display.plans, multiple = true,
             modifier = Modifier.testTag("home-plans")) { set(display.copy(plans = !display.plans)) }
         CatalogRow(s("Mutasi terbaru", "Recent activity"), selected = display.recent, multiple = true,
             modifier = Modifier.testTag("home-recent")) { set(display.copy(recent = !display.recent)) }
     }
+    if (display.flow) FlowPeriodEditor(display.period, today) { set(display.copy(period = it)) }
 }
 
 @Composable
@@ -300,6 +301,67 @@ internal fun ReceivedAccounts(session: DirectorySession, rows: List<ReceivedAcco
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun FlowPeriodEditor(period: FlowPeriod, today: java.time.LocalDate, set: (FlowPeriod) -> Unit) {
+    val s = style
+    val window = period.window(today)
+    val visible = window.observed(today, null)
+    val full = Modifier.fillMaxWidth()
+    Label(s("Periode arus bersih", "Net flow period"), 16, true)
+    Label(s("Saldo sekarang dan rencana tujuh hari tetap sama.",
+        "Current balance and seven-day plans stay unchanged."), 13, color = s.muted)
+    val choices = mapOf(
+        "Current" to s("Periode ini", "This period"),
+        "Three" to s("3 periode terakhir", "Last 3 periods"),
+        "Six" to s("6 periode terakhir", "Last 6 periods"),
+        "Twelve" to s("12 periode terakhir", "Last 12 periods"),
+        "Year" to s("Tahun ini", "This year"),
+        "PreviousYear" to s("Tahun lalu", "Last year")
+    )
+    val options = if (period.fixed == null) choices else
+        mapOf("Fixed" to s("Tanggal pilihan", "Selected dates")) + choices
+    BookChoice(s("Rentang", "Range"), "flow-range", options,
+        if (period.fixed == null) period.range.name else "Fixed") {
+        if (it != "Fixed") set(period.copy(range = FlowRange.valueOf(it), fixed = null))
+    }
+    if (period.fixed == null && period.range.months > 0) {
+        BookChoice(s("Mulai tiap tanggal", "Monthly start day"), "flow-payday",
+            (1..28).associate { it.toString() to it.toString() }, period.payday.toString()) {
+            set(period.copy(payday = it.toInt()))
+        }
+    }
+    if (visible != null) Label(visible.from.toString() + " – " + visible.through.toString(), 15, true,
+        modifier = Modifier.testTag("flow-dates"))
+    val back = period.shift(false, today)
+    val next = period.shift(true, today)
+    var editing by remember(period, today) { mutableStateOf(false) }
+    if (!editing) BookPeriodRail(window, s("Pilih tanggal", "Choose dates"), "flow-custom",
+        s("Periode sebelumnya", "Previous period"), s("Periode berikutnya", "Next period"),
+        back != null, next != null, { editing = true }, { back?.let(set) }, { next?.let(set) }, wide = true)
+    if (editing) {
+        androidx.activity.compose.BackHandler { editing = false }
+        var from by remember { mutableStateOf(visible?.from?.toString().orEmpty()) }
+        var through by remember { mutableStateOf(visible?.through?.toString().orEmpty()) }
+        Label(s("Dari · TTTT-BB-HH", "From · YYYY-MM-DD"), 14)
+        Field(from, "2026-01-01", "flow-start") { from = it }
+        Label(s("Sampai · TTTT-BB-HH", "Through · YYYY-MM-DD"), 14)
+        Field(through, today.toString(), "flow-end") { through = it }
+        val candidate = period.custom(from, through, today)
+        if (candidate == null) Label(s("Periksa tanggal, urutan, dan batas hari ini.",
+            "Check dates, order and today's limit."), 14, color = s.red)
+        Action(s("Terapkan", "Apply"), full.testTag("flow-apply"), true, candidate != null) {
+            candidate?.let(set)
+            editing = false
+        }
+        Action(s("Batal", "Cancel"), full.testTag("flow-cancel")) { editing = false }
+    }
+    if (period.fixed != null || period.range != FlowRange.Current) {
+        Action(s("Kembali ke periode ini", "Back to current period"), full.testTag("flow-reset")) {
+            set(FlowPeriod(payday = period.payday))
         }
     }
 }

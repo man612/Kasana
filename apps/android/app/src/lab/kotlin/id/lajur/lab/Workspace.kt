@@ -486,20 +486,33 @@ private fun ToolbarAction(label: String, glyph: LajurGlyph?, modifier: Modifier 
 @Composable
 private fun PeriodRail(month: MonthView, offset: Int, last: Int, open: () -> Unit, change: (Int) -> Unit) {
     val s = style
+    BookPeriodRail(month.month, s.month(month.month), "period-picker",
+        s("Bulan sebelumnya", "Previous month"), s("Bulan berikutnya", "Next month"),
+        offset < last, offset > 0, open, { change(offset + 1) }, { change(offset - 1) })
+}
+
+// Navigation and motion are shared. Each surface decides its own calendar,
+// eligibility, and whether the period opens a picker or an inline editor.
+@Composable
+internal fun BookPeriodRail(identity: Any, title: String, tag: String,
+    backLabel: String, nextLabel: String, canBack: Boolean, canNext: Boolean,
+    open: () -> Unit, previous: () -> Unit, next: () -> Unit, wide: Boolean = false) {
+    val s = style
     Row(Modifier.clip(CircleShape).background(s.card), verticalAlignment = Alignment.CenterVertically) {
-        BareAction("‹", Modifier.semantics { contentDescription = s("Bulan sebelumnya", "Previous month") },
-            offset < last) { change(offset + 1) }
-        Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).motionClick(onClick = open).testTag("period-picker"),
-            contentAlignment = Alignment.Center) {
-            val monthReveal = rememberReveal(month.month,180)
-            Label(s.month(month.month), 11, true, modifier = Modifier.graphicsLayer {
-                val p = monthReveal.value
+        BareAction("‹", Modifier.testTag(tag + "-back").semantics { contentDescription = backLabel },
+            canBack, previous)
+        val center = if (wide) Modifier.weight(1f) else Modifier
+        Box(center.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .motionClick(onClick = open).testTag(tag), contentAlignment = Alignment.Center) {
+            val reveal = rememberReveal(identity, 180)
+            Label(title, 11, true, modifier = Modifier.graphicsLayer {
+                val p = reveal.value
                 translationY = (1f - p) * 4.dp.toPx()
                 alpha = .68f + .32f * p
             })
         }
-        BareAction("›", Modifier.semantics { contentDescription = s("Bulan berikutnya", "Next month") },
-            offset > 0) { change(offset - 1) }
+        BareAction("›", Modifier.testTag(tag + "-next").semantics { contentDescription = nextLabel },
+            canNext, next)
     }
 }
 

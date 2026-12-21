@@ -66,6 +66,34 @@ class ConnectedLedgerTest {
             }.problem)
     }
 
+    @Test fun trashScopeExcludesUnsupportedGroupsAndRejectsChangedVersions() {
+        val api = ServerCash { method, path, _ ->
+            assertEquals("GET", method)
+            when (path) {
+                "/accounts" -> rows(account(a))
+                "/transactions/trash" -> rows(listOf(
+                    """{"transactions":[${entry("visible")}]}""",
+                    """{"kept":{"attachments":1},"transactions":[${entry("file")}]}""",
+                    """{"transactions":[${entry("one")},${entry("two")}]}""",
+                    """{"transactions":[${entry("payment").dropLast(1)},"paymentTotal":13000}]}"""
+                ).joinToString(","))
+                else -> rows()
+            }
+        }
+        val shown = api.load()
+        assertEquals(3, shown.excludedTrashGroups)
+        val visible = shown.trash.single()
+        assertEquals("visible", visible.id)
+        val changed = shown.copy(versions = mapOf(visible.id to "new"))
+        assertEquals(ServerProblem.Conflict, assertThrows(BookRequestFailure::class.java) {
+            shown.checkTrashRevision(changed, shown.trash)
+        }.problem)
+        val withFile = listOf(visible.copy(attachment = true))
+        assertThrows(IllegalArgumentException::class.java) {
+            shown.copy(trash = withFile).expandedTrash(withFile)
+        }
+    }
+
     @Test fun changedSecondSourceAndInvalidSplitsCannotDispatchEvenOneDebit() {
         val wire = object : ReviewedWire, CashCommandChannel {
             override fun exchange(method: String, path: String, body: JSONObject?): String = error("unexpected HTTP")

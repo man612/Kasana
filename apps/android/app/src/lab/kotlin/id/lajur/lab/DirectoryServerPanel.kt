@@ -85,6 +85,16 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
             private set
         var editing by mutableStateOf(false)
             private set
+        // The screen toolbar, system Back and the review buttons dismiss
+        // the same pending choice. Nothing is submitted on recreation.
+        val payeeReview = mutableStateOf<PayeeAction?>(null)
+        val deleteReview = mutableStateOf(false)
+        fun dismissReview(): Boolean {
+            if (!deleteReview.value && payeeReview.value == null) return false
+            deleteReview.value = false
+            payeeReview.value = null
+            return true
+        }
         var original by mutableStateOf<ServerItem?>(null)
             private set
         var name by mutableStateOf("")
@@ -139,6 +149,7 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
             resetForm()
         }
         private fun resetForm() {
+            dismissReview()
             editing = false
             parentId = null
             info = DirectoryInfo()
@@ -188,6 +199,7 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
         }
         fun cancel() {
             if (!busy) {
+                if (dismissReview()) return
                 resetForm()
                 if (problem == ServerProblem.Invalid) problem = null
             }
@@ -301,7 +313,10 @@ internal fun DirectoryServerPanel(session: DirectorySession, kind: ServerDirecto
     }
     if (editor.editing) {
         val item = editor.original
-        var confirm by remember(editor, item) { mutableStateOf(false) }
+        var confirm by editor.deleteReview
+        if (confirm || editor.payeeReview.value != null) {
+            androidx.activity.compose.BackHandler { editor.dismissReview() }
+        }
         if (confirm && item != null) {
             Label(s("Hapus “${item.name}” dari server?", "Delete “${item.name}” from the server?"), 17, true)
             Label(s("Tindakan ini tidak bisa dibatalkan.", "This cannot be undone."), 14)
@@ -340,12 +355,15 @@ internal fun DirectoryServerPanel(session: DirectorySession, kind: ServerDirecto
                     editor.remove(item, replacement, count)
                 }
             }
-            Action(s("Kembali", "Go back"), full.testTag("server-keep")) { confirm = false }
+            Action(s("Batalkan penghapusan", "Cancel deletion"), full.testTag("server-keep")) { confirm = false }
             return
         }
-        if (item != null) DirectoryCashHistory(session, kind, item)
+        if (item != null && editor.payeeReview.value == null) DirectoryCashHistory(session, kind, item)
         if (kind == ServerDirectory.Payee && item != null) {
-            if (editor.name == item.name && editor.defaults == item.tagIds && editor.info == item.info && editor.locationValid) PayeeTools(editor, item)
+            if (editor.name == item.name && editor.defaults == item.tagIds && editor.info == item.info && editor.locationValid) {
+                PayeeTools(editor, item)
+                if (editor.payeeReview.value != null) return
+            }
         }
         if (kind == ServerDirectory.Tag && item != null && editor.name == item.name &&
             editor.color == item.color && editor.info == item.info) LabelReminders(session, editor, item)
@@ -517,9 +535,25 @@ private fun DirectoryCashHistory(session: DirectorySession, kind: ServerDirector
                 Label(s("Laporan mengikuti akun yang disertakan dalam statistik.",
                     "This report uses the accounts included in statistics."), 13)
             }
-            val rows = history.rows
-            val total = rows.filter { it.pair == null }.fold(java.math.BigInteger.ZERO) { t, r -> t + r.signed.toBigInteger() }
-            Label(item.name + " · " + rows.size, 16, true, modifier = Modifier.testTag("payee-count"))
+            val accountIds = remember(history) { history.rows.mapTo(mutableSetOf()) { it.account } }
+            var selected by remember(history) { mutableStateOf("") }
+            if (accountIds.size > 1) {
+                BookChoice(s("Mutasi rekening", "Account activity"), "history-account",
+                    mapOf("" to s("Semua", "All")) + history.data.accounts.filter { it.id in accountIds }
+                        .associate { it.id to it.name }, selected) { selected = it }
+            }
+            val rows = remember(history, selected) {
+                if (selected.isEmpty()) history.rows else history.rows.filter { it.account == selected }
+            }
+            val total = remember(rows) { rows.postedFlow().net }
+            Label(item.name + " · " + rows.size + s(" mutasi", " entries"), 16, true,
+                modifier = Modifier.testTag("payee-count"))
+            if (rows.any { it.shares.isNotEmpty() }) {
+                val payments = rows.mapNotNull { it.shares.firstOrNull()?.id }.distinct().size
+                Label(s("Pembayaran gabungan · ", "Multiple-account payments · ") + payments +
+                    s(". Tiap rekening menampilkan bagiannya saja.", ". Each account shows only its own share."),
+                    13, color = s.muted, modifier = Modifier.testTag("history-payments"))
+            }
             Label(s("Selisih kas aktif tanpa transfer", "Net active cash excluding transfers"), 14)
             Label(s.grossMoney(total), 20, true, modifier = Modifier.testTag("payee-net"))
             Label(if (history.truncated) s("Sebagian dari 10.000 transaksi terbaru.", "Subset of latest 10,000 entries.")
@@ -528,8 +562,8 @@ private fun DirectoryCashHistory(session: DirectorySession, kind: ServerDirector
                 "Hanya kategori langsung, tanpa subkategori atau transaksi pecahan.",
                 "Direct category only. Excludes child categories and splits."), 13, color = s.muted)
             if (rows.isEmpty()) Label(s("Tidak ada mutasi dalam cakupan ini.", "No activity in this view."), 14)
-            var shown by remember(history) { mutableIntStateOf(10) }
-            var detail by remember(history) { mutableStateOf<String?>(null) }
+            var shown by remember(history, selected) { mutableIntStateOf(10) }
+            var detail by remember(history, selected) { mutableStateOf<String?>(null) }
             if (rows.isNotEmpty()) CatalogGroup {
                 for (row in rows.take(shown)) key(row.id) {
                     val date = row.time.atZone(java.time.ZoneId.systemDefault())
@@ -538,7 +572,8 @@ private fun DirectoryCashHistory(session: DirectorySession, kind: ServerDirector
                         ServerJournalRecord(history.data, row, account, date, grouped = false, removed = false,
                             expanded = detail == row.id, choosing = false, picked = false, atLimit = false,
                             open = { detail = if (detail == row.id) null else row.id }) {
-                            Label(s("Ubah transaksi dari jurnal.", "Edit this entry in the journal."), 13, color = s.muted)
+                            Label(if (row.protectedDetails) s("Rincian ini hanya bisa dibaca.", "These details are read-only.")
+                                else s("Ubah transaksi dari jurnal.", "Edit this entry in the journal."), 13, color = s.muted)
                         }
                     }
                 }
@@ -572,13 +607,14 @@ private fun PayeeTools(editor: DirectorySession.DirectoryEditor, item: ServerIte
     val full = Modifier.fillMaxWidth()
     var opened by remember(item) { mutableStateOf(false) }
     var raw by remember(item) { mutableStateOf("") }
-    var proposal by remember(item) { mutableStateOf<PayeeAction?>(null) }
-    Action(s("Alias, label dan penggabungan", "Aliases, tags and merging"), full.testTag("payee-tools")) {
-        opened = !opened
-        proposal = null
-    }
-    if (!opened) return
+    var proposal by editor.payeeReview
     val action = proposal
+    if (action == null) {
+        Action(s("Alias, label dan penggabungan", "Aliases, tags and merging"), full.testTag("payee-tools")) {
+            opened = !opened
+        }
+        if (!opened) return
+    }
     if (action != null) {
         val message = when (action) {
             is PayeeAction.AddAlias -> s("Tambah alias ", "Add alias ") + action.name
@@ -589,10 +625,24 @@ private fun PayeeTools(editor: DirectorySession.DirectoryEditor, item: ServerIte
             PayeeAction.Apply -> s("Tambahkan label bawaan ke seluruh transaksi dan rencana penerima ini? Label lama tetap ada.",
                 "Add defaults to all existing entries and plans? Existing tags are kept.")
         }
-        Label(item.name + " · " + message, 15, true)
-        IntentAction(s("Konfirmasi", "Confirm"), full.testTag("payee-confirm"),
+        val verb = when (action) {
+            is PayeeAction.Merge -> s("Gabungkan penerima", "Merge payees")
+            is PayeeAction.DropAlias -> s("Lepas alias", "Remove alias")
+            is PayeeAction.AddAlias -> s("Tambah alias", "Add alias")
+            PayeeAction.Apply -> s("Terapkan label", "Apply tags")
+        }
+        Card {
+            Label(item.name, 17, true)
+            Label(message, 15)
+        }
+        IntentAction(verb, full.testTag("payee-confirm"),
             if (action is PayeeAction.Merge || action is PayeeAction.DropAlias) ActionIntent.Destructive
-            else ActionIntent.Primary, true) { editor.changePayee(item, action) }
+            else ActionIntent.Primary, true) {
+            if (proposal == action) {
+                proposal = null
+                editor.changePayee(item, action)
+            }
+        }
         Action(s("Batal", "Cancel"), full.testTag("payee-cancel")) { proposal = null }
         return
     }

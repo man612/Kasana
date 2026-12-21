@@ -154,7 +154,10 @@ A1_CASES = {
     "triggerTimeIsServerMetadataAndNeverEntersAnEdit",
     "initialsRemainExclusiveToPayeesAndColorsAreValidated",
     "homeSelectionNeverWidensOnRefreshOrIncludesAnotherAccountsPlans",
+    "homeFlowPeriodsPreservePaydayAndStopAtToday",
+    "flowPeriodIsLocalScopedAndCannotChangeBalancesOrPlans",
     "trashExpiresAtTheExactBoundaryIncludingTheOtherLeg",
+    "trashScopeExcludesUnsupportedGroupsAndRejectsChangedVersions",
     "paymentBreakdownIsExactScopedAndReadOnly",
     "attachmentsRetainAmountsWithoutEnablingIncompleteEdits",
     "restartVerifiesBothOffPageLegsWithoutAlteringTheVisibleJournal",
@@ -273,7 +276,7 @@ def verify_zip(path, source, rows, batch=None, tree=None, run_id=None):
         require("server-" + scene + "-id-390" in captures, scene)
     if batch == "A1":
         for scene in ("connected-receipt", "connected-account", "connected-unconfirmed", "connected-selection", "payee-receipt", "two-source",
-                      "category-review", "payee-merge", "tag-review", "dashboard-scope", "manual-matrix"):
+                      "category-review", "payee-merge", "tag-review", "dashboard-scope", "manual-matrix", "flow-period", "combined-history"):
             require("server-" + scene + "-id-390" in captures, scene)
     print(f"Run {m['run_id']} @ {source}: {total} host tests, {len(sums)} checksums, "
           f"physical={m['physical']}, installer={m['installer']}")

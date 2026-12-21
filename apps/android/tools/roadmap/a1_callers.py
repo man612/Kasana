@@ -1,5 +1,6 @@
 """Generate a review sidecar, never a receipt. Run in the source checkout with frozen Vue files."""
 import argparse
+from collections import deque
 import hashlib
 import json
 from pathlib import Path
@@ -89,16 +90,83 @@ def trace(rows, base):
     return result
 
 
+def analyze(d, base):
+    """A shortest path for navigation, all incoming edges for review. Cycles terminate."""
+    index = check.inventory('overlay-action-candidates')
+    check.require(index['oracle_commit'] == d['oracle'], 'oracle drift')
+    files = {x['path']: x for x in index['files']}
+    graph = dict(oracle=d['oracle'], nodes={}, routes={}, result='OPEN', scope='static .vue imports only, no route acceptance')
+    todo = deque((v['root'] for v in d['routes'].values()))
+    nodes = graph['nodes']
+    while todo:
+        p = todo.popleft()
+        if p in nodes:
+            continue
+        blob, edges, manual = scan(p, base)
+        check.require(blob == d['sources'].get(p, blob), 'source drift ' + p)
+        entry = files.get(p)
+        if entry:
+            check.require(entry['sha'] == blob, 'candidate drift ' + p)
+        todo.extend((dest for _, dest in edges))
+        nodes[p] = dict(blob=blob, edges=edges, manual=manual, actions=list(check.action_plan([entry])) if entry else [])
+    for rid, v in d['routes'].items():
+        root = v['root']
+        paths = {root: []}
+        parents = {root: [('route', rid)]}
+        queue = deque([root])
+        while queue:
+            p = queue.popleft()
+            for line, target in nodes[p]['edges']:
+                parents.setdefault(target, []).append((p, line))
+                if target not in paths:
+                    paths[target] = paths[p] + [p + ':' + str(line)]
+                    queue.append(target)
+        controls = {
+            path: dict(callers=parents[path], shortest_path=chain, result="OPEN",
+                       anchors=[x["id"] for x in nodes[path]["actions"]])
+            for path, chain in paths.items() if nodes[path]["actions"]
+        }
+        unique = {x for c in controls.values() for x in c['anchors']}
+        previous = set((x['anchor'] for x in v['links']))
+        check.require(previous <= unique, 'lost caller ' + rid)
+        graph["routes"][rid] = dict(
+            root=root, controls=controls, paths=paths, anchors=len(unique), extra=len(unique - previous),
+            unresolved=sum(len(nodes[p]["manual"]) for p in paths), results="OPEN")
+    all_ids = {x['id'] for n in nodes.values() for x in n['actions']}
+    before = {l['anchor'] for v in d['routes'].values() for l in v['links']}
+    graph["summary"] = dict(
+        files=len(nodes), component_candidates=sum(bool(n["actions"]) for n in nodes.values()),
+        edges=sum(len(v["edges"]) for v in nodes.values()), unique_anchors=len(all_ids),
+        additional_anchors=len(all_ids - before), manual_flags=sum(len(n["manual"]) for n in nodes.values()))
+    pins = json.dumps({p: n['blob'] for p, n in nodes.items()}, sort_keys=True, separators=(',', ':'))
+    graph['summary']['source_digest'] = hashlib.sha256(pins.encode()).hexdigest()
+    return graph
+
+
+def full_graph(d, base):
+    graph = analyze(d, base)
+    summary = graph["summary"]
+    check.require(summary["source_digest"] == "0d50746f75771f016c93a05e5293fedb0f661bfd0065d519bf377b36d489da2f",
+                  "reconcile A1 Vue graph against the frozen source")
+    check.require((summary["files"], summary["edges"], summary["component_candidates"],
+                   summary["unique_anchors"], summary["additional_anchors"]) == (233, 637, 85, 705, 338),
+                  "reconcile A1 control reachability")
+    return graph
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--checkout", type=Path, default=check.ROOT)
     cli.add_argument("--manifest", type=Path)
+    cli.add_argument("--all-imports", action="store_true", help="Include full literal Vue graph, including cycles")
     for key in ("source", "tree", "run-id"):
         cli.add_argument("--" + key)
     cli.add_argument("--out", type=Path, required=True)
     args = cli.parse_args()
     rows, _, _ = check.load()
     result = trace(rows, args.checkout)
+    if args.all_imports:
+        result["graph"] = full_graph(result, args.checkout)
     refs = [args.manifest, args.source, args.tree, args.run_id]
     if any(refs):
         check.require(all(refs), "need manifest, source, tree and run ID together")

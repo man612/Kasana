@@ -29,3 +29,22 @@ const Dialog = () => import('@/shared/Dialog.vue')
         routes = {row["id"] for row in check.table("routes.csv") if row["batch"] == "A1"}
         self.assertEqual(routes, callers.STAGES.keys())
         self.assertEqual(len(routes), len({v[0] for v in callers.STAGES.values()}))
+
+    def test_cycles_keep_both_parents_and_source_drift_fails_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            root = base / callers.SRC
+            root.mkdir(parents=True)
+            (root / "a.vue").write_text("import B from './b.vue'\nimport C from './c.vue'")
+            (root / "b.vue").write_text("import A from './a.vue'\nimport C from './c.vue'")
+            (root / "c.vue").write_text("<component :is='unknown' />")
+            d = dict(oracle=check.inventory("overlay-action-candidates")["oracle_commit"],
+                     sources={}, routes={"TEST": dict(root=callers.SRC + "a.vue", links=[])})
+            result = callers.analyze(d, base)
+            self.assertEqual(result["summary"]["files"], 3)
+            self.assertEqual(result["summary"]["edges"], 4)
+            self.assertEqual(result["routes"]["TEST"]["unresolved"], 1)
+            self.assertEqual(result["routes"]["TEST"]["paths"][callers.SRC + "c.vue"], [callers.SRC + "a.vue:2"])
+            self.assertRaises(ValueError, callers.full_graph, d, base)
+            d["sources"][callers.SRC + "a.vue"] = "wrong"
+            self.assertRaises(ValueError, callers.analyze, d, base)
