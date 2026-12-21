@@ -6,7 +6,7 @@
 
 **Indeks aktif · IMPLEMENTING · A1**
 
-Cabang `lab/lajur-android-motion-integration-20261216`. Checkpoint FULL sebelum perubahan produk ini [#237](https://github.com/man612/Kasana/actions/runs/50697558335), source `134e7a170755ac5ef948c14c18d54683eee8e93a`, tree `3376fb15095028f228d2a8d498cfdde7d678d258`. Cocokkan HEAD aktual dengan manifest run terkait. Jangan mewariskan hasil lama.
+Cabang `lab/lajur-android-motion-integration-20261216`. Checkpoint FULL host [#238](https://github.com/man612/Kasana/actions/runs/50698693237), source `5a6d9f4c0359c371015a56092884c3d24df0a810`, tree `0087f77a13a6f56b476b20c73167c758ddc5542b`. Host lulus, Profile terhenti pada lint API 26. Uji ulang konversi bilangan bertanda dan transaksi dua sumber IDR. Cocokkan HEAD aktual dengan manifest run terkait. Jangan mewariskan hasil lama.
 Run [#236](https://github.com/man612/Kasana/actions/runs/50696786238) di `61b02fd` gagal pada tipe ID label. Gunakan ID dari baris terkunci. Perbaikan pada #237 lulus bersama tes cakupan dasbor per sesi, mutasi dari direktori, rincian lampiran dan pembagian pembayaran IDR. Untuk bukti pemanggil, jalankan `python3 -B apps/android/tools/roadmap/a1_callers.py --manifest ZIP --source SHA --tree TREE --run-id RUN --out /tmp/a1.json` pada checkout yang diuji. Relasi statis, modul perantara dan slot tetap memerlukan pemeriksaan tindakan.
 
 | Rute | Tindakan yang masih perlu dibuktikan |

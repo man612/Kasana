@@ -130,7 +130,7 @@ internal data class LocalBook(
         // Catch aggregate overflow even if every individual account fits.
         balances.values.fold(java.math.BigInteger.ZERO) { total, value ->
             total + value.toBigInteger()
-        }.longValueExact()
+        }.checkedBookLong()
         require(widgets.distinctBy { it.id }.size == widgets.size)
     }
 
@@ -253,4 +253,11 @@ internal object BookCodec {
             }
         } finally { plain.fill(0) }
     }
+}
+
+// BigInteger.longValueExact() requires API 31. bitLength excludes the sign
+// bit, including at Long.MIN_VALUE. Reject overflow before narrowing.
+internal fun java.math.BigInteger.checkedBookLong(): Long {
+    if (bitLength() > 63) throw ArithmeticException("Book amount outside signed 64-bit range")
+    return toLong()
 }

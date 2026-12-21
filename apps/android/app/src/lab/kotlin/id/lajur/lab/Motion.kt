@@ -230,7 +230,7 @@ internal fun RollingMoney(
 @Composable
 internal fun BookBalanceAmount(total: java.math.BigInteger, size: Int, modifier: Modifier = Modifier) {
     if (total.bitLength() <= 63) {
-        FittedRollingMoney(total.longValueExact(), size, modifier = modifier)
+        FittedRollingMoney(total.checkedBookLong(), size, modifier = modifier)
     } else {
         val s = style
         BasicText(s.grossMoney(total), modifier.fillMaxWidth(),

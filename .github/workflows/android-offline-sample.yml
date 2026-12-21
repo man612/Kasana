@@ -52,6 +52,7 @@ jobs:
       - name: Assemble and lint only the offline sample, merge Debug manifest for comparison
         working-directory: apps/android
         run: |
+          trap 'grep -h "Error: " app/build/reports/lint-results-*.txt | head -40 || true' ERR
           ./gradlew --no-daemon --no-build-cache --max-workers=2 --stacktrace \
             -PlabVersionCode="$GITHUB_RUN_NUMBER" -PlabProfileTrack=sample \
             :app:processLabDebugMainManifest :app:assembleLabProfile :app:lintLabProfile

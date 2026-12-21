@@ -78,13 +78,14 @@ internal class ReviewedCommands(private val wire: ReviewedWire) {
     }
 
     fun request(op: String, shown: CashSnapshot, rows: List<CashRecord>, account: CashAccount? = null,
-        payload: JSONObject? = null): JSONObject {
+        payload: JSONObject? = null, second: CashAccount? = null): JSONObject {
         val balances = JSONArray()
         val revisions = JSONArray()
-        val accounts = (rows.map { it.account } + listOfNotNull(account?.id)).distinct().sorted()
+        val accounts = (rows.map { it.account } + listOfNotNull(account?.id, second?.id)).distinct().sorted()
         for (id in accounts) {
             val current = shown.accounts.singleOrNull { it.id == id } ?: throw BookRequestFailure(ServerProblem.Conflict)
-            if (account?.id == id && current != account) throw BookRequestFailure(ServerProblem.Conflict)
+            if ((account?.id == id && current != account) || (second?.id == id && current != second))
+                throw BookRequestFailure(ServerProblem.Conflict)
             balances.put(JSONObject().put("id", id).put("balance", current.balance))
         }
         val source = if (op == "purge" || op == "restore") shown.trash else shown.posted

@@ -6,6 +6,14 @@ import org.junit.Test
 import java.io.IOException
 
 class ConnectedLedgerTest {
+    @Test fun signedBookConversionIncludesBothEndpointsAndRejectsOneRupiahOverflow() {
+        val one = java.math.BigInteger.ONE
+        for (value in listOf(Long.MIN_VALUE, -1L, 0L, 1L, Long.MAX_VALUE))
+            assertEquals(value, value.toBigInteger().checkedBookLong())
+        assertThrows(ArithmeticException::class.java) { (Long.MAX_VALUE.toBigInteger() + one).checkedBookLong() }
+        assertThrows(ArithmeticException::class.java) { (Long.MIN_VALUE.toBigInteger() - one).checkedBookLong() }
+    }
+
     @Test fun logoutCannotHidePrimaryFailureOrPassOnItsOwnFailure() {
         val original = IllegalStateException()
         val logout = IOException()
@@ -56,6 +64,33 @@ class ConnectedLedgerTest {
             assertThrows(BookRequestFailure::class.java) {
                 data.checkTrashRevision(data, listOf(debit), now)
             }.problem)
+    }
+
+    @Test fun changedSecondSourceAndInvalidSplitsCannotDispatchEvenOneDebit() {
+        val wire = object : ReviewedWire, CashCommandChannel {
+            override fun exchange(method: String, path: String, body: JSONObject?): String = error("unexpected HTTP")
+            override fun receipt(key: String): String = error("unexpected lookup")
+            override fun command(key: String, payload: JSONObject?): String = error("unexpected transfer")
+        }
+        val category = ServerItem("c", "Belanja")
+        val data = CashSnapshot(listOf(a, b), emptyList(), emptyList(), listOf(category), false)
+        val api = ServerCash(wire)
+        for (part in listOf(SecondSource(a, 1), SecondSource(b, 0), SecondSource(b, 100), SecondSource(b, 101))) {
+            assertThrows(IllegalArgumentException::class.java) {
+                api.post(a, category, -100, "", shown = data, second = part)
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            api.post(a, category, 100, "", shown = data, second = SecondSource(b, 10))
+        }
+        assertEquals(ServerProblem.Conflict, assertThrows(BookRequestFailure::class.java) {
+            api.post(a, category, -100, "", shown = data, second = SecondSource(b.copy(balance = 1L), 10))
+        }.problem)
+        val request = ReviewedCommands(wire).request("post", data, emptyList(), b, second = a)
+        val locked = request.getJSONArray("accounts")
+        assertEquals(2, locked.length())
+        assertEquals(a.id, locked.getJSONObject(0).getString("id"))
+        assertEquals(b.id, locked.getJSONObject(1).getString("id"))
     }
 
     @Test fun paymentBreakdownIsExactScopedAndReadOnly() {

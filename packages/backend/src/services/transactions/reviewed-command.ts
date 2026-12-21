@@ -232,14 +232,34 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
     });
   } else if (input.operation === 'post') {
     const body = input.payload;
-    if (ids.length !== 1 || !accountId || accountId !== body.accountId || body.transferNature !== TRANSACTION_TRANSFER_NATURE.not_transfer ||
+    const primary = body.accountId;
+    if (!primary || !ids.includes(primary) || body.transferNature !== TRANSACTION_TRANSFER_NATURE.not_transfer ||
         !Number.isSafeInteger(body.amount) || body.amount < 1 || body.amount > 999_999_999_999 ||
-        body.applyAutomations || body.commissionRate || body.paymentLegs || body.destinationAccountId ||
+        body.applyAutomations || body.commissionRate || body.destinationAccountId ||
         body.destinationTransactionId || body.originalAmount !== undefined ||
         (body.refundForTxId ? keys.length !== 1 || first?.id !== body.refundForTxId : keys.length !== 0)) throw conflict();
+    // A reviewed two-source expense may only create a fresh manual leg.
+    // Never attach an existing transaction or infer a second currency.
+    const leg = body.paymentLegs?.[0];
+    if (body.paymentLegs) {
+      if (ids.length !== 2 || body.paymentLegs.length !== 1 || body.isPlanned || body.refundForTxId ||
+          body.transactionType !== TRANSACTION_TYPES.expense || !leg || !('accountId' in leg) ||
+          !leg.accountId || leg.accountId === primary || !ids.includes(leg.accountId) ||
+          'transactionId' in leg || leg.paymentAmount !== undefined ||
+          typeof leg.amount !== 'number' || !Number.isSafeInteger(leg.amount) || leg.amount <= 0 ||
+          body.amount + leg.amount > 999_999_999_999) throw conflict();
+      shift(leg.accountId, -leg.amount);
+    } else if (ids.length !== 1) throw conflict();
     const [created, twin] = await createTransaction(deserializeCreateTransaction(body, actor));
-    if (twin || created.accountId !== accountId || created.amount.toNumber() !== body.amount) throw conflict();
-    if (!body.isPlanned) shift(accountId, body.transactionType === TRANSACTION_TYPES.expense ? -body.amount : body.amount);
+    if (twin || created.accountId !== primary || created.amount.toNumber() !== body.amount) throw conflict();
+    if (!body.isPlanned) shift(primary, body.transactionType === TRANSACTION_TYPES.expense ? -body.amount : body.amount);
+    if (leg && 'accountId' in leg) {
+      const parts = await findTransactions({ ...policy, where: { paymentParentId: created.id } });
+      const part = parts[0];
+      if (parts.length !== 1 || !part || part.accountId !== leg.accountId || part.currencyCode !== 'IDR' ||
+          part.deletedAt || part.transactionType !== TRANSACTION_TYPES.expense ||
+          part.amount.toNumber() !== leg.amount) throw conflict();
+    }
     result = [created.id];
   } else if (input.operation === 'adjust') {
     if (keys.length || ids.length !== 1 || !accountId) throw conflict();

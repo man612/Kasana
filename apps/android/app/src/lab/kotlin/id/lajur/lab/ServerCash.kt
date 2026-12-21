@@ -8,6 +8,7 @@ import java.time.Instant
 /** Owned manual IDR accounts only. The legacy fixture remains cash only. A partial history must never stand in for a full balance. */
 internal data class CashAccount(val id: String, val name: String, val balance: Long,
     val kind: String = "cash", val payment: String? = null, val credit: Long = 0)
+internal data class SecondSource(val account: CashAccount, val amount: Long)
 internal data class PaymentShare(val id: String, val account: String, val amount: Long)
 internal data class CashRecord(
     val id: String, val account: String, val category: String, val signed: Long,
@@ -437,12 +438,21 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
     }
     fun post(before: CashAccount, category: ServerItem, signed: Long, note: String,
         payee: ServerItem? = null, part: Pair<ServerItem, Long>? = null, refund: CashRecord? = null,
-        payment: String = "cash", plan: Instant? = null, shown: CashSnapshot? = null): CashSnapshot {
+        payment: String = "cash", plan: Instant? = null, shown: CashSnapshot? = null,
+        second: SecondSource? = null): CashSnapshot {
         require(plan == null || (manual && refund == null))
         require(payment in paymentKinds && (manual || payment == "cash"))
         require(signed != 0L && signed in -999_999_999_999L..999_999_999_999L && note.length <= 1000)
         require(!category.locked)
-        val expected = if (plan == null) checkedSum(before.balance, signed) else before.balance
+        if (second != null) {
+            require(reviewed != null && manual && plan == null && part == null && refund == null)
+            require(signed < 0 && second.amount in 1 until -signed && second.account.id != before.id)
+            if (shown == null || second.account !in shown.accounts) throw BookRequestFailure(ServerProblem.Conflict)
+            checkCurrent(second.account)
+        }
+        val primary = signed + (second?.amount ?: 0L)
+        val expected = if (plan == null) checkedSum(before.balance, primary) else before.balance
+        val otherBalance = second?.let { checkedSum(it.account.balance, -it.amount) }
         checkCurrent(before)
         if (ServerCatalog(http).detail(ServerDirectory.Category, category.id) != category)
             throw BookRequestFailure(ServerProblem.Conflict)
@@ -465,14 +475,17 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
         }
         val payload = JSONObject().put("accountId", before.id).put("categoryId", category.id)
             .put("transactionType", if (signed < 0) "expense" else "income")
-            .put("amount", kotlin.math.abs(signed))
+            .put("amount", kotlin.math.abs(primary))
             .put("transferNature", "not_transfer").put("paymentType", payment).put("note", note.trim())
             .put("tagIds", JSONArray(tags.toList()))
         if (plan != null) payload.put("isPlanned", true).put("time", plan.toString())
         payee?.let { payload.put("payeeId", it.id).put("payeeLocked", true) }
         part?.let { payload.put("splits", JSONArray().put(JSONObject().put("categoryId", it.first.id).put("amount", it.second))) }
         refund?.let { payload.put("refundForTxId", it.id).put("refundForAmount", signed) }
-        val request = reviewed?.request("post", requireNotNull(shown), listOfNotNull(refund), before, payload)
+        second?.let { payload.put("paymentLegs", JSONArray().put(JSONObject()
+            .put("accountId", it.account.id).put("amount", it.amount))) }
+        val request = reviewed?.request("post", requireNotNull(shown), listOfNotNull(refund), before, payload,
+            second?.account)
         return applyOnce("POST", "/transactions", payload, request) { reply, after ->
             val id = if (request != null) JSONObject(reply).getJSONObject("response").getJSONArray("ids").getString(0)
             else {
@@ -482,10 +495,18 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
             }
             val row = (if (plan == null) after.posted else after.plans).single { it.id == id }
             if (plan != null) check(row.time == plan && after.posted.none { it.id == id })
-            check(row.payment == payment && row.signed == signed && row.note == note.trim() && row.category == category.id && row.account == before.id)
+            check(row.payment == payment && row.signed == primary && row.note == note.trim() && row.category == category.id && row.account == before.id)
             check(payee == null || row.payee == payee.id)
             check(row.tags.containsAll(tags))
             check(row.split == (part != null))
+            if (second == null) check(row.shares.isEmpty())
+            else {
+                check(row.shares.size == 2)
+                val other = after.posted.single { it.id == row.shares.last().id }
+                check(other.account == second.account.id && other.signed == -second.amount &&
+                    other.shares == row.shares && other.signed + row.signed == signed)
+                check(second.account.copy(balance = requireNotNull(otherBalance)) in after.accounts)
+            }
             if (refund != null) check(row.linked && after.posted.single { it.id == refund.id }.linked)
             check(before.copy(balance = expected) in after.accounts)
         }
@@ -503,7 +524,7 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
                 throw BookRequestFailure(ServerProblem.Conflict)
             val delta = rows.fold(java.math.BigInteger.ZERO) { total, row -> total + row.signed.toBigInteger() }
             val balance = account.balance.toBigInteger() + (if (restore) delta else -delta)
-            account.copy(balance = balance.longValueExact())
+            account.copy(balance = balance.checkedBookLong())
         }
         val single = !restore && selected.size == 1
         val payload = if (single) null else JSONObject().put("transactionIds", JSONArray(selected.map { it.id }))
@@ -532,7 +553,7 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
             if (account !in current.accounts) throw BookRequestFailure(ServerProblem.Conflict)
             if (purge) account else account.copy(balance = changes.fold(account.balance.toBigInteger()) {
                 sum, leg -> sum + leg.signed.toBigInteger()
-            }.longValueExact())
+            }.checkedBookLong())
         }
         // Use the reviewed IDs, never a wildcard that would affect new arrivals.
         val ids = legs.filter { it.pair == null || it.signed < 0 }.map { it.id }

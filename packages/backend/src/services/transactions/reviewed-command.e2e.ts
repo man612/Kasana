@@ -333,3 +333,37 @@ it('rejects expired restore and purge even before retention cleanup runs', async
   expect(await review(actor, [tx.id])).toEqual(rows);
   expect((await a.reload()).currentBalance.toNumber()).toBe(1000);
 });
+
+it('locks both payment sources, rolls back both debits and cannot replay a second expense', async () => {
+  const a = await account();
+  const b = await account();
+  const actor = a.userId;
+  const payload = createTransactionBodySchema.parse({
+    ...helpers.buildTransactionPayload({ accountId: a.id, amount: 70, transactionType: TRANSACTION_TYPES.expense }),
+    paymentLegs: [{ accountId: b.id, amount: 30 }],
+  });
+  const request: BookCommand = {
+    command: randomUUID(), operation: 'post', rows: [], payload,
+    accounts: [{ id: b.id, balance: 1000 }, { id: a.id, balance: 1000 }],
+  };
+  await expect(runBookCommand(actor, {
+    ...request, accounts: [{ id: a.id, balance: 1000 }, { id: b.id, balance: 999 }],
+  })).rejects.toBeInstanceOf(ConflictError);
+  await expect(connection.sequelize.transaction(async () => {
+    await runBookCommand(actor, request);
+    throw Error('rollback both payments');
+  })).rejects.toThrow('rollback both payments');
+  await expect(readBookReceipt(actor, request.command)).rejects.toBeInstanceOf(NotFoundError);
+  expect((await a.reload()).currentBalance.toNumber()).toBe(1000);
+  expect((await b.reload()).currentBalance.toNumber()).toBe(1000);
+  const receipt = await runBookCommand(actor, request);
+  expect(await runBookCommand(actor, request)).toEqual(receipt);
+  expect((await a.reload()).currentBalance.toNumber()).toBe(930);
+  expect((await b.reload()).currentBalance.toNumber()).toBe(970);
+  await expect(runBookCommand(actor, {
+    command: randomUUID(), operation: 'trash', rows: await review(actor, receipt.ids),
+    accounts: [{ id: a.id, balance: 930 }],
+  })).rejects.toBeInstanceOf(ConflictError);
+  expect((await a.reload()).currentBalance.toNumber()).toBe(930);
+  expect((await b.reload()).currentBalance.toNumber()).toBe(970);
+}, 30000);

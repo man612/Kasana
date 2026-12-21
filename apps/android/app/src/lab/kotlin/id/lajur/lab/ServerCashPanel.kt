@@ -20,7 +20,8 @@ internal sealed interface CashAction {
     data class Group(val rows: List<BookGroup>, val edit: GroupEdit) : CashAction
     data class Configure(val account: CashAccount, val opening: Long, val update: AccountSettings) : CashAction
     data class Post(val account: CashAccount, val category: ServerItem, val amount: Long, val note: String,
-        val payee: ServerItem? = null, val part: Pair<ServerItem, Long>? = null, val refund: CashRecord? = null, val payment: String, val plan: java.time.Instant?) : CashAction
+        val payee: ServerItem? = null, val part: Pair<ServerItem, Long>? = null, val refund: CashRecord? = null, val payment: String, val plan: java.time.Instant?,
+        val second: SecondSource? = null) : CashAction
     data class Change(val account: CashAccount, val name: String, val archive: Boolean? = null) : CashAction
     data class Correct(val account: CashAccount, val row: CashRecord, val signed: Long, val note: String) : CashAction
     data class Transfer(val order: TransferOrder, val lookup: Boolean = false) : CashAction
@@ -58,6 +59,9 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
     var correcting by mutableStateOf<CashRecord?>(null)
     var refund by mutableStateOf<CashRecord?>(null)
     var payee by mutableStateOf<ServerItem?>(null)
+    var twoSources by mutableStateOf(false)
+    var additional by mutableStateOf<CashAccount?>(null)
+    var contribution by mutableStateOf("")
     var split by mutableStateOf(false)
     var partCategory by mutableStateOf<ServerItem?>(null)
     var partAmount by mutableStateOf("")
@@ -92,6 +96,9 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
         split = false
         partCategory = null
         partAmount = ""
+        twoSources = false
+        additional = null
+        contribution = ""
         transferMode = false
         destination = null
         category = null
@@ -122,7 +129,7 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
         if (busy) return
         if (review != null) review = null
         else if (askDiscard) askDiscard = false
-        else if (editing && (amount.isNotEmpty() || note.isNotEmpty() || partAmount.isNotEmpty() ||
+        else if (editing && (amount.isNotEmpty() || note.isNotEmpty() || partAmount.isNotEmpty() || twoSources ||
                 category != null || payee != null || planDate != null || transferMode || payment != null ||
                 negative || kind != "cash")) askDiscard = true
         else if (editing || selected != null) reset()
@@ -185,8 +192,16 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
             if (!transfers || refund != null) return null
             plannedTime(day, java.time.ZoneId.systemDefault()) ?: return null
         }
+        val other = if (twoSources) {
+            if (commands == null || income || split || refund != null || plan != null) return null
+            val from = additional ?: return null
+            val n = parseLabAmount(contribution) ?: return null
+            if (from.id == account.id || n !in 1 until value || from !in data?.accounts.orEmpty()) return null
+            if (from.id in unresolved || account.id in unresolved) return null
+            SecondSource(from, n)
+        } else null
         return CashAction.Post(account, main, signed, note.trim(), payee, part, refund,
-            if (transfers) payment ?: refund?.payment ?: account.payment ?: "cash" else "cash", plan)
+            if (transfers) payment ?: refund?.payment ?: account.payment ?: "cash" else "cash", plan, other)
     }
     fun preview(action: CashAction) {
         if (error == null && !busy && review == null) review = action
@@ -238,7 +253,7 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
                         is CashAction.Create -> server.create(action.name, action.initial, action.kind)
                         is CashAction.Configure -> server.configure(action.account, action.opening, action.update)
                         is CashAction.Post -> server.post(action.account, action.category, action.amount, action.note,
-                            action.payee, action.part, action.refund, action.payment, action.plan, requireNotNull(prior))
+                            action.payee, action.part, action.refund, action.payment, action.plan, requireNotNull(prior), action.second)
                         is CashAction.Correct -> server.correct(action.account, action.row, action.signed, action.note, requireNotNull(prior))
                         is CashAction.Change -> server.updateAccount(action.account, action.name, action.archive)
                         is CashAction.Transfer -> server.transfer(action.order, action.lookup, marker, remember)
@@ -386,6 +401,11 @@ private fun CashReview(action: CashAction, editor: CashEditor) {
                 val tags = action.category.tagIds + action.payee?.tagIds.orEmpty()
                 if (tags.isNotEmpty()) Label(s("Label otomatis", "Default tags") + " · " + tags.size, 14)
                 Label(action.account.name + " · " + action.category.name, 15)
+                action.second?.let {
+                    ReceiptField(action.account.name, s.money(action.amount + it.amount))
+                    ReceiptField(it.account.name, s.money(-it.amount))
+                    Label(s("Total pengeluaran", "Total expense"), 14, true)
+                }
                 Label(s.money(action.amount, true), 23, true)
                 if (action.note.isNotBlank()) Label(action.note, 14)
             }
@@ -462,14 +482,14 @@ private fun CashForm(editor: CashEditor, data: CashSnapshot) {
                 else s("Ubah nominal dan catatan", "Edit amount and note"), 16, true)
             Label(editor.selected?.name.orEmpty(), 14)
         } else {
-        if (editor.transfers && data.accounts.size > 1) Action(
+        if (!editor.twoSources && editor.transfers && data.accounts.size > 1) Action(
             if (editor.transferMode) s("Batal transfer", "Cancel transfer") else s("Transfer", "Transfer"),
             full.testTag("cash-transfer")) {
             editor.transferMode = !editor.transferMode
             editor.planDate = null
             editor.destination = null
         }
-        if (!editor.transferMode) CatalogGroup {
+        if (!editor.transferMode && !editor.twoSources) CatalogGroup {
             CatalogRow(s("Pengeluaran", "Expense"), selected = !editor.income, modifier = Modifier.testTag("cash-out")) { editor.income = false }
             CatalogRow(s("Pemasukan", "Income"), selected = editor.income, modifier = Modifier.testTag("cash-in")) { editor.income = true }
         }
@@ -478,6 +498,7 @@ private fun CashForm(editor: CashEditor, data: CashSnapshot) {
             for (account in data.accounts) CatalogRow(account.name, s.money(account.balance),
                 selected = editor.selected == account, modifier = Modifier.testTag("cash-source-" + account.id)) {
                 editor.selected = account
+                if (editor.additional == account) editor.additional = null
                 editor.payment = null
                 if (editor.destination == account) editor.destination = null
             }
@@ -497,7 +518,9 @@ private fun CashForm(editor: CashEditor, data: CashSnapshot) {
         " · " + s.money(requireNotNull(editor.correcting).signed), 14)
     else Field(editor.amount, "0", "cash-amount", numeric = true) { editor.amount = it }
     if (!editor.creating && !editor.transferMode && editor.correcting == null) {
-        if (editor.transfers && editor.refund == null) {
+        if (editor.commands != null && !editor.income && !editor.split && editor.refund == null &&
+            editor.planDate == null && data.accounts.size > 1) SecondPaymentFields(editor, data.accounts)
+        if (!editor.twoSources && editor.transfers && editor.refund == null) {
             Action(if (editor.planDate == null) "Jadwalkan sebagai rencana" else "Batalkan penjadwalan",
                 full.testTag("entry-plan")) {
                 editor.planDate = if (editor.planDate == null) java.time.LocalDate.now().plusDays(1).toString() else null
@@ -546,7 +569,7 @@ private fun CashForm(editor: CashEditor, data: CashSnapshot) {
             }
             if (matches.size > limit) Action(s("Lainnya", "More"), full) { limit += 12 }
         }
-        if (editor.refund == null && data.categories.size > 1) {
+        if (!editor.twoSources && editor.refund == null && data.categories.size > 1) {
             Action(if (editor.split) s("Hapus pembagian", "Remove split") else s("Bagi dua kategori", "Split between two categories"),
                 full.testTag("cash-split")) { editor.split = !editor.split }
             if (editor.split) {

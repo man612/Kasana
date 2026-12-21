@@ -54,11 +54,11 @@ internal fun Ledger.capitalReport(ids: Set<String>, span: Int, quarters: Boolean
     val groups=byMonth.keys.groupBy { if (quarters) it.withMonth((it.monthValue-1)/3*3+1) else it }
     val periods=groups.values.map { window ->
         CapitalPeriod(window.first(),window.last(),selected.associate { p ->
-            p.id to window.fold(BigInteger.ZERO) { sum,m -> sum+byMonth.getValue(m).getValue(p.id) }.longValueExact()
+            p.id to window.fold(BigInteger.ZERO) { sum,m -> sum+byMonth.getValue(m).getValue(p.id) }.checkedBookLong()
         })
     }
     val savings=months.take(span).fold(BigInteger.ZERO) { sum,m -> sum+m.income.toBigInteger()-m.expense.toBigInteger() }
-    return ContributionReport(periods,previousStart,previousEnd,previous.longValueExact(),savings)
+    return ContributionReport(periods,previousStart,previousEnd,previous.checkedBookLong(),savings)
 }
 
 @Composable internal fun CapitalBreakdown(report: ContributionReport, portfolios: List<Portfolio>) {

@@ -220,3 +220,27 @@ internal fun HomePreferences(accounts: List<CashAccount>, display: HomeDisplay, 
             modifier = Modifier.testTag("home-recent")) { set(display.copy(recent = !display.recent)) }
     }
 }
+
+@Composable
+internal fun SecondPaymentFields(editor: CashEditor, accounts: List<CashAccount>) {
+    val s = style
+    Action(if (editor.twoSources) s("Gunakan satu rekening", "Use one account")
+        else s("Bayar dari dua rekening", "Pay from two accounts"),
+        Modifier.fillMaxWidth().testTag("second-source")) { editor.twoSources = !editor.twoSources }
+    if (!editor.twoSources) return
+    Label(s("Nominal di atas adalah total pengeluaran.", "The amount above is the total expense."), 14)
+    val available = accounts.filterNot { it == editor.selected }
+    BookChoice(s("Rekening kedua", "Second account"), "second-account",
+        available.associate { it.id to it.name }, editor.additional?.id.orEmpty()) { key ->
+        editor.additional = available.single { it.id == key }
+    }
+    Field(editor.contribution, s("Bagian rekening kedua (Rp)", "Second contribution (IDR)"), "second-value",
+        numeric = true) { editor.contribution = it }
+    val total = id.lajur.mobile.parseLabAmount(editor.amount)
+    val share = id.lajur.mobile.parseLabAmount(editor.contribution)
+    if (total != null && share != null && share in 1 until total)
+        Label(s("Bagian rekening pertama", "First contribution") + " · " + s.money(total - share), 15, true,
+            modifier = Modifier.testTag("first-value"))
+    else Label(s("Bagian kedua harus lebih dari nol dan kurang dari total.",
+        "Second contribution must be positive and less than the total."), 14, color = s.red)
+}
