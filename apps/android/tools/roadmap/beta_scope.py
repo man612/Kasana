@@ -64,7 +64,7 @@ def validate(rows, routes, receipts, revision=None, manifest=None):
     require(set(LIMITS) <= {r["id"] for r in rows} and len(LIMITS) == 14, "boundary count")
     require(sum(r["batch"] == "S" for r in expected) == 16, "structure count")
     require(isinstance(receipts, dict) and receipts.keys() <= {r["id"] for r in rows}, "unknown receipt")
-    if receipts:
+    if receipts or manifest or (revision and any(revision)):
         require(revision and manifest and all(revision), "explicit reviewed SHA, tree, run and ZIP required")
         source, tree, run = revision
         require(re.fullmatch(r"[1-9][0-9]*", run) and source != tree, "invalid run/tree")
@@ -90,8 +90,10 @@ def validate(rows, routes, receipts, revision=None, manifest=None):
                     re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9-]{0,38}", proof[field]), rid + " reviewer")
         require(proof["author"].lower() != proof["reviewer"].lower(), rid + " self review")
         require(proof.get("decision") == "APPROVED" and proof.get("independent") is True, rid + " CP4")
-        require(re.fullmatch(r"https://github\.com/man612/Kasana/pull/[1-9]\d*#(?:pullrequestreview-|discussion_r)[1-9]\d*",
-                             proof.get("review", "")), rid + " independent review reference")
+        review = proof.get("review")
+        require(isinstance(review, str) and re.fullmatch(
+            r"https://github\.com/man612/Kasana/(?:pull/[1-9]\d*#(?:pullrequestreview-|discussion_r)|commit/" +
+            source + r"#commitcomment-)[1-9]\d*", review), rid + " independent review reference")
         for field in ("review", "primary", "failure", "integration", "actions"):
             ref = proof.get(field)
             require(isinstance(ref, str) and re.fullmatch(r"https://github\.com/man612/Kasana/[^\s]+", ref),
@@ -111,8 +113,8 @@ def expected_callers(routes, base):
                 for anchor in control["anchors"]:
                     yield (rid, name + ":" + str(line), anchor)
         for path in route["paths"]:
-            for line in graph["nodes"][path]["manual"]:
-                yield (rid, path, "manual:" + str(line))
+            for line, kind in graph["nodes"][path]["manual"]:
+                yield (rid, path, f"manual:{line}:{kind}")
 
 
 def coverage(routes, receipts, records, base=None, complete=False):
@@ -121,6 +123,7 @@ def coverage(routes, receipts, records, base=None, complete=False):
     anchors = {a["id"] for file in index for a in file["anchors"]}
     manual = {"file:" + f["path"] for f in index if not f["anchors"]}
     require(isinstance(records, list), "expected per-caller records")
+    catalogue = anchors | manual
     seen, resolved, covered = set(), set(), set()
     for record in records:
         require(isinstance(record, dict), "caller")
@@ -128,7 +131,7 @@ def coverage(routes, receipts, records, base=None, complete=False):
         key = rid, caller, anchor
         require(rid in known and tag in TAGS and isinstance(caller, str) and caller.strip() and
                 isinstance(anchor, str) and key not in seen, "invalid or duplicate caller")
-        require(anchor in anchors | manual or anchor.startswith("manual:"), "unknown anchor")
+        require(anchor in catalogue or re.fullmatch(r"manual:[1-9]\d*:(dynamic-or-slot|module-or-barrel)", anchor), "unknown anchor")
         seen.add(key)
         if tag == "UNRESOLVED":
             continue
@@ -141,6 +144,8 @@ def coverage(routes, receipts, records, base=None, complete=False):
         resolved.add(key)
         covered.add(anchor)
     if complete:
+        require({key[0] for key in resolved} >= known - {r["id"] for r in routes if r["batch"] == "S"},
+                "missing route action review")
         require(len(receipts) == 96 and seen == resolved, "missing reviews or unresolved callers")
         require(anchors | manual <= covered, "global X1 coverage")
         require(set(expected_callers(routes, base)) <= resolved, "missing A1 caller or dynamic inspection")
@@ -152,6 +157,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--require-complete", action="store_true")
     parser.add_argument("--manifest", type=Path)
+    parser.add_argument("--queue", type=Path, help="Create a review sidecar for A1 without changing receipts")
     for key in ("source", "tree", "run-id"):
         parser.add_argument("--" + key)
     parser.add_argument("--checkout", type=Path, default=check.ROOT)
@@ -169,6 +175,12 @@ def main():
     records = json.loads((check.HERE / "beta-callers.json").read_text(), object_pairs_hook=read_unique)
     print("X1 reviewed callers %d, anchors %d/1364, manual files %d/18" %
           coverage(routes, receipts, records, args.checkout, args.require_complete))
+    if args.queue:
+        keyed = {(x["id"], x["caller"], x["action"]): x for x in records}
+        with args.queue.open("x", encoding="utf8") as output:
+            for rid, caller, action in sorted(set(expected_callers(routes, args.checkout))):
+                item = keyed.get((rid, caller, action), dict(id=rid, caller=caller, action=action, tag="UNRESOLVED"))
+                print(json.dumps(item, ensure_ascii=False), file=output)
     print("Separate verification of review authenticity, CP5/6 and owner admission required.")
 
 

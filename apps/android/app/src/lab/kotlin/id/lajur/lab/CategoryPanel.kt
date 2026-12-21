@@ -222,7 +222,7 @@ internal fun CategoryPanel(session:Session,ledger:Ledger,model:LabModel) {
                         }
                     }
                 }}
-                RevealItem(2){Card{
+                if (!session.freeBeta) RevealItem(2){Card{
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)){Label(s("Tag bawaan untuk AI","Default tags for AI"),14,true)
                             Label(s("Aturan disimpan; AI tidak dijalankan pada sesi offline.","Preference saved; AI is not run offline."),12,color=s.muted)}

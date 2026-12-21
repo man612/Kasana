@@ -226,7 +226,14 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
                     row.optString("currencyCode") == "IDR" && !row.optBoolean("isPlanned")) {
                     adjustments.add(adjustment(row))
                 } else if (row.optBoolean("isPlanned")) record(row, ids, true)?.let { plans.add(it) }
-                else posted.addAll(payment(row, ids))
+                else {
+                    val rows = payment(row, ids)
+                    if (rows.size == 2) {
+                        val leg = row.getJSONArray("paymentParts").getJSONObject(1)
+                        if (!leg.isNull("reviewVersion")) versions[rows.last().id] = leg.getString("reviewVersion")
+                    }
+                    posted.addAll(rows)
+                }
             }
             more = entries.length() == requested
         }
@@ -720,6 +727,26 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
         }
     }
 
+    fun correctPayment(shown: CashSnapshot, main: CashRecord, signed: Long, other: SecondSource, note: String): CashSnapshot {
+        val commands = requireNotNull(reviewed)
+        val leg = requireNotNull(shown.paymentPeer(main))
+        val account = shown.accounts.single { it.id == main.account }
+        require(other.account.id == leg.account && other.account in shown.accounts)
+        require(signed in -999_999_999_999L..-1L && other.amount in 1..(999_999_999_999L + signed))
+        require(note.length <= 1000)
+        val payload = JSONObject().put("note", note.trim()).put("amount", -signed).put("secondAmount", other.amount)
+        val request = commands.request("edit", shown, listOf(main, leg), payload = payload)
+        val firstBalance = checkedSum(account.balance, Math.subtractExact(signed, main.signed))
+        val secondBalance = checkedSum(other.account.balance, Math.subtractExact(-other.amount, leg.signed))
+        return applyOnce("POST", "/transactions/reviewed", null, request) { _, after ->
+            val shares = listOf(main.shares.first().copy(amount = -signed), main.shares.last().copy(amount = other.amount))
+            check(main.copy(signed = signed, note = note.trim(), shares = shares) in after.posted)
+            check(leg.copy(signed = -other.amount, note = note.trim(), shares = shares) in after.posted)
+            check(account.copy(balance = firstBalance) in after.accounts)
+            check(other.account.copy(balance = secondBalance) in after.accounts)
+        }
+    }
+
     fun correct(before: CashAccount, original: CashRecord, signed: Long, note: String, shown: CashSnapshot): CashSnapshot {
         require(!original.protectedDetails && original.account == before.id && (signed < 0) == (original.signed < 0))
         require(original.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")))
@@ -827,4 +854,19 @@ internal fun verifyTransferReceipt(response: String, order: TransferOrder): Stri
     check(debit.exactRupiah("signedRupiah") == -order.amount)
     check(credit.exactRupiah("signedRupiah") == order.amount)
     return debit.getString("pair").also { check(it.isNotBlank() && it == credit.getString("pair")) }
+}
+
+// The owning main entry is the only edit point. A hidden, stale or linked leg
+// must never be reconstructed from the total or sent as a single-row edit.
+internal fun CashSnapshot.paymentPeer(main: CashRecord): CashRecord? {
+    if (main !in posted || main.shares.size != 2 || main.id != main.shares.first().id) return null
+    val shares = main.shares
+    if (shares.first().account == shares.last().account || shares.first().id == shares.last().id) return null
+    for (share in shares) {
+        val part = posted.singleOrNull { it.id == share.id } ?: return null
+        if (part.attachment || part.linked || part.split || part.pair != null || part.shares != shares ||
+            share.amount !in 1..999_999_999_999L || part.signed != -share.amount || part.account != share.account ||
+            accounts.none { it.id == part.account } || versions[part.id].isNullOrBlank()) return null
+    }
+    return posted.single { it.id == shares.last().id }
 }

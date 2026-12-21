@@ -23,6 +23,23 @@ class RouteCoverageTest {
         else -> panel.name
     }
 
+    @Test fun freeBetaOnlyLimitsTheFourteenDecisionsAndTheirStructuralAliases() {
+        val limited = setOf(8, 13, 42, 49, 62, 63, 64, 65, 66, 71, 73, 74, 75, 94)
+        val aliases = setOf(72, 76, 77, 83)
+        for ((i, path) in inventory.withIndex()) {
+            val next = session.copy(previewBeta = true).openInternalPath(concrete(path))
+            val expected = (i + 1) in limited || (i + 1) in aliases
+            assertEquals(path, expected, next.betaLimit() != null)
+            assertSame(path, book, next.ledger)
+            assertNull(path, next.importRequest)
+            if (expected) {
+                assertNull(path, next.bankConnection)
+                assertNull(path, next.back().betaLimit())
+                assertSame(path, book, next.back().ledger)
+            }
+        }
+    }
+
     @Test fun everyRouterRecordSelectsTheExpectedDestinationAndPreservesTheBook(){
         val targets="""
             Tab-Dashboard Tab-Dashboard Tab-Accounts AccountDetail Inventory VehicleDetail Tab-Accounts BankConnectionDetail

@@ -35,7 +35,7 @@ type Reviewed = {
 export type BookCommand = Reviewed & (
   | { operation: 'configure'; payload: { before: Settings; after: Settings } }
   | { operation: 'tags'; payload: { tag: string; name: string; add: boolean; prior: string[][] } }
-  | { operation: 'edit'; payload: { note: string; amount?: number } }
+  | { operation: 'edit'; payload: { note: string; amount?: number; secondAmount?: number } }
   | { operation: 'post'; payload: Parameters<typeof deserializeCreateTransaction>[0] }
   | { operation: 'adjust'; payload: { targetBalance: number; note?: string; time?: string } }
   | { operation: 'trash' | 'restore' | 'purge' }
@@ -146,12 +146,13 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
       throw conflict();
     return row;
   });
-  // A payment service can propagate edits to other accounts. Single-row
-  // commands have not reviewed those accounts, even if their owner is the same.
-  if (checked.some((row) => row.paymentParentId)) throw conflict();
-  if (keys.length && (await findTransactions({
+  // Editing a manual two-source payment is one command. Require the complete
+  // family in main-first order, including both opaque versions and owned balances.
+  const parts = keys.length ? await findTransactions({
     ...policy, access: 'unscoped-internal', where: { paymentParentId: { [Op.in]: keys } },
-  })).length) throw conflict();
+  }) : [];
+  const paymentEdit = input.operation === 'edit' && input.payload.secondAmount !== undefined;
+  if (!paymentEdit && (parts.length || checked.some((row) => row.paymentParentId))) throw conflict();
   const pairs = [...new Set(rows.filter((r) => r.transferId).map((r) => r.transferId))];
   if (rows.some((r) => (r.transferNature === TRANSACTION_TRANSFER_NATURE.common_transfer) !== Boolean(r.transferId)))
     throw conflict();
@@ -171,7 +172,34 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
   const first = checked[0];
   const accountId = ids[0];
   let result = keys;
-  if (input.operation === 'configure') {
+  if (input.operation === 'edit' && input.payload.secondAmount !== undefined) {
+    const second = checked[1];
+    const { note, amount, secondAmount } = input.payload;
+    if (
+      !first || !second || checked.length !== 2 || ids.length !== 2 || first.accountId === second.accountId ||
+      first.paymentParentId || second.paymentParentId !== first.id || parts.length !== 1 || parts[0]?.id !== second.id ||
+      amount === undefined || !Number.isSafeInteger(amount) || !Number.isSafeInteger(secondAmount) ||
+      amount < 1 || secondAmount < 1 || amount + secondAmount > 999_999_999_999 ||
+      checked.some((row) => row.transferId || row.paymentLinkSnapshot || row.refundLinked ||
+        row.transactionType !== TRANSACTION_TYPES.expense ||
+        (row.paymentAmount && !row.paymentAmount.equals(row.amount)))
+    ) throw conflict();
+    shift(first.accountId, first.amount.toNumber() - amount);
+    shift(second.accountId, second.amount.toNumber() - secondAmount);
+    await updateTransaction({
+      id: first.id, userId: actor, note, amount: Money.fromDecimal(amount),
+      paymentLegs: [{ transactionId: second.id, amount: Money.fromDecimal(secondAmount) }],
+    });
+    const updated = await findTransactions({ ...policy, where: { id: keys } });
+    const main = updated.find((row) => row.id === first.id);
+    const leg = updated.find((row) => row.id === second.id);
+    if (
+      !main || !leg || main.deletedAt || leg.deletedAt || main.paymentParentId || leg.paymentParentId !== first.id ||
+      main.accountId !== first.accountId || leg.accountId !== second.accountId || main.amount.toNumber() !== amount ||
+      leg.amount.toNumber() !== secondAmount || (leg.paymentAmount && !leg.paymentAmount.equals(leg.amount)) ||
+      updated.some((row) => (row.note ?? '') !== note || row.transactionType !== TRANSACTION_TYPES.expense)
+    ) throw conflict();
+  } else if (input.operation === 'configure') {
     const [current] = accounts;
     const { before, after } = input.payload;
     if (

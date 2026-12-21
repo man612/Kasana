@@ -41,7 +41,7 @@ const body = z.discriminatedUnion('operation', [
     targetBalance: rupiah, note: z.string().max(1000).optional(), time: z.string().datetime().optional(),
   }) }),
   z.strictObject({ ...review, operation: z.literal('edit'), payload: z.strictObject({
-    note: z.string().max(1000), amount: rupiah.positive().optional(),
+    note: z.string().max(1000), amount: rupiah.positive().optional(), secondAmount: rupiah.positive().optional(),
   }) }),
   z.strictObject({ ...review, operation: z.enum(['trash', 'restore', 'purge']) }),
 ]);

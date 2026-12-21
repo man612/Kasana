@@ -9,6 +9,7 @@ import { isLinkedLeg } from './in-payment';
 export type PaymentPart = Omit<TransactionPaymentPart, 'amount' | 'paymentAmount'> & {
   amount: Money;
   paymentAmount: Money;
+  reviewVersion?: string;
 };
 
 /**
@@ -38,6 +39,7 @@ export const attachPaymentParts = async <T extends { id: string; paymentParentId
       'currencyCode',
       'paymentAmount',
       'paymentLinkSnapshot',
+      'reviewVersion',
       'paymentParentId',
     ],
     order: [['createdAt', 'ASC']],
@@ -72,6 +74,7 @@ export const attachPaymentParts = async <T extends { id: string; paymentParentId
     }
     parts.push({
       transactionId: leg.id,
+      reviewVersion: leg.reviewVersion,
       accountId: leg.accountId,
       amount: leg.amount,
       currencyCode: leg.currencyCode,

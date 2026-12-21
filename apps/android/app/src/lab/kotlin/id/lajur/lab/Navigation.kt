@@ -73,7 +73,7 @@ internal fun Style.reportName(kind: ReportKind) = invoke(kind.id, kind.en)
 internal fun Style.reportDescription(kind: ReportKind) = invoke(kind.idDetail, kind.enDetail)
 internal fun Style.featureName(route: FeatureRoute) = invoke(route.id, route.en)
 internal fun Session.openFeature(route: FeatureRoute): Session = when (route) {
-    FeatureRoute.Connected -> copy(panel=Panel.BankConnections,feature=route,bankConnection=bankConnection?:ledger?.let(::sampleBank),bankConnectionId=null)
+    FeatureRoute.Connected -> copy(panel=Panel.BankConnections,feature=route,bankConnection=if(freeBeta)null else bankConnection?:ledger?.let(::sampleBank),bankConnectionId=null)
     FeatureRoute.AccountList -> copy(tab = Tab.Accounts, panel = null,groupReturnId=null)
     FeatureRoute.Automations -> copy(panel=Panel.Automations,feature=route,ledger=ledger?.pauseInvalidRules(),autoResult=null)
     FeatureRoute.Journal -> copy(tab = Tab.Journal, panel = null, filters = JournalFilter(), filter = "")

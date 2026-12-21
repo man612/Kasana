@@ -47,7 +47,7 @@ internal fun Session.indexLinks()=when(settingsPreview.takeIf{settingsIndex}){
     RouteProfile.Admin->sampleAdmin
     RouteProfile.Billing->sampleBilling
     else->localSettings
-}
+}.filterNot { freeBeta && it.feature in setOf(FeatureRoute.Ai,FeatureRoute.Administration,FeatureRoute.Billing) }
 
 internal fun Session.endSettingsPreview(expected:Ledger?,profile:RouteProfile):Session {
     if(!settingsIndex || !sectionReady() || expected!==ledger || profile!=settingsPreview ||

@@ -45,22 +45,28 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
             RevealItem(0){CatalogGroup{
                 CatalogRow("CSV",s("Atur kolom dan cek duplikat","Column mapping and duplicate review"),glyph=LajurGlyph.List,
                     modifier=Modifier.testTag("import-csv"),open={model.update{copy(panel=Panel.CsvImport,csv=CsvWizard(),csvFromStatement=false)}})
-                SheetRule()
-                CatalogRow("OFX",s("Bank atau kartu kredit · IDR","Bank / credit card statement (IDR)"),glyph=LajurGlyph.Cards,
-                    modifier=Modifier.testTag("import-ofx"),open={model.update{copy(panel=Panel.CsvImport,csv=CsvWizard(format=ImportFormat.Ofx),csvFromStatement=false)}})
-                SheetRule()
-                CatalogRow(s("Berkas mutasi","Statement / text"),s("PDF, gambar, CSV dan TXT","PDF, image, CSV and TXT"),glyph=LajurGlyph.Scan,
-                    modifier=Modifier.testTag("import-statement"),open={model.update{copy(panel=Panel.StatementImport,sourceFiles=emptyList(),sourceIssue=null)}})
+                if (!session.freeBeta) {
+                    SheetRule()
+                    CatalogRow("OFX",s("Bank atau kartu kredit · IDR","Bank / credit card statement (IDR)"),glyph=LajurGlyph.Cards,
+                        modifier=Modifier.testTag("import-ofx"),open={model.update{copy(panel=Panel.CsvImport,csv=CsvWizard(format=ImportFormat.Ofx),csvFromStatement=false)}})
+                    SheetRule()
+                    CatalogRow(s("Berkas mutasi","Statement / text"),s("PDF, gambar, CSV dan TXT","PDF, image, CSV and TXT"),glyph=LajurGlyph.Scan,
+                        modifier=Modifier.testTag("import-statement"),open={model.update{copy(panel=Panel.StatementImport,sourceFiles=emptyList(),sourceIssue=null)}})
+                }
             }}
-            Section(s("Dari aplikasi lain","From other apps"))
-            RevealItem(1){CatalogGroup{
-                CatalogRow("YNAB",s("CSV / TSV · rekening baru","CSV / TSV, new accounts"),glyph=LajurGlyph.Layers,modifier=Modifier.testTag("import-ynab"),open={model.update{copy(panel=Panel.RegisterImport,register=RegisterWizard(RegisterFormat.Ynab),registerConsent=null)}})
-                SheetRule()
-                CatalogRow("Wallet",s("CSV BudgetBakers · rekening baru","BudgetBakers CSV, new accounts"),glyph=LajurGlyph.Wallet,modifier=Modifier.testTag("import-wallet"),open={model.update{copy(panel=Panel.RegisterImport,register=RegisterWizard(RegisterFormat.Wallet),registerConsent=null)}})
-                SheetRule()
-                CatalogRow("Microsoft Money",s("Periksa berkas MNY","MNY file preflight"),glyph=LajurGlyph.Box,
-                    modifier=Modifier.testTag("import-money"),open={model.update{copy(panel=Panel.MoneyImport,sourceFiles=emptyList(),sourceIssue=null)}})
-            }}
+            if (!session.freeBeta) {
+                Section(s("Dari aplikasi lain","From other apps"))
+                RevealItem(1){CatalogGroup{
+                    CatalogRow("YNAB",s("CSV / TSV · rekening baru","CSV / TSV, new accounts"),glyph=LajurGlyph.Layers,modifier=Modifier.testTag("import-ynab"),open={model.update{copy(panel=Panel.RegisterImport,register=RegisterWizard(RegisterFormat.Ynab),registerConsent=null)}})
+                    SheetRule()
+                    CatalogRow("Wallet",s("CSV BudgetBakers · rekening baru","BudgetBakers CSV, new accounts"),glyph=LajurGlyph.Wallet,modifier=Modifier.testTag("import-wallet"),open={model.update{copy(panel=Panel.RegisterImport,register=RegisterWizard(RegisterFormat.Wallet),registerConsent=null)}})
+                    SheetRule()
+                    CatalogRow("Microsoft Money",s("Periksa berkas MNY","MNY file preflight"),glyph=LajurGlyph.Box,
+                        modifier=Modifier.testTag("import-money"),open={model.update{copy(panel=Panel.MoneyImport,sourceFiles=emptyList(),sourceIssue=null)}})
+                }}
+            }
+            if (session.freeBeta) Label(s("Beta menerima CSV rekening. Format lain belum tersedia.",
+                "Beta accepts account CSV files. Other formats are unavailable."),13,color=s.muted)
             RevealItem(2){CatalogGroup{
                 CatalogRow(s("Riwayat impor","Import history"),if(ledger.catalog.csvBatches.isEmpty())s("Belum ada impor","No imports yet") else ledger.catalog.csvBatches.size.toString()+s(" impor"," imports"),glyph=LajurGlyph.Clock,
                     modifier=Modifier.testTag("import-history"),open={model.update{copy(panel=Panel.CsvHistory,selectedCsvBatchId=null,csvHistoryError=false)}})

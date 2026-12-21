@@ -1777,6 +1777,34 @@ class LabRenderTest {
         assertEquals(original,ui.activity.model.state.value.ledger)
     }
 
+    @Test fun betaShowsFreeStatusBlocksDocumentLaunchAndKeepsCsvAndManualTools() {
+        start()
+        val model = ui.activity.model
+        val book = requireNotNull(model.state.value.ledger)
+        fun visit(path: String) {
+            ui.runOnIdle { model.update { copy(english = false, previewBeta = true, panel = null).openInternalPath(path) } }
+            ui.waitForIdle()
+        }
+        visit("/settings/plan-billing")
+        ui.onNodeWithTag("beta-limit").assertIsDisplayed()
+        capture("beta-free-id-390")
+        ui.onNodeWithTag("beta-back").performScrollTo().performClick()
+        ui.runOnIdle { assertNull(model.state.value.panel) }
+        visit("/settings/data-management/import/ofx")
+        ui.onNodeWithTag("beta-limit").assertIsDisplayed()
+        ui.onNodeWithTag("csv-pick").assertDoesNotExist()
+        ui.runOnIdle { assertFalse(model.prepareImport(Panel.CsvImport)) }
+        visit("/settings/data-management/import")
+        ui.onNodeWithTag("import-csv").assertExists()
+        ui.onNodeWithTag("import-history").assertExists()
+        for (tag in listOf("import-ynab", "import-wallet", "import-ofx", "import-money", "import-statement"))
+            ui.onNodeWithTag(tag).assertDoesNotExist()
+        visit("/transactions/optimizations")
+        ui.onNodeWithTag("opt-ai-cat").assertDoesNotExist()
+        for (tag in listOf("opt-auto", "opt-transfers", "opt-reconcile")) ui.onNodeWithTag(tag).assertExists()
+        assertSame(book, model.state.value.ledger)
+    }
+
     @Test fun billingScenarioDoesNotAuthorizeCheckoutOrChangeEntitlements(){
         start()
         val original=ui.activity.model.state.value.ledger!!

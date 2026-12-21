@@ -23,7 +23,8 @@ internal sealed interface CashAction {
         val payee: ServerItem? = null, val part: Pair<ServerItem, Long>? = null, val refund: CashRecord? = null, val payment: String, val plan: java.time.Instant?,
         val second: SecondSource? = null) : CashAction
     data class Change(val account: CashAccount, val name: String, val archive: Boolean? = null) : CashAction
-    data class Correct(val account: CashAccount, val row: CashRecord, val signed: Long, val note: String) : CashAction
+    data class Correct(val account: CashAccount, val row: CashRecord, val signed: Long, val note: String,
+        val second: SecondSource? = null) : CashAction
     data class Transfer(val order: TransferOrder, val lookup: Boolean = false) : CashAction
     data class Batch(val accounts: List<CashAccount>, val rows: List<CashRecord>, val restore: Boolean) : CashAction
     data class Trash(val picked: List<CashRecord>, val purge: Boolean) : CashAction
@@ -147,7 +148,8 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
         if (posting) selected = account ?: data?.accounts?.singleOrNull()
     }
     fun revise(account: CashAccount, row: CashRecord, returning: Boolean) {
-        if (row.protectedDetails || (returning && !row.simple()) || row !in data?.posted.orEmpty() || account.id != row.account || busy || editing) return
+        val peer = if (!returning && commands != null) data?.paymentPeer(row) else null
+        if ((row.protectedDetails && peer == null) || (returning && !row.simple()) || row !in data?.posted.orEmpty() || account.id != row.account || busy || editing) return
         start(false)
         if (!posting) return
         selected = account
@@ -160,6 +162,10 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
         } else {
             correcting = row
             note = row.note
+            if (peer != null) {
+                additional = data?.accounts?.single { it.id == peer.account }
+                contribution = (-peer.signed).toString()
+            }
         }
     }
     fun draft(): CashAction? {
@@ -173,6 +179,15 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
         val account = selected ?: return null
         val signed = if (income) value else -value
         correcting?.let {
+            if (it.shares.isNotEmpty()) {
+                val peer = data?.paymentPeer(it) ?: return null
+                val other = additional ?: return null
+                val part = parseLabAmount(contribution) ?: return null
+                if (signed >= 0 || other.id != peer.account || part !in 1..(999_999_999_999L + signed) ||
+                    account.id in unresolved || other.id in unresolved || commands == null) return null
+                if (signed == it.signed && -part == peer.signed && note.trim() == it.note) return null
+                return CashAction.Correct(account, it, signed, note.trim(), SecondSource(other, part))
+            }
             if (signed == it.signed && note.trim() == it.note) return null
             if (it.linked && signed != it.signed) return null
             return CashAction.Correct(account, it, signed, note.trim())
@@ -257,7 +272,9 @@ internal class CashEditor(transport: BookTransport, private val scope: Coroutine
                         is CashAction.Configure -> server.configure(action.account, action.opening, action.update)
                         is CashAction.Post -> server.post(action.account, action.category, action.amount, action.note,
                             action.payee, action.part, action.refund, action.payment, action.plan, requireNotNull(prior), action.second)
-                        is CashAction.Correct -> server.correct(action.account, action.row, action.signed, action.note, requireNotNull(prior))
+                        is CashAction.Correct -> if (action.second != null)
+                            server.correctPayment(requireNotNull(prior), action.row, action.signed, action.second, action.note)
+                            else server.correct(action.account, action.row, action.signed, action.note, requireNotNull(prior))
                         is CashAction.Change -> server.updateAccount(action.account, action.name, action.archive)
                         is CashAction.Transfer -> server.transfer(action.order, action.lookup, marker, remember)
                         is CashAction.Batch -> server.moveSelection(requireNotNull(prior), action.rows, action.restore)
@@ -377,6 +394,14 @@ private fun CashReview(action: CashAction, editor: CashEditor) {
             is CashAction.Correct -> {
                 Label(action.account.name, 15)
                 Label(s.money(action.row.signed, true) + " → " + s.money(action.signed, true), 18, true)
+                action.second?.let { second ->
+                    val old = action.row.shares.last().amount
+                    Label(second.account.name, 15)
+                    Label(s.money(-old, true) + " → " + s.money(-second.amount, true), 18, true)
+                    Label(s("Total pengeluaran", "Total expense") + " · " +
+                        s.money(old - action.row.signed) + " → " + s.money(second.amount - action.signed), 16, true,
+                        modifier = Modifier.testTag("payment-review-total"))
+                }
                 Label(action.row.note + " → " + action.note, 14)
                 if (action.row.pair != null) {
                     val snapshot = requireNotNull(editor.data)
@@ -526,6 +551,11 @@ private fun CashForm(editor: CashEditor, data: CashSnapshot) {
     if (editor.correcting?.linked == true) Label(s("Nominal tertaut pengembalian", "Refund-linked amount") +
         " · " + s.money(requireNotNull(editor.correcting).signed), 14)
     else Field(editor.amount, "0", "cash-amount", numeric = true) { editor.amount = it }
+    if (editor.correcting?.shares?.size == 2) {
+        Label(editor.additional?.name.orEmpty() + " · " + s("Nominal (Rp)", "Amount (IDR)"), 14)
+        Field(editor.contribution, "0", "cash-edit-second", numeric = true) { editor.contribution = it }
+        Label(s("Kedua rekening diperbarui bersamaan.", "Both accounts will be updated together."), 14)
+    }
     if (!editor.creating && !editor.transferMode && editor.correcting == null) {
         if (editor.commands != null && !editor.income && !editor.split && editor.refund == null &&
             editor.planDate == null && data.accounts.size > 1) SecondPaymentFields(editor, data.accounts)
@@ -606,7 +636,10 @@ private fun CashForm(editor: CashEditor, data: CashSnapshot) {
 @Composable
 private fun EntryActions(editor: CashEditor, data: CashSnapshot, row: CashRecord, account: CashAccount, removed: Boolean) {
     if (row.protectedDetails) {
-        Label(style("Rincian ini hanya bisa dibaca.", "These details are read-only."), 14)
+        if (!removed && editor.commands != null && data.paymentPeer(row) != null) {
+            Action(style("Koreksi kedua rekening", "Correct both accounts"),
+                Modifier.fillMaxWidth().testTag("cash-edit-payment")) { editor.revise(account, row, false) }
+        } else Label(style("Rincian ini hanya bisa dibaca.", "These details are read-only."), 14)
         return
     }
     // A transfer is acted on once, from its debit side, with both legs available.

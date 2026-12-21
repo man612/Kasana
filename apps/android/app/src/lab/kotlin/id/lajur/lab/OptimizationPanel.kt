@@ -67,9 +67,11 @@ import androidx.compose.ui.unit.dp
                 RevealItem(0){CatalogGroup{
                     CatalogRow(s("Deteksi transfer","Transfer detection"),s("Pasangkan arus keluar dan masuk","Pair outgoing and incoming records"),
                         glyph=LajurGlyph.Transfer,modifier=Modifier.testTag("opt-transfers"),open={resetTo(Panel.TransferScan)})
-                    SheetRule()
-                    CatalogRow(s("Kategorisasi AI","AI categorization"),status,glyph=LajurGlyph.Spark,
-                        modifier=Modifier.testTag("opt-ai-cat"),open={resetTo(Panel.AiCategorization)})
+                    if (!session.freeBeta) {
+                        SheetRule()
+                        CatalogRow(s("Kategorisasi AI","AI categorization"),status,glyph=LajurGlyph.Spark,
+                            modifier=Modifier.testTag("opt-ai-cat"),open={resetTo(Panel.AiCategorization)})
+                    }
                     SheetRule()
                     CatalogRow(s("Rekonsiliasi","Reconciliation"),s("Telaah duplikat, hapus atau pulihkan","Review duplicates, remove or restore"),
                         glyph=LajurGlyph.List,modifier=Modifier.testTag("opt-reconcile"),open={resetTo(Panel.Reconciliation)})

@@ -60,7 +60,7 @@ internal fun ReportKind.glyph(): LajurGlyph = when(this) {
     ReportKind.Fire -> LajurGlyph.Target
 }
 
-private fun destinations(s: Style, model: LabModel): List<Pair<String,List<Destination>>> {
+private fun destinations(s: Style, model: LabModel, beta: Boolean): List<Pair<String,List<Destination>>> {
     val shortcuts = listOf(
         Destination("customize-dashboard",s("Atur dasbor","Customize home"),LajurGlyph.Sliders,"widget dashboard dasbor") {
             model.update { copy(panel=Panel.WidgetLayout,widgetDraft=widgets) }
@@ -70,12 +70,15 @@ private fun destinations(s: Style, model: LabModel): List<Pair<String,List<Desti
         }
     )
     val features = FeatureFamily.entries.map { family ->
-        s(family.id,family.en) to FeatureRoute.entries.filter { it.family == family }.map { route ->
-            Destination("feature-"+route.name,s.featureName(route),route.glyph(),
+        s(family.id,family.en) to FeatureRoute.entries.filter { it.family == family && (!beta ||
+            it !in setOf(FeatureRoute.Ai, FeatureRoute.Administration, FeatureRoute.Connected)) }.map { route ->
+            Destination("feature-"+route.name,
+                if (beta && route == FeatureRoute.Billing) s("Beta gratis", "Free beta") else s.featureName(route),route.glyph(),
                 "${route.id} ${route.en} ${route.keywords()}", when (route) {
                     FeatureRoute.Connected, FeatureRoute.Ai, FeatureRoute.Security, FeatureRoute.Household,
                     FeatureRoute.Sharing -> s("Simulasi lokal", "Local demo")
-                    FeatureRoute.Billing, FeatureRoute.Administration -> s("Belum terverifikasi", "Unverified")
+                    FeatureRoute.Billing, FeatureRoute.Administration -> if (beta) s("Tanpa biaya", "No charge")
+                        else s("Belum terverifikasi", "Unverified")
                     else -> null
                 }) { model.update { openFeature(route) } }
         }
@@ -194,8 +197,10 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
         if (term.length < 2) emptyList() else index.filter { it.matches(tokens) }
             .sortedBy { if (it.title.startsWith(term, true)) 0 else 1 }
     }
-    val catalog = remember(s,model) { destinations(s,model) }
-    val nested=remember(s,model,book){nestedDestinations(s,model,book)}
+    val catalog = remember(s,model,session.freeBeta) { destinations(s,model,session.freeBeta) }
+    val nested=remember(s,model,book,session.freeBeta) {
+        nestedDestinations(s,model,book).filterNot { session.freeBeta && it.tag in setOf("jump-connected","jump-models") }
+    }
     val groups = remember(query,catalog,nested) {
         val tokens = query.trim().split(' ').filter { it.isNotBlank() }
         val sections=if(query.trim().length<2)catalog else

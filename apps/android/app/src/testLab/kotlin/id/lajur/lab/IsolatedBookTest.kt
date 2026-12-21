@@ -229,20 +229,31 @@ class IsolatedBookTest {
             .build()
         init { require(session.getString("prefix") == "/api/v1") }
 
-        fun verifyBetaLimits() {
+        fun verifyBetaLimits(mark: (String) -> Unit) {
             val endpoints = listOf("/billing/checkout", "/billing/portal", "/billing/apple/transactions",
                 "/user/feature-trials/test", "/user/ai/categorization/trigger", "/user/settings/ai/connections",
                 "/auth/oauth2/register", "/auth/oauth2/token", "/auth/oauth2/consent", "/import/ai-map-categories",
                 "/import/text-source/extract", "/import/ynab/parse", "/import/budget-bakers-wallet/parse",
                 "/import/ofx/upload", "/import/ms-money/upload", "/investments/transactions-import/execute",
                 "/bank-data-providers/retired/connect", "/user/settings")
-            for (path in endpoints) {
+            for ((index, path) in endpoints.withIndex()) {
+                mark("beta-endpoint-" + index)
                 val request = Request.Builder().url("http://127.0.0.1:$port/api/v1$path")
-                    .header("Cookie", cookie).header("Origin", "https://localhost:8100")
+                    .header("Cookie", cookie)
                     .header("Content-Type", "application/json")
                     .method(if (path == "/user/settings") "PATCH" else "POST",
                         (if (path == "/user/settings") """{"ai":{}}""" else "{}").toRequestBody())
                     .build()
+                // The CORS cookie guard runs before the router. Check it separately
+                // from the application policy on direct HTTP requests.
+                if (path.startsWith("/auth/oauth2/")) {
+                    val foreign = request.newBuilder().header("Origin", "https://foreign.invalid").build()
+                    http.newCall(foreign).execute().use { reply ->
+                        assertEquals(path, 403, reply.code)
+                        assertEquals("Cross-origin session cookies are not allowed",
+                            JSONObject(requireNotNull(reply.body).string()).getString("response"))
+                    }
+                }
                 http.newCall(request).execute().use { reply ->
                     assertEquals(path, 403, reply.code)
                     assertEquals(path, "BETA_UNAVAILABLE", JSONObject(requireNotNull(reply.body).string()).getString("code"))
@@ -1160,6 +1171,37 @@ class IsolatedBookTest {
         ui.onNodeWithTag("cash-record-" + twoPaymentRows.first().id).assertDoesNotExist()
         node("cash-balance").assertTextEquals("Rp1.055")
         hit("home-settings")
+        stage("correct-both")
+        ui.onNodeWithTag("Journal").assertIsEnabled().performClick()
+        node("cash-refresh").assertIsEnabled()
+        val original = twoPaymentRows.first()
+        assertEquals(twoPaymentRows.last(), after.paymentPeer(original))
+        hit("cash-record-" + original.id)
+        hit("cash-edit-payment")
+        node("cash-review").assertIsNotEnabled()
+        node("cash-edit-second").performTextReplacement("0")
+        node("cash-review").assertIsNotEnabled()
+        node("cash-edit-second").performTextReplacement("45")
+        node("cash-amount").performTextReplacement("60")
+        hit("cash-review")
+        node("payment-review-total").assert(hasText("Rp100 → Rp105", substring = true))
+        hit("cash-back")
+        assertEquals(twoPaymentRows, manualBook.load().posted)
+        hit("cash-review")
+        second.loseReviewedReply = true
+        hit("cash-confirm")
+        node("cash-refresh").assertIsEnabled()
+        assertEquals(attempts + 2, second.reviewedPosts)
+        val corrected = manualBook.load()
+        assertEquals(listOf(-60L, -45L), corrected.posted.map { it.signed })
+        assertEquals(twoPaymentRows.map { it.id }, corrected.posted.map { it.id })
+        assertEquals(40L, corrected.accounts.single { it.id == primary.id }.balance)
+        assertEquals(56L, corrected.accounts.single { it.id == voucher.id }.balance)
+        assertEquals(reloaded.serverBalance(null) - 105L.toBigInteger(), corrected.serverBalance(null))
+        assertEquals(ServerProblem.Conflict, assertThrows(BookRequestFailure::class.java) {
+            manualBook.correctPayment(after, original, -60, SecondSource(after.accounts.single { it.id == voucher.id }, 45), original.note)
+        }.problem)
+        assertEquals(corrected.posted, manualBook.load().posted)
         stage("other-user")
         assertTrue(ServerCash(second).load().accounts.none { it.id == id })
         try {
@@ -1197,7 +1239,7 @@ class IsolatedBookTest {
             assertTrue(assertThrows(BookRequestFailure::class.java) {
                 strangerCatalog.detail(ServerDirectory.Payee, current.id)
             }.problem in setOf(ServerProblem.Missing, ServerProblem.Forbidden))
-            assertEquals(twoPaymentRows, ServerCash(stranger).load().posted)
+            assertEquals(corrected.posted, ServerCash(stranger).load().posted)
             assertTrue(ServerCash(channels.last()).load().posted.none { it.note == "Dua sumber" })
             stage("guest-logout")
         }
@@ -1285,8 +1327,8 @@ class IsolatedBookTest {
             val transport = Loopback(info)
             val second = Loopback(info, "second")
             step = "free-beta"
-            transport.verifyBetaLimits()
-            second.verifyBetaLimits()
+            transport.verifyBetaLimits { control = it }
+            second.verifyBetaLimits { control = it }
             val api = ServerCatalog(transport)
             ui.runOnIdle { model.connectDirectory(transport) }
             val saved = ServerDirectory.entries.associateWith { kind ->

@@ -63,6 +63,7 @@ internal fun Session.openResolved(requested:CompatibilityRoute,expected:Ledger?,
             is CompatibilityRoute.Bill->if(book.bills.singleOrNull{it.id==route.id}!=null)
                 copy(panel=Panel.BillDetail,selectedBillId=route.id)else missing()
             is CompatibilityRoute.BankConnection->{
+                if (freeBeta) return copy(panel = Panel.BankConnections, bankConnection = null, bankConnectionId = null)
                 val connection=bankConnection?:sampleBank(book)
                 if(connection.id==route.id && !connection.disconnected)
                     copy(panel=Panel.BankConnectionDetail,bankConnection=connection,bankConnectionId=route.id)else missing()

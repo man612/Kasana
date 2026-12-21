@@ -99,10 +99,17 @@ internal data class Session(
     val tagAlerts:List<TagAlert> = emptyList(),
     val noticeMarks:List<NoticeMark> = emptyList(),
     val guideVisited:Set<StartTask> = emptySet(),
-    val identityReturn: Panel? = null, val identityEnglish: Boolean? = null
+    val identityReturn: Panel? = null, val identityEnglish: Boolean? = null,
+    val previewBeta: Boolean = false
 ) {
     fun back(): Session = when {
         saving -> this
+        betaLimit() != null -> copy(panel = if (directoryReturn != null) Panel.Directory else null,
+            settingsIndex = false, settingsPreview = null, feature = null, bankConnectionId = null,
+            directoryReturn = null, sectionTrail = emptyList(), sectionKeyboardFocus = null,
+            aiReturnToCategorization = false, csvFromStatement = false, sourceFiles = emptyList(),
+            csv = CsvWizard(), register = RegisterWizard(), registerConsent = null,
+            portfolioImport = PortfolioImportWizard(), importRequest = null, portfolioId = null)
         settingsIndex && panel==Panel.Directory -> copy(settingsIndex=false,settingsPreview=null,panel=null,feature=null,directoryReturn=null)
         panel != null && panel == directoryReturn && panel != Panel.AutomationEditor && draft == null ->
             copy(panel = Panel.Directory, directoryReturn = null, feature = null,
@@ -516,6 +523,7 @@ internal class LabModel(application: Application, device: BookStore,
         mutable.value=c.copy(registerConsent=if(previous==null)RegisterConsent(preview) else null)
     }
     fun commitRegister(consent:RegisterConsent){
+        if (mutable.value.betaLimit() != null) return
         val current=mutable.value
         val p=consent.preview
         if(current.saving || current.registerConsent!==consent || !p.applies(current) || !p.ready)return
@@ -586,6 +594,7 @@ internal class LabModel(application: Application, device: BookStore,
     }
 
     fun commitPortfolioImport(review:TradeReview){
+        if (mutable.value.betaLimit() != null) return
         val c=mutable.value;val ledger=c.ledger?:return;val id=c.portfolioId?:return
         val t=c.portfolioImport.table?:return;val m=c.portfolioImport.mapping?:return
         if(c.panel!=Panel.PortfolioImport||c.saving||c.portfolioImport.stage!=CsvStage.Review||c.portfolioImport.selected.isEmpty())return
@@ -887,7 +896,7 @@ internal class LabModel(application: Application, device: BookStore,
         val c=mutable.value
         val book=c.ledger?:return false
         val panel=c.panel?:return false
-        if(panel!=expected || c.saving || c.importRequest!=null)return false
+        if(panel!=expected || c.saving || c.importRequest!=null || c.betaLimit()!=null)return false
         val next=when(panel){
             Panel.CsvImport -> {
                 if(c.csv.stage!=CsvStage.Upload)return false
@@ -1030,6 +1039,7 @@ internal class LabModel(application: Application, device: BookStore,
         }
     }
     fun commitCsv(consent:CsvConsent?=null){
+        if (mutable.value.betaLimit() != null) return
         val current=mutable.value
         val ledger=current.ledger?:return;val t=current.csv.table?:return;val map=current.csv.mapping?:return
         if(current.panel!=Panel.CsvImport||current.csv.stage!=CsvStage.Review||current.saving||current.csv.selected.isEmpty())return

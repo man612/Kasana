@@ -23,6 +23,9 @@ stage public-identity
 node scripts/check-public-identity.mjs
 stage documentation
 node scripts/check-doc-links.mjs
+stage scope
+python3 -B apps/android/tools/roadmap/beta_scope.py
+python3 -B -m unittest discover -s apps/android/tools/roadmap -p "test_beta_scope.py"
 stage compose-boundaries
 node scripts/check-compose-boundaries.mjs
 stage dependencies

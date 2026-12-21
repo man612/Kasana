@@ -374,6 +374,48 @@ it('locks both payment sources, rolls back both debits and cannot replay a secon
   expect((await b.reload()).currentBalance.toNumber()).toBe(970);
 }, 30000);
 
+it('corrects both manual debits once and preserves the payment on stale or incomplete review', async () => {
+  const a = await account();
+  const b = await account();
+  const actor = a.userId;
+  const payload = createTransactionBodySchema.parse({
+    ...helpers.buildTransactionPayload({ accountId: a.id, amount: 70, transactionType: TRANSACTION_TYPES.expense }),
+    paymentLegs: [{ accountId: b.id, amount: 30 }],
+  });
+  const created = await runBookCommand(actor, {
+    command: randomUUID(), operation: 'post', rows: [], payload,
+    accounts: [{ id: a.id, balance: 1000 }, { id: b.id, balance: 1000 }],
+  });
+  const [part] = await findTransactions({
+    access: { creator: actor }, planned: 'include', balanceAdjustments: 'include', completeness: 'all',
+    where: { paymentParentId: created.ids[0]! },
+  });
+  const rows = await review(actor, [...created.ids, part!.id]);
+  const edit: BookCommand = {
+    command: randomUUID(), operation: 'edit', rows,
+    payload: { amount: 60, secondAmount: 45, note: 'Correct both' },
+    accounts: [{ id: a.id, balance: 930 }, { id: b.id, balance: 970 }],
+  };
+  for (const invalid of [rows.slice(0, 1), [...rows].reverse(), [rows[0]!, { ...rows[1]!, version: randomUUID() }]]) {
+    await expect(runBookCommand(actor, { ...edit, rows: invalid })).rejects.toBeInstanceOf(ConflictError);
+  }
+  await expect(connection.sequelize.transaction(async () => {
+    await runBookCommand(actor, edit);
+    throw Error('rollback correction');
+  })).rejects.toThrow('rollback correction');
+  await expect(readBookReceipt(actor, edit.command)).rejects.toBeInstanceOf(NotFoundError);
+  expect((await a.reload()).currentBalance.toNumber()).toBe(930);
+  expect((await b.reload()).currentBalance.toNumber()).toBe(970);
+  const receipt = await runBookCommand(actor, edit);
+  expect(receipt.ids).toEqual(rows.map((row) => row.id));
+  expect(await runBookCommand(actor, edit)).toEqual(receipt);
+  await expect(runBookCommand(actor, {
+    ...edit, command: randomUUID(), accounts: [{ id: a.id, balance: 940 }, { id: b.id, balance: 955 }],
+  })).rejects.toBeInstanceOf(ConflictError);
+  expect((await a.reload()).currentBalance.toNumber()).toBe(940);
+  expect((await b.reload()).currentBalance.toNumber()).toBe(955);
+}, 30000);
+
 it('keeps a concurrent adjustment and ordinary debit from both accepting the same opening view', async () => {
   const a = await account();
   const actor = a.userId;

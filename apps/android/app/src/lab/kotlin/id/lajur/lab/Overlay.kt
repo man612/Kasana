@@ -225,7 +225,7 @@ private fun Style.title(panel: Panel): String = when (panel) {
 internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing: Boolean = false, onClosed: () -> Unit = {}) {
     val original=style
     val panel=requireNotNull(session.panel)
-    val switchable=panel==Panel.OAuthCallbackLab || panel==Panel.OAuthConsent
+    val switchable=panel==Panel.OAuthCallbackLab || (panel==Panel.OAuthConsent && !session.freeBeta)
     var language by remember(panel){mutableStateOf<Boolean?>(null)}
     val local=remember(original,language,switchable){
         if(switchable && language!=null)Style(original.dark,requireNotNull(language),original.accent) else original
@@ -263,7 +263,9 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
         }
     }
     val review = session.similar.takeIf { panel == Panel.Editor }
+    val limit = session.betaLimit()
     val title = when {
+        limit != null -> s("Beta gratis", "Free beta")
         directory && session.settingsIndex -> s("Pengaturan","Settings")
         activeExercise!=null -> s("Simulasi transfer","Transfer exercise")
         review?.draft?.kind==Kind.Transfer -> s("Transfer serupa","Similar transfer")
@@ -447,7 +449,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 val content: @Composable ColumnScope.() -> Unit = {
                 key(panel, review,activeExercise,session.pickingHistory,if(panel==Panel.Report)session.report else null) {
                     val scroll = when {
-                        activeExercise!=null || directory || internalPicker || panel in setOf(Panel.WidgetLayout,Panel.DatePicker,Panel.Filters,Panel.Split,Panel.Templates,Panel.TemplateEditor,Panel.TemplateField,Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust,Panel.GroupCreate,Panel.GroupEdit,Panel.GroupAdd,Panel.CategoryCreate,Panel.CategoryEdit,Panel.CategoryDelete,Panel.GoalCreate,Panel.GoalEdit,Panel.TrackerCreate,Panel.TrackerEdit,Panel.TrackerLink,Panel.MetadataEditor,Panel.BillCreate,Panel.BillEdit,Panel.BillPay,Panel.BudgetLineCreate,Panel.BudgetLineEdit,Panel.LoanCreate,Panel.LoanEdit,Panel.LoanPay,Panel.LoanLink,Panel.AccountGroupCreate,Panel.AccountGroupEdit,Panel.AccountGroupMove,Panel.AccountGroupLink,Panel.VehicleCreate,Panel.VehicleEdit,Panel.DataExportConfigure,Panel.CsvImport,Panel.AutomationEditor,Panel.AutomationHistory,Panel.Reconciliation,Panel.ReconcileConfirm,Panel.TransferScan,Panel.AiCategorization,Panel.PortfolioEditor,Panel.PortfolioEventEditor,Panel.PortfolioImport,Panel.RegisterImport,Panel.VenturePlatformEditor,Panel.VentureDealEditor,Panel.VentureEventEditor) -> Modifier
+                        limit == null && (activeExercise!=null || directory || internalPicker || panel in setOf(Panel.WidgetLayout,Panel.DatePicker,Panel.Filters,Panel.Split,Panel.Templates,Panel.TemplateEditor,Panel.TemplateField,Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust,Panel.GroupCreate,Panel.GroupEdit,Panel.GroupAdd,Panel.CategoryCreate,Panel.CategoryEdit,Panel.CategoryDelete,Panel.GoalCreate,Panel.GoalEdit,Panel.TrackerCreate,Panel.TrackerEdit,Panel.TrackerLink,Panel.MetadataEditor,Panel.BillCreate,Panel.BillEdit,Panel.BillPay,Panel.BudgetLineCreate,Panel.BudgetLineEdit,Panel.LoanCreate,Panel.LoanEdit,Panel.LoanPay,Panel.LoanLink,Panel.AccountGroupCreate,Panel.AccountGroupEdit,Panel.AccountGroupMove,Panel.AccountGroupLink,Panel.VehicleCreate,Panel.VehicleEdit,Panel.DataExportConfigure,Panel.CsvImport,Panel.AutomationEditor,Panel.AutomationHistory,Panel.Reconciliation,Panel.ReconcileConfirm,Panel.TransferScan,Panel.AiCategorization,Panel.PortfolioEditor,Panel.PortfolioEventEditor,Panel.PortfolioImport,Panel.RegisterImport,Panel.VenturePlatformEditor,Panel.VentureDealEditor,Panel.VentureEventEditor)) -> Modifier
                         // The footer gutter belongs outside the scroll viewport so the
                         // caret cannot scroll flush against the save target.
                         panel == Panel.Editor -> Modifier.padding(bottom=12.dp).drawWithContent {
@@ -460,8 +462,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                         verticalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
                         if(switchable)Action(s("English","Bahasa Indonesia"),
                             Modifier.fillMaxWidth().testTag("identity-panel-language"),enabled=!closing){changeLanguage()}
-                        SectionTabs(session, model)
-                        when (panel) {
+                        if (limit == null) SectionTabs(session, model)
+                        if (limit != null) BetaNotice(limit, exit) else when (panel) {
                             Panel.Directory -> if(session.settingsIndex) SectionMenu(session,model,false)
                                 else DirectoryPanel(model, ledger, directoryQuery, directoryList) { directoryQuery = it }
                             Panel.Duplicate -> Confirmation(title,
