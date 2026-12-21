@@ -100,6 +100,11 @@ APPLICATION_DB_DATABASE=android_review JEST_WORKER_ID=1 node_modules/.bin/jest \
     packages/backend/src/services/categories/categories.e2e.ts \
     packages/backend/src/services/transactions/payment-legs/payment-legs.e2e.ts \
     packages/backend/src/services/payees/payees.e2e.ts \
+    packages/backend/src/services/sharing/shared-resource-visibility.service.e2e.ts \
+    packages/backend/src/services/sharing/shared-account-writes.service.e2e.ts \
+    packages/backend/src/services/payees/payee-default-location.e2e.ts \
+    packages/backend/src/services/payees/payee-tags.e2e.ts \
+    packages/backend/src/services/categories/category-tags.e2e.ts \
     packages/backend/src/services/accounts/balance-adjustment.e2e.ts
 node - "$LAJUR_EXCHANGE" <<'NODE'
 const fs = require('node:fs');
@@ -110,7 +115,7 @@ for (const test of suite.testResults) {
   if (!test.assertionResults.length) throw Error('Empty package suite');
 }
 const reviewed = suite.testResults.find(test => test.name.endsWith('/reviewed-command.e2e.ts'));
-if (!suite.success || suite.testResults.length !== 11 || !reviewed || reviewed.assertionResults.length < 10 ||
+if (!suite.success || suite.testResults.length !== 16 || !reviewed || reviewed.assertionResults.length < 10 ||
     suite.numPassedTests !== suite.numTotalTests || tests.length !== suite.numTotalTests ||
     tests.some(test => test.status !== 'passed' || test.invocations > 1)) throw Error('Incomplete review tests');
 fs.writeFileSync(dir + '/review-passed', String(tests.length), { mode: 0o600 });

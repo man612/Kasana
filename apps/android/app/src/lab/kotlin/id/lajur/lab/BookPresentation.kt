@@ -14,6 +14,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
 
 // Presentation only. Identity, permissions, money calculations and writes
 // stay in the owning ledger. No conversion between CashRecord and Entry.
@@ -243,4 +246,60 @@ internal fun SecondPaymentFields(editor: CashEditor, accounts: List<CashAccount>
             modifier = Modifier.testTag("first-value"))
     else Label(s("Bagian kedua harus lebih dari nol dan kurang dari total.",
         "Second contribution must be positive and less than the total."), 14, color = s.red)
+}
+
+@Composable
+internal fun ReceivedAccounts(session: DirectorySession, rows: List<ReceivedAccount>) {
+    val s = style
+    var opened by remember(session, rows) { mutableStateOf<ReceivedAccount?>(null) }
+    Label(s("Dibagikan kepadamu", "Shared with you"), 16, true)
+    Label(s("Di luar saldo milikmu. Tampilan ini hanya untuk membaca.",
+        "Excluded from your total. This view is read-only."), 13, color = s.muted)
+    CatalogGroup {
+        for (account in rows) key(account.id) {
+            val permission = when (account.permission) {
+                "manage" -> s("Kelola", "Manage")
+                "write" -> s("Tulis sesuai izin", "Write within policy")
+                else -> s("Baca", "Read")
+            }
+            val source = if (account.source == "household") s("Rumah tangga", "Household")
+                else s("Dibagikan langsung", "Direct share")
+            CatalogRow(account.name, source + " · " + permission, glyph = LajurGlyph.Group,
+                modifier = Modifier.testTag("received-" + account.id)) {
+                opened = if (opened == account) null else account
+            }
+            if (opened == account) {
+                var amount by remember { mutableStateOf<Long?>(null) }
+                var failed by remember { mutableStateOf(false) }
+                val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+                DisposableEffect(lifecycle) {
+                    val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                        if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) opened = null
+                    }
+                    lifecycle.addObserver(observer)
+                    onDispose { lifecycle.removeObserver(observer) }
+                }
+                LaunchedEffect(account, session) {
+                    try {
+                        val value = withContext(Dispatchers.IO) { session.readReceived(account) }
+                        if (!session.expired && opened == account) amount = value
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        if ((e as? BookRequestFailure)?.problem == ServerProblem.Expired) session.close()
+                        else failed = true
+                    }
+                }
+                Column(Modifier.fillMaxWidth().padding(LajurSpacing.inset)) {
+                    val value = amount
+                    when {
+                        failed -> Label(s("Periksa izin dan muat ulang daftar.", "Check access and reload accounts."),
+                            14, true, s.red)
+                        value == null -> Label(s("Memeriksa izin…", "Checking access…"), 14)
+                        else -> BookBalanceAmount(value.toBigInteger(), 20, Modifier.testTag("received-balance"))
+                    }
+                }
+            }
+        }
+    }
 }

@@ -26,6 +26,7 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
     private val books = ServerCash(transport)
     private val management = PayeeManagement(transport)
     val rules = LabelRules(transport)
+    fun readReceived(account: ReceivedAccount) = books.readReceived(account)
     fun categoryCount(category: ServerItem) = catalog.categoryCount(category)
     fun history(kind: ServerDirectory, item: ServerItem): PayeeHistory {
         val totals = if (kind == ServerDirectory.Payee) catalog.totals(item) else null

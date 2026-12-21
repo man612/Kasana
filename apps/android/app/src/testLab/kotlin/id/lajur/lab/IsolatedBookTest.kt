@@ -525,6 +525,8 @@ class IsolatedBookTest {
         capture("connected-selection")
         node("batch-tag-find").performTextReplacement(tag.name)
         hit("batch-remove-" + tag.id)
+        node("cash-confirm").assertIsEnabled()
+        capture("tag-review")
         val priorTags = wire.reviewedPosts
         wire.loseReviewedReply = true
         hit("cash-confirm")
@@ -549,6 +551,7 @@ class IsolatedBookTest {
         hit("replace-" + category.id)
         node("server-confirm").assertIsEnabled()
         node("category-count").assertTextEquals("Transaksi terkait · 1")
+        capture("category-review")
         hit("server-confirm")
         node("server-add").assertExists()
         hit("directory-back")
@@ -575,6 +578,8 @@ class IsolatedBookTest {
         assertEquals(oldPayee.id, api.load().posted.single { it.id == purchase.id }.payee)
         node("merge-find").performTextReplacement(payee.name)
         hit("merge-" + payee.id)
+        node("payee-confirm").assertIsEnabled()
+        capture("payee-merge")
         hit("payee-confirm")
         node("server-add").assertExists()
         val merged = catalog.detail(ServerDirectory.Payee, payee.id)
@@ -880,6 +885,7 @@ class IsolatedBookTest {
         hit("home-scope-" + wallet.id)
         node("cash-balance").assertTextEquals("Rp5.000")
         ui.onNodeWithTag("cash-plan-" + planId).assertDoesNotExist()
+        capture("dashboard-scope")
         ui.onNodeWithTag("plan-detail").assertDoesNotExist()
         hit("home-scope")
         hit("home-scope-" + id)
@@ -1016,6 +1022,7 @@ class IsolatedBookTest {
         val voucher = matrix[1]
         hit("cash-refresh")
         node("cash-balance").assertTextEquals("Rp1.155")
+        capture("manual-matrix")
         ui.onNodeWithTag("add").performClick()
         hit("cash-source-" + primary.id)
         node("cash-note").performTextReplacement("Dua sumber")
@@ -1052,6 +1059,11 @@ class IsolatedBookTest {
         val twoPaymentRows = after.posted
         hit("cash-record-" + twoPaymentRows.first().id)
         node("receipt-amount").assertIsDisplayed()
+        node("cash-detail-close").assertIsDisplayed()
+        val detail = hasAnyAncestor(hasTestTag("cash-detail-" + twoPaymentRows.first().id))
+        for (text in listOf("Total pembayaran", "Rp100", primary.name, "Rp70", voucher.name, "Rp30")) {
+            ui.onAllNodes(detail and hasText(text)).onLast().assertIsDisplayed()
+        }
         capture("two-source")
         hit("cash-detail-close")
         stage("other-user")
@@ -1171,7 +1183,7 @@ class IsolatedBookTest {
             val local = requireNotNull(model.state.value.ledger)
             val info = JSONObject(awaitFile("session", 540).readText())
             val reviewCount = dir.resolve("review-passed").readText().trim().toInt()
-            check(reviewCount >= 7)
+            check(reviewCount >= 196)
             val webErrors = dir.resolve("web-errors").readText().trim().toInt()
             println("LAJUR_LEGACY_WEB_TYPE_ERRORS $webErrors")
             val transport = Loopback(info)
@@ -1276,7 +1288,7 @@ class IsolatedBookTest {
                 .filter { it.trimStart().startsWith("at ") && ("/node_modules/" in it || "/packages/" in it) }
                 .mapNotNull { modules.find(it)?.groupValues?.get(1) }
                 .distinct().take(10).toList() else emptyList()
-            val checks = Regex("""(reviewed-command|trash|balance-adjustment|reviewed|categories|payees|tag-reminders|payee-stats|payment-legs|bulk-delete-payees|merge-lines-on-category-delete|transaction-tags)[.](e2e[.])?ts[:(][0-9]{1,5}|TS[0-9]{4,5}|ConflictError|NotFoundError|Sequelize[A-Za-z]{1,30}Error|Tests: [0-9]+ failed""")
+            val checks = Regex("""(reviewed-command|trash|balance-adjustment|reviewed|categories|payees|tag-reminders|payee-stats|payment-legs|shared-account-writes[.]service|shared-resource-visibility[.]service|payee-default-location|payee-tags|category-tags|bulk-delete-payees|merge-lines-on-category-delete|transaction-tags)[.](e2e[.])?ts[:(][0-9]{1,5}|TS[0-9]{4,5}|ConflictError|NotFoundError|Sequelize[A-Za-z]{1,30}Error|Tests: [0-9]+ failed""")
                 .findAll(logText).map { it.value }.distinct().take(18).toList()
             val diagnostics = if (stage == "source-types") logText.lineSequence()
                 .filter { "error TS" in it }.joinToString("\n") else logText

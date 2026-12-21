@@ -142,7 +142,7 @@ internal fun LabApp(model: LabModel) {
             else if (ledger == null) {
                 if (session.value.creationFailed) CreationInterrupted(model::load)
                 else if (session.value.firstRun) StartBook(model)
-                else if (shell.failed) BookUnavailable(model.storage.state.value == DiskStatus.ReadFailed, model::load, model::temporarySample)
+                else if (shell.failed) BookUnavailable(model.storage.state.collectAsStateWithLifecycle().value == DiskStatus.ReadFailed, model::load, model::temporarySample)
                 else CircularProgressIndicator(color = theme.text)
             } else if (shell.clockConflict) {
                 ClockReview(ledger, model)

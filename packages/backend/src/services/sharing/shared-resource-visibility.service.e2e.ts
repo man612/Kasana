@@ -386,3 +386,25 @@ describe('Shared resource visibility (S3)', () => {
     });
   });
 });
+
+it('removes household visibility and hides stale account details after revocation', async () => {
+  const account = await helpers.createAccount({ raw: true });
+  const recipient = await helpers.provisionSecondUserWithBaseCurrency();
+  const actor = await helpers.findAppUserByEmail({ email: recipient.email });
+  const share = await seedHouseholdMembership({
+    ownerUserId: account.userId,
+    sharedWithUserId: actor.id,
+    permission: SHARE_PERMISSIONS.read,
+  });
+  const list = () => helpers.asUser({ cookies: recipient.cookies, fn: () => helpers.getAccounts() });
+  const detail = () => helpers.asUser({
+    cookies: recipient.cookies,
+    fn: () => helpers.getAccount({ id: account.id, raw: false }),
+  });
+  expect((await list()).some((item) => item.id === account.id)).toBe(true);
+  expect(((await detail()) as unknown as CustomResponse<{ id: string }>).body.response.id).toBe(account.id);
+  await share.destroy();
+  expect((await list()).some((item) => item.id === account.id)).toBe(false);
+  expect(((await detail()) as unknown as CustomResponse<null>).body.response).toBeNull();
+  expect((await helpers.getAccounts()).some((item) => item.id === account.id)).toBe(true);
+}, 30000);

@@ -12,6 +12,32 @@ class ServerCashTest {
     private fun list(json: String = "") = """{"response":[$json]}"""
     private fun only(json: String) = """{"response":$json}"""
 
+    @Test fun recipientBalanceIsReadAfreshAndNeverBecomesOwnedOrEditable() {
+        val row = owned.replace("\"a\"", "\"b\"").dropLast(1) +
+            ""","share":{"isOwner":false,"permission":"read","accessSource":"share"}}"""
+        var detail = row
+        val server = ServerCash { method, path, _ ->
+            assertEquals("GET", method)
+            when (path) {
+                "/accounts" -> list(owned + "," + row)
+                "/accounts/b" -> only(detail)
+                else -> list()
+            }
+        }
+        val data = server.load()
+        val grant = data.received.single()
+        assertEquals(50000L.toBigInteger(), data.serverBalance(null))
+        assertEquals(listOf(before), data.accounts)
+        assertNull(HomeDisplay(grant.id).scoped(data))
+        assertEquals(50000L, server.readReceived(grant))
+        for (changed in listOf("null", row.replace("read", "write"), owned)) {
+            detail = changed
+            assertEquals(ServerProblem.Forbidden, assertThrows(BookRequestFailure::class.java) {
+                server.readReceived(grant)
+            }.problem)
+        }
+    }
+
     @Test fun ownerFilterExcludesSharesOtherCurrenciesAndArchivedAccounts() {
         val shared = owned.dropLast(1) + ""","share":{"isOwner":false}}"""
         val server = ServerCash { method, path, _ ->

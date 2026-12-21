@@ -1,5 +1,6 @@
 package id.lajur.lab
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -88,7 +89,7 @@ internal fun Session.startTask(book:Ledger,task:StartTask):Session{
 
 @Composable internal fun StartGuide(book:Ledger,model:LabModel,close:()->Unit){
     val s=style
-    val session=model.state.value
+    val session=model.state.collectAsStateWithLifecycle().value
     val present=remember(book,session.aiConfiguration,session.sharingLab,session.tagAlerts,session.resourceInvites){session.guideEvidence(book)}
     val groups=listOf(s("Mulai","Start"),s("Transaksi lanjutan","Advanced transactions"),
         s("Pengaturan buku","Organize your book"),s("Impor","Import"),s("Analisis","Analytics"),

@@ -4,6 +4,8 @@ import { expect, it, jest } from '@jest/globals';
 import { ConflictError, NotFoundError } from '@js/errors';
 import Accounts from '@models/accounts.model';
 import { connection } from '@models/index';
+import Payees from '@models/payees.model';
+import { mergePayees } from '@services/payees/payees.service';
 import { findTransactions } from '@models/transactions-query';
 import * as helpers from '@tests/helpers';
 import { randomUUID } from 'node:crypto';
@@ -31,9 +33,11 @@ async function review(actor: number, ids: string[]) {
   return ids.map((id) => ({ id, version: rows.find((r) => r.id === id)!.reviewVersion }));
 }
 
-// Hold the account until two independent DB sessions have reached their lock
+// Hold the selected row until two independent DB sessions have reached their lock
 // requests. Do not substitute sequential stale calls or sleep-based ordering.
-async function contend(accountId: string, left: () => Promise<unknown>, right: () => Promise<unknown>) {
+async function contend(
+  id: string, left: () => Promise<unknown>, right: () => Promise<unknown>, resource: 'account' | 'payee' = 'account',
+) {
   const db = Accounts.sequelize;
   if (!db) throw Error('Missing test connection');
   let release!: () => void;
@@ -41,7 +45,8 @@ async function contend(accountId: string, left: () => Promise<unknown>, right: (
   const opened = new Promise<void>((resolve) => { ready = resolve; });
   const barrier = new Promise<void>((resolve) => { release = resolve; });
   const holder = db.transaction(async () => {
-    await Accounts.findByPk(accountId, { lock: true });
+    if (resource === 'account') await Accounts.findByPk(id, { lock: true });
+    else await Payees.findByPk(id, { lock: true });
     ready();
     await barrier;
   });
@@ -51,8 +56,8 @@ async function contend(accountId: string, left: () => Promise<unknown>, right: (
   try {
     for (let n = 0; n < 150 && waiting < 2; n++) {
       const [state] = await db.query<{ total: number }>(
-        "SELECT count(*)::integer AS total FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE '%Accounts%FOR UPDATE%'",
-        { type: QueryTypes.SELECT },
+        "SELECT count(*)::integer AS total FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE $pattern",
+        { type: QueryTypes.SELECT, bind: { pattern: resource === 'account' ? '%Accounts%FOR UPDATE%' : '%Payees%FOR UPDATE%' } },
       );
       if (!state) throw Error('Missing database lock count');
       waiting = state.total;
@@ -66,7 +71,8 @@ async function contend(accountId: string, left: () => Promise<unknown>, right: (
   expect(waiting).toBeGreaterThanOrEqual(2);
   expect(replies.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
   const failure = replies.find((r) => r.status === 'rejected');
-  expect(failure?.status === 'rejected' && failure.reason instanceof ConflictError).toBe(true);
+  const Expected = resource === 'account' ? ConflictError : NotFoundError;
+  expect(failure?.status === 'rejected' && failure.reason instanceof Expected).toBe(true);
   return replies[0].status === 'fulfilled' ? 0 : 1;
 }
 
@@ -366,4 +372,63 @@ it('locks both payment sources, rolls back both debits and cannot replay a secon
   })).rejects.toBeInstanceOf(ConflictError);
   expect((await a.reload()).currentBalance.toNumber()).toBe(930);
   expect((await b.reload()).currentBalance.toNumber()).toBe(970);
+}, 30000);
+
+it('keeps a concurrent adjustment and ordinary debit from both accepting the same opening view', async () => {
+  const a = await account();
+  const actor = a.userId;
+  const view = { accounts: [{ id: a.id, balance: 1000 }], rows: [] };
+  const debit: BookCommand = {
+    ...view, operation: 'post', command: randomUUID(),
+    payload: createTransactionBodySchema.parse(helpers.buildTransactionPayload({
+      accountId: a.id, amount: 125, transactionType: TRANSACTION_TYPES.expense,
+    })),
+  };
+  const adjust: BookCommand = {
+    ...view, operation: 'adjust', command: randomUUID(), payload: { targetBalance: 650 },
+  };
+  const winner = await contend(a.id, () => runBookCommand(actor, debit), () => runBookCommand(actor, adjust));
+  const accepted = winner === 0 ? debit : adjust;
+  const rejected = winner === 0 ? adjust : debit;
+  await expect(readBookReceipt(actor, rejected.command)).rejects.toBeInstanceOf(NotFoundError);
+  expect(await runBookCommand(actor, accepted)).toEqual(await readBookReceipt(actor, accepted.command));
+  const rows = await findTransactions({
+    access: { creator: actor }, planned: 'include', balanceAdjustments: 'include', completeness: 'all',
+    where: { accountId: a.id },
+  });
+  expect(rows).toHaveLength(1);
+  expect(rows[0]?.amount.toNumber()).toBe(winner === 0 ? 125 : 350);
+  expect((await a.reload()).currentBalance.toNumber()).toBe(winner === 0 ? 875 : 650);
+  expect(a.initialBalance.toNumber()).toBe(1000);
+}, 30000);
+
+it('allows exactly one target to receive a concurrently merged payee and its expense', async () => {
+  const a = await account();
+  const create = (name: string) => helpers.createPayee({ payload: helpers.buildPayeePayload({ name }), raw: true });
+  const source = await create('Source Market');
+  const first = await create('Target North');
+  const second = await create('Target South');
+  const [expense] = await helpers.createTransaction({
+    payload: helpers.buildTransactionPayload({
+      accountId: a.id, amount: 140, transactionType: TRANSACTION_TYPES.expense, payeeId: source.id,
+    }),
+    raw: true,
+  });
+  if (!expense) throw Error('Missing reviewed transaction');
+  const move = (target: typeof source) => mergePayees({
+    userId: a.userId, sourceId: source.id, targetId: target.id,
+    reviewed: [source, target].map((row) => ({
+      id: row.id, name: row.name, mode: row.categorizationMode, category: null, aliases: [], tags: [],
+    })),
+  });
+  const winner = await contend(source.id, () => move(first), () => move(second), 'payee');
+  const accepted = winner === 0 ? first : second;
+  const other = winner === 0 ? second : first;
+  expect(await Payees.findByPk(source.id)).toBeNull();
+  expect((await helpers.getTransactionById({ id: expense.id, raw: true }))?.payeeId).toBe(accepted.id);
+  for (const target of [accepted, other]) {
+    const saved = await helpers.getPayeeById({ id: target.id, raw: true });
+    expect(saved.aliases?.some((alias) => alias.rawName === source.name) ?? false).toBe(target === accepted);
+  }
+  expect((await a.reload()).currentBalance.toNumber()).toBe(860);
 }, 30000);

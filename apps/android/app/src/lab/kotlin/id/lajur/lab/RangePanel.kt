@@ -1,5 +1,6 @@
 package id.lajur.lab
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -30,7 +31,7 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
         var to by rememberReading("RangePanel.to",month){mutableStateOf(month.points.last().date.toString())}
         var account by rememberReading("RangePanel.account",book){mutableStateOf<String?>(null)}
         var axis by rememberReading("RangePanel.axis",kind){mutableStateOf(if(kind in setOf(ReportKind.NetWorth,ReportKind.Drivers))PivotAxis.Account else PivotAxis.Category)}
-        val prefs=if(kind==ReportKind.CashFlow)model.state.value.general else GeneralPrefs()
+        val prefs=if(kind==ReportKind.CashFlow)model.state.collectAsStateWithLifecycle().value.general else GeneralPrefs()
         val span=parseReportSpan(from,to,account,book)
         var cursor by rememberReading("RangePanel.cursor",book,month,kind,prefs.payday){mutableStateOf<ReportWindow?>(null)}
         val current=cursor ?: span?.window(prefs.payday)

@@ -9,6 +9,9 @@ import java.time.Instant
 internal data class CashAccount(val id: String, val name: String, val balance: Long,
     val kind: String = "cash", val payment: String? = null, val credit: Long = 0)
 internal data class SecondSource(val account: CashAccount, val amount: Long)
+// A recipient grant must never be accepted by an owner command or added
+// to the owner's total. Balance is requested separately each time it opens.
+internal data class ReceivedAccount(val id: String, val name: String, val permission: String, val source: String)
 internal data class PaymentShare(val id: String, val account: String, val amount: Long)
 internal data class CashRecord(
     val id: String, val account: String, val category: String, val signed: Long,
@@ -32,7 +35,8 @@ internal data class CashSnapshot(
     val excludedEntries: Int = 0,
     val revisions: Map<String, Instant> = emptyMap(),
     val versions: Map<String, String> = emptyMap(),
-    val cursor: JournalCursor? = null
+    val cursor: JournalCursor? = null,
+    val received: List<ReceivedAccount> = emptyList()
 )
 
 // Never add local amounts to a response or infer a balance from journal rows.
@@ -66,6 +70,24 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
     private fun array(path: String) = JSONObject(http.exchange("GET", path, null)).getJSONArray("response")
     private fun owner(row: JSONObject) = row.isNull("share") ||
         row.optJSONObject("share")?.opt("isOwner") == true
+
+    private fun grant(row: JSONObject): ReceivedAccount? {
+        val share = row.optJSONObject("share") ?: return null
+        if (share.opt("isOwner") != false || row.optString("currencyCode") != "IDR" ||
+            row.optString("type") != "system" || row.optString("status") != "active" ||
+            row.optString("accountCategory") !in manualKinds) return null
+        val permission = share.optString("permission")
+        val source = share.optString("accessSource")
+        if (permission !in setOf("read", "write", "manage") || source !in setOf("share", "household")) return null
+        return ReceivedAccount(row.key(), row.getString("name"), permission, source)
+    }
+
+    fun readReceived(account: ReceivedAccount): Long {
+        require(account.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")))
+        val row = JSONObject(http.exchange("GET", "/accounts/" + account.id, null)).optJSONObject("response")
+        if (row == null || grant(row) != account) throw BookRequestFailure(ServerProblem.Forbidden)
+        return row.exactRupiah("currentBalance")
+    }
 
     private fun account(row: JSONObject, status: String = "active"): CashAccount? {
         if (!owner(row) || row.optString("type") != "system" || row.optString("currencyCode") != "IDR" ||
@@ -162,6 +184,10 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
         val archived = (0 until all.length()).mapNotNull { account(all.getJSONObject(it), "archived") }
         if (archived.map { it.id }.toSet().size != archived.size || archived.any { it.id in ids })
             throw BookRequestFailure(ServerProblem.Conflict)
+        val received = (0 until all.length()).mapNotNull { grant(all.getJSONObject(it)) }
+        val receivedIds = received.map { it.id }.toSet()
+        if (receivedIds.size != received.size || receivedIds.any { it in ids } || archived.any { it.id in receivedIds })
+            throw BookRequestFailure(ServerProblem.Conflict)
         val posted = next?.posted?.toMutableList() ?: mutableListOf()
         val plans = next?.plans?.toMutableList() ?: mutableListOf()
         val adjustments = next?.adjustments?.toMutableList() ?: mutableListOf()
@@ -249,7 +275,7 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
             JournalCursor(ownerKey, visited, visited.last()) else null
         if (window) loadedLimit = limit
         return CashSnapshot(accounts, posted, trash, categories, more, payees, archived, opening, plans, tags, expires, adjustments,
-            all.length() - accounts.size, visited.size - (posted.size - secondary.size) - plans.size - adjustments.size, revisions, versions, continuation)
+            all.length() - accounts.size, visited.size - (posted.size - secondary.size) - plans.size - adjustments.size, revisions, versions, continuation, received)
     }
 
     private fun adjustment(row: JSONObject): AccountAdjustment {

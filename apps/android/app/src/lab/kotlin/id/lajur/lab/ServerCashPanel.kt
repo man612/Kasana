@@ -848,6 +848,7 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                                 }
                             }
                         }
+                        if (data.received.isNotEmpty()) ReceivedAccounts(session, data.received)
                         AccountPlanSummary(data, null, calendar) { editor.selected = it }
                         if (editor.transfers) AccountGroupsPanel(session, editor, data)
                         if (data.archived.isNotEmpty()) {
