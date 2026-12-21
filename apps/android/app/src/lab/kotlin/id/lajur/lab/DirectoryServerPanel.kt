@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -23,6 +24,8 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
     private val job = SupervisorJob(parent.coroutineContext[Job])
     private val scope = CoroutineScope(parent.coroutineContext + job)
     private val catalog = ServerCatalog(transport)
+    private val sequence = if (transport is SessionChannel && transport is ReviewedWire)
+        CategorySequence(transport) else null
     private val books = ServerCash(transport)
     private val management = PayeeManagement(transport)
     val rules = LabelRules(transport)
@@ -204,6 +207,11 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
                 if (problem == ServerProblem.Invalid) problem = null
             }
         }
+        val canOrder get() = sequence != null && kind == ServerDirectory.Category
+        fun moveSibling(shown: List<ServerItem>, item: ServerItem, delta: Int) {
+            if (blocked || editing || rows !== shown || !canOrder) return
+            request { requireNotNull(sequence).move(shown, item, delta) }
+        }
         fun refresh() = request { catalog.list(kind) }
         fun save() {
             if (!canSubmit) return
@@ -246,7 +254,10 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
             problem = null
             scope.launch {
                 try {
-                    val result = withContext(Dispatchers.IO) { readBack() }
+                    val result = withContext(Dispatchers.IO) {
+                        val items = readBack()
+                        if (canOrder) requireNotNull(sequence).sorted(items) else items
+                    }
                     ensureActive()
                     rows = result
                     onRead()
@@ -278,6 +289,8 @@ internal class DirectorySession(transport: BookTransport, parent: CoroutineScope
 internal fun DirectoryServerPanel(session: DirectorySession, kind: ServerDirectory) {
     val s = style
     val editor = session[kind]
+    var order by remember(editor) { mutableStateOf("server") }
+    var arranging by remember(editor, order) { mutableStateOf(false) }
     val full = Modifier.fillMaxWidth()
     val status = full.semantics { liveRegion = LiveRegionMode.Polite }
     Label(s("Data server uji", "Test server data"), 15, true)
@@ -452,10 +465,17 @@ internal fun DirectoryServerPanel(session: DirectorySession, kind: ServerDirecto
     if (kind == ServerDirectory.Payee) PayeeManagementPanel(editor, rows)
     Field(editor.query, s("Cari nama", "Search by name"), "server-query") { editor.search(it) }
     val byId = remember(rows) { rows.associateBy { it.id } }
-    var order by remember(editor) { mutableStateOf("server") }
     if (kind == ServerDirectory.Category && rows.size > 1) BookChoice(s("Urutan", "Sort"), "category-order",
         mapOf("server" to s("Dari server", "Server order"), "name" to "A–Z",
             "parent" to s("Menurut induk", "Group by parent")), order) { order = it }
+    if (editor.canOrder && order == "server" && rows.size > 1) {
+        Action(if (arranging) s("Selesai mengurutkan", "Finish ordering")
+            else s("Atur urutan kategori", "Arrange categories"), full.testTag("arrange-categories")) {
+            arranging = !arranging
+        }
+        if (arranging) Label(s("Setiap langkah disimpan di akun ini. Hanya kategori seinduk yang bergeser.",
+            "Each move is saved to this account. Only siblings change places."), 13, color = s.muted)
+    }
     val visible = remember(rows, editor.query, order) {
         val filter = editor.query.trim()
         val matches = rows.filter { it.name.contains(filter, true) ||
@@ -482,7 +502,22 @@ internal fun DirectoryServerPanel(session: DirectorySession, kind: ServerDirecto
                 Box(Modifier.weight(1f)) {
                     CatalogRow(item.name, subtitle.ifBlank { null }, glyph = directoryGlyph(item.info.icon),
                         tint = item.color?.let { pigment(it) }, modifier = Modifier.testTag("server-item-" + item.id),
-                        open = if (item.locked) null else ({ editor.edit(item) }))
+                        open = if (item.locked || arranging) null else ({ editor.edit(item) }))
+                }
+            }
+            if (arranging && !item.locked) {
+                val siblings = rows.filter { it.parent == item.parent }
+                val index = siblings.indexOf(item)
+                Label(s("Posisi ", "Position ") + (index + 1) + " / " + siblings.size, 13, color = s.muted)
+                Row(full, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (delta in listOf(-1, 1)) {
+                        val up = delta < 0
+                        val title = if (up) s("Naik", "Move up") else s("Turun", "Move down")
+                        val tag = (if (up) "raise-" else "lower-") + item.id
+                        Action(title, Modifier.weight(1f).testTag(tag).semantics {
+                            contentDescription = title + " · " + item.name
+                        }, enabled = index + delta in siblings.indices) { editor.moveSibling(rows, item, delta) }
+                    }
                 }
             }
         }

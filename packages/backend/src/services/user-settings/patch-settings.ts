@@ -4,7 +4,7 @@ import {
   FIRE_VIEW_KEYS,
   type FireSettings,
 } from '@bt/shared/types';
-import { ValidationError } from '@js/errors';
+import { ConflictError, ValidationError } from '@js/errors';
 import { type SettingsPatchSchema, type SettingsSchema, ZodSettingsSchema } from '@models/user-settings.model';
 import isEqual from 'lodash/isEqual';
 import omit from 'lodash/omit';
@@ -45,7 +45,18 @@ const recordFireHistory = ({
  * tabs.
  */
 export const patchUserSettings = withTransaction(
-  async ({ userId, patch }: { userId: number; patch: SettingsPatchSchema }): Promise<RedactedSettingsSchema> => {
+  async ({
+    userId,
+    patch,
+    mobileReview,
+  }: {
+    userId: number;
+    patch: SettingsPatchSchema;
+    mobileReview?: {
+      widgets?: string[];
+      categoryOrder?: SettingsPatchSchema['categoryOrder'];
+    };
+  }): Promise<RedactedSettingsSchema> => {
     const safePatch = stripServiceOwnedSlices({ settings: patch });
 
     // Ensure the row exists (race-safe), then serialize the read-modify-write:
@@ -53,6 +64,19 @@ export const patchUserSettings = withTransaction(
     // (guarded by the unique index) when this call inserted it. A bare FOR
     // UPDATE can't help the first write for a fresh user — no row to lock yet.
     const [existing] = await getOrCreateUserSettings({ userId });
+
+    // Compare only reviewed slices under the same row lock used to merge the patch.
+    // Never persist the review or reject an unrelated change in another client.
+    if (mobileReview) {
+      const widgets = existing.settings.dashboard?.mobileWidgets ?? ['flow', 'plans', 'recent'];
+      const changedLayout = mobileReview.widgets && !isEqual(widgets, mobileReview.widgets);
+      const changedOrder = Object.entries(mobileReview.categoryOrder ?? {}).some(
+        ([key, ids]) => !isEqual(existing.settings.categoryOrder?.[key] ?? [], ids),
+      );
+      if (changedLayout || changedOrder) {
+        throw new ConflictError({ message: 'Settings changed. Reload before saving.' });
+      }
+    }
 
     const merged = mergeIntoStoredSettings({ stored: existing.settings, incoming: safePatch });
 

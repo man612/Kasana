@@ -8,7 +8,16 @@ umask 077
 cd "$GITHUB_WORKSPACE"
 [[ ! -e .env.test && ! -e node_modules && ${1:-} == "$RUNNER_TEMP"/lajur-api-* ]]
 export LAJUR_EXCHANGE="$1"
-stage() { echo "$1" > "$LAJUR_EXCHANGE/stage"; }
+phase=
+start=$SECONDS
+stage() {
+    if [[ -n $phase ]]; then
+        printf '%s %d\n' "$phase" "$((SECONDS-start))" >> "$LAJUR_EXCHANGE/timing"
+    fi
+    phase=$1
+    start=$SECONDS
+    echo "$phase" > "$LAJUR_EXCHANGE/stage"
+}
 pg= redis= fixture=
 cleanup() {
     if [[ -n $fixture ]]; then rm -f -- "$fixture"; fi
@@ -148,7 +157,7 @@ fs.writeFileSync(dir + '/capacity-passed', String(cases.length), { mode: 0o600 }
 NODE
 stage auth-bootstrap
 docker exec "$pg" createdb -U test -T android_lab-template android_lab-2
-export JEST_WORKER_ID=2 AUTH_ORIGIN=https://localhost:8100
+export JEST_WORKER_ID=2 AUTH_ORIGIN=https://localhost:8100 LAJUR_ISOLATED_FREE_BETA=1
 BETTER_AUTH_SECRET=$(openssl rand -hex 32)
 export BETTER_AUTH_SECRET
 (

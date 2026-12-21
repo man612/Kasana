@@ -12,6 +12,26 @@ const dropSeededSettingsRow = async () => {
 };
 
 describe('Patch user settings', () => {
+  it('refuses stale mobile settings instead of overwriting a second device', async () => {
+    const root = CATEGORY_ORDER_ROOT_KEY;
+    const id = generateRandomRecordId();
+    const initial = { widgets: ['flow', 'plans', 'recent'], categoryOrder: { [root]: [] } };
+    const first = {
+      mobileReview: initial,
+      dashboard: { mobileWidgets: ['recent'] },
+      categoryOrder: { [root]: [id] },
+    };
+    const saved = await helpers.patchUserSettings({ patch: first, raw: true });
+    expect(saved).not.toHaveProperty('mobileReview');
+    for (const mobileReview of [{ widgets: initial.widgets }, { categoryOrder: initial.categoryOrder }]) {
+      const patch = { mobileReview, dashboard: { mobileWidgets: [] }, categoryOrder: { [root]: [] } };
+      expect((await helpers.patchUserSettings({ patch })).statusCode).toBe(409);
+    }
+    const current = await helpers.getUserSettings({ raw: true });
+    expect(current.dashboard?.mobileWidgets).toEqual(['recent']);
+    expect(current.categoryOrder?.[root]).toEqual([id]);
+  });
+
   it('keeps mobile layout across unrelated updates and rejects malformed ordering atomically', async () => {
     const dashboard = { mobileWidgets: ['plans', 'flow', 'recent'] };
     await helpers.patchUserSettings({ patch: { dashboard }, raw: true });

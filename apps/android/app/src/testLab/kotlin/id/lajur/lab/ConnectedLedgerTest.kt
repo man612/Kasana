@@ -325,6 +325,17 @@ class ConnectedLedgerTest {
         assertEquals(ServerProblem.Expired, assertThrows(BookRequestFailure::class.java) { login.devices() }.problem)
     }
 
+    @Test fun categoryPreferencesCannotMoveAnotherParentsRowsOrResurrectStaleIds() {
+        val a = ServerItem("a", "A")
+        val b = ServerItem("b", "B")
+        val x = ServerItem("x", "X", parent = "a")
+        val y = ServerItem("y", "Y", parent = "a")
+        val rows = listOf(a, x, b, y)
+        val order = mapOf("root" to listOf("gone", "b", "b", "x"), "a" to listOf("b", "y", "x"))
+        assertEquals(listOf(b, y, a, x), orderSiblings(rows, order))
+        assertEquals(listOf(a, x, b, y), rows)
+    }
+
     @Test fun movingCategoryRechecksDescendantsDepthAndLockedNodes() {
         val root = ServerItem("r", "Utama")
         val sub = ServerItem("s", "Anak", parent = "r")

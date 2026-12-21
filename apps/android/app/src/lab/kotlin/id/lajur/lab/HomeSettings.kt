@@ -26,6 +26,7 @@ internal class ServerHomeSettings(private val transport: BookTransport) {
         if (latest.widgets() == widgets) return latest
         if (latest.widgets() != expected) throw BookRequestFailure(ServerProblem.Conflict)
         val patch = JSONObject().put("dashboard", JSONObject().put("mobileWidgets", JSONArray(widgets)))
+            .put("mobileReview", JSONObject().put("widgets", JSONArray(expected)))
         try {
             transport.exchange("PATCH", path, patch)
         } catch (cancel: CancellationException) {

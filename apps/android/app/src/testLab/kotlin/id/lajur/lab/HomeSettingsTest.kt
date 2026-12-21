@@ -12,7 +12,10 @@ class HomeSettingsTest {
             assertEquals("/user/settings", path)
             if (method == "PATCH") {
                 writes++
-                stored = requireNotNull(body).toString()
+                val patch = requireNotNull(body)
+                assertEquals(2, patch.length())
+                assertEquals("""{"widgets":["flow","plans","recent"]}""", patch.remove("mobileReview").toString())
+                stored = patch.toString()
                 assertEquals("""{"dashboard":{"mobileWidgets":["plans","flow"]}}""", stored)
                 throw IOException("lost")
             }

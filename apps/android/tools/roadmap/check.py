@@ -37,7 +37,18 @@ def inventory(name):
 
 # Pin the independently selectable B focus cases to their original paths. New pairs
 # require deliberate review here as well as in the route inventory.
-B_FOCUS = {'R070': ['/settings/general', 'AccountNativeTest.paydaySpansLeapDaysNewYearsAndPreservesOtherFilters', 'LabRenderTest.paydayPreferenceOpensAnInclusiveJournalAndIsAvailableFromDateFilters'],
+B_FOCUS = {'R040': ['/transactions/optimizations', 'OptimizationNativeTest.reconciliationKeepsExplicitSurvivorAndRestoresExactRows', 'LabRenderTest.optimizationReconciliationRequiresSurvivorAndRestoresBalance'],
+           'R053': ['/settings/payees/settings', 'PayeeSettingsNativeTest.exactDescriptionMatchesAliasOnlyWithOptInAndIgnoredNamesNeverLink', 'LabRenderTest.payeeSettingsChangesFutureImportOnlyAndManagesIgnoredNames'],
+           'R055': ['/settings/currencies', 'ServerAccessTest.existingForeignBaseCannotBeOverwrittenByOnboarding', 'LabRenderTest.baseCurrencyDisplaysUsageAndExplainsTheIdrLockInBothLanguages'],
+           'R056': ['/settings/accounts', 'AccountGroupsNativeTest.nestingMembershipAndDeletionKeepEveryLedgerRecord', 'LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances'],
+           'R058': ['/settings/data-management/import', 'CsvImportNativeTest.providerByteCountRejectsParsablePrefixesAndAllowsUnknownSizeOrShortChunks', 'LabRenderTest.documentCallbacksAreScopedAcrossEveryImportAndConsumedBeforeReading'],
+           'R059': ['/settings/data-management/export', 'DataExportNativeTest.verificationRequiresEveryByteIncludingEofAcrossAllFormats', 'LabRenderTest.exportResultIsBoundToOneRequestAndInvalidDestinationsAreRejected'],
+           'R060': ['/settings/data-management/export/configure', 'DataExportNativeTest.dateAccountAndGroupFilteringKeepsAmountsAndReferences', 'LabRenderTest.dataExportConfigurationControlsRealSpecAndCancellation'],
+           'R061': ['/settings/data-management/import/csv', 'CsvImportNativeTest.parserSupportsQuotesDelimiterAndNewlinesAndRefusesAmbiguousHeaders', 'LabRenderTest.csvImportReviewAndCommitAreNativeAndKeepBalanceByDefault'],
+           'R067': ['/settings/data-management/import/history', 'CsvImportNativeTest.balancePolicyPreservesCurrentBalanceOrMovesOnlyNewRows', 'LabRenderTest.importHistoryDeletesOnlyItsBatchAndRestoresOpeningOffset'],
+           'R068': ['/settings/appearance', 'LocalBookTest.displayChoicesRoundTripWithoutChangingFinancialData', 'LabRenderTest.actualDestinationsAndTheme'],
+           'R069': ['/settings/language', 'LocalBookTest.languageChangeKeepsTheActiveDraftAndReopensTheSameWholeAmounts', 'LabRenderTest.languageThemeAccentAndSwipePreferencesChangeTheLiveWorkspace'],
+           'R070': ['/settings/general', 'AccountNativeTest.paydaySpansLeapDaysNewYearsAndPreservesOtherFilters', 'LabRenderTest.paydayPreferenceOpensAnInclusiveJournalAndIsAvailableFromDateFilters'],
            'R079': ['/settings/security/login-methods', 'ServerAccessTest.loginMethodsReflectServerCapabilities', 'LabRenderTest.securityMethodsProtectLastMethodAndPermitOnlySyntheticPasswordSetup'],
            'R080': ['/settings/security/sessions', 'ServerAccessTest.sessionReadbackRequiresOnlyTheCurrentOwnerAndUniqueDevices', 'LabRenderTest.securityRevokesOnlyOtherSyntheticSessions'],
            'R081': ['/settings/security/password', 'ServerAccessTest.passwordChangeRechecksSessionAndRequestsRevocation', 'IsolatedBookTest.authenticatedCatalogRoundTrip'],

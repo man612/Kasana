@@ -16,6 +16,10 @@ Cabang `lab/lajur-android-motion-integration-20261216`. Acuan sebelum perubahan 
 
 **Diagnosis #243** · [2a7258d](https://github.com/man612/Kasana/actions/runs/50785080454), 1 gagal dari 864 tes aplikasi. Penolakan HTTP 403 tidak selalu membawa kode beta. Uji penolakan cookie lintas origin dan penolakan kebijakan beta secara terpisah. Profile tidak berjalan. Periksa run pengganti sebelum menilai perubahan.
 
+**Diagnosis #244** · [d86c60c](https://github.com/man612/Kasana/actions/runs/50787744151), 865/866 tes aplikasi. Waktu tunggu 540 detik habis saat pengujian backend masih aktif di tahap reviewed-writes. Ukur durasi tiap tahap dan batasi persiapan secara terpisah dari waktu uji pengguna. Jangan anggap integrasi atau Profile lulus.
+
+**Cakupan tes** · 66 pasangan fokus terdaftar. B1 12, B2 8, B3 5 dan B4 1. Rute terbatas tetap memerlukan bukti penolakan dan tindakan yang dipertahankan. Jalankan pemeriksa beta dengan tambahan `--queue /tmp/antrean-baru.jsonl --checkout DIREKTORI_ORACLE` untuk menyiapkan daftar A1. Tiap entri yang belum diperiksa tetap UNRESOLVED.
+
 **Pekerjaan W1** · Uji server dua pengguna untuk susunan beranda, sesi, penolakan API dan pembacaan ulang. Lengkapi grup, hak, periode dan penyesuaian R002–004. Periksa mati proses, lampiran, koreksi dua rekening, refund, pemulihan dan kedaluwarsa R037–038. Selesaikan hierarki, ikon, pengurutan, aturan, jadwal, notifikasi dan referensi R048/R050. Lengkapi lokasi, logo, otomasi, batal dan perubahan izin R052/R054. Pertahankan konkurensi dan bukti uang #242.
 
 **Verifikasi dari akar repo** · Jalankan `python3 -B apps/android/tools/roadmap/check.py --batch A1`, `python3 -B apps/android/tools/roadmap/beta_scope.py` dan `python3 -B -m unittest discover -s apps/android/tools/roadmap`. Tambahkan `--manifest ZIP --source SHA --tree TREE --run-id RUN` untuk bukti tepat. Pemeriksa beta dengan `--require-complete --checkout DIREKTORI_ORACLE` menolak bukti yang belum lengkap. Periksa keaslian referensi manual. Buat daftar pemanggil dengan `python3 -B apps/android/tools/roadmap/a1_callers.py --all-imports --checkout DIREKTORI_ORACLE --out /tmp/a1.json` pada oracle `3f19afa12a51723886f3807238986538edc23b91`. A1 menjangkau 705 titik termasuk 338 lebih dalam. X1 global 237 berkas, 1.364 titik dan 18 berkas manual. Ketiadaan catatan berarti UNRESOLVED.
@@ -257,9 +261,9 @@ Di luar rute, 0/237 berkas dan 0/1.364 titik interaksi berstatus verified. 18 be
 | [A4 · Aset dan kewajiban](#paket-a4) | 9 | 9 | 0 | 0 | A1 + kurs B2 |
 | [A5 · Laporan dan perhitungan](#paket-a5) | 8 | 8 | 0 | 0 | A1 + A3 + A4 untuk angka gabungan |
 | [B1 · Identitas dan sesi](#paket-b1) | 13 | 12 | 0 | 0 | F1 untuk login uji |
-| [B2 · Preferensi dan berbagi](#paket-b2) | 8 | 3 | 0 | 0 | B1 + A1 untuk hak atas buku |
-| [B3 · Impor dan ekspor](#paket-b3) | 11 | 0 | 0 | 0 | A1 + A4 untuk R013 |
-| [B4 · Layanan terbatas](#paket-b4) | 8 | 0 | 0 | 0 | B1 + keputusan cakupan per layanan |
+| [B2 · Preferensi dan berbagi](#paket-b2) | 8 | 8 | 0 | 0 | B1 + A1 untuk hak atas buku |
+| [B3 · Impor dan ekspor](#paket-b3) | 11 | 5 | 0 | 0 | A1 + A4 untuk R013 |
+| [B4 · Layanan terbatas](#paket-b4) | 8 | 1 | 0 | 0 | B1 + keputusan cakupan per layanan |
 | [S · Regresi navigasi](#paket-s) | 16 | — | — | — | Setiap paket |
 
 ¹ Pasangan tes bernama di inventaris. Angka nol berarti belum dipetakan berpasangan.

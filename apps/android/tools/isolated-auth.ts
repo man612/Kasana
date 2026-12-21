@@ -63,10 +63,33 @@ async function main() {
   if (addresses.join(',') !== 'androidother@example.test,androidowner@example.test') throw Error('Wrong users');
   const sessions = await authPool.query('SELECT id FROM ba_session WHERE "expiresAt" > NOW()');
   if (users.rowCount !== 2 || sessions.rowCount !== 0) throw Error('Session isolation check failed');
+  stage('manual-payment-proof');
+  const primary = await Accounts.findOne({ where: { name: 'Jenis 1' } });
+  const voucher = await Accounts.findOne({ where: { name: 'Jenis 2' } });
+  if (!primary || !voucher || primary.userId !== voucher.userId ||
+      primary.initialBalance.toNumber() !== 100 || voucher.initialBalance.toNumber() !== 101 ||
+      primary.currentBalance.toNumber() !== 40 || voucher.currentBalance.toNumber() !== 56)
+    throw Error('Manual balances differ');
+  const payment = await Transactions.findAll({
+    where: { accountId: [primary.id, voucher.id] }, paranoid: false,
+  });
+  const main = payment.find((row) => row.accountId === primary.id);
+  const leg = payment.find((row) => row.accountId === voucher.id);
+  if (payment.length !== 2 || !main || !leg || main.amount.toNumber() !== 60 || leg.amount.toNumber() !== 45 ||
+      main.paymentParentId || leg.paymentParentId !== main.id ||
+      payment.some((row) => row.userId !== primary.userId || row.isPlanned || row.deletedAt ||
+        row.transactionType !== 'expense' || row.currencyCode !== 'IDR' || row.note !== 'Dua sumber'))
+    throw Error('Manual payment differs');
+  const proof = await connection.sequelize.query(
+    'SELECT receipt FROM "BookCommands" WHERE actor = $actor AND receipt->>\'operation\' = \'edit\'',
+    { bind: { actor: primary.userId } },
+  );
+  if (proof[0].length !== 1 || JSON.stringify((proof[0][0] as { receipt: { ids: string[] } }).receipt.ids) !==
+      JSON.stringify([main.id, leg.id])) throw Error('Manual correction receipt differs');
   stage('connected-balances');
   const cash = await Accounts.findOne({ where: { name: 'Kas utama' } });
   const wallet = await Accounts.findOne({ where: { name: 'Dompet' } });
-  if (!cash || !wallet || cash.userId !== wallet.userId || cash.currentBalance.toNumber() !== 28500 ||
+  if (!cash || !wallet || cash.userId === primary.userId || cash.userId !== wallet.userId || cash.currentBalance.toNumber() !== 28500 ||
       wallet.accountCategory !== 'digital-wallet' || wallet.defaultPaymentType !== 'qris' ||
       wallet.initialBalance.toNumber() !== 0 || wallet.currentBalance.toNumber() !== 5000) throw Error('Balance discrepancy');
   const allRows = await Transactions.findAll({ where: { accountId: [cash.id, wallet.id] }, paranoid: false });

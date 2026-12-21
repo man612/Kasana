@@ -22,6 +22,11 @@ class FreeBeta(unittest.TestCase):
             self.assertRaises(ValueError, beta.validate, rows, self.routes, {})
         self.assertRaises(ValueError, beta.validate, self.rows[:-1], self.routes, {})
 
+    def test_active_focus_coverage_excludes_deferred_actions(self):
+        native = {r["id"] for r in self.rows if r["release_disposition"] == "NATIVE_REQUIRED"}
+        self.assertEqual(native, {r["id"] for r in self.routes if r["pair"]})
+        self.assertEqual(26, len(check.B_FOCUS))
+
     def test_shared_action_does_not_grant_deferral(self):
         first = next(check.action_plan(check.inventory("overlay-action-candidates")["files"]))
         record = dict(id="R002", caller="dashboard:4", action=first["id"], tag="UNRESOLVED")

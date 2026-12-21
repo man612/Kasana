@@ -166,6 +166,23 @@ class LocalBookTest {
         } finally { scope.cancel() }
     }
 
+    @Test fun languageChangeKeepsTheActiveDraftAndReopensTheSameWholeAmounts() {
+        val secret = key()
+        val draft = ledger.begin().copy(note = "Pending only")
+        val editing = Session(ledger = ledger, draft = draft, original = draft, panel = Panel.Editor)
+        for (en in listOf(false, true)) {
+            val next = editing.copy(english = en)
+            assertSame(draft, next.draft)
+            val reopened = BookCodec.open(BookCodec.seal(requireNotNull(next.committedBook()), secret), secret).session()
+            assertEquals(en, reopened.english)
+            assertNull(reopened.draft)
+            assertEquals(ledger.entries, requireNotNull(reopened.ledger).entries)
+            val format = Style(false, requireNotNull(reopened.english))
+            assertEquals(if (en) "−Rp1,234,567" else "−Rp1.234.567", format.money(-1234567L))
+            assertEquals(if (en) "17 Aug" else "17 Agu", format.day(java.time.LocalDate.of(2026, 8, 17)))
+        }
+    }
+
     @Test fun displayChoicesRoundTripWithoutChangingFinancialData() {
         val secret=key()
         for(accent in InterfaceAccent.entries) for(mode in listOf(null,false,true)) {

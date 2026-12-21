@@ -469,6 +469,26 @@ class IsolatedBookTest {
         hit("server-save")
         node("server-add").assertExists()
         assertNull(catalog.detail(ServerDirectory.Category, child.id).parent)
+        val beforeOrder = CategorySequence(wire).sorted(catalog.list(ServerDirectory.Category))
+        val rootIds = beforeOrder.filter { it.parent == null }.map { it.id }
+        val pos = rootIds.indexOf(child.id)
+        val delta = if (pos == 0) 1 else -1
+        val expectedOrder = rootIds.toMutableList()
+        java.util.Collections.swap(expectedOrder, pos, pos + delta)
+        hit("arrange-categories")
+        node("server-query").performTextReplacement(child.name)
+        hit((if (pos == 0) "lower-" else "raise-") + child.id)
+        node("server-add").assertIsEnabled()
+        hit("server-reload")
+        node("server-add").assertIsEnabled()
+        val ordered = CategorySequence(wire).sorted(catalog.list(ServerDirectory.Category))
+        assertEquals(expectedOrder, ordered.filter { it.parent == null }.map { it.id })
+        assertEquals(beforeOrder.toSet(), ordered.toSet())
+        assertEquals(ServerProblem.Conflict, assertThrows(BookRequestFailure::class.java) {
+            CategorySequence(wire).move(beforeOrder, beforeOrder.single { it.id == child.id }, delta)
+        }.problem)
+        assertEquals(expectedOrder.filter { id -> ordered.none { it.id == id && it.locked } },
+            api.load().categories.filter { it.parent == null }.map { it.id })
         hit("directory-back")
         node("cash-refresh").assertExists()
         stage("linked-cash")
@@ -1319,7 +1339,9 @@ class IsolatedBookTest {
             ui.runOnIdle { model.exploreSample() }
             ui.waitUntil(20_000) { model.state.value.ledger != null }
             val local = requireNotNull(model.state.value.ledger)
-            val info = JSONObject(awaitFile("session", 540).readText())
+            // The 17 PostgreSQL suites must finish before the interactive fixture starts.
+            // Bound bootstrap separately from the Android / API exchange and the job limit.
+            val info = JSONObject(awaitFile("session", 900).readText())
             val reviewCount = dir.resolve("review-passed").readText().trim().toInt()
             check(reviewCount >= 196)
             val webErrors = dir.resolve("web-errors").readText().trim().toInt()
@@ -1415,6 +1437,16 @@ class IsolatedBookTest {
             dir.resolve("auth-finished").createNewFile()
             check(child.waitFor(60, TimeUnit.SECONDS) && child.exitValue() == 0)
             check(dir.resolve("stage").readText().trim() == "complete")
+            val timing = dir.resolve("timing").readLines()
+            val expectedPhases = listOf("public-identity", "documentation", "scope", "compose-boundaries",
+                "dependencies", "source-lint", "source-types", "legacy-web-types", "postgres", "redis",
+                "migrations", "reviewed-writes", "jest", "signup-capacity", "auth-bootstrap")
+            check(timing.map { it.substringBefore(' ') } == expectedPhases)
+            for ((i, name) in expectedPhases.withIndex()) {
+                val seconds = timing[i].substringAfter(' ').toInt()
+                check(seconds >= 0)
+                println("LAJUR_PHASE $name $seconds")
+            }
             println("LAJUR_BACKEND $reviewCount $capacityCount")
         } catch (failure: Throwable) {
             // Report only known error categories. Server logs can contain session credentials.
@@ -1423,14 +1455,19 @@ class IsolatedBookTest {
                 "TS2307", "SyntaxError", "ENOSPC", "timeout", "Invalid", "already in use", "does not exist",
                 "TypeError", "Cannot find", "ENOENT", "TS5109", "TS2304", "TS2339", "TS2345",
                 "TS2322", "TS18047", "not defined", "Connection refused", "ERR_REQUIRE_ESM", "ERR_REQUIRE_ASYNC_MODULE", "ERR_PACKAGE_PATH_NOT_EXPORTED", "ReferenceError", "ValidationError", "MigrationError", "No tests found", "password authentication failed")
+            dir.resolve("timing").takeIf { it.isFile }?.readLines()?.filter {
+                it.matches(Regex("[a-z-]{1,28} [0-9]{1,4}"))
+            }?.forEach { println("LAJUR_PHASE " + it) }
             val logText = if (log.exists()) log.readText() else ""
+            val failedSuites = Regex("""FAIL\s+[^\n]*?/([a-z0-9.-]+[.]e2e[.]ts)""")
+                .findAll(logText).map { it.groupValues[1] }.distinct().take(10).toList()
             val modules = Regex("""/([a-zA-Z0-9_.-]{1,70}[.](?:ts|js|mjs|cjs):[0-9]{1,6})(?::[0-9]+)?[)]?$""")
             val frames = if (stage == "auth-bootstrap" || stage == "reviewed-writes" || stage == "migrations") logText.lineSequence()
                 .filter { it.trimStart().startsWith("at ") && ("/node_modules/" in it || "/packages/" in it) }
                 .mapNotNull { modules.find(it)?.groupValues?.get(1) }
                 .distinct().take(10).toList() else emptyList()
-            val checks = Regex("""(reviewed-command|trash|balance-adjustment|reviewed|categories|payees|tag-reminders|payee-stats|payment-legs|shared-account-writes[.]service|shared-resource-visibility[.]service|payee-default-location|payee-tags|category-tags|bulk-delete-payees|merge-lines-on-category-delete|transaction-tags)[.](e2e[.])?ts[:(][0-9]{1,5}|TS[0-9]{4,5}|ConflictError|NotFoundError|Sequelize[A-Za-z]{1,30}Error|Tests: [0-9]+ failed""")
-                .findAll(logText).map { it.value }.distinct().take(18).toList()
+            val checks = Regex("""(reviewed-command|patch-settings|trash|balance-adjustment|reviewed|categories|payees|tag-reminders|payee-stats|payment-legs|shared-account-writes[.]service|shared-resource-visibility[.]service|payee-default-location|payee-tags|category-tags|bulk-delete-payees|merge-lines-on-category-delete|transaction-tags)[.](e2e[.])?ts[:(][0-9]{1,5}|TS[0-9]{4,5}|ConflictError|NotFoundError|Sequelize[A-Za-z]{1,30}Error|Tests: [0-9]+ failed""")
+                .findAll(logText).map { it.value }.distinct().take(44).toList()
             val diagnostics = if (stage == "source-types") logText.lineSequence()
                 .filter { "error TS" in it }.joinToString("\n") else logText
             val sourceIssues = if (stage == "source-types" || stage == "source-lint")
@@ -1448,7 +1485,7 @@ class IsolatedBookTest {
             val access = model.isolatedAccess.value?.notice
             val cleanup = failure.suppressed.map { it.javaClass.simpleName }
             val reason = failure.cause?.javaClass?.simpleName
-            fail("Step $step ${LoopbackLogin.lastStep} $access $control $error $cashProblem at $line / $stage $checks $frames $sourceIssues / ${failure.javaClass.simpleName} / $problem / cause=$reason cleanup=$cleanup alive=${child.isAlive} / ${hints.filter { it in logText }}")
+            fail("Step $step ${LoopbackLogin.lastStep} $access $control $error $cashProblem at $line / $stage $failedSuites $checks $frames $sourceIssues / ${failure.javaClass.simpleName} / $problem / cause=$reason cleanup=$cleanup alive=${child.isAlive} / ${hints.filter { it in logText }}")
         } finally {
             dir.resolve("abort").createNewFile()
             if (!child.waitFor(20, TimeUnit.SECONDS)) {

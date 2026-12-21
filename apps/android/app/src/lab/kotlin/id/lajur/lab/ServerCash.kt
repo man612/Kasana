@@ -281,7 +281,17 @@ internal class ServerCash(private val http: BookTransport, windowed: Boolean) {
         }
         if (trash.any { it.id in visited || it.id in secondary } || trash.distinctBy { it.id }.size != trash.size)
             throw BookRequestFailure(ServerProblem.Conflict)
-        val categories = next?.categories ?: ServerCatalog(http).list(ServerDirectory.Category).filterNot { it.locked }
+        val categories = next?.categories ?: ServerCatalog(http).list(ServerDirectory.Category).let { items ->
+            if (http is SessionChannel && http is ReviewedWire) try {
+                CategorySequence(http).sorted(items)
+            } catch (cancel: java.util.concurrent.CancellationException) {
+                throw cancel
+            } catch (failure: Exception) {
+                if (failure is BookRequestFailure && failure.problem == ServerProblem.Expired) throw failure
+                // Ordering alone must not hide the ledger if preferences cannot be loaded.
+                items
+            } else items
+        }.filterNot { it.locked }
         val payees = next?.payees ?: ServerCatalog(http).list(ServerDirectory.Payee)
         val tags = next?.tags ?: ServerCatalog(http).list(ServerDirectory.Tag)
         val continuation = if (window && more && visited.size < 10_000)

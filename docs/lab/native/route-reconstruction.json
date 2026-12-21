@@ -553,7 +553,9 @@
       "component": "@/pages/optimizations/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Transfer, AI availability, reconciliation, rule picker, scoped preview and help. Offline data only. External query entry, production AI and provider error handling remain open."
+      "implementation": "Transfer, AI availability, reconciliation, rule picker, scoped preview and help. Offline data only. External query entry, production AI and provider error handling remain open.",
+      "local_behavior_test": "OptimizationNativeTest.reconciliationKeepsExplicitSurvivorAndRestoresExactRows",
+      "host_interaction_test": "LabRenderTest.optimizationReconciliationRequiresSurvivorAndRestoresBalance"
     },
     {
       "line": 276,
@@ -742,7 +744,9 @@
       "component": "@/pages/settings/subpages/payees/pages/settings.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Local description opt-in, exact whole-string existing payee/alias matching during CSV/OFX import, ignored names, bulk enforce/hint/off with explicit category replacement opt-in and review annotation; retains manual payee history instead of force delete. No promotion threshold/new-payee promotion, AI extraction or remote settings."
+      "implementation": "Local description opt-in, exact whole-string existing payee/alias matching during CSV/OFX import, ignored names, bulk enforce/hint/off with explicit category replacement opt-in and review annotation; retains manual payee history instead of force delete. No promotion threshold/new-payee promotion, AI extraction or remote settings.",
+      "local_behavior_test": "PayeeSettingsNativeTest.exactDescriptionMatchesAliasOnlyWithOptInAndIgnoredNamesNeverLink",
+      "host_interaction_test": "LabRenderTest.payeeSettingsChangesFutureImportOnlyAndManagesIgnoredNames"
     },
     {
       "line": 382,
@@ -766,7 +770,9 @@
       "component": "@/pages/settings/subpages/currencies/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "IDR-only usage, account refresh, disabled add, live locale example, inline guide and empty additional currencies. Online loading and physical acceptance remain open."
+      "implementation": "IDR-only usage, account refresh, disabled add, live locale example, inline guide and empty additional currencies. Online loading and physical acceptance remain open.",
+      "local_behavior_test": "ServerAccessTest.existingForeignBaseCannotBeOverwrittenByOnboarding",
+      "host_interaction_test": "LabRenderTest.baseCurrencyDisplaysUsageAndExplainsTheIdrLockInBothLanguages"
     },
     {
       "line": 394,
@@ -776,7 +782,9 @@
       "component": "@/pages/settings/subpages/accounts-groups/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Group balances exclude archived accounts without losing membership. Native single-user nested group tree, create/subgroup, local monogram/color, rename, move with cycle guards, account selection/move/unlink, deletion preserves accounts and reparents direct children, account-list grouping and group totals. Brand lookup, bank sync, multi-user sharing and automation pause, backend persistence and physical acceptance remain open."
+      "implementation": "Group balances exclude archived accounts without losing membership. Native single-user nested group tree, create/subgroup, local monogram/color, rename, move with cycle guards, account selection/move/unlink, deletion preserves accounts and reparents direct children, account-list grouping and group totals. Brand lookup, bank sync, multi-user sharing and automation pause, backend persistence and physical acceptance remain open.",
+      "local_behavior_test": "AccountGroupsNativeTest.nestingMembershipAndDeletionKeepEveryLedgerRecord",
+      "host_interaction_test": "LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances"
     },
     {
       "line": 400,
@@ -807,7 +815,9 @@
       "component": "@/pages/settings/subpages/data-management/pages/import.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.DataImport: actual native CSV wizard and batch history; other data source importers and server-backed providers remain open."
+      "implementation": "Panel.DataImport: actual native CSV wizard and batch history; other data source importers and server-backed providers remain open.",
+      "local_behavior_test": "CsvImportNativeTest.providerByteCountRejectsParsablePrefixesAndAllowsUnknownSizeOrShortChunks",
+      "host_interaction_test": "LabRenderTest.documentCallbacksAreScopedAcrossEveryImportAndConsumedBeforeReading"
     },
     {
       "line": 412,
@@ -817,7 +827,9 @@
       "component": "@/pages/settings/subpages/data-management/pages/export.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.DataExport: actual native session data export, configuration and file picker entry; backend entitlement and server format remain open."
+      "implementation": "Panel.DataExport: actual native session data export, configuration and file picker entry; backend entitlement and server format remain open.",
+      "local_behavior_test": "DataExportNativeTest.verificationRequiresEveryByteIncludingEofAcrossAllFormats",
+      "host_interaction_test": "LabRenderTest.exportResultIsBoundToOneRequestAndInvalidDestinationsAreRejected"
     },
     {
       "line": 419,
@@ -827,7 +839,9 @@
       "component": "@/pages/settings/subpages/data-management/pages/export-configure.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Unscoped account tables include archive membership separately. Scoped journal and full transaction exports distinguish outside-wallet transfers. Tracker line and unallocated journal scopes export signed contributions separately from original amounts. Panel.DataExportConfigure: JSON, CSV ZIP and XLSX local schema, optional date bounds, account/group filtering, native document picker, explicit cancellation/failure/result; no investments export, server schema, entitlement or physical provider proof."
+      "implementation": "Unscoped account tables include archive membership separately. Scoped journal and full transaction exports distinguish outside-wallet transfers. Tracker line and unallocated journal scopes export signed contributions separately from original amounts. Panel.DataExportConfigure: JSON, CSV ZIP and XLSX local schema, optional date bounds, account/group filtering, native document picker, explicit cancellation/failure/result; no investments export, server schema, entitlement or physical provider proof.",
+      "local_behavior_test": "DataExportNativeTest.dateAccountAndGroupFilteringKeepsAmountsAndReferences",
+      "host_interaction_test": "LabRenderTest.dataExportConfigurationControlsRealSpecAndCancellation"
     },
     {
       "line": 425,
@@ -837,7 +851,9 @@
       "component": "@/pages/import-export/csv-import.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.CsvImport: bounded UTF-8 CSV, comma/semicolon/tab detection, column mapping, explicitly confirmed ambiguous date order, existing account/category, signed whole-IDR validation, duplicate/invalid preview, opt-in balance recalculation, atomic commit and session undo. Multi-account/category/tag/payee mapping, fuzzy match, planned merge, remote async jobs, provider and device proof remain open."
+      "implementation": "Panel.CsvImport: bounded UTF-8 CSV, comma/semicolon/tab detection, column mapping, explicitly confirmed ambiguous date order, existing account/category, signed whole-IDR validation, duplicate/invalid preview, opt-in balance recalculation, atomic commit and session undo. Multi-account/category/tag/payee mapping, fuzzy match, planned merge, remote async jobs, provider and device proof remain open.",
+      "local_behavior_test": "CsvImportNativeTest.parserSupportsQuotesDelimiterAndNewlinesAndRefusesAmbiguousHeaders",
+      "host_interaction_test": "LabRenderTest.csvImportReviewAndCommitAreNativeAndKeepBalanceByDefault"
     },
     {
       "line": 433,
@@ -897,7 +913,9 @@
       "component": "@/pages/import-export/import-history/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.CsvHistory: local session batches, actual transaction list, before/after balance, guarded batch deletion reverses its recorded opening offset and removes only its own unlinked live rows. Linked, moved, trashed or manually referenced rows block deletion. Server pagination, provider history, second linked-transfer confirmation, persistence and device proof remain open."
+      "implementation": "Panel.CsvHistory: local session batches, actual transaction list, before/after balance, guarded batch deletion reverses its recorded opening offset and removes only its own unlinked live rows. Linked, moved, trashed or manually referenced rows block deletion. Server pagination, provider history, second linked-transfer confirmation, persistence and device proof remain open.",
+      "local_behavior_test": "CsvImportNativeTest.balancePolicyPreservesCurrentBalanceOrMovesOnlyNewRows",
+      "host_interaction_test": "LabRenderTest.importHistoryDeletesOnlyItsBatchAndRestoresOpeningOffset"
     },
     {
       "line": 477,
@@ -907,7 +925,9 @@
       "component": "@/pages/settings/subpages/appearance/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Theme, accent, gesture choice and live date and amount sample, saved with an opted-in book. Online preference sync, sound and header controls remain open."
+      "implementation": "Theme, accent, gesture choice and live date and amount sample, saved with an opted-in book. Online preference sync, sound and header controls remain open.",
+      "local_behavior_test": "LocalBookTest.displayChoicesRoundTripWithoutChangingFinancialData",
+      "host_interaction_test": "LabRenderTest.actualDestinationsAndTheme"
     },
     {
       "line": 483,
@@ -917,7 +937,9 @@
       "component": "@/pages/settings/subpages/language/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "System, Indonesian and English modes and live number/date formatting, saved with an opted-in book. Additional languages and synchronization remain open."
+      "implementation": "System, Indonesian and English modes and live number/date formatting, saved with an opted-in book. Additional languages and synchronization remain open.",
+      "local_behavior_test": "LocalBookTest.languageChangeKeepsTheActiveDraftAndReopensTheSameWholeAmounts",
+      "host_interaction_test": "LabRenderTest.languageThemeAccentAndSwipePreferencesChangeTheLiveWorkspace"
     },
     {
       "line": 489,
