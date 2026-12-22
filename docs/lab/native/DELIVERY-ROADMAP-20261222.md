@@ -165,6 +165,10 @@ Run #255 Profile encountered a repository HTTP 429 during Gradle dependency reso
 
 Recheck MotionSequenceTest, full host visual/privacy tests, signed offline Profile entry paths and matching provenance on this tree. Inspect representative renders and test scrolling, short taps, privacy and large text on Moto G45 before accepting. Device smoothness, independent U0 review and release gates remain open. No change to ledger, distribution, signing, workflow or production.
 
+### U0 owner correction after #257 — icon material and frame budget
+
+Owner rejected the widespread glossy textual controls, abrupt/missing animation and reported major physical jank. This next candidate confines local glass to explicit icon controls; ordinary actions and moving choices stay solid, the dock uses one lightweight functional layer, and card text no longer captures artwork. Full workspace optical capture is off by default; an explicit session-only synthetic Design Lab comparison preserves the original optical path, with opaque/privacy overriding it. The normal experience keeps gesture feedback, independent selection, retargeting, sheet motion and exact financial state. Tune press/release 115/235ms, choice 315ms, expansion 375ms and destination 445ms; preview horizontal travel without claiming child gestures or retaining stale financial views. This is a source candidate, not proof of 120 FPS or independent U0 acceptance. Recheck exact CI/physical evidence; no weakened APK gate, production access, scope or palette change.
+
 ## 8. Start now
 
 Recover from live lab HEAD and this roadmap. Deliver U0 first as a single complete UI+motion candidate and exact offline APK in the next execution; push one coherent source candidate and verify. Then D2 end-to-end or largest unblocked package with time remaining. If blockers are real, record precise proof and safest remaining action; do not stop at a new plan, tiny subpackage, gratuitous refactor, invented acceptance, or APK from an older commit.

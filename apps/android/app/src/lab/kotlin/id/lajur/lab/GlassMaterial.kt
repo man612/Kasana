@@ -35,6 +35,10 @@ internal class GlassSource(val layer: GraphicsLayer) {
 
 internal val LocalGlassSource = staticCompositionLocalOf<GlassSource?> { null }
 
+// Full workspace capture is opt-in for a synthetic Design Lab comparison.
+// Privacy and opaque mode always override the preview.
+internal fun workspaceOpticsEnabled(preview: Boolean, opaque: Boolean): Boolean = preview && !opaque
+
 @Composable
 internal fun rememberGlassSource(enabled: Boolean): GlassSource? {
     if (!enabled || Build.VERSION.SDK_INT < 33 || !LocalView.current.isHardwareAccelerated) return null

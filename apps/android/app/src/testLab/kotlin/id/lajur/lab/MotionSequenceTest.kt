@@ -4,6 +4,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MotionSequenceTest {
+    @Test fun opticalCaptureIsExplicitAndOpaqueAlwaysWins() {
+        assertFalse(workspaceOpticsEnabled(false, false))
+        assertFalse(workspaceOpticsEnabled(false, true))
+        assertFalse(workspaceOpticsEnabled(true, true))
+        assertTrue(workspaceOpticsEnabled(true, false))
+    }
+
+    @Test fun workspaceGesturePreviewIsBoundedAndDoesNotClaimEdgeOrVerticalInput() {
+        assertNull(Tab.Dashboard.swipePreviewOffset(390f, 20f, -150f, 0f))
+        assertNull(Tab.Dashboard.swipePreviewOffset(390f, 150f, 150f, 0f))
+        assertNull(Tab.Dashboard.swipePreviewOffset(390f, 150f, -80f, 80f))
+        assertNull(Tab.Dashboard.swipePreviewOffset(390f, 150f, -5f, 0f))
+        assertEquals(-36f, Tab.Dashboard.swipePreviewOffset(390f, 150f, -100f, 0f)!!, .001f)
+        assertEquals(-78f, Tab.Dashboard.swipePreviewOffset(390f, 150f, -500f, 0f)!!, .001f)
+    }
+
     @Test fun quickReleaseRetainsFeedbackButCancelledScrollNeverAddsLight() {
         assertEquals(.52f, Motion.releaseFrom(0f, false), 0f)
         for (step in 0..100) {

@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 // Keep the destination readable on the first frame. Stagger only the
 // last part of the fade and a small displacement, using one page clock.
 private fun Modifier.tabItem(progress:State<Float>,index:Int)=
-    revealAt(progress,index,travel=7f,initialAlpha=.76f)
+    revealAt(progress,index,travel=12f,initialAlpha=.86f)
 
 // A shared heading, with the contribution calculated by the owning ledger.
 @Composable
@@ -478,9 +478,9 @@ private fun WidgetAction(model: LabModel) {
 @Composable
 private fun ToolbarAction(label: String, glyph: LajurGlyph?, modifier: Modifier = Modifier, action: () -> Unit) {
     val s = style
-    Box(modifier.size(48.dp).motionClick(onClick = action)
+    Box(modifier.size(48.dp).motionIconClick(onClick = action)
         .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
-        Box(Modifier.size(LajurSpacing.iconFace).controlFace(s.card, 21.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(LajurSpacing.iconFace).iconControlFace(s.card, 21.dp), contentAlignment = Alignment.Center) {
             if (glyph != null) LajurIcon(glyph, s.text)
             else Canvas(Modifier.size(20.dp)) {
                 val side = size.width * .37f

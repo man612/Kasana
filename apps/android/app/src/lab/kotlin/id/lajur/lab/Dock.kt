@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
@@ -121,7 +122,10 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
     Row(modifier.widthIn(max = 490.dp).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BoxWithConstraints(Modifier.weight(1f).shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false)
-            .clip(CircleShape).lensedGlass(source, blur = 8.dp).glassFace(source,s.card,opaque,.66f,fallbackTint=.91f).glassRim(s.dark, opaque).padding(5.dp)) {
+            .clip(CircleShape).lensedGlass(source, blur = 8.dp).glassFace(source,s.card,opaque,.66f,fallbackTint=.89f)
+            .then(if(source != null && !opaque) Modifier.glassRim(s.dark, false)
+                else if(!opaque) Modifier.border(.8.dp, s.text.copy(alpha = .18f), CircleShape) else Modifier)
+            .padding(5.dp)) {
             val compact = maxWidth < 273.dp || large
             val trackWidth = maxWidth.value
             val slotHeight = if (compact) 52.dp else 50.dp
@@ -152,21 +156,8 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                         val moving = 1f - transition.coerceIn(0f, 1f)
                         scaleY = 1f - .055f * moving - .035f * pulse.value
                         scaleX = 1f + .045f * moving + .040f * pulse.value
-                    }.clip(CircleShape).lensedGlass(source, blur = 1.dp)
-                        .glassFace(source,s.text,opaque,.87f,fallbackTint=1f,edge=2.5.dp)
-                        .glassRim(s.dark, opaque).drawWithContent {
-                        drawContent()
-                        val energy = pulse.value.coerceIn(0f, 1f)
-                        if (energy > .001f) {
-                            val edge = if (s.dark) Color.Black else Color.White
-                            val light = Brush.linearGradient(
-                                colors = listOf(edge.copy(alpha = .30f * energy), Color.Transparent, edge.copy(alpha = .12f * energy)),
-                                start = Offset.Zero, end = Offset(size.width, size.height)
-                            )
-                            drawRoundRect(brush = light, cornerRadius = CornerRadius(size.height / 2),
-                                style = Stroke(1.2.dp.toPx()))
-                        }
-                    })
+                    }.clip(CircleShape).background(s.text))
+                    // One solid selection island, never glass on glass.
                     Tab.entries.forEach { tab ->
                         val selected = active == tab
                         val index = tab.ordinal
@@ -251,14 +242,16 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
             }
         }
         val add = s("Tambah transaksi", "Add transaction")
-        Box(Modifier.size(60.dp).testTag("add").motionClick(enabled = canAdd, onClick = {
+        Box(Modifier.size(60.dp).testTag("add").motionIconClick(enabled = canAdd, onClick = {
             val remote = model.directorySession.value
             if (addToBook != null) addToBook()
             else if (remote == null) model.openEditor()
             else if (!remote.expired && model.state.value.panel == null) remote.cash.start(false)
         })
             .shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false).clip(CircleShape)
-            .lensedGlass(source, blur = 8.dp).glassFace(source,s.card,opaque,.66f,fallbackTint=.91f).glassRim(s.dark, opaque)
+            .then(if (source != null && !opaque) Modifier.lensedGlass(source, blur = 8.dp)
+                .glassFace(source,s.card,false,.66f).glassRim(s.dark, false)
+                else Modifier.iconControlFace(s.card, 30.dp))
             .semantics {
                 contentDescription = add
                 testTagsAsResourceId = BuildConfig.LAB_CAPTURE_ALLOWED

@@ -202,7 +202,7 @@ internal fun IntentAction(title: String, modifier: Modifier, intent: ActionInten
             scaleX = 1f - .05f * pulse * (1f - pulse)
             scaleY = scaleX
         })
-        .controlFace(background, frost = enabled && intent == ActionIntent.Secondary)
+        .controlFace(background)
         .padding(horizontal = LajurSpacing.item, vertical = 10.dp),
         contentAlignment = Alignment.Center) {
         Label(title, 14, true, foreground, align = TextAlign.Center)

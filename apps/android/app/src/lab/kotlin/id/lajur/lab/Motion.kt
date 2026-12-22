@@ -64,20 +64,20 @@ internal object Motion {
     const val TravelDamping = .88f
     const val TravelStiffness = 290f
     const val LayoutStiffness = 410f
-    const val PressDuration = 85
-    const val ReleaseDuration = 180
-    const val ChoiceDuration = 220
+    const val PressDuration = 115
+    const val ReleaseDuration = 235
+    const val ChoiceDuration = 315
     val EnterEase = CubicBezierEasing(.18f, .74f, .26f, 1f)
     val ExitEase = CubicBezierEasing(.40f, 0f, .80f, .48f)
     fun releaseFrom(energy: Float, cancelled: Boolean): Float =
         energy.coerceIn(if (cancelled) 0f else .52f, 1f)
     fun choiceSpec(): AnimationSpec<Float> = tween(ChoiceDuration, easing = FastOutSlowInEasing)
-    const val DestinationEnter = 420
-    const val DestinationExit = 260
+    const val DestinationEnter = 445
+    const val DestinationExit = 280
     const val SheetEnter = 520
-    const val SheetExit = 290
+    const val SheetExit = 310
     const val PickerDuration = 320
-    const val ExpansionDuration = 340
+    const val ExpansionDuration = 375
     const val ChartDuration = 560
     const val RevealDuration = 440
 
@@ -169,16 +169,14 @@ internal fun RevealItem(index: Int, content: @Composable () -> Unit) {
 // Observe the existing click path. No new pointer handler or delay to a write.
 // A tap can emit Press + Release in one frame; retain its glint, never a cancelled drag.
 @Composable
-private fun Modifier.pressLight(source: MutableInteractionSource, enabled: Boolean): Modifier {
+private fun Modifier.pressLight(source: MutableInteractionSource, enabled: Boolean, icon: Boolean = false): Modifier {
     if (!enabled || LocalReducedMotion.current) return this
     val energy = remember(source) { Animatable(0f) }
-    val origin = remember(source) { mutableStateOf(Offset.Unspecified) }
-    val flat = LocalFlatControls.current
+    val optical = icon && !LocalFlatControls.current
     val ink = style.text
     LaunchedEffect(source) {
         source.interactions.filter { it is PressInteraction }.collectLatest { event ->
             if (event is PressInteraction.Press) {
-                origin.value = event.pressPosition
                 energy.animateTo(1f, Motion.pressSpec(true, false))
             } else {
                 val cancelled = event is PressInteraction.Cancel
@@ -187,22 +185,18 @@ private fun Modifier.pressLight(source: MutableInteractionSource, enabled: Boole
             }
         }
     }
-    return graphicsLayer {
-        val depth = if (size.width > 140.dp.toPx()) .014f else .038f
+    val response = graphicsLayer {
+        val depth = if (size.width > 140.dp.toPx()) .022f else .046f
         scaleX = 1f - depth * energy.value
         scaleY = scaleX
-    }.drawWithContent {
+    }
+    // Plain controls need tactile response, not an optical draw pass.
+    return if (!optical) response else response.drawWithContent {
         drawContent()
         val p = energy.value
-        if (p > 0f && !flat && size.minDimension > 0f) {
-            val point = origin.value
-            val hit = if (point == Offset.Unspecified || !point.x.isFinite() || !point.y.isFinite()) center
-                else Offset(point.x.coerceIn(0f, size.width), point.y.coerceIn(0f, size.height))
-            val radius = minOf(size.minDimension / 2f, 18.dp.toPx())
-            drawRoundRect(Brush.radialGradient(
-                listOf(ink.copy(alpha = .15f * p), ink.copy(alpha = 0f)),
-                center = hit, radius = (40f + 24f * p).dp.toPx()
-            ), cornerRadius = CornerRadius(radius))
+        if (p > 0f && size.minDimension > 0f) {
+            drawRoundRect(ink.copy(alpha = .10f * p),
+                cornerRadius = CornerRadius(size.minDimension / 2f))
         }
     }
 }
@@ -213,6 +207,15 @@ internal fun Modifier.motionClick(
     val source = remember { MutableInteractionSource() }
     clickable(source, indication = null, enabled = enabled, role = role, onClick = onClick)
         .pressLight(source, enabled)
+}
+
+// Only explicit icon controls get the optical press treatment.
+internal fun Modifier.motionIconClick(
+    enabled: Boolean = true, onClick: () -> Unit
+): Modifier = composed {
+    val source = remember { MutableInteractionSource() }
+    clickable(source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+        .pressLight(source, enabled, icon = true)
 }
 
 internal fun Modifier.motionSelect(
@@ -331,8 +334,8 @@ private class GlassRimDrawCache(
             .48f to Color.Transparent,.82f to Color.Black.copy(if(dark).15f else .06f),
             1f to Color.White.copy(if(dark).10f else .30f),start=Offset.Zero,end=Offset(size.width,size.height))
         val sheen = if (!subtle) null else Brush.verticalGradient(
-            0f to Color.White.copy(if (dark) .07f else .44f),
-            .52f to Color.Transparent, 1f to Color.Black.copy(.045f))
+            0f to Color.White.copy(if (dark) .045f else .20f),
+            .62f to Color.Transparent, 1f to Color.Transparent)
         onDrawWithContent {
             if (sheen != null) drawRect(sheen)
             drawContent()
@@ -352,20 +355,25 @@ private class GlassRimDrawCache(
 // here would make the GPU layer depend on itself.
 internal val LocalFlatControls = staticCompositionLocalOf { false }
 
+// This shared face is always solid. The unused frost argument is retained
+// for source compatibility; only iconControlFace can opt in to local glass.
+@Suppress("UNUSED_PARAMETER")
 @Composable
-internal fun Modifier.controlFace(base: Color, radius: Dp = LajurSpacing.buttonRadius, frost: Boolean = true): Modifier {
-    val face = clip(androidx.compose.foundation.shape.RoundedCornerShape(radius)).background(base)
-    if (!frost || LocalFlatControls.current) return face
-    return face.drawWithCache(GlassRimDrawCache(style.dark, radius, true))
+internal fun Modifier.controlFace(base: Color, radius: Dp = LajurSpacing.buttonRadius, frost: Boolean = false): Modifier =
+    clip(androidx.compose.foundation.shape.RoundedCornerShape(radius)).background(base)
+
+// Deliberate functional-layer material for icon-only controls.
+@Composable
+internal fun Modifier.iconControlFace(base: Color, radius: Dp = 21.dp): Modifier {
+    val flat = LocalFlatControls.current
+    val face = clip(androidx.compose.foundation.shape.RoundedCornerShape(radius))
+        .background(if (flat || base.alpha < .99f) base else base.copy(alpha = .90f))
+    return if (flat) face else face.drawWithCache(GlassRimDrawCache(style.dark, radius, true))
 }
 
 internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawChoice(
     theme: Style, flat: Boolean, origin: Offset, bounds: androidx.compose.ui.geometry.Size, corner: CornerRadius
 ) {
-    drawRoundRect(theme.card, origin, bounds, corner)
-    if (flat || bounds.minDimension <= 0f) return
-    val edge = Brush.linearGradient(
-        listOf(Color.White.copy(if (theme.dark) .38f else .95f), theme.text.copy(.09f)),
-        start = origin, end = Offset(origin.x + bounds.width, origin.y + bounds.height))
-    drawRoundRect(edge, origin, bounds, corner, style = Stroke(1.dp.toPx()))
+    val selected = if (theme.dark) androidx.compose.ui.graphics.lerp(theme.field, theme.text, .13f) else theme.card
+    drawRoundRect(selected, origin, bounds, corner)
 }

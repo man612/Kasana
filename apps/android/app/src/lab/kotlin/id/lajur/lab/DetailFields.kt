@@ -78,9 +78,8 @@ internal fun SmallToggle(value: Boolean, enabled: Boolean, tag: String, label: S
             val left = Offset(x - r - stretch, center.y - r)
             if (!flat) drawRoundRect(Color.Black.copy(.16f), left + Offset(0f, 1.dp.toPx()), thumb, CornerRadius(r))
             drawRoundRect(lerp(Color(0xfff5f5f7),s.actionText,p), left, thumb, CornerRadius(r))
-            if (!flat) drawRoundRect(androidx.compose.ui.graphics.Brush.verticalGradient(
-                listOf(Color.White.copy(.26f),Color.Transparent), startY=left.y, endY=center.y),
-                left, thumb, CornerRadius(r))
+            // Keep the thumb's organic stretch and contrast; no per-frame
+            // gradient allocation on a control inside the content layer.
         }
     }
 }

@@ -118,7 +118,7 @@ internal fun DeckToggle(cards: Boolean, change: () -> Unit) {
         if (LocalReducedMotion.current) snap() else spring(.76f,430f), label="Wallet switch")
     val label = if (cards) s("Tampilkan daftar","Show list") else s("Tampilkan dompet kartu","Show card wallet")
     Box(Modifier.size(48.dp).testTag("wallet-toggle")
-        .semantics { contentDescription=label }.motionClick(onClick=change).controlFace(s.field,24.dp), contentAlignment=Alignment.Center) {
+        .semantics { contentDescription=label }.motionIconClick(onClick=change).iconControlFace(s.field,24.dp), contentAlignment=Alignment.Center) {
         LajurIcon(if (cards) LajurGlyph.List else LajurGlyph.Cards, s.text, Modifier.size(21.dp).graphicsLayer {
             rotationZ = (turn.value - if (cards) 1f else 0f)*36f
         })
@@ -248,9 +248,8 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
     val ink=if (art==WalletArt.Pocket) Color(0xff39172a) else Color.White
     val paint=if(art!=null) Modifier.faceArt(art) else Modifier.engrave(account.finish(),lift)
     val recognized=art!=null || brand in listOf(Institution.Bca,Institution.Mandiri,Institution.Gopay,Institution.Dana,Institution.Jago)
-    val source=rememberGlassSource(front && !hidden && !LocalReducedMotion.current && LocalGlassSource.current!=null)
     Box(modifier.shadow(6.dp,shape,clip=false).clip(shape)) {
-    Box(Modifier.matchParentSize().captureGlass(source).then(paint))
+    Box(Modifier.matchParentSize().then(paint))
     Column(Modifier.fillMaxSize()
         .border(1.dp,Brush.linearGradient(listOf(Color.White.copy(.40f),Color.White.copy(.09f),Color.Black.copy(.25f))),shape)) {
         @Composable fun HeaderLogo() {
@@ -267,7 +266,7 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
         }
         @Composable fun Balance() {
             if (hidden) return
-            Box(Modifier.walletGlass(null)
+            Box(Modifier.walletLabelFace()
                 .padding(horizontal=10.dp,vertical=5.dp)) {
                 Label(amount,14,true,Color.White,lines=1)
             }
@@ -303,7 +302,7 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
                     }
                     Label(product,12,true,ink,lines=1)
                 }
-                Column(Modifier.fillMaxWidth(if(issued && !large) .82f else 1f).walletGlass(source)) {
+                Column(Modifier.fillMaxWidth(if(issued && !large) .82f else 1f).walletLabelFace()) {
                     Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically) {
                         Row(Modifier.weight(1f).heightIn(min=48.dp).testTag("wallet-detail-"+account.id)
                             .motionClick(onClick=select).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -325,11 +324,9 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
     }
 }
 
-@Composable
-private fun Modifier.walletGlass(source: GlassSource?): Modifier = clip(CircleShape)
-    .lensedGlass(source,blur=9.dp)
-    .background(Brush.linearGradient(listOf(Color(0xff243447).copy(.71f),Color(0xff0c1621).copy(.62f))))
-    .border(1.dp,Brush.linearGradient(listOf(Color.White.copy(.44f),Color.White.copy(.11f))),CircleShape)
+// Solid text face over artwork; no capture or refraction on monetary content.
+private fun Modifier.walletLabelFace(): Modifier = clip(CircleShape)
+    .background(Color(0xff18222d).copy(alpha = .92f))
 
 @Composable
 internal fun WalletVisibility(hidden:Boolean,toggle:()->Unit) {
@@ -339,8 +336,8 @@ internal fun WalletVisibility(hidden:Boolean,toggle:()->Unit) {
     val blink=animateFloatAsState(if(hidden)1f else 0f,
         if(LocalReducedMotion.current) snap() else spring(Motion.TravelDamping,Motion.TravelStiffness),label="Wallet eye")
     Box(Modifier.size(48.dp).testTag("wallet-visibility").semantics { contentDescription=label }
-        .motionClick(onClick=toggle),contentAlignment=Alignment.Center) {
-        Canvas(Modifier.size(LajurSpacing.iconFace).controlFace(if(hidden)s.blue.copy(.17f) else s.card,21.dp).padding(10.dp)) {
+        .motionIconClick(onClick=toggle),contentAlignment=Alignment.Center) {
+        Canvas(Modifier.size(LajurSpacing.iconFace).iconControlFace(if(hidden)s.blue.copy(.17f) else s.card,21.dp).padding(10.dp)) {
             val t=blink.value.coerceIn(0f,1f)
             val ink=androidx.compose.ui.graphics.lerp(s.text,s.blue,t)
             val w=size.width

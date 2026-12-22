@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.input.key.*
@@ -122,11 +123,11 @@ internal fun SectionTabs(session: Session, model: LabModel) {
                         val selected = link.target == origin
                         val tag = if (link.target == Panel.PayeeSettings) "payee-settings" else "section-" + link.target.name
                         val index = links.indexOf(link)
-                        val fill = animateColorAsState(if(selected) s.card else Color.Transparent,
+                        val fill = animateColorAsState(if(selected) (if(s.dark) androidx.compose.ui.graphics.lerp(s.field,s.text,.13f) else s.card) else Color.Transparent,
                             if(LocalReducedMotion.current) snap() else tween(Motion.ChoiceDuration),
                             label="Section selection")
                         Box(Modifier.weight(1f).heightIn(min = 48.dp)
-                            .controlFace(fill.value, 13.dp, frost = selected)
+                            .clip(RoundedCornerShape(13.dp)).drawBehind { drawRect(fill.value) }
                             .testTag(tag).semantics {
                                 collectionItemInfo = CollectionItemInfo(index / columns, 1, index % columns, 1)
                                 if (warning && link.target == Panel.AiModels) stateDescription = caution

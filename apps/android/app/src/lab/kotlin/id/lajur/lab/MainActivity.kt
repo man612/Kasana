@@ -10,6 +10,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.*
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.*
@@ -175,7 +177,7 @@ internal fun LabApp(model: LabModel) {
                 val remote by model.directorySession.collectAsStateWithLifecycle()
                 remote?.let { BindServerBook(it, model, shell.hasPanel) }
                 BookWorkspace(model, shell.tab, shell.opaqueDock || privateMoney, shell.hasPanel, shell.swipeTabs,
-                    canAdd = !privateMoney,
+                    canAdd = !privateMoney, opticalPreview = shell.opticalPreview && !privateMoney,
                     header = { if (remote == null) StorageNotice(model) },
                     overlay = {
                         // No retained panel snapshot, blurred background or financial semantics
@@ -238,15 +240,21 @@ internal class BookNavigation(
 internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelOpen: Boolean, swipe: Boolean,
     navigation: BookNavigation? = null, showDock: Boolean = true, canAdd: Boolean = true,
     header: @Composable () -> Unit = {}, overlay: @Composable () -> Unit = {},
-    content: @Composable (Tab) -> Unit) {
+    opticalPreview: Boolean = false, content: @Composable (Tab) -> Unit) {
     val theme = style
     val reduced = LocalReducedMotion.current
     val canvas = animateColorAsState(theme.canvas,
         animationSpec = if (reduced) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(220),
         label = "Theme")
-    val glass = rememberGlassSource(!opaque)
+    // Default: a translucent functional layer, no recorded workspace or
+    // offscreen lens. Hardware refraction is a deliberate lab comparison.
+    val glass = rememberGlassSource(workspaceOpticsEnabled(opticalPreview, opaque))
+    var swipePreview by remember(active) { mutableStateOf<Float?>(null) }
+    val displacement = animateFloatAsState(if(reduced) 0f else swipePreview ?: 0f,
+        if(reduced || swipePreview != null) snap() else spring(Motion.TravelDamping, Motion.TravelStiffness),
+        label = "Workspace gesture settle")
     val currentNavigation by rememberUpdatedState(navigation)
-    CompositionLocalProvider(LocalGlassSource provides glass) {
+    CompositionLocalProvider(LocalGlassSource provides glass, LocalFlatControls provides (LocalFlatControls.current || opaque)) {
         Box(Modifier.fillMaxSize().drawBehind { drawRect(canvas.value) }.safeDrawingPadding()
             .then(if (panelOpen) Modifier.clearAndSetSemantics {} else Modifier)
             .testTag("main"), contentAlignment = Alignment.TopCenter) {
@@ -254,14 +262,17 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
                 .background(theme.canvas).padding(horizontal = 16.dp)) {
                 header()
                 AnimatedContent(active, modifier = Modifier.weight(1f).testTag("workspace-swipe").workspaceSwipe(
-                    active, !panelOpen && swipe, model, navigation?.owner) { destination ->
+                    active, !panelOpen && swipe, model, navigation?.owner,
+                    preview = { swipePreview = it }) { destination ->
                         currentNavigation?.choose?.invoke(destination)
-                    }, transitionSpec = {
+                    }.graphicsLayer { translationX = displacement.value }, transitionSpec = {
                     val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
                     if (reduced) EnterTransition.None togetherWith ExitTransition.None
-                    else (slideInHorizontally(tween(Motion.DestinationEnter,easing=Motion.EnterEase)) { direction * it / 12 } +
-                        fadeIn(tween(Motion.DestinationExit), initialAlpha = .86f)) togetherWith
-                        fadeOut(tween(Motion.DestinationExit))
+                    // Never retain stale financial views for the exit.
+                    // A meaningful shared-axis entrance replaces the empty fade.
+                    else (slideInHorizontally(tween(Motion.DestinationEnter,easing=Motion.EnterEase)) { direction * it / 6 } +
+                        fadeIn(tween(Motion.DestinationExit), initialAlpha = .94f)) togetherWith
+                        ExitTransition.None
                 }, label = "Workspace transition") { shown ->
                     if (shown == active) content(shown)
                 }
@@ -282,11 +293,12 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
 internal data class ShellState(
     val ledger: Ledger?, val tab: Tab, val dark: Boolean?, val failed: Boolean,
     val hasPanel: Boolean, val backdropBlur: Int, val opaqueDock: Boolean, val english: Boolean?, val lightweight: Boolean=false, val clockConflict: Boolean=false,
-    val swipeTabs: Boolean=true, val accent: InterfaceAccent=InterfaceAccent.Blue
+    val swipeTabs: Boolean=true, val accent: InterfaceAccent=InterfaceAccent.Blue,
+    val opticalPreview: Boolean=false
 )
 
 internal fun Session.shell(): ShellState = ShellState(ledger, tab, dark, failed, panel != null,
-    if (panel != null && !tuning.solid && !general.lightweight) tuning.blur else 0, tuning.solid || general.lightweight, english, general.lightweight, clockConflict, general.swipeTabs, general.accent)
+    if (panel != null && !tuning.solid && !general.lightweight) tuning.blur else 0, tuning.solid || general.lightweight, english, general.lightweight, clockConflict, general.swipeTabs, general.accent, opticalPreview)
 
 @Composable
 private fun ActivePanel(source: State<Session>, ledger: Ledger, model: LabModel) {

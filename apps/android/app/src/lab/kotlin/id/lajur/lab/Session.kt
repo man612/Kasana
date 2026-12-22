@@ -100,7 +100,9 @@ internal data class Session(
     val noticeMarks:List<NoticeMark> = emptyList(),
     val guideVisited:Set<StartTask> = emptySet(),
     val identityReturn: Panel? = null, val identityEnglish: Boolean? = null,
-    val previewBeta: Boolean = false
+    val previewBeta: Boolean = false,
+    // Explicit session-only Design Lab test, not a saved book preference.
+    val opticalPreview: Boolean = false
 ) {
     fun back(): Session = when {
         saving -> this

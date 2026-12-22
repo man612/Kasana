@@ -311,6 +311,15 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     // not run a second stagger over an already moving input surface.
     val contentReveal = if (panel == Panel.Editor || alert) null else rememberReveal(panel, if (internalPicker) Motion.PickerDuration else Motion.RevealDuration)
     val dialogScale = if (alert && !reduced) rememberReveal(panel, Motion.PickerDuration) else null
+    // Nested content changes keep the sheet, focus and draft in place.
+    // Animate only the new pane (not another glass surface or stale snapshot).
+    var previousPane by remember { mutableStateOf(panel) }
+    val paneMotion = remember(panel) { Animatable(if (reduced || previousPane == panel) 1f else 0f) }
+    LaunchedEffect(panel, reduced) {
+        previousPane = panel
+        if (reduced) paneMotion.snapTo(1f)
+        else if (paneMotion.value < 1f) paneMotion.animateTo(1f, tween(Motion.PickerDuration, easing = Motion.EnterEase))
+    }
     val dim = remember { Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(closing, reduced) {
         val target = if (closing) 0f else 1f
@@ -413,8 +422,9 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 .clip(RoundedCornerShape(settings.radius.dp))
                 .lensedGlass(source, settings.radius.dp, (settings.blur * 3).dp)
                 .glassFace(source, s.popup, opaque, (settings.opacity / 100f - .07f).coerceIn(.81f,.93f),
-                    fallbackTint = .99f, radius = settings.radius.dp, edge = 5.dp)
-                .glassRim(s.dark, opaque, settings.radius.dp)
+                    fallbackTint = .97f, radius = settings.radius.dp, edge = 5.dp)
+                .then(if (source != null && !opaque) Modifier.glassRim(s.dark, false, settings.radius.dp)
+                    else Modifier.border(1.dp, s.text.copy(alpha = .12f), RoundedCornerShape(settings.radius.dp)))
                 .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
                 .onSizeChanged { visibleHeight = it.height }
                 .then(heightMotion)
@@ -438,9 +448,9 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             }
                             val close = s("Tutup", "Close")
                             Box(Modifier.testTag("close").size(48.dp).clip(CircleShape)
-                                .motionClick(enabled = !session.saving && !closing, onClick = exit)
+                                .motionIconClick(enabled = !session.saving && !closing, onClick = exit)
                                 .semantics { contentDescription = close }, contentAlignment = Alignment.Center) {
-                                Canvas(Modifier.size(LajurSpacing.iconFace).controlFace(s.field, 21.dp)) {
+                                Canvas(Modifier.size(LajurSpacing.iconFace).iconControlFace(s.field, 21.dp)) {
                                     val arm = size.width * .16f
                                     for (side in listOf(-1f, 1f)) {
                                         val line = Offset(arm, arm * side)
@@ -467,7 +477,11 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                         }.fadedScroll(if (review == null) editorScroll else rememberScrollState())
                         else -> Modifier.fadedScroll(rememberScrollState())
                     }
-                    Column(Modifier.weight(1f, fill = false).then(scroll).padding(bottom = if (panel == Panel.Editor) 0.dp else 8.dp),
+                    Column(Modifier.weight(1f, fill = false).then(scroll).graphicsLayer {
+                        // Privacy denial is immediate and never moves or fades.
+                        val remaining = if(concealed || alert) 0f else 1f - paneMotion.value
+                        translationX = (if(panel == Panel.Editor) -18.dp.toPx() else 18.dp.toPx()) * remaining
+                    }.padding(bottom = if (panel == Panel.Editor) 0.dp else 8.dp),
                         verticalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
                         if(switchable)Action(s("English","Bahasa Indonesia"),
                             Modifier.fillMaxWidth().testTag("identity-panel-language"),enabled=!closing){changeLanguage()}
@@ -560,7 +574,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             Panel.Receipt -> Receipt(requireNotNull(session.receipt), ledger, model, session)
                             Panel.Lab -> if(activeExercise!=null)TransferExerciseContent(activeExercise,exit)
                             else {
-                                Lab(settings,model)
+                                Lab(settings,session.opticalPreview,model)
                                 SheetRule()
                                 ExerciseMenu { choice ->
                                     if(exercise==null) exercise=TransferExercise(choice)
@@ -801,7 +815,7 @@ private fun Explorer(ledger: Ledger, offset: Int, model: LabModel) {
 }
 
 @Composable
-private fun Lab(tuning: Tuning, model: LabModel) {
+private fun Lab(tuning: Tuning, opticalPreview: Boolean, model: LabModel) {
     val s = style
     var paste by remember { mutableStateOf("") }
     var invalid by remember { mutableStateOf(false) }
@@ -815,8 +829,17 @@ private fun Lab(tuning: Tuning, model: LabModel) {
     Adjust(s("Opasitas (%)", "Opacity (%)"), tuning.opacity, 86..100) { apply(tuning.copy(opacity = it)) }
     Adjust(s("Sudut (dp)", "Radius (dp)"), tuning.radius, 20..32) { apply(tuning.copy(radius = it)) }
     Adjust(s("Fokus latar (dp)", "Background blur (dp)"), tuning.blur, 0..6) { apply(tuning.copy(blur = it)) }
-    Action(s("A · Bawaan", "A · Default"), Modifier.fillMaxWidth()) { apply(Tuning()) }
-    Action(s("B · Solid", "B · Opaque"), Modifier.fillMaxWidth()) { apply(Tuning(solid = true)) }
+    Action(s("A · Bawaan", "A · Default"), Modifier.fillMaxWidth()) {
+        model.update { copy(tuning = Tuning(), opticalPreview = false) }; invalid = false
+    }
+    Action(s("B · Solid", "B · Opaque"), Modifier.fillMaxWidth()) {
+        model.update { copy(tuning = Tuning(solid = true), opticalPreview = false) }; invalid = false
+    }
+    // Session-only comparison, separate from the strict tuning JSON schema.
+    Action(if(opticalPreview) s("Matikan optik uji", "Disable optical preview")
+        else s("Uji optik GPU", "Test GPU optics"), Modifier.fillMaxWidth().testTag("optical-preview")) {
+        model.update { copy(opticalPreview = !opticalPreview, tuning = tuning.copy(solid = false)) }
+    }
     androidx.compose.foundation.text.selection.SelectionContainer { Label(tuning.encode(), 13) }
     Field(paste, s("Tempel JSON", "Paste JSON"), "preset") { paste = it.take(257) }
     Action(s("Terapkan", "Apply"), Modifier.fillMaxWidth()) {

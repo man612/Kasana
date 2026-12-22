@@ -212,8 +212,8 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
             contentDescription=s("Hapus pencarian","Clear search")
         }) { model.update { copy(filter="") } }
         Box(Modifier.size(52.dp).testTag("journal-filters")
-            .motionClick { edit() }
-            .controlFace(if(f.active) s.text else s.field, frost = !f.active)
+            .motionIconClick { edit() }
+            .then(if (f.active) Modifier.controlFace(s.text) else Modifier.iconControlFace(s.field, 26.dp))
             .semantics { contentDescription=s("Filter transaksi","Filter transactions") },contentAlignment=Alignment.Center) {
             LajurIcon(LajurGlyph.Sliders,if (f.active) s.actionText else s.text,Modifier.size(22.dp))
         }
