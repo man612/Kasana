@@ -3,6 +3,7 @@ on:
   workflow_call:
 permissions:
   contents: read
+  actions: read
 
 jobs:
   profile:
@@ -44,7 +45,7 @@ jobs:
         run: |
           echo "LAJUR_GRADLE_CACHE ${HIT:-false}"
           python3 scripts/lab/native-preview/lab-dependencies.py prepare
-      - name: Check the sample contract on the host-tested source
+      - name: Check the sample contract on the same lab revision
         run: |
           bash scripts/lab/native/preflight.sh --require-sdk
           python3 scripts/lab/native/test-check-profile-apk.py -v
@@ -76,6 +77,29 @@ jobs:
           (cd "$profile" && sha256sum ./lajur-lab-profile-sample.apk ./profile-manifest.xml ./profile.txt ./provenance.txt ./signature.txt > sha256sums.txt && sha256sum -c sha256sums.txt)
           test "$(find "$profile" -type f | wc -l)" -eq 6
           cat "$RUNNER_TEMP/profile-smoke-receipt.txt" >> "$GITHUB_STEP_SUMMARY"
+      - name: Require successful host-render from this run, attempt and SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          endpoint="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs"
+          # Build/test in parallel, release only after the same host suite succeeds.
+          for attempt in {1..90}; do
+            if payload=$(gh api "$endpoint"); then
+              state=$(jq -er --arg sha "$GITHUB_SHA" --argjson run "$GITHUB_RUN_ID" --argjson n "$GITHUB_RUN_ATTEMPT" '
+                [.jobs[] | select(.name=="host-render" and .head_sha==$sha and .run_id==$run and .run_attempt==$n)] |
+                if length==0 then "waiting" elif length!=1 then "ambiguous"
+                elif .[0].status=="completed" then (.[0].conclusion // "unknown")
+                else "waiting" end' <<<"$payload")
+              case "$state" in
+                success) echo "Host verification complete for $GITHUB_SHA"; exit 0 ;;
+                waiting) ;;
+                *) echo "Host failed: $state"; exit 1 ;;
+              esac
+            fi
+            sleep 10
+          done
+          echo 'Missing successful host evidence'; exit 1
       - name: Retain only the offline sample and its public verification evidence
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:

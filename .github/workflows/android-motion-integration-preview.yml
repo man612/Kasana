@@ -122,11 +122,11 @@ jobs:
           if-no-files-found: ignore
 
   sample:
-    needs: host-render
     if: >-
-      needs.host-render.result == 'success' && github.event_name == 'push' &&
+      github.event_name == 'push' &&
       github.repository == 'man612/Kasana' && github.event.repository.private == false &&
       github.ref == 'refs/heads/lab/lajur-android-motion-integration-20261216'
     uses: ./.github/workflows/android-offline-sample.yml
     permissions:
       contents: read
+      actions: read
