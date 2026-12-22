@@ -58,7 +58,7 @@ android {
             signingConfig = null
             matchingFallbacks += "release"
             applicationIdSuffix = if (profileTrack == "stable") ".profile" else ".profile.sample"
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "profile-runtime-rules.pro")
         }
     }
     sourceSets["lab"].assets.srcDir(ledgerAssets)

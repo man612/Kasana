@@ -4,11 +4,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MotionSequenceTest {
-    @Test fun pressFeedbackKeepsOneContinuousSpringAndRespectsReducedMotion() {
-        assertSame(Motion.pressSpec(false), Motion.pressSpec(false))
-        assertTrue(Motion.pressSpec(false) is androidx.compose.animation.core.SpringSpec<*>)
-        assertSame(Motion.pressSpec(true), Motion.pressSpec(true))
-        assertTrue(Motion.pressSpec(true) is androidx.compose.animation.core.SnapSpec<*>)
+    @Test fun u0PressAndReleaseKeepTheirIntendedMotionFamilies() {
+        assertTrue(Motion.pressSpec(true, false) is androidx.compose.animation.core.TweenSpec<*>)
+        assertTrue(Motion.pressSpec(false, false) is androidx.compose.animation.core.SpringSpec<*>)
+        assertTrue(Motion.pressSpec(true, true) is androidx.compose.animation.core.SnapSpec<*>)
+        assertTrue(Motion.pressSpec(false, true) is androidx.compose.animation.core.SnapSpec<*>)
     }
 
     @Test fun revealIsBoundedOrderedAndMonotone() {

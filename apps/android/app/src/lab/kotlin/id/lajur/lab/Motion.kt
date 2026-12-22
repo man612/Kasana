@@ -39,6 +39,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.CacheDrawScope
+import androidx.compose.ui.draw.DrawResult
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -59,6 +61,7 @@ internal object Motion {
     const val TravelDamping = .88f
     const val TravelStiffness = 290f
     const val LayoutStiffness = 410f
+    const val PressDuration = 115
     const val DestinationEnter = 420
     const val DestinationExit = 260
     const val SheetEnter = 480
@@ -68,14 +71,11 @@ internal object Motion {
     const val ChartDuration = 560
     const val RevealDuration = 440
 
-    // Use one stable spring for both press and release, as in the pre-U0
-    // interaction path. Changing the target retargets continuously, without
-    // replacing the animation-spec implementation while a touch is in flight.
-    // Keep U0's softer motion and immediate reduced-motion behavior.
-    private val normalPressSpec = spring<Float>(dampingRatio = PressDamping, stiffness = PressStiffness)
-    private val reducedPressSpec = snap<Float>()
-    fun pressSpec(reduced: Boolean): AnimationSpec<Float> =
-        if (reduced) reducedPressSpec else normalPressSpec
+    fun pressSpec(pressed: Boolean, reduced: Boolean): AnimationSpec<Float> = when {
+        reduced -> snap()
+        pressed -> tween(PressDuration, easing = FastOutSlowInEasing)
+        else -> spring(PressDamping, PressStiffness)
+    }
     const val MaximumStagger = 5
 
     fun smooth(value: Float): Float {
@@ -166,7 +166,7 @@ internal fun Modifier.motionClick(
     val pressed by source.collectIsPressedAsState()
     val scale = animateFloatAsState(
         if (pressed && enabled && !reduced) .965f else 1f,
-        Motion.pressSpec(reduced),
+        Motion.pressSpec(pressed, reduced),
         label = "Press feedback"
     )
     clickable(source, indication = null, enabled = enabled, role = role, onClick = onClick)
@@ -183,7 +183,7 @@ internal fun Modifier.motionSelect(
     val pressed by source.collectIsPressedAsState()
     val scale = animateFloatAsState(
         if (pressed && enabled && !reduced) .965f else 1f,
-        Motion.pressSpec(reduced),
+        Motion.pressSpec(pressed, reduced),
         label = "Selection press"
     )
     selectable(selected, interactionSource = source, indication = null, enabled = enabled,
@@ -195,7 +195,7 @@ internal fun Modifier.motionToggle(value: Boolean, enabled: Boolean, onClick: ()
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val scale = animateFloatAsState(if (pressed && enabled && !reduced) .965f else 1f,
-        Motion.pressSpec(reduced), label = "Toggle press")
+        Motion.pressSpec(pressed, reduced), label = "Toggle press")
     toggleable(value, source, indication = null, enabled = enabled, role = Role.Switch,
         onValueChange = { onClick() }).graphicsLayer { scaleX = scale.value; scaleY = scale.value }
 }
@@ -205,7 +205,7 @@ internal fun Modifier.motionCheckbox(checked:Boolean,enabled:Boolean=true,onClic
     val interaction=remember{MutableInteractionSource()}
     val pressed by interaction.collectIsPressedAsState()
     val scale=animateFloatAsState(if(pressed&&enabled&&!reduced).965f else 1f,
-        Motion.pressSpec(reduced),label="Checkbox press")
+        Motion.pressSpec(pressed,reduced),label="Checkbox press")
     toggleable(checked,interaction,indication=null,enabled=enabled,role=Role.Checkbox,onValueChange={onClick()})
         .graphicsLayer{scaleX=scale.value;scaleY=scale.value}
 }
@@ -280,7 +280,17 @@ internal fun FittedRollingMoney(value: Long, size: Int, color: Color = style.tex
 }
 
 internal fun Modifier.glassRim(dark: Boolean, opaque: Boolean, radius: Dp? = null): Modifier =
-    if (opaque) this else this.then(Modifier.drawWithCache {
+    if (opaque) this else this.then(Modifier.drawWithCache(GlassRimDrawCache(dark, radius)))
+
+// Keep the draw-cache callback as a named class. The #249 minified Profile
+// produced invalid DEX in an optimizer-merged callback used by Dock;
+// the Profile keep rule isolates this implementation without removing its
+// visual effect, caching, or optimizing the rest of the application.
+private class GlassRimDrawCache(
+    private val dark: Boolean,
+    private val radius: Dp?
+) : (CacheDrawScope) -> DrawResult {
+    override fun invoke(scope: CacheDrawScope): DrawResult = with(scope) {
         val rimWidth = 1.15.dp.toPx()
         val inset = rimWidth / 2f
         val shapeRadius = (radius?.toPx() ?: (size.height / 2)).coerceAtMost(size.height / 2)
@@ -305,4 +315,5 @@ internal fun Modifier.glassRim(dark: Boolean, opaque: Boolean, radius: Dp? = nul
                 size = androidx.compose.ui.geometry.Size((size.width-rimWidth).coerceAtLeast(0f), (size.height-rimWidth).coerceAtLeast(0f)),
                 cornerRadius = CornerRadius((shapeRadius-inset).coerceAtLeast(0f)), style = Stroke(rimWidth))
         }
-    })
+    }
+}

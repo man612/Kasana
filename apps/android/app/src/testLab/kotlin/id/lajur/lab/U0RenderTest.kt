@@ -3,6 +3,9 @@ package id.lajur.lab
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.provider.Settings
+import androidx.activity.compose.setContent
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.cancel
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -80,20 +83,37 @@ class U0RenderTest {
     }
 
     @Test fun firstEncryptedBookCanBeCreatedByTouchWithExactOpeningCash() {
-        ui.waitUntil(20_000) { ui.activity.model.state.value.firstRun }
-        ui.onNodeWithTag("start-empty").performScrollTo().performTouchInput { click() }
-        ui.onNodeWithTag("start-opening").performTextReplacement("125000")
-        ui.onNodeWithTag("start-save").performScrollTo().performTouchInput { click() }
-        val model = ui.activity.model
-        ui.waitUntil(20_000) {
-            val state = model.state.value
-            state.ledger != null && model.storage.state.value == DiskStatus.Saved && model.storage.includes(state)
+        // A persistent-book journey must not use the Activity's shared default
+        // test disk: subsequent U0 tests require a separate first-run fixture.
+        val path = File(ui.activity.cacheDir, "u0-touch-" + java.util.UUID.randomUUID())
+        val secret = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val disk = AtomicBookStore(android.util.AtomicFile(path), { secret }, {})
+        val gate = BookGate()
+        val host = ui.activity
+        val fresh = ui.runOnIdle {
+            val model = LabModel(host.application, gate.connect(disk))
+            host.setContent { androidx.compose.runtime.key(model) { LabApp(model) } }
+            model
         }
-        val book = requireNotNull(model.state.value.ledger)
-        assertEquals(125000L, book.balances.values.single())
-        assertEquals(0L, book.months.first().income)
-        assertTrue(book.entries.isEmpty())
-        ui.onNodeWithTag("home-closing", useUnmergedTree = true).assertTextEquals("Rp125.000")
+        try {
+            ui.waitUntil(20_000) { ui.runOnIdle { fresh.state.value.firstRun } }
+            ui.onNodeWithTag("start-empty").performScrollTo().performTouchInput { click() }
+            ui.onNodeWithTag("start-opening").performTextReplacement("125000")
+            ui.onNodeWithTag("start-save").performScrollTo().performTouchInput { click() }
+            ui.waitUntil(20_000) { ui.runOnIdle {
+                val state = fresh.state.value
+                state.ledger != null && fresh.storage.state.value == DiskStatus.Saved && fresh.storage.includes(state)
+            } }
+            val book = requireNotNull(fresh.state.value.ledger)
+            assertEquals(125000L, book.balances.values.single())
+            assertEquals(0L, book.months.first().income)
+            assertTrue(book.entries.isEmpty())
+            assertEquals(fresh.state.value.committedBook(), disk.read())
+            ui.onNodeWithTag("home-closing", useUnmergedTree = true).assertTextEquals("Rp125.000")
+        } finally {
+            ui.runOnIdle { fresh.viewModelScope.cancel() }
+            android.util.AtomicFile(path).delete()
+        }
     }
 
     @Test fun accountTransferStartsFromTheRealSelectedAccountAndDoesNotPostOnCancel() {
