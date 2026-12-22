@@ -38,12 +38,12 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 // This one coordinate owns visuals only. Destination and accessibility selection are immediate.
-private const val DockDamping = Motion.TravelDamping
-private const val DockStiffness = Motion.TravelStiffness
+private const val DockDamping = Motion.DockDamping
+private const val DockStiffness = Motion.DockStiffness
 private const val SmallCell = 48f
 private const val Tabs = 4
 private fun dockCell(width: Float): Float {
-    val active = minOf(112f, maxOf(width / Tabs, width - (Tabs - 1) * SmallCell))
+    val active = minOf(width * .40f, 118f, maxOf(width / Tabs, width - (Tabs - 1) * SmallCell))
     return (width - active) / (Tabs - 1)
 }
 
@@ -92,7 +92,9 @@ internal fun animationsDisabled(): Boolean {
 @Composable
 internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modifier,
     selectBookTab: ((Tab) -> Unit)? = null, addToBook: (() -> Unit)? = null, canAdd: Boolean = true) {
+    val view = androidx.compose.ui.platform.LocalView.current
     val choose by rememberUpdatedState<(Tab) -> Unit>({ destination ->
+        if (destination != active) view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
         if (selectBookTab != null) selectBookTab(destination)
         else model.update { copy(tab = destination, saved = false) }
     })
@@ -109,6 +111,11 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
         else spring(dampingRatio = DockDamping, stiffness = DockStiffness, visibilityThreshold = .01f),
         label = "Dock rail"
     )
+    // A slower trailing edge gives the thumb weight without changing the
+    // selectable bounds. Both edges follow the finger directly during scrub.
+    val tail = if (reduce) rememberUpdatedState(target) else animateFloatAsState(target,
+        if (dragged != null) androidx.compose.animation.core.snap() else Motion.dockTail(),
+        label = "Dock trailing edge")
     val presses = Tab.entries.map { remember { MutableInteractionSource() } }
     val heldStates = presses.map { it.collectIsPressedAsState() }
     val held = heldStates.any { it.value } || dragged != null
@@ -116,14 +123,14 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
         if (reduce) androidx.compose.animation.core.snap() else
             spring(dampingRatio = Motion.TravelDamping, stiffness = Motion.LayoutStiffness), label = "Dock light")
 
-    Row(modifier.widthIn(max = 490.dp).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+    Row(modifier.widthIn(max = 468.dp).fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BoxWithConstraints(Modifier.weight(1f).shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false)
             .floatingControl(ControlRole.Dock, source, opaque)
             .padding(5.dp)) {
-            val compact = maxWidth < 273.dp || large
+            val compact = maxWidth < 245.dp || large || LocalDensity.current.fontScale > 1.05f
             val trackWidth = maxWidth.value
-            val slotHeight = if (compact) 52.dp else 50.dp
+            val slotHeight = 52.dp
             Layout(
                 modifier = Modifier.fillMaxWidth().height(slotHeight).selectableGroup().testTag("dock-tabs")
                     .pointerInput(density, layoutDirection) {
@@ -146,21 +153,23 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                     },
                 content = {
                     Box(Modifier.testTag("dock-indicator").graphicsLayer {
-                        // Stretch the island subtly during travel without changing hit geometry.
-                        val transition = 1f - abs(position.value - position.value.roundToInt())
-                        val moving = 1f - transition.coerceIn(0f, 1f)
-                        scaleY = 1f - .055f * moving - .035f * pulse.value
-                        scaleX = 1f + .045f * moving + .040f * pulse.value
+                        val lag = (position.value - tail.value).coerceIn(-1f, 1f)
+                        val stretch = abs(lag)
+                        val sign = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
+                        translationX = -sign * lag * size.width * .055f
+                        scaleX = 1f + .115f * stretch - .024f * pulse.value
+                        scaleY = 1f - .085f * stretch - .046f * pulse.value
                     }.clip(CircleShape).background(s.text))
                     // One solid selection island, never glass on glass.
                     Tab.entries.forEach { tab ->
                         val selected = active == tab
+                        val preview = (dragged?.roundToInt() ?: active.ordinal) == tab.ordinal
                         val index = tab.ordinal
                         val name = s.tab(tab)
                         val press = presses[index]
                         val held by heldStates[index]
                         val scale = if (reduce) rememberUpdatedState(1f) else animateFloatAsState(
-                            if (held) .955f else 1f, Motion.pressSpec(held, reduce),
+                            if (held) .90f else 1f, Motion.pressSpec(held, reduce),
                             label = "Dock press"
                         )
                         Layout(
@@ -177,7 +186,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                                 Glyph(tab, position, trackWidth, scale, foreground = s.text, inverse = s.actionText)
                                 // A passing capsule is not a selection. Keep every
                                 // tab accessible, but only measure the destination label.
-                                if (selected && !large) {
+                                if (preview && !large) {
                                     Label(name, if (compact) 11 else 12, true, s.actionText,
                                         Modifier.clearAndSetSemantics { })
                                 }
@@ -197,8 +206,8 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                             // the entire run fits inside the slot and the moving pill.
                             val progress = geometry.phase(index)
                             val fits = (geometry.highlightWidth*density).roundToInt() >= needed
-                            val phase = if (fits) Motion.smooth((progress - .38f) / .42f) else 0f
-                            val labelAlpha = if (width >= needed) Motion.smooth((progress - .88f) / .12f) else 0f
+                            val phase = if (fits) Motion.smooth((progress - .28f) / .57f) else 0f
+                            val labelAlpha = if (width >= needed) Motion.smooth((progress - .72f) / .28f) else 0f
                             layout(width, height) {
                                 val centeredX = (width - icon.width) / 2f
                                 val centeredY = (height - icon.height) / 2f
@@ -237,7 +246,11 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
             }
         }
         val add = s("Tambah transaksi", "Add transaction")
-        Box(Modifier.size(60.dp).testTag("add").motionIconClick(enabled = canAdd, onClick = {
+        val adding = model.state.collectAsState()
+        val editorOpen by remember(adding) { derivedStateOf { adding.value.panel == Panel.Editor } }
+        val turn = animateFloatAsState(if (editorOpen) 1f else 0f,
+            if (reduce) androidx.compose.animation.core.snap() else Motion.detent(),label="Compose transaction")
+        Box(Modifier.size(62.dp).testTag("add").motionIconClick(enabled = canAdd, onClick = {
             val remote = model.directorySession.value
             if (addToBook != null) addToBook()
             else if (remote == null) model.openEditor()
@@ -250,10 +263,14 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                 testTagsAsResourceId = BuildConfig.LAB_CAPTURE_ALLOWED
             },
             contentAlignment = Alignment.Center) {
-            Canvas(Modifier.size(24.dp)) {
+            Canvas(Modifier.size(22.dp).graphicsLayer {
+                rotationZ = 45f * turn.value
+                scaleX = 1f - .12f * turn.value
+                scaleY = scaleX
+            }) {
                 val ink = if (canAdd) s.text else s.muted.copy(alpha = .5f)
-                drawLine(ink, Offset(0f, center.y), Offset(size.width, center.y), 1.9.dp.toPx(), StrokeCap.Round)
-                drawLine(ink, Offset(center.x, 0f), Offset(center.x, size.height), 1.9.dp.toPx(), StrokeCap.Round)
+                drawLine(ink, Offset(0f, center.y), Offset(size.width, center.y), 2.2.dp.toPx(), StrokeCap.Round)
+                drawLine(ink, Offset(center.x, 0f), Offset(center.x, size.height), 2.2.dp.toPx(), StrokeCap.Round)
             }
         }
     }
@@ -261,29 +278,44 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
 
 @Composable
 private fun Glyph(tab: Tab, position: State<Float>, trackWidth: Float, press: State<Float>, foreground: Color, inverse: Color) {
-    Canvas(Modifier.size(24.dp).graphicsLayer { scaleX = press.value; scaleY = press.value }) {
+    Canvas(Modifier.size(24.dp).graphicsLayer {
+        val focus = (1f - abs(position.value - tab.ordinal)).coerceIn(0f,1f)
+        scaleX = press.value * (.93f + .07f * focus)
+        scaleY = scaleX
+        translationY = -2.dp.toPx() * (4f * focus * (1f-focus))
+    }) {
         val geometry = DockGeometry(trackWidth, position.value)
         val phase = Motion.smooth(geometry.phase(tab.ordinal))
         val tone = if (geometry.highlightedCenter(tab.ordinal)) inverse else foreground
-        val edge = Stroke(1.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val edge = Stroke(1.65f + .25f*phase, cap = StrokeCap.Round, join = StrokeJoin.Round)
         scale(size.width / 24, pivot = Offset.Zero) {
             fun frame(x: Float, y: Float, w: Float, h: Float) =
                 drawRoundRect(tone, Offset(x, y), Size(w, h), CornerRadius(2f), style = edge)
             when (tab) {
                 Tab.Dashboard -> for (i in 0..3) {
-                    val x = 3f + i % 2 * 10
-                    val y = 3f + i / 2 * 10
-                    val nudge = (1f - phase) * if (i % 2 == 0) -.65f else .65f
-                    frame(x, y + nudge, 7.5f, 7.5f)
+                    val x = 2.5f + i % 2 * 11f
+                    val split = 12f + (if (i%2==0) 1.8f else -1.8f) * (1f-phase)
+                    val y = if (i<2) 2.5f else split+1.5f
+                    val h = if (i<2) split-4f else 21.5f-y
+                    if (i == 0 && phase > 0f) drawRoundRect(tone.copy(alpha=phase), Offset(x,y), Size(8f,h), CornerRadius(2f))
+                    frame(x,y,8f,h)
                 }
-                Tab.Accounts -> { frame(2f, 5f, 19f, 15f); frame(14f - phase, 10f, 8f, 5f); drawCircle(tone, 1f, Offset(17f, 12.5f)) }
+                Tab.Accounts -> {
+                    frame(2f, 6f, 19f, 15f)
+                    drawLine(tone,Offset(4f,5.5f),Offset(16f,2.5f-phase*.5f),1.7f,StrokeCap.Round)
+                    frame(14f - phase, 11f, 8f, 5f)
+                    drawCircle(tone, 1f, Offset(17f-phase, 13.5f))
+                }
                 Tab.Journal -> {
-                    frame(4f, 2f, 16f, 20f)
+                    frame(4f, 3f, 16f, 18f)
+                    for (i in 0..1) drawLine(tone,Offset(2f,8f+i*8),Offset(5f,8f+i*8),1.8f,StrokeCap.Round)
                     for (i in 0..2) drawLine(tone, Offset(8f, 8f + i * 4), Offset(13f + phase * (3 - i), 8f + i * 4), 1.15f, StrokeCap.Round)
                 }
                 Tab.Analysis -> for (i in 0..2) {
                     val h = 6f + (4 + 2 * phase) * i
-                    frame(3f + 7 * i, 21f - h, 4f, h)
+                    val x = 3f + 7*i
+                    drawRoundRect(tone.copy(alpha = .16f + phase*.84f),Offset(x,21f-h),Size(4f,h),CornerRadius(2f))
+                    frame(x, 21f - h, 4f, h)
                 }
             }
         }

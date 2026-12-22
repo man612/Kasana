@@ -44,14 +44,19 @@ internal fun Modifier.softEdges(state:ScrollableState, surface:Color, bottom:Boo
     return graphicsLayer {
         val info=state.layoutInfo
         val item=info.visibleItemsInfo.firstOrNull { it.key==key }
-        val band=30.dp.toPx()
-        val crossed=if(item==null || !state.canScrollBackward) 0f
-            else ((info.viewportStartOffset + band - item.offset) / band).coerceIn(0f,1f)
-        val p=Motion.smooth(crossed)
-        transformOrigin=TransformOrigin(.5f,0f)
-        scaleX=1f-.035f*p
-        scaleY=1f-.025f*p
-        translationY=-2.dp.toPx()*p
+        val band=36.dp.toPx()
+        // Only turn the row once it actually crosses an edge. A tall chart
+        // remains readable while its head is outside the viewport.
+        val height = (item?.size ?: 1).coerceAtLeast(1)
+        val top = if(item==null || !state.canScrollBackward) 0f
+            else ((info.viewportStartOffset - item.offset) / minOf(band, height*.8f)).coerceIn(0f,1f)
+        val bottom = if(item==null || !state.canScrollForward) 0f
+            else ((item.offset+height-info.viewportEndOffset) / minOf(band,height*.8f)).coerceIn(0f,1f)
+        val p = Motion.smooth(maxOf(top,bottom)) * (88.dp.toPx()/height).coerceAtMost(1f)
+        transformOrigin=TransformOrigin(.5f,if (top>bottom) 0f else 1f)
+        scaleX=1f-.048f*p
+        scaleY=1f-.034f*p
+        translationY=(if(top>bottom) -3f else 3f)*density*p
         clip=false
     }
 }

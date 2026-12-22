@@ -101,14 +101,14 @@ internal fun EntryFooter(session: Session, ledger: Ledger, model: LabModel, clos
             val compact = LocalDensity.current.fontScale > 1.15f ||
                 (s.english && LocalConfiguration.current.screenWidthDp < 365)
             val ink = if (active) s.blue else s.text
-            Row(Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).testTag("create-more")
+            Row(Modifier.heightIn(min = 52.dp).widthIn(min = 52.dp).testTag("create-more")
                 .semantics { contentDescription = label }
                 .motionToggle(active, ready) {
                     model.update {
                         if (panel == Panel.Editor && this.draft?.key == draft.key)
                             copy(createMore = !createMore) else this
                     }
-                }.background(if (active) s.blue.copy(.12f) else s.field, RoundedCornerShape(24.dp))
+                }.background(if (active) s.blue.copy(.16f) else s.field, RoundedCornerShape(LajurSpacing.buttonRadius))
                 .padding(horizontal = if (compact) 6.dp else 12.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center) {
                 if (active) SelectionGlyph(true, Modifier.size(20.dp))

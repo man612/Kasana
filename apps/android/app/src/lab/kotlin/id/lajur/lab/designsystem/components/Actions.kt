@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
@@ -29,14 +30,22 @@ internal fun IntentAction(title: String, modifier: Modifier, intent: ActionInten
     val foreground = when { !enabled -> s.muted; intent == ActionIntent.Primary -> s.actionText; intent == ActionIntent.Destructive -> s.red; else -> s.text }
     val reduced = LocalReducedMotion.current
     val ready = if (intent == ActionIntent.Primary && !reduced)
-        animateFloatAsState(if (enabled) 1f else 0f, spring(Motion.TravelDamping,Motion.TravelStiffness), label="Action readiness") else null
+        animateFloatAsState(if (enabled) 1f else 0f, Motion.detent(), label="Action readiness") else null
+    val isPrimary = intent == ActionIntent.Primary
     Box(modifier.heightIn(min = if (intent == ActionIntent.Primary) 52.dp else LajurSpacing.touchTarget).componentEntrance(if (intent == ActionIntent.Primary) 6 else 4, byRow = true).motionClick(enabled = enabled, onClick = onClick)
         .then(if (ready == null) Modifier else Modifier.graphicsLayer {
             val pulse = ready.value.coerceIn(0f,1f)
-            scaleX = 1f - .05f * pulse * (1f - pulse)
-            scaleY = scaleX
+            val t = 4f * pulse * (1f - pulse)
+            scaleX = 1f - .012f * t
+            scaleY = 1f - .04f * t
+            translationY = 1.5.dp.toPx() * t
         })
         .controlFace(background)
+        .then(if (isPrimary && enabled) Modifier else Modifier.drawBehind {
+            val stroke=1.dp.toPx()
+            drawRoundRect(foreground.copy(alpha=if(enabled) .085f else .055f),
+                cornerRadius=CornerRadius(LajurSpacing.buttonRadius.toPx()),style=Stroke(stroke*2f))
+        })
         .padding(horizontal = LajurSpacing.item, vertical = 10.dp),
         contentAlignment = Alignment.Center) {
         Label(title, 14, true, foreground, align = TextAlign.Center)

@@ -31,8 +31,8 @@ import androidx.compose.ui.unit.dp
 internal fun MotionVisibility(visible: Boolean, content: @Composable AnimatedVisibilityScope.() -> Unit) {
     val reduced = LocalReducedMotion.current
     AnimatedVisibility(visible,
-        enter = if(reduced) EnterTransition.None else expandVertically(tween(Motion.ExpansionDuration), expandFrom=Alignment.Top) + fadeIn(tween(Motion.ExpansionDuration)),
-        exit = if(reduced) ExitTransition.None else shrinkVertically(tween(Motion.ExpansionDuration), shrinkTowards=Alignment.Top) + fadeOut(tween(Motion.ExpansionDuration)),
+        enter = if(reduced) EnterTransition.None else expandVertically(Motion.sheetResize(), expandFrom=Alignment.Top) + fadeIn(tween(Motion.EntryControlDuration, easing = Motion.EnterEase)),
+        exit = if(reduced) ExitTransition.None else shrinkVertically(Motion.sheetResize(), shrinkTowards=Alignment.Top) + fadeOut(tween(Motion.PeriodFocusDuration, easing = Motion.ExitEase)),
         content = {
             val phase = rememberReveal(Unit, Motion.ExpansionDuration)
             CompositionLocalProvider(LocalReveal provides phase, LocalBeat provides 0) { content() }
@@ -65,7 +65,7 @@ internal fun Modifier.revealAt(progress: State<Float>, index: Int, travel: Float
         clip = false
         alpha = initialAlpha + (1f-initialAlpha)*p
         translationY = (travel.dp.toPx()) * (1f - geometry)
-        scaleX = .992f + .008f * geometry
+        scaleX = if (staged) .983f + .017f * geometry else .994f + .006f * geometry
         scaleY = scaleX
     }
 
@@ -74,7 +74,7 @@ internal fun Modifier.revealAt(progress: State<Float>, index: Int, travel: Float
 internal val LocalBeat = staticCompositionLocalOf { 0 }
 
 internal fun componentPhase(progress: Float, beat: Int): Float {
-    val offset = beat.coerceIn(0, 12) * .027f
+    val offset = beat.coerceIn(0, 12) * .020f
     return ((progress - offset) / (1f - offset)).coerceIn(0f, 1f)
 }
 
@@ -92,10 +92,10 @@ internal fun Modifier.componentEntrance(beat: Int, emblem: Boolean = false, byRo
         if (t >= 1f) drawContent() else {
             val settled = Motion.revealGeometry(t, 0)
             val distance = (1f - settled) * minOf(
-                (if (emblem) 10.dp else 5.dp).toPx(), size.height * .18f)
+                (if (emblem) 9.dp else 3.dp).toPx(), size.height * .18f)
             translate(top = distance) {
                 if (emblem) {
-                    val zoom = .86f + .14f * settled
+                    val zoom = .82f + .18f * settled
                     scale(zoom) { this@drawWithContent.drawContent() }
                 } else this@drawWithContent.drawContent()
             }

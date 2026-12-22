@@ -276,8 +276,8 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
                     if (reduced) EnterTransition.None togetherWith ExitTransition.None
                     // Never retain stale financial views for the exit.
                     // A meaningful shared-axis entrance replaces the empty fade.
-                    else (slideInHorizontally(tween(Motion.DestinationEnter,easing=Motion.EnterEase)) { direction * it / 6 } +
-                        fadeIn(tween(Motion.DestinationExit), initialAlpha = .94f)) togetherWith
+                    else (slideInHorizontally(tween(Motion.DestinationEnter,easing=Motion.EnterEase)) { direction * it / 8 } +
+                        fadeIn(tween(Motion.DestinationExit), initialAlpha = .83f)) togetherWith
                         ExitTransition.None
                 }, label = "Workspace transition") { shown ->
                     if (shown == active) content(shown)
@@ -286,7 +286,7 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
             }
             if (showDock) {
                 Spacer(Modifier.align(Alignment.BottomCenter).widthIn(max = 720.dp).fillMaxWidth()
-                    .height(84.dp).background(Brush.verticalGradient(
+                    .height(92.dp).background(Brush.verticalGradient(
                         0f to theme.canvas.copy(alpha = 0f), .52f to theme.canvas.copy(alpha = .24f),
                         1f to theme.canvas.copy(alpha = .58f))))
                 Dock(active, model, opaque, Modifier.align(Alignment.BottomCenter),

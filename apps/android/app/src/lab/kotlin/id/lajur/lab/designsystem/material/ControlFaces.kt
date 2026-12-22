@@ -108,12 +108,12 @@ internal fun Modifier.floatingControl(role: ControlRole, source: GlassSource?, o
     }
     val tint = when (role) {
         ControlRole.Close -> .58f
-        ControlRole.Add -> if (s.dark) .45f else .66f
-        else -> if (s.dark) .46f else .64f
+        ControlRole.Add -> if (s.dark) .68f else .74f
+        else -> if (s.dark) .66f else .74f
     }
     val radius = if (role == ControlRole.Close) 21.dp else null
-    return face.lensedGlass(source, radius, if (role == ControlRole.Close) 9.dp else 11.dp, base)
-        .glassFace(source, base, false, tint, fallbackTint = 1f, radius = radius)
+    return face.background(base).lensedGlass(source, radius, if (role == ControlRole.Close) 9.dp else 13.dp, base)
+        .glassFace(source, base, false, tint, fallbackTint = 1f, radius = radius, edge = 5.dp)
         .glassRim(s.dark, false, radius)
 }
 
@@ -121,15 +121,14 @@ internal fun Modifier.floatingControl(role: ControlRole, source: GlassSource?, o
 internal fun Modifier.sheetFace(settings: Tuning, source: GlassSource?, opaque: Boolean): Modifier {
     val s = style
     val radius = settings.radius.dp
-    val shape = RoundedCornerShape(radius)
+    val shape = RoundedCornerShape(topStart=radius,topEnd=radius)
     val flat = opaque || LocalFlatControls.current
     val effect = surfaceEffect(ControlRole.SheetHeader, flat, source != null)
     if (effect != SurfaceEffect.Backdrop)
-        return clip(shape).background(s.popup).border(1.dp, s.text.copy(alpha = .12f), shape)
-    return clip(shape)
-        .lensedGlass(source, radius, (settings.blur * 3).dp, s.popup, band = 84.dp)
+        return clip(shape).background(s.popup)
+    return clip(shape).background(s.popup)
+        .lensedGlass(source, radius, (settings.blur * 3).dp, s.popup, band = 72.dp)
         .sheetMaterial(source, s.popup, false, settings.opacity)
-        .glassRim(s.dark, false, radius)
 }
 
 internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawChoice(

@@ -109,9 +109,7 @@ internal fun typeSize(requested: Int): Int = when (requested) {
     in 0..10 -> 11
     11 -> 12
     12 -> 13
-    13 -> 13
     14 -> 15
-    15 -> 15
     17 -> 18
     in 22..40 -> (requested + 2).coerceAtMost(38)
     else -> requested

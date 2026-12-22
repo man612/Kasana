@@ -43,9 +43,10 @@ private fun Modifier.pressLight(source: MutableInteractionSource, enabled: Boole
         }
     }
     val response = graphicsLayer {
-        val depth = if (size.width > 140.dp.toPx()) .022f else .046f
+        val depth = when { optical -> .065f; size.width > 140.dp.toPx() -> .016f; else -> .038f }
         scaleX = 1f - depth * energy.value
-        scaleY = scaleX - if (optical) .026f * energy.value else 0f
+        scaleY = scaleX - if (optical) .012f * energy.value else .006f * energy.value
+        if (!optical) translationY = 1.dp.toPx() * energy.value
         if (optical) {
             translationX = (touch.value.x - size.width / 2f).coerceIn(-size.width/2f, size.width/2f) * .085f * energy.value
             translationY = (touch.value.y - size.height / 2f).coerceIn(-size.height/2f, size.height/2f) * .085f * energy.value
@@ -56,8 +57,11 @@ private fun Modifier.pressLight(source: MutableInteractionSource, enabled: Boole
         drawContent()
         val p = energy.value
         if (p > 0f && size.minDimension > 0f) {
-            drawRoundRect(ink.copy(alpha = .10f * p),
-                cornerRadius = CornerRadius(size.minDimension / 2f))
+            val strength = p.coerceIn(0f,1f)
+            val point = Offset(touch.value.x.coerceIn(0f,size.width), touch.value.y.coerceIn(0f,size.height))
+            val centerPoint = center + (point - center) * .28f
+            drawCircle(ink.copy(alpha=.12f * strength),
+                size.minDimension * (.24f + .10f * strength), centerPoint)
         }
     }
 }
@@ -104,6 +108,10 @@ internal fun Modifier.motionToggle(value: Boolean, enabled: Boolean, onClick: ()
 
 internal fun Modifier.motionCheckbox(checked: Boolean, enabled: Boolean = true, onClick: () -> Unit): Modifier = composed {
     val source = remember { MutableInteractionSource() }
+    val view = androidx.compose.ui.platform.LocalView.current
     toggleable(checked, source, indication = null, enabled = enabled, role = Role.Checkbox,
-        onValueChange = { onClick() }).pressLight(source, enabled)
+        onValueChange = {
+            view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+            onClick()
+        }).pressLight(source, enabled)
 }

@@ -2,12 +2,12 @@ package id.lajur.mobile
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.drawText
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.focus.onFocusChanged
@@ -70,6 +70,7 @@ internal class RupiahGrouping(private val separator: Char) : VisualTransformatio
 
 // The editable node and the accounting value change immediately. Paint only
 // the current glyphs, even on interruption. Never keep an outgoing text layer.
+private val DigitSettle = CubicBezierEasing(.20f,.74f,.23f,1f)
 val LocalAmountMotion = staticCompositionLocalOf { false }
 
 class DigitRoll internal constructor(
@@ -100,7 +101,7 @@ class DigitRoll internal constructor(
                 val t = ((phase - .055f * i) / (1f - .055f * i)).coerceIn(0f, 1f)
                 // Keep the entire new glyph within its line box. If its
                 // typographic bounds fill the line, use a stationary current
-                // glyph with a restrained trail instead of clipping money.
+                // glyph with a small vertical compression. Never paint a second value.
                 var upper = size.height
                 var lower = 0f
                 val from = first + (current.length-first)*i/count
@@ -110,15 +111,16 @@ class DigitRoll internal constructor(
                     lower = maxOf(lower, box.bottom)
                 }
                 val room = (if (direction > 0) size.height-lower else upper).coerceAtLeast(0f)
-                val distance = minOf(size.height * (if (editing) .17f else .24f), room)
-                val dy = direction * distance * (1f - t) * (1f - t)
+                val distance = minOf(size.height * (if (editing) .14f else .20f), room)
+                val remaining = 1f-t
+                val dy = direction * distance * remaining * remaining
+                val compression = (if (editing) .07f else .12f) * remaining
+                val pivot = androidx.compose.ui.geometry.Offset((left+right)/2f,
+                    if(direction>0) lower else upper)
                 clipRect(left = left, right = right) {
-                    if (t < .85f) {
-                        val trail = direction * size.height * .11f * (1f - t)
-                        drawText(run, topLeft = androidx.compose.ui.geometry.Offset(0f, dy + trail),
-                            color = run.layoutInput.style.color.copy(alpha = .10f * (1f - t)))
+                    translate(top = dy) {
+                        scale(1f, 1f-compression, pivot) { this@drawWithContent.drawContent() }
                     }
-                    translate(top = dy) { this@drawWithContent.drawContent() }
                 }
                 left = right
             }
@@ -153,9 +155,9 @@ fun rememberDigitRoll(formatted: String, enabled: Boolean, editing: Boolean = fa
         if (roll.animated) {
             // Retarget a live run without restarting from an empty/clipped
             // line. Value, cursor and semantics are already the new amount.
-            val start = if (phase.value < 1f) phase.value.coerceIn(.26f,.72f) else 0f
+            val start = if (phase.value < 1f) phase.value.coerceIn(.30f,.68f) else 0f
             phase.snapTo(start)
-            phase.animateTo(1f,tween(if (editing) 245 else 360, easing = FastOutSlowInEasing))
+            phase.animateTo(1f,tween(if (editing) 235 else 350, easing = DigitSettle))
         } else phase.snapTo(1f)
     }
     return roll

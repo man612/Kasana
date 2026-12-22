@@ -22,14 +22,14 @@ internal fun Discard(title: String, exit: () -> Unit, confirm: () -> Unit) {
 internal fun Confirmation(title: String, description: String, cancel: String, confirm: String,
     tag: String, enabled: Boolean, failed: Boolean, exit: () -> Unit, intent:ActionIntent=ActionIntent.Destructive, proceed: () -> Unit) {
     val s = style
-    val large = LocalDensity.current.fontScale > 1.15f
-    Column(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val large = LocalDensity.current.fontScale > 1.15f || cancel.length + confirm.length > 22
+    Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
         RevealItem(0) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                Label(title, 18, true, modifier = Modifier.semantics { heading() }, align = TextAlign.Center)
+                Label(title, 20, true, modifier = Modifier.semantics { heading() }, align = TextAlign.Center)
                 Spacer(Modifier.height(LajurSpacing.related))
-                Label(description, 13, color = s.muted, align = TextAlign.Center)
+                Label(description, 14, color = s.muted, align = TextAlign.Center)
                 if (failed) Label(s("Gagal menghapus", "Delete failed"), color = s.red)
             }
         }

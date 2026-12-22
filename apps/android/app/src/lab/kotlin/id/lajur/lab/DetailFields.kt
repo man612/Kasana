@@ -39,7 +39,8 @@ internal fun DetailChoice(title: String, value: String, modifier: Modifier = Mod
     Row(modifier.fillMaxWidth().heightIn(min = 56.dp).motionClick(enabled, onClick = open)
         .clip(RoundedCornerShape(LajurSpacing.fieldRadius)).background(s.field).padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (icon != null) LajurIcon(icon,symbolColor(icon),Modifier.size(20.dp))
+        if (icon != null) Box(Modifier.size(32.dp).background(s.sheetCard,RoundedCornerShape(11.dp)),
+            contentAlignment=Alignment.Center) { LajurIcon(icon,symbolColor(icon),Modifier.size(19.dp)) }
         if (LocalDensity.current.fontScale > 1.15f || (icon!=null && title.length>17)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
                 Label(title, 12, color = s.muted)
@@ -59,7 +60,7 @@ internal fun SmallToggle(value: Boolean, enabled: Boolean, tag: String, label: S
     val reduced = LocalReducedMotion.current
     val flat = LocalFlatControls.current
     val position = animateFloatAsState(if (value) 1f else 0f,
-        if (reduced) snap() else spring(Motion.TravelDamping, Motion.TravelStiffness), label = "Switch thumb")
+        if (reduced) snap() else Motion.detent(), label = "Switch thumb")
     Box(Modifier.size(60.dp, 48.dp).testTag(tag)
         .then(if (label == null) Modifier else Modifier.semantics { contentDescription=label })
         .motionToggle(value, enabled, onClick = toggle),
@@ -68,13 +69,13 @@ internal fun SmallToggle(value: Boolean, enabled: Boolean, tag: String, label: S
             val p=position.value.coerceIn(0f,1f)
             val off=s.switchOff
             val r=12.dp.toPx()
-            val x=15.dp.toPx()+(size.width-30.dp.toPx())*p
-            drawRoundRect(lerp(off,s.text,p),cornerRadius=CornerRadius(size.height/2))
+            val x=15.dp.toPx()+(size.width-30.dp.toPx())*(if (layoutDirection==androidx.compose.ui.unit.LayoutDirection.Rtl) 1f-p else p)
+            drawRoundRect(lerp(off,s.blue,p).copy(alpha=if(enabled) 1f else .48f),cornerRadius=CornerRadius(size.height/2))
             val stretch = if (reduced) 0f else 1.6.dp.toPx() * (4f * p * (1f-p))
             val thumb = androidx.compose.ui.geometry.Size(2f * (r + stretch), 2f * r)
             val left = Offset(x - r - stretch, center.y - r)
             if (!flat) drawRoundRect(Color.Black.copy(.16f), left + Offset(0f, 1.dp.toPx()), thumb, CornerRadius(r))
-            drawRoundRect(lerp(s.switchThumb,s.actionText,p), left, thumb, CornerRadius(r))
+            drawRoundRect(s.switchThumb, left, thumb, CornerRadius(r))
             // Keep the thumb's organic stretch and contrast; no per-frame
             // gradient allocation on a control inside the content layer.
         }

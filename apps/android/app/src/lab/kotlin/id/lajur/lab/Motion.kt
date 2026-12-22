@@ -5,21 +5,26 @@ import androidx.compose.runtime.*
 
 // One motion vocabulary. Domain state and touch targets never wait for motion.
 internal object Motion {
-    const val PressDamping = .76f
-    const val PressStiffness = 420f
-    const val TravelDamping = .88f
-    const val TravelStiffness = 290f
-    const val LayoutStiffness = 410f
+    const val DockDamping = .78f
+    const val DockStiffness = 385f
+    fun dockTail() = spring<Float>(.92f, 224f)
+    fun detent() = spring<Float>(.83f, 510f)
+    fun sheetResize() = spring<androidx.compose.ui.unit.IntSize>(.93f, 365f)
+    const val PressDamping = .74f
+    const val PressStiffness = 515f
+    const val TravelDamping = .87f
+    const val TravelStiffness = 355f
+    const val LayoutStiffness = 388f
     const val PressDuration = 100
     const val ReleaseDuration = 275
     const val ChoiceDuration = 275
-    val EnterEase = CubicBezierEasing(.18f, .74f, .26f, 1f)
+    val EnterEase = CubicBezierEasing(.20f, .80f, .18f, 1f)
     val ExitEase = CubicBezierEasing(.40f, 0f, .80f, .48f)
     fun releaseFrom(energy: Float, cancelled: Boolean): Float =
         energy.coerceIn(if (cancelled) 0f else .52f, 1f)
-    fun choiceSpec(): AnimationSpec<Float> = tween(ChoiceDuration, easing = FastOutSlowInEasing)
-    const val DestinationEnter = 400
-    const val DestinationExit = 280
+    fun choiceSpec(): AnimationSpec<Float> = tween(ChoiceDuration, easing = EnterEase)
+    const val DestinationEnter = 380
+    const val DestinationExit = 255
     const val SheetEnter = 520
     const val SheetTravel = 460
 
@@ -38,10 +43,10 @@ internal object Motion {
         return ((progress * SheetEnter - start) / 210f).coerceIn(0f, 1f)
     }
     const val SheetExit = 310
-    const val PickerDuration = 320
+    const val PickerDuration = 290
     const val ExpansionDuration = 340
-    const val ChartDuration = 560
-    const val RevealDuration = 560
+    const val ChartDuration = 525
+    const val RevealDuration = 445
 
     // Role-specific timing preserves the existing cadence of each interaction.
     const val FilterChipDuration = 160
@@ -49,17 +54,19 @@ internal object Motion {
     const val CalendarDuration = 215
     const val ThemeDuration = 220
     const val RecordDetailDuration = 230
-    const val EditorIconDuration = 260
+    const val EditorIconDuration = 225
     const val IdentityStepDuration = 280
     const val ContextChangeDuration = 300
     const val EntryControlDuration = 360
-    const val SeriesDuration = 370
+    const val SeriesDuration = 460
     const val PlanDuration = 420
     const val ActivityMapDuration = 430
-    const val WalletDuration = 500
-    const val SpendingChartDuration = 540
+    const val WalletDuration = 460
+    const val SpendingChartDuration = 510
 
     fun allocationSpring() = spring<Float>(.89f, 435f)
+    fun deckTravel() = spring<Float>(.90f, 280f)
+    fun deckLift() = spring<Float>(.79f, 310f)
     fun deckToggleSpring() = spring<Float>(.76f, 430f)
     fun flowSpring() = spring<Float>(.86f, 350f)
     fun progressSpring() = spring<Float>(.84f, 370f)
@@ -94,8 +101,8 @@ internal object Motion {
         val x=localProgress(progress,index)
         if(x<=0f)return 0f
         if(x>=1f)return 1f
-        val d=5.8
-        val w=8.5
+        val d=6.2
+        val w=7.6
         val response=1.0-kotlin.math.exp(-d*x)*(kotlin.math.cos(w*x)+(d/w)*kotlin.math.sin(w*x))
         // Blend to the exact terminal position to avoid a discontinuity.
         val terminal=smooth(((x-.82f)/.18f).coerceIn(0f,1f))

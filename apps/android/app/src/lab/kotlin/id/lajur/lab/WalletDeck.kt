@@ -172,10 +172,10 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden
             stack.forEachIndexed { i,account ->
                 key(account.id) {
                     val open=account==front
-                    val slot=animateFloatAsState(i.toFloat(), if(reduced) snap() else spring(Motion.TravelDamping,240f),label="Deck position")
-                    val lift=animateFloatAsState(if(open)1f else 0f,if(reduced) snap() else spring(Motion.TravelDamping,260f),label="Card lift")
+                    val slot=animateFloatAsState(i.toFloat(), if(reduced) snap() else Motion.deckTravel(),label="Deck position")
+                    val lift=animateFloatAsState(if(open)1f else 0f,if(reduced) snap() else Motion.deckLift(),label="Card lift")
                     val horizontal=animateFloatAsState(if(dragOwner==account.id && !reduced)dragOffset else 0f,
-                        if(reduced || dragging && dragOwner==account.id) snap() else spring(Motion.TravelDamping,240f),
+                        if(reduced || dragging && dragOwner==account.id) snap() else Motion.deckTravel(),
                         label="Deck swipe settle")
                     val dragGesture=if(open && accounts.size>1) Modifier.pointerInput(account.id,order,accounts,reduced) {
                         val tracker=VelocityTracker()

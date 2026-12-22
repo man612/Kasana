@@ -174,14 +174,14 @@ internal fun Modifier.glassFace(
     }
 }
 
-// The frosted area ends above the editable body. Its opaque lower stop
-// also covers the sampled strip's bottom clamp and optical edge.
+// Only the header receives this treatment. The separate sheet parent
+// already owns the full opaque background throughout entry and dismissal.
 internal fun Modifier.sheetMaterial(source: GlassSource?, base: Color, opaque: Boolean, opacity: Int) =
     drawWithCache {
-        val tint = (opacity / 100f - .32f).coerceIn(.54f,.76f)
+        val tint = (opacity / 100f - .16f).coerceIn(.70f,.84f)
         val wash = androidx.compose.ui.graphics.Brush.verticalGradient(
-            0f to base.copy(alpha = tint), .62f to base.copy(alpha = tint + .14f),
-            1f to base, endY = 72.dp.toPx())
+            0f to base.copy(alpha = tint), .55f to base.copy(alpha = tint + .13f),
+            1f to base, endY = minOf(64.dp.toPx(),size.height).coerceAtLeast(1f))
         onDrawWithContent {
             if (!opaque && source != null && drawContext.canvas.nativeCanvas.isHardwareAccelerated)
                 drawRect(wash)

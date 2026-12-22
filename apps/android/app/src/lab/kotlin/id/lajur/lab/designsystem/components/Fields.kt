@@ -52,7 +52,7 @@ internal fun TextEntry(value: String, hint: String, tag: String, lines: Int = 1,
     var focused by remember { mutableStateOf(false) }
     val target = if (focused) 1f else 0f
     val focus = if (LocalReducedMotion.current) rememberUpdatedState(target)
-        else animateFloatAsState(target, spring(Motion.TravelDamping, Motion.TravelStiffness), label="Field focus")
+        else animateFloatAsState(target, Motion.detent(), label="Field focus")
     BasicTextField(value, change, Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = fieldDescription }
         .onFocusChanged { focused = it.isFocused }
         .componentEntrance(3).heightIn(min = 52.dp).background(s.field, RoundedCornerShape(LajurSpacing.fieldRadius))
@@ -60,9 +60,9 @@ internal fun TextEntry(value: String, hint: String, tag: String, lines: Int = 1,
             drawContent()
             val progress = focus.value.coerceIn(0f,1f)
             if (progress > 0f) {
-                val stroke = (1.dp.toPx() * progress)
-                drawRoundRect(s.text.copy(.52f * progress), Offset(stroke,stroke),
-                    Size(this.size.width - stroke * 2, this.size.height - stroke * 2), CornerRadius(16.dp.toPx()), style=Stroke(stroke))
+                val stroke = (1.5.dp.toPx() * progress)
+                drawRoundRect(s.blue.copy(.78f * progress), Offset(stroke,stroke),
+                    Size((this.size.width - stroke*2).coerceAtLeast(0f),(this.size.height - stroke*2).coerceAtLeast(0f)), CornerRadius(16.dp.toPx()), style=Stroke(stroke))
             }
         },
         textStyle = lajurType(size, color = s.text),
@@ -86,7 +86,7 @@ internal fun MultilineField(value:String,hint:String,tag:String,change:(String)-
     BasicTextField(value,change,Modifier.fillMaxWidth().testTag(tag).semantics{contentDescription=hint}
         .onFocusChanged{focused=it.isFocused}.heightIn(min=110.dp,max=180.dp)
         .background(s.field,RoundedCornerShape(LajurSpacing.fieldRadius))
-        .border(1.dp,if(focused)s.text.copy(.4f)else Color.Transparent,RoundedCornerShape(17.dp)).padding(14.dp),
+        .border(1.5.dp,if(focused)s.blue.copy(.78f)else Color.Transparent,RoundedCornerShape(LajurSpacing.fieldRadius)).padding(14.dp),
         textStyle=lajurType(13, color=s.text),
         cursorBrush=SolidColor(s.text),singleLine=false,minLines=4,maxLines=8,
         decorationBox={editor->Box{if(value.isEmpty())Label(hint,13,color=s.muted);editor()}})
@@ -112,7 +112,8 @@ internal fun ScrollableFormWithPinnedAction(scroll:ScrollState,body:@Composable 
             clipRect(bottom=(size.height + delta()).coerceIn(0f,size.height)) { this@drawWithContent.drawContent() }
         }.then(if(fadeEdges) Modifier.fadedScroll(scroll) else Modifier.verticalScroll(scroll)).fillMaxWidth(),
             verticalArrangement=Arrangement.spacedBy(LajurSpacing.item),content=body)
-        Column(Modifier.fillMaxWidth().offset { IntOffset(0,delta().coerceAtLeast(-bodyHeight)) },
+        Column(Modifier.fillMaxWidth().offset { IntOffset(0,delta().coerceAtLeast(-bodyHeight)) }
+            .then(if(LocalSheetContent.current) Modifier.background(style.popup) else Modifier),
             verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) { footer() }
     }
 }

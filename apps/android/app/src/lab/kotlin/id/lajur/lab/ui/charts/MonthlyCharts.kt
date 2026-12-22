@@ -28,17 +28,18 @@ internal fun SpendingDonut(month: MonthView, modifier: Modifier) {
     Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize().padding(4.dp)) {
             val stroke = 8.dp.toPx()
-            val diameter = size.minDimension - stroke
+            val diameter = (size.minDimension - stroke).coerceAtLeast(0f)
             val top = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
             val arc = Size(diameter, diameter)
             drawArc(s.field, 0f, 360f, false, top, arc, style = Stroke(stroke))
             var start = -90f
+            val front = Motion.smooth(progress.value)*360f
             month.spending.forEach { (category, amount) ->
                 val sweep = (amount.toDouble() / month.expense.coerceAtLeast(1) * 360).toFloat()
                 val gap = minOf(3f, sweep * .19f)
-                drawArc(pigment(category.color), start + gap / 2f, (sweep - gap).coerceAtLeast(0f) *
-                    Motion.smooth(progress.value), false, top, arc,
-                    style = Stroke(stroke, cap = StrokeCap.Round))
+                val span = minOf(sweep-gap,front-(start+90f)-gap/2f)
+                if (span > 0f) drawArc(pigment(category.color), start + gap / 2f, span, false, top, arc,
+                    style = Stroke(stroke, cap = StrokeCap.Butt))
                 start += sweep
             }
         }
@@ -177,7 +178,7 @@ internal fun Trend(month: MonthView, modifier: Modifier, selected: Int = month.p
         val edge=Brush.horizontalGradient(0f to s.blue.copy(.24f),.09f to s.blue,.91f to s.blue,1f to s.blue.copy(.55f))
         onDrawBehind {
             // Reveal the observed path rather than synthesizing intermediate financial data.
-            val visible = Motion.smooth(chartReveal.value)
+            val visible = if (tracking) 1f else Motion.EnterEase.transform(chartReveal.value)
             clipRect(right = size.width * visible + outer) {
                 if (coords.size > 1) drawPath(area, wash)
                 drawPath(path, edge, style = line)
@@ -191,7 +192,7 @@ internal fun Trend(month: MonthView, modifier: Modifier, selected: Int = month.p
             val u=1f-t
             val dot=Offset(a.x+(b.x-a.x)*t,
                 u*u*u*a.y+3*u*u*t*(a.y+slopes[index]/3f)+3*u*t*t*(b.y-slopes[(index+1).coerceAtMost(coords.lastIndex)]/3f)+t*t*t*b.y)
-            val markerAlpha = Motion.smooth((visible - .70f) / .30f)
+            val markerAlpha = if (tracking) 1f else Motion.smooth((visible - .8f) / .2f)
             if (showGuide) {
                 drawLine(s.blue.copy(alpha=.38f*markerAlpha),Offset(dot.x,0f),Offset(dot.x,size.height),1.dp.toPx())
                 drawCircle(s.blue.copy(alpha=.15f*markerAlpha),outer*2.4f,dot)

@@ -11,6 +11,8 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.shadow
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,12 +69,14 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     // A denial must cover the underlying balance as well as receipt text.
     // Suppress backdrop sampling and make the cover immediate, even mid-motion.
     val concealed=activeExercise?.privateState==true
-    val opaque = concealed || settings.solid || session.general.lightweight
-    val source = LocalGlassSource.current.takeUnless { opaque }
+    val forceSolid = concealed || settings.solid || session.general.lightweight
     val alert = concealed || panel in setOf(Panel.Duplicate,Panel.OptionalDraftRemove,Panel.TemplateDiscard,Panel.TemplateDelete,Panel.TemplateApply,Panel.Discard, Panel.Delete, Panel.MetadataDelete, Panel.GroupRemove, Panel.GroupDelete,Panel.GoalDelete,Panel.TrackerDelete,Panel.TrackerUnlink,Panel.TrashPurge,Panel.TrashPurgeAll,Panel.TrashRestoreAll,Panel.BillSkip,Panel.BillDelete,Panel.BudgetLineDelete,Panel.LoanPaymentDelete,Panel.LoanDelete,Panel.LoanUnlink,Panel.AccountGroupUnlink,Panel.AccountGroupDelete,Panel.VehicleDelete,Panel.CsvBatchDelete,Panel.AutomationDiscard,Panel.AutomationDelete,Panel.ReconcileRestore,Panel.TransferConfirm,Panel.PortfolioDelete,Panel.PortfolioEventDelete,Panel.VenturePlatformDelete,Panel.VentureDealDelete,Panel.VentureEventDelete,Panel.PayeeBulkConfirm)
+    // Alert text, full-height panels and private views never sample the book.
     val directory = panel == Panel.Directory
     val wide = wideSections()
     val split = wide && (panel==Panel.Report || session.settingsPage()!=null)
+    val opaque = forceSolid || alert || directory || split || LocalFlatControls.current
+    val source = LocalGlassSource.current.takeUnless { opaque }
     LaunchedEffect(wide,session.settingsIndex) {
         if(!closing && wide && directory && session.settingsIndex) model.update {
             visitSetting(Panel.Directory,session.ledger,settingsLinks().first())
@@ -197,19 +201,20 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
         val heightMotion = if (reduced || imeVisible || alert) Modifier else
             // The parent pins the bottom. Keep the handle and heading flush
             // with the moving top edge instead of leaving an empty upper panel.
-            Modifier.animateContentSize(spring(Motion.TravelDamping, Motion.LayoutStiffness), alignment = Alignment.TopCenter)
+            Modifier.animateContentSize(Motion.sheetResize(), alignment = Alignment.TopCenter)
         LaunchedEffect(panel, closing, review) {
             if (closing || panel != Panel.Editor || review != null) { focus.clearFocus(force = true); keyboard?.hide() }
         }
         Box(Modifier.fillMaxSize().drawWithContent {
-            drawRect(if(concealed)s.canvas else Color.Black.copy(alpha = .25f * dim.value.coerceIn(0f, 1f)))
+            drawRect(if(concealed)s.canvas else Color.Black.copy(alpha = (if (alert) .54f else if (s.dark) .46f else .35f) * dim.value.coerceIn(0f, 1f)))
             drawContent()
         }.testTag("backdrop"),
             contentAlignment = when { alert -> Alignment.Center; directory -> Alignment.TopEnd; else -> Alignment.BottomCenter }) {
             Box(Modifier.matchParentSize()
                 .clickable(remember { MutableInteractionSource() }, indication = null, onClick = exit)
                 .clearAndSetSemantics { })
-            Column(Modifier.safeDrawingPadding().imePadding().padding(if (alert) 22.dp else 10.dp)
+            val outline = RoundedCornerShape(settings.radius.dp)
+            Box(Modifier.safeDrawingPadding().imePadding().padding(if (alert) 22.dp else 9.dp)
                 .widthIn(max = if (alert) 340.dp else if (split) 1040.dp else if (directory) 370.dp else 560.dp).fillMaxWidth()
                 .then(if (directory || split) Modifier.fillMaxHeight() else Modifier)
                 .graphicsLayer {
@@ -233,8 +238,20 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 // outer bounds. Putting these after animateContentSize paints the
                 // target child height immediately while only its container moves.
                 .then(if (closing) Modifier.clearAndSetSemantics { } else Modifier.testTag("sheet").semantics { paneTitle = title })
-                .sheetFace(settings, source, opaque)
+                // The measured parent always paints the whole sheet. No shader,
+                // alpha transition or optional child owns this opaque surface.
+                .shadow(if (reduced) 0.dp else 12.dp, outline, clip = false)
+                .clip(outline).background(s.popup)
+                .border(1.dp, s.text.copy(alpha = if (s.dark) .18f else .11f), outline)
                 .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
+            ) {
+                // This non-measuring sibling cannot obscure a field, consume input
+                // or affect the sheet's intrinsic height, even during IME resize.
+                if (!opaque && source != null) Box(Modifier.matchParentSize()) {
+                    Spacer(Modifier.fillMaxWidth().height(72.dp).sheetFace(settings, source, opaque))
+                }
+                Column(Modifier.fillMaxWidth()
+                .then(if (directory || split) Modifier.fillMaxHeight() else Modifier)
                 .onSizeChanged { visibleHeight = it.height }
                 .then(heightMotion)
                 .onSizeChanged { contentHeight = it.height }
@@ -246,15 +263,20 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 if (!alert) {
                     Column(handle.fillMaxWidth().then(if(contentReveal == null) Modifier else Modifier.revealAt(contentReveal,-1,6f,.48f,staged)), horizontalAlignment = Alignment.CenterHorizontally) {
                         Spacer(Modifier.height(8.dp))
-                        Box(Modifier.size(36.dp, 4.dp).background(s.muted.copy(.48f), CircleShape))
+                        Box(Modifier.size(40.dp, 4.dp).graphicsLayer {
+                            scaleX = 1f + .18f * (drag / 124.dp.toPx()).coerceIn(0f,1f)
+                        }.background(s.muted.copy(.56f), CircleShape))
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Label(title, 22, true, modifier = Modifier.weight(1f).semantics { heading() })
+                            Box(Modifier.size(48.dp), contentAlignment=Alignment.Center) {
                             if (panel == Panel.Editor && review == null && session.draft?.templateVisible() == true) {
                                 TemplateShortcut(templateFocus, !session.saving && !closing) {
                                     opener = Panel.Templates
                                     model.update { if (draft?.key == draftKey) openTemplates() else this }
                                 }
                             }
+                            }
+                            Label(title, 17, true, modifier = Modifier.weight(1f).semantics { heading() },
+                                align = androidx.compose.ui.text.style.TextAlign.Center)
                             val close = s("Tutup", "Close")
                             Box(Modifier.testTag("close").size(48.dp).clip(CircleShape)
                                 .motionIconClick(enabled = !session.saving && !closing, onClick = exit)
@@ -274,7 +296,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             }
                         }
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                 }
                 if(!alert && !closing)SheetSaveWarning(model,session)
                 CompositionLocalProvider(LocalReveal provides contentReveal, LocalSheetContent provides true,
@@ -294,8 +316,10 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     }
                     Column(Modifier.weight(1f, fill = false).then(scroll).graphicsLayer {
                         // Privacy denial is immediate and never moves or fades.
-                        val remaining = if(concealed || alert) 0f else 1f - paneMotion.value
-                        translationX = (if(panel == Panel.Editor) -18.dp.toPx() else 18.dp.toPx()) * remaining
+                        val remaining = if(concealed || alert || reduced) 0f else 1f - paneMotion.value
+                        translationX = (if(panel == Panel.Editor) -24.dp.toPx() else 24.dp.toPx()) * remaining
+                        scaleX = 1f - .015f * remaining
+                        scaleY = scaleX
                     }.padding(bottom = if (panel == Panel.Editor) 0.dp else 8.dp),
                         verticalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
                         if(switchable)Action(s("English","Bahasa Indonesia"),
@@ -477,12 +501,14 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 } else content()
                 if (panel == Panel.Editor) {
                     Column(Modifier.fillMaxWidth().offset { IntOffset(0, visibleHeight - contentHeight) }
+                        .background(s.popup).padding(top=LajurSpacing.related)
                         .then(if (contentReveal == null) Modifier else Modifier.revealAt(contentReveal,5,9f,.3f,staged))) {
                         if (review!=null && review.draft.kind==Kind.Transfer)
                             TransferMatchActions(review,model,!session.saving&&!closing,exit)
                         else if (review != null) SimilarEntryActions(review, model, !session.saving && !closing, exit)
                         else EntryFooter(session, ledger, model, closing, transferPending)
                     }
+                }
                 }
                 }
             }

@@ -11,6 +11,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,7 +82,18 @@ internal fun Editor(
         askTransfer(needsConfirmation)
         if (!needsConfirmation && next != null) edit { changeKind(next, ledger) }
     } }
-    RevealItem(1) { Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+    // The amount and editable node stay mounted when the kind changes.
+    val amountTone = when(draft.kind) {
+        Kind.Income -> s.green
+        Kind.Expense -> s.red
+        Kind.Transfer -> s.text
+    }
+    val ink by androidx.compose.animation.animateColorAsState(
+        if (draft.digits.isBlank()) s.text else amountTone,
+        if(reduced) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(Motion.PeriodFocusDuration),
+        label = "Entry amount ink")
+    RevealItem(1) { Column(horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxWidth().padding(top=LajurSpacing.caption)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             // Budget a whole grouped run including the currency and caret. Keep the same
             // editable node and selection, including at the 9 -> 10 digit boundary.
@@ -89,7 +101,7 @@ internal fun Editor(
             val em = 1.85f + length * .61f + ((length - 1) / 3) * .32f
             val font = ((maxWidth.value - 6f) / (em * LocalDensity.current.fontScale)).toInt().coerceIn(12,46)
             AmountInput(draft.digits, s("Jumlah rupiah", "Amount in rupiah"), "amount",
-                s.text, s.field, s.muted, centered = true, enabled = !saving, fieldFontSize=font,
+                ink, s.field, s.muted, centered = true, enabled = !saving, fieldFontSize=font,
                 groupSeparator=if(s.english) ',' else '.', fontFamily=FontFamily.SansSerif,
                 displayWeight=FontWeight.SemiBold) { edit { copy(digits = entryDigits(it, s.english)) } }
         }
@@ -100,11 +112,12 @@ internal fun Editor(
         val day = draft.date ?: ledger.asOf
         val dateIssue=ledger.draftDateIssue(draft)
         Row(Modifier.componentEntrance(3).heightIn(min = 48.dp).testTag("entry-date").focusRequester(dateFocus)
-            .motionClick(enabled = !saving) { open(Panel.DatePicker) }.padding(horizontal = 10.dp),
+            .motionClick(enabled = !saving) { open(Panel.DatePicker) }
+            .padding(vertical=6.dp).background(s.sheetCard, CircleShape).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             LajurIcon(LajurGlyph.Calendar, if (draft.isPlanned) s.blue else s.muted, Modifier.size(18.dp))
             Label(s.day(day) + " " + day.year + " · " + (draft.time ?: ledger.asOfTime).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")) + if (draft.isPlanned) s(" · terencana", " · planned") else "",
-                13, color = if(dateIssue==null)s.text else s.red, align = TextAlign.Center,
+                12, color = if(dateIssue==null)s.muted else s.red, align = TextAlign.Center,
                 modifier = Modifier.weight(1f, fill = false))
             ChoiceChevron()
         }
@@ -163,7 +176,7 @@ internal fun Editor(
         if (cell >= 128 && LocalDensity.current.fontScale <= 1.25f &&
             fitsEntryRow(listOf(accountLabel), 11, titleWidth) &&
             fitsEntryRow(listOf(detailLabel), 11, titleWidth) &&
-            fitsEntryRow(labels, 13, contentWidth)) {
+            fitsEntryRow(labels, 14, contentWidth)) {
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
                 Account(Modifier.weight(1f).fillMaxHeight(), narrow)
                 Detail(Modifier.weight(1f).fillMaxHeight(), narrow)
@@ -177,7 +190,7 @@ internal fun Editor(
         Label(s("Tambahkan rekening kedua di menu Rekening untuk melakukan transfer.",
             "Add a second account in Accounts to transfer money."), 12, color = s.muted,
             modifier = Modifier.testTag("transfer-needs-account"))
-    } else if (freshBook && draft.editingId == null && draft.amount != null) {
+    } else if (draft.editingId == null && draft.amount != null) {
         if (draft.isPlanned) {
             Label(s("Rencana belum mengubah saldo.", "Plans do not change the balance yet."),
                 12, color = s.muted, modifier = Modifier.testTag("planned-balance"))
@@ -185,10 +198,21 @@ internal fun Editor(
             val after = ledger.balanceAfterEntry(draft)
             if (after != null) {
                 val tone = if (after < 0L) s.red else s.text
-                ValuePair(s.money(after), Modifier.fillMaxWidth().testTag("entry-balance")
-                    .semantics(mergeDescendants = true) { }.padding(horizontal = 8.dp), tone) {
-                    Label(if (transfer) s("Sisa di rekening asal", "Source balance after transfer")
-                        else s("Saldo setelah dicatat", "Balance after posting"), 12, color = s.muted)
+                RevealItem(3) {
+                    val caption = if (transfer) s("Sisa di rekening asal", "Source balance after transfer")
+                        else s("Saldo setelah dicatat", "Balance after posting")
+                    BoxWithConstraints(Modifier.fillMaxWidth().testTag("entry-balance")
+                        .semantics(mergeDescendants = true) { }.padding(horizontal = 4.dp)) {
+                        if (maxWidth < 310.dp || LocalDensity.current.fontScale > 1.12f || s.money(after).length > 15) {
+                            Column {
+                                Label(caption,12,color=s.muted)
+                                FittedRollingMoney(after,14,tone)
+                            }
+                        } else Row(verticalAlignment=Alignment.CenterVertically) {
+                            Label(caption,12,color=s.muted,modifier=Modifier.weight(1f))
+                            FittedRollingMoney(after,14,tone,Modifier.weight(1f),align=TextAlign.End)
+                        }
+                    }
                 }
             }
         }
@@ -237,6 +261,8 @@ internal fun Editor(
             val locked = invalidUrl || badSplit
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("more-options")
                 .motionClick(enabled = !saving && !locked) { showOptions(!more) }
+                .background(if(expanded) s.field else s.sheetCard,RoundedCornerShape(LajurSpacing.fieldRadius))
+                .padding(horizontal=LajurSpacing.related,vertical=LajurSpacing.caption)
                 .semantics{stateDescription=if(expanded)s("Terbuka","Expanded")else s("Tertutup","Collapsed")},
                 verticalAlignment = Alignment.CenterVertically) {
                 LajurIcon(LajurGlyph.Sliders, if (expanded) s.blue else s.muted, Modifier.padding(horizontal=8.dp).size(19.dp))
@@ -363,8 +389,14 @@ internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean
                 val width = if (vertical) size.width else size.width / slots
                 val height = if (vertical) size.height / slots else size.height
                 val progress = if (layoutDirection == LayoutDirection.Rtl && !vertical) slots - 1 - raw else raw
-                drawChoice(s, flat, if (vertical) Offset(0f, progress * height) else Offset(progress * width, 0f),
-                    Size(width, height), CornerRadius(if (vertical) 15.dp.toPx() else height / 2f))
+                val origin = if (vertical) Offset(0f, progress * height) else Offset(progress * width, 0f)
+                val corner = CornerRadius(if (vertical) 15.dp.toPx() else height / 2f)
+                val pulse = if(reduced) 0f else 1f-kotlin.math.abs(2f*(raw-raw.toInt())-1f)
+                if (includeAll) drawChoice(s, flat, origin, Size(width,height), corner)
+                else {
+                    val squash = height * .035f * pulse
+                    drawRoundRect(s.text,origin+Offset(0f,squash),Size(width,height-2f*squash),corner)
+                }
             }
         @Composable fun Option(item: Kind?, modifier: Modifier) {
             val selected = kind == item
@@ -373,8 +405,15 @@ internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean
             Box(modifier.componentEntrance((item?.ordinal ?: 0) + 1).heightIn(min = 48.dp).testTag(tag)
                 .motionSelect(selected, enabled = available) { select(item) }
                 .padding(horizontal = 2.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
+                val index = item?.ordinal ?: 0
+                val faceInk = when {
+                    !available -> s.muted.copy(.62f)
+                    !includeAll && kotlin.math.abs(phase.value - index) < .5f -> s.actionText
+                    selected -> s.text
+                    else -> s.muted
+                }
                 Label(if (item == null) s("Semua","All") else s.kind(item), kindSize,
-                    selected, if (selected) s.text else if (!available) s.muted.copy(.55f) else s.muted, align = TextAlign.Center)
+                    selected, faceInk, align = TextAlign.Center)
             }
         }
         if (inlineJournal) {
@@ -443,11 +482,12 @@ private fun ChoiceTile(
         val delta = (direction * distance * (1f - Motion.revealGeometry(swap.value, 0))).dp.roundToPx()
         if (stacked) IntOffset(0, delta) else IntOffset(delta, 0)
     }
-    Column(modifier.heightIn(min = 80.dp).motionClick(enabled = enabled, onClick = open)
-        .clip(RoundedCornerShape(LajurSpacing.fieldRadius)).background(s.field)
-        .then(if (missing) Modifier.border(1.dp, s.blue, RoundedCornerShape(18.dp)) else Modifier)
-        .padding(horizontal=choiceInset(narrow),vertical=10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val shape=RoundedCornerShape(20.dp)
+    Column(modifier.heightIn(min = 88.dp).motionClick(enabled = enabled, onClick = open)
+        .clip(shape).background(s.sheetCard)
+        .border(1.dp,if (missing) s.blue else s.text.copy(.09f),shape)
+        .padding(horizontal=choiceInset(narrow),vertical=LajurSpacing.item),
+        verticalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(choiceGap(narrow))) {
             Box(Modifier.height(32.dp).then(travel(3f)).graphicsLayer {
@@ -456,10 +496,10 @@ private fun ChoiceTile(
                 scaleY=scaleX
                 alpha=.72f+.28f*Motion.reveal(iconReveal.value,0)
             }){mark()}
-            Label(name, 11, color = s.muted, modifier = Modifier.weight(1f))
+            Label(name, 11, true, color = s.muted, modifier = Modifier.weight(1f))
             ChoiceChevron()
         }
-        Label(value, 13, true, if (missing) s.blue else s.text, modifier = travel(7f))
+        Label(value, 14, true, if (missing) s.blue else s.text, modifier = travel(7f))
         provider?.let { Label(it, 11, color = s.muted, modifier = travel(7f)) }
     }
 }
@@ -555,7 +595,7 @@ internal fun Picker(panel: Panel, draft: Draft, ledger: Ledger, model: LabModel)
                             if (this.panel == panel && this.draft == draft)
                                 copy(draft=option.draft,panel=Panel.Editor,saveFailed=false) else this
                         }
-                    }.background(if(chosen) s.blue.copy(.085f) else androidx.compose.ui.graphics.Color.Transparent)
+                    }.background(if(chosen) s.blue.copy(.13f) else s.sheetCard, RoundedCornerShape(LajurSpacing.fieldRadius))
                     .padding(horizontal=LajurSpacing.inset,vertical=10.dp),
                     horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item),verticalAlignment=Alignment.CenterVertically) {
                     option.account?.let { AccountMark(it, captioned = true) }
