@@ -36,12 +36,22 @@ export PATH="$sdk/platform-tools:$sdk/emulator:$PATH"
 work=$(mktemp -d "${RUNNER_TEMP:?}/lajur-smoke.XXXXXXXX")
 emulator_pid=''
 cleanup() {
+  local result=$?
+  trap - EXIT
   if [[ -n "$emulator_pid" ]]; then
-    adb -s emulator-5554 emu kill >/dev/null 2>&1 || true
+    timeout -k 2s 4s adb -s emulator-5554 emu kill >/dev/null 2>&1 || true
     kill "$emulator_pid" 2>/dev/null || true
-    wait "$emulator_pid" 2>/dev/null || true
+    # Never wait indefinitely on an emulator that ignores graceful shutdown.
+    for _ in {1..20}; do
+      kill -0 "$emulator_pid" 2>/dev/null || break
+      sleep .25
+    done
+    if kill -0 "$emulator_pid" 2>/dev/null; then
+      kill -KILL "$emulator_pid" 2>/dev/null || true
+    fi
   fi
   rm -rf -- "$work"
+  exit "$result"
 }
 trap cleanup EXIT
 # Old and new SDK tools must agree on the AVD registry. Explicitly set it,
@@ -74,7 +84,7 @@ if ! python3 -B "$script_dir/profile-smoke.py" "$apk" --diagnostic "$work/crash.
       "$cli/retrace" "$mapping" "$work/crash.txt" >&2 || true
     fi
   else
-    tail -60 "$work/emulator.log" >&2 || true
+    grep -E 'ERROR|Boot completed|PANIC' "$work/emulator.log" | tail -8 >&2 || true
   fi
   exit 1
 fi

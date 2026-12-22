@@ -39,6 +39,33 @@ class SmokeGateTest(unittest.TestCase):
         with patch.object(smoke, "process", return_value="123"), patch.object(smoke, "dump", return_value=nodes):
             self.assertEqual(smoke.locate(smoke.HOME, "123", selected=True), ("30", "30"))
 
+    def test_tab_label_on_virtual_child_and_selection_on_parent(self):
+        root = fromstring('<node selected="true" bounds="[0,0][20,20]"><node content-desc="Home"/></node>')
+        self.assertEqual(smoke.resolve(list(root.iter()), smoke.HOME, False, True), ("10", "10"))
+        root.set("selected", "false")
+        self.assertIsNone(smoke.resolve(list(root.iter()), smoke.HOME, False, True))
+
+    def test_active_heading_or_selected_sibling_never_substitutes_for_tab(self):
+        tree = fromstring('<node><node text="Home" selected="true" bounds="[0,0][20,20]"/>'
+                          '<node resource-id="Dashboard" selected="false" bounds="[20,0][40,20]"/>'
+                          '<node resource-id="Journal" selected="true" bounds="[40,0][60,20]"/></node>')
+        nodes = list(tree.iter())
+        self.assertIsNone(smoke.resolve(nodes, smoke.HOME, False, True))
+        self.assertEqual(smoke.resolve(nodes, smoke.JOURNAL, False, True), ("50", "10"))
+        self.assertIsNone(smoke.resolve(nodes, smoke.ACCOUNTS, False, True))
+
+    def test_real_tag_requires_usable_tab_and_enabled_touch(self):
+        node = fromstring('<node resource-id="Dashboard" selected="false" clickable="true" enabled="true" bounds="[20,20][40,40]"/>')
+        self.assertEqual(smoke.resolve([node], smoke.HOME, True, False), ("30", "30"))
+        self.assertIsNone(smoke.resolve([node], smoke.HOME, False, True))
+        node.set("enabled", "false")
+        self.assertIsNone(smoke.resolve([node], smoke.HOME, True, False))
+
+    def test_incorrect_money_cannot_pass_by_tag_or_substring(self):
+        for bad in ("−Rp112.500", "Rp112.500.000", "Rp12.500"):
+            node = fromstring(f'<node text="{bad}" resource-id="home-closing" bounds="[0,0][40,40]"/>')
+            self.assertIsNone(smoke.resolve([node], smoke.POSITIVE_TOTAL, False, False))
+
     def test_pid_change_is_not_a_pass(self):
         with patch.object(smoke, "process", return_value="456"):
             with self.assertRaisesRegex(RuntimeError, "restart"):

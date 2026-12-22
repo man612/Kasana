@@ -90,6 +90,7 @@ internal fun animationsDisabled(): Boolean {
     return reduced
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modifier,
     selectBookTab: ((Tab) -> Unit)? = null, addToBook: (() -> Unit)? = null, canAdd: Boolean = true) {
@@ -181,7 +182,11 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                                 .selectable(selected = selected, role = Role.Tab, interactionSource = press, indication = null) {
                                     choose(tab)
                                 }
-                                .semantics { contentDescription = name },
+                                .semantics {
+                                    contentDescription = name
+                                    // Only static dock IDs; never expose book/record identifiers.
+                                    testTagsAsResourceId = BuildConfig.LAB_CAPTURE_ALLOWED
+                                },
                             content = {
                                 Glyph(tab, position, trackWidth, scale, foreground = s.text, inverse = s.actionText)
                                 // A passing capsule is not a selection. Keep every
@@ -254,7 +259,10 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
         })
             .shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false).clip(CircleShape)
             .lensedGlass(source, blur = 8.dp).glassFace(source,s.card,opaque,.66f,fallbackTint=.91f).glassRim(s.dark, opaque)
-            .semantics { contentDescription = add },
+            .semantics {
+                contentDescription = add
+                testTagsAsResourceId = BuildConfig.LAB_CAPTURE_ALLOWED
+            },
             contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(24.dp)) {
                 val ink = if (canAdd) s.text else s.muted.copy(alpha = .5f)

@@ -30,7 +30,38 @@ def adb(*args, timeout=30, check=True):
 def matches(node, labels):
     # Compose text and content descriptions may be merged into a single
     # accessibility node. Never use substring matches for actionable controls.
+    tag = DOCK_IDS.get(labels)
+    if tag and node.get("resource-id") == tag:
+        return True
     return any(node.get(attr, "") in labels for attr in ("text", "content-desc"))
+
+
+def resolve(nodes, labels, clickable, selected):
+    # Compose can place a tab's description on a virtual child while its
+    # parent owns selected and click. Never pair siblings or infer selection
+    # from a title, position or the absence of a crash.
+    parents = {child: parent for parent in nodes for child in parent}
+    tagged = DOCK_IDS.get(labels)
+    if tagged and any(n.get("resource-id") in DOCK_IDS.values() for n in nodes):
+        candidates = [n for n in nodes if n.get("resource-id") == tagged]
+    else:
+        candidates = [n for n in nodes if matches(n, labels)]
+    for node in candidates:
+        if selected:
+            while node is not None and node.get("selected") != "true":
+                node = parents.get(node)
+            if node is None:
+                continue
+        if clickable:
+            if node.get("enabled") != "true":
+                continue
+            if tagged and node.get("clickable") != "true":
+                continue
+        try:
+            return center(node.get("bounds", ""))
+        except ValueError:
+            continue
+    return None
 
 
 def center(bounds):
@@ -100,24 +131,18 @@ def dump():
 def locate(labels, pid, *, clickable=False, selected=False, scroll=False, timeout=45):
     deadline = time.monotonic() + timeout
     attempts = 0
+    nodes = []
+    timeouts = 0
     while time.monotonic() < deadline:
         if process() != pid:
             raise RuntimeError("Unexpected process restart")
         try:
             nodes = dump()
         except subprocess.TimeoutExpired:
+            timeouts += 1
             continue
-        for node in nodes:
-            if not matches(node, labels):
-                continue
-            if clickable and node.get("enabled") != "true":
-                continue
-            if selected and node.get("selected") != "true":
-                continue
-            try:
-                xy = center(node.get("bounds", ""))
-            except ValueError:
-                continue
+        xy = resolve(nodes, labels, clickable, selected)
+        if xy is not None:
             if process() != pid:
                 raise RuntimeError("Process crashed during hierarchy inspection")
             return xy
@@ -125,6 +150,14 @@ def locate(labels, pid, *, clickable=False, selected=False, scroll=False, timeou
         if scroll and attempts in (2, 4):
             adb("shell", "input", "swipe", "360", "1280", "360", "500", "350")
         time.sleep(.6)
+    process_id = process()
+    if process_id != pid:
+        raise RuntimeError("Unexpected process restart at timeout")
+    # Allowlisted synthetic controls only. No XML, arbitrary user text or IDs.
+    controls = [key[0] for key in KNOWN if any(matches(n, key) for n in nodes)]
+    active = [key[0] for key in DOCK_IDS if resolve(nodes, key, False, True)]
+    print(f"PROFILE STATE nodes={len(nodes)} attempts={attempts} timeouts={timeouts} "
+          f"controls={controls} selected={active}", file=sys.stderr, flush=True)
     raise RuntimeError("Expected visible control/state absent: " + " / ".join(labels))
 
 
@@ -174,6 +207,13 @@ OPENING_TOTAL = ("Rp125,000", "Rp125.000")
 POSITIVE_TOTAL = ("Rp112,500", "Rp112.500")
 
 
+DOCK_IDS = {HOME: "Dashboard", ACCOUNTS: "Accounts", JOURNAL: "Journal",
+            ANALYSIS: "Analysis", ADD: "add"}
+KNOWN = [*DOCK_IDS, EMPTY, DEMO, TEMP, SAVE, BACK, CLOSE, ZERO, NO_ENTRIES,
+         AMOUNT, RECORD_EXPENSE, OPENING, OPENING_TOTAL, POSITIVE_TOTAL,
+         ("Retry", "Coba lagi"), ("New book", "Buku baru")]
+
+
 def journey(apk):
     wait_boot()
     adb("shell", "wm", "size", "720x1600")
@@ -213,8 +253,10 @@ def journey(apk):
     expect(EMPTY, pid)
     tap(EMPTY, pid)
     tap(TEMP, pid, scroll=True)
+    expect(HOME, pid, selected=True)
     expect(ZERO, pid)
     tap(JOURNAL, pid)
+    expect(JOURNAL, pid, selected=True)
     expect(NO_ENTRIES, pid)
     pid = start()
     expect(EMPTY, pid)
@@ -230,6 +272,7 @@ def journey(apk):
     pid = start()
     expect(OPENING_TOTAL, pid)
     tap(JOURNAL, pid)
+    expect(JOURNAL, pid, selected=True)
     expect(NO_ENTRIES, pid)  # Opening balance must not be posted as income.
     tap(ADD, pid)
     tap(AMOUNT, pid)
@@ -241,6 +284,7 @@ def journey(apk):
     pid = start()
     expect(POSITIVE_TOTAL, pid)
     tap(JOURNAL, pid)
+    expect(JOURNAL, pid, selected=True)
     expect(("−Rp12,500", "−Rp12.500"), pid)
     assert_no_crash()
 
