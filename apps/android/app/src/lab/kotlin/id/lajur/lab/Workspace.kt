@@ -169,11 +169,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                             Label(ledger.activeBalances().size.toString()+s(" akun"," accounts"),12,color=s.muted)
                         }
                         if (session.walletHidden) Label("••••••",34,true)
-                        else {
-                            BookBalanceAmount(total, 34)
-                            val mix=remember(ledger){AccountMix(ledger.activeBalances())}
-                            AccountLayers(mix,Modifier.fillMaxWidth().height(44.dp))
-                        }
+                        else BookBalanceAmount(total, 34)
                     } else AccountPortfolio(ledger) { account ->
                         model.update { openJournal(JournalFilter(accountId=account.id)).copy(groupReturnId=null) }
                     }

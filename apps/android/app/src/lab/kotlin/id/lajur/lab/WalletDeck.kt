@@ -164,7 +164,7 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden
         val large=scale>1.23f || maxWidth<317.dp || accounts.any { s.money(book.balances.getValue(it)).length > 16 }
         // Quantize once. Rounding (index * peek) independently of each
         // header can make two adjacent click targets overlap by one pixel.
-        val desiredPeek=if (large) (56+30*scale).dp else (maxWidth*.203f).coerceIn(64.dp,86.dp)
+        val desiredPeek=if (large) (56+30*scale).dp else (maxWidth*.188f).coerceIn(61.dp,82.dp)
         val peekPx=with(density) { desiredPeek.roundToPx() }
         val peek=with(density) { peekPx.toDp() }
         val height=maxOf(maxWidth/1.586f,peek+(if(large) (96+37*scale).dp else 144.dp))
