@@ -1,0 +1,91 @@
+name: Lajur UI Prototype Offline
+# Owner-authorized disposable visual prototype only; never production admission.
+on:
+  push:
+    branches: [lab/lajur-ui-prototype-20261222]
+permissions:
+  contents: read
+
+jobs:
+  prototype:
+    if: >-
+      github.event_name == 'push' && github.repository == 'man612/Kasana' &&
+      toJSON(github.event.repository.private) == 'false' &&
+      github.ref == 'refs/heads/lab/lajur-ui-prototype-20261222'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      LAJUR_ANDROID_EXPECTED_SHA: ${{ github.sha }}
+      TZ: Asia/Jakarta
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/setup-java@f2beeb24e141e01a676f977032f5a29d81c9e27e # v5.1.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          check-latest: false
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+        with:
+          validate-wrappers: true
+          cache-disabled: true
+      - name: Restore only Gradle downloads for this lab
+        id: deps
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/lajur-deps
+          key: lajur-android-motion-v1-${{ runner.os }}-${{ runner.arch }}-jdk17-${{ hashFiles('apps/android/gradle/**', 'apps/android/**/*.gradle.kts', 'apps/android/gradle.properties', 'scripts/lab/native-preview/lab-dependencies.py', '.nvmrc') }}
+      - name: Verify distribution and downloaded dependencies
+        env:
+          HIT: ${{ steps.deps.outputs.cache-hit }}
+        run: |
+          echo "LAJUR_GRADLE_CACHE ${HIT:-false}"
+          python3 scripts/lab/native-preview/lab-dependencies.py prepare
+      - name: Preflight SDK and set disposable prototype version
+        run: |
+          bash scripts/lab/native/preflight.sh --require-sdk
+          echo "LAJUR_PROTOTYPE_VERSION=$((264 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+      - name: Compile offline Profile prototype (no lint or app tests)
+        working-directory: apps/android
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon --no-build-cache --max-workers=2 --stacktrace \
+              -PlabVersionCode="$LAJUR_PROTOTYPE_VERSION" -PlabProfileTrack=sample \
+              :app:processLabDebugMainManifest :app:assembleLabProfile 2>&1 | tee "$RUNNER_TEMP/lajur-prototype-build.log"; then
+              exit 0
+            fi
+            if [[ "$attempt" == 3 ]] || ! grep -Fq 'Received status code 429 from server' "$RUNNER_TEMP/lajur-prototype-build.log"; then
+              exit 1
+            fi
+            sleep "$((attempt * 20))"
+          done
+      - name: Sign disposable sample and verify manifest R8 native pages and checksums
+        env:
+          LAJUR_COMPARE_MERGED_DEBUG: '1'
+        run: |
+          set -euo pipefail
+          profile="$RUNNER_TEMP/prototype"
+          bash scripts/lab/native/collect-profile-evidence.sh sample "$LAJUR_PROTOTYPE_VERSION" "$profile"
+          printf 'prototype_only=YES\nhost_render_admission=NOT_RUN_FOR_THIS_BUILD\nprofile_smoke_result=NOT_RUN\nlint=NOT_RUN\n' >> "$profile/provenance.txt"
+          (cd "$profile" && sha256sum ./lajur-lab-profile-sample.apk ./profile-manifest.xml ./profile.txt ./provenance.txt ./signature.txt > sha256sums.txt && sha256sum -c sha256sums.txt)
+          test "$(find "$profile" -type f | wc -l)" -eq 6
+      - name: Publish trial-only offline APK
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: lajur-ui-prototype-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/prototype/lajur-lab-profile-sample.apk
+            ${{ runner.temp }}/prototype/profile-manifest.xml
+            ${{ runner.temp }}/prototype/profile.txt
+            ${{ runner.temp }}/prototype/provenance.txt
+            ${{ runner.temp }}/prototype/signature.txt
+            ${{ runner.temp }}/prototype/sha256sums.txt
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0

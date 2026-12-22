@@ -40,7 +40,12 @@ mapping="$build/mapping/labProfile/mapping.txt"
 if [[ "$track" == sample && "${LAJUR_COMPARE_MERGED_DEBUG:-0}" == 1 ]]; then
   # The sample-only workflow may merge the comparison manifest, never package Debug.
   debug="$repo/apps/android/app/build/intermediates/merged_manifest/labDebug/processLabDebugMainManifest/AndroidManifest.xml"
-  [[ ! -e "$build/apk/lab/debug" && "$GITHUB_REF" == refs/heads/lab/lajur-android-motion-integration-20261216 ]]
+  [[ ! -e "$build/apk/lab/debug" ]]
+  if [[ "$GITHUB_REF" != refs/heads/lab/lajur-android-motion-integration-20261216 ]]; then
+    # Distinct, owner-authorized trial-only branch. Never relax the release gate.
+    [[ "${GITHUB_REPOSITORY-}" == man612/Kasana && "$GITHUB_REF" == refs/heads/lab/lajur-ui-prototype-20261222 &&
+       "${GITHUB_WORKFLOW-}" == "Lajur UI Prototype Offline" && "${GITHUB_ACTIONS-}" == true ]]
+  fi
 fi
 for file in "$unsigned" "$debug" "$mapping"; do
   [[ -s "$file" && ! -L "$file" ]] || { echo "Missing required build output: ${file##*/}" >&2; exit 1; }
