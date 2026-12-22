@@ -25,7 +25,7 @@ internal fun categoryInk(color: Color, dark: Boolean): Color {
 }
 
 internal fun DrawScope.categoryArtwork(key: String, ink: Color, dark: Boolean) {
-    val detail = if (dark) Color(0xff17181b) else Color.White
+    val detail = if (dark) Color(0xff171716) else Color.White
     fun rect(x: Float, y: Float, w: Float, h: Float, r: Float, fill: Color = ink) =
         drawRoundRect(fill, Offset(x,y), Size(w,h), CornerRadius(r))
     fun line(x: Float, y: Float, u: Float, v: Float, color: Color = detail, width: Float = 1.8f) =

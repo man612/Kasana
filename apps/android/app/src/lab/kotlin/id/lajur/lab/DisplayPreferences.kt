@@ -21,9 +21,9 @@ internal enum class InterfaceAccent {
     // Adjust for readable text on all five surfaces. Income and expense
     // colors always come from the financial palette.
     fun ink(dark: Boolean): Color = when (this) {
-        Blue -> if (dark) Color(0xff91b4eb) else Color(0xff2f68bf)
-        Purple -> if (dark) Color(0xffbf9cff) else Color(0xff7046b0)
-        Green -> if (dark) Color(0xff5ac5aa) else Color(0xff126550)
+        Blue -> if (dark) Color(0xff4f97ef) else Color(0xff2f68bf)
+        Purple -> if (dark) Color(0xffb58af7) else Color(0xff7046b0)
+        Green -> if (dark) Color(0xff36c59c) else Color(0xff126550)
     }
 }
 

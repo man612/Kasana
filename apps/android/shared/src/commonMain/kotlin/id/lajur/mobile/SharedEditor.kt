@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.OffsetMapping
@@ -62,11 +63,13 @@ internal class RupiahGrouping(private val separator: Char) : VisualTransformatio
 @Composable
 fun AmountInput(
     value: String, label: String, tag: String, ink: Color, field: Color, muted: Color,
-    centered: Boolean = false, enabled: Boolean = true, groupSeparator: Char? = null, fieldFontSize: Int = if (centered) 32 else 30, change: (String) -> Unit
+    centered: Boolean = false, enabled: Boolean = true, groupSeparator: Char? = null, fieldFontSize: Int = if (centered) 32 else 30,
+    fontFamily: FontFamily? = null, displayWeight: FontWeight? = if (centered) FontWeight.SemiBold else null,
+    change: (String) -> Unit
 ) {
     val grouping=remember(groupSeparator){groupSeparator?.let(::RupiahGrouping) ?: VisualTransformation.None}
     val type = TextStyle(color = ink, fontSize = fieldFontSize.sp, fontFeatureSettings = "tnum",
-        fontWeight = if (centered) FontWeight.SemiBold else null)
+        fontFamily = fontFamily, fontWeight = displayWeight)
     // Center the editable run, not a mirror of its value. Preserve the full-width touch
     // target, native selection and horizontal scrolling for long numbers / large type.
     // Keep the input semantics and gesture area outside the decoration inset.
@@ -86,7 +89,7 @@ fun AmountInput(
                 val measurer = rememberTextMeasurer()
                 val density = LocalDensity.current
                 val prefix = "Rp "
-                val prefixStyle = type.copy(fontWeight = FontWeight.SemiBold)
+                val prefixStyle = type.copy(fontWeight = displayWeight ?: FontWeight.SemiBold)
                 val prefixWidth = with(density) {
                     measurer.measure(AnnotatedString(prefix), prefixStyle, maxLines = 1, softWrap = false).size.width.toDp()
                 }

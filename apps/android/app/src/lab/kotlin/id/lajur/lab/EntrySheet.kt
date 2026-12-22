@@ -35,6 +35,8 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import id.lajur.mobile.AmountInput
 
 // UI-only state lives at the sheet boundary. The draft and validation still belong to Session.
@@ -89,11 +91,12 @@ internal fun Editor(
             // Budget a whole grouped run including the currency and caret. Keep the same
             // editable node and selection, including at the 9 -> 10 digit boundary.
             val length = draft.digits.length.coerceIn(1,12)
-            val em = 1.7f + length * .59f + ((length - 1) / 3) * .3f
-            val font = ((maxWidth.value - 6f) / (em * LocalDensity.current.fontScale)).toInt().coerceIn(12,38)
+            val em = 1.85f + length * .61f + ((length - 1) / 3) * .32f
+            val font = ((maxWidth.value - 6f) / (em * LocalDensity.current.fontScale)).toInt().coerceIn(12,44)
             AmountInput(draft.digits, s("Jumlah rupiah", "Amount in rupiah"), "amount",
                 s.text, s.field, s.muted, centered = true, enabled = !saving, fieldFontSize=font,
-                groupSeparator=if(s.english) ',' else '.') { edit { copy(digits = entryDigits(it, s.english)) } }
+                groupSeparator=if(s.english) ',' else '.', fontFamily=FontFamily.SansSerif,
+                displayWeight=FontWeight.Bold) { edit { copy(digits = entryDigits(it, s.english)) } }
         }
         if (draft.digits.isNotEmpty() && draft.amount == null) {
             Label(s("Masukkan 1–12 digit, lebih dari nol.", "Enter 1–12 digits, above zero."), 13, color = s.red,

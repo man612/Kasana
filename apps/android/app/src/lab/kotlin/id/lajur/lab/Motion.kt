@@ -30,8 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -255,9 +253,8 @@ internal fun BookBalanceAmount(total: java.math.BigInteger, size: Int, modifier:
     } else {
         val s = style
         BasicText(s.grossMoney(total), modifier.fillMaxWidth(),
-            style = TextStyle(color = s.text, fontSize = size.sp, fontWeight = FontWeight.SemiBold,
-                fontFeatureSettings = "tnum"), autoSize = TextAutoSize.StepBased(
-                    minFontSize = 13.sp, maxFontSize = size.sp, stepSize = .5.sp))
+            style = lajurType(size, true, s.text), autoSize = TextAutoSize.StepBased(
+                    minFontSize = 13.sp, maxFontSize = typeSize(size).sp, stepSize = .5.sp))
     }
 }
 
@@ -270,8 +267,7 @@ internal fun FittedRollingMoney(value: Long, size: Int, color: Color = style.tex
     val maximum=typeSize(size).coerceAtLeast(minSize)
     val reduced=LocalReducedMotion.current
     @Composable fun Run(number: Long) {
-        BasicText(s.money(number,signed),Modifier.fillMaxWidth(), style=TextStyle(color=color,
-            fontSize=maximum.sp,fontWeight=FontWeight.SemiBold,fontFeatureSettings="tnum",textAlign=align),
+        BasicText(s.money(number,signed),Modifier.fillMaxWidth(), style=lajurType(size,true,color,align).copy(fontSize=maximum.sp),
             maxLines=1,softWrap=false,autoSize=TextAutoSize.StepBased(minFontSize=minSize.sp,maxFontSize=maximum.sp,stepSize=.5.sp))
     }
     val semantics=modifier.fillMaxWidth().clearAndSetSemantics { text=AnnotatedString(s.money(value,signed)) }

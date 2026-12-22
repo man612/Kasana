@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
@@ -64,23 +65,22 @@ internal object LajurSpacing {
 }
 
 internal class Style(val dark: Boolean, val english: Boolean, val accent: InterfaceAccent = InterfaceAccent.Blue) {
-    // Canonical mobile Lajur overrides in styles/worthful-lab.css, not the
-    // warmer legacy theme-tokens.css palette. Keep content solid and use
-    // material effects only on navigation and overlays.
-    val canvas = if (dark) Color(0xff0b0c0e) else Color(0xfff2f2f7)
-    val card = if (dark) Color(0xff1b1d20) else Color.White
-    val field = if (dark) Color(0xff292c30) else Color(0xffededf0)
-    val text = if (dark) Color(0xfff4f4f5) else Color(0xff1c1c1e)
-    val muted = if (dark) Color(0xffa4a8b0) else Color(0xff68686f)
+    // Native U0 graphite and saturated accents. The neutral faces keep
+    // monetary information legible and distinct from artwork and glass rims.
+    val canvas = if (dark) Color(0xff000000) else Color(0xfff2f2f7)
+    val card = if (dark) Color(0xff1b1b19) else Color.White
+    val field = if (dark) Color(0xff242422) else Color(0xffededf0)
+    val text = if (dark) Color(0xffffffff) else Color(0xff1c1c1e)
+    val muted = if (dark) Color(0xffa3a29b) else Color(0xff68686f)
     // Solid content tier inside a translucent control layer. Never refract
     // transaction text or amount cells; distinguish cards from the sheet face.
-    val sheetCard = if(dark) Color(0xff24272a) else Color(0xfff7f7fa)
-    val popup = if (dark) Color(0xff1b1d20) else Color.White
+    val sheetCard = if(dark) Color(0xff1d1d1b) else Color(0xfff7f7fa)
+    val popup = if (dark) Color(0xff111110) else Color.White
     val actionText = if(dark) Color(0xff1c1c1e) else Color(0xfff4f4f5)
-    // Slightly adjust the original accent shades for normal-size text on
-    // the densest field surface; hue/financial semantics stay unchanged.
-    val green = if (dark) Color(0xff73c99d) else Color(0xff1b794b)
-    val red = if (dark) Color(0xffe69a9a) else Color(0xffb83742)
+    // Saturated financial accents, with >= 4.5:1 ink contrast on solid
+    // surfaces in both themes. Signs and labels retain financial meaning.
+    val green = if (dark) Color(0xff35c77d) else Color(0xff1b794b)
+    val red = if (dark) Color(0xffff6c70) else Color(0xffb83742)
     val blue = accent.ink(dark)
     private val locale = if (english) Locale.ENGLISH else Locale.forLanguageTag("id-ID")
     private val number = NumberFormat.getIntegerInstance(locale)
@@ -115,14 +115,27 @@ internal val LocalSheetContent = staticCompositionLocalOf { false }
 internal val LocalStyle = staticCompositionLocalOf<Style> { error("Missing Lajur theme") }
 internal val style: Style @Composable get() = LocalStyle.current
 
+// One native sans-serif family for headings, body text, exact money and fields.
+// Display roles gain weight and optical hierarchy while compact cells keep
+// their existing size budget. No network or bundled proprietary font required.
+internal fun lajurType(size: Int, bold: Boolean = false, color: Color = Color.Unspecified,
+    align: TextAlign = TextAlign.Unspecified): TextStyle = TextStyle(
+    color = color, textAlign = align, fontFamily = FontFamily.SansSerif,
+    fontSize = typeSize(size).sp, fontFeatureSettings = "tnum",
+    fontWeight = when {
+        bold && size >= 22 -> FontWeight.Bold
+        bold -> FontWeight.SemiBold
+        else -> FontWeight.Normal
+    },
+    letterSpacing = if (size >= 22) (-.35f).sp else 0.sp
+)
+
 @Composable
 internal fun Label(value: String, size: Int = 14, bold: Boolean = false, color: Color = style.text, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Unspecified,
     lines: Int = Int.MAX_VALUE) {
     Text(value, modifier, color = color, textAlign = align, maxLines = lines,
-        overflow = if (lines < Int.MAX_VALUE) TextOverflow.Ellipsis else TextOverflow.Clip, style = TextStyle(
-        fontSize = typeSize(size).sp, lineHeight = (typeSize(size) * 1.30f).sp, fontFeatureSettings = "tnum",
-        fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal
-    ))
+        overflow = if (lines < Int.MAX_VALUE) TextOverflow.Ellipsis else TextOverflow.Clip,
+        style = lajurType(size, bold).copy(lineHeight = (typeSize(size) * (if (size >= 22) 1.22f else 1.30f)).sp))
 }
 
 // Measure the actual formatted value first. Stacking leaves the entire width
@@ -169,6 +182,7 @@ internal fun typeSize(requested: Int): Int = when (requested) {
     13 -> 14
     14 -> 15
     15 -> 16
+    in 22..40 -> requested + 2
     else -> requested
 }
 internal enum class ActionIntent { Primary, Secondary, Destructive }
@@ -196,7 +210,7 @@ internal fun IntentAction(title: String, modifier: Modifier, intent: ActionInten
 internal fun Field(value: String, hint: String, tag: String, numeric: Boolean = false, amountSize: Int = 21, change: (String) -> Unit) {
     val s = style
     if (numeric) {
-        AmountInput(value, hint, tag, s.text, s.field, s.muted, groupSeparator=if(s.english) ',' else '.', fieldFontSize=amountSize) { change(entryDigits(it, s.english)) }
+        AmountInput(value, hint, tag, s.text, s.field, s.muted, groupSeparator=if(s.english) ',' else '.', fieldFontSize=amountSize, fontFamily=FontFamily.SansSerif) { change(entryDigits(it, s.english)) }
         return
     }
     TextEntry(value, hint, tag, change=change)
@@ -227,7 +241,7 @@ internal fun TextEntry(value: String, hint: String, tag: String, lines: Int = 1,
                     Size(this.size.width - stroke * 2, this.size.height - stroke * 2), CornerRadius(16.dp.toPx()), style=Stroke(stroke))
             }
         },
-        textStyle = TextStyle(color = s.text, fontSize = size.sp, fontFeatureSettings = "tnum"),
+        textStyle = lajurType(size, color = s.text),
         cursorBrush = SolidColor(s.text), singleLine = lines == 1, maxLines = lines,
         keyboardOptions = keyboard, visualTransformation = transformation,
         decorationBox = { editor ->
@@ -249,7 +263,7 @@ internal fun MultilineField(value:String,hint:String,tag:String,change:(String)-
         .onFocusChanged{focused=it.isFocused}.heightIn(min=110.dp,max=180.dp)
         .background(s.field,RoundedCornerShape(17.dp))
         .border(1.dp,if(focused)s.text.copy(.4f)else Color.Transparent,RoundedCornerShape(17.dp)).padding(14.dp),
-        textStyle=TextStyle(color=s.text,fontSize=13.sp,fontFeatureSettings="tnum"),
+        textStyle=lajurType(13, color=s.text),
         cursorBrush=SolidColor(s.text),singleLine=false,minLines=4,maxLines=8,
         decorationBox={editor->Box{if(value.isEmpty())Label(hint,13,color=s.muted);editor()}})
 }
@@ -301,6 +315,18 @@ internal fun Entity(category: Category) {
     }
 }
 
+// Only lighten a dark-mode custom monogram as much as the actual tinted
+// surface requires. This preserves its identity and avoids blanket pastel ink.
+internal fun accountMarkInk(tone: Color, surface: Color): Color {
+    val backing = tone.copy(.10f).compositeOver(surface)
+    var ink = tone
+    repeat(16) {
+        if ((ink.luminance() + .05f) / (backing.luminance() + .05f) >= 4.5f) return ink
+        ink = lerp(ink, Color.White, .12f)
+    }
+    return Color.White
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun AccountMark(account: Account, size: Dp = 35.dp, captioned: Boolean = false) {
@@ -315,10 +341,10 @@ internal fun AccountMark(account: Account, size: Dp = 35.dp, captioned: Boolean 
     Box(Modifier.size(size).background(tone.copy(.10f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
         // Scale only the monogram independently of the
         // adjacent account name, which follows the user's full font scale.
-        val ink = if (s.dark) lerp(tone, Color.White, .42f) else lerp(tone, Color.Black, .28f)
+        val ink = if (s.dark) accountMarkInk(tone, s.field) else lerp(tone, Color.Black, .28f)
         if (mark == CASH_MARK) CashGlyph(ink, size)
         else BasicText(account.initials, Modifier.padding(horizontal=2.dp),
-            style=TextStyle(color=ink, fontSize=13.sp, fontWeight=FontWeight.SemiBold, textAlign=TextAlign.Center),
+            style=TextStyle(color=ink, fontFamily=FontFamily.SansSerif, fontSize=13.sp, fontWeight=FontWeight.SemiBold, textAlign=TextAlign.Center),
             maxLines=1, softWrap=false, overflow=TextOverflow.Ellipsis,
             autoSize=TextAutoSize.StepBased(minFontSize=6.sp,maxFontSize=13.sp,stepSize=.5.sp))
     }
