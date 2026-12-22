@@ -292,9 +292,11 @@ internal fun RollingMoney(
 ) {
     val amount = style.money(value, signed)
     val roll = rememberDigitRoll(amount, !LocalReducedMotion.current)
-    BasicText(amount, modifier.componentEntrance(2).clearAndSetSemantics {
+    Box(modifier.componentEntrance(2).clearAndSetSemantics {
         text = AnnotatedString(amount)
-    }.then(roll.paint), style = lajurType(size, true, color), onTextLayout = { roll.layout = it })
+    }) {
+        BasicText(amount, roll.paint, style = lajurType(size, true, color), onTextLayout = { roll.layout = it })
+    }
 }
 
 // Fit a whole financial number to its measured card, without wrapping a digit
@@ -323,11 +325,14 @@ internal fun FittedRollingMoney(value: Long, size: Int, color: Color = style.tex
     val reduced=LocalReducedMotion.current
     val amount = s.money(value, signed)
     val roll = rememberDigitRoll(amount, !reduced)
-    BasicText(amount, modifier.fillMaxWidth().componentEntrance(2).clearAndSetSemantics {
+    Box(modifier.fillMaxWidth().componentEntrance(2).clearAndSetSemantics {
         text = AnnotatedString(amount)
-    }.then(roll.paint), style=lajurType(size,true,color,align).copy(fontSize=maximum.sp),
-        onTextLayout = { roll.layout = it }, maxLines=1,softWrap=false,
-        autoSize=TextAutoSize.StepBased(minFontSize=minSize.sp,maxFontSize=maximum.sp,stepSize=.5.sp))
+    }) {
+        BasicText(amount, Modifier.fillMaxWidth().then(roll.paint),
+            style=lajurType(size,true,color,align).copy(fontSize=maximum.sp),
+            onTextLayout = { roll.layout = it }, maxLines=1,softWrap=false,
+            autoSize=TextAutoSize.StepBased(minFontSize=minSize.sp,maxFontSize=maximum.sp,stepSize=.5.sp))
+    }
 }
 
 internal fun Modifier.glassRim(dark: Boolean, opaque: Boolean, radius: Dp? = null): Modifier =

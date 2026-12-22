@@ -44,15 +44,20 @@ internal fun JournalQuery.restrict(day:LocalDate,row:RecordPeriod):JournalFilter
     val title = if (all) s(" catatan · semua bulan"," entries · all months") else s(" catatan"," entries")
     val description = s("Kelompokkan menurut waktu","Group by time")
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).heightIn(min=48.dp).testTag("journal-periods")
-            .semantics {
+        Box(Modifier.weight(1f)) {
+            Row(Modifier.fillMaxWidth().heightIn(min=48.dp),
+                verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                Label(summary.count.toString()+title,12,color=s.muted,
+                    modifier=Modifier.weight(1f,fill=false).testTag("journal-count"))
+                val rotation = androidx.compose.animation.core.animateFloatAsState(
+                    if (expanded) -90f else 90f, if (LocalReducedMotion.current)
+                        androidx.compose.animation.core.snap() else Motion.choiceSpec(), label="Period disclosure")
+                Box(Modifier.graphicsLayer { rotationZ = rotation.value }) { ChoiceChevron() }
+            }
+            Box(Modifier.matchParentSize().testTag("journal-periods").semantics {
                 contentDescription = description
                 stateDescription = if(expanded)s("Terbuka","Expanded")else s("Tertutup","Collapsed")
-            }.motionClick { expanded = !expanded },
-            verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-            Label(summary.count.toString()+title,12,color=s.muted,
-                modifier=Modifier.weight(1f,fill=false).testTag("journal-count"))
-            Box(Modifier.graphicsLayer { rotationZ = if(expanded) -90f else 90f }) { ChoiceChevron() }
+            }.motionClick { expanded = !expanded })
         }
         BareAction(s("Ekspor","Export"),Modifier.testTag("journal-export")) {
             model.update { copy(panel=Panel.DataExportConfigure,journalExport=true,exportStatus=null) }

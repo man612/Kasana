@@ -352,20 +352,24 @@ private fun StorageNotice(model: LabModel) {
 @Composable
 private fun PreferFastFrames(enabled: Boolean) {
     val view = androidx.compose.ui.platform.LocalView.current
-    if (Build.VERSION.SDK_INT < 35 || !view.isHardwareAccelerated) return
-    DisposableEffect(view, enabled) {
-        val display = view.display
-        val mode = display?.mode
-        val rate = if (enabled && mode != null && display != null) display.supportedModes
-            .filter { it.physicalWidth == mode.physicalWidth && it.physicalHeight == mode.physicalHeight }
-            .maxOfOrNull { it.refreshRate }?.coerceAtMost(120f) else null
-        val original = view.requestedFrameRate
-        if (rate != null && rate > 60f) view.requestedFrameRate = rate
-        onDispose {
-            if (Build.VERSION.SDK_INT >= 35 && rate != null && rate > 60f)
-                view.requestedFrameRate = original
-        }
+    if (!enabled || !view.isHardwareAccelerated) return
+    DisposableEffect(view) {
+        val restore = if (Build.VERSION.SDK_INT >= 35) requestFastFrames(view) else null
+        onDispose { restore?.invoke() }
     }
+}
+
+@androidx.annotation.RequiresApi(35)
+private fun requestFastFrames(view: android.view.View): (() -> Unit)? {
+    val display = view.display ?: return null
+    val mode = display.mode
+    val rate = display.supportedModes.asSequence()
+        .filter { it.physicalWidth == mode.physicalWidth && it.physicalHeight == mode.physicalHeight }
+        .maxOfOrNull { it.refreshRate }?.coerceAtMost(120f) ?: return null
+    if (rate <= 60f) return null
+    val original = view.requestedFrameRate
+    view.requestedFrameRate = rate
+    return { view.requestedFrameRate = original }
 }
 
 // Opt-in, bounded in-memory diagnostics. Only durations and counters leave

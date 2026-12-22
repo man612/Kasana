@@ -220,7 +220,7 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
         }
     }
     Row(Modifier.fillMaxWidth().padding(top=6.dp).resizeForContent(),verticalAlignment=Alignment.CenterVertically,
-        horizontalArrangement=Arrangement.spacedBy(if(compact) 0.dp else 4.dp)) {
+        horizontalArrangement=Arrangement.spacedBy(4.dp)) {
         if (compact) Box(Modifier.weight(1f)) { Types() }
         val search = s("Cari transaksi","Search transactions")
         BasicTextField(query, { text -> model.update { copy(filter=text.take(100)) } },
