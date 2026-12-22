@@ -105,13 +105,39 @@ def wait_boot():
         raise RuntimeError("Refusing anything except the disposable API 35 emulator")
 
 
+def profile_focused(window_state):
+    # A running process is not proof that UIAutomator can see its foreground
+    # window. Match the current focused window, never a background window.
+    return bool(re.search(r"^\s*mCurrentFocus=Window\{[^}\n]*\s" +
+                          re.escape(PACKAGE) + r"/", window_state, re.MULTILINE))
+
+
+def wait_foreground(pid):
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        if process() != pid:
+            raise RuntimeError("Unexpected process restart during launch")
+        if profile_focused(adb("shell", "dumpsys", "window", "windows")):
+            return
+        time.sleep(.75)
+    raise RuntimeError("Profile activity not in foreground after launch")
+
+
 def start():
     assert_no_crash()
+    # Only called after wait_boot verifies the disposable API 35 emulator.
+    # Keep its display awake across installation, cold restarts and hierarchy
+    # inspection. A lock screen can otherwise yield zero package nodes despite
+    # an alive process and am start returning Status: ok.
+    adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
+    adb("shell", "wm", "dismiss-keyguard")
     adb("shell", "am", "force-stop", PACKAGE)
     result = adb("shell", "am", "start", "-W", "-n", ACTIVITY, timeout=60)
     if "Status: ok" not in result:
         raise RuntimeError("Activity did not start")
-    return process()
+    pid = process()
+    wait_foreground(pid)
+    return pid
 
 
 def dump():
@@ -156,7 +182,8 @@ def locate(labels, pid, *, clickable=False, selected=False, scroll=False, timeou
     # Allowlisted synthetic controls only. No XML, arbitrary user text or IDs.
     controls = [key[0] for key in KNOWN if any(matches(n, key) for n in nodes)]
     active = [key[0] for key in DOCK_IDS if resolve(nodes, key, False, True)]
-    print(f"PROFILE STATE nodes={len(nodes)} attempts={attempts} timeouts={timeouts} "
+    focused = profile_focused(adb("shell", "dumpsys", "window", "windows", check=False))
+    print(f"PROFILE STATE nodes={len(nodes)} attempts={attempts} timeouts={timeouts} foreground={focused} "
           f"controls={controls} selected={active}", file=sys.stderr, flush=True)
     raise RuntimeError("Expected visible control/state absent: " + " / ".join(labels))
 
@@ -216,6 +243,7 @@ KNOWN = [*DOCK_IDS, EMPTY, DEMO, TEMP, SAVE, BACK, CLOSE, ZERO, NO_ENTRIES,
 
 def journey(apk):
     wait_boot()
+    adb("shell", "svc", "power", "stayon", "true")
     adb("shell", "wm", "size", "720x1600")
     adb("shell", "wm", "density", "320")
     adb("shell", "settings", "put", "system", "font_scale", "1.0")

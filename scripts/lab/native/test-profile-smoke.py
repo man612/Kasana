@@ -71,6 +71,13 @@ class SmokeGateTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "restart"):
                 smoke.locate(smoke.HOME, "123")
 
+    def test_only_focused_sample_window_is_launch_ready(self):
+        window = f"  mCurrentFocus=Window{{1 u0 {smoke.ACTIVITY}}}"
+        self.assertTrue(smoke.profile_focused(window))
+        self.assertFalse(smoke.profile_focused("mCurrentFocus=Window{1 u0 com.android.systemui/Keyguard}\n"
+                                               + f"mFocusedApp=ActivityRecord{{2 u0 {smoke.ACTIVITY}}}"))
+        self.assertFalse(smoke.profile_focused("mCurrentFocus=null"))
+
     def test_refuse_non_emulator(self):
         with patch.object(smoke, "adb", side_effect=["", "1", "0"]):
             with self.assertRaisesRegex(RuntimeError, "disposable API 35 emulator"):
