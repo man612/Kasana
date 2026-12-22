@@ -33,7 +33,6 @@ timeout 480 "$cli/sdkmanager" --sdk_root="$sdk" --install "platform-tools" "emul
 [[ -x "$sdk/emulator/emulator" && -x "$sdk/platform-tools/adb" ]] || exit 1
 export PATH="$sdk/platform-tools:$sdk/emulator:$PATH"
 "$sdk/emulator/emulator" -accel-check >&2
-printf 'no\n' | "$cli/avdmanager" create avd -n lajur-profile-smoke -k "$image" >&2
 work=$(mktemp -d "${RUNNER_TEMP:?}/lajur-smoke.XXXXXXXX")
 emulator_pid=''
 cleanup() {
@@ -45,10 +44,25 @@ cleanup() {
   rm -rf -- "$work"
 }
 trap cleanup EXIT
+# Old and new SDK tools must agree on the AVD registry. Explicitly set it,
+# provide a hardware profile to avoid interactive creation, and fail now
+# rather than waiting on adb if no AVD was actually written.
+export ANDROID_AVD_HOME="$work/avd"
+mkdir -p "$ANDROID_AVD_HOME"
+"$cli/avdmanager" create avd --force -n lajur-profile-smoke --package "$image" \
+  --device pixel_5 --path "$ANDROID_AVD_HOME/lajur-profile-smoke.avd" </dev/null >&2
+test -s "$ANDROID_AVD_HOME/lajur-profile-smoke.ini"
+test -s "$ANDROID_AVD_HOME/lajur-profile-smoke.avd/config.ini"
+"$sdk/emulator/emulator" -list-avds | grep -Fx lajur-profile-smoke >&2
 "$sdk/emulator/emulator" -avd lajur-profile-smoke -port 5554 -no-window -no-audio \
   -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on -memory 2048 \
   >"$work/emulator.log" 2>&1 &
 emulator_pid=$!
+sleep 2
+if ! kill -0 "$emulator_pid" 2>/dev/null; then
+  tail -60 "$work/emulator.log" >&2
+  exit 1
+fi
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 if ! python3 -B "$script_dir/profile-smoke.py" "$apk" --diagnostic "$work/crash.txt" >"$work/receipt"; then
   if [[ -s "$work/crash.txt" ]]; then
