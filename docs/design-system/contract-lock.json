@@ -1,0 +1,129 @@
+{
+  "authority": "LL-00, LL-09: owner-approved direction; protected changes need review",
+  "decisions": [
+    "LL-00",
+    "LL-01",
+    "LL-02",
+    "LL-03",
+    "LL-04",
+    "LL-05",
+    "LL-06",
+    "LL-07",
+    "LL-07A",
+    "LL-08",
+    "LL-09"
+  ],
+  "families": {
+    "ds.account-layers": "AccountLayers",
+    "ds.account-mark": "AccountMark",
+    "ds.activity-map": "ActivityMap",
+    "ds.amount-input": "AmountInput",
+    "ds.balance-folio": "BalanceFolio",
+    "ds.book-account-line": "BookAccountLine",
+    "ds.book-art": "BookArt",
+    "ds.book-balance-amount": "BookBalanceAmount",
+    "ds.book-journal-row": "BookJournalRow",
+    "ds.book-period-rail": "BookPeriodRail",
+    "ds.book-workspace": "BookWorkspace",
+    "ds.budget-panel": "BudgetPanel",
+    "ds.card": "Card",
+    "ds.cash-flow": "CashFlow",
+    "ds.component-catalog": "ComponentCatalog",
+    "ds.confirmation": "Confirmation",
+    "ds.directory-panel": "DirectoryPanel",
+    "ds.dock": "Dock",
+    "ds.due-stamp": "DueStamp",
+    "ds.edge-response": "edgeResponse",
+    "ds.editor": "Editor",
+    "ds.empty-panel": "EmptyPanel",
+    "ds.entity": "Entity",
+    "ds.entry-line": "EntryLine",
+    "ds.filter-panel": "FilterPanel",
+    "ds.fitted-rolling-money": "FittedRollingMoney",
+    "ds.floating-control": "floatingControl",
+    "ds.intent-action": "IntentAction",
+    "ds.journal-day-heading": "JournalDayHeading",
+    "ds.journal-header": "JournalHeader",
+    "ds.kind-track": "KindTrack",
+    "ds.label": "Label",
+    "ds.lajur-icon": "LajurIcon",
+    "ds.lajur-icon-button": "LajurIconButton",
+    "ds.lajur-spacing": "LajurSpacing",
+    "ds.lajur-type": "lajurType",
+    "ds.lensed-glass": "lensedGlass",
+    "ds.meter": "Meter",
+    "ds.motion-checkbox": "motionCheckbox",
+    "ds.motion-click": "motionClick",
+    "ds.motion-icon-click": "motionIconClick",
+    "ds.motion-select": "motionSelect",
+    "ds.motion-visibility": "MotionVisibility",
+    "ds.multiline-field": "MultilineField",
+    "ds.overlay": "Overlay",
+    "ds.picker": "Picker",
+    "ds.ratio-rail": "RatioRail",
+    "ds.recent-activity": "RecentActivity",
+    "ds.remember-digit-roll": "rememberDigitRoll",
+    "ds.reveal-item": "RevealItem",
+    "ds.scrollable-form-with-pinned-action": "ScrollableFormWithPinnedAction",
+    "ds.section-tabs": "SectionTabs",
+    "ds.selection-glyph": "SelectionGlyph",
+    "ds.sheet-face": "sheetFace",
+    "ds.small-toggle": "SmallToggle",
+    "ds.style": "Style",
+    "ds.text-entry": "TextEntry",
+    "ds.trend": "Trend",
+    "ds.value-pair": "ValuePair",
+    "ds.wallet-deck": "WalletDeck",
+    "ds.wallet-visibility": "WalletVisibility"
+  },
+  "legacy_named_colors": {
+    "BookArtwork": {
+      "Black": 1
+    },
+    "CardArtwork": {
+      "Black": 2,
+      "White": 1
+    },
+    "CategoryArtwork": {
+      "Black": 1,
+      "White": 2
+    },
+    "DetailFields": {
+      "Black": 1
+    },
+    "DirectoryServerPanel": {
+      "Black": 1,
+      "White": 1
+    },
+    "ImportEntry": {
+      "White": 1
+    },
+    "InstitutionPicker": {
+      "Black": 2,
+      "White": 6
+    },
+    "MetadataPanels": {
+      "Black": 1,
+      "White": 1
+    },
+    "Overlay": {
+      "Black": 1
+    },
+    "WalletDeck": {
+      "Black": 2,
+      "White": 13
+    },
+    "designsystem/material/ControlFaces": {
+      "Black": 2,
+      "White": 7
+    },
+    "ui/financial/IdentityMarks": {
+      "Black": 1,
+      "White": 2
+    }
+  },
+  "palette_sha256": "8669c6258671a536caf6455629245b47f64a4e5d61c94c451697d832c89d81d5",
+  "reference": "4521fd9e778a2c32aae49755df63c94aef7cf668",
+  "schema": 1,
+  "stories_sha256": "b69eaa8bea268ea476ea22c4e9c1b85a9f58a9d40d2cdb7428aaaa39bac9f841"
+}

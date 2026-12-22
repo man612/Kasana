@@ -1,63 +1,56 @@
-# Lajur. Android · kontrak desain aktif
+# Lajur. Android — Living Ledger design system
 
-Gunakan [palet](palette.md), [perilaku komponen](components.md) dan [implementasi Compose](../../apps/android/app/src/lab/kotlin/id/lajur/lab) bersama. Arah aktif mempertahankan grafit, hierarki saldo, bahasa visual kantong, kontrol fungsional berkaca dan gerak yang mengikuti interaksi. Status kandidat. Penilaian visual pemilik dan pengukuran perangkat tetap terbuka.
+**LL-00–09 · 23 Desember 2026 WIB.** Satu kontrak Android aktif, hasil arah desain yang diterima pemilik. "Living Ledger" adalah nama sistem, bukan nama aplikasi. Tahap ini adalah integrasi governance; implementasi UI, kalibrasi pixel/physics, pembuktian perangkat dan acceptance pemilik masih terbuka. Jangan gunakan status dokumen sebagai bukti kualitas APK.
 
-## Urutan keputusan
+## Mulai di sini
 
-1. Koreksi terakhir pemilik mengendalikan batas pekerjaan. Pertahankan integritas finansial, privasi, aksesibilitas dan identitas produk.
-2. Kontrak ini menetapkan perilaku Android yang diinginkan. Kotlin menentukan implementasi aktual. Jika berbeda, catat selisih dan perbaiki pemanggil. Jangan mengubah referensi untuk membenarkan regresi.
-3. [Roadmap](../lab/native/DELIVERY-ROADMAP-20261222.md) mengatur cakupan dan urutan fitur. [Riwayat desain](../lab/native/DESIGN-CONTRACT.md) menyimpan alasan serta eksperimen lama. Warna, angka waktu dan status eksperimen lama tidak mengesampingkan kontrak ini.
-4. Contoh di Design Lab harus memakai simbol yang sama. Gunakan data sintetis dan state sementara. Render host membuktikan tata letak pada konfigurasi itu saja. Simpan bukti persetujuan baru dengan revisi, skenario dan perangkat. Jangan memberi label disetujui pada hasil generate atau render yang belum ditinjau.
+| Kebutuhan | Sumber kanonik |
+| --- | --- |
+| Arah, kewenangan, keputusan yang superseded | [Decision register](decisions.md), [governance](governance.md) |
+| Warna: jangan ubah | [Palette](palette.md) |
+| Grid, bentuk, density, huruf, ikon | [Foundations](foundations.md) |
+| Lima material dan batas optik | [Materials](materials.md) |
+| Sifat, gesture, timing, sequence, 120 Hz | [Motion](motion.md) |
+| 61 keluarga, simbol Compose, states, story IDs | [Components](components.md) |
+| Halaman, flow, data visualization, state domain | [Patterns](patterns.md) |
+| Artwork, logo, provenance | [Assets](assets.md) |
+| Native Design Lab, bukti dan CI | [Acceptance](acceptance.md) |
+| Baseline penahan drift, bukan nilai editable kedua | [Contract lock](contract-lock.json) |
 
-## Peta kode
+**Hierarki:** instruksi/izin terbaru pemilik dan invariant finansial, privacy, keamanan, accessibility; lalu kontrak aktif dan decision ID; source Kotlin untuk apa yang sungguh berjalan; roadmap untuk prioritas dan cakupan; eksperimen lama untuk riwayat saja. Konflik dicatat dan diselesaikan, tidak dihapus dengan mengganti referensi. [Roadmap](../lab/native/DELIVERY-ROADMAP-20261222.md) dan [mandat](../lab/native/EXECUTION-MANDATE.md) mempertahankan gate finansial dan release; [riwayat](../lab/native/DESIGN-CONTRACT.md) bukan default visual.
 
-Seluruh direktori berikut berada di paket Kotlin `id.lajur.lab`. Batas dibuat per tanggung jawab di source set yang ada agar tipe, nama kelas yang dilindungi R8 dan kontrak uji tetap kompatibel.
+## Filosofi LL-01
+
+Tactile: benda punya massa, kedalaman, identitas. Editorial: ruang, urutan baca, tipografi, fokus. Precision: uang, waktu, status, dan feedback yang benar. Hidup tetapi tenang, ekspresif tanpa ramai, minimalis tanpa polos. Material dan motion punya fungsi. Tidak menyalin UI/aset proprietary Apple atau Worthful. Tidak ada gradient/glow dekoratif, badge filler, ikon tempelan, glass di seluruh layar, atau loop idle tanpa tujuan.
+
+## Peta kode aktual
+
+Semua package lab berada di `id.lajur.lab`. Pertahankan app/shared, internal identifier, protected R8 symbols dan route graph. Jangan modularisasi Gradle besar tanpa kebutuhan terukur.
 
 | Lokasi | Kepemilikan |
 | --- | --- |
-| designsystem/theme, DisplayPreferences.kt | Peran warna, ukuran, aksen, bahasa dan angka |
-| designsystem/components, Foundation.kt | Aksi, ikon interaktif, konfirmasi, field, formulir, teks, kartu |
-| designsystem/material, GlassMaterial.kt | Matriks peran, cache rim, pengambilan sumber dan shader |
-| designsystem/motion, Motion.kt | Jam bersama, respons tekan, durasi dan pegas |
-| ui/financial, BookPresentation.kt | Nominal, tanda kategori, akun, transaksi, bukti |
-| ui/charts, ui/dashboard | Grafik, eksplorasi periode, saldo dan aktivitas |
-| ui/navigation, Dock.kt | Toolbar, periode, judul panel, empat tujuan dan tambah |
-| designlab | Pengaturan sementara dan contoh komponen |
-| Workspace.kt, Overlay.kt | Penyusunan tujuan utama dan siklus hidup panel |
-| Session.kt, MainActivity.kt | Sumber keadaan dan batas akses aktual |
+| designsystem/theme, DisplayPreferences.kt | Style, spacing, type, locale, accent |
+| designsystem/components, Foundation.kt | Aksi, ikon, field, konfirmasi, label, card |
+| designsystem/material, GlassMaterial.kt | ControlRole, effect, source, cache rim/shader |
+| designsystem/motion, Motion.kt | Clock, press, timing, spring, reveal |
+| ui/financial, BookPresentation.kt, SharedEditor.kt | Amount, identity, account, row, receipt, input |
+| ui/charts, ui/dashboard | Grafik, eksplorasi, saldo, aktivitas |
+| ui/navigation, Dock.kt | Toolbar, periode, panel title, empat tab + Add |
+| designlab | Katalog asli dan konfigurasi sintetis sementara |
+| Workspace.kt, Overlay.kt | Komposisi halaman dan siklus panel |
+| Session.kt, MainActivity.kt, ledger/domain | Authority state/data, access, save; bukan primitive |
 
-## Material dan gerak
+Aliran dependensi: theme/material/motion -> primitives -> financial UI -> composition. Domain/session memasok state dan menerima intent, bukan logika bisnis dipindah ke modifier. Lab memakai simbol yang sama dengan app. Tidak membuat tema/implementasi khusus hanya untuk demo.
 
-- Konten keuangan dan tombol teks solid. Gunakan 4/8/12/16/24 dp untuk ritme, radius kartu 24, field 16 dan tombol 18 dp. Target sentuh minimal 48 dp meskipun wajah ikon 42 dp. Warna pilihan tetap terpisah dari arti pemasukan dan pengeluaran.
-- Saat buku lokal biasa dibuka, Session mengirim preferensi optik aktif ke shell. Mode solid, ringan, rahasia dan buku terhubung memutus sampling. Sumber memerlukan API 33+ dan akselerasi hardware. Status sumber di Design Lab hanya menyatakan ketersediaan sumber.
-- Rekam konten sekali. Sumber dilepas di subtree yang direkam. Dock dan tombol tambah memakai blur 11 dp, tutup 9 dp. Kepala panel mengambil pita paling banyak 84 dp dan kembali ke alas solid pada 72 dp. Pertahankan fallback bila shader gagal. Tombol ikon di dalam konten memakai rim lokal tanpa membaca kembali induk. Satu ikon tidak boleh membuat satu rekaman layar.
-- Respons tekan 115 ms, lepas dengan pegas, pilihan 315 ms, ekspansi 375 ms, tujuan masuk 445 ms, panel 520/310 ms, grafik utama 560 ms. Nilai khusus berada di Motion.kt. ReleaseDuration merupakan acuan waktu, bukan janji durasi pegas. Editor bersama mengatur gerak digit 245/360 ms untuk input/tampilan.
-- Ikuti urutan permukaan, judul, ikon, nilai, detail dan aksi. Fase tumpang tindih, batas kelompok 5 dan slot anak 12. State baru dapat membalik gerak. Jangan menahan aksi atau menampilkan angka perantara. Reduced motion langsung menampilkan hasil. Tidak ada jam permanen saat diam.
-- Posisi jari mengendalikan drag. Dekat tepi daftar, gerakkan hanya item terlihat melalui layer grafis. Hormati elemen yang tetap perlu dibaca, fokus, IME dan area akhir di atas dock. Hindari blur per baris, alokasi bitmap dan gambar isi keuangan lama saat keluar.
+## Verifikasi praktis
 
-## Sembilan komposisi
+Dari root, `python3 -B scripts/design-system/check.py` lalu `python3 -B scripts/design-system/test_check.py`. Tidak butuh Gradle atau jaringan. Cek diff dan pemicu workflow sebelum publish. Gate existing tidak berubah; hanya jalankan penerimaan penuh saat kandidat diizinkan. [Acceptance](acceptance.md) membedakan host, APK, device dan persetujuan.
 
-| Permukaan | Isi utama dan batas |
-| --- | --- |
-| Dasbor | Saldo dan perubahan bulan, tren asli, pasangan pengeluaran dan tagihan, aktivitas per hari. Ilustrasi mengikuti data. |
-| Akun | Komposisi aset dan kewajiban, daftar atau tumpukan. Tampilkan logo proporsional, saldonya dapat dirahasiakan. |
-| Detail akun | Saldo, gerakan dan riwayat hanya untuk akun aktif. Kembali ke konteks asal. |
-| Jurnal | Daftar adalah fokus. Ringkasan ringkas, pencarian melebar saat fokus, filter lanjutan dalam panel, tanggal dan bukti mudah dijangkau. |
-| Tambah/edit | Nominal prioritas, sumber dan tujuan jelas, opsi tambahan bertahap, simpan tetap terjangkau. |
-| Detail transaksi | Identitas, nominal dan status, refund dan tindakan sesuai hak. Konfirmasi perubahan destruktif. |
-| Analisis | Periode dan data menjadi dasar grafik. Pilihan titik dan drill-down harus sama dengan angka tertulis. |
-| Perencanaan | Realisasi dan target terlihat ketika ada data. Alokasi dan perpindahan bulan eksplisit. |
-| Menu/pengaturan | Pencarian dan kelompok fungsi, status yang jujur, contoh desain terisolasi dari buku. |
+## Rujukan metode (bukan dependensi baru)
 
-## Verifikasi proporsional
-
-Jalankan `python3 -B scripts/design-system/check.py` dan `python3 -B scripts/design-system/test_check.py` dari root. Pemeriksa teks mendeteksi pola umum, koneksi antarfile dan perubahan peran warna. Ia tidak memahami seluruh sintaks Kotlin. Gunakan uji host terfokus untuk perubahan komponen. Hindari pengulangan otomatis setelah kesalahan kompilasi. Tetap gunakan jalur penerimaan penuh untuk kandidat yang diizinkan secara terpisah.
-
-Saat uji perangkat diizinkan, bandingkan gulir Jurnal berisi data, perubahan nominal, sheet dan swipe pada data identik. Bandingkan efek aktif dan solid. Catat mode layar, tenggat frame terlewat serta P95/P99. Pada 120 Hz satu interval sekitar 8,33 ms. Hormati pengaturan OS. Jangan simpulkan performa fisik dari screenshot.
-
-## Rujukan arsitektur
-
-- [Now in Android](https://github.com/android/nowinandroid) memisahkan komponen generik dan UI berbasis data.
-- [Showkase](https://github.com/airbnb/Showkase) memberi contoh katalog komponen Compose asli.
-- [Compose Lints](https://github.com/slackhq/compose-lints) menunjukkan cara menerapkan aturan yang berulang.
-- [Haze](https://github.com/chrisbanes/haze) dan [Backdrop](https://github.com/Kyant0/AndroidLiquidGlass/issues/54) membedakan sumber dan pembaca efek. Pertahankan implementasi internal tanpa dependensi baru.
+- [Primer primitives and token authoring](https://github.com/primer/primitives/blob/main/contributor-docs/agents/token-authoring.md): semantic role dan satu sumber token.
+- [DTCG format 2025.10](https://w3c.github.io/cg-reports/design-tokens/CG-FINAL-format-20251028/): typed value, alias dan metadata; tidak memaksa format lintas platform sekarang.
+- [Now in Android](https://github.com/android/nowinandroid), [Showkase](https://github.com/airbnb/Showkase): design system terpisah dari domain dan katalog Compose; tidak memaksa modul/dependency baru.
+- [GOV.UK contribution criteria](https://design-system.service.gov.uk/community/contribution-criteria/): komponen unik, berguna, dapat dipakai.
+- [Compose Lints](https://github.com/slackhq/compose-lints/blob/main/docs/rules.md): pola guard struktural; AST lint hanya bila diperlukan.
+- [AGENTS.md](https://agents.md/): instruksi berlapis. [GitHub CODEOWNERS](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners): review independen memerlukan konfigurasi yang benar.

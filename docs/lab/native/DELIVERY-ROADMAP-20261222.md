@@ -1,6 +1,6 @@
 # Lajur — OWNER-ANDROID-DELIVERY-20261222 · UI, motion & integrated beta packages
 
-> For Android UI start with the [active design system](../../design-system/README.md). Earlier visual defaults and experiments below are historical. Keep financial, route and release gates. The current design-only task excludes APK creation, merge and deployment.
+> For Android UI the [Living Ledger design system](../../design-system/README.md) and [LL-00–09 decision register](../../design-system/decisions.md) supersede conflicting earlier visual defaults and experiments below. Financial, route and release gates remain binding. The 23 Dec governance-only task does **not** authorize UI implementation, APK, integration-branch push, merge or deployment; later implementation/distribution requires separate scope. Preserve this history.
 
 Owner: Yasman. Decision date: 22 December 2026 WIB. Applies only to lab/lajur-android-motion-integration-20261216 and supersedes the scheduling of W1–W4 and older A/B execution order, not the financial, access, parity, review or public-release gates. This is the implementation brief, not permission to declare release, change real data, merge, deploy, spend money or use permanent signing. One writer. Rp0. Existing disposable offline Profile APK workflow permitted; no network-enabled production/staging installer without separate approval.
 

@@ -1,6 +1,6 @@
 # Native-first design evolution
 
-> For Android UI start with the [active design system](../../design-system/README.md). Earlier visual defaults and experiments below are historical. Keep financial, route and release gates. The current design-only task excludes APK creation, merge and deployment.
+> For Android UI the [Living Ledger design system](../../design-system/README.md) and [LL-00–09 decision register](../../design-system/decisions.md) supersede conflicting earlier visual defaults and experiments below. Financial, route and release gates remain binding. The 23 Dec governance-only task does **not** authorize UI implementation, APK, integration-branch push, merge or deployment; later implementation/distribution requires separate scope. Preserve this history.
 
 Android is the exploration platform. A working native treatment can become the
 cross-platform reference **after** comparison, evidence and owner approval. It

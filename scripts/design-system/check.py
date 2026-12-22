@@ -1,5 +1,7 @@
 """Fast Android design checks. Python 3 standard library, no network or Gradle."""
 from pathlib import Path
+import hashlib
+import json
 import re
 import sys
 
@@ -10,6 +12,21 @@ DOC = ROOT / "docs/design-system"
 THEME = "designsystem/theme/LajurTheme"
 FACES = "designsystem/material/ControlFaces"
 PRESS = "designsystem/motion/Press"
+LOCK = DOC / "contract-lock.json"
+# Named pigments are different from transparent/unspecified drawing mechanics.
+NAMED_COLOR = re.compile(r"\bColor\s*\.\s*(Black|White|Red|Green|Blue|Yellow|Cyan|Magenta|Gray|LightGray|DarkGray)\b")
+REGISTRY_ROW = re.compile(
+    r"^\| `(ds\.[a-z0-9-]+)` \| `([\w/]+)\.kt` \| `(\w+)` \| (.+?) \| (.+?) \| (.+?) \| ([a-z0-9,-]+) \|$", re.M
+)
+
+def fingerprint(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+def read_lock():
+    return json.loads(LOCK.read_text())
+
+# Deliberately not an AST or a security boundary: changes to the lock,
+# this guard and acceptance references require independent owner review.
 
 # Exact existing art and issuer pigments are independent of the UI theme.
 ART = {"BookArtwork", "BookPanels", "CardArtwork", "CategoryArtwork",
@@ -58,14 +75,35 @@ def clean(s):
     return re.sub(r'"""[\s\S]*?"""|"(?:\\.|[^"\\])*"|//[^\n]*|/\*[\s\S]*?\*/', ' ', s)
 
 
-def checks(sources):
+def checks(sources, *, palette=None, registry=None, decisions=None, lock=None, shared=None):
     issues = []
+    lock = read_lock() if lock is None else lock
+    if lock.get("schema") != 1:
+        return ["Unsupported contract lock schema"]
+    if palette is None:
+        palette = (DOC / "palette.md").read_text()
+    if registry is None:
+        registry = (DOC / "components.md").read_text()
+    if decisions is None:
+        decisions = (DOC / "decisions.md").read_text()
+    if shared is None:
+        shared = SHARED.read_text()
     rules = [(re.compile(pattern), allowed) for pattern, allowed in ALLOWED.items()]
     for name, raw in sources.items():
         s = clean(raw)
         for rule, allowed in rules:
             if name not in allowed and (m := rule.search(s)):
                 issues.append(f"{name}.kt: use a registered role instead of {m[0]}")
+        if name not in (THEME, "DisplayPreferences"):
+            named = NAMED_COLOR.findall(s)
+            allowed_named = lock["legacy_named_colors"].get(name, {})
+            for color in sorted(set(named)):
+                if named.count(color) > allowed_named.get(color, 0):
+                    issues.append(f"{name}.kt: unreviewed named color {color}, use semantic role")
+        # Direct alias imports of selected governed APIs bypass a simple call-name guard.
+        # Full Kotlin resolution remains outside this fast check.
+        if re.search(r"^\s*import\s+[\w.]+\.(?:Color|Button|IconButton|TextButton|OutlinedButton|Switch|Checkbox|FloatingActionButton|Surface|OutlinedTextField|Text|clickable|selectable|toggleable|combinedClickable|tween|spring)\s+as\s+\w+", s, re.M):
+            issues.append(f"{name}.kt: alias of governed design API; use registered role")
         if name.startswith("designsystem/") and re.search(r"\b(?:LabModel|DirectorySession|Ledger|Session)\b", s):
             issues.append(f"{name}: keep product state outside primitives")
         if name.startswith("designsystem/components/") and re.search(r"\b(?:floatingControl|lensedGlass|glassFace)\(", s):
@@ -76,10 +114,14 @@ def checks(sources):
             if re.sub(r"\s+", "", token) not in normalized:
                 issues.append(f"{name}: missing {token}")
     # Bind values to names so exchanging two roles fails even if the palette set is unchanged.
-    table = (DOC / "palette.md").read_text()
+    table = palette
+    pairs = re.findall(r"^\| `(\w+)` \| `#(\w{6})` \| `#(\w{6})` \|", table, re.M)
+    palette_values = {key: [dark.upper(), light.upper()] for key, dark, light in pairs}
+    if len(pairs) != len(palette_values) or fingerprint(palette_values) != lock["palette_sha256"]:
+        issues.append("Locked palette baseline changed or duplicate role (LL-00); independent approval needed")
     for name in (THEME, "DisplayPreferences"):
-        body = clean(sources[name])
-        for key, dark, light in re.findall(r"^\| `(\w+)` \| `#(\w{6})` \| `#(\w{6})` \|", table, re.M):
+        body = clean(sources.get(name, ""))
+        for key, dark, light in pairs:
             if (name == "DisplayPreferences") != key[0].isupper():
                 continue
             line = re.search(r"^\s*(?:val\s+)?" + key + r"\s*(?:=|->)(.*)$", body, re.M)
@@ -89,17 +131,32 @@ def checks(sources):
     if table.count("| `#") != 34:
         issues.append("Expected 17 dark/light role pairs")
     for key, color in (("switchThumb", "f5f5f7"), ("chartAmber", "efa54e")):
-        if f"val {key} = Color(0xff{color})" not in sources[THEME]:
+        doc_value = re.search(rf"`{key}`(?: memakai)? #{color}\b", table, re.I)
+        if f"val {key} = Color(0xff{color})" not in sources.get(THEME, "") or not doc_value:
             issues.append(f"Changed {key}")
-    if "val blue = accent.ink(dark)" not in sources[THEME]:
+    if "val blue = accent.ink(dark)" not in sources.get(THEME, ""):
         issues.append("Accent selection disconnected")
-    rows = re.findall(r"^\| `([\w/]+)\.kt` \| `(\w+)` \| (.+?) \| (.+?) \|$", (DOC / "components.md").read_text(), re.M)
-    if len(rows) < 45 or len(set((f, symbol) for f, symbol, *_ in rows)) != len(rows):
-        issues.append("Missing or duplicate behavior rows")
-    for name, symbol, _, _ in rows:
-        code = SHARED.read_text() if name == "SharedEditor" else sources.get(name, "")
-        if not re.search(r"\b(?:fun\s+(?:\w+\.)?|class\s+|object\s+)" + symbol + r"\b", clean(code)):
+    rows = REGISTRY_ROW.findall(registry)
+    ids = {family: symbol for family, _, symbol, *_ in rows}
+    if (len(rows) != len(ids) or ids != lock["families"] or
+            len(set((f, symbol) for _, f, symbol, *_ in rows)) != len(rows)):
+        issues.append("Locked family IDs/symbols changed, missing or duplicate (LL-09)")
+    story_map = {}
+    for family, name, symbol, behavior, limits, profile, suffixes in rows:
+        stories = suffixes.split(",")
+        if not all(re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", x) for x in stories) or len(stories) != len(set(stories)):
+            issues.append(f"{family}: invalid or duplicate story ID")
+        story_map[family] = sorted(stories)
+        if not re.fullmatch(r"(?:G|T|P|L|S|G\+T|inherit) / (?:precise|tactile|fluid|heavy|none)", profile):
+            issues.append(f"{family}: unknown material/motion profile")
+        code = shared if name == "SharedEditor" else sources.get(name, "")
+        if not re.search(r"\b(?:fun\s+(?:\w+\.)?|class\s+|object\s+)" + re.escape(symbol) + r"\b", clean(code)):
             issues.append(f"Orphaned contract {name}.kt / {symbol}")
+    if fingerprint(story_map) != lock["stories_sha256"]:
+        issues.append("Locked story IDs changed (LL-08/09); independent review needed")
+    decision_ids = re.findall(r"^\| (LL-[0-9]{2}A?) \|", decisions, re.M)
+    if len(decision_ids) != len(set(decision_ids)) or set(decision_ids) != set(lock["decisions"]):
+        issues.append("Missing or duplicate decision ID")
     return issues
 
 
@@ -108,4 +165,4 @@ if __name__ == "__main__":
     errors = checks(data)
     if errors:
         sys.exit("\n".join(errors))
-    print(f"Android design contract OK ({len(data)} Kotlin files and shared editor)")
+    print(f"Android design contract OK ({len(data)} Kotlin files, shared editor, {len(read_lock()['families'])} locked families)")

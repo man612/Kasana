@@ -1,0 +1,24 @@
+# Decision register — Living Ledger
+
+23 Desember 2026 WIB. Basis integrasi: source `4521fd9e778a2c32aae49755df63c94aef7cf668`. Pemilik meminta "lest go tahap 2 sambil ttp riset mendalam" setelah rincian LL-09 dan urutan tahap 2 (merapikan/mengunci repo), 3 (implementasi UI), 4 (optimasi), 5 (APK). Arah LL-00–09 berlaku untuk tahap ini, bukan persetujuan setiap pixel atau setiap angka kandidat. Permission hanya governance design branch; bukan merge, deploy, build, release, perubahan main, modifikasi desain UI atau pengeluaran.
+
+| ID | Status arah | Ketetapan dan alasan | Kontrak |
+| --- | --- | --- | --- |
+| LL-00 | LOCKED | Palet lama dipertahankan utuh, termasuk light/dark dan aksen. Warna institusi tidak ditint global. | [Palette](palette.md) |
+| LL-01 | DIRECTION_APPROVED | Living Ledger: tactile, editorial, precision, hidup tenang. Referensi kualitas bukan clone. | [Index](README.md) |
+| LL-02 | DIRECTION_APPROVED | Grid/shape/composition, density per peran, alignment, ruang baca, target sentuh minimal; detail kalibrasi kandidat. | [Foundations](foundations.md) |
+| LL-03 | DIRECTION_APPROVED | Lima material; true optics hanya pada role mengambang, isi data dan aksi teks solid; cache dan fallback. | [Materials](materials.md) |
+| LL-04 | DIRECTION_APPROVED | Sifat setiap elemen, choreography, retarget, scroll edge, digit; tidak bergerak terus; tuning fisik tertunda. | [Motion](motion.md) |
+| LL-05 | DIRECTION_APPROVED | Native sans baseline, tabular digits, logo asli berizin, financial artwork original; Inter kandidat evaluasi bukan migrasi. | [Foundations](foundations.md), [Assets](assets.md) |
+| LL-06 | DIRECTION_APPROVED | Data visual mengikuti pertanyaan; populated dan empty; angka aktual, transfer netral, drill-down. | [Patterns](patterns.md) |
+| LL-07 | DIRECTION_APPROVED | Tujuh arketipe/nine surfaces, jurnal fokus daftar, features tetap terjangkau. | [Patterns](patterns.md), [Components](components.md) |
+| LL-07A | DIRECTION_APPROVED | Gesture ownership, interrupt, haptic semantik, state/domain/persistence, privacy. | [Motion](motion.md), [Patterns](patterns.md) |
+| LL-08 | DIRECTION_APPROVED | Native Design Lab memakai simbol produksi, bukti per story, physical deadline target, CI proporsional. | [Acceptance](acceptance.md) |
+| LL-09 | DIRECTION_APPROVED | Tahap 2: authority, rules, registry, lock, evidence, handoff kompatibel AI. | [Governance](governance.md) |
+
+## Supersession dan kalibrasi
+
+- LL-00–09 menggantikan default tampilan/gerak yang berlawanan di [DESIGN-CONTRACT lama](../lab/native/DESIGN-CONTRACT.md) dan uraian visual [roadmap U0](../lab/native/DELIVERY-ROADMAP-20261222.md). Jangan hapus alasan/evidence historis. Roadmap, D039/D040, route acceptance, X1, financial/security/auth dan release gates tetap berlaku.
+- Angka yang diberi label baseline adalah yang terbaca pada source awal (bukan bukti actual render semua caller). Angka kandidat adalah usulan yang akan dikalibrasi ketika implementasi diizinkan; jangan mengarang approval. Jika keduanya berbeda, jangan mengubah baseline dalam tahap governance.
+- Semua story baru NOT_RUN; penerimaan owner aktual dan device metrics belum diukur. Tidak menyebut U0 selesai, route verified, public release ready, atau 120 FPS hanya karena dokumen ini.
+- Perubahan lanjut: tambah decision ID/revisi, tanggal WIB, issuer/approval scope, keputusan sebelumnya, alasan, touched families/stories, evidence, owner receipt, rollback path. Perubahan lock/guard/golden canonical memerlukan review tersendiri oleh pemilik; tidak copy persetujuan lama ke visual baru.
