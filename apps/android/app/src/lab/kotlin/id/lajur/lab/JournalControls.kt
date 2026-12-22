@@ -160,8 +160,8 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
         @Composable fun Plans() {
             val next=upcoming.firstOrNull()
             val tag=if(next==null) "journal-planned" else "journal-upcoming"
-            Row(Modifier.testTag(tag).heightIn(min=48.dp).clip(RoundedCornerShape(16.dp))
-                .background(s.field).motionClick { model.update { copy(panel=Panel.Planned) } }
+            Row(Modifier.testTag(tag).heightIn(min=48.dp).motionClick { model.update { copy(panel=Panel.Planned) } }
+                .controlFace(s.field)
                 .padding(horizontal=11.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically,
                 horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 LajurIcon(LajurGlyph.Calendar,s.muted,Modifier.size(17.dp))
@@ -211,10 +211,10 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
         if(query.isNotEmpty()) Action("×",Modifier.width(48.dp).semantics {
             contentDescription=s("Hapus pencarian","Clear search")
         }) { model.update { copy(filter="") } }
-        Box(Modifier.size(52.dp).testTag("journal-filters").clip(RoundedCornerShape(17.dp))
-            .background(if(f.active) s.text else s.field)
-            .semantics { contentDescription=s("Filter transaksi","Filter transactions") }
-            .motionClick { edit() },contentAlignment=Alignment.Center) {
+        Box(Modifier.size(52.dp).testTag("journal-filters")
+            .motionClick { edit() }
+            .controlFace(if(f.active) s.text else s.field, frost = !f.active)
+            .semantics { contentDescription=s("Filter transaksi","Filter transactions") },contentAlignment=Alignment.Center) {
             LajurIcon(LajurGlyph.Sliders,if (f.active) s.actionText else s.text,Modifier.size(22.dp))
         }
     }

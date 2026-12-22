@@ -159,6 +159,12 @@ Run #254: exact signed Android runtime passed; host reported 879/881 cases passe
 
 Run #255 Profile encountered a repository HTTP 429 during Gradle dependency resolution, even with the download cache restored. Extend the existing host's bounded 429-only backoff to the isolated offline Profile build. The same dependencies, source, cache contents, checks, signing, runtime and same-run host publication gate remain mandatory. No mirror or trust-policy change, no rerun on ordinary compilation/lint failure. Six local shell simulations passed (immediate success; one/two transient errors then success; three transient errors; ordinary failure; transient then ordinary failure).
 
+### U0 control pass after #256
+
+#256 on 05e6f3f is the reference for graphite, font, exact amounts and runtime smoke. Keep financial surfaces solid. Use a local rim and sheen for secondary actions, period controls, toolbar, filters, close and wallet controls. Only the existing isolated glass layer samples a backdrop. Opaque and privacy modes opt out of new optical effects. Keep primary and destructive intent distinct. The shared press observer handles same-frame taps separately from cancelled drags without delaying actions. Use 85/180 ms for touch, 220 for choices, 340 for expansion and 520/290 for full sheets. Respect reduced motion.
+
+Recheck MotionSequenceTest, full host visual/privacy tests, signed offline Profile entry paths and matching provenance on this tree. Inspect representative renders and test scrolling, short taps, privacy and large text on Moto G45 before accepting. Device smoothness, independent U0 review and release gates remain open. No change to ledger, distribution, signing, workflow or production.
+
 ## 8. Start now
 
 Recover from live lab HEAD and this roadmap. Deliver U0 first as a single complete UI+motion candidate and exact offline APK in the next execution; push one coherent source candidate and verify. Then D2 end-to-end or largest unblocked package with time remaining. If blockers are real, record precise proof and safest remaining action; do not stop at a new plan, tiny subpackage, gratuitous refactor, invented acceptance, or APK from an older commit.

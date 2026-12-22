@@ -354,7 +354,8 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
 @Composable private fun VehicleTabs(tab:Int,select:(Int)->Unit){
     val s=style
     val reduced=LocalReducedMotion.current
-    val phase=animateFloatAsState(tab.toFloat(),if(reduced)snap()else spring(Motion.TravelDamping,490f),label="Vehicle tab pill")
+    val flat = LocalFlatControls.current
+    val phase=animateFloatAsState(tab.toFloat(),if(reduced)snap()else Motion.choiceSpec(),label="Vehicle tab pill")
     val vertical=LocalDensity.current.fontScale>1.25f
     val track=Modifier.fillMaxWidth().selectableGroup().clip(RoundedCornerShape(if(vertical)18.dp else 26.dp))
         .background(s.field).padding(3.dp).drawBehind{
@@ -362,7 +363,7 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
             val w=if(vertical)size.width else size.width/3
             val h=if(vertical)size.height/3 else size.height
             val slide=if(layoutDirection==LayoutDirection.Rtl&&!vertical)2f-raw else raw
-            drawRoundRect(s.card,if(vertical)Offset(0f,slide*h)else Offset(slide*w,0f),
+            drawChoice(s, flat,if(vertical)Offset(0f,slide*h)else Offset(slide*w,0f),
                 Size(w,h),CornerRadius(if(vertical)15.dp.toPx()else h/2))
         }
     val labels=listOf(s("Ringkasan","Summary"),s("Aktivitas","Activity"),s("Informasi","Information"))

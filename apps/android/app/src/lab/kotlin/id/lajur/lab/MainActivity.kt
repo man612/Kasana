@@ -140,7 +140,8 @@ internal fun LabApp(model: LabModel) {
     val identity by remember(session){derivedStateOf(structuralEqualityPolicy()){session.value.identityLab}}
     BackHandler(identity==null && !shell.hasPanel && shell.tab != Tab.Dashboard) { model.update { back() } }
     val reduced = animationsDisabled() || shell.lightweight
-    CompositionLocalProvider(LocalStyle provides theme, LocalReducedMotion provides reduced) {
+    CompositionLocalProvider(LocalStyle provides theme, LocalReducedMotion provides reduced,
+        LocalFlatControls provides (shell.opaqueDock || privateMoney)) {
         Box(Modifier.fillMaxSize().background(theme.canvas), contentAlignment = Alignment.Center) {
             val activeIdentity=identity
             if(activeIdentity!=null) IdentityScreen(activeIdentity,model)
@@ -258,7 +259,7 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
                     }, transitionSpec = {
                     val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
                     if (reduced) EnterTransition.None togetherWith ExitTransition.None
-                    else (slideInHorizontally(tween(Motion.DestinationEnter,easing=FastOutSlowInEasing)) { direction * it / 12 } +
+                    else (slideInHorizontally(tween(Motion.DestinationEnter,easing=Motion.EnterEase)) { direction * it / 12 } +
                         fadeIn(tween(Motion.DestinationExit), initialAlpha = .86f)) togetherWith
                         fadeOut(tween(Motion.DestinationExit))
                 }, label = "Workspace transition") { shown ->

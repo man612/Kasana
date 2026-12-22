@@ -13,6 +13,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.text.BasicText
@@ -20,7 +22,10 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.ui.draw.drawWithContent
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
@@ -59,13 +64,20 @@ internal object Motion {
     const val TravelDamping = .88f
     const val TravelStiffness = 290f
     const val LayoutStiffness = 410f
-    const val PressDuration = 115
+    const val PressDuration = 85
+    const val ReleaseDuration = 180
+    const val ChoiceDuration = 220
+    val EnterEase = CubicBezierEasing(.18f, .74f, .26f, 1f)
+    val ExitEase = CubicBezierEasing(.40f, 0f, .80f, .48f)
+    fun releaseFrom(energy: Float, cancelled: Boolean): Float =
+        energy.coerceIn(if (cancelled) 0f else .52f, 1f)
+    fun choiceSpec(): AnimationSpec<Float> = tween(ChoiceDuration, easing = FastOutSlowInEasing)
     const val DestinationEnter = 420
     const val DestinationExit = 260
-    const val SheetEnter = 480
-    const val SheetExit = 260
+    const val SheetEnter = 520
+    const val SheetExit = 290
     const val PickerDuration = 320
-    const val ExpansionDuration = 280
+    const val ExpansionDuration = 340
     const val ChartDuration = 560
     const val RevealDuration = 440
 
@@ -154,58 +166,74 @@ internal fun RevealItem(index: Int, content: @Composable () -> Unit) {
         verticalArrangement=Arrangement.spacedBy(6.dp)) { content() }
 }
 
-// Actual click happens on release; outer hit region and accessibility are not
-// scaled. The inner layer responds to press/cancel and retargets on rapid taps.
+// Observe the existing click path. No new pointer handler or delay to a write.
+// A tap can emit Press + Release in one frame; retain its glint, never a cancelled drag.
+@Composable
+private fun Modifier.pressLight(source: MutableInteractionSource, enabled: Boolean): Modifier {
+    if (!enabled || LocalReducedMotion.current) return this
+    val energy = remember(source) { Animatable(0f) }
+    val origin = remember(source) { mutableStateOf(Offset.Unspecified) }
+    val flat = LocalFlatControls.current
+    val ink = style.text
+    LaunchedEffect(source) {
+        source.interactions.filter { it is PressInteraction }.collectLatest { event ->
+            if (event is PressInteraction.Press) {
+                origin.value = event.pressPosition
+                energy.animateTo(1f, Motion.pressSpec(true, false))
+            } else {
+                val cancelled = event is PressInteraction.Cancel
+                energy.snapTo(Motion.releaseFrom(energy.value, cancelled))
+                energy.animateTo(0f, tween(Motion.ReleaseDuration, easing = FastOutSlowInEasing))
+            }
+        }
+    }
+    return graphicsLayer {
+        val depth = if (size.width > 140.dp.toPx()) .014f else .038f
+        scaleX = 1f - depth * energy.value
+        scaleY = scaleX
+    }.drawWithContent {
+        drawContent()
+        val p = energy.value
+        if (p > 0f && !flat && size.minDimension > 0f) {
+            val point = origin.value
+            val hit = if (point == Offset.Unspecified || !point.x.isFinite() || !point.y.isFinite()) center
+                else Offset(point.x.coerceIn(0f, size.width), point.y.coerceIn(0f, size.height))
+            val radius = minOf(size.minDimension / 2f, 18.dp.toPx())
+            drawRoundRect(Brush.radialGradient(
+                listOf(ink.copy(alpha = .15f * p), ink.copy(alpha = 0f)),
+                center = hit, radius = (40f + 24f * p).dp.toPx()
+            ), cornerRadius = CornerRadius(radius))
+        }
+    }
+}
+
 internal fun Modifier.motionClick(
     enabled: Boolean = true, role: Role = Role.Button, onClick: () -> Unit
 ): Modifier = composed {
-    val reduced = LocalReducedMotion.current
     val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val scale = animateFloatAsState(
-        if (pressed && enabled && !reduced) .965f else 1f,
-        Motion.pressSpec(pressed, reduced),
-        label = "Press feedback"
-    )
     clickable(source, indication = null, enabled = enabled, role = role, onClick = onClick)
-        .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+        .pressLight(source, enabled)
 }
 
-// Preserve RadioButton selection semantics while adding the same spring response.
 internal fun Modifier.motionSelect(
     selected: Boolean, enabled: Boolean = true, role: Role = Role.RadioButton,
     onClick: () -> Unit
 ): Modifier = composed {
-    val reduced = LocalReducedMotion.current
     val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val scale = animateFloatAsState(
-        if (pressed && enabled && !reduced) .965f else 1f,
-        Motion.pressSpec(pressed, reduced),
-        label = "Selection press"
-    )
     selectable(selected, interactionSource = source, indication = null, enabled = enabled,
-        role = role, onClick = onClick).graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+        role = role, onClick = onClick).pressLight(source, enabled)
 }
 
 internal fun Modifier.motionToggle(value: Boolean, enabled: Boolean, onClick: () -> Unit): Modifier = composed {
-    val reduced = LocalReducedMotion.current
     val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val scale = animateFloatAsState(if (pressed && enabled && !reduced) .965f else 1f,
-        Motion.pressSpec(pressed, reduced), label = "Toggle press")
     toggleable(value, source, indication = null, enabled = enabled, role = Role.Switch,
-        onValueChange = { onClick() }).graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+        onValueChange = { onClick() }).pressLight(source, enabled)
 }
 
-internal fun Modifier.motionCheckbox(checked:Boolean,enabled:Boolean=true,onClick:()->Unit):Modifier=composed{
-    val reduced=LocalReducedMotion.current
-    val interaction=remember{MutableInteractionSource()}
-    val pressed by interaction.collectIsPressedAsState()
-    val scale=animateFloatAsState(if(pressed&&enabled&&!reduced).965f else 1f,
-        Motion.pressSpec(pressed,reduced),label="Checkbox press")
-    toggleable(checked,interaction,indication=null,enabled=enabled,role=Role.Checkbox,onValueChange={onClick()})
-        .graphicsLayer{scaleX=scale.value;scaleY=scale.value}
+internal fun Modifier.motionCheckbox(checked: Boolean, enabled: Boolean = true, onClick: () -> Unit): Modifier = composed {
+    val source = remember { MutableInteractionSource() }
+    toggleable(checked, source, indication = null, enabled = enabled, role = Role.Checkbox,
+        onValueChange = { onClick() }).pressLight(source, enabled)
 }
 
 // The caption, semantics and visible amount must agree even during rapid
@@ -276,7 +304,7 @@ internal fun FittedRollingMoney(value: Long, size: Int, color: Color = style.tex
 }
 
 internal fun Modifier.glassRim(dark: Boolean, opaque: Boolean, radius: Dp? = null): Modifier =
-    if (opaque) this else this.then(Modifier.drawWithCache(GlassRimDrawCache(dark, radius)))
+    if (opaque) this else this.then(Modifier.drawWithCache(GlassRimDrawCache(dark, radius, false)))
 
 // Keep the draw-cache callback as a named class. The #249 minified Profile
 // produced invalid DEX in an optimizer-merged callback used by Dock;
@@ -284,13 +312,14 @@ internal fun Modifier.glassRim(dark: Boolean, opaque: Boolean, radius: Dp? = nul
 // visual effect, caching, or optimizing the rest of the application.
 private class GlassRimDrawCache(
     private val dark: Boolean,
-    private val radius: Dp?
+    private val radius: Dp?,
+    private val subtle: Boolean
 ) : (CacheDrawScope) -> DrawResult {
     override fun invoke(scope: CacheDrawScope): DrawResult = with(scope) {
-        val rimWidth = 1.15.dp.toPx()
+        val rimWidth = if (subtle) .85.dp.toPx() else 1.15.dp.toPx()
         val inset = rimWidth / 2f
         val shapeRadius = (radius?.toPx() ?: (size.height / 2)).coerceAtMost(size.height / 2)
-        val top = Color.White.copy(alpha = if (dark) .56f else .95f)
+        val top = Color.White.copy(alpha = if (!dark) .95f else if (subtle) .30f else .56f)
         val low = if (dark) Color.White.copy(.08f) else Color.Black.copy(.09f)
         val brush = Brush.linearGradient(
             0f to top, .38f to Color.White.copy(if (dark) .10f else .36f),
@@ -301,9 +330,13 @@ private class GlassRimDrawCache(
         val innerBrush=Brush.linearGradient(0f to Color.White.copy(if(dark).13f else .50f),
             .48f to Color.Transparent,.82f to Color.Black.copy(if(dark).15f else .06f),
             1f to Color.White.copy(if(dark).10f else .30f),start=Offset.Zero,end=Offset(size.width,size.height))
+        val sheen = if (!subtle) null else Brush.verticalGradient(
+            0f to Color.White.copy(if (dark) .07f else .44f),
+            .52f to Color.Transparent, 1f to Color.Black.copy(.045f))
         onDrawWithContent {
+            if (sheen != null) drawRect(sheen)
             drawContent()
-            if(size.width>innerInset*2&&size.height>innerInset*2)drawRoundRect(innerBrush,
+            if(!subtle && size.width>innerInset*2&&size.height>innerInset*2)drawRoundRect(innerBrush,
                 topLeft=Offset(innerInset,innerInset),
                 size=androidx.compose.ui.geometry.Size(size.width-innerInset*2,size.height-innerInset*2),
                 cornerRadius=CornerRadius((shapeRadius-innerInset).coerceAtLeast(0f)),style=Stroke(.65.dp.toPx()))
@@ -312,4 +345,27 @@ private class GlassRimDrawCache(
                 cornerRadius = CornerRadius((shapeRadius-inset).coerceAtLeast(0f)), style = Stroke(rimWidth))
         }
     }
+}
+
+
+// Draw a local face inside the captured workspace. Sampling its own backdrop
+// here would make the GPU layer depend on itself.
+internal val LocalFlatControls = staticCompositionLocalOf { false }
+
+@Composable
+internal fun Modifier.controlFace(base: Color, radius: Dp = LajurSpacing.buttonRadius, frost: Boolean = true): Modifier {
+    val face = clip(androidx.compose.foundation.shape.RoundedCornerShape(radius)).background(base)
+    if (!frost || LocalFlatControls.current) return face
+    return face.drawWithCache(GlassRimDrawCache(style.dark, radius, true))
+}
+
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawChoice(
+    theme: Style, flat: Boolean, origin: Offset, bounds: androidx.compose.ui.geometry.Size, corner: CornerRadius
+) {
+    drawRoundRect(theme.card, origin, bounds, corner)
+    if (flat || bounds.minDimension <= 0f) return
+    val edge = Brush.linearGradient(
+        listOf(Color.White.copy(if (theme.dark) .38f else .95f), theme.text.copy(.09f)),
+        start = origin, end = Offset(origin.x + bounds.width, origin.y + bounds.height))
+    drawRoundRect(edge, origin, bounds, corner, style = Stroke(1.dp.toPx()))
 }

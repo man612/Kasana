@@ -123,10 +123,10 @@ internal fun SectionTabs(session: Session, model: LabModel) {
                         val tag = if (link.target == Panel.PayeeSettings) "payee-settings" else "section-" + link.target.name
                         val index = links.indexOf(link)
                         val fill = animateColorAsState(if(selected) s.card else Color.Transparent,
-                            if(LocalReducedMotion.current) snap() else tween(Motion.PickerDuration),
+                            if(LocalReducedMotion.current) snap() else tween(Motion.ChoiceDuration),
                             label="Section selection")
-                        Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(13.dp))
-                            .background(fill.value)
+                        Box(Modifier.weight(1f).heightIn(min = 48.dp)
+                            .controlFace(fill.value, 13.dp, frost = selected)
                             .testTag(tag).semantics {
                                 collectionItemInfo = CollectionItemInfo(index / columns, 1, index % columns, 1)
                                 if (warning && link.target == Panel.AiModels) stateDescription = caution

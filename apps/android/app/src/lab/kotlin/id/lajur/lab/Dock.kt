@@ -266,8 +266,8 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
             contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(24.dp)) {
                 val ink = if (canAdd) s.text else s.muted.copy(alpha = .5f)
-                drawLine(ink, Offset(0f, center.y), Offset(size.width, center.y), 1.6.dp.toPx(), StrokeCap.Round)
-                drawLine(ink, Offset(center.x, 0f), Offset(center.x, size.height), 1.6.dp.toPx(), StrokeCap.Round)
+                drawLine(ink, Offset(0f, center.y), Offset(size.width, center.y), 1.9.dp.toPx(), StrokeCap.Round)
+                drawLine(ink, Offset(center.x, 0f), Offset(center.x, size.height), 1.9.dp.toPx(), StrokeCap.Round)
             }
         }
     }

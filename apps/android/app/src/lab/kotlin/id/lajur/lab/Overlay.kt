@@ -321,7 +321,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
         val target = if (closing) 0f else 1f
         if (reduced) reveal.snapTo(target)
         else reveal.animateTo(target, tween(if(closing) Motion.SheetExit else if(alert || picker) Motion.PickerDuration else Motion.SheetEnter,
-            easing=FastOutSlowInEasing))
+            easing=if(closing) Motion.ExitEase else Motion.EnterEase))
         if (closing) closed()
     }
     // Restrict dismissal to the header. A list scroll, slider scrub or text selection
@@ -440,11 +440,11 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             Box(Modifier.testTag("close").size(48.dp).clip(CircleShape)
                                 .motionClick(enabled = !session.saving && !closing, onClick = exit)
                                 .semantics { contentDescription = close }, contentAlignment = Alignment.Center) {
-                                Canvas(Modifier.size(32.dp).background(s.field, CircleShape)) {
+                                Canvas(Modifier.size(LajurSpacing.iconFace).controlFace(s.field, 21.dp)) {
                                     val arm = size.width * .16f
                                     for (side in listOf(-1f, 1f)) {
                                         val line = Offset(arm, arm * side)
-                                        drawLine(s.text, center - line, center + line, 1.5.dp.toPx(), StrokeCap.Round)
+                                        drawLine(s.text, center - line, center + line, 1.8.dp.toPx(), StrokeCap.Round)
                                     }
                                 }
                             }

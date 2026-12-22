@@ -192,7 +192,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                         }
                     }
                 } else item("account-rows") {
-                    Column(Modifier.clip(RoundedCornerShape(20.dp)).background(s.card).padding(horizontal = 12.dp)) {
+                    Column(Modifier.clip(RoundedCornerShape(LajurSpacing.cardRadius)).background(s.card).padding(horizontal = 12.dp)) {
                         val sorted=remember(ledger,session.accountSort) { ledger.sortedAccounts(session.accountSort) }
                         val roots=ledger.childAccountGroups(null)
                         @Composable fun GroupRows(group:AccountGroup,depth:Int){
@@ -237,7 +237,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                     }
                 }
                 if(!session.walletHidden) item("account-groups") {
-                    Column(Modifier.padding(top=12.dp).clip(RoundedCornerShape(20.dp)).background(s.card)
+                    Column(Modifier.padding(top=12.dp).clip(RoundedCornerShape(LajurSpacing.cardRadius)).background(s.card)
                         .padding(horizontal=4.dp,vertical=3.dp)) {
                         CatalogRow(s("Grup akun","Account groups"),ledger.catalog.accountGroups.size.toString()+s(" grup"," groups"),glyph=LajurGlyph.Group,
                             modifier=Modifier.testTag("account-groups"),open={model.update{copy(panel=Panel.AccountGroups,selectedAccountGroupId=null,accountGroupIssue=null)}})
@@ -480,15 +480,15 @@ private fun ToolbarAction(label: String, glyph: LajurGlyph?, modifier: Modifier 
     val s = style
     Box(modifier.size(48.dp).motionClick(onClick = action)
         .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
-        Box(Modifier.size(36.dp).background(s.card, CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(LajurSpacing.iconFace).controlFace(s.card, 21.dp), contentAlignment = Alignment.Center) {
             if (glyph != null) LajurIcon(glyph, s.text)
-            else Canvas(Modifier.size(18.dp)) {
+            else Canvas(Modifier.size(20.dp)) {
                 val side = size.width * .37f
                 val step = size.width * .55f
                 for (i in 0..3) drawRoundRect(s.text,
                     topLeft = Offset(size.width * .04f + (i % 2) * step, size.height * .04f + (i / 2) * step),
                     size = Size(side, side), cornerRadius = CornerRadius(1.8.dp.toPx()),
-                    style = Stroke(1.15.dp.toPx()))
+                    style = Stroke(1.6.dp.toPx()))
             }
         }
     }
@@ -511,13 +511,13 @@ internal fun BookPeriodRail(identity: Any, title: String, tag: String,
     backLabel: String, nextLabel: String, canBack: Boolean, canNext: Boolean,
     open: () -> Unit, previous: () -> Unit, next: () -> Unit, wide: Boolean = false) {
     val s = style
-    Row(Modifier.clip(CircleShape).background(s.card), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.controlFace(s.card, 48.dp), verticalAlignment = Alignment.CenterVertically) {
         BareAction("‹", Modifier.testTag(tag + "-back").semantics { contentDescription = backLabel },
             canBack, previous)
         val center = if (wide) Modifier.weight(1f) else Modifier
         Box(center.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .motionClick(onClick = open).testTag(tag), contentAlignment = Alignment.Center) {
-            val reveal = rememberReveal(identity, 180)
+            val reveal = rememberReveal(identity, Motion.ChoiceDuration)
             Label(title, 11, true, modifier = Modifier.graphicsLayer {
                 val p = reveal.value
                 translationY = (1f - p) * 4.dp.toPx()
@@ -584,7 +584,7 @@ private fun BalanceFolio(month: MonthView, model: LabModel) {
             model.update { copy(panel=Panel.Trend) }
         })
         @Composable fun Shortcut(label:String,mod:Modifier,go:()->Unit) {
-            Box(mod.heightIn(min=48.dp).motionClick(onClick=go).background(s.field,RoundedCornerShape(18.dp))
+            Box(mod.heightIn(min=48.dp).motionClick(onClick=go).controlFace(s.field)
                 .padding(horizontal=4.dp,vertical=5.dp),contentAlignment=Alignment.Center) {
                 Label(label,12,true,align=TextAlign.Center)
             }
@@ -640,7 +640,7 @@ private fun AccountLine(account: Account, balance: Long, info: AccountInfo?, ope
 private fun CashFlow(month: MonthView, ledger: Ledger, model: LabModel) {
     val s=style
     val net=Math.subtractExact(month.income,month.expense)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card).padding(LajurSpacing.inset),
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(LajurSpacing.cardRadius)).background(s.card).padding(LajurSpacing.inset),
         verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
         Column(Modifier.fillMaxWidth().testTag("analysis-net")
             .motionClick { model.update { copy(panel=Panel.Report,report=ReportKind.CashFlow) } },

@@ -4,6 +4,29 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MotionSequenceTest {
+    @Test fun quickReleaseRetainsFeedbackButCancelledScrollNeverAddsLight() {
+        assertEquals(.52f, Motion.releaseFrom(0f, false), 0f)
+        for (step in 0..100) {
+            val p = step/100f
+            assertEquals(p, Motion.releaseFrom(p, true), 0f)
+            assertTrue(Motion.releaseFrom(p, false) in p..1f)
+        }
+    }
+
+    @Test fun controlsSettleBeforePanelsAndCharts() {
+        val times = listOf(Motion.PressDuration, Motion.ReleaseDuration, Motion.ChoiceDuration,
+            Motion.ExpansionDuration, Motion.DestinationEnter, Motion.SheetEnter, Motion.ChartDuration)
+        assertTrue(times.zipWithNext().all { (a,b) -> a < b })
+        assertTrue(Motion.SheetExit < Motion.SheetEnter)
+        assertTrue(Motion.DestinationExit < Motion.DestinationEnter)
+        for (ease in listOf(Motion.EnterEase, Motion.ExitEase)) {
+            val values = (0..100).map { ease.transform(it / 100f) }
+            assertTrue(values.zipWithNext().all { (a,b) -> a <= b })
+            assertEquals(0f, values.first(), 0f)
+            assertEquals(1f, values.last(), 0f)
+        }
+    }
+
     @Test fun u0PressAndReleaseKeepTheirIntendedMotionFamilies() {
         assertTrue(Motion.pressSpec(true, false) is androidx.compose.animation.core.TweenSpec<*>)
         assertTrue(Motion.pressSpec(false, false) is androidx.compose.animation.core.SpringSpec<*>)

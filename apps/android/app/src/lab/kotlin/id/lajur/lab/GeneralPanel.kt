@@ -1,6 +1,5 @@
 package id.lajur.lab
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -41,7 +40,6 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
     val prefs=session.general
     var accountsOpen by remember{mutableStateOf(false)}
     var paymentsOpen by remember{mutableStateOf(false)}
-    val reduced=LocalReducedMotion.current
     val source=ledger.activeManual().firstOrNull{it.id==prefs.defaultAccountId}
     // The new wallet links straight here. Keep storage above the fold,
     // including at 150% text, without changing the sample settings order.
@@ -53,8 +51,7 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
         CatalogGroup{
             CatalogRow(s("Rekening bawaan","Default account"),source?.name?:s("Otomatis","Automatic"),account=source,glyph=LajurGlyph.Wallet,
                 modifier=Modifier.testTag("general-account"),open={accountsOpen=!accountsOpen;paymentsOpen=false})
-            AnimatedVisibility(accountsOpen,enter=if(reduced)androidx.compose.animation.EnterTransition.None else androidx.compose.animation.expandVertically()+androidx.compose.animation.fadeIn(),
-                exit=if(reduced)androidx.compose.animation.ExitTransition.None else androidx.compose.animation.shrinkVertically()+androidx.compose.animation.fadeOut()){
+            MotionVisibility(accountsOpen) {
                 Column(Modifier.padding(horizontal=4.dp)){
                     SheetRule()
                     CatalogRow(s("Otomatis","Automatic"),selected=source==null,modifier=Modifier.testTag("general-account-auto"),open={
@@ -69,8 +66,7 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
             SheetRule()
             CatalogRow(s("Metode pembayaran","Default payment"),prefs.defaultPayment?.let{s.payment(it)}?:s("Otomatis","Automatic"),
                 glyph=LajurGlyph.Transfer,modifier=Modifier.testTag("general-payment"),open={paymentsOpen=!paymentsOpen;accountsOpen=false})
-            AnimatedVisibility(paymentsOpen,enter=if(reduced)androidx.compose.animation.EnterTransition.None else androidx.compose.animation.expandVertically()+androidx.compose.animation.fadeIn(),
-                exit=if(reduced)androidx.compose.animation.ExitTransition.None else androidx.compose.animation.shrinkVertically()+androidx.compose.animation.fadeOut()){
+            MotionVisibility(paymentsOpen) {
                 Column(Modifier.padding(horizontal=4.dp)){
                     SheetRule();CatalogRow(s("Otomatis","Automatic"),selected=prefs.defaultPayment==null,modifier=Modifier.testTag("general-payment-auto"),open={
                         model.update{copy(general=general.copy(defaultPayment=null))};paymentsOpen=false

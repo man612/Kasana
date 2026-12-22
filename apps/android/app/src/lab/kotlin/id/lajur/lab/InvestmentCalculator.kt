@@ -1,10 +1,5 @@
 package id.lajur.lab
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -57,7 +52,6 @@ internal fun Ledger.averageContribution(monthCount: Int): Long {
 @Composable
 internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
     val s = style
-    val reduced = LocalReducedMotion.current
     val currentBalance=ledger.balances.values.sum().coerceAtLeast(0L)
     var initial by rememberReading("InvestmentCalculator.initial"){ mutableStateOf(currentBalance.toString()) }
     var contribution by rememberReading("InvestmentCalculator.contribution"){ mutableStateOf(ledger.averageContribution(6).toString()) }
@@ -85,9 +79,7 @@ internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
                 }
                 Action(if(expanded)s("Tutup","Close") else s("Atur","Configure"),Modifier.testTag("projection-configure")){expanded=!expanded}
             }
-            AnimatedVisibility(expanded,
-                enter=if(reduced) androidx.compose.animation.EnterTransition.None else expandVertically()+fadeIn(),
-                exit=if(reduced) androidx.compose.animation.ExitTransition.None else shrinkVertically()+fadeOut()) {
+            MotionVisibility(expanded) {
                 Column(Modifier.fillMaxWidth().padding(top=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     ReturnReview(ledger,ledger.catalog.portfolios.filter{it.enabled},"returns-projection"){value,total->
                         preset="custom"

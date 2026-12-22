@@ -1,10 +1,5 @@
 package id.lajur.lab
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.*
@@ -262,9 +257,7 @@ internal fun Editor(
                     else animateFloatAsState(if (expanded) 90f else 0f, spring(Motion.TravelDamping,Motion.LayoutStiffness),label="Details arrow")
                 Box(Modifier.graphicsLayer { rotationZ=turn.value }) { ChoiceChevron() }
             }
-            AnimatedVisibility(expanded,
-                enter = if (reduced) androidx.compose.animation.EnterTransition.None else expandVertically(expandFrom = Alignment.Top) + fadeIn(),
-                exit = if (reduced) androidx.compose.animation.ExitTransition.None else shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut()) {
+            MotionVisibility(expanded) {
                 Column(verticalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
                     if (ledger.canToggleDraftPlan(draft)) {
                         val label = s("Terencana", "Planned")
@@ -354,10 +347,11 @@ internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean
     planned: Boolean = false, select: (Kind?) -> Unit) {
     val s = style
     val reduced = LocalReducedMotion.current
+    val flat = LocalFlatControls.current
     val slots = Kind.entries.size + if (includeAll) 1 else 0
     val target = (kind?.ordinal?.plus(if (includeAll) 1 else 0) ?: 0).toFloat()
     val phase = if (reduced) rememberUpdatedState(target) else animateFloatAsState(
-        target, spring(Motion.TravelDamping, Motion.TravelStiffness), label = "Transaction kind")
+        target, Motion.choiceSpec(), label = "Transaction kind")
     val scale = LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val kindSize = if (includeAll || scale > 1.25f) 12 else 13
@@ -369,7 +363,7 @@ internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean
                 val width = if (vertical) size.width else size.width / slots
                 val height = if (vertical) size.height / slots else size.height
                 val progress = if (layoutDirection == LayoutDirection.Rtl && !vertical) slots - 1 - raw else raw
-                drawRoundRect(s.card, if (vertical) Offset(0f, progress * height) else Offset(progress * width, 0f),
+                drawChoice(s, flat, if (vertical) Offset(0f, progress * height) else Offset(progress * width, 0f),
                     Size(width, height), CornerRadius(if (vertical) 15.dp.toPx() else height / 2f))
             }
         @Composable fun Option(item: Kind?, modifier: Modifier) {
@@ -387,15 +381,15 @@ internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean
             // Keep every type visible with enlarged fonts. Animate the two axes
             // independently so a diagonal move never stops in a third segment.
             val x = animateFloatAsState(target % 2f, if (reduced) androidx.compose.animation.core.snap()
-                else spring(Motion.TravelDamping, Motion.TravelStiffness), label="Journal type column")
+                else Motion.choiceSpec(), label="Journal type column")
             val y = animateFloatAsState((target.toInt()/2).toFloat(), if (reduced) androidx.compose.animation.core.snap()
-                else spring(Motion.TravelDamping, Motion.TravelStiffness), label="Journal type row")
+                else Motion.choiceSpec(), label="Journal type row")
             Column(Modifier.selectableGroup().fillMaxWidth().height(IntrinsicSize.Min)
                 .clip(RoundedCornerShape(21.dp)).background(s.field).padding(3.dp).drawBehind {
                     val left = x.value.coerceIn(0f,1f)
                     val top = y.value.coerceIn(0f,1f)
                     val column = if (layoutDirection == LayoutDirection.Rtl) 1f-left else left
-                    drawRoundRect(s.card, Offset(column*size.width/2f,top*size.height/2f),
+                    drawChoice(s, flat, Offset(column*size.width/2f,top*size.height/2f),
                         Size(size.width/2f,size.height/2f),CornerRadius(18.dp.toPx()))
                 }) {
                 (listOf<Kind?>(null)+Kind.entries).chunked(2).forEach { pair ->
@@ -436,7 +430,7 @@ private fun ChoiceTile(
         if (stacked) IntOffset(0, delta) else IntOffset(delta, 0)
     }
     Column(modifier.heightIn(min = 80.dp).motionClick(enabled = enabled, onClick = open)
-        .clip(RoundedCornerShape(18.dp)).background(s.field)
+        .clip(RoundedCornerShape(LajurSpacing.fieldRadius)).background(s.field)
         .then(if (missing) Modifier.border(1.dp, s.blue, RoundedCornerShape(18.dp)) else Modifier)
         .padding(horizontal=choiceInset(narrow),vertical=10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {

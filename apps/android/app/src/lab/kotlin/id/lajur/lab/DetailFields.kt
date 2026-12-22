@@ -40,7 +40,7 @@ internal fun DetailChoice(title: String, value: String, modifier: Modifier = Mod
     enabled: Boolean = true, icon: LajurGlyph? = null, open: () -> Unit) {
     val s = style
     Row(modifier.fillMaxWidth().heightIn(min = 56.dp).motionClick(enabled, onClick = open)
-        .clip(RoundedCornerShape(16.dp)).background(s.field).padding(horizontal = 14.dp, vertical = 10.dp),
+        .clip(RoundedCornerShape(LajurSpacing.fieldRadius)).background(s.field).padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) LajurIcon(icon,symbolColor(icon),Modifier.size(20.dp))
         if (LocalDensity.current.fontScale > 1.15f || (icon!=null && title.length>17)) {
@@ -60,6 +60,7 @@ internal fun DetailChoice(title: String, value: String, modifier: Modifier = Mod
 internal fun SmallToggle(value: Boolean, enabled: Boolean, tag: String, label: String? = null, toggle: () -> Unit) {
     val s = style
     val reduced = LocalReducedMotion.current
+    val flat = LocalFlatControls.current
     val position = animateFloatAsState(if (value) 1f else 0f,
         if (reduced) snap() else spring(Motion.TravelDamping, Motion.TravelStiffness), label = "Switch thumb")
     Box(Modifier.size(60.dp, 48.dp).testTag(tag)
@@ -72,7 +73,14 @@ internal fun SmallToggle(value: Boolean, enabled: Boolean, tag: String, label: S
             val r=12.dp.toPx()
             val x=15.dp.toPx()+(size.width-30.dp.toPx())*p
             drawRoundRect(lerp(off,s.text,p),cornerRadius=CornerRadius(size.height/2))
-            drawCircle(lerp(Color(0xfff5f5f7),s.actionText,p),r,Offset(x,center.y))
+            val stretch = if (reduced) 0f else 1.6.dp.toPx() * (4f * p * (1f-p))
+            val thumb = androidx.compose.ui.geometry.Size(2f * (r + stretch), 2f * r)
+            val left = Offset(x - r - stretch, center.y - r)
+            if (!flat) drawRoundRect(Color.Black.copy(.16f), left + Offset(0f, 1.dp.toPx()), thumb, CornerRadius(r))
+            drawRoundRect(lerp(Color(0xfff5f5f7),s.actionText,p), left, thumb, CornerRadius(r))
+            if (!flat) drawRoundRect(androidx.compose.ui.graphics.Brush.verticalGradient(
+                listOf(Color.White.copy(.26f),Color.Transparent), startY=left.y, endY=center.y),
+                left, thumb, CornerRadius(r))
         }
     }
 }

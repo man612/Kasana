@@ -27,9 +27,9 @@ internal enum class LajurGlyph { Loan, Layers, Dial, Clock, Gauge, Cards, Activi
     Canvas(modifier.size(22.dp)) {
         fun rest(i: Int = 0) = clock?.let { 1f - Motion.revealGeometry(it.value,i) } ?: 0f
         scale(size.width / 24f, size.height / 24f, Offset.Zero) {
-            fun line(x: Float, y: Float, x2: Float, y2: Float) = drawLine(ink, Offset(x,y), Offset(x2,y2), 1.65f, StrokeCap.Round)
-            fun rect(x: Float, y: Float, w: Float, h: Float, r: Float = 2.5f) = drawRoundRect(ink, Offset(x,y), Size(w,h), CornerRadius(r), style = Stroke(1.65f))
-            fun circle(x: Float, y: Float, r: Float) = drawCircle(ink,r,Offset(x,y),style=Stroke(1.65f))
+            fun line(x: Float, y: Float, x2: Float, y2: Float) = drawLine(ink, Offset(x,y), Offset(x2,y2), 1.8f, StrokeCap.Round)
+            fun rect(x: Float, y: Float, w: Float, h: Float, r: Float = 2.5f) = drawRoundRect(ink, Offset(x,y), Size(w,h), CornerRadius(r), style = Stroke(1.8f))
+            fun circle(x: Float, y: Float, r: Float) = drawCircle(ink,r,Offset(x,y),style=Stroke(1.8f))
             when(glyph) {
                 LajurGlyph.Loan -> {
                     rect(3f,4f,18f,16f,4f); circle(8.5f,9f,1.35f); circle(15.5f,15f,1.35f)

@@ -25,16 +25,17 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun ComparisonGap(tag: String, selected: Int, available: Int, choose: (Int) -> Unit) {
     val s=style
+    val flat = LocalFlatControls.current
     val values=listOf(1,3,6)
     val target=values.indexOf(selected).coerceAtLeast(0).toFloat()
     val phase=if (LocalReducedMotion.current) rememberUpdatedState(target)
-        else animateFloatAsState(target,spring(Motion.TravelDamping,Motion.TravelStiffness),label="Compare months")
+        else animateFloatAsState(target,Motion.choiceSpec(),label="Compare months")
     Row(Modifier.fillMaxWidth().selectableGroup().background(s.field,RoundedCornerShape(24.dp))
         .padding(3.dp).drawBehind {
             val cell=size.width/values.size
             val position=phase.value.coerceIn(0f,values.lastIndex.toFloat())
             val index=if(layoutDirection==LayoutDirection.Rtl) values.lastIndex-position else position
-            drawRoundRect(s.card,Offset(index*cell,0f),Size(cell,size.height),CornerRadius(21.dp.toPx()))
+            drawChoice(s, flat,Offset(index*cell,0f),Size(cell,size.height),CornerRadius(21.dp.toPx()))
         }.height(IntrinsicSize.Min)) {
         values.forEach { distance ->
             val enabled=distance<=available

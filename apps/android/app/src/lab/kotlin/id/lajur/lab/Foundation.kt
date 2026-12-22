@@ -60,7 +60,9 @@ internal object LajurSpacing {
     val inset=16.dp
     val section=24.dp
     val cardRadius=24.dp
-    val fieldRadius=18.dp
+    val fieldRadius=16.dp
+    val buttonRadius=18.dp
+    val iconFace=42.dp
     val rowHeight=64.dp
 }
 
@@ -200,7 +202,8 @@ internal fun IntentAction(title: String, modifier: Modifier, intent: ActionInten
             scaleX = 1f - .05f * pulse * (1f - pulse)
             scaleY = scaleX
         })
-        .clip(RoundedCornerShape(22.dp)).background(background).padding(horizontal = 12.dp, vertical = 9.dp),
+        .controlFace(background, frost = enabled && intent == ActionIntent.Secondary)
+        .padding(horizontal = LajurSpacing.item, vertical = 10.dp),
         contentAlignment = Alignment.Center) {
         Label(title, 14, true, foreground, align = TextAlign.Center)
     }
@@ -261,7 +264,7 @@ internal fun MultilineField(value:String,hint:String,tag:String,change:(String)-
     var focused by remember{mutableStateOf(false)}
     BasicTextField(value,change,Modifier.fillMaxWidth().testTag(tag).semantics{contentDescription=hint}
         .onFocusChanged{focused=it.isFocused}.heightIn(min=110.dp,max=180.dp)
-        .background(s.field,RoundedCornerShape(17.dp))
+        .background(s.field,RoundedCornerShape(LajurSpacing.fieldRadius))
         .border(1.dp,if(focused)s.text.copy(.4f)else Color.Transparent,RoundedCornerShape(17.dp)).padding(14.dp),
         textStyle=lajurType(13, color=s.text),
         cursorBrush=SolidColor(s.text),singleLine=false,minLines=4,maxLines=8,

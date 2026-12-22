@@ -117,8 +117,8 @@ internal fun DeckToggle(cards: Boolean, change: () -> Unit) {
     val turn = animateFloatAsState(if (cards) 1f else 0f,
         if (LocalReducedMotion.current) snap() else spring(.76f,430f), label="Wallet switch")
     val label = if (cards) s("Tampilkan daftar","Show list") else s("Tampilkan dompet kartu","Show card wallet")
-    Box(Modifier.size(48.dp).testTag("wallet-toggle").clip(CircleShape).background(s.field)
-        .semantics { contentDescription=label }.motionClick(onClick=change), contentAlignment=Alignment.Center) {
+    Box(Modifier.size(48.dp).testTag("wallet-toggle")
+        .semantics { contentDescription=label }.motionClick(onClick=change).controlFace(s.field,24.dp), contentAlignment=Alignment.Center) {
         LajurIcon(if (cards) LajurGlyph.List else LajurGlyph.Cards, s.text, Modifier.size(21.dp).graphicsLayer {
             rotationZ = (turn.value - if (cards) 1f else 0f)*36f
         })
@@ -340,7 +340,7 @@ internal fun WalletVisibility(hidden:Boolean,toggle:()->Unit) {
         if(LocalReducedMotion.current) snap() else spring(Motion.TravelDamping,Motion.TravelStiffness),label="Wallet eye")
     Box(Modifier.size(48.dp).testTag("wallet-visibility").semantics { contentDescription=label }
         .motionClick(onClick=toggle),contentAlignment=Alignment.Center) {
-        Canvas(Modifier.size(36.dp).background(if(hidden)s.blue.copy(.17f) else s.card,CircleShape).padding(7.dp)) {
+        Canvas(Modifier.size(LajurSpacing.iconFace).controlFace(if(hidden)s.blue.copy(.17f) else s.card,21.dp).padding(10.dp)) {
             val t=blink.value.coerceIn(0f,1f)
             val ink=androidx.compose.ui.graphics.lerp(s.text,s.blue,t)
             val w=size.width
