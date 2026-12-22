@@ -173,7 +173,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                         val press = presses[index]
                         val held by heldStates[index]
                         val scale = if (reduce) rememberUpdatedState(1f) else animateFloatAsState(
-                            if (held) .955f else 1f, Motion.pressSpec(held, reduce),
+                            if (held) .955f else 1f, Motion.pressSpec(reduce),
                             label = "Dock press"
                         )
                         Layout(

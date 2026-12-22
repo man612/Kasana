@@ -49,6 +49,7 @@ jobs:
           bash scripts/lab/native/preflight.sh --require-sdk
           python3 scripts/lab/native/test-check-profile-apk.py -v
           python3 scripts/lab/native/test-check-native-pages.py -v
+          python3 -B scripts/lab/native/test-profile-smoke.py -v
       - name: Assemble and lint only the offline sample, merge Debug manifest for comparison
         working-directory: apps/android
         run: |
@@ -62,6 +63,19 @@ jobs:
         run: |
           bash scripts/lab/native/collect-profile-evidence.sh sample "$GITHUB_RUN_NUMBER" "$RUNNER_TEMP/profile"
           test "$(find "$RUNNER_TEMP/profile" -type f | wc -l)" -eq 6
+      - name: Exercise the exact signed APK in Android 15 before publishing
+        run: |
+          set -euo pipefail
+          profile="$RUNNER_TEMP/profile"
+          (cd "$profile" && sha256sum -c sha256sums.txt)
+          bash scripts/lab/native/run-profile-smoke.sh "$profile/lajur-lab-profile-sample.apk" "$RUNNER_TEMP/profile-smoke-receipt.txt"
+          grep -Fx 'profile_smoke_result=PASS' "$RUNNER_TEMP/profile-smoke-receipt.txt"
+          digest=$(sha256sum "$profile/lajur-lab-profile-sample.apk" | cut -d' ' -f1)
+          grep -Fx "profile_smoke_apk_sha256=$digest" "$RUNNER_TEMP/profile-smoke-receipt.txt"
+          cat "$RUNNER_TEMP/profile-smoke-receipt.txt" >> "$profile/provenance.txt"
+          (cd "$profile" && sha256sum ./lajur-lab-profile-sample.apk ./profile-manifest.xml ./profile.txt ./provenance.txt ./signature.txt > sha256sums.txt && sha256sum -c sha256sums.txt)
+          test "$(find "$profile" -type f | wc -l)" -eq 6
+          cat "$RUNNER_TEMP/profile-smoke-receipt.txt" >> "$GITHUB_STEP_SUMMARY"
       - name: Retain only the offline sample and its public verification evidence
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:

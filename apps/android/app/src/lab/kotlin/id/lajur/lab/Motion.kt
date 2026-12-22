@@ -59,7 +59,6 @@ internal object Motion {
     const val TravelDamping = .88f
     const val TravelStiffness = 290f
     const val LayoutStiffness = 410f
-    const val PressDuration = 115
     const val DestinationEnter = 420
     const val DestinationExit = 260
     const val SheetEnter = 480
@@ -69,11 +68,14 @@ internal object Motion {
     const val ChartDuration = 560
     const val RevealDuration = 440
 
-    fun pressSpec(pressed: Boolean, reduced: Boolean): AnimationSpec<Float> = when {
-        reduced -> snap()
-        pressed -> tween(PressDuration, easing = FastOutSlowInEasing)
-        else -> spring(PressDamping, PressStiffness)
-    }
+    // Use one stable spring for both press and release, as in the pre-U0
+    // interaction path. Changing the target retargets continuously, without
+    // replacing the animation-spec implementation while a touch is in flight.
+    // Keep U0's softer motion and immediate reduced-motion behavior.
+    private val normalPressSpec = spring<Float>(dampingRatio = PressDamping, stiffness = PressStiffness)
+    private val reducedPressSpec = snap<Float>()
+    fun pressSpec(reduced: Boolean): AnimationSpec<Float> =
+        if (reduced) reducedPressSpec else normalPressSpec
     const val MaximumStagger = 5
 
     fun smooth(value: Float): Float {
@@ -164,7 +166,7 @@ internal fun Modifier.motionClick(
     val pressed by source.collectIsPressedAsState()
     val scale = animateFloatAsState(
         if (pressed && enabled && !reduced) .965f else 1f,
-        Motion.pressSpec(pressed, reduced),
+        Motion.pressSpec(reduced),
         label = "Press feedback"
     )
     clickable(source, indication = null, enabled = enabled, role = role, onClick = onClick)
@@ -181,7 +183,7 @@ internal fun Modifier.motionSelect(
     val pressed by source.collectIsPressedAsState()
     val scale = animateFloatAsState(
         if (pressed && enabled && !reduced) .965f else 1f,
-        Motion.pressSpec(pressed, reduced),
+        Motion.pressSpec(reduced),
         label = "Selection press"
     )
     selectable(selected, interactionSource = source, indication = null, enabled = enabled,
@@ -193,7 +195,7 @@ internal fun Modifier.motionToggle(value: Boolean, enabled: Boolean, onClick: ()
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val scale = animateFloatAsState(if (pressed && enabled && !reduced) .965f else 1f,
-        Motion.pressSpec(pressed, reduced), label = "Toggle press")
+        Motion.pressSpec(reduced), label = "Toggle press")
     toggleable(value, source, indication = null, enabled = enabled, role = Role.Switch,
         onValueChange = { onClick() }).graphicsLayer { scaleX = scale.value; scaleY = scale.value }
 }
@@ -203,7 +205,7 @@ internal fun Modifier.motionCheckbox(checked:Boolean,enabled:Boolean=true,onClic
     val interaction=remember{MutableInteractionSource()}
     val pressed by interaction.collectIsPressedAsState()
     val scale=animateFloatAsState(if(pressed&&enabled&&!reduced).965f else 1f,
-        Motion.pressSpec(pressed,reduced),label="Checkbox press")
+        Motion.pressSpec(reduced),label="Checkbox press")
     toggleable(checked,interaction,indication=null,enabled=enabled,role=Role.Checkbox,onValueChange={onClick()})
         .graphicsLayer{scaleX=scale.value;scaleY=scale.value}
 }

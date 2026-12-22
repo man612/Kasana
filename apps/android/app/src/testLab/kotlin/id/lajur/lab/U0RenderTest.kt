@@ -42,6 +42,60 @@ class U0RenderTest {
         bitmap.recycle()
     }
 
+    @Test fun demoAndWorkspaceTouchJourneyKeepsTheSameLedger() {
+        ui.waitUntil(20_000) { ui.activity.model.state.value.firstRun }
+        ui.onNodeWithTag("start-empty").performScrollTo().performTouchInput { click() }
+        ui.onNodeWithTag("start-back").performScrollTo().performTouchInput { click() }
+        ui.onNodeWithTag("start-demo").performScrollTo().performTouchInput { click() }
+        ui.waitUntil(20_000) { ui.activity.model.state.value.ledger != null }
+        val model = ui.activity.model
+        val book = requireNotNull(model.state.value.ledger)
+        assertFalse(model.state.value.startedEmpty)
+        for (tab in listOf(Tab.Accounts, Tab.Journal, Tab.Analysis, Tab.Dashboard)) {
+            ui.onNodeWithTag(tab.name).performTouchInput { click() }
+            ui.waitForIdle()
+            assertEquals(tab, model.state.value.tab)
+            assertSame(book, model.state.value.ledger)
+        }
+        ui.onNodeWithTag("add").performTouchInput { click() }
+        ui.onNodeWithTag("amount").assertIsDisplayed()
+        ui.onNodeWithTag("close").performTouchInput { click() }
+        ui.waitForIdle()
+        assertNull(model.state.value.draft)
+        assertSame(book, model.state.value.ledger)
+        assertEquals(DiskStatus.Off, model.storage.state.value)
+    }
+
+    @Test fun emptyTemporaryBookOpensByTouchWithoutWriting() {
+        ui.waitUntil(20_000) { ui.activity.model.state.value.firstRun }
+        ui.onNodeWithTag("start-empty").performScrollTo().performTouchInput { click() }
+        ui.onNodeWithTag("start-once").performScrollTo().performTouchInput { click() }
+        ui.onNodeWithTag("first-zero").assertTextEquals("Rp0")
+        val model = ui.activity.model
+        assertTrue(model.state.value.startedEmpty)
+        assertEquals(0L, requireNotNull(model.state.value.ledger).balances.values.single())
+        assertEquals(DiskStatus.Off, model.storage.state.value)
+        ui.onNodeWithTag("Journal").performTouchInput { click() }
+        ui.onNodeWithTag("journal-empty").assertIsDisplayed()
+    }
+
+    @Test fun firstEncryptedBookCanBeCreatedByTouchWithExactOpeningCash() {
+        ui.waitUntil(20_000) { ui.activity.model.state.value.firstRun }
+        ui.onNodeWithTag("start-empty").performScrollTo().performTouchInput { click() }
+        ui.onNodeWithTag("start-opening").performTextReplacement("125000")
+        ui.onNodeWithTag("start-save").performScrollTo().performTouchInput { click() }
+        val model = ui.activity.model
+        ui.waitUntil(20_000) {
+            val state = model.state.value
+            state.ledger != null && model.storage.state.value == DiskStatus.Saved && model.storage.includes(state)
+        }
+        val book = requireNotNull(model.state.value.ledger)
+        assertEquals(125000L, book.balances.values.single())
+        assertEquals(0L, book.months.first().income)
+        assertTrue(book.entries.isEmpty())
+        ui.onNodeWithTag("home-closing", useUnmergedTree = true).assertTextEquals("Rp125.000")
+    }
+
     @Test fun accountTransferStartsFromTheRealSelectedAccountAndDoesNotPostOnCancel() {
         start()
         val model=ui.activity.model
