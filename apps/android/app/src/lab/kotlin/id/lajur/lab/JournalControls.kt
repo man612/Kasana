@@ -134,7 +134,7 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
         else -> s("Arus kas bersih","Net cash flow") to result.net
     }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card)
-        .resizeForContent().padding(horizontal=14.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+        .resizeForContent().padding(horizontal=14.dp,vertical=9.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
         @Composable fun Net(modifier:Modifier) {
             if(result.count==0 || selectedKind==Kind.Transfer) {
                 Column(modifier.heightIn(min=52.dp).semantics(mergeDescendants=true){}.testTag("journal-context"),
@@ -167,7 +167,7 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
             val next=upcoming.firstOrNull()
             val tag=if(next==null) "journal-planned" else "journal-upcoming"
             Row(Modifier.testTag(tag).heightIn(min=48.dp).motionClick { model.update { copy(panel=Panel.Planned) } }
-                .padding(horizontal=4.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,
+                .padding(horizontal=4.dp,vertical=2.dp),verticalAlignment=Alignment.CenterVertically,
                 horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 LajurIcon(LajurGlyph.Calendar,s.muted,Modifier.size(17.dp))
                 Column(verticalArrangement=Arrangement.spacedBy(3.dp)) {
@@ -262,12 +262,12 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
                 }
             }
             if (summary.isNotEmpty()) AppliedFilters(summary,model)
-            if (!compact) Box(Modifier.fillMaxWidth().padding(top=4.dp)) { Types() }
+            if (!compact) Box(Modifier.fillMaxWidth().padding(top=2.dp)) { Types() }
         }
     }
-    if(book.refunds.isNotEmpty() || f.refundsOnly) Action(
+    if(book.refunds.isNotEmpty() || f.refundsOnly) BareAction(
         if(f.refundsOnly)s("Lepas filter pengembalian","Clear refund filter") else s("Hanya pengembalian","Refunds only"),
-        Modifier.padding(top=10.dp).testTag("journal-refunds").semantics { selected=f.refundsOnly },f.refundsOnly) {
+        Modifier.testTag("journal-refunds").semantics { selected=f.refundsOnly }) {
         model.update { copy(filters=filters.copy(refundsOnly=!filters.refundsOnly)) }
     }
 }

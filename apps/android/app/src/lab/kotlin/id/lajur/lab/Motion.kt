@@ -62,13 +62,13 @@ import androidx.compose.ui.unit.Dp
 
 // One motion vocabulary. Domain state and touch targets never wait for motion.
 internal object Motion {
-    const val PressDamping = .83f
+    const val PressDamping = .76f
     const val PressStiffness = 420f
     const val TravelDamping = .88f
     const val TravelStiffness = 290f
     const val LayoutStiffness = 410f
     const val PressDuration = 115
-    const val ReleaseDuration = 235
+    const val ReleaseDuration = 275
     const val ChoiceDuration = 315
     val EnterEase = CubicBezierEasing(.18f, .74f, .26f, 1f)
     val ExitEase = CubicBezierEasing(.40f, 0f, .80f, .48f)
@@ -82,7 +82,7 @@ internal object Motion {
     const val PickerDuration = 320
     const val ExpansionDuration = 375
     const val ChartDuration = 560
-    const val RevealDuration = 495
+    const val RevealDuration = 560
 
     fun pressSpec(pressed: Boolean, reduced: Boolean): AnimationSpec<Float> = when {
         reduced -> snap()
@@ -136,7 +136,10 @@ internal fun MotionVisibility(visible: Boolean, content: @Composable AnimatedVis
     AnimatedVisibility(visible,
         enter = if(reduced) EnterTransition.None else expandVertically(tween(Motion.ExpansionDuration), expandFrom=Alignment.Top) + fadeIn(tween(Motion.ExpansionDuration)),
         exit = if(reduced) ExitTransition.None else shrinkVertically(tween(Motion.ExpansionDuration), shrinkTowards=Alignment.Top) + fadeOut(tween(Motion.ExpansionDuration)),
-        content = content)
+        content = {
+            val phase = rememberReveal(Unit, Motion.ExpansionDuration)
+            CompositionLocalProvider(LocalReveal provides phase, LocalBeat provides 0) { content() }
+        })
 }
 
 @Composable
@@ -155,9 +158,12 @@ internal fun Modifier.revealAt(progress: State<Float>, index: Int, travel: Float
     graphicsLayer {
         val p = Motion.reveal(progress.value, index)
         val geometry=Motion.revealGeometry(progress.value,index)
+        // A parent surface moves once. Descendant marks use their own small
+        // local draw response; never create another animated opacity layer.
+        clip = false
         alpha = initialAlpha + (1f-initialAlpha)*p
         translationY = (travel.dp.toPx()) * (1f - geometry)
-        scaleX = .987f + .013f * geometry
+        scaleX = .992f + .008f * geometry
         scaleY = scaleX
     }
 
@@ -166,8 +172,8 @@ internal fun Modifier.revealAt(progress: State<Float>, index: Int, travel: Float
 internal val LocalBeat = staticCompositionLocalOf { 0 }
 
 internal fun componentPhase(progress: Float, beat: Int): Float {
-    val offset = beat.coerceIn(0, 12) * .035f
-    return ((progress - offset) / .56f).coerceIn(0f, 1f)
+    val offset = beat.coerceIn(0, 12) * .027f
+    return ((progress - offset) / (1f - offset)).coerceIn(0f, 1f)
 }
 
 @Composable
@@ -182,11 +188,12 @@ internal fun Modifier.componentEntrance(beat: Int, emblem: Boolean = false, byRo
     return placed.drawWithContent {
         val t = componentPhase(clock.value, slot + (row?.get(0) ?: 0))
         if (t >= 1f) drawContent() else {
-            val ease = 1f - t
-            val distance = ease * ease * (if (emblem) 9.dp else 6.dp).toPx()
+            val settled = Motion.revealGeometry(t, 0)
+            val distance = (1f - settled) * minOf(
+                (if (emblem) 10.dp else 5.dp).toPx(), size.height * .18f)
             translate(top = distance) {
                 if (emblem) {
-                    val zoom = 1f + ease * ease * (t * .62f - .18f)
+                    val zoom = .86f + .14f * settled
                     scale(zoom) { this@drawWithContent.drawContent() }
                 } else this@drawWithContent.drawContent()
             }
@@ -223,7 +230,7 @@ private fun Modifier.pressLight(source: MutableInteractionSource, enabled: Boole
             } else {
                 val cancelled = event is PressInteraction.Cancel
                 energy.snapTo(Motion.releaseFrom(energy.value, cancelled))
-                energy.animateTo(0f, tween(Motion.ReleaseDuration, easing = FastOutSlowInEasing))
+                energy.animateTo(0f, spring(Motion.PressDamping, Motion.PressStiffness))
             }
         }
     }
@@ -395,9 +402,15 @@ internal fun Modifier.controlFace(base: Color, radius: Dp = LajurSpacing.buttonR
 @Composable
 internal fun Modifier.iconControlFace(base: Color, radius: Dp = 21.dp): Modifier {
     val flat = LocalFlatControls.current
-    val face = clip(androidx.compose.foundation.shape.RoundedCornerShape(radius))
-        .background(if (flat || base.alpha < .99f) base else base.copy(alpha = .90f))
-    return if (flat) face else face.drawWithCache(GlassRimDrawCache(style.dark, radius, true))
+    val source = LocalGlassSource.current.takeUnless { LocalSheetContent.current }
+    val shape = clip(androidx.compose.foundation.shape.RoundedCornerShape(radius))
+    // Only controls outside the recorded workspace may sample it. Controls
+    // inside the source have a solid tactile rim, not fake transparency.
+    if (flat || source == null || base.alpha < .99f) return shape.background(base)
+        .then(if (flat) Modifier else Modifier.glassRim(style.dark, true, radius))
+    return shape.lensedGlass(source, radius, 10.dp)
+        .glassFace(source, base, false, if (style.dark) .48f else .64f, radius = radius)
+        .glassRim(style.dark, false, radius)
 }
 
 internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawChoice(

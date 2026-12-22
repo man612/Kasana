@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 // Keep the destination readable on the first frame. Stagger only the
 // last part of the fade and a small displacement, using one page clock.
 private fun Modifier.tabItem(progress:State<Float>,index:Int)=
-    revealAt(progress,index,travel=17f,initialAlpha=.34f)
+    revealAt(progress,index,travel=15f,initialAlpha=.60f)
 
 // A shared heading, with the contribution calculated by the owning ledger.
 @Composable
@@ -132,7 +132,8 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 rows.forEachIndexed { index,row ->
                     item("widgets-"+row.joinToString("-") { it.id.key }) {
                         val single=row.singleOrNull()
-                        val surface=Modifier.fillMaxWidth().tabItem(reveal,index).padding(bottom=LajurSpacing.item)
+                        val surface=Modifier.fillMaxWidth().edgeResponse(scroll,"widgets-"+row.joinToString("-") { it.id.key })
+                            .tabItem(reveal,index).padding(bottom=LajurSpacing.item)
                         when {
                             single?.id==WidgetId.Balance -> Box(surface) { BalanceFolio(month,model) }
                             single?.id==WidgetId.Latest -> Box(surface) {
@@ -168,7 +169,11 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                             Label(ledger.activeBalances().size.toString()+s(" akun"," accounts"),12,color=s.muted)
                         }
                         if (session.walletHidden) Label("••••••",34,true)
-                        else BookBalanceAmount(total, 34)
+                        else {
+                            BookBalanceAmount(total, 34)
+                            val mix=remember(ledger){AccountMix(ledger.activeBalances())}
+                            AccountLayers(mix,Modifier.fillMaxWidth().height(44.dp))
+                        }
                     } else AccountPortfolio(ledger) { account ->
                         model.update { openJournal(JournalFilter(accountId=account.id)).copy(groupReturnId=null) }
                     }
@@ -317,16 +322,18 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                     if(activityDay==null) item(date.toString(), "day") {
                         val net = remember(summary, date) { summary.netOn(date) }
                         JournalDayHeading(date, ledger.asOf, net.toBigInteger(), rows.size,
-                            filters.kind == Kind.Transfer, Modifier.tabItem(stream, groupIndex + 1))
+                            filters.kind == Kind.Transfer, Modifier.edgeResponse(scroll,date.toString())
+                                .revealAt(stream,groupIndex+1,travel=5f,initialAlpha=.75f))
                     }
                     itemsIndexed(rows, key = { _, it -> it.id }, contentType = { _, _ -> "entry" }) { index, e ->
                         // Adjacent lazy items share a surface. Keep each receipt independently addressable.
                         val top=if(index==0)22.dp else 0.dp
                         val bottom=if(index==rows.lastIndex)22.dp else 0.dp
-                        Column(Modifier.then(if(LocalReducedMotion.current) Modifier else Modifier.animateItem(fadeInSpec=androidx.compose.animation.core.tween(Motion.DestinationExit),fadeOutSpec=null,placementSpec=spring(Motion.TravelDamping,Motion.LayoutStiffness))).tabItem(stream,groupIndex+index+2).fillMaxWidth()
+                        Column(Modifier.then(if(LocalReducedMotion.current) Modifier else Modifier.animateItem(fadeInSpec=null,fadeOutSpec=null,placementSpec=spring(Motion.TravelDamping,Motion.LayoutStiffness)))
+                            .edgeResponse(scroll,e.id).fillMaxWidth()
                             .clip(RoundedCornerShape(top,top,bottom,bottom)).background(s.card)
                             .padding(horizontal=LajurSpacing.inset)) {
-                            CompositionLocalProvider(LocalIconProgress provides stream, LocalBeat provides (groupIndex+index).coerceAtMost(5)) {
+                            CompositionLocalProvider(LocalIconProgress provides stream, LocalBeat provides (groupIndex+index).coerceAtMost(5)*2) {
                             EntryLine(e, model, refunds=ledger.refundIndex,
                                 contribution=summary.contributions[e.id]?.takeIf {
                                     e.isCashFlow && (filters.categoryId!=null || filters.source is JournalSource.Allocation || filters.source is JournalSource.Line) && it!=e.signed
@@ -518,10 +525,10 @@ internal fun BookPeriodRail(identity: Any, title: String, tag: String,
 @Composable
 private fun RecentActivity(month: MonthView,ledger: Ledger,model: LabModel,count: Int) {
     val s=style
-    Column(Modifier.fillMaxWidth().testTag("widget-latest-records").clip(RoundedCornerShape(20.dp))
-        .background(s.card).padding(horizontal=LajurSpacing.inset,vertical=LajurSpacing.related)) {
+    Column(Modifier.fillMaxWidth().testTag("widget-latest-records"),
+        verticalArrangement=Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-            Label(s("Transaksi terbaru","Recent activity"),16,true,modifier=Modifier.weight(1f))
+            Label(s("Transaksi terbaru","Recent activity"),17,true,modifier=Modifier.weight(1f).padding(start=4.dp))
             BareAction(s("Semua  ›","See all  ›"),Modifier.testTag("all-transactions")) {
                 model.update { openJournal(JournalFilter()) }
             }
@@ -529,11 +536,18 @@ private fun RecentActivity(month: MonthView,ledger: Ledger,model: LabModel,count
         if(month.entries.isEmpty()) Label(s("Belum ada transaksi bulan ini.","No records this month."),
             13,color=s.muted,modifier=Modifier.padding(bottom=10.dp))
         month.entries.take(count).groupBy { it.date }.forEach { (day,rows) ->
-            Label(s.day(day),12,true,s.muted,Modifier.padding(top=8.dp,bottom=2.dp).semantics { heading() })
-            rows.forEachIndexed { index,row ->
-                key(row.id) {
-                    if (index>0) Box(Modifier.padding(start=52.dp)) { Hairline() }
-                    EntryLine(row,model,refunds=ledger.refundIndex)
+            // A dashboard subset is not a complete day total. Use the
+            // actual day heading without presenting a misleading subtotal.
+            Label(s.day(day),12,true,s.muted,Modifier.padding(start=6.dp,top=8.dp,bottom=2.dp).semantics { heading() })
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(s.card)
+                .padding(horizontal=LajurSpacing.inset)) {
+                rows.forEachIndexed { index,row ->
+                    key(row.id) {
+                        CompositionLocalProvider(LocalBeat provides (index*2).coerceAtMost(10)) {
+                            if (index>0) Box(Modifier.padding(start=52.dp)) { Hairline() }
+                            EntryLine(row,model,refunds=ledger.refundIndex)
+                        }
+                    }
                 }
             }
         }
@@ -566,13 +580,24 @@ private fun BalanceFolio(month: MonthView, model: LabModel) {
                 Label(s("sejak awal bulan","since month start"),11,color=s.muted,modifier=Modifier.padding(vertical=2.dp))
             }
         }
-        Trend(month,Modifier.fillMaxWidth().height(60.dp).motionClick {
-            model.update { copy(panel=Panel.Trend) }
-        })
+        // The actual observed balance line is the artwork, not an icon
+        // placed atop a generic card. The opening observation anchors it.
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(s.field)
+            .motionClick { model.update { copy(panel=Panel.Trend) } }.padding(10.dp),
+            verticalArrangement=Arrangement.spacedBy(5.dp)) {
+            Trend(month,Modifier.fillMaxWidth().height(82.dp))
+            ValuePair(s.money(month.opening),Modifier.fillMaxWidth(),s.muted,11) {
+                Label(s("Saldo awal bulan","Opening balance"),11,color=s.muted)
+            }
+        }
+        Hairline()
         @Composable fun Shortcut(label:String,mod:Modifier,go:()->Unit) {
-            Box(mod.heightIn(min=48.dp).motionClick(onClick=go).controlFace(s.field)
-                .padding(horizontal=4.dp,vertical=5.dp),contentAlignment=Alignment.Center) {
+            Row(mod.heightIn(min=48.dp).motionClick(onClick=go)
+                .padding(horizontal=4.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.Center) {
                 Label(label,12,true,align=TextAlign.Center)
+                Spacer(Modifier.width(3.dp))
+                ChoiceChevron()
             }
         }
         if (LocalDensity.current.fontScale>1.25f) Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {

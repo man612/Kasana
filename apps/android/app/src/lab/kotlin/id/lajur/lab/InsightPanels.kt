@@ -14,7 +14,7 @@ import id.lajur.mobile.parseLabAmount
     Column(Modifier.fillMaxWidth().resizeForContent(),verticalArrangement=Arrangement.spacedBy(8.dp)){
         Action(if(expanded)s("Tutup · ","Close · ")+title else title,Modifier.fillMaxWidth().testTag(tag)
             .semantics{stateDescription=if(expanded)s("Terbuka","Expanded")else s("Tertutup","Collapsed")}){expanded=!expanded}
-        if(expanded)content()
+        MotionVisibility(expanded) { Column(verticalArrangement=Arrangement.spacedBy(8.dp)) { content() } }
     }
 }
 

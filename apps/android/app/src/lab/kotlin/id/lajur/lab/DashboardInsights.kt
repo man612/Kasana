@@ -88,7 +88,7 @@ internal fun SpendingTile(month:MonthView,modifier:Modifier,open:()->Unit) {
         strip = {
             val parts = remember(month) { month.spending.filter { it.second > 0 }
                 .map { (category,amount) -> amount.toDouble() to pigment(category.color) } }
-            if (parts.isNotEmpty()) RatioRail(parts,Modifier.height(4.dp)) else Hairline()
+            if (parts.isNotEmpty()) RatioRail(parts,Modifier.height(8.dp)) else Hairline()
         }) { mark ->
         ShareRing(peak?.second ?: 0L,month.expense,mark)
     }
@@ -120,7 +120,7 @@ internal fun BillsTile(ledger:Ledger,modifier:Modifier,open:()->Unit) {
                 val clock = LocalIconProgress.current ?: rememberReveal(date)
                 val description = s("Tanggal jatuh tempo: ","Due dates: ") + due.sorted().joinToString() +
                     " · " + s.month(java.time.YearMonth.from(date))
-                Canvas(Modifier.fillMaxWidth().height(6.dp).semantics { contentDescription = description }) {
+                Canvas(Modifier.fillMaxWidth().height(10.dp).semantics { contentDescription = description }) {
                     val step = size.width / date.lengthOfMonth()
                     for (day in 1..date.lengthOfMonth()) {
                         val h = if(day in due) size.height else size.height*.32f
@@ -152,8 +152,7 @@ private fun Insight(id:String,modifier:Modifier,title:String,amount:Long,period:
         .motionClick(onClick=open).padding(if(compact)12.dp else 14.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            LajurIcon(glyph,tone,Modifier.size(18.dp))
-            Label(title,12,true,modifier=Modifier.weight(1f))
+            Label(title,13,true,modifier=Modifier.weight(1f))
             ChoiceChevron()
         }
         Spacer(Modifier.height(if(compact)6.dp else 8.dp))
@@ -161,7 +160,7 @@ private fun Insight(id:String,modifier:Modifier,title:String,amount:Long,period:
         else FittedRollingMoney(amount,if(compact)20 else 22)
         Spacer(Modifier.height(3.dp))
         Label(period,11,color=s.muted)
-        Spacer(Modifier.height(if(compact)6.dp else 8.dp))
+        Spacer(Modifier.height(if(compact)5.dp else 7.dp))
         Spacer(Modifier.weight(1f))
         strip()
         Spacer(Modifier.height(if(compact)6.dp else 8.dp))

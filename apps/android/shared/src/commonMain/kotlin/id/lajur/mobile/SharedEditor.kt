@@ -74,9 +74,10 @@ val LocalAmountMotion = staticCompositionLocalOf { false }
 
 class DigitRoll internal constructor(
     private val current: String, private val first: Int,
-    private val direction: Int, private val editing: Boolean
+    private val direction: Int, private val editing: Boolean,
+    internal val progress: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>
 ) {
-    internal val progress = Animatable(if (direction == 0) 1f else 0f)
+    internal val animated get() = direction != 0
     var layout: TextLayoutResult? = null
     val paint: Modifier = if (direction == 0) Modifier else Modifier.drawWithContent {
         val phase = progress.value
@@ -97,13 +98,25 @@ class DigitRoll internal constructor(
                 val right = if (i == count - 1) size.width else
                     run.getBoundingBox(next).left.coerceIn(left, size.width)
                 val t = ((phase - .055f * i) / (1f - .055f * i)).coerceIn(0f, 1f)
-                val dy = direction * size.height * (if (editing) .42f else .65f) * (1f - t)
+                // Keep the entire new glyph within its line box. If its
+                // typographic bounds fill the line, use a stationary current
+                // glyph with a restrained trail instead of clipping money.
+                var upper = size.height
+                var lower = 0f
+                val from = first + (current.length-first)*i/count
+                for (j in from until next) {
+                    val box = run.getBoundingBox(j)
+                    upper = minOf(upper, box.top)
+                    lower = maxOf(lower, box.bottom)
+                }
+                val room = (if (direction > 0) size.height-lower else upper).coerceAtLeast(0f)
+                val distance = minOf(size.height * (if (editing) .17f else .24f), room)
+                val dy = direction * distance * (1f - t) * (1f - t)
                 clipRect(left = left, right = right) {
-                    // Short velocity trail, limited to the changing run. No bitmap
-                    // capture, post-process blur or stale amounts.
-                    if (!editing && t > .04f && t < .82f) {
-                        drawText(run, topLeft = androidx.compose.ui.geometry.Offset(0f, dy * 1.20f),
-                            color = run.layoutInput.style.color.copy(alpha = .14f * (1f - t)))
+                    if (t < .85f) {
+                        val trail = direction * size.height * .11f * (1f - t)
+                        drawText(run, topLeft = androidx.compose.ui.geometry.Offset(0f, dy + trail),
+                            color = run.layoutInput.style.color.copy(alpha = .10f * (1f - t)))
                     }
                     translate(top = dy) { this@drawWithContent.drawContent() }
                 }
@@ -115,7 +128,9 @@ class DigitRoll internal constructor(
 
 @Composable
 fun rememberDigitRoll(formatted: String, enabled: Boolean, editing: Boolean = false): DigitRoll {
-    var last by remember { mutableStateOf(formatted) }
+    val history = remember { arrayOf(formatted) }
+    val last = history[0]
+    val phase = remember(editing) { Animatable(1f) }
     val roll = remember(formatted, enabled, editing) {
         val before = last.filter { it in '0'..'9' }.trimStart('0')
         val after = formatted.filter { it in '0'..'9' }.trimStart('0')
@@ -131,12 +146,17 @@ fun rememberDigitRoll(formatted: String, enabled: Boolean, editing: Boolean = fa
         val common = formatted.commonPrefixWith(last).length
         val first = if (direction < 0 && editing && common == formatted.length)
             formatted.lastIndex else maxOf(digit, common.coerceAtMost(formatted.lastIndex))
-        DigitRoll(formatted, first, direction, editing)
+        DigitRoll(formatted, first, direction, editing, phase)
     }
     LaunchedEffect(roll) {
-        last = formatted
-        if (roll.progress.value < 1f) roll.progress.animateTo(1f,
-            tween(if (editing) 185 else 305, easing = FastOutSlowInEasing))
+        history[0] = formatted
+        if (roll.animated) {
+            // Retarget a live run without restarting from an empty/clipped
+            // line. Value, cursor and semantics are already the new amount.
+            val start = if (phase.value < 1f) phase.value.coerceIn(.26f,.72f) else 0f
+            phase.snapTo(start)
+            phase.animateTo(1f,tween(if (editing) 245 else 360, easing = FastOutSlowInEasing))
+        } else phase.snapTo(1f)
     }
     return roll
 }

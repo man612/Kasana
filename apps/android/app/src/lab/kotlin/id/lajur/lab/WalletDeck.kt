@@ -164,7 +164,7 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden
         val large=scale>1.23f || maxWidth<317.dp || accounts.any { s.money(book.balances.getValue(it)).length > 16 }
         // Quantize once. Rounding (index * peek) independently of each
         // header can make two adjacent click targets overlap by one pixel.
-        val desiredPeek=if (large) (56+30*scale).dp else (maxWidth*.188f).coerceIn(61.dp,82.dp)
+        val desiredPeek=if (large) (56+30*scale).dp else (maxWidth*.203f).coerceIn(64.dp,86.dp)
         val peekPx=with(density) { desiredPeek.roundToPx() }
         val peek=with(density) { peekPx.toDp() }
         val height=maxOf(maxWidth/1.586f,peek+(if(large) (96+37*scale).dp else 144.dp))
@@ -208,8 +208,11 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden
                         .graphicsLayer {
                             val amount = (lift.value*(1f-lift.value)).coerceIn(0f,.25f)
                             translationX=horizontal.value
-                            rotationZ=if(open) -5f*amount + horizontal.value/24.dp.toPx() else 0f
-                            scaleX=1f-.10f*amount
+                            val pull=(horizontal.value/112.dp.toPx()).coerceIn(-1f,1f)
+                            rotationZ=if(open) -5f*amount + 5f*pull else 0f
+                            translationY=if(open) -5.dp.toPx()*kotlin.math.abs(pull) else 0f
+                            scaleX=1f-.10f*amount-.012f*kotlin.math.abs(pull)
+                            scaleY=1f-.018f*kotlin.math.abs(pull)
                         }
                     WalletCard(account,book,open,peek,large,hidden,surface,lift,{
                         if (open && !hidden) model.update { copy(panel=Panel.AccountDetail,selectedAccountId=account.id,groupReturnId=null) }
@@ -248,7 +251,7 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
     val ink=if (art==WalletArt.Pocket) Color(0xff39172a) else Color.White
     val paint=if(art!=null) Modifier.faceArt(art) else Modifier.engrave(account.finish(),lift)
     val recognized=art!=null || brand in listOf(Institution.Bca,Institution.Mandiri,Institution.Gopay,Institution.Dana,Institution.Jago)
-    Box(modifier.shadow(6.dp,shape,clip=false).clip(shape)) {
+    Box(modifier.shadow(if(front) 9.dp else 4.dp,shape,clip=false).clip(shape)) {
     Box(Modifier.matchParentSize().then(paint))
     Column(Modifier.fillMaxSize()
         .border(1.dp,Brush.linearGradient(listOf(Color.White.copy(.40f),Color.White.copy(.09f),Color.Black.copy(.25f))),shape)) {

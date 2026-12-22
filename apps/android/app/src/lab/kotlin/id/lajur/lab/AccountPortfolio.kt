@@ -64,11 +64,8 @@ internal fun AccountPortfolio(ledger:Ledger, journal:(Account)->Unit) {
             if(mix.net.bitLength()<=63) FittedRollingMoney(mix.net.toLong(),35)
             else Label(s.grossMoney(mix.net),20,true)
             if (mix.positive.isNotEmpty()) {
-                Spacer(Modifier.height(12.dp))
-                val shares = remember(mix) { mix.positive.map { (account,amount) ->
-                    mix.share(amount) to pigment(account.color)
-                } }
-                RatioRail(shares,Modifier.clip(CircleShape))
+                Spacer(Modifier.height(10.dp))
+                AccountLayers(mix,Modifier.fillMaxWidth().height(48.dp))
             }
             if(possible) Row(Modifier.fillMaxWidth().padding(top=8.dp),verticalAlignment=Alignment.CenterVertically) {
                 val caption=when {
@@ -80,7 +77,8 @@ internal fun AccountPortfolio(ledger:Ledger, journal:(Account)->Unit) {
                 Box(Modifier.graphicsLayer { rotationZ=turn.value }) { ChoiceChevron() }
             }
         }
-        if(expanded && possible) {
+        MotionVisibility(expanded && possible) {
+            Column {
             @Composable fun SectionRows(title:String,total:BigInteger,rows:List<Map.Entry<Account,Long>>) {
                 if(rows.isEmpty()) return
                 ValuePair(s.grossMoney(total),Modifier.fillMaxWidth().padding(vertical=8.dp),
@@ -106,6 +104,40 @@ internal fun AccountPortfolio(ledger:Ledger, journal:(Account)->Unit) {
             SectionRows(s("Saldo positif","Positive balances"),mix.assets,mix.positive)
             SectionRows(s("Saldo negatif","Negative balances"),mix.deductions,mix.negative)
             Spacer(Modifier.height(8.dp))
+            }
         }
+    }
+}
+
+// A physical stack of actual positive account shares, not a manufactured
+// bank card or decorative logo. Negative balances remain a separate total.
+@Composable
+internal fun AccountLayers(mix:AccountMix,modifier:Modifier=Modifier) {
+    val s=style
+    val shares=remember(mix){mix.positive.map{mix.share(it.value).toFloat() to pigment(it.key.color)}}
+    val clock=rememberReveal(mix,Motion.ChartDuration)
+    val description=s("Komposisi saldo positif","Positive balance composition")
+    Canvas(modifier.semantics { contentDescription=description }) {
+        val gap=2.dp.toPx()
+        val r=androidx.compose.ui.geometry.CornerRadius(5.dp.toPx())
+        val h=size.height*.56f
+        val top=4.dp.toPx()
+        val progress=Motion.reveal(clock.value,0)
+        // Widths represent real shares, with no minimum-width inflation.
+        // Thin slices remain visible in the accessible breakdown below.
+        var x=0f
+        shares.forEachIndexed{ index,(fraction,color)->
+            val width=fraction.coerceIn(0f,1f)*size.width
+            val visible=(width-gap).coerceAtLeast(0f)*progress
+            if(visible>0f){
+                val lift=Motion.revealGeometry(clock.value,index.coerceAtMost(4))
+                val y=top+(1f-lift)*size.height*.18f
+                drawRoundRect(color.copy(alpha=.30f),Offset(x,y+6.dp.toPx()),Size(visible,h),r)
+                drawRoundRect(color,Offset(x,y),Size(visible,h),r)
+                drawLine(s.text.copy(alpha=.20f),Offset(x+minOf(gap,visible/2),y+gap),Offset(x+visible-minOf(gap,visible/2),y+gap),1.dp.toPx())
+            }
+            x+=width
+        }
+        if(shares.isEmpty()) drawRoundRect(s.field,Offset(0f,top),Size(size.width,h),r)
     }
 }

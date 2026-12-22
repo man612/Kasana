@@ -55,8 +55,8 @@ internal fun BookJournalRow(item: JournalItem, tag: String, mark: @Composable ()
         state != null -> Modifier.semantics { stateDescription = state }.motionClick(onClick = open)
         else -> Modifier.motionClick(onClick = open)
     }
-    Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).testTag(tag).clip(RoundedCornerShape(13.dp))
-        .then(action).padding(vertical = LajurSpacing.item),
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag(tag).clip(RoundedCornerShape(13.dp))
+        .then(action).padding(vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
         Box(Modifier.componentEntrance(0,emblem=true)) { mark() }
         ValuePair(s.money(item.signed, true), Modifier.weight(1f),

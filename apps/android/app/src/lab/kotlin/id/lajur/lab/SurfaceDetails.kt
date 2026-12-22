@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 
 // Fade only at edges with more content. No offscreen layer, layout change or input target.
 internal fun Modifier.softEdges(state:ScrollableState, surface:Color, bottom:Boolean=true)=drawWithCache {
-    val edge=minOf(size.height*.13f,22.dp.toPx())
+    val edge=minOf(size.height*.13f,26.dp.toPx())
     val clear=surface.copy(alpha=0f)
     val top=Brush.verticalGradient(listOf(surface,clear),0f,edge.coerceAtLeast(1f))
     val tail=Brush.verticalGradient(listOf(clear,surface),size.height-edge,size.height.coerceAtLeast(1f))
@@ -33,6 +33,26 @@ internal fun Modifier.softEdges(state:ScrollableState, surface:Color, bottom:Boo
                 drawRect(tail,Offset(0f,size.height-edge),Size(size.width,edge),alpha=opacity)
             }
         }
+    }
+}
+
+// The visible item reacts only while crossing the viewport boundary.
+ // Reads are in the graphics layer; scrolling does not recompose or restart
+ // a per-row timer. No per-item blur, bitmap, or changes to hit targets.
+@Composable internal fun Modifier.edgeResponse(state:LazyListState,key:Any):Modifier {
+    if (LocalReducedMotion.current) return this
+    return graphicsLayer {
+        val info=state.layoutInfo
+        val item=info.visibleItemsInfo.firstOrNull { it.key==key }
+        val band=30.dp.toPx()
+        val crossed=if(item==null || !state.canScrollBackward) 0f
+            else ((info.viewportStartOffset + band - item.offset) / band).coerceIn(0f,1f)
+        val p=Motion.smooth(crossed)
+        transformOrigin=TransformOrigin(.5f,0f)
+        scaleX=1f-.035f*p
+        scaleY=1f-.025f*p
+        translationY=-2.dp.toPx()*p
+        clip=false
     }
 }
 

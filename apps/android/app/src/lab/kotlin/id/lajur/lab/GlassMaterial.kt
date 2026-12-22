@@ -82,7 +82,7 @@ half4 main(float2 p) {
         float2(0.5), max(float2(0.5), bounds - float2(0.5)));
     half4 c = content.eval(sampleP);
     float light = max(0.0, dot(normal, float2(-0.55, -0.835)));
-    float glint = light * light * rim * rim * 0.24;
+    float glint = light * light * rim * rim * 0.30;
     return half4(mix(c.rgb, half3(c.a), half(glint)), c.a);
 }
 """
@@ -118,8 +118,9 @@ internal fun Modifier.lensedGlass(source: GlassSource?, radius: Dp? = null, blur
         val pixels = IntSize((size.width*sample).roundToInt().coerceAtLeast(1),
             (height*sample).roundToInt().coerceAtLeast(1))
         val effect = if (Build.VERSION.SDK_INT >= 33 && shader != null && size.width > 0f && height > 0f)
-            lensEffect(shader, pixels.width.toFloat(), pixels.height.toFloat(), 7f * density * sample,
+            lensEffect(shader, pixels.width.toFloat(), pixels.height.toFloat(), 9f * density * sample,
                 (radius?.toPx() ?: height / 2f) * sample, frost) else null
+        lens.renderEffect = effect
         onDrawWithContent {
             if (effect != null && drawContext.canvas.nativeCanvas.isHardwareAccelerated &&
                 source.layer.size.width > 0 && source.layer.size.height > 0) {
@@ -129,7 +130,6 @@ internal fun Modifier.lensedGlass(source: GlassSource?, radius: Dp? = null, blur
                         translate(delta.x, delta.y) { drawLayer(source.layer) }
                     }
                 }
-                lens.renderEffect = effect
                 scale(1f / sample, 1f / sample, Offset.Zero) { drawLayer(lens) }
             }
             drawContent()

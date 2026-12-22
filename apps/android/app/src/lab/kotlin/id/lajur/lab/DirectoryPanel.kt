@@ -158,9 +158,9 @@ internal fun SearchEntry(value: String, hint: String, tag: String, change: (Stri
 @Composable
 private fun DestinationTile(item: Destination, tone: Color, mod: Modifier) {
     val s=style
-    Row(mod.heightIn(min=LajurSpacing.rowHeight).testTag(item.tag).motionClick(onClick=item.open)
-        .clip(RoundedCornerShape(20.dp)).background(s.sheetCard)
-        .padding(horizontal=LajurSpacing.item,vertical=14.dp), verticalAlignment=Alignment.CenterVertically,
+    Row(mod.heightIn(min=56.dp).testTag(item.tag).motionClick(onClick=item.open)
+        .clip(RoundedCornerShape(14.dp))
+        .padding(horizontal=LajurSpacing.item,vertical=10.dp), verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(9.dp)) {
         Box(Modifier.size(32.dp).background(tone.copy(alpha=.11f),RoundedCornerShape(10.dp)),
             contentAlignment=Alignment.Center) { LajurIcon(item.glyph,tone,Modifier.size(19.dp)) }
@@ -221,10 +221,10 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
         change(it)
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = if (maxWidth >= 346.dp && LocalDensity.current.fontScale <= 1.12f) 2 else 1
+        val columns = if (maxWidth >= 550.dp && LocalDensity.current.fontScale <= 1.12f) 2 else 1
         val reveal = LocalReveal.current
         LazyColumn(Modifier.fillMaxSize().softEdges(list,style.popup).testTag("menu-list"),state=list,
-            verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(bottom=LajurSpacing.inset)) {
+            verticalArrangement=Arrangement.spacedBy(5.dp),contentPadding=PaddingValues(bottom=LajurSpacing.inset)) {
             item("status") {
                 val count=groups.sumOf { it.second.size } + results.size
                 if (count == 0) EmptyPanel(LajurGlyph.Tiles, s("Menu tidak ditemukan","No matching menu"),
@@ -259,10 +259,14 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                             else -> s.text
                         }
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)
-                            .then(if (reveal!=null) Modifier.revealAt(reveal,index,7f) else Modifier),
-                            horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                            pair.forEach { item ->
-                                DestinationTile(item,accent,Modifier.weight(1f).fillMaxHeight())
+                            .edgeResponse(list,pair.joinToString { it.tag })
+                            .then(if (reveal!=null) Modifier.revealAt(reveal,index,6f,.8f) else Modifier)
+                            .clip(RoundedCornerShape(14.dp)).background(s.sheetCard),
+                            horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                            pair.forEachIndexed { slot,item ->
+                                CompositionLocalProvider(LocalBeat provides ((index+slot)*2).coerceAtMost(10)) {
+                                    DestinationTile(item,accent,Modifier.weight(1f).fillMaxHeight())
+                                }
                             }
                         }
                     }

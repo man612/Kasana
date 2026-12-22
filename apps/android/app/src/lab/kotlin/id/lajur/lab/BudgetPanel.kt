@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -27,6 +28,30 @@ private fun budgetAmount(digits:String):Long? =
 
 @Composable private fun BudgetMetric(title:String,value:Long,tone:androidx.compose.ui.graphics.Color,modifier:Modifier=Modifier){
     Card(modifier){Label(title,12,color=style.muted);FittedRollingMoney(value,22,tone)}
+}
+
+@Composable private fun BudgetEnvelope(assigned:Long,remaining:Long) {
+    val s=style
+    val consumed=if(assigned>0) (1.0-remaining.toDouble()/assigned).coerceIn(0.0,1.0) else 0.0
+    val available=if(assigned>0) 1.0-consumed else 0.0
+    val clock=rememberReveal(assigned to remaining,Motion.ChartDuration)
+    val description=s("Porsi anggaran terpakai dan tersisa","Used and available budget proportions")
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(42.dp).semantics {
+        contentDescription=description
+    }) {
+        val radius=androidx.compose.ui.geometry.CornerRadius(6.dp.toPx())
+        val h=size.height*.72f
+        val y=4.dp.toPx()
+        val gap=2.dp.toPx()
+        val p=Motion.reveal(clock.value,0)
+        val cut=size.width*consumed.toFloat()
+        drawRoundRect(s.field,androidx.compose.ui.geometry.Offset(0f,y+4.dp.toPx()),androidx.compose.ui.geometry.Size(size.width,h),radius)
+        drawRoundRect(s.field,androidx.compose.ui.geometry.Offset(0f,y),androidx.compose.ui.geometry.Size(size.width,h),radius)
+        if(consumed>0.0) drawRoundRect(s.red.copy(alpha=.83f),androidx.compose.ui.geometry.Offset(0f,y),
+            androidx.compose.ui.geometry.Size((cut-gap).coerceAtLeast(0f)*p,h),radius)
+        if(available>0.0) drawRoundRect(s.green,androidx.compose.ui.geometry.Offset(cut,y),
+            androidx.compose.ui.geometry.Size((size.width-cut).coerceAtLeast(0f)*p,h),radius)
+    }
 }
 
 @Composable private fun ReviewFact(name:String, result:String) {
@@ -188,7 +213,10 @@ private fun budgetAmount(digits:String):Long? =
                 Spacer(Modifier.height(3.dp))
                 Label(s("Sisa anggaran","Budget remaining"),13,color=s.muted)
                 FittedRollingMoney(remaining,34,if(remaining<0)s.red else s.text)
-                Meter((-net).coerceAtLeast(0),assigned,if(remaining<0)s.red else s.green)
+                // Display the allocation envelope as real consumed/remaining
+                // capacity. No fictional forecast or interpolated money.
+                BudgetEnvelope(assigned,remaining)
+                if(remaining<0) Label(s("Melebihi alokasi","Above allocation"),12,true,s.red)
             }}
             RevealItem(1) {
                 val large = LocalDensity.current.fontScale>1.15f || maxOf(s.money(assigned).length,s.money(net).length)>14
@@ -220,9 +248,7 @@ private fun budgetAmount(digits:String):Long? =
                     Add(Modifier.weight(1.1f).fillMaxHeight())
                     Compare(Modifier.weight(1f).fillMaxHeight())
                 }
-                Column(Modifier.fillMaxWidth().resizeForContent(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    if(compare) CompareBudget(ledger,budget)
-                }
+                MotionVisibility(compare) { CompareBudget(ledger,budget) }
             }
             BudgetPace(ledger,budget,null,assigned,net)
             val groups=budget.groups.map{it.id to it.name}+listOf(null to s("Tanpa grup","Ungrouped"))
