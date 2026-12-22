@@ -14,6 +14,11 @@ import xml.etree.ElementTree as ET
 import zlib
 
 
+# Owner-approved aggregate budget for synthetic PNG evidence, not a per-stream limit.
+AGGREGATE_PNG_BUDGET_BYTES = 48_000_000
+MAX_DECOMPRESSED_STREAM_BYTES = 32_000_000
+
+
 def git(*args):
     return subprocess.check_output(["git", *args], text=True).strip()
 
@@ -68,7 +73,7 @@ def compact_png(data, lib, encoder):
     if data[end + 4:end + 8] != b"IEND" or not length:
         return data
     stream = zlib.decompressobj()
-    original = stream.decompress(data[offset + 8:end - 4], 32_000_000)
+    original = stream.decompress(data[offset + 8:end - 4], MAX_DECOMPRESSED_STREAM_BYTES)
     if not stream.eof or stream.unused_data:
         return data
     out = ctypes.create_string_buffer(length)
@@ -182,8 +187,8 @@ def main():
         else:
             by_digest[row["sha256"]] = file
             stored[file] = row["bytes"]
-    packed = pack_to_budget(stored, records, 32_000_000)
-    if sum(stored.values()) > 32_000_000:
+    packed = pack_to_budget(stored, records, AGGREGATE_PNG_BUDGET_BYTES)
+    if sum(stored.values()) > AGGREGATE_PNG_BUDGET_BYTES:
         raise SystemExit("preview archive exceeds the allowed budget")
     (out / "png").mkdir(parents=True)
     for file in stored:
