@@ -54,15 +54,19 @@ internal fun Modifier.softEdges(state:ScrollableState, surface:Color, bottom:Boo
     val total=values.sumOf { it.first.coerceAtLeast(0.0) }
     val base=style.text.copy(.09f)
     val clock=rememberReveal(values,Motion.ChartDuration)
+    val shares = remember(values) {
+        values.map { (value, color) -> (if (total>0.0) (value.coerceAtLeast(0.0)/total).toFloat() else 0f) to color }
+    }
     Canvas(modifier.fillMaxWidth().height(7.dp)) {
         val r=CornerRadius(size.height/2)
         drawRoundRect(base,cornerRadius=r)
         if(total>0.0) {
             var x=0f
-            for ((value,color) in values) {
-                val w=(value.coerceAtLeast(0.0)/total).toFloat()*size.width*Motion.smooth(clock.value)
+            shares.forEachIndexed { index, (fraction,color) ->
+                val width=fraction*size.width
+                val w=width * Motion.reveal(clock.value,index)
                 if(w>0f) drawRoundRect(color,Offset(x,0f),Size(w,size.height),r)
-                x+=w
+                x+=width
             }
         }
     }

@@ -41,6 +41,7 @@ internal fun interface SyntheticSessionFactory {
 class MainActivity : ComponentActivity() {
     internal val model: LabModel by viewModels()
     private val readings=ReviewMemory()
+    private var frames: FrameProbe? = null
 
     override fun onSaveInstanceState(outState:Bundle){
         // Compose may have disposed its tree by onDestroy. Capture while mounted.
@@ -76,6 +77,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        frames?.stop()
         unregisterReceiver(clockEvents)
         super.onStop()
     }
@@ -90,6 +92,7 @@ class MainActivity : ComponentActivity() {
         model.reviewSnapshot=null
         enableEdgeToEdge()
         if (!BuildConfig.LAB_CAPTURE_ALLOWED) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (Build.VERSION.SDK_INT >= 31) frames = FrameProbe(window)
         setContent {
             val storage by model.storage.state.collectAsStateWithLifecycle()
             // A capture-enabled demo build must not keep that allowance after
@@ -100,7 +103,7 @@ class MainActivity : ComponentActivity() {
             if (access != null || storage != DiskStatus.Off || blankOrigin) SideEffect {
                 window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
-            CompositionLocalProvider(LocalReviewMemory provides readings){
+            CompositionLocalProvider(LocalReviewMemory provides readings, LocalFrameProbe provides frames){
                 LabApp(model)
                 // Some controls return only after the report has been recomputed.
                 // Never carry their values into a different session or selection.
@@ -143,7 +146,9 @@ internal fun LabApp(model: LabModel) {
     BackHandler(identity==null && !shell.hasPanel && shell.tab != Tab.Dashboard) { model.update { back() } }
     val reduced = animationsDisabled() || shell.lightweight
     CompositionLocalProvider(LocalStyle provides theme, LocalReducedMotion provides reduced,
+        id.lajur.mobile.LocalAmountMotion provides !reduced,
         LocalFlatControls provides (shell.opaqueDock || privateMoney)) {
+        PreferFastFrames(!reduced)
         Box(Modifier.fillMaxSize().background(theme.canvas), contentAlignment = Alignment.Center) {
             val activeIdentity=identity
             if(activeIdentity!=null) IdentityScreen(activeIdentity,model)
@@ -177,7 +182,7 @@ internal fun LabApp(model: LabModel) {
                 val remote by model.directorySession.collectAsStateWithLifecycle()
                 remote?.let { BindServerBook(it, model, shell.hasPanel) }
                 BookWorkspace(model, shell.tab, shell.opaqueDock || privateMoney, shell.hasPanel, shell.swipeTabs,
-                    canAdd = !privateMoney, opticalPreview = shell.opticalPreview && !privateMoney,
+                    canAdd = !privateMoney, opticalPreview = shell.opticalPreview && !privateMoney && remote == null,
                     header = { if (remote == null) StorageNotice(model) },
                     overlay = {
                         // No retained panel snapshot, blurred background or financial semantics
@@ -246,8 +251,8 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
     val canvas = animateColorAsState(theme.canvas,
         animationSpec = if (reduced) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(220),
         label = "Theme")
-    // Default: a translucent functional layer, no recorded workspace or
-    // offscreen lens. Hardware refraction is a deliberate lab comparison.
+    // Only sibling controls may read the display list. Descendant icons
+    // must never insert the source back into its own recording.
     val glass = rememberGlassSource(workspaceOpticsEnabled(opticalPreview, opaque))
     var swipePreview by remember(active) { mutableStateOf<Float?>(null) }
     val displacement = animateFloatAsState(if(reduced) 0f else swipePreview ?: 0f,
@@ -260,6 +265,7 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
             .testTag("main"), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxSize().captureGlass(glass)
                 .background(theme.canvas).padding(horizontal = 16.dp)) {
+                CompositionLocalProvider(LocalGlassSource provides null) {
                 header()
                 AnimatedContent(active, modifier = Modifier.weight(1f).testTag("workspace-swipe").workspaceSwipe(
                     active, !panelOpen && swipe, model, navigation?.owner,
@@ -275,6 +281,7 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
                         ExitTransition.None
                 }, label = "Workspace transition") { shown ->
                     if (shown == active) content(shown)
+                }
                 }
             }
             if (showDock) {
@@ -339,3 +346,77 @@ private fun StorageNotice(model: LabModel) {
         Label(s("Periksa","Review"),13,true,s.text,Modifier.padding(start=8.dp))
     }
 }
+
+// API 35 treats this as a vote while the Compose view draws. Respect system
+// policy, the current resolution, power saver and the user's motion setting.
+@Composable
+private fun PreferFastFrames(enabled: Boolean) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    if (Build.VERSION.SDK_INT < 35 || !view.isHardwareAccelerated) return
+    DisposableEffect(view, enabled) {
+        val display = view.display
+        val mode = display?.mode
+        val rate = if (enabled && mode != null && display != null) display.supportedModes
+            .filter { it.physicalWidth == mode.physicalWidth && it.physicalHeight == mode.physicalHeight }
+            .maxOfOrNull { it.refreshRate }?.coerceAtMost(120f) else null
+        val original = view.requestedFrameRate
+        if (rate != null && rate > 60f) view.requestedFrameRate = rate
+        onDispose {
+            if (Build.VERSION.SDK_INT >= 35 && rate != null && rate > 60f)
+                view.requestedFrameRate = original
+        }
+    }
+}
+
+// Opt-in, bounded in-memory diagnostics. Only durations and counters leave
+// the frame callback. No transaction, route, text or screenshot is collected.
+internal class FrameProbe(private val window: android.view.Window) {
+    private val values = LongArray(1200)
+    private val late = BooleanArray(values.size)
+    private var cursor = 0
+    private var count = 0
+    private var droppedReports = 0
+    private var worker: android.os.HandlerThread? = null
+    private val listener = android.view.Window.OnFrameMetricsAvailableListener { _, metric, lost ->
+        if (Build.VERSION.SDK_INT >= 31) {
+            val duration = metric.getMetric(android.view.FrameMetrics.TOTAL_DURATION)
+            val budget = metric.getMetric(android.view.FrameMetrics.DEADLINE)
+            if (duration > 0L && budget > 0L) synchronized(this) {
+                values[cursor] = duration
+                late[cursor] = duration > budget
+                cursor = (cursor + 1) % values.size
+                count = minOf(count + 1, values.size)
+                droppedReports += lost
+            }
+        }
+    }
+    val active get() = worker != null
+    fun start() {
+        if (active || Build.VERSION.SDK_INT < 31) return
+        synchronized(this) { count = 0; cursor = 0; droppedReports = 0 }
+        val thread = android.os.HandlerThread("LajurFrames")
+        thread.start()
+        worker = thread
+        window.addOnFrameMetricsAvailableListener(listener, android.os.Handler(thread.looper))
+    }
+    fun stop() {
+        val thread = worker ?: return
+        window.removeOnFrameMetricsAvailableListener(listener)
+        worker = null
+        thread.quitSafely()
+    }
+    @Synchronized fun summary(english: Boolean): String {
+        val hz = window.decorView.display?.refreshRate?.toInt() ?: 0
+        if (count == 0) return "$hz Hz · " + if (english) "No samples" else "Belum ada sampel"
+        val sample = values.copyOf(count).apply { sort() }
+        fun percentile(n: Int) = String.format(java.util.Locale.ROOT, "%.2f",
+            sample[(count * n - 1) / 100] / 1_000_000.0)
+        val missed = (0 until count).count { late[it] }
+        val label = if (english) "missed deadlines" else "melewati tenggat"
+        val lost = if (english) "missed reports" else "laporan terlewat"
+        return "$hz Hz · P95 ${percentile(95)} ms · P99 ${percentile(99)} ms\n" +
+            "$missed/$count $label · $droppedReports $lost"
+    }
+}
+
+internal val LocalFrameProbe = staticCompositionLocalOf<FrameProbe?> { null }

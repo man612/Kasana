@@ -172,3 +172,9 @@ Owner rejected the widespread glossy textual controls, abrupt/missing animation 
 ## 8. Start now
 
 Recover from live lab HEAD and this roadmap. Deliver U0 first as a single complete UI+motion candidate and exact offline APK in the next execution; push one coherent source candidate and verify. Then D2 end-to-end or largest unblocked package with time remaining. If blockers are real, record precise proof and safest remaining action; do not stop at a new plan, tiny subpackage, gratuitous refactor, invented acceptance, or APK from an older commit.
+
+### U0 · component motion and optical controls after #258
+
+Owner requested staged content for sheets, input and displayed amount movement, actual blur and refraction, more visual context with populated data, a shorter Journal header and high refresh on the offline lab. Keep the #258 palette and data contracts. Use phase offsets on shared clocks and animate only the current formatted digits. No interpolation of balances, delayed writes or outgoing money snapshots. The editor stays a native editable node. The journal count opens grouping, search expands on focus and the rail uses filtered contributions. Spending composition, due days, account shares and comparison bars use existing values.
+
+Enable sampled dock, add, sheet header and close optics on eligible local hardware with a reduced-resolution lens. Keep controls inside the recorded workspace out of the sampling path. Solid, privacy and lightweight modes override the effect. The Design Lab frame meter is optional, memory only and reports recent window deadlines. Compare real interactions with glass enabled and disabled on Moto G45 before accepting performance. No physical 120 FPS result or independent visual approval is implied by CI. No release, signing, production or data migration changes.

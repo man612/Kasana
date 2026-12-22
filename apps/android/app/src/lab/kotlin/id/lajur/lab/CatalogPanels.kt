@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? = null,
     tint: Color? = null, modifier: Modifier = Modifier, glyph: LajurGlyph? = null, selected: Boolean? = null, multiple: Boolean = false, account: Account? = null, captionColor:Color=style.muted, open: (() -> Unit)? = null) {
     val s = style
-    Row(modifier.fillMaxWidth().heightIn(min = LajurSpacing.rowHeight)
+    Row(modifier.fillMaxWidth().heightIn(min = LajurSpacing.rowHeight).componentEntrance(1, byRow = true)
         .then(when {
             selected != null && multiple -> Modifier.motionCheckbox(selected, enabled = open != null, onClick = { open?.invoke() })
             selected != null -> Modifier.motionSelect(selected, enabled = open != null, onClick = { open?.invoke() })

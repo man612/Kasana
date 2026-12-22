@@ -4,6 +4,20 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MotionSequenceTest {
+    @Test fun componentPhasesOverlapBoundAndSettle() {
+        for (slot in 0..20) {
+            assertEquals(0f, componentPhase(0f, slot), 0f)
+            assertEquals(1f, componentPhase(1f, slot), 0f)
+            for (step in 0..99) {
+                val t = step / 100f
+                assertTrue(componentPhase(t,slot) <= componentPhase(t+.01f,slot))
+                assertTrue(componentPhase(t,slot) >= componentPhase(t,slot+1))
+            }
+        }
+        assertTrue(componentPhase(.2f, 2) > componentPhase(.2f, 4))
+        assertEquals(componentPhase(.6f,12), componentPhase(.6f,500),0f)
+    }
+
     @Test fun opticalCaptureIsExplicitAndOpaqueAlwaysWins() {
         assertFalse(workspaceOpticsEnabled(false, false))
         assertFalse(workspaceOpticsEnabled(false, true))

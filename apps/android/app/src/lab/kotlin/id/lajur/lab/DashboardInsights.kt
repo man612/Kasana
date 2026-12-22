@@ -84,7 +84,12 @@ internal fun SpendingTile(month:MonthView,modifier:Modifier,open:()->Unit) {
     val peak=month.spending.firstOrNull { it.second>0 }
     Insight("spending",modifier,s("Pengeluaran","Spending"),month.expense,period,
         LajurGlyph.Chart,s.red,open,peak?.first?.name,peak?.second,
-        s("Kategori terbesar","Top category"),s("Belum ada pengeluaran","No spending yet")) { mark ->
+        s("Kategori terbesar","Top category"),s("Belum ada pengeluaran","No spending yet"),
+        strip = {
+            val parts = remember(month) { month.spending.filter { it.second > 0 }
+                .map { (category,amount) -> amount.toDouble() to pigment(category.color) } }
+            if (parts.isNotEmpty()) RatioRail(parts,Modifier.height(4.dp)) else Hairline()
+        }) { mark ->
         ShareRing(peak?.second ?: 0L,month.expense,mark)
     }
 }
@@ -106,7 +111,27 @@ internal fun BillsTile(ledger:Ledger,modifier:Modifier,open:()->Unit) {
         s("Rata-rata per bulan","Monthly average"),LajurGlyph.Repeat,s.blue,open,
         next?.name,next?.expectedAmount,caption,
         if(bills.isEmpty()) s("Belum ada tagihan","No bills yet") else s("Belum ada jadwal","No due date"),
-        urgent=late || today,unknown=bills.isNotEmpty() && bills.all { it.expectedAmount==null }) { mark ->
+        urgent=late || today,unknown=bills.isNotEmpty() && bills.all { it.expectedAmount==null },
+        strip = {
+            if (date == null) Hairline() else {
+                val due = remember(bills,date) { bills.mapNotNull { it.due }.filter {
+                    it.year==date.year && it.month==date.month
+                }.map { it.dayOfMonth }.toSet() }
+                val clock = LocalIconProgress.current ?: rememberReveal(date)
+                val description = s("Tanggal jatuh tempo: ","Due dates: ") + due.sorted().joinToString() +
+                    " · " + s.month(java.time.YearMonth.from(date))
+                Canvas(Modifier.fillMaxWidth().height(6.dp).semantics { contentDescription = description }) {
+                    val step = size.width / date.lengthOfMonth()
+                    for (day in 1..date.lengthOfMonth()) {
+                        val h = if(day in due) size.height else size.height*.32f
+                        val x = (day-.5f)*step
+                        val rise = Motion.reveal(clock.value,day/6)
+                        drawLine(if (day in due) (if (late && day == date.dayOfMonth) s.red else s.blue)
+                            else s.muted.copy(.48f), Offset(x,size.height),Offset(x,size.height-h*rise),step*.63f)
+                    }
+                }
+            }
+        }) { mark ->
         if(date!=null) DueStamp(date,if(late)s.red else s.blue,mark)
     }
 }
@@ -114,7 +139,7 @@ internal fun BillsTile(ledger:Ledger,modifier:Modifier,open:()->Unit) {
 @Composable
 private fun Insight(id:String,modifier:Modifier,title:String,amount:Long,period:String,glyph:LajurGlyph,
     tone:Color,open:()->Unit,detail:String?,value:Long?,context:String,empty:String,
-    urgent:Boolean=false,unknown:Boolean=false,mark:@Composable (Modifier)->Unit) {
+    urgent:Boolean=false,unknown:Boolean=false,strip:@Composable ()->Unit,mark:@Composable (Modifier)->Unit) {
     val s=style
     val scale=LocalDensity.current.fontScale
     val compact=LocalConfiguration.current.screenWidthDp<390 && scale<=1.05f
@@ -138,8 +163,8 @@ private fun Insight(id:String,modifier:Modifier,title:String,amount:Long,period:
         Label(period,11,color=s.muted)
         Spacer(Modifier.height(if(compact)6.dp else 8.dp))
         Spacer(Modifier.weight(1f))
-        Hairline()
-        Spacer(Modifier.height(if(compact)8.dp else 10.dp))
+        strip()
+        Spacer(Modifier.height(if(compact)6.dp else 8.dp))
         Row(Modifier.fillMaxWidth().heightIn(min=(53*scale.coerceAtLeast(1f)).dp).testTag("highlight-$id"),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(if(compact)8.dp else 10.dp)) {
             if(detail==null) {

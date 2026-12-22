@@ -255,7 +255,7 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
         @Composable fun HeaderLogo() {
             when {
                 recognized && brand!=null && !(brand==Institution.Jago && art==null) ->
-                    CardBrand(brand,Modifier.size(94.dp,31.dp),true)
+                    CardBrand(brand,Modifier.size(94.dp,31.dp).componentEntrance(2,true),true)
                 account.markKey()==CASH_MARK -> Row(verticalAlignment=Alignment.CenterVertically) {
                     CashGlyph(ink,35.dp)
                     Spacer(Modifier.width(6.dp))
@@ -266,7 +266,7 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
         }
         @Composable fun Balance() {
             if (hidden) return
-            Box(Modifier.walletLabelFace()
+            Box(Modifier.componentEntrance(4).walletLabelFace()
                 .padding(horizontal=10.dp,vertical=5.dp)) {
                 Label(amount,14,true,Color.White,lines=1)
             }

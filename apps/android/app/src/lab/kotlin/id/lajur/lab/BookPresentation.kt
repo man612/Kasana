@@ -29,7 +29,7 @@ internal fun BookAccountLine(name: String, subtitle: String, balance: Long, tag:
     Row(Modifier.fillMaxWidth().heightIn(min = LajurSpacing.rowHeight).clip(RoundedCornerShape(13.dp))
         .testTag(tag).motionClick(onClick = open).padding(horizontal = 4.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
-        mark()
+        Box(Modifier.componentEntrance(0,emblem=true)) { mark() }
         ValuePair(s.money(balance), Modifier.weight(1f), if (balance < 0) s.red else s.text) {
             Column(verticalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
                 Label(name, 13, true, lines = 2)
@@ -58,9 +58,9 @@ internal fun BookJournalRow(item: JournalItem, tag: String, mark: @Composable ()
     Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).testTag(tag).clip(RoundedCornerShape(13.dp))
         .then(action).padding(vertical = LajurSpacing.item),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
-        mark()
+        Box(Modifier.componentEntrance(0,emblem=true)) { mark() }
         ValuePair(s.money(item.signed, true), Modifier.weight(1f),
-            if (!item.cashFlow) s.muted else if (item.signed > 0) s.green else s.text) {
+            if (!item.cashFlow) s.muted else if (item.signed > 0) s.green else if (item.signed < 0) s.red else s.text) {
             Column(verticalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
                 Label(item.title, 14, true, lines = 2)
                 caption()
@@ -76,7 +76,7 @@ internal fun BookReceipt(item: JournalItem, timestamp: String, mark: @Composable
     RevealItem(0) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {
-            mark()
+            Box(Modifier.componentEntrance(1,emblem=true)) { mark() }
             FittedRollingMoney(item.signed, 36, if (item.cashFlow && item.signed > 0) s.green else s.text,
                 modifier = Modifier.testTag("receipt-amount"), signed = true, align = TextAlign.Center)
             Label(item.title, 18, true, align = TextAlign.Center)
@@ -94,11 +94,11 @@ internal fun BookReceipt(item: JournalItem, timestamp: String, mark: @Composable
 internal fun ReceiptField(label: String, value: String) {
     val s = style
     if (LocalDensity.current.fontScale > 1.15f || value.length>21 || label.length>16) {
-        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.fillMaxWidth().componentEntrance(2,byRow=true),verticalArrangement=Arrangement.spacedBy(3.dp)) {
             Label(label,12,color=s.muted)
             Label(value,14,true)
         }
-    } else Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+    } else Row(Modifier.fillMaxWidth().componentEntrance(2,byRow=true),verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         Label(label,13,color=s.muted,modifier=Modifier.weight(1f))
         Label(value,13,true,modifier=Modifier.weight(1.28f),align=TextAlign.End)

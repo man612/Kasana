@@ -99,7 +99,7 @@ internal fun Editor(
         }
         val day = draft.date ?: ledger.asOf
         val dateIssue=ledger.draftDateIssue(draft)
-        Row(Modifier.heightIn(min = 48.dp).testTag("entry-date").focusRequester(dateFocus)
+        Row(Modifier.componentEntrance(3).heightIn(min = 48.dp).testTag("entry-date").focusRequester(dateFocus)
             .motionClick(enabled = !saving) { open(Panel.DatePicker) }.padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             LajurIcon(LajurGlyph.Calendar, if (draft.isPlanned) s.blue else s.muted, Modifier.size(18.dp))
@@ -141,7 +141,7 @@ internal fun Editor(
         val panel = if (transfer) Panel.Destination else Panel.Category
         ChoiceTile(if (transfer) s("Ke", "To") else s("Kategori", "Category"),
             if (transfer) draft.to?.name ?: s("Pilih tujuan", "Choose account") else draft.category.name,
-            modifier.testTag("other").focusRequester(other), !saving, { open(panel) }, missing = transfer && draft.to == null,
+            modifier.componentEntrance(3).testTag("other").focusRequester(other), !saving, { open(panel) }, missing = transfer && draft.to == null,
             provider = if (transfer) draft.to?.providerCaption() else null,
             swap = swapProgress, stacked = stacked, narrow = narrow, direction = -1f) {
             if (!transfer) Box(Modifier.size(32.dp)) { Entity(draft.category) }
@@ -344,7 +344,7 @@ private fun DraftNote(value: String, change: (String) -> Unit) {
 
 @Composable
 internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean = false,
-    planned: Boolean = false, select: (Kind?) -> Unit) {
+    planned: Boolean = false, inlineJournal: Boolean = false, select: (Kind?) -> Unit) {
     val s = style
     val reduced = LocalReducedMotion.current
     val flat = LocalFlatControls.current
@@ -354,7 +354,7 @@ internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean
         target, Motion.choiceSpec(), label = "Transaction kind")
     val scale = LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val kindSize = if (includeAll || scale > 1.25f) 12 else 13
+        val kindSize = if (inlineJournal && maxWidth < 216.dp) 11 else if (includeAll || scale > 1.25f) 12 else 13
         val vertical = !includeAll && !fitsEntryRow(Kind.entries.map(s::kind), kindSize, (maxWidth.value - 6f) / slots - 5f)
         val radius = if (vertical) 18.dp else 28.dp
         val track = Modifier.selectableGroup().clip(RoundedCornerShape(radius))
@@ -370,14 +370,28 @@ internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean
             val selected = kind == item
             val available = !saving && !(planned && item == Kind.Transfer)
             val tag = if (includeAll) "quick-" + (item?.name ?: "all") else requireNotNull(item).name
-            Box(modifier.heightIn(min = 48.dp).testTag(tag)
+            Box(modifier.componentEntrance((item?.ordinal ?: 0) + 1).heightIn(min = 48.dp).testTag(tag)
                 .motionSelect(selected, enabled = available) { select(item) }
                 .padding(horizontal = 2.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
                 Label(if (item == null) s("Semua","All") else s.kind(item), kindSize,
                     selected, if (selected) s.text else if (!available) s.muted.copy(.55f) else s.muted, align = TextAlign.Center)
             }
         }
-        if (includeAll && maxWidth < (68 * slots * scale + 6).dp) {
+        if (inlineJournal) {
+            // Four equal touch slots, with a travelling underline instead of a
+            // second row of pills. Overflow stays horizontally reachable.
+            val width = maxOf(maxWidth, (maxOf(48f, 48f * scale) * slots).dp)
+            Row(Modifier.horizontalScroll(rememberScrollState()).width(width)
+                .selectableGroup().drawBehind {
+                    val cell = size.width / slots
+                    val i = if (layoutDirection == LayoutDirection.Rtl) slots - 1 - phase.value else phase.value
+                    drawRoundRect(s.blue, Offset((i + .24f)*cell, size.height-3.dp.toPx()),
+                        Size(cell*.52f, 2.5.dp.toPx()), CornerRadius(2.dp.toPx()))
+                },verticalAlignment=Alignment.CenterVertically) {
+                Option(null, Modifier.weight(1f))
+                Kind.entries.forEach { Option(it, Modifier.weight(1f)) }
+            }
+        } else if (includeAll && maxWidth < (68 * slots * scale + 6).dp) {
             // Keep every type visible with enlarged fonts. Animate the two axes
             // independently so a diagonal move never stops in a third segment.
             val x = animateFloatAsState(target % 2f, if (reduced) androidx.compose.animation.core.snap()

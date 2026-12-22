@@ -122,7 +122,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
     Row(modifier.widthIn(max = 490.dp).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BoxWithConstraints(Modifier.weight(1f).shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false)
-            .clip(CircleShape).lensedGlass(source, blur = 8.dp).glassFace(source,s.card,opaque,.66f,fallbackTint=.89f)
+            .clip(CircleShape).lensedGlass(source, blur = 11.dp).glassFace(source,s.card,opaque,if(s.dark).46f else .64f,fallbackTint=.89f)
             .then(if(source != null && !opaque) Modifier.glassRim(s.dark, false)
                 else if(!opaque) Modifier.border(.8.dp, s.text.copy(alpha = .18f), CircleShape) else Modifier)
             .padding(5.dp)) {
@@ -249,8 +249,8 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
             else if (!remote.expired && model.state.value.panel == null) remote.cash.start(false)
         })
             .shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false).clip(CircleShape)
-            .then(if (source != null && !opaque) Modifier.lensedGlass(source, blur = 8.dp)
-                .glassFace(source,s.card,false,.66f).glassRim(s.dark, false)
+            .then(if (source != null && !opaque) Modifier.lensedGlass(source, blur = 11.dp)
+                .glassFace(source,s.card,false,if(s.dark).45f else .66f).glassRim(s.dark, false)
                 else Modifier.iconControlFace(s.card, 30.dp))
             .semantics {
                 contentDescription = add

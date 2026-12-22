@@ -128,7 +128,8 @@ private fun DrawScope.member(scene:BookScene) {
 internal fun BookArt(scene:BookScene, modifier:Modifier=Modifier) {
     val s=style
     val ring=s.text.copy(if(s.dark).09f else .11f)
-    Canvas(modifier) {
+    val clock = LocalReveal.current ?: LocalIconProgress.current ?: rememberReveal(scene, Motion.ChartDuration)
+    Canvas(modifier.revealAt(clock, 1, travel=10f, initialAlpha=.45f)) {
         val factor=minOf(size.width/300f,size.height/180f)
         if(factor<=0f)return@Canvas
         translate(center.x-150f*factor,center.y-90f*factor) {
@@ -137,8 +138,9 @@ internal fun BookArt(scene:BookScene, modifier:Modifier=Modifier) {
                     drawOval(ring,Offset(12f,33f),Size(276f,114f),style=Stroke(1.3f))
                     drawOval(ring,Offset(30f,22f),Size(240f,136f),style=Stroke(1f))
                 }
-                glint(48f,61f,10f,jade);glint(248f,47f,12f,gold)
-                glint(260f,120f,6f,denim);drawCircle(denim,3f,Offset(42f,124f))
+                glint(48f,61f,10f*Motion.revealGeometry(clock.value,2),jade)
+                glint(248f,47f,12f*Motion.revealGeometry(clock.value,4),gold)
+                glint(260f,120f,6f*Motion.revealGeometry(clock.value,5),denim);drawCircle(denim,3f,Offset(42f,124f))
                 drawCircle(jade,3f,Offset(229f,22f))
                 when(scene) {
                     BookScene.Allocation -> {

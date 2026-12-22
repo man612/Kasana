@@ -307,9 +307,9 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val reveal = remember { Animatable(if (reduced) 1f else 0f) }
     val recoil = remember(panel) { Animatable(0f) }
     var drag by remember(panel,activeExercise) { mutableFloatStateOf(0f) }
-    // Editor fields, template actions and Save share the sheet travel. Do
-    // not run a second stagger over an already moving input surface.
-    val contentReveal = if (panel == Panel.Editor || alert) null else rememberReveal(panel, if (internalPicker) Motion.PickerDuration else Motion.RevealDuration)
+    // Mount fields immediately. Reverse their visual sequence on dismissal.
+    val contentReveal = if (concealed || reduced) null else rememberReveal(panel,
+        if (internalPicker || alert) Motion.PickerDuration else Motion.SheetEnter, closing)
     val dialogScale = if (alert && !reduced) rememberReveal(panel, Motion.PickerDuration) else null
     // Nested content changes keep the sheet, focus and draft in place.
     // Animate only the new pane (not another glass surface or stale snapshot).
@@ -420,9 +420,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 // target child height immediately while only its container moves.
                 .then(if (closing) Modifier.clearAndSetSemantics { } else Modifier.testTag("sheet").semantics { paneTitle = title })
                 .clip(RoundedCornerShape(settings.radius.dp))
-                .lensedGlass(source, settings.radius.dp, (settings.blur * 3).dp)
-                .glassFace(source, s.popup, opaque, (settings.opacity / 100f - .07f).coerceIn(.81f,.93f),
-                    fallbackTint = .97f, radius = settings.radius.dp, edge = 5.dp)
+                .lensedGlass(source, settings.radius.dp, (settings.blur * 3).dp, band = 84.dp)
+                .sheetMaterial(source, s.popup, opaque, settings.opacity)
                 .then(if (source != null && !opaque) Modifier.glassRim(s.dark, false, settings.radius.dp)
                     else Modifier.border(1.dp, s.text.copy(alpha = .12f), RoundedCornerShape(settings.radius.dp)))
                 .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
@@ -435,7 +434,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     Label(title,13,true,s.muted,Modifier.padding(horizontal=4.dp,vertical=16.dp).semantics{heading()})
                 }
                 if (!alert) {
-                    Column(handle.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(handle.fillMaxWidth().then(if(contentReveal == null) Modifier else Modifier.revealAt(contentReveal,0,6f,.48f)), horizontalAlignment = Alignment.CenterHorizontally) {
                         Spacer(Modifier.height(8.dp))
                         Box(Modifier.size(36.dp, 4.dp).background(s.muted.copy(.48f), CircleShape))
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -450,7 +449,14 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             Box(Modifier.testTag("close").size(48.dp).clip(CircleShape)
                                 .motionIconClick(enabled = !session.saving && !closing, onClick = exit)
                                 .semantics { contentDescription = close }, contentAlignment = Alignment.Center) {
-                                Canvas(Modifier.size(LajurSpacing.iconFace).iconControlFace(s.field, 21.dp)) {
+                                Canvas(Modifier.size(LajurSpacing.iconFace).graphicsLayer {
+                                    val p = contentReveal?.let { Motion.revealGeometry(it.value, 2) } ?: 1f
+                                    rotationZ = -32f * (1f - p)
+                                    scaleX = .76f + .24f * p
+                                    scaleY = scaleX
+                                }.then(if (source != null) Modifier.clip(CircleShape)
+                                    .lensedGlass(source, 21.dp, 9.dp).glassFace(source,s.field,false,.58f)
+                                    .glassRim(s.dark,false,21.dp) else Modifier.iconControlFace(s.field, 21.dp))) {
                                     val arm = size.width * .16f
                                     for (side in listOf(-1f, 1f)) {
                                         val line = Offset(arm, arm * side)
@@ -661,7 +667,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     }
                 } else content()
                 if (panel == Panel.Editor) {
-                    Column(Modifier.fillMaxWidth().offset { IntOffset(0, visibleHeight - contentHeight) }) {
+                    Column(Modifier.fillMaxWidth().offset { IntOffset(0, visibleHeight - contentHeight) }
+                        .then(if (contentReveal == null) Modifier else Modifier.revealAt(contentReveal,5,9f,.3f))) {
                         if (review!=null && review.draft.kind==Kind.Transfer)
                             TransferMatchActions(review,model,!session.saving&&!closing,exit)
                         else if (review != null) SimilarEntryActions(review, model, !session.saving && !closing, exit)
@@ -830,15 +837,27 @@ private fun Lab(tuning: Tuning, opticalPreview: Boolean, model: LabModel) {
     Adjust(s("Sudut (dp)", "Radius (dp)"), tuning.radius, 20..32) { apply(tuning.copy(radius = it)) }
     Adjust(s("Fokus latar (dp)", "Background blur (dp)"), tuning.blur, 0..6) { apply(tuning.copy(blur = it)) }
     Action(s("A · Bawaan", "A · Default"), Modifier.fillMaxWidth()) {
-        model.update { copy(tuning = Tuning(), opticalPreview = false) }; invalid = false
+        model.update { copy(tuning = Tuning(), opticalPreview = true) }; invalid = false
     }
     Action(s("B · Solid", "B · Opaque"), Modifier.fillMaxWidth()) {
         model.update { copy(tuning = Tuning(solid = true), opticalPreview = false) }; invalid = false
     }
     // Session-only comparison, separate from the strict tuning JSON schema.
-    Action(if(opticalPreview) s("Matikan optik uji", "Disable optical preview")
-        else s("Uji optik GPU", "Test GPU optics"), Modifier.fillMaxWidth().testTag("optical-preview")) {
+    Action(if(opticalPreview) s("Matikan kaca", "Turn glass off")
+        else s("Aktifkan kaca", "Turn glass on"), Modifier.fillMaxWidth().testTag("optical-preview")) {
         model.update { copy(opticalPreview = !opticalPreview, tuning = tuning.copy(solid = false)) }
+    }
+    LocalFrameProbe.current?.let { meter ->
+        var report by remember(meter, s.english) { mutableStateOf(meter.summary(s.english)) }
+        var active by remember(meter) { mutableStateOf(meter.active) }
+        Label(s("Waktu render", "Frame timing"), 16, true)
+        Label(report, 13, color = s.muted)
+        Action(if (active) s("Berhenti dan lihat hasil", "Stop and show results")
+            else s("Mulai pengukuran", "Start measurement"), Modifier.fillMaxWidth()) {
+            if (meter.active) meter.stop() else meter.start()
+            active = meter.active
+            report = meter.summary(s.english)
+        }
     }
     androidx.compose.foundation.text.selection.SelectionContainer { Label(tuning.encode(), 13) }
     Field(paste, s("Tempel JSON", "Paste JSON"), "preset") { paste = it.take(257) }

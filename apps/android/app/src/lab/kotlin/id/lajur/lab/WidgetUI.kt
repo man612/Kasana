@@ -77,8 +77,8 @@ internal fun WidgetCard(placement: WidgetPlacement, ledger: Ledger, month: Month
                 r.amount.toDouble() to (r.color?.let { pigment(it) } ?: tones[i%tones.size])
             })
         }
-        data.rows.take(count).forEach { row ->
-            ValuePair(s.money(row.amount),Modifier.fillMaxWidth(),size=12) {
+        data.rows.take(count).forEachIndexed { index,row ->
+            ValuePair(s.money(row.amount),Modifier.fillMaxWidth().componentEntrance(2+index),size=12) {
                 Label(row.title,12,true,lines=2)
             }
         }

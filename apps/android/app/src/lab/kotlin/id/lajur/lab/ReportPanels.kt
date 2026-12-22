@@ -55,6 +55,22 @@ internal fun ComparisonLine(title:String,current:Long,prior:Long,modifier:Modifi
     val delta=Math.subtractExact(current,prior)
     Column(modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=11.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
         ValuePair(s.money(delta,true),Modifier.fillMaxWidth(),size=14) { Label(title,13,true) }
+        val peak = maxOf(kotlin.math.abs(current.toDouble()),kotlin.math.abs(prior.toDouble()))
+        if (peak > 0.0) {
+            val plot = rememberReveal(current to prior, Motion.ChartDuration)
+            val signed = current < 0 || prior < 0
+            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(10.dp)) {
+                val zero = if (signed) size.width/2f else 0f
+                val span = size.width - zero
+                if (signed) drawLine(s.muted, Offset(zero,0f),Offset(zero,size.height),1.dp.toPx())
+                for (i in 0..1) {
+                    val value = if (i == 0) current else prior
+                    val y = size.height * (if (i==0) .23f else .77f)
+                    val dx = (value.toDouble()/peak).toFloat()*span*Motion.reveal(plot.value,i*2)
+                    drawLine(if (i==0) s.blue else s.muted.copy(.55f), Offset(zero,y),Offset(zero+dx,y),3.dp.toPx())
+                }
+            }
+        }
         if(LocalDensity.current.fontScale>1.2f || maxOf(s.money(current).length,s.money(prior).length)>15) {
             Label(s.money(current),12,color=s.text)
             Label(s.money(prior),12,color=s.muted)

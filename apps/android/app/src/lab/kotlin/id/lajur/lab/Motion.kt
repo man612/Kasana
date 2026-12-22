@@ -1,6 +1,6 @@
 package id.lajur.lab
 
-import androidx.compose.animation.AnimatedContent
+import id.lajur.mobile.rememberDigitRoll
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -32,7 +32,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -79,7 +82,7 @@ internal object Motion {
     const val PickerDuration = 320
     const val ExpansionDuration = 375
     const val ChartDuration = 560
-    const val RevealDuration = 440
+    const val RevealDuration = 495
 
     fun pressSpec(pressed: Boolean, reduced: Boolean): AnimationSpec<Float> = when {
         reduced -> snap()
@@ -137,11 +140,12 @@ internal fun MotionVisibility(visible: Boolean, content: @Composable AnimatedVis
 }
 
 @Composable
-internal fun rememberReveal(identity: Any?, duration: Int = Motion.RevealDuration): State<Float> {
+internal fun rememberReveal(identity: Any?, duration: Int = Motion.RevealDuration, closing: Boolean = false): State<Float> {
     val reduced = LocalReducedMotion.current
-    val progress = remember(identity) { Animatable(if (reduced) 1f else 0f) }
-    LaunchedEffect(identity, reduced, duration) {
+    val progress = remember(identity) { Animatable(if (reduced || closing) 1f else 0f) }
+    LaunchedEffect(identity, reduced, duration, closing) {
         if (reduced) progress.snapTo(1f)
+        else if (closing) progress.animateTo(0f, tween(Motion.SheetExit, easing = Motion.ExitEase))
         else progress.animateTo(1f, tween(duration, easing = LinearEasing))
     }
     return progress.asState()
@@ -157,13 +161,48 @@ internal fun Modifier.revealAt(progress: State<Float>, index: Int, travel: Float
         scaleY = scaleX
     }
 
+// Phase is inherited by descendants and capped even for long, lazy lists.
+// A single clock per surface, no delays in input or per-label coroutines.
+internal val LocalBeat = staticCompositionLocalOf { 0 }
+
+internal fun componentPhase(progress: Float, beat: Int): Float {
+    val offset = beat.coerceIn(0, 12) * .035f
+    return ((progress - offset) / .56f).coerceIn(0f, 1f)
+}
+
+@Composable
+internal fun Modifier.componentEntrance(beat: Int, emblem: Boolean = false, byRow: Boolean = false): Modifier {
+    if (LocalReducedMotion.current) return this
+    val clock = LocalReveal.current ?: LocalIconProgress.current ?: return this
+    val slot = beat + LocalBeat.current
+    val row = if (byRow) remember { intArrayOf(0) } else null
+    val placed = if (row == null) this else onPlaced {
+        row[0] = (it.positionInParent().y / it.size.height.coerceAtLeast(1)).toInt().coerceIn(0, 6)
+    }
+    return placed.drawWithContent {
+        val t = componentPhase(clock.value, slot + (row?.get(0) ?: 0))
+        if (t >= 1f) drawContent() else {
+            val ease = 1f - t
+            val distance = ease * ease * (if (emblem) 9.dp else 6.dp).toPx()
+            translate(top = distance) {
+                if (emblem) {
+                    val zoom = 1f + ease * ease * (t * .62f - .18f)
+                    scale(zoom) { this@drawWithContent.drawContent() }
+                } else this@drawWithContent.drawContent()
+            }
+        }
+    }
+}
+
 @Composable
 internal fun RevealItem(index: Int, content: @Composable () -> Unit) {
     val progress = LocalReveal.current
     // Reveal clusters are vertical layout, not overlapping children. Intentional
     // overlays must opt in with their own Box. This preserves single-child geometry.
     Column(if (progress == null) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().revealAt(progress, index),
-        verticalArrangement=Arrangement.spacedBy(6.dp)) { content() }
+        verticalArrangement=Arrangement.spacedBy(6.dp)) {
+        CompositionLocalProvider(LocalBeat provides (index.coerceIn(0,5) * 2)) { content() }
+    }
 }
 
 // Observe the existing click path. No new pointer handler or delay to a write.
@@ -173,10 +212,13 @@ private fun Modifier.pressLight(source: MutableInteractionSource, enabled: Boole
     if (!enabled || LocalReducedMotion.current) return this
     val energy = remember(source) { Animatable(0f) }
     val optical = icon && !LocalFlatControls.current
+    val touch = remember(source) { mutableStateOf(Offset.Zero) }
     val ink = style.text
     LaunchedEffect(source) {
         source.interactions.filter { it is PressInteraction }.collectLatest { event ->
             if (event is PressInteraction.Press) {
+                if (optical && event.pressPosition.x.isFinite() && event.pressPosition.y.isFinite())
+                    touch.value = event.pressPosition
                 energy.animateTo(1f, Motion.pressSpec(true, false))
             } else {
                 val cancelled = event is PressInteraction.Cancel
@@ -188,7 +230,11 @@ private fun Modifier.pressLight(source: MutableInteractionSource, enabled: Boole
     val response = graphicsLayer {
         val depth = if (size.width > 140.dp.toPx()) .022f else .046f
         scaleX = 1f - depth * energy.value
-        scaleY = scaleX
+        scaleY = scaleX - if (optical) .026f * energy.value else 0f
+        if (optical) {
+            translationX = (touch.value.x - size.width / 2f).coerceIn(-size.width/2f, size.width/2f) * .085f * energy.value
+            translationY = (touch.value.y - size.height / 2f).coerceIn(-size.height/2f, size.height/2f) * .085f * energy.value
+        }
     }
     // Plain controls need tactile response, not an optical draw pass.
     return if (!optical) response else response.drawWithContent {
@@ -239,38 +285,16 @@ internal fun Modifier.motionCheckbox(checked: Boolean, enabled: Boolean = true, 
         onValueChange = { onClick() }).pressLight(source, enabled)
 }
 
-// The caption, semantics and visible amount must agree even during rapid
-// filter changes. Keep a single formatted run; animate emphasis, never IDs,
-// rows or interpolated currency. Do not animate the initial composition.
-@Composable
-private fun CurrentAmount(value: Long, modifier: Modifier, content: @Composable () -> Unit) {
-    var previous by remember { mutableStateOf(value) }
-    val emphasis = remember(value) { Animatable(if (previous == value) 1f else 0f) }
-    LaunchedEffect(value) {
-        previous = value
-        if (emphasis.value < 1f) emphasis.animateTo(1f, tween(260, easing = FastOutSlowInEasing))
-    }
-    Box(modifier.graphicsLayer {
-        val remaining = 1f - emphasis.value
-        alpha = 1f - .24f * remaining
-        translationY = 2.dp.toPx() * remaining
-    }) { content() }
-}
 @Composable
 internal fun RollingMoney(
     value: Long, size: Int, color: Color = style.text, signed: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val s = style
-    if (LocalReducedMotion.current) {
-        Label(s.money(value, signed), size, true, color, modifier)
-        return
-    }
-    val amount = s.money(value, signed)
-    // An animated mix of old and new digits is not a valid posted amount.
-    // Commit the complete formatted run immediately; animate only its emphasis.
-    val semanticModifier = modifier.clearAndSetSemantics { text = AnnotatedString(amount) }
-    CurrentAmount(value, semanticModifier) { Label(amount, size, true, color) }
+    val amount = style.money(value, signed)
+    val roll = rememberDigitRoll(amount, !LocalReducedMotion.current)
+    BasicText(amount, modifier.componentEntrance(2).clearAndSetSemantics {
+        text = AnnotatedString(amount)
+    }.then(roll.paint), style = lajurType(size, true, color), onTextLayout = { roll.layout = it })
 }
 
 // Fit a whole financial number to its measured card, without wrapping a digit
@@ -297,13 +321,13 @@ internal fun FittedRollingMoney(value: Long, size: Int, color: Color = style.tex
     val s=style
     val maximum=typeSize(size).coerceAtLeast(minSize)
     val reduced=LocalReducedMotion.current
-    @Composable fun Run(number: Long) {
-        BasicText(s.money(number,signed),Modifier.fillMaxWidth(), style=lajurType(size,true,color,align).copy(fontSize=maximum.sp),
-            maxLines=1,softWrap=false,autoSize=TextAutoSize.StepBased(minFontSize=minSize.sp,maxFontSize=maximum.sp,stepSize=.5.sp))
-    }
-    val semantics=modifier.fillMaxWidth().clearAndSetSemantics { text=AnnotatedString(s.money(value,signed)) }
-    if(reduced) Box(semantics) { Run(value) }
-    else CurrentAmount(value, semantics) { Run(value) }
+    val amount = s.money(value, signed)
+    val roll = rememberDigitRoll(amount, !reduced)
+    BasicText(amount, modifier.fillMaxWidth().componentEntrance(2).clearAndSetSemantics {
+        text = AnnotatedString(amount)
+    }.then(roll.paint), style=lajurType(size,true,color,align).copy(fontSize=maximum.sp),
+        onTextLayout = { roll.layout = it }, maxLines=1,softWrap=false,
+        autoSize=TextAutoSize.StepBased(minFontSize=minSize.sp,maxFontSize=maximum.sp,stepSize=.5.sp))
 }
 
 internal fun Modifier.glassRim(dark: Boolean, opaque: Boolean, radius: Dp? = null): Modifier =

@@ -25,8 +25,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import android.graphics.Shader
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.roundToInt
 
-// Android-only experiment: one in-memory GPU display list, one small dock lens.
+// Reuse the workspace display list. Only small control surfaces are filtered.
 // No bitmap readback, screenshot, network, third-party dependency or refraction
 // on financial content. Older/software rendering keeps the existing solid rim.
 internal class GlassSource(val layer: GraphicsLayer) {
@@ -35,7 +38,7 @@ internal class GlassSource(val layer: GraphicsLayer) {
 
 internal val LocalGlassSource = staticCompositionLocalOf<GlassSource?> { null }
 
-// Full workspace capture is opt-in for a synthetic Design Lab comparison.
+// The source is session-local. Never sample the view on a software canvas.
 // Privacy and opaque mode always override the preview.
 internal fun workspaceOpticsEnabled(preview: Boolean, opaque: Boolean): Boolean = preview && !opaque
 
@@ -58,7 +61,7 @@ internal fun Modifier.captureGlass(source: GlassSource?): Modifier {
 }
 
 // A capsule-shaped optical gradient bends samples inward only near its edge.
-// The UI above it is not the input texture and remains sharp. Use three taps,
+// The UI above it is not the input texture and remains sharp. One filtered sample,
 // clamped sample coordinates, no temporal readback or per-pixel loops.
 private const val LensShader = """
 uniform shader content;
@@ -77,11 +80,10 @@ half4 main(float2 p) {
     float rim = 1.0 - smoothstep(0.0, max(1.0, depth * 1.6), inside);
     float2 sampleP = clamp(p - normal * depth * rim * rim,
         float2(0.5), max(float2(0.5), bounds - float2(0.5)));
-    float2 tangent = float2(-normal.y, normal.x) * (0.8 + 1.3 * rim);
-    half4 c0 = content.eval(sampleP);
-    half4 c1 = content.eval(clamp(sampleP + tangent, float2(0.5), max(float2(0.5), bounds - float2(0.5))));
-    half4 c2 = content.eval(clamp(sampleP - tangent, float2(0.5), max(float2(0.5), bounds - float2(0.5))));
-    return c0 * 0.6 + c1 * 0.2 + c2 * 0.2;
+    half4 c = content.eval(sampleP);
+    float light = max(0.0, dot(normal, float2(-0.55, -0.835)));
+    float glint = light * light * rim * rim * 0.24;
+    return half4(mix(c.rgb, half3(c.a), half(glint)), c.a);
 }
 """
 
@@ -97,12 +99,14 @@ private fun lensEffect(shader: RuntimeShader, width: Float, height: Float, depth
     }.getOrNull()
 
 @Composable
-internal fun Modifier.lensedGlass(source: GlassSource?, radius: Dp? = null, blur: Dp = 0.dp): Modifier {
+internal fun Modifier.lensedGlass(source: GlassSource?, radius: Dp? = null, blur: Dp = 0.dp, band: Dp? = null): Modifier {
     if (source == null || Build.VERSION.SDK_INT < 33) return this
     val lens = rememberGraphicsLayer()
     // Construct the AGSL program once per material instance, not once per animated size.
     val shader = remember { runCatching { RuntimeShader(LensShader) }.getOrNull() }
-    val blurPixels=with(LocalDensity.current){blur.toPx()}
+    // Half resolution in each dimension. Labels and the rim draw full-size.
+    val sample = .5f
+    val blurPixels=with(LocalDensity.current){blur.toPx() * sample}
     // The blur kernel is independent of animated sheet bounds. Do not recreate
     // that GPU resource merely because the sheet height springs to a new value.
     val frost=remember(blurPixels){if(blurPixels>0f)runCatching{
@@ -110,15 +114,23 @@ internal fun Modifier.lensedGlass(source: GlassSource?, radius: Dp? = null, blur
     }.getOrNull()else null}
     var origin by remember { mutableStateOf(Offset.Zero) }
     return onGloballyPositioned { origin = it.positionInRoot() }.drawWithCache {
-        val effect = if (Build.VERSION.SDK_INT >= 33 && shader != null && size.width > 0f && size.height > 0f)
-            lensEffect(shader, size.width, size.height, 5f * density, radius?.toPx() ?: size.height / 2f, frost) else null
+        val height = minOf(size.height, band?.toPx() ?: size.height)
+        val pixels = IntSize((size.width*sample).roundToInt().coerceAtLeast(1),
+            (height*sample).roundToInt().coerceAtLeast(1))
+        val effect = if (Build.VERSION.SDK_INT >= 33 && shader != null && size.width > 0f && height > 0f)
+            lensEffect(shader, pixels.width.toFloat(), pixels.height.toFloat(), 7f * density * sample,
+                (radius?.toPx() ?: height / 2f) * sample, frost) else null
         onDrawWithContent {
             if (effect != null && drawContext.canvas.nativeCanvas.isHardwareAccelerated &&
                 source.layer.size.width > 0 && source.layer.size.height > 0) {
                 val delta = source.origin - origin
-                lens.record { translate(delta.x, delta.y) { drawLayer(source.layer) } }
+                lens.record(this, layoutDirection, pixels) {
+                    scale(sample, sample, Offset.Zero) {
+                        translate(delta.x, delta.y) { drawLayer(source.layer) }
+                    }
+                }
                 lens.renderEffect = effect
-                drawLayer(lens)
+                scale(1f / sample, 1f / sample, Offset.Zero) { drawLayer(lens) }
             }
             drawContent()
         }
@@ -161,3 +173,19 @@ internal fun Modifier.glassFace(
         drawContent()
     }
 }
+
+// The frosted area ends above the editable body. Its opaque lower stop
+// also covers the sampled strip's bottom clamp and optical edge.
+internal fun Modifier.sheetMaterial(source: GlassSource?, base: Color, opaque: Boolean, opacity: Int) =
+    drawWithCache {
+        val tint = (opacity / 100f - .32f).coerceIn(.54f,.76f)
+        val wash = androidx.compose.ui.graphics.Brush.verticalGradient(
+            0f to base.copy(alpha = tint), .62f to base.copy(alpha = tint + .14f),
+            1f to base, endY = 72.dp.toPx())
+        onDrawWithContent {
+            if (!opaque && source != null && drawContext.canvas.nativeCanvas.isHardwareAccelerated)
+                drawRect(wash)
+            else drawRect(base)
+            drawContent()
+        }
+    }

@@ -135,7 +135,7 @@ internal fun lajurType(size: Int, bold: Boolean = false, color: Color = Color.Un
 @Composable
 internal fun Label(value: String, size: Int = 14, bold: Boolean = false, color: Color = style.text, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Unspecified,
     lines: Int = Int.MAX_VALUE) {
-    Text(value, modifier, color = color, textAlign = align, maxLines = lines,
+    Text(value, modifier.componentEntrance(if (size >= 22) 0 else if (bold) 2 else 3), color = color, textAlign = align, maxLines = lines,
         overflow = if (lines < Int.MAX_VALUE) TextOverflow.Ellipsis else TextOverflow.Clip,
         style = lajurType(size, bold).copy(lineHeight = (typeSize(size) * (if (size >= 22) 1.22f else 1.30f)).sp))
 }
@@ -196,7 +196,7 @@ internal fun IntentAction(title: String, modifier: Modifier, intent: ActionInten
     val reduced = LocalReducedMotion.current
     val ready = if (intent == ActionIntent.Primary && !reduced)
         animateFloatAsState(if (enabled) 1f else 0f, spring(Motion.TravelDamping,Motion.TravelStiffness), label="Action readiness") else null
-    Box(modifier.heightIn(min = 48.dp).motionClick(enabled = enabled, onClick = onClick)
+    Box(modifier.heightIn(min = 48.dp).componentEntrance(if (intent == ActionIntent.Primary) 6 else 4, byRow = true).motionClick(enabled = enabled, onClick = onClick)
         .then(if (ready == null) Modifier else Modifier.graphicsLayer {
             val pulse = ready.value.coerceIn(0f,1f)
             scaleX = 1f - .05f * pulse * (1f - pulse)
@@ -234,7 +234,7 @@ internal fun TextEntry(value: String, hint: String, tag: String, lines: Int = 1,
         else animateFloatAsState(target, spring(Motion.TravelDamping, Motion.TravelStiffness), label="Field focus")
     BasicTextField(value, change, Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = fieldDescription }
         .onFocusChanged { focused = it.isFocused }
-        .heightIn(min = 52.dp).background(s.field, RoundedCornerShape(LajurSpacing.fieldRadius))
+        .componentEntrance(3).heightIn(min = 52.dp).background(s.field, RoundedCornerShape(LajurSpacing.fieldRadius))
         .drawWithContent {
             drawContent()
             val progress = focus.value.coerceIn(0f,1f)
@@ -310,7 +310,7 @@ internal fun Entity(category: Category) {
     val dark = style.dark
     val ink = remember(color, dark) { categoryInk(color, dark) }
     val key = remember(category.icon) { category.icon.substringBefore("-20") }
-    Canvas(Modifier.size(40.dp).background(color.copy(alpha = .09f), RoundedCornerShape(13.dp))) {
+    Canvas(Modifier.size(40.dp).componentEntrance(1, emblem = true).background(color.copy(alpha = .09f), RoundedCornerShape(13.dp))) {
         val factor = size.minDimension / 40f
         translate((size.width - 24f * factor) / 2f, (size.height - 24f * factor) / 2f) {
             scale(factor, pivot = Offset.Zero) { categoryArtwork(key, ink, dark) }
@@ -341,7 +341,7 @@ internal fun AccountMark(account: Account, size: Dp = 35.dp, captioned: Boolean 
     }
     val s = style
     val tone = pigment(account.color)
-    Box(Modifier.size(size).background(tone.copy(.10f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).componentEntrance(2, emblem = true).background(tone.copy(.10f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
         // Scale only the monogram independently of the
         // adjacent account name, which follows the user's full font scale.
         val ink = if (s.dark) accountMarkInk(tone, s.field) else lerp(tone, Color.Black, .28f)

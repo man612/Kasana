@@ -65,14 +65,10 @@ internal fun AccountPortfolio(ledger:Ledger, journal:(Account)->Unit) {
             else Label(s.grossMoney(mix.net),20,true)
             if (mix.positive.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
-                Canvas(Modifier.fillMaxWidth().height(7.dp).clip(CircleShape)) {
-                    var left=0f
-                    mix.positive.forEach { (account,amount) ->
-                        val w=(mix.share(amount)*size.width).toFloat()
-                        drawRect(pigment(account.color),Offset(left,0f),Size(w,size.height))
-                        left+=w
-                    }
-                }
+                val shares = remember(mix) { mix.positive.map { (account,amount) ->
+                    mix.share(amount) to pigment(account.color)
+                } }
+                RatioRail(shares,Modifier.clip(CircleShape))
             }
             if(possible) Row(Modifier.fillMaxWidth().padding(top=8.dp),verticalAlignment=Alignment.CenterVertically) {
                 val caption=when {

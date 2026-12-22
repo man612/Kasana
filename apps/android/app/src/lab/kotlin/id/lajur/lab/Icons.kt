@@ -24,7 +24,7 @@ internal val LocalIconProgress = staticCompositionLocalOf<State<Float>?> { null 
 internal enum class LajurGlyph { Loan, Layers, Dial, Clock, Gauge, Cards, Activity, Tiles, Repeat, Home, Scan, Plus, Sliders, Calendar, Wallet, List, Chart, Target, Tag, Shield, Gear, Link, Person, Group, Trash, Box, Spark, Transfer, Globe, Vehicle, Motorcycle, Bicycle, Boat, Plane, Mobility }
 @Composable internal fun LajurIcon(glyph: LajurGlyph, ink: Color, modifier: Modifier = Modifier) {
     val clock = if (LocalReducedMotion.current) null else LocalReveal.current ?: LocalIconProgress.current
-    Canvas(modifier.size(22.dp)) {
+    Canvas(modifier.size(22.dp).componentEntrance(1, emblem = true)) {
         fun rest(i: Int = 0) = clock?.let { 1f - Motion.revealGeometry(it.value,i) } ?: 0f
         scale(size.width / 24f, size.height / 24f, Offset.Zero) {
             fun line(x: Float, y: Float, x2: Float, y2: Float) = drawLine(ink, Offset(x,y), Offset(x2,y2), 1.8f, StrokeCap.Round)

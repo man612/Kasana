@@ -2,6 +2,9 @@ package id.lajur.lab
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -36,7 +39,31 @@ internal fun JournalQuery.restrict(day:LocalDate,row:RecordPeriod):JournalFilter
 
 @Composable internal fun JournalPeriods(query:JournalQuery,book:Ledger,summary:JournalResult,model:LabModel){
     val s=style
-    InsightFold("journal-periods",s("Kelompokkan menurut waktu","Group by time")){
+    var expanded by rememberReading("fold.journal-periods","journal-periods"){mutableStateOf(false)}
+    val all = !query.filters.active && query.text.isBlank()
+    val title = if (all) s(" catatan · semua bulan"," entries · all months") else s(" catatan"," entries")
+    val description = s("Kelompokkan menurut waktu","Group by time")
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).heightIn(min=48.dp).testTag("journal-periods")
+            .semantics {
+                contentDescription = description
+                stateDescription = if(expanded)s("Terbuka","Expanded")else s("Tertutup","Collapsed")
+            }.motionClick { expanded = !expanded },
+            verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+            Label(summary.count.toString()+title,12,color=s.muted,
+                modifier=Modifier.weight(1f,fill=false).testTag("journal-count"))
+            Box(Modifier.graphicsLayer { rotationZ = if(expanded) -90f else 90f }) { ChoiceChevron() }
+        }
+        BareAction(s("Ekspor","Export"),Modifier.testTag("journal-export")) {
+            model.update { copy(panel=Panel.DataExportConfigure,journalExport=true,exportStatus=null) }
+        }
+        if(!query.filters.refundsOnly) BareAction(s("Pilih","Select"),Modifier.testTag("journal-select")) {
+            model.update { copy(panel=Panel.Batch,saveFailed=false,saved=false) }
+        }
+    }
+    if (expanded) Column(Modifier.fillMaxWidth().revealAt(rememberReveal(query,Motion.ExpansionDuration),0),
+        verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Label(description,14,true)
         var period by rememberReading("RecordReview.period"){mutableStateOf(GridPeriod.Month)}
         PeriodPicker(period,"journal-bucket"){period=it}
         var count by remember(period,query){mutableIntStateOf(6)}

@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 // Keep the destination readable on the first frame. Stagger only the
 // last part of the fade and a small displacement, using one page clock.
 private fun Modifier.tabItem(progress:State<Float>,index:Int)=
-    revealAt(progress,index,travel=12f,initialAlpha=.86f)
+    revealAt(progress,index,travel=17f,initialAlpha=.34f)
 
 // A shared heading, with the contribution calculated by the owning ledger.
 @Composable
@@ -45,7 +45,7 @@ internal fun JournalDayHeading(date: java.time.LocalDate, today: java.time.Local
         else if (date == today.minusDays(1)) s("Kemarin", "Yesterday") else dayName
     val fullDate = s.day(date) + " " + date.year
     ValuePair(if (count > 1 && !transfersOnly) amount else "", modifier
-        .padding(horizontal = 6.dp).padding(top = LajurSpacing.inset, bottom = 10.dp)
+        .padding(horizontal = 6.dp).padding(top = 7.dp, bottom = 9.dp)
         .testTag("journal-day-" + date).clearAndSetSemantics {
             heading()
             contentDescription = fullDate + if (transfersOnly) s(", transfer", ", transfers")
@@ -94,7 +94,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
     val s = style
     val filter = session.filter
     val filters = session.filters
-    val stream = rememberReveal(filters to filter, Motion.RevealDuration)
+    val stream = if (tab == Tab.Journal) rememberReveal(filters, Motion.RevealDuration) else reveal
     LazyColumn(state = scroll, modifier = Modifier.fillMaxSize().softEdges(scroll,s.canvas,false).testTag("workspace"),
         contentPadding = PaddingValues(top = LajurSpacing.related, bottom = 104.dp)) {
         when (tab) {
@@ -278,24 +278,8 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                             }
                         }
                     }
-                    if (records.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top=4.dp),verticalAlignment=Alignment.CenterVertically) {
-                        val allMonths = !filters.active && filter.isBlank()
-                        val label = if(allMonths) s(" catatan · semua bulan"," entries · all months") else s(" catatan"," entries")
-                        Label(summary.count.toString()+label,12,color=s.muted,
-                            modifier=Modifier.weight(1f).testTag("journal-count"))
-                        if (records.isNotEmpty()) {
-                            BareAction(s("Ekspor","Export"),Modifier.testTag("journal-export")) {
-                                model.update { copy(panel=Panel.DataExportConfigure,journalExport=true,exportStatus=null) }
-                            }
-                            if(!filters.refundsOnly) BareAction(s("Pilih","Select"),Modifier.testTag("journal-select")) {
-                                model.update { copy(panel=Panel.Batch,saveFailed=false,saved=false) }
-                            }
-                        }
+                    if (records.isNotEmpty()) JournalPeriods(JournalQuery(filter,filters,month.month),ledger,summary,model)
                     }
-                    }
-                }
-                if(activityDay==null && records.isNotEmpty())item("journal-periods"){
-                    JournalPeriods(JournalQuery(filter,filters,month.month),ledger,summary,model)
                 }
                 if (records.isEmpty() && activityDay==null) item("empty") {
                     val first = filter.isBlank() && !filters.active
@@ -339,13 +323,15 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                         // Adjacent lazy items share a surface. Keep each receipt independently addressable.
                         val top=if(index==0)22.dp else 0.dp
                         val bottom=if(index==rows.lastIndex)22.dp else 0.dp
-                        Column(Modifier.then(if(LocalReducedMotion.current) Modifier else Modifier.animateItem(fadeInSpec=androidx.compose.animation.core.tween(Motion.DestinationExit),fadeOutSpec=null,placementSpec=spring(Motion.TravelDamping,Motion.LayoutStiffness))).tabItem(stream,groupIndex+1).fillMaxWidth()
+                        Column(Modifier.then(if(LocalReducedMotion.current) Modifier else Modifier.animateItem(fadeInSpec=androidx.compose.animation.core.tween(Motion.DestinationExit),fadeOutSpec=null,placementSpec=spring(Motion.TravelDamping,Motion.LayoutStiffness))).tabItem(stream,groupIndex+index+2).fillMaxWidth()
                             .clip(RoundedCornerShape(top,top,bottom,bottom)).background(s.card)
                             .padding(horizontal=LajurSpacing.inset)) {
+                            CompositionLocalProvider(LocalIconProgress provides stream, LocalBeat provides (groupIndex+index).coerceAtMost(5)) {
                             EntryLine(e, model, refunds=ledger.refundIndex,
                                 contribution=summary.contributions[e.id]?.takeIf {
                                     e.isCashFlow && (filters.categoryId!=null || filters.source is JournalSource.Allocation || filters.source is JournalSource.Line) && it!=e.signed
                                 })
+                            }
                             if(index<rows.lastIndex) Box(Modifier.padding(start=52.dp)) { Hairline() }
                         }
                     }
@@ -397,8 +383,8 @@ private fun Section(value: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun BareAction(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, action: () -> Unit) {
-    Box(modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(CircleShape)
+internal fun BareAction(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, action: () -> Unit) {
+    Box(modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).componentEntrance(4).clip(CircleShape)
         .motionClick(enabled = enabled, onClick = action).padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center) {
         Label(text, 13, true, if (enabled) style.text else style.muted)
@@ -480,7 +466,7 @@ private fun ToolbarAction(label: String, glyph: LajurGlyph?, modifier: Modifier 
     val s = style
     Box(modifier.size(48.dp).motionIconClick(onClick = action)
         .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
-        Box(Modifier.size(LajurSpacing.iconFace).iconControlFace(s.card, 21.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(LajurSpacing.iconFace).componentEntrance(if(glyph==null)4 else 2,true).iconControlFace(s.card, 21.dp), contentAlignment = Alignment.Center) {
             if (glyph != null) LajurIcon(glyph, s.text)
             else Canvas(Modifier.size(20.dp)) {
                 val side = size.width * .37f

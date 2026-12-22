@@ -1,5 +1,13 @@
 package id.lajur.mobile
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.drawText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.focus.onFocusChanged
@@ -60,6 +68,79 @@ internal class RupiahGrouping(private val separator: Char) : VisualTransformatio
     }
 }
 
+// The editable node and the accounting value change immediately. Paint only
+// the current glyphs, even on interruption. Never keep an outgoing text layer.
+val LocalAmountMotion = staticCompositionLocalOf { false }
+
+class DigitRoll internal constructor(
+    private val current: String, private val first: Int,
+    private val direction: Int, private val editing: Boolean
+) {
+    internal val progress = Animatable(if (direction == 0) 1f else 0f)
+    var layout: TextLayoutResult? = null
+    val paint: Modifier = if (direction == 0) Modifier else Modifier.drawWithContent {
+        val phase = progress.value
+        val run = layout
+        if (phase >= 1f || run == null || run.layoutInput.text.text != current ||
+            run.lineCount != 1 || run.size.width > size.width + 1f || run.didOverflowWidth ||
+            first !in current.indices || size.height <= 0f) {
+            drawContent()
+        } else {
+            // Group adjacent digits into at most three strips. Separators follow
+            // their digits. A stable prefix and the currency sign stay fixed.
+            val start = run.getBoundingBox(first).left.coerceIn(0f, size.width)
+            if (start > 0f) clipRect(right = start) { this@drawWithContent.drawContent() }
+            val count = minOf(3, current.length - first)
+            var left = start
+            for (i in 0 until count) {
+                val next = first + (current.length - first) * (i + 1) / count
+                val right = if (i == count - 1) size.width else
+                    run.getBoundingBox(next).left.coerceIn(left, size.width)
+                val t = ((phase - .055f * i) / (1f - .055f * i)).coerceIn(0f, 1f)
+                val dy = direction * size.height * (if (editing) .42f else .65f) * (1f - t)
+                clipRect(left = left, right = right) {
+                    // Short velocity trail, limited to the changing run. No bitmap
+                    // capture, post-process blur or stale amounts.
+                    if (!editing && t > .04f && t < .82f) {
+                        drawText(run, topLeft = androidx.compose.ui.geometry.Offset(0f, dy * 1.20f),
+                            color = run.layoutInput.style.color.copy(alpha = .14f * (1f - t)))
+                    }
+                    translate(top = dy) { this@drawWithContent.drawContent() }
+                }
+                left = right
+            }
+        }
+    }
+}
+
+@Composable
+fun rememberDigitRoll(formatted: String, enabled: Boolean, editing: Boolean = false): DigitRoll {
+    var last by remember { mutableStateOf(formatted) }
+    val roll = remember(formatted, enabled, editing) {
+        val before = last.filter { it in '0'..'9' }.trimStart('0')
+        val after = formatted.filter { it in '0'..'9' }.trimStart('0')
+        val sign = if (formatted.startsWith("−") || formatted.startsWith("-")) -1 else 1
+        val priorSign = if (last.startsWith("−") || last.startsWith("-")) -1 else 1
+        val direction = when {
+            !enabled || formatted == last || formatted.isEmpty() -> 0
+            priorSign != sign -> sign
+            after.length != before.length -> sign * after.length.compareTo(before.length)
+            else -> sign * after.compareTo(before).coerceIn(-1, 1)
+        }
+        val digit = formatted.indexOfFirst { it in '0'..'9' }.coerceAtLeast(0)
+        val common = formatted.commonPrefixWith(last).length
+        val first = if (direction < 0 && editing && common == formatted.length)
+            formatted.lastIndex else maxOf(digit, common.coerceAtMost(formatted.lastIndex))
+        DigitRoll(formatted, first, direction, editing)
+    }
+    LaunchedEffect(roll) {
+        last = formatted
+        if (roll.progress.value < 1f) roll.progress.animateTo(1f,
+            tween(if (editing) 185 else 305, easing = FastOutSlowInEasing))
+    }
+    return roll
+}
+
 @Composable
 fun AmountInput(
     value: String, label: String, tag: String, ink: Color, field: Color, muted: Color,
@@ -68,6 +149,8 @@ fun AmountInput(
     change: (String) -> Unit
 ) {
     val grouping=remember(groupSeparator){groupSeparator?.let(::RupiahGrouping) ?: VisualTransformation.None}
+    val formatted = remember(grouping, value) { grouping.filter(AnnotatedString(value)).text.text }
+    val roll = rememberDigitRoll(formatted, LocalAmountMotion.current && enabled, editing = true)
     val type = TextStyle(color = ink, fontSize = fieldFontSize.sp, fontFeatureSettings = "tnum",
         fontFamily = fontFamily, fontWeight = displayWeight)
     // Center the editable run, not a mirror of its value. Preserve the full-width touch
@@ -83,7 +166,7 @@ fun AmountInput(
         .onFocusChanged { focused = it.isFocused }.heightIn(min = 52.dp).then(surface).then(focusOutline), enabled = enabled,
         textStyle = type, cursorBrush = SolidColor(ink), singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        visualTransformation = grouping,
+        visualTransformation = grouping, onTextLayout = { roll.layout = it },
         decorationBox = { editor ->
             if (centered) {
                 val measurer = rememberTextMeasurer()
@@ -101,7 +184,7 @@ fun AmountInput(
                     val measured = (digitsWidth + 3.dp).coerceIn(12.dp, available)
                     Row(Modifier.testTag("$tag-run"), verticalAlignment = Alignment.CenterVertically) {
                         BasicText(prefix, style = prefixStyle)
-                        Box(Modifier.width(measured)) {
+                        Box(Modifier.width(measured).then(roll.paint)) {
                             if (value.isEmpty()) BasicText("0", style = type.copy(color = muted))
                             editor()
                         }
@@ -110,7 +193,7 @@ fun AmountInput(
             } else Row(Modifier.padding(horizontal = 14.dp, vertical = if (fieldFontSize <= 23) 11.dp else 14.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 BasicText("Rp ", style = type.copy(fontWeight = FontWeight.SemiBold))
-                Box(Modifier.weight(1f)) {
+                Box(Modifier.weight(1f).then(roll.paint)) {
                     if (value.isEmpty()) BasicText("0", style = type.copy(color = muted))
                     editor()
                 }

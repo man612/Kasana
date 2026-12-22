@@ -182,7 +182,7 @@ internal fun CompactMark(issuer: Institution, size: Dp, adjacent: String) {
         val res=LocalContext.current.resources
         Image(remember(res) { badgeImage(res,RasterSize(R.drawable.bpd_diy_mobile,128,128)) },
             if(detectAccountMark(adjacent)==issuer.key) null else issuer.title,
-            Modifier.size(size).testTag("issuer-"+issuer.key).clip(RoundedCornerShape(size*.24f)),
+            Modifier.size(size).componentEntrance(2, emblem = true).testTag("issuer-"+issuer.key).clip(RoundedCornerShape(size*.24f)),
             contentScale=ContentScale.Fit,filterQuality=androidx.compose.ui.graphics.FilterQuality.High)
         return
     }
@@ -195,7 +195,7 @@ internal fun CompactMark(issuer: Institution, size: Dp, adjacent: String) {
     val side = with(LocalDensity.current) { (size.roundToPx()-2*inset.roundToPx()).coerceAtLeast(1) }
     val raster = RasterSize(issuer.art,side,side,issuer)
     val bitmap = remember(raster) { badgeImage(resources,raster) }
-    Box(Modifier.size(size).testTag("issuer-" + issuer.key).frost(issuer,size*.31f).padding(inset)) {
+    Box(Modifier.size(size).componentEntrance(2, emblem = true).testTag("issuer-" + issuer.key).frost(issuer,size*.31f).padding(inset)) {
         Image(bitmap,if(detectAccountMark(adjacent)==issuer.key) null else issuer.title,
             Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
     }
