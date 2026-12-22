@@ -50,9 +50,13 @@ def wrapper_dir(url):
 
 
 def main(operation):
-    if os.environ["GITHUB_REF"] != "refs/heads/lab/lajur-android-motion-integration-20261216" or \
-            os.environ["GITHUB_REPOSITORY"] != "man612/Kasana" or os.environ["GITHUB_EVENT_NAME"] != "push":
-        raise ValueError("Only the lab push job may prepare these downloads")
+    integration = os.environ["GITHUB_REF"] == "refs/heads/lab/lajur-android-motion-integration-20261216"
+    prototype = (os.environ["GITHUB_REF"] == "refs/heads/lab/lajur-ui-prototype-20261222" and
+                 os.environ.get("GITHUB_WORKFLOW") == "Lajur UI Prototype Offline" and
+                 os.environ.get("GITHUB_ACTIONS") == "true" and operation == "prepare")
+    if (not (integration or prototype) or os.environ["GITHUB_REPOSITORY"] != "man612/Kasana" or
+            os.environ["GITHUB_EVENT_NAME"] != "push"):
+        raise ValueError("Only the isolated lab push job may prepare these downloads")
     props = dict(line.split("=", 1) for line in PROPS.read_text().splitlines() if "=" in line)
     url = props["distributionUrl"].replace("\\:", ":")
     if not re.fullmatch(r"https://services\.gradle\.org/distributions/gradle-[0-9.]+-bin\.zip", url):
