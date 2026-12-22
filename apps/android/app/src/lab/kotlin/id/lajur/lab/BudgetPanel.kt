@@ -35,22 +35,44 @@ private fun budgetAmount(digits:String):Long? =
     val consumed=if(assigned>0) (1.0-remaining.toDouble()/assigned).coerceIn(0.0,1.0) else 0.0
     val available=if(assigned>0) 1.0-consumed else 0.0
     val clock=rememberReveal(assigned to remaining,Motion.ChartDuration)
-    val description=s("Porsi anggaran terpakai dan tersisa","Used and available budget proportions")
-    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(42.dp).semantics {
+    val description=s("Alokasi ","Allocated ")+s.money(assigned)+s(", sisa ",", remaining ")+s.money(remaining)
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(68.dp).semantics {
         contentDescription=description
     }) {
-        val radius=androidx.compose.ui.geometry.CornerRadius(6.dp.toPx())
-        val h=size.height*.72f
-        val y=4.dp.toPx()
-        val gap=2.dp.toPx()
+        val w=size.width
+        val h=size.height
+        val radius=androidx.compose.ui.geometry.CornerRadius(12.dp.toPx())
         val p=Motion.reveal(clock.value,0)
-        val cut=size.width*consumed.toFloat()
-        drawRoundRect(s.field,androidx.compose.ui.geometry.Offset(0f,y+4.dp.toPx()),androidx.compose.ui.geometry.Size(size.width,h),radius)
-        drawRoundRect(s.field,androidx.compose.ui.geometry.Offset(0f,y),androidx.compose.ui.geometry.Size(size.width,h),radius)
-        if(consumed>0.0) drawRoundRect(s.red.copy(alpha=.83f),androidx.compose.ui.geometry.Offset(0f,y),
-            androidx.compose.ui.geometry.Size((cut-gap).coerceAtLeast(0f)*p,h),radius)
-        if(available>0.0) drawRoundRect(s.green,androidx.compose.ui.geometry.Offset(cut,y),
-            androidx.compose.ui.geometry.Size((size.width-cut).coerceAtLeast(0f)*p,h),radius)
+        val lip=h*.34f
+        val inset=minOf(8.dp.toPx(), w*.06f)
+        val track=w-2*inset
+        val top=lip*(1f-p)
+        val cut=track*consumed.toFloat()
+        drawRoundRect(s.field,androidx.compose.ui.geometry.Offset(0f,lip*.4f),
+            androidx.compose.ui.geometry.Size(w,h-lip*.4f),radius)
+        // Both portions rise together. Their widths always encode the actual ratio.
+        fun slip(left:Float,width:Float,ink:androidx.compose.ui.graphics.Color) {
+            if(width<=0f) return
+            drawRoundRect(ink,androidx.compose.ui.geometry.Offset(inset+left,top),
+                androidx.compose.ui.geometry.Size(width,h*.74f-top),
+                androidx.compose.ui.geometry.CornerRadius(minOf(width*.5f,8.dp.toPx())))
+        }
+        if(consumed>0.0) slip(0f,cut,s.red)
+        if(available>0.0) slip(cut,track-cut,s.green)
+        val pocket=androidx.compose.ui.graphics.Path().apply {
+            moveTo(0f,lip)
+            lineTo(w*.34f,lip)
+            cubicTo(w*.40f,lip,w*.40f,h*.52f,w*.50f,h*.52f)
+            cubicTo(w*.60f,h*.52f,w*.60f,lip,w*.66f,lip)
+            lineTo(w,lip)
+            lineTo(w,h*.76f)
+            quadraticBezierTo(w,h,w-inset*2,h)
+            lineTo(inset*2,h)
+            quadraticBezierTo(0f,h,0f,h*.76f)
+            close()
+        }
+        drawPath(pocket,s.field)
+        drawPath(pocket,s.text.copy(.07f))
     }
 }
 

@@ -3,7 +3,6 @@ package id.lajur.lab
 import id.lajur.mobile.checkedSum
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -228,7 +227,7 @@ internal fun Meter(value: Long, total: Long, tone: Color) {
     val s = style
     val reduced = LocalReducedMotion.current
     val ratio = if (total <= 0) 0f else (value.toDouble() / total).toFloat().coerceIn(0f,1f)
-    val fill = animateFloatAsState(ratio, if (reduced) snap() else spring(.84f, 370f), label = "Progress")
+    val fill = animateFloatAsState(ratio, if (reduced) snap() else Motion.progressSpring(), label = "Progress")
     Canvas(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).height(6.dp)
         .clip(CircleShape).background(s.muted.copy(.15f))) {
         drawRect(tone, size = Size(size.width * fill.value.coerceIn(0f,1f), size.height))

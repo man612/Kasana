@@ -1,0 +1,118 @@
+package id.lajur.lab
+
+import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.text.NumberFormat
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+// Rhythm shared by sheets, form fields, summary cards and list cells.
+// Inset belongs to the surface. Nested content must not add another full inset.
+internal object LajurSpacing {
+    val caption=4.dp
+    val related=8.dp
+    val item=12.dp
+    val inset=16.dp
+    val section=24.dp
+    val cardRadius=24.dp
+    val fieldRadius=16.dp
+    val buttonRadius=18.dp
+    val iconFace=42.dp
+    val rowHeight=64.dp
+    val touchTarget = 48.dp
+    val groupRadius = 22.dp
+    val transactionIndent = 52.dp
+}
+
+internal class Style(val dark: Boolean, val english: Boolean, val accent: InterfaceAccent = InterfaceAccent.Blue) {
+    // Native U0 graphite and saturated accents. The neutral faces keep
+    // monetary information legible and distinct from artwork and glass rims.
+    val canvas = if (dark) Color(0xff000000) else Color(0xfff2f2f7)
+    val card = if (dark) Color(0xff1b1b19) else Color.White
+    val field = if (dark) Color(0xff242422) else Color(0xffededf0)
+    val text = if (dark) Color(0xffffffff) else Color(0xff1c1c1e)
+    val muted = if (dark) Color(0xffa3a29b) else Color(0xff68686f)
+    // Solid content tier inside a translucent control layer. Never refract
+    // transaction text or amount cells; distinguish cards from the sheet face.
+    val sheetCard = if(dark) Color(0xff1d1d1b) else Color(0xfff7f7fa)
+    val popup = if (dark) Color(0xff111110) else Color.White
+    val actionText = if(dark) Color(0xff1c1c1e) else Color(0xfff4f4f5)
+    // Saturated financial accents, with >= 4.5:1 ink contrast on solid
+    // surfaces in both themes. Signs and labels retain financial meaning.
+    val green = if (dark) Color(0xff35c77d) else Color(0xff1b794b)
+    val red = if (dark) Color(0xffff6c70) else Color(0xffb83742)
+    val blue = accent.ink(dark)
+    val switchOff = if (dark) Color(0xff454549) else Color(0xffd5d5da)
+    val switchThumb = Color(0xfff5f5f7)
+    val selectionInk = if (dark) Color(0xff141418) else Color.White
+    val symbolPurple = if (dark) Color(0xffb199ed) else Color(0xff6946ad)
+    val symbolGold = if (dark) Color(0xffedb466) else Color(0xff885308)
+    val chartAmber = Color(0xffefa54e)
+    private val locale = if (english) Locale.ENGLISH else Locale.forLanguageTag("id-ID")
+    private val number = NumberFormat.getIntegerInstance(locale)
+    private val date = DateTimeFormatter.ofPattern("d MMM", locale)
+    private val period = DateTimeFormatter.ofPattern("MMM yyyy", locale)
+    fun day(value: LocalDate) = value.format(date)
+    fun month(value: YearMonth) = value.format(period)
+    fun grossMoney(value: java.math.BigInteger) =
+        (if (value.signum()<0) "−" else "") + "Rp" + number.format(value.abs())
+    fun money(value: Long, sign: Boolean = false) =
+        (if (value < 0) "−" else if (sign && value > 0) "+" else "") + "Rp" +
+            if (value==Long.MIN_VALUE) number.format(value.toBigInteger().abs()) else number.format(kotlin.math.abs(value))
+    operator fun invoke(id: String, en: String) = if (english) en else id
+    fun tab(t: Tab) = when (t) {
+        Tab.Dashboard -> invoke("Dasbor", "Home")
+        Tab.Accounts -> invoke("Akun", "Accounts")
+        Tab.Journal -> invoke("Jurnal", "Journal")
+        Tab.Analysis -> invoke("Analisis", "Analysis")
+    }
+    fun kind(k: Kind) = when (k) {
+        Kind.Income -> invoke("Masuk", "Income")
+        Kind.Expense -> invoke("Keluar", "Expense")
+        Kind.Transfer -> "Transfer"
+    }
+    fun payment(p: String) = when (p) {
+        "qris" -> "QRIS"
+        "cash" -> invoke("Tunai", "Cash")
+        else -> invoke("Transfer bank", "Bank transfer")
+    }
+}
+internal val LocalSheetContent = staticCompositionLocalOf { false }
+internal val LocalStyle = staticCompositionLocalOf<Style> { error("Missing Lajur theme") }
+internal val style: Style @Composable get() = LocalStyle.current
+
+// One native sans-serif family for headings, body text, exact money and fields.
+// Display roles gain weight and optical hierarchy while compact cells keep
+// their existing size budget. No network or bundled proprietary font required.
+internal fun lajurType(size: Int, bold: Boolean = false, color: Color = Color.Unspecified,
+    align: TextAlign = TextAlign.Unspecified): TextStyle = TextStyle(
+    color = color, textAlign = align, fontFamily = FontFamily.SansSerif,
+    fontSize = typeSize(size).sp, fontFeatureSettings = "tnum",
+    fontWeight = when {
+        bold && size >= 22 -> FontWeight.Bold
+        bold -> FontWeight.SemiBold
+        else -> FontWeight.Normal
+    },
+    letterSpacing = if (size >= 22) (-.35f).sp else 0.sp
+)
+
+// Dense financial metadata is never the same size as a page title or input.
+internal fun typeSize(requested: Int): Int = when (requested) {
+    in 0..10 -> 11
+    11 -> 12
+    12 -> 13
+    13 -> 13
+    14 -> 15
+    15 -> 15
+    17 -> 18
+    in 22..40 -> (requested + 2).coerceAtMost(38)
+    else -> requested
+}

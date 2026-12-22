@@ -2,7 +2,6 @@ package id.lajur.lab
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,23 +40,22 @@ internal fun spendingShare(part:Long,total:Long):String {
 }
 
 @Composable
-private fun ShareRing(amount:Long,total:Long,modifier:Modifier) {
-    val s=style
+internal fun ShareRing(amount:Long,total:Long,modifier:Modifier,tone:Color=style.red) {
     val ratio=if(total>0) (amount.toDouble()/total).toFloat().coerceIn(0f,1f) else 0f
-    val arc=animateFloatAsState(ratio,if(LocalReducedMotion.current) snap() else spring(.96f,360f),
-        label="Largest expense share")
+    val arc=animateFloatAsState(ratio,if(LocalReducedMotion.current) snap() else Motion.shareSpring(),
+        label="Financial share")
     val reveal=rememberReveal(Unit,Motion.ChartDuration)
     Box(modifier,contentAlignment=Alignment.Center) {
         Canvas(Modifier.matchParentSize()) {
             val width=size.minDimension*.105f
             val rect=Size(size.width-width,size.height-width)
             val start=Offset(width/2,width/2)
-            drawArc(s.red.copy(.16f),0f,360f,false,start,rect,style=Stroke(width))
+            drawArc(tone.copy(.16f),0f,360f,false,start,rect,style=Stroke(width))
             val sweep=360f*arc.value.coerceIn(0f,1f)*Motion.smooth(reveal.value).coerceIn(0f,1f)
-            if(sweep>0) drawArc(s.red,-90f,sweep,false,start,rect,
+            if(sweep>0) drawArc(tone,-90f,sweep,false,start,rect,
                 style=Stroke(width,cap=if(sweep in 16f..342f) StrokeCap.Round else StrokeCap.Butt))
         }
-        Label(spendingShare(amount,total),10,true,lines=1)
+        Label(if (total>0 && amount>total) "100%+" else spendingShare(amount,total),10,true,lines=1)
     }
 }
 
@@ -66,7 +64,7 @@ internal fun DueStamp(day:LocalDate,tone:Color,modifier:Modifier) {
     val s=style
     val locale=if(s.english)Locale.ENGLISH else Locale.forLanguageTag("id-ID")
     val month=day.month.getDisplayName(TextStyle.SHORT,locale).uppercase(locale)
-    val reveal=rememberReveal(day,300)
+    val reveal=rememberReveal(day,Motion.ContextChangeDuration)
     Column(modifier.revealAt(reveal,0,3f).clip(RoundedCornerShape(12.dp)).background(tone.copy(.12f))
         .clearAndSetSemantics { contentDescription=s.day(day)+" "+day.year },
         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
@@ -142,29 +140,29 @@ private fun Insight(id:String,modifier:Modifier,title:String,amount:Long,period:
     urgent:Boolean=false,unknown:Boolean=false,strip:@Composable ()->Unit,mark:@Composable (Modifier)->Unit) {
     val s=style
     val scale=LocalDensity.current.fontScale
-    val compact=LocalConfiguration.current.screenWidthDp<390 && scale<=1.05f
+    val compact=LocalConfiguration.current.screenWidthDp<412 && scale<=1.05f
     val visual=when {
         scale>1.15f -> (48*scale).dp
         compact -> 40.dp
         else -> 44.dp
     }
-    Column(modifier.testTag("insight-$id").clip(RoundedCornerShape(LajurSpacing.cardRadius)).background(s.card)
-        .motionClick(onClick=open).padding(if(compact)12.dp else 14.dp)) {
+    Column(modifier.testTag("insight-$id").motionClick(onClick=open)
+        .clip(RoundedCornerShape(LajurSpacing.cardRadius)).background(s.card).padding(if(compact)LajurSpacing.item else 14.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             Label(title,13,true,modifier=Modifier.weight(1f))
             ChoiceChevron()
         }
-        Spacer(Modifier.height(if(compact)6.dp else 8.dp))
+        Spacer(Modifier.height(if(compact)4.dp else 6.dp))
         if(unknown) Label(s("Belum diisi","Not set"),18,true)
         else FittedRollingMoney(amount,if(compact)20 else 22)
         Spacer(Modifier.height(3.dp))
         Label(period,11,color=s.muted)
-        Spacer(Modifier.height(if(compact)5.dp else 7.dp))
+        Spacer(Modifier.height(if(compact)4.dp else 6.dp))
         Spacer(Modifier.weight(1f))
         strip()
-        Spacer(Modifier.height(if(compact)6.dp else 8.dp))
-        Row(Modifier.fillMaxWidth().heightIn(min=(53*scale.coerceAtLeast(1f)).dp).testTag("highlight-$id"),
+        Spacer(Modifier.height(if(compact)4.dp else 6.dp))
+        Row(Modifier.fillMaxWidth().heightIn(min=(48*scale.coerceAtLeast(1f)).dp).testTag("highlight-$id"),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(if(compact)8.dp else 10.dp)) {
             if(detail==null) {
                 Label(empty,12,color=s.muted)

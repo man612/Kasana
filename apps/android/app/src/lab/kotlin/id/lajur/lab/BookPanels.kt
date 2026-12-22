@@ -20,7 +20,7 @@ internal fun EmptyPanel(icon: LajurGlyph, title: String, detail: String, modifie
     scene: BookScene? = null, actions: (@Composable ColumnScope.() -> Unit)? = null) {
     val s = style
     val journal=icon==LajurGlyph.List && !LocalSheetContent.current
-    val reveal = rememberReveal(icon, 300)
+    val reveal = rememberReveal(icon, Motion.ContextChangeDuration)
     val compact=androidx.compose.ui.platform.LocalDensity.current.fontScale>1.2f
     val background=if(journal)Modifier else Modifier.background(if(LocalSheetContent.current)s.sheetCard else s.card,RoundedCornerShape(24.dp))
     Column(modifier.fillMaxWidth().then(background)
@@ -143,7 +143,7 @@ internal fun StartBook(model: LabModel) {
     fun cancelSetup() = model.editCashSetup(null)
     androidx.activity.compose.BackHandler(options) { cancelSetup() }
     key(options) {
-        val show=rememberReveal(options,320)
+        val show=rememberReveal(options,Motion.PickerDuration)
         BoxWithConstraints(Modifier.safeDrawingPadding().imePadding().widthIn(max=480.dp).fillMaxSize()) {
             val tight=maxWidth<355.dp || maxHeight<720.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.2f
             val minHeight=maxHeight
@@ -235,7 +235,7 @@ internal fun FirstSteps(account: Account, model: LabModel) {
     val compact=androidx.compose.ui.platform.LocalDensity.current.fontScale>1.2f ||
         androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp<355
     Column(Modifier.fillMaxWidth().padding(top = if(compact)2.dp else 10.dp).testTag("first-steps")) {
-        val enter=rememberReveal(account.id,320)
+        val enter=rememberReveal(account.id,Motion.PickerDuration)
         Box(Modifier.fillMaxWidth().revealAt(enter,0)) {
             Box(Modifier.fillMaxWidth().padding(horizontal=23.dp).height(60.dp).background(s.green.copy(.23f),RoundedCornerShape(24.dp)))
             Box(Modifier.fillMaxWidth().padding(top=8.dp,start=11.dp,end=11.dp).height(60.dp).background(if(s.dark)androidx.compose.ui.graphics.Color(0xff285747) else androidx.compose.ui.graphics.Color(0xffa0d8bf),RoundedCornerShape(24.dp)))

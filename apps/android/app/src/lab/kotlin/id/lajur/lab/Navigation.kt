@@ -202,7 +202,7 @@ private fun PeriodGrid(session: Session, ledger: Ledger, model: LabModel) {
             contentDescription=s("Tahun berikutnya","Next year")
         },enabled=year<years.lastIndex) { year++ }
     }
-    val progress=rememberReveal(focus,210)
+    val progress=rememberReveal(focus,Motion.PeriodFocusDuration)
     Column(Modifier.fillMaxWidth().selectableGroup(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         (1..12).chunked(columns).forEachIndexed { index, group ->
             Row(Modifier.fillMaxWidth().revealAt(progress,index,6f),horizontalArrangement=Arrangement.spacedBy(8.dp)) {

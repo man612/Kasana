@@ -87,11 +87,11 @@ internal fun Editor(
             // editable node and selection, including at the 9 -> 10 digit boundary.
             val length = draft.digits.length.coerceIn(1,12)
             val em = 1.85f + length * .61f + ((length - 1) / 3) * .32f
-            val font = ((maxWidth.value - 6f) / (em * LocalDensity.current.fontScale)).toInt().coerceIn(12,44)
+            val font = ((maxWidth.value - 6f) / (em * LocalDensity.current.fontScale)).toInt().coerceIn(12,46)
             AmountInput(draft.digits, s("Jumlah rupiah", "Amount in rupiah"), "amount",
                 s.text, s.field, s.muted, centered = true, enabled = !saving, fieldFontSize=font,
                 groupSeparator=if(s.english) ',' else '.', fontFamily=FontFamily.SansSerif,
-                displayWeight=FontWeight.Bold) { edit { copy(digits = entryDigits(it, s.english)) } }
+                displayWeight=FontWeight.SemiBold) { edit { copy(digits = entryDigits(it, s.english)) } }
         }
         if (draft.digits.isNotEmpty() && draft.amount == null) {
             Label(s("Masukkan 1–12 digit, lebih dari nol.", "Enter 1–12 digits, above zero."), 13, color = s.red,
@@ -131,7 +131,7 @@ internal fun Editor(
     // labels, hit regions, focus and button still throughout the change.
     var swapTarget by remember(draft.key) { mutableStateOf<Pair<String,String>?>(null) }
     val swapProgress = if (!reduced && transfer && draft.to != null &&
-        swapTarget == (draft.from.id to draft.to.id)) rememberReveal(swapTarget, 300) else null
+        swapTarget == (draft.from.id to draft.to.id)) rememberReveal(swapTarget, Motion.ContextChangeDuration) else null
     @Composable fun Account(modifier: Modifier, narrow: Boolean = false, stacked: Boolean = false) {
         ChoiceTile(if (transfer) s("Dari", "From") else if (narrow) s("Akun", "Account") else s("Rekening", "Account"), draft.from.name, modifier.testTag("source").focusRequester(source),
             !saving, { open(Panel.Source) }, provider = draft.from.providerCaption(),
@@ -435,7 +435,7 @@ private fun ChoiceTile(
     stacked: Boolean, narrow: Boolean, direction: Float, mark: @Composable () -> Unit
 ) {
     val s = style
-    val iconReveal=rememberReveal(value,260)
+    val iconReveal=rememberReveal(value,Motion.EditorIconDuration)
     // Move the layout node in the existing padding. A translated offscreen
     // alpha layer clips the outermost letters at the start of the swap.
     // Relative offset also follows the current reading direction.

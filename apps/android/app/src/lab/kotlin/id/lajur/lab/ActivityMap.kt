@@ -64,7 +64,7 @@ internal fun ActivityMap(result:JournalResult,book:Ledger,selected:LocalDate,fil
     val blocks=remember(end,small) {
         ((if(small) 1 else 2) downTo 0).map { ActivityMonth(end.minusMonths(it.toLong())) }
     }
-    val reveal=rememberReveal(end,430)
+    val reveal=rememberReveal(end,Motion.ActivityMapDuration)
     fun choose(day:LocalDate) {
         if(day<floor || day>today)return
         val m=YearMonth.from(day)

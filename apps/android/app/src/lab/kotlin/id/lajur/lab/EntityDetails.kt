@@ -17,11 +17,20 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
         Panel.GoalDetail -> {
             val goal = ledger.catalog.goals.firstOrNull { it.id == id } ?: return
             val saved = ledger.goalValue(goal)
-            RevealItem(0) { Card {
-                PanelHeading(LajurGlyph.Target,goal.name,s.goalStatus(goal.status),pigment(goal.color))
-                Label(s("Terkumpul", "Saved"), 12, color = s.muted)
-                RollingMoney(saved, 30)
-                Meter(saved, goal.target, pigment(goal.color))
+            RevealItem(0) { Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
+                Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
+                    val scale=androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f,1.6f)
+                    ShareRing(saved,goal.target,Modifier.size((64*scale).dp),pigment(goal.color))
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
+                        Label(goal.name,17,true)
+                        Label(s.goalStatus(goal.status),12,color=s.muted)
+                    }
+                }
+                Column {
+                    Label(s("Terkumpul", "Saved"), 12, color = s.muted)
+                    FittedRollingMoney(saved, 34)
+                }
                 ValuePair(s.money(goal.target)){Label(s("Target","Target"),13,color=s.muted)}
                 goal.plannedMonthly?.let{ValuePair(s.money(it)){Label(s("Per bulan","Monthly"),13,color=s.muted)}}
                 ValuePair(ledger.goalDateLabel(goal,s)){Label(s("Tanggal target","Target date"),13,color=s.muted)}

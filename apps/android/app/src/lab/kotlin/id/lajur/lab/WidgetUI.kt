@@ -3,20 +3,18 @@ package id.lajur.lab
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.semantics.*
-import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 
 internal fun Style.widgetName(id: WidgetId): String = when (id) {
     WidgetId.Balance -> invoke("Tren saldo", "Balance trend")
@@ -72,7 +70,7 @@ internal fun WidgetCard(placement: WidgetPlacement, ledger: Ledger, month: Month
         Label(data.description, 12, color = s.muted)
         val count=if(placement.rows>1) 5 else 2
         if(data.rows.isNotEmpty()) {
-            val tones=listOf(s.blue,s.green,androidx.compose.ui.graphics.Color(0xffefa54e),s.muted)
+            val tones=listOf(s.blue,s.green,s.chartAmber,s.muted)
             if(data.rows.all { it.amount>=0 }) RatioRail(data.rows.mapIndexed { i,r ->
                 r.amount.toDouble() to (r.color?.let { pigment(it) } ?: tones[i%tones.size])
             })

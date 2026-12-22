@@ -164,7 +164,7 @@ private fun AccessInput(value:String, hint:String, tag:String, secret:Boolean, l
     }
     val steps=listOf(IdentityPage.SignUp,IdentityPage.Verify,IdentityPage.Welcome)
     val step=steps.indexOf(page)
-    val reveal=rememberReveal(page,280)
+    val reveal=rememberReveal(page,Motion.IdentityStepDuration)
     Column(Modifier.fillMaxWidth().revealAt(reveal,0,8f),horizontalAlignment=Alignment.CenterHorizontally) {
         BookArt(scene,Modifier.fillMaxWidth().height(if(tight)90.dp else if(step==0)120.dp else 146.dp))
         if(step>=0) {
@@ -251,7 +251,7 @@ internal fun Session.leaveIdentity(flow:IdentityFlow):Session{
         val showBrand=!large && maxWidth>=360.dp
         val minHeight=maxHeight
         key(page) {
-            val reveal=rememberReveal(page,300)
+            val reveal=rememberReveal(page,Motion.ContextChangeDuration)
             Column(Modifier.widthIn(max=460.dp).fillMaxWidth().verticalScroll(rememberScrollState())
                 .heightIn(min=minHeight).padding(horizontal=if(tight)16.dp else 24.dp,vertical=16.dp),
                 verticalArrangement=Arrangement.SpaceBetween){

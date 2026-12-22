@@ -50,8 +50,7 @@ internal fun AccountPortfolio(ledger:Ledger, journal:(Account)->Unit) {
             .apply { maximumFractionDigits=1 }
     }
     val count=ledger.balances.size-ledger.catalog.accounts.values.count{it.archived}
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card)
-        .resizeForContent().padding(horizontal=14.dp)) {
+    Column(Modifier.fillMaxWidth().resizeForContent()) {
         Column(Modifier.fillMaxWidth().testTag("portfolio-summary")
             .then(if(possible) Modifier.semantics {
                 stateDescription=if(expanded) s("Terbuka","Expanded") else s("Tertutup","Collapsed")
@@ -61,11 +60,11 @@ internal fun AccountPortfolio(ledger:Ledger, journal:(Account)->Unit) {
                 Label(if(count==ledger.accounts.size)s("Saldo bersih","Account portfolio")else s("Saldo aktif","Active balance"),13,true,s.muted,Modifier.weight(1f))
                 Label(s("$count akun",if(count==1) "1 account" else "$count accounts"),12,color=s.muted)
             }
-            if(mix.net.bitLength()<=63) FittedRollingMoney(mix.net.toLong(),35)
+            if(mix.net.bitLength()<=63) FittedRollingMoney(mix.net.toLong(),36,if(mix.net.signum()<0) s.red else s.text)
             else Label(s.grossMoney(mix.net),20,true)
             if (mix.positive.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
-                AccountLayers(mix,Modifier.fillMaxWidth().height(48.dp))
+                AccountLayers(mix,Modifier.fillMaxWidth().height(32.dp))
             }
             if(possible) Row(Modifier.fillMaxWidth().padding(top=8.dp),verticalAlignment=Alignment.CenterVertically) {
                 val caption=when {

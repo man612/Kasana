@@ -1,25 +1,23 @@
 package id.lajur.lab
 
-import androidx.compose.foundation.*
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
@@ -96,7 +94,7 @@ private fun AppliedFilters(items: List<Criterion>, model: LabModel) {
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),
             horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             items.forEach { item -> key(item.id) {
-                val reveal=rememberReveal(item.label,160)
+                val reveal=rememberReveal(item.label,Motion.FilterChipDuration)
                 Box(Modifier.heightIn(min=48.dp).testTag("remove-"+item.id)
                     .semantics { contentDescription=s("Lepas filter ","Remove filter ")+item.label }
                     .motionClick { model.update { copy(filters=item.remove(filters)) } }
@@ -133,8 +131,7 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
         Kind.Transfer -> s("Arus bersih","Net cash flow") to result.net
         else -> s("Arus kas bersih","Net cash flow") to result.net
     }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card)
-        .resizeForContent().padding(horizontal=14.dp,vertical=9.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.fillMaxWidth().resizeForContent().padding(vertical=LajurSpacing.related),verticalArrangement=Arrangement.spacedBy(4.dp)) {
         @Composable fun Net(modifier:Modifier) {
             if(result.count==0 || selectedKind==Kind.Transfer) {
                 Column(modifier.heightIn(min=52.dp).semantics(mergeDescendants=true){}.testTag("journal-context"),
@@ -160,7 +157,12 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
                         label="Journal summary disclosure")
                     Box(Modifier.graphicsLayer { rotationZ=rotation.value }) { ChoiceChevron() }
                 }
-                FittedRollingMoney(value,26,modifier=Modifier.testTag("journal-net"))
+                val incomeInk = when {
+                    value == 0L -> s.text
+                    selectedKind == Kind.Expense || value < 0L -> s.red
+                    else -> s.green
+                }
+                FittedRollingMoney(value,28,incomeInk,modifier=Modifier.testTag("journal-net"))
             }
         }
         @Composable fun Plans() {
@@ -254,10 +256,8 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
                     contentDescription=s("Hapus pencarian","Clear search")
                 }.motionIconClick { model.update { copy(filter="") }; focus.clearFocus() },
                     contentAlignment=Alignment.Center) { Label("×",22) }
-                Box(Modifier.size(48.dp).testTag("journal-filters")
-                    .motionIconClick { edit() }
-                    .then(if (f.active) Modifier.controlFace(s.text,24.dp) else Modifier.iconControlFace(s.field, 24.dp))
-                    .semantics { contentDescription=s("Filter transaksi","Filter transactions") },contentAlignment=Alignment.Center) {
+                LajurIconButton(s("Filter transaksi","Filter transactions"), { edit() },
+                    Modifier.testTag("journal-filters"), s.field, LajurSpacing.touchTarget, selected = f.active) {
                     LajurIcon(LajurGlyph.Sliders,if (f.active) s.actionText else s.text,Modifier.size(22.dp))
                 }
             }

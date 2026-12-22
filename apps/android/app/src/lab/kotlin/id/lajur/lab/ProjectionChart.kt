@@ -37,7 +37,7 @@ internal fun ProjectionChart(points:List<ProjectionSample>,initial:Int,tag:Strin
     val marker=androidx.compose.animation.core.animateFloatAsState(
         if(index==initial) 1f else 0f,
         if(LocalReducedMotion.current) androidx.compose.animation.core.snap()
-        else androidx.compose.animation.core.spring(.95f,415f),label="Projection origin")
+        else Motion.projectionSpring(),label="Projection origin")
     @Composable fun Step(delta:Int) {
         val available=index+delta in points.indices
         val title=if(delta<0)s("Titik sebelumnya","Previous point") else s("Titik berikutnya","Next point")

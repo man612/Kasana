@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -16,6 +15,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.dp
 
@@ -132,7 +132,7 @@ internal enum class LajurGlyph { Loan, Layers, Dial, Clock, Gauge, Cards, Activi
             val end=Offset(c.x+r*.54f,c.y-r*.40f)
             val one=(p/.43f).coerceIn(0f,1f)
             val two=((p-.43f)/.57f).coerceIn(0f,1f)
-            val ink=if(s.dark)Color(0xff141418)else Color.White
+            val ink=s.selectionInk
             drawLine(ink,a,a+(b-a)*one,1.8.dp.toPx(),StrokeCap.Round,alpha=p)
             if(two>0f)drawLine(ink,b,b+(end-b)*two,1.8.dp.toPx(),StrokeCap.Round,alpha=p)
         }

@@ -200,7 +200,7 @@ internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
     val account=ledger.accounts.firstOrNull{it.id==session.selectedAccountId} ?: return
     val info=ledger.catalog.accounts[account.id]
     val balance=ledger.balances.getValue(account)
-    RevealItem(0) { Card {
+    RevealItem(0) { Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             AccountMark(account,54.dp, captioned = true)
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) { Label(account.name,17,true);Label(account.withProvider(s.accountCaption(ledger,account.id)+" · IDR"),12,color=s.muted) }
@@ -208,7 +208,7 @@ internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
         }
         Spacer(Modifier.height(8.dp))
         Label(s("Saldo aktual","Current balance"),12,color=s.muted)
-        FittedRollingMoney(balance,36,modifier=Modifier.testTag("account-balance"))
+        FittedRollingMoney(balance,36,if(balance<0) s.red else s.text,modifier=Modifier.testTag("account-balance"))
         if((info?.creditLimit ?: 0)>0) Label(s("Limit kredit ","Credit limit ")+s.money(info!!.creditLimit),12,color=s.muted)
         SheetRule()
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {

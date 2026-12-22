@@ -8,6 +8,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
@@ -30,7 +35,7 @@ internal fun BookAccountLine(name: String, subtitle: String, balance: Long, tag:
         .testTag(tag).motionClick(onClick = open).padding(horizontal = 4.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
         Box(Modifier.componentEntrance(0,emblem=true)) { mark() }
-        ValuePair(s.money(balance), Modifier.weight(1f), if (balance < 0) s.red else s.text) {
+        ValuePair(s.money(balance), Modifier.weight(1f), if (balance < 0) s.red else s.text, size = 14) {
             Column(verticalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
                 Label(name, 13, true, lines = 2)
                 Label(subtitle, 11, color = s.muted)
@@ -55,12 +60,12 @@ internal fun BookJournalRow(item: JournalItem, tag: String, mark: @Composable ()
         state != null -> Modifier.semantics { stateDescription = state }.motionClick(onClick = open)
         else -> Modifier.motionClick(onClick = open)
     }
-    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag(tag).clip(RoundedCornerShape(13.dp))
+    Row(Modifier.fillMaxWidth().heightIn(min = LajurSpacing.rowHeight).testTag(tag).clip(RoundedCornerShape(13.dp))
         .then(action).padding(vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
         Box(Modifier.componentEntrance(0,emblem=true)) { mark() }
         ValuePair(s.money(item.signed, true), Modifier.weight(1f),
-            if (!item.cashFlow) s.muted else if (item.signed > 0) s.green else if (item.signed < 0) s.red else s.text) {
+            if (!item.cashFlow) s.muted else if (item.signed > 0) s.green else if (item.signed < 0) s.red else s.text, size = 14) {
             Column(verticalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
                 Label(item.title, 14, true, lines = 2)
                 caption()
@@ -77,7 +82,12 @@ internal fun BookReceipt(item: JournalItem, timestamp: String, mark: @Composable
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {
             Box(Modifier.componentEntrance(1,emblem=true)) { mark() }
-            FittedRollingMoney(item.signed, 36, if (item.cashFlow && item.signed > 0) s.green else s.text,
+            FittedRollingMoney(item.signed, 36, when {
+                !item.cashFlow -> s.text
+                item.signed > 0 -> s.green
+                item.signed < 0 -> s.red
+                else -> s.text
+            },
                 modifier = Modifier.testTag("receipt-amount"), signed = true, align = TextAlign.Center)
             Label(item.title, 18, true, align = TextAlign.Center)
             Label(timestamp, 13, color = s.muted)
@@ -85,8 +95,23 @@ internal fun BookReceipt(item: JournalItem, timestamp: String, mark: @Composable
         }
     }
     RevealItem(2) {
-        Column(Modifier.fillMaxWidth().background(s.sheetCard, RoundedCornerShape(LajurSpacing.cardRadius)).padding(LajurSpacing.inset),
-            verticalArrangement = Arrangement.spacedBy(12.dp), content = fields)
+        // Reserve the perforation below the last field, even under large type.
+        Column(Modifier.fillMaxWidth().padding(bottom = LajurSpacing.item).drawBehind {
+            val radius = CornerRadius(20.dp.toPx())
+            for (layer in 2 downTo 1) {
+                val inset = (layer * 5).dp.toPx().coerceAtMost(size.width / 2)
+                drawRoundRect(s.field.copy(alpha = if (layer == 1) .95f else .55f),
+                    Offset(inset, inset), Size(size.width - 2 * inset, size.height), radius)
+            }
+        }.background(s.sheetCard, RoundedCornerShape(20.dp)).drawBehind {
+            val y = size.height - 18.dp.toPx()
+            val gap = 12.dp.toPx()
+            if (size.width > gap * 2) {
+                drawLine(s.muted.copy(.42f), Offset(gap, y), Offset(size.width - gap, y), 1.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()), 0f))
+            }
+        }.padding(horizontal = LajurSpacing.inset).padding(top = LajurSpacing.inset, bottom = 34.dp),
+            verticalArrangement = Arrangement.spacedBy(LajurSpacing.item), content = fields)
     }
 }
 
@@ -94,11 +119,11 @@ internal fun BookReceipt(item: JournalItem, timestamp: String, mark: @Composable
 internal fun ReceiptField(label: String, value: String) {
     val s = style
     if (LocalDensity.current.fontScale > 1.15f || value.length>21 || label.length>16) {
-        Column(Modifier.fillMaxWidth().componentEntrance(2,byRow=true),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.fillMaxWidth().heightIn(min=28.dp).componentEntrance(2,byRow=true),verticalArrangement=Arrangement.spacedBy(3.dp)) {
             Label(label,12,color=s.muted)
             Label(value,14,true)
         }
-    } else Row(Modifier.fillMaxWidth().componentEntrance(2,byRow=true),verticalAlignment=Alignment.CenterVertically,
+    } else Row(Modifier.fillMaxWidth().heightIn(min=28.dp).componentEntrance(2,byRow=true),verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         Label(label,13,color=s.muted,modifier=Modifier.weight(1f))
         Label(value,13,true,modifier=Modifier.weight(1.28f),align=TextAlign.End)
@@ -154,7 +179,7 @@ internal fun ServerJournalRecord(data: CashSnapshot, row: CashRecord, account: C
             }
         }
         if (expanded) {
-            val reveal = rememberReveal(row.id, 230)
+            val reveal = rememberReveal(row.id, Motion.RecordDetailDuration)
             CompositionLocalProvider(LocalReveal provides reveal) {
                 Column(Modifier.fillMaxWidth().testTag("cash-detail-" + row.id),
                     verticalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {

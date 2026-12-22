@@ -330,7 +330,7 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
             Action(s("Triwulan","Quarterly"),Modifier.weight(1f).testTag("capital-quarterly"),quarters){quarters=true}
         }
         val max=series.maxOfOrNull{abs(it.second)}?.coerceAtLeast(1L)?:1L
-        val reveal=rememberReveal(series,370)
+        val reveal=rememberReveal(series,Motion.SeriesDuration)
         Canvas(Modifier.fillMaxWidth().height(112.dp).testTag("contrib-chart")){
             val step=size.width/series.size
             val mid=when {

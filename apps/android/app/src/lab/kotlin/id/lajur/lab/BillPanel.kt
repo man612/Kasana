@@ -142,8 +142,8 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
         }
         Panel.BillDetail->{
             if(b==null)return
-            RevealItem(0){Card{
-                PanelHeading(LajurGlyph.Repeat,b.name,s.billType(b.type)+" · "+s.frequency(b.frequency))
+            RevealItem(0){Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
+                PanelHeading(LajurGlyph.Repeat,b.name,s.billType(b.type)+" · "+s.frequency(b.frequency),pigment(b.color))
                 if(b.expectedAmount==null)Label(s("Nominal belum ditentukan","Amount not set"),18,true)
                 else FittedRollingMoney(b.amount,30,if(b.direction==Kind.Income)s.green else s.text)
                 Label(if(b.completed)s("Selesai","Completed")else if(b.active)s("Aktif","Active")else s("Dijeda","Paused"),13,color=s.muted)
@@ -155,7 +155,21 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                 }
             }}
             RevealItem(1){Card{
-                PanelHeading(LajurGlyph.Calendar,s.fullDate(b.due),s("Periode pembayaran","Payment period"))
+                val due=b.due
+                if (due == null) PanelHeading(LajurGlyph.Calendar,s.fullDate(null),s("Periode pembayaran","Payment period"))
+                else {
+                    val overdue=b.active && !b.completed && due < ledger.asOf
+                    val scale=androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+                        horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
+                        DueStamp(due, if(overdue) s.red else s.blue, Modifier.size((52*scale).dp))
+                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
+                            Label(s.fullDate(due),17,true)
+                            if(overdue) Label(s("Lewat jatuh tempo","Overdue"),12,true,s.red)
+                            else Label(s("Periode pembayaran","Payment period"),12,color=s.muted)
+                        }
+                    }
+                }
                 if(b.active&&b.due!=null&&!b.completed)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     Action(s("Tandai lunas","Mark paid"),Modifier.weight(1f).testTag("bill-pay"),true){navigate(Panel.BillPay)}
                     Action(s("Lewati","Skip"),Modifier.weight(1f).testTag("bill-skip")){navigate(Panel.BillSkip)}
