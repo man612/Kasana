@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
@@ -1504,7 +1505,8 @@ class LabRenderTest {
         assertTrue("Empty render: $name", colors.size >= 16)
         if(name in setOf("proof-expired-id-390","proof-revoked-id-390","proof-signedout-id-390","proof-stale-id-390")){
             // Check real pixels over the dashboard, not just node visibility.
-            val canvas=android.graphics.Color.rgb(11,12,14)
+            // This privacy mask uses the canonical current canvas, asserted independently in ThemeContrastTest.
+            val canvas=Style(true,false).canvas.toArgb()
             for(y in 18 until 160 step 3)for(x in 18 until bitmap.width-18 step 3)
                 assertEquals("Backdrop leaked at $x,$y for $name",canvas,bitmap.getPixel(x,y))
         }
