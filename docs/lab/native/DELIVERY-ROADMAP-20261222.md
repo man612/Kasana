@@ -1,5 +1,7 @@
 # Lajur — OWNER-ANDROID-DELIVERY-20261222 · UI, motion & integrated beta packages
 
+> For Android UI start with the [active design system](../../design-system/README.md). Earlier visual defaults and experiments below are historical. Keep financial, route and release gates. The current design-only task excludes APK creation, merge and deployment.
+
 Owner: Yasman. Decision date: 22 December 2026 WIB. Applies only to lab/lajur-android-motion-integration-20261216 and supersedes the scheduling of W1–W4 and older A/B execution order, not the financial, access, parity, review or public-release gates. This is the implementation brief, not permission to declare release, change real data, merge, deploy, spend money or use permanent signing. One writer. Rp0. Existing disposable offline Profile APK workflow permitted; no network-enabled production/staging installer without separate approval.
 
 ## 1. Evidence and diagnosis at the handoff
@@ -170,6 +172,8 @@ Recheck MotionSequenceTest, full host visual/privacy tests, signed offline Profi
 Owner rejected the widespread glossy textual controls, abrupt/missing animation and reported major physical jank. This next candidate confines local glass to explicit icon controls; ordinary actions and moving choices stay solid, the dock uses one lightweight functional layer, and card text no longer captures artwork. Full workspace optical capture is off by default; an explicit session-only synthetic Design Lab comparison preserves the original optical path, with opaque/privacy overriding it. The normal experience keeps gesture feedback, independent selection, retargeting, sheet motion and exact financial state. Tune press/release 115/235ms, choice 315ms, expansion 375ms and destination 445ms; preview horizontal travel without claiming child gestures or retaining stale financial views. This is a source candidate, not proof of 120 FPS or independent U0 acceptance. Recheck exact CI/physical evidence; no weakened APK gate, production access, scope or palette change.
 
 ## 8. Start now
+
+> Historical execution request. Installer work requires a new instruction for this design-only branch.
 
 Recover from live lab HEAD and this roadmap. Deliver U0 first as a single complete UI+motion candidate and exact offline APK in the next execution; push one coherent source candidate and verify. Then D2 end-to-end or largest unblocked package with time remaining. If blockers are real, record precise proof and safest remaining action; do not stop at a new plan, tiny subpackage, gratuitous refactor, invented acceptance, or APK from an older commit.
 

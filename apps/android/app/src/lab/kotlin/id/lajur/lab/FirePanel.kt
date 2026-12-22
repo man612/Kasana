@@ -70,7 +70,7 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
     val points=plan.series.take(horizon+1)
     val low=minOf(0.0,points.minOrNull()?:0.0)
     val high=maxOf(plan.target,points.maxOrNull()?:plan.target,low+1)
-    val reveal=rememberReveal(plan,420)
+    val reveal=rememberReveal(plan,Motion.PlanDuration)
     Canvas(Modifier.fillMaxWidth().height(110.dp).testTag("fire-chart")){
         fun y(v:Double)=(size.height-((v-low)/(high-low)*size.height).toFloat()).coerceIn(0f,size.height)
         fun x(i:Int)=i.toFloat()/horizon*size.width

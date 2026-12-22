@@ -8,13 +8,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -23,22 +20,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.*
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.Constraints
-import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 // This one coordinate owns visuals only. Destination and accessibility selection are immediate.
 private const val DockDamping = Motion.TravelDamping
@@ -122,9 +119,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
     Row(modifier.widthIn(max = 490.dp).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BoxWithConstraints(Modifier.weight(1f).shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false)
-            .clip(CircleShape).lensedGlass(source, blur = 11.dp).glassFace(source,s.card,opaque,if(s.dark).46f else .64f,fallbackTint=1f)
-            .then(if(source != null && !opaque) Modifier.glassRim(s.dark, false)
-                else if(!opaque) Modifier.border(.8.dp, s.text.copy(alpha = .18f), CircleShape) else Modifier)
+            .floatingControl(ControlRole.Dock, source, opaque)
             .padding(5.dp)) {
             val compact = maxWidth < 273.dp || large
             val trackWidth = maxWidth.value
@@ -248,10 +243,8 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
             else if (remote == null) model.openEditor()
             else if (!remote.expired && model.state.value.panel == null) remote.cash.start(false)
         })
-            .shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false).clip(CircleShape)
-            .then(if (source != null && !opaque) Modifier.lensedGlass(source, blur = 11.dp)
-                .glassFace(source,s.card,false,if(s.dark).45f else .66f).glassRim(s.dark, false)
-                else Modifier.iconControlFace(s.card, 30.dp))
+            .shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false)
+            .floatingControl(ControlRole.Add, source, opaque)
             .semantics {
                 contentDescription = add
                 testTagsAsResourceId = BuildConfig.LAB_CAPTURE_ALLOWED

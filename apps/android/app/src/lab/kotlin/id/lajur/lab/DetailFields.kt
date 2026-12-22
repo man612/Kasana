@@ -1,33 +1,30 @@
 package id.lajur.lab
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.input.*
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
@@ -69,7 +66,7 @@ internal fun SmallToggle(value: Boolean, enabled: Boolean, tag: String, label: S
         contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(50.dp, 30.dp)) {
             val p=position.value.coerceIn(0f,1f)
-            val off=if(s.dark)Color(0xff454549)else Color(0xffd5d5da)
+            val off=s.switchOff
             val r=12.dp.toPx()
             val x=15.dp.toPx()+(size.width-30.dp.toPx())*p
             drawRoundRect(lerp(off,s.text,p),cornerRadius=CornerRadius(size.height/2))
@@ -77,7 +74,7 @@ internal fun SmallToggle(value: Boolean, enabled: Boolean, tag: String, label: S
             val thumb = androidx.compose.ui.geometry.Size(2f * (r + stretch), 2f * r)
             val left = Offset(x - r - stretch, center.y - r)
             if (!flat) drawRoundRect(Color.Black.copy(.16f), left + Offset(0f, 1.dp.toPx()), thumb, CornerRadius(r))
-            drawRoundRect(lerp(Color(0xfff5f5f7),s.actionText,p), left, thumb, CornerRadius(r))
+            drawRoundRect(lerp(s.switchThumb,s.actionText,p), left, thumb, CornerRadius(r))
             // Keep the thumb's organic stretch and contrast; no per-frame
             // gradient allocation on a control inside the content layer.
         }
@@ -116,7 +113,7 @@ internal fun parseClockDigits(digits: String): java.time.LocalTime? {
 private fun CalendarDays(month:YearMonth,day:LocalDate,bounds:DraftDateBounds,select:(LocalDate)->Unit) {
     val s=style
     val locale=if(s.english) Locale.ENGLISH else Locale.forLanguageTag("id-ID")
-    val reveal=rememberReveal(month,215)
+    val reveal=rememberReveal(month,Motion.CalendarDuration)
     BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(s.field)
         .padding(vertical=6.dp).selectableGroup()) {
         val scale=LocalDensity.current.fontScale

@@ -1,5 +1,7 @@
 # Repository invariants
 
+> For Android UI start with the [active design system](docs/design-system/README.md). Follow [Android agent guidance](apps/android/AGENTS.md) for native work. The web maintenance roadmap does not define Android component appearance.
+
 - Owner decision 7 December 2026: [pre-release data policy](docs/PRE-RELEASE-DATA-POLICY.md) controls current maintenance scope. Validate fresh installs on isolated empty databases; do not preserve disposable old data at the expense of maintenance. Classify removed scope as OWNER_SCOPE_REMOVED, never PASS. No hosted/shared resets.
 - Retire product backup/restore and old-data-only compatibility/recovery, and all five named inherited bank providers; Lunch Flow must remain inactive. Preserve normal import/export, undo/refunds, atomicity, tenant/auth, current schema/security and required CI. Retirement is incomplete until source graph and fresh-install verification pass. Do not remove tests of retained contracts or change required checks.
 

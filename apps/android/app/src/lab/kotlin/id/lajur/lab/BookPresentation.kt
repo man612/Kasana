@@ -55,7 +55,7 @@ internal fun BookJournalRow(item: JournalItem, tag: String, mark: @Composable ()
         state != null -> Modifier.semantics { stateDescription = state }.motionClick(onClick = open)
         else -> Modifier.motionClick(onClick = open)
     }
-    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag(tag).clip(RoundedCornerShape(13.dp))
+    Row(Modifier.fillMaxWidth().heightIn(min = LajurSpacing.rowHeight).testTag(tag).clip(RoundedCornerShape(13.dp))
         .then(action).padding(vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
         Box(Modifier.componentEntrance(0,emblem=true)) { mark() }
@@ -154,7 +154,7 @@ internal fun ServerJournalRecord(data: CashSnapshot, row: CashRecord, account: C
             }
         }
         if (expanded) {
-            val reveal = rememberReveal(row.id, 230)
+            val reveal = rememberReveal(row.id, Motion.RecordDetailDuration)
             CompositionLocalProvider(LocalReveal provides reveal) {
                 Column(Modifier.fillMaxWidth().testTag("cash-detail-" + row.id),
                     verticalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {

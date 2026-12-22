@@ -1,5 +1,7 @@
 # Native design contract · lab only
 
+> For Android UI start with the [active design system](../../design-system/README.md). Earlier visual defaults and experiments below are historical. Keep financial, route and release gates. The current design-only task excludes APK creation, merge and deployment.
+
 Use the [native handoff](../native-handoff/START-HERE.md) and [D039 / D040 reference history](https://github.com/man612/Kasana/tree/b98904ce616659172d7a3193a0cb4bd032baaa55/docs) together. The native decisions supersede conflicting **web** defaults. This is a source map, not a verdict on visual fidelity.
 
 ## Active U0 design evolution — 22 December 2026

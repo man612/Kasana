@@ -182,7 +182,7 @@ internal fun LabApp(model: LabModel) {
                 val remote by model.directorySession.collectAsStateWithLifecycle()
                 remote?.let { BindServerBook(it, model, shell.hasPanel) }
                 BookWorkspace(model, shell.tab, shell.opaqueDock || privateMoney, shell.hasPanel, shell.swipeTabs,
-                    canAdd = !privateMoney, opticalPreview = shell.opticalPreview && !privateMoney && remote == null,
+                    canAdd = !privateMoney, opticalPreview = shell.allowLocalOptics(privateMoney, remote != null),
                     header = { if (remote == null) StorageNotice(model) },
                     overlay = {
                         // No retained panel snapshot, blurred background or financial semantics
@@ -249,7 +249,7 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
     val theme = style
     val reduced = LocalReducedMotion.current
     val canvas = animateColorAsState(theme.canvas,
-        animationSpec = if (reduced) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(220),
+        animationSpec = if (reduced) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(Motion.ThemeDuration),
         label = "Theme")
     // Only sibling controls may read the display list. Descendant icons
     // must never insert the source back into its own recording.
@@ -259,7 +259,7 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
         if(reduced || swipePreview != null) snap() else spring(Motion.TravelDamping, Motion.TravelStiffness),
         label = "Workspace gesture settle")
     val currentNavigation by rememberUpdatedState(navigation)
-    CompositionLocalProvider(LocalGlassSource provides glass, LocalFlatControls provides (LocalFlatControls.current || opaque)) {
+    CompositionLocalProvider(LocalGlassSource provides glass, LocalFlatControls provides (LocalFlatControls.current || opaque || !opticalPreview)) {
         Box(Modifier.fillMaxSize().drawBehind { drawRect(canvas.value) }.safeDrawingPadding()
             .then(if (panelOpen) Modifier.clearAndSetSemantics {} else Modifier)
             .testTag("main"), contentAlignment = Alignment.TopCenter) {
@@ -303,6 +303,9 @@ internal data class ShellState(
     val swipeTabs: Boolean=true, val accent: InterfaceAccent=InterfaceAccent.Blue,
     val opticalPreview: Boolean=false
 )
+
+internal fun ShellState.allowLocalOptics(privateMoney: Boolean, connected: Boolean): Boolean =
+    opticalPreview && !opaqueDock && !lightweight && !privateMoney && !connected
 
 internal fun Session.shell(): ShellState = ShellState(ledger, tab, dark, failed, panel != null,
     if (panel != null && !tuning.solid && !general.lightweight) tuning.blur else 0, tuning.solid || general.lightweight, english, general.lightweight, clockConflict, general.swipeTabs, general.accent, opticalPreview)

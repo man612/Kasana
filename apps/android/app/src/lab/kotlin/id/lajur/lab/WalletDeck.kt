@@ -3,10 +3,9 @@ package id.lajur.lab
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -15,19 +14,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.ui.draw.shadow
-import kotlinx.coroutines.launch
+import androidx.compose.ui.unit.dp
 import kotlin.math.*
+import kotlinx.coroutines.launch
 
 private enum class Finish(val key: String, val id: String, val en: String,
     val ground: Color, val glow: Color, val thread: Color) {
@@ -115,10 +115,9 @@ private fun Modifier.engrave(f: Finish, lift: State<Float>) = drawWithCache {
 internal fun DeckToggle(cards: Boolean, change: () -> Unit) {
     val s = style
     val turn = animateFloatAsState(if (cards) 1f else 0f,
-        if (LocalReducedMotion.current) snap() else spring(.76f,430f), label="Wallet switch")
+        if (LocalReducedMotion.current) snap() else Motion.deckToggleSpring(), label="Wallet switch")
     val label = if (cards) s("Tampilkan daftar","Show list") else s("Tampilkan dompet kartu","Show card wallet")
-    Box(Modifier.size(48.dp).testTag("wallet-toggle")
-        .semantics { contentDescription=label }.motionIconClick(onClick=change).iconControlFace(s.field,24.dp), contentAlignment=Alignment.Center) {
+    LajurIconButton(label, change, Modifier.testTag("wallet-toggle"), s.field, LajurSpacing.touchTarget) {
         LajurIcon(if (cards) LajurGlyph.List else LajurGlyph.Cards, s.text, Modifier.size(21.dp).graphicsLayer {
             rotationZ = (turn.value - if (cards) 1f else 0f)*36f
         })
@@ -151,7 +150,7 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden
     val front = accounts.find { it.id==focus } ?: accounts.last()
     val stack = remember(accounts,front) { accounts.filterNot { it==front } + front }
     val reduced = LocalReducedMotion.current
-    val reveal = rememberReveal(order, 500)
+    val reveal = rememberReveal(order, Motion.WalletDuration)
     val requester = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
     val s=style
@@ -338,9 +337,9 @@ internal fun WalletVisibility(hidden:Boolean,toggle:()->Unit) {
         else s("Sembunyikan saldo dan tindakan","Hide balances and actions")
     val blink=animateFloatAsState(if(hidden)1f else 0f,
         if(LocalReducedMotion.current) snap() else spring(Motion.TravelDamping,Motion.TravelStiffness),label="Wallet eye")
-    Box(Modifier.size(48.dp).testTag("wallet-visibility").semantics { contentDescription=label }
-        .motionIconClick(onClick=toggle),contentAlignment=Alignment.Center) {
-        Canvas(Modifier.size(LajurSpacing.iconFace).iconControlFace(if(hidden)s.blue.copy(.17f) else s.card,21.dp).padding(10.dp)) {
+    LajurIconButton(label, toggle, Modifier.testTag("wallet-visibility"),
+        base = if (hidden) s.blue.copy(.17f) else s.card) {
+        Canvas(Modifier.size(LajurSpacing.iconFace).padding(10.dp)) {
             val t=blink.value.coerceIn(0f,1f)
             val ink=androidx.compose.ui.graphics.lerp(s.text,s.blue,t)
             val w=size.width
@@ -414,7 +413,7 @@ internal fun CardStylePicker(preview: Account, enabled: Boolean, expanded: Boole
         open=if (enabled) ({ focus.clearFocus(); expand(!expanded) }) else null)
     if (expanded) {
         val light = rememberUpdatedState(1f)
-        val reveal = rememberReveal(Unit,370)
+        val reveal = rememberReveal(Unit,Motion.SeriesDuration)
         val original=preview.copy(cardStyle=null)
         val default = original.finish()
         CatalogRow("$auto · "+(original.artwork()?.title ?: s(default.id,default.en)),selected=preview.cardStyle==null,modifier=Modifier.testTag("finish-auto"),

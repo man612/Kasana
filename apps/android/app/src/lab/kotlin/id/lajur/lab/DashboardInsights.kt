@@ -2,7 +2,6 @@ package id.lajur.lab
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,7 +43,7 @@ internal fun spendingShare(part:Long,total:Long):String {
 private fun ShareRing(amount:Long,total:Long,modifier:Modifier) {
     val s=style
     val ratio=if(total>0) (amount.toDouble()/total).toFloat().coerceIn(0f,1f) else 0f
-    val arc=animateFloatAsState(ratio,if(LocalReducedMotion.current) snap() else spring(.96f,360f),
+    val arc=animateFloatAsState(ratio,if(LocalReducedMotion.current) snap() else Motion.shareSpring(),
         label="Largest expense share")
     val reveal=rememberReveal(Unit,Motion.ChartDuration)
     Box(modifier,contentAlignment=Alignment.Center) {
@@ -66,7 +65,7 @@ internal fun DueStamp(day:LocalDate,tone:Color,modifier:Modifier) {
     val s=style
     val locale=if(s.english)Locale.ENGLISH else Locale.forLanguageTag("id-ID")
     val month=day.month.getDisplayName(TextStyle.SHORT,locale).uppercase(locale)
-    val reveal=rememberReveal(day,300)
+    val reveal=rememberReveal(day,Motion.ContextChangeDuration)
     Column(modifier.revealAt(reveal,0,3f).clip(RoundedCornerShape(12.dp)).background(tone.copy(.12f))
         .clearAndSetSemantics { contentDescription=s.day(day)+" "+day.year },
         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {

@@ -1,0 +1,44 @@
+package id.lajur.lab
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.*
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+
+@Composable
+internal fun Action(
+    title: String, modifier: Modifier = Modifier, primary: Boolean = false, enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    IntentAction(title, modifier, if (primary) ActionIntent.Primary else ActionIntent.Secondary, enabled, onClick)
+}
+
+internal enum class ActionIntent { Primary, Secondary, Destructive }
+@Composable
+internal fun IntentAction(title: String, modifier: Modifier, intent: ActionIntent, enabled: Boolean, onClick: () -> Unit) {
+    val s = style
+    val background = when { !enabled -> s.field; intent == ActionIntent.Primary -> s.text; intent == ActionIntent.Destructive -> s.red.copy(.13f); else -> s.field }
+    val foreground = when { !enabled -> s.muted; intent == ActionIntent.Primary -> s.actionText; intent == ActionIntent.Destructive -> s.red; else -> s.text }
+    val reduced = LocalReducedMotion.current
+    val ready = if (intent == ActionIntent.Primary && !reduced)
+        animateFloatAsState(if (enabled) 1f else 0f, spring(Motion.TravelDamping,Motion.TravelStiffness), label="Action readiness") else null
+    Box(modifier.heightIn(min = LajurSpacing.touchTarget).componentEntrance(if (intent == ActionIntent.Primary) 6 else 4, byRow = true).motionClick(enabled = enabled, onClick = onClick)
+        .then(if (ready == null) Modifier else Modifier.graphicsLayer {
+            val pulse = ready.value.coerceIn(0f,1f)
+            scaleX = 1f - .05f * pulse * (1f - pulse)
+            scaleY = scaleX
+        })
+        .controlFace(background)
+        .padding(horizontal = LajurSpacing.item, vertical = 10.dp),
+        contentAlignment = Alignment.Center) {
+        Label(title, 14, true, foreground, align = TextAlign.Center)
+    }
+}

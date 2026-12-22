@@ -1,5 +1,7 @@
 # Lajur. Native — consolidated execution mandate
 
+> For Android UI start with the [active design system](../../design-system/README.md). Earlier visual defaults and experiments below are historical. Keep financial, route and release gates. The current design-only task excludes APK creation, merge and deployment.
+
 ## OWNER-ANDROID-DELIVERY-20261222 — active implementation order
 
 [Delivery roadmap, layout/motion contract and research](DELIVERY-ROADMAP-20261222.md) · [66-route delivery map](../../../apps/android/tools/roadmap/delivery-packages.csv).

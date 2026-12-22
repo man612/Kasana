@@ -1,0 +1,57 @@
+name: Android design contract
+on:
+  push:
+    branches: [lab/lajur-design-system-20261222]
+    paths:
+      - 'apps/android/**'
+      - 'scripts/design-system/**'
+      - 'docs/design-system/**'
+      - '.github/workflows/android-design-contract.yml'
+permissions:
+  contents: read
+concurrency:
+  group: lajur-design-contract
+  cancel-in-progress: true
+jobs:
+  design:
+    if: github.repository == 'man612/Kasana' && toJSON(github.event.repository.private) == 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      TZ: Asia/Jakarta
+      LAJUR_HOST_CENTRAL_MIRROR: '1'
+      LAJUR_ANDROID_EXPECTED_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Check Android design contracts
+        run: |
+          python3 -B scripts/design-system/check.py
+          python3 -B scripts/design-system/test_check.py
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/setup-java@f2beeb24e141e01a676f977032f5a29d81c9e27e # v5.1.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          check-latest: false
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+        with:
+          validate-wrappers: true
+          cache-disabled: true
+      - name: Verify toolchain
+        run: bash scripts/lab/native/preflight.sh --require-sdk
+      - name: Focused JVM tests with installer tasks forbidden
+        working-directory: apps/android
+        run: |
+          ./gradlew --no-daemon --no-build-cache --max-workers=2 \
+            -I ../../scripts/lab/native-preview/preview-only.gradle \
+            :app:testLabDebugUnitTest \
+            --tests id.lajur.lab.DesignContractTest \
+            --tests id.lajur.lab.ThemeContrastTest \
+            --tests id.lajur.lab.MotionSequenceTest \
+            --tests id.lajur.lab.RevealMotionTest \
+            --tests id.lajur.lab.GlassBlendTest

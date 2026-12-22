@@ -98,9 +98,9 @@ internal fun Modifier.softEdges(state:ScrollableState, surface:Color, bottom:Boo
         LajurGlyph.Dial,LajurGlyph.Tag,LajurGlyph.Trash -> s.red
         LajurGlyph.Chart,LajurGlyph.Transfer,LajurGlyph.Shield,LajurGlyph.Gauge -> s.green
         LajurGlyph.Tiles,LajurGlyph.Group,LajurGlyph.Spark,LajurGlyph.Layers ->
-            if(s.dark) Color(0xffb199ed) else Color(0xff6946ad)
+            s.symbolPurple
         LajurGlyph.Target,LajurGlyph.Clock,LajurGlyph.Loan,LajurGlyph.Calendar ->
-            if(s.dark) Color(0xffedb466) else Color(0xff885308)
+            s.symbolGold
         else -> s.blue
     }
 }
@@ -125,7 +125,7 @@ internal fun Modifier.softEdges(state:ScrollableState, surface:Color, bottom:Boo
             repeat(count) { i ->
                 val fill=androidx.compose.animation.core.animateFloatAsState(if(i<=step)1f else 0f,
                     if(LocalReducedMotion.current) androidx.compose.animation.core.snap()
-                    else androidx.compose.animation.core.spring(.96f,390f),label="Stage progress")
+                    else Motion.stageSpring(),label="Stage progress")
                 Canvas(Modifier.weight(1f).height(4.dp)) {
                     drawRoundRect(s.field,cornerRadius=CornerRadius(size.height/2))
                     drawRoundRect(s.blue,size=Size(size.width*fill.value.coerceIn(0f,1f),size.height),cornerRadius=CornerRadius(size.height/2))

@@ -99,7 +99,7 @@ private fun lensEffect(shader: RuntimeShader, width: Float, height: Float, depth
     }.getOrNull()
 
 @Composable
-internal fun Modifier.lensedGlass(source: GlassSource?, radius: Dp? = null, blur: Dp = 0.dp, band: Dp? = null): Modifier {
+internal fun Modifier.lensedGlass(source: GlassSource?, radius: Dp?, blur: Dp, fallback: Color, band: Dp? = null): Modifier {
     if (source == null || Build.VERSION.SDK_INT < 33) return this
     val lens = rememberGraphicsLayer()
     // Construct the AGSL program once per material instance, not once per animated size.
@@ -117,7 +117,7 @@ internal fun Modifier.lensedGlass(source: GlassSource?, radius: Dp? = null, blur
         val height = minOf(size.height, band?.toPx() ?: size.height)
         val pixels = IntSize((size.width*sample).roundToInt().coerceAtLeast(1),
             (height*sample).roundToInt().coerceAtLeast(1))
-        val effect = if (Build.VERSION.SDK_INT >= 33 && shader != null && size.width > 0f && height > 0f)
+        val effect = if (Build.VERSION.SDK_INT >= 33 && shader != null && (blurPixels == 0f || frost != null) && size.width > 0f && height > 0f)
             lensEffect(shader, pixels.width.toFloat(), pixels.height.toFloat(), 9f * density * sample,
                 (radius?.toPx() ?: height / 2f) * sample, frost) else null
         lens.renderEffect = effect
@@ -131,7 +131,7 @@ internal fun Modifier.lensedGlass(source: GlassSource?, radius: Dp? = null, blur
                     }
                 }
                 scale(1f / sample, 1f / sample, Offset.Zero) { drawLayer(lens) }
-            }
+            } else drawRect(fallback)
             drawContent()
         }
     }

@@ -93,7 +93,7 @@ internal fun SplitPanel(draft: Draft, ledger: Ledger, model: LabModel) {
     val over=remaining!=null && remaining<0
     val progress=androidx.compose.animation.core.animateFloatAsState(
         (assigned.toDouble()/(total?:1L).coerceAtLeast(1L)).toFloat().coerceIn(0f,1f),
-        if(reduced) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring(.89f,435f),
+        if(reduced) androidx.compose.animation.core.snap() else Motion.allocationSpring(),
         label="Allocated fraction")
     FormWithPinnedAction(body={
         RevealItem(0) { Card {

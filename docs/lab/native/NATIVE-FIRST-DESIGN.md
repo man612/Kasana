@@ -1,5 +1,7 @@
 # Native-first design evolution
 
+> For Android UI start with the [active design system](../../design-system/README.md). Earlier visual defaults and experiments below are historical. Keep financial, route and release gates. The current design-only task excludes APK creation, merge and deployment.
+
 Android is the exploration platform. A working native treatment can become the
 cross-platform reference **after** comparison, evidence and owner approval. It
 does not need to reproduce the web's renderer or constraints. Vue, its API and

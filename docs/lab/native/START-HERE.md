@@ -1,5 +1,7 @@
 # Lajur. Native Android — candidate lane
 
+> For Android UI start with the [active design system](../../design-system/README.md). Earlier visual defaults and experiments below are historical. Keep financial, route and release gates. The current design-only task excludes APK creation, merge and deployment.
+
 This branch is an isolated Kotlin/Jetpack Compose lab. The web app remains the
 fallback; this work does not change main, PR #163, Greenfield, backend, deployments
 or live data. Any lab APK is synthetic-only and is not a release.
