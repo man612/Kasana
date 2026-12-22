@@ -157,6 +157,8 @@ Following #253 (success, 12m29s, concurrent host and Profile; host gate and exac
 
 Run #254: exact signed Android runtime passed; host reported 879/881 cases passed. Its two failures were the old hard-coded RGB(11,12,14) in privacy-mask screenshot assertions, which reported actual -16777216 (opaque black) versus the old -16053234. Compare every original sampled backdrop pixel to the current canonical dark canvas (`ThemeContrastTest` independently asserts opaque black). Preserve the same sample rectangle, equality requirement, denied-access tests and exact host/APK gate. Rerun full candidate.
 
+Run #255 Profile encountered a repository HTTP 429 during Gradle dependency resolution, even with the download cache restored. Extend the existing host's bounded 429-only backoff to the isolated offline Profile build. The same dependencies, source, cache contents, checks, signing, runtime and same-run host publication gate remain mandatory. No mirror or trust-policy change, no rerun on ordinary compilation/lint failure. Six local shell simulations passed (immediate success; one/two transient errors then success; three transient errors; ordinary failure; transient then ordinary failure).
+
 ## 8. Start now
 
 Recover from live lab HEAD and this roadmap. Deliver U0 first as a single complete UI+motion candidate and exact offline APK in the next execution; push one coherent source candidate and verify. Then D2 end-to-end or largest unblocked package with time remaining. If blockers are real, record precise proof and safest remaining action; do not stop at a new plan, tiny subpackage, gratuitous refactor, invented acceptance, or APK from an older commit.

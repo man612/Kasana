@@ -54,10 +54,21 @@ jobs:
       - name: Assemble and lint only the offline sample, merge Debug manifest for comparison
         working-directory: apps/android
         run: |
-          trap 'grep -h "Error: " app/build/reports/lint-results-*.txt | head -40 || true' ERR
-          ./gradlew --no-daemon --no-build-cache --max-workers=2 --stacktrace \
-            -PlabVersionCode="$GITHUB_RUN_NUMBER" -PlabProfileTrack=sample \
-            :app:processLabDebugMainManifest :app:assembleLabProfile :app:lintLabProfile
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon --no-build-cache --max-workers=2 --stacktrace \
+              -PlabVersionCode="$GITHUB_RUN_NUMBER" -PlabProfileTrack=sample \
+              :app:processLabDebugMainManifest :app:assembleLabProfile :app:lintLabProfile 2>&1 | tee "$RUNNER_TEMP/lajur-profile-build.log"; then
+              exit 0
+            fi
+            # Match the host backoff policy for the observed transient Central limit.
+            # Never retry ordinary compilation, lint, or runtime failures.
+            if [[ "$attempt" == 3 ]] || ! grep -Fq 'Received status code 429 from server' "$RUNNER_TEMP/lajur-profile-build.log"; then
+              grep -h "Error: " app/build/reports/lint-results-*.txt | head -40 || true
+              exit 1
+            fi
+            sleep "$((attempt * 20))"
+          done
       - name: Verify R8, manifest and native pages with a one-use sample signer
         env:
           LAJUR_COMPARE_MERGED_DEBUG: '1'
