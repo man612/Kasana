@@ -212,52 +212,59 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
     // native cursor, IME and selection through query changes.
     var focused by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
-    val compact = !focused && query.isEmpty() && scale <= 1.12f &&
-        androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 320
-    @Composable fun Types() {
-        KindTrack(f.kind, includeAll=true, inlineJournal=compact) { type ->
-            model.update { copy(filters=filters.copy(kind=type, cashOnly=filters.cashOnly && type!=Kind.Transfer)) }
-        }
-    }
-    Row(Modifier.fillMaxWidth().padding(top=6.dp).resizeForContent(),verticalAlignment=Alignment.CenterVertically,
-        horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-        if (compact) Box(Modifier.weight(1f)) { Types() }
-        val search = s("Cari transaksi","Search transactions")
-        BasicTextField(query, { text -> model.update { copy(filter=text.take(100)) } },
-            (if (compact) Modifier.size(48.dp) else Modifier.weight(1f).heightIn(min=48.dp))
-                .testTag("search").semantics { contentDescription=search }
-                .onFocusChanged { focused=it.isFocused }
-                .clip(RoundedCornerShape(if(compact)24.dp else 16.dp))
-                .background(if(compact)s.canvas else s.field),
-            textStyle=lajurType(15,color=s.text),cursorBrush=SolidColor(s.text),singleLine=true,
-            decorationBox={ editor ->
-                Row(Modifier.fillMaxWidth().padding(horizontal=if(compact) 12.dp else 10.dp),
-                    verticalAlignment=Alignment.CenterVertically) {
-                    Canvas(Modifier.size(20.dp).componentEntrance(2,true)) {
-                        val r=size.width
-                        drawCircle(s.text,r*.33f,Offset(r*.42f,r*.42f),style=Stroke(1.8.dp.toPx()))
-                        drawLine(s.text,Offset(r*.67f,r*.67f),Offset(r*.93f,r*.93f),1.8.dp.toPx(),StrokeCap.Round)
-                    }
-                    if (!compact) Spacer(Modifier.width(7.dp))
-                    Box(Modifier.weight(1f)) {
-                        if (!compact && query.isEmpty()) Label(search,14,color=s.muted,lines=1)
-                        editor()
-                    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Four labels, two 48 dp icon targets and two 4 dp gaps. Use the
+        // measured space after insets, including in split-screen windows.
+        val trackWidth = (maxOf(48f, 60f * scale) * (Kind.entries.size + 1)).dp
+        val useUnderline = maxWidth >= trackWidth
+        val compact = !focused && query.isEmpty() && maxWidth >= trackWidth + 104.dp
+        Column(Modifier.fillMaxWidth()) {
+            @Composable fun Types() {
+                KindTrack(f.kind, includeAll=true, inlineJournal=useUnderline) { type ->
+                    model.update { copy(filters=filters.copy(kind=type, cashOnly=filters.cashOnly && type!=Kind.Transfer)) }
                 }
-            })
-        if(query.isNotEmpty() || focused) Box(Modifier.size(48.dp).semantics {
-            contentDescription=s("Hapus pencarian","Clear search")
-        }.motionIconClick { model.update { copy(filter="") }; focus.clearFocus() },
-            contentAlignment=Alignment.Center) { Label("×",22) }
-        Box(Modifier.size(48.dp).testTag("journal-filters")
-            .motionIconClick { edit() }
-            .then(if (f.active) Modifier.controlFace(s.text,24.dp) else Modifier.iconControlFace(s.field, 24.dp))
-            .semantics { contentDescription=s("Filter transaksi","Filter transactions") },contentAlignment=Alignment.Center) {
-            LajurIcon(LajurGlyph.Sliders,if (f.active) s.actionText else s.text,Modifier.size(22.dp))
+            }
+            Row(Modifier.fillMaxWidth().padding(top=6.dp).resizeForContent(),verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                if (compact) Box(Modifier.weight(1f)) { Types() }
+                val search = s("Cari transaksi","Search transactions")
+                BasicTextField(query, { text -> model.update { copy(filter=text.take(100)) } },
+                    (if (compact) Modifier.size(48.dp) else Modifier.weight(1f).heightIn(min=48.dp))
+                        .testTag("search").semantics { contentDescription=search }
+                        .onFocusChanged { focused=it.isFocused }
+                        .clip(RoundedCornerShape(if(compact)24.dp else 16.dp))
+                        .background(if(compact)s.canvas else s.field),
+                    textStyle=lajurType(15,color=s.text),cursorBrush=SolidColor(s.text),singleLine=true,
+                    decorationBox={ editor ->
+                        Row(Modifier.fillMaxWidth().padding(horizontal=if(compact) 12.dp else 10.dp),
+                            verticalAlignment=Alignment.CenterVertically) {
+                            Canvas(Modifier.size(20.dp).componentEntrance(2,true)) {
+                                val r=size.width
+                                drawCircle(s.text,r*.33f,Offset(r*.42f,r*.42f),style=Stroke(1.8.dp.toPx()))
+                                drawLine(s.text,Offset(r*.67f,r*.67f),Offset(r*.93f,r*.93f),1.8.dp.toPx(),StrokeCap.Round)
+                            }
+                            if (!compact) Spacer(Modifier.width(7.dp))
+                            Box(Modifier.weight(1f)) {
+                                if (!compact && query.isEmpty()) Label(search,14,color=s.muted,lines=1)
+                                editor()
+                            }
+                        }
+                    })
+                if(query.isNotEmpty() || focused) Box(Modifier.size(48.dp).semantics {
+                    contentDescription=s("Hapus pencarian","Clear search")
+                }.motionIconClick { model.update { copy(filter="") }; focus.clearFocus() },
+                    contentAlignment=Alignment.Center) { Label("×",22) }
+                Box(Modifier.size(48.dp).testTag("journal-filters")
+                    .motionIconClick { edit() }
+                    .then(if (f.active) Modifier.controlFace(s.text,24.dp) else Modifier.iconControlFace(s.field, 24.dp))
+                    .semantics { contentDescription=s("Filter transaksi","Filter transactions") },contentAlignment=Alignment.Center) {
+                    LajurIcon(LajurGlyph.Sliders,if (f.active) s.actionText else s.text,Modifier.size(22.dp))
+                }
+            }
+            if (summary.isNotEmpty()) AppliedFilters(summary,model)
+            if (!compact) Box(Modifier.fillMaxWidth().padding(top=4.dp)) { Types() }
         }
     }
-    if (summary.isNotEmpty()) AppliedFilters(summary,model)
-    if (!compact) Box(Modifier.fillMaxWidth().padding(top=4.dp)) { Types() }
     if(book.refunds.isNotEmpty() || f.refundsOnly) Action(
         if(f.refundsOnly)s("Lepas filter pengembalian","Clear refund filter") else s("Hanya pengembalian","Refunds only"),
         Modifier.padding(top=10.dp).testTag("journal-refunds").semantics { selected=f.refundsOnly },f.refundsOnly) {
