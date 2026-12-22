@@ -8,10 +8,13 @@ apk=$1
 receipt=$2
 [[ -f "$apk" && ! -e "$receipt" ]] || exit 2
 sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
-[[ -d "$sdk" && -x "$sdk/emulator/emulator" && -x "$sdk/platform-tools/adb" ]] || {
-  echo 'Prepared SDK does not contain emulator/platform-tools.' >&2; exit 1;
-}
-export PATH="$sdk/platform-tools:$sdk/emulator:$PATH"
+if [[ -z "$sdk" ]]; then
+  for candidate in /usr/local/lib/android/sdk "$HOME/.local/share/lajur-android/android-sdk"; do
+    if [[ -d "$candidate/cmdline-tools" ]]; then sdk="$candidate"; break; fi
+  done
+fi
+[[ -d "$sdk/cmdline-tools" ]] || { echo 'Android SDK command-line tools missing.' >&2; exit 1; }
+export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk"
 cli="$sdk/cmdline-tools/latest/bin"
 if [[ ! -x "$cli/sdkmanager" ]]; then
   mapfile -t managers < <(find "$sdk/cmdline-tools" -path '*/bin/sdkmanager' -type f | LC_ALL=C sort -Vr)
@@ -23,9 +26,13 @@ if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
   sudo chown "$(id -u):$(id -g)" /dev/kvm
   sudo chmod 0600 /dev/kvm
 fi
-"$sdk/emulator/emulator" -accel-check >&2
 image='system-images;android-35;google_apis;x86_64'
-timeout 360 "$cli/sdkmanager" --install "$image" >&2
+# Runner image may intentionally omit emulator or platform-tools. Install
+# the required official SDK components rather than mistaking it for app FC.
+timeout 480 "$cli/sdkmanager" --sdk_root="$sdk" --install "platform-tools" "emulator" "$image" >&2
+[[ -x "$sdk/emulator/emulator" && -x "$sdk/platform-tools/adb" ]] || exit 1
+export PATH="$sdk/platform-tools:$sdk/emulator:$PATH"
+"$sdk/emulator/emulator" -accel-check >&2
 printf 'no\n' | "$cli/avdmanager" create avd -n lajur-profile-smoke -k "$image" >&2
 work=$(mktemp -d "${RUNNER_TEMP:?}/lajur-smoke.XXXXXXXX")
 emulator_pid=''
