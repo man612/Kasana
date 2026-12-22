@@ -129,6 +129,7 @@ def locate(labels, pid, *, clickable=False, selected=False, scroll=False, timeou
 
 
 def tap(labels, pid, *, scroll=False):
+    print('BASELINE TOUCH: ' + labels[0], file=sys.stderr, flush=True)
     x, y = locate(labels, pid, clickable=True, scroll=scroll)
     # A genuine down/hold/up sequence; semantics performClick alone skips
     # the press animation that owners actually exercise on a touchscreen.
@@ -139,6 +140,7 @@ def tap(labels, pid, *, scroll=False):
 
 
 def expect(labels, pid, *, selected=False):
+    print('BASELINE EXPECT: ' + labels[0], file=sys.stderr, flush=True)
     locate(labels, pid, selected=selected)
 
 

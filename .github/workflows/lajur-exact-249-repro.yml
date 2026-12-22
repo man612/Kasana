@@ -1,0 +1,39 @@
+name: "Lajur exact #249 crash reproduction (diagnostic only)"
+on:
+  push:
+    branches: [lab/lajur-runtime-repro-249-20261222]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  reproduce:
+    if: >-
+      github.repository == 'man612/Kasana' &&
+      github.event.repository.private == false &&
+      github.ref == 'refs/heads/lab/lajur-runtime-repro-249-20261222'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@f2beeb24e141e01a676f977032f5a29d81c9e27e
+        with:
+          distribution: temurin
+          java-version: '17'
+          check-latest: false
+      - name: Download only the already published exact #249 synthetic APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/original249"
+          gh run download 50934083027 --repo man612/Kasana --name lajur-offline-profile-sample-c8f477501384910649ad6c131941600f4b896a26 --dir "$RUNNER_TEMP/original249"
+          cd "$RUNNER_TEMP/original249"
+          printf '%s  %s\n' da84e6a0de793ecb71cc61cf9085f099cd7696d62ae4ced718277c49a14ef097 lajur-lab-profile-sample.apk | sha256sum -c -
+      - name: Reproduce the owner-reported crash on exact API 35 Android runtime
+        run: |
+          set -euo pipefail
+          bash scripts/lab/native/run-profile-smoke.sh "$RUNNER_TEMP/original249/lajur-lab-profile-sample.apk" "$RUNNER_TEMP/exact249-receipt.txt"
+          cat "$RUNNER_TEMP/exact249-receipt.txt" >> "$GITHUB_STEP_SUMMARY"
+# Diagnostic branch: no source merge, no APK assemble, no signing, no upload.

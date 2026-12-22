@@ -3,7 +3,7 @@
 set -euo pipefail
 [[ "$#" = 2 && "${GITHUB_ACTIONS:-}" = true && "${RUNNER_ENVIRONMENT:-}" = github-hosted &&
    "${GITHUB_REPOSITORY:-}" = man612/Kasana && "${GITHUB_EVENT_NAME:-}" = push &&
-   "${GITHUB_REF:-}" = refs/heads/lab/lajur-android-motion-integration-20261216 ]] || exit 2
+   "${GITHUB_REF:-}" = refs/heads/lab/lajur-runtime-repro-249-20261222 ]] || exit 2
 apk=$1
 receipt=$2
 [[ -f "$apk" && ! -e "$receipt" ]] || exit 2
