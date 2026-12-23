@@ -5033,15 +5033,24 @@ class LabRenderTest {
         ui.onNodeWithText("This month").assertDoesNotExist()
         ui.onNodeWithTag("workspace").performScrollToNode(hasTestTag("balance"))
         ui.onNodeWithTag("balance").performClick()
-        ui.onNodeWithText("Explore trend", substring = false).assertIsDisplayed()
+        ui.onNodeWithText("Balance trend", substring = false).assertIsDisplayed()
+        assertEquals(Panel.Trend, ui.activity.model.state.value.panel)
         ui.onNodeWithTag("close").performClick()
         ui.onNodeWithTag("workspace").performScrollToIndex(0)
         ui.onNodeWithText("Nov 2026").assertIsDisplayed()
         ui.onNodeWithTag("workspace").performScrollToNode(hasTestTag("all-transactions"))
         ui.onNodeWithTag("all-transactions").performClick()
         ui.onNodeWithTag("Journal").assertIsSelected()
-        ui.onNodeWithTag("workspace").performScrollToNode(hasText("572 entries · all months"))
-        ui.onNodeWithText("572 entries · all months").assertIsDisplayed()
+        ui.onNodeWithTag("workspace").performScrollToNode(hasTestTag("journal-summary"))
+        ui.onNodeWithText("Net cash flow").assertIsDisplayed()
+        val session = ui.activity.model.state.value
+        val ledger = requireNotNull(session.ledger)
+        assertTrue(session.filter.isBlank())
+        assertFalse(session.filters.active)
+        val all = ledger.journalResult(JournalQuery(session.filter, session.filters, ledger.months[session.offset].month))
+        assertSame(ledger.allJournalRows, all)
+        assertEquals(572, all.count)
+        ui.onNodeWithText(Style(dark = true, english = true).money(all.net)).assertIsDisplayed()
     }
 
     private fun bounds(tag: String): Rect = ui.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot

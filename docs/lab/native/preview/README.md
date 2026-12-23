@@ -1,5 +1,7 @@
 # Lajur Preview Android
 
+[Waktu frame empat tab dan prosedur Profile](performance/UI-thread.md)
+
 [Hasil optimasi anyaman daftar Akun](performance/Akun-weave.md) · [CSV 20 transisi](performance/Akun-weave.csv)
 
 Mulai dari [rekaman Tempo](history/Tempo-Lajur.mp4) untuk melihat interaksi terakhir atau [audit perangkat](performance/Audit-Lajur.md) untuk menelusuri patah-patah. [Status Android](../STATUS.md) dan [kontrak desain](../DESIGN-CONTRACT.md) tetap menjadi acuan penerimaan. Arsip ini tidak mengubah baseline maupun persetujuan rilis.
