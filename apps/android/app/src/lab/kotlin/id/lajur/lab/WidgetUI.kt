@@ -216,7 +216,7 @@ internal fun ColumnScope.WidgetLayoutEditor(session: Session, ledger: Ledger, mo
                                         expanded=p.id
                                         val position=draft.indexOfFirst { it.id==p.id }+1
                                         scope.launch { if(reduced) state.scrollToItem(position) else state.animateScrollToItem(position) }
-                                    }.background(if(active)s.blue.copy(.16f) else s.field,RoundedCornerShape(14.dp))
+                                    }.choiceFill(if(active)s.blue.copy(.16f) else s.field,RoundedCornerShape(14.dp))
                                     .padding(8.dp),contentAlignment=Alignment.Center) {
                                     Column(Modifier.fillMaxWidth().padding(3.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                                         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {

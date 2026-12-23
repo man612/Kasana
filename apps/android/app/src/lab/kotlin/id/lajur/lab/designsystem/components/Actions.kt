@@ -27,9 +27,8 @@ internal fun IntentAction(title: String, modifier: Modifier, intent: ActionInten
     val s = style
     val background = when { !enabled -> s.field; intent == ActionIntent.Primary -> s.text; intent == ActionIntent.Destructive -> s.red.copy(.13f); else -> s.field }
     val foreground = when { !enabled -> s.muted; intent == ActionIntent.Primary -> s.actionText; intent == ActionIntent.Destructive -> s.red; else -> s.text }
-    val reduced = LocalReducedMotion.current
-    val ready = if (intent == ActionIntent.Primary && !reduced)
-        animateFloatAsState(if (enabled) 1f else 0f, spring(Motion.TravelDamping,Motion.TravelStiffness), label="Action readiness") else null
+    val ready = changePhase(intent to enabled, Motion.FilterChipDuration)
+    val caption = changePhase(title,Motion.FilterChipDuration)
     Box(modifier.heightIn(min = LajurSpacing.touchTarget).componentEntrance(if (intent == ActionIntent.Primary) 6 else 4, byRow = true).motionClick(enabled = enabled, onClick = onClick)
         .then(if (ready == null) Modifier else Modifier.graphicsLayer {
             val pulse = ready.value.coerceIn(0f,1f)
@@ -39,6 +38,6 @@ internal fun IntentAction(title: String, modifier: Modifier, intent: ActionInten
         .controlFace(background)
         .padding(horizontal = LajurSpacing.item, vertical = 10.dp),
         contentAlignment = Alignment.Center) {
-        Label(title, 14, true, foreground, align = TextAlign.Center)
+        Label(title, 14, true, foreground, Modifier.reform(caption,1), align = TextAlign.Center)
     }
 }

@@ -112,7 +112,7 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                 RevealItem(3){CatalogGroup{
                     CatalogRow(s("Diarsipkan","Archived"),archived.size.toString(),modifier=Modifier.testTag("loan-archived"),open={archivedOpen=!archivedOpen})
                 }}
-                MotionVisibility(archivedOpen){Rows(archived,s("Pinjaman diarsipkan","Archived loans"),4)}
+                MotionVisibility(archivedOpen,follow=true){Rows(archived,s("Pinjaman diarsipkan","Archived loans"),4)}
             }
         }
         Panel.LoanDetail->{
@@ -431,7 +431,7 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
         RevealItem(0){Card{
             Label(s("Nama pinjaman","Loan name"),12,true,s.muted);Field(name,s("Nama","Name"),"loan-name"){name=it.take(200)}
             CatalogRow(s("Jenis","Type"),s.loanType(type),modifier=Modifier.testTag("loan-type"),open=if(creating)({typesOpen=!typesOpen})else null)
-            MotionVisibility(typesOpen){CatalogGroup{LoanKind.entries.forEachIndexed{i,k->
+            MotionVisibility(typesOpen,follow=true){CatalogGroup{LoanKind.entries.forEachIndexed{i,k->
                 if(i>0)SheetRule()
                 CatalogRow(s.loanType(k),modifier=Modifier.testTag("loan-type-"+k.key),open={type=k;typesOpen=false})
             }}}

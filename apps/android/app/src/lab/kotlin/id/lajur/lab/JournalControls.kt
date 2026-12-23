@@ -313,8 +313,8 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
             }
             Box(Modifier.graphicsLayer { rotationZ=angle.value }) { ChoiceChevron() }
         }
-        Column(Modifier.fillMaxWidth().resizeForContent()) {
-            if(panel==key) Column(Modifier.padding(horizontal=10.dp,vertical=6.dp),
+        MotionVisibility(expanded,follow=true) {
+            Column(Modifier.padding(horizontal=10.dp,vertical=6.dp),
                 verticalArrangement=Arrangement.spacedBy(6.dp)) { body() }
         }
     }

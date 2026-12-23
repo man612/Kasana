@@ -24,8 +24,14 @@ internal val LocalIconProgress = staticCompositionLocalOf<State<Float>?> { null 
 internal enum class LajurGlyph { Loan, Layers, Dial, Clock, Gauge, Cards, Activity, Tiles, Repeat, Home, Scan, Plus, Sliders, Calendar, Wallet, List, Chart, Target, Tag, Shield, Gear, Link, Person, Group, Trash, Box, Spark, Transfer, Globe, Vehicle, Motorcycle, Bicycle, Boat, Plane, Mobility, Bell }
 @Composable internal fun LajurIcon(glyph: LajurGlyph, ink: Color, modifier: Modifier = Modifier) {
     val clock = if (LocalReducedMotion.current) null else LocalReveal.current ?: LocalIconProgress.current
+    val pressure = LocalIconPressure.current
+    val change = changePhase(glyph,Motion.EditorIconDuration)
     Canvas(modifier.size(22.dp).componentEntrance(1, emblem = true)) {
-        fun rest(i: Int = 0) = clock?.let { 1f - Motion.revealGeometry(it.value,i) } ?: 0f
+        val push = pressure?.value ?: 0f
+        fun rest(i: Int = 0):Float {
+            val p = change ?: clock
+            return (if (p == null) 0f else 1f-Motion.revealGeometry(p.value,i)) + push*.68f
+        }
         scale(size.width / 24f, size.height / 24f, Offset.Zero) {
             fun line(x: Float, y: Float, x2: Float, y2: Float) = drawLine(ink, Offset(x,y), Offset(x2,y2), 1.8f, StrokeCap.Round)
             fun rect(x: Float, y: Float, w: Float, h: Float, r: Float = 2.5f) = drawRoundRect(ink, Offset(x,y), Size(w,h), CornerRadius(r), style = Stroke(1.8f))
@@ -96,11 +102,11 @@ internal enum class LajurGlyph { Loan, Layers, Dial, Clock, Gauge, Cards, Activi
                     line(14f,14f,17f,14f); line(21f,14f,21f,17f); line(14f,17f,14f,21f)
                     line(17f,17f,17f,21f); line(17f,21f,21f,21f)
                 }
-                LajurGlyph.Plus -> rotate(-32f * rest(), Offset(12f,12f)) { line(12f,5f,12f,19f); line(5f,12f,19f,12f) }
+                LajurGlyph.Plus -> rotate(-32f * rest(), Offset(12f,12f)) { line(12f,5f+3f*push,12f,19f-3f*push); line(5f-push,12f,19f+push,12f) }
                 LajurGlyph.Sliders -> { listOf(5f,12f,19f).forEachIndexed { i,y -> line(3f,y,21f,y); val x=if(i==1) 15f-6f*rest(i) else 9f+6f*rest(i); drawCircle(ink,3f,Offset(x,y)) } }
                 LajurGlyph.Calendar -> { rect(4f,5f,16f,16f); line(8f,3f,8f,7f);line(16f,3f,16f,7f);line(4f,10f+3f*rest(1),20f,10f+3f*rest(1)) }
                 LajurGlyph.Wallet -> { rect(3f,5f,18f,15f);val dx=2f*rest();rect(14f+dx,10f,7f,5f,1.5f);drawCircle(ink,1f,Offset(17f+dx,12.5f)) }
-                LajurGlyph.List -> { listOf(6f,12f,18f).forEach { y -> drawCircle(ink,1.4f,Offset(4f,y));line(9f,y,21f,y) } }
+                LajurGlyph.List -> { listOf(6f,12f,18f).forEach { y -> drawCircle(ink,1.4f,Offset(4f,y));line(9f,y,21f-(y/3f)*push,y) } }
                 LajurGlyph.Chart -> { line(4f,20f,21f,20f);line(7f,17f,7f,11f+4f*rest());line(12f,17f,12f,5f+9f*rest(1));line(17f,17f,17f,8f+6f*rest(2)) }
                 LajurGlyph.Target -> { circle(12f,12f,9f);circle(12f,12f,5f);drawCircle(ink,1.6f,Offset(12f,12f)) }
                 LajurGlyph.Tag -> { line(3f,5f,12f,5f);line(3f,5f,3f,13f);line(12f,5f,21f,14f);line(3f,13f,11f,21f);line(11f,21f,21f,14f);circle(7f,9f,1.5f) }
@@ -109,10 +115,12 @@ internal enum class LajurGlyph { Loan, Layers, Dial, Clock, Gauge, Cards, Activi
                 LajurGlyph.Link -> { rect(3f,6f,9f,9f);rect(12f,10f,9f,9f);line(10f,13f,14f,11f) }
                 LajurGlyph.Person -> { circle(12f,7f,3.5f);rect(5f,13f,14f,8f,4f) }
                 LajurGlyph.Group -> { circle(8f,7f,3f);circle(17f,8f,2.5f);rect(2f,13f,12f,7f,3f);line(16f,14f,21f,14f);line(21f,14f,21f,20f) }
-                LajurGlyph.Trash -> { line(4f,6f,20f,6f);line(9f,3f,15f,3f);rect(6f,6f,12f,15f);line(10f,10f,10f,17f);line(14f,10f,14f,17f) }
+                LajurGlyph.Trash -> { line(4f,6f-4f*push,20f,6f-push);line(9f,3f-2f*push,15f,3f-push);rect(6f,6f,12f,15f);line(10f,10f,10f,17f);line(14f,10f,14f,17f) }
                 LajurGlyph.Box -> { rect(4f,5f,16f,15f);line(4f,10f+3f*rest(1),20f,10f+3f*rest(1));line(10f,14f,14f,14f) }
                 LajurGlyph.Spark -> { line(12f,3f,12f,21f);line(3f,12f,21f,12f);line(6f,6f,18f,18f);line(6f,18f,18f,6f) }
-                LajurGlyph.Transfer -> { line(3f,8f,21f,8f);line(17f,4f,21f,8f);line(21f,8f,17f,12f);line(21f,16f,3f,16f);line(7f,12f,3f,16f);line(3f,16f,7f,20f) }
+                LajurGlyph.Transfer -> { val d=rest()*4f
+                    line(3f,8f,21f-d,8f);line(17f-d,4f,21f-d,8f);line(21f-d,8f,17f-d,12f)
+                    line(21f,16f,3f+d,16f);line(7f+d,12f,3f+d,16f);line(3f+d,16f,7f+d,20f) }
                 LajurGlyph.Vehicle -> { line(4f,14f,6f,8f);line(6f,8f,15f,8f);line(15f,8f,19f,12f);rect(3f,12f,18f,6f);circle(7f,18.5f,1.7f);circle(17f,18.5f,1.7f) }
                 LajurGlyph.Motorcycle -> { circle(5.5f,17f,3.1f);circle(18.5f,17f,3.1f);line(5.5f,17f,9.5f,11f);line(9.5f,11f,14f,11f);line(14f,11f,12.5f,15.5f);line(12.5f,15.5f,8.5f,15.5f);line(18.5f,17f,15.5f,7.5f);line(15.5f,7.5f,19f,7.5f);line(7f,9f,11f,9f) }
                 LajurGlyph.Bicycle -> { circle(5f,17f,3.1f);circle(19f,17f,3.1f);line(5f,17f,9f,9f);line(9f,9f,13f,17f);line(13f,17f,5f,17f);line(9f,9f,16f,9f);line(16f,9f,13f,17f);line(19f,17f,16f,6f);line(16f,6f,20f,6f);line(7f,7f,11f,7f) }
@@ -133,7 +141,7 @@ internal enum class LajurGlyph { Loan, Layers, Dial, Clock, Gauge, Cards, Activi
         if(reduced)snap() else spring(dampingRatio=Motion.TravelDamping,stiffness=Motion.TravelStiffness),label="Selection glyph")
     Canvas(modifier.size(34.dp)){
         val p=phase.value.coerceIn(0f,1f)
-        val r=minOf(size.width,size.height)*.31f
+        val r=minOf(size.width,size.height)*.31f*(1f+.15f*Motion.indicatorStretch(p))
         val c=center
         val fill=s.blue
         drawCircle(s.muted.copy(alpha=.52f*(1f-p)),r,c,style=Stroke(1.5.dp.toPx()))

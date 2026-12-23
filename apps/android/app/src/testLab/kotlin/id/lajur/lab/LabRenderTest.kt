@@ -52,6 +52,117 @@ internal class RenderBookApplication:android.app.Application(),LocalBookKeys {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application=RenderBookApplication::class, sdk = [35], qualifiers = "en-rUS-w390dp-h844dp-port-night-mdpi")
 class LabRenderTest {
+    @Test fun pocketPullSettlesWithoutChangingTheBook() {
+        animationScale(1f)
+        start()
+        val before = ui.activity.model.state.value.ledger
+        val list = ui.onNodeWithTag("workspace")
+        fun position() = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        list.performTouchInput { swipe(Offset(center.x,350f),Offset(center.x,395f),400) }
+        ui.waitForIdle()
+        assertEquals(0f,position(),.001f)
+        list.performTouchInput { swipe(Offset(center.x,290f),Offset(center.x,588f),530) }
+        ui.waitForIdle()
+        assertTrue("threshold should retire the wallet a short distance",position()>0f)
+        list.performScrollToIndex(0)
+        ui.waitForIdle()
+        assertEquals(0f,position(),.001f)
+        ui.onNodeWithTag("folio-front").assertIsDisplayed()
+        assertSame(before,ui.activity.model.state.value.ledger)
+        assertNull(ui.activity.model.state.value.panel)
+    }
+
+    @Test fun pocketDoesNotMoveTheListWithReducedMotion() {
+        animationScale(0f)
+        try {
+            start()
+            val list = ui.onNodeWithTag("workspace")
+            list.performTouchInput { swipe(Offset(center.x,290f),Offset(center.x,588f),530) }
+            ui.waitForIdle()
+            assertEquals(0f,list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value(),.001f)
+        } finally { animationScale(1f) }
+    }
+
+    @Test fun interruptedEditorAndPocketStayBoundToCurrentState() {
+        animationScale(1f)
+        start()
+        val before = ui.activity.model.state.value.ledger
+        val list = ui.onNodeWithTag("workspace")
+        ui.mainClock.autoAdvance = false
+        try {
+            fun frame(scene: String, i: Int) {
+                ui.mainClock.advanceTimeBy(32)
+                capture("tour-"+scene+"-"+i.toString().padStart(2,'0'))
+            }
+            list.performTouchInput { down(Offset(center.x,290f)) }
+            for (i in 1..18) {
+                list.performTouchInput { moveBy(Offset(0f,12f),32L) }
+                frame("stretch",i)
+            }
+            list.performTouchInput { up() }
+            for (i in 1..24) frame("spill",i)
+            ui.mainClock.advanceTimeBy(700)
+            list.performTouchInput { down(Offset(center.x,310f)) }
+            for (i in 1..16) {
+                list.performTouchInput { moveBy(Offset(0f,7f),32L) }
+                frame("recover",i)
+            }
+            list.performTouchInput { up() }
+            ui.mainClock.advanceTimeBy(1200)
+            ui.onNodeWithTag("add").performClick()
+            ui.mainClock.advanceTimeBy(1200)
+            for (kind in listOf("Income","Transfer","Expense","Transfer","Income")) {
+                ui.onNodeWithTag(kind).performClick()
+                ui.mainClock.advanceTimeBy(64)
+            }
+            ui.mainClock.advanceTimeBy(1200)
+            ui.onNodeWithTag("payment").assertExists()
+            ui.onNodeWithTag("swap-accounts").assertDoesNotExist()
+            for ((i,digits) in listOf("1","12","125","1250","12500","125000").withIndex()) {
+                ui.onNodeWithTag("amount").performTextReplacement(digits)
+                for (f in 1..4) frame("edit",4*i+f)
+            }
+            for (i in 25..34) frame("edit",i)
+            assertEquals("125000",ui.activity.model.state.value.draft!!.digits)
+        } finally { ui.mainClock.autoAdvance=true }
+        assertSame(before,ui.activity.model.state.value.ledger)
+    }
+
+    @Test fun motionTourUsesRealViewsAndImmediatePrivacy() {
+        animationScale(1f)
+        start()
+        val before=ui.activity.model.state.value.ledger
+        ui.mainClock.autoAdvance=false
+        try {
+            fun view(tag:String,scene:String) {
+                ui.onNodeWithTag(tag).performClick()
+                for(i in 1..24) {
+                    ui.mainClock.advanceTimeBy(32)
+                    if(scene=="veil") ui.onAllNodes(hasText("Rp",substring=true),useUnmergedTree=true).assertCountEquals(0)
+                    capture("tour-"+scene+"-"+i.toString().padStart(2,'0'))
+                }
+                ui.mainClock.advanceTimeBy(520)
+            }
+            view("Journal","journal")
+            view("journal-map","activity")
+            view("journal-map","list")
+            view("Dashboard","pocket")
+            view("Accounts","accounts")
+            view("portfolio-summary","hero")
+            ui.onNodeWithTag("portfolio-summary").performClick()
+            ui.mainClock.advanceTimeBy(1400)
+            view("wallet-toggle","deck")
+            view("wallet-visibility","veil")
+            view("wallet-visibility","unveil")
+            view("directory","menu")
+            view("close","dismiss")
+            view("add","add")
+            view("Transfer","transfer")
+            view("Income","income")
+        } finally { ui.mainClock.autoAdvance=true }
+        assertSame(before,ui.activity.model.state.value.ledger)
+    }
+
     @Test fun expandAccountCompositionAndTraceItsOwnJournal() {
         start()
         val model=ui.activity.model

@@ -278,7 +278,7 @@ private fun PeriodGrid(session: Session, ledger: Ledger, model: LabModel) {
                                     filters=filters.copy(monthOnly=true,window=null,from=null,until=null))
                                 else copy(offset=position,panel=null)
                             }
-                        }.background(if(selected)s.text else s.field,RoundedCornerShape(17.dp)),
+                        }.choiceFill(if(selected)s.text else s.field,RoundedCornerShape(17.dp)),
                         contentAlignment=Alignment.Center) {
                         Label(name.substringBefore(' '),14,selected,
                             if(selected)s.actionText else if(position==null)s.muted.copy(.5f) else s.text)

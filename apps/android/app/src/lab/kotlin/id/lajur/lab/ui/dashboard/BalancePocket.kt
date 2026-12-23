@@ -41,6 +41,8 @@ import kotlin.math.roundToInt
 internal fun BalancePocket(accounts: List<Account>, open: (Account) -> Unit, balance: @Composable () -> Unit) {
     val s = style
     val inspect = LocalInspectCard.current
+    val arrival = LocalIconProgress.current
+    val motion = LocalListMotion.current
     val reduced = LocalReducedMotion.current
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var raised by rememberSaveable { mutableStateOf(false) }
@@ -78,7 +80,21 @@ internal fun BalancePocket(accounts: List<Account>, open: (Account) -> Unit, bal
         }
     }
 
-    BoxWithConstraints(Modifier.widthIn(max = 460.dp).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+    BoxWithConstraints(Modifier.widthIn(max = 460.dp).fillMaxWidth().graphicsLayer {
+        if (!reduced) {
+            val enter = Motion.revealGeometry(arrival?.value ?: 1f,0)
+            val pull = motion?.stretch ?: 0f
+            val spill = motion?.scatter ?: 0f
+            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f,.83f)
+            cameraDistance = 950.dp.toPx()
+            translationY = (27f*(1f-enter)+19f*pull).dp.toPx()
+            translationX = (-16f*(1f-enter)+6f*spill).dp.toPx()
+            scaleY = .88f+.12f*enter+.076f*pull
+            scaleX = 1f-.023f*pull
+            rotationZ = -4f*(1f-enter)+3f*spill
+            rotationX = (1f-enter)*18f
+        }
+    }, contentAlignment = Alignment.TopCenter) {
         val width = maxWidth
         // Keep the card stack and the leather measured at a stable size.
         // Only the gap and the hit area follow the opening spring in layout.
@@ -157,7 +173,14 @@ internal fun BalancePocket(accounts: List<Account>, open: (Account) -> Unit, bal
             }
         }
         Box(Modifier.fillMaxWidth().then(opening).padding(top = slot)) {
-            PocketLeather(Modifier.matchParentSize())
+            PocketLeather(Modifier.matchParentSize().graphicsLayer {
+                val progress = arrival?.value ?: 1f
+                val open = if(reduced) 1f else Motion.revealGeometry(progress,1)
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f,1f)
+                cameraDistance = 850.dp.toPx()
+                rotationX = -38f*(1f-open)-9f*(motion?.stretch ?: 0f)
+                scaleY = .76f+.24f*open
+            })
             Column(Modifier.fillMaxWidth().padding(start = 23.dp, end = 23.dp, top = 53.dp, bottom = 20.dp)) {
                 if (front != null) MotionVisibility(expanded) {
                     Column {
@@ -187,6 +210,8 @@ private fun PocketCard(account: Account, position: Int, width: Dp, lift: State<F
     drag: DragOffset,touch:DeckTouch) {
     val s = style
     val reduced = LocalReducedMotion.current
+    val arrival = LocalIconProgress.current
+    val motion = LocalListMotion.current
     val side = animateFloatAsState(position.toFloat(),
         if (reduced) snap() else spring(Motion.TravelDamping, Motion.TravelStiffness),
         label = "Card slot")
@@ -215,6 +240,20 @@ private fun PocketCard(account: Account, position: Int, width: Dp, lift: State<F
             cameraDistance = 900.dp.toPx()
             scaleX = 1f - .075f * depth + .085f * raised + .07f*toward + .10f*out*(1f-depth)
             scaleY = scaleX
+            if (!reduced) {
+                val beat = when(position) { -1 -> 2; 1 -> 3; else -> 4 }
+                val ready = Motion.revealGeometry(arrival?.value ?: 1f,beat)
+                val pressure = motion?.stretch ?: 0f
+                val scatter = Motion.smooth(((motion?.scatter ?: 0f) - .085f*beat)/(1f-.085f*beat))
+                val exposed = pressure*(1f-.36f*depth)
+                val dir = side.value
+                translationY += size.height*(.57f*(1f-ready)-.18f*exposed+scatter*(.19f*depth-.11f))
+                translationX += size.width*dir*(.07f*pressure+.19f*scatter-.13f*(1f-ready))
+                rotationX -= (1f-ready)*21f + 12f*exposed
+                rotationZ += dir*(12f*pressure+29f*scatter) - (1f-depth)*17f*scatter
+                rotationY += 13f*scatter*dir
+                alpha = Motion.smooth(ready/.48f)
+            }
         }.drawWithCache {
             val radius = 12.dp.toPx()
             val contact = s.canvas.copy(.17f)

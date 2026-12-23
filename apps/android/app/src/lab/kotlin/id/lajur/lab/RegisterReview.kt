@@ -1,5 +1,7 @@
 package id.lajur.lab
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.selection.selectable
@@ -171,10 +173,11 @@ private fun Style.kindLabel(kind:RegisterKind)=when(kind){
                     Count()
                 }
             }else{
-                androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth().selectableGroup(),
-                    horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                    items(choices){kind->
-                        RegisterFilter(title(kind),kind?.name?:"All",kind==filter){filter=kind}
+                val choice = remember { ChoiceMotion() }
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup()
+                    .then(choice.track(s.text,20.dp,s.field)),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    choices.forEach { kind ->
+                        RegisterFilter(choice,title(kind),kind?.name?:"All",kind==filter){filter=kind}
                     }
                 }
                 Count()
@@ -207,12 +210,12 @@ private fun Style.kindLabel(kind:RegisterKind)=when(kind){
     }
 }
 
-@Composable private fun RegisterFilter(label:String,tag:String,chosen:Boolean,apply:()->Unit){
+@Composable private fun RegisterFilter(choice:ChoiceMotion,label:String,tag:String,chosen:Boolean,apply:()->Unit){
     val s=style
     Box(Modifier.heightIn(min=48.dp).testTag("register-kind-"+tag)
         .motionSelect(chosen,role=Role.RadioButton,onClick=apply),contentAlignment=Alignment.Center){
-        Label(label,13,chosen,if(chosen)s.actionText else s.text,
-            Modifier.background(if(chosen)s.text else s.field,androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+        Label(label,13,chosen,if(choice.covered(tag,chosen))s.actionText else s.text,
+            choice.field(tag,chosen)
                 .padding(horizontal=14.dp,vertical=8.dp))
     }
 }

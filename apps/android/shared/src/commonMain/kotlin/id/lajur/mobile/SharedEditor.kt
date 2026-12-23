@@ -6,6 +6,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import androidx.compose.foundation.background
@@ -72,53 +73,76 @@ internal class RupiahGrouping(private val separator: Char) : VisualTransformatio
 // the current glyphs, even on interruption. Never keep an outgoing text layer.
 val LocalAmountMotion = staticCompositionLocalOf { false }
 
+// Compare places from the units end for balances, and from the insertion
+// end for typed amounts. Never animate the sign or grouping punctuation.
+internal fun movingPlaces(old: String, current: String, editing: Boolean): IntArray {
+    val before = old.filter { it in '0'..'9' }
+    val total = current.count { it in '0'..'9' }
+    val result = IntArray(total)
+    var count = 0
+    var n = 0
+    current.forEachIndexed { i, ch ->
+        if (ch in '0'..'9') {
+            val previous = if (editing) n else before.length-total+n
+            if (before.getOrNull(previous) != ch) result[count++] = i
+            n++
+        }
+    }
+    return result.copyOf(count)
+}
+
 class DigitRoll internal constructor(
-    private val current: String, private val first: Int,
+    private val current: String, private val moving: IntArray,
     private val direction: Int, private val editing: Boolean, private val wheel: Boolean,
-    internal val progress: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>
+    private val progress: Lazy<Animatable<Float, androidx.compose.animation.core.AnimationVector1D>>
 ) {
-    internal val animated get() = direction != 0
+    internal val animated get() = direction != 0 && moving.isNotEmpty()
     var layout: TextLayoutResult? = null
-    val paint: Modifier = if (direction == 0) Modifier else Modifier.drawWithContent {
-        val phase = progress.value
+    private var measured: TextLayoutResult? = null
+    private var bounds = emptyArray<androidx.compose.ui.geometry.Rect>()
+    val paint: Modifier = if (!animated) Modifier else Modifier.drawWithContent {
+        val phase = progress.value.value
         val run = layout
         if (phase >= 1f || run == null || run.layoutInput.text.text != current ||
             run.lineCount != 1 || run.size.width > size.width + 1f || run.didOverflowWidth ||
-            first !in current.indices || size.height <= 0f) {
+            moving.size > 12 || size.height <= 0f) {
             drawContent()
         } else {
-            // A moving shutter samples the live glyph in a bounded number of
-            // strips. The prefix, semantics and editing handle stay current.
-            val start = run.getBoundingBox(first).left.coerceIn(0f, size.width)
-            if (start > 0f) clipRect(right = start) { this@drawWithContent.drawContent() }
-            val count = minOf(if (editing) 4 else 7, current.length - first)
-            var left = start
-            for (i in 0 until count) {
-                val next = first + (current.length - first) * (i + 1) / count
-                val right = if (i == count - 1) size.width else
-                    run.getBoundingBox(next).left.coerceIn(left, size.width)
-                val delay = if (count == 1) 0f else .30f * i / (count-1)
-                val t = ((phase-delay)/(if(count==1) 1f else .70f)).coerceIn(0f,1f)
-                // Hermite travel with a short lead-in and zero terminal speed.
-                // Tie the shutter to its derivative so the final glyph stays crisp.
-                val ease = t * (.65f + t * (1.70f - 1.35f*t))
-                val dy = direction * size.height * (if(wheel) .51f else .42f) * (1f-ease)
-                val speed = ((1f-t) * (.65f + 4.05f*t) / 1.37f).coerceIn(0f,1f)
+            // Cache the measured glyph cells per text layout. Paint stationary
+            // runs together and limit velocity blur to two light exposures.
+            val cells = if (measured === run) bounds else {
+                measured = run
+                Array(moving.size) { run.getBoundingBox(moving[it]) }.also { bounds = it }
+            }
+            var edge = 0f
+            for (i in cells.indices) {
+                val box = cells[i]
+                val left = box.left.coerceIn(edge,size.width)
+                val right = box.right.coerceIn(left,size.width)
+                if (left > edge) clipRect(left=edge,right=left) { this@drawWithContent.drawContent() }
+                val rank = if (editing) i else cells.lastIndex-i
+                val delay = if (cells.size == 1) 0f else .22f*rank/cells.lastIndex
+                val t = ((phase-delay)/(1f-delay)).coerceIn(0f,1f)
+                val ease = t*t*(3f-2f*t)
+                val speed = 4f*t*(1f-t)
+                val dy = direction*box.height*(if(wheel) .54f else .46f)*(1f-ease)
                 clipRect(left=left,right=right) {
-                    if (speed < .035f || (editing && !wheel)) {
-                        translate(top=dy) { this@drawWithContent.drawContent() }
-                    } else {
-                        // Five closely spaced exposures. No snapshot of a prior amount.
-                        val span = size.height * .115f * speed
-                        for(k in -2..2) {
-                            val weight = if(k==0) .34f + .66f*(1f-speed) else .22f*speed
-                            drawText(run, topLeft=androidx.compose.ui.geometry.Offset(0f,dy+k*span/2f),
-                                color=run.layoutInput.style.color.copy(alpha=weight*(.36f+.64f*ease)))
-                        }
+                    if (speed > .16f && (!editing || wheel)) {
+                        val trail = box.height*.061f*speed
+                        val color = run.layoutInput.style.color
+                        val ink = color.copy(alpha=color.alpha*.17f*speed)
+                        drawText(run,topLeft=androidx.compose.ui.geometry.Offset(0f,dy-trail),color=ink)
+                        drawText(run,topLeft=androidx.compose.ui.geometry.Offset(0f,dy+trail),color=ink)
+                    }
+                    translate(top=dy) {
+                        withTransform(
+                            transformBlock = { scale(1f,1f-.18f*speed,box.center) }
+                        ) { this@drawWithContent.drawContent() }
                     }
                 }
-                left = right
+                edge = right
             }
+            if (edge < size.width) clipRect(left=edge) { this@drawWithContent.drawContent() }
         }
     }
 }
@@ -127,33 +151,31 @@ class DigitRoll internal constructor(
 fun rememberDigitRoll(formatted: String, enabled: Boolean, editing: Boolean = false, wheel: Boolean = false): DigitRoll {
     val history = remember { arrayOf(formatted) }
     val last = history[0]
-    val phase = remember(editing) { Animatable(1f) }
+    // A static row needs neither a coroutine nor a spring.
+    val clock = remember(editing) { lazy(LazyThreadSafetyMode.NONE) { Animatable(1f) } }
     val roll = remember(formatted, enabled, editing, wheel) {
+        if (!enabled || formatted == last || formatted.isEmpty())
+            return@remember DigitRoll(formatted, IntArray(0), 0, editing, wheel, clock)
         val before = last.filter { it in '0'..'9' }.trimStart('0')
         val after = formatted.filter { it in '0'..'9' }.trimStart('0')
         val sign = if (formatted.startsWith("−") || formatted.startsWith("-")) -1 else 1
         val priorSign = if (last.startsWith("−") || last.startsWith("-")) -1 else 1
         val direction = when {
-            !enabled || formatted == last || formatted.isEmpty() -> 0
             priorSign != sign -> sign
             after.length != before.length -> sign * after.length.compareTo(before.length)
             else -> sign * after.compareTo(before).coerceIn(-1, 1)
         }
-        val digit = formatted.indexOfFirst { it in '0'..'9' }.coerceAtLeast(0)
-        val common = formatted.commonPrefixWith(last).length
-        val first = if (direction < 0 && editing && common == formatted.length)
-            formatted.lastIndex else maxOf(digit, common.coerceAtMost(formatted.lastIndex))
-        DigitRoll(formatted, first, direction, editing, wheel, phase)
+        val moving = if (direction == 0) IntArray(0) else movingPlaces(last, formatted, editing)
+        DigitRoll(formatted, moving, direction, editing, wheel, clock)
     }
-    LaunchedEffect(roll) {
-        history[0] = formatted
-        if (roll.animated) {
-            // Retarget a live run without restarting from an empty/clipped
-            // line. Value, cursor and semantics are already the new amount.
-            val start = if (phase.value < 1f) (phase.value * .32f).coerceIn(.07f,.25f) else 0f
-            phase.snapTo(start)
-            phase.animateTo(1f,tween(if (editing) 320 else 495, easing = LinearEasing))
-        } else phase.snapTo(1f)
+    if (last != formatted) SideEffect { history[0] = formatted }
+    if (roll.animated) LaunchedEffect(roll) {
+        val phase = clock.value
+        // Retarget from the current position. The value and its semantics
+        // already reflect the latest edit, including during interruption.
+        val start = if (phase.value < 1f) (phase.value * .32f).coerceIn(.07f,.25f) else 0f
+        phase.snapTo(start)
+        phase.animateTo(1f, tween(if (editing) 270 else 415, easing = LinearEasing))
     }
     return roll
 }

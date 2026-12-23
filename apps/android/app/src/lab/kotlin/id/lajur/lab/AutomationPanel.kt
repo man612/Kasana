@@ -35,8 +35,8 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
 }
 @Composable private fun <T> AutoChoice(title:String,value:T,options:List<T>,name:(T)->String,tag:String,change:(T)->Unit){
     var expanded by remember{mutableStateOf(false)}
-    DetailChoice(title,name(value),Modifier.testTag(tag)){expanded=!expanded}
-    MotionVisibility(expanded){
+    DetailChoice(title,name(value),Modifier.testTag(tag),expanded=expanded){expanded=!expanded}
+    MotionVisibility(expanded,follow=true){
         CatalogGroup{
             options.forEachIndexed{i,item->
                 if(i>0)SheetRule()
@@ -51,7 +51,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
     var expanded by remember{mutableStateOf(false)}
     var search by remember{mutableStateOf("")}
     DetailChoice(title,options.filter{it.first in ids}.joinToString(", "){it.second}.ifBlank{s("Pilih","Choose")},Modifier.testTag(tag)){expanded=!expanded}
-    MotionVisibility(expanded){
+    MotionVisibility(expanded,follow=true){
         Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
             Field(search,s("Cari","Search"),"$tag-search"){search=it.take(100)}
             CatalogGroup{

@@ -47,7 +47,7 @@ internal fun JournalFilter.sincePayday(prefs:GeneralPrefs,today:LocalDate)=
                         for (day in days) {
                             val active=day==prefs.payday
                             Box(Modifier.weight(1f).heightIn(min=48.dp).clip(RoundedCornerShape(14.dp))
-                                .background(if(active)s.text else s.field)
+                                .choiceFill(if(active)s.text else s.field)
                                 .testTag("payday-"+day).motionSelect(active,!session.saving){
                                     model.update{
                                         if(panel==Panel.General && ledger===book)copy(general=general.copy(payday=day)) else this

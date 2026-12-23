@@ -36,8 +36,8 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
                 Action(s("Buat","Create"),Modifier.testTag("group-create"),true){navigate(Panel.GroupCreate,null)}
             } }
             RevealItem(1) { CatalogGroup {
-                CatalogRow(s("Urutkan","Sort"),sortOptions[order],modifier=Modifier.testTag("group-sort"),open={ordering=!ordering})
-                MotionVisibility(ordering){Column{sortOptions.forEachIndexed{i,label->
+                CatalogRow(s("Urutkan","Sort"),sortOptions[order],modifier=Modifier.testTag("group-sort"),expanded=ordering,open={ordering=!ordering})
+                MotionVisibility(ordering,follow=true){Column{sortOptions.forEachIndexed{i,label->
                     SheetRule();CatalogRow(label,if(i==order)s("Dipilih","Selected") else null,open={order=i;ordering=false})
                 }}}
             } }
@@ -139,7 +139,7 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
                     val enabled=available&&(active || (ids.none{it in alreadyGrouped} && members+ids.count{it !in selected}<=50))
                     Row(Modifier.fillMaxWidth().heightIn(min=58.dp).testTag("group-pick-"+row.id)
                         .motionSelect(active,enabled,Role.Checkbox){selected=if(active) selected-ids else selected+ids}
-                        .clip(RoundedCornerShape(16.dp)).background(if(active)s.text.copy(.12f) else s.field).padding(10.dp),
+                        .clip(RoundedCornerShape(16.dp)).choiceFill(if(active)s.text.copy(.12f) else s.field).padding(10.dp),
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                         Label(if(active)"✓" else "○",18,true,if(active)s.text else s.muted)
                         Column(Modifier.weight(1f)){

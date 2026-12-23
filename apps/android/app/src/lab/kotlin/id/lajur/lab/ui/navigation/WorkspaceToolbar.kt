@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 internal fun WorkspaceToolbar(tab: Tab, state: WorkspaceState, model: LabModel, period: @Composable () -> Unit,
     activity:Boolean, toggleActivity:()->Unit) {
     val s = style
+    val page = changePhase(activity)
     val monthly = state.filters.monthOnly
     val dated = tab == Tab.Dashboard || tab == Tab.Analysis || (tab == Tab.Journal && monthly)
     val hasTool = when (tab) {
@@ -46,7 +47,7 @@ internal fun WorkspaceToolbar(tab: Tab, state: WorkspaceState, model: LabModel, 
                     period()
                     Spacer(Modifier.weight(1f))
                 } else {
-                    Label(title,28,true,modifier=Modifier.weight(1f).semantics { heading() })
+                    Label(title,28,true,modifier=Modifier.weight(1f).reform(page,1,if(activity) 1f else -1f).semantics { heading() })
                     if (dated && !wrap) period()
                 }
                 if (tab==Tab.Accounts) WalletVisibility(state.walletHidden) {
@@ -54,7 +55,7 @@ internal fun WorkspaceToolbar(tab: Tab, state: WorkspaceState, model: LabModel, 
                 }
                 if (tab==Tab.Journal) ToolbarAction(
                     if(activity) s("Daftar transaksi","Transaction list") else s("Peta aktivitas","Activity map"),
-                    if(activity) LajurGlyph.List else LajurGlyph.Activity,Modifier.testTag("journal-map"),toggleActivity)
+                    if(activity) LajurGlyph.List else LajurGlyph.Activity,Modifier.reform(page,2).testTag("journal-map"),toggleActivity)
                 if (hasTool) when (tab) {
                     Tab.Dashboard -> WidgetAction(model)
                     Tab.Accounts -> ToolbarAction(s("Tambah akun", "Add account"), LajurGlyph.Plus) {

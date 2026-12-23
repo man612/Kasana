@@ -187,7 +187,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
                 }}
                 RevealItem(1){CatalogGroup{
                     CatalogRow(s("Jenis batas","Limit type"),s.kind(kind),modifier=Modifier.testTag("tracker-kind"),open={kindOpen=!kindOpen})
-                    MotionVisibility(kindOpen){Column{
+                    MotionVisibility(kindOpen,follow=true){Column{
                         TrackerKind.entries.forEach{k->SheetRule();CatalogRow(s.kind(k),if(k==kind)"✓"else null,
                             modifier=Modifier.testTag("tracker-kind-"+k.key),open={kind=k;kindOpen=false})}
                     }}
@@ -206,7 +206,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
                     MotionVisibility(enabled){Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
                         CatalogGroup{
                             CatalogRow(s("Kategori","Categories"),categories.size.toString(),modifier=Modifier.testTag("tracker-categories"),open={catOpen=!catOpen})
-                            MotionVisibility(catOpen){Column{
+                            MotionVisibility(catOpen,follow=true){Column{
                                 ledger.orderedCategories().filter{!it.protected}.forEach{c->SheetRule()
                                     Row(Modifier.fillMaxWidth().heightIn(min=52.dp).testTag("tracker-category-"+c.id)
                                         .motionSelect(c.id in categories){categories=if(c.id in categories)categories-c.id else categories+c.id}
@@ -218,7 +218,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
                             }}
                             SheetRule()
                             CatalogRow(s("Tag","Tags"),tags.size.toString(),modifier=Modifier.testTag("tracker-tags"),open={tagsOpen=!tagsOpen})
-                            MotionVisibility(tagsOpen){Column{
+                            MotionVisibility(tagsOpen,follow=true){Column{
                                 ledger.catalog.tags.forEach{tag->SheetRule();CatalogRow(tag.name,if(tag.id in tags)"✓"else null,
                                     modifier=Modifier.testTag("tracker-tag-"+tag.id),open={tags=if(tag.id in tags)tags-tag.id else tags+tag.id})}
                             }}

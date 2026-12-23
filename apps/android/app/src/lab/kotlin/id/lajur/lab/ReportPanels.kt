@@ -119,7 +119,8 @@ internal fun PivotPanel(ledger:Ledger,month:MonthView,model:LabModel) {
     var shown by remember(axis,month.month) { mutableIntStateOf(10) }
     val compact=LocalDensity.current.fontScale<=1.15f
     val columns=if(compact)4 else 2
-    Column(Modifier.fillMaxWidth().background(s.sheetCard,RoundedCornerShape(17.dp)).padding(4.dp)) {
+    val track = remember { ChoiceMotion() }
+    Column(Modifier.fillMaxWidth().background(s.sheetCard,RoundedCornerShape(17.dp)).padding(4.dp).then(track.track(s.blue.copy(.14f),13.dp))) {
         for (pair in PivotAxis.entries.chunked(columns)) {
             Row {
                 for (item in pair) {
@@ -132,7 +133,7 @@ internal fun PivotPanel(ledger:Ledger,month:MonthView,model:LabModel) {
                     val active=axis==item
                     val ink=if(active)s.blue else s.muted
                     Column(Modifier.weight(1f).heightIn(min=54.dp).testTag("pivot-"+item.name)
-                        .background(if(active)s.blue.copy(.14f) else s.sheetCard,RoundedCornerShape(13.dp))
+                        .then(track.slot(active))
                         .motionSelect(active,true){axis=item}.padding(vertical=6.dp),
                         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)) {
                         LajurIcon(icon,ink,Modifier.size(19.dp))

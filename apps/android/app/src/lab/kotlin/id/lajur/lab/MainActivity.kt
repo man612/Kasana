@@ -143,9 +143,11 @@ internal fun LabApp(model: LabModel) {
     val identity by remember(session){derivedStateOf(structuralEqualityPolicy()){session.value.identityLab}}
     BackHandler(identity==null && !shell.hasPanel && shell.tab != Tab.Dashboard) { model.update { back() } }
     val reduced = animationsDisabled() || shell.lightweight
+    val privacyPhase = androidx.compose.animation.core.animateFloatAsState(if(privateMoney) 1f else 0f,
+        if(reduced) androidx.compose.animation.core.snap() else Motion.flowSpring(), label="Balance veil")
     val textures = rememberWalletTextures(ledger, !privateMoney && !shell.lightweight && shell.tab == Tab.Dashboard)
     CompositionLocalProvider(LocalStyle provides theme, LocalReducedMotion provides reduced,
-        LocalWalletTextures provides textures,
+        LocalWalletTextures provides textures, LocalPrivacyPhase provides privacyPhase,
         id.lajur.mobile.LocalAmountMotion provides !reduced,
         LocalFlatControls provides (shell.opaqueDock || privateMoney)) {
         PreferFastFrames(!reduced)
@@ -223,6 +225,7 @@ private fun PrivateMoneyCover(model:LabModel,title:String?=null,modal:Boolean=fa
                 WalletVisibility(true,reveal)
             }
             Card {
+                PrivateDigits()
                 Label(s("Saldo disembunyikan","Balances hidden"),18,true)
                 Label(s("Tampilkan saldo untuk melihat rincian, grafik, dan melakukan tindakan keuangan.",
                     "Show balances to view details, charts and perform financial actions."),14,color=s.muted)

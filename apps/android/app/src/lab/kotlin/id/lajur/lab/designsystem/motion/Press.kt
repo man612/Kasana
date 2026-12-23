@@ -24,16 +24,17 @@ import kotlinx.coroutines.flow.filter
 // Observe the existing click path. No new pointer handler or delay to a write.
 // A tap can emit Press + Release in one frame; retain its glint, never a cancelled drag.
 @Composable
-private fun Modifier.pressLight(source: MutableInteractionSource, enabled: Boolean, icon: Boolean = false): Modifier {
+private fun Modifier.pressLight(source: MutableInteractionSource, enabled: Boolean, icon: Boolean = false,
+    pressure: Animatable<Float,AnimationVector1D>? = null): Modifier {
     if (!enabled || LocalReducedMotion.current) return this
-    val energy = remember(source) { Animatable(0f) }
+    val energy = pressure ?: remember(source) { Animatable(0f) }
     val optical = icon && !LocalFlatControls.current
     val touch = remember(source) { mutableStateOf(Offset.Zero) }
     val ink = style.text
     LaunchedEffect(source, optical) {
         source.interactions.filter { it is PressInteraction }.collectLatest { event ->
             if (event is PressInteraction.Press) {
-                if (optical && event.pressPosition.x.isFinite() && event.pressPosition.y.isFinite())
+                if (icon && event.pressPosition.x.isFinite() && event.pressPosition.y.isFinite())
                     touch.value = event.pressPosition
                 energy.animateTo(1f, Motion.pressSpec(true, false))
             } else {
@@ -42,15 +43,23 @@ private fun Modifier.pressLight(source: MutableInteractionSource, enabled: Boole
                 // Ease into its minimum compression, while cancel returns directly.
                 val depth = Motion.releaseFrom(energy.value, cancelled)
                 if (depth > energy.value) energy.animateTo(depth, tween(Motion.TapCompression))
-                energy.animateTo(0f, spring(Motion.PressDamping, Motion.PressStiffness))
+                energy.animateTo(0f, if(icon && !cancelled) Motion.iconRebound() else spring(Motion.PressDamping, Motion.PressStiffness))
             }
         }
     }
     val response = graphicsLayer {
         val depth = if (size.width > 140.dp.toPx()) .022f else .046f
         scaleX = 1f - depth * energy.value
-        scaleY = scaleX - if (optical) .026f * energy.value else 0f
-        if (optical) {
+        scaleY = scaleX
+        if (icon) {
+            val p = energy.value
+            val side = (touch.value.x/size.width.coerceAtLeast(1f)-.5f).coerceIn(-.5f,.5f)
+            val down = (touch.value.y/size.height.coerceAtLeast(1f)-.5f).coerceIn(-.5f,.5f)
+            scaleX = 1f + .072f*p - .06f*kotlin.math.abs(side)*p
+            scaleY = 1f - .17f*p
+            cameraDistance = 520.dp.toPx()
+            rotationX = (-8f+down*13f)*p
+            rotationY = side*24f*p
             rotationZ = 5f * energy.value * (if (touch.value.x < size.width / 2f) -1f else 1f)
             translationX = (touch.value.x - size.width / 2f).coerceIn(-size.width/2f, size.width/2f) * .085f * energy.value
             translationY = (touch.value.y - size.height / 2f).coerceIn(-size.height/2f, size.height/2f) * .085f * energy.value
@@ -75,6 +84,14 @@ internal fun Modifier.motionClick(
         .pressLight(source, enabled)
 }
 
+internal val LocalIconPressure = staticCompositionLocalOf<State<Float>?> { null }
+
+internal fun Modifier.motionIconClick(energy: Animatable<Float, AnimationVector1D>, enabled:Boolean, onClick:()->Unit):Modifier = composed {
+    val source = remember { MutableInteractionSource() }
+    clickable(source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+        .pressLight(source, enabled, icon = true, pressure=energy)
+}
+
 // Only explicit icon controls get the optical press treatment.
 internal fun Modifier.motionIconClick(
     enabled: Boolean = true, onClick: () -> Unit
@@ -89,8 +106,15 @@ internal fun Modifier.motionSelect(
     onClick: () -> Unit
 ): Modifier = composed {
     val source = remember { MutableInteractionSource() }
+    val selection = changePhase(selected, Motion.FilterChipDuration)
     selectable(selected, interactionSource = source, indication = null, enabled = enabled,
         role = role, onClick = onClick).pressLight(source, enabled)
+        .then(if (selection == null) Modifier else Modifier.graphicsLayer {
+            val t = selection.value
+            val pulse = 4f*t*(1f-t)
+            scaleX = 1f - .035f*pulse
+            scaleY = 1f + (if(selected) .055f else -.035f)*pulse
+        })
 }
 
 internal fun Modifier.motionToggle(value: Boolean, enabled: Boolean, onClick: () -> Unit): Modifier = composed {

@@ -16,6 +16,8 @@ import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
@@ -61,7 +63,22 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
             }
         }
     }
-    CompositionLocalProvider(LocalIconProgress provides reveal,LocalInspectCard provides inspect) {
+    val reduced = LocalReducedMotion.current
+    val density = LocalDensity.current.density
+    val scope = rememberCoroutineScope()
+    val pocket = tab == Tab.Dashboard && session.widgets.firstOrNull()?.id == WidgetId.Balance && ledger.accounts.isNotEmpty()
+    val impulse = if (reduced) null else remember(viewport, density, pocket) { ListMotion(viewport,density,pocket,scope) }
+    DisposableEffect(impulse) { onDispose { impulse?.dispose() } }
+    if (pocket && impulse != null) LaunchedEffect(viewport,impulse) {
+        snapshotFlow { viewport.isScrollInProgress }.collect { moving ->
+            if (!moving) {
+                withFrameNanos { }
+                if (!viewport.isScrollInProgress) impulse.settle(false)
+            }
+        }
+    }
+    CompositionLocalProvider(LocalIconProgress provides reveal,LocalInspectCard provides inspect,
+        LocalListMotion provides impulse) {
         val header=@Composable {
             WorkspaceToolbar(tab, session, model, period, activityDay!=null) {
                 activityDay=if(activityDay!=null) null else result?.groups?.keys?.maxOrNull()?.coerceAtMost(ledger.asOf)
@@ -82,8 +99,13 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
     val s = style
     val filter = session.filter
     val filters = session.filters
-    val stream = if (tab == Tab.Journal) rememberReveal(filters, Motion.RevealDuration) else reveal
-    LazyColumn(state = scroll, modifier = Modifier.fillMaxSize().softEdges(scroll,s.canvas,false).testTag("workspace"),
+    val motion = LocalListMotion.current
+    val switching = if (tab == Tab.Journal) changePhase(activityDay != null) else null
+    val mode = if (tab == Tab.Accounts) changePhase(session.walletMode) else null
+    val stream = if (tab == Tab.Journal) rememberReveal(filters to (activityDay != null), Motion.RevealDuration) else reveal
+    LazyColumn(state = scroll, modifier = Modifier.fillMaxSize()
+        .then(if (motion == null) Modifier else Modifier.nestedScroll(motion))
+        .reform(switching, 0, if (activityDay != null) 1f else -1f).softEdges(scroll,s.canvas,false).testTag("workspace"),
         contentPadding = PaddingValues(top = LajurSpacing.related+barHeight, bottom = 104.dp)) {
         when (tab) {
             Tab.Dashboard -> {
@@ -149,7 +171,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 if(session.offset==0 && ledger.planned.isNotEmpty())item("week-ahead"){WeekAhead(ledger,model)}
             }
             Tab.Accounts -> {
-                item("account-folio") { Column(Modifier.edgeResponse(scroll,"account-folio").tabItem(reveal, 0)) {
+                item("account-folio") { Column(Modifier.edgeResponse(scroll,"account-folio").tabItem(reveal, 0).reform(mode,0).resizeForContent()) {
                     if (session.walletMode || session.walletHidden) Card {
                         val balances = remember(ledger) { ledger.activeBalances() }
                         val total = remember(ledger) { AccountMix(balances).net }
@@ -157,7 +179,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                             Label(if(ledger.catalog.accounts.values.any{it.archived})s("Saldo aktif","Active balance")else s("Saldo bersih","Net balance"), 13, true, s.muted, Modifier.weight(1f))
                             Label(balances.size.toString()+s(" akun"," accounts"),12,color=s.muted)
                         }
-                        if (session.walletHidden) Label("••••••",34,true)
+                        if (session.walletHidden) PrivateDigits()
                         else BookBalanceAmount(total, 34)
                     } else AccountPortfolio(ledger) { account ->
                         model.update { openJournal(JournalFilter(accountId=account.id)).copy(groupReturnId=null) }
@@ -182,7 +204,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                     }
                 }
                 if (session.walletMode) item("wallet") {
-                    WalletDeck(ledger, session.accountSort, model,session.walletHidden)
+                    WalletDeck(ledger, session.accountSort, model,session.walletHidden,scroll)
                 } else if (session.walletHidden) item("account-private-list") {
                     Card {
                         Label(s("Saldo dan rincian disembunyikan","Balances and details are hidden"),16,true)
@@ -191,7 +213,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                         }
                     }
                 } else item("account-rows") {
-                    Column(Modifier.clip(RoundedCornerShape(LajurSpacing.cardRadius)).background(s.card).padding(horizontal = 12.dp)) {
+                    Column(Modifier.reform(mode,2,-1f).clip(RoundedCornerShape(LajurSpacing.cardRadius)).background(s.card).padding(horizontal = 12.dp)) {
                         val sorted=remember(ledger,session.accountSort) { ledger.sortedAccounts(session.accountSort) }
                         val roots=ledger.childAccountGroups(null)
                         @Composable fun GroupRows(group:AccountGroup,depth:Int){
@@ -262,14 +284,14 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 val summary = requireNotNull(result)
                 val records = if(activityDay==null) summary.groups else summary.groups.filterKeys { it==activityDay }
                 if (activityDay!=null) item("activity-map") {
-                    Column(Modifier.fillMaxWidth().padding(bottom=12.dp)) {
+                    Column(Modifier.fillMaxWidth().tabItem(stream,0).padding(bottom=12.dp)) {
                         ActivityMap(summary,ledger,activityDay,filters.active || filter.isNotBlank(),{ activitySelect(it) }) {
                             activitySelect(null)
                             model.update { copy(filters=filters.copy(monthOnly=false,window=null,from=activityDay,until=activityDay)) }
                         }
                     }
                 } else item("journal-filters") {
-                    Column(Modifier.edgeResponse(scroll,"journal-filters").tabItem(reveal, 0)) {
+                    Column(Modifier.edgeResponse(scroll,"journal-filters").tabItem(stream, 0)) {
                     if (records.isNotEmpty() || filters.active || filter.isNotBlank())
                         JournalHeader(filter,filters,ledger,summary,model,session.showUpcoming)
                     if (session.saved || session.canUndo) JournalChange(model, session.saved, session.canUndo)
@@ -327,7 +349,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                     itemsIndexed(rows, key = { _, it -> it.id }, contentType = { _, _ -> "entry" }) { index, e ->
                         // Adjacent lazy items share a surface. Keep each receipt independently addressable.
                         Column(Modifier.then(if(LocalReducedMotion.current) Modifier else Modifier.animateItem(fadeInSpec=null,fadeOutSpec=null,placementSpec=spring(Motion.TravelDamping,Motion.LayoutStiffness)))
-                            .then(if(rows.size==1) Modifier.edgeResponse(scroll,e.id) else Modifier)
+                            .edgeResponse(scroll,e.id)
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(
                                 topStart=if(index==0) 20.dp else 0.dp,

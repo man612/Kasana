@@ -35,14 +35,15 @@ private fun AccountTwoChoice(left: String, right: String, selected: Boolean, tag
     val s=style
     val reduced=LocalReducedMotion.current
     val phase=animateFloatAsState(if(selected) 1f else 0f,
-        if(reduced) snap() else spring(Motion.TravelDamping,Motion.TravelStiffness),label="Account mode")
+        if(reduced) snap() else Motion.choiceSpec(),label="Account mode")
     BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.field).padding(4.dp)) {
         if(!fitsEntryRow(listOf(left,right),13,maxWidth.value/2f-14f)) {
-            Column(Modifier.fillMaxWidth().selectableGroup(),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            val choice = remember { ChoiceMotion() }
+            Column(Modifier.fillMaxWidth().selectableGroup().then(choice.track(s.text)),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 listOf(left,right).forEachIndexed { index,label ->
                     val active=selected==(index==1)
                     Box(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("$tag-$index")
-                        .clip(RoundedCornerShape(16.dp)).background(if(active)s.text else s.field)
+                        .clip(RoundedCornerShape(16.dp)).then(choice.slot(active))
                         .motionSelect(active,enabled){choose(index==1)}.padding(10.dp),contentAlignment=Alignment.Center) {
                         Label(label,13,true,if(active)s.actionText else s.muted,align=TextAlign.Center)
                     }
@@ -147,8 +148,8 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
     }
     RevealItem(2) { CatalogGroup {
         CatalogRow(s("Jenis akun","Account type"),s.accountKind(kind.key),glyph=LajurGlyph.Wallet,
-            modifier=Modifier.testTag("account-kind"),open=if(enabled) ({chooseKind=!chooseKind}) else null)
-        MotionVisibility(chooseKind) {
+            modifier=Modifier.testTag("account-kind"),expanded=chooseKind,open=if(enabled) ({chooseKind=!chooseKind}) else null)
+        MotionVisibility(chooseKind,follow=true) {
             Column {
                 ManualAccountKind.entries.forEach{type->
                     SheetRule();CatalogRow(s(type.id,type.en),if(type==kind)s("Dipilih","Selected") else null,
@@ -158,8 +159,8 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
         }
         SheetRule()
         CatalogRow(s("Metode pembayaran bawaan","Default payment"),payment?.let{s.payment(it)} ?: s("Tidak ada","None"),
-            glyph=LajurGlyph.Transfer,modifier=Modifier.testTag("account-payment"),open={choosePayment=!choosePayment})
-        MotionVisibility(choosePayment) {
+            glyph=LajurGlyph.Transfer,modifier=Modifier.testTag("account-payment"),expanded=choosePayment,open={choosePayment=!choosePayment})
+        MotionVisibility(choosePayment,follow=true) {
             Column {
                 (listOf<String?>(null)+payments).forEach{value->
                     SheetRule();CatalogRow(value?.let{s.payment(it)} ?: s("Tidak ada","None"),

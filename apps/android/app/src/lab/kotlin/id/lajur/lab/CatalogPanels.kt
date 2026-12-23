@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? = null,
-    tint: Color? = null, modifier: Modifier = Modifier, glyph: LajurGlyph? = null, selected: Boolean? = null, multiple: Boolean = false, account: Account? = null, captionColor:Color=style.muted, open: (() -> Unit)? = null) {
+    tint: Color? = null, modifier: Modifier = Modifier, glyph: LajurGlyph? = null, selected: Boolean? = null, multiple: Boolean = false, account: Account? = null, captionColor:Color=style.muted, expanded:Boolean?=null, open: (() -> Unit)? = null) {
     val s = style
     Row(modifier.fillMaxWidth().heightIn(min = LajurSpacing.rowHeight).componentEntrance(1, byRow = true)
         .then(when {
@@ -43,7 +43,9 @@ internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? =
         }
         if (amount == null) Details(Modifier.weight(1f))
         else ValuePair(s.money(amount), Modifier.weight(1f), size=14) { Details(Modifier) }
-        if (open != null && selected == null) ChoiceChevron()
+        if (open != null && selected == null) {
+            if(expanded == null) ChoiceChevron() else DisclosureArrow(expanded)
+        }
     }
 }
 

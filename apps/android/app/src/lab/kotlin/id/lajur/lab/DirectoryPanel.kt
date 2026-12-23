@@ -255,11 +255,11 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                 val across = if (maxWidth >= 310.dp * LocalDensity.current.fontScale) 4 else 2
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(s.sheetCard)
                     .padding(vertical=6.dp)) {
-                    actions.chunked(across).forEach { row ->
+                    actions.chunked(across).forEachIndexed { line,row ->
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                            row.forEach { action ->
+                            row.forEachIndexed { column,action ->
                                 val enabled = action.tag != "notices-open" || current != null
-                                Column(Modifier.weight(1f).fillMaxHeight().testTag(action.tag)
+                                Column(Modifier.weight(1f).fillMaxHeight().reform(reveal,line*across+column).testTag(action.tag)
                                     .motionClick(enabled=enabled,onClick=action.open).padding(vertical=6.dp,horizontal=2.dp),
                                     horizontalAlignment=Alignment.CenterHorizontally,
                                     verticalArrangement=Arrangement.spacedBy(5.dp)) {
@@ -281,7 +281,7 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
             groups.forEachIndexed { index, (title,items) ->
                 if (query.isBlank() && title.isEmpty()) return@forEachIndexed
                 if (title.isNotEmpty()) item("section-$title","heading") {
-                    Label(title,18,true,modifier=Modifier.padding(start=4.dp,top=20.dp,bottom=9.dp).semantics { heading() })
+                    Label(title,18,true,modifier=Modifier.reform(reveal,index*2).padding(start=4.dp,top=20.dp,bottom=9.dp).semantics { heading() })
                 }
                 val pairs=items.chunked(columns)
                 pairs.forEachIndexed { line,pair ->
@@ -289,19 +289,19 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                         val top=if(line==0) 22.dp else 0.dp
                         val bottom=if(line==pairs.lastIndex) 22.dp else 0.dp
                         Column(Modifier.fillMaxWidth()
-                            .then(if (reveal!=null) Modifier.revealAt(reveal,index,6f,.8f) else Modifier)
+                            .then(if (reveal!=null) Modifier.revealAt(reveal,index,7f,.78f,12f) else Modifier)
                             .clip(RoundedCornerShape(top,top,bottom,bottom)).background(s.sheetCard)) {
                             if (line>0) Box(Modifier.padding(start=56.dp,end=12.dp)) { Hairline() }
                             // Only siblings need a shared height. Avoid an intrinsic text
                             // measurement for every single-column destination.
                             if (pair.size == 1) {
                                 val item = pair.first()
-                                CompositionLocalProvider(LocalBeat provides (index*2).coerceAtMost(10)) {
+                                CompositionLocalProvider(LocalBeat provides (index*2+line).coerceAtMost(10)) {
                                     DestinationTile(item,symbolColor(item.glyph),Modifier.fillMaxWidth())
                                 }
                             } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                                 pair.forEachIndexed { slot,item ->
-                                    CompositionLocalProvider(LocalBeat provides ((index+slot)*2).coerceAtMost(10)) {
+                                    CompositionLocalProvider(LocalBeat provides (index*2+line+slot).coerceAtMost(10)) {
                                         DestinationTile(item,symbolColor(item.glyph),Modifier.weight(1f).fillMaxHeight())
                                     }
                                 }

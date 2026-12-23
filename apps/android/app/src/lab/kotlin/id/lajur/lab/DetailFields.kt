@@ -34,7 +34,7 @@ import java.util.Locale
 
 @Composable
 internal fun DetailChoice(title: String, value: String, modifier: Modifier = Modifier,
-    enabled: Boolean = true, icon: LajurGlyph? = null, open: () -> Unit) {
+    enabled: Boolean = true, icon: LajurGlyph? = null, expanded:Boolean?=null, open: () -> Unit) {
     val s = style
     Row(modifier.fillMaxWidth().heightIn(min = 56.dp).motionClick(enabled, onClick = open)
         .clip(RoundedCornerShape(LajurSpacing.fieldRadius)).background(s.field).padding(horizontal = 14.dp, vertical = 10.dp),
@@ -49,7 +49,7 @@ internal fun DetailChoice(title: String, value: String, modifier: Modifier = Mod
             Label(title, 13, color = s.muted, modifier = Modifier.weight(1f))
             Label(value, 13, true, modifier = Modifier.weight(1.15f), align = TextAlign.End)
         }
-        ChoiceChevron()
+        if (expanded==null) ChoiceChevron() else DisclosureArrow(expanded)
     }
 }
 
@@ -70,9 +70,9 @@ internal fun SmallToggle(value: Boolean, enabled: Boolean, tag: String, label: S
             val r=12.dp.toPx()
             val x=15.dp.toPx()+(size.width-30.dp.toPx())*p
             drawRoundRect(lerp(off,s.text,p),cornerRadius=CornerRadius(size.height/2))
-            val stretch = if (reduced) 0f else 1.6.dp.toPx() * (4f * p * (1f-p))
-            val thumb = androidx.compose.ui.geometry.Size(2f * (r + stretch), 2f * r)
-            val left = Offset(x - r - stretch, center.y - r)
+            val stretch = if (reduced) 0f else 3.1.dp.toPx() * Motion.indicatorStretch(p)
+            val thumb = androidx.compose.ui.geometry.Size(2f * (r + stretch), 2f * r - stretch)
+            val left = Offset(x - r - stretch, center.y - r + stretch*.5f)
             if (!flat) drawRoundRect(Color.Black.copy(.16f), left + Offset(0f, 1.dp.toPx()), thumb, CornerRadius(r))
             drawRoundRect(lerp(s.switchThumb,s.actionText,p), left, thumb, CornerRadius(r))
             // Keep the thumb's organic stretch and contrast; no per-frame
@@ -147,7 +147,7 @@ private fun CalendarDays(month:YearMonth,day:LocalDate,bounds:DraftDateBounds,se
                             Column(Modifier.weight(1f).heightIn(min=48.dp).testTag("date-$date")
                                 .semantics { contentDescription="$weekday, ${s.day(date)} ${date.year}" }
                                 .motionSelect(active,enabled) { select(date) }
-                                .padding(2.dp).background(if(active)s.text else Color.Transparent,RoundedCornerShape(16.dp))
+                                .padding(2.dp).choiceFill(if(active)s.text else Color.Transparent,RoundedCornerShape(16.dp))
                                 .padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally,
                                 verticalArrangement=Arrangement.Center) {
                                 if(!weekly) Label(weekday,11,color=if(active)ink else s.muted)
@@ -202,7 +202,7 @@ internal fun CalendarPanel(draft: Draft, ledger: Ledger, model: LabModel) {
                     val active=day==target
                     Box(Modifier.heightIn(min=48.dp).testTag("quick-date-$target")
                         .motionSelect(active,true) { month=YearMonth.from(target);day=target }
-                        .padding(vertical=4.dp).background(if(active)s.blue.copy(.16f) else s.field,RoundedCornerShape(18.dp))
+                        .padding(vertical=4.dp).choiceFill(if(active)s.blue.copy(.16f) else s.field,RoundedCornerShape(18.dp))
                         .padding(horizontal=16.dp,vertical=6.dp),contentAlignment=Alignment.Center) {
                         Label(label,13,active,if(active)s.blue else s.text)
                     }

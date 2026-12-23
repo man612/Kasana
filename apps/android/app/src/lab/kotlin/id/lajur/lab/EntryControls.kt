@@ -100,11 +100,14 @@ internal fun EntryFooter(session: Session, ledger: Ledger, model: LabModel, clos
                         if (panel == Panel.Editor && this.draft?.key == draft.key)
                             copy(createMore = !createMore) else this
                     }
-                }.background(if (active) s.blue.copy(.12f) else s.field, RoundedCornerShape(24.dp))
+                }.choiceFill(if(active) s.blue.copy(.12f) else s.field, RoundedCornerShape(24.dp))
                 .padding(horizontal = if (compact) 6.dp else 12.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center) {
-                if (active) SelectionGlyph(true, Modifier.size(20.dp))
-                else LajurIcon(LajurGlyph.Repeat, ink, Modifier.size(20.dp))
+                val switch = changePhase(active,Motion.FilterChipDuration)
+                Box(Modifier.size(20.dp).reform(switch,0,if(active) 1f else -1f)) {
+                    if (active) SelectionGlyph(true, Modifier.size(20.dp))
+                    else LajurIcon(LajurGlyph.Repeat, ink, Modifier.size(20.dp))
+                }
                 if (!compact) Label(label, 12, true, ink, Modifier.padding(start = 6.dp).clearAndSetSemantics { })
             }
         }

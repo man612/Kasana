@@ -25,6 +25,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.flow.first
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.semantics.clearAndSetSemantics
 
 // Nested tab and wizard content stays inside its existing sheet.
 internal fun paneTransition(): ContentTransform =
@@ -37,12 +46,34 @@ internal fun paneTransition(): ContentTransform =
 // Expansion is shared across the settings, budget, account and directory
 // callers. Reduced motion removes transition travel, not the requested state.
 @Composable
-internal fun MotionVisibility(visible: Boolean, content: @Composable AnimatedVisibilityScope.() -> Unit) {
+internal fun MotionVisibility(visible: Boolean, follow: Boolean = false, content: @Composable AnimatedVisibilityScope.() -> Unit) {
     val reduced = LocalReducedMotion.current
+    val anchor = remember { BringIntoViewRequester() }
+    val density = LocalDensity.current
+    val before = remember { booleanArrayOf(visible) }
+    val opening = remember(visible) { visible && !before[0] }
+    SideEffect { before[0] = visible }
+    var height by remember(visible) { mutableIntStateOf(0) }
+    val adjust = follow && opening && !reduced
     AnimatedVisibility(visible,
+        modifier=when {
+            !visible -> Modifier.clearAndSetSemantics { }.pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                }
+            }
+            adjust -> Modifier.bringIntoViewRequester(anchor).onSizeChanged { height=it.height }
+            else -> Modifier
+        },
         enter = if(reduced) EnterTransition.None else expandVertically(tween(Motion.ExpansionDuration, easing=Motion.EnterEase), expandFrom=Alignment.Top) + fadeIn(tween(Motion.ExpansionDuration)),
         exit = if(reduced) ExitTransition.None else shrinkVertically(tween(Motion.SheetExit, easing=Motion.ExitEase), shrinkTowards=Alignment.Top) + fadeOut(tween(Motion.DestinationExit)),
         content = {
+            if (adjust) LaunchedEffect(visible) {
+                val firstRows = with(density) { 112.dp.toPx() }
+                snapshotFlow { height >= firstRows || transition.currentState == androidx.compose.animation.EnterExitState.Visible }.first { it }
+                // Relocate just the heading and first rows, never a whole long menu.
+                if (height > 0) anchor.bringIntoView(Rect(0f,-with(density) { 52.dp.toPx() },1f,minOf(firstRows,height.toFloat())))
+            }
             val phase = rememberReveal(Unit, Motion.ExpansionDuration)
             CompositionLocalProvider(LocalReveal provides phase, LocalBeat provides 0) { content() }
         })
@@ -60,7 +91,7 @@ internal fun rememberReveal(identity: Any?, duration: Int = Motion.RevealDuratio
     return progress.asState()
 }
 
-internal fun Modifier.revealAt(progress: State<Float>, index: Int, travel: Float = 14f, initialAlpha:Float = 0f): Modifier =
+internal fun Modifier.revealAt(progress: State<Float>, index: Int, travel: Float = 14f, initialAlpha:Float = 0f, lateral:Float = 0f): Modifier =
     graphicsLayer {
         val p = Motion.reveal(progress.value, index)
         val geometry=Motion.revealGeometry(progress.value,index)
@@ -69,6 +100,7 @@ internal fun Modifier.revealAt(progress: State<Float>, index: Int, travel: Float
         clip = false
         alpha = initialAlpha + (1f-initialAlpha)*p
         translationY = (travel.dp.toPx()) * (1f - geometry)
+        translationX = lateral.dp.toPx() * (1f-geometry)
         scaleX = .965f + .035f * geometry
         scaleY = .948f + .052f * geometry
     }
@@ -94,8 +126,9 @@ internal fun Modifier.componentEntrance(beat: Int, emblem: Boolean = false, byRo
         translationY = (1f - settled) * minOf(
             (if (emblem) 13.dp else 8.dp).toPx(), size.height * .36f)
         if (emblem) {
-            scaleX = .68f + .32f * settled
-            scaleY = scaleX
+            val flex = 4f*settled*(1f-settled)
+            scaleX = .68f+.32f*settled
+            scaleY = .57f+.43f*settled-.07f*flex
         }
     }
     val row = remember { intArrayOf(0) }

@@ -122,11 +122,11 @@ internal fun AccountPortfolio(ledger:Ledger, journal:(Account)->Unit) {
                 if(rows.isEmpty()) return
                 ValuePair(s.grossMoney(total),Modifier.fillMaxWidth().padding(vertical=8.dp),
                     ink=if(total.signum()<0) s.red else s.text) { Label(title,12,true,s.muted) }
-                rows.forEach { (account,balance) ->
+                rows.forEachIndexed { row,(account,balance) ->
                     val ratio=mix.share(balance)
                     val share=if(ratio<0.001) s("<0,1%","<0.1%") else percent.format(ratio)
                     Row(Modifier.fillMaxWidth().heightIn(min=50.dp).clip(RoundedCornerShape(12.dp))
-                        .testTag("share-"+account.id).semantics { onClick(label=s("Lihat transaksi","View transactions"),action=null) }
+                        .componentEntrance(row.coerceAtMost(5)*2).testTag("share-"+account.id).semantics { onClick(label=s("Lihat transaksi","View transactions"),action=null) }
                         .motionClick { journal(account) }.padding(vertical=5.dp),
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         Box(Modifier.size(9.dp).background(pigment(account.color),CircleShape))
@@ -167,13 +167,20 @@ internal fun AccountLayers(mix:AccountMix,modifier:Modifier=Modifier,expanded:Bo
             val shape=RoundedCornerShape(9.dp)
             FolioCard(entry.key,Modifier.width(cardWidth).aspectRatio(1.586f,true).graphicsLayer {
                 val arrival=if(reduced)1f else Motion.revealGeometry(clock.value,index)
-                val fan=(.87f+.13f*spread.value)*arrival
+                val offset = kotlin.math.abs(slot)
+                val expandedPhase = Motion.smooth((spread.value-offset*.14f)/(1f-offset*.14f))
+                val arc = expandedPhase * (1f-expandedPhase)*4f
+                val fan=(.87f+.28f*expandedPhase+.09f*arc)*arrival
                 transformOrigin=TransformOrigin(.5f,1f)
                 translationX=slot*size.width*.554f*fan
-                translationY=(20f-5f*spread.value + 9f*kotlin.math.abs(slot)+65f*(1f-arrival)).dp.toPx()
-                rotationZ=slot*(10f-6f*spread.value)*arrival
+                translationY=(20f-17f*expandedPhase + (9f+16f*expandedPhase)*offset
+                    -9f*arc+65f*(1f-arrival)).dp.toPx()
+                rotationZ=slot*(10f+14f*arc-16f*expandedPhase)*arrival
+                rotationY=-slot*arc*26f
+                scaleX=1f-.20f*expandedPhase-.045f*arc
+                scaleY=1f-.15f*expandedPhase+.055f*arc
                 cameraDistance=700.dp.toPx()
-                rotationX=(1f-arrival)*-26f
+                rotationX=(1f-arrival)*-26f+21f*arc
             }.shadow(6.dp,shape).clip(shape))
         }
     }

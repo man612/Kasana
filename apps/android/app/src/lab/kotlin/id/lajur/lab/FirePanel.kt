@@ -155,7 +155,7 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
                 Label(s("Kewajiban tetap (IDR)","Fixed liabilities (IDR)"),13,true)
                 Field(draft.debts,s("Kewajiban","Liabilities"),"fire-debt",true,18){edit{copy(debts=it)}}
                 Action(if(sourceOpen)s("Tutup sumber saldo","Close sources")else s("Pilih sumber saldo","Choose balance sources"),Modifier.fillMaxWidth().testTag("fire-source-choice")){sourceOpen=!sourceOpen}
-                MotionVisibility(sourceOpen){
+                MotionVisibility(sourceOpen,follow=true){
                     Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
                         CatalogGroup{
                             CatalogRow(s("Akun lokal","Local accounts"),s("Aset dan kewajiban","Assets and liabilities"),local.cashAssets-local.cashDebt)

@@ -28,13 +28,13 @@ internal fun BookChoice(title: String, key: String, choices: Map<String, String>
     choose: (String) -> Unit) {
     var open by remember(key) { mutableStateOf(false) }
     Action(title + " · " + choices[value].orEmpty(), Modifier.fillMaxWidth().testTag(key)) { open = !open }
-    if (open) CatalogGroup {
+    MotionVisibility(open,follow=true) { CatalogGroup {
         for ((id, name) in choices) CatalogRow(name, selected = id == value,
             modifier = Modifier.testTag(key + "-" + id)) {
             choose(id)
             open = false
         }
-    }
+    } }
 }
 
 @Composable

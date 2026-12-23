@@ -79,7 +79,7 @@ internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
                 }
                 Action(if(expanded)s("Tutup","Close") else s("Atur","Configure"),Modifier.testTag("projection-configure")){expanded=!expanded}
             }
-            MotionVisibility(expanded) {
+            MotionVisibility(expanded,follow=true) {
                 Column(Modifier.fillMaxWidth().padding(top=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     ReturnReview(ledger,ledger.catalog.portfolios.filter{it.enabled},"returns-projection"){value,total->
                         preset="custom"

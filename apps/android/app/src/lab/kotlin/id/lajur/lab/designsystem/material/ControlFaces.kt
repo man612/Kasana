@@ -136,7 +136,13 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawChoice(
     theme: Style, flat: Boolean, origin: Offset, bounds: androidx.compose.ui.geometry.Size, corner: CornerRadius
 ) {
     val selected = if (theme.dark) androidx.compose.ui.graphics.lerp(theme.field, theme.text, .13f) else theme.card
-    drawRoundRect(selected, origin, bounds, corner)
+    val x = if (bounds.width > 0f) Motion.indicatorStretch(origin.x/bounds.width) else 0f
+    val y = if (bounds.height > 0f) Motion.indicatorStretch(origin.y/bounds.height) else 0f
+    val dx = minOf(bounds.width*.094f,10.dp.toPx())*x
+    val dy = minOf(bounds.height*.085f,6.dp.toPx())*y
+    val squeeze = 1.4.dp.toPx()*x
+    drawRoundRect(selected, origin-Offset(dx,dy-squeeze),
+        androidx.compose.ui.geometry.Size(bounds.width+2f*dx,(bounds.height+2f*(dy-squeeze)).coerceAtLeast(0f)),corner)
 }
 
 // The rail is the lens. Selection is a neutral highlight within it.

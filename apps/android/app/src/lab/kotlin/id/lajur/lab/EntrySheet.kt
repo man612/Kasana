@@ -60,6 +60,8 @@ internal fun Editor(
     val tagsFocus = remember { FocusRequester() }
     val splitFocus = remember { FocusRequester() }
     val transfer = draft.kind == Kind.Transfer
+    val kindChange = changePhase(draft.kind,Motion.EntryControlDuration)
+    val direction = if (transfer) 1f else -1f
     val invalidUrl = !validLink(draft.url)
     val badSplit = !draft.validSplits(ledger.categories)
     val expanded = more || invalidUrl || badSplit
@@ -135,7 +137,7 @@ internal fun Editor(
     val swapProgress = if (!reduced && transfer && draft.to != null &&
         swapTarget == (draft.from.id to draft.to.id)) rememberReveal(swapTarget, Motion.ContextChangeDuration) else null
     @Composable fun Account(modifier: Modifier, narrow: Boolean = false, stacked: Boolean = false) {
-        ChoiceTile(if (transfer) s("Dari", "From") else if (narrow) s("Akun", "Account") else s("Rekening", "Account"), draft.from.name, modifier.testTag("source").focusRequester(source),
+        ChoiceTile(if (transfer) s("Dari", "From") else if (narrow) s("Akun", "Account") else s("Rekening", "Account"), draft.from.name, modifier.testTag("source").focusRequester(source).reform(kindChange,0,-direction),
             !saving, { open(Panel.Source) }, provider = draft.from.providerCaption(),
             swap = swapProgress, stacked = stacked, narrow = narrow, direction = 1f) { AccountMark(draft.from, 32.dp, captioned = true) }
     }
@@ -143,7 +145,7 @@ internal fun Editor(
         val panel = if (transfer) Panel.Destination else Panel.Category
         ChoiceTile(if (transfer) s("Ke", "To") else s("Kategori", "Category"),
             if (transfer) draft.to?.name ?: s("Pilih tujuan", "Choose account") else draft.category.name,
-            modifier.componentEntrance(3).testTag("other").focusRequester(other), !saving, { open(panel) }, missing = transfer && draft.to == null,
+            modifier.componentEntrance(3).testTag("other").focusRequester(other).reform(kindChange,2,direction), !saving, { open(panel) }, missing = transfer && draft.to == null,
             provider = if (transfer) draft.to?.providerCaption() else null,
             swap = swapProgress, stacked = stacked, narrow = narrow, direction = -1f) {
             if (!transfer) Box(Modifier.size(32.dp)) { Entity(draft.category) }
@@ -151,73 +153,77 @@ internal fun Editor(
             else Entity(ledger.categories.single { it.icon == "arrow-swap-20-filled" })
         }
     }
-    RevealItem(2) { BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val labels = listOf(draft.from.name, if (transfer) draft.to?.name ?: s("Pilih tujuan","Choose account") else draft.category.name)
-        // Preserve two balanced touch targets on 320 dp devices. Measure
-        // the actual padding and gaps used by ChoiceTile before pairing.
-        val gap = if (maxWidth < 280.dp) LajurSpacing.related else LajurSpacing.item
-        val cell = (maxWidth.value - gap.value) / 2f
-        val narrow = cell < 150
-        val accountLabel = if (transfer) s("Dari","From") else if (narrow) s("Akun","Account") else s("Rekening","Account")
-        val detailLabel = if (transfer) s("Ke","To") else s("Kategori","Category")
-        val contentWidth = cell - 2f * choiceInset(narrow).value
-        val titleWidth = contentWidth - 32f - 16f - 2f * choiceGap(narrow).value
-        if (cell >= 128 && LocalDensity.current.fontScale <= 1.25f &&
-            fitsEntryRow(listOf(accountLabel), 11, titleWidth) &&
-            fitsEntryRow(listOf(detailLabel), 11, titleWidth) &&
-            fitsEntryRow(labels, 13, contentWidth)) {
-            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                Account(Modifier.weight(1f).fillMaxHeight(), narrow)
-                Detail(Modifier.weight(1f).fillMaxHeight(), narrow)
+    // Animate the measured live group. Never retain a stale category, payment
+    // or account selector after the draft has changed kind.
+    Column(Modifier.fillMaxWidth().resizeForContent(),verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
+        RevealItem(2) { BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val labels = listOf(draft.from.name, if (transfer) draft.to?.name ?: s("Pilih tujuan","Choose account") else draft.category.name)
+            // Preserve two balanced touch targets on 320 dp devices. Measure
+            // the actual padding and gaps used by ChoiceTile before pairing.
+            val gap = if (maxWidth < 280.dp) LajurSpacing.related else LajurSpacing.item
+            val cell = (maxWidth.value - gap.value) / 2f
+            val narrow = cell < 150
+            val accountLabel = if (transfer) s("Dari","From") else if (narrow) s("Akun","Account") else s("Rekening","Account")
+            val detailLabel = if (transfer) s("Ke","To") else s("Kategori","Category")
+            val contentWidth = cell - 2f * choiceInset(narrow).value
+            val titleWidth = contentWidth - 32f - 16f - 2f * choiceGap(narrow).value
+            if (cell >= 128 && LocalDensity.current.fontScale <= 1.25f &&
+                fitsEntryRow(listOf(accountLabel), 11, titleWidth) &&
+                fitsEntryRow(listOf(detailLabel), 11, titleWidth) &&
+                fitsEntryRow(labels, 13, contentWidth)) {
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    Account(Modifier.weight(1f).fillMaxHeight(), narrow)
+                    Detail(Modifier.weight(1f).fillMaxHeight(), narrow)
+                }
+            } else Column(verticalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
+                Account(Modifier.fillMaxWidth(), stacked = true)
+                Detail(Modifier.fillMaxWidth(), stacked = true)
             }
-        } else Column(verticalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
-            Account(Modifier.fillMaxWidth(), stacked = true)
-            Detail(Modifier.fillMaxWidth(), stacked = true)
-        }
-    } }
-    if (freshBook && transfer && ledger.accounts.size == 1) {
-        Label(s("Tambahkan rekening kedua di menu Rekening untuk melakukan transfer.",
-            "Add a second account in Accounts to transfer money."), 12, color = s.muted,
-            modifier = Modifier.testTag("transfer-needs-account"))
-    } else if (freshBook && draft.editingId == null && draft.amount != null) {
-        if (draft.isPlanned) {
-            Label(s("Rencana belum mengubah saldo.", "Plans do not change the balance yet."),
-                12, color = s.muted, modifier = Modifier.testTag("planned-balance"))
-        } else if (ledger.accepts(draft)) {
-            val after = ledger.balanceAfterEntry(draft)
-            if (after != null) {
-                val tone = if (after < 0L) s.red else s.text
-                ValuePair(s.money(after), Modifier.fillMaxWidth().testTag("entry-balance")
-                    .semantics(mergeDescendants = true) { }.padding(horizontal = 8.dp), tone) {
-                    Label(if (transfer) s("Sisa di rekening asal", "Source balance after transfer")
-                        else s("Saldo setelah dicatat", "Balance after posting"), 12, color = s.muted)
+        } }
+        if (freshBook && transfer && ledger.accounts.size == 1) {
+            Label(s("Tambahkan rekening kedua di menu Rekening untuk melakukan transfer.",
+                "Add a second account in Accounts to transfer money."), 12, color = s.muted,
+                modifier = Modifier.testTag("transfer-needs-account"))
+        } else if (freshBook && draft.editingId == null && draft.amount != null) {
+            if (draft.isPlanned) {
+                Label(s("Rencana belum mengubah saldo.", "Plans do not change the balance yet."),
+                    12, color = s.muted, modifier = Modifier.testTag("planned-balance"))
+            } else if (ledger.accepts(draft)) {
+                val after = ledger.balanceAfterEntry(draft)
+                if (after != null) {
+                    val tone = if (after < 0L) s.red else s.text
+                    ValuePair(s.money(after), Modifier.fillMaxWidth().testTag("entry-balance")
+                        .semantics(mergeDescendants = true) { }.padding(horizontal = 8.dp), tone) {
+                        Label(if (transfer) s("Sisa di rekening asal", "Source balance after transfer")
+                            else s("Saldo setelah dicatat", "Balance after posting"), 12, color = s.muted)
+                    }
                 }
             }
         }
-    }
-    if (transfer && draft.to != null) {
-        val reversed = ledger.reverseTransfer(draft)
-        if (reversed != null) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("swap-accounts")
-                .motionClick(!saving) {
-                    swapTarget = reversed.from.id to draft.from.id
-                    edit { ledger.reverseTransfer(this) ?: this }
-                },
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically) {
-                LajurIcon(LajurGlyph.Transfer, s.blue, Modifier.graphicsLayer {
-                    rotationZ = if (swapProgress == null) 0f else 180f * Motion.reveal(swapProgress.value, 0)
-                })
-                Label(s("Tukar rekening", "Swap accounts"), 13, true, s.blue)
+        if (transfer && draft.to != null) {
+            val reversed = ledger.reverseTransfer(draft)
+            if (reversed != null) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).reform(kindChange,4).testTag("swap-accounts")
+                    .motionClick(!saving) {
+                        swapTarget = reversed.from.id to draft.from.id
+                        edit { ledger.reverseTransfer(this) ?: this }
+                    },
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    LajurIcon(LajurGlyph.Transfer, s.blue, Modifier.graphicsLayer {
+                        rotationZ = if (swapProgress == null) 0f else 180f * Motion.reveal(swapProgress.value, 0)
+                    })
+                    Label(s("Tukar rekening", "Swap accounts"), 13, true, s.blue)
+                }
             }
+            if (draft.amount != null && !ledger.loanDraftAllowed(draft))
+                Label(s("Periksa tujuan dan sisa pinjaman.", "Check destination and outstanding loan."),
+                    13, color = s.red, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
-        if (draft.amount != null && !ledger.loanDraftAllowed(draft))
-            Label(s("Periksa tujuan dan sisa pinjaman.", "Check destination and outstanding loan."),
-                13, color = s.red, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-    }
-    if (!transfer) RevealItem(3) {
-        DetailChoice(s("Pembayaran", "Payment"), s.payment(draft.payment),
-            Modifier.testTag("payment").focusRequester(payment), !saving,LajurGlyph.Cards) { open(Panel.Payment) }
+        if (!transfer) RevealItem(3) {
+            DetailChoice(s("Pembayaran", "Payment"), s.payment(draft.payment),
+                Modifier.testTag("payment").focusRequester(payment).reform(kindChange,4,-1f), !saving,LajurGlyph.Cards) { open(Panel.Payment) }
+        }
     }
     RevealItem(4) {
         DraftNote(draft.note) { if (it.length <= 1000) edit { copy(note = it) } }
@@ -259,8 +265,8 @@ internal fun Editor(
                     else animateFloatAsState(if (expanded) 90f else 0f, spring(Motion.TravelDamping,Motion.LayoutStiffness),label="Details arrow")
                 Box(Modifier.graphicsLayer { rotationZ=turn.value }) { ChoiceChevron() }
             }
-            MotionVisibility(expanded) {
-                Column(verticalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
+            MotionVisibility(expanded, follow=true) {
+                Column(Modifier.resizeForContent().reform(kindChange,5),verticalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
                     if (ledger.canToggleDraftPlan(draft)) {
                         val label = s("Terencana", "Planned")
                         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start=12.dp),
@@ -412,9 +418,13 @@ internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean
                             }
                         }
                     }
+                    val textColor = androidx.compose.animation.animateColorAsState(
+                        if (selected && includeAll) tone else if (selected) s.text
+                        else if (!available) s.muted.copy(.55f) else s.muted,
+                        if(reduced) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(Motion.FilterChipDuration),
+                        label="Kind label")
                     Label(if (item == null) s("Semua","All") else s.kind(item), kindSize,
-                        selected, if (selected && includeAll) tone else if (selected) s.text
-                            else if (!available) s.muted.copy(.55f) else s.muted, align = TextAlign.Center)
+                        selected,textColor.value,align = TextAlign.Center)
                 }
             }
         }
@@ -427,8 +437,9 @@ internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean
                     val raw=phase.value.coerceIn(0f,(slots-1).toFloat())
                     val p=if(layoutDirection==LayoutDirection.Rtl)slots-1-raw else raw
                     val tone=when(kind){Kind.Income->s.green;Kind.Expense->s.red;else->s.blue}
-                    drawRoundRect(if(flat)s.text else tone,Offset((p+.25f)*cell,size.height-4.dp.toPx()),
-                        Size(cell*.5f,2.dp.toPx()),CornerRadius(1.dp.toPx()))
+                    val extension=Motion.indicatorStretch(p)*.16f
+                    drawRoundRect(if(flat)s.text else tone,Offset((p+.25f-extension)*cell,size.height-4.dp.toPx()),
+                        Size(cell*(.5f+extension*2f),2.dp.toPx()),CornerRadius(1.dp.toPx()))
                 },verticalAlignment=Alignment.CenterVertically) {
                 Option(null, Modifier.weight(1f))
                 Kind.entries.forEach { Option(it, Modifier.weight(1f)) }
@@ -477,7 +488,7 @@ private fun ChoiceTile(
     stacked: Boolean, narrow: Boolean, direction: Float, mark: @Composable () -> Unit
 ) {
     val s = style
-    val iconReveal=rememberReveal(value,Motion.EditorIconDuration)
+    val iconReveal=rememberReveal(name to value,Motion.EditorIconDuration)
     // Move the layout node in the existing padding. A translated offscreen
     // alpha layer clips the outermost letters at the start of the swap.
     // Relative offset also follows the current reading direction.
@@ -597,7 +608,7 @@ internal fun Picker(panel: Panel, draft: Draft, ledger: Ledger, model: LabModel)
                             if (this.panel == panel && this.draft == draft)
                                 copy(draft=option.draft,panel=Panel.Editor,saveFailed=false) else this
                         }
-                    }.background(if(chosen) s.blue.copy(.085f) else androidx.compose.ui.graphics.Color.Transparent)
+                    }.choiceFill(if(chosen) s.blue.copy(.085f) else androidx.compose.ui.graphics.Color.Transparent)
                     .padding(horizontal=LajurSpacing.inset,vertical=10.dp),
                     horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item),verticalAlignment=Alignment.CenterVertically) {
                     option.account?.let { AccountMark(it, captioned = true) }
@@ -616,4 +627,17 @@ internal fun Picker(panel: Panel, draft: Draft, ledger: Ledger, model: LabModel)
             }
         }
     }
+}
+
+@Composable
+internal fun DisclosureArrow(expanded:Boolean) {
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == LayoutDirection.Rtl
+    val progress = animateFloatAsState(if(expanded) 1f else 0f,
+        if(LocalReducedMotion.current) androidx.compose.animation.core.snap() else Motion.choiceSpec(),
+        label="Disclosure")
+    Box(Modifier.graphicsLayer {
+        val t=progress.value
+        rotationZ=if(rtl) -90f*t else 90f*t
+        scaleY=1f-.21f*Motion.indicatorStretch(t)
+    }) { ChoiceChevron() }
 }

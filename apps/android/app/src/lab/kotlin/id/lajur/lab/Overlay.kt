@@ -106,6 +106,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val reduced = LocalReducedMotion.current
     val internalPicker = panel in listOf(Panel.Source, Panel.Destination, Panel.Category, Panel.Payment)
     val picker = internalPicker || panel in listOf(Panel.DatePicker, Panel.Payee, Panel.Tags)
+    val sectionChoice = remember(sectionLinks(panel)) { ChoiceMotion() }
     val draftKey = session.draft?.key
     var directoryQuery by remember { mutableStateOf("") }
     val directoryList = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -121,15 +122,21 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val recoil = remember(panel) { Animatable(0f) }
     var drag by remember(panel,activeExercise) { mutableFloatStateOf(0f) }
     // Mount fields immediately. Reverse their visual sequence on dismissal.
-    val contentReveal = if (concealed || reduced) null else rememberReveal(panel,
+    val paneKey: Any = when (panel) {
+        Panel.Report -> session.report
+        Panel.Directory -> panel to session.settingsIndex
+        Panel.Editor -> panel to (review != null)
+        else -> panel
+    }
+    val contentReveal = if (concealed || reduced) null else rememberReveal(paneKey,
         if (picker || alert) Motion.PickerDuration else Motion.SheetEnter, closing)
     val dialogScale = if (alert) contentReveal else null
     // Nested content changes keep the sheet, focus and draft in place.
     // Animate only the new pane (not another glass surface or stale snapshot).
-    var previousPane by remember { mutableStateOf(panel) }
-    val paneMotion = remember(panel) { Animatable(if (reduced || previousPane == panel) 1f else 0f) }
-    LaunchedEffect(panel, reduced) {
-        previousPane = panel
+    var previousPane by remember { mutableStateOf<Any>(paneKey) }
+    val paneMotion = remember(paneKey) { Animatable(if (reduced || previousPane == paneKey) 1f else 0f) }
+    LaunchedEffect(paneKey, reduced) {
+        previousPane = paneKey
         if (reduced) paneMotion.snapTo(1f)
         else if (paneMotion.value < 1f) paneMotion.animateTo(1f, tween(Motion.PickerDuration, easing = Motion.EnterEase))
     }
@@ -297,11 +304,15 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                         // Privacy denial is immediate and never moves or fades.
                         val remaining = if(concealed || alert) 0f else 1f - paneMotion.value
                         translationX = (if(panel == Panel.Editor) -18.dp.toPx() else 18.dp.toPx()) * remaining
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f,0f)
+                        scaleY = 1f-.04f*remaining
+                        rotationY = (if (panel==Panel.Editor) -6f else 6f)*remaining
+                        cameraDistance = 800.dp.toPx()
                     }.padding(bottom = if (panel == Panel.Editor) 0.dp else 8.dp),
                         verticalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
                         if(switchable)Action(s("English","Bahasa Indonesia"),
                             Modifier.fillMaxWidth().testTag("identity-panel-language"),enabled=!closing){changeLanguage()}
-                        if (limit == null) SectionTabs(session, model)
+                        if (limit == null) SectionTabs(session, model,sectionChoice)
                         if (limit != null) BetaNotice(limit, exit) else when (panel) {
                             Panel.Directory -> if(session.settingsIndex) SectionMenu(session,model,false)
                                 else DirectoryPanel(model, ledger, directoryQuery, directoryList) { directoryQuery = it }

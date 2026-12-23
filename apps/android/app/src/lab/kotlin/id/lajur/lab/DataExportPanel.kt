@@ -139,16 +139,17 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                     BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
                         val options=ExportFormat.entries
                         val compact=fitsEntryRow(listOf("JSON","CSV","Excel"),13,(maxWidth.value-16f)/3f-12f)
-                        if(compact) Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        val choice=remember { ChoiceMotion() }
+                        if(compact) Row(choice.track(s.text,16.dp,s.field),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                             options.forEach { item ->
                                 val chosen=item==format
                                 Box(Modifier.weight(1f).heightIn(min=50.dp).clip(RoundedCornerShape(16.dp))
-                                    .background(if(chosen)s.text else s.field)
+                                    .then(choice.field(item,chosen))
                                     .testTag("export-format-"+item.name)
                                     .semantics{contentDescription=item.title}
                                     .motionSelect(chosen,!session.saving){format=item}
                                     .padding(6.dp),contentAlignment=Alignment.Center) {
-                                    Label(item.title.substringBefore(" "),13,true,if(chosen)s.actionText else s.text,align=TextAlign.Center)
+                                    Label(item.title.substringBefore(" "),13,true,if(choice.covered(item,chosen))s.actionText else s.text,align=TextAlign.Center)
                                 }
                             }
                         } else CatalogGroup {
@@ -162,7 +163,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                         ExportFormat.Json -> s("JSON · Data terstruktur","JSON · Structured data")
                         ExportFormat.Csv -> s("ZIP · Berkas CSV per kelompok","ZIP · CSV files by group")
                         ExportFormat.Xlsx -> s("XLSX · Buku kerja Excel","XLSX · Excel workbook")
-                    },12,true,modifier=Modifier.padding(top=4.dp))
+                    },12,true,modifier=Modifier.reform(changePhase(format),1).padding(top=4.dp))
                     Label(s("Tanpa enkripsi. Gunakan data contoh.","Unencrypted. Use sample data."),12,color=s.muted)
                 }}
                 if(result!=null) {
@@ -180,11 +181,14 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                     val all=s("Semua tanggal","All dates")
                     val preset=s.month(month)
                     val pattern=s("TTTT-BB-HH","YYYY-MM-DD")
+                    val dates=remember { ChoiceMotion() }
+                    val presetActive=(from.isEmpty() && to.isEmpty()) ||
+                        (start==month.atDay(1) && end==month.atEndOfMonth())
                     @Composable fun Period(label:String,tag:String,active:Boolean,mod:Modifier,select:()->Unit) {
                         Box(mod.heightIn(min=48.dp).testTag(tag).clip(RoundedCornerShape(18.dp))
-                            .background(if(active)s.text else s.field).motionSelect(active,!session.saving){select()}
+                            .then(if (presetActive) dates.field(tag,active) else Modifier.background(s.field)).motionSelect(active,!session.saving){select()}
                             .padding(horizontal=12.dp,vertical=10.dp),contentAlignment=Alignment.Center){
-                            Label(label,14,true,if(active)s.actionText else s.text,align=TextAlign.Center)
+                            Label(label,14,true,if(presetActive && dates.covered(tag,active))s.actionText else s.text,align=TextAlign.Center)
                         }
                     }
                     @Composable fun Presets(mod:Modifier){
@@ -195,9 +199,10 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                         }
                     }
                     BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
+                        val track=if(presetActive) dates.track(s.text,18.dp,s.field) else Modifier
                         if(fitsEntryRow(listOf(all,preset),15,(maxWidth.value-8f)/2f-24f))
-                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Presets(Modifier.weight(1f))}
-                        else Column(verticalArrangement=Arrangement.spacedBy(8.dp)){Presets(Modifier.fillMaxWidth())}
+                            Row(track,horizontalArrangement=Arrangement.spacedBy(8.dp)){Presets(Modifier.weight(1f))}
+                        else Column(track,verticalArrangement=Arrangement.spacedBy(8.dp)){Presets(Modifier.fillMaxWidth())}
                     }
                     @Composable fun DateBox(label:String,value:String,tag:String,mod:Modifier,change:(String)->Unit) {
                         Column(mod,verticalArrangement=Arrangement.spacedBy(6.dp)) {

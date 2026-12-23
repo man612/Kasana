@@ -15,8 +15,8 @@ import id.lajur.mobile.parseLabAmount
         val target=Modifier.fillMaxWidth().testTag(tag)
             .semantics{stateDescription=if(expanded)s("Terbuka","Expanded")else s("Tertutup","Collapsed")}
         if(glyph==null) Action(if(expanded)s("Tutup · ","Close · ")+title else title,target){expanded=!expanded}
-        else CatalogRow(if(expanded)s("Tutup · ","Close · ")+title else title,glyph=glyph,modifier=target,open={expanded=!expanded})
-        MotionVisibility(expanded) {
+        else CatalogRow(if(expanded)s("Tutup · ","Close · ")+title else title,glyph=glyph,modifier=target,expanded=expanded,open={expanded=!expanded})
+        MotionVisibility(expanded,follow=true) {
             Column(if(glyph!=null)Modifier.padding(horizontal=12.dp,vertical=8.dp) else Modifier,
                 verticalArrangement=Arrangement.spacedBy(8.dp)) { content() }
         }

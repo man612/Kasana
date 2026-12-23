@@ -33,7 +33,10 @@ internal fun ValuePair(amount: String, modifier: Modifier = Modifier, ink: Color
     size: Int = 13, details: @Composable () -> Unit) {
     Layout(modifier=modifier, content={
         Box { details() }
-        Label(amount, size, true, ink, align=TextAlign.End)
+        val roll = id.lajur.mobile.rememberDigitRoll(amount, !LocalReducedMotion.current)
+        Text(amount, roll.paint.componentEntrance(2), color=ink, textAlign=TextAlign.End,
+            onTextLayout={ roll.layout=it },
+            style=lajurType(size,true).copy(lineHeight=(typeSize(size)*(if(size>=22)1.22f else 1.30f)).sp))
     }) { children, constraints ->
         val loose = constraints.copy(minWidth=0, minHeight=0)
         val value = children[1].measure(loose)

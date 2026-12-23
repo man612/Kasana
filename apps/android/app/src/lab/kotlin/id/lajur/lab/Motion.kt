@@ -21,7 +21,14 @@ internal object Motion {
     val ExitEase = CubicBezierEasing(.36f, .04f, .56f, 1f)
     fun releaseFrom(energy: Float, cancelled: Boolean): Float =
         energy.coerceIn(if (cancelled) 0f else .52f, 1f)
-    fun choiceSpec(): AnimationSpec<Float> = tween(ChoiceDuration, easing = EnterEase)
+    const val ChoiceDamping = .78f
+    const val ChoiceStiffness = 285f
+    fun choiceSpec(): AnimationSpec<Float> = spring(ChoiceDamping,ChoiceStiffness)
+    fun iconRebound() = spring<Float>(.54f, 345f)
+    fun indicatorStretch(position: Float): Float {
+        val t = position - kotlin.math.floor(position)
+        return 4f*t*(1f-t)
+    }
     const val DestinationEnter = 610
     const val DestinationExit = 350
     const val SheetEnter = 680

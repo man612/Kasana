@@ -166,7 +166,7 @@ internal fun CategoryPanel(session:Session,ledger:Ledger,model:LabModel) {
                 RevealItem(1){CatalogGroup {
                     CatalogRow(s("Kategori induk","Parent category"),parent?.let{ledger.categoryPath(it)} ?: s("Tidak ada","None"),
                         modifier=Modifier.testTag("category-parent"),open={parentsOpen=!parentsOpen})
-                    MotionVisibility(parentsOpen) {
+                    MotionVisibility(parentsOpen,follow=true) {
                         Column {
                             CatalogRow(s("Tidak ada","None"),modifier=Modifier.testTag("category-parent-root"),open={parent=null;parentsOpen=false})
                             validParents.forEach{candidate->SheetRule()
@@ -179,7 +179,7 @@ internal fun CategoryPanel(session:Session,ledger:Ledger,model:LabModel) {
                     SheetRule()
                     CatalogRow(s("Ikon","Icon"), s.iconName(icon), modifier=Modifier.testTag("category-icons"),
                         open={iconsOpen=!iconsOpen})
-                    MotionVisibility(iconsOpen) {
+                    MotionVisibility(iconsOpen,follow=true) {
                         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=5.dp, vertical=6.dp)) {
                             val count = (maxWidth.value / 52).toInt().coerceIn(1,5)
                             Column {
@@ -208,7 +208,7 @@ internal fun CategoryPanel(session:Session,ledger:Ledger,model:LabModel) {
                     SheetRule()
                     CatalogRow(s("Tag bawaan","Default tags"),if(tags.isEmpty())s("Tidak ada","None")else ledger.catalog.tags(tags).joinToString(", "){it.name},
                         modifier=Modifier.testTag("category-tags"),open={tagsOpen=!tagsOpen})
-                    MotionVisibility(tagsOpen) {
+                    MotionVisibility(tagsOpen,follow=true) {
                         Column {
                             ledger.catalog.tags.forEach{tag->
                                 SheetRule()

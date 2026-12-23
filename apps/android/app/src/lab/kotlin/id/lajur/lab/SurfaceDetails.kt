@@ -44,10 +44,13 @@ internal fun Modifier.softEdges(state:ScrollableState, surface:Color, bottom:Boo
  // a per-row timer. No per-item blur, bitmap, or changes to hit targets.
 @Composable internal fun Modifier.edgeResponse(state:LazyListState,key:Any):Modifier {
     if (LocalReducedMotion.current) return this
+    val motion = LocalListMotion.current
     return graphicsLayer {
         val info=state.layoutInfo
         val item=info.visibleItemsInfo.firstOrNull { it.key==key }
-        val band=54.dp.toPx()
+        val speed = motion?.speed ?: 0f
+        val force = kotlin.math.abs(speed)
+        val band=(48f+force*23f).dp.toPx()
         val top=info.viewportStartOffset.toFloat()
         val bottom=info.viewportEndOffset.toFloat()
         val start=if (item==null || !state.canScrollBackward) 0f
@@ -56,10 +59,13 @@ internal fun Modifier.softEdges(state:ScrollableState, surface:Color, bottom:Boo
             else ((item.offset-bottom+band)/band).coerceIn(0f,1f)
         val p=Motion.smooth(maxOf(start,end))
         transformOrigin=TransformOrigin(.5f,if(start>end)1f else 0f)
-        scaleX=1f-.095f*p
-        scaleY=1f-.12f*p
-        alpha=1f-.8f*p
-        translationY=(end-start)*5.dp.toPx()
+        val side = end-start
+        val outgoing = (side*speed).coerceAtLeast(0f)
+        scaleX=1f-(.058f+.037f*force)*p
+        scaleY=1f-(.14f+.15f*outgoing)*p
+        rotationX=side*(4f+7f*force)*p
+        cameraDistance=900.dp.toPx()
+        translationY=side*(4f+6f*outgoing).dp.toPx()*p
         clip=false
     }
 }

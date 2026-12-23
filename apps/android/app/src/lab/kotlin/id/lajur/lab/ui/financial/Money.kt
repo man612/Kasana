@@ -3,6 +3,11 @@ package id.lajur.lab
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
@@ -24,14 +29,16 @@ import id.lajur.mobile.rememberDigitRoll
 @Composable
 internal fun RollingMoney(
     value: Long, size: Int, color: Color = style.text, signed: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier, singleLine: Boolean = false
 ) {
     val amount = style.money(value, signed)
     val roll = rememberDigitRoll(amount, !LocalReducedMotion.current)
-    Box(modifier.componentEntrance(2).clearAndSetSemantics {
+    Box(modifier.componentEntrance(2).unmask().clearAndSetSemantics {
         text = AnnotatedString(amount)
     }) {
-        BasicText(amount, roll.paint, style = lajurType(size, true, color), onTextLayout = { roll.layout = it })
+        BasicText(amount, roll.paint, style = lajurType(size, true, color), onTextLayout = { roll.layout = it },
+            maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+            overflow = if (singleLine) androidx.compose.ui.text.style.TextOverflow.Ellipsis else androidx.compose.ui.text.style.TextOverflow.Clip)
     }
 }
 
@@ -45,7 +52,9 @@ internal fun BookBalanceAmount(total: java.math.BigInteger, size: Int, modifier:
         FittedRollingMoney(total.checkedBookLong(), size, modifier = modifier)
     } else {
         val s = style
-        BasicText(s.grossMoney(total), modifier.fillMaxWidth(),
+        val amount = s.grossMoney(total)
+        val roll = rememberDigitRoll(amount,!LocalReducedMotion.current)
+        BasicText(amount, modifier.fillMaxWidth().unmask().then(roll.paint), onTextLayout={ roll.layout=it },
             style = lajurType(size, true, s.text), autoSize = TextAutoSize.StepBased(
                     minFontSize = 13.sp, maxFontSize = typeSize(size).sp, stepSize = .5.sp))
     }
@@ -61,7 +70,7 @@ internal fun FittedRollingMoney(value: Long, size: Int, color: Color = style.tex
     val reduced=LocalReducedMotion.current
     val amount = s.money(value, signed)
     val roll = rememberDigitRoll(amount, !reduced)
-    Box(modifier.fillMaxWidth().componentEntrance(2).clearAndSetSemantics {
+    Box(modifier.fillMaxWidth().componentEntrance(2).unmask().clearAndSetSemantics {
         text = AnnotatedString(amount)
     }) {
         val label=remember(amount,stamped,color) {
@@ -81,5 +90,41 @@ internal fun FittedRollingMoney(value: Long, size: Int, color: Color = style.tex
 
             onTextLayout = { roll.layout = it }, maxLines=1,softWrap=false,
             autoSize=TextAutoSize.StepBased(minFontSize=minSize.sp,maxFontSize=maximum.sp,stepSize=.5.sp))
+    }
+}
+
+// The mask is synthetic. No amount, digit count or previous text survives hiding.
+internal val LocalPrivacyPhase = staticCompositionLocalOf<State<Float>?> { null }
+
+@Composable
+private fun Modifier.unmask(): Modifier {
+    val veil = LocalPrivacyPhase.current ?: return this
+    if (LocalReducedMotion.current) return this
+    return graphicsLayer {
+        val hidden = veil.value.coerceIn(0f,1f)
+        scaleY = 1f-.72f*hidden
+        translationY = 7.dp.toPx()*hidden
+        alpha = 1f-hidden
+    }
+}
+
+@Composable
+internal fun PrivateDigits() {
+    val phase = LocalPrivacyPhase.current
+    val ink = style.text
+    val label = style("Saldo disembunyikan","Balances hidden")
+    Canvas(Modifier.size(132.dp,42.dp).clearAndSetSemantics { contentDescription=label }) {
+        for (i in 0..5) {
+            val x = (i+.55f)*size.width/6f
+            val p = Motion.smooth(componentPhase(phase?.value ?: 1f,i))
+            val radius = (2.5f+2.6f*p).dp.toPx()
+            drawCircle(ink, radius, Offset(x,center.y))
+            if (p<1f) for(j in 0..3) {
+                val spread = (1f-p)*size.height*.38f
+                drawCircle(ink.copy(alpha=(1f-p)*.72f),1.6.dp.toPx(),
+                    Offset(x+(if(j%2==0) 1f else -1f)*spread*.52f,
+                        center.y+(if(j<2) -1f else 1f)*spread))
+            }
+        }
     }
 }
