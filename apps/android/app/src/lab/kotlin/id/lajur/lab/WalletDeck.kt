@@ -154,8 +154,11 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden
     val compression = remember(scroll,reduced) { derivedStateOf {
         if (scroll == null || reduced) 0f else {
             val info = scroll.layoutInfo
-            val item = info.visibleItemsInfo.firstOrNull { it.key == "wallet" }
-            if (item == null) 0f else (info.viewportStartOffset - item.offset).coerceAtLeast(0).toFloat()
+            // The deck often reaches the end of a short list before its
+            // own top crosses the viewport. Follow the leading item instead.
+            val head = info.visibleItemsInfo.firstOrNull { it.index == scroll.firstVisibleItemIndex }
+            val fraction = scroll.firstVisibleItemScrollOffset / (head?.size ?: 1).coerceAtLeast(1).toFloat()
+            (scroll.firstVisibleItemIndex + fraction.coerceIn(0f,1f)) * 4f
         }
     } }
     val requester = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
@@ -240,13 +243,20 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden
                                 val t = componentPhase(reveal.value, minOf(i,8))
                                 val fall = 1f-landing(t)
                                 val press = (1f-abs(t-.62f)/.10f).coerceAtLeast(0f)
-                                val travel = magneticTravel(slot.value, compression.value/peekPx, peekPx.toFloat(), 48.dp.toPx())
+                                val passed = compression.value.coerceAtMost(stack.lastIndex.toFloat())
+                                val floor = maxOf(52.dp.toPx(), peekPx * if (large) .92f else .82f)
+                                val travel = magneticTravel(slot.value, passed, peekPx.toFloat(), floor)
+                                val next = magneticTravel(slot.value+1f, passed, peekPx.toFloat(), floor)
                                 val compressionRatio = travel / (peekPx*3f)
-                                translationY += travel - fall * minOf(size.height*.93f, (96+minOf(i,6)*18).dp.toPx())
+                                // Compress the exposed header with the gap. Compensate
+                                // for the bottom pivot so its action stays above the next.
+                                val squeeze = (travel-next)/peekPx
+                                translationY += travel - size.height*.92f*squeeze -
+                                    fall * minOf(size.height*.93f, (96+minOf(i,6)*18).dp.toPx())
                                 rotationZ += (if (i%2==0) -1f else 1f)*fall*7f
-                                rotationX -= 24f*fall + compressionRatio*8f
+                                rotationX -= 24f*fall
                                 scaleX *= 1f-.09f*fall-.085f*compressionRatio+.016f*press
-                                scaleY *= 1f-.085f*fall-.04f*press
+                                scaleY *= 1f-.085f*fall-.04f*press-squeeze
                                 alpha = .18f+.82f*Motion.smooth(t/.42f)
                             }
                         }

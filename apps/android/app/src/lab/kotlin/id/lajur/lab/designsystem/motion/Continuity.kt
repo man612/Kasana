@@ -19,13 +19,13 @@ import kotlin.math.abs
 
 // Only live content is ever composed. Keep the shared page clock for the first mount.
 @Composable
-internal fun changePhase(identity: Any?, duration: Int = Motion.ContextChangeDuration): State<Float>? {
+internal fun changePhase(identity: Any?, duration: Int = Motion.ContextChangeDuration,
+    easing: Easing = LinearEasing): State<Float>? {
     if (LocalReducedMotion.current) return null
     val mounted = remember { booleanArrayOf(false) }
-    val phase = remember(identity) {
-        if (mounted[0]) Animatable(0f) else { mounted[0] = true; null }
-    }
-    if (phase != null) LaunchedEffect(phase) { phase.animateTo(1f, tween(duration, easing = LinearEasing)) }
+    val phase = remember(identity) { if (mounted[0]) Animatable(0f) else null }
+    if (!mounted[0]) SideEffect { mounted[0] = true }
+    if (phase != null) LaunchedEffect(phase) { phase.animateTo(1f, tween(duration, easing = easing)) }
     return phase?.asState()
 }
 

@@ -48,14 +48,22 @@ internal fun paneTransition(): ContentTransform =
 @Composable
 internal fun MotionVisibility(visible: Boolean, follow: Boolean = false, content: @Composable AnimatedVisibilityScope.() -> Unit) {
     val reduced = LocalReducedMotion.current
+    // Avoid mounting relocation and animation machinery on the first
+    // composition of an unopened disclosure. Keep exits once opened.
+    val before = remember { booleanArrayOf(visible) }
+    val visibility = remember { MutableTransitionState(visible) }
+    visibility.targetState = visible
+    if (!visible && !visibility.currentState && visibility.isIdle) {
+        SideEffect { before[0] = false }
+        return
+    }
     val anchor = remember { BringIntoViewRequester() }
     val density = LocalDensity.current
-    val before = remember { booleanArrayOf(visible) }
     val opening = remember(visible) { visible && !before[0] }
     SideEffect { before[0] = visible }
     var height by remember(visible) { mutableIntStateOf(0) }
     val adjust = follow && opening && !reduced
-    AnimatedVisibility(visible,
+    AnimatedVisibility(visibility,
         modifier=when {
             !visible -> Modifier.clearAndSetSemantics { }.pointerInput(Unit) {
                 awaitPointerEventScope {

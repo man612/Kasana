@@ -133,13 +133,9 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val dialogScale = if (alert) contentReveal else null
     // Nested content changes keep the sheet, focus and draft in place.
     // Animate only the new pane (not another glass surface or stale snapshot).
-    var previousPane by remember { mutableStateOf<Any>(paneKey) }
-    val paneMotion = remember(paneKey) { Animatable(if (reduced || previousPane == paneKey) 1f else 0f) }
-    LaunchedEffect(paneKey, reduced) {
-        previousPane = paneKey
-        if (reduced) paneMotion.snapTo(1f)
-        else if (paneMotion.value < 1f) paneMotion.animateTo(1f, tween(Motion.PickerDuration, easing = Motion.EnterEase))
-    }
+    // The first pane already rides the sheet. Only nested transitions
+    // need another animation, coroutine and full-content graphics layer.
+    val paneMotion = changePhase(paneKey, Motion.PickerDuration, Motion.EnterEase)
     val dim = remember { Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(closing, reduced) {
         val target = if (closing) 0f else 1f
@@ -222,7 +218,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     val remaining = (1f - reveal.value).coerceIn(0f, 1f)
                     // Follow the same eased position in both directions. Reversing
                     // during entry must not change the distance or reset the pane.
-                    val pane = if (reduced) 0f else 1f-paneMotion.value
+                    val pane = 1f - (paneMotion?.value ?: 1f)
                     transformOrigin=androidx.compose.ui.graphics.TransformOrigin(
                         if(directory) .94f else .5f, when { directory->.04f; alert->.5f; picker->.28f; else->1f })
                     if(!concealed) alpha=Motion.sheetOpacity(reveal.value)
@@ -300,15 +296,16 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                         }.fadedScroll(if (review == null) editorScroll else rememberScrollState())
                         else -> Modifier.fadedScroll(rememberScrollState())
                     }
-                    Column(Modifier.weight(1f, fill = false).then(scroll).graphicsLayer {
-                        // Privacy denial is immediate and never moves or fades.
-                        val remaining = if(concealed || alert) 0f else 1f - paneMotion.value
+                    val travel = if (concealed || alert || paneMotion == null) Modifier else Modifier.graphicsLayer {
+                        val remaining = 1f - paneMotion.value
                         translationX = (if(panel == Panel.Editor) -18.dp.toPx() else 18.dp.toPx()) * remaining
                         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f,0f)
                         scaleY = 1f-.04f*remaining
                         rotationY = (if (panel==Panel.Editor) -6f else 6f)*remaining
                         cameraDistance = 800.dp.toPx()
-                    }.padding(bottom = if (panel == Panel.Editor) 0.dp else 8.dp),
+                    }
+                    Column(Modifier.weight(1f, fill = false).then(scroll).then(travel)
+                        .padding(bottom = if (panel == Panel.Editor) 0.dp else 8.dp),
                         verticalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
                         if(switchable)Action(s("English","Bahasa Indonesia"),
                             Modifier.fillMaxWidth().testTag("identity-panel-language"),enabled=!closing){changeLanguage()}

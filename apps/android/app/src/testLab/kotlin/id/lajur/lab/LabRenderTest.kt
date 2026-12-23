@@ -52,6 +52,28 @@ internal class RenderBookApplication:android.app.Application(),LocalBookKeys {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application=RenderBookApplication::class, sdk = [35], qualifiers = "en-rUS-w390dp-h844dp-port-night-mdpi")
 class LabRenderTest {
+    @Test fun shortDeckFoldsBeforeItCanReachTheTop() {
+        animationScale(1f)
+        start()
+        ui.onNodeWithTag("Accounts").performClick()
+        ui.onNodeWithTag("wallet-toggle").performClick()
+        val book=ui.activity.model.state.value.ledger!!
+        val accounts=book.sortedAccounts(AccountSort.Auto)
+        fun headers()=accounts.take(3).map { bounds("wallet-"+it.id) }
+        val before=headers()
+        val list=ui.onNodeWithTag("workspace")
+        list.performScrollToIndex(0)
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f,70f) }
+        ui.waitForIdle()
+        val after=headers()
+        assertTrue(after[1].top-after[0].top < before[1].top-before[0].top-2f)
+        after.zipWithNext().forEach { (a,b) -> assertTrue(a.height>=48 && a.bottom<=b.top+1f) }
+        capture("wallet-folded-390")
+        list.performScrollToIndex(0)
+        assertEquals(before,headers())
+        assertSame(book,ui.activity.model.state.value.ledger)
+    }
+
     @Test fun pocketPullSettlesWithoutChangingTheBook() {
         animationScale(1f)
         start()
