@@ -20,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
@@ -88,22 +87,26 @@ internal fun Modifier.componentEntrance(beat: Int, emblem: Boolean = false, byRo
     if (LocalReducedMotion.current) return this
     val clock = LocalReveal.current ?: LocalIconProgress.current ?: return this
     val slot = beat + LocalBeat.current
-    val row = if (byRow) remember { intArrayOf(0) } else null
-    val placed = if (row == null) this else onPlaced {
-        row[0] = (it.positionInParent().y / it.size.height.coerceAtLeast(1)).toInt().coerceIn(0, 6)
+    // Reuse the recorded content while the entrance clock moves it. Row
+    // actions keep their layout coordinates and hit areas during travel.
+    if (!byRow) return graphicsLayer {
+        val settled = Motion.revealGeometry(componentPhase(clock.value, slot), 0)
+        translationY = (1f - settled) * minOf(
+            (if (emblem) 13.dp else 8.dp).toPx(), size.height * .36f)
+        if (emblem) {
+            scaleX = .68f + .32f * settled
+            scaleY = scaleX
+        }
     }
-    return placed.drawWithContent {
-        val t = componentPhase(clock.value, slot + (row?.get(0) ?: 0))
+    val row = remember { intArrayOf(0) }
+    return onPlaced {
+        row[0] = (it.positionInParent().y / it.size.height.coerceAtLeast(1)).toInt().coerceIn(0, 6)
+    }.drawWithContent {
+        val t = componentPhase(clock.value, slot + row[0])
         if (t >= 1f) drawContent() else {
             val settled = Motion.revealGeometry(t, 0)
-            val distance = (1f - settled) * minOf(
-                (if (emblem) 13.dp else 8.dp).toPx(), size.height * .36f)
-            translate(top = distance) {
-                if (emblem) {
-                    val zoom = .68f + .32f * settled
-                    scale(zoom) { this@drawWithContent.drawContent() }
-                } else this@drawWithContent.drawContent()
-            }
+            val distance = (1f - settled) * minOf(8.dp.toPx(), size.height * .36f)
+            translate(top = distance) { this@drawWithContent.drawContent() }
         }
     }
 }

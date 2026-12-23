@@ -451,6 +451,11 @@ internal class LabModel(application: Application, device: BookStore,
         val ledger = withContext(Dispatchers.IO) {
             runCatching {
                 getApplication<Application>().assets.open("ledger.json").bufferedReader().use { parseLedger(it.readText()) }
+                    .also { book ->
+                        // Prepare the first unfiltered views before publishing this sample.
+                        book.activeAccountsByName
+                        book.allJournalRows
+                    }
             }.getOrNull()
         }
         if (ticket == generation) mutable.value = Session(ledger, failed = ledger == null)

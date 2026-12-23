@@ -151,10 +151,11 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
             Tab.Accounts -> {
                 item("account-folio") { Column(Modifier.edgeResponse(scroll,"account-folio").tabItem(reveal, 0)) {
                     if (session.walletMode || session.walletHidden) Card {
-                        val total = remember(ledger) { AccountMix(ledger.activeBalances()).net }
+                        val balances = remember(ledger) { ledger.activeBalances() }
+                        val total = remember(ledger) { AccountMix(balances).net }
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                             Label(if(ledger.catalog.accounts.values.any{it.archived})s("Saldo aktif","Active balance")else s("Saldo bersih","Net balance"), 13, true, s.muted, Modifier.weight(1f))
-                            Label(ledger.activeBalances().size.toString()+s(" akun"," accounts"),12,color=s.muted)
+                            Label(balances.size.toString()+s(" akun"," accounts"),12,color=s.muted)
                         }
                         if (session.walletHidden) Label("••••••",34,true)
                         else BookBalanceAmount(total, 34)

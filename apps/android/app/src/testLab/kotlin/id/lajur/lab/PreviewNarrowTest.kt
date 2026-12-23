@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import android.graphics.Bitmap
@@ -37,6 +38,36 @@ class PreviewNarrowTest {
         ui.waitUntil(20_000) { ui.activity.model.state.value.firstRun }
         ui.runOnIdle { ui.activity.model.exploreSample() }
         ui.waitUntil(20_000) { ui.activity.model.state.value.ledger != null }
+    }
+
+    @Test fun emblemAndLabelKeepTheirTravelScaleStaggerAndReducedMotion() {
+        openSample()
+        val progress = mutableFloatStateOf(0f)
+        ui.runOnIdle {
+            ui.activity.setContent {
+                CompositionLocalProvider(LocalIconProgress provides progress, LocalBeat provides 2,
+                    LocalDensity provides Density(1f), LocalReducedMotion provides false) {
+                    Column(Modifier.fillMaxSize().padding(24.dp)) {
+                        Spacer(Modifier.size(50.dp).componentEntrance(0, emblem = true).testTag("emblem"))
+                        Spacer(Modifier.size(50.dp).componentEntrance(3).testTag("label"))
+                        CompositionLocalProvider(LocalReducedMotion provides true) {
+                            Spacer(Modifier.size(50.dp).componentEntrance(0, emblem = true).testTag("still"))
+                        }
+                    }
+                }
+            }
+        }
+        for (t in listOf(0f, .18f, .55f, .79f, 1f)) {
+            ui.runOnIdle { progress.floatValue = t }
+            ui.waitForIdle()
+            val icon = Motion.revealGeometry(componentPhase(t, 2), 0)
+            val label = Motion.revealGeometry(componentPhase(t, 5), 0)
+            assertEquals(50f * (.68f + .32f * icon), bounds("emblem").width, .1f)
+            assertEquals(49f + 13f * (1f - icon), bounds("emblem").center.y, .1f)
+            assertEquals(99f + 8f * (1f - label), bounds("label").center.y, .1f)
+            assertEquals(149f, bounds("still").center.y, .1f)
+            assertEquals(50f, bounds("still").width, .1f)
+        }
     }
 
     @Test fun portfolioWeaveKeepsBothDiagonalsAtFractionalDensity() {
