@@ -1,10 +1,12 @@
 # Lanjutkan optimasi Lajur. di Moto G45 5G
 
-**Langkah pertama** — cari lampiran `hasil-*.csv` dari folder Windows tempat pengguna membuka [Uji-Lajur.cmd](../../../../scripts/lab/native-preview/Uji-Lajur.cmd). Saat serah terima, pengguna melaporkan tes berjalan. CSV belum diterima. Jangan mulai tes kedua selama yang pertama berjalan. Jika CSV sudah ada, analisis dulu tanpa membangun atau memasang ulang APK.
+**Mulai dari [analisis Profile 40 skenario](performance/Profile-G45.md).** CSV sudah diterima dan diverifikasi. Profile `598e6d715` menghasilkan 0/775 interval mendekati 120 FPS saat pindah tab dan 1.347/1.439 saat geser. Prioritas berikutnya adalah menguji kode `1a0bcdecc` dalam kondisi setara, terutama refresh saat ketukan dan kunjungan pertama Akun. Host sudah diuji. Belum ada pengukuran HP untuk kode baru.
 
-Target pengguna adalah gerak 120 FPS tanpa frame terlewat di seluruh aplikasi, termasuk kunjungan pertama ke Akun, dengan desain dan animasi utuh. **Belum terbukti.** Empat tab hanya sebagian cakupan. Gunakan bahasa Indonesia sederhana dan hemat limit. Baca [hasil empat tab](performance/UI-thread.md) dahulu. Untuk pekerjaan UI ikuti [panduan Android](../../../../apps/android/AGENTS.md) dan [sistem desain](../../../design-system/README.md).
+Target 120 FPS seluruh aplikasi dengan desain dan gerak utuh belum terbukti. Jangan ulang audit lama. Baca [panduan Android](../../../../apps/android/AGENTS.md) dan [sistem desain](../../../design-system/README.md) untuk perubahan UI. Jangan pasang ulang, hapus data atau ubah pengaturan perangkat tanpa izin.
 
-## Sumber dan bukti
+Untuk melanjutkan dari bundle pembaruan pada checkout lama yang sudah memuat `4af73cc5a`, gunakan `git fetch /path/lajur-g45-next.bundle refs/heads/lajur/frame-pacing:refs/heads/lajur/frame-pacing` lalu `git switch lajur/frame-pacing`.
+
+## Sumber dan bukti serah terima terdahulu
 
 Branch lokal `lajur/android-preview-audit-20261223` berangkat dari `51eab03f4922eae711220a1545d975bf68b80681`. Di lingkungan asal gunakan worktree `/workspace/Kasana-preview`. Checkout `/workspace/Kasana` masih di base. Untuk pindah mesin dengan bundle lengkap, jalankan dari luar checkout yang ada.
 
@@ -29,7 +31,7 @@ Paket asli `Uji-Lajur-G45.zip` disimpan terpisah dari Git. SHA-256 ZIP asli `059
 4. Hitung jumlah late dibagi jumlah frames, over50 dibagi frames, vsync120 dibagi frames dan intervals_120 dibagi intervals per kelompok. Tandai penyebut nol sebagai tidak tersedia. Jangan rata-ratakan persentase atau menyebut median per skenario sebagai median seluruh frame. Bedakan refresh layar dan presentasi aktual. 120 Hz memberi sekitar 8,33 ms per frame.
 5. Bandingkan varian setara. Profile R8 dan Preview debug berbeda. Untuk menentukan pekerjaan selanjutnya, lihat UI, layout, draw dan issue pada skenario terburuk. Periksa beban komposisi awal, pemuatan contoh dan biaya lapisan dengan trace perangkat bila tersedia. Pertahankan gestur, waktu animasi, hit area dan mode gerak terbatas.
 
-Pengguna mengizinkan pengujian dua paket terisolasi `id.lajur.lab.preview` dan `id.lajur.lab.profile.sample` dengan data sintetis serta meninggalkan versi terbaik. Belum ada pemenang terukur. Jangan hapus paket atau data, mengubah pengaturan sistem, atau memakai data nyata. Saat serah terima kuota Desktop Commander habis, ADB cloud tidak melihat HP, dan Bridge hanya melayani pemasangan Preview. Pengukuran Profile berlangsung lokal di Windows melalui ADB.
+Serah terima sebelumnya mencatat pengujian dua paket terisolasi `id.lajur.lab.preview` dan `id.lajur.lab.profile.sample` dengan data sintetis di HP. Belum ada pemenang terukur. Jangan hapus paket atau data, mengubah pengaturan sistem, atau memakai data nyata. Saat serah terima kuota Desktop Commander habis, ADB cloud tidak melihat HP, dan Bridge hanya melayani pemasangan Preview. Pengukuran Profile pertama selesai di Windows melalui ADB.
 
 ## Reproduksi paket bila diperlukan
 

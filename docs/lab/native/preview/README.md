@@ -2,6 +2,8 @@
 
 [Lanjutkan dari sini — serah terima Moto G45, CMD dan CSV](LANJUT.md)
 
+[Hasil Profile empat tab dan 16 geseran di Moto G45](performance/Profile-G45.md)
+
 [Waktu frame empat tab dan prosedur Profile](performance/UI-thread.md)
 
 [Hasil optimasi anyaman daftar Akun](performance/Akun-weave.md) · [CSV 20 transisi](performance/Akun-weave.csv)
