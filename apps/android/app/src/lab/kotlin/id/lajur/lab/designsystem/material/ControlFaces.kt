@@ -33,30 +33,18 @@ private class GlassRimDrawCache(
     private val subtle: Boolean
 ) : (CacheDrawScope) -> DrawResult {
     override fun invoke(scope: CacheDrawScope): DrawResult = with(scope) {
-        val rimWidth = if (subtle) .85.dp.toPx() else 1.15.dp.toPx()
+        val rimWidth = if (subtle) .65.dp.toPx() else .85.dp.toPx()
         val inset = rimWidth / 2f
         val shapeRadius = (radius?.toPx() ?: (size.height / 2)).coerceAtMost(size.height / 2)
-        val top = Color.White.copy(alpha = if (!dark) .95f else if (subtle) .30f else .56f)
+        val top = Color.White.copy(alpha = if (!dark) .95f else if (subtle) .26f else .39f)
         val low = if (dark) Color.White.copy(.08f) else Color.Black.copy(.09f)
         val brush = Brush.linearGradient(
-            0f to top, .38f to Color.White.copy(if (dark) .10f else .36f),
-            .72f to low, 1f to Color.White.copy(if (dark) .14f else .70f),
+            0f to top, .28f to Color.White.copy(if (dark) .13f else .36f),
+            .72f to low, 1f to Color.White.copy(if (dark) .31f else .70f),
             start = Offset.Zero, end = Offset(size.width, size.height)
         )
-        val innerInset=2.2.dp.toPx()
-        val innerBrush=Brush.linearGradient(0f to Color.White.copy(if(dark).13f else .50f),
-            .48f to Color.Transparent,.82f to Color.Black.copy(if(dark).15f else .06f),
-            1f to Color.White.copy(if(dark).10f else .30f),start=Offset.Zero,end=Offset(size.width,size.height))
-        val sheen = if (!subtle) null else Brush.verticalGradient(
-            0f to Color.White.copy(if (dark) .045f else .20f),
-            .62f to Color.Transparent, 1f to Color.Transparent)
         onDrawWithContent {
-            if (sheen != null) drawRect(sheen)
             drawContent()
-            if(!subtle && size.width>innerInset*2&&size.height>innerInset*2)drawRoundRect(innerBrush,
-                topLeft=Offset(innerInset,innerInset),
-                size=androidx.compose.ui.geometry.Size(size.width-innerInset*2,size.height-innerInset*2),
-                cornerRadius=CornerRadius((shapeRadius-innerInset).coerceAtLeast(0f)),style=Stroke(.65.dp.toPx()))
             drawRoundRect(brush, topLeft = Offset(inset, inset),
                 size = androidx.compose.ui.geometry.Size((size.width-rimWidth).coerceAtLeast(0f), (size.height-rimWidth).coerceAtLeast(0f)),
                 cornerRadius = CornerRadius((shapeRadius-inset).coerceAtLeast(0f)), style = Stroke(rimWidth))
@@ -67,6 +55,7 @@ private class GlassRimDrawCache(
 
 // Draw a local face inside the captured workspace. Sampling its own backdrop
 // here would make the GPU layer depend on itself.
+internal val LocalToolbarSource = staticCompositionLocalOf<GlassSource?> { null }
 internal val LocalFlatControls = staticCompositionLocalOf { false }
 
 // Content always owns solid ink. Only siblings of the recorded layer may read it.
@@ -88,11 +77,21 @@ internal fun Modifier.controlFace(base: Color, radius: Dp = LajurSpacing.buttonR
 
 @Composable
 internal fun Modifier.iconControlFace(base: Color, radius: Dp = 21.dp): Modifier {
+    val source=LocalToolbarSource.current
+    if (source!=null && !LocalFlatControls.current) {
+        return clip(RoundedCornerShape(radius)).lensedGlass(source,radius,0.dp,base)
+            .glassFace(source,base,false,.29f,fallbackTint=1f,radius=radius)
+            .glassRim(style.dark,false,radius)
+    }
     val effect = surfaceEffect(ControlRole.InlineIcon, LocalFlatControls.current, false)
-    val face = controlFace(base, radius)
+    val fill = if (style.dark && effect == SurfaceEffect.Rim) androidx.compose.ui.graphics.lerp(base,style.text,.024f) else base
+    val face = controlFace(fill, radius)
     return if (effect == SurfaceEffect.Rim)
         face.drawWithCache(GlassRimDrawCache(style.dark, radius, true)) else face
 }
+
+@Composable
+internal fun Modifier.toolbarGlass(): Modifier = iconControlFace(style.card, LajurSpacing.iconFace / 2)
 
 @Composable
 internal fun Modifier.floatingControl(role: ControlRole, source: GlassSource?, opaque: Boolean): Modifier {
@@ -103,16 +102,17 @@ internal fun Modifier.floatingControl(role: ControlRole, source: GlassSource?, o
     val face = clip(CircleShape)
     if (surfaceEffect(role, flat, source != null) != SurfaceEffect.Backdrop) {
         val solid = face.background(base)
+        if (!flat && s.dark) return solid.glassRim(true, false)
         return if (!flat && role == ControlRole.Dock)
             solid.border(.8.dp, s.text.copy(alpha = .18f), CircleShape) else solid
     }
     val tint = when (role) {
-        ControlRole.Close -> .58f
-        ControlRole.Add -> if (s.dark) .45f else .66f
-        else -> if (s.dark) .46f else .64f
+        ControlRole.Close -> if (s.dark) .25f else .58f
+        ControlRole.Add -> if (s.dark) .13f else .66f
+        else -> if (s.dark) .19f else .64f
     }
     val radius = if (role == ControlRole.Close) 21.dp else null
-    return face.lensedGlass(source, radius, if (role == ControlRole.Close) 9.dp else 11.dp, base)
+    return face.lensedGlass(source, radius, if (role == ControlRole.Dock) 1.dp else 0.dp, base)
         .glassFace(source, base, false, tint, fallbackTint = 1f, radius = radius)
         .glassRim(s.dark, false, radius)
 }
@@ -127,7 +127,7 @@ internal fun Modifier.sheetFace(settings: Tuning, source: GlassSource?, opaque: 
     if (effect != SurfaceEffect.Backdrop)
         return clip(shape).background(s.popup).border(1.dp, s.text.copy(alpha = .12f), shape)
     return clip(shape)
-        .lensedGlass(source, radius, (settings.blur * 3).dp, s.popup, band = 84.dp)
+        .lensedGlass(source, radius, (settings.blur * .65f).dp, s.popup, band = 84.dp)
         .sheetMaterial(source, s.popup, false, settings.opacity)
         .glassRim(s.dark, false, radius)
 }
@@ -137,4 +137,32 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawChoice(
 ) {
     val selected = if (theme.dark) androidx.compose.ui.graphics.lerp(theme.field, theme.text, .13f) else theme.card
     drawRoundRect(selected, origin, bounds, corner)
+}
+
+// The rail is the lens. Selection is a neutral highlight within it.
+internal fun Modifier.liquidSelection(s: Style, pressure: State<Float>) =
+    drawWithCache {
+        onDrawBehind {
+            drawRect(s.text.copy(.115f + .065f * pressure.value.coerceIn(0f,1f)))
+        }
+    }
+
+@Composable
+internal fun Modifier.alertFace(settings: Tuning, source: GlassSource?, opaque: Boolean): Modifier {
+    val s=style
+    val radius=30.dp
+    val face=clip(RoundedCornerShape(radius))
+    if (opaque || LocalFlatControls.current || !s.dark) return face.background(s.popup)
+    // The confirmation only transmits the backdrop at its perimeter.
+    // Keep a single, opaque reading surface behind all copy and actions.
+    val edge=if(source==null) face.background(s.field)
+        else face.lensedGlass(source,radius,settings.blur.dp,s.popup)
+            .glassFace(source,s.popup,false,.34f,fallbackTint=1f,radius=radius)
+    return edge.glassRim(true,false,radius).drawWithCache {
+        val inset=7.dp.toPx()
+        val bounds=androidx.compose.ui.geometry.Size((size.width-2*inset).coerceAtLeast(0f),
+            (size.height-2*inset).coerceAtLeast(0f))
+        val inner=CornerRadius((radius.toPx()-inset).coerceAtLeast(0f))
+        onDrawBehind { drawRoundRect(s.sheetCard,Offset(inset,inset),bounds,inner) }
+    }
 }

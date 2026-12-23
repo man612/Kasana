@@ -30,10 +30,10 @@ internal fun BookAccountLine(name: String, subtitle: String, balance: Long, tag:
         .testTag(tag).motionClick(onClick = open).padding(horizontal = 4.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
         Box(Modifier.componentEntrance(0,emblem=true)) { mark() }
-        ValuePair(s.money(balance), Modifier.weight(1f), if (balance < 0) s.red else s.text) {
+        ValuePair(s.money(balance), Modifier.weight(1f), if (balance < 0) s.red else s.text, size = 14) {
             Column(verticalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
-                Label(name, 13, true, lines = 2)
-                Label(subtitle, 11, color = s.muted)
+                Label(name, 15, true, lines = 2)
+                Label(subtitle, 12, color = s.muted)
             }
         }
     }
@@ -60,9 +60,9 @@ internal fun BookJournalRow(item: JournalItem, tag: String, mark: @Composable ()
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
         Box(Modifier.componentEntrance(0,emblem=true)) { mark() }
         ValuePair(s.money(item.signed, true), Modifier.weight(1f),
-            if (!item.cashFlow) s.muted else if (item.signed > 0) s.green else if (item.signed < 0) s.red else s.text) {
+            if (!item.cashFlow) s.muted else if (item.signed > 0) s.green else if (item.signed < 0) s.red else s.text, size = 14) {
             Column(verticalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
-                Label(item.title, 14, true, lines = 2)
+                Label(item.title, 15, true, lines = 3)
                 caption()
             }
         }
@@ -74,19 +74,20 @@ internal fun BookReceipt(item: JournalItem, timestamp: String, mark: @Composable
     fields: @Composable ColumnScope.() -> Unit) {
     val s = style
     RevealItem(0) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {
+        Column(Modifier.fillMaxWidth().receiptPaper(s).padding(horizontal=LajurSpacing.inset,vertical=20.dp),
+            horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Box(Modifier.componentEntrance(1,emblem=true)) { mark() }
-            FittedRollingMoney(item.signed, 36, if (item.cashFlow && item.signed > 0) s.green else s.text,
-                modifier = Modifier.testTag("receipt-amount"), signed = true, align = TextAlign.Center)
-            Label(item.title, 18, true, align = TextAlign.Center)
-            Label(timestamp, 13, color = s.muted)
-            Spacer(Modifier.height(8.dp))
+            Label(item.title, 17, true, align=TextAlign.Center)
+            FittedRollingMoney(item.signed, 34, if (item.cashFlow && item.signed > 0) s.green else s.text,
+                modifier=Modifier.testTag("receipt-amount"),signed=true,align=TextAlign.Center)
+            Label(timestamp,13,color=s.muted,align=TextAlign.Center)
+            Spacer(Modifier.height(4.dp))
+            Hairline()
+            RevealItem(2) {
+                Column(Modifier.fillMaxWidth().padding(vertical=6.dp),
+                    verticalArrangement=Arrangement.spacedBy(12.dp),content=fields)
+            }
         }
-    }
-    RevealItem(2) {
-        Column(Modifier.fillMaxWidth().background(s.sheetCard, RoundedCornerShape(LajurSpacing.cardRadius)).padding(LajurSpacing.inset),
-            verticalArrangement = Arrangement.spacedBy(12.dp), content = fields)
     }
 }
 

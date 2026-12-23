@@ -46,16 +46,8 @@ internal fun Ledger.reverseTransfer(draft: Draft): Draft? {
 internal fun TemplateShortcut(focus: FocusRequester, enabled: Boolean, open: () -> Unit) {
     val s = style
     val name = s("Templat", "Templates")
-    Box(Modifier.size(48.dp).testTag("template-open")
-        .focusRequester(focus).motionClick(enabled, onClick = open)
-        .semantics { contentDescription = name }, contentAlignment = Alignment.Center) {
-        Box(Modifier.size(32.dp).background(s.field, androidx.compose.foundation.shape.CircleShape),
-            contentAlignment = Alignment.Center) {
-            val appear = rememberReveal(Unit, Motion.EntryControlDuration)
-            CompositionLocalProvider(LocalIconProgress provides appear) {
-                LajurIcon(LajurGlyph.Layers, s.text, Modifier.size(18.dp))
-            }
-        }
+    LajurIconButton(name, open, Modifier.testTag("template-open").focusRequester(focus), enabled = enabled) {
+        LajurIcon(LajurGlyph.Layers, s.text)
     }
 }
 

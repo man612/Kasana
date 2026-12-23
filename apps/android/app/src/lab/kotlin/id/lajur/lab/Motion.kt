@@ -5,52 +5,56 @@ import androidx.compose.runtime.*
 
 // One motion vocabulary. Domain state and touch targets never wait for motion.
 internal object Motion {
-    const val PressDamping = .76f
-    const val PressStiffness = 420f
+    const val PressDamping = .84f
+    const val PressStiffness = 245f
     const val TravelDamping = .88f
-    const val TravelStiffness = 290f
-    const val LayoutStiffness = 410f
-    const val PressDuration = 115
-    const val ReleaseDuration = 275
-    const val ChoiceDuration = 315
-    val EnterEase = CubicBezierEasing(.18f, .74f, .26f, 1f)
-    val ExitEase = CubicBezierEasing(.40f, 0f, .80f, .48f)
+    const val TravelStiffness = 156f
+    const val LayoutStiffness = 220f
+    const val PressDuration = 120
+    const val ReleaseDuration = 335
+    const val ChoiceDuration = 420
+    const val TapCompression = 55
+
+    // Apply this curve exactly once to distance. A second ease-out on a
+    // translated sheet used to spend almost all its travel in the first 120 ms.
+    val EnterEase = CubicBezierEasing(.27f, .11f, .22f, 1f)
+    val ExitEase = CubicBezierEasing(.36f, .04f, .56f, 1f)
     fun releaseFrom(energy: Float, cancelled: Boolean): Float =
         energy.coerceIn(if (cancelled) 0f else .52f, 1f)
-    fun choiceSpec(): AnimationSpec<Float> = tween(ChoiceDuration, easing = FastOutSlowInEasing)
-    const val DestinationEnter = 445
-    const val DestinationExit = 280
-    const val SheetEnter = 520
-    const val SheetExit = 310
-    const val PickerDuration = 320
-    const val ExpansionDuration = 375
-    const val ChartDuration = 560
-    const val RevealDuration = 560
+    fun choiceSpec(): AnimationSpec<Float> = tween(ChoiceDuration, easing = EnterEase)
+    const val DestinationEnter = 610
+    const val DestinationExit = 350
+    const val SheetEnter = 680
+    const val SheetExit = 380
+    const val PickerDuration = 490
+    const val ExpansionDuration = 495
+    const val ChartDuration = 820
+    const val RevealDuration = 730
 
-    // Role-specific timing preserves the existing cadence of each interaction.
-    const val FilterChipDuration = 160
-    const val PeriodFocusDuration = 210
-    const val CalendarDuration = 215
-    const val ThemeDuration = 220
-    const val RecordDetailDuration = 230
-    const val EditorIconDuration = 260
-    const val IdentityStepDuration = 280
-    const val ContextChangeDuration = 300
-    const val EntryControlDuration = 360
-    const val SeriesDuration = 370
-    const val PlanDuration = 420
-    const val ActivityMapDuration = 430
-    const val WalletDuration = 500
-    const val SpendingChartDuration = 540
+    // Local changes finish before page content and long chart traces.
+    const val FilterChipDuration = 300
+    const val PeriodFocusDuration = 360
+    const val CalendarDuration = 375
+    const val ThemeDuration = 385
+    const val RecordDetailDuration = 405
+    const val EditorIconDuration = 420
+    const val IdentityStepDuration = 440
+    const val ContextChangeDuration = 480
+    const val EntryControlDuration = 515
+    const val SeriesDuration = 545
+    const val PlanDuration = 615
+    const val ActivityMapDuration = 665
+    const val WalletDuration = 720
+    const val SpendingChartDuration = 790
 
-    fun allocationSpring() = spring<Float>(.89f, 435f)
-    fun deckToggleSpring() = spring<Float>(.76f, 430f)
-    fun flowSpring() = spring<Float>(.86f, 350f)
-    fun progressSpring() = spring<Float>(.84f, 370f)
-    fun projectionSpring() = spring<Float>(.95f, 415f)
-    fun shareSpring() = spring<Float>(.96f, 360f)
-    fun stageSpring() = spring<Float>(.96f, 390f)
-    fun trendSpring() = spring<Float>(.90f, 500f)
+    fun allocationSpring() = spring<Float>(0.9f, 212f)
+    fun deckToggleSpring() = spring<Float>(0.8f, 146f)
+    fun flowSpring() = spring<Float>(0.88f, 172f)
+    fun progressSpring() = spring<Float>(0.91f, 182f)
+    fun projectionSpring() = spring<Float>(0.97f, 205f)
+    fun shareSpring() = spring<Float>(0.96f, 176f)
+    fun stageSpring() = spring<Float>(0.94f, 189f)
+    fun trendSpring() = spring<Float>(0.93f, 255f)
 
     fun pressSpec(pressed: Boolean, reduced: Boolean): AnimationSpec<Float> = when {
         reduced -> snap()
@@ -64,10 +68,19 @@ internal object Motion {
         return x * x * (3f - 2f * x)
     }
 
+    // Bring the reading surface to full contrast before the content settles.
+    // Position and opacity use the same mapping on a mid-gesture reversal.
+    fun sheetOpacity(position: Float): Float = smooth(position / .42f)
+
+    // Reversing a barely opened sheet must not hold the dismiss barrier for
+    // the full duration. sqrt keeps a short, visible brake on partial travel.
+    fun exitTime(position: Float): Int =
+        (SheetExit * kotlin.math.sqrt(position.coerceIn(0f, 1f))).toInt()
+
     // One page clock, bounded stagger. Rows created while scrolling do not start
     // a new animation or hide content indefinitely.
     private fun localProgress(progress:Float,index:Int):Float {
-        val delay=index.coerceIn(0,MaximumStagger)*.065f
+        val delay=index.coerceIn(0,MaximumStagger)*.08f
         return ((progress-delay)/(1f-delay)).coerceIn(0f,1f)
     }
     fun reveal(progress: Float, index: Int): Float = smooth(localProgress(progress,index))
@@ -78,8 +91,10 @@ internal object Motion {
         val x=localProgress(progress,index)
         if(x<=0f)return 0f
         if(x>=1f)return 1f
-        val d=5.8
-        val w=8.5
+        // The first crest now falls after two thirds of the local clock.
+        // Keep a small rebound in geometry only, never in text opacity.
+        val d=4.8
+        val w=4.55
         val response=1.0-kotlin.math.exp(-d*x)*(kotlin.math.cos(w*x)+(d/w)*kotlin.math.sin(w*x))
         // Blend to the exact terminal position to avoid a discontinuity.
         val terminal=smooth(((x-.82f)/.18f).coerceIn(0f,1f))

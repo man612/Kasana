@@ -8,7 +8,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.drawscope.clipRect
+import kotlin.math.round
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.unit.dp
@@ -44,14 +47,19 @@ internal fun Modifier.softEdges(state:ScrollableState, surface:Color, bottom:Boo
     return graphicsLayer {
         val info=state.layoutInfo
         val item=info.visibleItemsInfo.firstOrNull { it.key==key }
-        val band=30.dp.toPx()
-        val crossed=if(item==null || !state.canScrollBackward) 0f
-            else ((info.viewportStartOffset + band - item.offset) / band).coerceIn(0f,1f)
-        val p=Motion.smooth(crossed)
-        transformOrigin=TransformOrigin(.5f,0f)
-        scaleX=1f-.035f*p
-        scaleY=1f-.025f*p
-        translationY=-2.dp.toPx()*p
+        val band=54.dp.toPx()
+        val top=info.viewportStartOffset.toFloat()
+        val bottom=info.viewportEndOffset.toFloat()
+        val start=if (item==null || !state.canScrollBackward) 0f
+            else ((top+band-item.offset-item.size)/band).coerceIn(0f,1f)
+        val end=if (item==null || !state.canScrollForward) 0f
+            else ((item.offset-bottom+band)/band).coerceIn(0f,1f)
+        val p=Motion.smooth(maxOf(start,end))
+        transformOrigin=TransformOrigin(.5f,if(start>end)1f else 0f)
+        scaleX=1f-.095f*p
+        scaleY=1f-.12f*p
+        alpha=1f-.8f*p
+        translationY=(end-start)*5.dp.toPx()
         clip=false
     }
 }
@@ -77,17 +85,20 @@ internal fun Modifier.softEdges(state:ScrollableState, surface:Color, bottom:Boo
     val shares = remember(values) {
         values.map { (value, color) -> (if (total>0.0) (value.coerceAtLeast(0.0)/total).toFloat() else 0f) to color }
     }
-    Canvas(modifier.fillMaxWidth().height(7.dp)) {
-        val r=CornerRadius(size.height/2)
-        drawRoundRect(base,cornerRadius=r)
-        if(total>0.0) {
-            var x=0f
-            shares.forEachIndexed { index, (fraction,color) ->
-                val width=fraction*size.width
-                val w=width * Motion.reveal(clock.value,index)
-                if(w>0f) drawRoundRect(color,Offset(x,0f),Size(w,size.height),r)
-                x+=width
+    // One outer silhouette. Adjacent shares meet on the same physical pixel.
+    val shine = style.text.copy(if (style.dark) .16f else .04f)
+    Canvas(modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(50))) {
+        drawRect(base)
+        if (total > 0.0) clipRect(right = size.width * Motion.smooth(clock.value)) {
+            var cumulative = 0f
+            var start = 0f
+            shares.forEach { (fraction, color) ->
+                cumulative += fraction
+                val end = round(cumulative * size.width).coerceAtMost(size.width)
+                if (end > start) drawRect(color, Offset(start, 0f), Size(end - start, size.height))
+                start = end
             }
+            drawRect(shine, size = Size(size.width, size.height * .2f))
         }
     }
 }
@@ -99,7 +110,7 @@ internal fun Modifier.softEdges(state:ScrollableState, surface:Color, bottom:Boo
         LajurGlyph.Chart,LajurGlyph.Transfer,LajurGlyph.Shield,LajurGlyph.Gauge -> s.green
         LajurGlyph.Tiles,LajurGlyph.Group,LajurGlyph.Spark,LajurGlyph.Layers ->
             s.symbolPurple
-        LajurGlyph.Target,LajurGlyph.Clock,LajurGlyph.Loan,LajurGlyph.Calendar ->
+        LajurGlyph.Bell,LajurGlyph.Target,LajurGlyph.Clock,LajurGlyph.Loan,LajurGlyph.Calendar ->
             s.symbolGold
         else -> s.blue
     }

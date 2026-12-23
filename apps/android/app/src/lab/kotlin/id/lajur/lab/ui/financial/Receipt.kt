@@ -16,14 +16,7 @@ internal fun Receipt(entry: Entry, ledger: Ledger, model: LabModel, session: Ses
         s.day(entry.date) + " " + entry.date.year + " · " + entry.time.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),
         mark = { Entity(entry.category) }) {
         @Composable fun AccountDetail(label: String, account: Account) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                AccountMark(account, 32.dp)
-                Column(Modifier.weight(1f)) {
-                    Label(label,12,color=s.muted)
-                    Label(account.name,14,true)
-                }
-            }
+            ReceiptField(label,account.name)
         }
         AccountDetail(s("Rekening", "Account"), entry.account)
         Hairline()
@@ -49,11 +42,15 @@ internal fun Receipt(entry: Entry, ledger: Ledger, model: LabModel, session: Ses
         }
     }
     ReceiptLinks(entry, ledger, model)
-    if (entry.refundable() && (entry.signed < 0 || entry.splits.isEmpty())) {
-        key(entry.id, ledger.refunds) { RefundPreview(entry, ledger, session, model) }
-    }
-    if(ledger.canDuplicateReceipt(entry)) RevealItem(3) {
-        Action(s("Duplikat transaksi", "Duplicate transaction"), Modifier.fillMaxWidth().testTag("receipt-duplicate"), onClick = model::duplicateReceipt)
+    val refund=entry.refundable() && (entry.signed < 0 || entry.splits.isEmpty())
+    val duplicate=ledger.canDuplicateReceipt(entry)
+    if(refund || duplicate || ledger.canClassifyOutside(entry)) RevealItem(3) {
+        CatalogGroup {
+            if(refund) key(entry.id, ledger.refunds) { RefundPreview(entry, ledger, session, model) }
+            if(duplicate) CatalogRow(s("Duplikat transaksi", "Duplicate transaction"),glyph=LajurGlyph.Layers,
+                modifier=Modifier.testTag("receipt-duplicate"),open=model::duplicateReceipt)
+            OutsideWallet(entry,ledger,model)
+        }
     }
     if(ledger.isLinkedLoanPayment(entry)) RevealItem(3) {
         Action(s("Kelola pembayaran","Manage payment"),Modifier.fillMaxWidth().testTag("receipt-loan")) {
@@ -63,14 +60,12 @@ internal fun Receipt(entry: Entry, ledger: Ledger, model: LabModel, session: Ses
         }
     }
     if(!(entry.balanceAdjustment&&(ledger.loan(entry.account.id)!=null||ledger.vehicle(entry.account.id)!=null))&&ledger.paymentLoan(entry)?.archived!=true&&!ledger.isLinkedLoanPayment(entry)) RevealItem(4) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {
-            if(!entry.balanceAdjustment && !entry.outsideWallet && !ledger.refundIndex.linked(entry.id)) Action(s("Ubah", "Edit"), Modifier.fillMaxWidth().testTag("receipt-edit"), primary = true, onClick = model::editReceipt)
-            Hairline()
-            IntentAction(s("Hapus", "Delete"), Modifier.fillMaxWidth().testTag("receipt-delete"),
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {
+            if(!entry.balanceAdjustment && !entry.outsideWallet && !ledger.refundIndex.linked(entry.id)) Action(s("Ubah", "Edit"), Modifier.weight(1f).testTag("receipt-edit"), primary = true, onClick = model::editReceipt)
+            IntentAction(s("Hapus", "Delete"), Modifier.weight(1f).testTag("receipt-delete"),
                 ActionIntent.Destructive, !session.saving) {
                 model.update { if (panel == Panel.Receipt) copy(panel = Panel.Delete) else this }
             }
         }
     }
-    OutsideWallet(entry,ledger,model)
 }

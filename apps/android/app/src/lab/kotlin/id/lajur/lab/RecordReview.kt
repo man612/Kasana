@@ -1,6 +1,9 @@
 package id.lajur.lab
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.graphicsLayer
@@ -59,8 +62,19 @@ internal fun JournalQuery.restrict(day:LocalDate,row:RecordPeriod):JournalFilter
                 stateDescription = if(expanded)s("Terbuka","Expanded")else s("Tertutup","Collapsed")
             }.motionClick { expanded = !expanded })
         }
-        BareAction(s("Ekspor","Export"),Modifier.testTag("journal-export")) {
-            model.update { copy(panel=Panel.DataExportConfigure,journalExport=true,exportStatus=null) }
+        Box(Modifier.size(48.dp).testTag("journal-export").semantics { contentDescription=s("Ekspor","Export") }
+            .motionIconClick { model.update { copy(panel=Panel.DataExportConfigure,journalExport=true,exportStatus=null) } },
+            contentAlignment=Alignment.Center) {
+            Canvas(Modifier.size(20.dp)) {
+                val u=size.width/20f
+                fun bar(a:Int,b:Int,c:Int,d:Int)=drawLine(s.muted,Offset(a*u,b*u),Offset(c*u,d*u),1.7f*u,StrokeCap.Round)
+                bar(10,2,10,12)
+                bar(6,6,10,2)
+                bar(10,2,14,6)
+                bar(3,11,3,17)
+                bar(3,17,17,17)
+                bar(17,17,17,11)
+            }
         }
         if(!query.filters.refundsOnly) BareAction(s("Pilih","Select"),Modifier.testTag("journal-select")) {
             model.update { copy(panel=Panel.Batch,saveFailed=false,saved=false) }

@@ -15,6 +15,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
@@ -45,13 +46,30 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
         PeriodRail(month, session.offset, ledger.months.lastIndex,
             open = { model.update { copy(panel = Panel.Period) } }) { n -> model.update { copy(offset = n) } }
     }
-    CompositionLocalProvider(LocalIconProgress provides reveal) {
-        Column(Modifier.fillMaxSize()) {
+    var inspected by remember(ledger,tab,session.walletHidden) { mutableStateOf<Account?>(null) }
+    val inspect: (Account)->Unit = remember(ledger,tab,session.walletHidden) { { account:Account ->
+        val now=model.state.value
+        if (now.ledger === ledger && !now.walletHidden && now.panel==null) inspected=account
+    } }
+    inspected?.takeUnless { session.walletHidden }?.let { card ->
+        val accounts=remember(ledger,session.accountSort) { ledger.sortedAccounts(session.accountSort) }
+        if (card in accounts) CardInspector(ledger,accounts,card,{ inspected=null }) { chosen ->
+            inspected=null
+            model.update {
+                if (this.ledger!==ledger || walletHidden || panel!=null) this
+                else copy(panel=Panel.AccountDetail,selectedAccountId=chosen.id,groupReturnId=null)
+            }
+        }
+    }
+    CompositionLocalProvider(LocalIconProgress provides reveal,LocalInspectCard provides inspect) {
+        val header=@Composable {
             WorkspaceToolbar(tab, session, model, period, activityDay!=null) {
                 activityDay=if(activityDay!=null) null else result?.groups?.keys?.maxOrNull()?.coerceAtMost(ledger.asOf)
                     ?: if(filters.monthOnly) minOf(month.month.atEndOfMonth(),ledger.asOf) else ledger.asOf
             }
-            WorkspaceList(viewport, tab, ledger, session, month, paired, result, reveal, model, activityDay) { activityDay=it }
+        }
+        WorkspaceGlassLayout(header) { inset ->
+            WorkspaceList(viewport,tab,ledger,session,month,paired,result,reveal,model,activityDay,inset) { activityDay=it }
         }
     }
 }
@@ -60,13 +78,13 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
 @Composable
 private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, session: WorkspaceState,
     month: MonthView, paired: Boolean, result: JournalResult?, reveal: State<Float>, model: LabModel, activityDay:java.time.LocalDate?,
-    activitySelect:(java.time.LocalDate?)->Unit) {
+    barHeight:Dp, activitySelect:(java.time.LocalDate?)->Unit) {
     val s = style
     val filter = session.filter
     val filters = session.filters
     val stream = if (tab == Tab.Journal) rememberReveal(filters, Motion.RevealDuration) else reveal
     LazyColumn(state = scroll, modifier = Modifier.fillMaxSize().softEdges(scroll,s.canvas,false).testTag("workspace"),
-        contentPadding = PaddingValues(top = LajurSpacing.related, bottom = 104.dp)) {
+        contentPadding = PaddingValues(top = LajurSpacing.related+barHeight, bottom = 104.dp)) {
         when (tab) {
             Tab.Dashboard -> {
                 if (session.startedEmpty && session.offset == 0 && ledger.accounts.size == 1 &&
@@ -105,7 +123,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                         val surface=Modifier.fillMaxWidth().edgeResponse(scroll,"widgets-"+row.joinToString("-") { it.id.key })
                             .tabItem(reveal,index).padding(bottom=LajurSpacing.item)
                         when {
-                            single?.id==WidgetId.Balance -> Box(surface) { BalanceFolio(month,model) }
+                            single?.id==WidgetId.Balance -> Box(surface) { BalanceFolio(month, ledger, session.accountSort, model) }
                             single?.id==WidgetId.Latest -> Box(surface) {
                                 RecentActivity(month,ledger,model,if(single.rows>1) 8 else 5)
                             }
@@ -131,7 +149,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 if(session.offset==0 && ledger.planned.isNotEmpty())item("week-ahead"){WeekAhead(ledger,model)}
             }
             Tab.Accounts -> {
-                item("account-folio") { Column(Modifier.tabItem(reveal, 0)) {
+                item("account-folio") { Column(Modifier.edgeResponse(scroll,"account-folio").tabItem(reveal, 0)) {
                     if (session.walletMode || session.walletHidden) Card {
                         val total = remember(ledger) { AccountMix(ledger.activeBalances()).net }
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
@@ -147,10 +165,19 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 item("account-title") {
                     Row(Modifier.fillMaxWidth().tabItem(reveal,1).padding(top=LajurSpacing.inset,bottom=LajurSpacing.related),verticalAlignment=Alignment.CenterVertically) {
                         Label(if (session.walletMode) s("Dompet","Wallet") else s("Rekening", "Account list"),
-                            15,true,modifier=Modifier.weight(1f))
+                            18,true,modifier=Modifier.weight(1f))
                         DeckToggle(session.walletMode) { model.update { copy(walletMode = !walletMode) } }
                         Spacer(Modifier.width(LajurSpacing.related))
-                        Action(s("Urutkan", "Sort"),Modifier.testTag("account-sort")) {model.update{copy(panel=Panel.AccountSort)}}
+                        Box(Modifier.testTag("account-sort").heightIn(min=48.dp)
+                            .motionIconClick { model.update { copy(panel=Panel.AccountSort) } },
+                            contentAlignment=Alignment.Center) {
+                            Row(Modifier.toolbarGlass().heightIn(min=LajurSpacing.iconFace)
+                                .padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,
+                                horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                                LajurIcon(LajurGlyph.Sliders,s.text,Modifier.size(16.dp))
+                                Label(s("Urutkan","Sort"),13,true)
+                            }
+                        }
                     }
                 }
                 if (session.walletMode) item("wallet") {
@@ -183,9 +210,11 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                         val ungrouped=sorted.filter{ledger.groupForAccount(it.id)==null}
                         if(roots.isNotEmpty()&&ungrouped.isNotEmpty()){Hairline();Label(s("Tanpa grup","Ungrouped"),12,true,s.muted,modifier=Modifier.padding(top=10.dp))}
                         ungrouped.forEachIndexed { index, account ->
-                            if (index > 0) Hairline()
-                            AccountLine(account, ledger.balances.getValue(account), ledger.catalog.accounts[account.id]) {
-                                model.update { copy(panel = Panel.AccountDetail, selectedAccountId = account.id, groupReturnId=null) }
+                            if (index > 0) Box(Modifier.padding(start=58.dp)) { Hairline() }
+                            CompositionLocalProvider(LocalBeat provides (index*2).coerceAtMost(10)) {
+                                AccountLine(account, ledger.balances.getValue(account), ledger.catalog.accounts[account.id]) {
+                                    model.update { copy(panel = Panel.AccountDetail, selectedAccountId = account.id, groupReturnId=null) }
+                                }
                             }
                         }
                     }
@@ -208,7 +237,8 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                     }
                 }
                 if(!session.walletHidden) item("account-groups") {
-                    Column(Modifier.padding(top=12.dp).clip(RoundedCornerShape(LajurSpacing.cardRadius)).background(s.card)
+                    Column(Modifier.edgeResponse(scroll,"account-groups").padding(top=12.dp)
+                        .clip(RoundedCornerShape(LajurSpacing.cardRadius)).background(s.card)
                         .padding(horizontal=4.dp,vertical=3.dp)) {
                         CatalogRow(s("Grup akun","Account groups"),ledger.catalog.accountGroups.size.toString()+s(" grup"," groups"),glyph=LajurGlyph.Group,
                             modifier=Modifier.testTag("account-groups"),open={model.update{copy(panel=Panel.AccountGroups,selectedAccountGroupId=null,accountGroupIssue=null)}})
@@ -217,7 +247,9 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 if(!session.walletHidden && !session.walletMode && ledger.catalog.accounts.values.any { it.creditLimit>0 }) {
                     item("credit-usage") { Column(Modifier.padding(top=12.dp)) { CreditOverview(ledger,model) } }
                 }
-                if(ledger.planned.isNotEmpty() && !session.walletHidden)item("account-risk"){AccountRisk(ledger,model)}
+                if(ledger.planned.isNotEmpty() && !session.walletHidden)item("account-risk"){
+                    Column(Modifier.edgeResponse(scroll,"account-risk").padding(top=LajurSpacing.item)) { AccountRisk(ledger,model) }
+                }
                 if(!session.walletHidden) item("account-navigation") {
                     Column(Modifier.tabItem(reveal, 2)) {
                         Section(s("Akun & aset lainnya", "Accounts & assets"), Modifier.padding(top = LajurSpacing.section, bottom = LajurSpacing.item))
@@ -236,7 +268,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                         }
                     }
                 } else item("journal-filters") {
-                    Column(Modifier.tabItem(reveal, 0)) {
+                    Column(Modifier.edgeResponse(scroll,"journal-filters").tabItem(reveal, 0)) {
                     if (records.isNotEmpty() || filters.active || filter.isNotBlank())
                         JournalHeader(filter,filters,ledger,summary,model,session.showUpcoming)
                     if (session.saved || session.canUndo) JournalChange(model, session.saved, session.canUndo)
@@ -293,12 +325,15 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                     }
                     itemsIndexed(rows, key = { _, it -> it.id }, contentType = { _, _ -> "entry" }) { index, e ->
                         // Adjacent lazy items share a surface. Keep each receipt independently addressable.
-                        val top=if(index==0)LajurSpacing.groupRadius else 0.dp
-                        val bottom=if(index==rows.lastIndex)LajurSpacing.groupRadius else 0.dp
                         Column(Modifier.then(if(LocalReducedMotion.current) Modifier else Modifier.animateItem(fadeInSpec=null,fadeOutSpec=null,placementSpec=spring(Motion.TravelDamping,Motion.LayoutStiffness)))
-                            .edgeResponse(scroll,e.id).fillMaxWidth()
-                            .clip(RoundedCornerShape(top,top,bottom,bottom)).background(s.card)
-                            .padding(horizontal=LajurSpacing.inset)) {
+                            .then(if(rows.size==1) Modifier.edgeResponse(scroll,e.id) else Modifier)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(
+                                topStart=if(index==0) 20.dp else 0.dp,
+                                topEnd=if(index==0) 20.dp else 0.dp,
+                                bottomStart=if(index==rows.lastIndex) 20.dp else 0.dp,
+                                bottomEnd=if(index==rows.lastIndex) 20.dp else 0.dp
+                            )).background(s.card).padding(horizontal=12.dp)) {
                             CompositionLocalProvider(LocalIconProgress provides stream, LocalBeat provides (groupIndex+index).coerceAtMost(5)*2) {
                             EntryLine(e, model, refunds=ledger.refundIndex,
                                 contribution=summary.contributions[e.id]?.takeIf {
@@ -312,7 +347,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
             }
             Tab.Analysis -> {
                 item("cashflow") {
-                    Box(Modifier.tabItem(reveal, 1)) {
+                    Box(Modifier.edgeResponse(scroll,"cashflow").tabItem(reveal, 1)) {
                         if(session.startedEmpty && ledger.entries.isEmpty() && session.offset==0)
                             EmptyPanel(LajurGlyph.Chart,s("Belum ada arus kas","No cash flow yet"),
                                 s("Setelah kamu mencatat transaksi, bandingkan pemasukan dan pengeluaran di sini.",
@@ -323,7 +358,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                     }
                 }
                 item("analysis-reports") {
-                    Column(Modifier.tabItem(reveal, 2)) {
+                    Column(Modifier.edgeResponse(scroll,"analysis-reports").tabItem(reveal, 2)) {
                         Section(s("Laporan keuangan", "Financial reports"), Modifier.padding(top = LajurSpacing.section, bottom = LajurSpacing.item))
                         val investment=ReportKind.Drivers.ordinal
                         for(group in listOf(ReportKind.entries.take(investment),ReportKind.entries.drop(investment))) {
@@ -331,10 +366,12 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                             Section(s("Investasi dan target","Investing and goals"),Modifier.padding(top=LajurSpacing.section,bottom=LajurSpacing.item))
                         CatalogGroup { group.forEachIndexed { index, report ->
                             if (index > 0) Box(Modifier.padding(start=64.dp)){Hairline()}
+                            CompositionLocalProvider(LocalBeat provides (index*2).coerceAtMost(10)) {
                             CatalogRow(s.reportName(report),s.reportDescription(report),glyph=report.glyph(),
                                 modifier=Modifier.testTag("report-"+report.name),open = {
                                 model.update { copy(panel = Panel.Report, report = report) }
                             })
+                            }
                         } }
                         }
                     }
@@ -368,7 +405,7 @@ internal fun BareAction(text: String, modifier: Modifier = Modifier, enabled: Bo
 private fun AccountLine(account: Account, balance: Long, info: AccountInfo?, open: () -> Unit) {
     val s = style
     BookAccountLine(account.name, account.withProvider(s.accountKind(info?.kind)), balance,
-        "account-" + account.id, open) { AccountMark(account, captioned = true) }
+        "account-" + account.id, open) { AccountMark(account, 42.dp, captioned = true) }
 }
 
 @Composable

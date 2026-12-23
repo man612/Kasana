@@ -2,6 +2,8 @@ package id.lajur.lab
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.*
@@ -25,14 +27,22 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.unit.dp
 
+// Nested tab and wizard content stays inside its existing sheet.
+internal fun paneTransition(): ContentTransform =
+    ContentTransform(
+        fadeIn(tween(Motion.PickerDuration, easing = Motion.EnterEase)),
+        fadeOut(tween(Motion.DestinationExit)),
+        sizeTransform = SizeTransform { _, _ -> spring(Motion.TravelDamping, Motion.LayoutStiffness) }
+    )
+
 // Expansion is shared across the settings, budget, account and directory
 // callers. Reduced motion removes transition travel, not the requested state.
 @Composable
 internal fun MotionVisibility(visible: Boolean, content: @Composable AnimatedVisibilityScope.() -> Unit) {
     val reduced = LocalReducedMotion.current
     AnimatedVisibility(visible,
-        enter = if(reduced) EnterTransition.None else expandVertically(tween(Motion.ExpansionDuration), expandFrom=Alignment.Top) + fadeIn(tween(Motion.ExpansionDuration)),
-        exit = if(reduced) ExitTransition.None else shrinkVertically(tween(Motion.ExpansionDuration), shrinkTowards=Alignment.Top) + fadeOut(tween(Motion.ExpansionDuration)),
+        enter = if(reduced) EnterTransition.None else expandVertically(tween(Motion.ExpansionDuration, easing=Motion.EnterEase), expandFrom=Alignment.Top) + fadeIn(tween(Motion.ExpansionDuration)),
+        exit = if(reduced) ExitTransition.None else shrinkVertically(tween(Motion.SheetExit, easing=Motion.ExitEase), shrinkTowards=Alignment.Top) + fadeOut(tween(Motion.DestinationExit)),
         content = {
             val phase = rememberReveal(Unit, Motion.ExpansionDuration)
             CompositionLocalProvider(LocalReveal provides phase, LocalBeat provides 0) { content() }
@@ -45,7 +55,7 @@ internal fun rememberReveal(identity: Any?, duration: Int = Motion.RevealDuratio
     val progress = remember(identity) { Animatable(if (reduced || closing) 1f else 0f) }
     LaunchedEffect(identity, reduced, duration, closing) {
         if (reduced) progress.snapTo(1f)
-        else if (closing) progress.animateTo(0f, tween(Motion.SheetExit, easing = Motion.ExitEase))
+        else if (closing) progress.animateTo(0f, tween(Motion.exitTime(progress.value), easing = Motion.ExitEase))
         else progress.animateTo(1f, tween(duration, easing = LinearEasing))
     }
     return progress.asState()
@@ -60,8 +70,8 @@ internal fun Modifier.revealAt(progress: State<Float>, index: Int, travel: Float
         clip = false
         alpha = initialAlpha + (1f-initialAlpha)*p
         translationY = (travel.dp.toPx()) * (1f - geometry)
-        scaleX = .992f + .008f * geometry
-        scaleY = scaleX
+        scaleX = .965f + .035f * geometry
+        scaleY = .948f + .052f * geometry
     }
 
 // Phase is inherited by descendants and capped even for long, lazy lists.
@@ -69,7 +79,7 @@ internal fun Modifier.revealAt(progress: State<Float>, index: Int, travel: Float
 internal val LocalBeat = staticCompositionLocalOf { 0 }
 
 internal fun componentPhase(progress: Float, beat: Int): Float {
-    val offset = beat.coerceIn(0, 12) * .027f
+    val offset = beat.coerceIn(0, 12) * .036f
     return ((progress - offset) / (1f - offset)).coerceIn(0f, 1f)
 }
 
@@ -87,10 +97,10 @@ internal fun Modifier.componentEntrance(beat: Int, emblem: Boolean = false, byRo
         if (t >= 1f) drawContent() else {
             val settled = Motion.revealGeometry(t, 0)
             val distance = (1f - settled) * minOf(
-                (if (emblem) 10.dp else 5.dp).toPx(), size.height * .18f)
+                (if (emblem) 13.dp else 8.dp).toPx(), size.height * .36f)
             translate(top = distance) {
                 if (emblem) {
-                    val zoom = .86f + .14f * settled
+                    val zoom = .68f + .32f * settled
                     scale(zoom) { this@drawWithContent.drawContent() }
                 } else this@drawWithContent.drawContent()
             }

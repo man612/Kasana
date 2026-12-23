@@ -7,6 +7,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
@@ -30,26 +31,30 @@ internal fun BalanceInspector(month: MonthView, selected: Int, model: LabModel, 
     Card {
         val movement=Math.subtractExact(point.value,days.getOrNull(selected-1)?.value ?: month.opening)
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-            Action("‹",Modifier.width(48.dp).testTag("day-prev").semantics {
-                contentDescription=s("Hari sebelumnya","Previous day")
-            },enabled=selected>0) { change((selected-1).coerceAtLeast(0)) }
-            Column(Modifier.weight(1f), horizontalAlignment=Alignment.CenterHorizontally) {
-                Label(s.day(point.date)+" "+point.date.year,12,true,color=s.muted,modifier=Modifier.testTag("day-label"))
-                // While the finger is down, follow the actual observation with no animation queue.
-                val reduced=LocalReducedMotion.current
-                CompositionLocalProvider(LocalReducedMotion provides (tracking || reduced)) {
-                    FittedRollingMoney(point.value,24,modifier=Modifier.testTag("day-balance"),align=TextAlign.Center)
+            @Composable fun Step(back:Boolean) {
+                val enabled=if(back)selected>0 else selected<last
+                LajurIconButton(if(back)s("Hari sebelumnya","Previous day") else s("Hari berikutnya","Next day"),
+                    { change((selected+if(back)-1 else 1).coerceIn(0,last)) },
+                    Modifier.testTag(if(back)"day-prev" else "day-next"),base=s.field,enabled=enabled,faceSize=34.dp) {
+                    Box(Modifier.graphicsLayer {
+                        rotationZ=if(back)180f else 0f
+                        alpha=if(enabled)1f else .36f
+                    }) { ChoiceChevron() }
                 }
             }
-            Action("›",Modifier.width(48.dp).testTag("day-next").semantics {
-                contentDescription=s("Hari berikutnya","Next day")
-            },enabled=selected<last) { change((selected+1).coerceAtMost(last)) }
+            Step(true)
+            Label(s.day(point.date)+" "+point.date.year,15,true,modifier=Modifier.weight(1f).testTag("day-label"),
+                align=TextAlign.Center)
+            Step(false)
         }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center) {
-            Label(if (movement==0L) s("Saldo tetap","Unchanged") else s.money(movement,true)+s(" dari saldo sebelumnya"," from previous balance"),
-                12,true,if(movement>0)s.green else if(movement<0)s.red else s.muted)
+        val reduced=LocalReducedMotion.current
+        CompositionLocalProvider(LocalReducedMotion provides (tracking || reduced)) {
+            FittedRollingMoney(point.value,34,modifier=Modifier.testTag("day-balance"),align=TextAlign.Center)
         }
-        Trend(month,Modifier.fillMaxWidth().height(132.dp).testTag("daily-chart")
+        Label(if(movement==0L)s("Tidak berubah","No change") else s.money(movement,true)+s(" dari hari sebelumnya"," vs. previous day"),
+            13,true,if(movement>0)s.green else if(movement<0)s.red else s.muted,
+            modifier=Modifier.fillMaxWidth(),align=TextAlign.Center)
+        Trend(month,Modifier.fillMaxWidth().height(118.dp).testTag("daily-chart")
             .semantics {
                 if (last>0) {
                     progressBarRangeInfo=ProgressBarRangeInfo(selected.toFloat(),0f..last.toFloat(),last-1)
@@ -66,7 +71,7 @@ internal fun BalanceInspector(month: MonthView, selected: Int, model: LabModel, 
                     onDragStart={tracking=true;pick(it.x,size.width,6.dp.toPx())},
                     onDragEnd={tracking=false},onDragCancel={tracking=false}
                 ) { event,_ -> event.consume();pick(event.position.x,size.width,6.dp.toPx()) }
-            },selected,showGuide=true,tracking=tracking)
+            },selected,showGuide=true,tracking=tracking,foil=true)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
             Label(s.day(days.first().date),11,color=s.muted)
             Label(s.day(days.last().date),11,color=s.muted)

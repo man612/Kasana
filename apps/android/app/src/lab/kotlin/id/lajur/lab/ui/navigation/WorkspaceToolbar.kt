@@ -46,7 +46,7 @@ internal fun WorkspaceToolbar(tab: Tab, state: WorkspaceState, model: LabModel, 
                     period()
                     Spacer(Modifier.weight(1f))
                 } else {
-                    Label(title,26,true,modifier=Modifier.weight(1f).semantics { heading() })
+                    Label(title,28,true,modifier=Modifier.weight(1f).semantics { heading() })
                     if (dated && !wrap) period()
                 }
                 if (tab==Tab.Accounts) WalletVisibility(state.walletHidden) {
@@ -116,20 +116,31 @@ internal fun BookPeriodRail(identity: Any, title: String, tag: String,
     backLabel: String, nextLabel: String, canBack: Boolean, canNext: Boolean,
     open: () -> Unit, previous: () -> Unit, next: () -> Unit, wide: Boolean = false) {
     val s = style
-    Row(Modifier.controlFace(s.card, 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        BareAction("‹", Modifier.testTag(tag + "-back").semantics { contentDescription = backLabel },
-            canBack, previous)
-        val center = if (wide) Modifier.weight(1f) else Modifier
-        Box(center.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-            .motionClick(onClick = open).testTag(tag), contentAlignment = Alignment.Center) {
-            val reveal = rememberReveal(identity, Motion.ChoiceDuration)
-            Label(title, 11, true, modifier = Modifier.graphicsLayer {
-                val p = reveal.value
-                translationY = (1f - p) * 4.dp.toPx()
-                alpha = .68f + .32f * p
-            })
+    @Composable fun Step(back: Boolean, enabled: Boolean, click: () -> Unit) {
+        Box(Modifier.size(LajurSpacing.touchTarget).testTag(tag + if (back) "-back" else "-next")
+            .semantics { contentDescription = if (back) backLabel else nextLabel }
+            .motionClick(enabled = enabled, onClick = click), contentAlignment = Alignment.Center) {
+            Box(Modifier.graphicsLayer {
+                rotationZ = if (back) 180f else 0f
+                alpha = if (enabled) 1f else .42f
+            }) { ChoiceChevron() }
         }
-        BareAction("›", Modifier.testTag(tag + "-next").semantics { contentDescription = nextLabel },
-            canNext, next)
+    }
+    Box {
+        Spacer(Modifier.matchParentSize().padding(vertical = (LajurSpacing.touchTarget - LajurSpacing.iconFace) / 2).toolbarGlass())
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Step(true, canBack, previous)
+            val center = if (wide) Modifier.weight(1f) else Modifier
+            Box(center.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                .motionClick(onClick = open).testTag(tag), contentAlignment = Alignment.Center) {
+                val reveal = rememberReveal(identity, Motion.ChoiceDuration)
+                Label(title, 13, true, modifier = Modifier.graphicsLayer {
+                    val p = reveal.value
+                    translationY = (1f - p) * 4.dp.toPx()
+                    alpha = .68f + .32f * p
+                })
+            }
+            Step(false, canNext, next)
+        }
     }
 }

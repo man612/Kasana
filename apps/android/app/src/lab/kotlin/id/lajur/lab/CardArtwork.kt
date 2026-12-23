@@ -75,15 +75,15 @@ private object Illustration {
 }
 
 @androidx.compose.runtime.Composable
-internal fun Modifier.faceArt(art:WalletArt):Modifier {
+internal fun Modifier.faceArt(art:WalletArt,light:()->Float={0f}):Modifier {
     val resource=art.resource
-    if(resource!=null) return paint(androidx.compose.ui.res.painterResource(resource),
+    if(resource!=null) return laminate(art,light,style).paint(androidx.compose.ui.res.painterResource(resource),
         sizeToIntrinsics=false,alignment=androidx.compose.ui.Alignment.TopCenter,
         contentScale=androidx.compose.ui.layout.ContentScale.Fit)
-    return localArt(art)
+    return localArt(art,light,style.switchThumb)
 }
 
-private fun Modifier.localArt(art:WalletArt) = drawWithCache {
+private fun Modifier.localArt(art:WalletArt,light:()->Float,shine:Color) = drawWithCache {
     val w=size.width/360f
     val h=size.height/227f
     onDrawBehind {
@@ -141,28 +141,36 @@ private fun Modifier.localArt(art:WalletArt) = drawWithCache {
                     }
                     WalletArt.Pocket -> {
                         drawRect(Color(0xffffbd15))
-                        drawPath(Illustration.triangle,Color(0xffea5b21))
-                        drawCircle(Color(0xffff8322),125f,Offset(312f,175f))
-                        drawCircle(Color(0xff751e53),93f,Offset(334f,189f))
-                        drawRoundRect(Color(0xffffdc43),Offset(-10f,121f),Size(220f,150f),CornerRadius(63f))
-                        drawCircle(Color(0xffffbc0f),42f,Offset(273f,71f),style=Stroke(18f))
+                        val t=light()
+                        translate(-16f*t,5f*t) { drawPath(Illustration.triangle,Color(0xffea5b21)) }
+                        drawCircle(Color(0xffff8322),125f,Offset(312f-24f*t,175f))
+                        drawCircle(Color(0xff751e53),93f,Offset(334f+29f*t,189f-14f*t))
+                        drawRoundRect(Color(0xffffdc43),Offset(-10f+11f*t,121f),Size(220f,150f),CornerRadius(63f))
+                        drawCircle(Color(0xffffbc0f),42f,Offset(273f+39f*t,71f+9f*t),style=Stroke(18f))
                     }
                     WalletArt.Lagoon -> {
                         drawRect(Brush.linearGradient(listOf(Color(0xff064eac),Color(0xff0098ed)),Offset.Zero,Offset(280f,227f)))
                         drawCircle(Color(0xff8de9ff).copy(.18f),124f,Offset(304f,151f))
-                        drawPath(Illustration.dana,Color(0xff42caff).copy(.71f))
+                        val t=light()
+                        val crest=sin(t*PI).toFloat()
+                        translate(0f,-21f*crest) { drawPath(Illustration.dana,Color(0xff42caff).copy(.71f)) }
+                        rotate(10f*t,Offset(180f,145f)) {
                         drawPath(Illustration.smile,Color(0xffb6f3ff).copy(.62f))
-                        translate(0f,19f) { drawPath(Illustration.smile,Color(0xff0775c7)) }
+                        translate(0f,19f+12f*crest) { drawPath(Illustration.smile,Color(0xff0775c7)) }
+                        }
+                        if(abs(t)>.01f) for(i in 1..3)drawCircle(shine.copy(.34f*abs(t)),(12+11*i)*abs(crest)+i*3f,
+                            Offset(185f+134f*t,140f-28f*crest),style=Stroke(1.2f))
                     }
                     WalletArt.Pulse -> {
                         drawRect(Color(0xff042633))
-                        translate(112f,0f) { drawPath(Illustration.strip,Color(0xff093947)) }
+                        val t=light()
+                        translate(112f-28f*t,0f) { drawPath(Illustration.strip,Color(0xff093947)) }
                         for(j in 0..3) rotate(-25f,Offset(252f,127f)) {
                             drawRoundRect(if(j%2==0) Color(0xff00b5d5) else Color(0xff51e4e1),
-                                Offset(151f+42*j,if(j%2==0) 74f else 34f),Size(35f,202f),CornerRadius(22f))
+                                Offset(151f+42*j+t*12f,if(j%2==0) 74f+t*21f else 34f-t*17f),Size(35f,202f),CornerRadius(22f))
                         }
-                        drawRoundRect(Color(0xff122634),Offset(273f,92f),Size(104f,54f),CornerRadius(25f))
-                        drawCircle(Color(0xff58e6ef),7f,Offset(300f,119f))
+                        drawRoundRect(Color(0xff122634),Offset(273f+24*t,92f),Size(104f,54f),CornerRadius(25f))
+                        drawCircle(Color(0xff58e6ef),7f,Offset(300f+29*t,119f))
                     }
                     WalletArt.Cash -> {
                         drawRect(Brush.linearGradient(listOf(Color(0xff12443c),Color(0xff528b6c),Color(0xff133e39))))
@@ -175,6 +183,49 @@ private fun Modifier.localArt(art:WalletArt) = drawWithCache {
                 // Keep lettering legible across the bright illustration and foil.
                 if(art!=WalletArt.Pocket) drawRect(Brush.horizontalGradient(
                     listOf(Color.Black.copy(.32f),Color.Transparent),endX=214f))
+            }
+        }
+    }
+}
+
+// BCA uses a moving spectrum on the laminate. Mandiri catches a narrower
+// brushed reflection with a second dark pass, like a pressed metal edge.
+private fun Modifier.laminate(art:WalletArt,light:()->Float,s:Style)=drawWithCache {
+    val w=size.width
+    val h=size.height
+    val spectrum=art.owner=="bca"
+    val shadow=if(s.dark) s.actionText else s.text
+    val colors=if(spectrum)listOf(Color.Transparent,Color(0xff66e9ff),Color(0xffae94ff),
+        Color(0xffffc08b),Color(0xff89ffc6),Color.Transparent)
+        else listOf(Color.Transparent,shadow,s.switchThumb,Color(0xffe2d5b6),Color.Transparent)
+    val gloss=Brush.linearGradient(colors,Offset.Zero,Offset(w*.34f,h*.32f))
+    val groove=Path()
+    for(i in 1..60) {
+        val y=h*i/61f
+        groove.moveTo(0f,y)
+        groove.lineTo(w,y)
+    }
+    val pattern=Path().apply {
+        repeat(15) { i ->
+            val r=w*(.027f+i*.0026f)
+            addOval(Rect(center=Offset(w*.78f,h*.68f),radius=r))
+        }
+    }
+    val line=Stroke(.6f*density)
+    onDrawWithContent {
+        drawContent()
+        val tilt=light()
+        val gain=abs(tilt)
+        if(gain>.005f) {
+            val x=w*(.33f+.83f*tilt)
+            translate(x,0f) {
+                drawRect(gloss,Offset(-x,0f),size,alpha=gain*(if(spectrum).54f else .42f))
+            }
+            if(spectrum) translate(tilt*w*.022f,0f) {
+                drawPath(pattern,s.switchThumb.copy(.48f*gain),style=line)
+            } else {
+                drawPath(groove,s.switchThumb.copy(.085f*gain),style=line)
+                translate(0f,1.1f*density) { drawPath(groove,shadow.copy(.14f*gain),style=line) }
             }
         }
     }

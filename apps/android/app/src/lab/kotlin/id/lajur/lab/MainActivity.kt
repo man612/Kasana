@@ -9,9 +9,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.*
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.*
@@ -254,30 +251,32 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
     // Only sibling controls may read the display list. Descendant icons
     // must never insert the source back into its own recording.
     val glass = rememberGlassSource(workspaceOpticsEnabled(opticalPreview, opaque))
-    var swipePreview by remember(active) { mutableStateOf<Float?>(null) }
-    val displacement = animateFloatAsState(if(reduced) 0f else swipePreview ?: 0f,
-        if(reduced || swipePreview != null) snap() else spring(Motion.TravelDamping, Motion.TravelStiffness),
-        label = "Workspace gesture settle")
+    val dragScope = rememberCoroutineScope()
+    // Keep incoming amounts inside the same inset while the new page settles.
+    val pageInset = 16.dp
+    val pageTravel = with(androidx.compose.ui.platform.LocalDensity.current) { pageInset.roundToPx() }
+    val displacement = remember(active, reduced) { DragOffset(dragScope) }
+    val previewDrag by rememberUpdatedState(if (reduced) null else displacement)
     val currentNavigation by rememberUpdatedState(navigation)
     CompositionLocalProvider(LocalGlassSource provides glass, LocalFlatControls provides (LocalFlatControls.current || opaque || !opticalPreview)) {
         Box(Modifier.fillMaxSize().drawBehind { drawRect(canvas.value) }.safeDrawingPadding()
             .then(if (panelOpen) Modifier.clearAndSetSemantics {} else Modifier)
             .testTag("main"), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxSize().captureGlass(glass)
-                .background(theme.canvas).padding(horizontal = 16.dp)) {
+                .background(theme.canvas).padding(horizontal = pageInset)) {
                 CompositionLocalProvider(LocalGlassSource provides null) {
                 header()
                 AnimatedContent(active, modifier = Modifier.weight(1f).testTag("workspace-swipe").workspaceSwipe(
                     active, !panelOpen && swipe, model, navigation?.owner,
-                    preview = { swipePreview = it }) { destination ->
+                    preview = { previewDrag?.track(it) }) { destination ->
                         currentNavigation?.choose?.invoke(destination)
                     }.graphicsLayer { translationX = displacement.value }, transitionSpec = {
                     val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
                     if (reduced) EnterTransition.None togetherWith ExitTransition.None
                     // Never retain stale financial views for the exit.
                     // A meaningful shared-axis entrance replaces the empty fade.
-                    else (slideInHorizontally(tween(Motion.DestinationEnter,easing=Motion.EnterEase)) { direction * it / 6 } +
-                        fadeIn(tween(Motion.DestinationExit), initialAlpha = .94f)) togetherWith
+                    else (slideInHorizontally(tween(Motion.DestinationEnter,easing=Motion.EnterEase)) { direction * pageTravel } +
+                        fadeIn(tween(Motion.DestinationExit), initialAlpha = .78f)) togetherWith
                         ExitTransition.None
                 }, label = "Workspace transition") { shown ->
                     if (shown == active) content(shown)

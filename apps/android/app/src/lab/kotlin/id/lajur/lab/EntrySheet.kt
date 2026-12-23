@@ -1,5 +1,7 @@
 package id.lajur.lab
 
+import androidx.compose.ui.layout.layout
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.*
@@ -91,7 +93,7 @@ internal fun Editor(
             AmountInput(draft.digits, s("Jumlah rupiah", "Amount in rupiah"), "amount",
                 s.text, s.field, s.muted, centered = true, enabled = !saving, fieldFontSize=font,
                 groupSeparator=if(s.english) ',' else '.', fontFamily=FontFamily.SansSerif,
-                displayWeight=FontWeight.Bold) { edit { copy(digits = entryDigits(it, s.english)) } }
+                displayWeight=FontWeight.Bold, wheel=true) { edit { copy(digits = entryDigits(it, s.english)) } }
         }
         if (draft.digits.isNotEmpty() && draft.amount == null) {
             Label(s("Masukkan 1–12 digit, lebih dari nol.", "Enter 1–12 digits, above zero."), 13, color = s.red,
@@ -355,7 +357,7 @@ internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean
     val scale = LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val kindSize = if (inlineJournal && maxWidth < 216.dp) 11 else if (includeAll || scale > 1.25f) 12 else 13
-        val vertical = !includeAll && !fitsEntryRow(Kind.entries.map(s::kind), kindSize, (maxWidth.value - 6f) / slots - 5f)
+        val vertical = !includeAll && !fitsEntryRow(Kind.entries.map(s::kind), kindSize, (maxWidth.value - 6f) / slots - 26f)
         val radius = if (vertical) 18.dp else 28.dp
         val track = Modifier.selectableGroup().clip(RoundedCornerShape(radius))
             .background(s.field).padding(3.dp).drawBehind {
@@ -373,20 +375,60 @@ internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean
             Box(modifier.componentEntrance((item?.ordinal ?: 0) + 1).heightIn(min = 48.dp).testTag(tag)
                 .motionSelect(selected, enabled = available) { select(item) }
                 .padding(horizontal = 2.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
-                Label(if (item == null) s("Semua","All") else s.kind(item), kindSize,
-                    selected, if (selected) s.text else if (!available) s.muted.copy(.55f) else s.muted, align = TextAlign.Center)
+                val tone = when(item) {
+                    Kind.Expense -> s.red
+                    Kind.Income -> s.green
+                    else -> s.blue
+                }
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                    if (!includeAll && item!=null) {
+                        val lift=animateFloatAsState(if(selected) 1f else 0f,
+                            if(reduced) androidx.compose.animation.core.snap() else Motion.flowSpring(),label="Entry direction")
+                        Canvas(Modifier.layout { child, _ ->
+                            val edge=17.dp.roundToPx()
+                            val icon=child.measure(androidx.compose.ui.unit.Constraints.fixed(edge,edge))
+                            val w=(edge*lift.value.coerceIn(0f,1f)).toInt()
+                            layout(w,edge){ icon.placeRelative((w-edge)/2,0) }
+                        }.graphicsLayer {
+                            val t=lift.value
+                            val jump=4f*t*(1f-t)
+                            rotationZ=if(item==Kind.Transfer) jump*18f else 0f
+                            translationY=jump*4.dp.toPx()*(if(item==Kind.Expense)-1f else 1f)
+                            scaleX=t.coerceIn(0f,1.12f)
+                            scaleY=scaleX
+                        }) {
+                            val color=tone.copy(if(available)1f else .36f)
+                            fun line(x:Float,y:Float,u:Float,v:Float) =
+                                drawLine(color,Offset(x*size.width,y*size.height),Offset(u*size.width,v*size.height),
+                                    1.9.dp.toPx(),StrokeCap.Round)
+                            if(item==Kind.Transfer) {
+                                line(.12f,.33f,.88f,.33f);line(.88f,.33f,.67f,.12f)
+                                line(.88f,.67f,.12f,.67f);line(.12f,.67f,.33f,.88f)
+                            } else {
+                                line(.18f,.82f,.82f,.18f)
+                                val end=if(item==Kind.Expense).82f else .18f
+                                line(end,1f-end,end,.5f)
+                                line(end,1f-end,.5f,1f-end)
+                            }
+                        }
+                    }
+                    Label(if (item == null) s("Semua","All") else s.kind(item), kindSize,
+                        selected, if (selected && includeAll) tone else if (selected) s.text
+                            else if (!available) s.muted.copy(.55f) else s.muted, align = TextAlign.Center)
+                }
             }
         }
         if (inlineJournal) {
-            // Four equal touch slots, with a travelling underline instead of a
-            // second row of pills. Overflow stays horizontally reachable.
-            val width = maxOf(maxWidth, (maxOf(48f, 48f * scale) * slots).dp)
+            val width=maxOf(maxWidth,(maxOf(48f,48f*scale)*slots).dp)
             Row(Modifier.horizontalScroll(rememberScrollState()).width(width)
-                .selectableGroup().drawBehind {
-                    val cell = size.width / slots
-                    val i = if (layoutDirection == LayoutDirection.Rtl) slots - 1 - phase.value else phase.value
-                    drawRoundRect(s.blue, Offset((i + .24f)*cell, size.height-3.dp.toPx()),
-                        Size(cell*.52f, 2.5.dp.toPx()), CornerRadius(2.dp.toPx()))
+                .selectableGroup()
+                .drawBehind {
+                    val cell=size.width/slots
+                    val raw=phase.value.coerceIn(0f,(slots-1).toFloat())
+                    val p=if(layoutDirection==LayoutDirection.Rtl)slots-1-raw else raw
+                    val tone=when(kind){Kind.Income->s.green;Kind.Expense->s.red;else->s.blue}
+                    drawRoundRect(if(flat)s.text else tone,Offset((p+.25f)*cell,size.height-4.dp.toPx()),
+                        Size(cell*.5f,2.dp.toPx()),CornerRadius(1.dp.toPx()))
                 },verticalAlignment=Alignment.CenterVertically) {
                 Option(null, Modifier.weight(1f))
                 Kind.entries.forEach { Option(it, Modifier.weight(1f)) }

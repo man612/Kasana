@@ -153,12 +153,11 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden
     val reveal = rememberReveal(order, Motion.WalletDuration)
     val requester = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
+    val touch=remember(order,accounts,reduced,hidden) { DeckTouch(scope) }
+    val tension=remember(order,accounts,reduced) { DragOffset(scope) }
     val s=style
     val density=LocalDensity.current
     val scale=density.fontScale
-    var dragOwner by remember(order,accounts,reduced) { mutableStateOf<String?>(null) }
-    var dragOffset by remember(order,accounts,reduced) { mutableFloatStateOf(0f) }
-    var dragging by remember(order,accounts,reduced) { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxWidth().testTag("wallet-deck")) {
         val large=scale>1.23f || maxWidth<317.dp || accounts.any { s.money(book.balances.getValue(it)).length > 16 }
         // Quantize once. Rounding (index * peek) independently of each
@@ -168,20 +167,19 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden
         val peek=with(density) { peekPx.toDp() }
         val height=maxOf(maxWidth/1.586f,peek+(if(large) (96+37*scale).dp else 144.dp))
         val visible=with(density) { Rect(0f,0f,maxWidth.toPx(),(height+96.dp).toPx()) }
-        Box(Modifier.fillMaxWidth().height(height + peek*accounts.lastIndex)) {
+        Box(Modifier.fillMaxWidth().height(height + peek*accounts.lastIndex).handleDeck(touch,!reduced && !hidden)) {
             stack.forEachIndexed { i,account ->
                 key(account.id) {
                     val open=account==front
                     val slot=animateFloatAsState(i.toFloat(), if(reduced) snap() else spring(Motion.TravelDamping,240f),label="Deck position")
                     val lift=animateFloatAsState(if(open)1f else 0f,if(reduced) snap() else spring(Motion.TravelDamping,260f),label="Card lift")
-                    val horizontal=animateFloatAsState(if(dragOwner==account.id && !reduced)dragOffset else 0f,
-                        if(reduced || dragging && dragOwner==account.id) snap() else spring(Motion.TravelDamping,240f),
-                        label="Deck swipe settle")
+                    val horizontal=remember(order,accounts,reduced) { DragOffset(scope) }
                     val dragGesture=if(open && accounts.size>1) Modifier.pointerInput(account.id,order,accounts,reduced) {
                         val tracker=VelocityTracker()
-                        fun clear() { dragging=false; dragOffset=0f }
+                        var dragOffset=0f
+                        fun clear() { horizontal.track(null); tension.track(null); dragOffset=0f }
                         detectHorizontalDragGestures(
-                            onDragStart={ tracker.resetTracking(); dragOwner=account.id; dragOffset=0f; dragging=true },
+                            onDragStart={ tracker.resetTracking(); horizontal.track(0f); dragOffset=0f },
                             onDragCancel={ clear() },
                             onDragEnd={
                                 val velocity=tracker.calculateVelocity().x/this.density
@@ -196,6 +194,10 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden
                         ) { change,dx ->
                             tracker.addPosition(change.uptimeMillis,change.position)
                             dragOffset=(dragOffset+dx).coerceIn(-112.dp.toPx(),112.dp.toPx())
+                            if(!reduced) {
+                                horizontal.track(dragOffset)
+                                tension.track(dragOffset/112.dp.toPx())
+                            }
                             change.consume()
                         }
                     } else Modifier
@@ -206,14 +208,31 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden
                         .testTag("face-"+account.id).revealAt(reveal,i,8f,.86f)
                         .graphicsLayer {
                             val amount = (lift.value*(1f-lift.value)).coerceIn(0f,.25f)
-                            translationX=horizontal.value
+                            val distance=(stack.lastIndex-slot.value).coerceIn(0f,6f)
+                            val pullBack=tension.value*distance/6f
+                            transformOrigin=TransformOrigin(.5f,.92f)
+                            translationX=horizontal.value-18.dp.toPx()*pullBack
                             val pull=(horizontal.value/112.dp.toPx()).coerceIn(-1f,1f)
-                            rotationZ=if(open) -5f*amount + 5f*pull else 0f
-                            translationY=if(open) -5.dp.toPx()*kotlin.math.abs(pull) else 0f
+                            rotationZ=if(open) -5f*amount + 7f*pull else -10f*pullBack
+                            rotationY= -15f*pull+6f*pullBack
+                            rotationX=4f*abs(pullBack)
+                            cameraDistance=1000.dp.toPx()
+                            translationY=if(open) -11.dp.toPx()*abs(pull) else -19.dp.toPx()*abs(pullBack)
                             scaleX=1f-.10f*amount-.012f*kotlin.math.abs(pull)
                             scaleY=1f-.018f*kotlin.math.abs(pull)
+                            val normalized=slot.value/accounts.lastIndex.coerceAtLeast(1)-.5f
+                            val spread=touch.fan
+                            // Arrange headers around the common centre, preserving the hit order.
+                            rotationZ+=touch.twist+normalized*48f*spread
+                            translationY-=normalized*peekPx*accounts.lastIndex*.50f*spread
+                            translationX-=normalized*size.width*.15f*spread
+                            val shrink=.18f*spread+.14f*abs(touch.twist)/44f
+                            scaleX-=shrink
+                            scaleY-=shrink
                         }
                     WalletCard(account,book,open,peek,large,hidden,surface,lift,{
+                        if(hidden || reduced)0f else (tension.value+touch.twist/45f+touch.fan*.52f).coerceIn(-1f,1f)
+                    },{
                         if (open && !hidden) model.update { copy(panel=Panel.AccountDetail,selectedAccountId=account.id,groupReturnId=null) }
                         else if(!open) {
                             focus=account.id
@@ -238,8 +257,9 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden
 
 @Composable
 private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:Boolean,hidden:Boolean,
-    modifier:Modifier,lift:State<Float>,select:()->Unit,record:()->Unit) {
+    modifier:Modifier,lift:State<Float>,light:()->Float,select:()->Unit,record:()->Unit) {
     val s=style
+    val inspect=LocalInspectCard.current
     val kind=book.catalog.accounts[account.id]?.kind
     val shape=RoundedCornerShape(22.dp)
     val art=account.artwork()
@@ -248,7 +268,7 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
     val state=if(front) s("Di depan","At front") else s("Di belakang","Behind")
     val action=if(front) s("Lihat detail","View details") else s("Bawa ke depan","Bring forward")
     val ink=if (art==WalletArt.Pocket) Color(0xff39172a) else Color.White
-    val paint=if(art!=null) Modifier.faceArt(art) else Modifier.engrave(account.finish(),lift)
+    val paint=if(art!=null) Modifier.faceArt(art,light) else Modifier.engrave(account.finish(),lift)
     val recognized=art!=null || brand in listOf(Institution.Bca,Institution.Mandiri,Institution.Gopay,Institution.Dana,Institution.Jago)
     Box(modifier.shadow(if(front) 9.dp else 4.dp,shape,clip=false).clip(shape)) {
     Box(Modifier.matchParentSize().then(paint))
@@ -257,7 +277,9 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
         @Composable fun HeaderLogo() {
             when {
                 recognized && brand!=null && !(brand==Institution.Jago && art==null) ->
-                    CardBrand(brand,Modifier.size(94.dp,31.dp).componentEntrance(2,true),true)
+                    CardBrand(brand,Modifier.size(94.dp,31.dp).componentEntrance(2,true).graphicsLayer {
+                        if(brand==Institution.Gopay)translationX=light()*10.dp.toPx()
+                    },true)
                 account.markKey()==CASH_MARK -> Row(verticalAlignment=Alignment.CenterVertically) {
                     CashGlyph(ink,35.dp)
                     Spacer(Modifier.width(6.dp))
@@ -275,7 +297,10 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
         }
         val top=Modifier.fillMaxWidth().height(peek).testTag("wallet-"+account.id)
             .semantics { stateDescription=state; if(!front || !hidden) onClick(action,null); contentDescription=if(hidden) s("Kartu","Card") else account.name }
-            .motionClick(enabled=!front || !hidden,onClick=select).padding(horizontal=15.dp)
+            .then(if (hidden) Modifier.motionClick(enabled=!front,onClick=select)
+                else Modifier.cardPress(s("Perbesar kartu","Enlarge card"),{ inspect(account) }) {
+                    if (front) inspect(account) else select()
+                }).padding(horizontal=15.dp)
         val issued=art?.resource!=null
         if (issued) {
             Box(top,contentAlignment=if(brand==Institution.Bca) Alignment.BottomStart else Alignment.CenterStart) {
@@ -289,7 +314,9 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
             Balance()
         }
         if (front && !hidden) {
-            Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal=15.dp,vertical=11.dp)
+            Column(Modifier.weight(1f).fillMaxWidth().testTag("wallet-inspect-"+account.id)
+                .semantics { onClick(s("Perbesar kartu","Enlarge card"),null) }
+                .motionClick { inspect(account) }.padding(horizontal=15.dp,vertical=11.dp)
                 .graphicsLayer { alpha=lift.value.coerceIn(0f,1f) },verticalArrangement=Arrangement.SpaceBetween) {
                 if(issued) Spacer(Modifier.weight(1f))
                 else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -362,15 +389,38 @@ internal fun WalletVisibility(hidden:Boolean,toggle:()->Unit) {
     }
 }
 
+// A miniature of the same issuer artwork or user-selected engraving as WalletCard.
 @Composable
-internal fun ArtSample(art:WalletArt,modifier:Modifier=Modifier) {
+internal fun FolioCard(account: Account, modifier: Modifier, light:()->Float={0f}) {
+    val art = account.artwork()
+    if (art != null) {
+        ArtSample(art, modifier,light)
+        return
+    }
+    val shape = RoundedCornerShape(12.dp)
+    val steady = rememberUpdatedState(1f)
+    Box(modifier.aspectRatio(1.586f).clip(shape).engrave(account.finish(), steady)
+        .border(1.dp, style.switchThumb.copy(.28f), shape).padding(12.dp)) {
+        AccountMark(account, 28.dp, captioned = true)
+    }
+}
+
+@Composable
+internal fun ArtSample(art:WalletArt,modifier:Modifier=Modifier,light:()->Float={0f}) {
     val brand=Institution.entries.find { it.key==art.owner }
     val shape=RoundedCornerShape(12.dp)
-    BoxWithConstraints(modifier.fillMaxWidth().aspectRatio(1.586f).clip(shape).faceArt(art)
+    BoxWithConstraints(modifier.fillMaxWidth().aspectRatio(1.586f).clip(shape).faceArt(art,light)
         .border(1.dp,Color.White.copy(.20f),shape)) {
         if(art.resource!=null) return@BoxWithConstraints
         val w=maxWidth
-        Box(Modifier.padding(w*.05f)) {
+        Box(Modifier.padding(w*.05f).graphicsLayer {
+            if(art==WalletArt.Pulse) {
+                translationX=light()*w.toPx()*.048f
+                translationY=-abs(light())*w.toPx()*.018f
+                scaleX=1f+.07f*abs(light())
+                scaleY=scaleX
+            }
+        }) {
             if (brand==null) CashGlyph(Color.White,w*.16f)
             else CardBrand(brand,Modifier.size(w*.34f,w*.102f),true)
         }

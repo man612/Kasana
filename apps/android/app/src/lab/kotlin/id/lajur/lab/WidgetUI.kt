@@ -234,7 +234,10 @@ internal fun ColumnScope.WidgetLayoutEditor(session: Session, ledger: Ledger, mo
                 val id=placement.id
                 val label=s.widgetName(id)
                 val isOpen=expanded==id
-                Column(Modifier.fillMaxWidth().then(if(reduced) Modifier else Modifier.animateItem())
+                Column(Modifier.fillMaxWidth().then(if(reduced) Modifier else Modifier.animateItem(
+                    fadeInSpec=androidx.compose.animation.core.tween(Motion.ChoiceDuration),
+                    placementSpec=androidx.compose.animation.core.spring(Motion.TravelDamping,Motion.LayoutStiffness),
+                    fadeOutSpec=androidx.compose.animation.core.tween(Motion.DestinationExit)))
                     .clip(RoundedCornerShape(18.dp)).background(s.field).resizeForContent()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically) {
                         Box(Modifier.padding(start=6.dp,end=4.dp)) { Badge(id.icon()) }

@@ -98,6 +98,8 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
     })
     val s = style
     val source = LocalGlassSource.current.takeUnless { opaque }
+    val glass = !opaque && !LocalFlatControls.current && s.dark
+    val selectedInk = if (glass) s.text else s.actionText
     val large = LocalDensity.current.fontScale > 1.2f
     val reduce = LocalReducedMotion.current
     val density = LocalDensity.current.density
@@ -146,13 +148,13 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                     },
                 content = {
                     Box(Modifier.testTag("dock-indicator").graphicsLayer {
-                        // Stretch the island subtly during travel without changing hit geometry.
-                        val transition = 1f - abs(position.value - position.value.roundToInt())
-                        val moving = 1f - transition.coerceIn(0f, 1f)
-                        scaleY = 1f - .055f * moving - .035f * pulse.value
-                        scaleX = 1f + .045f * moving + .040f * pulse.value
-                    }.clip(CircleShape).background(s.text))
-                    // One solid selection island, never glass on glass.
+                        val delta = position.value - position.value.roundToInt()
+                        val moving = kotlin.math.sin(abs(delta) * Math.PI).toFloat()
+                        scaleY = 1f - .06f * moving + .036f * pulse.value
+                        scaleX = 1f + .09f * moving + .024f * pulse.value
+                        rotationZ = delta * moving * 1.6f
+                    }.clip(CircleShape).then(if (glass) Modifier.liquidSelection(s,pulse)
+                        else Modifier.background(s.text)))
                     Tab.entries.forEach { tab ->
                         val selected = active == tab
                         val index = tab.ordinal
@@ -160,7 +162,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                         val press = presses[index]
                         val held by heldStates[index]
                         val scale = if (reduce) rememberUpdatedState(1f) else animateFloatAsState(
-                            if (held) .955f else 1f, Motion.pressSpec(held, reduce),
+                            if (held) .86f else 1f, Motion.pressSpec(held, reduce),
                             label = "Dock press"
                         )
                         Layout(
@@ -174,11 +176,11 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                                     testTagsAsResourceId = BuildConfig.LAB_CAPTURE_ALLOWED
                                 },
                             content = {
-                                Glyph(tab, position, trackWidth, scale, foreground = s.text, inverse = s.actionText)
+                                Glyph(tab, position, trackWidth, scale, foreground = s.text, inverse = selectedInk)
                                 // A passing capsule is not a selection. Keep every
                                 // tab accessible, but only measure the destination label.
                                 if (selected && !large) {
-                                    Label(name, if (compact) 11 else 12, true, s.actionText,
+                                    Label(name, if (compact) 11 else 12, true, selectedInk,
                                         Modifier.clearAndSetSemantics { })
                                 }
                             }
@@ -261,7 +263,11 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
 
 @Composable
 private fun Glyph(tab: Tab, position: State<Float>, trackWidth: Float, press: State<Float>, foreground: Color, inverse: Color) {
-    Canvas(Modifier.size(24.dp).graphicsLayer { scaleX = press.value; scaleY = press.value }) {
+    Canvas(Modifier.size(24.dp).graphicsLayer { val amount = 1f - press.value
+        scaleX = press.value
+        scaleY = 1f + amount * .5f
+        translationY = -amount * 14.dp.toPx()
+        rotationZ = amount * if (tab.ordinal % 2 == 0) -48f else 48f }) {
         val geometry = DockGeometry(trackWidth, position.value)
         val phase = Motion.smooth(geometry.phase(tab.ordinal))
         val tone = if (geometry.highlightedCenter(tab.ordinal)) inverse else foreground

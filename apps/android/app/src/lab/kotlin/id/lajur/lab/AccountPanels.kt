@@ -200,32 +200,34 @@ internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
     val account=ledger.accounts.firstOrNull{it.id==session.selectedAccountId} ?: return
     val info=ledger.catalog.accounts[account.id]
     val balance=ledger.balances.getValue(account)
-    RevealItem(0) { Card {
+    RevealItem(0) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.sheetCard)
+            .portfolioWeave(s).padding(LajurSpacing.inset), verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            AccountMark(account,54.dp, captioned = true)
-            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) { Label(account.name,17,true);Label(account.withProvider(s.accountCaption(ledger,account.id)+" · IDR"),12,color=s.muted) }
-            Action(s("Ubah","Edit"),Modifier.testTag("account-edit")) {model.update{copy(panel=Panel.AccountEdit, saveFailed=false)}}
+            FolioCard(account,Modifier.width(68.dp).aspectRatio(1.586f))
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                Label(account.name,17,true)
+                Label(account.withProvider(s.accountCaption(ledger,account.id)+" · IDR"),12,color=s.muted)
+            }
+            BareAction(s("Ubah","Edit"),Modifier.testTag("account-edit")) {model.update{copy(panel=Panel.AccountEdit, saveFailed=false)}}
         }
-        Spacer(Modifier.height(8.dp))
-        Label(s("Saldo aktual","Current balance"),12,color=s.muted)
-        FittedRollingMoney(balance,36,modifier=Modifier.testTag("account-balance"))
-        if((info?.creditLimit ?: 0)>0) Label(s("Limit kredit ","Credit limit ")+s.money(info!!.creditLimit),12,color=s.muted)
-        SheetRule()
+        Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            Label(s("Saldo aktual","Current balance"),12,color=s.muted)
+            FittedRollingMoney(balance,36,modifier=Modifier.testTag("account-balance"))
+            if((info?.creditLimit ?: 0)>0) Label(s("Limit kredit ","Credit limit ")+s.money(info!!.creditLimit),12,color=s.muted)
+        }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             Action(s("Catat","Record"),Modifier.weight(1f).testTag("account-record"),true) {
                 model.update {contextEntry(ledger, Panel.AccountDetail)}
             }
-            Action(s("Sesuaikan","Adjust"),Modifier.weight(1f).testTag("account-adjust")) {
-                model.update{copy(panel=Panel.AccountAdjust,saveFailed=false)}
-            }
-        }
-        if(ledger.activeManual().any { it.id==account.id } && ledger.activeManual().size>1) {
-            Action(s("Transfer","Transfer"),Modifier.fillMaxWidth().testTag("account-transfer")) {
-                model.update {
-                    val next=contextEntry(ledger,Panel.AccountDetail)
-                    if(next===this) this else {
-                        val draft=next.draft?.changeKind(Kind.Transfer,ledger) ?: return@update this
-                        next.copy(draft=draft,original=draft)
+            if(ledger.activeManual().any { it.id==account.id } && ledger.activeManual().size>1) {
+                Action(s("Transfer","Transfer"),Modifier.weight(1f).testTag("account-transfer")) {
+                    model.update {
+                        val next=contextEntry(ledger,Panel.AccountDetail)
+                        if(next===this) this else {
+                            val draft=next.draft?.changeKind(Kind.Transfer,ledger) ?: return@update this
+                            next.copy(draft=draft,original=draft)
+                        }
                     }
                 }
             }
@@ -235,17 +237,23 @@ internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
                 onClick=model::undoAccountCorrection)
         }
     } }
-    ResourceSharing(session,ledger,model)
     RevealItem(1) { CatalogGroup {
-        CatalogRow(s("Saldo awal","Opening balance"),amount=account.opening)
-        SheetRule();CatalogRow(s("Pembayaran bawaan","Default payment"),info?.defaultPayment?.let{s.payment(it)} ?: s("Tidak ada","None"))
+        Column(Modifier.padding(horizontal=14.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            ReceiptField(s("Saldo awal","Opening balance"),s.money(account.opening))
+            ReceiptField(s("Pembayaran","Payment method"),info?.defaultPayment?.let{s.payment(it)} ?: s("Tidak ada","None"))
+        }
         SheetRule();CatalogRow(s("Lihat transaksi akun","View account transactions"),glyph=LajurGlyph.List,
             modifier=Modifier.testTag("account-journal"),open={model.update{copy(tab=Tab.Journal,panel=null,filter="",filters=JournalFilter(accountId=account.id),groupReturnId=null)}})
     } }
     CreditOverview(ledger,model,account)
-    MovementByAccount(ledger,ledger.months[session.offset.coerceIn(ledger.months.indices)],model,account)
-    AccountLifecycle(session,ledger,account,model)
-    PlannedBalance(ledger,account,model)
+    CatalogGroup {
+        MovementByAccount(ledger,ledger.months[session.offset.coerceIn(ledger.months.indices)],model,account)
+        PlannedBalance(ledger,account,model)
+        CatalogRow(s("Sesuaikan saldo","Adjust balance"),glyph=LajurGlyph.Sliders,
+            modifier=Modifier.testTag("account-adjust"),open={ model.update{copy(panel=Panel.AccountAdjust,saveFailed=false)} })
+        AccountLifecycle(session,ledger,account,model)
+        ResourceSharing(session,ledger,model)
+    }
     RevealItem(2) { Label(s("Riwayat transaksi","Transaction history"),13,true,s.muted) }
     val rows=ledger.entries.filter{it.account.id==account.id}.take(12)
     if(rows.isEmpty()) RevealItem(3) {

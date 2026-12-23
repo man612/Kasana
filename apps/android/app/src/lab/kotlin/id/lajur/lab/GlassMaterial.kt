@@ -1,6 +1,12 @@
 package id.lajur.lab
 
 import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.offset
 import android.graphics.RuntimeShader
 import android.graphics.RenderEffect as PlatformEffect
 import androidx.annotation.RequiresApi
@@ -66,6 +72,7 @@ internal fun Modifier.captureGlass(source: GlassSource?): Modifier {
 private const val LensShader = """
 uniform shader content;
 uniform float2 bounds;
+uniform float dark;
 uniform float depth;
 uniform float radius;
 half4 main(float2 p) {
@@ -77,20 +84,30 @@ half4 main(float2 p) {
     float d = length(delta);
     float2 normal = delta / max(d, 0.001);
     float inside = max(r - d, 0.0);
-    float rim = 1.0 - smoothstep(0.0, max(1.0, depth * 1.6), inside);
-    float2 sampleP = clamp(p - normal * depth * rim * rim,
+    // Convex section through the rounded edge. The inward offset peaks
+    // just at the edge and tapers smoothly into a nearly undistorted core.
+    float band = min(r, depth * 1.42);
+    float u = clamp(1.0 - inside / max(1.0, band), 0.0, 1.0);
+    float bend = u * u / (1.55 - 0.55 * u);
+    float2 sampleP = clamp(p - normal * min(r * 0.66, depth) * bend,
         float2(0.5), max(float2(0.5), bounds - float2(0.5)));
     half4 c = content.eval(sampleP);
+    // Limit highlights directly under white glyphs without fogging dark pixels.
+    float luma = dot(float3(c.rgb), float3(0.2126, 0.7152, 0.0722));
+    c.rgb *= half(1.0 - dark * 0.68 * smoothstep(0.16, 0.91, luma));
+    // A small ambient reflection keeps the outline readable over pure black.
+    c.rgb += half3(half(dark * 0.078 * (1.0 - smoothstep(0.0, 0.26, luma)))) * c.a;
     float light = max(0.0, dot(normal, float2(-0.55, -0.835)));
-    float glint = light * light * rim * rim * 0.30;
+    float glint = light * light * smoothstep(0.89, 1.0, u) * 0.16;
     return half4(mix(c.rgb, half3(c.a), half(glint)), c.a);
 }
 """
 
 @RequiresApi(33)
-private fun lensEffect(shader: RuntimeShader, width: Float, height: Float, depth: Float, radius: Float, frost: PlatformEffect?): androidx.compose.ui.graphics.RenderEffect? =
+private fun lensEffect(shader: RuntimeShader, width: Float, height: Float, depth: Float, radius: Float, dark: Boolean, frost: PlatformEffect?): androidx.compose.ui.graphics.RenderEffect? =
     runCatching {
         shader.setFloatUniform("bounds", width, height)
+        shader.setFloatUniform("dark", if (dark) 1f else 0f)
         shader.setFloatUniform("depth", depth)
         shader.setFloatUniform("radius", radius)
         val optical = PlatformEffect.createRuntimeShaderEffect(shader, "content")
@@ -101,6 +118,7 @@ private fun lensEffect(shader: RuntimeShader, width: Float, height: Float, depth
 @Composable
 internal fun Modifier.lensedGlass(source: GlassSource?, radius: Dp?, blur: Dp, fallback: Color, band: Dp? = null): Modifier {
     if (source == null || Build.VERSION.SDK_INT < 33) return this
+    val dark = style.dark
     val lens = rememberGraphicsLayer()
     // Construct the AGSL program once per material instance, not once per animated size.
     val shader = remember { runCatching { RuntimeShader(LensShader) }.getOrNull() }
@@ -118,8 +136,8 @@ internal fun Modifier.lensedGlass(source: GlassSource?, radius: Dp?, blur: Dp, f
         val pixels = IntSize((size.width*sample).roundToInt().coerceAtLeast(1),
             (height*sample).roundToInt().coerceAtLeast(1))
         val effect = if (Build.VERSION.SDK_INT >= 33 && shader != null && (blurPixels == 0f || frost != null) && size.width > 0f && height > 0f)
-            lensEffect(shader, pixels.width.toFloat(), pixels.height.toFloat(), 9f * density * sample,
-                (radius?.toPx() ?: height / 2f) * sample, frost) else null
+            lensEffect(shader, pixels.width.toFloat(), pixels.height.toFloat(), 15f * density * sample,
+                (radius?.toPx() ?: height / 2f) * sample, dark, frost) else null
         lens.renderEffect = effect
         onDrawWithContent {
             if (effect != null && drawContext.canvas.nativeCanvas.isHardwareAccelerated &&
@@ -178,7 +196,7 @@ internal fun Modifier.glassFace(
 // also covers the sampled strip's bottom clamp and optical edge.
 internal fun Modifier.sheetMaterial(source: GlassSource?, base: Color, opaque: Boolean, opacity: Int) =
     drawWithCache {
-        val tint = (opacity / 100f - .32f).coerceIn(.54f,.76f)
+        val tint = (opacity / 100f - .46f).coerceIn(.40f,.68f)
         val wash = androidx.compose.ui.graphics.Brush.verticalGradient(
             0f to base.copy(alpha = tint), .62f to base.copy(alpha = tint + .14f),
             1f to base, endY = 72.dp.toPx())
@@ -189,3 +207,30 @@ internal fun Modifier.sheetMaterial(source: GlassSource?, base: Color, opaque: B
             drawContent()
         }
     }
+
+// Only the toolbar samples the scrolling list. The outer dock still samples
+// the finished workspace. No child can reinsert a layer into its own display list.
+@Composable
+internal fun WorkspaceGlassLayout(header:@Composable ()->Unit,body:@Composable (Dp)->Unit) {
+    val s=style
+    val backdrop=rememberGlassSource(!LocalFlatControls.current && s.dark)
+    // Keep the same composition slot when privacy removes the layer.
+    // The deck's selection and the scroll anchor belong to the list.
+    Box(Modifier.fillMaxSize()) {
+        val density=LocalDensity.current
+        var bar by remember(density) { mutableStateOf(56.dp) }
+        // Clip the interactive viewport below the header. The recorded child
+        // extends into the inset solely to feed pixels to its sibling lenses.
+        Box(Modifier.fillMaxSize().padding(top=bar).clipToBounds().layout { child,bounds ->
+            val extra=bar.roundToPx()
+            val layer=child.measure(bounds.offset(vertical=extra))
+            layout(layer.width,(layer.height-extra).coerceAtLeast(0)) { layer.placeRelative(0,-extra) }
+        }.captureGlass(backdrop).background(s.canvas)) {
+            body(bar)
+        }
+        CompositionLocalProvider(LocalToolbarSource provides backdrop) {
+            Box(Modifier.fillMaxWidth().onSizeChanged { bar=with(density){it.height.toDp()} }
+                .background(s.canvas)) { header() }
+        }
+    }
+}

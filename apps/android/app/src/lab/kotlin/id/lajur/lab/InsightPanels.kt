@@ -8,13 +8,18 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import id.lajur.mobile.parseLabAmount
 
-@Composable internal fun InsightFold(tag:String,title:String,content:@Composable ()->Unit){
+@Composable internal fun InsightFold(tag:String,title:String,glyph:LajurGlyph?=null,content:@Composable ()->Unit){
     val s=style
     var expanded by rememberReading("fold."+tag,tag){mutableStateOf(false)}
     Column(Modifier.fillMaxWidth().resizeForContent(),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        Action(if(expanded)s("Tutup · ","Close · ")+title else title,Modifier.fillMaxWidth().testTag(tag)
-            .semantics{stateDescription=if(expanded)s("Terbuka","Expanded")else s("Tertutup","Collapsed")}){expanded=!expanded}
-        MotionVisibility(expanded) { Column(verticalArrangement=Arrangement.spacedBy(8.dp)) { content() } }
+        val target=Modifier.fillMaxWidth().testTag(tag)
+            .semantics{stateDescription=if(expanded)s("Terbuka","Expanded")else s("Tertutup","Collapsed")}
+        if(glyph==null) Action(if(expanded)s("Tutup · ","Close · ")+title else title,target){expanded=!expanded}
+        else CatalogRow(if(expanded)s("Tutup · ","Close · ")+title else title,glyph=glyph,modifier=target,open={expanded=!expanded})
+        MotionVisibility(expanded) {
+            Column(if(glyph!=null)Modifier.padding(horizontal=12.dp,vertical=8.dp) else Modifier,
+                verticalArrangement=Arrangement.spacedBy(8.dp)) { content() }
+        }
     }
 }
 

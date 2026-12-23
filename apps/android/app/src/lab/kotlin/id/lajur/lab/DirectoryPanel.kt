@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
@@ -165,8 +166,8 @@ private fun DestinationTile(item: Destination, tone: Color, mod: Modifier) {
         Box(Modifier.size(32.dp).background(tone.copy(alpha=.11f),RoundedCornerShape(10.dp)),
             contentAlignment=Alignment.Center) { LajurIcon(item.glyph,tone,Modifier.size(19.dp)) }
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-            Label(item.title, 14, true)
-            item.scope?.let { Label(it, 11, color = s.muted) }
+            Label(item.title, 15, true)
+            item.scope?.let { Label(it, 12, color = s.muted) }
         }
         ChoiceChevron()
     }
@@ -224,7 +225,7 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
         val columns = if (maxWidth >= 550.dp && LocalDensity.current.fontScale <= 1.12f) 2 else 1
         val reveal = LocalReveal.current
         LazyColumn(Modifier.fillMaxSize().softEdges(list,style.popup).testTag("menu-list"),state=list,
-            verticalArrangement=Arrangement.spacedBy(5.dp),contentPadding=PaddingValues(bottom=LajurSpacing.inset)) {
+            contentPadding=PaddingValues(bottom=LajurSpacing.inset)) {
             item("status") {
                 val count=groups.sumOf { it.second.size } + results.size
                 if (count == 0) EmptyPanel(LajurGlyph.Tiles, s("Menu tidak ditemukan","No matching menu"),
@@ -233,39 +234,64 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                     Action(s("Hapus pencarian","Clear search"), Modifier.fillMaxWidth().testTag("menu-clear-empty")) { change("") }
                 } else Label(if (query.isBlank()) if(session.startedEmpty) s("Buku di perangkat · offline","On-device book · offline") else s("Data simulasi · offline","Synthetic data · offline")
                     else s("$count hasil","$count results"),12,color=s.muted,
-                    modifier=Modifier.testTag("menu-count").semantics { liveRegion=LiveRegionMode.Polite })
+                    modifier=Modifier.padding(vertical=8.dp).testTag("menu-count").semantics { liveRegion=LiveRegionMode.Polite })
             }
-            if(query.isBlank())item("quick-start"){
-                Action(s("Panduan mulai","Quick start"),Modifier.fillMaxWidth().testTag("guide-open")){guide=true}
-            }
-            if(query.isBlank())item("book-notices"){
-                val unread=current?.items?.count{current.status(it,marks)==NoticeState.Unread}
-                val label=s("Pemberitahuan","Notifications")+when(unread){
-                    null->"…"
-                    0->""
-                    else->" · "+unread+s(" baru"," new")
+            if (query.isBlank()) item("shortcuts") {
+                val unread = current?.items?.count { current.status(it,marks)==NoticeState.Unread }
+                val notice = s("Notifikasi","Notifications") + when (unread) {
+                    null -> "…"
+                    0 -> ""
+                    else -> " · $unread"
                 }
-                Action(label,Modifier.fillMaxWidth().testTag("notices-open"),enabled=current!=null){inbox=true}
+                val actions = listOf(
+                    Destination("notices-open",notice,LajurGlyph.Bell,"") { inbox=true },
+                    Destination("guide-open",s("Panduan","Guide"),LajurGlyph.List,"") { guide=true }
+                ) + catalog.first().second
+                val across = if (maxWidth >= 310.dp * LocalDensity.current.fontScale) 4 else 2
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(s.sheetCard)
+                    .padding(vertical=6.dp)) {
+                    actions.chunked(across).forEach { row ->
+                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                            row.forEach { action ->
+                                val enabled = action.tag != "notices-open" || current != null
+                                Column(Modifier.weight(1f).fillMaxHeight().testTag(action.tag)
+                                    .motionClick(enabled=enabled,onClick=action.open).padding(vertical=6.dp,horizontal=2.dp),
+                                    horizontalAlignment=Alignment.CenterHorizontally,
+                                    verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                                    val tone=symbolColor(action.glyph)
+                                    Box(Modifier.size(40.dp).background(tone.copy(.13f),RoundedCornerShape(14.dp)),
+                                        contentAlignment=Alignment.Center) { LajurIcon(action.glyph,tone) }
+                                    val label = when (action.tag) {
+                                        "theme" -> s("Tema","Theme")
+                                        "customize-dashboard" -> s("Widget","Widgets")
+                                        else -> action.title
+                                    }
+                                    Label(label,12,true,align=TextAlign.Center)
+                                }
+                            }
+                        }
+                    }
+                }
             }
             groups.forEachIndexed { index, (title,items) ->
+                if (query.isBlank() && title.isEmpty()) return@forEachIndexed
                 if (title.isNotEmpty()) item("section-$title","heading") {
-                    Label(title,17,true,modifier=Modifier.padding(top=12.dp).semantics { heading() })
+                    Label(title,18,true,modifier=Modifier.padding(start=4.dp,top=20.dp,bottom=9.dp).semantics { heading() })
                 }
-                items.chunked(columns).forEach { pair ->
+                val pairs=items.chunked(columns)
+                pairs.forEachIndexed { line,pair ->
                     item(pair.joinToString { it.tag },"pair") {
-                        val accent = when(title) {
-                            s("Akun & aset","Accounts & assets"),s("Laporan","Reports") -> s.blue
-                            s("Perencanaan","Planning"),s("Transaksi","Transactions") -> s.green
-                            else -> s.text
-                        }
-                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)
-                            .edgeResponse(list,pair.joinToString { it.tag })
+                        val top=if(line==0) 22.dp else 0.dp
+                        val bottom=if(line==pairs.lastIndex) 22.dp else 0.dp
+                        Column(Modifier.fillMaxWidth()
                             .then(if (reveal!=null) Modifier.revealAt(reveal,index,6f,.8f) else Modifier)
-                            .clip(RoundedCornerShape(14.dp)).background(s.sheetCard),
-                            horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                            pair.forEachIndexed { slot,item ->
-                                CompositionLocalProvider(LocalBeat provides ((index+slot)*2).coerceAtMost(10)) {
-                                    DestinationTile(item,accent,Modifier.weight(1f).fillMaxHeight())
+                            .clip(RoundedCornerShape(top,top,bottom,bottom)).background(s.sheetCard)) {
+                            if (line>0) Box(Modifier.padding(start=56.dp,end=12.dp)) { Hairline() }
+                            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                                pair.forEachIndexed { slot,item ->
+                                    CompositionLocalProvider(LocalBeat provides ((index+slot)*2).coerceAtMost(10)) {
+                                        DestinationTile(item,symbolColor(item.glyph),Modifier.weight(1f).fillMaxHeight())
+                                    }
                                 }
                             }
                         }

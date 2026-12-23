@@ -2,6 +2,7 @@ package id.lajur.lab
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.width
@@ -37,7 +38,10 @@ private fun Modifier.pressLight(source: MutableInteractionSource, enabled: Boole
                 energy.animateTo(1f, Motion.pressSpec(true, false))
             } else {
                 val cancelled = event is PressInteraction.Cancel
-                energy.snapTo(Motion.releaseFrom(energy.value, cancelled))
+                // A quick tap can arrive without a single visible press frame.
+                // Ease into its minimum compression, while cancel returns directly.
+                val depth = Motion.releaseFrom(energy.value, cancelled)
+                if (depth > energy.value) energy.animateTo(depth, tween(Motion.TapCompression))
                 energy.animateTo(0f, spring(Motion.PressDamping, Motion.PressStiffness))
             }
         }
@@ -47,6 +51,7 @@ private fun Modifier.pressLight(source: MutableInteractionSource, enabled: Boole
         scaleX = 1f - depth * energy.value
         scaleY = scaleX - if (optical) .026f * energy.value else 0f
         if (optical) {
+            rotationZ = 5f * energy.value * (if (touch.value.x < size.width / 2f) -1f else 1f)
             translationX = (touch.value.x - size.width / 2f).coerceIn(-size.width/2f, size.width/2f) * .085f * energy.value
             translationY = (touch.value.y - size.height / 2f).coerceIn(-size.height/2f, size.height/2f) * .085f * energy.value
         }
@@ -98,4 +103,11 @@ internal fun Modifier.motionCheckbox(checked: Boolean, enabled: Boolean = true, 
     val source = remember { MutableInteractionSource() }
     toggleable(checked, source, indication = null, enabled = enabled, role = Role.Checkbox,
         onValueChange = { onClick() }).pressLight(source, enabled)
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+internal fun Modifier.cardPress(label: String, inspect: () -> Unit, click: () -> Unit): Modifier = composed {
+    val source=remember { MutableInteractionSource() }
+    combinedClickable(interactionSource=source, indication=null, role=Role.Button,
+        onLongClickLabel=label, onLongClick=inspect, onClick=click).pressLight(source,true)
 }

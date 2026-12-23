@@ -9,6 +9,12 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
@@ -49,7 +55,7 @@ internal fun BookBalanceAmount(total: java.math.BigInteger, size: Int, modifier:
 @Composable
 internal fun FittedRollingMoney(value: Long, size: Int, color: Color = style.text,
     modifier: Modifier = Modifier, minSize: Int = 13, signed: Boolean = false,
-    align: androidx.compose.ui.text.style.TextAlign = androidx.compose.ui.text.style.TextAlign.Start) {
+    align: androidx.compose.ui.text.style.TextAlign = androidx.compose.ui.text.style.TextAlign.Start, stamped:Boolean=false) {
     val s=style
     val maximum=typeSize(size).coerceAtLeast(minSize)
     val reduced=LocalReducedMotion.current
@@ -58,8 +64,21 @@ internal fun FittedRollingMoney(value: Long, size: Int, color: Color = style.tex
     Box(modifier.fillMaxWidth().componentEntrance(2).clearAndSetSemantics {
         text = AnnotatedString(amount)
     }) {
-        BasicText(amount, Modifier.fillMaxWidth().then(roll.paint),
-            style=lajurType(size,true,color,align).copy(fontSize=maximum.sp),
+        val label=remember(amount,stamped,color) {
+            buildAnnotatedString {
+                append(amount)
+                if(stamped) {
+                    val first=amount.indexOfFirst { it.isDigit() }
+                    if(first>0) addStyle(SpanStyle(fontSize=.57.em,color=color.copy(.78f),
+                        letterSpacing=.065.em,fontWeight=FontWeight.Medium),0,first)
+                }
+            }
+        }
+        val type=lajurType(size,true,color,align).copy(fontSize=maximum.sp)
+        BasicText(label, Modifier.fillMaxWidth().then(roll.paint),
+            style=if(!stamped) type else type.copy(letterSpacing=(-.025).em,fontFeatureSettings="tnum",
+                shadow=Shadow(s.canvas.copy(.95f),Offset(0f,2f),2f)),
+
             onTextLayout = { roll.layout = it }, maxLines=1,softWrap=false,
             autoSize=TextAutoSize.StepBased(minFontSize=minSize.sp,maxFontSize=maximum.sp,stepSize=.5.sp))
     }

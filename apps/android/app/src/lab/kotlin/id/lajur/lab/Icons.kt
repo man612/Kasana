@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 
 // Tab and panel clocks are shared. A settled menu schedules no icon frames.
 internal val LocalIconProgress = staticCompositionLocalOf<State<Float>?> { null }
-internal enum class LajurGlyph { Loan, Layers, Dial, Clock, Gauge, Cards, Activity, Tiles, Repeat, Home, Scan, Plus, Sliders, Calendar, Wallet, List, Chart, Target, Tag, Shield, Gear, Link, Person, Group, Trash, Box, Spark, Transfer, Globe, Vehicle, Motorcycle, Bicycle, Boat, Plane, Mobility }
+internal enum class LajurGlyph { Loan, Layers, Dial, Clock, Gauge, Cards, Activity, Tiles, Repeat, Home, Scan, Plus, Sliders, Calendar, Wallet, List, Chart, Target, Tag, Shield, Gear, Link, Person, Group, Trash, Box, Spark, Transfer, Globe, Vehicle, Motorcycle, Bicycle, Boat, Plane, Mobility, Bell }
 @Composable internal fun LajurIcon(glyph: LajurGlyph, ink: Color, modifier: Modifier = Modifier) {
     val clock = if (LocalReducedMotion.current) null else LocalReveal.current ?: LocalIconProgress.current
     Canvas(modifier.size(22.dp).componentEntrance(1, emblem = true)) {
@@ -31,6 +31,18 @@ internal enum class LajurGlyph { Loan, Layers, Dial, Clock, Gauge, Cards, Activi
             fun rect(x: Float, y: Float, w: Float, h: Float, r: Float = 2.5f) = drawRoundRect(ink, Offset(x,y), Size(w,h), CornerRadius(r), style = Stroke(1.8f))
             fun circle(x: Float, y: Float, r: Float) = drawCircle(ink,r,Offset(x,y),style=Stroke(1.8f))
             when(glyph) {
+                LajurGlyph.Bell -> {
+                    rotate(10f * rest(), Offset(12f, 3f)) {
+                        drawArc(ink,180f,180f,false,Offset(6f,4f),Size(12f,12f),style=Stroke(1.8f))
+                        line(12f,2f,12f,4f)
+                        for (x in listOf(6f,18f)) {
+                            line(x,10f,x,14f)
+                            line(x,14f,if(x<12f)4f else 20f,17f)
+                        }
+                        line(4f,17f,20f,17f)
+                        drawArc(ink,20f,140f,false,Offset(10f,17f),Size(4f,4f),style=Stroke(1.8f,cap=StrokeCap.Round))
+                    }
+                }
                 LajurGlyph.Loan -> {
                     rect(3f,4f,18f,16f,4f); circle(8.5f,9f,1.35f); circle(15.5f,15f,1.35f)
                     line(8.5f,16f,15.5f,8f)

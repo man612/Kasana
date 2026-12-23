@@ -2,7 +2,7 @@ package id.lajur.mobile
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
@@ -74,7 +74,7 @@ val LocalAmountMotion = staticCompositionLocalOf { false }
 
 class DigitRoll internal constructor(
     private val current: String, private val first: Int,
-    private val direction: Int, private val editing: Boolean,
+    private val direction: Int, private val editing: Boolean, private val wheel: Boolean,
     internal val progress: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>
 ) {
     internal val animated get() = direction != 0
@@ -87,38 +87,35 @@ class DigitRoll internal constructor(
             first !in current.indices || size.height <= 0f) {
             drawContent()
         } else {
-            // Group adjacent digits into at most three strips. Separators follow
-            // their digits. A stable prefix and the currency sign stay fixed.
+            // A moving shutter samples the live glyph in a bounded number of
+            // strips. The prefix, semantics and editing handle stay current.
             val start = run.getBoundingBox(first).left.coerceIn(0f, size.width)
             if (start > 0f) clipRect(right = start) { this@drawWithContent.drawContent() }
-            val count = minOf(3, current.length - first)
+            val count = minOf(if (editing) 4 else 7, current.length - first)
             var left = start
             for (i in 0 until count) {
                 val next = first + (current.length - first) * (i + 1) / count
                 val right = if (i == count - 1) size.width else
                     run.getBoundingBox(next).left.coerceIn(left, size.width)
-                val t = ((phase - .055f * i) / (1f - .055f * i)).coerceIn(0f, 1f)
-                // Keep the entire new glyph within its line box. If its
-                // typographic bounds fill the line, use a stationary current
-                // glyph with a restrained trail instead of clipping money.
-                var upper = size.height
-                var lower = 0f
-                val from = first + (current.length-first)*i/count
-                for (j in from until next) {
-                    val box = run.getBoundingBox(j)
-                    upper = minOf(upper, box.top)
-                    lower = maxOf(lower, box.bottom)
-                }
-                val room = (if (direction > 0) size.height-lower else upper).coerceAtLeast(0f)
-                val distance = minOf(size.height * (if (editing) .17f else .24f), room)
-                val dy = direction * distance * (1f - t) * (1f - t)
-                clipRect(left = left, right = right) {
-                    if (t < .85f) {
-                        val trail = direction * size.height * .11f * (1f - t)
-                        drawText(run, topLeft = androidx.compose.ui.geometry.Offset(0f, dy + trail),
-                            color = run.layoutInput.style.color.copy(alpha = .10f * (1f - t)))
+                val delay = if (count == 1) 0f else .30f * i / (count-1)
+                val t = ((phase-delay)/(if(count==1) 1f else .70f)).coerceIn(0f,1f)
+                // Hermite travel with a short lead-in and zero terminal speed.
+                // Tie the shutter to its derivative so the final glyph stays crisp.
+                val ease = t * (.65f + t * (1.70f - 1.35f*t))
+                val dy = direction * size.height * (if(wheel) .51f else .42f) * (1f-ease)
+                val speed = ((1f-t) * (.65f + 4.05f*t) / 1.37f).coerceIn(0f,1f)
+                clipRect(left=left,right=right) {
+                    if (speed < .035f || (editing && !wheel)) {
+                        translate(top=dy) { this@drawWithContent.drawContent() }
+                    } else {
+                        // Five closely spaced exposures. No snapshot of a prior amount.
+                        val span = size.height * .115f * speed
+                        for(k in -2..2) {
+                            val weight = if(k==0) .34f + .66f*(1f-speed) else .22f*speed
+                            drawText(run, topLeft=androidx.compose.ui.geometry.Offset(0f,dy+k*span/2f),
+                                color=run.layoutInput.style.color.copy(alpha=weight*(.36f+.64f*ease)))
+                        }
                     }
-                    translate(top = dy) { this@drawWithContent.drawContent() }
                 }
                 left = right
             }
@@ -127,11 +124,11 @@ class DigitRoll internal constructor(
 }
 
 @Composable
-fun rememberDigitRoll(formatted: String, enabled: Boolean, editing: Boolean = false): DigitRoll {
+fun rememberDigitRoll(formatted: String, enabled: Boolean, editing: Boolean = false, wheel: Boolean = false): DigitRoll {
     val history = remember { arrayOf(formatted) }
     val last = history[0]
     val phase = remember(editing) { Animatable(1f) }
-    val roll = remember(formatted, enabled, editing) {
+    val roll = remember(formatted, enabled, editing, wheel) {
         val before = last.filter { it in '0'..'9' }.trimStart('0')
         val after = formatted.filter { it in '0'..'9' }.trimStart('0')
         val sign = if (formatted.startsWith("−") || formatted.startsWith("-")) -1 else 1
@@ -146,16 +143,16 @@ fun rememberDigitRoll(formatted: String, enabled: Boolean, editing: Boolean = fa
         val common = formatted.commonPrefixWith(last).length
         val first = if (direction < 0 && editing && common == formatted.length)
             formatted.lastIndex else maxOf(digit, common.coerceAtMost(formatted.lastIndex))
-        DigitRoll(formatted, first, direction, editing, phase)
+        DigitRoll(formatted, first, direction, editing, wheel, phase)
     }
     LaunchedEffect(roll) {
         history[0] = formatted
         if (roll.animated) {
             // Retarget a live run without restarting from an empty/clipped
             // line. Value, cursor and semantics are already the new amount.
-            val start = if (phase.value < 1f) phase.value.coerceIn(.26f,.72f) else 0f
+            val start = if (phase.value < 1f) (phase.value * .32f).coerceIn(.07f,.25f) else 0f
             phase.snapTo(start)
-            phase.animateTo(1f,tween(if (editing) 245 else 360, easing = FastOutSlowInEasing))
+            phase.animateTo(1f,tween(if (editing) 320 else 495, easing = LinearEasing))
         } else phase.snapTo(1f)
     }
     return roll
@@ -166,11 +163,11 @@ fun AmountInput(
     value: String, label: String, tag: String, ink: Color, field: Color, muted: Color,
     centered: Boolean = false, enabled: Boolean = true, groupSeparator: Char? = null, fieldFontSize: Int = if (centered) 32 else 30,
     fontFamily: FontFamily? = null, displayWeight: FontWeight? = if (centered) FontWeight.SemiBold else null,
-    change: (String) -> Unit
+    wheel: Boolean = false, change: (String) -> Unit
 ) {
     val grouping=remember(groupSeparator){groupSeparator?.let(::RupiahGrouping) ?: VisualTransformation.None}
     val formatted = remember(grouping, value) { grouping.filter(AnnotatedString(value)).text.text }
-    val roll = rememberDigitRoll(formatted, LocalAmountMotion.current && enabled, editing = true)
+    val roll = rememberDigitRoll(formatted, LocalAmountMotion.current && enabled, editing = true, wheel = wheel)
     val type = TextStyle(color = ink, fontSize = fieldFontSize.sp, fontFeatureSettings = "tnum",
         fontFamily = fontFamily, fontWeight = displayWeight)
     // Center the editable run, not a mirror of its value. Preserve the full-width touch
@@ -180,7 +177,7 @@ fun AmountInput(
     val surface = if (centered) Modifier else Modifier.background(field, RoundedCornerShape(18.dp))
     // Focus ownership is immediate and follows native IME/selection. Keep this
     // static outline on the portable input; the Android sheet handles travel.
-    val focusOutline = Modifier.border(1.dp, if(focused) ink.copy(alpha=.44f) else Color.Transparent,
+    val focusOutline = if (wheel && centered) Modifier else Modifier.border(1.dp, if(focused) ink.copy(alpha=.44f) else Color.Transparent,
         RoundedCornerShape(18.dp))
     BasicTextField(value, change, Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = label }
         .onFocusChanged { focused = it.isFocused }.heightIn(min = 52.dp).then(surface).then(focusOutline), enabled = enabled,

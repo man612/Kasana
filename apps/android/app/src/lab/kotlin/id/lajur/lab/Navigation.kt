@@ -18,6 +18,13 @@ import androidx.compose.animation.core.snap
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 
@@ -83,6 +90,34 @@ internal fun Session.openFeature(route: FeatureRoute): Session = when (route) {
 @Composable
 internal fun MenuGroup(routes: List<FeatureRoute>, model: LabModel) {
     val s = style
+    if (routes.isNotEmpty() && routes.all { it.family==FeatureFamily.Assets } && !LocalSheetContent.current) {
+        val reveal=LocalIconProgress.current
+        val columns=if(LocalDensity.current.fontScale>1.2f)1 else 2
+        Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            routes.chunked(columns).forEachIndexed { i,pair ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    pair.forEach { route ->
+                        val icon=route.glyph()
+                        val color=symbolColor(icon)
+                        Column(Modifier.weight(1f).fillMaxHeight()
+                            .then(if(reveal==null)Modifier else Modifier.revealAt(reveal,i+2))
+                            .clip(RoundedCornerShape(20.dp)).background(s.card)
+                            .testTag("feature-"+route.name).motionClick { model.update { openFeature(route) } }
+                            .padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                            Row(verticalAlignment=Alignment.CenterVertically) {
+                                Box(Modifier.size(36.dp).background(color.copy(.13f),RoundedCornerShape(12.dp)),
+                                    contentAlignment=Alignment.Center) { LajurIcon(icon,color) }
+                                Spacer(Modifier.weight(1f))
+                                ChoiceChevron()
+                            }
+                            Label(s.featureName(route),15,true)
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card)) {
         routes.forEachIndexed { i, route ->
             if (i > 0) Hairline()
@@ -118,7 +153,7 @@ internal fun CashSummary(month: MonthView) {
 }
 
 @Composable
-internal fun MonthlyBars(ledger: Ledger, month: MonthView, model: LabModel) {
+internal fun MonthlyBars(ledger: Ledger, month: MonthView, model: LabModel, showTrend:Boolean=true) {
     val s=style
     val months=ledger.months
     val active=months.indexOfFirst { it.month==month.month }.coerceAtLeast(0)
@@ -146,7 +181,40 @@ internal fun MonthlyBars(ledger: Ledger, month: MonthView, model: LabModel) {
             val cell=size.width/periods.size
             val position=highlight.value.coerceIn(0f,periods.lastIndex.toFloat())
             val x=if(layoutDirection==androidx.compose.ui.unit.LayoutDirection.Rtl) periods.lastIndex-position else position
-            drawRoundRect(s.blue.copy(.09f),Offset(x*cell,0f),Size(cell,size.height),CornerRadius(14.dp.toPx()))
+            if(!showTrend) {
+                drawRoundRect(s.field,Offset(x*cell+2.dp.toPx(),0f),Size(cell-4.dp.toPx(),size.height),
+                    CornerRadius(14.dp.toPx()))
+                return@drawBehind
+            }
+            val height=124.dp.toPx()
+            val bottom=height-4.dp.toPx()
+            val step=if(layoutDirection==androidx.compose.ui.unit.LayoutDirection.Rtl) -cell else cell
+            val first=if(step<0)size.width-cell*.5f else cell*.5f
+            val cx=(x+.5f)*cell
+            val dash=PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(),4.dp.toPx()))
+            for(j in 0..3) {
+                val y=bottom-j*(height-20.dp.toPx())/3
+                drawLine(s.muted.copy(.20f),Offset(0f,y),Offset(size.width,y),1.dp.toPx(),pathEffect=dash)
+            }
+            drawLine(s.muted.copy(.58f),Offset(cx,7.dp.toPx()),Offset(cx,bottom),1.dp.toPx())
+            val phase=Motion.smooth(reveal.value)
+            // Both series share a zero origin. Straight segments avoid inventing
+            // peaks between actual month-end observations.
+            for(incoming in listOf(true,false)) {
+                val color=if(incoming)s.green else s.red
+                val path=Path()
+                periods.forEachIndexed { i,view ->
+                    val value=if(incoming)view.income else view.expense
+                    val y=bottom-(value.toDouble()/ceiling*(height-20.dp.toPx())*phase).toFloat()
+                    val px=first+i*step
+                    if(i==0)path.moveTo(px,y) else path.lineTo(px,y)
+                    val focus=(1f-kotlin.math.abs(position-i)).coerceIn(0f,1f)
+                    val point=Offset(px,y)
+                    if(focus>0f) drawCircle(color.copy(.15f*focus),10.dp.toPx(),point)
+                    drawCircle(color,(2.5f+2.8f*focus).dp.toPx(),point)
+                }
+                drawPath(path,color,style=Stroke(2.dp.toPx(),cap=StrokeCap.Round,join=StrokeJoin.Round))
+            }
         }) {
             periods.forEach { view ->
                 val selected=view.month==month.month
@@ -154,29 +222,19 @@ internal fun MonthlyBars(ledger: Ledger, month: MonthView, model: LabModel) {
                 val income=s.money(view.income)
                 val expense=s.money(view.expense)
                 val description=title+s(", masuk ",", income ")+income+s(", keluar ",", expenses ")+expense
-                Column(Modifier.weight(1f).testTag("bar-"+view.month).semantics { contentDescription=description }
+                Column(Modifier.weight(1f).heightIn(min=48.dp).testTag("bar-"+view.month).semantics { contentDescription=description }
                     .motionSelect(selected) {
                         model.update {
                             val index=this.ledger?.months?.indexOfFirst { it.month==view.month } ?: -1
                             if(index>=0) copy(offset=index) else this
                         }
                     }.padding(vertical=7.dp),horizontalAlignment=Alignment.CenterHorizontally,
-                    verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                    Canvas(Modifier.fillMaxWidth().height(100.dp)) {
-                        repeat(4) { i ->
-                            val y=size.height*i/3
-                            drawLine(s.muted.copy(alpha=.13f),Offset(0f,y),Offset(size.width,y),1.dp.toPx())
-                        }
-                        val bar=minOf(12.dp.toPx(),size.width*.23f)
-                        val phase=Motion.smooth(reveal.value)
-                        fun plot(value:Long, x:Float, ink:androidx.compose.ui.graphics.Color) {
-                            val h=(value.toDouble()/ceiling*size.height*phase).toFloat()
-                            if (h>0f) drawRoundRect(ink,Offset(x,size.height-h),Size(bar,h),CornerRadius(3.dp.toPx()))
-                        }
-                        plot(view.income,center.x-bar-1.5.dp.toPx(),s.green)
-                        plot(view.expense,center.x+1.5.dp.toPx(),s.red)
+                    verticalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterVertically)) {
+                    if(showTrend) Spacer(Modifier.height(118.dp))
+                    Box(Modifier.then(if(selected && showTrend) Modifier.background(s.field,RoundedCornerShape(12.dp)) else Modifier)
+                        .padding(horizontal=7.dp,vertical=4.dp)) {
+                        Label(title.substringBefore(' '),12,selected,if(selected)s.text else s.muted)
                     }
-                    Label(title.substringBefore(' '),11,selected,if(selected)s.text else s.muted)
                 }
             }
         }

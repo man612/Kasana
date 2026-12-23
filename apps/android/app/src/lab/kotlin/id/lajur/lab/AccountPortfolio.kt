@@ -1,19 +1,22 @@
 package id.lajur.lab
 
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
@@ -36,6 +39,25 @@ internal class AccountMix(balances: Map<Account,Long>) {
     }
 }
 
+// The weave belongs to the sleeve, independent of the cards' animated layers.
+internal fun Modifier.portfolioWeave(s:Style) = drawWithCache {
+    val pitch=5.dp.toPx()
+    val thread=Path()
+    var x=-size.height
+    while(x<size.width) {
+        thread.moveTo(x,0f)
+        thread.lineTo(x+size.height,size.height)
+        thread.moveTo(x,size.height)
+        thread.lineTo(x+size.height,0f)
+        x+=pitch
+    }
+    val stitch=Stroke(.65.dp.toPx())
+    onDrawBehind {
+        drawPath(thread,s.text.copy(.035f),style=stitch)
+        drawRoundRect(s.text.copy(.14f),cornerRadius=androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()),style=Stroke(1.5.dp.toPx()))
+    }
+}
+
 @Composable
 internal fun AccountPortfolio(ledger:Ledger, journal:(Account)->Unit) {
     val s=style
@@ -50,30 +72,34 @@ internal fun AccountPortfolio(ledger:Ledger, journal:(Account)->Unit) {
             .apply { maximumFractionDigits=1 }
     }
     val count=ledger.balances.size-ledger.catalog.accounts.values.count{it.archived}
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card).portfolioWeave(s)
         .resizeForContent().padding(horizontal=14.dp)) {
         Column(Modifier.fillMaxWidth().testTag("portfolio-summary")
             .then(if(possible) Modifier.semantics {
                 stateDescription=if(expanded) s("Terbuka","Expanded") else s("Tertutup","Collapsed")
             }.motionClick { expanded=!expanded } else Modifier)
             .padding(vertical=13.dp)) {
+            val positive=mix.positive.isNotEmpty()
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Label(if(count==ledger.accounts.size)s("Saldo bersih","Account portfolio")else s("Saldo aktif","Active balance"),13,true,s.muted,Modifier.weight(1f))
-                Label(s("$count akun",if(count==1) "1 account" else "$count accounts"),12,color=s.muted)
+                Label(if(count==ledger.accounts.size)s("Saldo bersih","Account portfolio")else s("Saldo aktif","Active balance"),
+                    15,true,s.muted,modifier=Modifier.weight(1f))
+                Label(s("$count akun",if(count==1) "1 account" else "$count accounts"),13,color=s.muted)
             }
-            if(mix.net.bitLength()<=63) FittedRollingMoney(mix.net.toLong(),35)
-            else Label(s.grossMoney(mix.net),20,true)
-            if (mix.positive.isNotEmpty()) {
-                Spacer(Modifier.height(10.dp))
-                AccountLayers(mix,Modifier.fillMaxWidth().height(48.dp))
+            Spacer(Modifier.height(5.dp))
+            BookBalanceAmount(mix.net,36)
+            if (positive) AccountLayers(mix,Modifier.fillMaxWidth(),expanded)
+            if(possible) {
+                Spacer(Modifier.height(14.dp))
+                Hairline()
             }
-            if(possible) Row(Modifier.fillMaxWidth().padding(top=8.dp),verticalAlignment=Alignment.CenterVertically) {
+            if(possible) Row(Modifier.fillMaxWidth().padding(top=10.dp),
+                horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
                 val caption=when {
                     mix.positive.isEmpty() -> s("Rincian saldo negatif","Negative balances")
                     mix.negative.isEmpty() -> s("Komposisi saldo","Balance breakdown")
                     else -> s("Porsi saldo positif","Positive balance shares")
                 }
-                Label(caption,12,true,modifier=Modifier.weight(1f))
+                Label(caption,14,true,modifier=Modifier.weight(1f))
                 Box(Modifier.graphicsLayer { rotationZ=turn.value }) { ChoiceChevron() }
             }
         }
@@ -112,32 +138,33 @@ internal fun AccountPortfolio(ledger:Ledger, journal:(Account)->Unit) {
 // A physical stack of actual positive account shares, not a manufactured
 // bank card or decorative logo. Negative balances remain a separate total.
 @Composable
-internal fun AccountLayers(mix:AccountMix,modifier:Modifier=Modifier) {
+internal fun AccountLayers(mix:AccountMix,modifier:Modifier=Modifier,expanded:Boolean=false) {
     val s=style
-    val shares=remember(mix){mix.positive.map{mix.share(it.value).toFloat() to pigment(it.key.color)}}
-    val clock=rememberReveal(mix,Motion.ChartDuration)
-    val description=s("Komposisi saldo positif","Positive balance composition")
-    Canvas(modifier.semantics { contentDescription=description }) {
-        val gap=2.dp.toPx()
-        val r=androidx.compose.ui.geometry.CornerRadius(5.dp.toPx())
-        val h=size.height*.56f
-        val top=4.dp.toPx()
-        val progress=Motion.reveal(clock.value,0)
-        // Widths represent real shares, with no minimum-width inflation.
-        // Thin slices remain visible in the accessible breakdown below.
-        var x=0f
-        shares.forEachIndexed{ index,(fraction,color)->
-            val width=fraction.coerceIn(0f,1f)*size.width
-            val visible=(width-gap).coerceAtLeast(0f)*progress
-            if(visible>0f){
-                val lift=Motion.revealGeometry(clock.value,index.coerceAtMost(4))
-                val y=top+(1f-lift)*size.height*.18f
-                drawRoundRect(color.copy(alpha=.30f),Offset(x,y+6.dp.toPx()),Size(visible,h),r)
-                drawRoundRect(color,Offset(x,y),Size(visible,h),r)
-                drawLine(s.text.copy(alpha=.20f),Offset(x+minOf(gap,visible/2),y+gap),Offset(x+visible-minOf(gap,visible/2),y+gap),1.dp.toPx())
-            }
-            x+=width
+    val reduced=LocalReducedMotion.current
+    val entries=remember(mix){mix.positive.take(4).reversed()}
+    val spread=animateFloatAsState(if(expanded)1f else 0f,
+        if(reduced)snap() else spring(Motion.TravelDamping,Motion.TravelStiffness),label="Account fan")
+    val clock=rememberReveal(mix,Motion.WalletDuration)
+    // A sample of actual accounts, never a second quantitative scale.
+    BoxWithConstraints(modifier.padding(top=10.dp).height(93.dp).clip(RoundedCornerShape(13.dp))
+        .background(s.canvas.copy(.46f)).clearAndSetSemantics {},contentAlignment=Alignment.TopCenter) {
+        val cardWidth=maxWidth*.47f
+        entries.forEachIndexed { index,entry ->
+            val slot=if(entries.size==1) 0f else 2f*index/entries.lastIndex-1f
+            val shape=RoundedCornerShape(9.dp)
+            FolioCard(entry.key,Modifier.width(cardWidth).aspectRatio(1.586f,true).graphicsLayer {
+                val arrival=if(reduced)1f else Motion.revealGeometry(clock.value,index)
+                val fan=(.87f+.13f*spread.value)*arrival
+                transformOrigin=TransformOrigin(.5f,1f)
+                translationX=slot*size.width*.554f*fan
+                translationY=(20f-5f*spread.value + 9f*kotlin.math.abs(slot)+65f*(1f-arrival)).dp.toPx()
+                rotationZ=slot*(10f-6f*spread.value)*arrival
+                cameraDistance=700.dp.toPx()
+                rotationX=(1f-arrival)*-26f
+            }.shadow(6.dp,shape).clip(shape))
         }
-        if(shares.isEmpty()) drawRoundRect(s.field,Offset(0f,top),Size(size.width,h),r)
     }
+    Spacer(Modifier.height(14.dp))
+    val weights=remember(mix){mix.positive.map{it.value.toDouble() to pigment(it.key.color)}}
+    RatioRail(weights)
 }

@@ -75,8 +75,8 @@ internal fun RefundPreview(entry: Entry, ledger: Ledger, session: Session, model
                     changeCredit={other=null},save={model.saveRefund(ledger,entry.id,old,it)})
             }
         } else if (removing == null && index.remainingRoom(entry)>0) {
-            Action(if (links.isEmpty()) s("Tautkan pengembalian","Link refund") else s("Tambah pengembalian","Add refund"),
-                Modifier.fillMaxWidth().testTag("refund-preview"),enabled=enabled){ open=true }
+            CatalogRow(if (links.isEmpty()) s("Tautkan pengembalian","Link refund") else s("Tambah pengembalian","Add refund"),
+                glyph=LajurGlyph.Link, modifier=Modifier.testTag("refund-preview"),open=if(enabled) ({ open=true }) else null)
         }
         if (session.saveFailed) Label(s("Tautan gagal diperbarui. Periksa nominal dan coba lagi.",
             "Could not update link. Check the amount and retry."),14,color=s.red)

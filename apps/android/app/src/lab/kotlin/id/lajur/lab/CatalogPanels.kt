@@ -73,8 +73,8 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
                     model.update { contextEntry(ledger, Panel.Planned) }
                 }
             }
-            RevealItem(0) { Card {
-                Label(s("Perencanaan keuangan","Financial planning"),18,true)
+            @Composable fun PlanningLinks() { Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Label(s("Perencanaan","Planning"),14,true,s.muted)
                 val budget=ledger.catalog.budget
                 if(budget!=null) {
                     val remaining=remember(ledger,budget) {
@@ -107,6 +107,7 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
                         s("Jadwalkan pemasukan atau pengeluaran. Saldo baru berubah saat transaksi dicatat.",
                             "Schedule income or spending. Your balance changes only when you post it.")) { ScheduleEntry() }
                 }
+                PlanningLinks()
                 return
             }
             RevealItem(0) { Card {
@@ -139,7 +140,7 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
             ScheduleEntry()
             var filtering by remember{mutableStateOf(false)}
             val active=period!=PlanPeriod.All || query.isNotBlank()
-            Action(if(filtering)s("Tutup filter","Close filters")else if(active)s("Ubah filter","Edit filters")
+            BareAction(if(filtering)s("Tutup filter","Close filters")else if(active)s("Ubah filter","Edit filters")
                 else s("Cari dan saring jadwal","Search and filter"),Modifier.fillMaxWidth().testTag("plan-filter")){filtering=!filtering}
             if(filtering){
                 SearchEntry(query,s("Cari jadwal","Search plans"),"plan-search"){query=it}
@@ -173,6 +174,7 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
                     }
                 } }
             }
+            PlanningLinks()
         }
         Panel.Goals -> GoalDirectory(ledger,model)
         Panel.Trackers -> TrackerDirectory(ledger,model)

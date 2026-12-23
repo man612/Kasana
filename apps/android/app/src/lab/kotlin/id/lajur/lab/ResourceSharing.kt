@@ -58,7 +58,7 @@ internal fun Session.changeInvite(book:Ledger,item:SharedItem,previous:ShareInvi
     val item=session.currentItem(book) ?:return
     val s=style
     key(item){
-        InsightFold("resource-share",s("Bagikan · simulasi","Share · simulation")){
+        InsightFold("resource-share",s("Bagikan · simulasi","Share · simulation"),glyph=if(session.panel==Panel.AccountDetail)LajurGlyph.Group else null){
             var email by remember{mutableStateOf("")}
             var permission by remember{mutableStateOf(SharePermission.Read)}
             var scope by remember{mutableStateOf(ShareWriteScope.Own)}

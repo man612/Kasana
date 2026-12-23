@@ -122,8 +122,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     var drag by remember(panel,activeExercise) { mutableFloatStateOf(0f) }
     // Mount fields immediately. Reverse their visual sequence on dismissal.
     val contentReveal = if (concealed || reduced) null else rememberReveal(panel,
-        if (internalPicker || alert) Motion.PickerDuration else Motion.SheetEnter, closing)
-    val dialogScale = if (alert && !reduced) rememberReveal(panel, Motion.PickerDuration) else null
+        if (picker || alert) Motion.PickerDuration else Motion.SheetEnter, closing)
+    val dialogScale = if (alert) contentReveal else null
     // Nested content changes keep the sheet, focus and draft in place.
     // Animate only the new pane (not another glass surface or stale snapshot).
     var previousPane by remember { mutableStateOf(panel) }
@@ -136,13 +136,13 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val dim = remember { Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(closing, reduced) {
         val target = if (closing) 0f else 1f
-        if (reduced) dim.snapTo(target) else dim.animateTo(target, tween(if(closing) Motion.SheetExit else Motion.SheetEnter,easing=FastOutSlowInEasing))
+        if (reduced) dim.snapTo(target) else dim.animateTo(target, tween(if(closing) Motion.exitTime(reveal.value) else Motion.SheetEnter,easing=FastOutSlowInEasing))
     }
     val closed by rememberUpdatedState(onClosed)
     LaunchedEffect(reduced, closing) {
         val target = if (closing) 0f else 1f
         if (reduced) reveal.snapTo(target)
-        else reveal.animateTo(target, tween(if(closing) Motion.SheetExit else if(alert || picker) Motion.PickerDuration else Motion.SheetEnter,
+        else reveal.animateTo(target, tween(if(closing) Motion.exitTime(reveal.value) else if(alert || picker) Motion.PickerDuration else Motion.SheetEnter,
             easing=if(closing) Motion.ExitEase else Motion.EnterEase))
         if (closing) closed()
     }
@@ -213,26 +213,29 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 .then(if (directory || split) Modifier.fillMaxHeight() else Modifier)
                 .graphicsLayer {
                     val remaining = (1f - reveal.value).coerceIn(0f, 1f)
-                    // Translate the entire material surface. Fading its layer would
-                    // blend the form text with whichever chart sits behind it.
-                    // The same path must also work when a close reverses mid-flight.
-                    val travel = remaining
-                    translationX = if (directory) (size.width + 20.dp.toPx()) * travel else 0f
+                    // Follow the same eased position in both directions. Reversing
+                    // during entry must not change the distance or reset the pane.
+                    val pane = if (reduced) 0f else 1f-paneMotion.value
+                    transformOrigin=androidx.compose.ui.graphics.TransformOrigin(
+                        if(directory) .94f else .5f, when { directory->.04f; alert->.5f; picker->.28f; else->1f })
+                    if(!concealed) alpha=Motion.sheetOpacity(reveal.value)
+                    // The menu already scales about its top-end button. A second
+                    // horizontal slide would push its actions off the screen.
                     translationY = when {
                         directory -> 0f
-                        alert -> 10.dp.toPx() * remaining
-                        else -> drag + recoil.value + (size.height + 20.dp.toPx()) * travel
+                        alert -> 12.dp.toPx() * maxOf(remaining,pane)
+                        else -> drag + recoil.value + size.height * .42f * remaining
                     }
                     val compression = (drag / 124.dp.toPx()).coerceIn(0f, 1f)
-                    val enterScale = dialogScale?.let { .96f + .04f * Motion.revealGeometry(it.value,0) } ?: 1f
-                    scaleX = enterScale * (1f - .022f * remaining - .018f * compression)
-                    scaleY = enterScale * (1f - .018f * remaining)
+                    val enterScale = dialogScale?.let { .72f + .28f * Motion.revealGeometry(it.value,0) } ?: 1f
+                    scaleX = enterScale * (1f - (if(directory) .35f else .14f) * remaining - .018f * compression - (if(picker) .16f else 0f)*pane)
+                    scaleY = enterScale * (1f - (if(directory) .52f else .17f) * remaining - (if(picker) .25f else 0f)*pane)
                 }
                 // The optical surface, rim and semantics must use the *animated*
                 // outer bounds. Putting these after animateContentSize paints the
                 // target child height immediately while only its container moves.
                 .then(if (closing) Modifier.clearAndSetSemantics { } else Modifier.testTag("sheet").semantics { paneTitle = title })
-                .sheetFace(settings, source, opaque)
+                .then(if (alert) Modifier.alertFace(settings, source, opaque) else Modifier.sheetFace(settings, source, opaque))
                 .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
                 .onSizeChanged { visibleHeight = it.height }
                 .then(heightMotion)

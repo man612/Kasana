@@ -352,7 +352,7 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
     }
     StageIndicator(stage.ordinal,4,s.csvStage(stage))
     if(reduced)key(stage){StepContent(stage)}
-    else AnimatedContent(stage,label="CSV import step"){StepContent(it)}
+    else AnimatedContent(stage,transitionSpec={ paneTransition() },label="CSV import step"){StepContent(it)}
 }
 
 @Composable internal fun CsvPasteProblem(value:CsvPaste){

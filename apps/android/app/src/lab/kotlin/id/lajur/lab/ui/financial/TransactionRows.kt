@@ -23,13 +23,17 @@ internal fun JournalDayHeading(date: java.time.LocalDate, today: java.time.Local
         else if (date == today.minusDays(1)) s("Kemarin", "Yesterday") else dayName
     val fullDate = s.day(date) + " " + date.year
     ValuePair(if (count > 1 && !transfersOnly) amount else "", modifier
-        .padding(horizontal = 6.dp).padding(top = 7.dp, bottom = 9.dp)
+        .padding(horizontal = 3.dp).padding(top = 16.dp, bottom = 7.dp)
         .testTag("journal-day-" + date).clearAndSetSemantics {
             heading()
             contentDescription = fullDate + if (transfersOnly) s(", transfer", ", transfers")
                 else s(", arus bersih ", ", net flow ") + amount
         }, if (net.signum() > 0) s.green else s.muted, 12) {
-        Label(dateLabel + "  ·  " + fullDate, 13, true, if (date == today) s.blue else s.muted)
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+            val caption=if(date.year==today.year) s.day(date) else fullDate
+            Label(if(date==today || date==today.minusDays(1)) dateLabel+" · "+caption else caption,
+                13,true,if(date==today)s.blue else s.muted,modifier=Modifier.componentEntrance(0))
+        }
     }
 }
 
@@ -41,8 +45,8 @@ internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null, refunds
         open = { model.update { copy(panel = Panel.Receipt, receipt = e, receiptOrigin = origin) } }) {
             if(e.outsideWallet)Label(s("Transfer luar buku","Outside-wallet transfer"),12,color=s.muted)
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                AccountMark(e.account,17.dp)
-                val caption = if(showDate) s.day(e.date) + "  ·  " + e.account.name else e.account.name
+                val time = e.time.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+                val caption = (if(showDate) s.day(e.date) else time) + "  ·  " + e.account.name
                 Label(caption, 12, color = s.muted, lines=2)
             }
             if (contribution!=null) Label(s("Porsi ","Share ")+s.money(contribution,true),12,color=s.muted)

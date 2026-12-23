@@ -195,7 +195,7 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
                 }
             }
             if(LocalReducedMotion.current)key(tab){TabContent(tab)}
-            else AnimatedContent(tab,label="Vehicle detail tab"){TabContent(it)}
+            else AnimatedContent(tab,transitionSpec={ paneTransition() },label="Vehicle detail tab"){TabContent(it)}
         }
         Panel.VehicleOverride->{
             if(p==null)return

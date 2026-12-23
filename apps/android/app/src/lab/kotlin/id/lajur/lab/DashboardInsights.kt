@@ -40,8 +40,7 @@ internal fun spendingShare(part:Long,total:Long):String {
 }
 
 @Composable
-private fun ShareRing(amount:Long,total:Long,modifier:Modifier) {
-    val s=style
+private fun ShareRing(amount:Long,total:Long,modifier:Modifier,tone:Color) {
     val ratio=if(total>0) (amount.toDouble()/total).toFloat().coerceIn(0f,1f) else 0f
     val arc=animateFloatAsState(ratio,if(LocalReducedMotion.current) snap() else Motion.shareSpring(),
         label="Largest expense share")
@@ -51,9 +50,9 @@ private fun ShareRing(amount:Long,total:Long,modifier:Modifier) {
             val width=size.minDimension*.105f
             val rect=Size(size.width-width,size.height-width)
             val start=Offset(width/2,width/2)
-            drawArc(s.red.copy(.16f),0f,360f,false,start,rect,style=Stroke(width))
+            drawArc(tone.copy(.20f),0f,360f,false,start,rect,style=Stroke(width))
             val sweep=360f*arc.value.coerceIn(0f,1f)*Motion.smooth(reveal.value).coerceIn(0f,1f)
-            if(sweep>0) drawArc(s.red,-90f,sweep,false,start,rect,
+            if(sweep>0) drawArc(tone,-90f,sweep,false,start,rect,
                 style=Stroke(width,cap=if(sweep in 16f..342f) StrokeCap.Round else StrokeCap.Butt))
         }
         Label(spendingShare(amount,total),10,true,lines=1)
@@ -87,9 +86,9 @@ internal fun SpendingTile(month:MonthView,modifier:Modifier,open:()->Unit) {
         strip = {
             val parts = remember(month) { month.spending.filter { it.second > 0 }
                 .map { (category,amount) -> amount.toDouble() to pigment(category.color) } }
-            if (parts.isNotEmpty()) RatioRail(parts,Modifier.height(8.dp)) else Hairline()
+            if (parts.isNotEmpty()) SpendingStrip(parts) else Hairline()
         }) { mark ->
-        ShareRing(peak?.second ?: 0L,month.expense,mark)
+        ShareRing(peak?.second ?: 0L,month.expense,mark,peak?.let { pigment(it.first.color) } ?: s.red)
     }
 }
 
@@ -151,7 +150,7 @@ private fun Insight(id:String,modifier:Modifier,title:String,amount:Long,period:
         .motionClick(onClick=open).padding(if(compact)12.dp else 14.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            Label(title,13,true,modifier=Modifier.weight(1f))
+            Label(title,14,true,modifier=Modifier.weight(1f))
             ChoiceChevron()
         }
         Spacer(Modifier.height(if(compact)6.dp else 8.dp))
@@ -190,5 +189,31 @@ internal fun usePairedWidgets():Boolean {
         width<390 -> 1f
         width<412 -> 1.05f
         else -> 1.12f
+    }
+}
+
+// Sorted amounts run left to right. Collapse the long tail into a neutral
+// remainder instead of stretching tiny categories into equal-width dots.
+@Composable
+private fun SpendingStrip(parts:List<Pair<Double,Color>>) {
+    val s=style
+    val total=parts.sumOf { it.first }
+    val progress=rememberReveal(parts,Motion.SpendingChartDuration)
+    val slices=remember(parts,s) {
+        val shown=parts.take(3).takeWhile { it.first>=total*.06 }
+        val rest=total-shown.sumOf { it.first }
+        if(rest>0)shown+(rest to s.muted.copy(.65f)) else shown
+    }
+    Canvas(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(4.dp))) {
+        var x=0f
+        val head=size.width*Motion.smooth(progress.value)
+        val seam=1.6.dp.toPx()
+        slices.forEachIndexed { i,(amount,tone) ->
+            val end=if(i==slices.lastIndex) size.width else x+(amount/total*size.width).toFloat()
+            val width=minOf(head,end)-x
+            if(width>0f) drawRect(tone,Offset(x,0f),Size(width,size.height))
+            if(i>0 && x<head) drawLine(s.card,Offset(x,0f),Offset(x,size.height),seam)
+            x=end
+        }
     }
 }
