@@ -1,5 +1,7 @@
 # Lajur Preview Android
 
+[Lanjutkan dari sini — serah terima Moto G45, CMD dan CSV](LANJUT.md)
+
 [Waktu frame empat tab dan prosedur Profile](performance/UI-thread.md)
 
 [Hasil optimasi anyaman daftar Akun](performance/Akun-weave.md) · [CSV 20 transisi](performance/Akun-weave.csv)

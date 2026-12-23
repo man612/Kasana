@@ -1,0 +1,45 @@
+# Lanjutkan optimasi Lajur. di Moto G45 5G
+
+**Langkah pertama** — cari lampiran `hasil-*.csv` dari folder Windows tempat pengguna membuka [Uji-Lajur.cmd](../../../../scripts/lab/native-preview/Uji-Lajur.cmd). Saat serah terima, pengguna melaporkan tes berjalan. CSV belum diterima. Jangan mulai tes kedua selama yang pertama berjalan. Jika CSV sudah ada, analisis dulu tanpa membangun atau memasang ulang APK.
+
+Target pengguna adalah gerak 120 FPS tanpa frame terlewat di seluruh aplikasi, termasuk kunjungan pertama ke Akun, dengan desain dan animasi utuh. **Belum terbukti.** Empat tab hanya sebagian cakupan. Gunakan bahasa Indonesia sederhana dan hemat limit. Baca [hasil empat tab](performance/UI-thread.md) dahulu. Untuk pekerjaan UI ikuti [panduan Android](../../../../apps/android/AGENTS.md) dan [sistem desain](../../../design-system/README.md).
+
+## Sumber dan bukti
+
+Branch lokal `lajur/android-preview-audit-20261223` berangkat dari `51eab03f4922eae711220a1545d975bf68b80681`. Di lingkungan asal gunakan worktree `/workspace/Kasana-preview`. Checkout `/workspace/Kasana` masih di base. Untuk pindah mesin dengan bundle lengkap, jalankan dari luar checkout yang ada.
+
+```sh
+git clone -b lajur/android-preview-audit-20261223 lajur-g45-full.bundle Kasana-g45
+cd Kasana-g45
+git log -7 --oneline
+```
+
+- `2ca039926`, `1274e4319`, `8fc7eafc7` mencakup UI, alat preview, enam iterasi, video dan [audit awal](performance/Audit-Lajur.md). [Indeks arsip](README.md) memuat tautan lengkap.
+- `5072b9abc` menggambar garis anyaman sekaligus di AccountPortfolio.kt. [Uji 20 transisi](performance/Akun-weave.md) menunjukkan waktu pengiriman gambar saat pengulangan turun 26,93 → 6,41 ms. [Bukti pemasangan](performance/g45/lines-receipt.json). Pada [uji empat tab terpisah](performance/UI-5072b9abc.csv), 173/250 frame transisi melewati tenggat, termasuk 43/64 di Akun.
+- `598e6d715` mengubah Entrance.kt, AccountsNative.kt, Ledger.kt, Session.kt dan Workspace.kt. Transformasi teks dan ikon memakai lapisan, urutan akun digunakan ulang per revisi, serta persiapan data contoh pindah dari UI thread. [Bridge mengonfirmasi Preview terpasang dan dibuka](performance/g45/layers-receipt.json). SHA di tanda terima mengacu pada berkas kiriman. Kinerja setelah perubahan belum terukur.
+- `3c56ff1bd` menyimpan CMD, [pengukur Python](../../../../scripts/lab/native-preview/measure-g45.py), laporan dan koreksi tes host. Sebelumnya 86 tes host terpilih, 8 tes desain dan 12 pemeriksaan verifier lolos. Typecheck web memiliki enam galat lama di immediate-section-transition.vue dan subscriptions-overview.vue.
+
+## Uji Windows dan interpretasi
+
+Paket asli `Uji-Lajur-G45.zip` disimpan terpisah dari Git. SHA-256 ZIP asli `0599bfa9bf5ac303c91f36f5a2ef21e96bfa0d95287ad98c72de5bf068926855`. Simpan ZIP untuk mengulang tes dengan APK yang sama. [Asal build Profile](performance/g45/profile/provenance.txt), [konfigurasi](performance/g45/profile/profile.txt), [sidik berkas](performance/g45/profile/sha256sums.txt) dan [verifikasi tanda tangan](performance/g45/profile/signature.txt) tersedia di Git.
+
+1. Ekstrak semua isi ZIP di Windows. Gunakan Python 3.11, ADB dan satu Moto G45 5G yang sudah diizinkan, layar terbuka 720 × 1600. Jalankan CMD sekali. Tunggu sekitar empat menit tanpa menyentuh HP. Buka ulang aplikasi, pindah tab dan geser otomatis merupakan bagian tes.
+2. Tunggu pesan “Selesai. Hasil tersimpan di ...”. CMD tetap terbuka karena `pause`. Jika muncul “Pengujian belum selesai”, simpan pesan galat dan CSV parsial. Ctrl+C membatalkan. CSV tersimpan di sebelah CMD dan tidak terkirim otomatis.
+3. Periksa 40 skenario unik. Untuk setiap proses 1 dan 2 ada tiga putaran 0–2 × Akun, Jurnal, Analisis, Dasbor dan delapan geseran turun/naik. Pisahkan `1-0-Akun` dan `2-0-Akun` dari kunjungan ulang. Tes tidak mengukur waktu memuat contoh. Arsipkan CSV sintetis terverifikasi di folder performance bersama identitas build dan batas cakupan.
+4. Hitung jumlah late dibagi jumlah frames, over50 dibagi frames, vsync120 dibagi frames dan intervals_120 dibagi intervals per kelompok. Tandai penyebut nol sebagai tidak tersedia. Jangan rata-ratakan persentase atau menyebut median per skenario sebagai median seluruh frame. Bedakan refresh layar dan presentasi aktual. 120 Hz memberi sekitar 8,33 ms per frame.
+5. Bandingkan varian setara. Profile R8 dan Preview debug berbeda. Untuk menentukan pekerjaan selanjutnya, lihat UI, layout, draw dan issue pada skenario terburuk. Periksa beban komposisi awal, pemuatan contoh dan biaya lapisan dengan trace perangkat bila tersedia. Pertahankan gestur, waktu animasi, hit area dan mode gerak terbatas.
+
+Pengguna mengizinkan pengujian dua paket terisolasi `id.lajur.lab.preview` dan `id.lajur.lab.profile.sample` dengan data sintetis serta meninggalkan versi terbaik. Belum ada pemenang terukur. Jangan hapus paket atau data, mengubah pengaturan sistem, atau memakai data nyata. Saat serah terima kuota Desktop Commander habis, ADB cloud tidak melihat HP, dan Bridge hanya melayani pemasangan Preview. Pengukuran Profile berlangsung lokal di Windows melalui ADB.
+
+## Reproduksi paket bila diperlukan
+
+Dari root repo dengan Android SDK dan Java siap, gunakan checkout bersih pada revisi yang ingin diukur dan direktori keluaran baru. Untuk mereproduksi kode APK lama, gunakan checkout terpisah di `598e6d715` untuk tahap build lalu jalankan pengemas dari branch terbaru. Sertifikat sampel sekali pakai menghasilkan APK berbeda saat dibangun ulang. Runner berhenti jika paket terpasang berbeda. Jangan mengatasi konflik dengan menghapus instalasi.
+
+```sh
+out=$(mktemp -d)
+LAJUR_ANDROID_EXPECTED_SHA=$(git rev-parse HEAD) bash scripts/lab/native/collect-profile-evidence.sh sample 1 "$out/profile"
+python3 scripts/lab/native-preview/pack-g45.py "$out/profile" "$out/Uji-Lajur-G45.zip"
+python3 scripts/lab/native-preview/test-measure-g45.py
+```
+
+Uji terakhir memakai ADB simulasi tanpa HP. Pengemas sudah diuji dengan bukti build lama. Keempat berkas hasil ekstraksi identik dengan paket Windows yang dikirim. Waktu arsip dapat mengubah hash ZIP. APK, kunci, cache dan kredensial tetap di luar Git.

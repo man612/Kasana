@@ -1,0 +1,17 @@
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: CN=Lajur Lab Disposable Profile Sample
+Signer #1 certificate SHA-256 digest: 752b370009798ec79c549568703915a8a952d31b6e43f4e7b3ad4871f2ec7583
+Signer #1 certificate SHA-1 digest: 510b82bfaa138eeb3fc442f22e8461ff42527a5e
+Signer #1 certificate MD5 digest: cd8c9124bd6a26e26bbde9b05a1e80bf
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 2048
+Signer #1 public key SHA-256 digest: f0fbfd336b2fc2a54367c92363f54fcff642143f2be8d343443105d830d90ae1
+Signer #1 public key SHA-1 digest: 8167ca46dad8ef87627b8f659ac12f986df99f0e
+Signer #1 public key MD5 digest: 7fb6776699429c2c5d3a0bf211c6c7bc

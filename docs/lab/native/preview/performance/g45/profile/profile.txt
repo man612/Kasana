@@ -1,0 +1,10 @@
+package=id.lajur.lab.profile.sample
+version_code=1
+version_name=0.1.1
+debuggable=false
+shell_profileable=true
+internet=false
+backup=false
+r8=true
+obfuscated_lab_class_count=1766
+elf64_16k_libraries_checked=2
