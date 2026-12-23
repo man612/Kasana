@@ -1,4 +1,8 @@
-# Lanjutkan optimasi Lajur. di Moto G45 5G
+# Lajur. di Moto G45 5G · titik simpan
+
+**Status pemilik.** Hasil saat ini cukup untuk beralih ke pekerjaan lain. Pertahankan desain dan animasi. Gunakan [pencegahan regresi](performance/g45/pacing/PENCEGAHAN.md) ketika menambah menu, fitur, aset atau efek. Pekerjaan optimasi khusus dijeda. Daftar temuan di bawah disimpan untuk saat diperlukan. Tidak ada persetujuan rilis.
+
+Branch aktif `lajur/frame-pacing`. Untuk salinan mandiri, jalankan `git clone -b lajur/frame-pacing lajur-g45-checkpoint.bundle Kasana-lanjut` di folder baru. Jalankan pemeriksaan dari dalam repo. Kode aplikasi terakhir `20c14e1d6` dan bukti uji sebelumnya `f83537e97`.
 
 **Mulai dari [pengukuran Profile B dan C](performance/g45/pacing/Profile-120.md).** CSV lama sudah dianalisis. Saat pindah tab lewat ADB, proporsi interval dekat 120 FPS meningkat dari 0/775 ke 984/1.035 pada Profile B. Saat geser naik dari 93,6% ke 95,2%. Lihat juga [Preview A dan B](performance/g45/pacing/README.md). Pisahkan hasil debug, Profile, ketukan, aksi model dan pemulihan Dasbor.
 
@@ -6,11 +10,11 @@ Paket tambahan Lajur. G45 120 sudah dipasang dengan izin dan diuji pada data con
 
 Target 120 FPS seluruh aplikasi dengan desain dan gerak utuh belum terbukti. Jangan ulang audit lama. Baca [panduan Android](../../../../apps/android/AGENTS.md) dan [sistem desain](../../../design-system/README.md) untuk perubahan UI. Jangan pasang ulang, hapus data atau ubah pengaturan perangkat tanpa izin.
 
-Untuk melanjutkan dari bundle pembaruan pada checkout lama yang sudah memuat `4af73cc5a`, gunakan `git fetch /path/lajur-g45-120.bundle refs/heads/lajur/frame-pacing:refs/heads/lajur/frame-pacing` lalu `git switch lajur/frame-pacing`.
+Bundle kecil `lajur-g45-checkpoint-delta.bundle` memerlukan revisi `4af73cc5a` dari `lajur-g45-full.bundle`. Jika branch sudah aktif, gunakan `git fetch /path/lajur-g45-checkpoint-delta.bundle refs/heads/lajur/frame-pacing` lalu `git merge --ff-only FETCH_HEAD` pada checkout bersih yang sesuai.
 
 ## Sumber dan bukti serah terima terdahulu
 
-Branch lokal `lajur/android-preview-audit-20261223` berangkat dari `51eab03f4922eae711220a1545d975bf68b80681`. Di lingkungan asal gunakan worktree `/workspace/Kasana-preview`. Checkout `/workspace/Kasana` masih di base. Untuk pindah mesin dengan bundle lengkap, jalankan dari luar checkout yang ada.
+Branch lokal `lajur/android-preview-audit-20261223` berangkat dari `51eab03f4922eae711220a1545d975bf68b80681`. Di lingkungan asal gunakan worktree `/workspace/Kasana-preview`. Keterangan lokasi ini hanya berlaku pada serah terima lama. Untuk pindah mesin dengan bundle lengkap, jalankan dari luar checkout yang ada.
 
 ```sh
 git clone -b lajur/android-preview-audit-20261223 lajur-g45-full.bundle Kasana-g45
