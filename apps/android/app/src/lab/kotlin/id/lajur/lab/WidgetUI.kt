@@ -158,7 +158,9 @@ internal fun ColumnScope.WidgetLayoutEditor(session: Session, ledger: Ledger, mo
     val paired=usePairedWidgets()
     var search by remember { mutableStateOf("") }
     LaunchedEffect(search) { if (browse) state.scrollToItem(0) }
-    val matches=available.filter { s.widgetName(it).contains(search.trim(),true) }
+    val term = search.trim()
+    val matches = if (!browse || term.isEmpty()) available
+        else available.filter { s.widgetName(it).contains(term,true) }
     fun switch(toBrowse:Boolean) {
         browse=toBrowse
         search=""
@@ -201,10 +203,14 @@ internal fun ColumnScope.WidgetLayoutEditor(session: Session, ledger: Ledger, mo
                     val month=ledger.months[session.offset]
                     Label(s("Pratinjau","Preview")+"  ·  "+s.month(month.month),12,true,s.muted,Modifier.padding(vertical=5.dp))
                     rows.forEach { row ->
-                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
+                        val pairedRow = row.size > 1
+                        val width = Modifier.fillMaxWidth()
+                        Row(if (pairedRow) width.height(IntrinsicSize.Min) else width,
+                            horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
                             row.forEach { p ->
                                 val active=expanded==p.id
-                                Box(Modifier.weight(1f).fillMaxHeight().heightIn(min=if (p.rows>1) 74.dp else 48.dp)
+                                val slot = Modifier.weight(1f)
+                                Box((if (pairedRow) slot.fillMaxHeight() else slot).heightIn(min=if (p.rows>1) 74.dp else 48.dp)
                                     .testTag("layout-preview-"+p.id.key)
                                     .motionClick {
                                         expanded=p.id
@@ -212,7 +218,6 @@ internal fun ColumnScope.WidgetLayoutEditor(session: Session, ledger: Ledger, mo
                                         scope.launch { if(reduced) state.scrollToItem(position) else state.animateScrollToItem(position) }
                                     }.background(if(active)s.blue.copy(.16f) else s.field,RoundedCornerShape(14.dp))
                                     .padding(8.dp),contentAlignment=Alignment.Center) {
-                                    val data=remember(p,ledger,month,s.english) { ledger.widget(p,month,s.english) }
                                     Column(Modifier.fillMaxWidth().padding(3.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                                         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                                             LajurIcon(p.id.icon(),if(p.id==WidgetId.Spending)s.red else s.blue,Modifier.size(16.dp))
@@ -222,7 +227,10 @@ internal fun ColumnScope.WidgetLayoutEditor(session: Session, ledger: Ledger, mo
                                         else if(p.id==WidgetId.Latest) month.entries.firstOrNull()?.let {
                                             Label(it.note.ifBlank { it.category.name },13,true,lines=1)
                                         }
-                                        else data.amount?.let { Label(s.money(it),14,true) }
+                                        else {
+                                            val data=remember(p,ledger,month,s.english) { ledger.widget(p,month,s.english) }
+                                            data.amount?.let { Label(s.money(it),14,true) }
+                                        }
                                     }
                                 }
                             }

@@ -187,11 +187,13 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
     val noticeList by produceState<NoticeList?>(null,book,rules){
         value=withContext(Dispatchers.Default){book.notices(rules)}
     }
-    val current=noticeList?.takeIf{it.source===book && it.rules==rules}
+    // Observe asynchronous results only where the badge or inbox is drawn.
+    fun notices() = noticeList?.takeIf { it.source === book && it.rules == rules }
     val marks=remember(session.noticeMarks){session.noticeMarks.associateBy{it.id}}
     var inbox by remember(book){mutableStateOf(false)}
-    if(inbox && current!=null){
-        NoticePanel(model,current,marks){inbox=false}
+    val opened = if (inbox) notices() else null
+    if (opened != null) {
+        NoticePanel(model,opened,marks){inbox=false}
         return
     }
     // Browsing the menu needs no account aliases or category paths.
@@ -239,6 +241,7 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                     modifier=Modifier.padding(vertical=8.dp).testTag("menu-count").semantics { liveRegion=LiveRegionMode.Polite })
             }
             if (query.isBlank()) item("shortcuts") {
+                val current = notices()
                 val unread = current?.items?.count { current.status(it,marks)==NoticeState.Unread }
                 val notice = s("Notifikasi","Notifications") + when (unread) {
                     null -> "…"
@@ -289,7 +292,14 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                             .then(if (reveal!=null) Modifier.revealAt(reveal,index,6f,.8f) else Modifier)
                             .clip(RoundedCornerShape(top,top,bottom,bottom)).background(s.sheetCard)) {
                             if (line>0) Box(Modifier.padding(start=56.dp,end=12.dp)) { Hairline() }
-                            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                            // Only siblings need a shared height. Avoid an intrinsic text
+                            // measurement for every single-column destination.
+                            if (pair.size == 1) {
+                                val item = pair.first()
+                                CompositionLocalProvider(LocalBeat provides (index*2).coerceAtMost(10)) {
+                                    DestinationTile(item,symbolColor(item.glyph),Modifier.fillMaxWidth())
+                                }
+                            } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                                 pair.forEachIndexed { slot,item ->
                                     CompositionLocalProvider(LocalBeat provides ((index+slot)*2).coerceAtMost(10)) {
                                         DestinationTile(item,symbolColor(item.glyph),Modifier.weight(1f).fillMaxHeight())
