@@ -293,4 +293,24 @@ class U0RenderTest {
             capture("motion-u0-exact-end")
         } finally { ui.mainClock.autoAdvance=true }
     }
+
+    @Test fun premiumIndonesianScreensUseTheLiveSample() {
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        for(tab in Tab.entries) {
+            ui.onNodeWithTag(tab.name).performClick().assertIsSelected()
+            capture("premium-"+tab.name)
+        }
+        ui.onNodeWithTag("directory").performClick()
+        ui.onNodeWithTag("menu-search").assertIsDisplayed()
+        capture("premium-menu")
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithTag("add").performClick()
+        ui.onNodeWithTag("amount").assertIsDisplayed()
+        capture("premium-entry")
+        ui.onNodeWithTag("template-open").performClick()
+        capture("premium-templates")
+        assertSame(book,model.state.value.ledger)
+    }
 }

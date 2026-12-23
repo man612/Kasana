@@ -165,7 +165,7 @@ private fun DestinationTile(item: Destination, tone: Color, mod: Modifier) {
         Box(Modifier.size(32.dp).background(tone.copy(alpha=.11f),RoundedCornerShape(10.dp)),
             contentAlignment=Alignment.Center) { LajurIcon(item.glyph,tone,Modifier.size(19.dp)) }
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-            Label(item.title, 14, true)
+            Label(item.title, 15, true)
             item.scope?.let { Label(it, 11, color = s.muted) }
         }
         ChoiceChevron()
@@ -236,7 +236,7 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                     modifier=Modifier.testTag("menu-count").semantics { liveRegion=LiveRegionMode.Polite })
             }
             if(query.isBlank())item("quick-start"){
-                Action(s("Panduan mulai","Quick start"),Modifier.fillMaxWidth().testTag("guide-open")){guide=true}
+                Action(s("Panduan mulai","Quick start"),Modifier.fillMaxWidth().padding(top=10.dp,bottom=8.dp).testTag("guide-open")){guide=true}
             }
             if(query.isBlank())item("book-notices"){
                 val unread=current?.items?.count{current.status(it,marks)==NoticeState.Unread}
@@ -245,11 +245,11 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                     0->""
                     else->" · "+unread+s(" baru"," new")
                 }
-                Action(label,Modifier.fillMaxWidth().testTag("notices-open"),enabled=current!=null){inbox=true}
+                Action(label,Modifier.fillMaxWidth().padding(bottom=10.dp).testTag("notices-open"),enabled=current!=null){inbox=true}
             }
             groups.forEachIndexed { index, (title,items) ->
                 if (title.isNotEmpty()) item("section-$title","heading") {
-                    Label(title,17,true,modifier=Modifier.padding(top=12.dp).semantics { heading() })
+                    Label(title,17,true,modifier=Modifier.padding(top=18.dp,bottom=8.dp).semantics { heading() })
                 }
                 items.chunked(columns).forEachIndexed { rowIndex,pair ->
                     item(pair.joinToString { it.tag },"pair") {
@@ -260,6 +260,7 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                         }
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)
                             .edgeResponse(list,pair.joinToString { it.tag })
+                            .ledgerSurface(rowIndex==0,(rowIndex+1)*columns>=items.size)
                             .then(if (reveal!=null) Modifier.revealAt(reveal,index+rowIndex,6f,.8f) else Modifier),
                             horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                             pair.forEachIndexed { slot,item ->
@@ -269,7 +270,7 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                             }
                         }
                         if ((rowIndex+1)*columns < items.size && columns==1)
-                            Box(Modifier.padding(start=LajurSpacing.transactionIndent)) { Hairline() }
+                            Box(Modifier.background(s.sheetCard).padding(start=60.dp,end=12.dp)) { Hairline() }
                     }
                 }
             }

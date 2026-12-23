@@ -113,7 +113,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                                 horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                                 row.forEach { placement ->
                                     val pair=LocalConfiguration.current.screenWidthDp<600 && row.size==2 && row.all { it.id==WidgetId.Spending || it.id==WidgetId.Subscriptions }
-                                    val tile=Modifier.weight(1f).then(if(pair) Modifier.heightIn(min=166.dp).fillMaxHeight() else Modifier.fillMaxHeight())
+                                    val tile=Modifier.weight(1f).then(if(pair) Modifier.aspectRatio(1f) else Modifier.fillMaxHeight())
                                     when(placement.id) {
                                         WidgetId.Spending -> SpendingTile(month,tile) {
                                             model.update { copy(panel=Panel.Report,report=ReportKind.Spending) }

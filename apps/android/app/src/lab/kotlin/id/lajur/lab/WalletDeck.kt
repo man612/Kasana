@@ -335,17 +335,17 @@ private fun Modifier.walletLabelFace(): Modifier = clip(CircleShape)
     .background(Color(0xff18222d).copy(alpha = .92f))
 
 @Composable
-internal fun WalletVisibility(hidden:Boolean,toggle:()->Unit) {
+internal fun WalletVisibility(hidden:Boolean,onArtwork:Boolean=false,toggle:()->Unit) {
     val s=style
     val label=if(hidden) s("Tampilkan saldo dan tindakan","Show balances and actions")
         else s("Sembunyikan saldo dan tindakan","Hide balances and actions")
     val blink=animateFloatAsState(if(hidden)1f else 0f,
         if(LocalReducedMotion.current) snap() else spring(Motion.TravelDamping,Motion.TravelStiffness),label="Wallet eye")
     LajurIconButton(label, toggle, Modifier.testTag("wallet-visibility"),
-        base = if (hidden) s.blue.copy(.17f) else s.card) {
+        base = if (onArtwork) Color.White.copy(.13f) else if (hidden) s.blue.copy(.17f) else s.card) {
         Canvas(Modifier.size(LajurSpacing.iconFace).padding(10.dp)) {
             val t=blink.value.coerceIn(0f,1f)
-            val ink=androidx.compose.ui.graphics.lerp(s.text,s.blue,t)
+            val ink=if(onArtwork) Color.White else androidx.compose.ui.graphics.lerp(s.text,s.blue,t)
             val w=size.width
             val stroke=w*.077f
             val eye=Path().apply {

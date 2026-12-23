@@ -131,7 +131,9 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
         Kind.Transfer -> s("Arus bersih","Net cash flow") to result.net
         else -> s("Arus kas bersih","Net cash flow") to result.net
     }
-    Column(Modifier.fillMaxWidth().resizeForContent().padding(vertical=LajurSpacing.related),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.fillMaxWidth().padding(vertical=6.dp).resizeForContent()
+        .background(s.card,RoundedCornerShape(LajurSpacing.groupRadius))
+        .padding(horizontal=15.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
         @Composable fun Net(modifier:Modifier) {
             if(result.count==0 || selectedKind==Kind.Transfer) {
                 Column(modifier.heightIn(min=52.dp).semantics(mergeDescendants=true){}.testTag("journal-context"),
@@ -151,7 +153,7 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
                 .semantics { onClick(more,null) }.motionClick { showTotals=!showTotals },
                 verticalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterVertically)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                    Label(title,12,color=s.muted,modifier=Modifier.weight(1f,fill=false))
+                    Label(title,14,true,color=s.muted,modifier=Modifier.weight(1f,fill=false))
                     val rotation=animateFloatAsState(if(showTotals) -90f else 90f,
                         if(LocalReducedMotion.current) androidx.compose.animation.core.snap() else spring(Motion.TravelDamping,Motion.TravelStiffness),
                         label="Journal summary disclosure")
@@ -162,7 +164,7 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
                     selectedKind == Kind.Expense || value < 0L -> s.red
                     else -> s.green
                 }
-                FittedRollingMoney(value,28,incomeInk,modifier=Modifier.testTag("journal-net"))
+                FittedRollingMoney(value,34,incomeInk,modifier=Modifier.testTag("journal-net"),signed=selectedKind==null)
             }
         }
         @Composable fun Plans() {
@@ -178,7 +180,7 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
                 }
             }
         }
-        if(scale>1.2f || s.money(value).length>15) {
+        if(scale>1.1f || s.money(value).length>10) {
             Net(Modifier.fillMaxWidth())
             Plans()
         } else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {

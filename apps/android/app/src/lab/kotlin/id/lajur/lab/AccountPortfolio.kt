@@ -57,10 +57,15 @@ internal fun AccountPortfolio(ledger:Ledger, journal:(Account)->Unit) {
             }.motionClick { expanded=!expanded } else Modifier)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Label(if(count==ledger.accounts.size)s("Saldo bersih","Account portfolio")else s("Saldo aktif","Active balance"),14,true,Color.White,Modifier.weight(1f))
+                LajurIcon(LajurGlyph.Wallet,Color.White,Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
                 Label(s("$count akun",if(count==1) "1 account" else "$count accounts"),12,color=Color.White)
             }
             BookBalanceAmount(mix.net,34,color=Color.White)
-            if(possible) BalanceRule()
+            if(possible) {
+                Spacer(Modifier.height(6.dp))
+                BalanceRule()
+            }
             if(possible) Row(Modifier.fillMaxWidth().padding(top=8.dp),verticalAlignment=Alignment.CenterVertically) {
                 val caption=when {
                     mix.positive.isEmpty() -> s("Rincian saldo negatif","Negative balances")

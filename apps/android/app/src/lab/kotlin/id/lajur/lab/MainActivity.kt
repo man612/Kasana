@@ -220,7 +220,7 @@ private fun PrivateMoneyCover(model:LabModel,title:String?=null,modal:Boolean=fa
             verticalArrangement=Arrangement.spacedBy(16.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Label(title?:s("Privasi saldo","Balance privacy"),26,true,modifier=Modifier.weight(1f))
-                WalletVisibility(true,reveal)
+                WalletVisibility(true,toggle=reveal)
             }
             Card {
                 Label(s("Saldo disembunyikan","Balances hidden"),18,true)

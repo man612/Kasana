@@ -67,5 +67,5 @@ internal fun Modifier.ledgerSurface(first: Boolean = true, last: Boolean = true)
     val bottom = if(last) LajurSpacing.groupRadius else 0.dp
     return clip(RoundedCornerShape(top,top,bottom,bottom))
         .background(if(LocalSheetContent.current) style.sheetCard else style.card)
-        .padding(horizontal=LajurSpacing.item,top=if(first) 3.dp else 0.dp,bottom=if(last) 3.dp else 0.dp)
+        .padding(start=LajurSpacing.item,end=LajurSpacing.item,top=if(first) 3.dp else 0.dp,bottom=if(last) 3.dp else 0.dp)
 }

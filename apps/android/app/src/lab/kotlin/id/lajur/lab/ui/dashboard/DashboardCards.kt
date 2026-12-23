@@ -58,13 +58,14 @@ internal fun BalanceFolio(month: MonthView, model: LabModel) {
             Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
                 Label(s("Saldo rekening","Account balance"),15,true,Color.White,
                     Modifier.weight(1f).semantics { heading() })
+                WalletVisibility(false,onArtwork=true) { model.update { copy(walletHidden=true) } }
             }
             BookBalanceAmount(month.closing.toBigInteger(),36,Modifier.testTag("home-closing"),Color.White)
             FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
                 RollingMoney(delta,13,Color.White,signed=true)
                 Label(s("sejak awal bulan","since month start"),13,color=Color.White)
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(4.dp))
             BalanceRule()
             ValuePair(s.money(month.opening),Modifier.fillMaxWidth().padding(top=6.dp),Color.White,13) {
                 Label(s("Saldo awal bulan","Opening balance"),12,color=Color.White)
@@ -103,8 +104,8 @@ internal fun BalanceSurface(emerald: Boolean, modifier: Modifier = Modifier, bod
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(if (emerald) 20.dp else 24.dp)).then(modifier)) {
         Image(androidx.compose.ui.res.painterResource(art), null, Modifier.matchParentSize(),
             contentScale=androidx.compose.ui.layout.ContentScale.Crop)
-        Box(Modifier.matchParentSize().background(Color.Black.copy(alpha=.20f)))
-        Column(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=if(emerald) 16.dp else 20.dp),
+        Box(Modifier.matchParentSize().background(Color.Black.copy(alpha=.07f)))
+        Column(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=if(emerald) 16.dp else 14.dp),
             verticalArrangement=Arrangement.spacedBy(6.dp),content=body)
     }
 }

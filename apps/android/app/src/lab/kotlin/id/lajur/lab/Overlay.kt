@@ -264,7 +264,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 if (!alert) {
                     Column(handle.fillMaxWidth().then(if(contentReveal == null) Modifier else Modifier.revealAt(contentReveal,-1,6f,.48f,staged)), horizontalAlignment = Alignment.CenterHorizontally) {
                         Spacer(Modifier.height(8.dp))
-                        Box(Modifier.size(40.dp, 4.dp).graphicsLayer {
+                        Box(Modifier.size(34.dp, 4.dp).graphicsLayer {
                             scaleX = 1f + .18f * (drag / 124.dp.toPx()).coerceIn(0f,1f)
                         }.background(s.muted.copy(.56f), CircleShape))
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -276,7 +276,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                 }
                             }
                             }
-                            Label(title, 18, true, modifier = Modifier.weight(1f).semantics { heading() },
+                            Label(title, if(LocalDensity.current.fontScale>1.15f || title.length>17) 17 else 20, true, modifier = Modifier.weight(1f).semantics { heading() },
                                 align = androidx.compose.ui.text.style.TextAlign.Center)
                             val close = s("Tutup", "Close")
                             Box(Modifier.testTag("close").size(48.dp).clip(CircleShape)

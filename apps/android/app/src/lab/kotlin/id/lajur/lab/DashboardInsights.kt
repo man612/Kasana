@@ -69,7 +69,7 @@ internal fun DueStamp(day:LocalDate,tone:Color,modifier:Modifier) {
         .clearAndSetSemantics { contentDescription=s.day(day)+" "+day.year },
         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
         Label(month,10,true,tone,lines=1)
-        Label(day.dayOfMonth.toString(),17,true,lines=1)
+        Label(day.dayOfMonth.toString(),15,true,lines=1)
     }
 }
 
@@ -86,7 +86,7 @@ internal fun SpendingTile(month:MonthView,modifier:Modifier,open:()->Unit) {
         strip = {
             val parts = remember(month) { month.spending.filter { it.second > 0 }
                 .map { (category,amount) -> amount.toDouble() to pigment(category.color) } }
-            if (parts.isNotEmpty()) RatioRail(parts,Modifier.height(8.dp)) else Hairline()
+            if (parts.isNotEmpty()) RatioRail(parts,Modifier.height(5.dp)) else Hairline()
         }) { mark ->
         ShareRing(peak?.second ?: 0L,month.expense,mark)
     }
@@ -118,7 +118,7 @@ internal fun BillsTile(ledger:Ledger,modifier:Modifier,open:()->Unit) {
                 val clock = LocalIconProgress.current ?: rememberReveal(date)
                 val description = s("Tanggal jatuh tempo: ","Due dates: ") + due.sorted().joinToString() +
                     " · " + s.month(java.time.YearMonth.from(date))
-                Canvas(Modifier.fillMaxWidth().height(10.dp).semantics { contentDescription = description }) {
+                Canvas(Modifier.fillMaxWidth().height(6.dp).semantics { contentDescription = description }) {
                     val step = size.width / date.lengthOfMonth()
                     for (day in 1..date.lengthOfMonth()) {
                         val h = if(day in due) size.height else size.height*.32f
@@ -150,26 +150,26 @@ private fun Insight(id:String,modifier:Modifier,title:String,amount:Long,period:
         .clip(RoundedCornerShape(LajurSpacing.cardRadius)).background(s.card).padding(if(compact)LajurSpacing.item else 14.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            Label(title,14,true,modifier=Modifier.weight(1f))
+            Label(title,13,true,modifier=Modifier.weight(1f))
             ChoiceChevron()
         }
-        Spacer(Modifier.height(if(compact)4.dp else 6.dp))
+        Spacer(Modifier.height(if(compact)2.dp else 5.dp))
         if(unknown) Label(s("Belum diisi","Not set"),18,true)
-        else FittedRollingMoney(amount,if(compact)20 else 22)
-        Spacer(Modifier.height(3.dp))
+        else FittedRollingMoney(amount,if(compact)18 else 20)
+        Spacer(Modifier.height(1.dp))
         Label(period,11,color=s.muted)
-        Spacer(Modifier.height(if(compact)4.dp else 6.dp))
+        Spacer(Modifier.height(if(compact)2.dp else 5.dp))
         Spacer(Modifier.weight(1f))
         strip()
-        Spacer(Modifier.height(if(compact)4.dp else 6.dp))
-        Row(Modifier.fillMaxWidth().heightIn(min=(48*scale.coerceAtLeast(1f)).dp).testTag("highlight-$id"),
-            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(if(compact)8.dp else 10.dp)) {
+        Spacer(Modifier.height(if(compact)2.dp else 5.dp))
+        Row(Modifier.fillMaxWidth().heightIn(min=(56*scale.coerceAtLeast(1f)).dp).testTag("highlight-$id"),
+            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(if(compact)6.dp else 9.dp)) {
             if(detail==null) {
                 Label(empty,12,color=s.muted)
             } else {
                 mark(Modifier.size(visual).testTag("mark-$id"))
                 Column(Modifier.weight(1f).semantics { stateDescription=context },
-                    verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                    verticalArrangement=Arrangement.spacedBy(1.dp)) {
                     Label(detail,12,true,lines=2)
                     if(value!=null) FittedRollingMoney(value,12,if(urgent)s.red else s.muted,minSize=13)
                     else Label(s("Belum diisi","Not set"),11,color=s.muted)

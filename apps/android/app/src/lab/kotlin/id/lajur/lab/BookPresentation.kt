@@ -83,8 +83,9 @@ internal fun BookReceipt(item: JournalItem, timestamp: String, mark: @Composable
     fields: @Composable ColumnScope.() -> Unit) {
     val s = style
     RevealItem(0) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {
+        Column(Modifier.fillMaxWidth().ledgerSurface().padding(vertical=13.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Box(Modifier.componentEntrance(1,emblem=true)) { mark() }
             FittedRollingMoney(item.signed, 36, when {
                 !item.cashFlow -> s.text
@@ -93,28 +94,13 @@ internal fun BookReceipt(item: JournalItem, timestamp: String, mark: @Composable
                 else -> s.text
             },
                 modifier = Modifier.testTag("receipt-amount"), signed = true, align = TextAlign.Center)
-            Label(item.title, 18, true, align = TextAlign.Center)
-            Label(timestamp, 13, color = s.muted)
-            Spacer(Modifier.height(8.dp))
+            Label(item.title, 15, true, align = TextAlign.Center)
+            Label(timestamp, 12, color = s.muted)
         }
     }
     RevealItem(2) {
-        // Reserve the perforation below the last field, even under large type.
-        Column(Modifier.fillMaxWidth().padding(bottom = LajurSpacing.item).drawBehind {
-            val radius = CornerRadius(20.dp.toPx())
-            for (layer in 2 downTo 1) {
-                val inset = (layer * 5).dp.toPx().coerceAtMost(size.width / 2)
-                drawRoundRect(s.field.copy(alpha = if (layer == 1) .95f else .55f),
-                    Offset(inset, inset), Size(size.width - 2 * inset, size.height), radius)
-            }
-        }.background(s.sheetCard, RoundedCornerShape(20.dp)).drawBehind {
-            val y = size.height - 18.dp.toPx()
-            val gap = 12.dp.toPx()
-            if (size.width > gap * 2) {
-                drawLine(s.muted.copy(.42f), Offset(gap, y), Offset(size.width - gap, y), 1.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()), 0f))
-            }
-        }.padding(horizontal = LajurSpacing.inset).padding(top = LajurSpacing.inset, bottom = 34.dp),
+        Column(Modifier.fillMaxWidth().background(s.sheetCard, RoundedCornerShape(20.dp))
+            .padding(LajurSpacing.inset),
             verticalArrangement = Arrangement.spacedBy(LajurSpacing.item), content = fields)
     }
 }

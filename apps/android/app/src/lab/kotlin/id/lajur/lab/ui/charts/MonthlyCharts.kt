@@ -64,7 +64,7 @@ internal fun CashFlow(month: MonthView, ledger: Ledger, model: LabModel) {
                 ChoiceChevron()
             }
             FittedRollingMoney(net,36,if(net<0)s.red else if(net>0)s.green else s.text,signed=true)
-            Label(s("Tanpa transfer dan koreksi saldo","Excludes transfers and balance corrections"),11,color=s.muted)
+            Label(s("Tanpa transfer dan koreksi saldo","Excludes transfers and balance corrections"),12,color=s.muted)
         }
         MonthlyBars(ledger,month,model)
         @Composable fun Metric(income:Boolean,mod:Modifier) {
@@ -76,11 +76,11 @@ internal fun CashFlow(month: MonthView, ledger: Ledger, model: LabModel) {
                 verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.size(7.dp).background(tone,CircleShape))
-                    Label(if(income)s("Pemasukan","Income") else s("Pengeluaran","Expenses"),11,
+                    Label(if(income)s("Pemasukan","Income") else s("Pengeluaran","Expenses"),12,
                         color=s.muted,modifier=Modifier.weight(1f))
                     ChoiceChevron()
                 }
-                FittedRollingMoney(if(income)month.income else month.expense,15,tone,minSize=12)
+                FittedRollingMoney(if(income)month.income else month.expense,16,tone,minSize=13)
             }
         }
         if(LocalDensity.current.fontScale>1.15f || maxOf(month.income,month.expense)>999999999L) {
