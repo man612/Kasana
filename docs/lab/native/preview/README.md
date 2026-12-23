@@ -2,7 +2,9 @@
 
 [Lanjutkan dari sini — serah terima Moto G45, CMD dan CSV](LANJUT.md)
 
-[Hasil Profile empat tab dan 16 geseran di Moto G45](performance/Profile-G45.md)
+[Pengukuran terbaru Profile B dan C di Moto G45](performance/g45/pacing/Profile-120.md) · [Preview A dan B](performance/g45/pacing/README.md)
+
+[CSV awal Profile empat tab dan 16 geseran di Moto G45](performance/Profile-G45.md)
 
 [Waktu frame empat tab dan prosedur Profile](performance/UI-thread.md)
 

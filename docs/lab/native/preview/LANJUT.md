@@ -1,10 +1,12 @@
 # Lanjutkan optimasi Lajur. di Moto G45 5G
 
-**Mulai dari [analisis Profile 40 skenario](performance/Profile-G45.md).** CSV sudah diterima dan diverifikasi. Profile `598e6d715` menghasilkan 0/775 interval mendekati 120 FPS saat pindah tab dan 1.347/1.439 saat geser. Prioritas berikutnya adalah menguji kode `1a0bcdecc` dalam kondisi setara, terutama refresh saat ketukan dan kunjungan pertama Akun. Host sudah diuji. Belum ada pengukuran HP untuk kode baru.
+**Mulai dari [pengukuran Profile B dan C](performance/g45/pacing/Profile-120.md).** CSV lama sudah dianalisis. Saat pindah tab lewat ADB, proporsi interval dekat 120 FPS meningkat dari 0/775 ke 984/1.035 pada Profile B. Saat geser naik dari 93,6% ke 95,2%. Lihat juga [Preview A dan B](performance/g45/pacing/README.md). Pisahkan hasil debug, Profile, ketukan, aksi model dan pemulihan Dasbor.
+
+Paket tambahan Lajur. G45 120 sudah dipasang dengan izin dan diuji pada data contoh. Versi C memakai kode `20c14e1d6`. Pada C, 44 pembukaan mencatat 1.680/1.826 interval dekat 120 FPS (92,0%). Menu hanya 18/29, Venture 18/28 dan pemulihan Dasbor 742/904. Tidak perlu mengulang impor, pengujian awal atau pemasangan. Telusuri latensi tindakan hingga frame pertama, terutama Akun dan Jurnal, lalu biaya gambar saat kembali. Bandingkan lintasan sama dengan lebih dari satu pengulangan sebelum menarik kesimpulan per menu.
 
 Target 120 FPS seluruh aplikasi dengan desain dan gerak utuh belum terbukti. Jangan ulang audit lama. Baca [panduan Android](../../../../apps/android/AGENTS.md) dan [sistem desain](../../../design-system/README.md) untuk perubahan UI. Jangan pasang ulang, hapus data atau ubah pengaturan perangkat tanpa izin.
 
-Untuk melanjutkan dari bundle pembaruan pada checkout lama yang sudah memuat `4af73cc5a`, gunakan `git fetch /path/lajur-g45-next.bundle refs/heads/lajur/frame-pacing:refs/heads/lajur/frame-pacing` lalu `git switch lajur/frame-pacing`.
+Untuk melanjutkan dari bundle pembaruan pada checkout lama yang sudah memuat `4af73cc5a`, gunakan `git fetch /path/lajur-g45-120.bundle refs/heads/lajur/frame-pacing:refs/heads/lajur/frame-pacing` lalu `git switch lajur/frame-pacing`.
 
 ## Sumber dan bukti serah terima terdahulu
 
@@ -21,7 +23,7 @@ git log -7 --oneline
 - `598e6d715` mengubah Entrance.kt, AccountsNative.kt, Ledger.kt, Session.kt dan Workspace.kt. Transformasi teks dan ikon memakai lapisan, urutan akun digunakan ulang per revisi, serta persiapan data contoh pindah dari UI thread. [Bridge mengonfirmasi Preview terpasang dan dibuka](performance/g45/layers-receipt.json). SHA di tanda terima mengacu pada berkas kiriman. Kinerja setelah perubahan belum terukur.
 - `3c56ff1bd` menyimpan CMD, [pengukur Python](../../../../scripts/lab/native-preview/measure-g45.py), laporan dan koreksi tes host. Sebelumnya 86 tes host terpilih, 8 tes desain dan 12 pemeriksaan verifier lolos. Typecheck web memiliki enam galat lama di immediate-section-transition.vue dan subscriptions-overview.vue.
 
-## Uji Windows dan interpretasi
+## Uji Windows dan interpretasi versi awal
 
 Paket asli `Uji-Lajur-G45.zip` disimpan terpisah dari Git. SHA-256 ZIP asli `0599bfa9bf5ac303c91f36f5a2ef21e96bfa0d95287ad98c72de5bf068926855`. Simpan ZIP untuk mengulang tes dengan APK yang sama. [Asal build Profile](performance/g45/profile/provenance.txt), [konfigurasi](performance/g45/profile/profile.txt), [sidik berkas](performance/g45/profile/sha256sums.txt) dan [verifikasi tanda tangan](performance/g45/profile/signature.txt) tersedia di Git.
 
@@ -31,7 +33,7 @@ Paket asli `Uji-Lajur-G45.zip` disimpan terpisah dari Git. SHA-256 ZIP asli `059
 4. Hitung jumlah late dibagi jumlah frames, over50 dibagi frames, vsync120 dibagi frames dan intervals_120 dibagi intervals per kelompok. Tandai penyebut nol sebagai tidak tersedia. Jangan rata-ratakan persentase atau menyebut median per skenario sebagai median seluruh frame. Bedakan refresh layar dan presentasi aktual. 120 Hz memberi sekitar 8,33 ms per frame.
 5. Bandingkan varian setara. Profile R8 dan Preview debug berbeda. Untuk menentukan pekerjaan selanjutnya, lihat UI, layout, draw dan issue pada skenario terburuk. Periksa beban komposisi awal, pemuatan contoh dan biaya lapisan dengan trace perangkat bila tersedia. Pertahankan gestur, waktu animasi, hit area dan mode gerak terbatas.
 
-Serah terima sebelumnya mencatat pengujian dua paket terisolasi `id.lajur.lab.preview` dan `id.lajur.lab.profile.sample` dengan data sintetis di HP. Belum ada pemenang terukur. Jangan hapus paket atau data, mengubah pengaturan sistem, atau memakai data nyata. Saat serah terima kuota Desktop Commander habis, ADB cloud tidak melihat HP, dan Bridge hanya melayani pemasangan Preview. Pengukuran Profile pertama selesai di Windows melalui ADB.
+Serah terima awal mencatat pengujian dua paket terisolasi `id.lajur.lab.preview` dan `id.lajur.lab.profile.sample` dengan data sintetis di HP. Jangan hapus paket atau data, mengubah pengaturan sistem, atau memakai data nyata. Saat serah terima kuota Desktop Commander habis, ADB cloud tidak melihat HP, dan Bridge hanya melayani pemasangan Preview. Pengukuran Profile pertama selesai di Windows melalui ADB.
 
 ## Reproduksi paket bila diperlukan
 

@@ -1,0 +1,91 @@
+"""Measure the already installed G45 test build on one unlocked Moto G45."""
+import csv
+from pathlib import Path
+import re
+import runpy
+import time
+
+runner = runpy.run_path(str(Path(__file__).resolve().parents[1] / "measure-g45.py"))
+shell, adb, frames, summarize, check, FIELDS = (
+    runner[key] for key in "shell adb frames summarize check FIELDS".split()
+)
+PACKAGE = "id.lajur.lab.profile.g45"
+EXPECTED = {
+    "56618ae22d15e2d8eb0c3b5357f38f5ac936b5d37e409bec0a4f2b640fde8840": "C",
+    "b7c7ec6f34b7fc35f9dafb0b5a6c7c47c9c0d4af6a7e7c40ca5fa2be284ec4e4": "B",
+}
+
+
+# run_path returns a copy. Bind the shared helpers in this private module
+# instance, so gfxinfo and UI selectors both address the side-by-side APK.
+frames.__globals__["PACKAGE"] = PACKAGE
+
+
+def verify():
+    check(runner["ADB"], "ADB tidak ditemukan")
+    devices = [s for s in adb("devices", "-l").splitlines() if re.search(r"\sdevice\s", s)]
+    check(len(devices) == 1 and "model:moto_g45_5G" in devices[0], "Hubungkan satu Moto G45")
+    path = shell("pm path " + PACKAGE).removeprefix("package:")
+    check(re.fullmatch(r"/data/app/[a-zA-Z0-9_~/=.-]+/" + re.escape(PACKAGE) + r"-[a-zA-Z0-9_~=-]+/base.apk", path),
+          "Paket G45 tidak ditemukan")
+    digest = shell("sha256sum " + path).split()[0]
+    check(digest in EXPECTED, "APK G45 berbeda")
+    check("mWakefulness=Awake" in shell("dumpsys power | grep mWakefulness=") and
+          "showing=true" not in shell("dumpsys window policy | grep showing= || true"), "Buka kunci HP")
+    check("720x1600" in shell("wm size"), "Resolusi tidak sesuai")
+    return EXPECTED[digest]
+
+
+def markers(pid):
+    lines = shell(f"logcat -b main -d -v raw --pid={pid} -s LajurSweep:I")
+    return [line for line in lines.splitlines() if line == "done" or
+            re.fullmatch(r"(tab|panel|feature|report|close)-[A-Za-z0-9-]+,\d+,\d+,\w+,\w+", line)]
+
+
+def summarize_sweep(marks, seen):
+    check(len(marks) == 101 and marks[-1] == "done", "Uji menu belum lengkap")
+    result = []
+    labels = set()
+    previous = 0
+    samples = sorted(seen.items())
+    check(samples and int(marks[0].split(",")[1]) >= samples[0][0], "Sampel awal tidak lengkap")
+    for line in marks[:-1]:
+        label, start, end, tab, panel = line.split(",")
+        check(label not in labels and previous <= int(start) < int(end), "Urutan penanda tidak valid")
+        labels.add(label)
+        previous = int(end)
+        window = [frame for k, frame in samples if int(start) <= k < int(end)]
+        result.append(summarize(label, window) + [tab, panel])
+    return result
+
+
+def main():
+    build = verify()
+    dest = Path(time.strftime(f"g45-menu-{build}-%Y%m%d-%H%M%S.csv"))
+    shell("am start -S -W -n " + PACKAGE + "/id.lajur.lab.MainActivity --ez g45_synthetic_sweep true")
+    time.sleep(1.5)
+    pid = shell("pidof " + PACKAGE)
+    check(pid.isdigit(), "Proses G45 tidak ditemukan")
+    seen = {}
+    start = time.monotonic()
+    marks = []
+    for i in range(300):
+        check(PACKAGE + "/" in shell("dumpsys window | grep 'mCurrentFocus=' || true"), "Fokus berpindah")
+        seen.update(frames())
+        if i % 5 == 0:
+            marks = markers(pid)
+            if marks and marks[-1] == "done":
+                break
+        if time.monotonic() - start > 175:
+            break
+        time.sleep(.55)
+    rows = summarize_sweep(marks, seen)
+    with dest.open("x", newline="", encoding="utf8") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(FIELDS + ["tab", "panel"])
+        writer.writerows(rows)
+    print("100 skenario tersimpan di", dest)
+
+
+if __name__ == "__main__":
+    main()

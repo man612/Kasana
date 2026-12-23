@@ -1,0 +1,9 @@
+# Uji gerak G45 di perangkat fisik
+
+[Bukti perangkat dan batas cakupan](../../../../docs/lab/native/preview/performance/g45/pacing/README.md) · [Rumus frame](../measure-g45.py)
+
+Dari root repo, jalankan `python3 -B scripts/lab/native-preview/g45/test-measure-menus.py` untuk tes lokal tanpa HP. Untuk merekam ulang, gunakan `python3 -B scripts/lab/native-preview/g45/measure-menus.py` dengan Python 3.11 dan ADB pada satu Moto G45 5G terbuka 720 × 1600. Pengukur hanya menerima dua SHA-256 APK uji G45 yang sudah dipasang. Ia memulai ulang proses Profile G45, membuka contoh sintetis, membaca penanda proses tersebut, dan membuat CSV lokal setelah 100 skenario lengkap. Biarkan layar di aplikasi selama sekitar dua menit. Tidak ada perintah memasang atau menghapus aplikasi.
+
+Dua berkas Kotlin adalah salinan alat temporer untuk merekam pengujian. Keduanya mendefinisikan Sweep dan tidak boleh digabungkan. Kode aplikasi reguler tidak memanggil alat ini. Saat pengukuran, satu salinan ditempatkan sebagai Sweep.kt di samping MainActivity.kt pada checkout sementara, dengan satu panggilan `Sweep()` tepat sesudah `LabApp(model)`. Profile memakai ProfileSweep.kt, labProfile track sample, versionCode 1, init script Gradle di direktori kerja terpisah dengan AndroidManifest.xml di sebelahnya, dan sertifikat lab terpisah. APK hasil build ulang memiliki sidik berbeda. Kunci privat tidak disertakan.
+
+Profile memerlukan ekstra boolean g45_synthetic_sweep pada peluncuran awal. Alat berhenti bila penyimpanan aktif, data contoh tidak cocok, atau fokus hilang. PreviewSweep.kt khusus debug lama memakai penanda cache. Tidak ada pemicu pengukuran otomatis di Preview akhir. Penanda hanya menyimpan nama aksi, waktu monotonic, tab dan panel. Timestamp presentasi yang tidak tersedia dikeluarkan dari penyebut.
