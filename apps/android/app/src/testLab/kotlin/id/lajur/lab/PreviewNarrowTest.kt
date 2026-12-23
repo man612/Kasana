@@ -4,6 +4,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
@@ -35,6 +37,39 @@ class PreviewNarrowTest {
         ui.waitUntil(20_000) { ui.activity.model.state.value.firstRun }
         ui.runOnIdle { ui.activity.model.exploreSample() }
         ui.waitUntil(20_000) { ui.activity.model.state.value.ledger != null }
+    }
+
+    @Test fun portfolioWeaveKeepsBothDiagonalsAtFractionalDensity() {
+        openSample()
+        val theme = Style(dark = false, english = false)
+        ui.runOnIdle {
+            ui.activity.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1.75f)) {
+                    Box(Modifier.fillMaxSize()) {
+                        Spacer(Modifier.size(120.dp, 80.dp).testTag("weave")
+                            .background(theme.card).portfolioWeave(theme))
+                    }
+                }
+            }
+        }
+        val origin = bounds("weave").topLeft
+        val bitmap = ui.runOnIdle {
+            val root = ui.activity.window.decorView
+            Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888).also { root.draw(Canvas(it)) }
+        }
+        try {
+            // 5 dp is 8.75 px here. Four pitches land exactly 35 px apart.
+            // Sample away from the rim and crossings, including the far edge.
+            fun ink(x: Int, y: Int) =
+                bitmap.getPixel(origin.x.toInt() + x, origin.y.toInt() + y) != theme.card.toArgb()
+            for (x in 20..195 step 35) {
+                assertTrue("downstroke at $x", ink(x, 20))
+                assertTrue("upstroke at $x", ink(x, 49))
+                assertTrue("gap at $x", !ink(x, 25))
+            }
+        } finally {
+            bitmap.recycle()
+        }
     }
 
     @Test fun narrowPortfolioSeparatesEqualPositiveAndNegativeSubtotals() {

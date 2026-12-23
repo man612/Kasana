@@ -1,19 +1,21 @@
 # Lajur Preview Android
 
+[Hasil optimasi anyaman daftar Akun](performance/Akun-weave.md) · [CSV 20 transisi](performance/Akun-weave.csv)
+
 Mulai dari [rekaman Tempo](history/Tempo-Lajur.mp4) untuk melihat interaksi terakhir atau [audit perangkat](performance/Audit-Lajur.md) untuk menelusuri patah-patah. [Status Android](../STATUS.md) dan [kontrak desain](../DESIGN-CONTRACT.md) tetap menjadi acuan penerimaan. Arsip ini tidak mengubah baseline maupun persetujuan rilis.
 
 ## Jejak desain
 
 Setiap catatan berlaku pada tahap pengujiannya. Video merekam skenario Compose dengan data sintetis di host. Gunakan metrik perangkat untuk menilai kelancaran.
 
-| Tahap | Fokus | Rekaman |
-| --- | --- | --- |
-| [01 Dompet](history/01-dompet.md) | Material dan susunan kartu saldo | [MP4](history/Lajur-Dompet.mp4) |
-| [02 Dark](history/02-dark.md) | Tipografi, kontras dan hierarki | [MP4](history/Lajur-Dark.mp4) |
-| [03 Fluid](history/03-fluid.md) | Navigasi, panel dan gerak | [MP4](history/Lajur-Fluid.mp4) |
-| [04 Prism](history/04-prism.md) | Pembiasan kaca dan keterbacaan | [MP4](history/Lajur-Prism.mp4) |
+| Tahap                                   | Fokus                              | Rekaman                            |
+| --------------------------------------- | ---------------------------------- | ---------------------------------- |
+| [01 Dompet](history/01-dompet.md)       | Material dan susunan kartu saldo   | [MP4](history/Lajur-Dompet.mp4)    |
+| [02 Dark](history/02-dark.md)           | Tipografi, kontras dan hierarki    | [MP4](history/Lajur-Dark.mp4)      |
+| [03 Fluid](history/03-fluid.md)         | Navigasi, panel dan gerak          | [MP4](history/Lajur-Fluid.mp4)     |
+| [04 Prism](history/04-prism.md)         | Pembiasan kaca dan keterbacaan     | [MP4](history/Lajur-Prism.mp4)     |
 | [05 Interaksi](history/05-interaksi.md) | Karakter kartu dan gestur dua jari | [MP4](history/Lajur-interaksi.mp4) |
-| [06 Tempo](history/06-tempo.md) | Durasi transisi dan uji regresi | [MP4](history/Tempo-Lajur.mp4) |
+| [06 Tempo](history/06-tempo.md)         | Durasi transisi dan uji regresi    | [MP4](history/Tempo-Lajur.mp4)     |
 
 Sensor gerak ditunda. Pada tahap Tempo, 62 pengujian terarah di host lulus, termasuk dua skenario render sementara. [Skenario rekaman](../../../../scripts/lab/native-preview/replays/) diarsipkan di luar rangkaian tes reguler. Untuk memutar ulang, masukkan skenario yang sesuai ke source set tes host tahap tersebut dan arahkan properti JVM `lajur.previews` ke folder kosong terpisah per skenario agar nomor frame tidak bertabrakan.
 

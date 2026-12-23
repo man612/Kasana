@@ -3,7 +3,8 @@ package id.lajur.lab
 import androidx.compose.animation.core.*
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.background
@@ -42,19 +43,31 @@ internal class AccountMix(balances: Map<Account,Long>) {
 // The weave belongs to the sleeve, independent of the cards' animated layers.
 internal fun Modifier.portfolioWeave(s:Style) = drawWithCache {
     val pitch=5.dp.toPx()
-    val thread=Path()
-    var x=-size.height
-    while(x<size.width) {
-        thread.moveTo(x,0f)
-        thread.lineTo(x+size.height,size.height)
-        thread.moveTo(x,size.height)
-        thread.lineTo(x+size.height,0f)
-        x+=pitch
+    // Batch independent diagonals. A single intersecting path still has to
+    // be tessellated when Android replays it during the tab transition.
+    val count = kotlin.math.ceil((size.width + size.height) / pitch).toInt()
+    val lines = FloatArray(count * 8)
+    repeat(count) { i ->
+        val end = i * pitch
+        val start = end - size.height
+        val j = i * 8
+        lines[j] = start
+        lines[j + 1] = 0f
+        lines[j + 2] = end
+        lines[j + 3] = size.height
+        lines[j + 4] = start
+        lines[j + 5] = size.height
+        lines[j + 6] = end
+        lines[j + 7] = 0f
     }
-    val stitch=Stroke(.65.dp.toPx())
+    val stitch = Paint().apply {
+        color = s.text.copy(.035f)
+        strokeWidth = .65.dp.toPx()
+    }
+    val rim = Stroke(1.5.dp.toPx())
     onDrawBehind {
-        drawPath(thread,s.text.copy(.035f),style=stitch)
-        drawRoundRect(s.text.copy(.14f),cornerRadius=androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()),style=Stroke(1.5.dp.toPx()))
+        drawContext.canvas.drawRawPoints(PointMode.Lines, lines, stitch)
+        drawRoundRect(s.text.copy(.14f),cornerRadius=androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()),style=rim)
     }
 }
 
