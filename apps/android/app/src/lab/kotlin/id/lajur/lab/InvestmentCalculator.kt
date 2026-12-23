@@ -172,7 +172,7 @@ private fun ProjectionSummary(projection: InvestmentProjection) {
     val density=LocalDensity.current
     val measurer=rememberTextMeasurer()
     val pairWidth=(maxWidth-8.dp)/2-32.dp
-    val exactStyle=TextStyle(fontSize=13.sp,fontWeight=FontWeight.SemiBold,fontFeatureSettings="tnum")
+    val exactStyle=TextStyle(fontFamily=LajurFont,fontSize=15.sp,fontWeight=FontWeight.SemiBold,fontFeatureSettings="tnum")
     val minimumFits=listOf(p.totalInvested,p.nominal).all {
         val pixels=measurer.measure(AnnotatedString(s.money(it.roundToLong())),exactStyle,maxLines=1,softWrap=false).size.width
         pixels<=with(density){pairWidth.toPx()}

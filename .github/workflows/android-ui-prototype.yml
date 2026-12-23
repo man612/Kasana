@@ -89,3 +89,27 @@ jobs:
           retention-days: 1
           if-no-files-found: error
           compression-level: 0
+      - name: Exercise native screens and motion on the host
+        working-directory: apps/android
+        run: |
+          ./gradlew --no-daemon --no-build-cache --max-workers=2 \
+            -PlabVersionCode="$LAJUR_PROTOTYPE_VERSION" -PlabProfileTrack=sample \
+            :app:testLabDebugUnitTest \
+            --tests 'id.lajur.lab.U0RenderTest' \
+            --tests 'id.lajur.lab.LabRenderTest.actualDestinationsAndTheme' \
+            --tests 'id.lajur.lab.LabRenderTest.compactDashboardLeavesRoomForTheHighlightAndItsNeighbour' \
+            --tests 'id.lajur.lab.LabRenderTest.largeLabelsReflowInsteadOfClippingInsideDashboardSquares' \
+            --tests 'id.lajur.lab.LabRenderTest.expandAccountCompositionAndTraceItsOwnJournal' \
+            --tests 'id.lajur.lab.LabRenderTest.sheetRetargetsHeightAndCaptureIncludesUnderlyingApp' \
+            --tests 'id.lajur.lab.LabRenderTest.filterJournalWithoutCoveringControls' \
+            --tests 'id.lajur.lab.LabRenderTest.entryGeometry360'
+      - name: Collect synthetic UI snapshots and test reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: lajur-ui-inspection-${{ github.sha }}
+          path: |
+            apps/android/app/build/previews/*.png
+            apps/android/app/build/test-results/testLabDebugUnitTest/TEST-*.xml
+          retention-days: 1
+          if-no-files-found: warn

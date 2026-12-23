@@ -37,12 +37,12 @@ internal fun IntentAction(title: String, modifier: Modifier, intent: ActionInten
             val pulse = ready.value.coerceIn(0f,1f)
             val t = 4f * pulse * (1f - pulse)
             scaleX = 1f - .012f * t
-            scaleY = 1f - .04f * t
+            scaleY = scaleX
             translationY = 1.5.dp.toPx() * t
         })
         .controlFace(background)
         .then(if (isPrimary && enabled) Modifier else Modifier.drawBehind {
-            val stroke=1.dp.toPx()
+            val stroke=.6.dp.toPx()
             drawRoundRect(foreground.copy(alpha=if(enabled) .085f else .055f),
                 cornerRadius=CornerRadius(LajurSpacing.buttonRadius.toPx()),style=Stroke(stroke*2f))
         })

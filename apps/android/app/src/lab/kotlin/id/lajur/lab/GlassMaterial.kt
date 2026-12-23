@@ -82,7 +82,7 @@ half4 main(float2 p) {
         float2(0.5), max(float2(0.5), bounds - float2(0.5)));
     half4 c = content.eval(sampleP);
     float light = max(0.0, dot(normal, float2(-0.55, -0.835)));
-    float glint = light * light * rim * rim * 0.30;
+    float glint = light * light * rim * rim * 0.055;
     return half4(mix(c.rgb, half3(c.a), half(glint)), c.a);
 }
 """

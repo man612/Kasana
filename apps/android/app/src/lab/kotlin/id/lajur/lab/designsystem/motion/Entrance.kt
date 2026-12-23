@@ -65,8 +65,6 @@ internal fun Modifier.revealAt(progress: State<Float>, index: Int, travel: Float
         clip = false
         alpha = initialAlpha + (1f-initialAlpha)*p
         translationY = (travel.dp.toPx()) * (1f - geometry)
-        scaleX = if (staged) .983f + .017f * geometry else .994f + .006f * geometry
-        scaleY = scaleX
     }
 
 // Phase is inherited by descendants and capped even for long, lazy lists.
@@ -92,10 +90,10 @@ internal fun Modifier.componentEntrance(beat: Int, emblem: Boolean = false, byRo
         if (t >= 1f) drawContent() else {
             val settled = Motion.revealGeometry(t, 0)
             val distance = (1f - settled) * minOf(
-                (if (emblem) 9.dp else 3.dp).toPx(), size.height * .18f)
+                (if (emblem) 6.dp else 1.dp).toPx(), size.height * .18f)
             translate(top = distance) {
                 if (emblem) {
-                    val zoom = .82f + .18f * settled
+                    val zoom = .78f + .22f * settled
                     scale(zoom) { this@drawWithContent.drawContent() }
                 } else this@drawWithContent.drawContent()
             }

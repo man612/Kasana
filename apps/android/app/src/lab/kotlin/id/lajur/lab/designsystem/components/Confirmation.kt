@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun Discard(title: String, exit: () -> Unit, confirm: () -> Unit) {
     val s = style
-    Confirmation(title, s("Perubahan ini belum disimpan.", "Your changes have not been saved."),
+    Confirmation(title, s("Isian yang belum disimpan akan hilang.", "Unsaved changes will be lost."),
         s("Lanjut mengisi", "Keep editing"), s("Buang draf", "Discard draft"), "discard", true, false, exit, proceed = confirm)
 }
 
@@ -23,7 +23,7 @@ internal fun Confirmation(title: String, description: String, cancel: String, co
     tag: String, enabled: Boolean, failed: Boolean, exit: () -> Unit, intent:ActionIntent=ActionIntent.Destructive, proceed: () -> Unit) {
     val s = style
     val large = LocalDensity.current.fontScale > 1.15f || cancel.length + confirm.length > 22
-    Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally,
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         RevealItem(0) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {

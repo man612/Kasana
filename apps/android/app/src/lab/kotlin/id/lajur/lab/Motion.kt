@@ -5,13 +5,13 @@ import androidx.compose.runtime.*
 
 // One motion vocabulary. Domain state and touch targets never wait for motion.
 internal object Motion {
-    const val DockDamping = .78f
-    const val DockStiffness = 385f
+    const val DockDamping = .86f
+    const val DockStiffness = 330f
     fun dockTail() = spring<Float>(.92f, 224f)
     fun detent() = spring<Float>(.83f, 510f)
-    fun sheetResize() = spring<androidx.compose.ui.unit.IntSize>(.93f, 365f)
-    const val PressDamping = .74f
-    const val PressStiffness = 515f
+    fun sheetResize() = spring<androidx.compose.ui.unit.IntSize>(.96f, 288f)
+    const val PressDamping = .80f
+    const val PressStiffness = 490f
     const val TravelDamping = .87f
     const val TravelStiffness = 355f
     const val LayoutStiffness = 388f
@@ -43,10 +43,10 @@ internal object Motion {
         return ((progress * SheetEnter - start) / 210f).coerceIn(0f, 1f)
     }
     const val SheetExit = 310
-    const val PickerDuration = 290
+    const val PickerDuration = 330
     const val ExpansionDuration = 340
-    const val ChartDuration = 525
-    const val RevealDuration = 445
+    const val ChartDuration = 610
+    const val RevealDuration = 490
 
     // Role-specific timing preserves the existing cadence of each interaction.
     const val FilterChipDuration = 160
@@ -65,8 +65,8 @@ internal object Motion {
     const val SpendingChartDuration = 510
 
     fun allocationSpring() = spring<Float>(.89f, 435f)
-    fun deckTravel() = spring<Float>(.90f, 280f)
-    fun deckLift() = spring<Float>(.79f, 310f)
+    fun deckTravel() = spring<Float>(.92f, 230f)
+    fun deckLift() = spring<Float>(.86f, 265f)
     fun deckToggleSpring() = spring<Float>(.76f, 430f)
     fun flowSpring() = spring<Float>(.86f, 350f)
     fun progressSpring() = spring<Float>(.84f, 370f)

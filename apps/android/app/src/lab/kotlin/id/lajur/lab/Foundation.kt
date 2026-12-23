@@ -30,7 +30,7 @@ internal fun Label(value: String, size: Int = 14, bold: Boolean = false, color: 
 // for both runs without an intrinsic pass or per-row subcomposition.
 @Composable
 internal fun ValuePair(amount: String, modifier: Modifier = Modifier, ink: Color = style.text,
-    size: Int = 13, details: @Composable () -> Unit) {
+    size: Int = 13, stack: Boolean = false, details: @Composable () -> Unit) {
     Layout(modifier=modifier, content={
         Box { details() }
         Label(amount, size, true, ink, align=TextAlign.End)
@@ -39,7 +39,7 @@ internal fun ValuePair(amount: String, modifier: Modifier = Modifier, ink: Color
         val value = children[1].measure(loose)
         val gap = LajurSpacing.item.roundToPx()
         val width = constraints.maxWidth
-        val inline = width - value.width - gap >= (102.dp.toPx() * fontScale)
+        val inline = !stack && width - value.width - gap >= (112.dp.toPx() * fontScale)
         val label = children[0].measure(loose.copy(maxWidth=if (inline) width - value.width - gap else width))
         val height = (if (inline) maxOf(value.height,label.height)
             else label.height + LajurSpacing.caption.roundToPx() + value.height).coerceIn(constraints.minHeight,constraints.maxHeight)
@@ -58,4 +58,14 @@ internal fun Modifier.resizeForContent(): Modifier =
 internal fun Card(modifier: Modifier = Modifier, body: @Composable ColumnScope.() -> Unit) {
     Column(modifier.fillMaxWidth().clip(RoundedCornerShape(LajurSpacing.cardRadius)).background(if(LocalSheetContent.current)style.sheetCard else style.card).padding(LajurSpacing.inset),
         verticalArrangement = Arrangement.spacedBy(LajurSpacing.related), content = body)
+}
+
+// Let each lazy item own just its visible corners, preserving scroll anchors.
+@Composable
+internal fun Modifier.ledgerSurface(first: Boolean = true, last: Boolean = true): Modifier {
+    val top = if(first) LajurSpacing.groupRadius else 0.dp
+    val bottom = if(last) LajurSpacing.groupRadius else 0.dp
+    return clip(RoundedCornerShape(top,top,bottom,bottom))
+        .background(if(LocalSheetContent.current) style.sheetCard else style.card)
+        .padding(horizontal=LajurSpacing.item,top=if(first) 3.dp else 0.dp,bottom=if(last) 3.dp else 0.dp)
 }

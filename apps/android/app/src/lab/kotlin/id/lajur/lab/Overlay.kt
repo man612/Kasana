@@ -12,7 +12,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.shadow
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -147,8 +146,11 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     LaunchedEffect(reduced, closing) {
         val target = if (closing) 0f else 1f
         if (reduced) reveal.snapTo(target)
-        else reveal.animateTo(target, tween(if(closing) Motion.SheetExit else if(alert || picker) Motion.PickerDuration else Motion.SheetTravel,
-            easing=if(closing) Motion.ExitEase else Motion.EnterEase))
+        else reveal.animateTo(target, when {
+            closing -> tween(Motion.SheetExit, easing=Motion.ExitEase)
+            alert || picker -> tween(Motion.PickerDuration, easing=Motion.EnterEase)
+            else -> spring(dampingRatio=.96f, stiffness=260f, visibilityThreshold=.001f)
+        })
         if (closing) closed()
     }
     // Restrict dismissal to the header. A list scroll, slider scrub or text selection
@@ -229,10 +231,10 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                         alert -> 10.dp.toPx() * remaining
                         else -> drag + recoil.value + (size.height + 20.dp.toPx()) * travel
                     }
-                    val compression = (drag / 124.dp.toPx()).coerceIn(0f, 1f)
-                    val enterScale = dialogScale?.let { .96f + .04f * Motion.revealGeometry(it.value,0) } ?: 1f
-                    scaleX = enterScale * (1f - .022f * remaining - .018f * compression)
-                    scaleY = enterScale * (1f - .018f * remaining)
+                    val enterScale = dialogScale?.let { .965f + .035f * Motion.revealGeometry(it.value,0) } ?: 1f
+                    scaleX = enterScale
+                    scaleY = enterScale
+                    alpha = if (alert && !concealed) 1f - remaining else 1f
                 }
                 // The optical surface, rim and semantics must use the *animated*
                 // outer bounds. Putting these after animateContentSize paints the
@@ -240,9 +242,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 .then(if (closing) Modifier.clearAndSetSemantics { } else Modifier.testTag("sheet").semantics { paneTitle = title })
                 // The measured parent always paints the whole sheet. No shader,
                 // alpha transition or optional child owns this opaque surface.
-                .shadow(if (reduced) 0.dp else 12.dp, outline, clip = false)
                 .clip(outline).background(s.popup)
-                .border(1.dp, s.text.copy(alpha = if (s.dark) .18f else .11f), outline)
+                .border(.7.dp, s.text.copy(alpha = if (s.dark) .13f else .09f), outline)
                 .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
             ) {
                 // This non-measuring sibling cannot obscure a field, consume input
@@ -275,7 +276,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                 }
                             }
                             }
-                            Label(title, 17, true, modifier = Modifier.weight(1f).semantics { heading() },
+                            Label(title, 18, true, modifier = Modifier.weight(1f).semantics { heading() },
                                 align = androidx.compose.ui.text.style.TextAlign.Center)
                             val close = s("Tutup", "Close")
                             Box(Modifier.testTag("close").size(48.dp).clip(CircleShape)
@@ -286,11 +287,11 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                     rotationZ = -32f * (1f - p)
                                     scaleX = .76f + .24f * p
                                     scaleY = scaleX
-                                }.floatingControl(ControlRole.Close, null, true)) {
-                                    val arm = size.width * .16f
+                                }.iconControlFace(s.field,20.dp)) {
+                                    val arm = size.width * .185f
                                     for (side in listOf(-1f, 1f)) {
                                         val line = Offset(arm, arm * side)
-                                        drawLine(s.text, center - line, center + line, 1.8.dp.toPx(), StrokeCap.Round)
+                                        drawLine(s.text, center - line, center + line, 1.9.dp.toPx(), StrokeCap.Round)
                                     }
                                 }
                             }
@@ -317,9 +318,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     Column(Modifier.weight(1f, fill = false).then(scroll).graphicsLayer {
                         // Privacy denial is immediate and never moves or fades.
                         val remaining = if(concealed || alert || reduced) 0f else 1f - paneMotion.value
-                        translationX = (if(panel == Panel.Editor) -24.dp.toPx() else 24.dp.toPx()) * remaining
-                        scaleX = 1f - .015f * remaining
-                        scaleY = scaleX
+                        translationX = (if(panel == Panel.Editor) -14.dp.toPx() else 14.dp.toPx()) * remaining
+                        alpha = 1f - .35f * remaining
                     }.padding(bottom = if (panel == Panel.Editor) 0.dp else 8.dp),
                         verticalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
                         if(switchable)Action(s("English","Bahasa Indonesia"),

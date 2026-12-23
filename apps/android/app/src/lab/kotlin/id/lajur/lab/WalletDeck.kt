@@ -163,7 +163,7 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden
         val large=scale>1.23f || maxWidth<317.dp || accounts.any { s.money(book.balances.getValue(it)).length > 16 }
         // Quantize once. Rounding (index * peek) independently of each
         // header can make two adjacent click targets overlap by one pixel.
-        val desiredPeek=if (large) (56+30*scale).dp else (maxWidth*.188f).coerceIn(61.dp,82.dp)
+        val desiredPeek=if (large) (56+30*scale).dp else (maxWidth*.163f).coerceIn(54.dp,68.dp)
         val peekPx=with(density) { desiredPeek.roundToPx() }
         val peek=with(density) { peekPx.toDp() }
         val height=maxOf(maxWidth/1.586f,peek+(if(large) (96+37*scale).dp else 144.dp))
@@ -211,7 +211,7 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden
                             // A card clears its neighbour as it travels. Uniform scale
                             // keeps the payment artwork and account marks undistorted.
                             val dragDepth=kotlin.math.abs(pull)
-                            rotationZ=if(open) -3.6f*amount + 3.5f*pull else 0f
+                            rotationZ=if(open) -1.8f*amount + 2.1f*pull else 0f
                             translationY=-28.dp.toPx()*amount-6.dp.toPx()*dragDepth
                             scaleX=1f-.065f*amount-.014f*dragDepth
                             scaleY=scaleX
@@ -253,10 +253,11 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
     val ink=if (art==WalletArt.Pocket) Color(0xff39172a) else Color.White
     val paint=if(art!=null) Modifier.faceArt(art) else Modifier.engrave(account.finish(),lift)
     val recognized=art!=null || brand in listOf(Institution.Bca,Institution.Mandiri,Institution.Gopay,Institution.Dana,Institution.Jago)
-    Box(modifier.shadow(if(front) 9.dp else 4.dp,shape,clip=false).clip(shape)) {
+    Box(modifier.shadow(if(front) 3.dp else 1.dp,shape,clip=false).clip(shape)) {
     Box(Modifier.matchParentSize().then(paint))
     Column(Modifier.fillMaxSize()
-        .border(1.dp,Brush.linearGradient(listOf(Color.White.copy(.40f),Color.White.copy(.09f),Color.Black.copy(.25f))),shape)) {
+        .background(if(ink==Color.White) Color.Black.copy(.24f) else Color.Transparent)
+        .border(.7.dp,Color.White.copy(.13f),shape)) {
         @Composable fun HeaderLogo() {
             when {
                 recognized && brand!=null && !(brand==Institution.Jago && art==null) ->

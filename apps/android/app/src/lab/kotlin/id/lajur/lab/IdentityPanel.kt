@@ -66,7 +66,7 @@ internal fun IdentityFlow.sampleRequest(op: IdentityOperation, address: String?,
         .semantics{contentDescription=hint}.onFocusChanged{focused=it.isFocused}
         .heightIn(min=52.dp).background(s.field,RoundedCornerShape(17.dp))
         .border(1.dp,if(focused)s.text.copy(.40f)else Color.Transparent,RoundedCornerShape(17.dp)).padding(14.dp),
-        textStyle=TextStyle(color=s.text,fontSize=15.sp),cursorBrush=SolidColor(s.text),singleLine=true,
+        textStyle=lajurType(14,color=s.text),cursorBrush=SolidColor(s.text),singleLine=true,
         keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),
         visualTransformation=PasswordVisualTransformation(),
         decorationBox={editor->Box{if(value.isEmpty())Label(hint,15,color=s.muted);editor()}})
@@ -111,7 +111,7 @@ private fun AccessInput(value:String, hint:String, tag:String, secret:Boolean, l
                 if(issue!=null)error(issue)
             }.onFocusChanged { active=it.isFocused }.heightIn(min=58.dp)
                 .background(s.card,shape).border(1.dp,accent,shape).padding(horizontal=15.dp,vertical=12.dp),
-            singleLine=true,enabled=enabled,textStyle=TextStyle(color=s.text,fontSize=16.sp),
+            singleLine=true,enabled=enabled,textStyle=lajurType(15,color=s.text),
             cursorBrush=SolidColor(s.green),
             keyboardOptions=KeyboardOptions(keyboardType=if(secret)KeyboardType.Password else KeyboardType.Email,
                 imeAction=if(last)ImeAction.Done else ImeAction.Next,autoCorrectEnabled=false),

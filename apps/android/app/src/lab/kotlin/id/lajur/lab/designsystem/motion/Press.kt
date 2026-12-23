@@ -43,10 +43,10 @@ private fun Modifier.pressLight(source: MutableInteractionSource, enabled: Boole
         }
     }
     val response = graphicsLayer {
-        val depth = when { optical -> .065f; size.width > 140.dp.toPx() -> .016f; else -> .038f }
+        val depth = when { optical -> .06f; size.height > 56.dp.toPx() -> .004f; else -> .022f }
         scaleX = 1f - depth * energy.value
-        scaleY = scaleX - if (optical) .012f * energy.value else .006f * energy.value
-        if (!optical) translationY = 1.dp.toPx() * energy.value
+        scaleY = scaleX
+        if (!optical && size.height > 56.dp.toPx()) alpha = 1f - .12f * energy.value
         if (optical) {
             translationX = (touch.value.x - size.width / 2f).coerceIn(-size.width/2f, size.width/2f) * .085f * energy.value
             translationY = (touch.value.y - size.height / 2f).coerceIn(-size.height/2f, size.height/2f) * .085f * energy.value

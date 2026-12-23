@@ -19,7 +19,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
@@ -40,12 +39,8 @@ import kotlin.math.roundToInt
 // This one coordinate owns visuals only. Destination and accessibility selection are immediate.
 private const val DockDamping = Motion.DockDamping
 private const val DockStiffness = Motion.DockStiffness
-private const val SmallCell = 48f
 private const val Tabs = 4
-private fun dockCell(width: Float): Float {
-    val active = minOf(width * .40f, 118f, maxOf(width / Tabs, width - (Tabs - 1) * SmallCell))
-    return (width - active) / (Tabs - 1)
-}
+private fun dockCell(width: Float) = width / Tabs
 
 // Continuous inverse of the capsule center path, measured in logical dp.
 // The gesture can stop at any point; the domain tab only changes on release.
@@ -125,10 +120,10 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
 
     Row(modifier.widthIn(max = 468.dp).fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        BoxWithConstraints(Modifier.weight(1f).shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false)
+        BoxWithConstraints(Modifier.weight(1f)
             .floatingControl(ControlRole.Dock, source, opaque)
             .padding(5.dp)) {
-            val compact = maxWidth < 245.dp || large || LocalDensity.current.fontScale > 1.05f
+            val showNames = !large && maxWidth >= ((if (s.english) 264 else 220) * LocalDensity.current.fontScale).dp
             val trackWidth = maxWidth.value
             val slotHeight = 52.dp
             Layout(
@@ -159,7 +154,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                         translationX = -sign * lag * size.width * .055f
                         scaleX = 1f + .115f * stretch - .024f * pulse.value
                         scaleY = 1f - .085f * stretch - .046f * pulse.value
-                    }.clip(CircleShape).background(s.text))
+                    }.clip(CircleShape).background(lerp(s.card,s.blue,if(s.dark) .32f else .18f)))
                     // One solid selection island, never glass on glass.
                     Tab.entries.forEach { tab ->
                         val selected = active == tab
@@ -169,7 +164,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                         val press = presses[index]
                         val held by heldStates[index]
                         val scale = if (reduce) rememberUpdatedState(1f) else animateFloatAsState(
-                            if (held) .90f else 1f, Motion.pressSpec(held, reduce),
+                            if (held) .94f else 1f, Motion.pressSpec(held, reduce),
                             label = "Dock press"
                         )
                         Layout(
@@ -183,47 +178,21 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                                     testTagsAsResourceId = BuildConfig.LAB_CAPTURE_ALLOWED
                                 },
                             content = {
-                                Glyph(tab, position, trackWidth, scale, foreground = s.text, inverse = s.actionText)
-                                // A passing capsule is not a selection. Keep every
-                                // tab accessible, but only measure the destination label.
-                                if (preview && !large) {
-                                    Label(name, if (compact) 11 else 12, true, s.actionText,
-                                        Modifier.clearAndSetSemantics { })
-                                }
+                                Glyph(tab, position, trackWidth, scale, foreground = s.text, inverse = s.text)
+                                if (showNames) Label(name, 11, preview, s.text,
+                                    Modifier.clearAndSetSemantics { }, lines=1)
                             }
                         ) { items, constraints ->
-                            val geometry = DockGeometry(trackWidth, position.value)
                             val width = constraints.maxWidth
                             val height = constraints.maxHeight
-                            val icon = items[0].measure(Constraints.fixed(24.dp.roundToPx(), 24.dp.roundToPx()))
-                            val caption = if (items.size == 2) items[1].measure(Constraints(
-                                maxWidth = trackWidth.dp.roundToPx().coerceAtLeast(1),
-                                maxHeight = height)) else null
-                            val gap = 5.dp.roundToPx()
-                            val needed = if (caption == null) Int.MAX_VALUE else
-                                caption.width + if (compact) 12.dp.roundToPx() else icon.width + gap + 12.dp.roundToPx()
-                            // Move the icon first. Only fade in complete words once
-                            // the entire run fits inside the slot and the moving pill.
-                            val progress = geometry.phase(index)
-                            val fits = (geometry.highlightWidth*density).roundToInt() >= needed
-                            val phase = if (fits) Motion.smooth((progress - .28f) / .57f) else 0f
-                            val labelAlpha = if (width >= needed) Motion.smooth((progress - .72f) / .28f) else 0f
+                            val side = (if(showNames) 21.dp else 24.dp).roundToPx()
+                            val icon = items[0].measure(Constraints.fixed(side,side))
+                            val caption = items.getOrNull(1)?.measure(Constraints(maxWidth=width,maxHeight=height-side))
+                            val gap = if(caption==null) 0 else 2.dp.roundToPx()
                             layout(width, height) {
-                                val centeredX = (width - icon.width) / 2f
-                                val centeredY = (height - icon.height) / 2f
-                                if (caption == null || !fits) {
-                                    icon.placeRelative(centeredX.roundToInt(), centeredY.roundToInt())
-                                } else if (compact) {
-                                    val top = centeredY - caption.height * phase / 2f
-                                    icon.placeRelative(centeredX.roundToInt(), top.roundToInt())
-                                    caption.placeRelativeWithLayer((width - caption.width) / 2,
-                                        (top + icon.height).roundToInt()) { alpha = labelAlpha }
-                                } else {
-                                    val left = centeredX - (gap + caption.width) * phase / 2f
-                                    icon.placeRelative(left.roundToInt(), centeredY.roundToInt())
-                                    caption.placeRelativeWithLayer((left + icon.width + gap).roundToInt(),
-                                        (height - caption.height) / 2) { alpha = labelAlpha }
-                                }
+                                val top = (height - side - gap - (caption?.height ?: 0)) / 2
+                                icon.placeRelative((width - side) / 2, top)
+                                caption?.placeRelative((width - caption.width) / 2, top + side + gap)
                             }
                         }
                     }
@@ -256,7 +225,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
             else if (remote == null) model.openEditor()
             else if (!remote.expired && model.state.value.panel == null) remote.cash.start(false)
         })
-            .shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false)
+
             .floatingControl(ControlRole.Add, source, opaque)
             .semantics {
                 contentDescription = add

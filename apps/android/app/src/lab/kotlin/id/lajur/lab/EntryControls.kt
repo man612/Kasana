@@ -47,13 +47,13 @@ internal fun TemplateShortcut(focus: FocusRequester, enabled: Boolean, open: () 
     val s = style
     val name = s("Templat", "Templates")
     Box(Modifier.size(48.dp).testTag("template-open")
-        .focusRequester(focus).motionClick(enabled, onClick = open)
+        .focusRequester(focus).motionIconClick(enabled, onClick = open)
         .semantics { contentDescription = name }, contentAlignment = Alignment.Center) {
-        Box(Modifier.size(32.dp).background(s.field, androidx.compose.foundation.shape.CircleShape),
+        Box(Modifier.size(LajurSpacing.iconFace).iconControlFace(s.field,20.dp),
             contentAlignment = Alignment.Center) {
             val appear = rememberReveal(Unit, Motion.EntryControlDuration)
             CompositionLocalProvider(LocalIconProgress provides appear) {
-                LajurIcon(LajurGlyph.Layers, s.text, Modifier.size(18.dp))
+                LajurIcon(LajurGlyph.Layers, s.text, Modifier.size(22.dp))
             }
         }
     }
@@ -125,7 +125,7 @@ internal fun fitsEntryRow(labels: List<String>, size: Int, available: Float): Bo
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     return remember(labels, size, available, density, measurer) {
-        val font = TextStyle(fontSize = typeSize(size).sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
+        val font = lajurType(size,true)
         labels.all { measurer.measure(it, font, softWrap = false, maxLines = 1).size.width <= available * density.density }
     }
 }

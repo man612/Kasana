@@ -35,9 +35,11 @@ internal fun BookAccountLine(name: String, subtitle: String, balance: Long, tag:
         .testTag(tag).motionClick(onClick = open).padding(horizontal = 4.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
         Box(Modifier.componentEntrance(0,emblem=true)) { mark() }
-        ValuePair(s.money(balance), Modifier.weight(1f), if (balance < 0) s.red else s.text, size = 14) {
+        ValuePair(s.money(balance), Modifier.weight(1f), if (balance < 0) s.red else s.text, size = 14,
+            stack = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp <= 355 ||
+                androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.18f) {
             Column(verticalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
-                Label(name, 13, true, lines = 2)
+                Label(name, 15, true, lines = 2)
                 Label(subtitle, 11, color = s.muted)
             }
         }
@@ -65,9 +67,11 @@ internal fun BookJournalRow(item: JournalItem, tag: String, mark: @Composable ()
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
         Box(Modifier.componentEntrance(0,emblem=true)) { mark() }
         ValuePair(s.money(item.signed, true), Modifier.weight(1f),
-            if (!item.cashFlow) s.muted else if (item.signed > 0) s.green else if (item.signed < 0) s.red else s.text, size = 14) {
+            if (!item.cashFlow) s.muted else if (item.signed > 0) s.green else if (item.signed < 0) s.red else s.text, size = 14,
+            stack = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp <= 355 ||
+                androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.18f) {
             Column(verticalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
-                Label(item.title, 14, true, lines = 2)
+                Label(item.title, 15, true, lines = 2)
                 caption()
             }
         }

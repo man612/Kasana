@@ -102,8 +102,8 @@ internal fun Editor(
             val font = ((maxWidth.value - 6f) / (em * LocalDensity.current.fontScale)).toInt().coerceIn(12,46)
             AmountInput(draft.digits, s("Jumlah rupiah", "Amount in rupiah"), "amount",
                 ink, s.field, s.muted, centered = true, enabled = !saving, fieldFontSize=font,
-                groupSeparator=if(s.english) ',' else '.', fontFamily=FontFamily.SansSerif,
-                displayWeight=FontWeight.SemiBold) { edit { copy(digits = entryDigits(it, s.english)) } }
+                groupSeparator=if(s.english) ',' else '.', fontFamily=LajurFont,
+                displayWeight=FontWeight.Bold) { edit { copy(digits = entryDigits(it, s.english)) } }
         }
         if (draft.digits.isNotEmpty() && draft.amount == null) {
             Label(s("Masukkan 1–12 digit, lebih dari nol.", "Enter 1–12 digits, above zero."), 13, color = s.red,
@@ -505,8 +505,7 @@ private fun ChoiceTile(
 }
 
 @Composable
-internal fun ChoiceChevron() {
-    val ink = style.muted
+internal fun ChoiceChevron(ink: androidx.compose.ui.graphics.Color = style.muted) {
     Canvas(Modifier.size(16.dp)) {
         val dx = if (layoutDirection == LayoutDirection.Ltr) 1f else -1f
         val pivot = center + Offset(dx * size.width * .13f, 0f)

@@ -150,7 +150,7 @@ private fun Insight(id:String,modifier:Modifier,title:String,amount:Long,period:
         .clip(RoundedCornerShape(LajurSpacing.cardRadius)).background(s.card).padding(if(compact)LajurSpacing.item else 14.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            Label(title,13,true,modifier=Modifier.weight(1f))
+            Label(title,14,true,modifier=Modifier.weight(1f))
             ChoiceChevron()
         }
         Spacer(Modifier.height(if(compact)4.dp else 6.dp))
@@ -171,7 +171,7 @@ private fun Insight(id:String,modifier:Modifier,title:String,amount:Long,period:
                 Column(Modifier.weight(1f).semantics { stateDescription=context },
                     verticalArrangement=Arrangement.spacedBy(3.dp)) {
                     Label(detail,12,true,lines=2)
-                    if(value!=null) FittedRollingMoney(value,12,if(urgent)s.red else s.muted,minSize=11)
+                    if(value!=null) FittedRollingMoney(value,12,if(urgent)s.red else s.muted,minSize=13)
                     else Label(s("Belum diisi","Not set"),11,color=s.muted)
                 }
             }

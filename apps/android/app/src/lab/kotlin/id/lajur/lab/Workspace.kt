@@ -113,7 +113,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                                 horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                                 row.forEach { placement ->
                                     val pair=LocalConfiguration.current.screenWidthDp<600 && row.size==2 && row.all { it.id==WidgetId.Spending || it.id==WidgetId.Subscriptions }
-                                    val tile=Modifier.weight(1f).then(if(pair) Modifier.aspectRatio(1f) else Modifier.fillMaxHeight())
+                                    val tile=Modifier.weight(1f).then(if(pair) Modifier.heightIn(min=166.dp).fillMaxHeight() else Modifier.fillMaxHeight())
                                     when(placement.id) {
                                         WidgetId.Spending -> SpendingTile(month,tile) {
                                             model.update { copy(panel=Panel.Report,report=ReportKind.Spending) }
@@ -132,15 +132,14 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
             }
             Tab.Accounts -> {
                 item("account-folio") { Column(Modifier.tabItem(reveal, 0)) {
-                    if (session.walletMode || session.walletHidden) Column(Modifier.fillMaxWidth().padding(vertical=LajurSpacing.item),
-                        verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
+                    if (session.walletMode || session.walletHidden) BalanceSurface(true) {
                         val total = remember(ledger) { AccountMix(ledger.activeBalances()).net }
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                            Label(if(ledger.catalog.accounts.values.any{it.archived})s("Saldo aktif","Active balance")else s("Saldo bersih","Net balance"), 13, true, s.muted, Modifier.weight(1f))
-                            Label(ledger.activeBalances().size.toString()+s(" akun"," accounts"),12,color=s.muted)
+                            Label(if(ledger.catalog.accounts.values.any{it.archived})s("Saldo aktif","Active balance")else s("Saldo bersih","Net balance"), 13, true, Color.White, Modifier.weight(1f))
+                            Label(ledger.activeBalances().size.toString()+s(" akun"," accounts"),12,color=Color.White)
                         }
-                        if (session.walletHidden) Label("••••••",34,true)
-                        else BookBalanceAmount(total, 34)
+                        if (session.walletHidden) Label("••••••",34,true,Color.White)
+                        else BookBalanceAmount(total, 34,color=Color.White)
                     } else AccountPortfolio(ledger) { account ->
                         model.update { openJournal(JournalFilter(accountId=account.id)).copy(groupReturnId=null) }
                     }
@@ -164,7 +163,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                         }
                     }
                 } else item("account-rows") {
-                    Column(Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().ledgerSurface()) {
                         val sorted=remember(ledger,session.accountSort) { ledger.sortedAccounts(session.accountSort) }
                         val roots=ledger.childAccountGroups(null)
                         @Composable fun GroupRows(group:AccountGroup,depth:Int){
@@ -294,7 +293,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                     }
                     itemsIndexed(rows, key = { _, it -> it.id }, contentType = { _, _ -> "entry" }) { index, e ->
                         Column(Modifier.then(if(LocalReducedMotion.current) Modifier else Modifier.animateItem(fadeInSpec=null,fadeOutSpec=null,placementSpec=spring(Motion.TravelDamping,Motion.LayoutStiffness)))
-                            .edgeResponse(scroll,e.id).fillMaxWidth()) {
+                            .edgeResponse(scroll,e.id).fillMaxWidth().ledgerSurface(index==0,index==rows.lastIndex)) {
                             CompositionLocalProvider(LocalIconProgress provides stream, LocalBeat provides (groupIndex+index).coerceAtMost(5)*2) {
                             EntryLine(e, model, refunds=ledger.refundIndex,
                                 contribution=summary.contributions[e.id]?.takeIf {

@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? = null,
     tint: Color? = null, modifier: Modifier = Modifier, glyph: LajurGlyph? = null, selected: Boolean? = null, multiple: Boolean = false, account: Account? = null, captionColor:Color=style.muted, open: (() -> Unit)? = null) {
     val s = style
-    Row(modifier.fillMaxWidth().heightIn(min = LajurSpacing.rowHeight).componentEntrance(1, byRow = true)
+    Row(modifier.fillMaxWidth().heightIn(min = if(subtitle==null) 54.dp else LajurSpacing.rowHeight).componentEntrance(1, byRow = true)
         .then(when {
             selected != null && multiple -> Modifier.motionCheckbox(selected, enabled = open != null, onClick = { open?.invoke() })
             selected != null -> Modifier.motionSelect(selected, enabled = open != null, onClick = { open?.invoke() })
@@ -37,7 +37,7 @@ internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? =
         else if (selected == null && tint != null) Box(Modifier.size(10.dp).background(tint, CircleShape))
         @Composable fun Details(mod: Modifier) {
             Column(mod, verticalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
-                Label(title, 14, true)
+                Label(title, 15, true)
                 subtitle?.let { Label(it, 12, color = captionColor) }
             }
         }

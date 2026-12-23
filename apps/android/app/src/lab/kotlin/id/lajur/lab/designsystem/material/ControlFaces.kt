@@ -33,31 +33,13 @@ private class GlassRimDrawCache(
     private val subtle: Boolean
 ) : (CacheDrawScope) -> DrawResult {
     override fun invoke(scope: CacheDrawScope): DrawResult = with(scope) {
-        val rimWidth = if (subtle) .85.dp.toPx() else 1.15.dp.toPx()
+        val rimWidth = (if (subtle) .65.dp else .8.dp).toPx()
         val inset = rimWidth / 2f
         val shapeRadius = (radius?.toPx() ?: (size.height / 2)).coerceAtMost(size.height / 2)
-        val top = Color.White.copy(alpha = if (!dark) .95f else if (subtle) .30f else .56f)
-        val low = if (dark) Color.White.copy(.08f) else Color.Black.copy(.09f)
-        val brush = Brush.linearGradient(
-            0f to top, .38f to Color.White.copy(if (dark) .10f else .36f),
-            .72f to low, 1f to Color.White.copy(if (dark) .14f else .70f),
-            start = Offset.Zero, end = Offset(size.width, size.height)
-        )
-        val innerInset=2.2.dp.toPx()
-        val innerBrush=Brush.linearGradient(0f to Color.White.copy(if(dark).13f else .50f),
-            .48f to Color.Transparent,.82f to Color.Black.copy(if(dark).15f else .06f),
-            1f to Color.White.copy(if(dark).10f else .30f),start=Offset.Zero,end=Offset(size.width,size.height))
-        val sheen = if (!subtle) null else Brush.verticalGradient(
-            0f to Color.White.copy(if (dark) .045f else .20f),
-            .62f to Color.Transparent, 1f to Color.Transparent)
+        val rim = if (dark) Color.White.copy(if(subtle) .12f else .16f) else Color.Black.copy(.10f)
         onDrawWithContent {
-            if (sheen != null) drawRect(sheen)
             drawContent()
-            if(!subtle && size.width>innerInset*2&&size.height>innerInset*2)drawRoundRect(innerBrush,
-                topLeft=Offset(innerInset,innerInset),
-                size=androidx.compose.ui.geometry.Size(size.width-innerInset*2,size.height-innerInset*2),
-                cornerRadius=CornerRadius((shapeRadius-innerInset).coerceAtLeast(0f)),style=Stroke(.65.dp.toPx()))
-            drawRoundRect(brush, topLeft = Offset(inset, inset),
+            drawRoundRect(rim, topLeft = Offset(inset, inset),
                 size = androidx.compose.ui.geometry.Size((size.width-rimWidth).coerceAtLeast(0f), (size.height-rimWidth).coerceAtLeast(0f)),
                 cornerRadius = CornerRadius((shapeRadius-inset).coerceAtLeast(0f)), style = Stroke(rimWidth))
         }
@@ -113,7 +95,7 @@ internal fun Modifier.floatingControl(role: ControlRole, source: GlassSource?, o
     }
     val radius = if (role == ControlRole.Close) 21.dp else null
     return face.background(base).lensedGlass(source, radius, if (role == ControlRole.Close) 9.dp else 13.dp, base)
-        .glassFace(source, base, false, tint, fallbackTint = 1f, radius = radius, edge = 5.dp)
+        .glassFace(source, base, false, tint, fallbackTint = 1f, radius = radius, edge = 3.dp)
         .glassRim(s.dark, false, radius)
 }
 

@@ -67,7 +67,7 @@ internal fun AccountMark(account: Account, size: Dp = 35.dp, captioned: Boolean 
         val ink = if (s.dark) accountMarkInk(tone, s.field) else lerp(tone, Color.Black, .28f)
         if (mark == CASH_MARK) CashGlyph(ink, size)
         else BasicText(account.initials, Modifier.padding(horizontal=2.dp),
-            style=TextStyle(color=ink, fontFamily=FontFamily.SansSerif, fontSize=13.sp, fontWeight=FontWeight.SemiBold, textAlign=TextAlign.Center),
+            style=TextStyle(color=ink, fontFamily=LajurFont, fontSize=13.sp, fontWeight=FontWeight.SemiBold, textAlign=TextAlign.Center),
             maxLines=1, softWrap=false, overflow=TextOverflow.Ellipsis,
             autoSize=TextAutoSize.StepBased(minFontSize=6.sp,maxFontSize=13.sp,stepSize=.5.sp))
     }

@@ -3,6 +3,7 @@ package id.lajur.lab
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -25,7 +26,7 @@ internal object LajurSpacing {
     val cardRadius=24.dp
     val fieldRadius=16.dp
     val buttonRadius=18.dp
-    val iconFace=42.dp
+    val iconFace=40.dp
     val rowHeight=64.dp
     val touchTarget = 48.dp
     val groupRadius = 22.dp
@@ -37,25 +38,25 @@ internal class Style(val dark: Boolean, val english: Boolean, val accent: Interf
     // monetary information legible and distinct from artwork and glass rims.
     val canvas = if (dark) Color(0xff000000) else Color(0xfff2f2f7)
     val card = if (dark) Color(0xff1b1b19) else Color.White
-    val field = if (dark) Color(0xff242422) else Color(0xffededf0)
+    val field = if (dark) Color(0xff2a2b29) else Color(0xffe9eaf0)
     val text = if (dark) Color(0xffffffff) else Color(0xff1c1c1e)
-    val muted = if (dark) Color(0xffa3a29b) else Color(0xff68686f)
+    val muted = if (dark) Color(0xffbdbdb6) else Color(0xff575960)
     // Solid content tier inside a translucent control layer. Never refract
     // transaction text or amount cells; distinguish cards from the sheet face.
-    val sheetCard = if(dark) Color(0xff1d1d1b) else Color(0xfff7f7fa)
-    val popup = if (dark) Color(0xff111110) else Color.White
+    val sheetCard = if(dark) Color(0xff222322) else Color(0xffffffff)
+    val popup = if (dark) Color(0xff191a19) else Color(0xfff1f2f5)
     val actionText = if(dark) Color(0xff1c1c1e) else Color(0xfff4f4f5)
     // Saturated financial accents, with >= 4.5:1 ink contrast on solid
     // surfaces in both themes. Signs and labels retain financial meaning.
-    val green = if (dark) Color(0xff35c77d) else Color(0xff1b794b)
-    val red = if (dark) Color(0xffff6c70) else Color(0xffb83742)
+    val green = if (dark) Color(0xff2ad68b) else Color(0xff087746)
+    val red = if (dark) Color(0xffff635f) else Color(0xffb52832)
     val blue = accent.ink(dark)
     val switchOff = if (dark) Color(0xff454549) else Color(0xffd5d5da)
     val switchThumb = Color(0xfff5f5f7)
     val selectionInk = if (dark) Color(0xff141418) else Color.White
-    val symbolPurple = if (dark) Color(0xffb199ed) else Color(0xff6946ad)
-    val symbolGold = if (dark) Color(0xffedb466) else Color(0xff885308)
-    val chartAmber = Color(0xffefa54e)
+    val symbolPurple = if (dark) Color(0xffa87eff) else Color(0xff6336a8)
+    val symbolGold = if (dark) Color(0xfff3a43a) else Color(0xff8d4c00)
+    val chartAmber = Color(0xfff3a43a)
     private val locale = if (english) Locale.ENGLISH else Locale.forLanguageTag("id-ID")
     private val number = NumberFormat.getIntegerInstance(locale)
     private val date = DateTimeFormatter.ofPattern("d MMM", locale)
@@ -89,28 +90,29 @@ internal val LocalSheetContent = staticCompositionLocalOf { false }
 internal val LocalStyle = staticCompositionLocalOf<Style> { error("Missing Lajur theme") }
 internal val style: Style @Composable get() = LocalStyle.current
 
-// One native sans-serif family for headings, body text, exact money and fields.
-// Display roles gain weight and optical hierarchy while compact cells keep
-// their existing size budget. No network or bundled proprietary font required.
-internal fun lajurType(size: Int, bold: Boolean = false, color: Color = Color.Unspecified,
-    align: TextAlign = TextAlign.Unspecified): TextStyle = TextStyle(
-    color = color, textAlign = align, fontFamily = FontFamily.SansSerif,
-    fontSize = typeSize(size).sp, fontFeatureSettings = "tnum",
-    fontWeight = when {
-        bold && size >= 22 -> FontWeight.Bold
-        bold -> FontWeight.SemiBold
-        else -> FontWeight.Normal
-    },
-    letterSpacing = if (size >= 22) (-.35f).sp else 0.sp
+// Packaged static faces keep metrics identical offline on every Android OEM.
+internal val LajurFont = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_bold, FontWeight.Bold)
 )
 
-// Dense financial metadata is never the same size as a page title or input.
+internal fun lajurType(size: Int, bold: Boolean = false, color: Color = Color.Unspecified,
+    align: TextAlign = TextAlign.Unspecified): TextStyle = TextStyle(
+    color = color, textAlign = align, fontFamily = LajurFont,
+    fontSize = typeSize(size).sp, fontFeatureSettings = "tnum",
+    fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+    letterSpacing = when {
+        size >= 26 -> (-.85f).sp
+        size >= 17 -> (-.42f).sp
+        else -> (-.15f).sp
+    }
+)
+
 internal fun typeSize(requested: Int): Int = when (requested) {
-    in 0..10 -> 11
-    11 -> 12
-    12 -> 13
-    14 -> 15
-    17 -> 18
-    in 22..40 -> (requested + 2).coerceAtMost(38)
-    else -> requested
+    in 0..11 -> 13
+    in 12..16 -> requested + 2
+    in 17..20 -> requested + 3
+    in 21..25 -> requested + 2
+    in 26..36 -> (requested + 4).coerceAtMost(39)
+    else -> requested.coerceAtLeast(13)
 }

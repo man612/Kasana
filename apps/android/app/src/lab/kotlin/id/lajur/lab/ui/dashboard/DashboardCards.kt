@@ -33,7 +33,7 @@ internal fun RecentActivity(month: MonthView,ledger: Ledger,model: LabModel,coun
             // A dashboard subset is not a complete day total. Use the
             // actual day heading without presenting a misleading subtotal.
             Label(s.day(day),12,true,s.muted,Modifier.padding(top=LajurSpacing.item,bottom=LajurSpacing.caption).semantics { heading() })
-            Column(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().ledgerSurface()) {
                 rows.forEachIndexed { index,row ->
                     key(row.id) {
                         CompositionLocalProvider(LocalBeat provides (index*2).coerceAtMost(10)) {
@@ -52,35 +52,29 @@ internal fun RecentActivity(month: MonthView,ledger: Ledger,model: LabModel,coun
 internal fun BalanceFolio(month: MonthView, model: LabModel) {
     val s=style
     val delta=Math.subtractExact(month.closing,month.opening)
-    val ink=if(delta<0)s.red else if(delta>0)s.green else s.muted
-    Column(Modifier.fillMaxWidth().testTag("widget-balance-trend").padding(top=LajurSpacing.related,bottom=LajurSpacing.caption),verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
-        Column(Modifier.fillMaxWidth().testTag("balance").motionClick { model.update { copy(panel=Panel.Trend) } },
-            verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Label(s("Saldo rekening","Account balance"),14,true,s.muted,
-                        Modifier.semantics { heading() })
-                }
-                ChoiceChevron()
+    Column(Modifier.fillMaxWidth().testTag("widget-balance-trend"),
+        verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
+        BalanceSurface(false, Modifier.testTag("balance").motionClick { model.update { copy(panel=Panel.Trend) } }) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
+                Label(s("Saldo rekening","Account balance"),15,true,Color.White,
+                    Modifier.weight(1f).semantics { heading() })
             }
-            BookBalanceAmount(month.closing.toBigInteger(), 36, Modifier.testTag("home-closing"))
-            FlowRow(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related),
-                verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                Box(Modifier.padding(vertical=2.dp)) {
-                    RollingMoney(delta,12,ink,signed=true)
-                }
-                Label(s("sejak awal bulan","since month start"),11,color=s.muted,modifier=Modifier.padding(vertical=2.dp))
+            BookBalanceAmount(month.closing.toBigInteger(),36,Modifier.testTag("home-closing"),Color.White)
+            FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                RollingMoney(delta,13,Color.White,signed=true)
+                Label(s("sejak awal bulan","since month start"),13,color=Color.White)
+            }
+            Spacer(Modifier.height(18.dp))
+            BalanceRule()
+            ValuePair(s.money(month.opening),Modifier.fillMaxWidth().padding(top=6.dp),Color.White,13) {
+                Label(s("Saldo awal bulan","Opening balance"),12,color=Color.White)
             }
         }
-        // The actual observed balance line is the artwork, not an icon
-        // placed atop a generic card. The opening observation anchors it.
-        Column(Modifier.fillMaxWidth()
-            .motionClick { model.update { copy(panel=Panel.Trend) } }.padding(vertical=LajurSpacing.caption),
-            verticalArrangement=Arrangement.spacedBy(5.dp)) {
-            Trend(month,Modifier.fillMaxWidth().height(96.dp))
-            ValuePair(s.money(month.opening),Modifier.fillMaxWidth(),s.muted,11) {
-                Label(s("Saldo awal bulan","Opening balance"),11,color=s.muted)
-            }
+        Row(Modifier.fillMaxWidth().heightIn(min=60.dp).motionClick { model.update { copy(panel=Panel.Trend) } },
+            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            Label(s("Detail tren","Trend"),13,true,modifier=Modifier.weight(1f))
+            Trend(month,Modifier.weight(1.6f).height(54.dp))
+            ChoiceChevron()
         }
         @Composable fun Shortcut(label:String,mod:Modifier,go:()->Unit) {
             Row(mod.heightIn(min=LajurSpacing.touchTarget).motionClick(onClick=go)
@@ -91,13 +85,31 @@ internal fun BalanceFolio(month: MonthView, model: LabModel) {
             }
         }
         if (LocalDensity.current.fontScale>1.25f) Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
-            Shortcut(s("Detail tren","Explore trend"),Modifier.fillMaxWidth()) { model.update { copy(panel=Panel.Trend) } }
+            Shortcut(s("Anggaran","Budget"),Modifier.fillMaxWidth()) { model.update { openFeature(FeatureRoute.Budget) } }
             Shortcut(s("Akun","Accounts"),Modifier.fillMaxWidth()) { model.update { copy(tab=Tab.Accounts) } }
             Shortcut(s("Portofolio","Portfolio"),Modifier.fillMaxWidth()) { model.update { openFeature(FeatureRoute.Investments) } }
         } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
-            Shortcut(s("Detail tren","Trend"),Modifier.weight(1f).fillMaxHeight()) { model.update { copy(panel=Panel.Trend) } }
+            Shortcut(s("Anggaran","Budget"),Modifier.weight(1f).fillMaxHeight()) { model.update { openFeature(FeatureRoute.Budget) } }
             Shortcut(s("Akun","Accounts"),Modifier.weight(1f).fillMaxHeight()) { model.update { copy(tab=Tab.Accounts) } }
             Shortcut(s("Portofolio","Portfolio"),Modifier.weight(1f).fillMaxHeight()) { model.update { openFeature(FeatureRoute.Investments) } }
         }
     }
+}
+
+// Artwork is always local. The two finishes share only the safe text inset.
+@Composable
+internal fun BalanceSurface(emerald: Boolean, modifier: Modifier = Modifier, body: @Composable ColumnScope.() -> Unit) {
+    val art = if (emerald) R.drawable.lajur_emerald else R.drawable.lajur_sapphire
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(if (emerald) 20.dp else 24.dp)).then(modifier)) {
+        Image(androidx.compose.ui.res.painterResource(art), null, Modifier.matchParentSize(),
+            contentScale=androidx.compose.ui.layout.ContentScale.Crop)
+        Box(Modifier.matchParentSize().background(Color.Black.copy(alpha=.20f)))
+        Column(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=if(emerald) 16.dp else 20.dp),
+            verticalArrangement=Arrangement.spacedBy(6.dp),content=body)
+    }
+}
+
+@Composable
+internal fun BalanceRule() {
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha=.24f)))
 }

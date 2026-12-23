@@ -34,7 +34,7 @@ import id.lajur.mobile.AmountInput
 internal fun Field(value: String, hint: String, tag: String, numeric: Boolean = false, amountSize: Int = 21, change: (String) -> Unit) {
     val s = style
     if (numeric) {
-        AmountInput(value, hint, tag, s.text, s.field, s.muted, groupSeparator=if(s.english) ',' else '.', fieldFontSize=amountSize, fontFamily=FontFamily.SansSerif) { change(entryDigits(it, s.english)) }
+        AmountInput(value, hint, tag, s.text, s.field, s.muted, groupSeparator=if(s.english) ',' else '.', fieldFontSize=typeSize(amountSize), fontFamily=LajurFont) { change(entryDigits(it, s.english)) }
         return
     }
     TextEntry(value, hint, tag, change=change)

@@ -32,8 +32,8 @@ internal fun WorkspaceToolbar(tab: Tab, state: WorkspaceState, model: LabModel, 
     BoxWithConstraints(Modifier.fillMaxWidth().testTag("toolbar").padding(vertical = 4.dp)) {
         val scale = LocalDensity.current.fontScale
         val reserve = when (tab) {
-            Tab.Dashboard -> 122
-            Tab.Analysis -> 152
+            Tab.Dashboard -> 165
+            Tab.Analysis -> 188
             else -> if (s.english) 231 else 214
         }
         // Reserve two full arrow targets plus the month label before allocating a title.
@@ -123,7 +123,7 @@ internal fun BookPeriodRail(identity: Any, title: String, tag: String,
         Box(center.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .motionClick(onClick = open).testTag(tag), contentAlignment = Alignment.Center) {
             val reveal = rememberReveal(identity, Motion.ChoiceDuration)
-            Label(title, 11, true, modifier = Modifier.graphicsLayer {
+            Label(title, 12, true, modifier = Modifier.graphicsLayer {
                 val p = reveal.value
                 translationY = (1f - p) * 4.dp.toPx()
                 alpha = .68f + .32f * p

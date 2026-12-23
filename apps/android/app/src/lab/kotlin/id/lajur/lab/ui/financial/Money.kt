@@ -34,13 +34,13 @@ internal fun RollingMoney(
 // Both sources retain exact totals. Only the representation is shared.
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun BookBalanceAmount(total: java.math.BigInteger, size: Int, modifier: Modifier = Modifier) {
+internal fun BookBalanceAmount(total: java.math.BigInteger, size: Int, modifier: Modifier = Modifier, color: Color = style.text) {
     if (total.bitLength() <= 63) {
-        FittedRollingMoney(total.checkedBookLong(), size, modifier = modifier)
+        FittedRollingMoney(total.checkedBookLong(), size, color, modifier = modifier)
     } else {
         val s = style
         BasicText(s.grossMoney(total), modifier.fillMaxWidth(),
-            style = lajurType(size, true, s.text), autoSize = TextAutoSize.StepBased(
+            style = lajurType(size, true, color), autoSize = TextAutoSize.StepBased(
                     minFontSize = 13.sp, maxFontSize = typeSize(size).sp, stepSize = .5.sp))
     }
 }
@@ -60,7 +60,7 @@ internal fun FittedRollingMoney(value: Long, size: Int, color: Color = style.tex
     }) {
         BasicText(amount, Modifier.fillMaxWidth().then(roll.paint),
             style=lajurType(size,true,color,align).copy(fontSize=maximum.sp),
-            onTextLayout = { roll.layout = it }, maxLines=1,softWrap=false,
+            onTextLayout = { roll.layout = it }, maxLines=if (amount.length>17 || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.25f) Int.MAX_VALUE else 1,softWrap=true,
             autoSize=TextAutoSize.StepBased(minFontSize=minSize.sp,maxFontSize=maximum.sp,stepSize=.5.sp))
     }
 }
