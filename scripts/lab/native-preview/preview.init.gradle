@@ -1,0 +1,11 @@
+gradle.beforeProject { project ->
+    if (project.path == ':app') {
+        project.layout.buildDirectory.set(new File(initscript.sourceFile.parentFile, 'app-build'))
+        project.pluginManager.withPlugin('com.android.application') {
+            def androidComponents = project.extensions.getByName('androidComponents')
+            androidComponents.finalizeDsl { android ->
+                android.buildTypes.getByName('debug').applicationIdSuffix = '.preview'
+            }
+        }
+    }
+}
