@@ -194,7 +194,9 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
         NoticePanel(model,current,marks){inbox=false}
         return
     }
-    val index = remember(book) { book.directoryIndex() }
+    // Browsing the menu needs no account aliases or category paths.
+    val searching = query.trim().length >= 2
+    val index = if (searching) remember(book) { book.directoryIndex() } else emptyList()
     val results = remember(index, query) {
         val term = query.trim()
         val tokens = term.split(' ').filter { it.isNotBlank() }
@@ -202,13 +204,13 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
             .sortedBy { if (it.title.startsWith(term, true)) 0 else 1 }
     }
     val catalog = remember(s,model,session.freeBeta) { destinations(s,model,session.freeBeta) }
-    val nested=remember(s,model,book,session.freeBeta) {
+    val nested=if (searching) remember(s,model,book,session.freeBeta) {
         nestedDestinations(s,model,book).filterNot { session.freeBeta && it.tag in setOf("jump-connected","jump-models") }
-    }
+    } else emptyList()
     val groups = remember(query,catalog,nested) {
         val tokens = query.trim().split(' ').filter { it.isNotBlank() }
-        val sections=if(query.trim().length<2)catalog else
-            listOf(s("Pintasan","Shortcuts") to nested)+catalog
+        if (tokens.isEmpty()) return@remember catalog
+        val sections=if(!searching)catalog else listOf(s("Pintasan","Shortcuts") to nested)+catalog
         sections.mapNotNull { (group, rows) ->
             val hits = rows.filter { row ->
                 val terms = "$group ${row.title} ${row.terms}"

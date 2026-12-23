@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -49,9 +50,16 @@ internal val LocalGlassSource = staticCompositionLocalOf<GlassSource?> { null }
 internal fun workspaceOpticsEnabled(preview: Boolean, opaque: Boolean): Boolean = preview && !opaque
 
 @Composable
-internal fun rememberGlassSource(enabled: Boolean): GlassSource? {
+internal fun rememberGlassSource(enabled: Boolean, sharedBackdrop: Boolean = false): GlassSource? {
     if (!enabled || Build.VERSION.SDK_INT < 33 || !LocalView.current.isHardwareAccelerated) return null
     val layer = rememberGraphicsLayer()
+    // The dock, add button and active sheet consume the same workspace.
+    // Cache only that shared layer on the GPU. RenderNode still invalidates
+    // changed children, so a live scroll or an edit updates all lenses.
+    SideEffect {
+        layer.compositingStrategy = if (sharedBackdrop) CompositingStrategy.Offscreen
+            else CompositingStrategy.Auto
+    }
     return remember(layer) { GlassSource(layer) }
 }
 
@@ -175,10 +183,10 @@ internal fun Modifier.glassFace(
 ): Modifier = drawWithCache {
     val inset = edge.toPx().coerceAtMost(minOf(size.width,size.height)/2f)
     val corner = (radius?.toPx() ?: size.height/2f).coerceAtMost(minOf(size.width,size.height)/2f)
+    val blend=glassBlend(hardwareTint)
     onDrawWithContent {
         val optical = !opaque && source != null && drawContext.canvas.nativeCanvas.isHardwareAccelerated
         val layered=optical && inset>0f && size.width>inset*2 && size.height>inset*2
-        val blend=glassBlend(hardwareTint)
         val tint=if(opaque)1f else if(layered)blend.edge else if(optical)hardwareTint else fallbackTint
         drawRect(base.copy(alpha=tint))
         if(layered) {

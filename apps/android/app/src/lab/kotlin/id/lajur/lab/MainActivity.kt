@@ -253,7 +253,7 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
         label = "Theme")
     // Only sibling controls may read the display list. Descendant icons
     // must never insert the source back into its own recording.
-    val glass = rememberGlassSource(workspaceOpticsEnabled(opticalPreview, opaque))
+    val glass = rememberGlassSource(workspaceOpticsEnabled(opticalPreview, opaque), sharedBackdrop = true)
     val dragScope = rememberCoroutineScope()
     // Keep incoming amounts inside the same inset while the new page settles.
     val pageInset = 16.dp
