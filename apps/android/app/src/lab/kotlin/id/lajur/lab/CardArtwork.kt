@@ -61,7 +61,9 @@ private object Illustration {
     val smile = curve("M-10 180 C117 45 225 240 380 105 L380 248 H-10 Z")
     val strip = curve("M-15 70 L110 -12 H199 L-12 159 Z")
     val triangle = curve("M162 227 L310 0 H363 V229 Z")
-    val seal=Path().apply {
+    val seal by lazy { makeSeal() }
+
+    private fun makeSeal() = Path().apply {
         repeat(7) { i ->
             for (n in 0..600) {
                 val a = n * PI / 300
@@ -77,7 +79,7 @@ private object Illustration {
 @androidx.compose.runtime.Composable
 internal fun Modifier.faceArt(art:WalletArt,light:()->Float={0f}):Modifier {
     val resource=art.resource
-    if(resource!=null) return laminate(art,light,style).paint(androidx.compose.ui.res.painterResource(resource),
+    if(resource!=null) return laminate(art,light,style).paint(androidx.compose.ui.graphics.painter.BitmapPainter(walletTexture(resource)),
         sizeToIntrinsics=false,alignment=androidx.compose.ui.Alignment.TopCenter,
         contentScale=androidx.compose.ui.layout.ContentScale.Fit)
     return localArt(art,light,style.switchThumb)

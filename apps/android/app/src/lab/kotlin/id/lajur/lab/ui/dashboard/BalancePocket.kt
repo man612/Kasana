@@ -19,7 +19,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -28,8 +27,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.imageResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -97,7 +94,7 @@ internal fun BalancePocket(accounts: List<Account>, open: (Account) -> Unit, bal
             val previous = accounts[Math.floorMod(index - 1, accounts.size)]
             val next = accounts[(index + 1) % accounts.size]
             Box(Modifier.fillMaxWidth().height(slot + travel + 110.dp), contentAlignment = Alignment.TopCenter) {
-                Image(painterResource(R.drawable.folio_lining), null, Modifier.fillMaxWidth()
+                Image(walletTexture(R.drawable.folio_lining), null, Modifier.fillMaxWidth()
                     .then(opening).padding(top = (slot - 26.dp).coerceAtLeast(0.dp)).height(80.dp), contentScale = ContentScale.FillBounds)
                 val positions = remember(accounts.size) {
                     when (accounts.size) {
@@ -250,7 +247,7 @@ private fun PocketCard(account: Account, position: Int, width: Dp, lift: State<F
 // outside the text area when labels wrap or the wallet is open.
 @Composable
 private fun PocketLeather(modifier: Modifier) {
-    val leather = ImageBitmap.imageResource(R.drawable.folio_pocket)
+    val leather = walletTexture(R.drawable.folio_pocket)
     Spacer(modifier.drawBehind {
         val width = size.width.roundToInt()
         val height = size.height.roundToInt()

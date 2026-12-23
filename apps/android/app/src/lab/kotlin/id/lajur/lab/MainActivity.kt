@@ -120,6 +120,7 @@ internal fun LabApp(model: LabModel) {
     isolated?.let { access ->
         val theme = Style(isSystemInDarkTheme(), false, session.value.shell().accent)
         CompositionLocalProvider(LocalStyle provides theme, LocalReducedMotion provides animationsDisabled()) {
+            PreferFastFrames(!LocalReducedMotion.current)
             Box(Modifier.fillMaxSize().background(theme.canvas).safeDrawingPadding().imePadding()) {
                 if(privateMoney) PrivateMoneyCover(model) else AccessBookScreen(access, model)
             }
@@ -142,7 +143,9 @@ internal fun LabApp(model: LabModel) {
     val identity by remember(session){derivedStateOf(structuralEqualityPolicy()){session.value.identityLab}}
     BackHandler(identity==null && !shell.hasPanel && shell.tab != Tab.Dashboard) { model.update { back() } }
     val reduced = animationsDisabled() || shell.lightweight
+    val textures = rememberWalletTextures(ledger, !privateMoney && !shell.lightweight && shell.tab == Tab.Dashboard)
     CompositionLocalProvider(LocalStyle provides theme, LocalReducedMotion provides reduced,
+        LocalWalletTextures provides textures,
         id.lajur.mobile.LocalAmountMotion provides !reduced,
         LocalFlatControls provides (shell.opaqueDock || privateMoney)) {
         PreferFastFrames(!reduced)
@@ -347,31 +350,6 @@ private fun StorageNotice(model: LabModel) {
         Label(message,13,true,s.red,Modifier.weight(1f))
         Label(s("Periksa","Review"),13,true,s.text,Modifier.padding(start=8.dp))
     }
-}
-
-// API 35 treats this as a vote while the Compose view draws. Respect system
-// policy, the current resolution, power saver and the user's motion setting.
-@Composable
-private fun PreferFastFrames(enabled: Boolean) {
-    val view = androidx.compose.ui.platform.LocalView.current
-    if (!enabled || !view.isHardwareAccelerated) return
-    DisposableEffect(view) {
-        val restore = if (Build.VERSION.SDK_INT >= 35) requestFastFrames(view) else null
-        onDispose { restore?.invoke() }
-    }
-}
-
-@androidx.annotation.RequiresApi(35)
-private fun requestFastFrames(view: android.view.View): (() -> Unit)? {
-    val display = view.display ?: return null
-    val mode = display.mode
-    val rate = display.supportedModes.asSequence()
-        .filter { it.physicalWidth == mode.physicalWidth && it.physicalHeight == mode.physicalHeight }
-        .maxOfOrNull { it.refreshRate }?.coerceAtMost(120f) ?: return null
-    if (rate <= 60f) return null
-    val original = view.requestedFrameRate
-    view.requestedFrameRate = rate
-    return { view.requestedFrameRate = original }
 }
 
 // Opt-in, bounded in-memory diagnostics. Only durations and counters leave
