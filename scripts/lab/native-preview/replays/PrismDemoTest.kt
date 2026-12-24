@@ -90,6 +90,8 @@ class PrismDemoTest {
             record(32)
             tap("Journal")
             record(35)
+            tap("journal-kinds")
+            record(18)
             tap("quick-Expense")
             record(24)
             tap("journal-summary")

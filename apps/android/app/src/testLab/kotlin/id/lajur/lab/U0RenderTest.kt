@@ -429,6 +429,8 @@ class U0RenderTest {
             ui.onAllNodes(underAmount and hasText(current),useUnmergedTree=true).assertCountEquals(1)
             assertSame(book,model.state.value.ledger)
         }
+        ui.onNodeWithTag("journal-kinds").performClick()
+        ui.waitForIdle()
         // Drive the actual journal and its lifecycle-collected state rather
         // than replacing Activity content (detached custom test-clock root).
         ui.mainClock.autoAdvance=false

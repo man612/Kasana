@@ -42,7 +42,7 @@ internal fun BookAccountLine(name: String, subtitle: String, balance: Long, tag:
 @Composable
 internal fun BookJournalRow(item: JournalItem, tag: String, mark: @Composable () -> Unit,
     open: () -> Unit, expanded: Boolean? = null, selected: Boolean? = null,
-    enabled: Boolean = true, caption: @Composable () -> Unit) {
+    enabled: Boolean = true, printed:Boolean=false, caption: @Composable () -> Unit) {
     val s = style
     val state = when (expanded) {
         true -> s("Detail terbuka", "Details expanded")
@@ -56,13 +56,13 @@ internal fun BookJournalRow(item: JournalItem, tag: String, mark: @Composable ()
         else -> Modifier.motionClick(onClick = open)
     }
     Row(Modifier.fillMaxWidth().heightIn(min = LajurSpacing.rowHeight).testTag(tag).clip(RoundedCornerShape(13.dp))
-        .then(action).padding(vertical = 9.dp),
+        .then(action).padding(vertical = if(printed) 6.dp else 9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
         Box(Modifier.componentEntrance(0,emblem=true)) { mark() }
         ValuePair(s.money(item.signed, true), Modifier.weight(1f),
             if (!item.cashFlow) s.muted else if (item.signed > 0) s.green else if (item.signed < 0) s.red else s.text, size = 14) {
             Column(verticalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
-                Label(item.title, 15, true, lines = 3)
+                Label(item.title, if(printed)14 else 15, true, lines = if(printed)2 else 3)
                 caption()
             }
         }

@@ -114,9 +114,11 @@ private fun AppliedFilters(items: List<Criterion>, model: LabModel) {
     }
 }
 
+internal enum class JournalFold { Closed, Kinds, Periods }
+
 @Composable
 internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:JournalResult,model:LabModel,
-    showUpcoming:Boolean, month:java.time.YearMonth) {
+    showUpcoming:Boolean, month:java.time.YearMonth, fold:MutableState<JournalFold>) {
     val s=style
     fun edit()=model.update { copy(panel=Panel.Filters) }
     val summary=remember(f,book,s,month) {
@@ -244,15 +246,21 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
         }
     }
     JournalSlip(Modifier.padding(top=4.dp,bottom=4.dp).componentEntrance(2)) {
-        JournalSearch(query,summary.size + (if(f.kind!=null)1 else 0) + (if(f.refundsOnly)1 else 0),model) { edit() }
-        Box(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=5.dp)) {
-            KindTrack(f.kind, includeAll=true) { type ->
-                model.update { copy(filters=filters.copy(kind=type, cashOnly=filters.cashOnly && type!=Kind.Transfer)) }
+        val kinds=fold.value==JournalFold.Kinds
+        val periods=fold.value==JournalFold.Periods
+        JournalSearch(query,summary.size + (if(f.refundsOnly)1 else 0),model,::edit,
+            f.kind,result.count,!f.refundsOnly,kinds,periods,
+            { fold.value=if(kinds) JournalFold.Closed else JournalFold.Kinds },
+            { fold.value=if(periods) JournalFold.Closed else JournalFold.Periods })
+        MotionVisibility(kinds) {
+            Box(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=5.dp)) {
+                KindTrack(f.kind, includeAll=true) { type ->
+                    model.update { copy(filters=filters.copy(kind=type, cashOnly=filters.cashOnly && type!=Kind.Transfer)) }
+                }
             }
         }
         if (summary.isNotEmpty()) Box(Modifier.padding(horizontal=10.dp)) { AppliedFilters(summary,model) }
-        if(result.count>0) {
-            SlipSeam()
+        MotionVisibility(periods && result.count>0,follow=true) {
             Box(Modifier.padding(horizontal=10.dp)) { JournalPeriods(JournalQuery(query,f,month),book,result,model) }
         }
     }

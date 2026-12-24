@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
@@ -114,7 +115,14 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
     val previous = remember(tab,activityDay!=null) { arrayOfNulls<JournalResult>(1) }
     val before = remember(result,activityDay!=null) { previous[0] }
     SideEffect { previous[0]=result }
+    // A fold belongs to this workspace, not to a recycled header or a result page.
+    val journalFold=if(tab==Tab.Journal) rememberReading("journal.fold"){mutableStateOf(JournalFold.Closed)} else null
     val stream = if (tab == Tab.Journal) rememberReveal(result to (activityDay != null), Motion.RevealDuration) else reveal
+    // Opening a fold already repositions the list every frame. A second
+    // spring on every row would make the paper lag and cover the controls.
+    val relocating by remember(stream,before) {
+        derivedStateOf { before!=null && stream.value<1f }
+    }
     LazyColumn(state = scroll, modifier = Modifier.fillMaxSize()
         .then(if (motion == null) Modifier else Modifier.nestedScroll(motion))
         .reform(switching, 0, if (activityDay != null) 1f else -1f).testTag("workspace"),
@@ -295,9 +303,9 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                         }
                     }
                 } else item("journal-filters") {
-                    Column(Modifier.edgeResponse(scroll,"journal-filters").tabItem(reveal, 0)) {
+                    Column(Modifier.zIndex(1f).edgeResponse(scroll,"journal-filters").tabItem(reveal, 0)) {
                     if (records.isNotEmpty() || filters.active || filter.isNotBlank())
-                        JournalHeader(filter,filters,ledger,summary,model,session.showUpcoming,month.month)
+                        JournalHeader(filter,filters,ledger,summary,model,session.showUpcoming,month.month,requireNotNull(journalFold))
                     if (session.saved || session.canUndo) JournalChange(model, session.saved, session.canUndo)
                     if (ledger.deleted.isNotEmpty() && (records.isEmpty() || session.canUndo)) {
                         Action(s("Buka sampah", "Open trash") + " · " + ledger.deleted.size,
@@ -342,31 +350,44 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                             Modifier.fillMaxWidth().testTag("empty-filters")) { model.update { copy(panel = Panel.Filters) } }
                     }
                 }
+                var preceding:State<Float>?=null
                 records.entries.forEachIndexed { groupIndex, (date, rows) ->
-                    if(activityDay==null) item(date.toString(), "day") {
+                    val daily=activityDay==null
+                    val prior=before?.groups?.get(date)
+                    val dayPhase=if(prior!=null) reveal else stream
+                    val above=preceding
+                    preceding=dayPhase
+                    if(daily) item(date.toString(), "day") {
                         val net = remember(summary, date) { summary.netOn(date) }
+                        val placement=if(LocalReducedMotion.current || (daily && !relocating)) Modifier else Modifier.animateItem(
+                            fadeInSpec=null,fadeOutSpec=null,placementSpec=spring(Motion.TravelDamping,Motion.LayoutStiffness))
                         JournalDayHeading(date, ledger.asOf, net.toBigInteger(), rows.size,
-                            filters.kind == Kind.Transfer, Modifier.edgeResponse(scroll,date.toString())
-                                .revealAt(if(before?.groups?.get(date)==rows && before.netOn(date)==net) reveal else stream,groupIndex+1,travel=5f,initialAlpha=.75f))
+                            filters.kind == Kind.Transfer, placement.landSlip(dayPhase,groupIndex)
+                                .edgeResponse(scroll,date.toString()),slip=true,
+                            binding=above?.let { Modifier.slipTwine(s,it,dayPhase,groupIndex) })
                     }
                     itemsIndexed(rows, key = { _, it -> it.id }, contentType = { _, _ -> "entry" }) { index, e ->
-                        // Adjacent lazy items share a surface. Keep each receipt independently addressable.
-                        Column(Modifier.then(if(LocalReducedMotion.current) Modifier else Modifier.animateItem(fadeInSpec=null,fadeOutSpec=null,placementSpec=spring(Motion.TravelDamping,Motion.LayoutStiffness)))
-                            .edgeResponse(scroll,e.id)
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(
+                        val phase=if(before?.contributions?.containsKey(e.id)==true) reveal else stream
+                        val placement=if(LocalReducedMotion.current || (daily && !relocating)) Modifier else Modifier.animateItem(
+                            fadeInSpec=null,fadeOutSpec=null,placementSpec=spring(Motion.TravelDamping,Motion.LayoutStiffness))
+                        val surface=if(daily) Modifier.landSlip(dayPhase,groupIndex)
+                            else Modifier.clip(RoundedCornerShape(
                                 topStart=if(index==0) 20.dp else 0.dp,
                                 topEnd=if(index==0) 20.dp else 0.dp,
                                 bottomStart=if(index==rows.lastIndex) 20.dp else 0.dp,
                                 bottomEnd=if(index==rows.lastIndex) 20.dp else 0.dp
-                            )).background(s.card).padding(horizontal=12.dp)) {
-                            CompositionLocalProvider(LocalIconProgress provides (if(before?.contributions?.containsKey(e.id)==true) reveal else stream), LocalBeat provides (groupIndex+index).coerceAtMost(5)*2) {
-                            EntryLine(e, model, refunds=ledger.refundIndex,
-                                contribution=summary.contributions[e.id]?.takeIf {
-                                    e.isCashFlow && (filters.categoryId!=null || filters.source is JournalSource.Allocation || filters.source is JournalSource.Line) && it!=e.signed
-                                })
+                            ))
+                        Column(placement.then(surface).edgeResponse(scroll,e.id).fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().background(s.card).padding(horizontal=12.dp)) {
+                                CompositionLocalProvider(LocalIconProgress provides phase, LocalBeat provides (groupIndex+index).coerceAtMost(5)*2) {
+                                    EntryLine(e, model, refunds=ledger.refundIndex,slip=daily,
+                                        contribution=summary.contributions[e.id]?.takeIf {
+                                            e.isCashFlow && (filters.categoryId!=null || filters.source is JournalSource.Allocation || filters.source is JournalSource.Line) && it!=e.signed
+                                        })
+                                }
+                                if(index<rows.lastIndex) Box(Modifier.padding(start=LajurSpacing.transactionIndent)) { Hairline() }
                             }
-                            if(index<rows.lastIndex) Box(Modifier.padding(start=LajurSpacing.transactionIndent)) { Hairline() }
+                            if(daily && index==rows.lastIndex) SlipFoot()
                         }
                     }
                 }

@@ -233,11 +233,12 @@ class PreviewNarrowTest {
         capture("dashboard-dark-id-320")
         ui.onNodeWithTag("Journal").performTouchInput { click() }.assertIsSelected()
         ui.onNodeWithTag("search").assertIsDisplayed()
+        ui.onNodeWithTag("journal-kinds").performTouchInput { click() }
         val chips = listOf("quick-all","quick-Expense","quick-Income","quick-Transfer").map { bounds(it) }
         chips.forEach { assertTrue(it.width >= 48f && it.height >= 48f) }
         chips.zipWithNext().forEach { (a,b) -> assertTrue(a.right <= b.left) }
         assertTrue(bounds("search").right <= bounds("journal-filters").left)
-        assertTrue(bounds("journal-count").bottom < 360f)
+        assertTrue(ui.onNodeWithTag("journal-count",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot.bottom < 360f)
         capture("journal-dark-id-320")
         ui.onNodeWithTag("workspace").performScrollToIndex(8)
         ui.onNodeWithTag("directory").assertIsDisplayed().assertHasClickAction()

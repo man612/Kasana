@@ -39,50 +39,18 @@ internal fun JournalQuery.restrict(day:LocalDate,row:RecordPeriod):JournalFilter
 
 @Composable internal fun JournalPeriods(query:JournalQuery,book:Ledger,summary:JournalResult,model:LabModel){
     val s=style
-    var expanded by rememberReading("fold.journal-periods","journal-periods"){mutableStateOf(false)}
-    val description = s("Ringkasan periode","Period summary")
     var period by rememberReading("RecordReview.period"){mutableStateOf(GridPeriod.Month)}
-    Column(Modifier.fillMaxWidth().resizeForContent()) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val compact=maxWidth<300.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.2f
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) {
-                    Row(Modifier.fillMaxWidth().heightIn(min=48.dp),
-                        verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                        if(!compact) Badge(LajurGlyph.Chart,s.green)
-                        Column(Modifier.weight(1f,fill=false)) {
-                            Label(s("Ringkasan","Summary"),13,true)
-                            Label(summary.count.toString()+s(" catatan"," entries"),12,color=s.muted,
-                                modifier=Modifier.testTag("journal-count"),rollCount=true)
-                        }
-                        val rotation = androidx.compose.animation.core.animateFloatAsState(
-                            if (expanded) -90f else 90f, if (LocalReducedMotion.current)
-                                androidx.compose.animation.core.snap() else Motion.choiceSpec(), label="Period disclosure")
-                        Box(Modifier.graphicsLayer { rotationZ = rotation.value }) { ChoiceChevron() }
-                    }
-                    Box(Modifier.matchParentSize().testTag("journal-periods").semantics {
-                        contentDescription = description
-                        stateDescription = if(expanded)s("Terbuka","Expanded")else s("Tertutup","Collapsed")
-                    }.motionClick { expanded = !expanded })
-                }
-                LajurIconButton(s("Ekspor","Export"),{
-                    model.update { copy(panel=Panel.DataExportConfigure,journalExport=true,exportStatus=null) }
-                },Modifier.testTag("journal-export"),base=s.field,faceSize=38.dp) {
-                    LajurIcon(LajurGlyph.Export,s.text,Modifier.size(20.dp))
-                }
-                if(!query.filters.refundsOnly) {
-                    val select:()->Unit={ model.update { copy(panel=Panel.Batch,saveFailed=false,saved=false) } }
-                    val tag=Modifier.testTag("journal-select")
-                    val title=s("Pilih","Select")
-                    if(compact) LajurIconButton(title,select,tag,base=s.field,faceSize=38.dp) {
-                        LajurIcon(LajurGlyph.Checklist,s.blue,Modifier.size(20.dp))
-                    } else LajurIconAction(title,LajurGlyph.Checklist,tag,select)
-                }
+    Column(Modifier.fillMaxWidth().resizeForContent().padding(bottom=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        SlipSeam()
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Label(s("Ringkasan periode","Period summary"),15,true)
+                Label(summary.count.toString()+s(" catatan"," entries"),12,color=s.muted,rollCount=true)
+            }
+            LajurIconAction(s("Ekspor","Export"),LajurGlyph.Export,Modifier.testTag("journal-export")) {
+                model.update { copy(panel=Panel.DataExportConfigure,journalExport=true,exportStatus=null) }
             }
         }
-    MotionVisibility(expanded,follow=true) {
-        Column(Modifier.fillMaxWidth().padding(bottom=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        SlipSeam()
         JournalSegments(GridPeriod.entries,period,"journal-bucket-", { when(it) {
             GridPeriod.Week -> s("Minggu","Week")
             GridPeriod.Month -> s("Bulan","Month")
@@ -108,8 +76,6 @@ internal fun JournalQuery.restrict(day:LocalDate,row:RecordPeriod):JournalFilter
         }
         }
         if(count<groups.size)Action(s("Lainnya","More"),Modifier.fillMaxWidth()){count+=6}
-        }
-    }
     }
 }
 

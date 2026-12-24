@@ -61,6 +61,8 @@ class TempoDemoTest {
             record(46)
             tap("Journal")
             record(58)
+            tap("journal-kinds")
+            record(18)
             tap("quick-Expense")
             record(45)
             tap("Analysis")

@@ -432,6 +432,7 @@ class LabRenderTest {
         ui.onNodeWithTag("remove-min").assertIsDisplayed().performClick()
         ui.waitForIdle()
         assertEquals(expected.copy(minimum=null),model.state.value.filters)
+        tap("journal-kinds")
         ui.onNodeWithTag("quick-Expense").assertIsSelected()
         assertTrue(bounds("toolbar").height<=60f)
         capture("journal-single-rule-id-390")
@@ -567,8 +568,9 @@ class LabRenderTest {
         val row=book.pivot(book.months.first(),PivotAxis.Category).first()
         assertEquals(pivotFilter(PivotAxis.Category,row.key),initial.filters)
         assertEquals(Tab.Journal,initial.tab)
-        ui.onNodeWithTag("journal-count").assertTextEquals(row.count.toString()+" catatan")
+        ui.onNodeWithTag("journal-count",useUnmergedTree=true).assertTextEquals(row.count.toString())
         capture("journal-pivot-id-390")
+        tap("journal-periods")
         tap("journal-export")
         ui.onNodeWithTag("export-from").assertDoesNotExist()
         tap("export-format-Csv")
@@ -589,6 +591,7 @@ class LabRenderTest {
         ui.onNodeWithTag("filter-apply").assertIsDisplayed().performClick()
         ui.waitForIdle()
         assertEquals(JournalFilter(minimum=50000,maximum=200000),model.state.value.filters)
+        tap("journal-kinds")
         tap("quick-Expense")
         ui.onNodeWithTag("quick-Expense").assertIsSelected()
         capture("journal-expenses-id-390")
@@ -670,6 +673,58 @@ class LabRenderTest {
         ui.onNodeWithTag("budget-variance").performScrollTo().assertIsDisplayed()
         capture("budget-comparison-id-390")
         assertSame(l,model.state.value.ledger)
+    }
+
+    @Test fun journalSlipLandingAndToolbarPreserveReadingAndTargets() {
+        animationScale(1f)
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        ui.runOnIdle { model.update { copy(dark=true,english=false) } }
+        ui.waitForIdle()
+        val record="journal-record-"+book.allJournalRows.groups.values.first().first().id
+        val day="journal-day-"+book.allJournalRows.groups.keys.first()
+        val film=System.getenv("LAJUR_JOURNAL_CAPTURE")=="1"
+        var frame=0
+        fun advance(steps:Int) {
+            repeat(steps) {
+                ui.mainClock.advanceTimeBy(32)
+                if(film) capture("slip-frame-"+(frame++).toString().padStart(3,'0'))
+            }
+        }
+        ui.mainClock.autoAdvance=false
+        try {
+            tap("Journal")
+            advance(5)
+            val falling=bounds(day).top
+            advance(27)
+            val resting=bounds(day).top
+            assertTrue(falling<resting)
+            val cells=listOf("search","journal-filters","journal-kinds","journal-periods","journal-select").map(::bounds)
+            cells.forEach { assertTrue(it.width>=47f && it.height>=47f) }
+            cells.zipWithNext().forEach { (a,b) -> assertTrue(a.right<=b.left && a.top==b.top) }
+            ui.onNodeWithTag("quick-all").assertDoesNotExist()
+            val top=bounds("journal-summary")
+            tap("journal-kinds")
+            advance(4)
+            val expanding=bounds(day).top
+            advance(19)
+            assertTrue(expanding>resting && expanding<bounds(day).top)
+            assertEquals(top,bounds("journal-summary"))
+            tap("journal-kinds")
+            advance(24)
+            assertEquals(resting,bounds(day).top,1f)
+            tap("search")
+            advance(20)
+            assertTrue(bounds("search").width>cells.first().width*2)
+            tap("journal-clear")
+            advance(24)
+            assertEquals(cells.first(),bounds("search"))
+            tap(record)
+            advance(24)
+            assertEquals(Panel.Receipt,model.state.value.panel)
+            assertSame(book,model.state.value.ledger)
+        } finally { ui.mainClock.autoAdvance=true }
     }
 
     @Test fun journalSlipFoldInterpolatesAndTheScheduleHasItsOwnTarget() {
@@ -4451,6 +4506,7 @@ class LabRenderTest {
         ui.runOnIdle { model.update { copy(english=false,dark=true,tab=Tab.Journal) } }
         ui.onNodeWithTag("journal-summary").performClick()
         capture("journal-flow-id-390")
+        tap("journal-kinds")
         ui.onNodeWithTag("quick-Transfer").performClick()
         ui.onNodeWithTag("journal-net",useUnmergedTree=true).assertDoesNotExist()
         ui.onNodeWithTag("journal-transfer-note").assertIsDisplayed()
@@ -6334,6 +6390,7 @@ class LabRenderTest {
         val current = s.money(latest.income)
         assertNotEquals(previous, current)
         ui.runOnIdle { model.update { copy(tab = Tab.Journal, dark = true, english = false) } }
+        tap("journal-kinds")
         ui.onNodeWithTag("journal-net", useUnmergedTree = true).assertTextEquals(previous)
         ui.mainClock.autoAdvance = false
         try {
@@ -6352,6 +6409,7 @@ class LabRenderTest {
         val model=ui.activity.model
         ui.runOnIdle { model.update { copy(english=false,tab=Tab.Journal,dark=true) } }
         assertTrue(bounds("workspace").bottom >= bounds("dock-tabs").bottom)
+        tap("journal-kinds")
         recordTransition("journal","quick-Income")
         ui.onNodeWithTag("quick-Income").assertIsSelected()
         assertTrue(bounds("search").right < bounds("journal-filters").left)
@@ -6415,6 +6473,7 @@ class LabRenderTest {
             capture("wallet-design-large-id-320")
             ui.runOnIdle { model.update { copy(tab=Tab.Journal,panel=null) } }
             assertTrue(bounds("search").right < bounds("journal-filters").left)
+            tap("journal-kinds")
             val quick = listOf("all","Expense","Income","Transfer").map { name ->
                 val tag = "quick-"+name
                 ui.onNodeWithTag(tag).assertIsDisplayed()
@@ -6458,7 +6517,7 @@ class LabRenderTest {
         ui.waitForIdle()
         assertEquals(day,model.state.value.filters.from)
         assertEquals(day,model.state.value.filters.until)
-        ui.onNodeWithTag("journal-count").assertTextEquals(book.allJournalRows.groups.getValue(day).size.toString()+" catatan")
+        ui.onNodeWithTag("journal-count",useUnmergedTree=true).assertTextEquals(book.allJournalRows.groups.getValue(day).size.toString())
         capture("activity-day-id-390")
     }
 
@@ -6749,7 +6808,7 @@ class LabRenderTest {
         assertTrue(bounds("empty-reset").bottom + 13f <= bounds("empty-filters").top)
         capture("journal-empty-range-id-390")
         ui.onNodeWithTag("empty-reset").performScrollTo().performClick()
-        ui.onNodeWithTag("journal-count").assertExists()
+        ui.onNodeWithTag("journal-count",useUnmergedTree=true).assertExists()
         assertFalse(model.state.value.filters.active)
         assertSame(before, model.state.value.ledger)
     }
