@@ -2,7 +2,7 @@
 
 ## Melanjutkan dari GitHub
 
-Gunakan [man612/Kasana di branch lajur/motion-g45](https://github.com/man612/Kasana/tree/lajur/motion-g45). Revisi `b6f784304` memuat kode Motion 13. Branch ini meneruskan `lab/lajur-design-system-20261222` dari `51eab03f4`. Bundle dan instruksi pemulihan lama di bawah adalah arsip.
+Gunakan [man612/Kasana di branch lajur/motion-g45](https://github.com/man612/Kasana/tree/lajur/motion-g45). Revisi `fe2487427` memuat kode Motion 14. Branch ini meneruskan `lab/lajur-design-system-20261222` dari `51eab03f4`. Bundle dan instruksi pemulihan lama di bawah adalah arsip.
 
 Untuk membuka salinan baru di folder terpisah, jalankan dari luar checkout lain.
 
@@ -10,12 +10,19 @@ Untuk membuka salinan baru di folder terpisah, jalankan dari luar checkout lain.
 git clone --branch lajur/motion-g45 https://github.com/man612/Kasana.git Kasana-G45
 cd Kasana-G45
 git status -sb
-git merge-base --is-ancestor b6f784304 HEAD
+git merge-base --is-ancestor fe2487427 HEAD
 ```
 
 Pada checkout bersih yang sudah berada di `lajur/motion-g45`, gunakan `git pull --ff-only origin lajur/motion-g45`. Jika riwayat bercabang, tinjau kedua sisi dan pertahankan perubahan lokal. Untuk serah terima, catat hasil `git rev-parse HEAD` dan cocokkan dengan `git ls-remote origin refs/heads/lajur/motion-g45` setelah push. Laporkan terpisah apakah perubahan sudah masuk ke `main`.
 
 ## Hasil pengujian
+
+**Motion 14 · Nota harian Jurnal.** Kode `fe2487427`. APK Profile contoh `id.lajur.lab.profile.g45` terpasang di Moto G45. SHA-256 `c8b416e69b69508f465b71665b22f9eb837065106ef390789b4e23165e6dc825`.
+
+- Jurnal buku lokal dan contoh. Pertahankan Hero Card dan peta aktivitas. Pada lebar 390 dp skala 1×, bilah berkurang dari 184 menjadi 60 dp. Cari melebar di tempat, jenis aktif membuka empat pilihan, grafik dan jumlah membuka ringkasan periode serta Ekspor. Filter dan Pilih tetap langsung. Kontrol menyusun ulang pada layar sempit dan huruf besar. Pilihan jenis dan ringkasan memakai satu status lipatan di luar item yang didaur ulang.
+- Satu tanggal memakai kepala kalender, garis perforasi, dua tali dan ujung sobek. Daftar tetap memuat baris sesuai area tampilan dengan kunci ID asli. Nominal dan porsi mengikuti hasil filter. Logo menggantikan awalan nama bank yang dikenali jika ada nama pendek setelah pemisah, pembaca layar mendapat nama lengkap. Jurnal terhubung tetap mengikuti jalur server dengan izin dan pilihan tersendiri.
+- Variasi LL-07 memakai `ds.journal-header` (collapse, search, filter-empty, large-type), `ds.journal-day-heading` (filter, transfer, subset), `ds.book-journal-row` (open, privacy, transfer). LL-04 memakai satu jam masuk untuk setiap bagian nota, jeda antartanggal terbatas, mode gerak ringan dan kunci stabil. [33 tes host](performance/g45/motion/host-M14.txt) lulus.
+- [Pengukuran Moto G45](performance/g45/motion/profile-motion14-slips.csv) memuat 13 sampel dari buku contoh. Teruji buka Jurnal, jenis, ringkasan, buka dan tutup nota, gulir dua arah, pindah menu dan kembali. Dua guliran mencatat 15/387 frame terlambat. Periksa juga pembukaan detail (6/37) dan ringkasan (6/45) sebelum menerima performa. Sebanyak 1145/1217 interval berada di 7,7–9 ms, dengan 59/1269 frame melewati tenggat. Ini belum membuktikan 120 FPS stabil.
 
 **Motion 13 · Kaca navigasi dan air di tombol tambah.** Kode `b6f784304`. APK Profile contoh `id.lajur.lab.profile.g45` terpasang di Moto G45. SHA-256 `449d544c7c1e7b0fed8ca24128fafff0ec3e35a9225e908f2687490ae31ca2e0`.
 
