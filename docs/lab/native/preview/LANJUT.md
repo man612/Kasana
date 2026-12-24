@@ -1,5 +1,15 @@
 # Lajur. di Moto G45 5G · gerak antarkomponen
 
+**Motion 5 · Gulir, privasi dan transisi selektif.** Kode `188cce7e7` di `lajur/motion-g45`. Pembaruan APK contoh `id.lajur.lab.profile.g45` terverifikasi di Moto G45. SHA-256 `2a3b5cc8f6d5474be6dbb1d273a3d1960869040e9c5bba2238420b012e80fcc9`.
+
+- Header tetap terlihat. Gradasi mengikuti tema dan jarak gulir. Perpindahan menu mengembalikan tampilan ke atas. Ketuk dua kali ikon navigasi yang sedang aktif untuk menggulir ke awal.
+- Di dompet kartu, privasi mengosongkan area nominal tanpa bintang. Di daftar, nama rekening dan sensor tetap terlihat. Bar komposisi menyusut dan terisi lagi mengikuti privasi. Kartu Hero membuka seperti kipas. Setelah 38 dp guliran awal, rincian terbuka sekali. Menutup manual berlaku sampai kembali ke atas.
+- Tumpukan kartu merapat dalam dua tahap hingga hanya tersisa kartu depan dan maksimal empat tepi belakang. Gulir balik untuk memilih lagi dari seluruh kartu.
+- Jurnal menjaga latar ringkasan ketika filter berubah. Popup mempertahankan kontrol bersama. Di editor, perubahan jenis menggerakkan bagian yang berubah. Tombol templat memakai material tombol tutup dan menghilang saat transfer.
+- [30 tes terarah lulus](performance/g45/motion/host-M5.txt). Cek manual khusus untuk kombinasi popup yang belum tercakup, pembesaran font dan gerakan dikurangi.
+
+[10 aksi di Moto G45](performance/g45/motion/profile-motion5-focused.csv) menggunakan enam rekening contoh. Komposisi terbuka otomatis dan ketuk ganda mengembalikan saldo bersih ke layar. Selama sensor aktif, tidak ada nominal rupiah pada hierarki Android. Ada tujuh penanda privasi di daftar dan satu di ringkasan mode kartu. Keempat perubahan privasi mencapai total 100/100 interval 7,7–9 ms. Saat merapatkan kartu tercatat 73/84 interval dalam rentang itu dan saat membuka komposisi 40/59. Satu interval pada ketuk ganda kartu terlalu sedikit untuk menilai kelancaran. Target 120 FPS belum konsisten.
+
 **Motion 4 · Akun dan header.** Kode Android `75d4b6ddf` di `lajur/motion-g45`. Lajur. G45 120 terpasang sebagai pembaruan `id.lajur.lab.profile.g45` untuk data contoh. SHA-256 APK `113d5542b50be1bed07459ae33157635b3336cf64969ce359b6c82e11160cb08`. Cek [peta 17 interaksi dan pembanding Motion 3](performance/g45/motion/README.md).
 
 - Mata memakai tekanan proporsional. Pergantian material saat privasi aktif tetap membiarkan pegas lepas selesai. Enam bintang muncul berurutan segera setelah nilai asli dibuang. Ketika dibuka, digit masuk mengikuti posisi teks. Cek daftar, grup, arsip, komposisi, kartu dan ketuk ulang.
