@@ -1,5 +1,7 @@
 package id.lajur.lab
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.width
@@ -155,20 +157,44 @@ internal class DockWater(
     val position: State<Float>, private val mass: State<Float>,
     private val pressure: State<Float>, val direction: Float
 ) {
-    val drift get() = ((position.value-mass.value)*1.65f).coerceIn(-1f,1f)*direction
+    private val ripple=Animatable(1f)
+    var origin by mutableStateOf(Offset.Zero)
+        private set
+    val progress get() = ripple.value
+    val drift get() = ((position.value-mass.value)*2.25f).coerceIn(-1f,1f)*direction
+    // Two diminishing oscillations after contact. No idle animation.
+    val slosh get():Float {
+        val t=progress
+        return if(t>=1f) 0f else kotlin.math.sin(15f*t)*(1f-t)
+    }
+    suspend fun impact(at:Offset) {
+        origin=at
+        ripple.snapTo(0f)
+        ripple.animateTo(1f,tween(Motion.RevealDuration,easing=androidx.compose.animation.core.LinearEasing))
+    }
     val press get() = pressure.value.coerceIn(0f,1f)
 }
 
-internal fun Modifier.waterSurface(s:Style, water:DockWater, touched:Int = -1, button:Boolean=false) =
+internal fun Modifier.waterSurface(s:Style, water:DockWater, button:Boolean=false) =
     drawWithCache {
         val h=size.height
         val w=size.width
         val light=if(s.dark) s.text else s.card
         val tint=lerp(s.blue,s.green,.25f)
-        val wash=Brush.verticalGradient(
-            0f to light.copy(if(s.dark) .21f else .87f),
-            .18f to tint.copy(.055f), .55f to tint.copy(.016f),
-            .86f to s.symbolPurple.copy(.06f), 1f to tint.copy(.25f))
+        // Graphite glass on a dark canvas. Keep the milky lens confined to Add.
+        val wash=if(button) Brush.radialGradient(
+            0f to light.copy(.99f), .58f to light.copy(.91f),
+            .82f to lerp(light,tint,.18f).copy(.89f), 1f to light.copy(.96f),
+            center=Offset(.40f*w,.32f*h), radius=h*.68f
+        ) else if(s.dark) Brush.verticalGradient(
+            0f to tint.copy(.14f), .23f to s.canvas.copy(.30f),
+            .64f to s.canvas.copy(.42f), 1f to tint.copy(.10f)
+        ) else Brush.verticalGradient(
+            0f to light.copy(.80f), .55f to tint.copy(.025f), 1f to tint.copy(.16f))
+        val wave=Path()
+        val waterline=lerp(tint,light,if(s.dark) .28f else .09f)
+        val reflection=Brush.verticalGradient(
+            0f to tint.copy(0f), .67f to tint.copy(.16f), 1f to waterline.copy(.32f))
         val radius=if(button) h*.52f else h*.97f
         val shine=Brush.radialGradient(listOf(light.copy(.82f),tint.copy(.26f),tint.copy(0f)),
             center=Offset.Zero,radius=radius)
@@ -178,23 +204,48 @@ internal fun Modifier.waterSurface(s:Style, water:DockWater, touched:Int = -1, b
         onDrawBehind {
             drawRect(wash)
             val lag=water.drift
+            if(button) {
+                drawCircle(light.copy(.86f),h*.47f,center,style=edge)
+                translate(w*(.36f+.12f*lag),h*.13f) {
+                    scale(.48f,.16f,Offset.Zero) { drawCircle(shine,radius,Offset.Zero) }
+                }
+                return@onDrawBehind
+            }
             val pressure=water.press
             val geo=DockGeometry((w-2*inset)/unit,water.position.value)
             val centre=inset+(geo.highlightLeft+geo.highlightWidth*.5f)*unit
-            val x=if(button) w*(.32f+.14f*lag) else
+            val x=
                 (if(water.direction>0) centre else w-centre)-lag*h*.31f
             // Grazing highlights on opposite edges of the convex shell.
             translate(x,0f) {
-                scale(1f,.135f,Offset.Zero) { drawCircle(shine,radius,Offset.Zero,.58f+.35f*pressure) }
+                scale(1f,.135f,Offset.Zero) { drawCircle(shine,radius,Offset.Zero,(if(s.dark) .23f else .48f)+.28f*pressure) }
             }
-            translate(if(button) w-x else x+h*.31f,h) {
-                scale(.78f,.12f,Offset.Zero) { drawCircle(shine,radius,Offset.Zero,.42f+.30f*kotlin.math.abs(lag)) }
+            translate(x+h*.31f,h) {
+                scale(.78f,.12f,Offset.Zero) { drawCircle(shine,radius,Offset.Zero,.22f+.36f*kotlin.math.abs(lag)) }
             }
-            if(!button && touched>=0 && pressure>0f) {
-                val contact=inset+(geo.left(touched)+geo.width(touched)/2f)*unit
-                val point=Offset(if(water.direction>0) contact else w-contact,h*.5f)
-                drawCircle(tint.copy(.22f*pressure),h*(.19f+.31f*pressure),point,style=edge)
-                drawCircle(light.copy(.12f*pressure),h*.35f,point)
+            val t=water.progress
+            val slosh=water.slosh
+            val strength=(kotlin.math.abs(lag)+pressure*.33f+1f-t).coerceIn(0f,1f)
+            if(strength>.001f) {
+                // A low wake follows the moving lens, crossing the bottom edge
+                // of adjacent slots. Paint behind the glyphs in the same pass.
+                val y=h*(.91f-.08f*strength)
+                val crest=h*(.24f*lag+.18f*slosh)
+                val peak=x-lag*h*.34f
+                wave.rewind()
+                wave.moveTo(peak-2*h,h)
+                wave.cubicTo(peak-1.3f*h,y+crest,peak-.68f*h,y-crest,peak,y)
+                wave.cubicTo(peak+.64f*h,y+crest,peak+1.35f*h,y-crest,peak+2*h,h)
+                drawPath(wave,reflection,alpha=strength)
+                drawPath(wave,waterline,alpha=.52f*strength,style=edge)
+            }
+            if(t<1f) {
+                val point=water.origin
+                val front=h*(.06f+1.86f*t)
+                val fade=(1f-t)*(1f-t)
+                drawCircle(waterline.copy(.46f*fade),front,point,style=edge)
+                drawCircle(tint.copy(.12f*fade),front,point)
+                if(t>.12f) drawCircle(waterline.copy(.26f*fade),front-h*.22f,point,style=edge)
             }
         }
     }
@@ -208,9 +259,12 @@ internal fun Modifier.liquidSelection(s: Style, water: DockWater) = drawWithCach
     val pad=1.dp.toPx()
     val shape=Path()
     val light=if(s.dark) s.text else s.card
-    val sky=lerp(lerp(s.blue,s.green,.25f),light,if(s.dark) .36f else .15f)
-    val ice=lerp(sky,s.text,if(s.dark) .65f else .24f)
-    val body=Brush.verticalGradient(
+    val sky=lerp(lerp(s.blue,s.green,.30f),light,if(s.dark) .12f else .15f)
+    val ice=lerp(sky,s.text,if(s.dark) .36f else .24f)
+    val body=if(s.dark) Brush.verticalGradient(
+        0f to ice.copy(.36f), .19f to sky.copy(.20f), .56f to sky.copy(.09f),
+        .80f to s.symbolPurple.copy(.13f), 1f to sky.copy(.41f))
+    else Brush.verticalGradient(
         0f to light.copy(.52f), .13f to sky.copy(.32f),
         .47f to sky.copy(.14f), .75f to s.symbolPurple.copy(.20f),
         .94f to sky.copy(.33f), 1f to light.copy(.46f))
@@ -223,11 +277,11 @@ internal fun Modifier.liquidSelection(s: Style, water: DockWater) = drawWithCach
     onDrawBehind {
         val d=water.drift
         val power=kotlin.math.abs(d)
-        val squeeze=r*(.26f*power+.06f*water.press)
+        val squeeze=r*(.40f*power+.12f*water.press)
         val a=pad+squeeze*maxOf(d,0f)
         val b=pad+squeeze*maxOf(-d,0f)
         val mid=h*.5f
-        val wave=r*.17f*d
+        val wave=r*(.37f*d+.28f*water.slosh)
         shape.rewind()
         shape.moveTo(pad,mid)
         shape.cubicTo(pad,mid-(mid-a)*.58f,r*.43f,a,r,a)
@@ -238,24 +292,30 @@ internal fun Modifier.liquidSelection(s: Style, water: DockWater) = drawWithCach
         shape.cubicTo(r*.43f,h-a,pad,mid+(mid-a)*.58f,pad,mid)
         shape.close()
         drawPath(shape,body)
-        drawPath(shape,lip,style=rim)
+        drawPath(shape,lip,alpha=if(s.dark) .60f+.28f*power else .95f,style=rim)
         val shift=(water.position.value/3f-.5f)*water.direction
         val pool=(w-2*r).coerceAtLeast(0f)
         val x=r+pool*(.22f+.22f*shift+.20f*d).coerceIn(.04f,.96f)
         translate(x,a+pad*2.1f) {
-            scale(.95f,.15f,Offset.Zero) { drawCircle(glint,r*.78f,Offset.Zero,.91f) }
+            scale(.95f,.15f,Offset.Zero) { drawCircle(glint,r*.78f,Offset.Zero,.55f+.34f*power) }
         }
         translate(w-x,h-b-pad*2.2f) {
-            scale(1.18f,.21f,Offset.Zero) { drawCircle(glint,r*.78f,Offset.Zero,.62f+.33f*power) }
+            scale(1.18f,.21f,Offset.Zero) { drawCircle(glint,r*.78f,Offset.Zero,.38f+.44f*power) }
         }
         if(power>.025f) {
             val side=if(d>0f) 1f else -1f
             val tail=if(d>0f) pad else w-pad
-            val bead=r*(.06f+.15f*power)
-            val centre=Offset(tail-side*bead*.65f,mid+wave)
-            drawCircle(sky.copy(.36f*power),bead,centre)
-            drawCircle(ice.copy(.7f*power),bead,centre,style=rim)
-            drawCircle(light.copy(.85f*power),bead*.27f,centre-Offset(bead*.31f,bead*.35f))
+            // Pinch off a small satellite, then rejoin it on spring reversal.
+            val bead=r*(.075f+.215f*power)
+            val centre=Offset(tail-side*bead*(.64f+1.36f*power),mid+wave)
+            drawCircle(sky.copy(.30f*power),bead,centre)
+            drawCircle(ice.copy(.65f*power),bead,centre,style=rim)
+            drawCircle(light.copy(.86f*power),bead*.24f,centre-Offset(bead*.31f,bead*.35f))
+            if(power>.45f) {
+                val small=centre-Offset(side*bead*1.58f,bead*1.17f)
+                drawCircle(ice.copy(.68f*(power-.45f)),bead*.41f,small)
+                drawCircle(light.copy(.71f*(power-.45f)),bead*.16f,small-Offset(0f,bead*.15f))
+            }
         }
     }
 }

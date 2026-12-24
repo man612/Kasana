@@ -9,6 +9,10 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -132,14 +136,23 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
         if (reduce) androidx.compose.animation.core.snap() else
             spring(dampingRatio = Motion.TravelDamping, stiffness = Motion.LayoutStiffness), label = "Dock light")
 
-    val flow = remember(position, water, pulse, layoutDirection) {
+    val flow = remember(position, water, pulse, layoutDirection, reduce, glass) {
         DockWater(position, water, pulse, if (layoutDirection == LayoutDirection.Rtl) -1f else 1f)
     }
+    val scope = rememberCoroutineScope()
     Row(modifier.widthIn(max = 490.dp).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BoxWithConstraints(Modifier.weight(1f).shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false)
             .floatingControl(ControlRole.Dock, source, opaque)
-            .then(if (glass) Modifier.waterSurface(s,flow,touched) else Modifier)
+            .then(if (glass) Modifier.waterSurface(s,flow) else Modifier)
+            // Observe the real impact point, even on a short tap. Never claim
+            // the gesture from the tab, scrub or double-tap handlers.
+            .then(if (!glass || reduce) Modifier else Modifier.pointerInput(flow) {
+                awaitEachGesture {
+                    val down=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
+                    scope.launch { flow.impact(down.position) }
+                }
+            })
             .padding(5.dp)) {
             val compact = maxWidth < 273.dp || large
             val trackWidth = maxWidth.value
@@ -172,7 +185,8 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                         transformOrigin = TransformOrigin(.5f-.30f*distance,.5f)
                         scaleY = 1f - .085f * moving + .036f * pulse.value
                         scaleX = 1f + .115f * moving + .024f * pulse.value
-                        rotationZ = delta * moving * 1.6f
+                        rotationZ = delta * moving * (if (glass) 4f else 1.6f)
+                        if (glass) translationY=flow.slosh*1.7.dp.toPx()
                     }.then(if (glass) Modifier.liquidSelection(s,flow)
                         else Modifier.clip(CircleShape).background(s.text)))
                     Tab.entries.forEach { tab ->
@@ -291,7 +305,11 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
             },
             contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(24.dp)) {
-                val ink = if (canAdd) s.text else s.muted.copy(alpha = .5f)
+                val ink = when {
+                    !canAdd -> s.muted.copy(alpha = .5f)
+                    glass && s.dark -> s.actionText
+                    else -> s.text
+                }
                 drawLine(ink, Offset(0f, center.y), Offset(size.width, center.y), 1.9.dp.toPx(), StrokeCap.Round)
                 drawLine(ink, Offset(center.x, 0f), Offset(center.x, size.height), 1.9.dp.toPx(), StrokeCap.Round)
             }
