@@ -1,0 +1,5 @@
+G45 references OK. New routes requiring evidence: []
+profile-motion3-taps.csv
+taps/first: near 120 96.4%, late 3.0%, >50ms 4.0%
+taps/repeat: near 120 98.1%, late 2.7%, >50ms 3.6%
+taps/scroll: near 120 95.2%, late 3.9%, >50ms 0.0%

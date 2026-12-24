@@ -2,7 +2,7 @@
 
 [Hasil lengkap](Profile-120.md) · [Alat pengukuran](../../../../../../../scripts/lab/native-preview/g45/README.md) · [Kontrak gerak](../../../../../../design-system/motion.md)
 
-Pemilik melanjutkan pekerjaan lain. Jadikan versi C acuan sementara untuk pembukaan menu dan versi B untuk urutan sentuh lengkap. Pertahankan durasi, kurva, efek kaca, resolusi gambar, warna, ukuran target dan gestur. Target desain tetap minimal 99% frame memenuhi tenggat di jalur utama. Pada 120 Hz satu interval sekitar 8,33 ms. Proporsi interval 7,7–9 ms berbeda dari rasio memenuhi tenggat. Keduanya perlu dicatat.
+Lihat [perubahan gerak dan pengujian Motion 3](../motion/README.md) untuk build terbaru. Jadikan versi C acuan sementara untuk pembukaan menu dan versi B untuk urutan sentuh lengkap. Pertahankan durasi, kurva, efek kaca, resolusi gambar, warna, ukuran target dan gestur. Target desain tetap minimal 99% frame memenuhi tenggat di jalur utama. Pada 120 Hz satu interval sekitar 8,33 ms. Proporsi interval 7,7–9 ms berbeda dari rasio memenuhi tenggat. Keduanya perlu dicatat.
 
 | Acuan sintetis | Interval dekat 120 FPS | Frame lewat tenggat |
 | --- | ---: | ---: |
@@ -20,6 +20,14 @@ Menu, Venture, kembali ke Dasbor serta frame pertama Akun dan Jurnal tetap perlu
 3. Gunakan jam gerak bersama dan baca progres pada tahap gambar atau layer. Hindari blur atau timer per baris. Lensa memakai sumber saudara yang aman. Pertahankan penghemat daya, preferensi refresh jendela, gerak terbatas serta perlindungan saat privasi aktif.
 4. Bandingkan render terang dan gelap, layar sempit, teks besar, tekan lalu batal, perpindahan cepat, scroll, kembali dan kondisi kosong. Tambahkan tes pada fitur yang berubah. Jangan menimpa acuan agar tes lulus.
 5. Jalankan pemeriksaan di bawah. Untuk klaim kinerja, simpan bukti Profile perangkat pada skenario yang terpengaruh. Jika belum diuji, tulis cakupan yang belum terukur. Tidak perlu mengulang seluruh riset ketika mengerjakan tugas lain.
+
+## Perubahan kontrol dan gestur
+
+Saat menyunting layar, uji ketukan yang berubah arah sebelum gerak sebelumnya selesai. Untuk pilihan independen, periksa status aktif dan nonaktif. Untuk pilihan tunggal, cocokkan posisi penanda dengan teks pada skala huruf besar. Pertahankan arah guliran dan posisi daftar ketika berpindah antara Jurnal dan Aktivitas. Ketika menyembunyikan saldo, periksa semantik selama transisi dan saat interaksi dibatalkan.
+
+Untuk perubahan dompet atau formulir, jalankan [uji sentuh G45](../../../../../../../scripts/lab/native-preview/g45/README.md) dalam mode `actions`. Bandingkan tarikan, penyusunan ulang, perubahan privasi dan perpindahan jenis transaksi secara terpisah. CSV acuan awal belum memiliki jalur ini. Catat VSync dan waktu presentasi agar pergantian mode layar tidak terbaca sebagai frame aplikasi yang hilang.
+
+Pemeriksa statis kini menandai pemanggilan langsung seperti `.clickable` dan `.selectable` di luar jalur khusus area penutup dan dok. Pemeriksa hanya mendeteksi pola tertentu. Tinjau pula pengendali pointer, gestur bersarang, fokus keyboard dan pembatalan.
 
 ## Pemeriksaan lokal dan CI
 

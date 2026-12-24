@@ -66,6 +66,17 @@ def source_checks(sources, baseline):
         code = re.sub(r"\s+", "", clean.get(name, ""))
         for token in tokens:
             require(token in code, f"{name}: review pacing behavior for {token}")
+    # The dock owns its press stream. The scrim closes an existing sheet.
+    # All other direct Compose actions need explicit review for press,
+    # release, cancellation, semantics and reduced motion.
+    direct = re.compile(r"\.\s*(clickable|selectable|toggleable|combinedClickable|triStateToggleable)\s*[(\{]")
+    for name, body in clean.items():
+        actions = direct.findall(body)
+        if name == "Dock" and "selectable" in actions:
+            actions.remove("selectable")
+        if name == "Overlay" and "clickable" in actions:
+            actions.remove("clickable")
+        require(not actions, f"{name}: review direct input {actions} for motion and accessibility")
     # Match enum entries by constructor, including values split across lines.
     nav = clean["Navigation"]
     active = set()

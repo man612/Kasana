@@ -34,3 +34,24 @@ for broken in (marks[:-1], marks[:1] + marks[:-2] + ["done"], marks[1:]):
     else:
         raise AssertionError("accepted incomplete or duplicate timeline")
 print("100 windows OK, partial and duplicate markers rejected")
+
+# Synthetic input plan. No real device calls in this test.
+touch = runpy.run_path(str(Path(__file__).with_name("measure-touch.py")))
+assert touch["target"].__globals__["PACKAGE"] == "id.lajur.lab.profile.g45"
+measure_taps = touch["measure_taps"]
+measure_taps.__globals__.update(sample=lambda: None, foreground=lambda: None,
+    time=type("Clock", (), {"sleep": lambda _: None}), shell=commands.append,
+    target=lambda labels, bottom: "tap " + labels[0])
+sequence = {}
+measure_taps(lambda label, command: sequence.update({label: command}))
+assert len(sequence) == 40
+assert list(sequence)[:2] == ["1-0-Akun", "1-0-Jurnal"]
+assert list(sequence)[-1] == "2-Dasbor-naik"
+actions = {}
+touch["measure_actions"](lambda label, *args: actions.update({label: args}),
+                         lambda label, a, b: actions.update({label: (a, b)}))
+assert len(actions) == 18
+assert actions["pull-pocket"] == (540, 1160)
+assert actions["privacy-off"] == ("Tampilkan saldo dan tindakan",)
+assert list(actions)[-1] == "select-expense"
+print("G45-only input plan OK, 40 reference actions and 18 motion probes")

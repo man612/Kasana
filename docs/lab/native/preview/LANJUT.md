@@ -1,8 +1,16 @@
-# Lajur. di Moto G45 5G · titik simpan
+# Lajur. di Moto G45 5G · gerak antarkomponen
+
+Mulai dari [laporan Motion, pengujian dan peta 17 interaksi](performance/g45/motion/README.md). Branch aktif `lajur/motion-g45`. Kode Android `33b37905d` melanjutkan `bd611334d`. Lajur. G45 120 diperbarui langsung sebagai `id.lajur.lab.profile.g45`. Dua paket lama terpisah. APK pengujian hanya untuk data contoh.
+
+Pulihkan di folder baru dengan `git clone -b lajur/motion-g45 lajur-motion-full.bundle Kasana-motion`. Versi kecil `lajur-motion.bundle` memerlukan `bd611334d`. Gunakan `git bundle verify` dan periksa HEAD terhadap catatan serah terima. Jangan unggah kunci atau menimpa salinan titik awal. Pertahankan [pencegahan regresi](performance/g45/pacing/PENCEGAHAN.md) untuk menu, desain dan gerak baru.
+
+**Perhatian berikutnya.** Pada Motion 3, tujuh panel mencapai 308/313 interval dekat 120 FPS dan 44 pemulihan Dasbor mencapai 962/1009. Ketukan langsung mencapai 1.078/1.105 dan guliran 1.426/1.498. Pemeriksa tetap menandai kunjungan pertama Akun dan Jurnal di lintasan otomatis. Periksa juga tarikan dompet, kartu jatuh dan pergantian ke Masuk. Gunakan CSV dan catatan interaksi Motion sebelum menambah menu atau desain. Pertahankan hasil lemah dalam arsip dan ukur jalur terkait sebelum menyatakan perbaikan.
+
+## Arsip sebelum perubahan gerak
 
 **Status pemilik.** Hasil saat ini cukup untuk beralih ke pekerjaan lain. Pertahankan desain dan animasi. Gunakan [pencegahan regresi](performance/g45/pacing/PENCEGAHAN.md) ketika menambah menu, fitur, aset atau efek. Pekerjaan optimasi khusus dijeda. Daftar temuan di bawah disimpan untuk saat diperlukan. Tidak ada persetujuan rilis.
 
-Branch aktif `lajur/frame-pacing`. Untuk salinan mandiri, jalankan `git clone -b lajur/frame-pacing lajur-g45-checkpoint.bundle Kasana-lanjut` di folder baru. Jalankan pemeriksaan dari dalam repo. Kode aplikasi terakhir `20c14e1d6` dan bukti uji sebelumnya `f83537e97`.
+Branch terdahulu `lajur/frame-pacing`. Untuk salinan mandiri, jalankan `git clone -b lajur/frame-pacing lajur-g45-checkpoint.bundle Kasana-lanjut` di folder baru. Jalankan pemeriksaan dari dalam repo. Kode aplikasi terakhir `20c14e1d6` dan bukti uji sebelumnya `f83537e97`.
 
 **Mulai dari [pengukuran Profile B dan C](performance/g45/pacing/Profile-120.md).** CSV lama sudah dianalisis. Saat pindah tab lewat ADB, proporsi interval dekat 120 FPS meningkat dari 0/775 ke 984/1.035 pada Profile B. Saat geser naik dari 93,6% ke 95,2%. Lihat juga [Preview A dan B](performance/g45/pacing/README.md). Pisahkan hasil debug, Profile, ketukan, aksi model dan pemulihan Dasbor.
 

@@ -1,0 +1,48 @@
+Lajur Android Profile G45 Motion 3
+UI revision 33b37905dd8f05bdf8033cebaa88edcfdfd5340f
+package id.lajur.lab.profile.g45
+labProfile sample versionCode 1
+Temporary harness scripts/lab/native-preview/g45/ProfileSweep.kt
+R8 verified, 2 native libraries checked for 16 KiB alignment
+APK SHA-256 57efbb481ec04180704a23f14e70c496971b853d7e830920a61a5e6fd5db6dd8
+Host checks, not a device benchmark
+app/build/test-results/testLabDebugUnitTest 17 suites
+id.lajur.lab.BookDirectoryRulesTest tests=8 skipped=0 failures=0 errors=0
+id.lajur.lab.ContinuityTest tests=8 skipped=0 failures=0 errors=0
+id.lajur.lab.DesignContractTest tests=2 skipped=0 failures=0 errors=0
+id.lajur.lab.DirectoryActionsTest tests=4 skipped=0 failures=0 errors=0
+id.lajur.lab.DockGeometryTest tests=2 skipped=0 failures=0 errors=0
+id.lajur.lab.FramePreferenceTest tests=3 skipped=0 failures=0 errors=0
+id.lajur.lab.GlassBlendTest tests=1 skipped=0 failures=0 errors=0
+id.lajur.lab.JournalQueryTest tests=9 skipped=0 failures=0 errors=0
+id.lajur.lab.LabRenderTest tests=38 skipped=0 failures=0 errors=0
+id.lajur.lab.MotionContinuityTest tests=3 skipped=0 failures=0 errors=0
+id.lajur.lab.MotionPacingTest tests=2 skipped=0 failures=0 errors=0
+id.lajur.lab.MotionSequenceTest tests=11 skipped=0 failures=0 errors=0
+id.lajur.lab.PreviewNarrowTest tests=7 skipped=0 failures=0 errors=0
+id.lajur.lab.RevealMotionTest tests=1 skipped=0 failures=0 errors=0
+id.lajur.lab.ThemeContrastTest tests=3 skipped=0 failures=0 errors=0
+id.lajur.lab.U0RenderTest tests=12 skipped=0 failures=0 errors=0
+id.lajur.lab.WorkspaceProjectionTest tests=2 skipped=0 failures=0 errors=0
+shared/build/test-results/testAndroidHostTest 18 suites
+id.lajur.mobile.AiConfigurationTest tests=4 skipped=0 failures=0 errors=0
+id.lajur.mobile.BookSyncTest tests=5 skipped=0 failures=0 errors=0
+id.lajur.mobile.CategorizationContractTest tests=3 skipped=0 failures=0 errors=0
+id.lajur.mobile.ConsentContractTest tests=4 skipped=0 failures=0 errors=0
+id.lajur.mobile.DigitMotionTest tests=2 skipped=0 failures=0 errors=0
+id.lajur.mobile.FireProjectionTest tests=4 skipped=0 failures=0 errors=0
+id.lajur.mobile.IdentityFlowTest tests=5 skipped=0 failures=0 errors=0
+id.lajur.mobile.ImportPreflightTest tests=3 skipped=0 failures=0 errors=0
+id.lajur.mobile.InternalCompatibilityRoutesTest tests=2 skipped=0 failures=0 errors=0
+id.lajur.mobile.JournalReopenTest tests=1 skipped=0 failures=0 errors=0
+id.lajur.mobile.LoanProjectionTest tests=2 skipped=0 failures=0 errors=0
+id.lajur.mobile.RouteGuardTest tests=2 skipped=0 failures=0 errors=0
+id.lajur.mobile.RupiahGroupingTest tests=2 skipped=0 failures=0 errors=0
+id.lajur.mobile.RupiahTest tests=3 skipped=0 failures=0 errors=0
+id.lajur.mobile.SecurityContractTest tests=4 skipped=0 failures=0 errors=0
+id.lajur.mobile.ServiceBoundariesTest tests=4 skipped=0 failures=0 errors=0
+id.lajur.mobile.SharingContractTest tests=4 skipped=0 failures=0 errors=0
+id.lajur.mobile.TransferReviewTest tests=11 skipped=0 failures=0 errors=0
+
+From apps/android
+./gradlew --offline --console=plain -I ../../scripts/lab/native-preview/preview-only.gradle :app:testLabDebugUnitTest --tests '*DesignContractTest' --tests '*ThemeContrastTest' --tests '*MotionSequenceTest' --tests '*MotionPacingTest' --tests '*RevealMotionTest' --tests '*GlassBlendTest' --tests '*PreviewNarrowTest' --tests '*U0RenderTest' --tests '*WorkspaceProjectionTest' --tests '*JournalQueryTest' --tests '*LabRenderTest.actualDestinationsAndTheme' --tests '*LabRenderTest.walletAndJournalAtNarrowWidthWithLargeType' --tests '*LabRenderTest.expandAccountCompositionAndTraceItsOwnJournal' --tests '*LabRenderTest.dashboardReadingOrderPreservesPeriodTrendAndJournal' --tests '*LabRenderTest.walletPrivacyRemovesAmountsAndActionsAndPreservesCardOrder' --tests '*FramePreferenceTest' --tests '*LabRenderTest.directorySearchFindsToolsAndReportsAcrossLanguages' --tests '*DockGeometryTest' --tests '*LabRenderTest.*Dock*' --tests '*LabRenderTest.dock*' --tests '*DirectoryActionsTest' --tests '*BookDirectoryRulesTest' --tests '*LabRenderTest.customizePreviewKeepsNativeTilesAndCancelsUnsavedReorder' --tests '*LabRenderTest.notificationReviewHideRestoreAndOpenKeepsExactTagWindow' --tests '*LabRenderTest.amountRunStaysCenteredAsDigitsGrow' --tests '*LabRenderTest.pickerPreservesAmountAndSavePublishesOnce' --tests '*LabRenderTest.swapTransferRetainsDraftAndPostsExactlyTwoOppositeLegs' --tests '*LabRenderTest.sampleEditorPickersOptionsAndDiscard' --tests '*LabRenderTest.selectWalletFilterFindRegionalBankAndSwitchBackToInitials' --tests '*LabRenderTest.switchWalletOpenFirstCardAndRecordWithThatAccount' --tests '*LabRenderTest.chooseCardFaceFromAccountAndReturnToList' --tests '*LabRenderTest.journalAmountShowsOnlyTheCurrentValueMidTransition' --tests '*LabRenderTest.journalCanScrollBehindDockAndEndClearOfIt' --tests '*LabRenderTest.journalKeepsPositionThroughOtherTabsAndTheActivityMapButResetsOnNewCriteria' --tests '*LabRenderTest.nativeSectionHostsSwitchAllChildrenAndReturnFromBothPlannedDetails' --tests '*LabRenderTest.changingPeriodClearsOnlyConflictingDateScopesAndChipsRemoveOneRule' --tests '*LabRenderTest.drillIntoCashDaysAccountsAndPivotFromReport' --tests '*LabRenderTest.closingCleanEditorRetainsNoActionableDraft' --tests '*LabRenderTest.registerDrillDownFiltersBothLegsAndForgetsConsentWithoutChangingTheLedger' --tests '*ContinuityTest' --tests '*LabRenderTest.pocket*' --tests '*LabRenderTest.motionTour*' --tests '*LabRenderTest.keyboardTabs*' --tests '*LabRenderTest.generalSettingsDrive*' --tests '*LabRenderTest.sheetRetargets*' --tests '*LabRenderTest.interruptedEditor*' --tests '*LabRenderTest.dataExportConfiguration*' --tests '*LabRenderTest.exportDatesHave*' --tests '*LabRenderTest.exportMonthAnd*' --tests '*LabRenderTest.shortDeck*' :shared:testAndroidHostTest

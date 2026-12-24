@@ -69,6 +69,14 @@ class PacingChecks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "PreferFastFrames"):
             check(src, self.menu)
 
+    def test_raw_action_requires_review_even_in_an_existing_screen(self):
+        for name, action in (("Overlay", "clickable { exit() }"), ("NewPanel", "selectable(true) { }"),
+                             ("NewChip", "toggleable(value) { }")):
+            src = dict(self.sources)
+            src[name] = src.get(name, "") + "\nModifier." + action
+            with self.assertRaisesRegex(ValueError, "review direct input"):
+                check(src, self.menu)
+
     def test_invalid_csv(self):
         lines = (self.data / tool["BASE"]["taps"][0]).read_text().splitlines()
         with tempfile.TemporaryDirectory() as work:
