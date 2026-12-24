@@ -14,6 +14,10 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.text
@@ -145,13 +149,116 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawChoice(
         androidx.compose.ui.geometry.Size(bounds.width+2f*dx,(bounds.height+2f*(dy-squeeze)).coerceAtLeast(0f)),corner)
 }
 
-// The rail is the lens. Selection is a neutral highlight within it.
-internal fun Modifier.liquidSelection(s: Style, pressure: State<Float>) =
+// The captured lens stays shared. All moving reflections are drawn underneath
+// the controls without another backdrop, bitmap, blur or perpetual frame clock.
+internal class DockWater(
+    val position: State<Float>, private val mass: State<Float>,
+    private val pressure: State<Float>, val direction: Float
+) {
+    val drift get() = ((position.value-mass.value)*1.65f).coerceIn(-1f,1f)*direction
+    val press get() = pressure.value.coerceIn(0f,1f)
+}
+
+internal fun Modifier.waterSurface(s:Style, water:DockWater, touched:Int = -1, button:Boolean=false) =
     drawWithCache {
+        val h=size.height
+        val w=size.width
+        val light=if(s.dark) s.text else s.card
+        val tint=lerp(s.blue,s.green,.25f)
+        val wash=Brush.verticalGradient(
+            0f to light.copy(if(s.dark) .21f else .87f),
+            .18f to tint.copy(.055f), .55f to tint.copy(.016f),
+            .86f to s.symbolPurple.copy(.06f), 1f to tint.copy(.25f))
+        val radius=if(button) h*.52f else h*.97f
+        val shine=Brush.radialGradient(listOf(light.copy(.82f),tint.copy(.26f),tint.copy(0f)),
+            center=Offset.Zero,radius=radius)
+        val edge=Stroke(1.1.dp.toPx())
+        val inset=5.dp.toPx()
+        val unit=density
         onDrawBehind {
-            drawRect(s.text.copy(.115f + .065f * pressure.value.coerceIn(0f,1f)))
+            drawRect(wash)
+            val lag=water.drift
+            val pressure=water.press
+            val geo=DockGeometry((w-2*inset)/unit,water.position.value)
+            val centre=inset+(geo.highlightLeft+geo.highlightWidth*.5f)*unit
+            val x=if(button) w*(.32f+.14f*lag) else
+                (if(water.direction>0) centre else w-centre)-lag*h*.31f
+            // Grazing highlights on opposite edges of the convex shell.
+            translate(x,0f) {
+                scale(1f,.135f,Offset.Zero) { drawCircle(shine,radius,Offset.Zero,.58f+.35f*pressure) }
+            }
+            translate(if(button) w-x else x+h*.31f,h) {
+                scale(.78f,.12f,Offset.Zero) { drawCircle(shine,radius,Offset.Zero,.42f+.30f*kotlin.math.abs(lag)) }
+            }
+            if(!button && touched>=0 && pressure>0f) {
+                val contact=inset+(geo.left(touched)+geo.width(touched)/2f)*unit
+                val point=Offset(if(water.direction>0) contact else w-contact,h*.5f)
+                drawCircle(tint.copy(.22f*pressure),h*(.19f+.31f*pressure),point,style=edge)
+                drawCircle(light.copy(.12f*pressure),h*.35f,point)
+            }
         }
     }
+
+// A free surface with two rounded ends. During travel the trailing end
+// necks in, then the wave returns as the mass overtakes the selected item.
+internal fun Modifier.liquidSelection(s: Style, water: DockWater) = drawWithCache {
+    val w=size.width
+    val h=size.height
+    val r=minOf(h,w)*.5f
+    val pad=1.dp.toPx()
+    val shape=Path()
+    val light=if(s.dark) s.text else s.card
+    val sky=lerp(lerp(s.blue,s.green,.25f),light,if(s.dark) .36f else .15f)
+    val ice=lerp(sky,s.text,if(s.dark) .65f else .24f)
+    val body=Brush.verticalGradient(
+        0f to light.copy(.52f), .13f to sky.copy(.32f),
+        .47f to sky.copy(.14f), .75f to s.symbolPurple.copy(.20f),
+        .94f to sky.copy(.33f), 1f to light.copy(.46f))
+    val lip=Brush.linearGradient(
+        0f to light.copy(.94f), .24f to ice.copy(.66f), .47f to sky.copy(.15f),
+        .74f to s.symbolPurple.copy(.46f), 1f to light.copy(.91f),
+        start=Offset.Zero,end=Offset(w,h))
+    val rim=Stroke(1.15.dp.toPx())
+    val glint=Brush.radialGradient(listOf(light,ice.copy(.54f),sky.copy(0f)),Offset.Zero,r*.78f)
+    onDrawBehind {
+        val d=water.drift
+        val power=kotlin.math.abs(d)
+        val squeeze=r*(.26f*power+.06f*water.press)
+        val a=pad+squeeze*maxOf(d,0f)
+        val b=pad+squeeze*maxOf(-d,0f)
+        val mid=h*.5f
+        val wave=r*.17f*d
+        shape.rewind()
+        shape.moveTo(pad,mid)
+        shape.cubicTo(pad,mid-(mid-a)*.58f,r*.43f,a,r,a)
+        shape.cubicTo(w*.45f,a+wave,w*.55f,b-wave,w-r,b)
+        shape.cubicTo(w-r*.43f,b,w-pad,mid-(mid-b)*.58f,w-pad,mid)
+        shape.cubicTo(w-pad,mid+(mid-b)*.58f,w-r*.43f,h-b,w-r,h-b)
+        shape.cubicTo(w*.55f,h-b-wave,w*.45f,h-a+wave,r,h-a)
+        shape.cubicTo(r*.43f,h-a,pad,mid+(mid-a)*.58f,pad,mid)
+        shape.close()
+        drawPath(shape,body)
+        drawPath(shape,lip,style=rim)
+        val shift=(water.position.value/3f-.5f)*water.direction
+        val pool=(w-2*r).coerceAtLeast(0f)
+        val x=r+pool*(.22f+.22f*shift+.20f*d).coerceIn(.04f,.96f)
+        translate(x,a+pad*2.1f) {
+            scale(.95f,.15f,Offset.Zero) { drawCircle(glint,r*.78f,Offset.Zero,.91f) }
+        }
+        translate(w-x,h-b-pad*2.2f) {
+            scale(1.18f,.21f,Offset.Zero) { drawCircle(glint,r*.78f,Offset.Zero,.62f+.33f*power) }
+        }
+        if(power>.025f) {
+            val side=if(d>0f) 1f else -1f
+            val tail=if(d>0f) pad else w-pad
+            val bead=r*(.06f+.15f*power)
+            val centre=Offset(tail-side*bead*.65f,mid+wave)
+            drawCircle(sky.copy(.36f*power),bead,centre)
+            drawCircle(ice.copy(.7f*power),bead,centre,style=rim)
+            drawCircle(light.copy(.85f*power),bead*.27f,centre-Offset(bead*.31f,bead*.35f))
+        }
+    }
+}
 
 @Composable
 internal fun Modifier.alertFace(settings: Tuning, source: GlassSource?, opaque: Boolean): Modifier {

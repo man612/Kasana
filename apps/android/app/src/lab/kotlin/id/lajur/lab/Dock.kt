@@ -98,7 +98,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
     })
     val s = style
     val source = LocalGlassSource.current.takeUnless { opaque }
-    val glass = !opaque && !LocalFlatControls.current && s.dark
+    val glass = !opaque && !LocalFlatControls.current
     val selectedInk = if (glass) s.text else s.actionText
     val large = LocalDensity.current.fontScale > 1.2f
     val reduce = LocalReducedMotion.current
@@ -111,6 +111,10 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
         else spring(dampingRatio = DockDamping, stiffness = DockStiffness, visibilityThreshold = .01f),
         label = "Dock rail"
     )
+    // A slower fluid mass follows the finger. The rail itself always owns hit testing.
+    val water = if (glass && !reduce) animateFloatAsState(target,
+        spring(dampingRatio=.56f, stiffness=79f, visibilityThreshold=.006f), label="Dock water")
+        else position
     val last = remember { arrayOf(active) }
     val previous = remember(active) { last[0] }
     SideEffect { last[0]=active }
@@ -122,15 +126,20 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
     val lastTap = remember(active) { longArrayOf(-1L) }
     val presses = Tab.entries.map { remember { MutableInteractionSource() } }
     val heldStates = presses.map { it.collectIsPressedAsState() }
-    val held = heldStates.any { it.value } || dragged != null
+    val touched = heldStates.indexOfFirst { it.value }
+    val held = touched >= 0 || dragged != null
     val pulse = animateFloatAsState(if (held && !reduce) 1f else 0f,
         if (reduce) androidx.compose.animation.core.snap() else
             spring(dampingRatio = Motion.TravelDamping, stiffness = Motion.LayoutStiffness), label = "Dock light")
 
+    val flow = remember(position, water, pulse, layoutDirection) {
+        DockWater(position, water, pulse, if (layoutDirection == LayoutDirection.Rtl) -1f else 1f)
+    }
     Row(modifier.widthIn(max = 490.dp).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BoxWithConstraints(Modifier.weight(1f).shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false)
             .floatingControl(ControlRole.Dock, source, opaque)
+            .then(if (glass) Modifier.waterSurface(s,flow,touched) else Modifier)
             .padding(5.dp)) {
             val compact = maxWidth < 273.dp || large
             val trackWidth = maxWidth.value
@@ -157,15 +166,15 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                     },
                 content = {
                     Box(Modifier.testTag("dock-indicator").graphicsLayer {
-                        val delta = position.value - position.value.roundToInt()
+                        val delta = if (glass) flow.drift * .5f else position.value - position.value.roundToInt()
                         val moving = kotlin.math.sin(abs(delta) * Math.PI).toFloat()
                         val distance = (target-position.value).coerceIn(-1f,1f)
                         transformOrigin = TransformOrigin(.5f-.30f*distance,.5f)
                         scaleY = 1f - .085f * moving + .036f * pulse.value
                         scaleX = 1f + .115f * moving + .024f * pulse.value
                         rotationZ = delta * moving * 1.6f
-                    }.clip(CircleShape).then(if (glass) Modifier.liquidSelection(s,pulse)
-                        else Modifier.background(s.text)))
+                    }.then(if (glass) Modifier.liquidSelection(s,flow)
+                        else Modifier.clip(CircleShape).background(s.text)))
                     Tab.entries.forEach { tab ->
                         val selected = active == tab
                         val index = tab.ordinal
@@ -275,6 +284,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
         })
             .shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false)
             .floatingControl(ControlRole.Add, source, opaque)
+            .then(if (glass) Modifier.waterSurface(s,flow,button=true) else Modifier)
             .semantics {
                 contentDescription = add
                 testTagsAsResourceId = BuildConfig.LAB_CAPTURE_ALLOWED
