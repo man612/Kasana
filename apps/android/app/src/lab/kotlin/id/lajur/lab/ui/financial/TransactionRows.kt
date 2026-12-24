@@ -34,7 +34,7 @@ internal fun JournalDayHeading(date: java.time.LocalDate, today: java.time.Local
     val shortDate = s.day(date)
     val fullDate = shortDate + " " + date.year
     if(slip) {
-        val large=LocalDensity.current.fontScale>1.25f
+        val calendarSize=40.dp*LocalDensity.current.fontScale.coerceAtLeast(1f)
         val day=relative ?: date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL,
             if(s.english) Locale.ENGLISH else Locale.forLanguageTag("id-ID")).replaceFirstChar { it.uppercase() }
         val month=shortDate.substringAfter(' ').uppercase(Locale.ROOT)
@@ -51,12 +51,14 @@ internal fun JournalDayHeading(date: java.time.LocalDate, today: java.time.Local
                 Modifier.fillMaxWidth().padding(start=12.dp,end=14.dp,top=10.dp,bottom=3.dp),
                 if(!s.masked && net.signum()>0)s.green else s.muted,12) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                    Column(Modifier.background(s.field,RoundedCornerShape(9.dp)).widthIn(min=39.dp),
-                        horizontalAlignment=Alignment.CenterHorizontally) {
-                        Box(Modifier.background(accent.copy(.16f),RoundedCornerShape(topStart=9.dp,topEnd=9.dp))
-                            .widthIn(min=if(large)54.dp else 39.dp).padding(horizontal=3.dp),
-                            contentAlignment=Alignment.Center) { Label(month,11,true,accent) }
-                        Label(date.dayOfMonth.toString(),16,true,s.text)
+                    Column(Modifier.size(calendarSize).testTag("journal-calendar-"+date)
+                        .background(s.field,RoundedCornerShape(9.dp))) {
+                        Box(Modifier.fillMaxWidth().weight(.42f)
+                            .background(accent.copy(.16f),RoundedCornerShape(topStart=9.dp,topEnd=9.dp)),
+                            contentAlignment=Alignment.Center) { Label(month,11,true,accent,lines=1) }
+                        Box(Modifier.fillMaxWidth().weight(.58f),contentAlignment=Alignment.Center) {
+                            Label(date.dayOfMonth.toString(),16,true,s.text,lines=1)
+                        }
                     }
                     Column(Modifier.weight(1f)) {
                         Label(day,14,true,if(date==today)s.blue else s.text)
@@ -102,11 +104,8 @@ internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null, refunds
                 Row(Modifier.clearAndSetSemantics { contentDescription=time+", "+e.account.name },
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     Label(time,12,color=s.muted)
-                    if(brand!=null && nickname!=null) CompactMark(brand,17.dp,account.name)
-                    else {
-                        val ink=remember(account.color,s.dark){ categoryInk(pigment(account.color),s.dark) }
-                        Box(Modifier.size(5.dp).background(ink,androidx.compose.foundation.shape.CircleShape))
-                    }
+                    // Nicknames affect only the caption, never the chosen issuer, cash or initials.
+                    AccountMark(account,18.dp,captioned=true)
                     Label(nickname ?: account.name,12,color=s.muted,lines=if(LocalDensity.current.fontScale>1.2f)2 else 1)
                 }
             } else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {

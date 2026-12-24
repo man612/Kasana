@@ -699,6 +699,10 @@ class LabRenderTest {
             val falling=bounds(day).top
             advance(27)
             val resting=bounds(day).top
+            val calendar=ui.onNodeWithTag("journal-calendar-"+book.allJournalRows.groups.keys.first(),
+                useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+            assertEquals(calendar.width,calendar.height,.1f)
+            ui.onNodeWithTag("issuer-gopay",useUnmergedTree=true).assertIsDisplayed()
             assertTrue(falling<resting)
             val cells=listOf("search","journal-filters","journal-kinds","journal-periods","journal-select").map(::bounds)
             cells.forEach { assertTrue(it.width>=47f && it.height>=47f) }
