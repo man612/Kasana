@@ -1,0 +1,6 @@
+scenario,frames,late,over50,total_p50_ms,issue_p50_ms,ui_p50_ms,layout_p50_ms,draw_p50_ms,input_p50_ms,vsync120,intervals,intervals_120,present_p50_ms,present_max_ms,ui_max_ms
+journal-open,132,8,2,10.96,2.89,1.27,0.04,0.59,0.68,130,130,122,8.34,17.24,130.8
+journal-scroll,175,15,0,17.27,5.94,2.51,0.03,0.41,1.85,174,172,152,8.34,25.4,18.4
+journal-scroll-top,203,4,0,10.67,2.27,0.73,0.04,0.28,0.39,203,200,192,8.33,17.08,18.9
+journal-exit,137,6,2,10.66,2.96,1.15,0.04,0.47,0.62,136,134,124,8.34,16.97,83.5
+journal-return,138,6,2,10.9,3.03,1.06,0.04,0.44,0.57,137,135,127,8.34,17.03,79.7

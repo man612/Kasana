@@ -2,7 +2,7 @@
 
 ## Melanjutkan dari GitHub
 
-Gunakan [man612/Kasana di branch lajur/motion-g45](https://github.com/man612/Kasana/tree/lajur/motion-g45). Revisi `fe2487427` memuat kode Motion 14. Branch ini meneruskan `lab/lajur-design-system-20261222` dari `51eab03f4`. Bundle dan instruksi pemulihan lama di bawah adalah arsip.
+Gunakan [man612/Kasana di branch lajur/motion-g45](https://github.com/man612/Kasana/tree/lajur/motion-g45). Revisi `f680c6788` memuat kode Motion 15. Branch ini meneruskan `lab/lajur-design-system-20261222` dari `51eab03f4`. Bundle dan instruksi pemulihan lama di bawah adalah arsip.
 
 Untuk membuka salinan baru di folder terpisah, jalankan dari luar checkout lain.
 
@@ -10,12 +10,17 @@ Untuk membuka salinan baru di folder terpisah, jalankan dari luar checkout lain.
 git clone --branch lajur/motion-g45 https://github.com/man612/Kasana.git Kasana-G45
 cd Kasana-G45
 git status -sb
-git merge-base --is-ancestor fe2487427 HEAD
+git merge-base --is-ancestor f680c6788 HEAD
 ```
 
 Pada checkout bersih yang sudah berada di `lajur/motion-g45`, gunakan `git pull --ff-only origin lajur/motion-g45`. Jika riwayat bercabang, tinjau kedua sisi dan pertahankan perubahan lokal. Untuk serah terima, catat hasil `git rev-parse HEAD` dan cocokkan dengan `git ls-remote origin refs/heads/lajur/motion-g45` setelah push. Laporkan terpisah apakah perubahan sudah masuk ke `main`.
 
 ## Hasil pengujian
+
+**Motion 15 · Kalender dan ikon rekening di nota.** Kode `f680c6788`. APK Profile contoh `id.lajur.lab.profile.g45` terpasang di Moto G45. SHA-256 `1707fff6eca58f0a82aad62061d016771a8a78a1f49747b7a2218eebf5c56e00`.
+
+- `ds.journal-day-heading` (filter, subset) memakai kalender 40 × 40 dp pada skala 1×. Kedua sisi mengikuti ukuran huruf. `ds.book-journal-row` (open, privacy) memakai AccountMark untuk logo, tunai atau inisial. Pemisah pada nama rekening hanya mengatur teks pendek. Nama lengkap tetap terbaca oleh pembaca layar.
+- [9 tes host](performance/g45/motion/host-M15.txt) lulus, termasuk rasio kalender, logo GoPay tanpa nama tambahan, lebar sempit, huruf besar dan nominal tersembunyi. [Pengukuran Moto G45](performance/g45/motion/profile-motion15-icons.csv) mencakup masuk Jurnal, gulir dua arah, keluar dan kembali. Sebanyak 717/771 interval berada di 7,7–9 ms, dengan 39/785 frame melewati tenggat. Ini belum membuktikan 120 FPS stabil.
 
 **Motion 14 · Nota harian Jurnal.** Kode `fe2487427`. APK Profile contoh `id.lajur.lab.profile.g45` terpasang di Moto G45. SHA-256 `c8b416e69b69508f465b71665b22f9eb837065106ef390789b4e23165e6dc825`.
 
