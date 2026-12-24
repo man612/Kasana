@@ -3,9 +3,14 @@ package id.lajur.lab
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,15 +55,89 @@ private fun ChoiceGroup(title: String, body: @Composable ColumnScope.() -> Unit)
     }
 }
 
+private fun Style.toneName(tone: SurfaceTone) = when(tone) {
+    SurfaceTone.Graphite -> invoke("Grafit","Graphite")
+    SurfaceTone.Ink -> invoke("Pekat","Ink")
+    SurfaceTone.Carbon -> invoke("Arang","Carbon")
+    SurfaceTone.Slate -> invoke("Baja","Slate")
+    SurfaceTone.Classic -> invoke("Klasik","Classic")
+}
+
+private fun Color.hexRgb() = "#"+(toArgb() and 0xffffff).toString(16).padStart(6,'0').uppercase()
+
+@Composable
+private fun SurfacePicker(select:(SurfaceTone)->Unit) {
+    val s=style
+    val choice=remember { ChoiceMotion() }
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            Label(s("Warna kartu & modal","Card & sheet color"),14,true,s.muted,
+                Modifier.weight(1f).semantics { heading() })
+            Label(s.card.hexRgb(),12,true,s.text,Modifier.testTag("surface-hex").reform(changePhase(s.card),0))
+        }
+        CatalogGroup {
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(6.dp)) {
+                val minCell=(if(s.english)70.dp else 59.dp)*LocalDensity.current.fontScale.coerceAtLeast(1f)
+                val count=when {
+                    maxWidth>=minCell*5 -> 5
+                    maxWidth>=minCell*3 -> 3
+                    maxWidth>=minCell*2 -> 2
+                    else -> 1
+                }
+                Column(Modifier.fillMaxWidth().selectableGroup().then(choice.track(s.blue.copy(.13f),15.dp))) {
+                    SurfaceTone.entries.chunked(count).forEach { row ->
+                        Row(Modifier.fillMaxWidth()) {
+                            row.forEach { tone ->
+                                val on=s.tone==tone
+                                val colors=tone.colors(s.dark)
+                                val shape=RoundedCornerShape(12.dp)
+                                val code=colors.card.hexRgb()
+                                Column(Modifier.weight(1f).testTag("surface-"+tone.name).then(choice.slot(on))
+                                    .semantics { stateDescription=code }
+                                    .motionSelect(on) { if(!on)select(tone) }
+                                    .padding(horizontal=5.dp,vertical=8.dp),
+                                    horizontalAlignment=Alignment.CenterHorizontally,
+                                    verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                                    Box(Modifier.fillMaxWidth().height(48.dp).background(colors.card,shape)
+                                        .border(if(on)2.dp else 1.dp,if(on)s.blue else s.muted.copy(.45f),shape),
+                                        contentAlignment=Alignment.Center) {
+                                        SelectionGlyph(on,Modifier.size(28.dp))
+                                    }
+                                    Label(s.toneName(tone),12,on,s.text,align=TextAlign.Center)
+                                }
+                            }
+                            repeat(count-row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                }
+            }
+            SheetRule()
+            Label(s("Warna kartu transaksi, panel, dan kolom isian mengikuti pilihan ini.",
+                "Transaction cards, sheets, and fields share this palette."),12,color=s.muted,
+                modifier=Modifier.padding(horizontal=14.dp,vertical=10.dp))
+        }
+    }
+}
+
 @Composable
 internal fun DisplayPreferences(session: Session, book: Ledger, model: LabModel) {
     val s = style
     fun change(block: Session.() -> Session) {
         model.update { if (panel == session.panel && ledger === book) block() else this }
     }
-    Card {
-        Label(s("Contoh tampilan", "Preview") + " · " + s.day(book.asOf), 13, true, s.muted)
-        Label(s.money(1250000L), 24, true, s.blue, Modifier.testTag("display-example"))
+    // Show the actual journal card against this sheet, not another sheet inset.
+    val preview=session.panel==Panel.Appearance
+    CompositionLocalProvider(LocalSheetContent provides (!preview && LocalSheetContent.current)) {
+        Card {
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                if(preview) Badge(LajurGlyph.Banknote,s.blue)
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                    val caption=if(preview)s("Contoh kartu","Card preview") else s("Contoh tampilan","Preview")
+                    Label(caption+" · "+s.day(book.asOf),13,true,s.muted)
+                    FittedRollingMoney(1250000L,24,s.blue,Modifier.testTag("display-example"))
+                }
+            }
+        }
     }
     if (session.panel == Panel.Language) {
         ChoiceGroup(s("Bahasa aplikasi", "App language")) {
@@ -80,6 +159,9 @@ internal fun DisplayPreferences(session: Session, book: Ledger, model: LabModel)
         PreferenceOption(s("Terang", "Light"), "theme-light", session.dark == false) { change { copy(dark = false) } }
         SheetRule()
         PreferenceOption(s("Gelap", "Dark"), "theme-dark", session.dark == true) { change { copy(dark = true) } }
+    }
+    SurfacePicker { tone ->
+        change { copy(general=general.copy(surfaceTone=tone)) }
     }
     ChoiceGroup(s("Warna aksen", "Accent color")) {
         InterfaceAccent.entries.forEachIndexed { i, accent ->

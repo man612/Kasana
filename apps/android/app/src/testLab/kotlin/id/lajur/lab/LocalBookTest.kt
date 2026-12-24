@@ -183,6 +183,19 @@ class LocalBookTest {
         }
     }
 
+    @Test fun surfacePreferenceSurvivesRestartAndOldBooksOpenInGraphite() {
+        val old=kotlinx.serialization.json.Json.decodeFromString(GeneralPrefs.serializer(),"""{"lightweight":true}""")
+        assertEquals(SurfaceTone.Graphite,old.surfaceTone)
+        val secret=key()
+        for(tone in SurfaceTone.entries) {
+            val session=Session(ledger=ledger,general=old.copy(surfaceTone=tone,accent=InterfaceAccent.Purple))
+            val restored=BookCodec.open(BookCodec.seal(session.committedBook()!!,secret),secret).session()
+            assertEquals(tone,restored.shell().surfaceTone)
+            assertEquals(session.general,restored.general)
+            assertEquals(ledger.entries,restored.ledger!!.entries)
+        }
+    }
+
     @Test fun displayChoicesRoundTripWithoutChangingFinancialData() {
         val secret=key()
         for(accent in InterfaceAccent.entries) for(mode in listOf(null,false,true)) {

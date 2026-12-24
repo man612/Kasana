@@ -118,7 +118,7 @@ internal fun LabApp(model: LabModel) {
     val privateMoney by remember(session) { derivedStateOf { session.value.walletHidden } }
     val isolated by model.isolatedAccess.collectAsStateWithLifecycle()
     isolated?.let { access ->
-        val theme = Style(isSystemInDarkTheme(), false, session.value.shell().accent, privateMoney)
+        val theme = Style(isSystemInDarkTheme(), false, session.value.general.accent, privateMoney, session.value.general.surfaceTone)
         CompositionLocalProvider(LocalStyle provides theme, LocalReducedMotion provides animationsDisabled()) {
             PreferFastFrames(!LocalReducedMotion.current)
             Box(Modifier.fillMaxSize().background(theme.canvas).safeDrawingPadding().imePadding()) {
@@ -138,7 +138,9 @@ internal fun LabApp(model: LabModel) {
         derivedStateOf { session.value.identityEnglish.takeIf { session.value.identityLab != null } }
     }
     val english = identityLanguage ?: shell.english ?: (LocalConfiguration.current.locales[0].language == "en")
-    val theme = remember(dark, english, shell.accent, privateMoney) { Style(dark, english, shell.accent, privateMoney) }
+    val theme = remember(dark, english, shell.accent, privateMoney, shell.surfaceTone) {
+        Style(dark, english, shell.accent, privateMoney, shell.surfaceTone)
+    }
     val ledger = shell.ledger
     val identity by remember(session){derivedStateOf(structuralEqualityPolicy()){session.value.identityLab}}
     BackHandler(identity==null && !shell.hasPanel && shell.tab != Tab.Dashboard) { model.update { back() } }
@@ -276,14 +278,14 @@ internal data class ShellState(
     val ledger: Ledger?, val tab: Tab, val dark: Boolean?, val failed: Boolean,
     val hasPanel: Boolean, val backdropBlur: Int, val opaqueDock: Boolean, val english: Boolean?, val lightweight: Boolean=false, val clockConflict: Boolean=false,
     val swipeTabs: Boolean=true, val accent: InterfaceAccent=InterfaceAccent.Blue,
-    val opticalPreview: Boolean=false
+    val opticalPreview: Boolean=false, val surfaceTone:SurfaceTone=SurfaceTone.Graphite
 )
 
 internal fun ShellState.allowLocalOptics(connected: Boolean): Boolean =
     opticalPreview && !opaqueDock && !lightweight && !connected
 
 internal fun Session.shell(): ShellState = ShellState(ledger, tab, dark, failed, panel != null,
-    if (panel != null && !tuning.solid && !general.lightweight) tuning.blur else 0, tuning.solid || general.lightweight, english, general.lightweight, clockConflict, general.swipeTabs, general.accent, opticalPreview)
+    if (panel != null && !tuning.solid && !general.lightweight) tuning.blur else 0, tuning.solid || general.lightweight, english, general.lightweight, clockConflict, general.swipeTabs, general.accent, opticalPreview, general.surfaceTone)
 
 @Composable
 private fun ActivePanel(source: State<Session>, ledger: Ledger, model: LabModel) {

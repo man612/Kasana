@@ -21,7 +21,10 @@ internal data class GeneralPrefs(val defaultAccountId:String?=null,val defaultPa
     val swipeTabs:Boolean=true, val accent:InterfaceAccent=InterfaceAccent.Blue,val payday:Int=1,
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val availableCreditIds:Set<String> = emptySet()){
+    val availableCreditIds:Set<String> = emptySet(),
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val surfaceTone:SurfaceTone=SurfaceTone.Graphite){
     init{require(payday in 1..28);require(defaultPayment==null||defaultPayment in payments)}
     fun source(ledger:Ledger):Account =
         ledger.activeManual().firstOrNull{it.id==defaultAccountId}?:ledger.activeManual().first()

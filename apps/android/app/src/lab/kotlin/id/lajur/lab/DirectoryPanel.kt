@@ -45,7 +45,7 @@ private fun FeatureRoute.keywords(): String = when (this) {
     FeatureRoute.Goals -> "tabungan target menabung saving"
     FeatureRoute.General -> "pengaturan penyimpanan lokal settings storage"
     FeatureRoute.Loans -> "utang hutang cicilan debt"
-    FeatureRoute.Appearance -> "tema gelap terang dark light"
+    FeatureRoute.Appearance -> "tema gelap terang warna kartu modal aksen dark light card color sheet grafit pekat arang baja klasik"
     else -> ""
 }
 

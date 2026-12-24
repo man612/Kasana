@@ -6989,6 +6989,52 @@ class LabRenderTest {
         }
     }
 
+    @Test fun surfacePickerUpdatesJournalAndPreservesAccentAndBook() {
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        ui.runOnIdle { model.update { copy(english=false,dark=true,tab=Tab.Journal,panel=Panel.Directory) } }
+        ui.onNodeWithTag("menu-search").performTextReplacement("warna kartu")
+        ui.onNodeWithTag("feature-Appearance").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("surface-Graphite").assertIsSelected()
+        capture("surface-picker-dark")
+        for(tone in SurfaceTone.entries) {
+            ui.onNodeWithTag("surface-"+tone.name).performScrollTo().performClick().assertIsSelected()
+            val hex="#"+(tone.colors(true).card.toArgb() and 0xffffff).toString(16).uppercase()
+            ui.onNodeWithTag("surface-hex").assertTextEquals(hex)
+            ui.onNodeWithTag("close").performClick()
+            ui.waitForIdle()
+            if(model.state.value.panel==Panel.Directory) ui.onNodeWithTag("close").performClick()
+            ui.onNodeWithTag("journal-filters").assertIsDisplayed()
+            capture("surface-journal-"+tone.name)
+            assertEquals(tone,model.state.value.shell().surfaceTone)
+            assertEquals(InterfaceAccent.Blue,model.state.value.general.accent)
+            assertSame(book,model.state.value.ledger)
+            ui.runOnIdle { model.update { copy(panel=Panel.Appearance) } }
+        }
+        ui.onNodeWithTag("surface-Slate").performScrollTo().performClick()
+        ui.onNodeWithTag("theme-light").performScrollTo().performClick()
+        ui.onNodeWithTag("surface-Slate").assertIsSelected()
+        ui.onNodeWithTag("surface-hex").assertTextEquals("#F6FAFF")
+        capture("surface-picker-light")
+    }
+
+    @Test @Config(qualifiers = "in-rID-w320dp-h740dp-port-night-mdpi")
+    fun surfacePickerWorksWithLargeTypeAndReducedMotion() {
+        start()
+        val model=ui.activity.model
+        ui.runOnIdle {
+            model.update { copy(english=true,dark=true,panel=Panel.Appearance,general=general.copy(lightweight=true)) }
+            ui.activity.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)) { LabApp(model) }
+            }
+        }
+        for(tone in SurfaceTone.entries)
+            ui.onNodeWithTag("surface-"+tone.name).performScrollTo().assertIsDisplayed().performClick().assertIsSelected()
+        capture("surface-picker-large")
+        assertTrue(model.state.value.general.lightweight)
+    }
+
     @Test fun languageThemeAccentAndSwipePreferencesChangeTheLiveWorkspace(){
         start()
         val model=ui.activity.model

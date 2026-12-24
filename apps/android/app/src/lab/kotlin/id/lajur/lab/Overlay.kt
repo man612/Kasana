@@ -44,7 +44,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val switchable=panel==Panel.OAuthCallbackLab || (panel==Panel.OAuthConsent && !session.freeBeta)
     var language by remember(panel){mutableStateOf<Boolean?>(null)}
     val local=remember(original,language,switchable){
-        if(switchable && language!=null)Style(original.dark,requireNotNull(language),original.accent,original.masked) else original
+        if(switchable && language!=null)Style(original.dark,requireNotNull(language),original.accent,original.masked,original.tone) else original
     }
     CompositionLocalProvider(LocalStyle provides local){
         OverlayBody(session,ledger,model,closing,onClosed,switchable){language=!local.english}
