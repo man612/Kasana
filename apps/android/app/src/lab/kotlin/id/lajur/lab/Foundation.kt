@@ -20,8 +20,10 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 internal fun Label(value: String, size: Int = 14, bold: Boolean = false, color: Color = style.text, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Unspecified,
-    lines: Int = Int.MAX_VALUE) {
-    Text(value, modifier.componentEntrance(if (size >= 22) 0 else if (bold) 2 else 3), color = color, textAlign = align, maxLines = lines,
+    lines: Int = Int.MAX_VALUE, rollCount:Boolean=false) {
+    val roll=if(rollCount) id.lajur.mobile.rememberDigitRoll(value,!LocalReducedMotion.current) else null
+    Text(value, modifier.then(roll?.paint ?: Modifier).componentEntrance(if (size >= 22) 0 else if (bold) 2 else 3),
+        onTextLayout=if(roll==null) null else { layout -> roll.layout=layout }, color = color, textAlign = align, maxLines = lines,
         overflow = if (lines < Int.MAX_VALUE) TextOverflow.Ellipsis else TextOverflow.Clip,
         style = lajurType(size, bold).copy(lineHeight = (typeSize(size) * (if (size >= 22) 1.22f else 1.30f)).sp))
 }

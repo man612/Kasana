@@ -1,6 +1,5 @@
 package id.lajur.lab
 
-import id.lajur.mobile.checkedSum
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -55,7 +54,7 @@ internal fun CatalogGroup(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
+internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel, schedule:ScheduleState) {
     val s = style
     if (panel == Panel.PayeeDirectory || panel == Panel.TagDirectory) {
         val remote by model.directorySession.collectAsState()
@@ -65,119 +64,7 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
         }
     }
     when (panel) {
-        Panel.Planned -> {
-            var period by remember{mutableStateOf(PlanPeriod.All)}
-            var query by remember{mutableStateOf("")}
-            val matching=remember(ledger,period,query){ledger.scheduled(period,query)}
-            val schedule=remember(matching){matching.groupBy{it.date}}
-            @Composable fun ScheduleEntry() {
-                Action(s("Jadwalkan transaksi","Schedule transaction"),Modifier.fillMaxWidth().testTag("plan-record"),true) {
-                    model.update { contextEntry(ledger, Panel.Planned) }
-                }
-            }
-            @Composable fun PlanningLinks() { Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                Label(s("Perencanaan","Planning"),14,true,s.muted)
-                val budget=ledger.catalog.budget
-                if(budget!=null) {
-                    val remaining=remember(ledger,budget) {
-                        val assigned=budget.lines.fold(0L){sum,line->checkedSum(sum,line.assigned)}
-                        val net=budget.lines.fold(0L){sum,line->checkedSum(sum,ledger.budgetNet(line,budget))}
-                        checkedSum(assigned,net)
-                    }
-                    Label(s("Sisa anggaran","Budget remaining"),12,color=s.muted)
-                    FittedRollingMoney(remaining,32,if(remaining<0)s.red else s.text)
-                }
-                CatalogGroup {
-                    CatalogRow(s("Anggaran","Budget"),glyph=LajurGlyph.Dial,modifier=Modifier.testTag("planning-budget"),
-                        open={model.update{openFeature(FeatureRoute.Budget)}})
-                    SheetRule()
-                    val due=ledger.bills.firstExpenseDue()
-                    CatalogRow(s("Tagihan rutin","Recurring bills"),due?.let{s("Berikutnya · ","Next · ")+s.day(it.due!!)},
-                        glyph=LajurGlyph.Calendar,modifier=Modifier.testTag("planning-bills"),
-                        open={model.update{openFeature(FeatureRoute.Subscriptions)}})
-                    SheetRule()
-                    CatalogRow(s("Pelacak","Trackers"),glyph=LajurGlyph.Activity,modifier=Modifier.testTag("planning-trackers"),
-                        open={model.update{openFeature(FeatureRoute.Trackers)}})
-                    SheetRule()
-                    CatalogRow(s("Tujuan","Goals"),glyph=LajurGlyph.Target,modifier=Modifier.testTag("planning-goals"),
-                        open={model.update{openFeature(FeatureRoute.Goals)}})
-                }
-            } }
-            if(ledger.planned.isEmpty()) {
-                RevealItem(1) {
-                    EmptyPanel(LajurGlyph.Calendar,s("Belum ada transaksi terencana","No planned records"),
-                        s("Jadwalkan pemasukan atau pengeluaran. Saldo baru berubah saat transaksi dicatat.",
-                            "Schedule income or spending. Your balance changes only when you post it.")) { ScheduleEntry() }
-                }
-                PlanningLinks()
-                return
-            }
-            RevealItem(0) { Card {
-                val totals = remember(matching) { matching.planTotals() }
-                val incoming = totals.income
-                val outgoing = totals.expense
-                @Composable fun Money(value:java.math.BigInteger,size:Int,ink:Color,signed:Boolean=false) {
-                    if (value.abs().bitLength() <= 63) FittedRollingMoney(value.toLong(),size,ink,signed=signed)
-                    else Label((if(signed && value.signum()>0) "+" else "") + s.grossMoney(value),14,true,ink)
-                }
-                ValuePair(matching.size.toString()+s(" rencana"," planned"),ink=s.muted,size=12) {
-                    Label(s("Selisih terencana","Planned net flow"),13,color=s.muted)
-                }
-                Money(totals.net,34,s.text,signed=true)
-                if(schedule.isNotEmpty()) {
-                    RatioRail(listOf(incoming.toDouble() to s.green,outgoing.toDouble() to s.red))
-                    Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
-                            Label(s("Masuk","In"),12,color=s.muted)
-                            Money(incoming,16,s.green)
-                        }
-                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
-                            Label(s("Keluar","Out"),12,color=s.muted)
-                            Money(outgoing,16,s.red)
-                        }
-                    }
-                }
-                Label(s("Belum dihitung dalam saldo.","Excluded from actual balances."),12,color=s.muted)
-            } }
-            ScheduleEntry()
-            var filtering by remember{mutableStateOf(false)}
-            val active=period!=PlanPeriod.All || query.isNotBlank()
-            BareAction(if(filtering)s("Tutup filter","Close filters")else if(active)s("Ubah filter","Edit filters")
-                else s("Cari dan saring jadwal","Search and filter"),Modifier.fillMaxWidth().testTag("plan-filter")){filtering=!filtering}
-            if(filtering){
-                SearchEntry(query,s("Cari jadwal","Search plans"),"plan-search"){query=it}
-                CatalogGroup{
-                    PlanPeriod.entries.forEach{item->
-                        val name=when(item){
-                            PlanPeriod.All->s("Semua","All")
-                            PlanPeriod.Due->s("Hari ini dan tertunda","Today and overdue")
-                            PlanPeriod.Week->s("7 hari ke depan","Next 7 days")
-                            PlanPeriod.Month->s("30 hari ke depan","Next 30 days")
-                        }
-                        CatalogRow(name,selected=item==period,modifier=Modifier.testTag("plan-period-"+item.name),open={period=item})
-                    }
-                }
-            }
-            if(active){
-                Label(if(matching.isEmpty())s("Tidak ada jadwal yang cocok","No matching plans")else
-                    s("Total mengikuti filter","Totals reflect filters"),13,color=s.muted,modifier=Modifier.testTag("plan-filtered"))
-                Action(s("Hapus filter","Clear filters"),Modifier.fillMaxWidth().testTag("plan-reset")){query="";period=PlanPeriod.All;filtering=false}
-            }
-            schedule.entries.forEachIndexed { index,(date,rows) ->
-                RevealItem(index+1) { Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                    Label(s.day(date)+" "+date.year,13,true,s.muted,Modifier.padding(start=5.dp))
-                    CatalogGroup {
-                        rows.forEachIndexed { i,entry ->
-                            if(i>0) Box(Modifier.padding(start=68.dp,end=LajurSpacing.inset)){Hairline()}
-                            Box(Modifier.padding(horizontal=LajurSpacing.inset)) {
-                                EntryLine(entry,model,Panel.Planned)
-                            }
-                        }
-                    }
-                } }
-            }
-            PlanningLinks()
-        }
+        Panel.Planned -> ScheduledEntries(ledger,model,schedule)
         Panel.Goals -> GoalDirectory(ledger,model)
         Panel.Trackers -> TrackerDirectory(ledger,model)
         Panel.PayeeDirectory -> {

@@ -1,8 +1,6 @@
 package id.lajur.lab
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.graphicsLayer
@@ -42,57 +40,72 @@ internal fun JournalQuery.restrict(day:LocalDate,row:RecordPeriod):JournalFilter
 @Composable internal fun JournalPeriods(query:JournalQuery,book:Ledger,summary:JournalResult,model:LabModel){
     val s=style
     var expanded by rememberReading("fold.journal-periods","journal-periods"){mutableStateOf(false)}
-    val all = !query.filters.active && query.text.isBlank()
-    val compact=androidx.compose.ui.platform.LocalDensity.current.fontScale>1.2f || androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp<360
-    val title = if (all && !compact) s(" catatan · semua bulan"," entries · all months") else s(" catatan"," entries")
-    val description = s("Kelompokkan menurut waktu","Group by time")
+    val description = s("Ringkasan periode","Period summary")
+    var period by rememberReading("RecordReview.period"){mutableStateOf(GridPeriod.Month)}
     Column(Modifier.fillMaxWidth().resizeForContent()) {
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) {
-            Row(Modifier.fillMaxWidth().heightIn(min=48.dp),
-                verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                LajurIcon(LajurGlyph.Calendar,s.muted,Modifier.size(19.dp))
-                Label(summary.count.toString()+title,12,true,color=s.text,
-                    modifier=Modifier.weight(1f,fill=false).testTag("journal-count").reform(changePhase(summary.count),0))
-                val rotation = androidx.compose.animation.core.animateFloatAsState(
-                    if (expanded) -90f else 90f, if (LocalReducedMotion.current)
-                        androidx.compose.animation.core.snap() else Motion.choiceSpec(), label="Period disclosure")
-                Box(Modifier.graphicsLayer { rotationZ = rotation.value }) { ChoiceChevron() }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val compact=maxWidth<300.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.2f
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    Row(Modifier.fillMaxWidth().heightIn(min=48.dp),
+                        verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                        if(!compact) Badge(LajurGlyph.Chart,s.green)
+                        Column(Modifier.weight(1f,fill=false)) {
+                            Label(s("Ringkasan","Summary"),13,true)
+                            Label(summary.count.toString()+s(" catatan"," entries"),12,color=s.muted,
+                                modifier=Modifier.testTag("journal-count"),rollCount=true)
+                        }
+                        val rotation = androidx.compose.animation.core.animateFloatAsState(
+                            if (expanded) -90f else 90f, if (LocalReducedMotion.current)
+                                androidx.compose.animation.core.snap() else Motion.choiceSpec(), label="Period disclosure")
+                        Box(Modifier.graphicsLayer { rotationZ = rotation.value }) { ChoiceChevron() }
+                    }
+                    Box(Modifier.matchParentSize().testTag("journal-periods").semantics {
+                        contentDescription = description
+                        stateDescription = if(expanded)s("Terbuka","Expanded")else s("Tertutup","Collapsed")
+                    }.motionClick { expanded = !expanded })
+                }
+                LajurIconButton(s("Ekspor","Export"),{
+                    model.update { copy(panel=Panel.DataExportConfigure,journalExport=true,exportStatus=null) }
+                },Modifier.testTag("journal-export"),base=s.field,faceSize=38.dp) {
+                    LajurIcon(LajurGlyph.Export,s.text,Modifier.size(20.dp))
+                }
+                if(!query.filters.refundsOnly) {
+                    val select:()->Unit={ model.update { copy(panel=Panel.Batch,saveFailed=false,saved=false) } }
+                    val tag=Modifier.testTag("journal-select")
+                    val title=s("Pilih","Select")
+                    if(compact) LajurIconButton(title,select,tag,base=s.field,faceSize=38.dp) {
+                        LajurIcon(LajurGlyph.Checklist,s.blue,Modifier.size(20.dp))
+                    } else LajurIconAction(title,LajurGlyph.Checklist,tag,select)
+                }
             }
-            Box(Modifier.matchParentSize().testTag("journal-periods").semantics {
-                contentDescription = description
-                stateDescription = if(expanded)s("Terbuka","Expanded")else s("Tertutup","Collapsed")
-            }.motionClick { expanded = !expanded })
         }
-        LajurIconButton(s("Ekspor","Export"),{
-            model.update { copy(panel=Panel.DataExportConfigure,journalExport=true,exportStatus=null) }
-        },Modifier.testTag("journal-export"),base=s.field,faceSize=38.dp) {
-            LajurIcon(LajurGlyph.Export,s.text,Modifier.size(20.dp))
-        }
-        if(!query.filters.refundsOnly) Box(Modifier.heightIn(min=48.dp).testTag("journal-select")
-            .motionClick { model.update { copy(panel=Panel.Batch,saveFailed=false,saved=false) } },
-            contentAlignment=Alignment.Center) {
-            Row(Modifier.background(s.field,RoundedCornerShape(20.dp)).heightIn(min=38.dp).padding(horizontal=12.dp,vertical=6.dp),
-                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                LajurIcon(LajurGlyph.Checklist,s.text,Modifier.size(20.dp))
-                Label(s("Pilih","Select"),13,true,s.text)
-            }
-        }
-    }
     MotionVisibility(expanded,follow=true) {
         Column(Modifier.fillMaxWidth().padding(bottom=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Label(description,14,true)
-        var period by rememberReading("RecordReview.period"){mutableStateOf(GridPeriod.Month)}
-        PeriodPicker(period,"journal-bucket"){period=it}
+        SlipSeam()
+        JournalSegments(GridPeriod.entries,period,"journal-bucket-", { when(it) {
+            GridPeriod.Week -> s("Minggu","Week")
+            GridPeriod.Month -> s("Bulan","Month")
+            GridPeriod.Quarter -> s("Triwulan","Quarter")
+            GridPeriod.Year -> s("Tahun","Year")
+        } }) { period=it }
         var count by remember(period,query){mutableIntStateOf(6)}
         val groups=remember(summary,period){summary.periods(period)}
+        val phase=changePhase(groups,Motion.FilterChipDuration)
+        CatalogGroup {
         for((index,row) in groups.take(count).withIndex()){
             val scope=query.restrict(book.asOf,row)?:continue
-            CatalogRow(scope.from.toString()+" – "+scope.until,row.count.toString()+s(" catatan · "," records · ")+s.grossMoney(row.total),
-                modifier=Modifier.testTag("journal-bucket-row-"+index),open={
+            if(index>0) SheetRule()
+            val start=requireNotNull(scope.from)
+            val end=requireNotNull(scope.until)
+            val range=if(start==end)s.day(start)+" "+start.year else
+                s.day(start)+(if(start.year==end.year)"" else " "+start.year)+" – "+s.day(end)+" "+end.year
+            CatalogRow(range,row.count.toString()+s(" catatan · "," records · ")+s.grossMoney(row.total),
+                glyph=LajurGlyph.Calendar,modifier=Modifier.testTag("journal-bucket-row-"+index).reform(phase,index),open={
                     model.update{if(ledger!==book || panel!=null || tab!=Tab.Journal || journalQuery(book)!=query || !sectionReady())this
                         else copy(filters=scope)}
                 })
+        }
         }
         if(count<groups.size)Action(s("Lainnya","More"),Modifier.fillMaxWidth()){count+=6}
         }

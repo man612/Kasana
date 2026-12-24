@@ -85,9 +85,12 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, model: LabModel, 
     CompositionLocalProvider(LocalIconProgress provides reveal,LocalInspectCard provides inspect,
         LocalListMotion provides impulse) {
         val header=@Composable {
-            WorkspaceToolbar(tab, session, model, period, activityDay!=null) {
-                activityDay=if(activityDay!=null) null else result?.groups?.keys?.maxOrNull()?.coerceAtMost(ledger.asOf)
-                    ?: if(filters.monthOnly) minOf(month.month.atEndOfMonth(),ledger.asOf) else ledger.asOf
+            // Common toolbar controls keep their pose across page transitions.
+            CompositionLocalProvider(LocalIconProgress provides null) {
+                WorkspaceToolbar(tab, session, model, period, activityDay!=null) {
+                    activityDay=if(activityDay!=null) null else result?.groups?.keys?.maxOrNull()?.coerceAtMost(ledger.asOf)
+                        ?: if(filters.monthOnly) minOf(month.month.atEndOfMonth(),ledger.asOf) else ledger.asOf
+                }
             }
         }
         WorkspaceGlassLayout(header,viewport) { inset ->
@@ -107,7 +110,11 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
     val motion = LocalListMotion.current
     val switching = if (tab == Tab.Journal) changePhase(activityDay != null) else null
     val mode = if (tab == Tab.Accounts) changePhase(session.walletMode) else null
-    val stream = if (tab == Tab.Journal) rememberReveal(filters to (activityDay != null), Motion.RevealDuration) else reveal
+    // Keep retained rows still when a different filter produces the same data.
+    val previous = remember(tab,activityDay!=null) { arrayOfNulls<JournalResult>(1) }
+    val before = remember(result,activityDay!=null) { previous[0] }
+    SideEffect { previous[0]=result }
+    val stream = if (tab == Tab.Journal) rememberReveal(result to (activityDay != null), Motion.RevealDuration) else reveal
     LazyColumn(state = scroll, modifier = Modifier.fillMaxSize()
         .then(if (motion == null) Modifier else Modifier.nestedScroll(motion))
         .reform(switching, 0, if (activityDay != null) 1f else -1f).testTag("workspace"),
@@ -340,7 +347,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                         val net = remember(summary, date) { summary.netOn(date) }
                         JournalDayHeading(date, ledger.asOf, net.toBigInteger(), rows.size,
                             filters.kind == Kind.Transfer, Modifier.edgeResponse(scroll,date.toString())
-                                .revealAt(stream,groupIndex+1,travel=5f,initialAlpha=.75f))
+                                .revealAt(if(before?.groups?.get(date)==rows && before.netOn(date)==net) reveal else stream,groupIndex+1,travel=5f,initialAlpha=.75f))
                     }
                     itemsIndexed(rows, key = { _, it -> it.id }, contentType = { _, _ -> "entry" }) { index, e ->
                         // Adjacent lazy items share a surface. Keep each receipt independently addressable.
@@ -353,7 +360,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                                 bottomStart=if(index==rows.lastIndex) 20.dp else 0.dp,
                                 bottomEnd=if(index==rows.lastIndex) 20.dp else 0.dp
                             )).background(s.card).padding(horizontal=12.dp)) {
-                            CompositionLocalProvider(LocalIconProgress provides stream, LocalBeat provides (groupIndex+index).coerceAtMost(5)*2) {
+                            CompositionLocalProvider(LocalIconProgress provides (if(before?.contributions?.containsKey(e.id)==true) reveal else stream), LocalBeat provides (groupIndex+index).coerceAtMost(5)*2) {
                             EntryLine(e, model, refunds=ledger.refundIndex,
                                 contribution=summary.contributions[e.id]?.takeIf {
                                     e.isCashFlow && (filters.categoryId!=null || filters.source is JournalSource.Allocation || filters.source is JournalSource.Line) && it!=e.signed

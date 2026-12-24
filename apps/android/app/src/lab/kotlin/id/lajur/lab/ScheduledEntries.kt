@@ -1,0 +1,191 @@
+package id.lajur.lab
+
+import id.lajur.mobile.checkedSum
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+
+internal val scheduleDestinations=setOf(Panel.Budget,Panel.Bills,Panel.Trackers,Panel.Goals)
+
+// Kept above the keyed panel, discarded on closing the sheet.
+internal class ScheduleState {
+    val scroll=ScrollState(0)
+    var period by mutableStateOf(PlanPeriod.All)
+    var query by mutableStateOf("")
+    var filtering by mutableStateOf(false)
+}
+
+@Composable
+internal fun <T> JournalSegments(items:List<T>, active:T, prefix:String, label:(T)->String, select:(T)->Unit) {
+    val s=style
+    val choice=remember { ChoiceMotion() }
+    BoxWithConstraints(Modifier.fillMaxWidth().background(s.field,RoundedCornerShape(17.dp)).padding(3.dp)) {
+        val columns=if(maxWidth<292.dp || LocalDensity.current.fontScale>1.12f) 2 else 4
+        Column(Modifier.fillMaxWidth().selectableGroup().then(choice.track(if(s.dark)lerp(s.field,s.text,.12f) else s.card,14.dp))) {
+            items.chunked(columns).forEach { row ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                    row.forEach { item ->
+                        val chosen=item==active
+                        Box(Modifier.weight(1f).fillMaxHeight().heightIn(min=48.dp).testTag(prefix+item)
+                            .then(choice.slot(chosen)).motionSelect(chosen){select(item)}
+                            .padding(4.dp),contentAlignment=Alignment.Center) {
+                            Label(label(item),12,chosen,if(chosen)s.blue else s.muted,align=TextAlign.Center)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ScheduledEntries(ledger:Ledger,model:LabModel,state:ScheduleState) {
+    val s=style
+    val period=state.period
+    val query=state.query
+    val matching=remember(ledger,period,query){ledger.scheduled(period,query)}
+    val schedule=remember(matching){matching.groupBy{it.date}}
+    val active=period!=PlanPeriod.All || query.isNotBlank()
+    @Composable fun ScheduleEntry() {
+        Action(s("Jadwalkan transaksi","Schedule transaction"),Modifier.fillMaxWidth().testTag("plan-record"),true) {
+            model.update { contextEntry(ledger,Panel.Planned) }
+        }
+    }
+    if(ledger.planned.isEmpty()) {
+        EmptyPanel(LajurGlyph.Calendar,s("Belum ada transaksi terencana","No planned records"),
+            s("Saldo baru berubah saat transaksi dicatat.","Your balance changes only when you post an entry.")) { ScheduleEntry() }
+    } else {
+        val totals=remember(matching){matching.planTotals()}
+        @Composable fun Money(value:java.math.BigInteger,size:Int,ink:Color,signed:Boolean=false) {
+            if(value.abs().bitLength()<=63) FittedRollingMoney(value.toLong(),size,ink,signed=signed)
+            else Label((if(signed && value.signum()>0) "+" else "")+s.grossMoney(value),14,true,ink)
+        }
+        JournalSlip(Modifier.componentEntrance(0)) {
+            Column(Modifier.padding(horizontal=16.dp,vertical=7.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                ValuePair(matching.size.toString()+s(" rencana"," planned"),ink=s.muted,size=12) {
+                    Label(s("Selisih terencana","Planned net flow"),13,true,s.muted)
+                }
+                Money(totals.net,30,s.text,true)
+                RatioRail(listOf(totals.income.toDouble() to s.green,totals.expense.toDouble() to s.red))
+                Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Label(s("Masuk","In"),12,color=s.muted)
+                        Money(totals.income,16,s.green)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Label(s("Keluar","Out"),12,color=s.muted)
+                        Money(totals.expense,16,s.red)
+                    }
+                }
+                Label(s("Belum dihitung dalam saldo.","Excluded from actual balances."),12,color=s.muted)
+            }
+            SlipSeam()
+            Column(Modifier.padding(horizontal=10.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.weight(1f)){ ScheduleEntry() }
+                    LajurIconButton(s("Saring jadwal","Filter schedule"),{ state.filtering=!state.filtering },
+                        Modifier.testTag("plan-filter").semantics { selected=state.filtering || active },
+                        base=s.field,selected=state.filtering) {
+                        LajurIcon(LajurGlyph.Sliders,if(state.filtering)s.actionText else if(active)s.blue else s.text)
+                    }
+                }
+                MotionVisibility(state.filtering,follow=true) {
+                    Column(Modifier.padding(top=10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                        Box(Modifier.componentEntrance(0)) {
+                            SearchEntry(query,s("Cari jadwal","Search plans"),"plan-search"){state.query=it}
+                        }
+                        Box(Modifier.componentEntrance(1)) {
+                            JournalSegments(PlanPeriod.entries,period,"plan-period-", { when(it) {
+                                PlanPeriod.All -> s("Semua","All")
+                                PlanPeriod.Due -> s("Jatuh tempo","Due now")
+                                PlanPeriod.Week -> s("7 hari","7 days")
+                                PlanPeriod.Month -> s("30 hari","30 days")
+                            } }) { state.period=it }
+                        }
+                    }
+                }
+                if(active) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                    val status=when {
+                        matching.isEmpty() -> s("Tidak ada jadwal yang cocok","No matching plans")
+                        period==PlanPeriod.Due -> s("Hari ini dan tertunda","Today and overdue")
+                        period==PlanPeriod.Week -> s("7 hari ke depan","Next 7 days")
+                        period==PlanPeriod.Month -> s("30 hari ke depan","Next 30 days")
+                        else -> s("Hasil pencarian","Search results")
+                    }
+                    Label(status+if(query.isBlank() || matching.isEmpty()) "" else " · "+query,12,true,s.muted,
+                        Modifier.weight(1f).testTag("plan-filtered").reform(changePhase(status),0),lines=2)
+                    BareAction(s("Reset","Reset"),Modifier.testTag("plan-reset")){
+                        state.period=PlanPeriod.All; state.query=""; state.filtering=false
+                    }
+                }
+            }
+        }
+        schedule.entries.forEachIndexed { index,(date,rows) -> key(date) {
+            Column(Modifier.fillMaxWidth().componentEntrance(index+1).resizeForContent(),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                val due=date<=ledger.asOf
+                val day=if(date==ledger.asOf)s("Hari ini","Today") else s.day(date)+" "+date.year
+                Label(if(date<ledger.asOf)day+s(" · Tertunda"," · Overdue") else day,
+                    13,true,if(due)s.symbolGold else s.muted,Modifier.padding(start=5.dp))
+                CatalogGroup {
+                    rows.forEachIndexed { i,entry -> key(entry.id) {
+                        if(i>0) Box(Modifier.padding(start=68.dp,end=LajurSpacing.inset)){ Hairline() }
+                        Box(Modifier.padding(horizontal=LajurSpacing.inset)) { EntryLine(entry,model,Panel.Planned) }
+                    } }
+                }
+            }
+        } }
+    }
+    SchedulePlanning(ledger,model)
+}
+
+@Composable
+private fun SchedulePlanning(ledger:Ledger,model:LabModel) {
+    val s=style
+    val budget=ledger.catalog.budget
+    fun open(route:FeatureRoute) = model.update {
+        if(panel!=Panel.Planned || this.ledger!==ledger || !sectionReady()) this
+        else openFeature(route).copy(fromSchedule=true)
+    }
+    Column(Modifier.fillMaxWidth().componentEntrance(3),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Label(s("Perencanaan","Planning"),14,true,s.muted,Modifier.padding(start=5.dp))
+        JournalSlip {
+            Row(Modifier.fillMaxWidth().testTag("planning-budget").motionClick { open(FeatureRoute.Budget) }
+                .padding(horizontal=14.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                Badge(LajurGlyph.Dial,s.symbolGold)
+                Column(Modifier.weight(1f)) {
+                    Label(if(budget==null)s("Atur anggaran","Set a budget") else s("Sisa anggaran","Budget remaining"),13,true,s.muted)
+                    if(budget!=null) {
+                        val remaining=remember(ledger,budget) {
+                            val assigned=budget.lines.fold(0L){sum,line->checkedSum(sum,line.assigned)}
+                            val net=budget.lines.fold(0L){sum,line->checkedSum(sum,ledger.budgetNet(line,budget))}
+                            checkedSum(assigned,net)
+                        }
+                        FittedRollingMoney(remaining,24,if(remaining<0)s.red else s.text)
+                    }
+                }
+                ChoiceChevron()
+            }
+            SlipSeam()
+            val due=ledger.bills.firstExpenseDue()
+            CatalogRow(s("Tagihan rutin","Recurring bills"),due?.let{s("Berikutnya · ","Next · ")+s.day(it.due!!)},
+                glyph=LajurGlyph.Calendar,modifier=Modifier.testTag("planning-bills"),open={open(FeatureRoute.Subscriptions)})
+            SheetRule()
+            CatalogRow(s("Pelacak","Trackers"),glyph=LajurGlyph.Activity,modifier=Modifier.testTag("planning-trackers"),open={open(FeatureRoute.Trackers)})
+            SheetRule()
+            CatalogRow(s("Tujuan","Goals"),glyph=LajurGlyph.Target,modifier=Modifier.testTag("planning-goals"),open={open(FeatureRoute.Goals)})
+        }
+    }
+}

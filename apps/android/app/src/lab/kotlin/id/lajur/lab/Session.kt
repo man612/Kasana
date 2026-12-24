@@ -93,6 +93,8 @@ internal data class Session(
     val settingsPreview:RouteProfile?=null, val settingsIndex: Boolean = false, val settingsRailCollapsed:Boolean=false,
     val reportRailCollapsed:Boolean=false,
     val sectionKeyboardFocus: Panel? = null,
+    // Only links opened from Scheduled entries own this return destination.
+    val fromSchedule: Boolean = false,
     val sectionTrail: List<Panel> = emptyList(),
     val missingRoute: MissingDestination? = null,
     val resourceInvites:List<id.lajur.mobile.ShareInvite> = emptyList(),
@@ -106,6 +108,9 @@ internal data class Session(
 ) {
     fun back(): Session = when {
         saving -> this
+        fromSchedule && draft==null && panel in scheduleDestinations && (panel!=Panel.Budget || historyPlanId==null) ->
+            copy(panel=Panel.Planned,fromSchedule=false,feature=FeatureRoute.Planned,sectionTrail=emptyList(),
+                sectionKeyboardFocus=null,selectedEntityId=null,budgetIssue=null,billIssue=null,trackerIssue=null,goalIssue=null)
         betaLimit() != null -> copy(panel = if (directoryReturn != null) Panel.Directory else null,
             settingsIndex = false, settingsPreview = null, feature = null, bankConnectionId = null,
             directoryReturn = null, sectionTrail = emptyList(), sectionKeyboardFocus = null,
@@ -468,8 +473,8 @@ internal class LabModel(application: Application, device: BookStore,
             val next = if (current.similar != null && (proposal.panel != Panel.Editor ||
                 proposal.draft !== current.draft || proposal.ledger !== current.ledger)) proposal.copy(similar = null)
                 else proposal
-            val clean = if (next.panel == null && (next.directoryReturn != null || next.accountGoalId != null))
-                next.copy(directoryReturn = null, accountGoalId = null) else next
+            val clean = if (next.panel == null && (next.directoryReturn != null || next.accountGoalId != null || next.fromSchedule))
+                next.copy(directoryReturn = null, accountGoalId = null,fromSchedule=false) else next
             val cleared=if(clean.principalDraft!=null && (clean.panel!=Panel.LoanPay ||
                 clean.selectedLoanId!=clean.principalDraft.first || clean.selectedLoanPaymentId!=null))clean.copy(principalDraft=null)else clean
             val result = cleared.trimSectionHistory()

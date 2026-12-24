@@ -2,6 +2,11 @@ package id.lajur.lab
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +40,24 @@ internal fun LajurIconButton(
         Box(if (selected) face.controlFace(style.text, faceSize / 2f)
             else face.iconControlFace(base, faceSize / 2f, energy.asState()), contentAlignment = Alignment.Center) {
             androidx.compose.runtime.CompositionLocalProvider(LocalIconPressure provides energy.asState()) { glyph() }
+        }
+    }
+}
+
+// Inline actions retain the same material, touch target and pressure as a round icon.
+@Composable
+internal fun LajurIconAction(title:String,glyph:LajurGlyph,modifier:Modifier=Modifier,onClick:()->Unit) {
+    val s=style
+    val energy=androidx.compose.runtime.remember(LocalReducedMotion.current) { androidx.compose.animation.core.Animatable(0f) }
+    Box(modifier.heightIn(min=LajurSpacing.touchTarget).motionIconClick(energy,true,onClick),
+        contentAlignment=Alignment.Center) {
+        Row(Modifier.iconControlFace(s.field,19.dp,energy.asState()).heightIn(min=38.dp)
+            .padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalIconPressure provides energy.asState()) {
+                LajurIcon(glyph,s.blue,Modifier.size(20.dp))
+            }
+            Label(title,13,true,s.text)
         }
     }
 }

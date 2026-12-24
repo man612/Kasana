@@ -53,11 +53,10 @@ internal fun SlipStamp(label:String, value:String, glyph:LajurGlyph, tag:String)
     val phase=changePhase(value,Motion.FilterChipDuration)
     Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=6.dp),
         horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
-        Box(Modifier.size(38.dp).background(s.field,RoundedCornerShape(13.dp)),
-            contentAlignment=Alignment.Center) { LajurIcon(glyph,s.text,Modifier.size(22.dp)) }
+        Badge(glyph,symbolColor(glyph))
         Column(Modifier.weight(1f)) {
             Label(label,12,true,s.muted,Modifier.reform(changePhase(label),0))
-            Label(value,18,true,modifier=Modifier.testTag(tag).reform(phase,0).semantics { liveRegion=LiveRegionMode.Polite })
+            Label(value,18,true,modifier=Modifier.testTag(tag).semantics { liveRegion=LiveRegionMode.Polite },rollCount=true)
         }
         // Short printed bars are decoration, never derived from a transaction.
         Canvas(Modifier.size(44.dp,26.dp).graphicsLayer { scaleY=.82f+.18f*(phase?.value ?: 1f) }) {

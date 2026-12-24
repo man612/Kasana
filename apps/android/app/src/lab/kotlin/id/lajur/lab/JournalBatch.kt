@@ -1,6 +1,8 @@
 package id.lajur.lab
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.ScrollState
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.Alignment
@@ -100,6 +102,17 @@ private fun Style.batchLabel(kind: BatchKind) = when(kind) {
     BatchKind.Trash -> invoke("Pindah ke sampah","Move to trash")
 }
 
+private fun BatchKind.glyph()=when(this) {
+    BatchKind.Category -> LajurGlyph.Tiles
+    BatchKind.Payee -> LajurGlyph.Person
+    BatchKind.Payment -> LajurGlyph.Cards
+    BatchKind.CreateGroup,BatchKind.JoinGroup -> LajurGlyph.Group
+    BatchKind.AddTag,BatchKind.RemoveTag,BatchKind.ReplaceTag -> LajurGlyph.Tag
+    BatchKind.AppendNote,BatchKind.ReplaceNote -> LajurGlyph.List
+    BatchKind.Trash -> LajurGlyph.Trash
+    else -> LajurGlyph.Clear
+}
+
 @Composable
 private fun BatchPages(page: Int, size: Int, update: (Int) -> Unit) {
     val s = style
@@ -156,7 +169,7 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
         val all=shown.isNotEmpty() && ids.containsAll(shown)
         val combined=ids+shown
         val scroll=remember(current,selectedOnly){ ScrollState(0) }
-        val listPhase=changePhase(Triple(current,lookup,selectedOnly),Motion.FilterChipDuration)
+        val listPhase=changePhase(visible,Motion.FilterChipDuration)
         fun update(value:Set<String>) {
             if(value.size>100)return
             ids=value
@@ -222,45 +235,77 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 if(ids.isNotEmpty()) BareAction(s("Bersihkan","Clear"),Modifier.testTag("batch-none")) { update(emptySet()) }
                 else Label(s("Maks. 100","Max. 100"),13,true,s.muted)
-                Action(s("Lanjut","Continue")+" · "+ids.size,Modifier.weight(1f).testTag("batch-next"),
-                    true,ids.isNotEmpty()) { editing=true }
+                CountAction(s("Lanjut","Continue")+" · "+ids.size,Modifier.weight(1f).testTag("batch-next"),
+                    ids.isNotEmpty()) { editing=true }
             }
         })
         return
     }
-    val step=Triple(action,target,editing)
+    fun previous() {
+        when {
+            target!=null -> target=null
+            kind!=null -> kind=null
+            else -> editing=false
+        }
+    }
+    BackHandler(enabled=!session.saving) { previous() }
+    val step=action to target
     val reviewScroll=remember(step) { ScrollState(0) }
     Column(Modifier.fillMaxWidth().fadedScroll(reviewScroll),
         verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
         JournalSlip {
             SlipStamp(if(action==null)s("Pilih tindakan","Choose an action") else s.batchLabel(action),
-                ids.size.toString()+s(" dipilih"," selected"),LajurGlyph.Checklist,"batch-count")
+                ids.size.toString()+s(" transaksi dipilih"," entries selected"),action?.glyph() ?: LajurGlyph.Checklist,"batch-count")
+            SlipSeam()
+            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { Totals() }
+                BareAction(if(action==null)s("Ubah pilihan","Edit selection") else s("Kembali","Back"),
+                    Modifier.testTag("batch-edit-selection"),enabled=!session.saving) { previous() }
+            }
         }
-        Totals()
         val stage=changePhase(step,Motion.ContextChangeDuration)
         Column(Modifier.fillMaxWidth().reform(stage,0),verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)) stageBody@{
             if (action == null) {
-                BareAction(s("Ubah pilihan","Edit selection"),Modifier.testTag("batch-edit-selection")) { editing=false }
-                val families=listOf(
-                    s("Rincian","Details") to listOf(BatchKind.Category,BatchKind.Payee,BatchKind.Payment),
-                    s("Tag dan grup","Tags and groups") to listOf(BatchKind.AddTag,BatchKind.RemoveTag,BatchKind.ReplaceTag,BatchKind.CreateGroup,BatchKind.JoinGroup),
-                    s("Catatan","Notes") to listOf(BatchKind.AppendNote,BatchKind.ReplaceNote),
-                    s("Hapus data","Remove data") to listOf(BatchKind.ClearTags,BatchKind.ClearPayee,BatchKind.ClearReference,BatchKind.Trash))
-                families.forEach { (caption,items) ->
-                    Label(caption,13,true,s.muted)
-                    CatalogGroup {
-                        items.forEachIndexed { index, item ->
-                            if(index>0) SheetRule()
-                            val reason=when{
-                                item==BatchKind.CreateGroup && ids.size !in 2..50 -> s("Pilih 2–50 transaksi","Select 2–50 entries")
-                                item==BatchKind.JoinGroup && ledger.catalog.groups.none{it.transactionIds.size+ids.size<=50} ->
-                                    s("Tidak ada grup yang muat","No group with enough room")
-                                else -> null
+                val shortcuts=listOf(BatchKind.Category,BatchKind.AddTag,BatchKind.Payee,BatchKind.Payment,
+                    BatchKind.AppendNote,BatchKind.CreateGroup)
+                val columns=if(LocalDensity.current.fontScale>1.25f)1 else 2
+                val reveal=rememberReveal(Unit,Motion.ContextChangeDuration)
+                shortcuts.chunked(columns).forEachIndexed { i,items ->
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        items.forEachIndexed { j,item ->
+                            val enabled=item!=BatchKind.CreateGroup || ids.size in 2..50
+                            val glyph=item.glyph()
+                            Column(Modifier.weight(1f).fillMaxHeight().testTag("batch-"+item.name)
+                                .revealAt(reveal,i*columns+j,travel=8f)
+                                .controlFace(s.sheetCard,18.dp).motionClick(enabled=enabled) { kind=item }.padding(12.dp),
+                                verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                Row(verticalAlignment=Alignment.CenterVertically) {
+                                    Badge(glyph,if(enabled)symbolColor(glyph) else s.muted)
+                                    Spacer(Modifier.weight(1f))
+                                    if(enabled) ChoiceChevron()
+                                }
+                                Label(s.batchLabel(item),14,true,if(enabled)s.text else s.muted)
+                                if(!enabled)Label(s("Pilih 2–50 transaksi","Select 2–50 entries"),12,color=s.muted)
                             }
-                            CatalogRow(s.batchLabel(item),reason,modifier=Modifier.testTag("batch-"+item.name),
+                        }
+                    }
+                }
+                InsightFold("batch-more",s("Tindakan lainnya","More actions"),LajurGlyph.Sliders) {
+                    CatalogGroup {
+                        val extras=BatchKind.entries.filter { it !in shortcuts && it!=BatchKind.Trash }
+                        extras.forEachIndexed { i,item ->
+                            if(i>0)SheetRule()
+                            val reason=if(item==BatchKind.JoinGroup && ledger.catalog.groups.none{it.transactionIds.size+ids.size<=50})
+                                s("Tidak ada grup yang muat","No group with enough room") else null
+                            CatalogRow(s.batchLabel(item),reason,glyph=item.glyph(),tint=if(item.clearOnly)s.red else symbolColor(item.glyph()),
+                                modifier=Modifier.testTag("batch-"+item.name),
                                 open=if(reason==null) ({kind=item}) else null)
                         }
                     }
+                }
+                CatalogGroup {
+                    CatalogRow(s.batchLabel(BatchKind.Trash),s("Tinjau sebelum memindahkan","Review before moving"),
+                        glyph=LajurGlyph.Trash,tint=s.red,modifier=Modifier.testTag("batch-Trash"),open={kind=BatchKind.Trash})
                 }
                 return@stageBody
             }
@@ -281,7 +326,6 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
             }
             val choice = if(action==BatchKind.CreateGroup || action.noteEdit) target?.let{it to it} else options.find { it.first==target }
             val trash = action == BatchKind.Trash
-            Label(s.batchLabel(action),14,true,if(trash) s.red else s.text)
             if (action==BatchKind.CreateGroup && choice==null) {
                 val focus=androidx.compose.ui.platform.LocalFocusManager.current
                 Field(groupName,s("Nama grup","Group name"),"batch-group-name"){groupName=it.take(100)}
@@ -289,7 +333,6 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
                     focus.clearFocus()
                     target=groupName.trim()
                 }
-                Action(s("Kembali","Back"),Modifier.fillMaxWidth()){kind=null}
                 return@stageBody
             }
             if(action.noteEdit && choice==null){
@@ -300,21 +343,30 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
                 if(!valid && trimmed.isNotEmpty())Label(s("Periksa teks. Maksimal 1.000 karakter setelah digabung.",
                     "Check the text. Combined notes cannot exceed 1,000 characters."),13,color=s.red)
                 Action(s("Tinjau catatan","Review notes"),Modifier.fillMaxWidth().testTag("batch-note-review"),enabled=valid){target=trimmed}
-                Action(s("Kembali","Back"),Modifier.fillMaxWidth()){kind=null}
                 return@stageBody
             }
             if (!trash && !action.clearOnly && choice == null) {
                 if (options.isEmpty()) Label(s("Tidak ada perubahan yang tersedia.","No changes available."),13,color=s.muted)
-                if (options.size>8) Field(search,s("Cari","Search"),"batch-search") { search=it.take(100) }
+                if (options.size>8) SearchEntry(search,s("Cari","Search"),"batch-search") { search=it }
                 val found = options.filter { it.second.contains(search.trim(),true) }
+                val matches=found.drop(optionPage*8).take(8)
+                val update=changePhase(matches,Motion.FilterChipDuration)
+                if(found.isEmpty() && options.isNotEmpty()) Label(s("Tidak ada hasil","No matches"),13,true,s.muted)
                 CatalogGroup {
-                    found.drop(optionPage*8).take(8).forEachIndexed { index, option ->
+                    matches.forEachIndexed { index, option ->
                         if(index>0) SheetRule()
-                        CatalogRow(option.second,modifier=Modifier.testTag("batch-target-$index"),open={target=option.first})
+                        val field=when(action) {
+                            BatchKind.Category -> "category"
+                            BatchKind.Payment -> "payment"
+                            BatchKind.Payee -> "payee"
+                            BatchKind.JoinGroup -> "group"
+                            else -> "tag"
+                        }
+                        JournalOption(ledger,field,option.first,option.second,null,
+                            Modifier.testTag("batch-target-$index").reform(update,index)) { target=option.first }
                     }
                 }
                 BatchPages(optionPage,found.size) { optionPage=it }
-                Action(s("Kembali","Back"),Modifier.fillMaxWidth()) { kind=null }
                 return@stageBody
             }
             val defaults=if(action==BatchKind.Payee)ledger.catalog.payee(target)?.defaultTags.orEmpty() else emptySet()
@@ -331,6 +383,7 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
                 BatchKind.AppendNote,BatchKind.ReplaceNote -> row.batchNote(action,requireNotNull(target))!=row.note
                 BatchKind.CreateGroup, BatchKind.JoinGroup, BatchKind.Trash -> true
             } }
+            Label(s("Tinjau perubahan","Review changes"),14,true,s.muted)
             choice?.let { Label(it.second,18,true) }
             if(action.clearOnly || action==BatchKind.ReplaceNote)Label(s("Periksa data yang akan ditimpa. Saldo tetap.",
                 "Review the details to be overwritten. Balances stay the same."),14,true,s.red)
@@ -348,19 +401,12 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
                 "Balances will change. Transactions can be restored from trash."),13,color=s.muted)
             if (session.saveFailed) Label(s("Perubahan gagal. Tidak ada transaksi yang diubah.",
                 "Could not apply. No transactions changed."),13,color=s.red)
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                Action(s("Kembali","Back"),Modifier.weight(1f),enabled=!session.saving) {
-                    if (trash || action.clearOnly) kind=null else target=null
-                }
-                IntentAction((if(trash) s("Pindahkan ","Move ") else s("Terapkan ","Apply "))+changed.size,
-                    Modifier.weight(1f).testTag("batch-confirm"),if(trash || action==BatchKind.ReplaceTag || action==BatchKind.ReplaceNote || action.clearOnly) ActionIntent.Destructive else ActionIntent.Primary,
-                    !session.saving && changed.isNotEmpty()) { model.commitJournalBatch(ledger,JournalChange(ids,action,target,includeTags)) }
-            }
             val reviewPage = remember(action,target,includeTags) { mutableIntStateOf(0) }
             CatalogGroup {
                 changed.drop(reviewPage.intValue*8).take(8).forEachIndexed { index,row ->
                     if(index>0) SheetRule()
                     val detail=when(action){
+                        BatchKind.Category -> row.category.name+" → "+choice?.second
                         BatchKind.Payment -> s.payment(row.payment)+" → "+choice?.second
                         BatchKind.ClearTags -> ledger.catalog.tags.filter{it.id in row.tagIds}.joinToString{it.name}+" → —"
                         BatchKind.ClearReference -> row.reference.orEmpty()+" → —"
@@ -370,10 +416,13 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
                         BatchKind.ReplaceTag -> ledger.catalog.tags.filter{it.id in row.tagIds}.joinToString{it.name}.ifBlank{"—"}+" → "+choice?.second
                         else -> row.category.name+" · "+row.account.name
                     }
-                    CatalogRow(row.note.ifBlank { row.category.name },detail,amount=row.signed)
+                    CatalogRow(row.note.ifBlank { row.category.name },detail,amount=row.signed,account=row.account)
                 }
             }
             BatchPages(reviewPage.intValue,changed.size) { reviewPage.intValue=it }
+            IntentAction((if(trash) s("Pindahkan ","Move ") else s("Terapkan ","Apply "))+changed.size,
+                Modifier.fillMaxWidth().testTag("batch-confirm"),if(trash || action==BatchKind.ReplaceTag || action==BatchKind.ReplaceNote || action.clearOnly) ActionIntent.Destructive else ActionIntent.Primary,
+                !session.saving && changed.isNotEmpty()) { model.commitJournalBatch(ledger,JournalChange(ids,action,target,includeTags)) }
         }
     }
 }

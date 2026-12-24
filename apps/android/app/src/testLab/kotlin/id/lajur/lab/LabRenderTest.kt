@@ -672,6 +672,78 @@ class LabRenderTest {
         assertSame(l,model.state.value.ledger)
     }
 
+    @Test fun journalSlipFoldInterpolatesAndTheScheduleHasItsOwnTarget() {
+        animationScale(1f)
+        start()
+        val model=ui.activity.model
+        ui.runOnIdle { model.update { copy(english=false,tab=Tab.Journal) } }
+        val start=bounds("journal-summary").height
+        ui.mainClock.autoAdvance=false
+        try {
+            tap("journal-summary")
+            ui.mainClock.advanceTimeBy(128L)
+            val middle=bounds("journal-summary").height
+            ui.mainClock.advanceTimeBy(800L)
+            val end=bounds("journal-summary").height
+            assertTrue("opening: $start $middle $end",middle>start && middle<end)
+            ui.onNodeWithTag("journal-summary").performTouchInput { click(Offset(center.x,height*.73f)) }
+            ui.mainClock.advanceTimeBy(96L)
+            val closing=bounds("journal-summary").height
+            ui.mainClock.advanceTimeBy(800L)
+            assertTrue("closing: $end $closing $start",closing>start && closing<end)
+            assertEquals(start,bounds("journal-summary").height,1f)
+        } finally { ui.mainClock.autoAdvance=true }
+        tap("journal-upcoming")
+        ui.waitForIdle()
+        assertEquals(Panel.Planned,model.state.value.panel)
+    }
+
+    @Test fun journalSlipPlanningLinksReturnWithTheirScheduleFilters() {
+        start()
+        val model=ui.activity.model
+        val ledger=model.state.value.ledger!!
+        ui.runOnIdle { model.update { copy(english=false,tab=Tab.Journal,panel=Panel.Planned) } }
+        fun press(tag:String) { ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick() }
+        press("plan-filter")
+        press("plan-period-Week")
+        capture("schedule-filter-id-390")
+        for((tag,panel) in listOf("budget" to Panel.Budget,"bills" to Panel.Bills,"trackers" to Panel.Trackers,"goals" to Panel.Goals)) {
+            press("planning-"+tag)
+            ui.waitForIdle()
+            assertEquals(panel,model.state.value.panel)
+            if(panel==Panel.Goals) ui.onNodeWithTag("close").performClick()
+            else ui.runOnIdle { ui.activity.onBackPressedDispatcher.onBackPressed() }
+            ui.waitForIdle()
+            assertEquals(Panel.Planned,model.state.value.panel)
+            ui.onNodeWithTag("plan-period-Week").assertIsSelected()
+        }
+        capture("schedule-planning-id-390")
+        ui.onNodeWithTag("close").performClick()
+        ui.waitForIdle()
+        assertNull(model.state.value.panel)
+        assertSame(ledger,model.state.value.ledger)
+    }
+
+    @Test fun journalSlipFilterIdentityAndPeriodSummary() {
+        start()
+        val model=ui.activity.model
+        ui.runOnIdle { model.update { copy(english=false,tab=Tab.Journal) } }
+        fun press(tag:String) { ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick() }
+        press("journal-periods")
+        capture("journal-period-summary-id-390")
+        press("journal-filters")
+        press("filter-kind")
+        capture("journal-filter-type-id-390")
+        press("filter-kind-Income")
+        press("filter-account")
+        capture("journal-filter-account-id-390")
+        press("filter-category")
+        capture("journal-filter-category-id-390")
+        ui.onNodeWithTag("filter-apply").assertIsDisplayed().performClick()
+        ui.waitForIdle()
+        assertEquals(Kind.Income,model.state.value.filters.kind)
+    }
+
     @Test fun journalSlipSelectionSpansPagesWithoutChangingTheBook() {
         start()
         val model=ui.activity.model
@@ -706,6 +778,10 @@ class LabRenderTest {
         ui.onNodeWithTag("batch-row-0").assertIsOn()
         ui.onNodeWithTag("batch-row-1").assertDoesNotExist()
         ui.onNodeWithTag("batch-next").assertIsDisplayed().performClick()
+        capture("journal-actions-id-390")
+        tap("batch-Category")
+        capture("journal-batch-category-id-390")
+        ui.runOnIdle { ui.activity.onBackPressedDispatcher.onBackPressed() }
         tap("batch-edit-selection")
         ui.onNodeWithTag("batch-row-0").assertIsOn()
         ui.onNodeWithTag("batch-none").assertIsDisplayed().performClick()

@@ -110,6 +110,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val draftKey = session.draft?.key
     var directoryQuery by remember { mutableStateOf("") }
     val directoryList = remember(panel,session.settingsIndex) { androidx.compose.foundation.lazy.LazyListState() }
+    val scheduleState=remember { ScheduleState() }
     val editorScroll = remember(panel,draftKey,review != null) { ScrollState(0) }
     val templateFocus = remember(draftKey) { FocusRequester() }
     var optionsOpen by remember(draftKey) { mutableStateOf(session.draft?.url?.let { !validLink(it) } == true) }
@@ -314,6 +315,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             val edge = (size.height + visibleHeight - contentHeight).coerceIn(0f, size.height)
                             clipRect(bottom = edge) { this@drawWithContent.drawContent() }
                         }.fadedScroll(if (review == null) editorScroll else rememberScrollState())
+                        panel==Panel.Planned -> Modifier.fadedScroll(scheduleState.scroll)
                         else -> Modifier.fadedScroll(rememberScrollState())
                     }
                     val travel = if (concealed || alert || paneMotion == null) Modifier else Modifier.graphicsLayer {
@@ -456,7 +458,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             Panel.LoanPaymentDelete,Panel.LoanCorrect,Panel.LoanDelete,Panel.LoanNote,Panel.LoanLink,Panel.LoanUnlink -> LoanPanel(session,ledger,model)
                             Panel.Budget,Panel.BudgetLineDetail,Panel.BudgetLineCreate,Panel.BudgetLineEdit,Panel.BudgetAssign,Panel.BudgetLineDelete,Panel.BudgetRename -> BudgetPanel(session,ledger,model)
                             Panel.Planned, Panel.Goals, Panel.Trackers,
-                            Panel.PayeeDirectory, Panel.TagDirectory -> PlanningPanel(panel, ledger, model)
+                            Panel.PayeeDirectory, Panel.TagDirectory -> PlanningPanel(panel, ledger, model, scheduleState)
                             Panel.Groups, Panel.GroupCreate, Panel.GroupDetail, Panel.GroupEdit, Panel.GroupAdd ->
                                 TransactionGroupPanel(session, ledger, model)
                             Panel.GroupRemove, Panel.GroupDelete -> {

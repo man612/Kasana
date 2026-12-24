@@ -6,6 +6,10 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -127,8 +131,9 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
         Kind.Transfer -> s("Arus bersih","Net cash flow") to result.net
         else -> s("Arus kas bersih","Net cash flow") to result.net
     }
-    val condensed=androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp<360 || query.isNotBlank()
-    val sheets=animateFloatAsState(if(showTotals)1f else 0f,
+    val condensed=androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp<360
+    val canExpand=result.count>0 && selectedKind!=Kind.Transfer
+    val sheets=animateFloatAsState(if(showTotals && canExpand)1f else 0f,
         if(LocalReducedMotion.current)androidx.compose.animation.core.snap() else Motion.flowSpring(),label="Receipt stack")
     Box(Modifier.fillMaxWidth().padding(top=12.dp,bottom=if(condensed) 0.dp else 6.dp)) {
         for(layer in 2 downTo 1) {
@@ -141,7 +146,7 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
                 clip=true
             }.background(androidx.compose.ui.graphics.lerp(s.card,s.text,if(layer==1).17f else .09f)))
         }
-        Column(Modifier.fillMaxWidth().resizeForContent().receiptPaper(s)
+        Column(Modifier.fillMaxWidth().receiptPaper(s)
             .padding(horizontal=16.dp,vertical=6.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
         @Composable fun Net(modifier:Modifier) {
             if(result.count==0 || selectedKind==Kind.Transfer) {
@@ -183,28 +188,50 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
             }
         }
         val more=if (showTotals) s("Ringkas","Collapse") else s("Rincian masuk dan keluar","Show income and spending")
-        val disclosure=if(result.count>0 && selectedKind!=Kind.Transfer)
-            Modifier.testTag("journal-summary").semantics { onClick(more,null) }.motionClick { showTotals=!showTotals }
-        else Modifier
-        Column(disclosure) {
+        // The receipt measures the animated fold, including its seam. Only
+        // the schedule row below is an independent touch target.
+        val disclosure=if(canExpand) Modifier.testTag("journal-summary").semantics {
+            onClick(more,null)
+            stateDescription=if(showTotals)s("Terbuka","Expanded") else s("Tertutup","Collapsed")
+        }.motionClick { showTotals=!showTotals } else Modifier
+        Column(Modifier.fillMaxWidth().then(disclosure)) {
             Net(Modifier.fillMaxWidth())
-            if (result.count>0 && selectedKind!=Kind.Transfer && !showTotals && !condensed) JournalPulse(result)
-        }
-        if(selectedKind==Kind.Transfer && result.count>0) {
-            Hairline()
-            Label(s("Transfer mengubah saldo rekening tanpa menambah pemasukan atau pengeluaran.",
-                "Transfers change account balances without counting as income or spending."),12,color=s.muted,
-                modifier=Modifier.testTag("journal-transfer-note"))
-        } else if(showTotals && result.count>0) {
-            Hairline()
-            @Composable fun Stat(label:String,amount:Long,ink:androidx.compose.ui.graphics.Color) {
-                ValuePair(s.money(amount),Modifier.fillMaxWidth(),ink) { Label(label,12,color=s.muted) }
+            if(canExpand && !condensed) {
+                Box(Modifier.fillMaxWidth().clipToBounds().layout { child,constraints ->
+                    val placeable=child.measure(constraints)
+                    val h=(placeable.height*(1f-sheets.value.coerceIn(0f,1f))).toInt()
+                    layout(placeable.width,h) {
+                        if(h>0) placeable.placeRelative(0,(h-placeable.height)/2)
+                    }
+                }.graphicsLayer { alpha=1f-sheets.value.coerceIn(0f,1f) }) { JournalPulse(result) }
             }
-            if(result.income>0L || result.expense>0L)RatioRail(listOf(result.income.toDouble() to s.green,result.expense.toDouble() to s.red))
-            Stat(s("Masuk","Income"),result.income,s.green)
-            Stat(s("Keluar","Spending"),result.expense,s.red)
-            if(selectedKind!=null) Stat(s("Selisih","Difference"),result.net,s.text)
-            Label(s("Transfer dan koreksi saldo tidak dihitung.","Excludes transfers and balance adjustments."),12,color=s.muted)
+            if(selectedKind==Kind.Transfer && result.count>0) {
+                Hairline()
+                Label(s("Transfer mengubah saldo rekening tanpa menambah pemasukan atau pengeluaran.",
+                    "Transfers change account balances without counting as income or spending."),12,color=s.muted,
+                    modifier=Modifier.testTag("journal-transfer-note"))
+            }
+            if(canExpand) MotionVisibility(showTotals) {
+                Column(Modifier.fillMaxWidth().testTag("journal-breakdown").padding(vertical=8.dp),
+                    verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                    Hairline()
+                    if(result.income>0L || result.expense>0L)
+                        RatioRail(listOf(result.income.toDouble() to s.green,result.expense.toDouble() to s.red))
+                    @Composable fun Stat(label:String,amount:Long,ink:androidx.compose.ui.graphics.Color,beat:Int) {
+                        Row(Modifier.fillMaxWidth().componentEntrance(beat),verticalAlignment=Alignment.CenterVertically,
+                            horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.size(7.dp).background(ink,androidx.compose.foundation.shape.CircleShape))
+                            Label(label,13,true,s.muted,Modifier.weight(1f))
+                            FittedRollingMoney(amount,16,ink,Modifier.weight(1.7f),align=androidx.compose.ui.text.style.TextAlign.End)
+                        }
+                    }
+                    Stat(s("Masuk","Income"),result.income,s.green,1)
+                    Stat(s("Keluar","Spending"),result.expense,s.red,2)
+                    if(selectedKind!=null) Stat(s("Selisih","Difference"),result.net,s.text,3)
+                    Label(s("Transfer dan koreksi saldo tidak dihitung.","Excludes transfers and balance adjustments."),
+                        12,color=s.muted,modifier=Modifier.componentEntrance(4))
+                }
+            }
         }
             Spacer(Modifier.fillMaxWidth().height(6.dp).drawWithCache {
                 val perforation=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(),4.dp.toPx()))
@@ -233,6 +260,43 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
         if(f.refundsOnly)s("Lepas filter pengembalian","Clear refund filter") else s("Hanya pengembalian","Refunds only"),
         Modifier.testTag("journal-refunds").semantics { selected=f.refundsOnly }) {
         model.update { copy(filters=filters.copy(refundsOnly=!filters.refundsOnly)) }
+    }
+}
+
+@Composable
+internal fun JournalOption(book:Ledger,field:String,id:String?,title:String,selected:Boolean?,modifier:Modifier,open:()->Unit) {
+    val s=style
+    val active=animateFloatAsState(if(selected==true)1f else 0f,
+        if(LocalReducedMotion.current) androidx.compose.animation.core.snap() else Motion.choiceSpec(),label="Journal option")
+    Row(modifier.fillMaxWidth().heightIn(min=52.dp).clip(RoundedCornerShape(13.dp))
+        .drawWithCache { onDrawBehind { drawRect(s.blue.copy(.09f*active.value.coerceIn(0f,1f))) } }
+        .then(if(selected==null) Modifier.motionClick(onClick=open) else Modifier.motionSelect(selected,onClick=open))
+        .padding(horizontal=8.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+        when {
+            id==null -> Badge(LajurGlyph.Layers,s.muted)
+            field=="account" -> book.accounts.find{it.id==id}?.let { AccountMark(it,36.dp) }
+            field=="category" -> book.categories.find{it.id==id}?.let { Entity(it) }
+            field=="tag" -> Badge(LajurGlyph.Tag,book.catalog.tags.find{it.id==id}?.let{pigment(it.color)} ?: s.symbolPurple)
+            field=="payee" -> Badge(LajurGlyph.Person,book.catalog.payee(id)?.let{pigment(it.color)} ?: s.blue)
+            field=="payment" -> Badge(LajurGlyph.Cards,s.symbolGold)
+            field=="group" -> Badge(LajurGlyph.Group,s.symbolPurple)
+            field=="kind" && id==Kind.Transfer.name -> Badge(LajurGlyph.Transfer,s.blue)
+            field=="kind" -> {
+                val out=id==Kind.Expense.name
+                val color=if(out)s.red else s.green
+                Canvas(Modifier.size(36.dp).background(color.copy(.13f),RoundedCornerShape(12.dp))
+                    .padding(9.dp).graphicsLayer { rotationZ=if(out)0f else 180f }) {
+                    val a=size.width*.17f
+                    val b=size.width-a
+                    fun line(x:Float,y:Float)=drawLine(color,Offset(b,a),Offset(x,y),2.dp.toPx(),StrokeCap.Round)
+                    line(a,b); line(b,center.y); line(center.x,a)
+                }
+            }
+            else -> Badge(LajurGlyph.List,s.blue)
+        }
+        Label(title,14,true,modifier=Modifier.weight(1f))
+        if(selected==null) ChoiceChevron() else SelectionGlyph(selected)
     }
 }
 
@@ -274,6 +338,18 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
             "payment" -> draft.payment!=null
             else -> draft.detail!=null
         }
+        val tone=when(key) {
+            "amount" -> s.green
+            "kind" -> when(draft.kind) {
+                Kind.Expense -> s.red
+                Kind.Income -> s.green
+                else -> s.blue
+            }
+            "account" -> s.blue
+            "tag" -> s.symbolPurple
+            "views" -> s.symbolGold
+            else -> symbolColor(glyph)
+        }
         val focus=animateFloatAsState(if(applied || expanded)1f else 0f,
             if(LocalReducedMotion.current) androidx.compose.animation.core.snap() else Motion.choiceSpec(),label="Filter stamp")
         Row(Modifier.fillMaxWidth().resizeForContent().padding(end=5.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -284,18 +360,18 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
                 Box(Modifier.size(33.dp).drawWithCache {
                     onDrawBehind {
                         val t=focus.value.coerceIn(0f,1f)
-                        drawRoundRect(androidx.compose.ui.graphics.lerp(s.field,s.blue.copy(.13f),t),
+                        drawRoundRect(tone.copy(.12f+.10f*t),
                             cornerRadius=androidx.compose.ui.geometry.CornerRadius((10f+6f*t)*density))
                     }
                 },contentAlignment=Alignment.Center) {
-                    LajurIcon(glyph,if(expanded||applied)s.blue else s.text,Modifier.size(20.dp)
+                    LajurIcon(glyph,tone,Modifier.size(20.dp)
                         .graphicsLayer { rotationZ=-10f*angle.value/90f })
                 }
                 Column(Modifier.weight(1f)) {
                     Label(title,14,true)
                     if(applied || key=="views" || key=="dates") Label(
                         if(key=="views")subtitle+s(" tersimpan"," saved") else subtitle,
-                        12,color=if(applied)s.blue else s.muted,modifier=Modifier.reform(changePhase(subtitle),0))
+                        12,color=if(applied)tone else s.muted,modifier=Modifier.reform(changePhase(subtitle),0))
                 }
                 Box(Modifier.graphicsLayer { rotationZ=angle.value }) { ChoiceChevron() }
             }
@@ -315,7 +391,9 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
                 faceSize=30.dp) { LajurIcon(LajurGlyph.Clear,s.text,Modifier.size(17.dp)) }
         }
         MotionVisibility(expanded,follow=true) {
-            Column(Modifier.padding(horizontal=10.dp,vertical=6.dp),
+            Column(Modifier.fillMaxWidth().padding(horizontal=9.dp,vertical=6.dp)
+                .clip(RoundedCornerShape(16.dp)).background(lerp(s.popup,tone,if(s.dark).045f else .028f))
+                .border(1.dp,tone.copy(.23f),RoundedCornerShape(16.dp)).padding(9.dp),
                 verticalArrangement=Arrangement.spacedBy(6.dp)) { body() }
         }
     }
@@ -328,12 +406,16 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
             val accountMap = remember(ledger, key) { if (key == "account") ledger.accounts.associateBy { it.id } else emptyMap() }
             val matches=items.filter { it.second.contains(search.trim(),true) || accountMap[it.first]?.matchesAccount(search) == true }
             if(items.size>6) SearchEntry(search,s("Cari","Search"),"filter-search-"+key) { search=it.take(100) }
-            CatalogRow(all,selected=selected==null,modifier=Modifier.testTag("filter-"+key+"-all"),
-                open={ change(null); panel="" })
-            val updating=changePhase(page to search,Motion.FilterChipDuration)
-            matches.drop(page*6).take(6).forEachIndexed { index,(id,name) ->
-                CatalogRow(name,account=accountMap[id],selected=selected==id,modifier=Modifier.testTag("filter-"+key+"-"+id).reform(updating,index),
-                    open={ change(id); panel="" })
+            JournalOption(ledger,key,null,all,selected==null,Modifier.testTag("filter-"+key+"-all")) {
+                change(null); panel=""
+            }
+            val visible=matches.drop(page*6).take(6)
+            val updating=changePhase(visible,Motion.FilterChipDuration)
+            visible.forEachIndexed { index,(id,name) ->
+                key(id) {
+                    JournalOption(ledger,key,id,name,selected==id,Modifier.testTag("filter-"+key+"-"+id)
+                        .componentEntrance(index+1).reform(updating,index)) { change(id); panel="" }
+                }
             }
             if(matches.isEmpty()) Label(s("Tidak ada hasil","No matches"),12,color=s.muted)
             if(matches.size>6) Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -471,8 +553,8 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
             }
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 BareAction(s("Reset","Reset"),Modifier.testTag("filter-reset")) { draft=JournalFilter(); panel="" }
-                Action(if(count==null)s("Terapkan","Apply") else s("Lihat $count catatan","Show $count entries"),
-                    Modifier.weight(1f).testTag("filter-apply").reform(changePhase(count),0),true,count!=null) {
+                CountAction(if(count==null)s("Terapkan","Apply") else s("Lihat $count catatan","Show $count entries"),
+                    Modifier.weight(1f).testTag("filter-apply"),count!=null) {
                     val chosen=draft
                     model.update { if(this.panel==Panel.Filters) copy(filters=chosen,panel=null) else this }
                 }
