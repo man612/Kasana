@@ -52,6 +52,33 @@ internal class RenderBookApplication:android.app.Application(),LocalBookKeys {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application=RenderBookApplication::class, sdk = [35], qualifiers = "en-rUS-w390dp-h844dp-port-night-mdpi")
 class LabRenderTest {
+    @Test fun walletEyeReturnsToItsOriginalFaceAfterTouch() {
+        animationScale(1f)
+        start()
+        ui.onNodeWithTag("Accounts").performClick()
+        val eye = ui.onNodeWithTag("wallet-visibility")
+        // Check the painted face. A stretched icon can still have a square hit target.
+        fun face(): Bitmap {
+            val rect = bounds("wallet-visibility")
+            return ui.runOnIdle {
+                val bitmap = Bitmap.createBitmap(rect.width.toInt(),rect.height.toInt(),Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(bitmap)
+                canvas.translate(-rect.left,-rect.top)
+                ui.activity.window.decorView.draw(canvas)
+                bitmap
+            }
+        }
+        val initial = face()
+        eye.performTouchInput { down(center); advanceEventTime(170); up() }
+        ui.waitForIdle()
+        assertTrue(ui.activity.model.state.value.walletHidden)
+        assertFalse(initial.sameAs(face()))
+        eye.performTouchInput { click() }
+        ui.waitForIdle()
+        assertFalse(ui.activity.model.state.value.walletHidden)
+        assertTrue(initial.sameAs(face()))
+    }
+
     @Test fun shortDeckFoldsBeforeItCanReachTheTop() {
         animationScale(1f)
         start()
@@ -59,7 +86,7 @@ class LabRenderTest {
         ui.onNodeWithTag("wallet-toggle").performClick()
         val book=ui.activity.model.state.value.ledger!!
         val accounts=book.sortedAccounts(AccountSort.Auto)
-        fun headers()=accounts.take(3).map { bounds("wallet-"+it.id) }
+        fun headers()=accounts.map { bounds("wallet-"+it.id) }
         val before=headers()
         val list=ui.onNodeWithTag("workspace")
         list.performScrollToIndex(0)
@@ -68,6 +95,9 @@ class LabRenderTest {
         val after=headers()
         assertTrue(after[1].top-after[0].top < before[1].top-before[0].top-2f)
         after.zipWithNext().forEach { (a,b) -> assertTrue(a.height>=48 && a.bottom<=b.top+1f) }
+        assertTrue(after.last().top-after.first().top < before.last().top-before.first().top-40f)
+        assertTrue(after.first().width < before.first().width*.91f)
+        assertTrue(bounds("account-folio").top < bounds("toolbar").bottom)
         capture("wallet-folded-390")
         list.performScrollToIndex(0)
         assertEquals(before,headers())
@@ -440,7 +470,7 @@ class LabRenderTest {
             ui.onNodeWithTag(tab.name).performClick().assertIsSelected()
             ui.onNodeWithTag("directory").assertIsDisplayed().assertHasClickAction()
             assertTrue(bounds("toolbar").height <= 60f)
-            assertTrue(bounds("toolbar").bottom <= bounds("workspace").top)
+            assertTrue(bounds("workspace").top <= bounds("toolbar").top)
             capture("workspace-"+tab.name.lowercase()+"-id-390")
         }
         ui.onNodeWithTag("add").performClick()

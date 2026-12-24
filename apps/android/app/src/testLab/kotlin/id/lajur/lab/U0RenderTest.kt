@@ -327,7 +327,7 @@ class U0RenderTest {
         capture("u0-wallet-swipe-id-390")
     }
 
-    @Test fun hideBalancesRemovesAllFinancialViewsUntilExplicitReveal() {
+    @Test fun hideBalancesKeepsAccountsAndRedactsFinancialViewsUntilExplicitReveal() {
         start()
         val model=ui.activity.model
         val book=requireNotNull(model.state.value.ledger)
@@ -341,8 +341,15 @@ class U0RenderTest {
         ui.onNodeWithTag("wallet-visibility").performClick()
         noMoney()
         ui.onNodeWithTag("wallet-toggle").performClick()
-        ui.onNodeWithTag("private-list-reveal").performScrollTo().assertIsDisplayed()
-        ui.onNodeWithTag("portfolio-summary").assertDoesNotExist()
+        ui.onNodeWithTag("portfolio-summary").assertIsDisplayed()
+        val accounts = book.sortedAccounts(AccountSort.Auto)
+        for (account in accounts) {
+            ui.onNodeWithTag("account-"+account.id).assertExists()
+            ui.onAllNodes(hasText(account.name),useUnmergedTree=true).assertCountEquals(1)
+        }
+        ui.onNodeWithTag("portfolio-summary").performClick()
+        noMoney()
+        ui.onNodeWithTag("portfolio-summary").performClick()
         noMoney()
         capture("u0-private-list-id-390")
         for(tab in listOf(Tab.Journal,Tab.Analysis,Tab.Dashboard)) {

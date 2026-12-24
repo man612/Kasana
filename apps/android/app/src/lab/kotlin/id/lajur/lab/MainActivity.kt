@@ -185,6 +185,7 @@ internal fun LabApp(model: LabModel) {
                 remote?.let { BindServerBook(it, model, shell.hasPanel) }
                 BookWorkspace(model, shell.tab, shell.opaqueDock || privateMoney, shell.hasPanel, shell.swipeTabs,
                     canAdd = !privateMoney, opticalPreview = shell.allowLocalOptics(privateMoney, remote != null),
+                    edgeToEdgeList = remote == null && (!privateMoney || shell.tab == Tab.Accounts),
                     header = { if (remote == null) StorageNotice(model) },
                     overlay = {
                         // No retained panel snapshot, blurred background or financial semantics
@@ -248,7 +249,7 @@ internal class BookNavigation(
 internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelOpen: Boolean, swipe: Boolean,
     navigation: BookNavigation? = null, showDock: Boolean = true, canAdd: Boolean = true,
     header: @Composable () -> Unit = {}, overlay: @Composable () -> Unit = {},
-    opticalPreview: Boolean = false, content: @Composable (Tab) -> Unit) {
+    opticalPreview: Boolean = false, edgeToEdgeList: Boolean = false, content: @Composable (Tab) -> Unit) {
     val theme = style
     val reduced = LocalReducedMotion.current
     val canvas = animateColorAsState(theme.canvas,
@@ -265,7 +266,9 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
     val previewDrag by rememberUpdatedState(if (reduced) null else displacement)
     val currentNavigation by rememberUpdatedState(navigation)
     CompositionLocalProvider(LocalGlassSource provides glass, LocalFlatControls provides (LocalFlatControls.current || opaque || !opticalPreview)) {
-        Box(Modifier.fillMaxSize().drawBehind { drawRect(canvas.value) }.safeDrawingPadding()
+        val safe = if (edgeToEdgeList) WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+            else WindowInsets.safeDrawing
+        Box(Modifier.fillMaxSize().drawBehind { drawRect(canvas.value) }.windowInsetsPadding(safe)
             .then(if (panelOpen) Modifier.clearAndSetSemantics {} else Modifier)
             .testTag("main"), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxSize().captureGlass(glass)
@@ -354,7 +357,7 @@ private fun StorageNotice(model: LabModel) {
         DiskStatus.DeleteFailed -> s("Salinan lokal mungkin masih ada.","Local copy may still exist.")
         else -> return
     }
-    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("storage-notice")
+    Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).heightIn(min=48.dp).testTag("storage-notice")
         .motionClick { model.update { copy(panel=Panel.General) } }
         .semantics { liveRegion=LiveRegionMode.Polite },verticalAlignment=Alignment.CenterVertically) {
         Label(message,13,true,s.red,Modifier.weight(1f))

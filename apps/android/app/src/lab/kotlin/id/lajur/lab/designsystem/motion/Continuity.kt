@@ -51,10 +51,16 @@ internal fun landing(t: Float): Float {
     return 1f - (if(first) .086f else .016f)*4f*v*(1f-v)
 }
 
-internal fun magneticTravel(slot: Float, passed: Float, peek: Float, minimum: Float): Float {
+// Close each gap separately. The front card anchors the stack and the rear
+// cards catch up in sequence. Bound the displacement even for a long ledger.
+internal fun magneticTravel(depth: Int, progress: Float, peek: Float, minimum: Float): Float {
     val room = (peek-minimum).coerceAtLeast(0f)
-    // Adjacent cards can never close the last touch-target width.
-    return (passed-slot).coerceIn(0f, 3f) * room
+    var travel = 0f
+    for (gap in 1..depth.coerceAtMost(6)) {
+        val delay = (6-gap)*.065f
+        travel += room*Motion.smooth((progress-delay)/.675f)
+    }
+    return travel
 }
 
 internal val LocalListMotion = staticCompositionLocalOf<ListMotion?> { null }

@@ -6,7 +6,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.rotate
+import id.lajur.mobile.DigitRoll
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.BasicText
@@ -33,10 +38,10 @@ internal fun RollingMoney(
 ) {
     val amount = style.money(value, signed)
     val roll = rememberDigitRoll(amount, !LocalReducedMotion.current)
-    Box(modifier.componentEntrance(2).unmask().clearAndSetSemantics {
+    Box(modifier.componentEntrance(2).clearAndSetSemantics {
         text = AnnotatedString(amount)
     }) {
-        BasicText(amount, roll.paint, style = lajurType(size, true, color), onTextLayout = { roll.layout = it },
+        BasicText(amount, Modifier.revealDigits(roll).then(roll.paint), style = lajurType(size, true, color), onTextLayout = { roll.layout = it },
             maxLines = if (singleLine) 1 else Int.MAX_VALUE,
             overflow = if (singleLine) androidx.compose.ui.text.style.TextOverflow.Ellipsis else androidx.compose.ui.text.style.TextOverflow.Clip)
     }
@@ -48,13 +53,17 @@ internal fun RollingMoney(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun BookBalanceAmount(total: java.math.BigInteger, size: Int, modifier: Modifier = Modifier) {
+    if (LocalMaskedBalances.current) {
+        PrivateDigits(size)
+        return
+    }
     if (total.bitLength() <= 63) {
         FittedRollingMoney(total.checkedBookLong(), size, modifier = modifier)
     } else {
         val s = style
         val amount = s.grossMoney(total)
         val roll = rememberDigitRoll(amount,!LocalReducedMotion.current)
-        BasicText(amount, modifier.fillMaxWidth().unmask().then(roll.paint), onTextLayout={ roll.layout=it },
+        BasicText(amount, modifier.fillMaxWidth().revealDigits(roll).then(roll.paint), onTextLayout={ roll.layout=it },
             style = lajurType(size, true, s.text), autoSize = TextAutoSize.StepBased(
                     minFontSize = 13.sp, maxFontSize = typeSize(size).sp, stepSize = .5.sp))
     }
@@ -70,7 +79,7 @@ internal fun FittedRollingMoney(value: Long, size: Int, color: Color = style.tex
     val reduced=LocalReducedMotion.current
     val amount = s.money(value, signed)
     val roll = rememberDigitRoll(amount, !reduced)
-    Box(modifier.fillMaxWidth().componentEntrance(2).unmask().clearAndSetSemantics {
+    Box(modifier.fillMaxWidth().componentEntrance(2).clearAndSetSemantics {
         text = AnnotatedString(amount)
     }) {
         val label=remember(amount,stamped,color) {
@@ -84,7 +93,7 @@ internal fun FittedRollingMoney(value: Long, size: Int, color: Color = style.tex
             }
         }
         val type=lajurType(size,true,color,align).copy(fontSize=maximum.sp)
-        BasicText(label, Modifier.fillMaxWidth().then(roll.paint),
+        BasicText(label, Modifier.fillMaxWidth().revealDigits(roll).then(roll.paint),
             style=if(!stamped) type else type.copy(letterSpacing=(-.025).em,fontFeatureSettings="tnum",
                 shadow=Shadow(s.canvas.copy(.95f),Offset(0f,2f),2f)),
 
@@ -93,37 +102,56 @@ internal fun FittedRollingMoney(value: Long, size: Int, color: Color = style.tex
     }
 }
 
-// The mask is synthetic. No amount, digit count or previous text survives hiding.
+// Masking replaces financial nodes immediately. Only synthetic stars remain while hiding.
 internal val LocalPrivacyPhase = staticCompositionLocalOf<State<Float>?> { null }
+internal val LocalMaskedBalances = compositionLocalOf { false }
 
 @Composable
-private fun Modifier.unmask(): Modifier {
-    val veil = LocalPrivacyPhase.current ?: return this
+internal fun Modifier.revealDigits(roll: DigitRoll): Modifier {
+    val phase = LocalPrivacyPhase.current ?: return this
     if (LocalReducedMotion.current) return this
-    return graphicsLayer {
-        val hidden = veil.value.coerceIn(0f,1f)
-        scaleY = 1f-.72f*hidden
-        translationY = 7.dp.toPx()*hidden
-        alpha = 1f-hidden
+    return drawWithContent {
+        val t = 1f - phase.value.coerceIn(0f,1f)
+        val run = roll.layout
+        if (t >= 1f || run == null || run.lineCount != 1 || run.didOverflowWidth) {
+            drawContent()
+        } else if (t > 0f) {
+            // Paint the settled prefix once, then roll in just the leading glyph.
+            val count = run.layoutInput.text.length
+            val cursor = t * count
+            val index = cursor.toInt()
+            if (index < count) {
+                val cell = run.getBoundingBox(index)
+                val dy = cell.height * (1f - Motion.smooth(cursor-index))
+                clipRect(right=cell.left) { this@drawWithContent.drawContent() }
+                clipRect(left=cell.left, right=cell.right) {
+                    translate(top=dy) { this@drawWithContent.drawContent() }
+                }
+            } else drawContent()
+        }
     }
 }
 
 @Composable
-internal fun PrivateDigits() {
+internal fun PrivateDigits(fontSize: Int = 34, ink: Color = style.text, outline: Color? = null) {
     val phase = LocalPrivacyPhase.current
-    val ink = style.text
     val label = style("Saldo disembunyikan","Balances hidden")
-    Canvas(Modifier.size(132.dp,42.dp).clearAndSetSemantics { contentDescription=label }) {
+    val em = with(androidx.compose.ui.platform.LocalDensity.current) { typeSize(fontSize).sp.toDp() }
+    Canvas(Modifier.size(em*4.1f,em*1.25f).clearAndSetSemantics { contentDescription=label }) {
+        val pitch = size.width/6f
         for (i in 0..5) {
-            val x = (i+.55f)*size.width/6f
-            val p = Motion.smooth(componentPhase(phase?.value ?: 1f,i))
-            val radius = (2.5f+2.6f*p).dp.toPx()
-            drawCircle(ink, radius, Offset(x,center.y))
-            if (p<1f) for(j in 0..3) {
-                val spread = (1f-p)*size.height*.38f
-                drawCircle(ink.copy(alpha=(1f-p)*.72f),1.6.dp.toPx(),
-                    Offset(x+(if(j%2==0) 1f else -1f)*spread*.52f,
-                        center.y+(if(j<2) -1f else 1f)*spread))
+            val p = Motion.smooth(((phase?.value ?: 1f) - i*.114f)/.43f)
+            val origin = Offset((i+.5f)*pitch, center.y + (1f-p)*pitch*.32f)
+            val radius = pitch*(.055f+.255f*p)
+            rotate((1f-p)*55f,origin) {
+                for (ray in 0..2) {
+                    rotate(ray*60f,origin) {
+                        val a = origin.copy(y=origin.y-radius)
+                        val b = origin.copy(y=origin.y+radius)
+                        if (outline != null) drawLine(outline.copy(.84f),a,b,pitch*.30f,StrokeCap.Round)
+                        drawLine(ink,a,b,pitch*.147f,StrokeCap.Round)
+                    }
+                }
             }
         }
     }

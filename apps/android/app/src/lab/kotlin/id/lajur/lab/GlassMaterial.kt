@@ -4,9 +4,6 @@ import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.unit.offset
 import android.graphics.RuntimeShader
 import android.graphics.RenderEffect as PlatformEffect
 import androidx.annotation.RequiresApi
@@ -227,18 +224,12 @@ internal fun WorkspaceGlassLayout(header:@Composable ()->Unit,body:@Composable (
     Box(Modifier.fillMaxSize()) {
         val density=LocalDensity.current
         var bar by remember(density) { mutableStateOf(56.dp) }
-        // Clip the interactive viewport below the header. The recorded child
-        // extends into the inset solely to feed pixels to its sibling lenses.
-        Box(Modifier.fillMaxSize().padding(top=bar).clipToBounds().layout { child,bounds ->
-            val extra=bar.roundToPx()
-            val layer=child.measure(bounds.offset(vertical=extra))
-            layout(layer.width,(layer.height-extra).coerceAtLeast(0)) { layer.placeRelative(0,-extra) }
-        }.captureGlass(backdrop).background(s.canvas)) {
+        Box(Modifier.fillMaxSize().captureGlass(backdrop).background(s.canvas)) {
             body(bar)
         }
         CompositionLocalProvider(LocalToolbarSource provides backdrop) {
             Box(Modifier.fillMaxWidth().onSizeChanged { bar=with(density){it.height.toDp()} }
-                .background(s.canvas)) { header() }
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) { header() }
         }
     }
 }

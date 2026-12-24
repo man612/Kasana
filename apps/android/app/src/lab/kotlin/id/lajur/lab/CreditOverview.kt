@@ -54,13 +54,17 @@ internal fun creditPosition(balance:Long,limit:Long,basis:CreditBasis):CreditPos
                             }
                         }
                     })
+                if (LocalMaskedBalances.current) {
+                    PrivateDigits(14)
+                    continue
+                }
                 Label(s("Terpakai ","Used ")+s.grossMoney(value.used)+" · "+value.percent+"%",16,true,
                     modifier=Modifier.testTag("credit-used-"+a.id))
                 RatioRail(listOf(value.used.min(value.limit).toDouble() to s.blue,value.available.toDouble() to s.field))
                 Label(s("Sisa ","Remaining ")+s.grossMoney(value.available)+" · "+s("Limit ","Limit ")+s.grossMoney(value.limit),13,color=s.muted)
                 if(value.excess.signum()>0)Label(s("Melebihi limit ","Over limit by ")+s.grossMoney(value.excess),14,true,s.red)
             }
-            if(accounts.size>1) {
+            if(accounts.size>1 && !LocalMaskedBalances.current) {
                 SheetRule()
                 val sum=positions.values.fold(BigInteger.ZERO){total,pos->total+pos.used}
                 val limits=positions.values.fold(BigInteger.ZERO){total,pos->total+pos.limit}

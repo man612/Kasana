@@ -172,3 +172,14 @@ internal fun Modifier.alertFace(settings: Tuning, source: GlassSource?, opaque: 
         onDrawBehind { drawRoundRect(s.sheetCard,Offset(inset,inset),bounds,inner) }
     }
 }
+
+// A tinted, rimmed label over card art. Financial glyphs never become a lens source.
+internal fun Modifier.artworkLabelFace(tint: Color, ink: Color, flat: Boolean): Modifier =
+    clip(CircleShape).drawWithCache {
+        val wash = Brush.verticalGradient(listOf(
+            ink.copy(.19f),ink.copy(.04f),Color.Transparent,ink.copy(.065f)))
+        onDrawBehind {
+            drawRect(tint.copy(alpha=if(flat) 1f else .76f))
+            if (!flat) drawRect(wash)
+        }
+    }.glassRim(dark=true,opaque=flat)

@@ -15,8 +15,11 @@ class MotionContinuityTest {
     @Test fun magneticHeadersPreserveTouchFloorDuringScroll() {
         for (peek in listOf(48f,64f,85f,116f)) for (step in -100..1200) {
             val positions = (0..8).map { slot ->
-                slot*peek + magneticTravel(slot.toFloat(),step/100f,peek,48f)
+                slot*peek + magneticTravel(8-slot,step/100f,peek,48f)
             }
+            assertEquals(8*peek,positions.last(),.001f)
+            if (step >= 100) assertEquals(6*(peek-48f),positions.first(),.001f)
+            if (step <= 0) assertEquals(0f,positions.first(),.001f)
             positions.zipWithNext().forEach { (a,b) -> assertTrue(b-a>=47.999f) }
         }
     }

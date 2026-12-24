@@ -31,7 +31,9 @@ private fun Modifier.pressLight(source: MutableInteractionSource, enabled: Boole
     val optical = icon && !LocalFlatControls.current
     val touch = remember(source) { mutableStateOf(Offset.Zero) }
     val ink = style.text
-    LaunchedEffect(source, optical) {
+    // A privacy toggle changes the finish while the release spring is still running.
+    // The collector owns the press, independently of the optical treatment.
+    LaunchedEffect(source, energy) {
         source.interactions.filter { it is PressInteraction }.collectLatest { event ->
             if (event is PressInteraction.Press) {
                 if (icon && event.pressPosition.x.isFinite() && event.pressPosition.y.isFinite())

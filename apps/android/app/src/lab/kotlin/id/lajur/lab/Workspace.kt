@@ -78,9 +78,9 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
         }
     }
     CompositionLocalProvider(LocalIconProgress provides reveal,LocalInspectCard provides inspect,
-        LocalListMotion provides impulse) {
+        LocalListMotion provides impulse, LocalMaskedBalances provides (tab == Tab.Accounts && session.walletHidden)) {
         val header=@Composable {
-            WorkspaceToolbar(tab, session, model, period, activityDay!=null) {
+            WorkspaceToolbar(tab, session, model, period, activityDay!=null, viewport) {
                 activityDay=if(activityDay!=null) null else result?.groups?.keys?.maxOrNull()?.coerceAtMost(ledger.asOf)
                     ?: if(filters.monthOnly) minOf(month.month.atEndOfMonth(),ledger.asOf) else ledger.asOf
             }
@@ -105,7 +105,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
     val stream = if (tab == Tab.Journal) rememberReveal(filters to (activityDay != null), Motion.RevealDuration) else reveal
     LazyColumn(state = scroll, modifier = Modifier.fillMaxSize()
         .then(if (motion == null) Modifier else Modifier.nestedScroll(motion))
-        .reform(switching, 0, if (activityDay != null) 1f else -1f).softEdges(scroll,s.canvas,false).testTag("workspace"),
+        .reform(switching, 0, if (activityDay != null) 1f else -1f).testTag("workspace"),
         contentPadding = PaddingValues(top = LajurSpacing.related+barHeight, bottom = 104.dp)) {
         when (tab) {
             Tab.Dashboard -> {
@@ -171,16 +171,15 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 if(session.offset==0 && ledger.planned.isNotEmpty())item("week-ahead"){WeekAhead(ledger,model)}
             }
             Tab.Accounts -> {
-                item("account-folio") { Column(Modifier.edgeResponse(scroll,"account-folio").tabItem(reveal, 0).reform(mode,0).resizeForContent()) {
-                    if (session.walletMode || session.walletHidden) Card {
+                item("account-folio") { Column(Modifier.testTag("account-folio").edgeResponse(scroll,"account-folio").tabItem(reveal, 0).reform(mode,0).resizeForContent()) {
+                    if (session.walletMode) Card {
                         val balances = remember(ledger) { ledger.activeBalances() }
                         val total = remember(ledger) { AccountMix(balances).net }
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                             Label(if(ledger.catalog.accounts.values.any{it.archived})s("Saldo aktif","Active balance")else s("Saldo bersih","Net balance"), 13, true, s.muted, Modifier.weight(1f))
                             Label(balances.size.toString()+s(" akun"," accounts"),12,color=s.muted)
                         }
-                        if (session.walletHidden) PrivateDigits()
-                        else BookBalanceAmount(total, 34)
+                        BookBalanceAmount(total, 34)
                     } else AccountPortfolio(ledger) { account ->
                         model.update { openJournal(JournalFilter(accountId=account.id)).copy(groupReturnId=null) }
                     }
@@ -205,13 +204,6 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 }
                 if (session.walletMode) item("wallet") {
                     WalletDeck(ledger, session.accountSort, model,session.walletHidden,scroll)
-                } else if (session.walletHidden) item("account-private-list") {
-                    Card {
-                        Label(s("Saldo dan rincian disembunyikan","Balances and details are hidden"),16,true)
-                        Action(s("Tampilkan saldo","Show balances"),Modifier.fillMaxWidth().testTag("private-list-reveal"),true) {
-                            model.update { copy(walletHidden=false) }
-                        }
-                    }
                 } else item("account-rows") {
                     Column(Modifier.reform(mode,2,-1f).clip(RoundedCornerShape(LajurSpacing.cardRadius)).background(s.card).padding(horizontal = 12.dp)) {
                         val sorted=remember(ledger,session.accountSort) { ledger.sortedAccounts(session.accountSort) }
@@ -242,7 +234,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                         }
                     }
                 }
-                if(!session.walletHidden && ledger.catalog.accounts.values.any{it.archived})item("archived-accounts"){
+                if(ledger.catalog.accounts.values.any{it.archived})item("archived-accounts"){
                     val archived=remember(ledger,session.accountSort){ledger.sortedAccounts(session.accountSort,true)}
                     Column(Modifier.padding(top=12.dp)){
                         InsightFold("accounts-archived",s("Rekening arsip","Archived accounts")+" · "+archived.size){
@@ -250,7 +242,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                                 archived.forEachIndexed{idx,account->
                                     if(idx>0)SheetRule()
                                     CatalogRow(account.name,ledger.groupForAccount(account.id)?.name,
-                                        if(session.walletMode && session.walletHidden)null else ledger.balances.getValue(account),
+                                        ledger.balances.getValue(account),
                                         account=account,modifier=Modifier.testTag("archive-"+account.id),open={
                                             model.update{copy(panel=Panel.AccountDetail,selectedAccountId=account.id,groupReturnId=null)}
                                         })
@@ -259,7 +251,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                         }
                     }
                 }
-                if(!session.walletHidden) item("account-groups") {
+                item("account-groups") {
                     Column(Modifier.edgeResponse(scroll,"account-groups").padding(top=12.dp)
                         .clip(RoundedCornerShape(LajurSpacing.cardRadius)).background(s.card)
                         .padding(horizontal=4.dp,vertical=3.dp)) {
@@ -267,13 +259,13 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                             modifier=Modifier.testTag("account-groups"),open={model.update{copy(panel=Panel.AccountGroups,selectedAccountGroupId=null,accountGroupIssue=null)}})
                     }
                 }
-                if(!session.walletHidden && !session.walletMode && ledger.catalog.accounts.values.any { it.creditLimit>0 }) {
+                if(!session.walletMode && ledger.catalog.accounts.values.any { it.creditLimit>0 }) {
                     item("credit-usage") { Column(Modifier.padding(top=12.dp)) { CreditOverview(ledger,model) } }
                 }
-                if(ledger.planned.isNotEmpty() && !session.walletHidden)item("account-risk"){
+                if(ledger.planned.isNotEmpty())item("account-risk"){
                     Column(Modifier.edgeResponse(scroll,"account-risk").padding(top=LajurSpacing.item)) { AccountRisk(ledger,model) }
                 }
-                if(!session.walletHidden) item("account-navigation") {
+                item("account-navigation") {
                     Column(Modifier.tabItem(reveal, 2)) {
                         Section(s("Akun & aset lainnya", "Accounts & assets"), Modifier.padding(top = LajurSpacing.section, bottom = LajurSpacing.item))
                         MenuGroup(FeatureRoute.entries.filter { it.family == FeatureFamily.Assets && it != FeatureRoute.AccountList }, model)

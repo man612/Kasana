@@ -21,11 +21,15 @@ internal fun LajurIconButton(
     selected: Boolean = false,
     enabled: Boolean = true,
     beat: Int = 2,
+    keepRound: Boolean = false,
     glyph: @Composable () -> Unit
 ) {
     val reduced = LocalReducedMotion.current
     val energy = androidx.compose.runtime.remember(enabled,reduced) { androidx.compose.animation.core.Animatable(0f) }
-    Box(modifier.size(LajurSpacing.touchTarget).motionIconClick(energy,enabled, onClick)
+    val target = modifier.size(LajurSpacing.touchTarget)
+    val press = if (keepRound) target.motionClick(enabled=enabled, onClick=onClick)
+        else target.motionIconClick(energy,enabled,onClick)
+    Box(press
         .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
         val face = Modifier.size(faceSize).componentEntrance(beat, emblem = true)
         Box(if (selected) face.controlFace(style.text, faceSize / 2f)

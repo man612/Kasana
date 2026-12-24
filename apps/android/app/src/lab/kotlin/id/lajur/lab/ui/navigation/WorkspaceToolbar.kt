@@ -15,9 +15,10 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun WorkspaceToolbar(tab: Tab, state: WorkspaceState, model: LabModel, period: @Composable () -> Unit,
-    activity:Boolean, toggleActivity:()->Unit) {
+    activity:Boolean, viewport: androidx.compose.foundation.lazy.LazyListState, toggleActivity:()->Unit) {
     val s = style
     val page = changePhase(activity)
+    val reduced = LocalReducedMotion.current
     val monthly = state.filters.monthOnly
     val dated = tab == Tab.Dashboard || tab == Tab.Analysis || (tab == Tab.Journal && monthly)
     val hasTool = when (tab) {
@@ -47,7 +48,22 @@ internal fun WorkspaceToolbar(tab: Tab, state: WorkspaceState, model: LabModel, 
                     period()
                     Spacer(Modifier.weight(1f))
                 } else {
-                    Label(title,28,true,modifier=Modifier.weight(1f).reform(page,1,if(activity) 1f else -1f).semantics { heading() })
+                    // Keep a stable heading for accessibility. The list starts just below
+                    // the toolbar, so retire the ink as the first row crosses its baseline.
+                    Label(title,28,true,modifier=Modifier.weight(1f).graphicsLayer {
+                        val progress = when {
+                            !viewport.canScrollBackward -> 0f
+                            reduced || viewport.firstVisibleItemIndex > 0 -> 1f
+                            else -> Motion.smooth(viewport.firstVisibleItemScrollOffset / 21.dp.toPx())
+                        }
+                        alpha = 1f-progress
+                        transformOrigin = TransformOrigin(0f,0f)
+                        if (!reduced) {
+                            translationY = -10.dp.toPx()*progress
+                            scaleX = 1f-.09f*progress
+                            scaleY = scaleX
+                        }
+                    }.reform(page,1,if(activity) 1f else -1f).semantics { heading() })
                     if (dated && !wrap) period()
                 }
                 if (tab==Tab.Accounts) WalletVisibility(state.walletHidden) {

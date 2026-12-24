@@ -133,7 +133,7 @@ internal fun AccountPortfolio(ledger:Ledger, journal:(Account)->Unit) {
                         ValuePair(s.money(balance),Modifier.weight(1f),size=12) {
                             Column {
                                 Label(account.name,13,true,lines=2)
-                                Label(share,12,color=s.muted)
+                                if (!LocalMaskedBalances.current) Label(share,12,color=s.muted)
                             }
                         }
                         ChoiceChevron()
@@ -186,5 +186,5 @@ internal fun AccountLayers(mix:AccountMix,modifier:Modifier=Modifier,expanded:Bo
     }
     Spacer(Modifier.height(14.dp))
     val weights=remember(mix){mix.positive.map{it.value.toDouble() to pigment(it.key.color)}}
-    RatioRail(weights)
+    RatioRail(if (LocalMaskedBalances.current) emptyList() else weights)
 }

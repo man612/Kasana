@@ -98,7 +98,7 @@ internal fun Map<Account,List<ScheduledDay>>.shortfalls()=mapNotNull{(a,days)->
         Label(s("Saldo penutupan pertama di bawah nol dalam rentang ini, termasuk transfer terencana.",
             "First negative daily close in this window, including planned transfers."),13,color=s.muted)
         if(rows.isEmpty())Label(s("Tidak ada rencana yang berakhir negatif.","No negative planned closes."),14)
-        for((a,d) in rows)CatalogRow(a.name,d.date.toString()+" · "+s.grossMoney(d.closing),modifier=Modifier.testTag("risk-account-"+a.id),open={
+        for((a,d) in rows)CatalogRow(a.name,if (LocalMaskedBalances.current) d.date.toString() else d.date.toString()+" · "+s.grossMoney(d.closing),modifier=Modifier.testTag("risk-account-"+a.id),open={
             model.update{if(ledger!==book || panel!=null || !sectionReady())this else copy(panel=Panel.AccountDetail,selectedAccountId=a.id)}
         })
     }
