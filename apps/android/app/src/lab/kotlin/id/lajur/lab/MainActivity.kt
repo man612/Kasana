@@ -294,7 +294,14 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
                     .height(84.dp).background(Brush.verticalGradient(
                         0f to theme.canvas.copy(alpha = 0f), .52f to theme.canvas.copy(alpha = .24f),
                         1f to theme.canvas.copy(alpha = .58f))))
-                Dock(active, model, opaque, Modifier.align(Alignment.BottomCenter),
+                // While a sheet moves, both dock lenses sample the same static
+                // workspace. Reuse only the small control strip. Its RenderNode
+                // stays live and drops the layer for private / flat surfaces.
+                val dockLayer = if (panelOpen && glass != null && !reduced)
+                    Modifier.graphicsLayer {
+                        compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                    } else Modifier
+                Dock(active, model, opaque, Modifier.align(Alignment.BottomCenter).then(dockLayer),
                     selectBookTab = navigation?.choose, addToBook = navigation?.add, canAdd = canAdd)
             }
         }

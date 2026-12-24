@@ -203,12 +203,16 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
         LaunchedEffect(panel, closing, review) {
             if (closing || panel != Panel.Editor || review != null) { focus.clearFocus(force = true); keyboard?.hide() }
         }
-        Box(Modifier.fillMaxSize().drawWithContent {
-            drawRect(if(concealed)s.canvas else Color.Black.copy(alpha = .25f * dim.value.coerceIn(0f, 1f)))
-            drawContent()
-        }.testTag("backdrop"),
+        Box(Modifier.fillMaxSize().testTag("backdrop"),
             contentAlignment = when { alert -> Alignment.Center; directory -> Alignment.TopEnd; else -> Alignment.BottomCenter }) {
-            Box(Modifier.matchParentSize()
+            // Only the uniform scrim changes opacity. Keep the full sheet out
+            // of this draw pass and make privacy fully opaque immediately.
+            val scrim = if (concealed) Modifier.background(s.canvas) else
+                Modifier.graphicsLayer {
+                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
+                    alpha = .25f * dim.value.coerceIn(0f, 1f)
+                }.background(Color.Black)
+            Box(Modifier.matchParentSize().then(scrim)
                 .clickable(remember { MutableInteractionSource() }, indication = null, onClick = exit)
                 .clearAndSetSemantics { })
             Column(Modifier.safeDrawingPadding().imePadding().padding(if (alert) 22.dp else 10.dp)
