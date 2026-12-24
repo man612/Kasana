@@ -17,6 +17,12 @@ Pada checkout bersih yang sudah berada di `lajur/motion-g45`, gunakan `git pull 
 
 ## Hasil pengujian
 
+**Motion 9 · Gelembung navigasi.** Kode `211aa9e7c`. APK Profile contoh `id.lajur.lab.profile.g45` terpasang di Moto G45. SHA-256 `1ee1ed9cd3ac1af5b49b063b3c255e333b845b0dcc84960007e8d1bbabdd0040`.
+
+- Kaca tombol tambah mengikuti tema dengan tepi hijau kebiruan dan bagian tengah transparan. Ikon kaca bulat lain memakai kilau tipis dan respons tekan yang sudah ada.
+- Riak sentuh terpisah dari ayunan saat ganti tab. Tujuh gelembung muncul bertahap. Ayunan mereda dalam 1.460 ms pada skala animasi 1×. Cek arah balik, seret lama, mode solid dan reduced motion.
+- [16 tes host](performance/g45/motion/host-M9.txt) lulus. [Empat tab di Moto G45](performance/g45/motion/profile-motion9-dock.csv) berhasil dibuka, tombol tambah membuka formulir. Dua pembacaan per aksi digabung menurut IntendedVsync untuk mencakup animasi panjang. 276/302 interval berada di 7,7–9 ms dan 21/322 frame melewati tenggat. Jendela ukur berbeda dari Motion 8. Konsistensi 120 FPS dan kualitas visual efek GPU di HP belum terkonfirmasi.
+
 **Motion 8 · Kaca navigasi dan riak sentuhan.** Kode `efe52d503`, APK Profile contoh `id.lajur.lab.profile.g45` terpasang di Moto G45. SHA-256 `dbd9435b48d48d53312c5c962f7206a886a2a4851ff3783a8d9fe2c803e74c6c`.
 
 - Pada tema gelap, navigasi memakai kaca grafit dan tombol tambah berwarna putih mutiara dengan ikon gelap. Sentuhan memicu dua riak dari posisi jari. Gelombang dan tetesan mengikuti arah gerak indikator. Animasi berhenti setelah interaksi. Mode solid, ringan dan reduced motion tetap tersedia.
