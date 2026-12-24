@@ -2,7 +2,7 @@
 
 ## Melanjutkan dari GitHub
 
-Gunakan [man612/Kasana di branch lajur/motion-g45](https://github.com/man612/Kasana/tree/lajur/motion-g45). Revisi `cdcdae4f5` memuat kode Motion 11. Branch ini meneruskan `lab/lajur-design-system-20261222` dari `51eab03f4`. Bundle dan instruksi pemulihan lama di bawah adalah arsip.
+Gunakan [man612/Kasana di branch lajur/motion-g45](https://github.com/man612/Kasana/tree/lajur/motion-g45). Revisi `3f7bc8923` memuat kode Motion 12. Branch ini meneruskan `lab/lajur-design-system-20261222` dari `51eab03f4`. Bundle dan instruksi pemulihan lama di bawah adalah arsip.
 
 Untuk membuka salinan baru di folder terpisah, jalankan dari luar checkout lain.
 
@@ -10,12 +10,19 @@ Untuk membuka salinan baru di folder terpisah, jalankan dari luar checkout lain.
 git clone --branch lajur/motion-g45 https://github.com/man612/Kasana.git Kasana-G45
 cd Kasana-G45
 git status -sb
-git merge-base --is-ancestor cdcdae4f5 HEAD
+git merge-base --is-ancestor 3f7bc8923 HEAD
 ```
 
 Pada checkout bersih yang sudah berada di `lajur/motion-g45`, gunakan `git pull --ff-only origin lajur/motion-g45`. Jika riwayat bercabang, tinjau kedua sisi dan pertahankan perubahan lokal. Untuk serah terima, catat hasil `git rev-parse HEAD` dan cocokkan dengan `git ls-remote origin refs/heads/lajur/motion-g45` setelah push. Laporkan terpisah apakah perubahan sudah masuk ke `main`.
 
 ## Hasil pengujian
+
+**Motion 12 · Warna kartu dan modal.** Kode `3f7bc8923`. APK Profile contoh `id.lajur.lab.profile.g45` terpasang di Moto G45. SHA-256 `cc144bb879990bcef79a29c8ae4e04f20979337b22df3c4398281c3ebf8165e4`.
+
+- Menu → Tampilan → Warna kartu & modal. Pencarian menu menerima “warna kartu”. Pengguna meminta empat pilihan dari gambar, termasuk latar di dalam lingkaran, serta warna lama yang tetap bisa dipilih. Padanan visual sRGB gelap adalah Grafit #19191B (bawaan baru), Pekat #111113, Arang #1D1D1D, Baja #16191C dan Klasik #1B1B19. Klasik memakai keempat peran asli. Tidak ada perubahan nilai kunci palet lama.
+- Varian LL-00 menyentuh kontrak warna melalui preferensi. Cakupan `ds.card` (populated, passive, narrow), `ds.sheet-face` (header-backdrop, body-solid, fallback), `ds.recent-activity` (grouped, subset). Jaga privasi nominal, warna rekening, aksen, warna pemasukan dan pengeluaran. Buku lokal menyimpan pilihan. Mode contoh tetap sementara.
+- Tingkat terang OKLab dihitung sebelum kompilasi. Mode gelap memakai selisih L −0,035 untuk popup, +0,023 untuk kartu di dalamnya, +0,052 untuk kontrol. Mode terang membalik urutan dengan rona yang sama. Uji rasio luminans relatif WCAG ≥4,5:1 untuk teks utama, teks sekunder, nominal dan ketiga aksen di semua permukaan solid.
+- [21 tes host](performance/g45/motion/host-M12.txt) lulus termasuk pemulihan buku, huruf besar, mode ringan, dua tema dan penyamaran nominal. Piksel pada grafik nota dan area baris Jurnal diperiksa untuk lima pilihan. [Pengukuran Moto G45](performance/g45/motion/profile-motion12-tones.csv) mencakup 11 interaksi. Sebanyak 540/582 interval berada di 7,7–9 ms, dengan 35/637 frame melewati tenggat. Untuk lima perubahan warna saja, 220/222 interval berada di 7,7–9 ms. Verifikasi kode warna dan pengembalian ke Grafit berhasil. Usapan di Tampilan tidak menghasilkan frame untuk diukur. Dua usapan terakhir diukur setelah masuk Jurnal, tetapi penanda Jurnal tidak lagi terlihat pada pemeriksaan akhir. Panel dengan kolom isian dibiarkan utuh. Jangan pakai dua sampel itu sebagai bukti posisi akhir atau perbandingan gulir. Ini belum membuktikan 120 FPS stabil.
 
 **Motion 11 · Rincian nota dan jadwal.** Kode `cdcdae4f5`. APK Profile contoh `id.lajur.lab.profile.g45` terpasang di Moto G45. SHA-256 `cc5177e6263877db146e3569b3cade8cca4875bf04648dde2b7b2215ab103a49`.
 
