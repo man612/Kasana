@@ -1,5 +1,14 @@
 # Lajur. di Moto G45 5G · gerak antarkomponen
 
+**Motion 6 · Sensor nominal dan swipe komposisi.** Kode `c3e327dab` di `lajur/motion-g45`. APK contoh `id.lajur.lab.profile.g45`, SHA-256 `584365d9271c64ecba17be3903c831fb73c8a80183d8c3c5e3f191d0e2dc638e`.
+
+- Sensor berlaku di pemformat uang, label aksesibilitas dan digit bergerak. Jangan pasang layar penutup berdasarkan status mata. Dasbor, Jurnal, Analisis, grafik, menu, tambah transaksi, nama rekening serta Catat harus tetap tersedia. Kartu dompet mengosongkan nominal. Input yang sedang diedit tetap dapat dibaca.
+- Saat mata berubah, sumber kaca diperbarui agar angka sebelumnya tidak digunakan lagi. Pilihan solid, mode ringan dan batas perangkat tetap berlaku. Cek kaca di navigasi, tombol tambah, toolbar dan popup pada perangkat yang mendukungnya.
+- Mode daftar Akun menerima swipe vertikal dua arah pada Hero yang tertutup. Geser daftar di bawahnya sejauh 12 dp untuk membuka komposisi. Ketuk untuk menutup. Swipe horizontal untuk navigasi tetap terpisah.
+- [32 tes terarah](performance/g45/motion/host-M6.txt) termasuk tes dua arah, perpindahan tab saat sensor aktif, keterbacaan aksi kartu dan pemeriksaan nominal pada teks serta deskripsi aksesibilitas.
+
+[Pengukuran Moto G45](performance/g45/motion/profile-motion6-focused.csv) setelah pembaruan terpasang. Dua sesi contoh disambung karena satu ketukan sensor tidak menghasilkan frame. Komposisi terbuka dengan swipe turun (51/53 interval 7,7–9 ms) dan naik saat tersensor (44/50). Saat sensor aktif, penanda konten Jurnal, Analisis dan Dasbor serta tombol tambah ditemukan, tanpa angka rupiah pada hierarki layar. Percobaan deck-masked masih berada di daftar, sehingga baris itu bukan pengukuran pembukaan kartu. Uji terpisah mengonfirmasi Catat sebelum dan sesudah menutup mata di dompet kartu. Glass diperiksa lewat kode dan tes, belum dinilai secara visual di perangkat. 120 FPS belum konsisten.
+
 **Motion 5 · Gulir, privasi dan transisi selektif.** Kode `188cce7e7` di `lajur/motion-g45`. Pembaruan APK contoh `id.lajur.lab.profile.g45` terverifikasi di Moto G45. SHA-256 `2a3b5cc8f6d5474be6dbb1d273a3d1960869040e9c5bba2238420b012e80fcc9`.
 
 - Header tetap terlihat. Gradasi mengikuti tema dan jarak gulir. Perpindahan menu mengembalikan tampilan ke atas. Ketuk dua kali ikon navigasi yang sedang aktif untuk menggulir ke awal.
