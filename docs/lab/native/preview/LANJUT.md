@@ -17,6 +17,13 @@ Pada checkout bersih yang sudah berada di `lajur/motion-g45`, gunakan `git pull 
 
 ## Hasil pengujian
 
+**Motion 8 · Kaca navigasi dan riak sentuhan.** Kode `efe52d503`, APK Profile contoh `id.lajur.lab.profile.g45` terpasang di Moto G45. SHA-256 `dbd9435b48d48d53312c5c962f7206a886a2a4851ff3783a8d9fe2c803e74c6c`.
+
+- Pada tema gelap, navigasi memakai kaca grafit dan tombol tambah berwarna putih mutiara dengan ikon gelap. Sentuhan memicu dua riak dari posisi jari. Gelombang dan tetesan mengikuti arah gerak indikator. Animasi berhenti setelah interaksi. Mode solid, ringan dan reduced motion tetap tersedia.
+- [13 tes host](performance/g45/motion/host-M8.txt) lulus. Pratinjau terang dan gelap diperiksa di host. [Empat ketukan di Moto G45](performance/g45/motion/profile-motion8-dock.csv) membuka Akun, Jurnal, Analisis dan Dasbor. Sebanyak 187/209 interval berada di 7,7–9 ms. Sebanyak 20/229 frame melewati tenggat. Satu putaran belum membuktikan kestabilan 120 FPS. Tinjau pantulan GPU di HP secara visual dan uji geser balik cepat.
+
+**Motion 7 · Dasar gerak kaca.** Kode `d3269521c`, [13 tes host](performance/g45/motion/host-M7.txt) lulus. Kaca memakai lapisan bersama dan indikator mengikuti pegas kedua. Hasil ukur perangkat sesi itu tidak tersedia untuk perbandingan.
+
 **Motion 6 · Sensor nominal dan swipe komposisi.** Kode `c3e327dab` di `lajur/motion-g45`. APK contoh `id.lajur.lab.profile.g45`, SHA-256 `584365d9271c64ecba17be3903c831fb73c8a80183d8c3c5e3f191d0e2dc638e`.
 
 - Sensor berlaku di pemformat uang, label aksesibilitas dan digit bergerak. Jangan pasang layar penutup berdasarkan status mata. Dasbor, Jurnal, Analisis, grafik, menu, tambah transaksi, nama rekening serta Catat harus tetap tersedia. Kartu dompet mengosongkan nominal. Input yang sedang diedit tetap dapat dibaca.
