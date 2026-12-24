@@ -1,6 +1,16 @@
 # Lajur. di Moto G45 5G · gerak antarkomponen
 
-Mulai dari [laporan Motion, pengujian dan peta 17 interaksi](performance/g45/motion/README.md). Branch aktif `lajur/motion-g45`. Kode Android `33b37905d` melanjutkan `bd611334d`. Lajur. G45 120 diperbarui langsung sebagai `id.lajur.lab.profile.g45`. Dua paket lama terpisah. APK pengujian hanya untuk data contoh.
+**Motion 4 · Akun dan header.** Kode Android `75d4b6ddf` di `lajur/motion-g45`. Lajur. G45 120 terpasang sebagai pembaruan `id.lajur.lab.profile.g45` untuk data contoh. SHA-256 APK `113d5542b50be1bed07459ae33157635b3336cf64969ce359b6c82e11160cb08`. Cek [peta 17 interaksi dan pembanding Motion 3](performance/g45/motion/README.md).
+
+- Mata memakai tekanan proporsional. Pergantian material saat privasi aktif tetap membiarkan pegas lepas selesai. Enam bintang muncul berurutan segera setelah nilai asli dibuang. Ketika dibuka, digit masuk mengikuti posisi teks. Cek daftar, grup, arsip, komposisi, kartu dan ketuk ulang.
+- Daftar empat tab lokal bergulir di belakang kontrol atas. Judul menyusut mengikuti guliran sepanjang 21 dp. Efek kaca pada nominal dan aksi kartu memakai warna transparan dan sorotan tepi di atas gambar kartu, tanpa merekam ulang teks keuangan.
+- Tumpukan merapat bertahap dalam 94 dp pertama. Uji jarak kepala kartu, pilih kartu belakang, gulir balik, dan periksa pemulihan posisi. Seluruh 22 tes terarah pada revisi akhir lulus, termasuk perbandingan piksel ikon mata setelah siklus tekan, uji tumpukan setelah 70 dp dan uji privasi rekening.
+
+[22 tes terarah](performance/g45/motion/host-M4.txt) · [10 aksi fisik Motion 4](performance/g45/motion/profile-motion4-focused.csv)
+
+Pengukuran terarah setelah pembaruan memakai contoh enam rekening. Saat disensor, hierarki Android berisi tujuh penanda privasi pada tiap mode dan tidak menampilkan nominal rupiah. Pada dua siklus awal, 79/121 interval merapat dan 113/149 interval kembali berada pada 7,7–9 ms. Sebanyak 78/290 frame pada empat gerakan melewati tenggat. Pembukaan kartu pertama hanya 2/8 interval dekat 120 FPS. Urutan ini memeriksa daftar lebih dahulu dan berbeda dari 18 aksi Motion 3. Periksa kembali komposisi dan pengiriman gambar di perangkat sebelum menyimpulkan stabilitas 120 FPS.
+
+## Arsip Motion 3
 
 Pulihkan di folder baru dengan `git clone -b lajur/motion-g45 lajur-motion-full.bundle Kasana-motion`. Versi kecil `lajur-motion.bundle` memerlukan `bd611334d`. Gunakan `git bundle verify` dan periksa HEAD terhadap catatan serah terima. Jangan unggah kunci atau menimpa salinan titik awal. Pertahankan [pencegahan regresi](performance/g45/pacing/PENCEGAHAN.md) untuk menu, desain dan gerak baru.
 
