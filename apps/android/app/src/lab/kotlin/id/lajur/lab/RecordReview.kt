@@ -1,9 +1,8 @@
 package id.lajur.lab
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.Canvas
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.graphicsLayer
@@ -44,14 +43,17 @@ internal fun JournalQuery.restrict(day:LocalDate,row:RecordPeriod):JournalFilter
     val s=style
     var expanded by rememberReading("fold.journal-periods","journal-periods"){mutableStateOf(false)}
     val all = !query.filters.active && query.text.isBlank()
-    val title = if (all) s(" catatan · semua bulan"," entries · all months") else s(" catatan"," entries")
+    val compact=androidx.compose.ui.platform.LocalDensity.current.fontScale>1.2f || androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp<360
+    val title = if (all && !compact) s(" catatan · semua bulan"," entries · all months") else s(" catatan"," entries")
     val description = s("Kelompokkan menurut waktu","Group by time")
+    Column(Modifier.fillMaxWidth().resizeForContent()) {
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {
             Row(Modifier.fillMaxWidth().heightIn(min=48.dp),
                 verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                Label(summary.count.toString()+title,12,color=s.muted,
-                    modifier=Modifier.weight(1f,fill=false).testTag("journal-count"))
+                LajurIcon(LajurGlyph.Calendar,s.muted,Modifier.size(19.dp))
+                Label(summary.count.toString()+title,12,true,color=s.text,
+                    modifier=Modifier.weight(1f,fill=false).testTag("journal-count").reform(changePhase(summary.count),0))
                 val rotation = androidx.compose.animation.core.animateFloatAsState(
                     if (expanded) -90f else 90f, if (LocalReducedMotion.current)
                         androidx.compose.animation.core.snap() else Motion.choiceSpec(), label="Period disclosure")
@@ -62,26 +64,23 @@ internal fun JournalQuery.restrict(day:LocalDate,row:RecordPeriod):JournalFilter
                 stateDescription = if(expanded)s("Terbuka","Expanded")else s("Tertutup","Collapsed")
             }.motionClick { expanded = !expanded })
         }
-        Box(Modifier.size(48.dp).testTag("journal-export").semantics { contentDescription=s("Ekspor","Export") }
-            .motionIconClick { model.update { copy(panel=Panel.DataExportConfigure,journalExport=true,exportStatus=null) } },
+        LajurIconButton(s("Ekspor","Export"),{
+            model.update { copy(panel=Panel.DataExportConfigure,journalExport=true,exportStatus=null) }
+        },Modifier.testTag("journal-export"),base=s.field,faceSize=38.dp) {
+            LajurIcon(LajurGlyph.Export,s.text,Modifier.size(20.dp))
+        }
+        if(!query.filters.refundsOnly) Box(Modifier.heightIn(min=48.dp).testTag("journal-select")
+            .motionClick { model.update { copy(panel=Panel.Batch,saveFailed=false,saved=false) } },
             contentAlignment=Alignment.Center) {
-            Canvas(Modifier.size(20.dp)) {
-                val u=size.width/20f
-                fun bar(a:Int,b:Int,c:Int,d:Int)=drawLine(s.muted,Offset(a*u,b*u),Offset(c*u,d*u),1.7f*u,StrokeCap.Round)
-                bar(10,2,10,12)
-                bar(6,6,10,2)
-                bar(10,2,14,6)
-                bar(3,11,3,17)
-                bar(3,17,17,17)
-                bar(17,17,17,11)
+            Row(Modifier.background(s.field,RoundedCornerShape(20.dp)).heightIn(min=38.dp).padding(horizontal=12.dp,vertical=6.dp),
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                LajurIcon(LajurGlyph.Checklist,s.text,Modifier.size(20.dp))
+                Label(s("Pilih","Select"),13,true,s.text)
             }
         }
-        if(!query.filters.refundsOnly) BareAction(s("Pilih","Select"),Modifier.testTag("journal-select")) {
-            model.update { copy(panel=Panel.Batch,saveFailed=false,saved=false) }
-        }
     }
-    if (expanded) Column(Modifier.fillMaxWidth().revealAt(rememberReveal(query,Motion.ExpansionDuration),0),
-        verticalArrangement=Arrangement.spacedBy(8.dp)) {
+    MotionVisibility(expanded,follow=true) {
+        Column(Modifier.fillMaxWidth().padding(bottom=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Label(description,14,true)
         var period by rememberReading("RecordReview.period"){mutableStateOf(GridPeriod.Month)}
         PeriodPicker(period,"journal-bucket"){period=it}
@@ -96,6 +95,8 @@ internal fun JournalQuery.restrict(day:LocalDate,row:RecordPeriod):JournalFilter
                 })
         }
         if(count<groups.size)Action(s("Lainnya","More"),Modifier.fillMaxWidth()){count+=6}
+        }
+    }
     }
 }
 

@@ -672,6 +672,68 @@ class LabRenderTest {
         assertSame(l,model.state.value.ledger)
     }
 
+    @Test fun journalSlipSelectionSpansPagesWithoutChangingTheBook() {
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        ui.runOnIdle { model.update { copy(english=false,tab=Tab.Journal) } }
+        fun tap(tag:String) { ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick() }
+        tap("journal-select")
+        tap("batch-row-0")
+        tap("batch-page-next")
+        ui.onNodeWithTag("batch-row-0").assertIsOff()
+        tap("batch-row-0")
+        tap("batch-only")
+        ui.onNodeWithTag("batch-row-0").assertIsOn()
+        ui.onNodeWithTag("batch-row-1").assertIsOn()
+        ui.onNodeWithTag("batch-row-2").assertDoesNotExist()
+        tap("batch-page")
+        ui.onNodeWithTag("batch-next").assertIsNotEnabled()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun journalSlipSelectionSurvivesSearchAndReview() {
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        ui.runOnIdle { model.update { copy(english=false,tab=Tab.Journal) } }
+        fun tap(tag:String) { ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick() }
+        tap("journal-select")
+        tap("batch-row-0")
+        ui.onNodeWithTag("batch-find").performScrollTo().performTextInput("zzzzzzzx")
+        ui.onNodeWithTag("batch-row-0").assertDoesNotExist()
+        tap("batch-only")
+        ui.onNodeWithTag("batch-row-0").assertIsOn()
+        ui.onNodeWithTag("batch-row-1").assertDoesNotExist()
+        ui.onNodeWithTag("batch-next").assertIsDisplayed().performClick()
+        tap("batch-edit-selection")
+        ui.onNodeWithTag("batch-row-0").assertIsOn()
+        ui.onNodeWithTag("batch-none").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("batch-next").assertIsNotEnabled()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun journalSlipDraftClearIsLocalAndSearchClearsIndependently() {
+        start()
+        val model=ui.activity.model
+        val initial=JournalFilter(minimum=50000)
+        ui.runOnIdle { model.update { copy(english=false,tab=Tab.Journal,filters=initial,panel=Panel.Filters) } }
+        ui.onNodeWithTag("filter-clear-amount").performScrollTo().performClick()
+        ui.onNodeWithTag("filter-clear-amount").assertDoesNotExist()
+        assertEquals(initial,model.state.value.filters)
+        ui.onNodeWithTag("filter-apply").assertIsDisplayed().performClick()
+        ui.waitForIdle()
+        assertEquals(JournalFilter(),model.state.value.filters)
+        capture("journal-slip-id-390")
+        ui.onNodeWithTag("search").performScrollTo().performTextInput("sabun")
+        ui.waitForIdle()
+        assertEquals("sabun",model.state.value.filter)
+        capture("journal-slip-search-id-390")
+        ui.onNodeWithTag("journal-clear").performClick()
+        ui.waitForIdle()
+        assertEquals("",model.state.value.filter)
+    }
+
     @Test fun batchReviewRequiresConfirmationAndUndoRestoresTheJournal() {
         start()
         val model=ui.activity.model
@@ -683,7 +745,7 @@ class LabRenderTest {
         tap("batch-row-1")
         ui.onNodeWithTag("batch-row-0").assertIsOn()
         capture("batch-selection-id-390")
-        tap("batch-next")
+        ui.onNodeWithTag("batch-next").assertIsDisplayed().performClick()
         tap("batch-Trash")
         capture("batch-review-id-390")
         assertSame(ledger,model.state.value.ledger)
@@ -6989,7 +7051,9 @@ class LabRenderTest {
         val book=model.state.value.ledger!!
         ui.runOnIdle{model.update{copy(tab=Tab.Journal,english=false)}}
         fun tap(tag:String){ui.onNodeWithTag(tag).performScrollTo().performClick()}
-        for(tag in listOf("journal-select","batch-row-0","batch-row-1","batch-next","batch-CreateGroup"))tap(tag)
+        for(tag in listOf("journal-select","batch-row-0","batch-row-1"))tap(tag)
+        ui.onNodeWithTag("batch-next").assertIsDisplayed().performClick()
+        tap("batch-CreateGroup")
         ui.onNodeWithTag("batch-group-name").performScrollTo().performTextInput("Perjalanan")
         tap("batch-group-review")
         assertSame(book,model.state.value.ledger)
@@ -7822,7 +7886,9 @@ class LabRenderTest {
         val book=model.state.value.ledger!!
         ui.runOnIdle{model.update{copy(tab=Tab.Journal)}}
         fun tap(tag:String){ui.onNodeWithTag(tag).performScrollTo().performClick()}
-        for(tag in listOf("journal-select","batch-row-0","batch-row-1","batch-next","batch-AppendNote"))tap(tag)
+        for(tag in listOf("journal-select","batch-row-0","batch-row-1"))tap(tag)
+        ui.onNodeWithTag("batch-next").assertIsDisplayed().performClick()
+        tap("batch-AppendNote")
         ui.onNodeWithTag("batch-note").performScrollTo().performTextInput("Trip2026")
         tap("batch-note-review")
         assertSame(book,model.state.value.ledger)

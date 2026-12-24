@@ -87,7 +87,7 @@ internal fun Modifier.receiptPaper(s:Style)=drawWithCache {
         cubicTo(notch*1.34f,y+notch,notch*1.34f,y-notch,0f,y-notch)
         close()
     }
-    val ink=lerp(s.card,s.blue,if(s.dark).075f else .035f)
+    val ink=s.card
     val fibers=Path()
     val random=kotlin.random.Random(211)
     repeat((size.width*size.height/(density*density*32f)).toInt().coerceAtMost(3000)) {

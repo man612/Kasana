@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 
 // Tab and panel clocks are shared. A settled menu schedules no icon frames.
 internal val LocalIconProgress = staticCompositionLocalOf<State<Float>?> { null }
-internal enum class LajurGlyph { Loan, Layers, Dial, Clock, Gauge, Cards, Activity, Tiles, Repeat, Home, Scan, Plus, Sliders, Calendar, Wallet, List, Chart, Target, Tag, Shield, Gear, Link, Person, Group, Trash, Box, Spark, Transfer, Globe, Vehicle, Motorcycle, Bicycle, Boat, Plane, Mobility, Bell }
+internal enum class LajurGlyph { Loan, Layers, Dial, Clock, Gauge, Cards, Activity, Tiles, Repeat, Home, Scan, Plus, Sliders, Calendar, Wallet, List, Chart, Target, Tag, Shield, Gear, Link, Person, Group, Trash, Box, Spark, Transfer, Globe, Vehicle, Motorcycle, Bicycle, Boat, Plane, Mobility, Bell, Search, Clear, Export, Checklist, Banknote, Bookmark }
 @Composable internal fun LajurIcon(glyph: LajurGlyph, ink: Color, modifier: Modifier = Modifier) {
     val clock = if (LocalReducedMotion.current) null else LocalReveal.current ?: LocalIconProgress.current
     val pressure = LocalIconPressure.current
@@ -37,6 +37,44 @@ internal enum class LajurGlyph { Loan, Layers, Dial, Clock, Gauge, Cards, Activi
             fun rect(x: Float, y: Float, w: Float, h: Float, r: Float = 2.5f) = drawRoundRect(ink, Offset(x,y), Size(w,h), CornerRadius(r), style = Stroke(1.8f))
             fun circle(x: Float, y: Float, r: Float) = drawCircle(ink,r,Offset(x,y),style=Stroke(1.8f))
             when(glyph) {
+                LajurGlyph.Search -> {
+                    val d=rest()*2f
+                    circle(10f,10f,7f-d*.4f)
+                    line(15f,15f,21f-d,21f-d)
+                }
+                LajurGlyph.Clear -> rotate(32f*rest(),Offset(12f,12f)) {
+                    line(6f,6f,18f,18f)
+                    line(18f,6f,6f,18f)
+                }
+                LajurGlyph.Export -> {
+                    val d=rest()*3f
+                    line(12f,14f,12f,3f+d)
+                    line(7.5f,7.5f+d,12f,3f+d)
+                    line(16.5f,7.5f+d,12f,3f+d)
+                    line(4f,13f,4f,20f)
+                    line(4f,20f,20f,20f)
+                    line(20f,20f,20f,13f)
+                }
+                LajurGlyph.Checklist -> repeat(2) { i ->
+                    val y=7f+10f*i
+                    line(3f,y,5f,y+2f)
+                    line(5f,y+2f,9f-2f*rest(i),y-2f+3f*rest(i))
+                    line(13f,y,21f-3f*rest(i),y)
+                }
+                LajurGlyph.Banknote -> {
+                    rect(2f,5f,20f,14f)
+                    circle(12f,12f,3f-rest()*.65f)
+                    line(5.5f,12f,6f,12f)
+                    line(18f,12f,18.5f,12f)
+                }
+                LajurGlyph.Bookmark -> {
+                    val tip=21f-3f*rest()
+                    line(5f,tip,5f,3f)
+                    line(5f,3f,19f,3f)
+                    line(19f,3f,19f,tip)
+                    line(5f,tip,12f,tip-5f)
+                    line(12f,tip-5f,19f,tip)
+                }
                 LajurGlyph.Bell -> {
                     rotate(10f * rest(), Offset(12f, 3f)) {
                         drawArc(ink,180f,180f,false,Offset(6f,4f),Size(12f,12f),style=Stroke(1.8f))

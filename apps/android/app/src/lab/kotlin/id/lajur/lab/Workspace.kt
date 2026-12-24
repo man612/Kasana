@@ -290,7 +290,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 } else item("journal-filters") {
                     Column(Modifier.edgeResponse(scroll,"journal-filters").tabItem(reveal, 0)) {
                     if (records.isNotEmpty() || filters.active || filter.isNotBlank())
-                        JournalHeader(filter,filters,ledger,summary,model,session.showUpcoming)
+                        JournalHeader(filter,filters,ledger,summary,model,session.showUpcoming,month.month)
                     if (session.saved || session.canUndo) JournalChange(model, session.saved, session.canUndo)
                     if (ledger.deleted.isNotEmpty() && (records.isEmpty() || session.canUndo)) {
                         Action(s("Buka sampah", "Open trash") + " · " + ledger.deleted.size,
@@ -301,7 +301,6 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                             }
                         }
                     }
-                    if (records.isNotEmpty()) JournalPeriods(JournalQuery(filter,filters,month.month),ledger,summary,model)
                     }
                 }
                 if (records.isEmpty() && activityDay==null) item("empty") {
