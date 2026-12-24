@@ -46,7 +46,7 @@
     "@types/cls-hooked": "^4.3.9",
     "ai": "^6.0.3",
     "alphavantage": "^2.5.0",
-    "axios": "^1.12.2",
+    "axios": "^1.22.0",
     "bcryptjs": "3.0.2",
     "better-auth": "^1.7.10",
     "big.js": "^7.0.1",
