@@ -2,7 +2,7 @@
 
 ## Melanjutkan dari GitHub
 
-Gunakan [man612/Kasana di branch lajur/motion-g45](https://github.com/man612/Kasana/tree/lajur/motion-g45). Revisi `f680c6788` memuat kode Motion 15. Branch ini meneruskan `lab/lajur-design-system-20261222` dari `51eab03f4`. Bundle dan instruksi pemulihan lama di bawah adalah arsip.
+Gunakan [man612/Kasana di branch lajur/motion-g45](https://github.com/man612/Kasana/tree/lajur/motion-g45). Revisi `18c287dc3` memuat kode Motion 16. Branch ini meneruskan `lab/lajur-design-system-20261222` dari `51eab03f4`. Bundle dan instruksi pemulihan lama di bawah adalah arsip.
 
 Untuk membuka salinan baru di folder terpisah, jalankan dari luar checkout lain.
 
@@ -10,12 +10,17 @@ Untuk membuka salinan baru di folder terpisah, jalankan dari luar checkout lain.
 git clone --branch lajur/motion-g45 https://github.com/man612/Kasana.git Kasana-G45
 cd Kasana-G45
 git status -sb
-git merge-base --is-ancestor f680c6788 HEAD
+git merge-base --is-ancestor 18c287dc3 HEAD
 ```
 
 Pada checkout bersih yang sudah berada di `lajur/motion-g45`, gunakan `git pull --ff-only origin lajur/motion-g45`. Jika riwayat bercabang, tinjau kedua sisi dan pertahankan perubahan lokal. Untuk serah terima, catat hasil `git rev-parse HEAD` dan cocokkan dengan `git ls-remote origin refs/heads/lajur/motion-g45` setelah push. Laporkan terpisah apakah perubahan sudah masuk ke `main`.
 
 ## Hasil pengujian
+
+**Motion 16 · Kaca bening di navigasi dan tambah.** Kode `18c287dc3`. APK Profile contoh `id.lajur.lab.profile.g45` terpasang di Moto G45. SHA-256 `4fd3313e04f73642398e65a485689dfced683938779b760d6210d101f9319a40`.
+
+- Varian `ds.lensed-glass` (edge-refraction, contrast, fallback) untuk `ds.dock` dan `ds.floating-control`. Hanya navigasi dan tambah memakai sampel resolusi asli tanpa blur dengan pembiasan 10 dp. Pada mode gelap, kurangi pantulan abu di atas hitam dan redam latar yang berwarna kuat. Pertahankan gelembung, gelombang dan aksesibilitas. Kontrol lain tetap memakai sampel separuh resolusi. Mode ringan dan perangkat tanpa dukungan optik tetap memakai alas solid.
+- [24 tes host](performance/g45/motion/host-M16.txt) lulus. [Sampel awal](performance/g45/motion/profile-motion16-first.csv) mencatat 47/1034 frame terlambat. Hanya tujuan Akun dan buka formulir tambah terkonfirmasi, sehingga label aksi lain tidak dipakai sebagai bukti tujuan. [Pengulangan di Moto G45](performance/g45/motion/profile-motion16-glass.csv) mengonfirmasi keempat tujuan tab. Tangkapan area navigasi pada buku contoh memperlihatkan tepi nota melalui dock dan tambah. Sebanyak 721/757 interval berada di 7,7–9 ms, dengan 11/775 frame melewati tenggat. Ini belum membuktikan 120 FPS stabil.
 
 **Motion 15 · Kalender dan ikon rekening di nota.** Kode `f680c6788`. APK Profile contoh `id.lajur.lab.profile.g45` terpasang di Moto G45. SHA-256 `1707fff6eca58f0a82aad62061d016771a8a78a1f49747b7a2218eebf5c56e00`.
 
