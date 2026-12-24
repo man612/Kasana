@@ -78,6 +78,7 @@ private const val LensShader = """
 uniform shader content;
 uniform float2 bounds;
 uniform float dark;
+uniform float clearControl;
 uniform float depth;
 uniform float radius;
 half4 main(float2 p) {
@@ -99,9 +100,12 @@ half4 main(float2 p) {
     half4 c = content.eval(sampleP);
     // Limit highlights directly under white glyphs without fogging dark pixels.
     float luma = dot(float3(c.rgb), float3(0.2126, 0.7152, 0.0722));
-    c.rgb *= half(1.0 - dark * 0.68 * smoothstep(0.16, 0.91, luma));
+    // Keep the detail of the real backdrop, but temper saturated transaction
+    // colours and bright lettering where they compete with the dock glyphs.
+    c.rgb = mix(c.rgb, half3(half(luma)), half(clearControl * dark * 0.26));
+    c.rgb *= half(1.0 - dark * (0.68 + 0.06 * clearControl) * smoothstep(0.16, 0.91, luma));
     // A small ambient reflection keeps the outline readable over pure black.
-    c.rgb += half3(half(dark * 0.078 * (1.0 - smoothstep(0.0, 0.26, luma)))) * c.a;
+    c.rgb += half3(half(dark * (0.078 - 0.062 * clearControl) * (1.0 - smoothstep(0.0, 0.26, luma)))) * c.a;
     float light = max(0.0, dot(normal, float2(-0.55, -0.835)));
     float glint = light * light * smoothstep(0.89, 1.0, u) * 0.16;
     return half4(mix(c.rgb, half3(c.a), half(glint)), c.a);
@@ -109,10 +113,11 @@ half4 main(float2 p) {
 """
 
 @RequiresApi(33)
-private fun lensEffect(shader: RuntimeShader, width: Float, height: Float, depth: Float, radius: Float, dark: Boolean, frost: PlatformEffect?): androidx.compose.ui.graphics.RenderEffect? =
+private fun lensEffect(shader: RuntimeShader, width: Float, height: Float, depth: Float, radius: Float, dark: Boolean, clearControl: Boolean, frost: PlatformEffect?): androidx.compose.ui.graphics.RenderEffect? =
     runCatching {
         shader.setFloatUniform("bounds", width, height)
         shader.setFloatUniform("dark", if (dark) 1f else 0f)
+        shader.setFloatUniform("clearControl", if (clearControl) 1f else 0f)
         shader.setFloatUniform("depth", depth)
         shader.setFloatUniform("radius", radius)
         val optical = PlatformEffect.createRuntimeShaderEffect(shader, "content")
@@ -121,14 +126,15 @@ private fun lensEffect(shader: RuntimeShader, width: Float, height: Float, depth
     }.getOrNull()
 
 @Composable
-internal fun Modifier.lensedGlass(source: GlassSource?, radius: Dp?, blur: Dp, fallback: Color, band: Dp? = null): Modifier {
+internal fun Modifier.lensedGlass(source: GlassSource?, radius: Dp?, blur: Dp, fallback: Color, band: Dp? = null, clearControl: Boolean = false): Modifier {
     if (source == null || Build.VERSION.SDK_INT < 33) return this
     val dark = style.dark
     val lens = rememberGraphicsLayer()
     // Construct the AGSL program once per material instance, not once per animated size.
     val shader = remember { runCatching { RuntimeShader(LensShader) }.getOrNull() }
-    // Half resolution in each dimension. Labels and the rim draw full-size.
-    val sample = .5f
+    // Only the two small navigation lenses bypass resampling and frost.
+    // Sheets and toolbar controls retain the half-resolution pass.
+    val sample = if (clearControl) 1f else .5f
     val blurPixels=with(LocalDensity.current){blur.toPx() * sample}
     // The blur kernel is independent of animated sheet bounds. Do not recreate
     // that GPU resource merely because the sheet height springs to a new value.
@@ -141,8 +147,8 @@ internal fun Modifier.lensedGlass(source: GlassSource?, radius: Dp?, blur: Dp, f
         val pixels = IntSize((size.width*sample).roundToInt().coerceAtLeast(1),
             (height*sample).roundToInt().coerceAtLeast(1))
         val effect = if (Build.VERSION.SDK_INT >= 33 && shader != null && (blurPixels == 0f || frost != null) && size.width > 0f && height > 0f)
-            lensEffect(shader, pixels.width.toFloat(), pixels.height.toFloat(), 15f * density * sample,
-                (radius?.toPx() ?: height / 2f) * sample, dark, frost) else null
+            lensEffect(shader, pixels.width.toFloat(), pixels.height.toFloat(), (if (clearControl) 10f else 15f) * density * sample,
+                (radius?.toPx() ?: height / 2f) * sample, dark, clearControl, frost) else null
         lens.renderEffect = effect
         onDrawWithContent {
             if (effect != null && drawContext.canvas.nativeCanvas.isHardwareAccelerated &&

@@ -118,11 +118,11 @@ internal fun Modifier.floatingControl(role: ControlRole, source: GlassSource?, o
     }
     val tint = when (role) {
         ControlRole.Close -> if (s.dark) .25f else .58f
-        ControlRole.Add -> if (s.dark) .41f else .66f
-        else -> if (s.dark) .48f else .64f
+        ControlRole.Add -> if (s.dark) .20f else .55f
+        else -> if (s.dark) .24f else .56f
     }
     val radius = if (role == ControlRole.Close) 21.dp else null
-    return face.lensedGlass(source, radius, if (role == ControlRole.Dock) 1.dp else 0.dp, base)
+    return face.lensedGlass(source, radius, 0.dp, base, clearControl = role != ControlRole.Close)
         .glassFace(source, base, false, tint, fallbackTint = 1f, radius = radius)
         .glassRim(s.dark, false, radius)
 }
@@ -236,16 +236,16 @@ internal fun Modifier.addBubble(s:Style,water:DockWater,pressure:State<Float>,cu
     val tint=s.reflectedInk()
     val rim=lerp(tint,light,if(s.dark) .36f else .12f)
     val shell=Brush.radialGradient(
-        0f to s.card.copy(.40f), .54f to s.field.copy(.33f),
-        .77f to tint.copy(.14f), .94f to rim.copy(.30f), 1f to tint.copy(.13f),
+        0f to s.card.copy(.075f), .54f to s.field.copy(.055f),
+        .77f to tint.copy(.045f), .94f to rim.copy(.19f), 1f to tint.copy(.09f),
         center=Offset(r,r),radius=r)
     val inset=r*.105f
     val bounds=androidx.compose.ui.geometry.Size(2*(r-inset),2*(r-inset))
     val edge=Stroke(.84.dp.toPx())
     val arc=Stroke(1.65.dp.toPx(),cap=StrokeCap.Round)
     val glint=Brush.radialGradient(listOf(light.copy(.72f),rim.copy(.32f),rim.copy(0f)),Offset.Zero,r*.62f)
-    val lens=Brush.verticalGradient(0f to tint.copy(0f),.65f to tint.copy(.065f),
-        .88f to rim.copy(.20f),1f to light.copy(.03f))
+    val lens=Brush.verticalGradient(0f to tint.copy(0f),.65f to tint.copy(.025f),
+        .88f to rim.copy(.12f),1f to light.copy(.03f))
     val line=Path()
     onDrawBehind {
         val p=pressure.value.coerceIn(0f,1f)
@@ -296,8 +296,8 @@ internal fun Modifier.waterSurface(s:Style, water:DockWater) =
         val light=if(s.dark) s.text else s.card
         val tint=s.reflectedInk()
         val wash=if(s.dark) Brush.verticalGradient(
-            0f to tint.copy(.095f), .18f to s.field.copy(.30f),
-            .60f to s.popup.copy(.50f), .88f to s.card.copy(.33f), 1f to tint.copy(.085f)
+            0f to tint.copy(.065f), .18f to s.field.copy(.06f),
+            .60f to s.popup.copy(.11f), .88f to s.card.copy(.06f), 1f to tint.copy(.065f)
         ) else Brush.verticalGradient(
             0f to light.copy(.80f), .55f to tint.copy(.025f), 1f to tint.copy(.16f))
         val wave=Path()
@@ -383,8 +383,8 @@ internal fun Modifier.liquidSelection(s: Style, water: DockWater) = drawWithCach
     val sky=s.reflectedInk()
     val ice=lerp(sky,s.text,if(s.dark) .36f else .24f)
     val body=if(s.dark) Brush.verticalGradient(
-        0f to ice.copy(.29f), .19f to sky.copy(.19f), .56f to sky.copy(.125f),
-        .80f to sky.copy(.16f), 1f to ice.copy(.28f))
+        0f to ice.copy(.22f), .19f to sky.copy(.10f), .56f to sky.copy(.065f),
+        .80f to sky.copy(.085f), 1f to ice.copy(.22f))
     else Brush.verticalGradient(
         0f to light.copy(.52f), .13f to sky.copy(.32f),
         .47f to sky.copy(.14f), .75f to sky.copy(.14f),
