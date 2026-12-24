@@ -2,7 +2,7 @@
 
 ## Melanjutkan dari GitHub
 
-Gunakan [man612/Kasana di branch lajur/motion-g45](https://github.com/man612/Kasana/tree/lajur/motion-g45). Revisi `3f7bc8923` memuat kode Motion 12. Branch ini meneruskan `lab/lajur-design-system-20261222` dari `51eab03f4`. Bundle dan instruksi pemulihan lama di bawah adalah arsip.
+Gunakan [man612/Kasana di branch lajur/motion-g45](https://github.com/man612/Kasana/tree/lajur/motion-g45). Revisi `b6f784304` memuat kode Motion 13. Branch ini meneruskan `lab/lajur-design-system-20261222` dari `51eab03f4`. Bundle dan instruksi pemulihan lama di bawah adalah arsip.
 
 Untuk membuka salinan baru di folder terpisah, jalankan dari luar checkout lain.
 
@@ -10,12 +10,19 @@ Untuk membuka salinan baru di folder terpisah, jalankan dari luar checkout lain.
 git clone --branch lajur/motion-g45 https://github.com/man612/Kasana.git Kasana-G45
 cd Kasana-G45
 git status -sb
-git merge-base --is-ancestor 3f7bc8923 HEAD
+git merge-base --is-ancestor b6f784304 HEAD
 ```
 
 Pada checkout bersih yang sudah berada di `lajur/motion-g45`, gunakan `git pull --ff-only origin lajur/motion-g45`. Jika riwayat bercabang, tinjau kedua sisi dan pertahankan perubahan lokal. Untuk serah terima, catat hasil `git rev-parse HEAD` dan cocokkan dengan `git ls-remote origin refs/heads/lajur/motion-g45` setelah push. Laporkan terpisah apakah perubahan sudah masuk ke `main`.
 
 ## Hasil pengujian
+
+**Motion 13 · Kaca navigasi dan air di tombol tambah.** Kode `b6f784304`. APK Profile contoh `id.lajur.lab.profile.g45` terpasang di Moto G45. SHA-256 `449d544c7c1e7b0fed8ca24128fafff0ec3e35a9225e908f2687490ae31ca2e0`.
+
+- Navigasi mengambil warna dasar dari kartu dan kontrol tema aktif. Aksen tipis hanya pada pantulan. Pembiasan, gelombang, gelembung dan indikator saat berpindah tetap ada. Pada ikon kaca bulat, kilau di bawah mengikuti tekanan tanpa jam animasi masing-masing.
+- Tombol tambah mempertahankan pusat dan area sentuh. Permukaan air, dua pantulan dan empat gelembung tepi mengikuti guliran vertikal tanpa mengambil jarak atau kecepatan gulir. Saat masuk, ganti tab, tutup panel atau selesai menggulir, gerakan melambat sampai tenang dalam 4,38 detik pada skala 1×. Hanya lapisan tombol yang membaca fase air. Hormati mode gerak ringan, panel terbuka dan siklus hidup aplikasi.
+- Cakupan `ds.dock` (backdrop-over-content, scrub, cancel, fallback) dan `ds.floating-control` (backdrop-over-content, privacy, fallback). [24 tes host](performance/g45/motion/host-M13.txt) lulus termasuk perubahan piksel setelah transisi, berhenti saat tenang, target sentuh, tema, penyamaran saldo dan gerak ringan.
+- [Sampel Moto G45](performance/g45/motion/profile-motion13-dock.csv) memuat 6 pengukuran dari buku contoh. Sebanyak 854/895 interval berada di 7,7–9 ms, dengan 25/925 frame melewati tenggat. Keempat tujuan dan pembukaan formulir lewat tombol tambah terkonfirmasi. Sampel gerak lanjutan di Dasbor dan guliran tidak mencatat frame terlambat (0/188). Keterlambatan tercatat saat pindah menu (25/737), paling banyak saat masuk Akun (12/182). Ini belum membuktikan 120 FPS stabil di seluruh aplikasi.
 
 **Motion 12 · Warna kartu dan modal.** Kode `3f7bc8923`. APK Profile contoh `id.lajur.lab.profile.g45` terpasang di Moto G45. SHA-256 `cc144bb879990bcef79a29c8ae4e04f20979337b22df3c4398281c3ebf8165e4`.
 
