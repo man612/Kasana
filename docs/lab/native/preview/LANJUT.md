@@ -2,7 +2,7 @@
 
 ## Melanjutkan dari GitHub
 
-Gunakan [man612/Kasana di branch lajur/motion-g45](https://github.com/man612/Kasana/tree/lajur/motion-g45). Revisi `5c3d58bd9` memuat bukti Motion 6. Branch ini meneruskan `lab/lajur-design-system-20261222` dari `51eab03f4`. Bundle dan instruksi pemulihan lama di bawah adalah arsip.
+Gunakan [man612/Kasana di branch lajur/motion-g45](https://github.com/man612/Kasana/tree/lajur/motion-g45). Revisi `bbdccef65` memuat kode Motion 10. Branch ini meneruskan `lab/lajur-design-system-20261222` dari `51eab03f4`. Bundle dan instruksi pemulihan lama di bawah adalah arsip.
 
 Untuk membuka salinan baru di folder terpisah, jalankan dari luar checkout lain.
 
@@ -10,12 +10,19 @@ Untuk membuka salinan baru di folder terpisah, jalankan dari luar checkout lain.
 git clone --branch lajur/motion-g45 https://github.com/man612/Kasana.git Kasana-G45
 cd Kasana-G45
 git status -sb
-git merge-base --is-ancestor 5c3d58bd9 HEAD
+git merge-base --is-ancestor bbdccef65 HEAD
 ```
 
 Pada checkout bersih yang sudah berada di `lajur/motion-g45`, gunakan `git pull --ff-only origin lajur/motion-g45`. Jika riwayat bercabang, tinjau kedua sisi dan pertahankan perubahan lokal. Untuk serah terima, catat hasil `git rev-parse HEAD` dan cocokkan dengan `git ls-remote origin refs/heads/lajur/motion-g45` setelah push. Laporkan terpisah apakah perubahan sudah masuk ke `main`.
 
 ## Hasil pengujian
+
+**Motion 10 · Jurnal, filter dan pemilihan transaksi.** Kode `bbdccef65`. APK Profile contoh `id.lajur.lab.profile.g45` terpasang di Moto G45. SHA-256 `ca601a2f781c34eb706280c21f01c731b9b584c02dea7ca257a5284e295bb84a`.
+
+- Nota, pencarian dan kontrol Jurnal memakai permukaan netral dari tema aplikasi. Angka pada tombol Filter menunjukkan jumlah kriteria aktif. Ikon pencarian, hapus, ekspor, daftar pilihan, nominal dan filter tersimpan memakai gerak ikon bersama. Baris transaksi utama tidak diubah.
+- Cek pencarian dan hapus teks, perpindahan jenis transaksi, pengelompokan waktu serta ekspor. Di Filter, cek pratinjau jumlah hasil, lepas satu kriteria, rentang tidak valid, filter tersimpan dan batal tanpa menerapkan.
+- Di Pilih, coba dua halaman, cari lagi, buka Terpilih, lalu Ubah pilihan. Batas 100 transaksi yang memenuhi syarat tetap berlaku. Lanjut membuka tinjauan tindakan sebelum konfirmasi. Uji juga huruf besar, mode terang, penyamaran nominal dan reduced motion.
+- [23 tes host](performance/g45/motion/host-M10.txt) lulus. [Pengukuran Moto G45](performance/g45/motion/profile-motion10-journal.csv) mencakup 10 interaksi pada buku contoh. Dari 384 interval, 351 berada di 7,7–9 ms. Ada 32 dari 434 frame melewati tenggat. Pembukaan Pilih (8/42 terlambat) dan Filter (6/37 terlambat) perlu diperiksa lebih lanjut. Pengukuran singkat ini belum membuktikan 120 FPS stabil.
 
 **Motion 9 · Gelembung navigasi.** Kode `211aa9e7c`. APK Profile contoh `id.lajur.lab.profile.g45` terpasang di Moto G45. SHA-256 `1ee1ed9cd3ac1af5b49b063b3c255e333b845b0dcc84960007e8d1bbabdd0040`.
 
