@@ -2,7 +2,7 @@
 
 ## Melanjutkan dari GitHub
 
-Gunakan [man612/Kasana di branch lajur/motion-g45](https://github.com/man612/Kasana/tree/lajur/motion-g45). Revisi `bbdccef65` memuat kode Motion 10. Branch ini meneruskan `lab/lajur-design-system-20261222` dari `51eab03f4`. Bundle dan instruksi pemulihan lama di bawah adalah arsip.
+Gunakan [man612/Kasana di branch lajur/motion-g45](https://github.com/man612/Kasana/tree/lajur/motion-g45). Revisi `cdcdae4f5` memuat kode Motion 11. Branch ini meneruskan `lab/lajur-design-system-20261222` dari `51eab03f4`. Bundle dan instruksi pemulihan lama di bawah adalah arsip.
 
 Untuk membuka salinan baru di folder terpisah, jalankan dari luar checkout lain.
 
@@ -10,12 +10,21 @@ Untuk membuka salinan baru di folder terpisah, jalankan dari luar checkout lain.
 git clone --branch lajur/motion-g45 https://github.com/man612/Kasana.git Kasana-G45
 cd Kasana-G45
 git status -sb
-git merge-base --is-ancestor bbdccef65 HEAD
+git merge-base --is-ancestor cdcdae4f5 HEAD
 ```
 
 Pada checkout bersih yang sudah berada di `lajur/motion-g45`, gunakan `git pull --ff-only origin lajur/motion-g45`. Jika riwayat bercabang, tinjau kedua sisi dan pertahankan perubahan lokal. Untuk serah terima, catat hasil `git rev-parse HEAD` dan cocokkan dengan `git ls-remote origin refs/heads/lajur/motion-g45` setelah push. Laporkan terpisah apakah perubahan sudah masuk ke `main`.
 
 ## Hasil pengujian
+
+**Motion 11 · Rincian nota dan jadwal.** Kode `cdcdae4f5`. APK Profile contoh `id.lajur.lab.profile.g45` terpasang di Moto G45. SHA-256 `cc5177e6263877db146e3569b3cade8cca4875bf04648dde2b7b2215ab103a49`.
+
+- Ketuk nominal, grafik atau rincian nota untuk melipat dan membuka arus kas. Terjadwal membuka jadwal secara terpisah. Tinggi lipatan diuji pada frame antara saat masuk dan keluar. Ikon baris dan judul hari yang datanya tetap tidak memulai ulang animasi saat penyaringan.
+- Di Jadwal, buka filter, pilih 7 hari dan coba Anggaran, Tagihan, Pelacak, Tujuan. Kembali dari keempat menu mempertahankan periode dan pencarian selama panel masih terbuka. Sisa anggaran membuka anggaran yang sama. Tombol jadwalkan tetap memakai alur transaksi terencana.
+- Filter memakai ikon jenis, logo rekening dan gambar kategori. Hanya digit yang berubah bergerak di tombol hasil. Ringkasan menampilkan periode dengan pilihan minggu, bulan, triwulan dan tahun. Memilih periode tetap mempertahankan batasan pencarian.
+- Pilih menggunakan bahan kaca tombol ikon. Lanjut membuka enam tindakan umum, tindakan lain ada di lipatan terpisah. Kembali dari pemilihan kategori memulihkan daftar tindakan lalu pilihan transaksi. Periksa daftar yang akan diubah sebelum konfirmasi. Batas 100 dan Undo tetap berlaku.
+- Rujukan implementasi yang ditinjau melalui GitHub meliputi AndroidX Compose Animation (AnimationModifier dan AnimatedVisibility), android/compose-samples (Jetsnack FilterScreen dan Reply ReplyListContent), serta android/nowinandroid (SearchScreen). Fokus pada pengukuran ukuran, filter lokal, kunci stabil dan tujuan tombol Kembali. Tidak ada dependensi baru.
+- [30 tes host](performance/g45/motion/host-M11.txt) lulus. [Pengukuran Moto G45](performance/g45/motion/profile-motion11-journal.csv) mencakup 23 interaksi pada buku contoh. Dari 1014 interval, 871 berada di 7,7–9 ms. Ada 78 dari 1127 frame melewati tenggat. Saat menutup arus kas dan jenis, median interval 11,11 ms dengan nol frame bertanda vsync 120 Hz. Periksa juga transisi ke kategori (7 dari 26 terlambat). Data terdiri dari dua rangkaian yang tersambung di pilihan 8 transaksi karena pembaca label perlu mengenali titik tengah Unicode. Skenario berbeda dengan Motion 10. Angka ini belum membuktikan 120 FPS stabil.
 
 **Motion 10 · Jurnal, filter dan pemilihan transaksi.** Kode `bbdccef65`. APK Profile contoh `id.lajur.lab.profile.g45` terpasang di Moto G45. SHA-256 `ca601a2f781c34eb706280c21f01c731b9b584c02dea7ca257a5284e295bb84a`.
 
