@@ -186,14 +186,32 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden
             FloatArray(7) { magneticTravel(it,compression.value,peekPx.toFloat(),minimum) }
         } }
         val height=maxOf(maxWidth/1.586f,peek+(if(large) (96+37*scale).dp else 144.dp))
+        // Once the front card approaches the centre, tuck the other cards
+        // behind it. Measure against the actual front edge, including long decks.
+        val compact = remember(scroll,reduced,peekPx,accounts.size,density) { derivedStateOf {
+            if (scroll == null || reduced || !scroll.canScrollBackward) 0f else {
+                val info = scroll.layoutInfo
+                val deck = info.visibleItemsInfo.firstOrNull { it.key == "wallet" }
+                if (deck == null) 0f else {
+                    val frontTop = deck.offset + info.beforeContentPadding + accounts.lastIndex*peekPx
+                    val start = minOf(info.viewportSize.height*.60f, 470f*density.density)
+                    val edge = (start-frontTop)/(170f*density.density)
+                    val passed = if (scroll.firstVisibleItemIndex > 0) 1f else
+                        ((scroll.firstVisibleItemScrollOffset/foldDistance-.80f)/.20f).coerceAtLeast(0f)
+                    Motion.smooth(minOf(edge,passed))
+                }
+            }
+        } }
+        val rim = with(density) { 7.dp.toPx() }
         val visible=with(density) { Rect(0f,0f,maxWidth.toPx(),(height+96.dp).toPx()) }
         Box(Modifier.fillMaxWidth().height(height + peek*accounts.lastIndex).handleDeck(touch,!reduced && !hidden)) {
             stack.forEachIndexed { i,account ->
                 key(account.id) {
                     val open=account==front
-                    val depth=(stack.lastIndex-i).coerceAtMost(7)
+                    val depth = stack.lastIndex-i
                     fun travel(rank: Int) = offsets.value[rank.coerceIn(0,6)]
                     fun depthScale() = 1f - minOf(depth,6)*.026f*compression.value
+                    val tucked by remember(compact,open) { derivedStateOf { !open && compact.value > 0f } }
                     val slot=animateFloatAsState(i.toFloat(), if(reduced) snap() else spring(Motion.TravelDamping,240f),label="Deck position")
                     val lift=animateFloatAsState(if(open)1f else 0f,if(reduced) snap() else spring(Motion.TravelDamping,260f),label="Card lift")
                     val horizontal=remember(order,accounts,reduced) { DragOffset(scope) }
@@ -228,7 +246,6 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden
                     // draw phase; release retargets selection once, never a write.
                     val surface=Modifier.fillMaxWidth().height(height)
                         .offset { androidx.compose.ui.unit.IntOffset(0,(peekPx*slot.value).roundToInt()) }.then(dragGesture)
-                        .testTag("face-"+account.id)
                         .graphicsLayer {
                             val amount = (lift.value*(1f-lift.value)).coerceIn(0f,.25f)
                             val distance=(stack.lastIndex-slot.value).coerceIn(0f,6f)
@@ -259,17 +276,21 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden
                                 val scale = depthScale()
                                 // Scale around the top edge so that the revealed strip is
                                 // always aligned with its hit target, including on reversal.
-                                val centerShift = travel(stack.lastIndex)*.46f
-                                translationY += travel(depth) - centerShift - size.height*.92f*(1f-scale) -
+                                val fold = compact.value
+                                val compactTravel = depth*peekPx - minOf(depth,4)*rim
+                                val shift = travel(stack.lastIndex)*.46f*(1f-fold) + minOf(2,stack.lastIndex)*rim*fold
+                                val displacement = travel(depth)*(1f-fold) + compactTravel*fold
+                                translationY += displacement - shift - size.height*.92f*(1f-scale) -
                                     fall * minOf(size.height*.93f, (96+minOf(i,6)*18).dp.toPx())
                                 rotationZ += (if (i%2==0) -1f else 1f)*fall*7f
                                 rotationX -= 24f*fall
                                 scaleX *= scale*(1f-.09f*fall+.016f*press)
                                 scaleY *= scale*(1f-.085f*fall-.04f*press)
-                                alpha = .18f+.82f*Motion.smooth(t/.42f)
+                                alpha = (.18f+.82f*Motion.smooth(t/.42f)) *
+                                    if (depth > 4) 1f-fold else 1f
                             }
                         }
-                    WalletCard(account,book,open,peek,large,hidden,surface,lift,{
+                    WalletCard(account,book,open,peek,large,hidden,tucked,compact,surface.testTag("face-"+account.id),lift,{
                         // Round in pixels before measuring the exposed header, not its artwork.
                         val gap = peekPx - travel(depth) + travel(depth-1)
                         (gap/depthScale()).toInt().coerceAtMost(peekPx)
@@ -300,7 +321,7 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden
 
 @Composable
 private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:Boolean,hidden:Boolean,
-    modifier:Modifier,lift:State<Float>,headerHeight:()->Int,light:()->Float,select:()->Unit,record:()->Unit) {
+    tucked:Boolean,compact:State<Float>,modifier:Modifier,lift:State<Float>,headerHeight:()->Int,light:()->Float,select:()->Unit,record:()->Unit) {
     val s=style
     val inspect=LocalInspectCard.current
     val kind=book.catalog.accounts[account.id]?.kind
@@ -342,7 +363,7 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
             Box(Modifier.componentEntrance(4).resizeForContent()) {
                 Spacer(Modifier.matchParentSize().walletLabelFace(phase,flat))
                 Box(Modifier.padding(horizontal=10.dp,vertical=5.dp)) {
-                    if (hidden) PrivateDigits(14,walletInk,outline=walletTint)
+                    if (hidden) Spacer(Modifier.size(78.dp,18.dp))
                     else RollingMoney(book.balances.getValue(account),14,walletInk,singleLine=true)
                 }
             }
@@ -351,12 +372,13 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
             val h = headerHeight().coerceIn(1,constraints.maxHeight)
             val header = measurable.measure(constraints.copy(minHeight=h,maxHeight=h))
             layout(header.width,constraints.maxHeight) { header.placeRelative(0,0) }
-        }.testTag("wallet-"+account.id)
+        }.graphicsLayer { alpha = if (front) 1f else 1f-Motion.smooth(compact.value*2.5f) }
+            .then(if (tucked) Modifier.clearAndSetSemantics {} else Modifier.testTag("wallet-"+account.id)
             .semantics { stateDescription=state; if(!front || !hidden) onClick(action,null); contentDescription=if(hidden) s("Kartu","Card") else account.name }
             .then(if (hidden) Modifier.motionClick(enabled=!front,onClick=select)
                 else Modifier.cardPress(s("Perbesar kartu","Enlarge card"),{ inspect(account) }) {
                     if (front) inspect(account) else select()
-                }).padding(horizontal=15.dp)
+                })).padding(horizontal=15.dp)
         val issued=art?.resource!=null
         if (issued) {
             Box(top,contentAlignment=if(brand==Institution.Bca) Alignment.BottomStart else Alignment.CenterStart) {

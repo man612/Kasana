@@ -109,8 +109,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val sectionChoice = remember(sectionLinks(panel)) { ChoiceMotion() }
     val draftKey = session.draft?.key
     var directoryQuery by remember { mutableStateOf("") }
-    val directoryList = androidx.compose.foundation.lazy.rememberLazyListState()
-    val editorScroll = key(draftKey) { rememberScrollState() }
+    val directoryList = remember(panel,session.settingsIndex) { androidx.compose.foundation.lazy.LazyListState() }
+    val editorScroll = remember(panel,draftKey,review != null) { ScrollState(0) }
     val templateFocus = remember(draftKey) { FocusRequester() }
     var optionsOpen by remember(draftKey) { mutableStateOf(session.draft?.url?.let { !validLink(it) } == true) }
     var transferPending by remember(panel, draftKey, session.draft?.kind, session.draft?.payeeId) { mutableStateOf(false) }
@@ -135,7 +135,9 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     // Animate only the new pane (not another glass surface or stale snapshot).
     // The first pane already rides the sheet. Only nested transitions
     // need another animation, coroutine and full-content graphics layer.
-    val paneMotion = changePhase(paneKey, Motion.PickerDuration, Motion.EnterEase)
+    val family = sectionLinks(panel).firstOrNull()?.target ?: paneKey
+    val paneMotion = changePhase(family, Motion.PickerDuration, Motion.EnterEase)
+    val chrome = if (reduced) null else rememberReveal(Unit, Motion.SheetEnter, closing)
     val dim = remember { Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(closing, reduced) {
         val target = if (closing) 0f else 1f
@@ -253,15 +255,29 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     Label(title,13,true,s.muted,Modifier.padding(horizontal=4.dp,vertical=16.dp).semantics{heading()})
                 }
                 if (!alert) {
-                    Column(handle.fillMaxWidth().then(if(contentReveal == null) Modifier else Modifier.revealAt(contentReveal,0,6f,.48f)), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(handle.fillMaxWidth().then(if(chrome == null) Modifier else Modifier.revealAt(chrome,0,6f,.48f)), horizontalAlignment = Alignment.CenterHorizontally) {
                         Spacer(Modifier.height(8.dp))
                         Box(Modifier.size(36.dp, 4.dp).background(s.muted.copy(.48f), CircleShape))
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Label(title, 22, true, modifier = Modifier.weight(1f).semantics { heading() })
-                            if (panel == Panel.Editor && review == null && session.draft?.templateVisible() == true) {
-                                TemplateShortcut(templateFocus, !session.saving && !closing) {
-                                    opener = Panel.Templates
-                                    model.update { if (draft?.key == draftKey) openTemplates() else this }
+                            Label(title, 22, true, modifier = Modifier.weight(1f).reform(changePhase(title),0).semantics { heading() })
+                            if (panel == Panel.Editor && review == null) {
+                                val showTemplate = session.draft?.templateVisible() == true
+                                androidx.compose.animation.AnimatedVisibility(
+                                    visible = showTemplate,
+                                    modifier = if (showTemplate) Modifier else Modifier.clearAndSetSemantics {},
+                                    enter = if (reduced) androidx.compose.animation.EnterTransition.None else
+                                        androidx.compose.animation.expandHorizontally(expandFrom=Alignment.End) +
+                                        androidx.compose.animation.scaleIn(initialScale=.54f,animationSpec=spring(Motion.ChoiceDamping,Motion.ChoiceStiffness)) +
+                                        androidx.compose.animation.fadeIn(),
+                                    exit = if (reduced) androidx.compose.animation.ExitTransition.None else
+                                        androidx.compose.animation.shrinkHorizontally(shrinkTowards=Alignment.End) +
+                                        androidx.compose.animation.scaleOut(targetScale=.54f) + androidx.compose.animation.fadeOut()
+                                ) {
+                                    val face = Modifier.size(LajurSpacing.iconFace).floatingControl(ControlRole.Close,source,opaque)
+                                    TemplateShortcut(templateFocus,showTemplate && !session.saving && !closing,face) {
+                                        opener = Panel.Templates
+                                        model.update { if (draft?.key == draftKey && draft?.templateVisible()==true) openTemplates() else this }
+                                    }
                                 }
                             }
                             val close = s("Tutup", "Close")
@@ -269,7 +285,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                 .motionIconClick(enabled = !session.saving && !closing, onClick = exit)
                                 .semantics { contentDescription = close }, contentAlignment = Alignment.Center) {
                                 Canvas(Modifier.size(LajurSpacing.iconFace).graphicsLayer {
-                                    val p = contentReveal?.let { Motion.revealGeometry(it.value, 2) } ?: 1f
+                                    val p = chrome?.let { Motion.revealGeometry(it.value, 2) } ?: 1f
                                     rotationZ = -32f * (1f - p)
                                     scaleX = .76f + .24f * p
                                     scaleY = scaleX
@@ -313,7 +329,9 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                         verticalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
                         if(switchable)Action(s("English","Bahasa Indonesia"),
                             Modifier.fillMaxWidth().testTag("identity-panel-language"),enabled=!closing){changeLanguage()}
-                        if (limit == null) SectionTabs(session, model,sectionChoice)
+                        if (limit == null) CompositionLocalProvider(LocalReveal provides chrome) {
+                            SectionTabs(session, model,sectionChoice)
+                        }
                         if (limit != null) BetaNotice(limit, exit) else when (panel) {
                             Panel.Directory -> if(session.settingsIndex) SectionMenu(session,model,false)
                                 else DirectoryPanel(model, ledger, directoryQuery, directoryList) { directoryQuery = it }

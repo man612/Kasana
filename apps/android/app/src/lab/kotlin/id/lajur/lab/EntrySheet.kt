@@ -60,8 +60,7 @@ internal fun Editor(
     val tagsFocus = remember { FocusRequester() }
     val splitFocus = remember { FocusRequester() }
     val transfer = draft.kind == Kind.Transfer
-    val kindChange = changePhase(draft.kind,Motion.EntryControlDuration)
-    val direction = if (transfer) 1f else -1f
+    val kindChange = changePhase(transfer,Motion.EntryControlDuration)
     val invalidUrl = !validLink(draft.url)
     val badSplit = !draft.validSplits(ledger.categories)
     val expanded = more || invalidUrl || badSplit
@@ -137,7 +136,7 @@ internal fun Editor(
     val swapProgress = if (!reduced && transfer && draft.to != null &&
         swapTarget == (draft.from.id to draft.to.id)) rememberReveal(swapTarget, Motion.ContextChangeDuration) else null
     @Composable fun Account(modifier: Modifier, narrow: Boolean = false, stacked: Boolean = false) {
-        ChoiceTile(if (transfer) s("Dari", "From") else if (narrow) s("Akun", "Account") else s("Rekening", "Account"), draft.from.name, modifier.testTag("source").focusRequester(source).reform(kindChange,0,-direction),
+        ChoiceTile(if (transfer) s("Dari", "From") else if (narrow) s("Akun", "Account") else s("Rekening", "Account"), draft.from.name, modifier.testTag("source").focusRequester(source),
             !saving, { open(Panel.Source) }, provider = draft.from.providerCaption(),
             swap = swapProgress, stacked = stacked, narrow = narrow, direction = 1f) { AccountMark(draft.from, 32.dp, captioned = true) }
     }
@@ -145,7 +144,7 @@ internal fun Editor(
         val panel = if (transfer) Panel.Destination else Panel.Category
         ChoiceTile(if (transfer) s("Ke", "To") else s("Kategori", "Category"),
             if (transfer) draft.to?.name ?: s("Pilih tujuan", "Choose account") else draft.category.name,
-            modifier.componentEntrance(3).testTag("other").focusRequester(other).reform(kindChange,2,direction), !saving, { open(panel) }, missing = transfer && draft.to == null,
+            modifier.componentEntrance(3).testTag("other").focusRequester(other), !saving, { open(panel) }, missing = transfer && draft.to == null,
             provider = if (transfer) draft.to?.providerCaption() else null,
             swap = swapProgress, stacked = stacked, narrow = narrow, direction = -1f) {
             if (!transfer) Box(Modifier.size(32.dp)) { Entity(draft.category) }
@@ -266,7 +265,7 @@ internal fun Editor(
                 Box(Modifier.graphicsLayer { rotationZ=turn.value }) { ChoiceChevron() }
             }
             MotionVisibility(expanded, follow=true) {
-                Column(Modifier.resizeForContent().reform(kindChange,5),verticalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
+                Column(Modifier.resizeForContent(),verticalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
                     if (ledger.canToggleDraftPlan(draft)) {
                         val label = s("Terencana", "Planned")
                         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start=12.dp),
@@ -488,7 +487,8 @@ private fun ChoiceTile(
     stacked: Boolean, narrow: Boolean, direction: Float, mark: @Composable () -> Unit
 ) {
     val s = style
-    val iconReveal=rememberReveal(name to value,Motion.EditorIconDuration)
+    val iconReveal=changePhase(value to provider,Motion.EditorIconDuration)
+    val roleChange=changePhase(name,Motion.EditorIconDuration)
     // Move the layout node in the existing padding. A translated offscreen
     // alpha layer clips the outermost letters at the start of the swap.
     // Relative offset also follows the current reading direction.
@@ -504,16 +504,16 @@ private fun ChoiceTile(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(choiceGap(narrow))) {
             Box(Modifier.height(32.dp).then(travel(3f)).graphicsLayer {
-                val p=Motion.revealGeometry(iconReveal.value,0)
+                val p=Motion.revealGeometry(iconReveal?.value ?: 1f,0)
                 scaleX=.88f+.12f*p
                 scaleY=scaleX
-                alpha=.72f+.28f*Motion.reveal(iconReveal.value,0)
+                alpha=.72f+.28f*Motion.reveal(iconReveal?.value ?: 1f,0)
             }){mark()}
-            Label(name, 11, color = s.muted, modifier = Modifier.weight(1f))
+            Label(name, 11, color = s.muted, modifier = Modifier.weight(1f).reform(roleChange,0))
             ChoiceChevron()
         }
-        Label(value, 13, true, if (missing) s.blue else s.text, modifier = travel(7f))
-        provider?.let { Label(it, 11, color = s.muted, modifier = travel(7f)) }
+        Label(value, 13, true, if (missing) s.blue else s.text, modifier = travel(7f).reform(if (swap == null) iconReveal else null,1))
+        provider?.let { Label(it, 11, color = s.muted, modifier = travel(7f).reform(if (swap == null) iconReveal else null,1)) }
     }
 }
 

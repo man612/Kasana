@@ -13,7 +13,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.rememberLazyListState
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.*
@@ -169,18 +170,6 @@ internal fun LabApp(model: LabModel) {
                         else copy(panel=Panel.Report,report=ReportKind.Trends)
                     }
                 }
-                // Own list positions outside AnimatedContent. Only an actual
-                // change in journal criteria should reset its viewport.
-                val journalKey by remember(session) {
-                    derivedStateOf(structuralEqualityPolicy()) {
-                        val current=session.value
-                        Triple(current.filter,current.filters,current.offset.takeIf{current.filters.monthOnly})
-                    }
-                }
-                val scrolls = Tab.entries.map { tab ->
-                    key(tab, journalKey.takeIf{tab==Tab.Journal}) { rememberLazyListState() }
-                }
-
                 val remote by model.directorySession.collectAsStateWithLifecycle()
                 remote?.let { BindServerBook(it, model, shell.hasPanel) }
                 BookWorkspace(model, shell.tab, shell.opaqueDock || privateMoney, shell.hasPanel, shell.swipeTabs,
@@ -197,7 +186,7 @@ internal fun LabApp(model: LabModel) {
                     val owner = remote
                     if(privateMoney && (owner!=null || shownTab!=Tab.Accounts))
                         PrivateMoneyCover(model, title=style.tab(shownTab))
-                    else if (owner == null) Workspace(session, ledger, scrolls[shownTab.ordinal], model, shownTab)
+                    else if (owner == null) Workspace(session, ledger, model, shownTab)
                     else key(owner) { ServerCashPanel(owner, shownTab, model, shell.hasPanel) }
                 }
             }
@@ -245,6 +234,16 @@ internal class BookNavigation(
     val add: () -> Unit
 )
 
+// Each visible workspace consumes only taps made while it owns the dock.
+internal val LocalScrollHome = staticCompositionLocalOf<MutableSharedFlow<Unit>?> { null }
+
+@Composable
+internal fun OnScrollHome(owner: Any, move: suspend (Boolean) -> Unit) {
+    val events = LocalScrollHome.current ?: return
+    val reduced = LocalReducedMotion.current
+    LaunchedEffect(owner, events, reduced) { events.collectLatest { move(reduced) } }
+}
+
 @Composable
 internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelOpen: Boolean, swipe: Boolean,
     navigation: BookNavigation? = null, showDock: Boolean = true, canAdd: Boolean = true,
@@ -265,7 +264,8 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
     val displacement = remember(active, reduced) { DragOffset(dragScope) }
     val previewDrag by rememberUpdatedState(if (reduced) null else displacement)
     val currentNavigation by rememberUpdatedState(navigation)
-    CompositionLocalProvider(LocalGlassSource provides glass, LocalFlatControls provides (LocalFlatControls.current || opaque || !opticalPreview)) {
+    val home = remember(active) { MutableSharedFlow<Unit>(extraBufferCapacity=1) }
+    CompositionLocalProvider(LocalScrollHome provides home, LocalGlassSource provides glass, LocalFlatControls provides (LocalFlatControls.current || opaque || !opticalPreview)) {
         val safe = if (edgeToEdgeList) WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
             else WindowInsets.safeDrawing
         Box(Modifier.fillMaxSize().drawBehind { drawRect(canvas.value) }.windowInsetsPadding(safe)

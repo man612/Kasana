@@ -29,7 +29,7 @@ private fun Modifier.tabItem(progress:State<Float>,index:Int)=
     revealAt(progress,index,travel=15f,initialAlpha=.60f)
 
 @Composable
-internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListState, model: LabModel, renderTab: Tab) {
+internal fun Workspace(source: State<Session>, ledger: Ledger, model: LabModel, renderTab: Tab) {
     val session by remember(source) { derivedStateOf(structuralEqualityPolicy()) { source.value.workspace() } }
     val month = ledger.months[session.offset.coerceIn(0, ledger.months.lastIndex)]
     val tab = renderTab
@@ -40,9 +40,14 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
     val result = remember(ledger, filter, filters, month.month, tab) {
         if(tab==Tab.Journal) ledger.journalResult(JournalQuery(filter,filters,month.month)) else null
     }
-    LaunchedEffect(session.saved) { if (session.saved) scroll.scrollToItem(0) }
     var activityDay by remember(tab,filter,filters,session.offset,session.saved) { mutableStateOf<java.time.LocalDate?>(null) }
-    val viewport=if(activityDay==null)scroll else androidx.compose.foundation.lazy.rememberLazyListState()
+    val viewport = remember(tab,activityDay != null) { LazyListState() }
+    OnScrollHome(viewport) { reduce ->
+        if (reduce) viewport.scrollToItem(0) else viewport.animateScrollToItem(0)
+    }
+    if (tab == Tab.Journal) LaunchedEffect(filter,filters,session.offset.takeIf { filters.monthOnly },session.saved) {
+        viewport.scrollToItem(0)
+    }
     androidx.activity.compose.BackHandler(activityDay!=null && source.value.panel==null) { activityDay=null }
     val period = @Composable {
         PeriodRail(month, session.offset, ledger.months.lastIndex,
@@ -80,12 +85,12 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
     CompositionLocalProvider(LocalIconProgress provides reveal,LocalInspectCard provides inspect,
         LocalListMotion provides impulse, LocalMaskedBalances provides (tab == Tab.Accounts && session.walletHidden)) {
         val header=@Composable {
-            WorkspaceToolbar(tab, session, model, period, activityDay!=null, viewport) {
+            WorkspaceToolbar(tab, session, model, period, activityDay!=null) {
                 activityDay=if(activityDay!=null) null else result?.groups?.keys?.maxOrNull()?.coerceAtMost(ledger.asOf)
                     ?: if(filters.monthOnly) minOf(month.month.atEndOfMonth(),ledger.asOf) else ledger.asOf
             }
         }
-        WorkspaceGlassLayout(header) { inset ->
+        WorkspaceGlassLayout(header,viewport) { inset ->
             WorkspaceList(viewport,tab,ledger,session,month,paired,result,reveal,model,activityDay,inset) { activityDay=it }
         }
     }
@@ -180,7 +185,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                             Label(balances.size.toString()+s(" akun"," accounts"),12,color=s.muted)
                         }
                         BookBalanceAmount(total, 34)
-                    } else AccountPortfolio(ledger) { account ->
+                    } else AccountPortfolio(ledger,scroll) { account ->
                         model.update { openJournal(JournalFilter(accountId=account.id)).copy(groupReturnId=null) }
                     }
                 } }
@@ -283,7 +288,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                         }
                     }
                 } else item("journal-filters") {
-                    Column(Modifier.edgeResponse(scroll,"journal-filters").tabItem(stream, 0)) {
+                    Column(Modifier.edgeResponse(scroll,"journal-filters").tabItem(reveal, 0)) {
                     if (records.isNotEmpty() || filters.active || filter.isNotBlank())
                         JournalHeader(filter,filters,ledger,summary,model,session.showUpcoming)
                     if (session.saved || session.canUndo) JournalChange(model, session.saved, session.canUndo)

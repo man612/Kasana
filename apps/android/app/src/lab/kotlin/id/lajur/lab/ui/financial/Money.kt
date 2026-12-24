@@ -133,7 +133,7 @@ internal fun Modifier.revealDigits(roll: DigitRoll): Modifier {
 }
 
 @Composable
-internal fun PrivateDigits(fontSize: Int = 34, ink: Color = style.text, outline: Color? = null) {
+internal fun PrivateDigits(fontSize: Int = 34, ink: Color = style.text) {
     val phase = LocalPrivacyPhase.current
     val label = style("Saldo disembunyikan","Balances hidden")
     val em = with(androidx.compose.ui.platform.LocalDensity.current) { typeSize(fontSize).sp.toDp() }
@@ -148,7 +148,6 @@ internal fun PrivateDigits(fontSize: Int = 34, ink: Color = style.text, outline:
                     rotate(ray*60f,origin) {
                         val a = origin.copy(y=origin.y-radius)
                         val b = origin.copy(y=origin.y+radius)
-                        if (outline != null) drawLine(outline.copy(.84f),a,b,pitch*.30f,StrokeCap.Round)
                         drawLine(ink,a,b,pitch*.147f,StrokeCap.Round)
                     }
                 }

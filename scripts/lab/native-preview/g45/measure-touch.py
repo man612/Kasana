@@ -66,7 +66,7 @@ def main():
     parser.add_argument("mode", choices=("actions", "taps"))
     mode = parser.parse_args().mode
     build = tool["verify"]()
-    check(build in {"Motion", "Motion2", "Motion3", "Motion4"}, "Gunakan Profile Motion G45")
+    check(build in {"Motion", "Motion2", "Motion3", "Motion4", "Motion5"}, "Gunakan Profile Motion G45")
     foreground()
     dest = Path(time.strftime(f"g45-{build}-%Y%m%d-%H%M%S-{mode}.csv"))
     with dest.open("x", newline="", encoding="utf8") as stream:

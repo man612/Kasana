@@ -84,7 +84,7 @@ internal fun Modifier.softEdges(state:ScrollableState, surface:Color, bottom:Boo
     }
 }
 
-@Composable internal fun RatioRail(values:List<Pair<Double,Color>>,modifier:Modifier=Modifier) {
+@Composable internal fun RatioRail(values:List<Pair<Double,Color>>,modifier:Modifier=Modifier,privacy:State<Float>?=null) {
     val total=values.sumOf { it.first.coerceAtLeast(0.0) }
     val base=style.text.copy(.09f)
     val clock=rememberReveal(values,Motion.ChartDuration)
@@ -95,7 +95,8 @@ internal fun Modifier.softEdges(state:ScrollableState, surface:Color, bottom:Boo
     val shine = style.text.copy(if (style.dark) .16f else .04f)
     Canvas(modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(50))) {
         drawRect(base)
-        if (total > 0.0) clipRect(right = size.width * Motion.smooth(clock.value)) {
+        val visible = 1f-(privacy?.value ?: 0f).coerceIn(0f,1f)
+        if (total > 0.0 && visible > 0f) clipRect(right = size.width * Motion.smooth(clock.value) * visible) {
             var cumulative = 0f
             var start = 0f
             shares.forEach { (fraction, color) ->

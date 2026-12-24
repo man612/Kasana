@@ -43,11 +43,13 @@ internal fun Ledger.reverseTransfer(draft: Draft): Draft? {
 }
 
 @Composable
-internal fun TemplateShortcut(focus: FocusRequester, enabled: Boolean, open: () -> Unit) {
+internal fun TemplateShortcut(focus: FocusRequester, enabled: Boolean, face: Modifier, open: () -> Unit) {
     val s = style
     val name = s("Templat", "Templates")
-    LajurIconButton(name, open, Modifier.testTag("template-open").focusRequester(focus), enabled = enabled) {
-        LajurIcon(LajurGlyph.Layers, s.text)
+    Box(Modifier.size(LajurSpacing.touchTarget).testTag("template-open").focusRequester(focus)
+        .semantics { contentDescription = name }.motionIconClick(enabled=enabled,onClick=open),
+        contentAlignment=Alignment.Center) {
+        Box(face,contentAlignment=Alignment.Center) { LajurIcon(LajurGlyph.Layers, s.text) }
     }
 }
 

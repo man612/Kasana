@@ -117,6 +117,9 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
     val departing by remember(active,reduce,position) { derivedStateOf {
         !reduce && previous != active && abs(position.value-previous.ordinal)<.65f
     } }
+    val home = LocalScrollHome.current
+    val timeout = androidx.compose.ui.platform.LocalViewConfiguration.current.doubleTapTimeoutMillis
+    val lastTap = remember(active) { longArrayOf(-1L) }
     val presses = Tab.entries.map { remember { MutableInteractionSource() } }
     val heldStates = presses.map { it.collectIsPressedAsState() }
     val held = heldStates.any { it.value } || dragged != null
@@ -176,7 +179,14 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                         Layout(
                             modifier = Modifier.testTag(tab.name).clip(CircleShape)
                                 .selectable(selected = selected, role = Role.Tab, interactionSource = press, indication = null) {
-                                    choose(tab)
+                                    val now = android.os.SystemClock.uptimeMillis()
+                                    if (selected && lastTap[0] >= 0 && now - lastTap[0] <= timeout) {
+                                        lastTap[0] = -1L
+                                        home?.tryEmit(Unit)
+                                    } else {
+                                        lastTap[0] = if (selected) now else -1L
+                                        choose(tab)
+                                    }
                                 }
                                 .semantics {
                                     contentDescription = name

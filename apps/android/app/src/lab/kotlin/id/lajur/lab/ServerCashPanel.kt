@@ -2,7 +2,7 @@ package id.lajur.lab
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -738,7 +738,10 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
     LaunchedEffect(editor, data) {
         if (data != null && data.accounts.none { it.id == scopeId }) scopeId = null
     }
-    val scroll = key(tab, editor, editor.editing, review, editor.trash, if (editor.editing) null else account?.id, editor.busy) { rememberScrollState() }
+    val scroll = key(tab, editor, editor.editing, review, editor.trash, if (editor.editing) null else account?.id, editor.busy) { remember { ScrollState(0) } }
+    OnScrollHome(scroll) { reduced ->
+        if (reduced) scroll.scrollTo(0) else scroll.animateScrollTo(0)
+    }
     Column(Modifier.fillMaxSize().padding(bottom = if (openDirectory != null && editor.editing) 0.dp else 104.dp)
         .verticalScroll(scroll).padding(top = 18.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {

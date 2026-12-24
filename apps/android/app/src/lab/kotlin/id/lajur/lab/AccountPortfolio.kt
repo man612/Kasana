@@ -72,12 +72,31 @@ internal fun Modifier.portfolioWeave(s:Style) = drawWithCache {
 }
 
 @Composable
-internal fun AccountPortfolio(ledger:Ledger, journal:(Account)->Unit) {
+internal fun AccountPortfolio(ledger:Ledger, scroll:androidx.compose.foundation.lazy.LazyListState? = null, journal:(Account)->Unit) {
     val s=style
     val mix=remember(ledger) { AccountMix(ledger.activeBalances()) }
     var expanded by rememberSaveable { mutableStateOf(false) }
     val possible=mix.positive.isNotEmpty() || mix.negative.isNotEmpty()
     val reduced=LocalReducedMotion.current
+    // One expansion on the downward pass. Closing manually stays respected
+    // until the user brings the header all the way back to its resting position.
+    val threshold = with(androidx.compose.ui.platform.LocalDensity.current) { 38.dp.roundToPx() }
+    if (scroll != null && possible) LaunchedEffect(scroll,threshold) {
+        var armed = !scroll.canScrollBackward
+        snapshotFlow {
+            when {
+                !scroll.canScrollBackward -> 0
+                scroll.firstVisibleItemIndex == 0 && scroll.firstVisibleItemScrollOffset >= threshold -> 1
+                else -> 2
+            }
+        }.collect { position ->
+            if (position == 0) armed = true
+            if (position == 1 && armed) {
+                armed = false
+                expanded = true
+            }
+        }
+    }
     val turn=animateFloatAsState(if(expanded) -90f else 90f,
         if(reduced) snap() else spring(Motion.TravelDamping,Motion.TravelStiffness),label="Account composition")
     val percent=remember(s.english) {
@@ -156,35 +175,36 @@ internal fun AccountLayers(mix:AccountMix,modifier:Modifier=Modifier,expanded:Bo
     val reduced=LocalReducedMotion.current
     val entries=remember(mix){mix.positive.take(4).reversed()}
     val spread=animateFloatAsState(if(expanded)1f else 0f,
-        if(reduced)snap() else spring(Motion.TravelDamping,Motion.TravelStiffness),label="Account fan")
+        if(reduced)snap() else Motion.choiceSpec(),label="Account fan")
     val clock=rememberReveal(mix,Motion.WalletDuration)
     // A sample of actual accounts, never a second quantitative scale.
     BoxWithConstraints(modifier.padding(top=10.dp).height(93.dp).clip(RoundedCornerShape(13.dp))
         .background(s.canvas.copy(.46f)).clearAndSetSemantics {},contentAlignment=Alignment.TopCenter) {
-        val cardWidth=maxWidth*.47f
+        val cardWidth=minOf(maxWidth*.44f,139.dp)
         entries.forEachIndexed { index,entry ->
             val slot=if(entries.size==1) 0f else 2f*index/entries.lastIndex-1f
             val shape=RoundedCornerShape(9.dp)
             FolioCard(entry.key,Modifier.width(cardWidth).aspectRatio(1.586f,true).graphicsLayer {
                 val arrival=if(reduced)1f else Motion.revealGeometry(clock.value,index)
-                val offset = kotlin.math.abs(slot)
-                val expandedPhase = Motion.smooth((spread.value-offset*.14f)/(1f-offset*.14f))
-                val arc = expandedPhase * (1f-expandedPhase)*4f
-                val fan=(.87f+.28f*expandedPhase+.09f*arc)*arrival
-                transformOrigin=TransformOrigin(.5f,1f)
-                translationX=slot*size.width*.554f*fan
-                translationY=(20f-17f*expandedPhase + (9f+16f*expandedPhase)*offset
-                    -9f*arc+65f*(1f-arrival)).dp.toPx()
-                rotationZ=slot*(10f+14f*arc-16f*expandedPhase)*arrival
-                rotationY=-slot*arc*26f
-                scaleX=1f-.20f*expandedPhase-.045f*arc
-                scaleY=1f-.15f*expandedPhase+.055f*arc
-                cameraDistance=700.dp.toPx()
-                rotationX=(1f-arrival)*-26f+21f*arc
+                val distance = kotlin.math.abs(slot)
+                val delay = .055f * index
+                val t = Motion.smooth((spread.value-delay)/(1f-delay))
+                val arc = 4f*t*(1f-t)
+                val reach = (maxWidth.toPx()-size.width)*.44f
+                transformOrigin=TransformOrigin(.5f,.82f)
+                translationX=slot*reach*(.67f+.33f*t+.08f*arc)*arrival
+                translationY=(24f-19f*t + distance*(5f+6f*t) -
+                    (7f+index)*arc + 46f*(1f-arrival)).dp.toPx()
+                rotationZ=slot*(5f + 7f*t + 4f*arc)*arrival
+                rotationY=-slot*arc*14f
+                scaleX=.97f-.06f*distance-.09f*t+.035f*arc
+                scaleY=scaleX
+                cameraDistance=800.dp.toPx()
+                rotationX=(1f-arrival)*-18f + 11f*arc
             }.shadow(6.dp,shape).clip(shape))
         }
     }
     Spacer(Modifier.height(14.dp))
     val weights=remember(mix){mix.positive.map{it.value.toDouble() to pigment(it.key.color)}}
-    RatioRail(if (LocalMaskedBalances.current) emptyList() else weights)
+    RatioRail(weights,privacy=LocalPrivacyPhase.current)
 }

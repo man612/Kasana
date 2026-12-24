@@ -79,6 +79,23 @@ class LabRenderTest {
         assertTrue(initial.sameAs(face()))
     }
 
+    @Test fun accountScrollOpensBreakdownOncePerPass() {
+        animationScale(1f)
+        start()
+        ui.onNodeWithTag("Accounts").performClick()
+        val list=ui.onNodeWithTag("workspace")
+        val account=AccountMix(ui.activity.model.state.value.ledger!!.activeBalances()).positive.first().key
+        val share=ui.onNodeWithTag("share-"+account.id)
+        share.assertDoesNotExist()
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f,58f) }
+        share.assertIsDisplayed()
+        capture("hero-open-scroll")
+        ui.onNodeWithTag("portfolio-summary").performClick()
+        share.assertDoesNotExist()
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f,15f) }
+        share.assertDoesNotExist()
+    }
+
     @Test fun shortDeckFoldsBeforeItCanReachTheTop() {
         animationScale(1f)
         start()
@@ -99,6 +116,12 @@ class LabRenderTest {
         assertTrue(after.first().width < before.first().width*.91f)
         assertTrue(bounds("account-folio").top < bounds("toolbar").bottom)
         capture("wallet-folded-390")
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f,235f) }
+        ui.waitForIdle()
+        capture("wallet-compact-390")
+        val faces=accounts.map { bounds("face-"+it.id) }
+        assertTrue(faces.last().top-faces.first().top < 42f)
+        ui.onNodeWithTag("wallet-record-"+accounts.last().id).assertIsDisplayed()
         list.performScrollToIndex(0)
         assertEquals(before,headers())
         assertSame(book,ui.activity.model.state.value.ledger)
@@ -7821,7 +7844,7 @@ class LabRenderTest {
         assertFalse(model.state.value.filters.active)
     }
 
-    @Test fun journalKeepsPositionThroughOtherTabsAndTheActivityMapButResetsOnNewCriteria(){
+    @Test fun journalResetsAcrossTabsMapAndDoubleTap(){
         start()
         val model=ui.activity.model
         ui.onNodeWithTag(Tab.Journal.name).performClick()
@@ -7834,11 +7857,18 @@ class LabRenderTest {
         ui.onNodeWithTag(Tab.Accounts.name).performClick()
         ui.onNodeWithTag(Tab.Journal.name).performClick()
         ui.waitForIdle()
-        assertEquals(original,position(),0.001f)
+        assertEquals(0f,position(),.001f)
+        list.performScrollToIndex(35)
         ui.onNodeWithTag("journal-map").performClick()
         ui.onNodeWithTag("journal-map").performClick()
         ui.waitForIdle()
-        assertEquals(original,position(),0.001f)
+        assertEquals(0f,position(),.001f)
+        list.performScrollToIndex(24)
+        val tab = ui.onNodeWithTag("Journal")
+        tab.performTouchInput { doubleClick() }
+        ui.waitForIdle()
+        assertEquals(0f,position(),.001f)
+        list.performScrollToIndex(15)
         ui.runOnIdle{model.update{copy(filters=JournalFilter(kind=Kind.Expense))}}
         ui.waitForIdle()
         assertEquals(0f,position(),0.001f)

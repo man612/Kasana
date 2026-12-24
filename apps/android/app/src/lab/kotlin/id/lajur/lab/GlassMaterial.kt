@@ -216,7 +216,7 @@ internal fun Modifier.sheetMaterial(source: GlassSource?, base: Color, opaque: B
 // Only the toolbar samples the scrolling list. The outer dock still samples
 // the finished workspace. No child can reinsert a layer into its own display list.
 @Composable
-internal fun WorkspaceGlassLayout(header:@Composable ()->Unit,body:@Composable (Dp)->Unit) {
+internal fun WorkspaceGlassLayout(header:@Composable ()->Unit,viewport: androidx.compose.foundation.lazy.LazyListState,body:@Composable (Dp)->Unit) {
     val s=style
     val backdrop=rememberGlassSource(!LocalFlatControls.current && s.dark)
     // Keep the same composition slot when privacy removes the layer.
@@ -227,6 +227,18 @@ internal fun WorkspaceGlassLayout(header:@Composable ()->Unit,body:@Composable (
         Box(Modifier.fillMaxSize().captureGlass(backdrop).background(s.canvas)) {
             body(bar)
         }
+        // Fade the scrolling surface into the theme behind the fixed heading.
+        // Keep this scrim outside the lens source and the list hit-test path.
+        Spacer(Modifier.fillMaxWidth().height(bar + 24.dp).drawWithCache {
+            val wash = androidx.compose.ui.graphics.Brush.verticalGradient(
+                0f to s.canvas, .48f to s.canvas.copy(alpha=.97f),
+                .70f to s.canvas.copy(alpha=.86f), 1f to s.canvas.copy(alpha=0f))
+            onDrawBehind {
+                val progress = if (viewport.firstVisibleItemIndex > 0) 1f
+                    else Motion.smooth(viewport.firstVisibleItemScrollOffset / 20.dp.toPx())
+                if (progress > 0f) drawRect(wash,alpha=progress)
+            }
+        })
         CompositionLocalProvider(LocalToolbarSource provides backdrop) {
             Box(Modifier.fillMaxWidth().onSizeChanged { bar=with(density){it.height.toDp()} }
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) { header() }
