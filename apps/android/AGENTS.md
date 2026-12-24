@@ -1,5 +1,7 @@
 # Android lab
 
+For Moto G45 work, read the [current Android handoff](../../docs/lab/native/preview/LANJUT.md) before choosing a baseline. Compare the current checkout with the remote `lajur/motion-g45` branch. Report the branch and commit actually tested. A local commit or bundle alone does not confirm that GitHub has the changes.
+
 Start at the [active design system](../../docs/design-system/README.md). Read the [decision register](../../docs/design-system/decisions.md), [governance](../../docs/design-system/governance.md), the relevant [family ID and stories](../../docs/design-system/components.md), and actual Kotlin callers. Read only the relevant normative contract for the task, not the whole historical roadmap again. See [scope and evidence](../../docs/lab/native/EXECUTION-MANDATE.md) for product work. Preserve root invariants.
 
 - For menu, UI and motion changes, follow the [Moto G45 regression checklist](../../docs/lab/native/preview/performance/g45/pacing/PENCEGAHAN.md). Run `python3 -B scripts/lab/native-preview/g45/check-pacing.py` from the root. Record new or affected destinations, opening, scrolling and return. Keep Profile CSV comparisons separate from static checks, preserve the reference files and report any missing device evidence.

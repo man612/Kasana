@@ -1,5 +1,7 @@
 # Lajur. Android · Mulai di sini
 
+**Android U0 di Moto G45** · [Branch pengembangan di Kasana](https://github.com/man612/Kasana/tree/lajur/motion-g45) · [Kode, hasil uji dan cara melanjutkan](preview/LANJUT.md). Periksa revisi yang dipakai sebelum membandingkan dengan catatan pengujian lama di bawah.
+
 [Arsip preview Android](preview/README.md) · Enam iterasi desain, alat verifikasi APK, hasil pemasangan dan audit frame di HP.
 
 ## Target Android 31 Desember 2026 · U0 aktif

@@ -1,5 +1,22 @@
 # Lajur. di Moto G45 5G · gerak antarkomponen
 
+## Melanjutkan dari GitHub
+
+Gunakan [man612/Kasana di branch lajur/motion-g45](https://github.com/man612/Kasana/tree/lajur/motion-g45). Revisi `5c3d58bd9` memuat bukti Motion 6. Branch ini meneruskan `lab/lajur-design-system-20261222` dari `51eab03f4`. Bundle dan instruksi pemulihan lama di bawah adalah arsip.
+
+Untuk membuka salinan baru di folder terpisah, jalankan dari luar checkout lain.
+
+```sh
+git clone --branch lajur/motion-g45 https://github.com/man612/Kasana.git Kasana-G45
+cd Kasana-G45
+git status -sb
+git merge-base --is-ancestor 5c3d58bd9 HEAD
+```
+
+Pada checkout bersih yang sudah berada di `lajur/motion-g45`, gunakan `git pull --ff-only origin lajur/motion-g45`. Jika riwayat bercabang, tinjau kedua sisi dan pertahankan perubahan lokal. Untuk serah terima, catat hasil `git rev-parse HEAD` dan cocokkan dengan `git ls-remote origin refs/heads/lajur/motion-g45` setelah push. Laporkan terpisah apakah perubahan sudah masuk ke `main`.
+
+## Hasil pengujian
+
 **Motion 6 · Sensor nominal dan swipe komposisi.** Kode `c3e327dab` di `lajur/motion-g45`. APK contoh `id.lajur.lab.profile.g45`, SHA-256 `584365d9271c64ecba17be3903c831fb73c8a80183d8c3c5e3f191d0e2dc638e`.
 
 - Sensor berlaku di pemformat uang, label aksesibilitas dan digit bergerak. Jangan pasang layar penutup berdasarkan status mata. Dasbor, Jurnal, Analisis, grafik, menu, tambah transaksi, nama rekening serta Catat harus tetap tersedia. Kartu dompet mengosongkan nominal. Input yang sedang diedit tetap dapat dibaca.

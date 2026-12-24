@@ -2,7 +2,7 @@
 
 [Lanjutkan dari sini — serah terima Moto G45, CMD dan CSV](LANJUT.md)
 
-[Pengukuran terbaru Profile B dan C di Moto G45](performance/g45/pacing/Profile-120.md) · [Preview A dan B](performance/g45/pacing/README.md)
+[Pengukuran awal Profile B dan C di Moto G45](performance/g45/pacing/Profile-120.md) · [Preview A dan B](performance/g45/pacing/README.md)
 
 [CSV awal Profile empat tab dan 16 geseran di Moto G45](performance/Profile-G45.md)
 
@@ -10,7 +10,7 @@
 
 [Hasil optimasi anyaman daftar Akun](performance/Akun-weave.md) · [CSV 20 transisi](performance/Akun-weave.csv)
 
-Mulai dari [rekaman Tempo](history/Tempo-Lajur.mp4) untuk melihat interaksi terakhir atau [audit perangkat](performance/Audit-Lajur.md) untuk menelusuri patah-patah. [Status Android](../STATUS.md) dan [kontrak desain](../DESIGN-CONTRACT.md) tetap menjadi acuan penerimaan. Arsip ini tidak mengubah baseline maupun persetujuan rilis.
+Mulai dari [rekaman Tempo](history/Tempo-Lajur.mp4) untuk melihat interaksi pada iterasi Tempo atau [audit perangkat](performance/Audit-Lajur.md) untuk menelusuri patah-patah. [Status Android](../STATUS.md) dan [kontrak desain](../DESIGN-CONTRACT.md) tetap menjadi acuan penerimaan. Arsip ini tidak mengubah baseline maupun persetujuan rilis.
 
 ## Jejak desain
 
