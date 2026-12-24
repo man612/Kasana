@@ -19,6 +19,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -82,18 +84,18 @@ internal fun Modifier.controlFace(base: Color, radius: Dp = LajurSpacing.buttonR
     clip(RoundedCornerShape(radius)).background(base)
 
 @Composable
-internal fun Modifier.iconControlFace(base: Color, radius: Dp = 21.dp): Modifier {
+internal fun Modifier.iconControlFace(base: Color, radius: Dp = 21.dp, pressure: State<Float>? = null): Modifier {
     val source=LocalToolbarSource.current
     if (source!=null && !LocalFlatControls.current) {
         return clip(RoundedCornerShape(radius)).lensedGlass(source,radius,0.dp,base)
             .glassFace(source,base,false,.29f,fallbackTint=1f,radius=radius)
-            .glassRim(style.dark,false,radius)
+            .glassRim(style.dark,false,radius).iconDew(style,pressure)
     }
     val effect = surfaceEffect(ControlRole.InlineIcon, LocalFlatControls.current, false)
     val fill = if (style.dark && effect == SurfaceEffect.Rim) androidx.compose.ui.graphics.lerp(base,style.text,.024f) else base
     val face = controlFace(fill, radius)
     return if (effect == SurfaceEffect.Rim)
-        face.drawWithCache(GlassRimDrawCache(style.dark, radius, true)) else face
+        face.drawWithCache(GlassRimDrawCache(style.dark, radius, true)).iconDew(style,pressure) else face
 }
 
 @Composable
@@ -157,15 +159,30 @@ internal class DockWater(
     val position: State<Float>, private val mass: State<Float>,
     private val pressure: State<Float>, val direction: Float
 ) {
+    // Contact rings and the water displaced by a change of destination
+    // settle independently. A release after a long drag still makes a wake.
+    private val crossing=Animatable(1f)
+    var travel by mutableFloatStateOf(0f)
+        private set
+    val phase get() = crossing.value
+    suspend fun cross(from:Int,to:Int) {
+        travel=(to-from).coerceIn(-1,1)*direction
+        crossing.snapTo(0f)
+        crossing.animateTo(1f,tween(Motion.RevealDuration*2,easing=androidx.compose.animation.core.LinearEasing))
+    }
     private val ripple=Animatable(1f)
     var origin by mutableStateOf(Offset.Zero)
         private set
     val progress get() = ripple.value
     val drift get() = ((position.value-mass.value)*2.25f).coerceIn(-1f,1f)*direction
-    // Two diminishing oscillations after contact. No idle animation.
+    // The rail rocks past equilibrium, then settles without an idle clock.
     val slosh get():Float {
         val t=progress
-        return if(t>=1f) 0f else kotlin.math.sin(15f*t)*(1f-t)
+        val contact=if(t>=1f) 0f else kotlin.math.sin(15f*t)*(1f-t)
+        val p=phase
+        if (p>=1f) return contact
+        val surge=kotlin.math.sin(19f*p)*(1f-p*p)*travel
+        return (.34f*contact+surge).coerceIn(-1f,1f)
     }
     suspend fun impact(at:Offset) {
         origin=at
@@ -175,18 +192,65 @@ internal class DockWater(
     val press get() = pressure.value.coerceIn(0f,1f)
 }
 
-internal fun Modifier.waterSurface(s:Style, water:DockWater, button:Boolean=false) =
+// Tiny edge reflections on existing round glass controls only. Reuse the
+// press spring and skip wide pills, selected solid buttons and text actions.
+private fun Modifier.iconDew(s:Style, pressure:State<Float>?) = drawWithCache {
+    val light=if(s.dark) s.text else s.blue
+    val hair=Stroke(.85.dp.toPx(),cap=StrokeCap.Round)
+    val inset=size.minDimension*.095f
+    val bounds=androidx.compose.ui.geometry.Size(size.width-2*inset,size.height-2*inset)
+    onDrawBehind {
+        if (size.width>size.height*1.12f || bounds.minDimension<=0f) return@onDrawBehind
+        val p=(pressure?.value ?: 0f).coerceIn(0f,1f)
+        drawArc(light.copy(.17f+.17f*p),213f+22f*p,27f,false,Offset(inset,inset),bounds,style=hair)
+        drawCircle(light.copy(.24f+.22f*p),size.height*.025f,Offset(size.width*(.76f-.08f*p),size.height*.80f))
+    }
+}
+
+private fun DrawScope.bubble(point:Offset, r:Float, hue:Color, light:Color, edge:Stroke, opacity:Float) {
+    drawCircle(hue.copy(.21f*opacity),r,point)
+    drawCircle(hue.copy(.80f*opacity),r,point,style=edge)
+    drawCircle(light.copy(.91f*opacity),r*.29f,point-Offset(r*.32f,r*.38f))
+}
+
+// The centre transmits the same backdrop as the dock. Colour gathers
+// around the curved edge, leaving the plus sign sharply legible.
+internal fun Modifier.addBubble(s:Style,water:DockWater,pressure:State<Float>) = drawWithCache {
+    val r=size.minDimension*.5f
+    val light=if(s.dark) s.text else s.card
+    val aqua=lerp(s.blue,s.green,.51f)
+    val rim=lerp(aqua,light,if(s.dark) .40f else .08f)
+    val shell=Brush.radialGradient(
+        0f to s.canvas.copy(.45f), .54f to aqua.copy(.13f),
+        .78f to aqua.copy(.24f), .94f to rim.copy(.50f), 1f to aqua.copy(.17f),
+        center=Offset(r,r),radius=r)
+    val inset=r*.105f
+    val bounds=androidx.compose.ui.geometry.Size(2*(r-inset),2*(r-inset))
+    val edge=Stroke(.84.dp.toPx())
+    val arc=Stroke(1.85.dp.toPx(),cap=StrokeCap.Round)
+    val glint=Brush.radialGradient(listOf(light.copy(.76f),rim.copy(.32f),rim.copy(0f)),Offset.Zero,r*.62f)
+    onDrawBehind {
+        val p=pressure.value.coerceIn(0f,1f)
+        val tilt=water.slosh*.6f+water.drift*.4f+p*.68f
+        drawCircle(shell,r,center)
+        drawCircle(rim.copy(.63f),r*.98f,center,style=edge)
+        drawArc(light.copy(.82f),207f+tilt*24f,37f,false,Offset(inset,inset),bounds,style=arc)
+        drawArc(rim.copy(.87f),28f-tilt*21f,54f,false,Offset(inset,inset),bounds,style=arc)
+        translate(r*(1.10f-.34f*tilt),r*1.81f) {
+            scale(.90f,.25f,Offset.Zero) { drawCircle(glint,r*.62f,Offset.Zero) }
+        }
+        bubble(Offset(r*(1.54f+.12f*tilt),r*(.46f+.14f*tilt)),r*.098f,rim,light,edge,.92f)
+        drawCircle(light.copy(.70f),r*.042f,Offset(r*(1.36f+.10f*tilt),r*.36f))
+    }
+}
+
+internal fun Modifier.waterSurface(s:Style, water:DockWater) =
     drawWithCache {
         val h=size.height
         val w=size.width
         val light=if(s.dark) s.text else s.card
         val tint=lerp(s.blue,s.green,.25f)
-        // Graphite glass on a dark canvas. Keep the milky lens confined to Add.
-        val wash=if(button) Brush.radialGradient(
-            0f to light.copy(.99f), .58f to light.copy(.91f),
-            .82f to lerp(light,tint,.18f).copy(.89f), 1f to light.copy(.96f),
-            center=Offset(.40f*w,.32f*h), radius=h*.68f
-        ) else if(s.dark) Brush.verticalGradient(
+        val wash=if(s.dark) Brush.verticalGradient(
             0f to tint.copy(.14f), .23f to s.canvas.copy(.30f),
             .64f to s.canvas.copy(.42f), 1f to tint.copy(.10f)
         ) else Brush.verticalGradient(
@@ -195,7 +259,7 @@ internal fun Modifier.waterSurface(s:Style, water:DockWater, button:Boolean=fals
         val waterline=lerp(tint,light,if(s.dark) .28f else .09f)
         val reflection=Brush.verticalGradient(
             0f to tint.copy(0f), .67f to tint.copy(.16f), 1f to waterline.copy(.32f))
-        val radius=if(button) h*.52f else h*.97f
+        val radius=h*.97f
         val shine=Brush.radialGradient(listOf(light.copy(.82f),tint.copy(.26f),tint.copy(0f)),
             center=Offset.Zero,radius=radius)
         val edge=Stroke(1.1.dp.toPx())
@@ -204,13 +268,6 @@ internal fun Modifier.waterSurface(s:Style, water:DockWater, button:Boolean=fals
         onDrawBehind {
             drawRect(wash)
             val lag=water.drift
-            if(button) {
-                drawCircle(light.copy(.86f),h*.47f,center,style=edge)
-                translate(w*(.36f+.12f*lag),h*.13f) {
-                    scale(.48f,.16f,Offset.Zero) { drawCircle(shine,radius,Offset.Zero) }
-                }
-                return@onDrawBehind
-            }
             val pressure=water.press
             val geo=DockGeometry((w-2*inset)/unit,water.position.value)
             val centre=inset+(geo.highlightLeft+geo.highlightWidth*.5f)*unit
@@ -225,19 +282,38 @@ internal fun Modifier.waterSurface(s:Style, water:DockWater, button:Boolean=fals
             }
             val t=water.progress
             val slosh=water.slosh
-            val strength=(kotlin.math.abs(lag)+pressure*.33f+1f-t).coerceIn(0f,1f)
+            val phase=water.phase
+            val strength=(kotlin.math.abs(lag)+pressure*.33f+maxOf(1f-t,1f-phase*phase)).coerceIn(0f,1f)
             if(strength>.001f) {
                 // A low wake follows the moving lens, crossing the bottom edge
                 // of adjacent slots. Paint behind the glyphs in the same pass.
-                val y=h*(.91f-.08f*strength)
-                val crest=h*(.24f*lag+.18f*slosh)
-                val peak=x-lag*h*.34f
+                val y=h*(.94f-.16f*strength)
+                val crest=h*(.19f*lag+.30f*slosh)
+                val peak=(x-lag*h*.34f+slosh*h*.55f).coerceIn(0f,w)
                 wave.rewind()
-                wave.moveTo(peak-2*h,h)
-                wave.cubicTo(peak-1.3f*h,y+crest,peak-.68f*h,y-crest,peak,y)
-                wave.cubicTo(peak+.64f*h,y+crest,peak+1.35f*h,y-crest,peak+2*h,h)
+                wave.moveTo(0f,y+crest*.54f)
+                wave.cubicTo(peak*.35f,y+crest,peak*.72f,y-crest,peak,y)
+                wave.cubicTo(peak+(w-peak)*.32f,y+crest,peak+(w-peak)*.71f,y-crest,w,y-crest*.54f)
+                drawPath(wave,waterline,alpha=.61f*strength,style=edge)
+                wave.lineTo(w,h)
+                wave.lineTo(0f,h)
+                wave.close()
                 drawPath(wave,reflection,alpha=strength)
-                drawPath(wave,waterline,alpha=.52f*strength,style=edge)
+            }
+            // Stagger seven bubbles in the wake. Each rises and pops at its
+            // own height. The icon layer above always wins over the highlights.
+            if(phase<1f) {
+                val side=water.travel
+                for(i in 0..6) {
+                    val age=(phase-i*.057f)/(.45f+(i%3)*.085f)
+                    if(age<=0f || age>=1f) continue
+                    val opacity=Motion.smooth(age*6f)*Motion.smooth((1f-age)*4f)
+                    val radiusPx=h*(.040f+((i*3)%5)*.013f)*(.70f+.42f*age)
+                    val trail=h*(.28f+i*.205f+age*.30f)
+                    val px=x-side*trail+h*.17f*kotlin.math.sin(age*7f+i)
+                    val py=h*(.91f-age*(.63f+(i%3)*.12f)+slosh*.07f)
+                    bubble(Offset(px,py),radiusPx,waterline,light,edge,opacity)
+                }
             }
             if(t<1f) {
                 val point=water.origin

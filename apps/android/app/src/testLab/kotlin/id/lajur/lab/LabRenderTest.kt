@@ -5440,6 +5440,27 @@ class LabRenderTest {
         }
     }
 
+    @Test fun dockWakeOutlastsTabTravelAndSettlesWithoutMovingTargets() {
+        animationScale(1f)
+        start()
+        val home=bounds("dock-indicator")
+        ui.mainClock.autoAdvance=false
+        try {
+            tap("Analysis")
+            ui.mainClock.advanceTimeBy(352)
+            capture("dock-bubbles-352")
+            ui.mainClock.advanceTimeBy(560)
+            val resting=bounds("Analysis")
+            assertDisjointDockTouchTargets()
+            capture("dock-wave-912")
+            ui.mainClock.advanceTimeBy(800)
+            assertEquals(resting,bounds("Analysis"))
+            assertEquals(home.top,bounds("dock-indicator").top,1f)
+            ui.onNodeWithTag("Analysis").assertIsSelected()
+            capture("dock-rest-1712")
+        } finally { ui.mainClock.autoAdvance=true }
+    }
+
     @Test fun dockTouchPressDoesNotChangeSelectionUntilRelease() {
         animationScale(1f)
         start()

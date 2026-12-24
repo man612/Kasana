@@ -139,6 +139,9 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
     val flow = remember(position, water, pulse, layoutDirection, reduce, glass) {
         DockWater(position, water, pulse, if (layoutDirection == LayoutDirection.Rtl) -1f else 1f)
     }
+    if (glass && !reduce) LaunchedEffect(active,flow) {
+        if (previous!=active) flow.cross(previous.ordinal,active.ordinal)
+    }
     val scope = rememberCoroutineScope()
     Row(modifier.widthIn(max = 490.dp).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -290,7 +293,8 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
             }
         }
         val add = s("Tambah transaksi", "Add transaction")
-        Box(Modifier.size(60.dp).testTag("add").motionIconClick(enabled = canAdd, onClick = {
+        val addPressure = remember(canAdd,reduce) { androidx.compose.animation.core.Animatable(0f) }
+        Box(Modifier.size(60.dp).testTag("add").motionIconClick(addPressure,enabled = canAdd, onClick = {
             val remote = model.directorySession.value
             if (addToBook != null) addToBook()
             else if (remote == null) model.openEditor()
@@ -298,7 +302,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
         })
             .shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false)
             .floatingControl(ControlRole.Add, source, opaque)
-            .then(if (glass) Modifier.waterSurface(s,flow,button=true) else Modifier)
+            .then(if (glass) Modifier.addBubble(s,flow,addPressure.asState()) else Modifier)
             .semantics {
                 contentDescription = add
                 testTagsAsResourceId = BuildConfig.LAB_CAPTURE_ALLOWED
@@ -307,7 +311,6 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
             Canvas(Modifier.size(24.dp)) {
                 val ink = when {
                     !canAdd -> s.muted.copy(alpha = .5f)
-                    glass && s.dark -> s.actionText
                     else -> s.text
                 }
                 drawLine(ink, Offset(0f, center.y), Offset(size.width, center.y), 1.9.dp.toPx(), StrokeCap.Round)

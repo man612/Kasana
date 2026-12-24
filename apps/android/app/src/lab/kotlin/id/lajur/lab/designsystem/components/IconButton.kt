@@ -33,7 +33,7 @@ internal fun LajurIconButton(
         .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
         val face = Modifier.size(faceSize).componentEntrance(beat, emblem = true)
         Box(if (selected) face.controlFace(style.text, faceSize / 2f)
-            else face.iconControlFace(base, faceSize / 2f), contentAlignment = Alignment.Center) {
+            else face.iconControlFace(base, faceSize / 2f, energy.asState()), contentAlignment = Alignment.Center) {
             androidx.compose.runtime.CompositionLocalProvider(LocalIconPressure provides energy.asState()) { glyph() }
         }
     }
