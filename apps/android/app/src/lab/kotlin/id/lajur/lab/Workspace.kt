@@ -53,17 +53,17 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, model: LabModel, 
         PeriodRail(month, session.offset, ledger.months.lastIndex,
             open = { model.update { copy(panel = Panel.Period) } }) { n -> model.update { copy(offset = n) } }
     }
-    var inspected by remember(ledger,tab,session.walletHidden) { mutableStateOf<Account?>(null) }
-    val inspect: (Account)->Unit = remember(ledger,tab,session.walletHidden) { { account:Account ->
+    var inspected by remember(ledger,tab) { mutableStateOf<Account?>(null) }
+    val inspect: (Account)->Unit = remember(ledger,tab) { { account:Account ->
         val now=model.state.value
-        if (now.ledger === ledger && !now.walletHidden && now.panel==null) inspected=account
+        if (now.ledger === ledger && now.panel==null) inspected=account
     } }
-    inspected?.takeUnless { session.walletHidden }?.let { card ->
+    inspected?.let { card ->
         val accounts=remember(ledger,session.accountSort) { ledger.sortedAccounts(session.accountSort) }
         if (card in accounts) CardInspector(ledger,accounts,card,{ inspected=null }) { chosen ->
             inspected=null
             model.update {
-                if (this.ledger!==ledger || walletHidden || panel!=null) this
+                if (this.ledger!==ledger || panel!=null) this
                 else copy(panel=Panel.AccountDetail,selectedAccountId=chosen.id,groupReturnId=null)
             }
         }
@@ -83,7 +83,7 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, model: LabModel, 
         }
     }
     CompositionLocalProvider(LocalIconProgress provides reveal,LocalInspectCard provides inspect,
-        LocalListMotion provides impulse, LocalMaskedBalances provides (tab == Tab.Accounts && session.walletHidden)) {
+        LocalListMotion provides impulse) {
         val header=@Composable {
             WorkspaceToolbar(tab, session, model, period, activityDay!=null) {
                 activityDay=if(activityDay!=null) null else result?.groups?.keys?.maxOrNull()?.coerceAtMost(ledger.asOf)

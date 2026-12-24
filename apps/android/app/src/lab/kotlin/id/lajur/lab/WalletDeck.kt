@@ -169,7 +169,7 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden
     } }
     val requester = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
-    val touch=remember(order,accounts,reduced,hidden) { DeckTouch(scope) }
+    val touch=remember(order,accounts,reduced) { DeckTouch(scope) }
     val tension=remember(order,accounts,reduced) { DragOffset(scope) }
     val s=style
     val density=LocalDensity.current
@@ -204,7 +204,7 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden
         } }
         val rim = with(density) { 7.dp.toPx() }
         val visible=with(density) { Rect(0f,0f,maxWidth.toPx(),(height+96.dp).toPx()) }
-        Box(Modifier.fillMaxWidth().height(height + peek*accounts.lastIndex).handleDeck(touch,!reduced && !hidden)) {
+        Box(Modifier.fillMaxWidth().height(height + peek*accounts.lastIndex).handleDeck(touch,!reduced)) {
             stack.forEachIndexed { i,account ->
                 key(account.id) {
                     val open=account==front
@@ -295,9 +295,9 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden
                         val gap = peekPx - travel(depth) + travel(depth-1)
                         (gap/depthScale()).toInt().coerceAtMost(peekPx)
                     },{
-                        if(hidden || reduced)0f else (tension.value+touch.twist/45f+touch.fan*.52f).coerceIn(-1f,1f)
+                        if(reduced)0f else (tension.value+touch.twist/45f+touch.fan*.52f).coerceIn(-1f,1f)
                     },{
-                        if (open && !hidden) model.update { copy(panel=Panel.AccountDetail,selectedAccountId=account.id,groupReturnId=null) }
+                        if (open) model.update { copy(panel=Panel.AccountDetail,selectedAccountId=account.id,groupReturnId=null) }
                         else if(!open) {
                             focus=account.id
                             // The list scrolls under the floating dock. Reserve its full clearance
@@ -374,9 +374,8 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
             layout(header.width,constraints.maxHeight) { header.placeRelative(0,0) }
         }.graphicsLayer { alpha = if (front) 1f else 1f-Motion.smooth(compact.value*2.5f) }
             .then(if (tucked) Modifier.clearAndSetSemantics {} else Modifier.testTag("wallet-"+account.id)
-            .semantics { stateDescription=state; if(!front || !hidden) onClick(action,null); contentDescription=if(hidden) s("Kartu","Card") else account.name }
-            .then(if (hidden) Modifier.motionClick(enabled=!front,onClick=select)
-                else Modifier.cardPress(s("Perbesar kartu","Enlarge card"),{ inspect(account) }) {
+            .semantics { stateDescription=state; onClick(action,null); contentDescription=account.name }
+            .then(Modifier.cardPress(s("Perbesar kartu","Enlarge card"),{ inspect(account) }) {
                     if (front) inspect(account) else select()
                 })).padding(horizontal=15.dp)
         val issued=art?.resource!=null
@@ -392,13 +391,7 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
             Balance()
         }
         val actionWidth = if (issued && !large) .82f else 1f
-        if (front && hidden) {
-            // Keep only an empty shell during dismissal. No outgoing action or label survives.
-            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal=15.dp,vertical=11.dp),
-                contentAlignment=Alignment.BottomStart) {
-                Spacer(Modifier.fillMaxWidth(actionWidth).height(48.dp).walletLabelFace(phase,flat))
-            }
-        } else if (front) {
+        if (front) {
             Column(Modifier.weight(1f).fillMaxWidth().testTag("wallet-inspect-"+account.id)
                 .semantics { onClick(s("Perbesar kartu","Enlarge card"),null) }
                 .motionClick { inspect(account) }.padding(horizontal=15.dp,vertical=11.dp)
@@ -416,7 +409,7 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
                     }
                     Label(product,12,true,ink,lines=1)
                 }
-                Column(Modifier.fillMaxWidth(actionWidth).walletLabelFace(phase,flat)) {
+                Column(Modifier.fillMaxWidth(actionWidth).artworkLabelFace(walletTint,walletInk,flat)) {
                     Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically) {
                         Row(Modifier.weight(1f).heightIn(min=48.dp).testTag("wallet-detail-"+account.id)
                             .motionClick(onClick=select).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -454,8 +447,8 @@ private fun Modifier.walletLabelFace(phase: State<Float>?, flat: Boolean): Modif
 @Composable
 internal fun WalletVisibility(hidden:Boolean,toggle:()->Unit) {
     val s=style
-    val label=if(hidden) s("Tampilkan saldo dan tindakan","Show balances and actions")
-        else s("Sembunyikan saldo dan tindakan","Hide balances and actions")
+    val label=if(hidden) s("Tampilkan saldo","Show balances")
+        else s("Sembunyikan saldo","Hide balances")
     val blink=LocalPrivacyPhase.current ?: animateFloatAsState(if(hidden)1f else 0f,
         if(LocalReducedMotion.current) snap() else spring(Motion.TravelDamping,Motion.TravelStiffness),label="Wallet eye")
     LajurIconButton(label, toggle, Modifier.testTag("wallet-visibility"),

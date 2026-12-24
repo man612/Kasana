@@ -4,15 +4,24 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DesignContractTest {
-    @Test fun localDefaultsFlowToTheWorkspaceAndPrivacyWins() {
+    @Test fun opticsStayIndependentOfBalanceMasking() {
         val shell = Session().shell()
-        assertTrue(shell.allowLocalOptics(false, false))
-        assertFalse(shell.allowLocalOptics(true, false))
-        assertFalse(shell.allowLocalOptics(false, true))
-        assertFalse(shell.copy(lightweight = true).allowLocalOptics(false, false))
-        assertFalse(shell.copy(opaqueDock = true).allowLocalOptics(false, false))
-        assertFalse(shell.copy(opticalPreview = false).allowLocalOptics(false, false))
-        assertFalse(Session(tuning = Tuning(solid = true)).shell().allowLocalOptics(false, false))
+        assertTrue(shell.allowLocalOptics(false))
+        assertTrue(Session(walletHidden=true).shell().allowLocalOptics(false))
+        assertFalse(shell.allowLocalOptics(true))
+        assertFalse(shell.copy(lightweight = true).allowLocalOptics(false))
+        assertFalse(shell.copy(opaqueDock = true).allowLocalOptics(false))
+        assertFalse(shell.copy(opticalPreview = false).allowLocalOptics(false))
+        assertFalse(Session(tuning = Tuning(solid = true)).shell().allowLocalOptics(false))
+    }
+
+    @Test fun balanceMaskRedactsFormattedValuesBeforeTheyReachLabels() {
+        for (english in listOf(true,false)) {
+            val s=Style(true,english,masked=true)
+            assertEquals(MASKED_AMOUNT,s.money(Long.MIN_VALUE,true))
+            assertEquals(MASKED_AMOUNT,s.grossMoney(Long.MAX_VALUE.toBigInteger().pow(3)))
+            assertEquals(MASKED_AMOUNT,s.money(123,true))
+        }
     }
 
     @Test fun onlySiblingsCanSampleAndFlatAlwaysWins() {

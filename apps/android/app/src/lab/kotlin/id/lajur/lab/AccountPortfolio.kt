@@ -8,6 +8,11 @@ import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.abs
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
@@ -80,7 +85,7 @@ internal fun AccountPortfolio(ledger:Ledger, scroll:androidx.compose.foundation.
     val reduced=LocalReducedMotion.current
     // One expansion on the downward pass. Closing manually stays respected
     // until the user brings the header all the way back to its resting position.
-    val threshold = with(androidx.compose.ui.platform.LocalDensity.current) { 38.dp.roundToPx() }
+    val threshold = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.roundToPx() }
     if (scroll != null && possible) LaunchedEffect(scroll,threshold) {
         var armed = !scroll.canScrollBackward
         snapshotFlow {
@@ -107,7 +112,30 @@ internal fun AccountPortfolio(ledger:Ledger, scroll:androidx.compose.foundation.
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card).portfolioWeave(s)
         .resizeForContent().padding(horizontal=14.dp)) {
         Column(Modifier.fillMaxWidth().testTag("portfolio-summary")
-            .then(if(possible) Modifier.semantics {
+            // Claim the first vertical swipe on a folded summary before the list
+            // flings it offscreen. Taps, horizontal navigation and subsequent
+            // scrolls on the expanded summary keep their original handlers.
+            .then(if(possible) Modifier.pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
+                    if (expanded || down.isConsumed) return@awaitEachGesture
+                    var opening=false
+                    while (true) {
+                        val change=awaitPointerEvent(PointerEventPass.Initial).changes.singleOrNull() ?: break
+                        if (change.id!=down.id || change.isConsumed) break
+                        if (!opening) {
+                            val delta=change.position-down.position
+                            if (abs(delta.x)>viewConfiguration.touchSlop && abs(delta.x)>=abs(delta.y)) break
+                            if (abs(delta.y)>viewConfiguration.touchSlop && abs(delta.y)>abs(delta.x)) {
+                                opening=true
+                                expanded=true
+                            }
+                        }
+                        if (opening) change.consume()
+                        if (!change.pressed) break
+                    }
+                }
+            }.semantics {
                 stateDescription=if(expanded) s("Terbuka","Expanded") else s("Tertutup","Collapsed")
             }.motionClick { expanded=!expanded } else Modifier)
             .padding(vertical=13.dp)) {
@@ -152,7 +180,7 @@ internal fun AccountPortfolio(ledger:Ledger, scroll:androidx.compose.foundation.
                         ValuePair(s.money(balance),Modifier.weight(1f),size=12) {
                             Column {
                                 Label(account.name,13,true,lines=2)
-                                if (!LocalMaskedBalances.current) Label(share,12,color=s.muted)
+                                Label(if(s.masked) MASKED_AMOUNT else share,12,color=s.muted)
                             }
                         }
                         ChoiceChevron()

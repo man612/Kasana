@@ -25,7 +25,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
@@ -119,11 +118,11 @@ internal fun LabApp(model: LabModel) {
     val privateMoney by remember(session) { derivedStateOf { session.value.walletHidden } }
     val isolated by model.isolatedAccess.collectAsStateWithLifecycle()
     isolated?.let { access ->
-        val theme = Style(isSystemInDarkTheme(), false, session.value.shell().accent)
+        val theme = Style(isSystemInDarkTheme(), false, session.value.shell().accent, privateMoney)
         CompositionLocalProvider(LocalStyle provides theme, LocalReducedMotion provides animationsDisabled()) {
             PreferFastFrames(!LocalReducedMotion.current)
             Box(Modifier.fillMaxSize().background(theme.canvas).safeDrawingPadding().imePadding()) {
-                if(privateMoney) PrivateMoneyCover(model) else AccessBookScreen(access, model)
+                AccessBookScreen(access, model)
             }
         }
         return
@@ -139,18 +138,18 @@ internal fun LabApp(model: LabModel) {
         derivedStateOf { session.value.identityEnglish.takeIf { session.value.identityLab != null } }
     }
     val english = identityLanguage ?: shell.english ?: (LocalConfiguration.current.locales[0].language == "en")
-    val theme = remember(dark, english, shell.accent) { Style(dark, english, shell.accent) }
+    val theme = remember(dark, english, shell.accent, privateMoney) { Style(dark, english, shell.accent, privateMoney) }
     val ledger = shell.ledger
     val identity by remember(session){derivedStateOf(structuralEqualityPolicy()){session.value.identityLab}}
     BackHandler(identity==null && !shell.hasPanel && shell.tab != Tab.Dashboard) { model.update { back() } }
     val reduced = animationsDisabled() || shell.lightweight
     val privacyPhase = androidx.compose.animation.core.animateFloatAsState(if(privateMoney) 1f else 0f,
         if(reduced) androidx.compose.animation.core.snap() else Motion.flowSpring(), label="Balance veil")
-    val textures = rememberWalletTextures(ledger, !privateMoney && !shell.lightweight && shell.tab == Tab.Dashboard)
+    val textures = rememberWalletTextures(ledger, !shell.lightweight && shell.tab == Tab.Dashboard)
     CompositionLocalProvider(LocalStyle provides theme, LocalReducedMotion provides reduced,
         LocalWalletTextures provides textures, LocalPrivacyPhase provides privacyPhase,
         id.lajur.mobile.LocalAmountMotion provides !reduced,
-        LocalFlatControls provides (shell.opaqueDock || privateMoney)) {
+        LocalFlatControls provides shell.opaqueDock) {
         PreferFastFrames(!reduced)
         Box(Modifier.fillMaxSize().background(theme.canvas), contentAlignment = Alignment.Center) {
             val activeIdentity=identity
@@ -161,32 +160,24 @@ internal fun LabApp(model: LabModel) {
                 else if (shell.failed) BookUnavailable(model.storage.state.collectAsStateWithLifecycle().value == DiskStatus.ReadFailed, model::load, model::temporarySample)
                 else CircularProgressIndicator(color = theme.text)
             } else if (shell.clockConflict) {
-                if(privateMoney) PrivateMoneyCover(model) else ClockReview(ledger, model)
+                ClockReview(ledger, model)
             } else {
                 val wide=wideSections()
-                LaunchedEffect(wide,shell.tab,privateMoney) {
-                    if(wide && shell.tab==Tab.Analysis && !privateMoney) model.update {
+                LaunchedEffect(wide,shell.tab) {
+                    if(wide && shell.tab==Tab.Analysis) model.update {
                         if(tab!=Tab.Analysis || panel!=null || !sectionReady() || this.ledger!==ledger)this
                         else copy(panel=Panel.Report,report=ReportKind.Trends)
                     }
                 }
                 val remote by model.directorySession.collectAsStateWithLifecycle()
                 remote?.let { BindServerBook(it, model, shell.hasPanel) }
-                BookWorkspace(model, shell.tab, shell.opaqueDock || privateMoney, shell.hasPanel, shell.swipeTabs,
-                    canAdd = !privateMoney, opticalPreview = shell.allowLocalOptics(privateMoney, remote != null),
-                    edgeToEdgeList = remote == null && (!privateMoney || shell.tab == Tab.Accounts),
+                BookWorkspace(model, shell.tab, shell.opaqueDock, shell.hasPanel, shell.swipeTabs,
+                    opticalPreview = shell.allowLocalOptics(remote != null),
+                    edgeToEdgeList = remote == null,
                     header = { if (remote == null) StorageNotice(model) },
-                    overlay = {
-                        // No retained panel snapshot, blurred background or financial semantics
-                        // may survive an explicit hide action. A pending draft stays in the model.
-                        if(privateMoney) {
-                            if(shell.hasPanel) PrivateMoneyCover(model, modal=true)
-                        } else ActivePanel(session, ledger, model)
-                    }) { shownTab ->
+                    overlay = { ActivePanel(session, ledger, model) }) { shownTab ->
                     val owner = remote
-                    if(privateMoney && (owner!=null || shownTab!=Tab.Accounts))
-                        PrivateMoneyCover(model, title=style.tab(shownTab))
-                    else if (owner == null) Workspace(session, ledger, model, shownTab)
+                    if (owner == null) Workspace(session, ledger, model, shownTab)
                     else key(owner) { ServerCashPanel(owner, shownTab, model, shell.hasPanel) }
                 }
             }
@@ -194,37 +185,6 @@ internal fun LabApp(model: LabModel) {
     }
 }
 
-
-// Unreviewed financial views are deliberately not mounted in private mode.
-// Opacity and blurred/animated stale content are not privacy boundaries.
-@Composable
-private fun PrivateMoneyCover(model:LabModel,title:String?=null,modal:Boolean=false) {
-    val s=style
-    val reveal={model.update { copy(walletHidden=false) }}
-    val leave={model.update { back() }}
-    if(modal) BackHandler { leave() }
-    Box(Modifier.fillMaxSize().background(s.canvas).then(if(modal)Modifier.safeDrawingPadding() else Modifier)
-        .testTag(if(modal)"private-money-modal" else "private-money-cover"), contentAlignment=Alignment.TopCenter) {
-        if(modal) Box(Modifier.matchParentSize().pointerInput(Unit) {
-            awaitPointerEventScope { while(true) awaitPointerEvent().changes.forEach { it.consume() } }
-        })
-        Column(Modifier.widthIn(max=480.dp).fillMaxWidth().padding(16.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement=Arrangement.spacedBy(16.dp)) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Label(title?:s("Privasi saldo","Balance privacy"),26,true,modifier=Modifier.weight(1f))
-                WalletVisibility(true,reveal)
-            }
-            Card {
-                PrivateDigits()
-                Label(s("Saldo disembunyikan","Balances hidden"),18,true)
-                Label(s("Tampilkan saldo untuk melihat rincian, grafik, dan melakukan tindakan keuangan.",
-                    "Show balances to view details, charts and perform financial actions."),14,color=s.muted)
-                Action(s("Tampilkan saldo","Show balances"),Modifier.fillMaxWidth().testTag(if(modal)"private-modal-reveal" else "private-money-reveal"),true,onClick=reveal)
-                if(modal) Action(s("Kembali","Back"),Modifier.fillMaxWidth().testTag("private-money-back"),onClick=leave)
-            }
-        }
-    }
-}
 
 // Actions for a signed-in book are supplied together. A connected workspace
 // must never let the dock, a swipe or the add button fall back to local state.
@@ -319,8 +279,8 @@ internal data class ShellState(
     val opticalPreview: Boolean=false
 )
 
-internal fun ShellState.allowLocalOptics(privateMoney: Boolean, connected: Boolean): Boolean =
-    opticalPreview && !opaqueDock && !lightweight && !privateMoney && !connected
+internal fun ShellState.allowLocalOptics(connected: Boolean): Boolean =
+    opticalPreview && !opaqueDock && !lightweight && !connected
 
 internal fun Session.shell(): ShellState = ShellState(ledger, tab, dark, failed, panel != null,
     if (panel != null && !tuning.solid && !general.lightweight) tuning.blur else 0, tuning.solid || general.lightweight, english, general.lightweight, clockConflict, general.swipeTabs, general.accent, opticalPreview)

@@ -32,7 +32,11 @@ internal object LajurSpacing {
     val transactionIndent = 52.dp
 }
 
-internal class Style(val dark: Boolean, val english: Boolean, val accent: InterfaceAccent = InterfaceAccent.Blue) {
+internal const val MASKED_AMOUNT = "******"
+
+// Format amounts once for text, charts and accessibility. Never send the
+// original amount to an outgoing text animation when the eye is closed.
+internal class Style(val dark: Boolean, val english: Boolean, val accent: InterfaceAccent = InterfaceAccent.Blue, val masked: Boolean = false) {
     // Native U0 graphite and saturated accents. The neutral faces keep
     // monetary information legible and distinct from artwork and glass rims.
     val canvas = if (dark) Color(0xff000000) else Color(0xfff2f2f7)
@@ -62,9 +66,9 @@ internal class Style(val dark: Boolean, val english: Boolean, val accent: Interf
     private val period = DateTimeFormatter.ofPattern("MMM yyyy", locale)
     fun day(value: LocalDate) = value.format(date)
     fun month(value: YearMonth) = value.format(period)
-    fun grossMoney(value: java.math.BigInteger) =
+    fun grossMoney(value: java.math.BigInteger) = if (masked) MASKED_AMOUNT else
         (if (value.signum()<0) "−" else "") + "Rp" + number.format(value.abs())
-    fun money(value: Long, sign: Boolean = false) =
+    fun money(value: Long, sign: Boolean = false) = if (masked) MASKED_AMOUNT else
         (if (value < 0) "−" else if (sign && value > 0) "+" else "") + "Rp" +
             if (value==Long.MIN_VALUE) number.format(value.toBigInteger().abs()) else number.format(kotlin.math.abs(value))
     operator fun invoke(id: String, en: String) = if (english) en else id

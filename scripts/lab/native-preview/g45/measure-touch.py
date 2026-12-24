@@ -39,7 +39,7 @@ def measure_taps(write):
                 write(f"{run}-{label}-{direction}", f"swipe 348 {start} 348 {end} 520")
 
 
-def measure_actions(click, move):
+def measure_actions(click, move, amount_only=False):
     # Resolve taps by the live label and use fixed vertical swipes at 720 x 1600.
     move("pull-pocket", 540, 1160)
     move("recover-pocket", 540, 796)
@@ -51,8 +51,9 @@ def measure_actions(click, move):
     click("hero-expand", "Saldo bersih")
     click("hero-fold", "Saldo bersih")
     click("deck-fall", "Tampilkan dompet kartu")
-    click("privacy-on", "Sembunyikan saldo dan tindakan")
-    click("privacy-off", "Tampilkan saldo dan tindakan")
+    suffix = "" if amount_only else " dan tindakan"
+    click("privacy-on", "Sembunyikan saldo" + suffix)
+    click("privacy-off", "Tampilkan saldo" + suffix)
     move("deck-stack", 1120, 595)
     move("deck-recover", 586, 1226)
     click("editor", "Tambah transaksi")
@@ -66,7 +67,7 @@ def main():
     parser.add_argument("mode", choices=("actions", "taps"))
     mode = parser.parse_args().mode
     build = tool["verify"]()
-    check(build in {"Motion", "Motion2", "Motion3", "Motion4", "Motion5"}, "Gunakan Profile Motion G45")
+    check(build in {"Motion", "Motion2", "Motion3", "Motion4", "Motion5", "Motion6"}, "Gunakan Profile Motion G45")
     foreground()
     dest = Path(time.strftime(f"g45-{build}-%Y%m%d-%H%M%S-{mode}.csv"))
     with dest.open("x", newline="", encoding="utf8") as stream:
@@ -90,7 +91,7 @@ def main():
             def move(label, start, end):
                 write(label, f"swipe 348 {start} {end} 530")
 
-            measure_actions(click, move)
+            measure_actions(click, move, amount_only=build=="Motion6")
     print("Selesai", dest)
 
 

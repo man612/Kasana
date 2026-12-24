@@ -43,13 +43,13 @@ internal class GlassSource(val layer: GraphicsLayer) {
 internal val LocalGlassSource = staticCompositionLocalOf<GlassSource?> { null }
 
 // The source is session-local. Never sample the view on a software canvas.
-// Privacy and opaque mode always override the preview.
+// Invalidate any previously recorded amount before sampling masked content.
 internal fun workspaceOpticsEnabled(preview: Boolean, opaque: Boolean): Boolean = preview && !opaque
 
 @Composable
 internal fun rememberGlassSource(enabled: Boolean, sharedBackdrop: Boolean = false): GlassSource? {
     if (!enabled || Build.VERSION.SDK_INT < 33 || !LocalView.current.isHardwareAccelerated) return null
-    val layer = rememberGraphicsLayer()
+    val layer = key(style.masked) { rememberGraphicsLayer() }
     // The dock, add button and active sheet consume the same workspace.
     // Cache only that shared layer on the GPU. RenderNode still invalidates
     // changed children, so a live scroll or an edit updates all lenses.

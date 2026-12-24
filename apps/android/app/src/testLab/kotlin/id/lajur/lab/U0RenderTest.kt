@@ -354,26 +354,27 @@ class U0RenderTest {
         capture("u0-private-list-id-390")
         for(tab in listOf(Tab.Journal,Tab.Analysis,Tab.Dashboard)) {
             ui.onNodeWithTag(tab.name).performClick()
-            ui.onNodeWithTag("private-money-cover").assertIsDisplayed()
-            ui.onNodeWithTag("add").assertIsNotEnabled()
+            ui.onNodeWithTag("workspace").assertIsDisplayed()
+            ui.onNodeWithTag("add").assertIsEnabled()
+            ui.onNodeWithTag(when(tab) {
+                Tab.Journal -> "journal-summary"
+                Tab.Analysis -> "analysis-net"
+                else -> "balance"
+            }).assertIsDisplayed()
             noMoney()
-            if(tab==Tab.Analysis) capture("u0-private-analysis-id-390")
+            capture("u0-private-"+tab.name+"-id-390")
         }
-        ui.runOnIdle { model.update { copy(panel=Panel.Directory) } }
-        ui.onNodeWithTag("private-money-modal").assertIsDisplayed()
+        ui.onNodeWithTag("directory").performClick()
+        ui.onNodeWithTag("guide-open").assertExists()
         noMoney()
         capture("u0-private-modal-id-390")
-        ui.onNodeWithTag("private-money-modal").performTouchInput { click(Offset(width/2f,height-24f)) }
-        assertEquals(Tab.Dashboard,model.state.value.tab)
-        assertEquals(Panel.Directory,model.state.value.panel)
-        ui.onNodeWithTag("private-money-back").performClick()
-        ui.onNodeWithTag("private-money-modal").assertDoesNotExist()
-        noMoney()
-        ui.runOnIdle { model.update { copy(clockConflict=true) } }
-        ui.onNodeWithTag("private-money-cover").assertIsDisplayed()
+        ui.runOnIdle { model.update { copy(panel=null,clockConflict=true) } }
+        ui.onNodeWithTag("clock-conflict").assertIsDisplayed()
         noMoney()
         ui.runOnIdle { model.update { copy(clockConflict=false) } }
-        ui.onNodeWithTag("private-money-reveal").performScrollTo().performClick()
+        ui.onNodeWithTag("Accounts").performClick()
+        ui.onNodeWithTag("wallet-visibility").performClick()
+        ui.onNodeWithTag("Dashboard").performClick()
         assertFalse(model.state.value.walletHidden)
         ui.onNodeWithTag("balance").assertIsDisplayed()
         assertSame(book,model.state.value.ledger)

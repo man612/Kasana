@@ -79,6 +79,23 @@ class LabRenderTest {
         assertTrue(initial.sameAs(face()))
     }
 
+    @Test fun accountScrollOpensFromDirectSwipeInBothDirections() {
+        animationScale(1f)
+        start()
+        ui.onNodeWithTag("Accounts").performClick()
+        val account=AccountMix(ui.activity.model.state.value.ledger!!.activeBalances()).positive.first().key
+        val share=ui.onNodeWithTag("share-"+account.id)
+        val summary=ui.onNodeWithTag("portfolio-summary")
+        summary.performTouchInput { swipeDown() }
+        share.assertIsDisplayed()
+        summary.performClick()
+        share.assertDoesNotExist()
+        ui.onNodeWithTag("wallet-visibility").performClick()
+        summary.performTouchInput { swipeUp() }
+        share.assertIsDisplayed()
+        ui.onAllNodes(hasText("Rp",substring=true),useUnmergedTree=true).assertCountEquals(0)
+    }
+
     @Test fun accountScrollOpensBreakdownOncePerPass() {
         animationScale(1f)
         start()
@@ -5970,7 +5987,7 @@ class LabRenderTest {
         } finally { ui.mainClock.autoAdvance=true }
     }
 
-    @Test fun walletPrivacyRemovesAmountsAndActionsAndPreservesCardOrder() {
+    @Test fun walletPrivacyRemovesOnlyAmountsAndPreservesCardOrder() {
         animationScale(1f)
         start()
         val model=ui.activity.model
@@ -5989,8 +6006,8 @@ class LabRenderTest {
             }
             ui.mainClock.advanceTimeBy(600L)
         } finally { ui.mainClock.autoAdvance=true }
-        ui.onNodeWithTag("wallet-record-"+first.id).assertDoesNotExist()
-        ui.onNodeWithTag("wallet-detail-"+first.id).assertDoesNotExist()
+        ui.onNodeWithTag("wallet-record-"+first.id).assertIsDisplayed()
+        ui.onNodeWithTag("wallet-detail-"+first.id).assertIsDisplayed()
         ui.onAllNodes(hasText("Rp",substring=true),useUnmergedTree=true).assertCountEquals(0)
         capture("wallet-hidden-id-390")
         ui.onNodeWithTag("wallet-visibility").performClick()

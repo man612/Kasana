@@ -20,7 +20,7 @@ private val rowTime = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
 internal fun JournalDayHeading(date: java.time.LocalDate, today: java.time.LocalDate,
     net: java.math.BigInteger, count: Int, transfersOnly: Boolean, modifier: Modifier = Modifier) {
     val s = style
-    val amount = (if (net.signum() > 0) "+" else "") + s.grossMoney(net)
+    val amount = (if (!s.masked && net.signum() > 0) "+" else "") + s.grossMoney(net)
     val relative = when (date) {
         today -> s("Hari ini", "Today")
         today.minusDays(1) -> s("Kemarin", "Yesterday")
@@ -34,7 +34,7 @@ internal fun JournalDayHeading(date: java.time.LocalDate, today: java.time.Local
             heading()
             contentDescription = fullDate + if (transfersOnly) s(", transfer", ", transfers")
                 else s(", arus bersih ", ", net flow ") + amount
-        }, if (net.signum() > 0) s.green else s.muted, 12) {
+        }, if (!s.masked && net.signum() > 0) s.green else s.muted, 12) {
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
             val caption=if(date.year==today.year) shortDate else fullDate
             Label(if(relative != null) relative+" · "+caption else caption,

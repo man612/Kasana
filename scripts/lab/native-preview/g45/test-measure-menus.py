@@ -54,4 +54,8 @@ assert len(actions) == 18
 assert actions["pull-pocket"] == (540, 1160)
 assert actions["privacy-off"] == ("Tampilkan saldo dan tindakan",)
 assert list(actions)[-1] == "select-expense"
+touch["measure_actions"](lambda label, *args: actions.update({label: args}),
+                         lambda *_: None, amount_only=True)
+assert actions["privacy-on"] == ("Sembunyikan saldo",)
+assert actions["privacy-off"] == ("Tampilkan saldo",)
 print("G45-only input plan OK, 40 reference actions and 18 motion probes")

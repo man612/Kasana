@@ -46,9 +46,9 @@ ALLOWED = {
 }
 REQUIRED = {
     "Session": ["val opticalPreview: Boolean = true"],
-    "MainActivity": ["shell.allowLocalOptics(privateMoney, remote != null)",
-                     "opticalPreview && !opaqueDock && !lightweight && !privateMoney && !connected",
-                     ".captureGlass(glass)", "LocalGlassSource provides null"],
+    "MainActivity": ["shell.allowLocalOptics(remote != null)",
+                     "opticalPreview && !opaqueDock && !lightweight && !connected",
+                     "LocalFlatControls provides shell.opaqueDock", ".captureGlass(glass)", "LocalGlassSource provides null"],
     "GlassMaterial": ["preview && !opaque", "Build.VERSION.SDK_INT < 33", "isHardwareAccelerated",
                       "createBlurEffect(", "createRuntimeShaderEffect(", "else drawRect(fallback)"],
     "Dock": ["floatingControl(ControlRole.Dock,", "floatingControl(ControlRole.Add,"],

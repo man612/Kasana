@@ -54,13 +54,13 @@ internal fun RecentActivity(month: MonthView,ledger: Ledger,model: LabModel,coun
 internal fun BalanceFolio(month: MonthView, ledger: Ledger, order: AccountSort, model: LabModel) {
     val s = style
     val accounts = remember(ledger, order) { ledger.sortedAccounts(order) }
-    val leatherInk = remember(s) { Style(dark = true, english = s.english, accent = s.accent) }
+    val leatherInk = remember(s) { Style(dark = true, english = s.english, accent = s.accent, masked = s.masked) }
     Column(Modifier.fillMaxWidth().testTag("widget-balance-trend"),
         horizontalAlignment = Alignment.CenterHorizontally) {
         CompositionLocalProvider(LocalStyle provides leatherInk) {
             BalancePocket(accounts, open = { account ->
                 model.update {
-                    if (this.ledger !== ledger || walletHidden || panel != null || tab != Tab.Dashboard) this
+                    if (this.ledger !== ledger || panel != null || tab != Tab.Dashboard) this
                     else copy(panel = Panel.AccountDetail, selectedAccountId = account.id, groupReturnId = null)
                 }
             }) {

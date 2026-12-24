@@ -101,7 +101,7 @@ internal data class Session(
     val guideVisited:Set<StartTask> = emptySet(),
     val identityReturn: Panel? = null, val identityEnglish: Boolean? = null,
     val previewBeta: Boolean = false,
-    // Local display preference only. Privacy and solid mode take precedence.
+    // Local display preference only. Solid mode takes precedence over glass.
     val opticalPreview: Boolean = true
 ) {
     fun back(): Session = when {

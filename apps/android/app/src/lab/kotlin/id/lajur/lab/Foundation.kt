@@ -33,10 +33,10 @@ internal fun ValuePair(amount: String, modifier: Modifier = Modifier, ink: Color
     size: Int = 13, details: @Composable () -> Unit) {
     Layout(modifier=modifier, content={
         Box { details() }
-        if (LocalMaskedBalances.current) PrivateDigits(size)
+        if (amount == MASKED_AMOUNT) PrivateDigits(size,ink)
         else {
             val roll = id.lajur.mobile.rememberDigitRoll(amount, !LocalReducedMotion.current)
-            Text(amount, Modifier.revealDigits(roll).then(roll.paint).componentEntrance(2),
+            Text(amount, (if (amount.contains("Rp")) Modifier.revealDigits(roll) else Modifier).then(roll.paint).componentEntrance(2),
                 color=ink, textAlign=TextAlign.End, onTextLayout={ roll.layout=it },
                 style=lajurType(size,true).copy(lineHeight=(typeSize(size)*(if(size>=22)1.22f else 1.30f)).sp))
         }

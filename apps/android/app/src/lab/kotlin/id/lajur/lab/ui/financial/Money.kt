@@ -36,6 +36,10 @@ internal fun RollingMoney(
     value: Long, size: Int, color: Color = style.text, signed: Boolean = false,
     modifier: Modifier = Modifier, singleLine: Boolean = false
 ) {
+    if (style.masked) {
+        PrivateDigits(size, color, modifier)
+        return
+    }
     val amount = style.money(value, signed)
     val roll = rememberDigitRoll(amount, !LocalReducedMotion.current)
     Box(modifier.componentEntrance(2).clearAndSetSemantics {
@@ -53,8 +57,8 @@ internal fun RollingMoney(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun BookBalanceAmount(total: java.math.BigInteger, size: Int, modifier: Modifier = Modifier) {
-    if (LocalMaskedBalances.current) {
-        PrivateDigits(size)
+    if (style.masked) {
+        PrivateDigits(size,modifier=modifier)
         return
     }
     if (total.bitLength() <= 63) {
@@ -75,6 +79,12 @@ internal fun FittedRollingMoney(value: Long, size: Int, color: Color = style.tex
     modifier: Modifier = Modifier, minSize: Int = 13, signed: Boolean = false,
     align: androidx.compose.ui.text.style.TextAlign = androidx.compose.ui.text.style.TextAlign.Start, stamped:Boolean=false) {
     val s=style
+    if (s.masked) {
+        Box(modifier.fillMaxWidth(),contentAlignment=if (align == androidx.compose.ui.text.style.TextAlign.End)
+            androidx.compose.ui.Alignment.CenterEnd else if (align == androidx.compose.ui.text.style.TextAlign.Center)
+            androidx.compose.ui.Alignment.Center else androidx.compose.ui.Alignment.CenterStart) { PrivateDigits(size,color) }
+        return
+    }
     val maximum=typeSize(size).coerceAtLeast(minSize)
     val reduced=LocalReducedMotion.current
     val amount = s.money(value, signed)
@@ -104,7 +114,6 @@ internal fun FittedRollingMoney(value: Long, size: Int, color: Color = style.tex
 
 // Masking replaces financial nodes immediately. Only synthetic stars remain while hiding.
 internal val LocalPrivacyPhase = staticCompositionLocalOf<State<Float>?> { null }
-internal val LocalMaskedBalances = compositionLocalOf { false }
 
 @Composable
 internal fun Modifier.revealDigits(roll: DigitRoll): Modifier {
@@ -133,11 +142,11 @@ internal fun Modifier.revealDigits(roll: DigitRoll): Modifier {
 }
 
 @Composable
-internal fun PrivateDigits(fontSize: Int = 34, ink: Color = style.text) {
+internal fun PrivateDigits(fontSize: Int = 34, ink: Color = style.text, modifier: Modifier = Modifier) {
     val phase = LocalPrivacyPhase.current
     val label = style("Saldo disembunyikan","Balances hidden")
     val em = with(androidx.compose.ui.platform.LocalDensity.current) { typeSize(fontSize).sp.toDp() }
-    Canvas(Modifier.size(em*4.1f,em*1.25f).clearAndSetSemantics { contentDescription=label }) {
+    Canvas(modifier.size(em*4.1f,em*1.25f).clearAndSetSemantics { contentDescription=label }) {
         val pitch = size.width/6f
         for (i in 0..5) {
             val p = Motion.smooth(((phase?.value ?: 1f) - i*.114f)/.43f)
