@@ -1,10 +1,25 @@
 package id.lajur.lab
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DockGeometryTest {
+    @Test fun addWaterFollowsVerticalScrollWithoutConsumingIt() {
+        val current = AddCurrent(2f)
+        fun drag(x: Float, y: Float) {
+            assertEquals(Offset.Zero, current.onPostScroll(Offset(x, y), Offset(0f, 50f), NestedScrollSource.UserInput))
+        }
+        drag(250f, 0f)
+        assertEquals(0f, current.turns, .001f)
+        drag(0f, 250f)
+        assertEquals(-.1f, current.turns, .001f)
+        drag(0f, -250f)
+        assertEquals(0f, current.turns, .001f)
+    }
+
     @Test fun dockPartitionsOneTrackDuringJumpAndReversal() {
         for (width in listOf(164f, 224f, 294f, 430f)) {
             for (frame in (-4..34) + (34 downTo -4)) {

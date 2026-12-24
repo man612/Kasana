@@ -4,7 +4,16 @@ import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.unit.Velocity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -92,10 +101,45 @@ internal fun animationsDisabled(): Boolean {
     return reduced
 }
 
+// Only the small add-button drawing reads the current. Passive scroll
+// observation never competes with the wallet, list or system gestures.
+internal class AddCurrent(private val density:Float) : NestedScrollConnection {
+    private val drift=Animatable(0f)
+    private var offset by mutableFloatStateOf(0f)
+    private var release by mutableIntStateOf(0)
+    private var scrolled=false
+    val turns get() = drift.value+offset
+
+    override fun onPostScroll(consumed:Offset,available:Offset,source:NestedScrollSource):Offset {
+        if(consumed.y!=0f) {
+            offset=(offset-consumed.y/(density*1250f))%1f
+            scrolled=true
+        }
+        return Offset.Zero
+    }
+
+    override suspend fun onPostFling(consumed:Velocity,available:Velocity):Velocity {
+        if(scrolled) {
+            scrolled=false
+            release++
+        }
+        return Velocity.Zero
+    }
+
+    suspend fun settle() {
+        snapshotFlow { release }.collectLatest {
+            // Retarget in place, including after a quick reversal. The cycle
+            // has a finite tail and schedules no frames once the water settles.
+            drift.animateTo(drift.value+1f,tween(Motion.RevealDuration*6,easing=LinearOutSlowInEasing))
+        }
+    }
+}
+
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modifier,
-    selectBookTab: ((Tab) -> Unit)? = null, addToBook: (() -> Unit)? = null, canAdd: Boolean = true) {
+    selectBookTab: ((Tab) -> Unit)? = null, addToBook: (() -> Unit)? = null, canAdd: Boolean = true,
+    current:AddCurrent?=null, covered:Boolean=false) {
     val choose by rememberUpdatedState<(Tab) -> Unit>({ destination ->
         if (selectBookTab != null) selectBookTab(destination)
         else model.update { copy(tab = destination, saved = false) }
@@ -220,7 +264,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                                     testTagsAsResourceId = BuildConfig.LAB_CAPTURE_ALLOWED
                                 },
                             content = {
-                                Glyph(tab, position, trackWidth, scale, foreground = s.text, inverse = selectedInk)
+                                Glyph(tab, position, trackWidth, scale, foreground = if(glass && s.dark) lerp(s.text,s.muted,.38f) else s.text, inverse = selectedInk)
                                 // Only the two endpoints can carry a caption. The
                                 // previous word tucks into its icon as the pill leaves.
                                 if ((selected || (departing && tab==previous)) && !large) {
@@ -293,6 +337,12 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
             }
         }
         val add = s("Tambah transaksi", "Add transaction")
+        if(current!=null && !covered && glass && !reduce && canAdd) {
+            val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+            LaunchedEffect(current,active,lifecycle) {
+                lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { current.settle() }
+            }
+        }
         val addPressure = remember(canAdd,reduce) { androidx.compose.animation.core.Animatable(0f) }
         Box(Modifier.size(60.dp).testTag("add").motionIconClick(addPressure,enabled = canAdd, onClick = {
             val remote = model.directorySession.value
@@ -302,7 +352,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
         })
             .shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false)
             .floatingControl(ControlRole.Add, source, opaque)
-            .then(if (glass) Modifier.addBubble(s,flow,addPressure.asState()) else Modifier)
+            .then(if (glass) Modifier.graphicsLayer().addBubble(s,flow,addPressure.asState(),current) else Modifier)
             .semantics {
                 contentDescription = add
                 testTagsAsResourceId = BuildConfig.LAB_CAPTURE_ALLOWED

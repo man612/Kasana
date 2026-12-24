@@ -1,5 +1,6 @@
 package id.lajur.lab
 
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import android.os.Bundle
 import android.os.Build
 import android.view.WindowManager
@@ -219,6 +220,9 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
     // Only sibling controls may read the display list. Descendant icons
     // must never insert the source back into its own recording.
     val glass = rememberGlassSource(workspaceOpticsEnabled(opticalPreview, opaque), sharedBackdrop = true)
+    val density=androidx.compose.ui.platform.LocalDensity.current.density
+    val current=if(showDock && canAdd && !reduced && opticalPreview && !opaque && !LocalFlatControls.current)
+        remember(density) { AddCurrent(density) } else null
     val dragScope = rememberCoroutineScope()
     // Keep incoming amounts inside the same inset while the new page settles.
     val pageInset = 16.dp
@@ -233,7 +237,9 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
         Box(Modifier.fillMaxSize().drawBehind { drawRect(canvas.value) }.windowInsetsPadding(safe)
             .then(if (panelOpen) Modifier.clearAndSetSemantics {} else Modifier)
             .testTag("main"), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.widthIn(max = 720.dp).fillMaxSize().captureGlass(glass)
+            Column(Modifier.widthIn(max = 720.dp).fillMaxSize()
+                .then(if(current!=null && !panelOpen) Modifier.nestedScroll(current) else Modifier)
+                .captureGlass(glass)
                 .background(theme.canvas).padding(horizontal = pageInset)) {
                 CompositionLocalProvider(LocalGlassSource provides null) {
                 header()
@@ -267,7 +273,7 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
                         compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
                     } else Modifier
                 Dock(active, model, opaque, Modifier.align(Alignment.BottomCenter).then(dockLayer),
-                    selectBookTab = navigation?.choose, addToBook = navigation?.add, canAdd = canAdd)
+                    selectBookTab = navigation?.choose, addToBook = navigation?.add, canAdd = canAdd,current=current,covered=panelOpen)
             }
         }
         overlay()

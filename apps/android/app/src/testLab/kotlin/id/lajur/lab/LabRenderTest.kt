@@ -5578,6 +5578,35 @@ class LabRenderTest {
         }
     }
 
+    @Test fun dockAddWaterKeepsMovingAfterArrivalAndRestsWithoutShiftingHitBox() {
+        animationScale(1f)
+        start()
+        val initial = bounds("add")
+        fun face(): Bitmap = ui.runOnIdle {
+            val frame = Bitmap.createBitmap(initial.width.toInt(), initial.height.toInt(), Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(frame)
+            canvas.translate(-initial.left, -initial.top)
+            ui.activity.window.decorView.draw(canvas)
+            frame
+        }
+        ui.mainClock.autoAdvance = false
+        try {
+            tap("Journal")
+            ui.mainClock.advanceTimeBy(1900)
+            val first = face()
+            capture("add-current-1900")
+            ui.mainClock.advanceTimeBy(760)
+            capture("add-current-2660")
+            assertFalse(first.sameAs(face()))
+            ui.mainClock.advanceTimeBy(2300)
+            val settled = face()
+            ui.mainClock.advanceTimeBy(360)
+            assertTrue(settled.sameAs(face()))
+            assertEquals(initial, bounds("add"))
+            assertDisjointDockTouchTargets()
+        } finally { ui.mainClock.autoAdvance = true }
+    }
+
     @Test fun dockWakeOutlastsTabTravelAndSettlesWithoutMovingTargets() {
         animationScale(1f)
         start()

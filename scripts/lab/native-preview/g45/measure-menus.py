@@ -11,6 +11,7 @@ shell, adb, frames, summarize, check, FIELDS = (
 )
 PACKAGE = "id.lajur.lab.profile.g45"
 EXPECTED = {
+    "449d544c7c1e7b0fed8ca24128fafff0ec3e35a9225e908f2687490ae31ca2e0": "Motion13",
     "cc144bb879990bcef79a29c8ae4e04f20979337b22df3c4398281c3ebf8165e4": "Motion12",
     "cc5177e6263877db146e3569b3cade8cca4875bf04648dde2b7b2215ab103a49": "Motion11",
     "ca601a2f781c34eb706280c21f01c731b9b584c02dea7ca257a5284e295bb84a": "Motion10",

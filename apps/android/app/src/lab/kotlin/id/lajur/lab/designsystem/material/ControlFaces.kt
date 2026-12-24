@@ -15,6 +15,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import kotlin.math.sin
+import kotlin.math.cos
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.lerp
@@ -116,8 +118,8 @@ internal fun Modifier.floatingControl(role: ControlRole, source: GlassSource?, o
     }
     val tint = when (role) {
         ControlRole.Close -> if (s.dark) .25f else .58f
-        ControlRole.Add -> if (s.dark) .13f else .66f
-        else -> if (s.dark) .19f else .64f
+        ControlRole.Add -> if (s.dark) .41f else .66f
+        else -> if (s.dark) .48f else .64f
     }
     val radius = if (role == ControlRole.Close) 21.dp else null
     return face.lensedGlass(source, radius, if (role == ControlRole.Dock) 1.dp else 0.dp, base)
@@ -192,18 +194,31 @@ internal class DockWater(
     val press get() = pressure.value.coerceIn(0f,1f)
 }
 
+// Use the selected neutral surface for absorption. Only the reflected
+// light carries a hint of the interface accent, never financial red/green.
+private fun Style.reflectedInk():Color =
+    if(dark) lerp(lerp(field,text,.51f),blue,.19f) else lerp(muted,blue,.46f)
+
 // Tiny edge reflections on existing round glass controls only. Reuse the
 // press spring and skip wide pills, selected solid buttons and text actions.
 private fun Modifier.iconDew(s:Style, pressure:State<Float>?) = drawWithCache {
     val light=if(s.dark) s.text else s.blue
+    val tint=s.reflectedInk()
+    val radius=size.minDimension*.42f
+    val pool=Brush.radialGradient(listOf(light.copy(.11f),tint.copy(.075f),tint.copy(0f)),
+        center=Offset.Zero,radius=radius)
     val hair=Stroke(.85.dp.toPx(),cap=StrokeCap.Round)
     val inset=size.minDimension*.095f
     val bounds=androidx.compose.ui.geometry.Size(size.width-2*inset,size.height-2*inset)
     onDrawBehind {
         if (size.width>size.height*1.12f || bounds.minDimension<=0f) return@onDrawBehind
         val p=(pressure?.value ?: 0f).coerceIn(0f,1f)
-        drawArc(light.copy(.17f+.17f*p),213f+22f*p,27f,false,Offset(inset,inset),bounds,style=hair)
-        drawCircle(light.copy(.24f+.22f*p),size.height*.025f,Offset(size.width*(.76f-.08f*p),size.height*.80f))
+        translate(size.width*(.58f-.14f*p),size.height*(.86f-.04f*p)) {
+            scale(.85f+.12f*p,.33f,Offset.Zero) { drawCircle(pool,radius,Offset.Zero) }
+        }
+        drawArc(tint.copy(.21f+.21f*p),52f+24f*p,39f,false,Offset(inset,inset),bounds,style=hair)
+        drawArc(light.copy(.15f+.17f*p),213f+22f*p,27f,false,Offset(inset,inset),bounds,style=hair)
+        drawCircle(light.copy(.21f+.20f*p),size.height*.021f,Offset(size.width*(.76f-.08f*p),size.height*.80f))
     }
 }
 
@@ -215,32 +230,62 @@ private fun DrawScope.bubble(point:Offset, r:Float, hue:Color, light:Color, edge
 
 // The centre transmits the same backdrop as the dock. Colour gathers
 // around the curved edge, leaving the plus sign sharply legible.
-internal fun Modifier.addBubble(s:Style,water:DockWater,pressure:State<Float>) = drawWithCache {
+internal fun Modifier.addBubble(s:Style,water:DockWater,pressure:State<Float>,current:AddCurrent?) = drawWithCache {
     val r=size.minDimension*.5f
     val light=if(s.dark) s.text else s.card
-    val aqua=lerp(s.blue,s.green,.51f)
-    val rim=lerp(aqua,light,if(s.dark) .40f else .08f)
+    val tint=s.reflectedInk()
+    val rim=lerp(tint,light,if(s.dark) .36f else .12f)
     val shell=Brush.radialGradient(
-        0f to s.canvas.copy(.45f), .54f to aqua.copy(.13f),
-        .78f to aqua.copy(.24f), .94f to rim.copy(.50f), 1f to aqua.copy(.17f),
+        0f to s.card.copy(.40f), .54f to s.field.copy(.33f),
+        .77f to tint.copy(.14f), .94f to rim.copy(.30f), 1f to tint.copy(.13f),
         center=Offset(r,r),radius=r)
     val inset=r*.105f
     val bounds=androidx.compose.ui.geometry.Size(2*(r-inset),2*(r-inset))
     val edge=Stroke(.84.dp.toPx())
-    val arc=Stroke(1.85.dp.toPx(),cap=StrokeCap.Round)
-    val glint=Brush.radialGradient(listOf(light.copy(.76f),rim.copy(.32f),rim.copy(0f)),Offset.Zero,r*.62f)
+    val arc=Stroke(1.65.dp.toPx(),cap=StrokeCap.Round)
+    val glint=Brush.radialGradient(listOf(light.copy(.72f),rim.copy(.32f),rim.copy(0f)),Offset.Zero,r*.62f)
+    val lens=Brush.verticalGradient(0f to tint.copy(0f),.65f to tint.copy(.065f),
+        .88f to rim.copy(.20f),1f to light.copy(.03f))
+    val line=Path()
     onDrawBehind {
         val p=pressure.value.coerceIn(0f,1f)
-        val tilt=water.slosh*.6f+water.drift*.4f+p*.68f
+        val turns=current?.turns ?: 0f
+        val angle=turns*6.2831855f
+        val sway=sin(angle)
+        val tilt=(water.slosh*.56f+water.drift*.38f+p*.68f+.51f*sway).coerceIn(-1.2f,1.2f)
+        val lift=cos(2f*angle)
         drawCircle(shell,r,center)
-        drawCircle(rim.copy(.63f),r*.98f,center,style=edge)
-        drawArc(light.copy(.82f),207f+tilt*24f,37f,false,Offset(inset,inset),bounds,style=arc)
-        drawArc(rim.copy(.87f),28f-tilt*21f,54f,false,Offset(inset,inset),bounds,style=arc)
-        translate(r*(1.10f-.34f*tilt),r*1.81f) {
-            scale(.90f,.25f,Offset.Zero) { drawCircle(glint,r*.62f,Offset.Zero) }
+        // A curved free surface crosses the lower bowl. Its crest and the
+        // reflection below lag each other, with the plus always on top.
+        val level=r*(1.32f+.095f*lift-.18f*p)
+        val slope=r*.35f*tilt
+        val bend=r*(.16f*sin(2f*angle+.7f)+.15f*water.slosh)
+        line.rewind()
+        line.moveTo(0f,level+slope)
+        line.cubicTo(.72f*r,level+slope+bend,1.15f*r,level-slope-bend,2f*r,level-slope)
+        drawPath(line,rim.copy(.22f+.12f*p),style=edge)
+        line.lineTo(2f*r,2f*r)
+        line.lineTo(0f,2f*r)
+        line.close()
+        drawPath(line,lens)
+        drawCircle(rim.copy(.34f),r*.98f,center,style=edge)
+        drawArc(light.copy(.67f),204f+tilt*23f,32f+6f*lift,false,Offset(inset,inset),bounds,style=arc)
+        drawArc(rim.copy(.70f),31f-tilt*23f,48f-7f*lift,false,Offset(inset,inset),bounds,style=arc)
+        translate(r*(1.02f-.38f*tilt),r*(1.81f-.055f*lift)) {
+            scale(.81f+.12f*lift,.27f,Offset.Zero) { drawCircle(glint,r*.62f,Offset.Zero) }
         }
-        bubble(Offset(r*(1.54f+.12f*tilt),r*(.46f+.14f*tilt)),r*.098f,rim,light,edge,.92f)
-        drawCircle(light.copy(.70f),r*.042f,Offset(r*(1.36f+.10f*tilt),r*.36f))
+        // Keep the air pockets at the sides of the glyph. Fade each before
+        // wrapping the phase so quick reversals never teleport a visible bead.
+        for(i in 0..3) {
+            val raw=turns*2f+i*.251f+.18f
+            val age=raw-kotlin.math.floor(raw)
+            val opacity=Motion.smooth(age*5f)*Motion.smooth((1f-age)*5f)
+            val side=if(i%2==0)1f else -1f
+            val x=r*(1f+side*(.59f+.075f*sin(age*6.2831855f+i)+.05f*tilt))
+            val y=r*(1.66f-1.32f*age+.06f*tilt*side)
+            val bead=r*(if(i%3==0).094f else .059f)*(.70f+.36f*age)
+            bubble(Offset(x,y),bead,rim,light,edge,.82f*opacity)
+        }
     }
 }
 
@@ -249,10 +294,10 @@ internal fun Modifier.waterSurface(s:Style, water:DockWater) =
         val h=size.height
         val w=size.width
         val light=if(s.dark) s.text else s.card
-        val tint=lerp(s.blue,s.green,.25f)
+        val tint=s.reflectedInk()
         val wash=if(s.dark) Brush.verticalGradient(
-            0f to tint.copy(.14f), .23f to s.canvas.copy(.30f),
-            .64f to s.canvas.copy(.42f), 1f to tint.copy(.10f)
+            0f to tint.copy(.095f), .18f to s.field.copy(.30f),
+            .60f to s.popup.copy(.50f), .88f to s.card.copy(.33f), 1f to tint.copy(.085f)
         ) else Brush.verticalGradient(
             0f to light.copy(.80f), .55f to tint.copy(.025f), 1f to tint.copy(.16f))
         val wave=Path()
@@ -335,18 +380,18 @@ internal fun Modifier.liquidSelection(s: Style, water: DockWater) = drawWithCach
     val pad=1.dp.toPx()
     val shape=Path()
     val light=if(s.dark) s.text else s.card
-    val sky=lerp(lerp(s.blue,s.green,.30f),light,if(s.dark) .12f else .15f)
+    val sky=s.reflectedInk()
     val ice=lerp(sky,s.text,if(s.dark) .36f else .24f)
     val body=if(s.dark) Brush.verticalGradient(
-        0f to ice.copy(.36f), .19f to sky.copy(.20f), .56f to sky.copy(.09f),
-        .80f to s.symbolPurple.copy(.13f), 1f to sky.copy(.41f))
+        0f to ice.copy(.29f), .19f to sky.copy(.19f), .56f to sky.copy(.125f),
+        .80f to sky.copy(.16f), 1f to ice.copy(.28f))
     else Brush.verticalGradient(
         0f to light.copy(.52f), .13f to sky.copy(.32f),
-        .47f to sky.copy(.14f), .75f to s.symbolPurple.copy(.20f),
+        .47f to sky.copy(.14f), .75f to sky.copy(.14f),
         .94f to sky.copy(.33f), 1f to light.copy(.46f))
     val lip=Brush.linearGradient(
-        0f to light.copy(.94f), .24f to ice.copy(.66f), .47f to sky.copy(.15f),
-        .74f to s.symbolPurple.copy(.46f), 1f to light.copy(.91f),
+        0f to light.copy(.83f), .24f to ice.copy(.53f), .47f to sky.copy(.16f),
+        .74f to sky.copy(.40f), 1f to light.copy(.82f),
         start=Offset.Zero,end=Offset(w,h))
     val rim=Stroke(1.15.dp.toPx())
     val glint=Brush.radialGradient(listOf(light,ice.copy(.54f),sky.copy(0f)),Offset.Zero,r*.78f)
