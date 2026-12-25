@@ -56,7 +56,8 @@ internal fun BookJournalRow(item: JournalItem, tag: String, mark: @Composable ()
         else -> Modifier.motionClick(onClick = open)
     }
     Row(Modifier.fillMaxWidth().heightIn(min = LajurSpacing.rowHeight).testTag(tag).clip(RoundedCornerShape(13.dp))
-        .then(action).padding(vertical = if(printed) 6.dp else 9.dp),
+        .then(action).then(if(printed && selected!=null) Modifier.padding(start=3.dp,end=8.dp) else Modifier)
+        .padding(vertical=if(printed)6.dp else 9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
         Box(Modifier.componentEntrance(0,emblem=true)) { mark() }
         ValuePair(s.money(item.signed, true), Modifier.weight(1f),
@@ -139,11 +140,11 @@ internal fun ServerJournalRecord(data: CashSnapshot, row: CashRecord, account: C
         if (row.attachment) s("Ada lampiran", "Attachment present") else null,
         if (row.linked) s("Pengembalian tertaut", "Linked refund") else null,
         if (row.split) s("Beberapa kategori", "Multiple categories") else null)
-    Column(Modifier.fillMaxWidth().padding(horizontal = LajurSpacing.inset)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = if(grouped) 0.dp else LajurSpacing.inset)) {
         val pick = choosing && row.simple()
         BookJournalRow(item, (if (pick) "cash-pick-" else "cash-record-") + row.id,
             { if (pick) SelectionGlyph(picked) else LedgerGlyph(glyph) }, open,
-            expanded = if (choosing) null else expanded, selected = if (pick) picked else null,
+            expanded = if (choosing) null else expanded, selected = if (pick) picked else null, printed=grouped,
             enabled = !choosing || (pick && (picked || !atLimit))) {
             if (choosing && !pick) Label(s("Kelola satu per satu", "Manage individually"), 12, color = s.muted)
             Label(if (grouped) account.name else account.name + " · " + day, 12, color = s.muted, lines = 2)

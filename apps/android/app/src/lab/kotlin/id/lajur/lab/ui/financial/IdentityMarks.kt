@@ -25,12 +25,12 @@ import androidx.compose.ui.unit.sp
 internal fun pigment(hex: String) = Color(android.graphics.Color.parseColor(hex))
 
 @Composable
-internal fun Entity(category: Category) {
+internal fun Entity(category: Category, side:Dp=40.dp) {
     val color = pigment(category.color)
     val dark = style.dark
     val ink = remember(color, dark) { categoryInk(color, dark) }
     val key = remember(category.icon) { category.icon.substringBefore("-20") }
-    Canvas(Modifier.size(40.dp).componentEntrance(1, emblem = true).background(color.copy(alpha = .09f), RoundedCornerShape(13.dp))) {
+    Canvas(Modifier.size(side).componentEntrance(1, emblem = true).background(color.copy(alpha = .09f), RoundedCornerShape(side*.325f))) {
         val factor = size.minDimension / 40f
         translate((size.width - 24f * factor) / 2f, (size.height - 24f * factor) / 2f) {
             scale(factor, pivot = Offset.Zero) { categoryArtwork(key, ink, dark) }

@@ -6525,6 +6525,139 @@ class LabRenderTest {
         capture("activity-day-id-390")
     }
 
+    @Test fun dailyReceiptsUseTheSameDateWithoutInventingTotalsOrOpeningPicks() {
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        ui.runOnIdle { model.update { copy(english=false,dark=true) } }
+        val list=ui.onNodeWithTag("workspace")
+        list.performScrollToNode(hasTestTag("all-transactions"))
+        ui.onNodeWithTag("widget-latest-records").performScrollTo()
+        val first=book.months.first().entries.first()
+        val tag="journal-day-"+first.date
+        val day=ui.onNodeWithTag(tag)
+        day.assertIsDisplayed()
+        assertFalse(day.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription]
+            .any { it.contains("Rp") || it.contains("arus bersih") })
+        capture("recent-slips-id")
+        ui.onNodeWithTag("journal-record-"+first.id).performClick()
+        ui.waitForIdle()
+        assertEquals(first.id,model.state.value.receipt?.id)
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithTag("all-transactions").performScrollTo().performClick()
+        ui.onNodeWithTag("journal-select").performClick()
+        val pick=ui.onNodeWithTag("batch-row-0")
+        pick.performScrollTo().assertIsOff().performClick()
+        pick.assertIsOn()
+        assertEquals(Panel.Batch,model.state.value.panel)
+        capture("selection-slips-id")
+        pick.performClick().assertIsOff()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test @Config(qualifiers="in-rID-w320dp-h740dp-port-night-mdpi")
+    fun dailyReceiptsSeparateSelectionFromCategoryAtLargeType() {
+        start()
+        val model=ui.activity.model
+        ui.runOnIdle {
+            model.update { copy(english=false,dark=true,tab=Tab.Journal,panel=Panel.Batch) }
+            ui.activity.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)) { LabApp(model) }
+            }
+        }
+        val row=ui.onNodeWithTag("batch-row-0")
+        row.performScrollTo().assertIsDisplayed().performClick().assertIsOn()
+        val check=ui.onNodeWithTag("batch-check-0",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+        val category=ui.onNodeWithTag("batch-category-0",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+        assertTrue(check.width>0 && category.width>0 && check.right<category.left)
+        assertTrue(bounds("batch-row-0").bottom<=bounds("batch-next").top)
+        capture("selection-large-id")
+        ui.onNodeWithTag("batch-next").assertIsEnabled()
+    }
+
+    @Test fun dailyReceiptsDropTogetherOnScrollAndSettleWhileFingerStaysStill() {
+        animationScale(1f)
+        start()
+        val model=ui.activity.model
+        ui.runOnIdle { model.update { copy(english=false,dark=true,tab=Tab.Journal) } }
+        ui.waitForIdle()
+        val list=ui.onNodeWithTag("workspace")
+        val day=requireNotNull(model.state.value.ledger).allJournalRows.groups.keys.elementAt(3)
+        val tag="journal-day-"+day
+        val film=System.getenv("LAJUR_SCROLL_CAPTURE")=="1"
+        var frame=0
+        fun advance(n:Int){
+            repeat(n) {
+                ui.mainClock.advanceTimeBy(32)
+                if(film) capture("scroll-slip-"+(frame++).toString().padStart(3,'0')) else ui.waitForIdle()
+            }
+        }
+        ui.mainClock.autoAdvance=false
+        try {
+            list.performTouchInput { down(Offset(center.x,height*.78f)) }
+            advance(2)
+            repeat(6) {
+                list.performTouchInput { moveBy(Offset(0f,-30f),32L) }
+                advance(1)
+            }
+            val positions=mutableListOf(bounds(tag).top)
+            repeat(9) {
+                advance(1)
+                positions+=bounds(tag).top
+                if(it==3) capture("slips-stretched-id")
+            }
+            advance(12)
+            val settled=bounds(tag).top
+            val peak=positions.max()
+            assertTrue("trajectory=$positions rest=$settled",peak>settled+2f && peak>positions.min()+2f)
+            advance(4)
+            assertEquals(settled,bounds(tag).top,.1f)
+            repeat(13) {
+                list.performTouchInput { moveBy(Offset(0f,-22f),32L) }
+                advance(1)
+            }
+            advance(17)
+            list.performTouchInput { up() }
+            advance(5)
+            capture("slips-settled-id")
+            if(film) {
+                list.performTouchInput { down(Offset(center.x,height*.81f)) }
+                repeat(27) {
+                    list.performTouchInput { moveBy(Offset(0f,-19f),32L) }
+                    advance(1)
+                }
+                advance(19)
+                list.performTouchInput { up() }
+            }
+        } finally { ui.mainClock.autoAdvance=true }
+    }
+
+    @Test fun dailyReceiptsRespectDisabledAnimationsAtTheLowerEdge() {
+        animationScale(0f)
+        try {
+            start()
+            val model=ui.activity.model
+            ui.runOnIdle { model.update { copy(tab=Tab.Journal) } }
+            ui.waitForIdle()
+            val day=requireNotNull(model.state.value.ledger).allJournalRows.groups.keys.elementAt(3)
+            val list=ui.onNodeWithTag("workspace")
+            ui.mainClock.autoAdvance=false
+            list.performTouchInput { down(Offset(center.x,height*.78f)) }
+            repeat(6) {
+                list.performTouchInput { moveBy(Offset(0f,-30f),32L) }
+                ui.mainClock.advanceTimeBy(32)
+                ui.waitForIdle()
+            }
+            val atRest=bounds("journal-day-"+day)
+            ui.mainClock.advanceTimeBy(144)
+            assertEquals(atRest,bounds("journal-day-"+day))
+            list.performTouchInput { up() }
+        } finally {
+            ui.mainClock.autoAdvance=true
+            animationScale(1f)
+        }
+    }
+
     @Test fun journalCanScrollBehindDockAndEndClearOfIt() {
         start()
         val model=ui.activity.model

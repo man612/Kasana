@@ -1064,31 +1064,31 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                         "Daily flow covers filtered results, including collapsed rows. Transfers are excluded."), 13, color = s.muted)
                     var detail by remember(editor, data, items, choosing, removed) { mutableStateOf<String?>(null) }
                     BackHandler(detail != null && !panelOpen) { detail = null }
-                    CatalogGroup {
-                        for (row in visible) {
-                            val a = accounts.single { it.id == row.account }
-                            val date = row.time.atZone(zone).toLocalDate()
-                            val dayRows = days[date]
-                            if (dayRows != null && dayRows.first().id == row.id) {
-                                val flow = remember(dayRows) { dayRows.postedFlow() }
-                                JournalDayHeading(date, today, flow.net, dayRows.size, dayRows.all { it.pair != null },
-                                    Modifier.padding(horizontal = 10.dp))
-                            }
-                            key(row.id) {
-                                ServerJournalRecord(data, row, a, row.time.atZone(zone), grouped, removed,
-                                    expanded = detail == row.id, choosing = choosing,
-                                    picked = row.id in ids, atLimit = ids.size >= 20, open = {
-                                        if (choosing && row.simple()) {
-                                            ids = if (row.id in ids) ids - row.id else if (ids.size < 20) ids + row.id else ids
-                                        } else if (!choosing) detail = if (detail == row.id) null else row.id
-                                    }) {
-                                    if (!choosing && (tab == Tab.Journal || tab == Tab.Accounts && account != null))
-                                        EntryActions(editor, data, row, a, removed)
-                                }
-                            }
-                            if (row.id != visible.last().id) Hairline()
+                    @Composable fun Record(row:CashRecord) {
+                        val a=accounts.single { it.id==row.account }
+                        ServerJournalRecord(data, row, a, row.time.atZone(zone), !removed, removed,
+                            expanded = detail == row.id, choosing = choosing,
+                            picked = row.id in ids, atLimit = ids.size >= 20, open = {
+                                if (choosing && row.simple()) {
+                                    ids = if (row.id in ids) ids - row.id else if (ids.size < 20) ids + row.id else ids
+                                } else if (!choosing) detail = if (detail == row.id) null else row.id
+                            }) {
+                            if (!choosing && (tab == Tab.Journal || tab == Tab.Accounts && account != null))
+                                EntryActions(editor, data, row, a, removed)
                         }
                     }
+                    if(removed) CatalogGroup {
+                        visible.forEachIndexed { i,row -> key(row.id) {
+                            if(i>0) Hairline()
+                            Record(row)
+                        } }
+                    } else ReceiptPages(visible,{it.id},{it.time.atZone(zone).toLocalDate()},heading={day,link ->
+                        // The dashboard is a preview. Only a full filtered day owns a subtotal.
+                        val dayRows=days[day]
+                        val net=remember(dayRows){dayRows?.postedFlow()?.net}
+                        JournalDayHeading(day,today,net,dayRows?.size ?: 0,dayRows?.all{it.pair!=null}==true,
+                            slip=true,binding=link,compact=tab==Tab.Dashboard)
+                    }) { _,row -> Record(row) }
                     if (items.size > shown) Action(s("Lainnya", "More"), full.testTag("cash-more")) { shown += 25 }
                 }
                 Action(s("Muat ulang", "Reload"), full.testTag("cash-refresh")) { editor.reload() }

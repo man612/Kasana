@@ -28,7 +28,7 @@ internal class ScheduleState {
 }
 
 @Composable
-internal fun <T> JournalSegments(items:List<T>, active:T, prefix:String, label:(T)->String, select:(T)->Unit) {
+internal fun <T> JournalSegments(items:List<T>, active:T, prefix:String, label:(T)->String, enabled:(T)->Boolean={true}, select:(T)->Unit) {
     val s=style
     val choice=remember { ChoiceMotion() }
     BoxWithConstraints(Modifier.fillMaxWidth().background(s.field,RoundedCornerShape(17.dp)).padding(3.dp)) {
@@ -38,8 +38,9 @@ internal fun <T> JournalSegments(items:List<T>, active:T, prefix:String, label:(
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                     row.forEach { item ->
                         val chosen=item==active
+                        val available=enabled(item)
                         Box(Modifier.weight(1f).fillMaxHeight().heightIn(min=48.dp).testTag(prefix+item)
-                            .then(choice.slot(chosen)).motionSelect(chosen){select(item)}
+                            .then(choice.slot(chosen)).motionSelect(chosen,enabled=available){select(item)}
                             .padding(4.dp),contentAlignment=Alignment.Center) {
                             Label(label(item),12,chosen,if(chosen)s.blue else s.muted,align=TextAlign.Center)
                         }
@@ -56,7 +57,6 @@ internal fun ScheduledEntries(ledger:Ledger,model:LabModel,state:ScheduleState) 
     val period=state.period
     val query=state.query
     val matching=remember(ledger,period,query){ledger.scheduled(period,query)}
-    val schedule=remember(matching){matching.groupBy{it.date}}
     val active=period!=PlanPeriod.All || query.isNotBlank()
     @Composable fun ScheduleEntry() {
         Action(s("Jadwalkan transaksi","Schedule transaction"),Modifier.fillMaxWidth().testTag("plan-record"),true) {
@@ -132,20 +132,9 @@ internal fun ScheduledEntries(ledger:Ledger,model:LabModel,state:ScheduleState) 
                 }
             }
         }
-        schedule.entries.forEachIndexed { index,(date,rows) -> key(date) {
-            Column(Modifier.fillMaxWidth().componentEntrance(index+1).resizeForContent(),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                val due=date<=ledger.asOf
-                val day=if(date==ledger.asOf)s("Hari ini","Today") else s.day(date)+" "+date.year
-                Label(if(date<ledger.asOf)day+s(" · Tertunda"," · Overdue") else day,
-                    13,true,if(due)s.symbolGold else s.muted,Modifier.padding(start=5.dp))
-                CatalogGroup {
-                    rows.forEachIndexed { i,entry -> key(entry.id) {
-                        if(i>0) Box(Modifier.padding(start=68.dp,end=LajurSpacing.inset)){ Hairline() }
-                        Box(Modifier.padding(horizontal=LajurSpacing.inset)) { EntryLine(entry,model,Panel.Planned) }
-                    } }
-                }
-            }
-        } }
+        ReceiptStack(matching,ledger.asOf,scheduled=true) { index,entry ->
+            Box(Modifier.componentEntrance(index+1)) { EntryLine(entry,model,Panel.Planned,slip=true) }
+        }
     }
     SchedulePlanning(ledger,model)
 }

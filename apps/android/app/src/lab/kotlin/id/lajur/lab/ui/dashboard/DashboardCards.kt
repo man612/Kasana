@@ -29,22 +29,8 @@ internal fun RecentActivity(month: MonthView,ledger: Ledger,model: LabModel,coun
         }
         if(month.entries.isEmpty()) Label(s("Belum ada transaksi bulan ini.","No records this month."),
             13,color=s.muted,modifier=Modifier.padding(bottom=10.dp))
-        else Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(LajurSpacing.cardRadius))
-            .background(s.card).padding(horizontal=LajurSpacing.inset, vertical=6.dp)) {
-            val entries = month.entries.take(count)
-            entries.forEachIndexed { index, row ->
-                key(row.id) {
-                    val newDay = index == 0 || entries[index - 1].date != row.date
-                    if (index > 0) Box(Modifier.padding(start=if (newDay) 0.dp else LajurSpacing.transactionIndent)) {
-                        Hairline()
-                    }
-                    if (newDay) Label(s.day(row.date),13,true,s.muted,
-                        Modifier.padding(top=9.dp).semantics { heading() })
-                    CompositionLocalProvider(LocalBeat provides (index*2).coerceAtMost(10)) {
-                        EntryLine(row,model,refunds=ledger.refundIndex)
-                    }
-                }
-            }
+        else ReceiptStack(remember(month,count){month.entries.take(count)},ledger.asOf,compact=true) { _,row ->
+            EntryLine(row,model,refunds=ledger.refundIndex,slip=true)
         }
     }
 }

@@ -20,12 +20,17 @@ import java.util.Locale
 
 private val rowTime = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
 
+@Composable
+internal fun slipPaper():Color = if(LocalSheetContent.current) style.sheetCard else style.card
+
 // A shared heading, with the contribution calculated by the owning ledger.
 @Composable
 internal fun JournalDayHeading(date: java.time.LocalDate, today: java.time.LocalDate,
-    net: java.math.BigInteger, count: Int, transfersOnly: Boolean, modifier: Modifier = Modifier, slip:Boolean=false, binding:Modifier?=null) {
+    net: java.math.BigInteger?, count: Int, transfersOnly: Boolean, modifier: Modifier = Modifier,
+    slip:Boolean=false, binding:Modifier?=null, compact:Boolean=false, scheduled:Boolean=false) {
     val s = style
-    val amount = (if (!s.masked && net.signum() > 0) "+" else "") + s.grossMoney(net)
+    val positive = !s.masked && net!=null && net.signum()>0
+    val amount = if(net==null) "" else (if (positive) "+" else "") + s.grossMoney(net)
     val relative = when (date) {
         today -> s("Hari ini", "Today")
         today.minusDays(1) -> s("Kemarin", "Yesterday")
@@ -34,22 +39,27 @@ internal fun JournalDayHeading(date: java.time.LocalDate, today: java.time.Local
     val shortDate = s.day(date)
     val fullDate = shortDate + " " + date.year
     if(slip) {
-        val calendarSize=40.dp*LocalDensity.current.fontScale.coerceAtLeast(1f)
-        val day=relative ?: date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL,
+        val calendarSize=(if(compact)36.dp else 40.dp)*LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val weekday=relative ?: date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL,
             if(s.english) Locale.ENGLISH else Locale.forLanguageTag("id-ID")).replaceFirstChar { it.uppercase() }
+        val overdue=scheduled && date<today
+        val day=if(overdue)weekday+s(" · Tertunda"," · Overdue") else weekday
         val month=shortDate.substringAfter(' ').uppercase(Locale.ROOT)
-        val accent=if(date==today)s.blue else s.muted
+        val accent=if(overdue)s.symbolGold else if(date==today)s.blue else s.muted
         Column(modifier.fillMaxWidth().padding(top=if(binding!=null) 13.dp else 9.dp)
-            .background(s.card,RoundedCornerShape(topStart=16.dp,topEnd=16.dp))
+            .background(slipPaper(),RoundedCornerShape(topStart=16.dp,topEnd=16.dp))
             .then(binding ?: Modifier)
             .testTag("journal-day-"+date).clearAndSetSemantics {
                 heading()
-                contentDescription=day+", "+fullDate+if(transfersOnly)s(", transfer",", transfers")
-                    else s(", arus bersih ",", net flow ")+amount
+                contentDescription=day+", "+fullDate+when {
+                    transfersOnly -> s(", transfer",", transfers")
+                    net==null -> ""
+                    else -> s(", arus bersih ",", net flow ")+amount
+                }
             }) {
             ValuePair(if(count>1 && !transfersOnly)amount else "",
-                Modifier.fillMaxWidth().padding(start=12.dp,end=14.dp,top=10.dp,bottom=3.dp),
-                if(!s.masked && net.signum()>0)s.green else s.muted,12) {
+                Modifier.fillMaxWidth().padding(start=12.dp,end=14.dp,top=if(compact)8.dp else 10.dp,bottom=if(compact)0.dp else 3.dp),
+                if(positive)s.green else s.muted,12) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.size(calendarSize).testTag("journal-calendar-"+date)
                         .background(s.field,RoundedCornerShape(9.dp))) {
@@ -61,7 +71,7 @@ internal fun JournalDayHeading(date: java.time.LocalDate, today: java.time.Local
                         }
                     }
                     Column(Modifier.weight(1f)) {
-                        Label(day,14,true,if(date==today)s.blue else s.text)
+                        Label(day,if(compact)13 else 14,true,if(overdue || date==today)accent else s.text)
                         if(date.year!=today.year) Label(date.year.toString(),12,color=s.muted)
                     }
                 }
@@ -76,7 +86,7 @@ internal fun JournalDayHeading(date: java.time.LocalDate, today: java.time.Local
             heading()
             contentDescription = fullDate + if (transfersOnly) s(", transfer", ", transfers")
                 else s(", arus bersih ", ", net flow ") + amount
-        }, if (!s.masked && net.signum() > 0) s.green else s.muted, 12) {
+        }, if (positive) s.green else s.muted, 12) {
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
             val caption=if(date.year==today.year) shortDate else fullDate
             Label(if(relative != null) relative+" · "+caption else caption,
@@ -86,11 +96,22 @@ internal fun JournalDayHeading(date: java.time.LocalDate, today: java.time.Local
 }
 
 @Composable
-internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null, refunds: RefundIndex? = null, contribution: Long? = null, showDate:Boolean=false, slip:Boolean=false) {
+internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null, refunds: RefundIndex? = null, contribution: Long? = null, showDate:Boolean=false, slip:Boolean=false,
+    pickIndex:Int?=null, picked:Boolean=false, enabled:Boolean=true, onPick:()->Unit={}) {
     val s = style
     BookJournalRow(JournalItem(e.note.ifBlank { e.category.name }, e.signed, e.isCashFlow),
-        tag = "journal-record-" + e.id, mark = { Entity(e.category) }, printed=slip,
-        open = { model.update { copy(panel = Panel.Receipt, receipt = e, receiptOrigin = origin) } }) {
+        tag = if(pickIndex==null) "journal-record-"+e.id else "batch-row-$pickIndex",
+        mark = {
+            if(pickIndex==null) Entity(e.category) else Row(
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                SelectionGlyph(picked,Modifier.size(32.dp).testTag("batch-check-$pickIndex"))
+                Box(Modifier.testTag("batch-category-$pickIndex")) { Entity(e.category,32.dp) }
+            }
+        }, printed=slip, selected=if(pickIndex!=null)picked else null, enabled=enabled,
+        open = {
+            if(pickIndex!=null) onPick()
+            else model.update { copy(panel = Panel.Receipt, receipt = e, receiptOrigin = origin) }
+        }) {
             if(e.outsideWallet)Label(s("Transfer luar buku","Outside-wallet transfer"),12,color=s.muted)
             if(slip) {
                 val time=e.time.format(rowTime)
@@ -101,9 +122,11 @@ internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null, refunds
                     if(brand!=null && account.name.startsWith(prefix,true))
                         account.name.drop(prefix.length).takeIf { it.isNotBlank() } else null
                 }
+                val separateTime=pickIndex!=null && LocalDensity.current.fontScale>1.2f
+                if(separateTime) Label(time,12,color=s.muted,modifier=Modifier.clearAndSetSemantics {})
                 Row(Modifier.clearAndSetSemantics { contentDescription=time+", "+e.account.name },
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    Label(time,12,color=s.muted)
+                    if(!separateTime) Label(time,12,color=s.muted)
                     // Nicknames affect only the caption, never the chosen issuer, cash or initials.
                     AccountMark(account,18.dp,captioned=true)
                     Label(nickname ?: account.name,12,color=s.muted,lines=if(LocalDensity.current.fontScale>1.2f)2 else 1)
@@ -122,9 +145,42 @@ internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null, refunds
     }
 }
 
+// Bounded pages and the dashboard widget share the same receipt cut.
+// A page can split a day, so never derive a subtotal from the visible slice.
+@Composable
+internal fun ReceiptStack(entries:List<Entry>, today:java.time.LocalDate, compact:Boolean=false,
+    scheduled:Boolean=false, picking:Boolean=false, line:@Composable (Int,Entry)->Unit) {
+    ReceiptPages(entries,{it.id},{it.date},picking=picking,heading={date,link ->
+        JournalDayHeading(date,today,null,0,false,slip=true,binding=link,compact=compact,scheduled=scheduled)
+    },line=line)
+}
+
+// Keep the input order, original identity and click handler in the owning book.
+@Composable
+internal fun <T> ReceiptPages(entries:List<T>, id:(T)->String, date:(T)->java.time.LocalDate,
+    picking:Boolean=false, heading:@Composable (java.time.LocalDate,Modifier?)->Unit, line:@Composable (Int,T)->Unit) {
+    val s=style
+    val paper=slipPaper()
+    Column(Modifier.fillMaxWidth()) {
+        entries.forEachIndexed { index,entry ->
+            key(id(entry)) {
+                val day=date(entry)
+                val first=index==0 || date(entries[index-1])!=day
+                val last=index==entries.lastIndex || date(entries[index+1])!=day
+                if(first) heading(day,if(index==0)null else Modifier.slipTwine(s))
+                Column(Modifier.fillMaxWidth().background(paper).padding(horizontal=if(picking)6.dp else 12.dp)) {
+                    CompositionLocalProvider(LocalBeat provides (index*2).coerceAtMost(10)) { line(index,entry) }
+                    if(!last) Box(Modifier.padding(start=if(picking)84.dp else LajurSpacing.transactionIndent)) { Hairline() }
+                }
+                if(last) SlipFoot()
+            }
+        }
+    }
+}
+
 // Two short loops join consecutive daily slips. Paint the entire bridge in
 // the heading so recycling the previous row never changes its measured size.
-internal fun Modifier.slipTwine(s:Style,above:State<Float>,here:State<Float>,index:Int)=drawWithCache {
+internal fun Modifier.slipTwine(s:Style,above:SlipLanding?=null,here:SlipLanding?=null)=drawWithCache {
     val ring=Stroke(1.dp.toPx())
     val pin=3.5.dp.toPx()
     val edge=26.dp.toPx()
@@ -134,8 +190,10 @@ internal fun Modifier.slipTwine(s:Style,above:State<Float>,here:State<Float>,ind
     val twist=Stroke(2.5.dp.toPx(),cap=StrokeCap.Round)
     onDrawBehind {
         // The upper knot travels with the preceding slip during stagger.
-        val delta=slipOffset(above.value,index-1,density)-slipOffset(here.value,index,density)
+        val delta=if(above==null || here==null) Offset.Zero else
+            above.offset(density)-here.offset(density)
         val top=delta.y-20.dp.toPx()
+        val slack=bend*(1f+delta.y/(14.dp.toPx())).coerceIn(.22f,1.65f)
         cord.rewind()
         repeat(2) { side ->
             val x=if(side==0)edge else size.width-edge
@@ -147,23 +205,51 @@ internal fun Modifier.slipTwine(s:Style,above:State<Float>,here:State<Float>,ind
             drawCircle(s.muted.copy(.45f),pin,a,style=ring)
             drawCircle(s.muted.copy(.45f),pin,b,style=ring)
             cord.moveTo(start,top)
-            cord.cubicTo(start-bend,top+end,x+bend,0f,x,end)
+            cord.cubicTo(start-slack,top+end,x+slack,0f,x,end)
         }
         drawPath(cord,s.muted.copy(.80f),style=twist)
         drawPath(cord,s.text.copy(.42f),style=ring)
     }
 }
 
-private fun slipOffset(progress:Float,index:Int,density:Float):Offset {
-    if(progress>=1f) return Offset.Zero
-    val beat=(index+1).coerceAtMost(Motion.MaximumStagger)
-    val factor=(1f-Motion.revealGeometry(progress,beat))*density
-    return Offset((if(index%2==0)-5 else 5)*factor,-(24+beat*6)*factor)
+// The entire day moves as a unit, including rows still being recycled.
+// Limit downward travel to the gap between pieces so fast flings cannot
+// make adjacent sheets overlap. The twine reads the same two displacements.
+internal class SlipLanding(private val page:State<Float>,private val index:Int,
+    private val key:String,private val arrivals:ReceiptArrivals?) {
+    fun offset(density:Float):Offset {
+        val p=arrivals?.phase(key) ?: 1f
+        val side=if(index%2==0) -1f else 1f
+        if(p<1f) {
+            val swing=kotlin.math.sin(p*6.2831855f)*(1f-p)
+            val drop=when {
+                p<.38f -> 10f*Motion.smooth(p/.38f)
+                p<.74f -> 10f-11.6f*Motion.smooth((p-.38f)/.36f)
+                else -> -1.6f*(1f-Motion.smooth((p-.74f)/.26f))
+            }
+            return Offset(side*6f*swing*density,drop*density)
+        }
+        if(page.value>=1f) return Offset.Zero
+        val beat=(index+1).coerceAtMost(Motion.MaximumStagger)
+        val factor=(1f-Motion.revealGeometry(page.value,beat))*density
+        return Offset(side*5f*factor,-(24+beat*6)*factor)
+    }
 }
+
+// Entries in a long day settle independently inside the continuous paper.
+internal fun Modifier.settleInk(arrivals:ReceiptArrivals?,id:String):Modifier =
+    if(arrivals==null)this else graphicsLayer {
+        val p=arrivals.phase(id)
+        // Start in the current pose, even if a slow drag pauses on the edge.
+        val lift=if(p>=1f)0f else Motion.smooth(p/.20f)*(1f-Motion.revealGeometry((p-.20f).coerceAtLeast(0f)/.80f,0))
+        transformOrigin=TransformOrigin(.5f,0f)
+        scaleY=1f-.10f*lift
+        translationY=-5.dp.toPx()*lift
+    }
 
 // The sawtooth is a continuation of the final lazy row, not a second card.
 @Composable internal fun SlipFoot() {
-    val paper=style.card
+    val paper=slipPaper()
     Spacer(Modifier.fillMaxWidth().height(12.dp).drawWithCache {
         val teeth=(size.width/9.dp.toPx()).toInt().coerceAtLeast(1)
         val path=Path().apply {
@@ -181,12 +267,12 @@ private fun slipOffset(progress:Float,index:Int,density:Float):Offset {
 
 // Date, rows and foot share the same translation. Never start a per-row
 // animation when lazy content is composed during ordinary scrolling.
-internal fun Modifier.landSlip(progress:State<Float>,index:Int)=layout { child, constraints ->
+internal fun Modifier.landSlip(landing:SlipLanding)=layout { child, constraints ->
     val part=child.measure(constraints)
     // Translate the whole piece at placement. A separate translucent layer
     // per row clips its upper edge and the two cords on software renderers.
     layout(part.width,part.height) {
-        val offset=slipOffset(progress.value,index,density)
+        val offset=landing.offset(density)
         part.placeRelative(offset.x.toInt(),offset.y.toInt())
     }
 }

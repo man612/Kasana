@@ -137,15 +137,8 @@ private fun EntityHistory(rows: List<Entry>, ledger: Ledger, model: LabModel, pa
     val size = 12
     val start = page * size
     val pageRows=rows.drop(start).take(size)
-    if(pageRows.isNotEmpty()) CatalogGroup {
-        pageRows.forEachIndexed { index,row ->
-            key(row.id) {
-                if(index>0) Box(Modifier.padding(start=68.dp,end=LajurSpacing.inset)){ Hairline() }
-                Box(Modifier.padding(horizontal=LajurSpacing.inset)) {
-                    EntryLine(row,model,panel,ledger.refundIndex)
-                }
-            }
-        }
+    if(pageRows.isNotEmpty()) ReceiptStack(pageRows,ledger.asOf) { _,row ->
+        EntryLine(row,model,panel,ledger.refundIndex,slip=true)
     }
     if (rows.size > size) {
         Label((start+1).toString()+"–"+minOf(start+size,rows.size)+" / "+rows.size,12,color=s.muted)

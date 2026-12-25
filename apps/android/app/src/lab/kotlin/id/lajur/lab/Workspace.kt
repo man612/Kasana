@@ -118,6 +118,13 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
     // A fold belongs to this workspace, not to a recycled header or a result page.
     val journalFold=if(tab==Tab.Journal) rememberReading("journal.fold"){mutableStateOf(JournalFold.Closed)} else null
     val stream = if (tab == Tab.Journal) rememberReveal(result to (activityDay != null), Motion.RevealDuration) else reveal
+    val arrivals=if(tab==Tab.Journal && activityDay==null && !LocalReducedMotion.current) {
+        val flow=remember(scroll,result){ReceiptArrivals()}
+        // Leave the dock and most of the calendar clear before the cord tightens.
+        val inset=with(LocalDensity.current){126.dp.roundToPx()}
+        LaunchedEffect(flow,inset,motion){flow.observe(scroll,inset,motion)}
+        flow
+    } else null
     // Opening a fold already repositions the list every frame. A second
     // spring on every row would make the paper lag and cover the controls.
     val relocating by remember(stream,before) {
@@ -350,44 +357,46 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                             Modifier.fillMaxWidth().testTag("empty-filters")) { model.update { copy(panel = Panel.Filters) } }
                     }
                 }
-                var preceding:State<Float>?=null
+                var preceding:SlipLanding?=null
                 records.entries.forEachIndexed { groupIndex, (date, rows) ->
                     val daily=activityDay==null
                     val prior=before?.groups?.get(date)
                     val dayPhase=if(prior!=null) reveal else stream
                     val above=preceding
-                    preceding=dayPhase
+                    val landing=SlipLanding(dayPhase,groupIndex,date.toString(),arrivals)
+                    preceding=landing
                     if(daily) item(date.toString(), "day") {
                         val net = remember(summary, date) { summary.netOn(date) }
                         val placement=if(LocalReducedMotion.current || (daily && !relocating)) Modifier else Modifier.animateItem(
                             fadeInSpec=null,fadeOutSpec=null,placementSpec=spring(Motion.TravelDamping,Motion.LayoutStiffness))
                         JournalDayHeading(date, ledger.asOf, net.toBigInteger(), rows.size,
-                            filters.kind == Kind.Transfer, placement.landSlip(dayPhase,groupIndex)
-                                .edgeResponse(scroll,date.toString()),slip=true,
-                            binding=above?.let { Modifier.slipTwine(s,it,dayPhase,groupIndex) })
+                            filters.kind == Kind.Transfer, placement.landSlip(landing),slip=true,
+                            binding=above?.let { Modifier.slipTwine(s,it,landing) })
                     }
                     itemsIndexed(rows, key = { _, it -> it.id }, contentType = { _, _ -> "entry" }) { index, e ->
                         val phase=if(before?.contributions?.containsKey(e.id)==true) reveal else stream
                         val placement=if(LocalReducedMotion.current || (daily && !relocating)) Modifier else Modifier.animateItem(
                             fadeInSpec=null,fadeOutSpec=null,placementSpec=spring(Motion.TravelDamping,Motion.LayoutStiffness))
-                        val surface=if(daily) Modifier.landSlip(dayPhase,groupIndex)
-                            else Modifier.clip(RoundedCornerShape(
-                                topStart=if(index==0) 20.dp else 0.dp,
-                                topEnd=if(index==0) 20.dp else 0.dp,
-                                bottomStart=if(index==rows.lastIndex) 20.dp else 0.dp,
-                                bottomEnd=if(index==rows.lastIndex) 20.dp else 0.dp
-                            ))
-                        Column(placement.then(surface).edgeResponse(scroll,e.id).fillMaxWidth()) {
+                        // Activity already owns the selected date and total. Only the printed
+                        // lines and torn foot are needed below the map.
+                        val surface=if(daily) Modifier.landSlip(landing)
+                            else if(index==0) Modifier.clip(RoundedCornerShape(topStart=16.dp,topEnd=16.dp))
+                            else Modifier
+                        Column(placement.then(surface).fillMaxWidth()) {
                             Column(Modifier.fillMaxWidth().background(s.card).padding(horizontal=12.dp)) {
                                 CompositionLocalProvider(LocalIconProgress provides phase, LocalBeat provides (groupIndex+index).coerceAtMost(5)*2) {
-                                    EntryLine(e, model, refunds=ledger.refundIndex,slip=daily,
-                                        contribution=summary.contributions[e.id]?.takeIf {
-                                            e.isCashFlow && (filters.categoryId!=null || filters.source is JournalSource.Allocation || filters.source is JournalSource.Line) && it!=e.signed
-                                        })
+                                    Box(Modifier.settleInk(arrivals,e.id)) {
+                                        EntryLine(e,model,refunds=ledger.refundIndex,slip=true,
+                                            contribution=summary.contributions[e.id]?.takeIf {
+                                                e.isCashFlow && (filters.categoryId!=null ||
+                                                    filters.source is JournalSource.Allocation ||
+                                                    filters.source is JournalSource.Line) && it!=e.signed
+                                            })
+                                    }
                                 }
                                 if(index<rows.lastIndex) Box(Modifier.padding(start=LajurSpacing.transactionIndent)) { Hairline() }
                             }
-                            if(daily && index==rows.lastIndex) SlipFoot()
+                            if(index==rows.lastIndex) SlipFoot()
                         }
                     }
                 }

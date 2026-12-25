@@ -599,12 +599,16 @@ private fun DirectoryCashHistory(session: DirectorySession, kind: ServerDirector
             if (rows.isEmpty()) Label(s("Tidak ada mutasi dalam cakupan ini.", "No activity in this view."), 14)
             var shown by remember(history, selected) { mutableIntStateOf(10) }
             var detail by remember(history, selected) { mutableStateOf<String?>(null) }
-            if (rows.isNotEmpty()) CatalogGroup {
-                for (row in rows.take(shown)) key(row.id) {
-                    val date = row.time.atZone(java.time.ZoneId.systemDefault())
+            if (rows.isNotEmpty()) {
+                val zone=java.time.ZoneId.systemDefault()
+                val today=java.time.LocalDate.now(zone)
+                ReceiptPages(rows.take(shown),{it.id},{it.time.atZone(zone).toLocalDate()},heading={day,link ->
+                    JournalDayHeading(day,today,null,0,false,slip=true,binding=link)
+                }) { _,row ->
+                    val date = row.time.atZone(zone)
                     val account = history.data.accounts.single { it.id == row.account }
                     Column(Modifier.fillMaxWidth().testTag("payee-record-" + row.id)) {
-                        ServerJournalRecord(history.data, row, account, date, grouped = false, removed = false,
+                        ServerJournalRecord(history.data, row, account, date, grouped = true, removed = false,
                             expanded = detail == row.id, choosing = false, picked = false, atLimit = false,
                             open = { detail = if (detail == row.id) null else row.id }) {
                             Label(if (row.protectedDetails) s("Rincian ini hanya bisa dibaca.", "These details are read-only.")

@@ -133,3 +133,49 @@ internal class ListMotion(
 
     fun dispose() { release?.cancel() }
 }
+
+// One finite frame loop for the small set of records crossing the bottom
+// edge. Layout changes and scrolling back up never replay an existing row.
+internal class ReceiptArrivals {
+    private class Arrival(val delay:Int, val duration:Int) {
+        var start=Long.MIN_VALUE
+        var phase by mutableFloatStateOf(0f)
+    }
+    private val active=mutableStateMapOf<Any,Arrival>()
+    fun phase(key:Any):Float = active[key]?.phase ?: 1f
+
+    suspend fun observe(list:LazyListState, inset:Int, motion:ListMotion?) = kotlinx.coroutines.coroutineScope {
+        var previous=-1
+        var ticker:Job?=null
+        snapshotFlow { list.layoutInfo }.collect { layout ->
+            val visible=layout.visibleItemsInfo
+            val edge=layout.viewportEndOffset-inset
+            val bottom=visible.lastOrNull { it.offset<edge }?.index ?: -1
+            val old=previous
+            previous=bottom
+            if(old<0 || bottom<=old || !list.isScrollInProgress || !list.lastScrolledForward)
+                return@collect
+            val speed=abs(motion?.speed ?: 0f)
+            var order=0
+            for(item in visible) {
+                if(item.index<=old || item.index>bottom || item.offset<edge-inset*2 ||
+                    (item.contentType!="day" && item.contentType!="entry") || active.containsKey(item.key)) continue
+                val duration=if(item.contentType=="day") Motion.ContextChangeDuration else Motion.FilterChipDuration
+                active[item.key]=Arrival(order.coerceAtMost(3)*22,(duration*(1f-.36f*speed)).toInt())
+                order++
+            }
+            if(active.isNotEmpty() && ticker?.isActive!=true) ticker=launch {
+                while(active.isNotEmpty()) {
+                    val now=withFrameNanos { it }
+                    val iter=active.values.iterator()
+                    while(iter.hasNext()) {
+                        val a=iter.next()
+                        if(a.start==Long.MIN_VALUE) a.start=now
+                        val t=((now-a.start)/1_000_000f-a.delay)/a.duration
+                        if(t>=1f) iter.remove() else a.phase=t.coerceAtLeast(0f)
+                    }
+                }
+            }
+        }
+    }
+}

@@ -7,7 +7,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -176,57 +176,66 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
             if(value.isEmpty() && selectedOnly) { selectedOnly=false; page=0 }
         }
         ScrollableFormWithPinnedAction(scroll,body={
-            JournalSlip {
-                SlipStamp(s("Pilih transaksi","Select transactions"),
-                    ids.size.toString()+s(" dipilih"," selected")+" · "+eligible.size+s(" tersedia"," available"),
-                    LajurGlyph.Checklist,"batch-count")
-                Box(Modifier.padding(horizontal=14.dp,vertical=5.dp)) {
-                    RatioRail(listOf(ids.size.toDouble() to s.blue,(100-ids.size).toDouble() to s.muted.copy(.12f)))
-                }
-                SlipSeam()
-                Row(Modifier.fillMaxWidth().padding(horizontal=10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Action(if(all)s("Lepas halaman","Clear page") else s("Pilih halaman","Select page"),
-                        Modifier.weight(1f).testTag("batch-page"),enabled=shown.isNotEmpty() && (all || combined.size<=100)) {
-                        update(if(all) ids-shown else combined)
-                    }
-                    Action(if(selectedOnly)s("Semua","All") else s("Terpilih","Selected"),
-                        Modifier.weight(1f).testTag("batch-only").semantics { this.selected=selectedOnly },
-                        selectedOnly,ids.isNotEmpty()) {
-                        selectedOnly=!selectedOnly; lookup=""; page=0
+            if(eligible.isNotEmpty()) {
+                Box(Modifier.testTag("batch-count")) {
+                    JournalSegments(listOf("source","only"),if(selectedOnly)"only" else "source","batch-",
+                        label={ if(it=="only")s("Terpilih","Selected")+" · "+ids.size
+                            else s("Semua","All")+" · "+eligible.size },
+                        enabled={it!="only" || ids.isNotEmpty()}) { mode ->
+                        val next=mode=="only"
+                        if(next!=selectedOnly) { selectedOnly=next; lookup=""; page=0 }
                     }
                 }
+                SearchEntry(lookup,s("Cari transaksi atau rekening","Find entry or account"),
+                    "batch-find") { lookup=it; page=0 }
             }
-            if(eligible.isNotEmpty()) SearchEntry(lookup,s("Cari catatan, kategori, rekening","Search notes, categories, accounts"),
-                "batch-find") { lookup=it; page=0 }
             if(ids.size==100) Label(s("Batas 100 transaksi tercapai.","Limit of 100 entries reached."),12,true,s.blue)
-            if(locked>0 && !selectedOnly)
-                Label(s("$locked transaksi tertaut atau terkunci tidak bisa dipilih.",
-                    "$locked linked or locked entries cannot be selected."),12,color=s.muted)
             if(found.isNotEmpty()) {
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                    Label("${current*8+1}–${current*8+visible.size} / ${found.size}",13,true,s.muted,
-                        Modifier.weight(1f).reform(listPhase,0))
-                    if(!selectedOnly && found.size>8 && found.size<=100) {
-                        val union=ids+found.map { it.id }
-                        BareAction(s("Pilih semua hasil","Select all matches"),Modifier.testTag("batch-all"),enabled=union.size<=100) {
-                            update(union)
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),
+                    verticalAlignment=Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Label("${current*8+1}–${current*8+visible.size}"+s(" dari "," of ")+found.size,
+                            13,true,modifier=Modifier.reform(listPhase,0))
+                        if(locked>0 && !selectedOnly) Label(
+                            s("$locked terkunci atau tertaut","$locked locked or linked"),12,color=s.muted)
+                    }
+                    val title=if(all)s("Lepas halaman","Clear page") else s("Pilih halaman","Select page")
+                    val pageTarget=Modifier.widthIn(max=150.dp).testTag("batch-page")
+                        .semantics { contentDescription=title }
+                    if(all || combined.size<=100) {
+                        LajurIconAction((if(all)s("Lepas ","Clear ") else s("Pilih ","Select "))+shown.size,
+                            if(all)LajurGlyph.Clear else LajurGlyph.Checklist,pageTarget) {
+                            update(if(all)ids-shown else combined)
                         }
+                    } else BareAction(title,pageTarget,enabled=false) {}
+                }
+                if(!selectedOnly && found.size>8 && found.size<=100) {
+                    val union=ids+found.map { it.id }
+                    BareAction(s("Pilih semua hasil","Select all matches"),Modifier.testTag("batch-all"),enabled=union.size<=100) {
+                        update(union)
                     }
                 }
-                Box(Modifier.resizeForContent()) { CatalogGroup {
-                    visible.forEachIndexed { index,row -> key(row.id) {
-                        if(index>0) SheetRule()
+                Box(Modifier.resizeForContent()) {
+                    ReceiptStack(visible,ledger.asOf,picking=true) { index,row ->
                         val checked=row.id in ids
                         val mark=androidx.compose.animation.core.animateFloatAsState(if(checked)1f else 0f,
                             if(LocalReducedMotion.current)androidx.compose.animation.core.snap() else Motion.choiceSpec(),
                             label="Selected transaction")
-                        CatalogRow(row.note.ifBlank { row.category.name },s.day(row.date)+" · "+row.account.name,
-                            amount=row.signed,account=row.account,selected=checked,multiple=true,
-                            modifier=Modifier.testTag("batch-row-$index").reform(listPhase,index)
-                                .drawBehind { drawRect(s.text.copy(.055f*mark.value.coerceIn(0f,1f))) },
-                            open=if (checked || ids.size<100) ({ update(if(checked) ids-row.id else ids+row.id) }) else null)
-                    } }
-                } }
+                        Box(Modifier.padding(vertical=3.dp).reform(listPhase,index).drawBehind {
+                            val p=mark.value.coerceIn(0f,1f)
+                            if(p>0f) {
+                                val corner=androidx.compose.ui.geometry.CornerRadius(13.dp.toPx())
+                                drawRoundRect(s.blue.copy(.085f*p),cornerRadius=corner)
+                                drawRoundRect(s.blue.copy(.36f*p),cornerRadius=corner,
+                                    style=androidx.compose.ui.graphics.drawscope.Stroke(.9.dp.toPx()))
+                            }
+                        }) {
+                            EntryLine(row,model,refunds=ledger.refundIndex,slip=true,pickIndex=index,
+                                picked=checked,enabled=checked || ids.size<100,
+                                onPick={update(if(checked) ids-row.id else ids+row.id)})
+                        }
+                    }
+                }
                 BatchPages(current,found.size) { page=it }
             } else Label(if(eligible.isEmpty())s("Tidak ada transaksi yang bisa dipilih.","No eligible transactions.")
                 else s("Tidak ada hasil","No matches"),14,true)
