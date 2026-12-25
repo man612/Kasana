@@ -29,8 +29,11 @@ internal fun RecentActivity(month: MonthView,ledger: Ledger,model: LabModel,coun
         }
         if(month.entries.isEmpty()) Label(s("Belum ada transaksi bulan ini.","No records this month."),
             13,color=s.muted,modifier=Modifier.padding(bottom=10.dp))
-        else ReceiptStack(remember(month,count){month.entries.take(count)},ledger.asOf,compact=true) { _,row ->
-            EntryLine(row,model,refunds=ledger.refundIndex,slip=true)
+        else {
+            val recent=remember(month,count){month.entries.take(count)}
+            RecentReceipt(recent,{it.id}) { row ->
+                EntryLine(row,model,refunds=ledger.refundIndex,showDate=true,slip=true)
+            }
         }
     }
 }

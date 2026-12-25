@@ -1066,7 +1066,7 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                     BackHandler(detail != null && !panelOpen) { detail = null }
                     @Composable fun Record(row:CashRecord) {
                         val a=accounts.single { it.id==row.account }
-                        ServerJournalRecord(data, row, a, row.time.atZone(zone), !removed, removed,
+                        ServerJournalRecord(data, row, a, row.time.atZone(zone), !removed, removed, recent=tab==Tab.Dashboard,
                             expanded = detail == row.id, choosing = choosing,
                             picked = row.id in ids, atLimit = ids.size >= 20, open = {
                                 if (choosing && row.simple()) {
@@ -1082,12 +1082,12 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                             if(i>0) Hairline()
                             Record(row)
                         } }
-                    } else ReceiptPages(visible,{it.id},{it.time.atZone(zone).toLocalDate()},heading={day,link ->
-                        // The dashboard is a preview. Only a full filtered day owns a subtotal.
+                    } else if(tab==Tab.Dashboard) RecentReceipt(visible,{it.id}) { Record(it) }
+                    else ReceiptPages(visible,{it.id},{it.time.atZone(zone).toLocalDate()},heading={day,link ->
                         val dayRows=days[day]
                         val net=remember(dayRows){dayRows?.postedFlow()?.net}
                         JournalDayHeading(day,today,net,dayRows?.size ?: 0,dayRows?.all{it.pair!=null}==true,
-                            slip=true,binding=link,compact=tab==Tab.Dashboard)
+                            slip=true,binding=link)
                     }) { _,row -> Record(row) }
                     if (items.size > shown) Action(s("Lainnya", "More"), full.testTag("cash-more")) { shown += 25 }
                 }

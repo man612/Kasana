@@ -67,7 +67,7 @@ def main():
     parser.add_argument("mode", choices=("actions", "taps"))
     mode = parser.parse_args().mode
     build = tool["verify"]()
-    check(build in {"Motion", "Motion2", "Motion3", "Motion4", "Motion5", "Motion6", "Motion7", "Motion8", "Motion9", "Motion10", "Motion11", "Motion12", "Motion13", "Motion14", "Motion15", "Motion16", "Motion17"}, "Gunakan Profile Motion G45")
+    check(build in {"Motion", "Motion2", "Motion3", "Motion4", "Motion5", "Motion6", "Motion7", "Motion8", "Motion9", "Motion10", "Motion11", "Motion12", "Motion13", "Motion14", "Motion15", "Motion16", "Motion17", "Motion18"}, "Gunakan Profile Motion G45")
     foreground()
     dest = Path(time.strftime(f"g45-{build}-%Y%m%d-%H%M%S-{mode}.csv"))
     with dest.open("x", newline="", encoding="utf8") as stream:
@@ -91,7 +91,7 @@ def main():
             def move(label, start, end):
                 write(label, f"swipe 348 {start} {end} 530")
 
-            measure_actions(click, move, amount_only=build in {"Motion6", "Motion7", "Motion8", "Motion9", "Motion10", "Motion11", "Motion12", "Motion13", "Motion14", "Motion15", "Motion16", "Motion17"})
+            measure_actions(click, move, amount_only=build in {"Motion6", "Motion7", "Motion8", "Motion9", "Motion10", "Motion11", "Motion12", "Motion13", "Motion14", "Motion15", "Motion16", "Motion17", "Motion18"})
     print("Selesai", dest)
 
 

@@ -117,7 +117,7 @@ internal fun LedgerGlyph(glyph: LajurGlyph) {
 @Composable
 internal fun ServerJournalRecord(data: CashSnapshot, row: CashRecord, account: CashAccount,
     date: java.time.ZonedDateTime, grouped: Boolean, removed: Boolean, expanded: Boolean,
-    choosing: Boolean, picked: Boolean, atLimit: Boolean,
+    choosing: Boolean, picked: Boolean, atLimit: Boolean, recent:Boolean=false,
     open: () -> Unit, actions: @Composable () -> Unit) {
     val s = style
     val category = data.categories.find { it.id == row.category }?.name
@@ -147,7 +147,11 @@ internal fun ServerJournalRecord(data: CashSnapshot, row: CashRecord, account: C
             expanded = if (choosing) null else expanded, selected = if (pick) picked else null, printed=grouped,
             enabled = !choosing || (pick && (picked || !atLimit))) {
             if (choosing && !pick) Label(s("Kelola satu per satu", "Manage individually"), 12, color = s.muted)
-            Label(if (grouped) account.name else account.name + " · " + day, 12, color = s.muted, lines = 2)
+            Label(when {
+                recent -> s.day(date.toLocalDate())+" · "+account.name
+                grouped -> account.name
+                else -> account.name+" · "+day
+            },12,color=s.muted,lines=2)
             if (payee != null) Label(payee, 12, color = s.muted, lines = 2)
             if (badges.isNotEmpty()) Label(badges.joinToString(" · "), 12, color = s.muted)
             if (removed) data.expires[row.id]?.let {

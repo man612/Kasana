@@ -119,10 +119,10 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
     val journalFold=if(tab==Tab.Journal) rememberReading("journal.fold"){mutableStateOf(JournalFold.Closed)} else null
     val stream = if (tab == Tab.Journal) rememberReveal(result to (activityDay != null), Motion.RevealDuration) else reveal
     val arrivals=if(tab==Tab.Journal && activityDay==null && !LocalReducedMotion.current) {
-        val flow=remember(scroll,result){ReceiptArrivals()}
-        // Leave the dock and most of the calendar clear before the cord tightens.
-        val inset=with(LocalDensity.current){126.dp.roundToPx()}
-        LaunchedEffect(flow,inset,motion){flow.observe(scroll,inset,motion)}
+        val flow=remember(scroll,result){ReceiptArrivals(scroll)}
+        // Begin unspooling just above the dock.
+        val inset=with(LocalDensity.current){104.dp.roundToPx()}
+        LaunchedEffect(flow,inset,motion){flow.observe(inset,motion)}
         flow
     } else null
     // Opening a fold already repositions the list every frame. A second
@@ -371,7 +371,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                             fadeInSpec=null,fadeOutSpec=null,placementSpec=spring(Motion.TravelDamping,Motion.LayoutStiffness))
                         JournalDayHeading(date, ledger.asOf, net.toBigInteger(), rows.size,
                             filters.kind == Kind.Transfer, placement.landSlip(landing),slip=true,
-                            binding=above?.let { Modifier.slipTwine(s,it,landing) })
+                            binding=above?.let { Modifier.slipTwine(s,it,landing) },landing=landing)
                     }
                     itemsIndexed(rows, key = { _, it -> it.id }, contentType = { _, _ -> "entry" }) { index, e ->
                         val phase=if(before?.contributions?.containsKey(e.id)==true) reveal else stream
@@ -379,20 +379,18 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                             fadeInSpec=null,fadeOutSpec=null,placementSpec=spring(Motion.TravelDamping,Motion.LayoutStiffness))
                         // Activity already owns the selected date and total. Only the printed
                         // lines and torn foot are needed below the map.
-                        val surface=if(daily) Modifier.landSlip(landing)
+                        val surface=if(daily) Modifier.landSlip(landing).unroll(landing,e.id)
                             else if(index==0) Modifier.clip(RoundedCornerShape(topStart=16.dp,topEnd=16.dp))
                             else Modifier
                         Column(placement.then(surface).fillMaxWidth()) {
                             Column(Modifier.fillMaxWidth().background(s.card).padding(horizontal=12.dp)) {
                                 CompositionLocalProvider(LocalIconProgress provides phase, LocalBeat provides (groupIndex+index).coerceAtMost(5)*2) {
-                                    Box(Modifier.settleInk(arrivals,e.id)) {
-                                        EntryLine(e,model,refunds=ledger.refundIndex,slip=true,
-                                            contribution=summary.contributions[e.id]?.takeIf {
-                                                e.isCashFlow && (filters.categoryId!=null ||
-                                                    filters.source is JournalSource.Allocation ||
-                                                    filters.source is JournalSource.Line) && it!=e.signed
-                                            })
-                                    }
+                                    EntryLine(e,model,refunds=ledger.refundIndex,slip=true,
+                                        contribution=summary.contributions[e.id]?.takeIf {
+                                            e.isCashFlow && (filters.categoryId!=null ||
+                                                filters.source is JournalSource.Allocation ||
+                                                filters.source is JournalSource.Line) && it!=e.signed
+                                        })
                                 }
                                 if(index<rows.lastIndex) Box(Modifier.padding(start=LajurSpacing.transactionIndent)) { Hairline() }
                             }

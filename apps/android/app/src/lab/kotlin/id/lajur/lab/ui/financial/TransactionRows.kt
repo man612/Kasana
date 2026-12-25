@@ -8,6 +8,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
@@ -27,7 +29,7 @@ internal fun slipPaper():Color = if(LocalSheetContent.current) style.sheetCard e
 @Composable
 internal fun JournalDayHeading(date: java.time.LocalDate, today: java.time.LocalDate,
     net: java.math.BigInteger?, count: Int, transfersOnly: Boolean, modifier: Modifier = Modifier,
-    slip:Boolean=false, binding:Modifier?=null, compact:Boolean=false, scheduled:Boolean=false) {
+    slip:Boolean=false, binding:Modifier?=null, landing:SlipLanding?=null, scheduled:Boolean=false) {
     val s = style
     val positive = !s.masked && net!=null && net.signum()>0
     val amount = if(net==null) "" else (if (positive) "+" else "") + s.grossMoney(net)
@@ -39,7 +41,7 @@ internal fun JournalDayHeading(date: java.time.LocalDate, today: java.time.Local
     val shortDate = s.day(date)
     val fullDate = shortDate + " " + date.year
     if(slip) {
-        val calendarSize=(if(compact)36.dp else 40.dp)*LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val calendarSize=40.dp*LocalDensity.current.fontScale.coerceAtLeast(1f)
         val weekday=relative ?: date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL,
             if(s.english) Locale.ENGLISH else Locale.forLanguageTag("id-ID")).replaceFirstChar { it.uppercase() }
         val overdue=scheduled && date<today
@@ -47,8 +49,9 @@ internal fun JournalDayHeading(date: java.time.LocalDate, today: java.time.Local
         val month=shortDate.substringAfter(' ').uppercase(Locale.ROOT)
         val accent=if(overdue)s.symbolGold else if(date==today)s.blue else s.muted
         Column(modifier.fillMaxWidth().padding(top=if(binding!=null) 13.dp else 9.dp)
-            .background(slipPaper(),RoundedCornerShape(topStart=16.dp,topEnd=16.dp))
             .then(binding ?: Modifier)
+            .then(if(landing==null) Modifier else Modifier.unroll(landing,date.toString()))
+            .background(slipPaper(),RoundedCornerShape(topStart=16.dp,topEnd=16.dp))
             .testTag("journal-day-"+date).clearAndSetSemantics {
                 heading()
                 contentDescription=day+", "+fullDate+when {
@@ -58,7 +61,7 @@ internal fun JournalDayHeading(date: java.time.LocalDate, today: java.time.Local
                 }
             }) {
             ValuePair(if(count>1 && !transfersOnly)amount else "",
-                Modifier.fillMaxWidth().padding(start=12.dp,end=14.dp,top=if(compact)8.dp else 10.dp,bottom=if(compact)0.dp else 3.dp),
+                Modifier.fillMaxWidth().padding(start=12.dp,end=14.dp,top=10.dp,bottom=3.dp),
                 if(positive)s.green else s.muted,12) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.size(calendarSize).testTag("journal-calendar-"+date)
@@ -71,7 +74,7 @@ internal fun JournalDayHeading(date: java.time.LocalDate, today: java.time.Local
                         }
                     }
                     Column(Modifier.weight(1f)) {
-                        Label(day,if(compact)13 else 14,true,if(overdue || date==today)accent else s.text)
+                        Label(day,14,true,if(overdue || date==today)accent else s.text)
                         if(date.year!=today.year) Label(date.year.toString(),12,color=s.muted)
                     }
                 }
@@ -114,7 +117,7 @@ internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null, refunds
         }) {
             if(e.outsideWallet)Label(s("Transfer luar buku","Outside-wallet transfer"),12,color=s.muted)
             if(slip) {
-                val time=e.time.format(rowTime)
+                val time=if(showDate)s.day(e.date) else e.time.format(rowTime)
                 val account=e.account
                 val brand=remember(account){ account.institution() }
                 val nickname=remember(account,brand) {
@@ -148,11 +151,29 @@ internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null, refunds
 // Bounded pages and the dashboard widget share the same receipt cut.
 // A page can split a day, so never derive a subtotal from the visible slice.
 @Composable
-internal fun ReceiptStack(entries:List<Entry>, today:java.time.LocalDate, compact:Boolean=false,
+internal fun ReceiptStack(entries:List<Entry>, today:java.time.LocalDate,
     scheduled:Boolean=false, picking:Boolean=false, line:@Composable (Int,Entry)->Unit) {
     ReceiptPages(entries,{it.id},{it.date},picking=picking,heading={date,link ->
-        JournalDayHeading(date,today,null,0,false,slip=true,binding=link,compact=compact,scheduled=scheduled)
+        JournalDayHeading(date,today,null,0,false,slip=true,binding=link,scheduled=scheduled)
     },line=line)
+}
+
+// A widget is one short receipt. Each line carries its own date.
+@Composable
+internal fun <T> RecentReceipt(entries:List<T>,id:(T)->String,line:@Composable (T)->Unit) {
+    if(entries.isEmpty()) return
+    Column(Modifier.fillMaxWidth().testTag("recent-receipt")) {
+        Column(Modifier.fillMaxWidth().background(slipPaper(),RoundedCornerShape(topStart=16.dp,topEnd=16.dp))
+            .padding(top=5.dp,start=12.dp,end=12.dp)) {
+            entries.forEachIndexed { index,row ->
+                key(id(row)) {
+                    CompositionLocalProvider(LocalBeat provides index.coerceAtMost(5)*2) { line(row) }
+                    if(index<entries.lastIndex) Box(Modifier.padding(start=LajurSpacing.transactionIndent)) { Hairline() }
+                }
+            }
+        }
+        SlipFoot()
+    }
 }
 
 // Keep the input order, original identity and click handler in the owning book.
@@ -188,7 +209,10 @@ internal fun Modifier.slipTwine(s:Style,above:SlipLanding?=null,here:SlipLanding
     val end=6.dp.toPx()
     val cord=Path()
     val twist=Stroke(2.5.dp.toPx(),cap=StrokeCap.Round)
-    onDrawBehind {
+    onDrawWithContent {
+        drawContent()
+        val length=here?.cord() ?: 1f
+        if(length<=0f) return@onDrawWithContent
         // The upper knot travels with the preceding slip during stagger.
         val delta=if(above==null || here==null) Offset.Zero else
             above.offset(density)-here.offset(density)
@@ -199,36 +223,37 @@ internal fun Modifier.slipTwine(s:Style,above:SlipLanding?=null,here:SlipLanding
             val x=if(side==0)edge else size.width-edge
             val start=x+delta.x
             val a=Offset(start,top)
-            val b=Offset(x,end)
+            val b=Offset(start+(x-start)*length,top+(end-top)*length)
             drawCircle(s.canvas,pin,a)
-            drawCircle(s.canvas,pin,b)
             drawCircle(s.muted.copy(.45f),pin,a,style=ring)
-            drawCircle(s.muted.copy(.45f),pin,b,style=ring)
+            val knot=Motion.smooth((length-.78f)/.22f)
+            if(knot>0f) {
+                drawCircle(s.canvas,pin*knot,b)
+                drawCircle(s.muted.copy(.45f),pin*knot,b,style=ring)
+            }
             cord.moveTo(start,top)
-            cord.cubicTo(start-slack,top+end,x+slack,0f,x,end)
+            cord.cubicTo(start-slack*length,top+end*length,b.x+slack*length,b.y-end*length,b.x,b.y)
         }
         drawPath(cord,s.muted.copy(.80f),style=twist)
         drawPath(cord,s.text.copy(.42f),style=ring)
     }
 }
 
-// The entire day moves as a unit, including rows still being recycled.
-// Limit downward travel to the gap between pieces so fast flings cannot
-// make adjacent sheets overlap. The twine reads the same two displacements.
+// Keep the page entrance separate from forward scrolling. The latter
+// extends both cords before uncovering any of the printed surface.
 internal class SlipLanding(private val page:State<Float>,private val index:Int,
     private val key:String,private val arrivals:ReceiptArrivals?) {
+    private val lead=if(index==0)0f else .26f
+    fun cord()=if(lead==0f)1f else Motion.smooth((arrivals?.phase(key) ?: 1f)/lead)
+    fun bottom(item:String,density:Float):Float {
+        val p=arrivals?.phase(key) ?: return Float.POSITIVE_INFINITY
+        if(p>=1f) return Float.POSITIVE_INFINITY
+        if(p<=lead) return 0f
+        val t=(p-lead)/(1f-lead)
+        return arrivals.cut(key,item,(if(index==0)9f else 13f)*density,density,t)
+    }
     fun offset(density:Float):Offset {
-        val p=arrivals?.phase(key) ?: 1f
         val side=if(index%2==0) -1f else 1f
-        if(p<1f) {
-            val swing=kotlin.math.sin(p*6.2831855f)*(1f-p)
-            val drop=when {
-                p<.38f -> 10f*Motion.smooth(p/.38f)
-                p<.74f -> 10f-11.6f*Motion.smooth((p-.38f)/.36f)
-                else -> -1.6f*(1f-Motion.smooth((p-.74f)/.26f))
-            }
-            return Offset(side*6f*swing*density,drop*density)
-        }
         if(page.value>=1f) return Offset.Zero
         val beat=(index+1).coerceAtMost(Motion.MaximumStagger)
         val factor=(1f-Motion.revealGeometry(page.value,beat))*density
@@ -236,16 +261,13 @@ internal class SlipLanding(private val page:State<Float>,private val index:Int,
     }
 }
 
-// Entries in a long day settle independently inside the continuous paper.
-internal fun Modifier.settleInk(arrivals:ReceiptArrivals?,id:String):Modifier =
-    if(arrivals==null)this else graphicsLayer {
-        val p=arrivals.phase(id)
-        // Start in the current pose, even if a slow drag pauses on the edge.
-        val lift=if(p>=1f)0f else Motion.smooth(p/.20f)*(1f-Motion.revealGeometry((p-.20f).coerceAtLeast(0f)/.80f,0))
-        transformOrigin=TransformOrigin(.5f,0f)
-        scaleY=1f-.10f*lift
-        translationY=-5.dp.toPx()*lift
-    }
+// Draw-only reveal. All parts of a date share one moving edge, including
+// the serrated foot. Text, icons and amounts retain their final geometry.
+internal fun Modifier.unroll(landing:SlipLanding,key:String)=drawWithContent {
+    val end=landing.bottom(key,density)
+    if(end>=size.height) drawContent()
+    else if(end>0f) clipRect(bottom=end) { this@drawWithContent.drawContent() }
+}
 
 // The sawtooth is a continuation of the final lazy row, not a second card.
 @Composable internal fun SlipFoot() {

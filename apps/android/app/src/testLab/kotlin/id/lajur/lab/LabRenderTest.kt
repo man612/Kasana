@@ -6525,7 +6525,7 @@ class LabRenderTest {
         capture("activity-day-id-390")
     }
 
-    @Test fun dailyReceiptsUseTheSameDateWithoutInventingTotalsOrOpeningPicks() {
+    @Test fun dailyReceiptsShareOneDashboardSheetAndKeepPicksIndependent() {
         start()
         val model=ui.activity.model
         val book=requireNotNull(model.state.value.ledger)
@@ -6534,12 +6534,16 @@ class LabRenderTest {
         list.performScrollToNode(hasTestTag("all-transactions"))
         ui.onNodeWithTag("widget-latest-records").performScrollTo()
         val first=book.months.first().entries.first()
-        val tag="journal-day-"+first.date
-        val day=ui.onNodeWithTag(tag)
-        day.assertIsDisplayed()
-        assertFalse(day.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription]
-            .any { it.contains("Rp") || it.contains("arus bersih") })
-        capture("recent-slips-id")
+        val sheet=bounds("recent-receipt")
+        val recent=book.months.first().entries.take(5)
+        assertTrue(recent.map { it.date }.distinct().size>1)
+        recent.forEach { entry ->
+            ui.onNodeWithTag("journal-day-"+entry.date).assertDoesNotExist()
+            val row=bounds("journal-record-"+entry.id)
+            assertTrue(row.top>=sheet.top && row.bottom<=sheet.bottom)
+        }
+        val rows=recent.map { bounds("journal-record-"+it.id) }
+        for((a,b) in rows.zipWithNext()) assertTrue(b.top-a.bottom in 0f..2f)
         ui.onNodeWithTag("journal-record-"+first.id).performClick()
         ui.waitForIdle()
         assertEquals(first.id,model.state.value.receipt?.id)
@@ -6550,7 +6554,6 @@ class LabRenderTest {
         pick.performScrollTo().assertIsOff().performClick()
         pick.assertIsOn()
         assertEquals(Panel.Batch,model.state.value.panel)
-        capture("selection-slips-id")
         pick.performClick().assertIsOff()
         assertSame(book,model.state.value.ledger)
     }
@@ -6571,11 +6574,10 @@ class LabRenderTest {
         val category=ui.onNodeWithTag("batch-category-0",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
         assertTrue(check.width>0 && category.width>0 && check.right<category.left)
         assertTrue(bounds("batch-row-0").bottom<=bounds("batch-next").top)
-        capture("selection-large-id")
         ui.onNodeWithTag("batch-next").assertIsEnabled()
     }
 
-    @Test fun dailyReceiptsDropTogetherOnScrollAndSettleWhileFingerStaysStill() {
+    @Test fun dailyReceiptsUnrollCordBeforePaperWithStationaryPrint() {
         animationScale(1f)
         start()
         val model=ui.activity.model
@@ -6584,51 +6586,43 @@ class LabRenderTest {
         val list=ui.onNodeWithTag("workspace")
         val day=requireNotNull(model.state.value.ledger).allJournalRows.groups.keys.elementAt(3)
         val tag="journal-day-"+day
-        val film=System.getenv("LAJUR_SCROLL_CAPTURE")=="1"
-        var frame=0
-        fun advance(n:Int){
-            repeat(n) {
-                ui.mainClock.advanceTimeBy(32)
-                if(film) capture("scroll-slip-"+(frame++).toString().padStart(3,'0')) else ui.waitForIdle()
-            }
+        fun advance() {
+            ui.mainClock.advanceTimeBy(32)
+            ui.waitForIdle()
         }
         ui.mainClock.autoAdvance=false
         try {
             list.performTouchInput { down(Offset(center.x,height*.78f)) }
-            advance(2)
+            repeat(2) { advance() }
             repeat(6) {
                 list.performTouchInput { moveBy(Offset(0f,-30f),32L) }
-                advance(1)
+                advance()
             }
-            val positions=mutableListOf(bounds(tag).top)
-            repeat(9) {
-                advance(1)
-                positions+=bounds(tag).top
-                if(it==3) capture("slips-stretched-id")
-            }
-            advance(12)
-            val settled=bounds(tag).top
-            val peak=positions.max()
-            assertTrue("trajectory=$positions rest=$settled",peak>settled+2f && peak>positions.min()+2f)
-            advance(4)
-            assertEquals(settled,bounds(tag).top,.1f)
-            repeat(13) {
-                list.performTouchInput { moveBy(Offset(0f,-22f),32L) }
-                advance(1)
-            }
-            advance(17)
-            list.performTouchInput { up() }
-            advance(5)
-            capture("slips-settled-id")
-            if(film) {
-                list.performTouchInput { down(Offset(center.x,height*.81f)) }
-                repeat(27) {
-                    list.performTouchInput { moveBy(Offset(0f,-19f),32L) }
-                    advance(1)
+            val fixed=bounds(tag)
+            val row="journal-record-"+requireNotNull(model.state.value.ledger).allJournalRows.groups.getValue(day).first().id
+            val printed=bounds(row)
+            // Sample only the joining cord, the empty center of the heading
+            // and the left paper margin below it. No snapshots are written.
+            val trace=List(20) {
+                assertEquals(fixed,bounds(tag))
+                assertEquals(printed,bounds(row))
+                val colors=ui.runOnIdle {
+                    val strip=Bitmap.createBitmap(120,140,Bitmap.Config.ARGB_8888)
+                    val canvas=Canvas(strip)
+                    canvas.translate(-fixed.left,20f-fixed.top)
+                    ui.activity.window.decorView.draw(canvas)
+                    val sample=listOf(strip.getPixel(26,6),strip.getPixel(110,40),strip.getPixel(5,100))
+                    strip.recycle()
+                    sample
                 }
-                advance(19)
-                list.performTouchInput { up() }
+                advance()
+                colors
             }
+            val end=trace.last()
+            val order=end.indices.map { i -> trace.indexOfFirst { it[i]==end[i] } }
+            assertTrue("order=$order trace=$trace",order[0]<order[1] && order[1]<order[2])
+            assertEquals(end,trace[trace.lastIndex-1])
+            list.performTouchInput { up() }
         } finally { ui.mainClock.autoAdvance=true }
     }
 

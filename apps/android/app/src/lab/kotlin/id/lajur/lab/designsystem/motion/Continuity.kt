@@ -134,45 +134,69 @@ internal class ListMotion(
     fun dispose() { release?.cancel() }
 }
 
-// One finite frame loop for the small set of records crossing the bottom
-// edge. Layout changes and scrolling back up never replay an existing row.
-internal class ReceiptArrivals {
-    private class Arrival(val delay:Int, val duration:Int) {
+// Only a newly entering date can start an arrival. Arm it behind the dock
+// before any paper is painted, then start the cord as it clears the dock.
+internal class ReceiptArrivals(private val list:LazyListState) {
+    private class Arrival {
         var start=Long.MIN_VALUE
+        var duration=0
         var phase by mutableFloatStateOf(0f)
     }
     private val active=mutableStateMapOf<Any,Arrival>()
-    fun phase(key:Any):Float = active[key]?.phase ?: 1f
+    fun phase(day:String):Float = active[day]?.phase ?: 1f
 
-    suspend fun observe(list:LazyListState, inset:Int, motion:ListMotion?) = kotlinx.coroutines.coroutineScope {
+    // One continuous cut across the lazy header and rows. No extra layout,
+    // no fixed row heights and no collection of off-screen transactions.
+    fun cut(day:String,key:String,padding:Float,density:Float,t:Float):Float {
+        val layout=list.layoutInfo
+        val items=layout.visibleItemsInfo
+        val header=items.firstOrNull { it.key==day } ?: return Float.POSITIVE_INFINITY
+        val top=header.offset+padding
+        val start=if(key==day) top else items.firstOrNull { it.key==key }?.offset?.toFloat() ?: return 0f
+        // Reveal the calendar and first line at a steady physical pace, then
+        // clear the viewport. A new lazy row cannot move the cut backwards.
+        val edge=174f*density*Motion.smooth(t/.68f)+layout.viewportSize.height*t*t*t*t*t
+        return top+edge-start
+    }
+
+    suspend fun observe(inset:Int, motion:ListMotion?) = kotlinx.coroutines.coroutineScope {
         var previous=-1
         var ticker:Job?=null
-        snapshotFlow { list.layoutInfo }.collect { layout ->
+        snapshotFlow { list.layoutInfo to list.isScrollInProgress }.collect { (layout,moving) ->
             val visible=layout.visibleItemsInfo
             val edge=layout.viewportEndOffset-inset
-            val bottom=visible.lastOrNull { it.offset<edge }?.index ?: -1
+            val bottom=visible.lastOrNull()?.index ?: -1
             val old=previous
             previous=bottom
-            if(old<0 || bottom<=old || !list.isScrollInProgress || !list.lastScrolledForward)
-                return@collect
-            val speed=abs(motion?.speed ?: 0f)
-            var order=0
-            for(item in visible) {
-                if(item.index<=old || item.index>bottom || item.offset<edge-inset*2 ||
-                    (item.contentType!="day" && item.contentType!="entry") || active.containsKey(item.key)) continue
-                val duration=if(item.contentType=="day") Motion.ContextChangeDuration else Motion.FilterChipDuration
-                active[item.key]=Arrival(order.coerceAtMost(3)*22,(duration*(1f-.36f*speed)).toInt())
-                order++
+            if(old>=0 && bottom>old && moving && list.lastScrolledForward) {
+                for(item in visible) {
+                    if(item.index>old && item.contentType=="day" && item.offset>=edge-inset*2 &&
+                        !active.containsKey(item.key)) active[item.key]=Arrival()
+                }
             }
-            if(active.isNotEmpty() && ticker?.isActive!=true) ticker=launch {
-                while(active.isNotEmpty()) {
+            if(active.isEmpty()) return@collect
+            var run=false
+            val iter=active.entries.iterator()
+            while(iter.hasNext()) {
+                val (key,a)=iter.next()
+                val header=visible.firstOrNull { it.key==key }
+                if(header==null) { iter.remove(); continue }
+                if(a.duration==0 && (!moving || header.offset<edge)) {
+                    val speed=abs(motion?.speed ?: 0f).coerceAtMost(1f)
+                    a.duration=(Motion.ContextChangeDuration*(1f-.45f*speed)).toInt()
+                }
+                if(a.duration>0) run=true
+            }
+            if(run && ticker?.isActive!=true) ticker=launch {
+                while(active.values.any { it.duration>0 }) {
                     val now=withFrameNanos { it }
-                    val iter=active.values.iterator()
-                    while(iter.hasNext()) {
-                        val a=iter.next()
+                    val ticking=active.values.iterator()
+                    while(ticking.hasNext()) {
+                        val a=ticking.next()
+                        if(a.duration==0) continue
                         if(a.start==Long.MIN_VALUE) a.start=now
-                        val t=((now-a.start)/1_000_000f-a.delay)/a.duration
-                        if(t>=1f) iter.remove() else a.phase=t.coerceAtLeast(0f)
+                        val t=(now-a.start)/1_000_000f/a.duration
+                        if(t>=1f) ticking.remove() else a.phase=t
                     }
                 }
             }
