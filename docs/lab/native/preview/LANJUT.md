@@ -2,7 +2,7 @@
 
 ## Melanjutkan dari GitHub
 
-Gunakan [man612/Kasana di branch lajur/motion-g45](https://github.com/man612/Kasana/tree/lajur/motion-g45). Revisi `5aa8e5aed` memuat kode Motion 17. Branch ini meneruskan `lab/lajur-design-system-20261222` dari `51eab03f4`. Bundle dan instruksi pemulihan lama di bawah adalah arsip.
+Gunakan [man612/Kasana di branch lajur/motion-g45](https://github.com/man612/Kasana/tree/lajur/motion-g45). Revisi `8f3eba5ee` memuat kode Motion 18. Branch ini meneruskan `lab/lajur-design-system-20261222` dari `51eab03f4`. Bundle dan instruksi pemulihan lama di bawah adalah arsip.
 
 Untuk membuka salinan baru di folder terpisah, jalankan dari luar checkout lain.
 
@@ -10,12 +10,18 @@ Untuk membuka salinan baru di folder terpisah, jalankan dari luar checkout lain.
 git clone --branch lajur/motion-g45 https://github.com/man612/Kasana.git Kasana-G45
 cd Kasana-G45
 git status -sb
-git merge-base --is-ancestor 5aa8e5aed HEAD
+git merge-base --is-ancestor 8f3eba5ee HEAD
 ```
 
 Pada checkout bersih yang sudah berada di `lajur/motion-g45`, gunakan `git pull --ff-only origin lajur/motion-g45`. Jika riwayat bercabang, tinjau kedua sisi dan pertahankan perubahan lokal. Untuk serah terima, catat hasil `git rev-parse HEAD` dan cocokkan dengan `git ls-remote origin refs/heads/lajur/motion-g45` setelah push. Laporkan terpisah apakah perubahan sudah masuk ke `main`.
 
 ## Hasil pengujian
+
+**Motion 18 · Tali lebih dulu, satu nota di Dashboard.** Kode `8f3eba5ee`. APK Profile contoh `id.lajur.lab.profile.g45` ditandatangani seperti Motion 17. SHA-256 `d1c372c735e0851292dba8c0b5fbad07bd7e6ba912c08c9352f987ef576ce39f`. Belum dipasang di HP.
+
+- Jurnal lokal saat gulir maju (`ds.journal-day-heading` dan `ds.entry-line`) melukis kedua tali pada 26% awal. Kertas terbuka dari tinggi nol dengan satu batas gambar per tanggal. Baris, ikon dan nominal tetap di posisi akhir. Tidak ada pemicu per transaksi. Gerak masuk halaman tetap terpisah. Mode pengurangan gerak langsung menampilkan seluruh nota.
+- `ds.recent-activity` lokal dan terhubung memakai satu kertas sobek untuk semua tanggal. Tanggal singkat ada di samping rekening. Jam tetap di detail. Pertahankan jumlah transaksi sesuai ukuran widget, tautan Semua, buka detail, privasi dan keadaan kosong. Mode Pilih tetap dikelompokkan per tanggal.
+- [75 tes host](performance/g45/motion/host-M18.txt) lulus. Tes `dailyReceipts*` memeriksa urutan kemunculan, posisi cetakan tetap, pengurangan gerak dan jarak antarbaris Dashboard lintas tanggal. Pengujian ini menggantikan perekaman `LAJUR_SCROLL_CAPTURE` Motion 17. Belum ada uji server langsung, persetujuan visual atau pengukuran perangkat baru. Berikutnya periksa di Moto G45 dengan buku contoh. Buka detail dan Semua dari Dashboard, gulir Jurnal perlahan lalu cepat, tahan jari di tepi bawah, balik arah dan periksa tanggal dengan banyak transaksi.
 
 **Motion 17 · Nota lintas menu dan pilihan transaksi.** Kode `5aa8e5aed`. APK Profile contoh `id.lajur.lab.profile.g45` dibangun di cloud. SHA-256 `548f1016bcae6730de25ab0a2913c5d331281c62d07f3e0e7b5f13cc5d8f0124`. Tanda tangan sama dengan Motion 16. Belum dipasang di HP.
 
