@@ -1,0 +1,67 @@
+name: Lajur cloud UI audit
+on:
+  workflow_dispatch:
+  push:
+    branches: [lajur/motion-g45]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lajur-cloud-ui-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sample:
+    if: >-
+      github.repository == 'man612/Kasana' &&
+      toJSON(github.event.repository.private) == 'false' &&
+      github.ref == 'refs/heads/lajur/motion-g45' &&
+      (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[cloud-audit]'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      TZ: Asia/Jakarta
+      LAJUR_HOST_CENTRAL_MIRROR: '1'
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/setup-java@f2beeb24e141e01a676f977032f5a29d81c9e27e # v5.1.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+        with:
+          validate-wrappers: true
+          cache-read-only: true
+      - name: Verify tools and run host UI checks
+        run: |
+          test -x "$JAVA_HOME_21_X64/bin/java"
+          if ! /usr/bin/python3 -c 'import PIL.Image'; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends python3-pil
+          fi
+          /usr/bin/python3 -B scripts/lab/native-preview/cloud/test_audit.py
+          /usr/bin/python3 -B scripts/lab/native-preview/cloud/audit.py --online
+      - name: Prepare disposable offline sample and KVM
+        run: |
+          test -c /dev/kvm
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          cd apps/android
+          ./gradlew --max-workers=2 :app:assembleLabDebug
+      - name: Test sample navigation and rendering on API 35
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          emulator-port: 5554
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none
+          script: /usr/bin/python3 -B scripts/lab/native-preview/cloud/emulator.py
