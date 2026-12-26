@@ -114,8 +114,12 @@ internal fun Modifier.motionSelect(
         .then(if (selection == null) Modifier else Modifier.graphicsLayer {
             val t = selection.value
             val pulse = 4f*t*(1f-t)
-            scaleX = 1f - .035f*pulse
-            scaleY = 1f + (if(selected) .055f else -.035f)*pulse
+            // Keep the print and its siblings on a common baseline on wide rows.
+            // Only compact controls get the elastic response of a pill.
+            val depth = if(size.width > 140.dp.toPx()) .008f else .035f
+            scaleX = 1f - depth*pulse
+            scaleY = if(size.width > 140.dp.toPx()) scaleX else
+                1f + (if(selected) .055f else -.035f)*pulse
         })
 }
 

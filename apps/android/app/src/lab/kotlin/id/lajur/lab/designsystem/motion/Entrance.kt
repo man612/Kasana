@@ -82,7 +82,14 @@ internal fun MotionVisibility(visible: Boolean, follow: Boolean = false, content
                 // Relocate just the heading and first rows, never a whole long menu.
                 if (height > 0) anchor.bringIntoView(Rect(0f,-with(density) { 52.dp.toPx() },1f,minOf(firstRows,height.toFloat())))
             }
-            val phase = rememberReveal(Unit, Motion.ExpansionDuration)
+            // One clock for the opening, closing and reversal of the same content.
+            // A disclosure already open at composition must not replay its entrance.
+            val phase = if(reduced) rememberUpdatedState(1f) else transition.animateFloat(
+                transitionSpec = {
+                    tween(if(targetState==androidx.compose.animation.EnterExitState.Visible)
+                        Motion.ExpansionDuration else Motion.SheetExit, easing=LinearEasing)
+                },label="Disclosure contents"
+            ) { if(it==androidx.compose.animation.EnterExitState.Visible) 1f else 0f }
             CompositionLocalProvider(LocalReveal provides phase, LocalBeat provides 0) { content() }
         })
 }

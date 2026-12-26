@@ -39,10 +39,12 @@ internal fun <T> JournalSegments(items:List<T>, active:T, prefix:String, label:(
                     row.forEach { item ->
                         val chosen=item==active
                         val available=enabled(item)
+                        val identity=item ?: prefix
+                        val lit=available && choice.covered(identity,chosen)
                         Box(Modifier.weight(1f).fillMaxHeight().heightIn(min=48.dp).testTag(prefix+item)
-                            .then(choice.slot(chosen)).motionSelect(chosen,enabled=available){select(item)}
+                            .then(choice.field(identity,chosen)).motionSelect(chosen,enabled=available){select(item)}
                             .padding(4.dp),contentAlignment=Alignment.Center) {
-                            Label(label(item),12,chosen,if(chosen)s.blue else s.muted,align=TextAlign.Center)
+                            Label(label(item),12,lit,if(lit)s.blue else s.muted,align=TextAlign.Center)
                         }
                     }
                 }
@@ -123,18 +125,20 @@ internal fun ScheduledEntries(ledger:Ledger,model:LabModel,state:ScheduleState) 
                         }
                     }
                 }
-                if(active && (!state.filtering || matching.isEmpty() || query.isNotBlank())) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                    val status=when {
-                        matching.isEmpty() -> s("Tidak ada jadwal yang cocok","No matching plans")
-                        period==PlanPeriod.Due -> s("Hari ini dan tertunda","Today and overdue")
-                        period==PlanPeriod.Week -> s("7 hari ke depan","Next 7 days")
-                        period==PlanPeriod.Month -> s("30 hari ke depan","Next 30 days")
-                        else -> s("Hasil pencarian","Search results")
-                    }
-                    Label(status+if(query.isBlank() || matching.isEmpty()) "" else " · "+query,12,true,s.muted,
-                        Modifier.weight(1f).testTag("plan-filtered").reform(changePhase(status),0),lines=2)
-                    BareAction(s("Reset","Reset"),Modifier.testTag("plan-reset")){
-                        state.period=PlanPeriod.All; state.query=""; state.filtering=false
+                MotionVisibility(active && (!state.filtering || matching.isEmpty() || query.isNotBlank())) {
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                        val status=when {
+                            matching.isEmpty() -> s("Tidak ada jadwal yang cocok","No matching plans")
+                            period==PlanPeriod.Due -> s("Hari ini dan tertunda","Today and overdue")
+                            period==PlanPeriod.Week -> s("7 hari ke depan","Next 7 days")
+                            period==PlanPeriod.Month -> s("30 hari ke depan","Next 30 days")
+                            else -> s("Hasil pencarian","Search results")
+                        }
+                        Label(status+if(query.isBlank() || matching.isEmpty()) "" else " · "+query,12,true,s.muted,
+                            Modifier.weight(1f).testTag("plan-filtered").reform(changePhase(status),0),lines=2)
+                        BareAction(s("Reset","Reset"),Modifier.testTag("plan-reset")){
+                            state.period=PlanPeriod.All; state.query=""; state.filtering=false
+                        }
                     }
                 }
             }
