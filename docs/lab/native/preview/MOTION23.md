@@ -1,5 +1,24 @@
 # Motion 23 · Navigasi, lembar dan kaca Lajur.
 
+## Motion 23 CP25 · Navigasi dan material bersama
+
+Giliran 1 dari 4 berdasarkan audit CP24. Kode Android lokal ada di `fb93ab608`, tes sentuh diperbarui di `13e3e8e68`. Titik kembali CP24 adalah `e23d6d64c`. Tidak ada perubahan ke data, palet, dependensi, rute, ambang atau gambar acuan. Cabang kerja `lajur/motion-g45-cp25` belum dipublikasikan.
+
+### Perubahan yang bisa diperiksa
+
+- Dasbor memperjelas akses Tren dan perubahan sejak awal bulan. Saat saldo disembunyikan, warna perubahan ikut netral. Akun membuka lebih banyak permukaan kartu dan menunjukkan kriteria urut. Jurnal memperjelas rincian, jadwal dan filter. Analisis mengelompokkan enam laporan keuangan dan tiga laporan investasi. Pada layar sempit atau huruf besar, direktori laporan memakai satu kolom.
+- Di Menu, lihat empat pintasan, ikon, angka per kelompok dan hasil pencarian. Di Tampilan, pilihan Kaca atau Air kini sesudah tema. Ikon kalender di bilah bulan ditambahkan hanya saat ruang memungkinkan. Urutkan, bilah tahun dan bilah periode memakai bahan lokal yang sama tanpa membiaskan teks.
+- Bilah bawah, tambah, penanda tab, tutup dan ikon toolbar memakai pantulan bersama hanya saat lensa Kyant aktif. Isi dialog tetap opak. Enam konfirmasi boleh memakai tepi Kyant dari geometri aman pada sumber saudara. Dialog tersebut mencakup Duplikat, Ganti isi draf dari template, Pulihkan semua, Lewati periode, Pulihkan transaksi rekonsiliasi dan Tautkan transfer. Tiga puluh lainnya memakai bidang solid untuk keputusan berisiko. Kondisi privat tidak mendapat sumber. Perbandingan dengan shader CP24 hanya dapat dibuka sengaja dalam Laboratorium desain bertema gelap dengan optik aktif.
+- Periksa Kaca, Air, solid, ringan, hemat daya, privat, pembesaran teks serta pembatalan geser. Uji buka, gulir melewati bilah, tutup dan kembali pada keempat tab, Menu, sembilan laporan dan konfirmasi transfer. Bukti GPU, 120 Hz dan penerimaan pemilik masih terbuka.
+
+### Hasil pada host
+
+Pemeriksa desain, interaksi dan referensi G45 lulus. Ada 74 tes audit, 204 tes tambahan dan 16 tes terarah yang lulus, dengan 290 nama unik. Tes baru memeriksa pemisahan 36 dialog dan mengetuk kesembilan laporan setelah baris tergulir di atas bilah bawah. Pemeriksaan sudut portofolio dan tepi struk lulus setelah tinggi baris dipulihkan. Audit visual masih meminta peninjauan 21 dari 28 gambar acuan. Perbedaan mencakup empat tab, tema, ukuran, penyamaran dan Menu. Tidak ada pembaruan golden. Audit ini tidak mengulang seluruh 178 panel CP24.
+
+Skenario yang terdampak termasuk `ds.lensed-glass/edge-refraction`, `ds.floating-control/fallback`, `ds.sheet-face/body-solid`, `ds.confirmation/large-type`, `ds.overlay/dirty-guard`, `ds.dock/scrub`, `ds.book-period-rail/month-step`, `ds.directory-panel/search`, `ds.balance-folio/privacy`, `ds.account-layers/positive`, `ds.journal-header/search` dan `ds.cash-flow/drill-down`. Identitas publik, batas Compose dan lint lulus. Pemeriksaan tipe web masih mencatat enam galat lama pada immediate-section-transition.vue dan subscriptions-overview.vue.
+
+Giliran berikutnya menyelaraskan pencatatan, pemilih, template, jurnal, akun dan optimasi. Pertahankan filter, penyamaran, pembatalan, riwayat, saldo dan urutan kembali. Pisahkan bukti CP25 dari CP24.
+
 ## Motion 23 CP24
 
 Sumber Android dan tes ada di commit `620caf6c4594f2ee66a6909791d6d9eda6f686f2`. Basisnya `3bc47b4b93437e35caef2c7db452fa95a7b78e1f` (CP23). Untuk memastikan versi yang tersedia di GitHub, cocokkan riwayat branch dan kepala PR sebelum melanjutkan.

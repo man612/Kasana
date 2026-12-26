@@ -1,5 +1,9 @@
 # Lajur. di Moto G45 5G · gerak antarkomponen
 
+## Motion 23 CP25 · Navigasi dan material bersama
+
+Mulai dari [perubahan dan batas CP25](MOTION23.md#motion-23-cp25--navigasi-dan-material-bersama). Kode Android lokal `fb93ab608` dan tes `13e3e8e68` pada `lajur/motion-g45-cp25`. Periksa branch lokal serta GitHub sebelum melanjutkan. Giliran 2 berfokus pada pencatatan dan peninjauan uang.
+
 ## Motion 23 CP24 · Konfirmasi transfer
 
 Mulai dari [perubahan, tes dan batas CP24](MOTION23.md#motion-23-cp24). Sumber yang diuji ada di `620caf6c4`, turunan CP23 `3bc47b4b9`. Periksa apakah commit tersedia di branch remote sebelum menyamakan versi. Catatan CP15 di bawah berlaku untuk kandidat terdahulu.
