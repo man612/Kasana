@@ -49,6 +49,9 @@ private fun TemplatesList(session:Session,ledger:Ledger,model:LabModel){
     val s=style
     var search by remember{mutableStateOf("")}
     var expanded by remember{mutableStateOf(session.appliedTemplateId)}
+    androidx.activity.compose.BackHandler(expanded!=null || search.isNotBlank()){
+        if(expanded!=null) expanded=null else search=""
+    }
     val rows=remember(session.templates,search){session.templates.filter{it.name.contains(search.trim(),true)}}
     val canSave=session.draft?.hasTemplateInput()==true
     val applied=session.templates.firstOrNull{it.id==session.appliedTemplateId}
@@ -57,7 +60,7 @@ private fun TemplatesList(session:Session,ledger:Ledger,model:LabModel){
             s("Simpan rincian yang sering dipakai agar tidak perlu mengetik ulang.",
                 "Save details you use often so you don't need to retype them."))
         else {
-            SearchEntry(search,s("Cari template","Find template"),"template-search"){search=it.take(100)}
+            SearchEntry(search,s("Cari template","Find template"),"template-search"){search=it.take(100);expanded=null}
             if(rows.isEmpty())Label(s("Tidak ada hasil","No matches"),13,color=s.muted)
             rows.forEach{template->
                 key(template.id){
@@ -67,7 +70,7 @@ private fun TemplatesList(session:Session,ledger:Ledger,model:LabModel){
                     val category=ledger.categories.firstOrNull{it.id==template.categoryId}
                     Card(Modifier.resizeForContent()) {
                         Row(Modifier.fillMaxWidth().heightIn(min=52.dp).testTag("template-detail-${template.id}")
-                            .motionClick { expanded=if(opened)null else template.id },
+                            .disclosureState(opened,s).motionClick { expanded=if(opened)null else template.id },
                             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                             if (category!=null) Entity(category)
                             else Badge(LajurGlyph.Layers,symbolColor(LajurGlyph.Layers))
@@ -230,11 +233,12 @@ private fun TemplateFieldPicker(session:Session,ledger:Ledger,model:LabModel){
             TemplateField.Payee->s("Cari penerima","Find payee")
             TemplateField.Tags->s("Cari tag","Find tag")
         },"template-field-search"){query=it.take(100)}
+        if(target==TemplateField.Tags) Label(s("Bisa pilih beberapa tag. Ketuk Selesai untuk kembali.","Choose one or more tags, then tap Done to return."),13,color=s.muted)
         if(matches.isEmpty())Label(s("Tidak ada hasil","No matches"),13,color=s.muted)
         matches.take(limit).forEach{opt->
             val selected=opt.id in selection
-            Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("template-option-${opt.id?:"none"}")
-                .motionOption(selected, multiple = target == TemplateField.Tags){
+            CatalogRow(opt.label, selected=selected, multiple = target == TemplateField.Tags,
+                modifier=Modifier.testTag("template-option-${opt.id?:"none"}"),open={
                     model.update{
                         if(panel!=Panel.TemplateField||templateField!=target)return@update this
                         val next=modifyTemplate{
@@ -251,10 +255,7 @@ private fun TemplateFieldPicker(session:Session,ledger:Ledger,model:LabModel){
                         }
                         if(target==TemplateField.Tags)next else next.copy(panel=Panel.TemplateEditor,templateField=null)
                     }
-                }.padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically){
-                Label(opt.label,14,selected,modifier=Modifier.weight(1f))
-                SelectionGlyph(selected,Modifier.size(24.dp))
-            }
+                })
             SheetRule()
         }
         if(matches.size>limit)Action(s("Muat lagi","Show more"),Modifier.fillMaxWidth()){limit+=40}

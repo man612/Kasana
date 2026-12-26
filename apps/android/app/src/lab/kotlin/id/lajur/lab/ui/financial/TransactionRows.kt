@@ -107,7 +107,7 @@ internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null, refunds
         mark = {
             if(pickIndex==null) Entity(e.category) else Row(
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                SelectionGlyph(picked,Modifier.size(32.dp).testTag("batch-check-$pickIndex"))
+                SelectionGlyph(picked,Modifier.size(32.dp).testTag("batch-check-$pickIndex"),multiple=true)
                 Box(Modifier.testTag("batch-category-$pickIndex")) { Entity(e.category,32.dp) }
             }
         }, printed=slip, selected=if(pickIndex!=null)picked else null, enabled=enabled,

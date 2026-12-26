@@ -43,8 +43,10 @@ internal fun DetailHeading(title:String,tag:String,subtitle:String?=null,enabled
 // The open field belongs to the current form. Back dismisses its inline list
 // before the sheet consumes Back, without mutating any of the draft values.
 @Composable
-internal fun rememberFormPicker(): MutableState<String?> {
-    val field = remember { mutableStateOf<String?>(null) }
+internal fun rememberFormPicker(readingKey: String? = null): MutableState<String?> {
+    // Only restore the open section for an explicitly named reading surface.
+    val field = if (readingKey == null) remember { mutableStateOf<String?>(null) }
+        else rememberReading(readingKey) { mutableStateOf<String?>(null) }
     androidx.activity.compose.BackHandler(enabled = field.value != null) { field.value = null }
     return field
 }
@@ -69,18 +71,20 @@ internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? =
         })
         .padding(horizontal = if(option) 10.dp else LajurSpacing.inset, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
-        if (selected != null) SelectionGlyph(selected, multiple = multiple)
+        // Checkboxes start a row. A radio mark occupies the navigation slot at the end.
+        if (selected != null && multiple) SelectionGlyph(selected, multiple = true)
         if (account != null) AccountMark(account, 30.dp)
-        else if (selected == null && glyph != null) Badge(glyph,tint ?: symbolColor(glyph))
+        else if (glyph != null && !multiple) Badge(glyph,tint ?: symbolColor(glyph))
         else if (selected == null && tint != null) Box(Modifier.size(10.dp).background(tint, CircleShape))
         @Composable fun Details(mod: Modifier) {
             Column(mod, verticalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
-                Label(title, if(option) 14 else 15, !option || selected==true, color=if(expanded==true)s.blue else s.text)
+                Label(title, if(option) 14 else 15, !option || selected==true, color=when { expanded==true -> s.blue; selected!=null && open==null -> s.muted; else -> s.text })
                 subtitle?.let { Label(it, 13, color = captionColor) }
             }
         }
         if (amount == null) Details(Modifier.weight(1f))
         else ValuePair(s.money(amount), Modifier.weight(1f), size=14) { Details(Modifier) }
+        if (selected != null && !multiple) SelectionGlyph(selected)
         if (open != null && selected == null) {
             if(expanded == null) ChoiceChevron() else DisclosureArrow(expanded)
         }

@@ -190,7 +190,7 @@ internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
     val month=ledger.months[session.offset.coerceIn(ledger.months.indices)]
     val manual=ledger.manualAccounts().any{it.id==account.id}
     // Keep the list position while visiting a page. A different book or a committed edit starts at details.
-    var page by remember(ledger,account.id){mutableStateOf<AccountPage?>(null)}
+    var page by rememberReading("AccountDetail.page",ledger,account.id){mutableStateOf<AccountPage?>(null)}
     val mainScroll=rememberScrollState()
     val current=page
     androidx.activity.compose.BackHandler(current!=null) { if(!session.saving) page=null }

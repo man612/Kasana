@@ -2,7 +2,6 @@ package id.lajur.lab
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -54,15 +53,24 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
     MotionVisibility(expanded,follow=true){
         Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
             Field(search,s("Cari","Search"),"$tag-search"){search=it.take(100)}
-            CatalogGroup(picker=true){
-                PanelList(Modifier.fillMaxWidth().heightIn(max=240.dp)){
-                    itemsIndexed(options.filter{it.second.contains(search,true)},key={_,item->item.first}){i,item->
-                        if(i>0)SheetRule()
-                        CatalogRow(item.second,selected=item.first in ids,multiple=multiple,modifier=Modifier.testTag("$tag-"+item.first),
-                            open={if(!multiple){change(setOf(item.first));picker.value=null}else if(item.first in ids)change(ids-item.first)
-                            else if(ids.size<20)change(ids+item.first)})
-                    }
+            val matches=options.filter{it.second.contains(search.trim(),true)}
+            var limit by remember(search){mutableIntStateOf(12)}
+            if(multiple) Label(s("Pilih hingga 20 · ","Select up to 20 · ")+ids.size+"/20",13,color=s.muted)
+            if(matches.isEmpty())Label(s("Tidak ada hasil","No matches"),13,color=s.muted)
+            else CatalogGroup(picker=true){
+                matches.take(limit).forEachIndexed{i,item->
+                    if(i>0)SheetRule()
+                    val checked=item.first in ids
+                    CatalogRow(item.second,selected=checked,multiple=multiple,modifier=Modifier.testTag("$tag-"+item.first),
+                        open=if(multiple && !checked && ids.size>=20)null else ({
+                            if(!multiple){change(setOf(item.first));picker.value=null}
+                            else change(if(checked)ids-item.first else ids+item.first)
+                        }))
                 }
+                if(matches.size>limit)Action(s("Tampilkan lagi","Show more"),Modifier.fillMaxWidth().testTag("$tag-more")){limit+=12}
+            }
+            if(multiple)Action(s("Selesai · ","Done · ")+ids.size,Modifier.fillMaxWidth().testTag("$tag-done")){
+                picker.value=null
             }
         }
     }

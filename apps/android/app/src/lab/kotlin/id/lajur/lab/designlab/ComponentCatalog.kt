@@ -60,7 +60,7 @@ internal fun ComponentCatalog(tuning: Tuning, opticalPreview: Boolean) {
                 RevealItem(3) {
                     val signed = if (kind == Kind.Expense) -amount else amount
                     BookJournalRow(JournalItem(s("Catatan contoh", "Sample entry"), signed, kind != Kind.Transfer),
-                        "lab-row", { SelectionGlyph(selected) }, { selected = !selected }, selected = selected) {
+                        "lab-row", { SelectionGlyph(selected,multiple=true) }, { selected = !selected }, selected = selected) {
                         Label(kind?.let { s.kind(it) } ?: s("Semua", "All"), color = s.muted)
                     }
                     IntentAction(s("Atur ulang contoh", "Reset examples"), Modifier.fillMaxWidth(),

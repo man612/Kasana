@@ -40,10 +40,9 @@ private fun CategoryChoice(c:Category,title:String,selected:Boolean?,tag:String,
         .then(if(selected==null) Modifier.motionClick(enabled=enabled,onClick=open) else Modifier.motionSelect(selected,enabled,onClick=open))
         .padding(horizontal=12.dp,vertical=5.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-        if(selected!=null)SelectionGlyph(selected)
         Entity(c)
         Label(title,14,selected==true,modifier=Modifier.weight(1f))
-        if(selected==null) ChoiceChevron()
+        if(selected==null) ChoiceChevron() else SelectionGlyph(selected)
     }
 }
 
@@ -213,6 +212,7 @@ internal fun CategoryPanel(session:Session,ledger:Ledger,model:LabModel) {
                         modifier=Modifier.testTag("category-tags"),expanded=picker=="tags",open={picker=if(picker=="tags")null else "tags"})
                     MotionVisibility(picker=="tags",follow=true) {
                         CatalogGroup(picker=true){
+                            if(ledger.catalog.tags.isNotEmpty()) Label(s("Pilih hingga 20 tag · ","Choose up to 20 tags · ")+tags.size+"/20",13,color=s.muted,modifier=Modifier.padding(10.dp))
                             if(ledger.catalog.tags.isEmpty())Label(s("Belum ada tag","No tags yet"),13,color=s.muted,modifier=Modifier.padding(12.dp))
                             ledger.catalog.tags.forEachIndexed{i,tag->
                                 if(i>0)SheetRule()
@@ -224,7 +224,7 @@ internal fun CategoryPanel(session:Session,ledger:Ledger,model:LabModel) {
                                     }
                                     .padding(horizontal=10.dp,vertical=10.dp),
                                     horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
-                                    SelectionGlyph(checked)
+                                    SelectionGlyph(checked,multiple=true)
                                     Label(tag.name,14,checked,modifier=Modifier.weight(1f))
                                 }
                             }

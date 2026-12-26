@@ -231,9 +231,15 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                         CatalogRow(s("Filter rekening","Account filter"),if(!restricted)s("Semua rekening","All accounts")else accounts.size.toString()+s(" dipilih"," selected"),
                             modifier=Modifier.testTag("export-accounts"),expanded=accountOpen,open={if(!session.saving)accountOpen=!accountOpen})
                         Column(Modifier.resizeForContent()) { if (accountOpen) CatalogGroup(picker=true){
+                            ChoiceSegments(listOf(s("Semua rekening","All accounts"),s("Pilih sendiri","Custom selection")),
+                                if(restricted)1 else 0,{if(it==0)"export-account-all" else "export-account-custom"},
+                                enabled={ !session.saving }) { index ->
+                                restricted=index==1
+                                if(!restricted){selected=arrayListOf();accountQuery=""}
+                            }
+                            if(!restricted)Label(s("Centang rekening untuk membatasi isi berkas.","Check accounts to limit the file contents."),13,
+                                color=s.muted,modifier=Modifier.padding(10.dp))
                             SearchEntry(accountQuery, s("Cari rekening", "Find account"), "export-search") { accountQuery = it }
-                            CatalogRow(s("Semua rekening","All accounts"),selected=!restricted,modifier=Modifier.testTag("export-account-all"),
-                                open={if(!session.saving) { restricted=false; selected=arrayListOf(); accountQuery="" }})
                             val matches = ledger.accounts.filter { it.matchesAccount(accountQuery) }
                             if (matches.isEmpty()) Label(s("Tidak ada rekening yang cocok", "No matching account"), 13,
                                 color = s.muted, modifier = Modifier.padding(12.dp))
@@ -248,11 +254,11 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                                     a.name.substringAfter(" - ", "").isNotBlank()
                                 CatalogRow(if (split) a.name.substringBefore(" - ") else a.name,
                                     if (split) a.name.substringAfter(" - ") else null,
-                                    selected=chosen,multiple=true,account=a,modifier=Modifier.testTag("export-account-"+a.id),
-                                    open={if(!session.saving) {
+                                    selected=chosen,multiple=true,account=if(stackedName)null else a,modifier=Modifier.testTag("export-account-"+a.id),
+                                    open=if(session.saving)null else ({
                                         restricted=true
                                         selected=ArrayList(if(chosen)accounts-a.id else accounts+a.id)
-                                    }})
+                                    }))
                             }
                         }}
                     }

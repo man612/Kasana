@@ -56,6 +56,7 @@ internal fun BookJournalRow(item: JournalItem, tag: String, mark: @Composable ()
         else -> Modifier.motionClick(onClick = open)
     }
     Row(Modifier.fillMaxWidth().heightIn(min = LajurSpacing.rowHeight).testTag(tag).clip(RoundedCornerShape(13.dp))
+        .then(if(selected==null) Modifier else Modifier.choiceFill(s.blue.copy(if(selected).14f else 0f)))
         .then(action).then(if(printed && selected!=null) Modifier.padding(start=3.dp,end=8.dp) else Modifier)
         .padding(vertical=if(printed)6.dp else 9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
@@ -146,7 +147,7 @@ internal fun ServerJournalRecord(data: CashSnapshot, row: CashRecord, account: C
     Column(Modifier.fillMaxWidth().padding(horizontal = if(grouped) 0.dp else LajurSpacing.inset)) {
         val pick = choosing && row.simple()
         BookJournalRow(item, (if (pick) "cash-pick-" else "cash-record-") + row.id,
-            { if (pick) SelectionGlyph(picked) else LedgerGlyph(glyph) }, open,
+            { if (pick) SelectionGlyph(picked,multiple=true) else LedgerGlyph(glyph) }, open,
             expanded = if (choosing) null else expanded, selected = if (pick) picked else null, printed=grouped,
             enabled = !choosing || (pick && (picked || !atLimit))) {
             if (choosing && !pick) Label(s("Kelola satu per satu", "Manage individually"), 12, color = s.muted)

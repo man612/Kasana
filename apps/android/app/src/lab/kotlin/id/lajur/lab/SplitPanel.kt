@@ -65,7 +65,9 @@ internal fun SplitPanel(draft: Draft, ledger: Ledger, model: LabModel) {
                     val used=draft.splits.any { it.key!=picking.key && it.category==category }
                     val active=picking.category==category
                     if(i>0) Box(Modifier.padding(start=64.dp)) { Hairline() }
-                    Row(Modifier.fillMaxWidth().heightIn(min=LajurSpacing.rowHeight).motionSelect(active,!used) {
+                    Row(Modifier.fillMaxWidth().heightIn(min=LajurSpacing.rowHeight)
+                        .choiceFill(s.blue.copy(if(active).14f else 0f))
+                        .motionSelect(active,!used) {
                         editRow(picking.key) { it.copy(category=category) }
                         focus.clearFocus()
                         categoryPicker=null

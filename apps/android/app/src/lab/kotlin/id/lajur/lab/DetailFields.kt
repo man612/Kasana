@@ -306,6 +306,7 @@ internal fun TagPicker(draft: Draft, ledger: Ledger, model: LabModel) {
                 if (index > 0) SheetRule()
                 val checked = tag.id in draft.tagIds
                 Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("tag-${tag.id}")
+                    .choiceFill(s.blue.copy(if(checked).16f else 0f),RoundedCornerShape(LajurSpacing.fieldRadius))
                     .motionCheckbox(checked) {
                         model.update {
                             val active = this.draft
@@ -314,9 +315,9 @@ internal fun TagPicker(draft: Draft, ledger: Ledger, model: LabModel) {
                         }
                     }.padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SelectionGlyph(checked,Modifier.size(28.dp),multiple=true)
                     Box(Modifier.size(12.dp).background(pigment(tag.color), CircleShape))
                     Label(tag.name, 14, checked, modifier = Modifier.weight(1f))
-                    SelectionGlyph(checked,Modifier.size(26.dp))
                 }
             }
         }

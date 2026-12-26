@@ -3,7 +3,6 @@ package id.lajur.lab
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,7 +58,7 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
             var query by rememberReading("BillPanel.query"){mutableStateOf("")}
             var activeOnly by rememberReading("BillPanel.activeOnly"){mutableStateOf(true)}
             var type by rememberReading("BillPanel.type"){mutableStateOf<BillType?>(null)}
-            val section=rememberFormPicker()
+            val section=rememberFormPicker("BillPanel.section")
             val typesOpen=section.value=="type"
             @Composable fun Create() {
                 Action(s("Tambah jadwal","Add schedule"),Modifier.fillMaxWidth().testTag("bill-create"),true){
@@ -426,14 +425,13 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
 @Composable private fun BillPayChoice(title:String,subtitle:String,selected:Boolean,enabled:Boolean,tag:String,select:()->Unit){
     val s=style
     Row(Modifier.fillMaxWidth().heightIn(min=64.dp).testTag(tag)
+        .choiceFill(s.blue.copy(if(selected).14f else 0f))
         .motionSelect(selected,enabled,onClick=select).padding(horizontal=16.dp,vertical=16.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
             Label(title,14,true,if(enabled)s.text else s.muted)
             Label(subtitle,12,color=s.muted)
         }
-        Box(Modifier.size(26.dp).choiceFill(if(selected)s.text else s.field,CircleShape),contentAlignment=Alignment.Center){
-            if(selected)Label("✓",15,true,s.actionText)
-        }
+        SelectionGlyph(selected,Modifier.size(30.dp))
     }
 }

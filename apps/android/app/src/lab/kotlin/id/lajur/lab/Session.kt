@@ -179,7 +179,11 @@ internal data class Session(
             selectedAccountGroupId=groupReturnId,groupReturnId=null,selectedAccountId=null,selectedLoanId=null,selectedLoanPaymentId=null,selectedVehicleId=null)
         panel==Panel.AccountGroupCreate -> copy(panel=if(accountGroupParentId==null)Panel.AccountGroups else Panel.AccountGroupDetail,
             selectedAccountGroupId=accountGroupParentId,accountGroupParentId=null,accountGroupIssue=null)
-        panel==Panel.AccountGroupDetail -> copy(panel=Panel.AccountGroups,selectedAccountGroupId=null,accountGroupIssue=null)
+        panel==Panel.AccountGroupDetail -> {
+            val parent=ledger?.accountGroup(selectedAccountGroupId)?.parentId
+            copy(panel=if(parent==null) Panel.AccountGroups else Panel.AccountGroupDetail,
+                selectedAccountGroupId=parent,accountGroupIssue=null)
+        }
         panel in setOf(Panel.AccountGroupEdit,Panel.AccountGroupMove,Panel.AccountGroupLink,Panel.AccountGroupUnlink,Panel.AccountGroupDelete) ->
             copy(panel=Panel.AccountGroupDetail,selectedAccountGroupMember=null,accountGroupIssue=null)
         panel==Panel.CsvBatchDelete -> copy(panel=Panel.CsvBatchDetail,csvHistoryError=false)

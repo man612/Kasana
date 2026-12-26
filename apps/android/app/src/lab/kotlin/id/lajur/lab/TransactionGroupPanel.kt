@@ -132,7 +132,8 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
                     Label(if(adding && group!=null) s("Tambahkan ke ","Add to ")+group.name
                         else s("Pilih 2–50 transaksi","Select 2–50 transactions"),15,true)
                     Field(query,s("Cari transaksi","Find transactions"),"group-member-search"){query=it.take(100)}
-                    Label(s("Sisi transfer dipilih bersama.","Transfer legs are selected together."),12,color=s.muted)
+                    Label(s("Kedua sisi transfer ikut dipilih.","Transfer legs are selected together."),12,color=s.muted)
+                    if(members>=50)Label(s("Batas 50 transaksi tercapai. Lepas satu untuk menggantinya.","50 records selected. Clear one to replace it."),13,color=s.muted)
                 }}
                 candidates.take(shown).forEachIndexed{i,row->RevealItem(i+2){
                     val ids=remember(ledger,row){ledger.expandGroupMembers(setOf(row.id))}
@@ -140,9 +141,9 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
                     val enabled=available&&(active || (ids.none{it in alreadyGrouped} && members+ids.count{it !in selected}<=50))
                     Row(Modifier.fillMaxWidth().heightIn(min=58.dp).testTag("group-pick-"+row.id)
                         .motionCheckbox(active,enabled){selected=if(active) selected-ids else selected+ids}
-                        .clip(RoundedCornerShape(16.dp)).choiceFill(if(active)s.text.copy(.12f) else s.field).padding(10.dp),
+                        .clip(RoundedCornerShape(16.dp)).choiceFill(if(active)s.blue.copy(.16f) else s.field).padding(10.dp),
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                        SelectionGlyph(active,Modifier.size(24.dp))
+                        SelectionGlyph(active,Modifier.size(28.dp),multiple=true)
                         ValuePair(s.money(row.signed,true),Modifier.weight(1f)) {
                             Column {
                                 Label(row.note.ifBlank{row.category.name},13,true)

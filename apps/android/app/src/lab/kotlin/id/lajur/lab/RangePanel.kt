@@ -54,7 +54,7 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
         return
     }
     Column(Modifier.fillMaxWidth().componentEntrance(0),verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
-        val picker=rememberFormPicker()
+        val picker=rememberFormPicker("RangePanel.picker."+kind.name)
         val applied=lastRun?.takeIf{it==span}
         val current=cursor ?: span?.window(prefs.payday)
         fun name(preset:ReportPreset)=when(preset){

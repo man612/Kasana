@@ -326,8 +326,9 @@ private fun budgetAmount(digits:String):Long? =
             var name by rememberReading("BudgetPanel.name"){mutableStateOf(line?.name.orEmpty())}
             var categories by rememberReading("BudgetPanel.categories"){mutableStateOf(line?.categoryIds.orEmpty())}
             var groupId by rememberReading("BudgetPanel.groupId"){mutableStateOf(line?.groupId)}
-            var groupsOpen by rememberReading("BudgetPanel.groupsOpen"){mutableStateOf(false)}
-            androidx.activity.compose.BackHandler(groupsOpen){groupsOpen=false}
+            val picker=rememberFormPicker("BudgetPanel.categoryPicker")
+            val groupsOpen=picker.value=="groups"
+            val suggesting=picker.value=="suggest-allocation"
             val choices=remember(ledger,budget,id){ledger.orderedCategories().filterNot{it.protected}}
             FormWithPinnedAction(body={
                 RevealItem(0){Card{
@@ -341,23 +342,30 @@ private fun budgetAmount(digits:String):Long? =
                 }}
                 if(budget.groups.isNotEmpty() || groupId!=null) RevealItem(1){CatalogGroup{
                     CatalogRow(s("Grup","Group"),budget.groups.firstOrNull{it.id==groupId}?.name?:s("Tanpa grup","Ungrouped"),
-                        modifier=Modifier.testTag("budget-line-group"),expanded=groupsOpen,open={groupsOpen=!groupsOpen})
+                        modifier=Modifier.testTag("budget-line-group"),expanded=groupsOpen,open={picker.value=if(groupsOpen)null else "groups"})
                     MotionVisibility(groupsOpen,follow=true){CatalogGroup(picker=true){
-                        SheetRule();CatalogRow(s("Tanpa grup","Ungrouped"),selected=groupId==null,open={groupId=null;groupsOpen=false})
-                        budget.groups.forEach{group->SheetRule();CatalogRow(group.name,modifier=Modifier.testTag("budget-group-"+group.id),selected=groupId==group.id,open={groupId=group.id;groupsOpen=false})}
+                        SheetRule();CatalogRow(s("Tanpa grup","Ungrouped"),selected=groupId==null,open={groupId=null;picker.value=null})
+                        budget.groups.forEach{group->SheetRule();CatalogRow(group.name,modifier=Modifier.testTag("budget-group-"+group.id),selected=groupId==group.id,open={groupId=group.id;picker.value=null})}
                     }}
                 }}
                 if(creating && firstMonth==null){
-                    InsightFold("suggest-allocation",s("Pakai kategori tanpa alokasi","Use an unallocated category")){
+                    InsightFold("suggest-allocation",s("Kategori yang belum dialokasikan","Unallocated categories"),group=picker){
                         val free=remember(ledger,budget){ledger.unassigned(budget).filter{(c,_)->
                             !c.protected && ledger.budgetConflict(budget,c.id,null)==null
                         }}
                         if(free.isEmpty())Label(s("Tidak ada aktivitas yang dapat dipilih.","No eligible activity."),14)
-                        for((c,n) in free)CatalogRow(ledger.categoryPath(c.id),s.grossMoney(n),
-                            selected=c.id in categories,multiple=true,modifier=Modifier.testTag("suggest-"+c.id),open={
-                                categories=if(c.id in categories)categories-c.id else ledger.collapseBudgetCategories(categories+c.id)
-                                if(name.isBlank())name=c.name.take(100)
-                            })
+                        for((c,n) in free){
+                            val inherited=ledger.categoryAncestors(c.id).any{it in categories}
+                            CatalogRow(ledger.categoryPath(c.id),if(inherited)s("Termasuk kategori induk","Included with parent")else s.grossMoney(n),
+                                selected=c.id in categories||inherited,multiple=true,modifier=Modifier.testTag("suggest-"+c.id),
+                                open=if(inherited||session.saving)null else ({
+                                    categories=if(c.id in categories)categories-c.id else ledger.collapseBudgetCategories(categories+c.id)
+                                    if(name.isBlank())name=c.name.take(100)
+                                }))
+                        }
+                        Action(s("Kembali ke semua kategori","Back to all categories"),Modifier.fillMaxWidth().testTag("suggest-done")){
+                            picker.value=null
+                        }
                     }
                 }
                 RevealItem(2){Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -365,7 +373,7 @@ private fun budgetAmount(digits:String):Long? =
                         choices.filter{it.id in categories}.joinToString(", "){it.name}.ifBlank{null})
                     Label(s("Kategori yang dipilih mencakup subkategorinya. Satu cabang tidak boleh masuk dua alokasi.","A selected category includes its descendants. A branch cannot belong to two allocations."),12,color=s.muted)
                 }}
-                CatalogGroup{
+                if(!suggesting) CatalogGroup{
                     choices.forEachIndexed{i,c->
                         if(i>0)SheetRule()
                         val selected=c.id in categories
@@ -373,17 +381,20 @@ private fun budgetAmount(digits:String):Long? =
                         val conflict=ledger.budgetConflict(budget,c.id,id)
                         val enabled=!session.saving&&!inherited&&(conflict==null||selected)
                         RevealItem(i+3){Row(Modifier.fillMaxWidth().heightIn(min=52.dp)
-                            .testTag("budget-category-"+c.id).motionCheckbox(selected||inherited,enabled){
+                            .testTag("budget-category-"+c.id)
+                            .choiceFill(s.blue.copy(if(selected).16f else if(inherited).07f else 0f))
+                            .motionCheckbox(selected||inherited,enabled){
                                 categories=if(selected)categories-c.id else ledger.collapseBudgetCategories(categories+c.id)
                                 if(name.isBlank())name=c.name.take(100)
                             }.padding(start=(12+ledger.categoryAncestors(c.id).size*10).dp,end=12.dp,top=6.dp,bottom=6.dp),
                             horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
+                            SelectionGlyph(selected||inherited,Modifier.size(28.dp),multiple=true)
                             Entity(c)
                             Column(Modifier.weight(1f)){
                                 Label(c.name,14,selected,color=if(enabled||inherited)s.text else s.muted)
-                                if(conflict!=null&&!selected)Label(conflict.name,12,color=s.muted)
+                                if(inherited)Label(s("Termasuk kategori induk","Included with parent"),12,color=s.muted)
+                                else if(conflict!=null&&!selected)Label(s("Sudah di ","Already in ")+conflict.name,12,color=s.muted)
                             }
-                            if(selected||inherited)Label("✓",16,true,if(selected)s.green else s.muted)
                         }}
                     }
                 }

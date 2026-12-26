@@ -189,7 +189,7 @@ private fun Style.kindLabel(kind:RegisterKind)=when(kind){
                             .motionSelect(kind==filter,role=Role.RadioButton){filter=kind;picking=false},
                             verticalAlignment=Alignment.CenterVertically){
                             Label(title(kind),14,kind==filter,modifier=Modifier.weight(1f))
-                            if(kind==filter)SelectionGlyph(true,Modifier.size(20.dp))
+                            SelectionGlyph(kind==filter,Modifier.size(26.dp))
                         }
                     }
                 }

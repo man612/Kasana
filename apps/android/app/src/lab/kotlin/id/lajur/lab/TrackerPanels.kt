@@ -217,7 +217,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
                                         .choiceFill(s.blue.copy(if(c.id in categories).20f else 0f),RoundedCornerShape(LajurSpacing.fieldRadius))
                                         .motionCheckbox(c.id in categories){categories=if(c.id in categories)categories-c.id else categories+c.id}
                                         .padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                                        SelectionGlyph(c.id in categories)
+                                        SelectionGlyph(c.id in categories,multiple=true)
                                         Entity(c);Label(ledger.categoryPath(c.id),14,c.id in categories,modifier=Modifier.weight(1f))
                                     }
                                 }
@@ -340,11 +340,13 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
                 if(candidates.isEmpty())Label(s("Tidak ada transaksi yang cocok.","No matching transactions."),13,color=s.muted)
                 CatalogGroup{candidates.take(shown).forEachIndexed{i,e->
                     if(i>0)SheetRule()
-                    Row(Modifier.fillMaxWidth().heightIn(min=55.dp).motionCheckbox(e.id in selected){
+                    Row(Modifier.fillMaxWidth().heightIn(min=55.dp)
+                        .choiceFill(s.blue.copy(if(e.id in selected).14f else 0f),RoundedCornerShape(LajurSpacing.fieldRadius))
+                        .motionCheckbox(e.id in selected,!session.saving){
                         selected=if(e.id in selected)selected-e.id else selected+e.id
                     }.testTag("tracker-link-row-"+e.id).padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,
                         horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        SelectionGlyph(e.id in selected)
+                        SelectionGlyph(e.id in selected,multiple=true)
                         ValuePair(s.money(e.signed,true),Modifier.weight(1f)){
                             Column{Label(e.note.ifBlank{e.category.name},14,true);Label(s.day(e.date)+" · "+e.account.name,12,color=s.muted)}
                         }
