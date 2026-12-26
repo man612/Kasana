@@ -217,8 +217,16 @@ internal fun CategoryPanel(session:Session,ledger:Ledger,model:LabModel) {
                             ledger.catalog.tags.forEachIndexed{i,tag->
                                 if(i>0)SheetRule()
                                 val checked=tag.id in tags
-                                CatalogRow(tag.name,selected=checked,multiple=true,modifier=Modifier.testTag("category-tag-"+tag.id),
-                                    open=if(!busy && (checked||tags.size<20))({tags=if(checked)tags-tag.id else tags+tag.id})else null)
+                                Row(Modifier.fillMaxWidth().heightIn(min=52.dp).testTag("category-tag-"+tag.id)
+                                    .choiceFill(s.blue.copy(if(checked).20f else 0f),RoundedCornerShape(LajurSpacing.fieldRadius))
+                                    .motionCheckbox(tag.id in tags,!busy && (checked || tags.size<20)){
+                                        tags=if(checked)tags-tag.id else tags+tag.id
+                                    }
+                                    .padding(horizontal=10.dp,vertical=10.dp),
+                                    horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
+                                    SelectionGlyph(checked)
+                                    Label(tag.name,14,checked,modifier=Modifier.weight(1f))
+                                }
                             }
                         }
                     }
