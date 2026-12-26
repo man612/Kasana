@@ -255,10 +255,10 @@ private fun PeriodGrid(session: Session, ledger: Ledger, model: LabModel) {
     val focus = years[year]
     val columns = if (LocalDensity.current.fontScale > 1.25f) 2 else 3
     val lookup = remember(periods) { periods.withIndex().associate { it.value.month to it.index } }
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-        PeriodStep(false,s("Tahun sebelumnya","Previous year"),Modifier.testTag("year-prev"),enabled=year>0) { year-- }
+    Row(Modifier.fillMaxWidth().toolbarGlass(),verticalAlignment=Alignment.CenterVertically) {
+        PeriodStep(false,s("Tahun sebelumnya","Previous year"),Modifier.testTag("year-prev"),grouped=true,enabled=year>0) { year-- }
         Label(focus.toString(),18,true,modifier=Modifier.weight(1f).semantics { heading() },align=TextAlign.Center)
-        PeriodStep(true,s("Tahun berikutnya","Next year"),Modifier.testTag("year-next"),enabled=year<years.lastIndex) { year++ }
+        PeriodStep(true,s("Tahun berikutnya","Next year"),Modifier.testTag("year-next"),grouped=true,enabled=year<years.lastIndex) { year++ }
     }
     val progress=rememberReveal(focus,Motion.PeriodFocusDuration)
     Column(Modifier.fillMaxWidth().selectableGroup(),verticalArrangement=Arrangement.spacedBy(8.dp)) {

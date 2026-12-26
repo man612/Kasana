@@ -142,29 +142,20 @@ internal fun Modifier.clearSelection(s: Style) = clip(CircleShape)
     .background(lerp(s.field, s.text, if (s.dark) .22f else .15f).copy(.79f))
     .drawWithCache(GlassRimDrawCache(s.dark, null, true))
 
-@Composable
-internal fun Modifier.badgeFace(tone: Color): Modifier {
-    if (LocalFlatControls.current) return background(tone.copy(.14f), RoundedCornerShape(12.dp))
-    return drawWithCache {
-        val face = Brush.linearGradient(listOf(tone.copy(.215f), tone.copy(.075f)),
-            Offset.Zero, Offset(size.width, size.height))
-        val radius = CornerRadius(12.dp.toPx())
-        onDrawBehind { drawRoundRect(face, cornerRadius=radius) }
-    }.drawWithCache(GlassRimDrawCache(style.dark, 12.dp, true))
-}
+internal data class SheetStyle(val tuning: Tuning, val radius: Dp)
 
 @Composable
-internal fun Modifier.sheetFace(settings: Tuning, source: GlassSource?, opaque: Boolean): Modifier {
+internal fun Modifier.sheetFace(settings: SheetStyle, source: GlassSource?, opaque: Boolean): Modifier {
     val s = style
-    val radius = settings.radius.dp
+    val radius = settings.radius
     val shape = RoundedCornerShape(radius)
     val flat = opaque || LocalFlatControls.current
     val effect = surfaceEffect(ControlRole.SheetHeader, flat, source != null)
     if (effect != SurfaceEffect.Backdrop)
         return clip(shape).background(s.popup)
     return clip(shape)
-        .lensedGlass(source, radius, (settings.blur * .65f).dp, s.popup, band = 84.dp)
-        .sheetMaterial(source, s.popup, false, settings.opacity, if (s.dark) s.text else s.card)
+        .lensedGlass(source, radius, (settings.tuning.blur * .65f).dp, s.popup, band = 84.dp)
+        .sheetMaterial(source, s.popup, false, settings.tuning.opacity, if (s.dark) s.text else s.card)
         .glassRim(s.dark, false, radius)
 }
 
@@ -471,15 +462,15 @@ internal fun Modifier.liquidSelection(s: Style, water: DockWater) = drawWithCach
 }
 
 @Composable
-internal fun Modifier.alertFace(settings: Tuning, source: GlassSource?, opaque: Boolean): Modifier {
+internal fun Modifier.alertFace(settings: SheetStyle, source: GlassSource?, opaque: Boolean): Modifier {
     val s=style
-    val radius=30.dp
+    val radius=settings.radius
     val face=clip(RoundedCornerShape(radius))
     if (opaque || LocalFlatControls.current || !s.dark) return face.background(s.popup)
     // The confirmation only transmits the backdrop at its perimeter.
     // Keep a single, opaque reading surface behind all copy and actions.
     val edge=if(source==null) face.background(s.field)
-        else face.lensedGlass(source,radius,settings.blur.dp,s.popup)
+        else face.lensedGlass(source,radius,settings.tuning.blur.dp,s.popup)
             .glassFace(source,s.popup,false,.34f,fallbackTint=1f,radius=radius)
     return edge.glassRim(true,false,radius).drawWithCache {
         val inset=7.dp.toPx()

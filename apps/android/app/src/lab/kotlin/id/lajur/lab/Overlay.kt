@@ -55,7 +55,9 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     onClosed:()->Unit,switchable:Boolean,changeLanguage:()->Unit){
     val s = style
     val panel = requireNotNull(session.panel)
-    val settings = session.tuning
+    // Keep the lab slider and its portable JSON range independent of the book preference.
+    val settings = SheetStyle(session.tuning, if (session.panel == Panel.Lab) session.tuning.radius.dp
+        else session.general.sheetCorners.radius.dp)
     var exercise by remember(panel){mutableStateOf<TransferExercise?>(null)}
     val activeExercise=exercise
     val exit: () -> Unit = {
@@ -67,7 +69,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     // A denial must cover the underlying balance as well as receipt text.
     // Suppress backdrop sampling and make the cover immediate, even mid-motion.
     val concealed=activeExercise?.privateState==true
-    val opaque = concealed || settings.solid || session.general.lightweight
+    val opaque = concealed || settings.tuning.solid || session.general.lightweight
     val source = LocalGlassSource.current.takeUnless { opaque }
     val alert = concealed || panel in setOf(Panel.Duplicate,Panel.OptionalDraftRemove,Panel.TemplateDiscard,Panel.TemplateDelete,Panel.TemplateApply,Panel.Discard, Panel.Delete, Panel.MetadataDelete, Panel.GroupRemove, Panel.GroupDelete,Panel.GoalDelete,Panel.TrackerDelete,Panel.TrackerUnlink,Panel.TrashPurge,Panel.TrashPurgeAll,Panel.TrashRestoreAll,Panel.BillSkip,Panel.BillDelete,Panel.BudgetLineDelete,Panel.LoanPaymentDelete,Panel.LoanDelete,Panel.LoanUnlink,Panel.AccountGroupUnlink,Panel.AccountGroupDelete,Panel.VehicleDelete,Panel.CsvBatchDelete,Panel.AutomationDiscard,Panel.AutomationDelete,Panel.ReconcileRestore,Panel.TransferConfirm,Panel.PortfolioDelete,Panel.PortfolioEventDelete,Panel.VenturePlatformDelete,Panel.VentureDealDelete,Panel.VentureEventDelete,Panel.PayeeBulkConfirm)
     val directory = panel == Panel.Directory
@@ -258,9 +260,10 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 if (!alert) {
                     Column(handle.fillMaxWidth().then(if(chrome == null) Modifier else Modifier.revealAt(chrome,0,6f,.48f)), horizontalAlignment = Alignment.CenterHorizontally) {
                         Spacer(Modifier.height(8.dp))
-                        Box(Modifier.size(36.dp, 4.dp).background(s.muted.copy(.48f), CircleShape))
+                        Box(Modifier.size(36.dp, 4.dp).background(s.muted.copy(.42f), CircleShape))
+                        Spacer(Modifier.height(LajurSpacing.caption))
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Label(title, 22, true, modifier = Modifier.weight(1f).testTag("sheet-title").reform(changePhase(title),0).semantics { heading() })
+                            Label(title, 22, true, modifier = Modifier.weight(1f).padding(end=LajurSpacing.related).testTag("sheet-title").reform(changePhase(title),0).semantics { heading() })
                             if (panel == Panel.Editor && review == null) {
                                 val showTemplate = session.draft?.templateVisible() == true
                                 androidx.compose.animation.AnimatedVisibility(
@@ -422,7 +425,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             Panel.Receipt -> Receipt(requireNotNull(session.receipt), ledger, model, session)
                             Panel.Lab -> if(activeExercise!=null)TransferExerciseContent(activeExercise,exit)
                             else {
-                                DesignLab(settings, session.opticalPreview, model)
+                                DesignLab(settings.tuning, session.opticalPreview, model)
                                 SheetRule()
                                 ExerciseMenu { choice ->
                                     if(exercise==null) exercise=TransferExercise(choice)

@@ -7395,6 +7395,14 @@ class LabRenderTest {
             assertSame(ledger,model.state.value.ledger)
         }
         capture("navigation-water-390")
+        assertEquals(SheetCorners.Soft,model.state.value.general.sheetCorners)
+        for (choice in listOf(SheetCorners.Classic,SheetCorners.Round,SheetCorners.Soft)) {
+            ui.onNodeWithTag("corners-"+choice.name).performScrollTo().performClick().assertIsSelected()
+            ui.onNodeWithTag("corners-preview").performScrollTo().assertIsDisplayed()
+            assertEquals(choice,model.state.value.general.sheetCorners)
+            assertSame(ledger,model.state.value.ledger)
+            capture("sheet-corners-"+choice.name+"-390")
+        }
         ui.onNodeWithTag("close").performClick()
         val rail=ui.onNodeWithTag("dock-tabs")
         rail.performTouchInput {

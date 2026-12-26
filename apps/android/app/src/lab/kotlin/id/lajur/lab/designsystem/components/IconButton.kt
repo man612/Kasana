@@ -48,13 +48,13 @@ internal fun LajurIconButton(
 // Preserve a full touch target and the previous/next semantics at any font scale.
 @Composable
 internal fun PeriodStep(next:Boolean, label:String, modifier:Modifier=Modifier,
-    enabled:Boolean=true, onClick:()->Unit) {
+    enabled:Boolean=true, grouped:Boolean=false, onClick:()->Unit) {
     Box(modifier.size(LajurSpacing.touchTarget).motionClick(enabled=enabled,onClick=onClick)
         .semantics { contentDescription=label }, contentAlignment=Alignment.Center) {
         Box(Modifier.graphicsLayer {
             scaleX=if(next) 1f else -1f
             alpha=if(enabled) 1f else .48f
-        }) { ChoiceChevron(standalone = true) }
+        }) { ChoiceChevron(standalone = !grouped) }
     }
 }
 

@@ -17,6 +17,9 @@ import androidx.compose.ui.semantics.*
 @kotlinx.serialization.Serializable
 internal enum class NavigationStyle { Clear, Water }
 
+@kotlinx.serialization.Serializable
+internal enum class SheetCorners(val radius: Int) { Classic(28), Soft(36), Round(44) }
+
 // Settings remain scoped to the disposable lab; only preferences with an actual
 // consumer in native are selectable. Per-account default payment takes precedence.
 @kotlinx.serialization.Serializable
@@ -30,7 +33,10 @@ internal data class GeneralPrefs(val defaultAccountId:String?=null,val defaultPa
     val surfaceTone:SurfaceTone=SurfaceTone.Ink,
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val navigationStyle:NavigationStyle=NavigationStyle.Clear){
+    val navigationStyle:NavigationStyle=NavigationStyle.Clear,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val sheetCorners:SheetCorners=SheetCorners.Soft){
     init{require(payday in 1..28);require(defaultPayment==null||defaultPayment in payments)}
     fun source(ledger:Ledger):Account =
         ledger.activeManual().firstOrNull{it.id==defaultAccountId}?:ledger.activeManual().first()

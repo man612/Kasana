@@ -530,8 +530,8 @@ internal fun ChoiceChevron(standalone: Boolean = false) {
     val ink = androidx.compose.ui.graphics.lerp(style.muted, style.text, .28f)
     val tint = style.text.copy(if (style.dark) .115f else .075f)
     Canvas(Modifier.size(if (standalone) 34.dp else 16.dp)) {
-        drawCircle(tint)
-        val side = if (standalone) 16.dp.toPx() else size.width * .76f
+        if (standalone) drawCircle(tint)
+        val side = if (standalone) 16.dp.toPx() else size.width * .92f
         val dx = if (layoutDirection == LayoutDirection.Ltr) 1f else -1f
         val pivot = center + Offset(dx * side * .13f, 0f)
         for (sign in -1..1 step 2) {

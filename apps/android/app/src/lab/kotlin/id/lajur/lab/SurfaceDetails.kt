@@ -79,7 +79,7 @@ internal fun Modifier.softEdges(state:ScrollableState, surface:Color, bottom:Boo
 }
 
 @Composable internal fun Badge(glyph:LajurGlyph,tone:Color=style.blue) {
-    Box(Modifier.size(36.dp).reflectTone(tone, 36.dp).badgeFace(tone),contentAlignment=Alignment.Center) {
+    Box(Modifier.size(36.dp).reflectTone(tone, 36.dp).background(tone.copy(if (style.dark) .13f else .095f), RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center) {
         LajurIcon(glyph,tone,Modifier.size(21.dp))
     }
 }

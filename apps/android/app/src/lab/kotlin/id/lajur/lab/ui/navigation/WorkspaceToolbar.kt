@@ -118,9 +118,13 @@ internal fun BookPeriodRail(identity: Any, title: String, tag: String,
     open: () -> Unit, previous: () -> Unit, next: () -> Unit, wide: Boolean = false) {
     @Composable fun Step(back: Boolean, enabled: Boolean, click: () -> Unit) {
         PeriodStep(!back, if(back) backLabel else nextLabel,
-            Modifier.testTag(tag + if (back) "-back" else "-next"), enabled, click)
+            Modifier.testTag(tag + if (back) "-back" else "-next"), enabled, grouped=true, onClick=click)
     }
     Box {
+        // One lens for the entire rail. The three hit regions stay independent.
+        Spacer(Modifier.matchParentSize()
+            .padding(vertical = (LajurSpacing.touchTarget - LajurSpacing.iconFace) / 2)
+            .toolbarGlass())
         Row(verticalAlignment = Alignment.CenterVertically) {
             Step(true, canBack, previous)
             val center = if (wide) Modifier.weight(1f) else Modifier

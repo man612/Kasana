@@ -183,6 +183,30 @@ internal fun DisplayPreferences(session: Session, book: Ledger, model: LabModel)
         }
         Label(hint,13,color=s.muted,modifier=Modifier.testTag("navigation-hint"))
     }
+    val corners = session.general.sheetCorners
+    Column(Modifier.fillMaxWidth(), verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
+        Label(s("Sudut pop-up", "Sheet corners"),16,true,modifier=Modifier.semantics { heading() })
+        JournalSegments(SheetCorners.entries,corners,"corners-",label={
+            when (it) {
+                SheetCorners.Classic -> s("Klasik","Classic")
+                SheetCorners.Soft -> s("Lembut","Soft")
+                SheetCorners.Round -> s("Bulat","Round")
+            }
+        }) { next ->
+            if (next != corners) change { copy(general=general.copy(sheetCorners=next)) }
+        }
+        // A scaled section of the actual sheet and its nested surface. No second live lens.
+        val outer = corners.radius.dp * .75f
+        val inset = LajurSpacing.item
+        Box(Modifier.fillMaxWidth().testTag("corners-preview")
+            .background(s.sheetCard,RoundedCornerShape(outer)).padding(inset)) {
+            Row(Modifier.fillMaxWidth().background(s.field,RoundedCornerShape(outer-inset))
+                .padding(horizontal=16.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
+                Label(s("Contoh pop-up","Sheet preview"),14,true,modifier=Modifier.weight(1f))
+                Label("${corners.radius} dp",13,color=s.muted)
+            }
+        }
+    }
     ChoiceGroup(s("Warna aksen", "Accent color")) {
         InterfaceAccent.entries.forEachIndexed { i, accent ->
             if (i > 0) SheetRule()

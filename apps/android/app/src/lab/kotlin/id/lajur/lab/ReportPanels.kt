@@ -97,9 +97,9 @@ internal fun ComparisonHeader(current:java.time.YearMonth, previous:java.time.Ye
 internal fun ReportPeriod(ledger: Ledger, month: MonthView, model: LabModel) {
     val s=style
     val index=ledger.months.indexOfFirst { it.month==month.month }
-    Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,
+    Row(Modifier.fillMaxWidth().toolbarGlass(),verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        PeriodStep(false,s("Bulan sebelumnya","Previous month"),Modifier.testTag("report-prev"),enabled=index<ledger.months.lastIndex) {
+        PeriodStep(false,s("Bulan sebelumnya","Previous month"),Modifier.testTag("report-prev"),grouped=true,enabled=index<ledger.months.lastIndex) {
             model.update { copy(offset=(offset+1).coerceAtMost(ledger.months.lastIndex)) }
         }
         Row(Modifier.weight(1f).reform(changePhase(month.month),0),
@@ -107,7 +107,7 @@ internal fun ReportPeriod(ledger: Ledger, month: MonthView, model: LabModel) {
             LajurIcon(LajurGlyph.Calendar,s.blue,Modifier.size(18.dp))
             Label(s.month(month.month),16,true,align=TextAlign.Center)
         }
-        PeriodStep(true,s("Bulan berikutnya","Next month"),Modifier.testTag("report-next"),enabled=index>0) { model.update { copy(offset=(offset-1).coerceAtLeast(0)) } }
+        PeriodStep(true,s("Bulan berikutnya","Next month"),Modifier.testTag("report-next"),grouped=true,enabled=index>0) { model.update { copy(offset=(offset-1).coerceAtLeast(0)) } }
     }
 }
 
