@@ -10,6 +10,7 @@ import androidx.annotation.RequiresApi
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.ui.geometry.isSpecified
 import com.kyant.backdrop.backdrops.LayerBackdrop
@@ -101,6 +102,9 @@ internal fun Modifier.captureGlass(source: GlassSource?): Modifier {
     if (source == null) return this
     // Only the empty workspace Spacer and synthetic navigation swatch use this.
     return onGloballyPositioned { source.origin = it.positionInRoot() }
+        .drawWithContent {
+            if (drawContext.canvas.nativeCanvas.isHardwareAccelerated) drawContent()
+        }
         .layerBackdrop(source.backdrop)
 }
 
@@ -112,6 +116,7 @@ internal enum class LensTarget(val shoulder: Dp, val depth: Dp) {
 // Draw callbacks are serial on the UI thread. Keep failure local to this face.
 // No snapshot writes while attaching a node or recording a frame.
 private class LensStatus {
+    var hardware = false
     var ready = false
     var reported = false
 }
@@ -133,7 +138,12 @@ internal fun Modifier.lensedGlass(
     val reduced = LocalReducedMotion.current
     // Keep the modifier node and its shader cache through drag recompositions.
     val filter = remember(source, target, shape, base, tint, frost, pressure, location, reduced) {
-        Modifier.drawBackdrop(
+        // A hardware View can still be replayed into a software canvas. Check
+        // *outside* Kyant's highlight layer, before it creates a RuntimeShader.
+        Modifier.drawWithContent {
+            status.hardware = drawContext.canvas.nativeCanvas.isHardwareAccelerated
+            drawContent()
+        }.drawBackdrop(
             backdrop = source.backdrop,
             shape = { shape },
             shadow = null,
@@ -152,14 +162,17 @@ internal fun Modifier.lensedGlass(
                 }
             },
             highlight = {
-                if (!status.ready) null else {
+                if (!status.hardware || !status.ready) null else {
                     val press = if (reduced) 0f else pressure?.value ?: 0f
                     val x = if (reduced) 1.5f else location?.value ?: 1.5f
                     glints[(6f + 4f * x + 6f * press).roundToInt().coerceIn(glints.indices)]
                 }
             },
+            onDrawBackdrop = { sample ->
+                if (status.hardware && status.ready) sample()
+            },
             onDrawSurface = {
-                val live = status.ready && drawContext.canvas.nativeCanvas.isHardwareAccelerated &&
+                val live = status.hardware && status.ready && drawContext.canvas.nativeCanvas.isHardwareAccelerated &&
                     source.layer.size.width > 0 && source.layer.size.height > 0
                 drawRect(if (live) base.copy(alpha = tint) else base)
                 if (BuildConfig.DEBUG && live && !status.reported) {
