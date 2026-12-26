@@ -280,7 +280,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
     val label=if(down)s("Turunkan prioritas","Lower priority") else s("Naikkan prioritas","Raise priority")
     Box(Modifier.size(48.dp).testTag(tag).semantics { contentDescription=label;role=Role.Button }
         .motionClick(enabled=enabled,onClick=click),contentAlignment=Alignment.Center) {
-        Box(Modifier.graphicsLayer { rotationZ=if(down)90f else -90f;alpha=if(enabled)1f else .32f }) { ChoiceChevron() }
+        Box(Modifier.graphicsLayer { rotationZ=if(down)90f else -90f;alpha=if(enabled)1f else .32f }) { ChoiceChevron(standalone = true) }
     }
 }
 

@@ -288,14 +288,18 @@ internal fun WorkspaceBackdrop(glass: GlassSource?, viewport: androidx.compose.f
     if (glass == null) return
     val s = style
     Spacer(Modifier.fillMaxSize().captureGlass(glass).drawBehind {
-        drawRect(s.canvas)
+        drawRect(s.canvas.copy(.14f))
         val info = viewport.layoutInfo
         val radius = CornerRadius(LajurSpacing.cardRadius.toPx())
         val gap = LajurSpacing.caption.toPx()
         for (item in info.visibleItemsInfo) {
             val top = (item.offset - info.viewportStartOffset).toFloat()
-            if (item.size > gap) drawRoundRect(s.field, Offset(0f, top),
+            if (item.size > gap) drawRoundRect(s.field.copy(.28f), Offset(0f, top),
                 Size(size.width, item.size - gap), radius)
+        }
+        for (mark in glass.reflections) {
+            val point = mark.center
+            if (point != Offset.Unspecified) drawCircle(mark.tone, mark.radius.toPx(), point - glass.origin)
         }
     })
 }

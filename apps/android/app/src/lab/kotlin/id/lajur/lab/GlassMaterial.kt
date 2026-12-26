@@ -38,6 +38,28 @@ import kotlin.math.roundToInt
 // on financial content. Older/software rendering keeps the existing solid face.
 internal class GlassSource(val layer: GraphicsLayer) {
     var origin by mutableStateOf(Offset.Zero)
+    val reflections = mutableStateListOf<Reflection>()
+}
+
+// A list child can contribute geometry, never a layer, bitmap, string or glyph.
+// Observe movement from the sibling draw pass only, without recomposing the list.
+internal class Reflection(val tone: Color, val radius: Dp) {
+    var center by mutableStateOf(Offset.Unspecified)
+}
+
+private val LocalReflections = staticCompositionLocalOf<MutableList<Reflection>?> { null }
+
+@Composable
+internal fun Modifier.reflectTone(tone: Color, side: Dp): Modifier {
+    val reflections = LocalReflections.current ?: return this
+    val mark = remember(tone, side) { Reflection(tone.copy(.50f), side / 2) }
+    DisposableEffect(reflections, mark) {
+        reflections.add(mark)
+        onDispose { reflections.remove(mark) }
+    }
+    return onGloballyPositioned {
+        mark.center = it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f)
+    }
 }
 
 internal val LocalGlassSource = staticCompositionLocalOf<GlassSource?> { null }
@@ -190,7 +212,6 @@ internal fun Modifier.clearGlass(source: GlassSource, base: Color, tint: Float):
         if (drawContext.canvas.nativeCanvas.isHardwareAccelerated && source.layer.size.width > 0 && source.layer.size.height > 0) {
             val delta = source.origin - origin
             patch.record { translate(delta.x, delta.y) { drawLayer(source.layer) } }
-            drawRect(base)
             drawLayer(patch)
             drawRect(base.copy(alpha=tint))
         } else drawRect(base)
@@ -236,9 +257,13 @@ internal fun Modifier.glassFace(
 
 // The frosted area ends above the editable body. Its opaque lower stop
 // also covers the sampled strip's bottom clamp and optical edge.
-internal fun Modifier.sheetMaterial(source: GlassSource?, base: Color, opaque: Boolean, opacity: Int) =
+internal fun Modifier.sheetMaterial(source: GlassSource?, base: Color, opaque: Boolean, opacity: Int, light: Color) =
     drawWithCache {
-        val tint = (opacity / 100f - .46f).coerceIn(.40f,.68f)
+        val tint = (opacity / 100f - .44f).coerceIn(.44f,.68f)
+        val band = Size(size.width, minOf(size.height, 72.dp.toPx()))
+        val reflection = androidx.compose.ui.graphics.Brush.verticalGradient(
+            0f to light.copy(.145f), .22f to light.copy(.055f),
+            1f to light.copy(0f), endY = band.height.coerceAtLeast(1f))
         val wash = androidx.compose.ui.graphics.Brush.verticalGradient(
             0f to base.copy(alpha = tint), .62f to base.copy(alpha = tint + .14f),
             1f to base, endY = 72.dp.toPx())
@@ -246,11 +271,12 @@ internal fun Modifier.sheetMaterial(source: GlassSource?, base: Color, opaque: B
             if (!opaque && source != null && drawContext.canvas.nativeCanvas.isHardwareAccelerated)
                 drawRect(wash)
             else drawRect(base)
+            if (!opaque && source != null) drawRect(reflection, size=band)
             drawContent()
         }
     }
 
-// The toolbar is solid. Preserve the list slot and its scroll anchor.
+// Only toolbar icons can read the sibling source. Preserve the list slot and its scroll anchor.
 @Composable
 internal fun WorkspaceGlassLayout(header:@Composable ()->Unit,viewport: androidx.compose.foundation.lazy.LazyListState,backdrop:GlassSource?,body:@Composable (Dp)->Unit) {
     val s=style
@@ -259,7 +285,7 @@ internal fun WorkspaceGlassLayout(header:@Composable ()->Unit,viewport: androidx
         var bar by remember(density) { mutableStateOf(56.dp) }
         WorkspaceBackdrop(backdrop,viewport)
         Box(Modifier.fillMaxSize().background(s.canvas)) {
-            body(bar)
+            CompositionLocalProvider(LocalReflections provides backdrop?.reflections) { body(bar) }
         }
         // Fade the scrolling surface into the theme behind the fixed heading.
         // Keep this scrim outside the lens source and the list hit-test path.
@@ -274,6 +300,8 @@ internal fun WorkspaceGlassLayout(header:@Composable ()->Unit,viewport: androidx
             }
         })
         Box(Modifier.fillMaxWidth().onSizeChanged { bar=with(density){it.height.toDp()} }
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) { header() }
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
+            CompositionLocalProvider(LocalToolbarSource provides backdrop) { header() }
+        }
     }
 }

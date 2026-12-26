@@ -61,8 +61,9 @@ internal fun BalanceFolio(month: MonthView, ledger: Ledger, order: AccountSort, 
                     else -> leatherInk.muted
                 }
                 Column(Modifier.fillMaxWidth().testTag("balance")
-                    .motionClick { model.update { copy(panel = Panel.Trend) } },
-                    verticalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
+                    .motionClick { model.update { copy(panel = Panel.Trend) } }
+                    .padding(vertical = LajurSpacing.related),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Label(s("Saldo rekening","Account balance"), 14, true, thread,
                             Modifier.weight(1f).semantics { heading() })

@@ -526,13 +526,16 @@ private fun ChoiceTile(
 }
 
 @Composable
-internal fun ChoiceChevron() {
-    val ink = style.muted
-    Canvas(Modifier.size(16.dp)) {
+internal fun ChoiceChevron(standalone: Boolean = false) {
+    val ink = androidx.compose.ui.graphics.lerp(style.muted, style.text, .28f)
+    val tint = style.text.copy(if (style.dark) .115f else .075f)
+    Canvas(Modifier.size(if (standalone) 34.dp else 16.dp)) {
+        drawCircle(tint)
+        val side = if (standalone) 16.dp.toPx() else size.width * .76f
         val dx = if (layoutDirection == LayoutDirection.Ltr) 1f else -1f
-        val pivot = center + Offset(dx * size.width * .13f, 0f)
-        for (sign in listOf(-1f, 1f)) {
-            drawLine(ink, pivot, pivot + Offset(-dx * size.width * .26f, sign * size.height * .26f),
+        val pivot = center + Offset(dx * side * .13f, 0f)
+        for (sign in -1..1 step 2) {
+            drawLine(ink, pivot, pivot + Offset(-dx * side * .26f, sign * side * .26f),
                 1.3.dp.toPx(), StrokeCap.Round)
         }
     }

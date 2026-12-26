@@ -47,8 +47,9 @@ class DesignContractTest {
         for (role in ControlRole.entries) for (ready in listOf(false, true)) {
             assertEquals(SurfaceEffect.Solid, surfaceEffect(role, true, ready))
             val expected = when (role) {
-                ControlRole.Text, ControlRole.Choice, ControlRole.InlineIcon, ControlRole.Close -> SurfaceEffect.Solid
-                ControlRole.Dock, ControlRole.Add, ControlRole.SheetHeader ->
+                ControlRole.Text, ControlRole.Choice -> SurfaceEffect.Solid
+                ControlRole.InlineIcon -> if (ready) SurfaceEffect.Backdrop else SurfaceEffect.Rim
+                ControlRole.Dock, ControlRole.Add, ControlRole.Close, ControlRole.SheetHeader ->
                     if (ready) SurfaceEffect.Backdrop else SurfaceEffect.Solid
             }
             assertEquals(expected, surfaceEffect(role, false, ready))

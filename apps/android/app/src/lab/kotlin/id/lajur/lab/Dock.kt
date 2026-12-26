@@ -241,7 +241,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                         rotationZ = delta * moving * (if (liquid) 4f else 1.6f)
                         if (flow != null) translationY=flow.slosh*1.7.dp.toPx()
                     }.then(if (flow != null) Modifier.liquidSelection(s,flow)
-                        else Modifier.clip(CircleShape).background(if (glass) lerp(s.field,s.text,.16f) else s.text)))
+                        else if (glass) Modifier.clearSelection(s) else Modifier.clip(CircleShape).background(s.text)))
                     Tab.entries.forEach { tab ->
                         val selected = active == tab
                         val index = tab.ordinal
@@ -401,7 +401,7 @@ internal fun NavigationPreview(navigation: NavigationStyle) {
                     val face=when {
                         !selected -> Modifier
                         water!=null -> Modifier.liquidSelection(s,water)
-                        source!=null -> Modifier.clip(CircleShape).background(lerp(s.field,s.text,.16f))
+                        source!=null -> Modifier.clearSelection(s)
                         else -> Modifier.clip(CircleShape).background(s.text)
                     }
                     Box(Modifier.weight(1f).fillMaxHeight().then(face),contentAlignment=Alignment.Center) {

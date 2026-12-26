@@ -222,7 +222,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                         Box(Modifier.testTag("account-sort").heightIn(min=48.dp)
                             .motionIconClick { model.update { copy(panel=Panel.AccountSort) } },
                             contentAlignment=Alignment.Center) {
-                            Row(Modifier.controlFace(s.card,LajurSpacing.iconFace / 2).heightIn(min=LajurSpacing.iconFace)
+                            Row(Modifier.toolbarGlass().heightIn(min=LajurSpacing.iconFace)
                                 .padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,
                                 horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                                 LajurIcon(LajurGlyph.Sliders,s.text,Modifier.size(16.dp))

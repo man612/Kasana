@@ -155,6 +155,13 @@ class U0RenderTest {
         val total = Style(true, false).money(book.months.first().closing)
         closing.assertTextEquals(total)
         front.assertContentDescriptionEquals(accounts.last().name)
+        // Default mdpi fixture. Leave room for the leather above and below the figures.
+        val balance = ui.onNodeWithTag("balance").fetchSemanticsNode().boundsInRoot
+        assertTrue("Balance area: ${balance.height}", balance.height in 144f..166f)
+        for (tag in listOf("period-picker-back", "period-picker-next")) {
+            val arrow = ui.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+            assertTrue(arrow.width >= 48f && arrow.height >= 48f)
+        }
         capture("folio-rest-id-390")
         cards.performTouchInput {
             down(center)

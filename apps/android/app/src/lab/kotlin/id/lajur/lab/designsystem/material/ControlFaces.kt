@@ -62,17 +62,19 @@ private class GlassRimDrawCache(
 }
 
 
+internal val LocalToolbarSource = staticCompositionLocalOf<GlassSource?> { null }
 internal val LocalFlatControls = staticCompositionLocalOf { false }
 
 // Content always owns solid ink. Only siblings of the recorded layer may read it.
 internal enum class ControlRole { Text, Choice, InlineIcon, Dock, Add, Close, SheetHeader }
-internal enum class SurfaceEffect { Solid, Backdrop }
+internal enum class SurfaceEffect { Solid, Rim, Backdrop }
 
 internal fun surfaceEffect(role: ControlRole, flat: Boolean, sourceReady: Boolean): SurfaceEffect {
     if (flat) return SurfaceEffect.Solid
     return when (role) {
-        ControlRole.Text, ControlRole.Choice, ControlRole.InlineIcon, ControlRole.Close -> SurfaceEffect.Solid
-        ControlRole.Dock, ControlRole.Add, ControlRole.SheetHeader ->
+        ControlRole.Text, ControlRole.Choice -> SurfaceEffect.Solid
+        ControlRole.InlineIcon -> if (sourceReady) SurfaceEffect.Backdrop else SurfaceEffect.Rim
+        ControlRole.Dock, ControlRole.Add, ControlRole.Close, ControlRole.SheetHeader ->
             if (sourceReady) SurfaceEffect.Backdrop else SurfaceEffect.Solid
     }
 }
@@ -80,7 +82,23 @@ internal fun surfaceEffect(role: ControlRole, flat: Boolean, sourceReady: Boolea
 internal fun Modifier.controlFace(base: Color, radius: Dp = LajurSpacing.buttonRadius): Modifier =
     clip(RoundedCornerShape(radius)).background(base)
 
-internal fun Modifier.iconControlFace(base: Color, radius: Dp) = controlFace(base, radius)
+@Composable
+internal fun Modifier.iconControlFace(base: Color, radius: Dp = 21.dp, pressure: State<Float>? = null): Modifier {
+    val source=LocalToolbarSource.current
+    val effect = surfaceEffect(ControlRole.InlineIcon, LocalFlatControls.current, source != null)
+    if (source!=null && effect == SurfaceEffect.Backdrop) {
+        return clip(RoundedCornerShape(radius)).lensedGlass(source,radius,0.dp,base)
+            .glassFace(source,base,false,.29f,fallbackTint=1f,radius=radius)
+            .glassRim(style.dark,false,radius).iconDew(style,pressure)
+    }
+    val fill = if (style.dark && effect == SurfaceEffect.Rim) androidx.compose.ui.graphics.lerp(base,style.text,.024f) else base
+    val face = controlFace(fill, radius)
+    return if (effect == SurfaceEffect.Rim)
+        face.drawWithCache(GlassRimDrawCache(style.dark, radius, true)).iconDew(style,pressure) else face
+}
+
+@Composable
+internal fun Modifier.toolbarGlass(): Modifier = iconControlFace(style.card, LajurSpacing.iconFace / 2)
 
 @Composable
 internal fun Modifier.floatingControl(role: ControlRole, source: GlassSource?, opaque: Boolean,
@@ -94,12 +112,43 @@ internal fun Modifier.floatingControl(role: ControlRole, source: GlassSource?, o
         return face.background(base)
     }
     if (source == null) return face.background(base)
+    if (role == ControlRole.Close) {
+        return face.lensedGlass(source, 21.dp, 0.dp, base)
+            .glassFace(source, base, false, if (s.dark) .25f else .58f, fallbackTint=1f, radius=21.dp)
+            .glassRim(s.dark, false, 21.dp).iconDew(s, null)
+    }
     if (navigationStyle == NavigationStyle.Clear)
-        return face.clearGlass(source, s.field, if (s.dark) .64f else .72f)
+        return face.clearGlass(source, s.field, if (s.dark) .46f else .56f)
+            .glassRim(s.dark, false).clearSheen(s)
     val tint = if (role == ControlRole.Add) { if (s.dark) .20f else .55f }
         else if (s.dark) .24f else .56f
     return face.lensedGlass(source, null, 0.dp, base, clearControl = true)
         .glassFace(source, base, false, tint, fallbackTint = 1f)
+        .glassRim(s.dark, false)
+}
+
+// Stationary highlights follow the capsule. No clock or water shader in Clear.
+private fun Modifier.clearSheen(s: Style) = drawWithCache {
+    val light = if (s.dark) s.text else Color.White
+    val wash = Brush.verticalGradient(
+        0f to light.copy(.22f), .24f to light.copy(.065f),
+        .65f to light.copy(0f), 1f to s.reflectedInk().copy(.085f))
+    onDrawBehind { drawRect(wash) }
+}
+
+internal fun Modifier.clearSelection(s: Style) = clip(CircleShape)
+    .background(lerp(s.field, s.text, if (s.dark) .22f else .15f).copy(.79f))
+    .drawWithCache(GlassRimDrawCache(s.dark, null, true))
+
+@Composable
+internal fun Modifier.badgeFace(tone: Color): Modifier {
+    if (LocalFlatControls.current) return background(tone.copy(.14f), RoundedCornerShape(12.dp))
+    return drawWithCache {
+        val face = Brush.linearGradient(listOf(tone.copy(.215f), tone.copy(.075f)),
+            Offset.Zero, Offset(size.width, size.height))
+        val radius = CornerRadius(12.dp.toPx())
+        onDrawBehind { drawRoundRect(face, cornerRadius=radius) }
+    }.drawWithCache(GlassRimDrawCache(style.dark, 12.dp, true))
 }
 
 @Composable
@@ -113,7 +162,7 @@ internal fun Modifier.sheetFace(settings: Tuning, source: GlassSource?, opaque: 
         return clip(shape).background(s.popup)
     return clip(shape)
         .lensedGlass(source, radius, (settings.blur * .65f).dp, s.popup, band = 84.dp)
-        .sheetMaterial(source, s.popup, false, settings.opacity)
+        .sheetMaterial(source, s.popup, false, settings.opacity, if (s.dark) s.text else s.card)
         .glassRim(s.dark, false, radius)
 }
 
@@ -176,6 +225,29 @@ internal class DockWater(
 // light carries a hint of the interface accent, never financial red/green.
 private fun Style.reflectedInk():Color =
     if(dark) lerp(lerp(field,text,.51f),blue,.19f) else lerp(muted,blue,.46f)
+
+// Tiny edge reflections on existing round glass controls only. Reuse the
+// press spring and skip wide pills, selected solid buttons and text actions.
+private fun Modifier.iconDew(s:Style, pressure:State<Float>?) = drawWithCache {
+    val light=if(s.dark) s.text else s.blue
+    val tint=s.reflectedInk()
+    val radius=size.minDimension*.42f
+    val pool=Brush.radialGradient(listOf(light.copy(.11f),tint.copy(.075f),tint.copy(0f)),
+        center=Offset.Zero,radius=radius)
+    val hair=Stroke(.85.dp.toPx(),cap=StrokeCap.Round)
+    val inset=size.minDimension*.095f
+    val bounds=androidx.compose.ui.geometry.Size(size.width-2*inset,size.height-2*inset)
+    onDrawBehind {
+        if (size.width>size.height*1.12f || bounds.minDimension<=0f) return@onDrawBehind
+        val p=(pressure?.value ?: 0f).coerceIn(0f,1f)
+        translate(size.width*(.58f-.14f*p),size.height*(.86f-.04f*p)) {
+            scale(.85f+.12f*p,.33f,Offset.Zero) { drawCircle(pool,radius,Offset.Zero) }
+        }
+        drawArc(tint.copy(.21f+.21f*p),52f+24f*p,39f,false,Offset(inset,inset),bounds,style=hair)
+        drawArc(light.copy(.15f+.17f*p),213f+22f*p,27f,false,Offset(inset,inset),bounds,style=hair)
+        drawCircle(light.copy(.21f+.20f*p),size.height*.021f,Offset(size.width*(.76f-.08f*p),size.height*.80f))
+    }
+}
 
 private fun DrawScope.bubble(point:Offset, r:Float, hue:Color, light:Color, edge:Stroke, opacity:Float) {
     drawCircle(hue.copy(.21f*opacity),r,point)
