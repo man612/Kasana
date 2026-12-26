@@ -39,8 +39,8 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
             var expanded by remember{mutableStateOf(emptySet<String>())}
             RevealItem(0){Card{
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                    Column(Modifier.weight(1f)){Label(s("Grup akun","Account groups"),18,true)
-                        Label(groups.size.toString()+s(" grup · "," groups · ")+groups.sumOf{it.accountIds.size}+s(" akun"," accounts"),13,color=s.muted)}
+                    Label(groups.size.toString()+s(" grup · "," groups · ")+groups.sumOf{it.accountIds.size}+s(" akun"," accounts"),
+                        15,true,modifier=Modifier.weight(1f).padding(end=LajurSpacing.related))
                     Action(s("Tambah","Add"),Modifier.testTag("ag-create"),true){model.update{copy(panel=Panel.AccountGroupCreate,selectedAccountGroupId=null,accountGroupParentId=null,accountGroupIssue=null)}}
                 }
             }}

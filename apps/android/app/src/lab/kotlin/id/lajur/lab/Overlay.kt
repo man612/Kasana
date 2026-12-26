@@ -307,6 +307,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 }
                 if(!alert && !closing)SheetSaveWarning(model,session)
                 CompositionLocalProvider(LocalReveal provides contentReveal, LocalSheetContent provides true,
+                    LocalSheetCardRadius provides (settings.radius - LajurSpacing.inset).coerceIn(12.dp,28.dp),
                     LocalSheetDelta provides { visibleHeight - contentHeight }) {
                 val content: @Composable ColumnScope.() -> Unit = {
                 key(panel, review,activeExercise,session.pickingHistory,if(panel==Panel.Report)session.report else null) {

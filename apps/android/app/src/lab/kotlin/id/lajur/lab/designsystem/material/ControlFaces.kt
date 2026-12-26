@@ -100,7 +100,10 @@ internal fun Modifier.iconControlFace(base: Color, radius: Dp = 21.dp, pressure:
 }
 
 @Composable
-internal fun Modifier.toolbarGlass(): Modifier = iconControlFace(style.card, LajurSpacing.iconFace / 2)
+internal fun Modifier.toolbarGlass(): Modifier {
+    val face = iconControlFace(style.card, LajurSpacing.iconFace / 2)
+    return if (LocalFlatControls.current) face else face.clearSheen(style)
+}
 
 @Composable
 internal fun Modifier.floatingControl(role: ControlRole, source: GlassSource?, opaque: Boolean,

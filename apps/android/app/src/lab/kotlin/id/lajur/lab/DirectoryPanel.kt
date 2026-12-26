@@ -81,7 +81,10 @@ private fun destinations(s: Style, model: LabModel, beta: Boolean, scope: MenuSc
         }
     )
     val features = FeatureFamily.entries.filter { family ->
-        val book = family in setOf(FeatureFamily.Assets, FeatureFamily.Records, FeatureFamily.Plans)
+        val book = when (family) {
+            FeatureFamily.Assets, FeatureFamily.Records, FeatureFamily.Plans -> true
+            FeatureFamily.Personal, FeatureFamily.Workspace -> false
+        }
         when (scope) {
             MenuScope.All -> true
             MenuScope.Book -> book
@@ -104,7 +107,8 @@ private fun destinations(s: Style, model: LabModel, beta: Boolean, scope: MenuSc
     }
     val reports = ReportKind.entries.map { report ->
         Destination("menu-report-"+report.name,s.reportName(report),report.glyph(),
-            "${report.id} ${report.en} ${report.idDetail} ${report.enDetail}") {
+            "${report.id} ${report.en} ${report.idDetail} ${report.enDetail}",
+            if (scope == MenuScope.Reports) s.reportDescription(report) else null) {
             model.update { copy(panel=Panel.Report,report=report) }
         }
     }
@@ -255,11 +259,11 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
             if (hits.isEmpty()) null else group to hits
         }
     }
-    SearchEntry(query,s("Cari menu, laporan, atau nama","Search menus, reports or names"),"menu-search") {
+    SearchEntry(query,s("Cari menu atau nama","Search menus or names"),"menu-search") {
         list.requestScrollToItem(0)
         change(it)
     }
-    if (query.isBlank()) JournalSegments(MenuScope.entries,scope,"menu-scope-",label={
+    if (query.isBlank()) JournalSegments(MenuScope.entries,scope,"menu-scope-",shortLabels=true,label={
         when (it) {
             MenuScope.All -> s("Semua","All")
             MenuScope.Book -> s("Buku","Book")

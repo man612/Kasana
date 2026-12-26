@@ -186,7 +186,7 @@ internal fun DisplayPreferences(session: Session, book: Ledger, model: LabModel)
     val corners = session.general.sheetCorners
     Column(Modifier.fillMaxWidth(), verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
         Label(s("Sudut pop-up", "Sheet corners"),16,true,modifier=Modifier.semantics { heading() })
-        JournalSegments(SheetCorners.entries,corners,"corners-",label={
+        JournalSegments(SheetCorners.entries,corners,"corners-",shortLabels=true,label={
             when (it) {
                 SheetCorners.Classic -> s("Klasik","Classic")
                 SheetCorners.Soft -> s("Lembut","Soft")

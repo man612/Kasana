@@ -28,11 +28,17 @@ internal class ScheduleState {
 }
 
 @Composable
-internal fun <T> JournalSegments(items:List<T>, active:T, prefix:String, label:(T)->String, enabled:(T)->Boolean={true}, select:(T)->Unit) {
+internal fun <T> JournalSegments(items:List<T>, active:T, prefix:String, label:(T)->String, enabled:(T)->Boolean={true}, shortLabels:Boolean=false, select:(T)->Unit) {
     val s=style
     val choice=remember { ChoiceMotion() }
     BoxWithConstraints(Modifier.fillMaxWidth().background(s.field,RoundedCornerShape(17.dp)).padding(3.dp)) {
-        val columns=if(maxWidth<292.dp || LocalDensity.current.fontScale>1.12f) 2 else 4
+        val scale = LocalDensity.current.fontScale
+        val columns = when {
+            shortLabels && maxWidth >= (64 * items.size * scale).dp -> items.size
+            shortLabels && items.size == 3 -> 1
+            maxWidth < 292.dp || scale > 1.12f -> 2
+            else -> 4
+        }
         Column(Modifier.fillMaxWidth().selectableGroup().then(choice.track(if(s.dark)lerp(s.field,s.text,.12f) else s.card,14.dp))) {
             items.chunked(columns).forEach { row ->
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {

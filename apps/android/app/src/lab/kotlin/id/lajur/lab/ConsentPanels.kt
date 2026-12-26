@@ -38,16 +38,16 @@ private fun Style.scopeDetail(scope:String):String=when(scope){
 @Composable internal fun AiSettingsPanel(session:Session,model:LabModel){
     val s=style
     Card{
-        Label(s("Pengaturan AI","AI settings"),17,true)
+        PanelHeading(LajurGlyph.Spark,s("Simulasi lokal","Local demo"),tone=s.blue)
         Label(s("Tidak ada koneksi ke provider atau server pada lingkungan ini.","No provider or server connection in this environment."),13,color=s.muted)
     }
     CatalogGroup{
-        CatalogRow(s("Model AI","AI models"),s("${session.aiConfiguration.profiles.size} profil uji","${session.aiConfiguration.profiles.size} test profiles"),modifier=Modifier.testTag("ai-models"),open={model.update{copy(panel=Panel.AiModels)}})
+        CatalogRow(s("Model AI","AI models"),s("${session.aiConfiguration.profiles.size} profil uji","${session.aiConfiguration.profiles.size} test profiles"),glyph=LajurGlyph.Layers,tint=s.blue,modifier=Modifier.testTag("ai-models"),open={model.update{copy(panel=Panel.AiModels)}})
         SheetRule()
-        CatalogRow(s("Fitur AI","AI features"),s("Pilihan model per fitur","Model selection by feature"),modifier=Modifier.testTag("ai-features"),open={model.update{copy(panel=Panel.AiFeatures)}})
+        CatalogRow(s("Fitur AI","AI features"),s("Pilihan model per fitur","Model selection by feature"),glyph=LajurGlyph.Spark,tint=s.blue,modifier=Modifier.testTag("ai-features"),open={model.update{copy(panel=Panel.AiFeatures)}})
         SheetRule()
         CatalogRow(s("Aplikasi terhubung","Connected apps"),s("${session.sampleApps.size} koneksi uji","${session.sampleApps.size} test connections"),
-            modifier=Modifier.testTag("ai-connected-apps"),open={model.update{copy(panel=Panel.AiConnectedApps)}})
+            glyph=LajurGlyph.Link,tint=s.blue,modifier=Modifier.testTag("ai-connected-apps"),open={model.update{copy(panel=Panel.AiConnectedApps)}})
     }
 }
 private fun scopeIcon(value:String)=when(value) {

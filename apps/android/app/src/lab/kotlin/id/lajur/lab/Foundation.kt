@@ -61,11 +61,15 @@ internal fun ValuePair(amount: String, modifier: Modifier = Modifier, ink: Color
 internal fun Modifier.resizeForContent(): Modifier =
     if (LocalReducedMotion.current) this else animateContentSize(spring(Motion.TravelDamping, Motion.LayoutStiffness))
 
+// Sheet content follows the outer curve minus the regular 16 dp inset.
+internal val LocalSheetCardRadius = staticCompositionLocalOf { LajurSpacing.cardRadius }
+
 @Composable
 internal fun Modifier.ledgerCard():Modifier {
     val s=style
-    return clip(RoundedCornerShape(LajurSpacing.cardRadius))
-        .background(if(LocalSheetContent.current)s.sheetCard else s.card)
+    val sheet = LocalSheetContent.current
+    return clip(RoundedCornerShape(if (sheet) LocalSheetCardRadius.current else LajurSpacing.cardRadius))
+        .background(if(sheet)s.sheetCard else s.card)
 }
 
 @Composable

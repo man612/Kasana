@@ -98,15 +98,13 @@ internal fun MenuGroup(routes: List<FeatureRoute>, model: LabModel) {
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     pair.forEach { route ->
                         val icon=route.glyph()
-                        val color=symbolColor(icon)
                         Column(Modifier.weight(1f).fillMaxHeight()
                             .then(if(reveal==null)Modifier else Modifier.revealAt(reveal,i+2))
                             .clip(RoundedCornerShape(20.dp)).background(s.card)
                             .testTag("feature-"+route.name).motionClick { model.update { openFeature(route) } }
                             .padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                             Row(verticalAlignment=Alignment.CenterVertically) {
-                                Box(Modifier.size(36.dp).background(color.copy(.13f),RoundedCornerShape(12.dp)),
-                                    contentAlignment=Alignment.Center) { LajurIcon(icon,color) }
+                                Badge(icon, s.blue)
                                 Spacer(Modifier.weight(1f))
                                 ChoiceChevron()
                             }
@@ -118,10 +116,10 @@ internal fun MenuGroup(routes: List<FeatureRoute>, model: LabModel) {
         }
         return
     }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card)) {
+    CatalogGroup {
         routes.forEachIndexed { i, route ->
             if (i > 0) Hairline()
-            CatalogRow(s.featureName(route), glyph = route.glyph(), tint = s.muted,
+            CatalogRow(s.featureName(route), glyph = route.glyph(), tint = s.blue,
                 modifier = Modifier.testTag("feature-" + route.name),
                 open = { model.update { openFeature(route) } })
         }

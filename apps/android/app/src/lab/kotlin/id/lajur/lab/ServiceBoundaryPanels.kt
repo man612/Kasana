@@ -162,7 +162,7 @@ private fun Style.billingStatus(status:BillingPresentation)=when(status){
     var review by remember{mutableStateOf(false)}
     val draft=SampleBroadcast(title,message,recipients,icon)
     Card{
-        Label(s("Administrasi","Administration"),18,true)
+        PanelHeading(LajurGlyph.Shield,s("Status akses","Access status"),tone=s.muted)
         Label(s("Akses admin server tidak terverifikasi. Tidak ada operasi administratif yang dapat dijalankan.","Server admin access is unverified. No administrative operation can be performed."),13,color=s.red)
         if(!sampleAdmin)Action(s("Tinjau contoh antarmuka admin","Inspect sample admin interface"),Modifier.fillMaxWidth().testTag("admin-sample"),primary=true){sampleAdmin=true}
         else Action(s("Tutup contoh","Close sample"),Modifier.fillMaxWidth().testTag("admin-close-sample")){sampleAdmin=false;review=false;title="";message="";recipients=""}
