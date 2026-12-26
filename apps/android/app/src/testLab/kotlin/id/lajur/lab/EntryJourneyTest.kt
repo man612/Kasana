@@ -57,6 +57,35 @@ class EntryJourneyTest {
         assertEquals(0,nearestProjection(samples.take(1),.9f))
     }
 
+    @Test fun planningAndAssetShortcutsResolveToTheExpectedPanel(){
+        val data=book.changeLoan(LoanChange.Save("loan","Pinjaman uji",LoanKind.Personal,12_000_000,10_000_000,12.0,24,
+            book.asOf.minusMonths(2),900_000,1_000_000,31,"Pemberi uji","123",true))
+            .changeVehicle(VehicleChange.Save("vehicle-test","Kendaraan uji","Honda","Scooter","",2024,"",12000,
+                100_000_000,book.asOf.minusYears(1),VehicleMethod(VehicleType.Scooter,VehiclePreset.Default),true))
+            .savePortfolio(Portfolio("import-p","Uji impor"))
+            .saveVentureDeal(VentureDeal("deal","Uji venture",book.asOf.minusDays(10),null,principal=100_000L))
+            .changeAccountGroup(AccountGroupChange.Create("root","Grup uji",null,"","#557FC5"))
+        val initial=Session(ledger=data,panel=Panel.Directory)
+        val hits=data.directoryIndex()
+        for((route,panel) in mapOf(
+            FeatureRoute.Loans to Panel.LoanDetail,FeatureRoute.Inventory to Panel.VehicleDetail,
+            FeatureRoute.Investments to Panel.PortfolioDetail,FeatureRoute.Venture to Panel.VentureDealDetail,
+            FeatureRoute.AccountGroups to Panel.AccountGroupDetail,FeatureRoute.Budget to Panel.BudgetLineDetail,
+            FeatureRoute.Goals to Panel.GoalDetail,FeatureRoute.Trackers to Panel.TrackerDetail,
+            FeatureRoute.Subscriptions to Panel.BillDetail)){
+            val hit=requireNotNull(hits.firstOrNull{it.route==route}){route.name}
+            val opened=initial.openDirectoryHit(data,hit)
+            assertEquals(route.name,panel,opened.panel)
+            assertSame(data,opened.ledger)
+            assertEquals(Panel.Directory,opened.back().panel)
+        }
+        for((path,panel) in mapOf("/venture/platforms" to Panel.VenturePlatforms,"/settings/accounts" to Panel.AccountGroups)){
+            val opened=initial.openInternalPath(path,data)
+            assertEquals(path,panel,opened.panel)
+            assertSame(data,opened.ledger)
+        }
+    }
+
     @Test fun directoryResolvesOnlyCurrentObjectsAndReturnsToSearch() {
         val hits = book.directoryIndex()
         val initial = Session(ledger = book, panel = Panel.Directory)
