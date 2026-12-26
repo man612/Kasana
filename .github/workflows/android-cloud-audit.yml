@@ -54,16 +54,24 @@ jobs:
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           cd apps/android
           ./gradlew --max-workers=2 :app:assembleLabDebug
-      - name: Test sample navigation and rendering on API 35
+          ./gradlew --stop
+          free -m
+      - name: Test sample navigation and rendering on API 30
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
-          api-level: 35
+          api-level: 30
           arch: x86_64
           target: google_apis
           profile: pixel_6
-          ram-size: 3072M
+          ram-size: 2048M
           heap-size: 512M
           emulator-port: 5554
           disable-animations: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -noaudio -no-boot-anim -no-snapshot -camera-back none
           script: /usr/bin/python3 -B scripts/lab/native-preview/cloud/emulator.py
+      - name: Check runner resources on failure
+        if: failure()
+        run: |
+          free -m
+          df -h /dev/shm "$RUNNER_TEMP"
+          sudo dmesg | grep -Ei 'Out of memory|Killed process|qemu.*segfault' | tail -6 || true

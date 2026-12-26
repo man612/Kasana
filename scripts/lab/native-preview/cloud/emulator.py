@@ -57,7 +57,7 @@ def wait(tag, selected=False):
         if result and (not selected or result[2]):
             return result
         if nodes and tag == "sample":
-            adb("shell", "input", "swipe", "360", "1210", "360", "400", "300")
+            adb("shell", "input", "swipe", "290", "990", "290", "300", "300")
         time.sleep(2)
     raise RuntimeError(f"Missing {tag}, selected={selected}")
 
@@ -71,8 +71,8 @@ def main():
     apk = Path("apps/android/app/build/outputs/apk/lab/debug/app-lab-debug.apk")
     # Keep the same 390 dp viewport as the host while reducing SwiftShader
     # work on a CPU-only runner. Do not disable the app's motion.
-    adb("shell", "wm", "size", "780x1688")
-    adb("shell", "wm", "density", "320")
+    adb("shell", "wm", "size", "585x1266")
+    adb("shell", "wm", "density", "240")
     adb("install", str(apk))
     adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.MainActivity")
     x, y, _ = wait("sample")
