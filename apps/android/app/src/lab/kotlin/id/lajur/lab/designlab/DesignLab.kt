@@ -38,6 +38,25 @@ internal fun DesignLab(tuning: Tuning, opticalPreview: Boolean, model: LabModel)
         else s("Aktifkan kaca", "Turn glass on"), Modifier.fillMaxWidth().testTag("optical-preview")) {
         model.update { copy(opticalPreview = !opticalPreview, tuning = tuning.copy(solid = false)) }
     }
+    val source = LocalGlassSource.current
+    if (s.dark && source != null && !LocalFlatControls.current && !tuning.solid && opticalPreview) {
+        var compare by remember { mutableStateOf(false) }
+        Action(if (compare) s("Tutup perbandingan", "Close comparison")
+            else s("Bandingkan tepi dialog", "Compare dialog edges"),
+            Modifier.fillMaxWidth().testTag("compare-edges")) { compare = !compare }
+        if (compare) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
+                for (legacy in listOf(true, false)) {
+                    Column(Modifier.weight(1f)) {
+                        Label(if (legacy) "CP24" else "Kyant", 13, true)
+                        Box(Modifier.fillMaxWidth().height(88.dp)) {
+                            ConfirmationEdge(SheetStyle(tuning, tuning.radius.dp, false), source, comparison = legacy)
+                        }
+                    }
+                }
+            }
+        }
+    }
     LocalFrameProbe.current?.let { meter ->
         var report by remember(meter, s.english) { mutableStateOf(meter.summary(s.english)) }
         var active by remember(meter) { mutableStateOf(meter.active) }

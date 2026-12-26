@@ -168,13 +168,15 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
                 verticalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterVertically)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                     LajurIcon(LajurGlyph.Activity,s.blue,Modifier.size(18.dp))
-                    Label(title,14,true,s.muted,modifier=Modifier.weight(1f,fill=false))
+                    Label(title,14,true,s.muted,modifier=Modifier.weight(1f))
+                    if (!condensed && LocalDensity.current.fontScale <= 1.15f)
+                        Label(if (showTotals) s("Ringkas","Less") else s("Rincian","Details"),12,true,s.blue)
                     val rotation=animateFloatAsState(if(showTotals) -90f else 90f,
                         if(LocalReducedMotion.current) androidx.compose.animation.core.snap() else spring(Motion.TravelDamping,Motion.TravelStiffness),
                         label="Journal summary disclosure")
                     Box(Modifier.graphicsLayer { rotationZ=rotation.value }) { ChoiceChevron() }
                 }
-                FittedRollingMoney(value,32,modifier=Modifier.testTag("journal-net"))
+                FittedRollingMoney(value, 34, modifier = Modifier.testTag("journal-net"))
             }
         }
         @Composable fun Plans() {
@@ -182,12 +184,14 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
             val tag=if(next==null) "journal-planned" else "journal-upcoming"
             Row(Modifier.fillMaxWidth().testTag(tag).heightIn(min=48.dp).motionClick { model.update { copy(panel=Panel.Planned) } },
                 verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                LajurIcon(LajurGlyph.Calendar,s.symbolGold,Modifier.size(19.dp))
-                Label(s("Terjadwal","Scheduled"),13,true)
+                Box(Modifier.size(32.dp).background(s.symbolGold.copy(.12f), RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center) {
+                    LajurIcon(LajurGlyph.Calendar, s.symbolGold, Modifier.size(18.dp))
+                }
+                Label(s("Terjadwal","Scheduled"),13,true,modifier=Modifier.padding(start=4.dp))
                 if(next!=null) Box(Modifier.weight(1f),contentAlignment=Alignment.CenterEnd) {
-                    Label("${upcoming.size} · ${s.day(next.date)}",12,true,s.symbolGold,
-                        Modifier.background(s.symbolGold.copy(.12f),RoundedCornerShape(10.dp))
-                            .padding(horizontal=9.dp,vertical=5.dp))
+                    Label("${upcoming.size} · ${s.day(next.date)}",13,true,s.symbolGold,
+                        Modifier.padding(horizontal=6.dp,vertical=5.dp))
                 }
                 else Spacer(Modifier.weight(1f))
                 ChoiceChevron()

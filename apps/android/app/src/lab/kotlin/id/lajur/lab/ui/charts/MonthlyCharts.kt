@@ -145,7 +145,9 @@ internal fun CashFlow(month: MonthView, ledger: Ledger, model: LabModel) {
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     LajurIcon(LajurGlyph.Activity,s.blue,Modifier.size(19.dp))
-                    Label(s("Arus kas bersih","Net cash flow"),15,true,s.muted,Modifier.weight(1f,fill=false))
+                    Label(s("Arus kas bersih","Net cash flow"),15,true,s.muted,Modifier.weight(1f))
+                    if (LocalDensity.current.fontScale <= 1.15f)
+                        Label(s("Rincian", "Details"), 12, true, s.blue)
                     ChoiceChevron()
                 }
                 FittedRollingMoney(net,34,if(net<0)s.red else s.text,signed=true)

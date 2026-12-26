@@ -21,6 +21,19 @@ class DesignContractTest {
         }
     }
 
+    @Test fun onlyReviewedConfirmationsMayUseTheHeaderLens() {
+        val ordinary = setOf(Panel.Duplicate, Panel.TemplateApply, Panel.TrashRestoreAll,
+            Panel.BillSkip, Panel.ReconcileRestore, Panel.TransferConfirm)
+        val dialogs = Panel.entries.filter { it.confirmationSurface() != null }
+        assertEquals(36, dialogs.size)
+        assertEquals(ordinary, dialogs.filter { it.confirmationSurface() == SurfaceEffect.Backdrop }.toSet())
+        for (panel in dialogs - ordinary) assertEquals(SurfaceEffect.Solid, panel.confirmationSurface())
+        assertEquals(SurfaceEffect.Solid, Panel.TrashPurgeAll.confirmationSurface())
+        assertEquals(SurfaceEffect.Solid, Panel.Discard.confirmationSurface())
+        assertNull(Panel.CategoryDelete.confirmationSurface())
+        assertNull(Panel.ReconcileConfirm.confirmationSurface())
+    }
+
     @Test fun directoryMarksKeepTheirMeaning() {
         assertEquals(LajurGlyph.Loan,FeatureRoute.Loans.glyph())
         assertEquals(LajurGlyph.Gear,FeatureRoute.Appearance.glyph())

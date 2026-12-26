@@ -157,9 +157,6 @@ internal fun DisplayPreferences(session: Session, book: Ledger, model: LabModel)
         SheetRule()
         PreferenceOption(s("Gelap", "Dark"), "theme-dark", session.dark == true) { change { copy(dark = true) } }
     }
-    SurfacePicker { tone ->
-        change { copy(general=general.copy(surfaceTone=tone)) }
-    }
     val navigation=session.general.navigationStyle
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
         Label(s("Bilah navigasi","Navigation bar"),16,true,modifier=Modifier.semantics { heading() })
@@ -182,6 +179,9 @@ internal fun DisplayPreferences(session: Session, book: Ledger, model: LabModel)
             else -> s("Gelombang dan gelembung saat disentuh.","Waves and bubbles on touch.")
         }
         Label(hint,13,color=s.muted,modifier=Modifier.testTag("navigation-hint"))
+    }
+    SurfacePicker { tone ->
+        change { copy(general=general.copy(surfaceTone=tone)) }
     }
     val corners = session.general.sheetCorners
     Column(Modifier.fillMaxWidth(), verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {

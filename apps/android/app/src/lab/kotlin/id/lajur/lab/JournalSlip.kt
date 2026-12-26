@@ -118,7 +118,9 @@ internal fun JournalSearch(query:String, filterCount:Int, model:LabModel, edit:(
                     .semantics {
                         contentDescription=s("Ringkasan periode","Period summary")+", "+total
                         stateDescription=if(periodsOpen)s("Terbuka","Expanded") else s("Tertutup","Collapsed")
-                    }.motionClick { focus.clearFocus(); togglePeriods() }.padding(horizontal=6.dp),
+                    }.motionClick { focus.clearFocus(); togglePeriods() }
+                    .background(if (periodsOpen) s.green.copy(.14f) else s.field, RoundedCornerShape(24.dp))
+                    .padding(horizontal=6.dp),
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                     LajurIcon(LajurGlyph.Chart,s.green,Modifier.size(19.dp).graphicsLayer {
                         scaleY=.88f+.22f*period.value
@@ -178,6 +180,8 @@ internal fun JournalSearch(query:String, filterCount:Int, model:LabModel, edit:(
                     selected=filterCount>0
                     stateDescription=s("$filterCount filter aktif","$filterCount active filters")
                 }.motionIconClick { focus.clearFocus(); edit() },contentAlignment=Alignment.Center) {
+                    Spacer(Modifier.size(LajurSpacing.iconFace).background(
+                        if (filterCount > 0) s.blue.copy(.15f) else s.field, RoundedCornerShape(50)))
                     LajurIcon(LajurGlyph.Sliders,if(filterCount>0)s.blue else s.text,Modifier.size(21.dp)
                         .graphicsLayer { rotationZ=-48f*filterInk.value*(1f-filterInk.value) })
                     if(filterCount>0) Box(Modifier.align(Alignment.TopEnd).reform(changePhase(filterCount),0)

@@ -24,6 +24,7 @@ import com.kyant.backdrop.highlight.HighlightStyle
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.nativeCanvas
@@ -143,8 +144,23 @@ internal fun Modifier.lensedGlass(
     val status = remember(source, target) { LensStatus() }
     val reduced = LocalReducedMotion.current
     val backing = style.canvas
+    // The toolbar, rail and close button face the same light. Keep the centre
+    // clear and let Kyant supply the moving highlight. A flat or failed lens
+    // never draws this optical finish. The header has its own readable wash.
+    val dark = style.dark
+    val accent = style.blue
+    val white = if (dark) style.text else style.canvas
+    val reflection = remember(target, dark, accent, white) {
+        if (target == LensTarget.Header) null else Brush.verticalGradient(
+            0f to white.copy(if (dark) .18f else .44f),
+            .27f to white.copy(.025f),
+            .55f to white.copy(0f),
+            .84f to accent.copy(if (target == LensTarget.Add) .11f else .045f),
+            1f to white.copy(if (dark) .10f else .32f)
+        )
+    }
     // Keep the modifier node and its shader cache through drag recompositions.
-    val filter = remember(source, target, shape, base, tint, frost, pressure, location, reduced, backing) {
+    val filter = remember(source, target, shape, base, tint, frost, pressure, location, reduced, backing, reflection) {
         // A hardware View can still be replayed into a software canvas. Check
         // *outside* Kyant's highlight layer, before it creates a RuntimeShader.
         Modifier.drawWithContent {
@@ -189,6 +205,7 @@ internal fun Modifier.lensedGlass(
                 val live = status.hardware && status.ready && drawContext.canvas.nativeCanvas.isHardwareAccelerated &&
                     source.layer.size.width > 0 && source.layer.size.height > 0
                 drawRect(if (live) base.copy(alpha = tint) else base)
+                if (live && reflection != null) drawRect(reflection)
                 if (BuildConfig.DEBUG && live && !status.reported) {
                     status.reported = true
                     android.util.Log.i("LajurOptics", "Backdrop draw $target")
@@ -199,8 +216,7 @@ internal fun Modifier.lensedGlass(
     return then(filter)
 }
 
-// The existing inset of a dark confirmation is a separate, downsampled
-// perimeter. Never apply a full-size backdrop modifier to its text or CTA.
+// Downsampled CP24 reference for the dark Design Lab comparison only.
 private const val LensShader = """
 uniform shader content;
 uniform float2 bounds;

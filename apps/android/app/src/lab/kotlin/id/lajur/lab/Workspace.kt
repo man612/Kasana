@@ -219,17 +219,23 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 item("account-title") {
                     Row(Modifier.fillMaxWidth().tabItem(reveal,1).padding(top=LajurSpacing.inset,bottom=LajurSpacing.related),verticalAlignment=Alignment.CenterVertically) {
                         Label(if (session.walletMode) s("Dompet","Wallet") else s("Rekening", "Account list"),
-                            18,true,modifier=Modifier.weight(1f))
+                            19,true,modifier=Modifier.weight(1f).semantics { heading() })
                         DeckToggle(session.walletMode) { model.update { copy(walletMode = !walletMode) } }
                         Spacer(Modifier.width(LajurSpacing.related))
-                        Box(Modifier.testTag("account-sort").heightIn(min=48.dp)
+                        Box(Modifier.testTag("account-sort").heightIn(min=LajurSpacing.touchTarget)
+                            .semantics { contentDescription = s("Urutkan akun", "Sort accounts") }
                             .motionIconClick { model.update { copy(panel=Panel.AccountSort) } },
                             contentAlignment=Alignment.Center) {
                             Row(Modifier.toolbarGlass().heightIn(min=LajurSpacing.iconFace)
                                 .padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,
                                 horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                                 LajurIcon(LajurGlyph.Sliders,s.text,Modifier.size(16.dp))
-                                Label(s("Urutkan","Sort"),13,true)
+                                val sort = when (session.accountSort) {
+                                    AccountSort.Auto -> s("Urutkan", "Sort")
+                                    AccountSort.Name -> s("Nama", "Name")
+                                    AccountSort.Balance -> s("Saldo", "Balance")
+                                }
+                                Label(sort, 13, true, if (session.accountSort == AccountSort.Auto) s.text else s.blue)
                             }
                         }
                     }
@@ -418,21 +424,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 }
                 item("analysis-reports") {
                     Column(Modifier.edgeResponse(scroll,"analysis-reports").tabItem(reveal, 2)) {
-                        Section(s("Laporan keuangan", "Financial reports"), Modifier.padding(top = LajurSpacing.section, bottom = LajurSpacing.item))
-                        val investment=ReportKind.Drivers.ordinal
-                        for(group in listOf(ReportKind.entries.take(investment),ReportKind.entries.drop(investment))) {
-                        if(group.first()==ReportKind.Drivers)
-                            Section(s("Investasi dan target","Investing and goals"),Modifier.padding(top=LajurSpacing.section,bottom=LajurSpacing.item))
-                        CatalogGroup { group.forEachIndexed { index, report ->
-                            if (index > 0) Box(Modifier.padding(start=64.dp)){Hairline()}
-                            CompositionLocalProvider(LocalBeat provides (index*2).coerceAtMost(10)) {
-                            CatalogRow(s.reportName(report),s.reportDescription(report),glyph=report.glyph(),
-                                modifier=Modifier.testTag("report-"+report.name),open = {
-                                model.update { copy(panel = Panel.Report, report = report) }
-                            })
-                            }
-                        } }
-                        }
+                        ReportDirectory(model)
                     }
                 }
             }
@@ -446,9 +438,62 @@ internal data class WorkspaceState(val tab: Tab, val offset: Int, val filter: St
 internal fun Session.workspace(): WorkspaceState =
     WorkspaceState(tab, offset, filter, tab == Tab.Journal && saved, filters, widgets, undoLedger != null, accountSort,general.showUpcoming,walletMode,walletHidden,startedEmpty,general.sheetCorners)
 
+// Financial comparisons stay together. Long captions and large type use
+// the same single-column catalog as narrow windows.
+@Composable
+private fun ReportDirectory(model: LabModel) {
+    val s = style
+    val paired = usePairedWidgets()
+    val boundary = ReportKind.Contributions.ordinal
+    val reports = ReportKind.entries
+    fun open(report: ReportKind) {
+        model.update { copy(panel = Panel.Report, report = report) }
+    }
+    for (group in listOf(reports.take(boundary), reports.drop(boundary))) {
+        val investing = group.first() == ReportKind.Contributions
+        Section(if (investing) s("Investasi dan target","Investing and goals")
+            else s("Laporan keuangan", "Financial reports"),
+            Modifier.padding(top = LajurSpacing.section, bottom = LajurSpacing.item))
+        if (paired && !investing) {
+            Column(verticalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {
+                val pairs = remember(group) { group.chunked(2) }
+                pairs.forEachIndexed { line, pair ->
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {
+                        for (report in pair) {
+                            Column(Modifier.weight(1f).fillMaxHeight().ledgerCard()
+                                .testTag("report-" + report.name).motionClick { open(report) }
+                                .padding(LajurSpacing.item),
+                                verticalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    CompositionLocalProvider(LocalBeat provides line * 2) {
+                                        Badge(report.glyph(), symbolColor(report.glyph()))
+                                    }
+                                    Spacer(Modifier.weight(1f))
+                                    ChoiceChevron()
+                                }
+                                Label(s.reportName(report), 15, true)
+                                Label(s.reportDescription(report), 12, color = s.muted)
+                            }
+                        }
+                    }
+                }
+            }
+        } else CatalogGroup {
+            group.forEachIndexed { index, report ->
+                if (index > 0) Box(Modifier.padding(start=64.dp)) { Hairline() }
+                CompositionLocalProvider(LocalBeat provides (index * 2).coerceAtMost(10)) {
+                    CatalogRow(s.reportName(report), s.reportDescription(report), glyph = report.glyph(),
+                        modifier = Modifier.testTag("report-" + report.name), open = { open(report) })
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun Section(value: String, modifier: Modifier = Modifier) {
-    Label(value, 17, true, modifier = modifier.semantics { heading() })
+    Label(value, 19, true, modifier = modifier.semantics { heading() })
 }
 
 @Composable

@@ -2,11 +2,13 @@ package id.lajur.lab
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
@@ -18,7 +20,8 @@ internal fun RecentActivity(month: MonthView,ledger: Ledger,model: LabModel,coun
     Column(Modifier.fillMaxWidth().testTag("widget-latest-records"),
         verticalArrangement=Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-            Label(s("Transaksi terbaru","Recent activity"),18,true,modifier=Modifier.weight(1f).padding(start=LajurSpacing.caption))
+            Label(s("Transaksi terbaru","Recent activity"), 19, true,
+                modifier = Modifier.weight(1f).semantics { heading() })
             Row(Modifier.testTag("all-transactions").heightIn(min=LajurSpacing.touchTarget)
                 .motionClick { model.update { openJournal(JournalFilter()) } }
                 .padding(horizontal=LajurSpacing.related),verticalAlignment=Alignment.CenterVertically,
@@ -67,16 +70,27 @@ internal fun BalanceFolio(month: MonthView, ledger: Ledger, order: AccountSort, 
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Label(s("Saldo rekening","Account balance"), 14, true, thread,
                             Modifier.weight(1f).semantics { heading() })
-                        ChoiceChevron()
+                        if (LocalDensity.current.fontScale > 1.15f) ChoiceChevron()
+                        else Row(Modifier.background(leatherInk.text.copy(.10f), CircleShape)
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Label(s("Tren", "Trend"), 12, true, thread)
+                            ChoiceChevron()
+                        }
                     }
                     FittedRollingMoney(month.closing, 38, leatherInk.text,
                         Modifier.testTag("home-closing"), stamped=true)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(LajurSpacing.related),
                         verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        RollingMoney(delta, 14, ink, signed = true)
-                        Label(s("sejak awal bulan","since month start"), 13, color = leatherInk.text.copy(.76f))
+                        Row(Modifier.background(ink.copy(.13f), CircleShape)
+                            .padding(horizontal = 9.dp, vertical = 4.dp)) {
+                            RollingMoney(delta, 14, ink, signed = true)
+                        }
+                        Label(s("sejak awal bulan","since month start"), 13,
+                            color = leatherInk.text.copy(.76f), modifier = Modifier.padding(vertical = 4.dp))
                     }
-                    ValuePair(s.money(month.opening), Modifier.fillMaxWidth().padding(top=LajurSpacing.inset),thread,13) {
+                    ValuePair(s.money(month.opening), Modifier.fillMaxWidth().padding(top=LajurSpacing.related),thread,13) {
                         Label(s("Saldo awal bulan","Opening balance"),
                             13, color = leatherInk.text.copy(.76f))
                     }

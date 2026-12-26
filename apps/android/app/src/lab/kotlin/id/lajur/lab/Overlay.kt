@@ -76,7 +76,9 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val concealed=activeExercise?.privateState==true
     val opaque = concealed || settings.tuning.solid || session.general.lightweight
     val source = LocalGlassSource.current.takeUnless { opaque }
-    val alert = concealed || panel in setOf(Panel.Duplicate,Panel.OptionalDraftRemove,Panel.TemplateDiscard,Panel.TemplateDelete,Panel.TemplateApply,Panel.Discard, Panel.Delete, Panel.MetadataDelete, Panel.GroupRemove, Panel.GroupDelete,Panel.GoalDelete,Panel.TrackerDelete,Panel.TrackerUnlink,Panel.TrashPurge,Panel.TrashPurgeAll,Panel.TrashRestoreAll,Panel.BillSkip,Panel.BillDelete,Panel.BudgetLineDelete,Panel.LoanPaymentDelete,Panel.LoanDelete,Panel.LoanUnlink,Panel.AccountGroupUnlink,Panel.AccountGroupDelete,Panel.VehicleDelete,Panel.CsvBatchDelete,Panel.AutomationDiscard,Panel.AutomationDelete,Panel.ReconcileRestore,Panel.TransferConfirm,Panel.PortfolioDelete,Panel.PortfolioEventDelete,Panel.VenturePlatformDelete,Panel.VentureDealDelete,Panel.VentureEventDelete,Panel.PayeeBulkConfirm)
+    val confirmation = panel.confirmationSurface()
+    val alert = concealed || confirmation != null
+    val edgeSource = if (!LocalFlatControls.current && confirmation == SurfaceEffect.Backdrop) source else null
     val directory = panel == Panel.Directory
     val wide = wideSections()
     val split = wide && (panel==Panel.Report || session.settingsPage()!=null)
@@ -261,11 +263,14 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 // outer bounds. Putting these after animateContentSize paints the
                 // target child height immediately while only its container moves.
                 .then(if (closing) Modifier.clearAndSetSemantics { } else Modifier.testTag("sheet").semantics { paneTitle = title })
-                .then(if (alert) Modifier.alertFace(settings, source, opaque) else Modifier.sheetFace(settings, source, opaque))
+                .then(if (alert) Modifier.alertFace(settings) else Modifier.sheetFace(settings, source, opaque))
                 .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
                 .onSizeChanged { visibleHeight = it.height }, propagateMinConstraints = true
             ) {
-                if (!alert && source != null && !LocalFlatControls.current) {
+                if (alert && edgeSource != null) {
+                    // A sibling owns the optical edge, never the text or either action.
+                    Box(Modifier.matchParentSize()) { ConfirmationEdge(settings, edgeSource) }
+                } else if (!alert && source != null && !LocalFlatControls.current) {
                     Box(Modifier.matchParentSize()) { SheetGlassBand(settings, source) }
                 }
                 Column(Modifier.fillMaxWidth().then(heightMotion)
@@ -556,4 +561,22 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
             }.clearAndSetSemantics { })
         }
     }
+}
+
+// Explicit allowlist. Discard, detach, bulk changes and deletion always have a
+// solid face. A private exercise also removes the source before this decision.
+internal fun Panel.confirmationSurface(): SurfaceEffect? = when (this) {
+    Panel.Duplicate, Panel.TemplateApply, Panel.TrashRestoreAll,
+    Panel.BillSkip, Panel.ReconcileRestore, Panel.TransferConfirm -> SurfaceEffect.Backdrop
+    Panel.OptionalDraftRemove, Panel.TemplateDiscard, Panel.TemplateDelete,
+    Panel.Discard, Panel.Delete, Panel.MetadataDelete,
+    Panel.GroupRemove, Panel.GroupDelete, Panel.GoalDelete,
+    Panel.TrackerDelete, Panel.TrackerUnlink, Panel.TrashPurge,
+    Panel.TrashPurgeAll, Panel.BillDelete, Panel.BudgetLineDelete,
+    Panel.LoanPaymentDelete, Panel.LoanDelete, Panel.LoanUnlink,
+    Panel.AccountGroupUnlink, Panel.AccountGroupDelete, Panel.VehicleDelete,
+    Panel.CsvBatchDelete, Panel.AutomationDiscard, Panel.AutomationDelete,
+    Panel.PortfolioDelete, Panel.PortfolioEventDelete, Panel.VenturePlatformDelete,
+    Panel.VentureDealDelete, Panel.VentureEventDelete, Panel.PayeeBulkConfirm -> SurfaceEffect.Solid
+    else -> null
 }

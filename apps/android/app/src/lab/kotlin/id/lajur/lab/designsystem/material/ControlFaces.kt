@@ -105,8 +105,9 @@ internal fun Modifier.iconControlFace(base: Color, radius: Dp = 21.dp, pressure:
 @Composable
 internal fun Modifier.toolbarGlass(): Modifier {
     // Period and filter pills contain text. Only their local finish is allowed.
-    val face = iconControlFace(style.card, LajurSpacing.iconFace / 2, optical = false)
-    return if (LocalFlatControls.current) face else face.clearSheen(style)
+    // Match the inline controls beside the rail. Do not stack a second
+    // gradient over the rim or introduce a lens underneath a text label.
+    return iconControlFace(style.field, LajurSpacing.iconFace / 2, optical = false)
 }
 
 @Composable
@@ -129,21 +130,10 @@ internal fun Modifier.floatingControl(role: ControlRole, source: GlassSource?, o
     }
     val water = navigationStyle == NavigationStyle.Water
     val tint = if (s.dark) { if (water) .17f else .26f } else if (water) .29f else .38f
-    return lensedGlass(source, target, CircleShape, if (water) base else s.field,
+    val neutral = if (water) base else s.field
+    val glassTint = if (role == ControlRole.Add) lerp(neutral, s.blue, .32f) else neutral
+    return lensedGlass(source, target, CircleShape, glassTint,
         tint, if (water) 1.dp else 2.dp, pressure, location)
-}
-
-// A static shoulder and reflected lower edge also read over a plain canvas.
-private fun Modifier.clearSheen(s: Style) = drawWithCache {
-    val light = if (s.dark) s.text else Color.White
-    val wash = Brush.verticalGradient(
-        0f to light.copy(.19f), .20f to light.copy(.045f),
-        .66f to light.copy(0f), 1f to s.reflectedInk().copy(.12f))
-    val highlight = Brush.linearGradient(
-        0f to light.copy(.16f), .27f to light.copy(0f),
-        .73f to light.copy(0f), 1f to light.copy(.11f),
-        start=Offset.Zero, end=Offset(size.width,size.height))
-    onDrawBehind { drawRect(wash); drawRect(highlight) }
 }
 
 // Read the same sibling geometry as the rail, never the rail or its labels.
@@ -152,7 +142,7 @@ internal fun Modifier.dockSelection(source: GlassSource?, flow: DockWater?,
     position: State<Float>, pulse: State<Float>): Modifier {
     val s = style
     if (source == null) return clip(CircleShape).background(s.text)
-    val ink = lerp(s.field, s.blue, if (s.dark) .32f else .25f)
+    val ink = lerp(s.field, s.blue, if (s.dark) .43f else .31f)
     val lens = lensedGlass(source, LensTarget.Selection, CircleShape, ink,
         if (flow == null) .50f else .30f, 1.dp, pulse, position)
     return if (flow == null) lens else lens.liquidSelection(s, flow)
@@ -487,26 +477,33 @@ internal fun Modifier.liquidSelection(s: Style, water: DockWater) = drawWithCach
 }
 
 @Composable
-internal fun Modifier.alertFace(settings: SheetStyle, source: GlassSource?, opaque: Boolean): Modifier {
-    val s=style
-    val radius=settings.radius
-    val face=clip(RoundedCornerShape(radius))
-    if (opaque || LocalFlatControls.current || !s.dark) return face.background(s.popup)
-    // The confirmation only transmits the backdrop at its perimeter.
-    // Keep a single, opaque reading surface behind all copy and actions.
-    val edge=if(source==null) face.background(s.field)
-        else face.alertPerimeter(source,radius,settings.tuning.blur.dp,s.popup)
-            .glassFace(source,s.popup,false,.34f,fallbackTint=1f,radius=radius)
-    return edge.glassRim(true,false,radius).drawWithCache {
-        val inset=7.dp.toPx()
-        val bounds=androidx.compose.ui.geometry.Size((size.width-2*inset).coerceAtLeast(0f),
-            (size.height-2*inset).coerceAtLeast(0f))
-        val inner=CornerRadius((radius.toPx()-inset).coerceAtLeast(0f))
-        onDrawBehind { drawRoundRect(s.sheetCard,Offset(inset,inset),bounds,inner) }
+internal fun Modifier.alertFace(settings: SheetStyle): Modifier =
+    clip(RoundedCornerShape(settings.radius)).background(style.popup)
+
+// Same safe geometry and Kyant path as the directory. The opaque centre is
+// drawn over the sample before the independent content column is painted.
+@Composable
+internal fun ConfirmationEdge(settings: SheetStyle, source: GlassSource, comparison: Boolean = false) {
+    val s = style
+    val shape = RoundedCornerShape(settings.radius)
+    val frost = (settings.tuning.blur * .65f).dp
+    val surface = Modifier.fillMaxSize().clip(shape)
+    val lens = if (comparison) {
+        // CP24 reference for the opt-in Design Lab comparison only.
+        surface.alertPerimeter(source, settings.radius, settings.tuning.blur.dp, s.popup)
+            .glassFace(source, s.popup, false, .34f, fallbackTint = 1f, radius = settings.radius)
+            .glassRim(s.dark, false, settings.radius)
+    } else {
+        surface.lensedGlass(source, LensTarget.Header, shape, s.popup, if (s.dark) .24f else .36f, frost)
     }
+    Spacer(lens.drawWithCache {
+        val inset = (if (comparison) 7.dp else 5.dp).toPx().coerceAtMost(size.minDimension / 2f)
+        val inner = CornerRadius((settings.radius.toPx() - inset).coerceAtLeast(0f))
+        val bounds = androidx.compose.ui.geometry.Size(size.width - 2 * inset, size.height - 2 * inset)
+        onDrawBehind { drawRoundRect(s.sheetCard, Offset(inset, inset), bounds, inner) }
+    })
 }
 
-// A tinted, rimmed label over card art. Financial glyphs never become a lens source.
 internal fun Modifier.artworkLabelFace(tint: Color, ink: Color, flat: Boolean): Modifier =
     clip(CircleShape).drawWithCache {
         val wash = Brush.verticalGradient(listOf(

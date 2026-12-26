@@ -171,8 +171,10 @@ internal fun AccountPortfolio(ledger:Ledger, scroll:androidx.compose.foundation.
                     mix.negative.isEmpty() -> s("Komposisi saldo","Balance breakdown")
                     else -> s("Porsi saldo positif","Positive balance shares")
                 }
-                LajurIcon(LajurGlyph.Dial,s.blue,Modifier.size(19.dp))
                 Label(caption,14,true,modifier=Modifier.weight(1f))
+                if (androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.15f) {
+                    Label(if (expanded) s("Ringkas", "Less") else s("Rincian", "Details"), 12, true, s.blue)
+                }
                 Box(Modifier.graphicsLayer { rotationZ=turn.value }) { ChoiceChevron() }
             }
         }
@@ -231,12 +233,12 @@ internal fun AccountLayers(mix:AccountMix,modifier:Modifier=Modifier,expanded:Bo
                 val delay = .055f * index
                 val t = Motion.smooth((spread.value-delay)/(1f-delay))
                 val arc = 4f*t*(1f-t)
-                val reach = (maxWidth.toPx()-size.width)*.44f
+                val reach = (maxWidth.toPx()-size.width)*.46f
                 transformOrigin=TransformOrigin(.5f,.82f)
-                translationX=slot*reach*(.67f+.33f*t+.08f*arc)*arrival
-                translationY=(24f-19f*t + distance*(5f+6f*t) -
+                translationX=slot*reach*(.86f+.14f*t+.05f*arc)*arrival
+                translationY=(13f-8f*t + distance*(7f+4f*t) -
                     (7f+index)*arc + 46f*(1f-arrival)).dp.toPx()
-                rotationZ=slot*(5f + 7f*t + 4f*arc)*arrival
+                rotationZ=slot*(8f + 4f*t + 4f*arc)*arrival
                 rotationY=-slot*arc*14f
                 scaleX=.97f-.06f*distance-.09f*t+.035f*arc
                 scaleY=scaleX

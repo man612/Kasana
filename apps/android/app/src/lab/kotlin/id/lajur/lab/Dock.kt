@@ -154,6 +154,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
     val glass = effect != null
     val liquid = effect == NavigationStyle.Water
     val selectedInk = if (glass) s.text else s.actionText
+    val restingInk = if (glass) lerp(s.text, s.muted, if (s.dark) .42f else .28f) else s.text
     val large = LocalDensity.current.fontScale > 1.2f
     val reduce = LocalReducedMotion.current
     val density = LocalDensity.current.density
@@ -269,7 +270,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                                     testTagsAsResourceId = BuildConfig.LAB_CAPTURE_ALLOWED
                                 },
                             content = {
-                                Glyph(tab, position, trackWidth, scale, foreground = if(liquid && s.dark) lerp(s.text,s.muted,.38f) else s.text, inverse = selectedInk)
+                                Glyph(tab, position, trackWidth, scale, foreground = restingInk, inverse = selectedInk)
                                 // Only the two endpoints can carry a caption. The
                                 // previous word tucks into its icon as the pill leaves.
                                 if ((selected || (departing && tab==previous)) && !large) {

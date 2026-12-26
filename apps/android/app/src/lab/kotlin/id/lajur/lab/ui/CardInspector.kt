@@ -44,7 +44,10 @@ internal fun CardInspector(book: Ledger, accounts: List<Account>, initial: Accou
                     verticalArrangement=Arrangement.spacedBy(16.dp)) {
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                         Label(s("Kartu rekening","Account card"),20,true,modifier=Modifier.weight(1f))
-                        LajurIconButton(s("Tutup","Close"),dismiss,Modifier.testTag("inspect-close")) {
+                        // Secure dialog lives in a different window. Match the sheet close
+                        // geometry locally without a cross-window backdrop.
+                        LajurIconButton(s("Tutup","Close"), dismiss, Modifier.testTag("inspect-close"),
+                            base = s.field, faceSize = LajurSpacing.iconFace) {
                             LajurIcon(LajurGlyph.Clear,s.text,Modifier.size(20.dp))
                         }
                     }

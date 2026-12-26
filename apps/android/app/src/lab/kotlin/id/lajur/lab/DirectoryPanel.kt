@@ -64,11 +64,11 @@ internal fun ReportKind.glyph(): LajurGlyph = when(this) {
 private enum class MenuScope { All, Book, Reports, Settings }
 
 // Navigation ink has one accent per role. Account and category pigments are independent.
-private fun Style.menuTone(item: Destination): Color = when {
-    item.tag == "feature-Trash" -> red
-    item.tag == "notices-open" -> symbolGold
-    item.tag.startsWith("menu-report-") -> symbolPurple
-    else -> blue
+@Composable
+private fun Style.menuTone(item: Destination): Color = when (item.tag) {
+    "theme" -> symbolPurple
+    "guide-open" -> green
+    else -> symbolColor(item.glyph)
 }
 
 private fun destinations(s: Style, model: LabModel, beta: Boolean, scope: MenuScope): List<Pair<String,List<Destination>>> {
@@ -303,7 +303,7 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                     Destination("guide-open",s("Panduan","Guide"),LajurGlyph.List,"") { guide=true }
                 ) + catalog.first().second
                 val across = if (maxWidth >= 310.dp * LocalDensity.current.fontScale) 4 else 2
-                Column(Modifier.fillMaxWidth().ledgerCard().padding(vertical=4.dp)) {
+                Column(Modifier.fillMaxWidth().padding(vertical=4.dp)) {
                     actions.chunked(across).forEachIndexed { line,row ->
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                             row.forEachIndexed { column,action ->
@@ -313,7 +313,11 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                                     horizontalAlignment=Alignment.CenterHorizontally,
                                     verticalArrangement=Arrangement.spacedBy(5.dp)) {
                                     val tone=s.menuTone(action)
-                                    Badge(action.glyph,tone)
+                                    Box(Modifier.size(42.dp).background(tone.copy(if(s.dark) .15f else .10f),
+                                        androidx.compose.foundation.shape.CircleShape),
+                                        contentAlignment = Alignment.Center) {
+                                        LajurIcon(action.glyph, tone, Modifier.size(22.dp))
+                                    }
                                     val label = when (action.tag) {
                                         "theme" -> s("Tema","Theme")
                                         "customize-dashboard" -> s("Widget","Widgets")
@@ -332,8 +336,8 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                     Row(Modifier.fillMaxWidth().reform(reveal,index*2)
                         .padding(start=4.dp,top=18.dp,bottom=9.dp,end=4.dp),
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                        Label(title,16,true,modifier=Modifier.weight(1f,fill=false).semantics { heading() })
-                        if(query.isBlank()) Label(items.size.toString(),12,true,s.muted,
+                        Label(title,18,true,modifier=Modifier.weight(1f).semantics { heading() })
+                        if(query.isBlank()) Label(items.size.toString(),13,true,s.muted,
                             Modifier.background(s.sheetCard,RoundedCornerShape(9.dp))
                                 .padding(horizontal=7.dp,vertical=3.dp).clearAndSetSemantics {})
                     }
