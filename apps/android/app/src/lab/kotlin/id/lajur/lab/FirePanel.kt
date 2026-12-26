@@ -1,6 +1,6 @@
 package id.lajur.lab
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -108,60 +108,31 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
     fun edit(change:FireDraft.()->FireDraft)=model.update{copy(fireDraft=(fireDraft?:initial).change())}
     val params=remember(draft){draft.params()}
     val plan=remember(params){params?.let(::estimateFire)}
-    var assumptions by rememberReading("FirePanel.assumptions"){mutableStateOf(plan==null)}
-    var sourceOpen by rememberReading("FirePanel.sourceOpen"){mutableStateOf(false)}
-    androidx.activity.compose.BackHandler(assumptions && sourceOpen){sourceOpen=false}
-    RevealItem(1){Card{
-        PanelHeading(LajurGlyph.Target,s("Target dana","Target fund"),s.fireTarget(draft.target))
-        if(plan==null){
-            Label(s("Atur pengeluaran tahunan","Set annual spending"),19,true)
-            Label(s("Lengkapi asumsi yang valid untuk menghitung target.","Complete valid assumptions to calculate the target."),12,color=s.muted)
-        }else{
-            FittedRollingMoney(safeMoney(plan.target),28)
-            val fraction=plan.progress.coerceIn(0.0,1.0)
-            RatioRail(listOf(fraction to s.blue,(1.0-fraction) to s.field))
-            ValuePair(((fraction*100).toInt()).toString()+"%",ink=s.blue){
-                Label(s("Progres dana","Goal funded"),12,color=s.muted)
-            }
-            ValuePair(s.money(safeMoney((plan.target-plan.balance).coerceAtLeast(0.0)))){
-                Label(s("Sisa menuju target","Remaining to target"),13,true)
-            }
-            if(!assumptions) FireLine(plan)
-            Hairline()
-            Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                Column(Modifier.weight(1f)){
-                    Label(s("Dana awal","Starting funds"),12,color=s.muted)
-                    FittedRollingMoney(safeMoney(plan.balance),19)
-                }
-                Column(Modifier.weight(1f)){
-                    Label(s("Estimasi waktu","Estimated time"),12,color=s.muted)
-                    Label(s.eta(plan.eta),20,true)
-                }
-            }
-            if(!assumptions) {
-            if(plan.rangeEarly!=null)ValuePair(s.eta(plan.rangeEarly)+" – "+s.eta(plan.rangeLate),size=12) {
-                Label(s("Rentang hasil ±2 poin","Real return ±2 pts"),12,color=s.muted)
-            }
-            if(plan.realAnnual<=0)Label(s("Imbal hasil belum melampaui inflasi.","Real return is not positive."),13,color=s.red)
-            plan.requiredMonthly20Years?.let{required->
-                Label(s("Setoran per bulan untuk target 20 tahun","Monthly contribution to reach target in 20 years"),12,color=s.muted)
-                FittedRollingMoney(safeMoney(required),21)
-            }
-            Label(s("Perkiraan pendapatan bulanan saat ini","Monthly income from current balance (assumption)"),12,color=s.muted)
-            FittedRollingMoney(safeMoney(plan.monthlyIncome),20)
-            }
+    val overview=rememberScrollState()
+    var assumptions by rememberReading("FirePanel.assumptions"){mutableStateOf(false)}
+    val field=rememberReading("FirePanel.field"){mutableStateOf<String?>(null)}
+    val sourceOpen=field.value=="source"
+    val title=s("Atur angka simulasi","Edit assumptions")
+    if(assumptions) {
+        androidx.activity.compose.BackHandler {
+            if(field.value!=null) field.value=null else assumptions=false
         }
-        CatalogRow(s("Atur angka simulasi","Edit assumptions"),glyph=LajurGlyph.Sliders,
-            modifier=Modifier.testTag("fire-configure"),expanded=assumptions,open={assumptions=!assumptions;sourceOpen=false})
-        MotionVisibility(assumptions){
-            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        DetailHeading(title,"fire-return-overview") {
+            field.value=null
+            assumptions=false
+        }
+        Column(Modifier.fillMaxWidth().fadedScroll(rememberScrollState()),
+            verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
+            Card {
+                Label(s("Saldo awal","Starting balance"),16,true)
+                Label(s("Angka ini hanya untuk simulasi. Saldo rekening tetap.","These figures only affect the simulation. Account balances stay unchanged."),13,color=s.muted)
                 Label(s("Aset likuid (IDR)","Liquid assets (IDR)"),13,true)
                 Field(draft.assets,s("Aset","Assets"),"fire-assets",true,18){edit{copy(assets=it)}}
                 Label(s("Kewajiban tetap (IDR)","Fixed liabilities (IDR)"),13,true)
                 Field(draft.debts,s("Kewajiban","Liabilities"),"fire-debt",true,18){edit{copy(debts=it)}}
                 DetailChoice(s("Sumber saldo","Balance sources"),
                     if(draft.sources.isEmpty())s("Akun lokal","Local accounts")else s("Akun lokal + ","Local accounts + ")+draft.sources.size,
-                    Modifier.testTag("fire-source-choice"),icon=LajurGlyph.Wallet,expanded=sourceOpen){sourceOpen=!sourceOpen}
+                    Modifier.testTag("fire-source-choice"),icon=LajurGlyph.Wallet,expanded=sourceOpen){field.value=if(sourceOpen)null else "source"}
                 MotionVisibility(sourceOpen,follow=true){
                     Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
                         CatalogGroup(picker=true){
@@ -187,16 +158,9 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
                 Action(if(draft.sources.isEmpty())s("Gunakan saldo akun lokal","Use local account balances")else s("Gunakan saldo sumber terpilih","Use selected source balances"),Modifier.fillMaxWidth().testTag("fire-use-balance"),enabled=local.assumptions(draft.sources)!=null){
                     local.assumptions(draft.sources)?.let{(a,d)->edit{copy(assets=a.toString(),debts=d.toString())}}
                 }
-                InsightFold("fire-history-details",s("Bulan yang dihitung","Included months")){
-                    for(m in ledger.months.drop(1).take(seed.months)){
-                        CatalogRow(s.month(m.month),s("Masuk ","In ")+s.money(m.income)+" · "+s("Keluar ","Out ")+s.money(m.expense),
-                            modifier=Modifier.testTag("fire-month-"+m.month),open={
-                                val ref=session.ledger
-                                model.update{if(this.ledger!==ref || panel!=Panel.Report || report!=ReportKind.Fire || !sectionReady())this
-                                    else openJournal(JournalFilter(cashOnly=true,from=m.month.atDay(1),until=m.month.atEndOfMonth()))}
-                            })
-                    }
-                }
+            }
+            Card {
+                Label(s("Arus kas","Cash flow"),16,true)
                 Label(s("Pengeluaran per tahun (IDR)","Annual spending (IDR)"),13,true)
                 Field(draft.annual,s("Pengeluaran","Spending"),"fire-annual",true,18){edit{copy(annual=it)}}
                 Label(s("Arus dana bulanan (IDR)","Monthly contributions (IDR)"),13,true)
@@ -208,15 +172,28 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
                 Field(draft.contribution.removePrefix("-"),if(withdraw)s("Penarikan","Withdrawal")else s("Setoran","Contribution"),"fire-contribution",true,18){
                     value->edit{copy(contribution=(if(withdraw)"-"else "")+value)}
                 }
-                InsightFold("fire-history",s("Rentang arus kas","Cash flow history")){
+                InsightFold("fire-history",s("Rentang arus kas","Cash flow history"),group=field){
                     for(n in listOf(3,6,12))CatalogRow(n.toString()+s(" bulan terakhir"," recent months"),
                         selected=lookback==n,modifier=Modifier.testTag("fire-lookback-"+n),open={lookback=n})
                     Label(seed.annual?.let{s("Pengeluaran setahun ","Annual expenses ")+s.money(it)}
                         ?:s("Perlu tiga bulan lengkap dan pengeluaran.","Needs three full months and expenses."),13)
                 }
+                InsightFold("fire-history-details",s("Bulan yang dihitung","Included months"),group=field){
+                    for(m in ledger.months.drop(1).take(seed.months)){
+                        CatalogRow(s.month(m.month),s("Masuk ","In ")+s.money(m.income)+" · "+s("Keluar ","Out ")+s.money(m.expense),
+                            modifier=Modifier.testTag("fire-month-"+m.month),open={
+                                val ref=session.ledger
+                                model.update{if(this.ledger!==ref || panel!=Panel.Report || report!=ReportKind.Fire || !sectionReady())this
+                                    else openJournal(JournalFilter(cashOnly=true,from=m.month.atDay(1),until=m.month.atEndOfMonth()))}
+                            })
+                    }
+                }
                 Action(s("Gunakan arus kas ","Use cash flow ")+seed.months+s(" bulan lengkap"," complete months"),
                     Modifier.fillMaxWidth().testTag("fire-use-cashflow"),enabled=seed.annual!=null){edit{copy(annual=seed.annual.toString(),contribution=seed.contribution.toString())}}
                 if(seed.negative)Label(s("Arus kas bersih historis negatif; setoran otomatis dibatasi ke nol.","Historical cash flow is negative; automatic contribution is clamped to zero."),12,color=s.muted)
+            }
+            Card {
+                Label(s("Asumsi tahunan","Annual assumptions"),16,true)
                 Label(s("Imbal hasil nominal (%)","Nominal return (%)"),13,true)
                 Field(draft.returnPct,"-10 – 30","fire-return"){edit{copy(returnPct=it.take(6))}}
                 Label(s("Inflasi (%)","Inflation (%)"),13,true)
@@ -233,26 +210,71 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
                 if(plan==null)Label(s("Periksa batas dan format masukan.","Check input ranges and format."),13,color=s.red)
             }
         }
-    }}
-    RevealItem(2){Card{
-        PanelHeading(LajurGlyph.Layers,s("Skenario target","Target scenarios"))
-        FireTarget.entries.forEach{t->
-            val amount=plan?.targets?.get(t)
-            CatalogRow(s.fireTarget(t),plan?.let{s.eta(it.targetMonths[t])},amount=amount?.let(::safeMoney),
-                selected=t==draft.target,modifier=Modifier.testTag("fire-target-"+t.name),open={edit{copy(target=t)}})
-        }
-        plan?.baristaTarget?.let{CatalogRow("Barista",s.eta(plan.baristaEta),safeMoney(it))}
-        plan?.coastTarget?.let{CatalogRow("Coast",s.eta(plan.coastEta),safeMoney(it))}
-    }}
-    if(plan!=null){
-        RevealItem(4){Card{
-            PanelHeading(LajurGlyph.Target,s("Tahapan","Milestones"))
-            plan.milestones.forEachIndexed{i,m->
-                if(i>0)SheetRule()
-                CatalogRow(m.percent.toString()+"%",s.eta(m.hitMonth),safeMoney(m.amount))
-            }
-        }}
+        return
     }
-    Label(s("Simulasi dalam rupiah hari ini, bukan jaminan hasil. Pilih sendiri apakah portofolio, usaha, kendaraan dan pinjaman ikut dihitung. Transaksi tetap sama.",
-        "Simulation in today's IDR, not a guaranteed return. Portfolio, venture, vehicles and loans may be included explicitly from local balances. No ledger balances are modified."),12,color=s.muted)
+    Column(Modifier.fillMaxWidth().fadedScroll(overview),
+        verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
+        RevealItem(1){Card{
+            PanelHeading(LajurGlyph.Target,s("Target dana","Target fund"),s.fireTarget(draft.target))
+            if(plan==null){
+                Label(s("Atur pengeluaran tahunan","Set annual spending"),19,true)
+                Label(s("Lengkapi asumsi yang valid untuk menghitung target.","Complete valid assumptions to calculate the target."),12,color=s.muted)
+            }else{
+                FittedRollingMoney(safeMoney(plan.target),28)
+                val fraction=plan.progress.coerceIn(0.0,1.0)
+                RatioRail(listOf(fraction to s.blue,(1.0-fraction) to s.field))
+                ValuePair(((fraction*100).toInt()).toString()+"%",ink=s.blue){
+                    Label(s("Progres dana","Goal funded"),12,color=s.muted)
+                }
+                ValuePair(s.money(safeMoney((plan.target-plan.balance).coerceAtLeast(0.0)))){
+                    Label(s("Sisa menuju target","Remaining to target"),13,true)
+                }
+                FireLine(plan)
+                Hairline()
+                Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                    Column(Modifier.weight(1f)){
+                        Label(s("Dana awal","Starting funds"),12,color=s.muted)
+                        FittedRollingMoney(safeMoney(plan.balance),19)
+                    }
+                    Column(Modifier.weight(1f)){
+                        Label(s("Estimasi waktu","Estimated time"),12,color=s.muted)
+                        Label(s.eta(plan.eta),20,true)
+                    }
+                }
+                if(plan.rangeEarly!=null)ValuePair(s.eta(plan.rangeEarly)+" – "+s.eta(plan.rangeLate),size=12) {
+                    Label(s("Rentang hasil ±2 poin","Real return ±2 pts"),12,color=s.muted)
+                }
+                if(plan.realAnnual<=0)Label(s("Imbal hasil belum melampaui inflasi.","Real return is not positive."),13,color=s.red)
+                plan.requiredMonthly20Years?.let{required->
+                    Label(s("Setoran per bulan untuk target 20 tahun","Monthly contribution to reach target in 20 years"),12,color=s.muted)
+                    FittedRollingMoney(safeMoney(required),21)
+                }
+                Label(s("Perkiraan pendapatan bulanan saat ini","Monthly income from current balance (assumption)"),12,color=s.muted)
+                FittedRollingMoney(safeMoney(plan.monthlyIncome),20)
+            }
+            CatalogRow(title,glyph=LajurGlyph.Sliders,
+                modifier=Modifier.testTag("fire-configure"),open={assumptions=true})
+        }}
+        RevealItem(2){Card{
+            PanelHeading(LajurGlyph.Layers,s("Skenario target","Target scenarios"))
+            FireTarget.entries.forEach{t->
+                val amount=plan?.targets?.get(t)
+                CatalogRow(s.fireTarget(t),plan?.let{s.eta(it.targetMonths[t])},amount=amount?.let(::safeMoney),
+                    selected=t==draft.target,modifier=Modifier.testTag("fire-target-"+t.name),open={edit{copy(target=t)}})
+            }
+            plan?.baristaTarget?.let{CatalogRow("Barista",s.eta(plan.baristaEta),safeMoney(it))}
+            plan?.coastTarget?.let{CatalogRow("Coast",s.eta(plan.coastEta),safeMoney(it))}
+        }}
+        if(plan!=null){
+            RevealItem(4){Card{
+                PanelHeading(LajurGlyph.Target,s("Tahapan","Milestones"))
+                plan.milestones.forEachIndexed{i,m->
+                    if(i>0)SheetRule()
+                    CatalogRow(m.percent.toString()+"%",s.eta(m.hitMonth),safeMoney(m.amount))
+                }
+            }}
+        }
+        Label(s("Simulasi dalam rupiah hari ini, bukan jaminan hasil. Pilih sendiri apakah portofolio, usaha, kendaraan dan pinjaman ikut dihitung. Transaksi tetap sama.",
+            "Simulation in today's IDR, not a guaranteed return. Portfolio, venture, vehicles and loans may be included explicitly from local balances. No ledger balances are modified."),12,color=s.muted)
+    }
 }

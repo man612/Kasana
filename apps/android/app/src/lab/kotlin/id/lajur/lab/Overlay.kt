@@ -351,7 +351,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                         }.fadedScroll(if (review == null) editorScroll else rememberScrollState())
                         // Keep a separate scroll position for each page and the parent list.
                         limit==null && (panel==Panel.AccountDetail ||
-                            (panel==Panel.Report && session.report.hasRangePage())) -> Modifier
+                            (panel==Panel.Report && (session.report.hasRangePage() || session.report==ReportKind.Fire))) -> Modifier
                         panel==Panel.Planned -> Modifier.fadedScroll(scheduleState.scroll)
                         else -> Modifier.fadedScroll(rememberScrollState())
                     }
