@@ -79,8 +79,12 @@ internal fun Modifier.softEdges(state:ScrollableState, surface:Color, bottom:Boo
 }
 
 @Composable internal fun Badge(glyph:LajurGlyph,tone:Color=style.blue) {
-    Box(Modifier.size(36.dp).background(tone.copy(.13f),RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center) {
-        LajurIcon(glyph,tone,Modifier.size(19.dp))
+    Box(Modifier.size(36.dp).drawWithCache {
+        val face=Brush.linearGradient(listOf(tone.copy(.215f),tone.copy(.075f)),Offset.Zero,Offset(size.width,size.height))
+        val radius=CornerRadius(12.dp.toPx())
+        onDrawBehind { drawRoundRect(face,cornerRadius=radius) }
+    }.ledgerEdge(tone.copy(.23f),12.dp),contentAlignment=Alignment.Center) {
+        LajurIcon(glyph,tone,Modifier.size(21.dp))
     }
 }
 

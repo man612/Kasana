@@ -46,8 +46,11 @@ private fun ActionFace(title:String,modifier:Modifier,intent:ActionIntent,enable
             scaleY = scaleX
         })
         .controlFace(background)
+        .then(if(enabled && intent==ActionIntent.Primary) Modifier else Modifier.ledgerEdge(
+            if(enabled && intent==ActionIntent.Destructive) s.red.copy(.32f)
+            else s.text.copy(if(enabled) .135f else .05f),LajurSpacing.buttonRadius))
         .padding(horizontal = LajurSpacing.item, vertical = 10.dp),
         contentAlignment = Alignment.Center) {
-        Label(title, 14, true, foreground, Modifier.reform(caption,1), align = TextAlign.Center,rollCount=count)
+        Label(title, if (intent==ActionIntent.Primary) 15 else 14, true, foreground, Modifier.reform(caption,1), align = TextAlign.Center,rollCount=count)
     }
 }

@@ -52,9 +52,10 @@ private fun Modifier.fieldFace(s:Style): Modifier {
         .drawWithContent {
             drawContent()
             val progress = focus.value.coerceIn(0f,1f)
-            if (progress > 0f) {
-                val stroke = (1.dp.toPx() * progress)
-                drawRoundRect(s.text.copy(.52f * progress), Offset(stroke,stroke),
+            val stroke = (0.8f + 0.7f * progress).dp.toPx()
+            if (size.minDimension > stroke*2) {
+                val ink=androidx.compose.ui.graphics.lerp(s.text.copy(.115f),s.blue.copy(.9f),progress)
+                drawRoundRect(ink, Offset(stroke,stroke),
                     Size(this.size.width - stroke * 2, this.size.height - stroke * 2), CornerRadius(LajurSpacing.fieldRadius.toPx()-stroke), style=Stroke(stroke))
             }
         }
