@@ -23,35 +23,36 @@ internal fun BookFilterFields(data: CashSnapshot, trashed: Boolean, value: BookF
     }
     Field(value.start, "Dari · TTTT-BB-HH", "period-from") { change(value.copy(start = it)) }
     Field(value.end, "Sampai · TTTT-BB-HH", "period-to") { change(value.copy(end = it)) }
+    val picker = rememberFormPicker()
     BookChoice("Jenis mutasi", "period-type", mapOf("" to "Semua", "in" to "Pemasukan",
         "out" to "Pengeluaran", "pair" to "Transfer", "split" to "Pecahan", "refund" to "Terkait pengembalian"),
-        value.type) { change(value.copy(type = it)) }
-    BookChoice("Pembayaran", "period-payment", mapOf("" to "Semua") + paymentKinds, value.method) {
+        value.type, picker) { change(value.copy(type = it)) }
+    BookChoice("Pembayaran", "period-payment", mapOf("" to "Semua") + paymentKinds, value.method, picker) {
         change(value.copy(method = it))
     }
-    if (!trashed && data.tags.isNotEmpty()) PickMetadata("Label", "period-tag", data.tags, value.tag) {
+    if (!trashed && data.tags.isNotEmpty()) PickMetadata("Label", "period-tag", data.tags, value.tag, picker) {
         change(value.copy(tag = it))
     }
-    PickMetadata("Kategori utama", "period-category", data.categories, value.category) {
+    PickMetadata("Kategori utama", "period-category", data.categories, value.category, picker) {
         change(value.copy(category = it))
     }
 }
 
 @Composable
-private fun PickMetadata(title: String, key: String, rows: List<ServerItem>, id: String?, choose: (String?) -> Unit) {
-    var open by remember(key) { mutableStateOf(false) }
+private fun PickMetadata(title: String, key: String, rows: List<ServerItem>, id: String?, picker: MutableState<String?>, choose: (String?) -> Unit) {
+    val open = picker.value == key
     val selected = rows.find { it.id == id }
     val full = Modifier.fillMaxWidth()
-    Action(title + " · " + (selected?.name ?: "Semua"), full.testTag(key)) { open = !open }
+    DetailChoice(title, selected?.name ?: "Semua", full.testTag(key), expanded=open) { picker.value = if(open)null else key }
     if (!open) return
     var search by remember { mutableStateOf("") }
     Field(search, "Cari", key + "-search") { search = it }
     val matches = rows.filter { it.name.contains(search.trim(), true) }
     var limit by remember(search) { mutableIntStateOf(12) }
-    CatalogGroup {
-        CatalogRow("Semua", selected = id == null) { choose(null); open = false }
+    CatalogGroup(picker=true) {
+        CatalogRow("Semua", selected = id == null) { choose(null); picker.value = null }
         for (item in matches.take(limit)) CatalogRow(item.name, selected = item.id == id,
-            modifier = Modifier.testTag(key + "-" + item.id)) { choose(item.id); open = false }
+            modifier = Modifier.testTag(key + "-" + item.id)) { choose(item.id); picker.value = null }
     }
     if (matches.size > limit) Action("Lainnya", full) { limit += 12 }
 }

@@ -16,6 +16,20 @@ class AccountLifecycleTest {
         return BookCodec.open(BookCodec.seal(session.committedBook()!!,key),key).session()
     }
 
+    @Test fun defaultAccountOrderIsSharedOnlyWithinTheSameLedgerRevision() {
+        val a = first.copy(name = "Akun 10", opening = 2500)
+        val b = second().accounts.last().copy(name = "Akun 2", opening = 1000)
+        val book = fresh.ledger!!.copy(accounts = listOf(a, b))
+        val initial = book.sortedAccounts(AccountSort.Auto)
+        assertEquals(listOf(b, a), initial)
+        assertSame(initial, book.sortedAccounts(AccountSort.Name))
+        assertEquals(listOf(a, b), book.sortedAccounts(AccountSort.Balance))
+        val renamed = a.copy(name = "Akun 1")
+        val edited = book.copy(accounts = listOf(renamed, b))
+        assertEquals(listOf(renamed, b), edited.sortedAccounts(AccountSort.Auto))
+        assertEquals(listOf(b, a), book.sortedAccounts(AccountSort.Auto))
+    }
+
     @Test fun archiveAndReactivatePreserveBothLegsHistoryAndGroupMembership(){
         val source=second(250000)
         val other=source.accounts.last()

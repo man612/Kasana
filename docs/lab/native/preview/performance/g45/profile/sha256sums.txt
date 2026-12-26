@@ -1,0 +1,5 @@
+1cd97371aadcffabe1d0dcb6da45d4fa84586ef23e3eccef5656ca9610ae772a  ./lajur-lab-profile-sample.apk
+b13ba43e269785de84904d88bafb33b8c4bfa5b6cb7fae000524064e656f4beb  ./profile-manifest.xml
+075f0c36880194a06b1491d06fd589282b038d6bd80ed0268d370212f8e9355c  ./profile.txt
+fbba7ed438a0a9503dc3ff7becc625bc6f2fab46d0663aa56ff2909cf84099e7  ./provenance.txt
+8dfc6a285f15e75a5745e011a07881e0d8a10b686d4d5407d514fb4db724b1cf  ./signature.txt

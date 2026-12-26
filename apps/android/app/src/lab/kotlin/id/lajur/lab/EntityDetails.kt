@@ -20,22 +20,16 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
             RevealItem(0) { Card {
                 PanelHeading(LajurGlyph.Target,goal.name,s.goalStatus(goal.status),pigment(goal.color))
                 Label(s("Terkumpul", "Saved"), 12, color = s.muted)
-                RollingMoney(saved, 30)
+                FittedRollingMoney(saved, 30)
                 Meter(saved, goal.target, pigment(goal.color))
                 ValuePair(s.money(goal.target)){Label(s("Target","Target"),13,color=s.muted)}
+                ValuePair(s.money((goal.target-saved).coerceAtLeast(0L))){Label(s("Kekurangan","Remaining"),13,true)}
                 goal.plannedMonthly?.let{ValuePair(s.money(it)){Label(s("Per bulan","Monthly"),13,color=s.muted)}}
                 ValuePair(ledger.goalDateLabel(goal,s)){Label(s("Tanggal target","Target date"),13,color=s.muted)}
             } }
             RevealItem(1) {
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Card(Modifier.weight(1f).fillMaxHeight()) {
-                        Label(s("Kekurangan", "Remaining"), 12, color = s.muted)
-                        RollingMoney((goal.target-saved).coerceAtLeast(0), 18)
-                    }
-                    Card(Modifier.weight(1f).fillMaxHeight()) {
-                        Label(s("Akun terkait", "Linked accounts"), 12, color = s.muted)
-                        Label(goal.shares.size.toString(), 20, true)
-                    }
+                ValuePair(goal.shares.size.toString(),Modifier.fillMaxWidth().padding(horizontal=12.dp)) {
+                    Label(s("Akun terkait","Linked accounts"),13,true)
                 }
             }
             GoalScenario(ledger,goal,model)
@@ -63,7 +57,7 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
             val payee=ledger.catalog.payees.firstOrNull { it.id==id } ?: return
             val entries=remember(ledger,id) { ledger.entries.filter { it.payeeId==payee.id } }
             RevealItem(0) { Card {
-                Label(payee.name,20,true)
+                PanelHeading(LajurGlyph.Person,payee.name,tone=pigment(payee.color))
                 Label(s("Arus kas bersih", "Net cash flow"),12,color=s.muted)
                 RollingMoney(remember(ledger,id) { entries.filter { it.isCashFlow }.fold(0L) { sum,row -> checkedSum(sum,ledger.refundIndex.net(row).signed) } },28,signed=true)
                 Label(entries.size.toString()+s(" transaksi", " transactions"),12,color=s.muted)
@@ -85,8 +79,9 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
                     SheetRule()
                     CatalogRow(s("Gabungkan penerima", "Merge payee"),glyph=LajurGlyph.Group,modifier=Modifier.testTag("merge-payee"),
                         open={model.openMetadata(MetadataKind.Payee,Panel.MetadataMerge,payee.id)})
-                    SheetRule()
-                    CatalogRow(s("Hapus penerima", "Delete payee"),glyph=LajurGlyph.Trash,modifier=Modifier.testTag("delete-payee"),
+                }
+                CatalogGroup {
+                    CatalogRow(s("Hapus penerima", "Delete payee"),glyph=LajurGlyph.Trash,tint=s.red,modifier=Modifier.testTag("delete-payee"),
                         open={model.openMetadata(MetadataKind.Payee,Panel.MetadataDelete,payee.id)})
                 }
                 Action(s("Buka di jurnal", "Open in journal"),Modifier.fillMaxWidth(),true) {
@@ -100,7 +95,8 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
             val tag=ledger.catalog.tags.firstOrNull{it.id==id} ?: return
             val entries=remember(ledger,id) { ledger.entries.filter { tag.id in it.tagIds } }
             RevealItem(0) { Card {
-                Label(tag.name,20,true,pigment(tag.color))
+                PanelHeading(LajurGlyph.Tag,tag.name,tone=pigment(tag.color))
+                Label(s("Arus kas bersih", "Net cash flow"),12,color=s.muted)
                 if(tag.description.isNotBlank()) Label(tag.description,14,color=s.muted)
                 RollingMoney(remember(ledger,id) { entries.filter { it.isCashFlow }.fold(0L) { sum,row -> checkedSum(sum,ledger.refundIndex.net(row).signed) } },28,signed=true)
                 Label(entries.size.toString()+s(" transaksi"," transactions"),12,color=s.muted)
@@ -112,9 +108,10 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
                     SheetRule()
                     CatalogRow(s("Ubah tag", "Edit tag"),glyph=LajurGlyph.Gear,modifier=Modifier.testTag("edit-tag"),
                         open={model.openMetadata(MetadataKind.Tag,id=tag.id)})
+                }
+                CatalogGroup {
                     if(!coreTag(tag.name)) {
-                        SheetRule()
-                        CatalogRow(s("Hapus tag","Delete tag"),glyph=LajurGlyph.Trash,modifier=Modifier.testTag("delete-tag"),
+                        CatalogRow(s("Hapus tag","Delete tag"),glyph=LajurGlyph.Trash,tint=s.red,modifier=Modifier.testTag("delete-tag"),
                             open={model.openMetadata(MetadataKind.Tag,Panel.MetadataDelete,tag.id)})
                     } else Label(s("Tag bawaan dilindungi.", "Built-in tag is protected."),12,color=s.muted,
                         modifier=Modifier.padding(12.dp))
@@ -137,15 +134,8 @@ private fun EntityHistory(rows: List<Entry>, ledger: Ledger, model: LabModel, pa
     val size = 12
     val start = page * size
     val pageRows=rows.drop(start).take(size)
-    if(pageRows.isNotEmpty()) CatalogGroup {
-        pageRows.forEachIndexed { index,row ->
-            key(row.id) {
-                if(index>0) Box(Modifier.padding(start=68.dp,end=LajurSpacing.inset)){ Hairline() }
-                Box(Modifier.padding(horizontal=LajurSpacing.inset)) {
-                    EntryLine(row,model,panel,ledger.refundIndex)
-                }
-            }
-        }
+    if(pageRows.isNotEmpty()) ReceiptStack(pageRows,ledger.asOf) { _,row ->
+        EntryLine(row,model,panel,ledger.refundIndex,slip=true)
     }
     if (rows.size > size) {
         Label((start+1).toString()+"–"+minOf(start+size,rows.size)+" / "+rows.size,12,color=s.muted)

@@ -18,6 +18,13 @@ import androidx.compose.animation.core.snap
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 
@@ -83,10 +90,36 @@ internal fun Session.openFeature(route: FeatureRoute): Session = when (route) {
 @Composable
 internal fun MenuGroup(routes: List<FeatureRoute>, model: LabModel) {
     val s = style
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card)) {
+    if (routes.isNotEmpty() && routes.all { it.family==FeatureFamily.Assets } && !LocalSheetContent.current) {
+        val reveal=LocalIconProgress.current
+        val columns=if(LocalDensity.current.fontScale>1.2f)1 else 2
+        Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            routes.chunked(columns).forEachIndexed { i,pair ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    pair.forEach { route ->
+                        val icon=route.glyph()
+                        Column(Modifier.weight(1f).fillMaxHeight()
+                            .then(if(reveal==null)Modifier else Modifier.revealAt(reveal,i+2))
+                            .clip(RoundedCornerShape(20.dp)).background(s.card)
+                            .testTag("feature-"+route.name).motionClick { model.update { openFeature(route) } }
+                            .padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                            Row(verticalAlignment=Alignment.CenterVertically) {
+                                Badge(icon, s.blue)
+                                Spacer(Modifier.weight(1f))
+                                ChoiceChevron()
+                            }
+                            Label(s.featureName(route),15,true)
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+    CatalogGroup {
         routes.forEachIndexed { i, route ->
             if (i > 0) Hairline()
-            CatalogRow(s.featureName(route), glyph = route.glyph(), tint = s.muted,
+            CatalogRow(s.featureName(route), glyph = route.glyph(), tint = s.blue,
                 modifier = Modifier.testTag("feature-" + route.name),
                 open = { model.update { openFeature(route) } })
         }
@@ -118,7 +151,7 @@ internal fun CashSummary(month: MonthView) {
 }
 
 @Composable
-internal fun MonthlyBars(ledger: Ledger, month: MonthView, model: LabModel) {
+internal fun MonthlyBars(ledger: Ledger, month: MonthView, model: LabModel, showTrend:Boolean=true) {
     val s=style
     val months=ledger.months
     val active=months.indexOfFirst { it.month==month.month }.coerceAtLeast(0)
@@ -130,7 +163,8 @@ internal fun MonthlyBars(ledger: Ledger, month: MonthView, model: LabModel) {
     val ceiling=periods.maxOf { maxOf(it.income,it.expense) }.coerceAtLeast(1L)
     val reveal=rememberReveal(periods,Motion.ChartDuration)
     val target=(periods.lastIndex-(active-start)).toFloat()
-    val highlight=animateFloatAsState(target,if(reduced)snap() else spring(Motion.TravelDamping,Motion.TravelStiffness),label="Selected bar pair")
+    val choice = remember(periods) { ChoiceMotion() }
+    val highlight=if (!showTrend) rememberUpdatedState(target) else animateFloatAsState(target,if(reduced)snap() else spring(Motion.TravelDamping,Motion.TravelStiffness),label="Selected bar pair")
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val scroll=rememberScrollState()
         val scale=LocalDensity.current.fontScale
@@ -142,11 +176,41 @@ internal fun MonthlyBars(ledger: Ledger, month: MonthView, model: LabModel) {
                 if(reduced) scroll.scrollTo(x) else scroll.animateScrollTo(x)
             }
         }
-        Row(Modifier.horizontalScroll(scroll).width(width).selectableGroup().drawBehind {
+        Row(Modifier.horizontalScroll(scroll).width(width).selectableGroup()
+            .then(if (showTrend) Modifier else choice.track(s.field,14.dp,marker=s.blue)).drawBehind {
+            if (!showTrend) return@drawBehind
             val cell=size.width/periods.size
             val position=highlight.value.coerceIn(0f,periods.lastIndex.toFloat())
             val x=if(layoutDirection==androidx.compose.ui.unit.LayoutDirection.Rtl) periods.lastIndex-position else position
-            drawRoundRect(s.blue.copy(.09f),Offset(x*cell,0f),Size(cell,size.height),CornerRadius(14.dp.toPx()))
+            val height=124.dp.toPx()
+            val bottom=height-4.dp.toPx()
+            val step=if(layoutDirection==androidx.compose.ui.unit.LayoutDirection.Rtl) -cell else cell
+            val first=if(step<0)size.width-cell*.5f else cell*.5f
+            val cx=(x+.5f)*cell
+            val dash=PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(),4.dp.toPx()))
+            for(j in 0..3) {
+                val y=bottom-j*(height-20.dp.toPx())/3
+                drawLine(s.muted.copy(.20f),Offset(0f,y),Offset(size.width,y),1.dp.toPx(),pathEffect=dash)
+            }
+            drawLine(s.muted.copy(.58f),Offset(cx,7.dp.toPx()),Offset(cx,bottom),1.dp.toPx())
+            val phase=Motion.smooth(reveal.value)
+            // Both series share a zero origin. Straight segments avoid inventing
+            // peaks between actual month-end observations.
+            for(incoming in listOf(true,false)) {
+                val color=if(incoming)s.green else s.red
+                val path=Path()
+                periods.forEachIndexed { i,view ->
+                    val value=if(incoming)view.income else view.expense
+                    val y=bottom-(value.toDouble()/ceiling*(height-20.dp.toPx())*phase).toFloat()
+                    val px=first+i*step
+                    if(i==0)path.moveTo(px,y) else path.lineTo(px,y)
+                    val focus=(1f-kotlin.math.abs(position-i)).coerceIn(0f,1f)
+                    val point=Offset(px,y)
+                    if(focus>0f) drawCircle(color.copy(.15f*focus),10.dp.toPx(),point)
+                    drawCircle(color,(2.5f+2.8f*focus).dp.toPx(),point)
+                }
+                drawPath(path,color,style=Stroke(2.dp.toPx(),cap=StrokeCap.Round,join=StrokeJoin.Round))
+            }
         }) {
             periods.forEach { view ->
                 val selected=view.month==month.month
@@ -154,29 +218,20 @@ internal fun MonthlyBars(ledger: Ledger, month: MonthView, model: LabModel) {
                 val income=s.money(view.income)
                 val expense=s.money(view.expense)
                 val description=title+s(", masuk ",", income ")+income+s(", keluar ",", expenses ")+expense
-                Column(Modifier.weight(1f).testTag("bar-"+view.month).semantics { contentDescription=description }
+                Column(Modifier.weight(1f).heightIn(min=48.dp).testTag("bar-"+view.month)
+                    .then(if (showTrend) Modifier else choice.field(view.month, selected)).semantics { contentDescription=description }
                     .motionSelect(selected) {
                         model.update {
                             val index=this.ledger?.months?.indexOfFirst { it.month==view.month } ?: -1
                             if(index>=0) copy(offset=index) else this
                         }
                     }.padding(vertical=7.dp),horizontalAlignment=Alignment.CenterHorizontally,
-                    verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                    Canvas(Modifier.fillMaxWidth().height(100.dp)) {
-                        repeat(4) { i ->
-                            val y=size.height*i/3
-                            drawLine(s.muted.copy(alpha=.13f),Offset(0f,y),Offset(size.width,y),1.dp.toPx())
-                        }
-                        val bar=minOf(12.dp.toPx(),size.width*.23f)
-                        val phase=Motion.smooth(reveal.value)
-                        fun plot(value:Long, x:Float, ink:androidx.compose.ui.graphics.Color) {
-                            val h=(value.toDouble()/ceiling*size.height*phase).toFloat()
-                            if (h>0f) drawRoundRect(ink,Offset(x,size.height-h),Size(bar,h),CornerRadius(3.dp.toPx()))
-                        }
-                        plot(view.income,center.x-bar-1.5.dp.toPx(),s.green)
-                        plot(view.expense,center.x+1.5.dp.toPx(),s.red)
+                    verticalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterVertically)) {
+                    if(showTrend) Spacer(Modifier.height(118.dp))
+                    Box(Modifier.then(if(selected && showTrend) Modifier.background(s.field,RoundedCornerShape(12.dp)) else Modifier)
+                        .padding(horizontal=7.dp,vertical=4.dp)) {
+                        Label(title.substringBefore(' '),12,selected,if(if (showTrend) selected else choice.covered(view.month,selected)) s.text else s.muted)
                     }
-                    Label(title.substringBefore(' '),11,selected,if(selected)s.text else s.muted)
                 }
             }
         }
@@ -193,14 +248,10 @@ private fun PeriodGrid(session: Session, ledger: Ledger, model: LabModel) {
     val focus = years[year]
     val columns = if (LocalDensity.current.fontScale > 1.25f) 2 else 3
     val lookup = remember(periods) { periods.withIndex().associate { it.value.month to it.index } }
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-        Action("‹",Modifier.width(48.dp).testTag("year-prev").semantics {
-            contentDescription=s("Tahun sebelumnya","Previous year")
-        },enabled=year>0) { year-- }
+    Row(Modifier.fillMaxWidth().toolbarGlass(),verticalAlignment=Alignment.CenterVertically) {
+        PeriodStep(false,s("Tahun sebelumnya","Previous year"),Modifier.testTag("year-prev"),grouped=true,enabled=year>0) { year-- }
         Label(focus.toString(),18,true,modifier=Modifier.weight(1f).semantics { heading() },align=TextAlign.Center)
-        Action("›",Modifier.width(48.dp).testTag("year-next").semantics {
-            contentDescription=s("Tahun berikutnya","Next year")
-        },enabled=year<years.lastIndex) { year++ }
+        PeriodStep(true,s("Tahun berikutnya","Next year"),Modifier.testTag("year-next"),grouped=true,enabled=year<years.lastIndex) { year++ }
     }
     val progress=rememberReveal(focus,Motion.PeriodFocusDuration)
     Column(Modifier.fillMaxWidth().selectableGroup(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -220,7 +271,7 @@ private fun PeriodGrid(session: Session, ledger: Ledger, model: LabModel) {
                                     filters=filters.copy(monthOnly=true,window=null,from=null,until=null))
                                 else copy(offset=position,panel=null)
                             }
-                        }.background(if(selected)s.text else s.field,RoundedCornerShape(17.dp)),
+                        }.choiceFill(if(selected)s.text else s.field,RoundedCornerShape(17.dp)),
                         contentAlignment=Alignment.Center) {
                         Label(name.substringBefore(' '),14,selected,
                             if(selected)s.actionText else if(position==null)s.muted.copy(.5f) else s.text)
@@ -244,16 +295,23 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
             when (report) {
                 ReportKind.Pivot -> PivotPanel(ledger,month,model)
                 ReportKind.Spending -> {
-                    FittedRollingMoney(month.expense, 29)
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SpendingDonut(month, Modifier.size(145.dp)) }
+                    Card {
+                        PanelHeading(LajurGlyph.Chart,s("Total pengeluaran","Total spending"),s.month(month.month))
+                        FittedRollingMoney(month.expense, 29)
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SpendingDonut(month, Modifier.size(145.dp)) }
+                    }
                     CatalogGroup { month.spending.forEachIndexed { i, (category, amount) ->
                         if (i > 0) SheetRule()
-                        CatalogRow(category.name, amount = amount, tint = pigment(category.color),
+                        val share=if(s.masked || month.expense<=0L)null else java.text.NumberFormat.getPercentInstance(
+                            if(s.english)java.util.Locale.US else java.util.Locale.forLanguageTag("id-ID")
+                        ).apply{maximumFractionDigits=1}.format(amount.toDouble()/month.expense)
+                        CatalogRow(category.name, share, amount = amount, tint = pigment(category.color),
                             open = { model.update { copy(tab = Tab.Journal, panel = null,
                                 filters = JournalFilter(categoryId = category.id, monthOnly = true, kind=Kind.Expense, cashOnly=true), filter = "") } })
                     } }
                 }
                 ReportKind.CashFlow -> {
+                    PanelHeading(LajurGlyph.Activity,s("Arus kas bersih","Net cash flow"),s.month(month.month))
                     CashSummary(month)
                     MonthlyBars(ledger,month,model)
                     FlowDetails(ledger,month,model)

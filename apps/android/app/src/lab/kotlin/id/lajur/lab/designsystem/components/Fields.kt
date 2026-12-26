@@ -4,7 +4,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,6 +39,28 @@ internal fun Field(value: String, hint: String, tag: String, numeric: Boolean = 
     TextEntry(value, hint, tag, change=change)
 }
 
+// One focus ring for single and multi-line fields. Only the draw pass
+// reads the spring, so typing never moves the surrounding form.
+@Composable
+private fun Modifier.fieldFace(s:Style): Modifier {
+    var focused by remember { mutableStateOf(false) }
+    val target = if (focused) 1f else 0f
+    val focus = if (LocalReducedMotion.current) rememberUpdatedState(target)
+        else animateFloatAsState(target, spring(Motion.TravelDamping, Motion.TravelStiffness), label="Field focus")
+    return onFocusChanged { focused=it.isFocused }
+        .background(s.field,RoundedCornerShape(LajurSpacing.fieldRadius))
+        .drawWithContent {
+            drawContent()
+            val progress = focus.value.coerceIn(0f,1f)
+            val stroke = (0.8f + 0.7f * progress).dp.toPx()
+            if (progress > 0f && size.minDimension > stroke*2) {
+                val ink=s.blue.copy(.9f * progress)
+                drawRoundRect(ink, Offset(stroke,stroke),
+                    Size(this.size.width - stroke * 2, this.size.height - stroke * 2), CornerRadius(LajurSpacing.fieldRadius.toPx()-stroke), style=Stroke(stroke))
+            }
+        }
+}
+
 @Composable
 internal fun TextEntry(value: String, hint: String, tag: String, lines: Int = 1,
     keyboard: KeyboardOptions = KeyboardOptions.Default,
@@ -49,22 +70,8 @@ internal fun TextEntry(value: String, hint: String, tag: String, lines: Int = 1,
     change: (String) -> Unit) {
     val s = style
     val size = 15
-    var focused by remember { mutableStateOf(false) }
-    val target = if (focused) 1f else 0f
-    val focus = if (LocalReducedMotion.current) rememberUpdatedState(target)
-        else animateFloatAsState(target, spring(Motion.TravelDamping, Motion.TravelStiffness), label="Field focus")
-    BasicTextField(value, change, Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = fieldDescription }
-        .onFocusChanged { focused = it.isFocused }
-        .componentEntrance(3).heightIn(min = 52.dp).background(s.field, RoundedCornerShape(LajurSpacing.fieldRadius))
-        .drawWithContent {
-            drawContent()
-            val progress = focus.value.coerceIn(0f,1f)
-            if (progress > 0f) {
-                val stroke = (1.dp.toPx() * progress)
-                drawRoundRect(s.text.copy(.52f * progress), Offset(stroke,stroke),
-                    Size(this.size.width - stroke * 2, this.size.height - stroke * 2), CornerRadius(16.dp.toPx()), style=Stroke(stroke))
-            }
-        },
+    LedgerTextInput(value, change, Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = fieldDescription }
+        .componentEntrance(3).heightIn(min = 52.dp).fieldFace(s),
         textStyle = lajurType(size, color = s.text),
         cursorBrush = SolidColor(s.text), singleLine = lines == 1, maxLines = lines,
         keyboardOptions = keyboard, visualTransformation = transformation,
@@ -82,11 +89,8 @@ internal fun TextEntry(value: String, hint: String, tag: String, lines: Int = 1,
 @Composable
 internal fun MultilineField(value:String,hint:String,tag:String,change:(String)->Unit){
     val s=style
-    var focused by remember{mutableStateOf(false)}
-    BasicTextField(value,change,Modifier.fillMaxWidth().testTag(tag).semantics{contentDescription=hint}
-        .onFocusChanged{focused=it.isFocused}.heightIn(min=110.dp,max=180.dp)
-        .background(s.field,RoundedCornerShape(LajurSpacing.fieldRadius))
-        .border(1.dp,if(focused)s.text.copy(.4f)else Color.Transparent,RoundedCornerShape(17.dp)).padding(14.dp),
+    LedgerTextInput(value,change,Modifier.fillMaxWidth().testTag(tag).semantics{contentDescription=hint}
+        .componentEntrance(3).heightIn(min=110.dp,max=180.dp).fieldFace(s).padding(14.dp),
         textStyle=lajurType(13, color=s.text),
         cursorBrush=SolidColor(s.text),singleLine=false,minLines=4,maxLines=8,
         decorationBox={editor->Box{if(value.isEmpty())Label(hint,13,color=s.muted);editor()}})
@@ -115,4 +119,23 @@ internal fun ScrollableFormWithPinnedAction(scroll:ScrollState,body:@Composable 
         Column(Modifier.fillMaxWidth().offset { IntOffset(0,delta().coerceAtLeast(-bodyHeight)) },
             verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) { footer() }
     }
+}
+
+// Single input boundary for the book, inline search and identity. Each variant
+// supplies its own keyboard and decoration. Values never leave the caller.
+@Composable
+internal fun LedgerTextInput(
+    value: String, change: (String) -> Unit, modifier: Modifier,
+    textStyle: androidx.compose.ui.text.TextStyle, cursorBrush: Brush,
+    enabled: Boolean = true, singleLine: Boolean = true, minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: androidx.compose.foundation.text.KeyboardActions = androidx.compose.foundation.text.KeyboardActions.Default,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    decorationBox: @Composable (@Composable () -> Unit) -> Unit
+) {
+    BasicTextField(value, change, modifier, enabled = enabled, textStyle = textStyle,
+        cursorBrush = cursorBrush, singleLine = singleLine, minLines = minLines, maxLines = maxLines,
+        keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
+        visualTransformation = visualTransformation, decorationBox = decorationBox)
 }

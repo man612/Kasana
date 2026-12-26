@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -65,17 +66,20 @@ import androidx.compose.ui.unit.dp
                     else -> s("Simulasi lokal · tanpa jaringan","Local simulation · offline")
                 }
                 RevealItem(0){CatalogGroup{
+                    PanelHeading(LajurGlyph.Scan,s("Periksa jurnal","Review journal"),modifier=Modifier.padding(horizontal=14.dp,vertical=8.dp))
                     CatalogRow(s("Deteksi transfer","Transfer detection"),s("Pasangkan arus keluar dan masuk","Pair outgoing and incoming records"),
                         glyph=LajurGlyph.Transfer,modifier=Modifier.testTag("opt-transfers"),open={resetTo(Panel.TransferScan)})
-                    if (!session.freeBeta) {
-                        SheetRule()
-                        CatalogRow(s("Kategorisasi AI","AI categorization"),status,glyph=LajurGlyph.Spark,
-                            modifier=Modifier.testTag("opt-ai-cat"),open={resetTo(Panel.AiCategorization)})
-                    }
                     SheetRule()
                     CatalogRow(s("Rekonsiliasi","Reconciliation"),s("Telaah duplikat, hapus atau pulihkan","Review duplicates, remove or restore"),
                         glyph=LajurGlyph.List,modifier=Modifier.testTag("opt-reconcile"),open={resetTo(Panel.Reconciliation)})
-                    SheetRule()
+                }}
+                RevealItem(1){CatalogGroup{
+                    PanelHeading(LajurGlyph.Sliders,s("Atur kategori dan aturan","Categories and rules"),modifier=Modifier.padding(horizontal=14.dp,vertical=8.dp))
+                    if (!session.freeBeta) {
+                        CatalogRow(s("Kategorisasi AI","AI categorization"),status,glyph=LajurGlyph.Spark,
+                            modifier=Modifier.testTag("opt-ai-cat"),open={resetTo(Panel.AiCategorization)})
+                        SheetRule()
+                    }
                     CatalogRow(s("Terapkan aturan","Apply rules"),s("Periksa perubahan pada transaksi lama","Review changes to earlier records"),
                         glyph=LajurGlyph.Gear,modifier=Modifier.testTag("opt-auto"),open={model.update{
                             if(panel!=Panel.Optimizations)this else copy(pickingHistory=true,feature=FeatureRoute.Optimizations)
@@ -105,6 +109,8 @@ import androidx.compose.ui.unit.dp
                 }
                 when(session.optimizeTab){
                     0->{
+                        if(duplicates.isNotEmpty()) PanelHeading(LajurGlyph.Layers,
+                            duplicates.size.toString()+s(" kelompok perlu diperiksa"," groups to review"))
                         Label(s("Kecocokan persis: akun, tanggal, nominal dan catatan. Selalu periksa sebelum menghapus.","Exact account, date, amount and note matches. Always review before removing."),12,color=s.muted)
                         if(duplicates.isEmpty())Card{Label(s("Tidak ada duplikat yang cocok","No exact duplicates"),16,true)}
                         duplicates.forEachIndexed{i,group->key(group.rows.first().id){Card{
@@ -151,7 +157,7 @@ import androidx.compose.ui.unit.dp
             val rows=ledger.entries.filter{it.id in session.optimizeSelection}
             val removals=if(session.optimizeMerge&&session.optimizeKeep==null)emptyList()else rows.filterNot{it.id==session.optimizeKeep}
             FormWithPinnedAction({
-                Label(if(!session.optimizeMerge)s("Pindahkan ke sampah","Move to trash")else s("Pilih transaksi yang dipertahankan","Choose the transaction to keep"),16,true)
+                PanelHeading(LajurGlyph.Checklist,if(!session.optimizeMerge)s("Pindahkan ke sampah","Move to trash")else s("Pilih transaksi yang dipertahankan","Choose the transaction to keep"))
                 CatalogGroup{PanelList(Modifier.fillMaxWidth().heightIn(max=360.dp)){
                     itemsIndexed(rows,key={_,e->e.id}){i,e->
                         if(i>0)SheetRule()
@@ -183,19 +189,25 @@ import androidx.compose.ui.unit.dp
         Panel.ReconcileRestore->{
             val event=ledger.catalog.reconciliation.firstOrNull{it.id==session.optimizeEvent}?:return
             Confirmation(s("Pulihkan transaksi?","Restore records?"),event.removed.size.toString()+s(" transaksi akan kembali ke jurnal dan saldo kembali diperhitungkan."," records will return to the journal and balances will be recalculated."),
-                s("Batal","Cancel"),s("Pulihkan","Restore"),"reconcile-restore-confirm",!session.saving&&ledger.canRestoreReconcile(event),session.optimizeError,{model.update{back()}},ActionIntent.Primary){model.commitOptimization()}
+                s("Batal","Cancel"),s("Pulihkan","Restore"),"reconcile-restore-confirm",!session.saving&&ledger.canRestoreReconcile(event),session.optimizeError,{model.update{back()}},ActionIntent.Primary,
+                subject=ledger.deleted.asSequence().flatMap{it.entries.asSequence()}.filter{it.id in event.removed}
+                    .map{it.account.name}.distinct().joinToString(" · "),symbol=LajurGlyph.Clock){model.commitOptimization()}
         }
         Panel.TransferScan->FormWithPinnedAction({
-            var source by rememberReading("OptimizationPanel.source"){mutableStateOf<String?>(null)}
-            var destination by rememberReading("OptimizationPanel.destination"){mutableStateOf<String?>(null)}
-            var since by rememberReading("OptimizationPanel.since"){mutableStateOf("")}
-            var until by rememberReading("OptimizationPanel.until"){mutableStateOf("")}
+            val result = session.optimizeScan
+            var source by rememberReading("OptimizationPanel.source"){mutableStateOf(result?.source)}
+            var destination by rememberReading("OptimizationPanel.destination"){mutableStateOf(result?.destination)}
+            var since by rememberReading("OptimizationPanel.since"){mutableStateOf(result?.from?.toString().orEmpty())}
+            var until by rememberReading("OptimizationPanel.until"){mutableStateOf(result?.through?.toString().orEmpty())}
             val from=runCatching{java.time.LocalDate.parse(since)}.getOrNull()
             val through=runCatching{java.time.LocalDate.parse(until)}.getOrNull()
             val valid=(since.isEmpty() || from!=null) && (until.isEmpty() || through!=null) &&
                 (from==null || through==null || from<=through)
             val range=listOf(since.ifEmpty{"…"},until.ifEmpty{"…"}).joinToString(" – ")
-            val scope=s("Rekening dan tanggal","Accounts and dates")+
+            val route = if(source==null && destination==null) "" else listOf(source,destination).joinToString(" → "){id->
+                ledger.accounts.firstOrNull{it.id==id}?.name ?: s("Semua","All")
+            }
+            val scope=route.ifEmpty{s("Rekening dan tanggal","Accounts and dates")}+
                 (if(since.isEmpty() && until.isEmpty())"" else " · "+range)
             InsightFold("transfer-scope",scope){
                 for(outgoing in listOf(true,false)){
@@ -221,19 +233,31 @@ import androidx.compose.ui.unit.dp
                 Action(if(session.saving)s("Memeriksa…","Scanning…")else s("Pindai transaksi","Scan records"),Modifier.fillMaxWidth().testTag("transfer-scan"),true,!session.saving && valid){model.scanTransfers(source,destination,from,through)}
                 if(!valid)Label(s("Periksa rentang tanggal.","Check the date range."),13,color=s.red)
             }
-            session.optimizeScan?.let{candidates->
-                var skipped by rememberReading("OptimizationPanel.skipped",candidates){mutableStateOf(emptySet<String>())}
-                val matches=candidates.filter{it.outgoing.id !in skipped}
+            result?.let { scan ->
+                val candidates = scan.candidates
+                val skipped = scan.skipped
+                fun skip(ids: Set<String>) = model.update {
+                    if (panel == Panel.TransferScan && optimizeScan === scan)
+                        copy(optimizeScan = scan.copy(skipped = ids)) else this
+                }
+                val matches = remember(scan) { candidates.filter { it.outgoing.id !in skipped } }
                 Label(matches.size.toString()+s(" kemungkinan pasangan"," possible pairs"),14,true)
-                if(skipped.isNotEmpty())Action(s("Tampilkan yang dilewati","Show skipped"),Modifier.fillMaxWidth().testTag("scan-reset-skipped")){skipped=emptySet()}
+                if(skipped.isNotEmpty())Action(s("Tampilkan yang dilewati","Show skipped"),Modifier.fillMaxWidth().testTag("scan-reset-skipped")){skip(emptySet())}
                 if(candidates.isEmpty())Label(s("Tidak ditemukan pasangan yang memenuhi kriteria.","No qualifying pairs found."),13,color=s.muted)
-            @Composable fun matchRow(i:Int,c:TransferCandidate){
+                @Composable fun matchRow(i:Int,c:TransferCandidate){
                     if(i>0)SheetRule()
                     CatalogRow(c.outgoing.account.name+" → "+c.incoming.account.name,s.day(c.outgoing.date)+" · "+c.outgoing.note,c.incoming.signed,
-                        modifier=Modifier.testTag("transfer-pair-"+i),open={model.update{copy(panel=Panel.TransferConfirm,optimizeSelection=setOf(c.outgoing.id,c.incoming.id),optimizeError=false)}})
+                        modifier=Modifier.testTag("transfer-pair-"+i), open = {
+                            model.update {
+                                if (panel == Panel.TransferScan && optimizeScan === scan)
+                                    copy(panel = Panel.TransferConfirm,
+                                        optimizeSelection = setOf(c.outgoing.id, c.incoming.id), optimizeError = false)
+                                else this
+                            }
+                        })
                     Action(s("Lewati transaksi keluar ini","Skip this outgoing record"),Modifier.fillMaxWidth().testTag("scan-skip-"+i)){
-                        skipped=skipped+c.outgoing.id
-                        }
+                        skip(skipped + c.outgoing.id)
+                    }
                 }
                 if(matches.isNotEmpty())CatalogGroup{
                     if(matches.size<=3)Column{
@@ -248,15 +272,35 @@ import androidx.compose.ui.unit.dp
             if(session.optimizeError)Label(s("Pemindaian gagal.","Scan failed."),13,color=s.red)
         },{})
         Panel.TransferConfirm->{
-            val c=session.optimizeScan?.firstOrNull{setOf(it.outgoing.id,it.incoming.id)==session.optimizeSelection}?:return
-            CatalogGroup{
-                CatalogRow(c.outgoing.account.name,c.outgoing.note,c.outgoing.signed)
+            val c = session.optimizeScan?.selected(session.optimizeSelection) ?: return
+            CatalogGroup {
+                Label(s.day(c.outgoing.date) + " " + c.outgoing.date.year, 14, true, color = s.muted,
+                    modifier = Modifier.padding(start = LajurSpacing.inset, top = LajurSpacing.inset,
+                        end = LajurSpacing.inset))
+                // When the value moves below the details it gets the full line, including
+                // the space used by the account mark on the previous line.
+                @Composable fun leg(entry: Entry) {
+                    ValuePair(s.money(entry.signed), Modifier.fillMaxWidth()
+                        .padding(LajurSpacing.item), size = 14) {
+                        Row(verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {
+                            AccountMark(entry.account, 30.dp)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
+                                Label(entry.account.name, 15, true)
+                                if (entry.note.isNotBlank()) Label(entry.note, 13, color = s.muted)
+                            }
+                        }
+                    }
+                }
+                leg(c.outgoing)
                 SheetRule()
-                CatalogRow(c.incoming.account.name,c.incoming.note,c.incoming.signed)
+                leg(c.incoming)
             }
             Confirmation(s("Tautkan sebagai transfer?","Link as transfer?"),
-                s("Kedua saldo tetap sama. Transaksi keluar dari pemasukan dan pengeluaran sehingga tidak dihitung dua kali.","Both balances stay the same. The records leave income and expense totals to avoid double counting."),
-                s("Batal","Cancel"),s("Tautkan","Link"),"transfer-confirm",!session.saving,session.optimizeError,{model.update{back()}},ActionIntent.Primary){model.commitOptimization()}
+                s("Saldo kedua rekening tetap. Kedua transaksi ini tidak lagi dihitung sebagai pemasukan dan pengeluaran.","Both balances stay the same. These records will no longer count as income or expenses."),
+                s("Batal","Cancel"),s("Tautkan","Link"),"transfer-confirm", !session.saving, session.optimizeError,
+                { model.update { back() } }, ActionIntent.Primary,
+                symbol = LajurGlyph.Transfer, failureMessage = s("Transfer gagal ditautkan.", "Could not link the transfer.")) { model.commitOptimization() }
         }
         else->Unit
     }

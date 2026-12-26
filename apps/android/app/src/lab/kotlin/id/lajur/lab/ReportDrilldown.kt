@@ -106,7 +106,7 @@ internal fun Ledger.billWindow():List<DueItem>{
 @Composable internal fun MovementByAccount(book:Ledger,month:MonthView,model:LabModel,only:Account?=null){
     val s=style
     key(month.month,only?.id){InsightFold("account-movements",
-        if(only==null)s("Perubahan tiap rekening","Account changes")else s("Rincian perubahan","Balance breakdown")){
+        if(only==null)s("Perubahan tiap rekening","Account changes")else s("Rincian perubahan","Balance breakdown"),glyph=if(only!=null)LajurGlyph.Activity else null){
         val items=remember(book,month,only){book.periodAccounts(month).filter{only==null||it.account==only}}
         var limit by remember{mutableIntStateOf(6)}
         var open by remember{mutableStateOf(only?.id)}
@@ -115,7 +115,7 @@ internal fun Ledger.billWindow():List<DueItem>{
             val a=item.account
             CatalogGroup{
                 CatalogRow(a.name,s.month(month.month),item.change,account=a,modifier=Modifier.testTag("change-"+a.id),
-                    open={open=if(open==a.id)null else a.id})
+                    expanded=open==a.id,open={open=if(open==a.id)null else a.id})
                 if(open==a.id){
                     Column(Modifier.padding(horizontal=14.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                         @Composable fun amount(title:String,value:Long){ValuePair(s.money(value)){Label(title,13,color=s.muted)}}

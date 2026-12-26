@@ -1,7 +1,6 @@
 package id.lajur.lab
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,8 +42,7 @@ internal fun Palette(color: String, enabled: Boolean, choose: (String) -> Unit) 
             Box(Modifier.weight(1f).height(48.dp)
                 .testTag("metadata-color-$i").motionSelect(value.equals(color,true), enabled) { choose(value) }
                 .semantics { contentDescription = s("Warna ", "Color ") + value }, contentAlignment = Alignment.Center) {
-                Box(Modifier.size(36.dp).clip(CircleShape).background(pigment(value))
-                    .border(if(value.equals(color,true)) 2.dp else 0.dp, s.text, CircleShape), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(36.dp).clip(CircleShape).background(pigment(value)), contentAlignment = Alignment.Center) {
                     if(value.equals(color,true)) Label("✓", 17, true, if(pigment(value).luminance()>.179f) Color.Black else Color.White)
                 }
             }
@@ -85,7 +83,12 @@ internal fun MetadataPanel(session: Session, ledger: Ledger, model: LabModel) {
                         }
                         Column(Modifier.weight(1f)) {
                             Label(name.ifBlank { s("Nama baru", "New name") }, 17, true)
-                            Label(if(isPayee) s("Penerima / pengirim", "Payee / payer") else s("Tag transaksi", "Transaction tag"), 12, color=s.muted)
+                            val defaultCategory=ledger.categories.firstOrNull{it.id==category}
+                            Label(when {
+                                !isPayee -> s("Tag transaksi", "Transaction tag")
+                                defaultCategory!=null -> s("Kategori bawaan · ","Default category · ")+defaultCategory.name
+                                else -> s("Penerima / pengirim", "Payee / payer")
+                            }, 12, color=s.muted)
                         }
                     }
                     Spacer(Modifier.height(8.dp))
@@ -95,7 +98,7 @@ internal fun MetadataPanel(session: Session, ledger: Ledger, model: LabModel) {
                         Label(s("Nama tag bawaan tetap.", "Built-in tag name is fixed."),12,color=s.muted)
                     } else Field(name,s("Nama", "Name"),"metadata-name") { if(enabled) name=it.take(if(isPayee) 200 else 100) }
                     if(isPayee) {
-                        Label(s("Inisial logo", "Logo initials"),12,true,s.muted)
+                        Label(s("Inisial logo", "Logo initials")+" · "+initials.length+"/8",12,true,s.muted)
                         Field(initials,s("Otomatis", "Automatic"),"metadata-initials") { if(enabled) initials=it.take(8) }
                     }
                     Palette(color,enabled) { color=it }
@@ -128,9 +131,11 @@ internal fun MetadataPanel(session: Session, ledger: Ledger, model: LabModel) {
                     MotionVisibility(tagSelecting){
                         Column{
                             ledger.catalog.tags.forEach{tag->SheetRule()
-                                CatalogRow(tag.name,if(defaultTags.contains(tag.id))"✓"else null,
+                                CatalogRow(tag.name,selected=tag.id in defaultTags,multiple=true,
                                     modifier=Modifier.testTag("metadata-payee-tag-"+tag.id),
-                                    open={if(enabled)defaultTags=if(tag.id in defaultTags)defaultTags-tag.id else defaultTags+tag.id})
+                                    open=if(enabled) ({
+                                        defaultTags=if(tag.id in defaultTags)defaultTags-tag.id else defaultTags+tag.id
+                                    }) else null)
                             }
                         }
                     }
@@ -167,21 +172,13 @@ internal fun MetadataPanel(session: Session, ledger: Ledger, model: LabModel) {
             val count=(ledger.entries+ledger.planned+ledger.deleted.flatMap { it.entries }).count {
                 if(isPayee) it.payeeId==id else id in it.tagIds
             }
-            Column(Modifier.fillMaxWidth().padding(top=18.dp),horizontalAlignment=Alignment.CenterHorizontally,
-                verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                RevealItem(0) { Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally) {
-                    Label(s("Hapus ", "Delete ")+title+"?",20,true,align=TextAlign.Center)
-                    Label(s("Tautan pada $count transaksi akan dilepas. Nominal dan transaksi tetap utuh.",
-                        "Links on $count transactions will be removed. Amounts and transactions remain intact."),14,color=s.muted,align=TextAlign.Center)
-                } }
-                MetaError(session)
-                RevealItem(1) { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Action(s("Batal","Cancel"),Modifier.weight(1f),enabled=enabled){model.update{back()}}
-                    IntentAction(s("Hapus","Delete"),Modifier.weight(1f).testTag("metadata-confirm-delete"),
-                        ActionIntent.Destructive,enabled){
-                        model.applyMetadata(if(isPayee) MetadataChange.DeletePayee(id) else MetadataChange.DeleteTag(id))
-                    }
-                } }
+            MetaError(session)
+            Confirmation(if(isPayee)s("Hapus penerima?","Delete payee?") else s("Hapus tag?","Delete tag?"),
+                s("Tautan pada $count transaksi akan dilepas. Nominal dan transaksi tetap utuh.",
+                    "Links on $count transactions will be removed. Amounts and transactions remain intact."),
+                s("Batal","Cancel"),s("Hapus","Delete"),"metadata-confirm-delete",enabled,false,
+                {model.update{back()}},subject=title) {
+                model.applyMetadata(if(isPayee) MetadataChange.DeletePayee(id) else MetadataChange.DeleteTag(id))
             }
         }
         Panel.MetadataMerge -> {
@@ -190,15 +187,19 @@ internal fun MetadataPanel(session: Session, ledger: Ledger, model: LabModel) {
             var query by remember { mutableStateOf("") }
             val target=ledger.catalog.payee(selected)
             RevealItem(0) { Card {
-                Label(s("Gabungkan ", "Merge ")+source.name,18,true)
+                PanelHeading(LajurGlyph.Person,source.name,s("Asal","From"),pigment(source.color))
+                if(target!=null) PanelHeading(LajurGlyph.Link,target.name,s("Tujuan","Into"),pigment(target.color))
                 Label(s("Semua transaksi dan alias akan dipindah ke penerima tujuan. Saldo tidak berubah.",
                     "Transactions and aliases move to the selected payee. Balances remain unchanged."),13,color=s.muted)
             } }
             RevealItem(1) { Field(query,s("Cari penerima tujuan","Find target payee"),"metadata-merge-search"){query=it.take(200)} }
             RevealItem(2) { CatalogGroup {
-                ledger.catalog.payees.filter{it.id!=source.id && it.name.contains(query,true)}.forEachIndexed{i,item->
+                val matches=ledger.catalog.payees.filter{it.id!=source.id && it.name.contains(query.trim(),true)}
+                if(matches.isEmpty())Label(s("Penerima tujuan tidak ditemukan.","No matching destination."),13,
+                    color=s.muted,modifier=Modifier.padding(16.dp))
+                matches.forEachIndexed{i,item->
                     if(i>0) SheetRule()
-                    CatalogRow(item.name,if(selected==item.id)s("Dipilih","Selected") else null,tint=pigment(item.color),
+                    CatalogRow(item.name,selected=selected==item.id,tint=pigment(item.color),
                         modifier=Modifier.testTag("merge-target-"+item.id),open={selected=item.id})
                 }
             } }
@@ -214,8 +215,7 @@ internal fun MetadataPanel(session: Session, ledger: Ledger, model: LabModel) {
             val source=payee ?: return
             var alias by remember { mutableStateOf("") }
             RevealItem(0) { Card {
-                Label(source.name,18,true)
-                Label(s("Alias", "Aliases"),12,true,s.muted)
+                PanelHeading(LajurGlyph.Link,source.name,s("Alias · ","Aliases · ")+source.aliases.size)
                 Label(s("Nama lain yang merujuk pada penerima ini.", "Alternative names for this payee."),13,color=s.muted)
                 Field(alias,s("Nama alias","Alias name"),"metadata-alias"){if(enabled)alias=it.take(500)}
                 Action(s("Tambah alias","Add alias"),Modifier.fillMaxWidth().testTag("metadata-add-alias"),true,enabled&&alias.isNotBlank()){

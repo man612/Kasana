@@ -2,6 +2,8 @@ package id.lajur.lab
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
@@ -37,6 +39,8 @@ import id.lajur.mobile.BalanceTrial
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
+internal val popupShade = Color.Black
+
 @Composable
 internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing: Boolean = false, onClosed: () -> Unit = {}) {
     val original=style
@@ -44,18 +48,21 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val switchable=panel==Panel.OAuthCallbackLab || (panel==Panel.OAuthConsent && !session.freeBeta)
     var language by remember(panel){mutableStateOf<Boolean?>(null)}
     val local=remember(original,language,switchable){
-        if(switchable && language!=null)Style(original.dark,requireNotNull(language),original.accent) else original
+        if(switchable && language!=null)Style(original.dark,requireNotNull(language),original.accent,original.masked,original.tone) else original
     }
     CompositionLocalProvider(LocalStyle provides local){
         OverlayBody(session,ledger,model,closing,onClosed,switchable){language=!local.english}
     }
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable private fun OverlayBody(session:Session,ledger:Ledger,model:LabModel,closing:Boolean,
     onClosed:()->Unit,switchable:Boolean,changeLanguage:()->Unit){
     val s = style
     val panel = requireNotNull(session.panel)
-    val settings = session.tuning
+    // Keep the lab slider and its portable JSON range independent of the book preference.
+    val settings = SheetStyle(session.tuning, if (session.panel == Panel.Lab) session.tuning.radius.dp
+        else session.general.sheetCorners.radius.dp, floating = panel == Panel.Directory)
     var exercise by remember(panel){mutableStateOf<TransferExercise?>(null)}
     val activeExercise=exercise
     val exit: () -> Unit = {
@@ -67,9 +74,11 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     // A denial must cover the underlying balance as well as receipt text.
     // Suppress backdrop sampling and make the cover immediate, even mid-motion.
     val concealed=activeExercise?.privateState==true
-    val opaque = concealed || settings.solid || session.general.lightweight
+    val opaque = concealed || settings.tuning.solid || session.general.lightweight
     val source = LocalGlassSource.current.takeUnless { opaque }
-    val alert = concealed || panel in setOf(Panel.Duplicate,Panel.OptionalDraftRemove,Panel.TemplateDiscard,Panel.TemplateDelete,Panel.TemplateApply,Panel.Discard, Panel.Delete, Panel.MetadataDelete, Panel.GroupRemove, Panel.GroupDelete,Panel.GoalDelete,Panel.TrackerDelete,Panel.TrackerUnlink,Panel.TrashPurge,Panel.TrashPurgeAll,Panel.TrashRestoreAll,Panel.BillSkip,Panel.BillDelete,Panel.BudgetLineDelete,Panel.LoanPaymentDelete,Panel.LoanDelete,Panel.LoanUnlink,Panel.AccountGroupUnlink,Panel.AccountGroupDelete,Panel.VehicleDelete,Panel.CsvBatchDelete,Panel.AutomationDiscard,Panel.AutomationDelete,Panel.ReconcileRestore,Panel.TransferConfirm,Panel.PortfolioDelete,Panel.PortfolioEventDelete,Panel.VenturePlatformDelete,Panel.VentureDealDelete,Panel.VentureEventDelete,Panel.PayeeBulkConfirm)
+    val confirmation = panel.confirmationSurface()
+    val alert = concealed || confirmation != null
+    val edgeSource = if (!LocalFlatControls.current && confirmation == SurfaceEffect.Backdrop) source else null
     val directory = panel == Panel.Directory
     val wide = wideSections()
     val split = wide && (panel==Panel.Report || session.settingsPage()!=null)
@@ -106,10 +115,12 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val reduced = LocalReducedMotion.current
     val internalPicker = panel in listOf(Panel.Source, Panel.Destination, Panel.Category, Panel.Payment)
     val picker = internalPicker || panel in listOf(Panel.DatePicker, Panel.Payee, Panel.Tags)
+    val sectionChoice = remember(sectionLinks(panel)) { ChoiceMotion() }
     val draftKey = session.draft?.key
     var directoryQuery by remember { mutableStateOf("") }
-    val directoryList = androidx.compose.foundation.lazy.rememberLazyListState()
-    val editorScroll = key(draftKey) { rememberScrollState() }
+    val directoryList = remember(panel,session.settingsIndex) { androidx.compose.foundation.lazy.LazyListState() }
+    val scheduleState=remember { ScheduleState() }
+    val editorScroll = remember(panel,draftKey,review != null) { ScrollState(0) }
     val templateFocus = remember(draftKey) { FocusRequester() }
     var optionsOpen by remember(draftKey) { mutableStateOf(session.draft?.url?.let { !validLink(it) } == true) }
     var transferPending by remember(panel, draftKey, session.draft?.kind, session.draft?.payeeId) { mutableStateOf(false) }
@@ -121,28 +132,34 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val recoil = remember(panel) { Animatable(0f) }
     var drag by remember(panel,activeExercise) { mutableFloatStateOf(0f) }
     // Mount fields immediately. Reverse their visual sequence on dismissal.
-    val contentReveal = if (concealed || reduced) null else rememberReveal(panel,
-        if (internalPicker || alert) Motion.PickerDuration else Motion.SheetEnter, closing)
-    val dialogScale = if (alert && !reduced) rememberReveal(panel, Motion.PickerDuration) else null
+    val paneKey: Any = when (panel) {
+        Panel.Report -> session.report
+        Panel.Directory -> panel to session.settingsIndex
+        Panel.Editor -> panel to (review != null)
+        else -> panel
+    }
+    val contentReveal = if (concealed || reduced) null else rememberReveal(paneKey,
+        if (picker || alert) Motion.PickerDuration else Motion.SheetEnter, closing)
+    val dialogScale = if (alert) contentReveal else null
     // Nested content changes keep the sheet, focus and draft in place.
     // Animate only the new pane (not another glass surface or stale snapshot).
-    var previousPane by remember { mutableStateOf(panel) }
-    val paneMotion = remember(panel) { Animatable(if (reduced || previousPane == panel) 1f else 0f) }
-    LaunchedEffect(panel, reduced) {
-        previousPane = panel
-        if (reduced) paneMotion.snapTo(1f)
-        else if (paneMotion.value < 1f) paneMotion.animateTo(1f, tween(Motion.PickerDuration, easing = Motion.EnterEase))
-    }
+    // The first pane already rides the sheet. Only nested transitions
+    // need another animation, coroutine and full-content graphics layer.
+    val family = sectionLinks(panel).firstOrNull()?.target ?: paneKey
+    val paneMotion = changePhase(family, Motion.PickerDuration, Motion.EnterEase)
+    val chrome = if (reduced) null else rememberReveal(Unit, Motion.SheetEnter, closing)
     val dim = remember { Animatable(if (reduced) 1f else 0f) }
+    val shade = animateFloatAsState(popupDim(alert), if (reduced) snap() else
+        tween(Motion.PickerDuration), label = "Popup depth")
     LaunchedEffect(closing, reduced) {
         val target = if (closing) 0f else 1f
-        if (reduced) dim.snapTo(target) else dim.animateTo(target, tween(if(closing) Motion.SheetExit else Motion.SheetEnter,easing=FastOutSlowInEasing))
+        if (reduced) dim.snapTo(target) else dim.animateTo(target, tween(if(closing) Motion.exitTime(reveal.value) else Motion.SheetEnter,easing=FastOutSlowInEasing))
     }
     val closed by rememberUpdatedState(onClosed)
     LaunchedEffect(reduced, closing) {
         val target = if (closing) 0f else 1f
         if (reduced) reveal.snapTo(target)
-        else reveal.animateTo(target, tween(if(closing) Motion.SheetExit else if(alert || picker) Motion.PickerDuration else Motion.SheetEnter,
+        else reveal.animateTo(target, tween(if(closing) Motion.exitTime(reveal.value) else if(alert || picker) Motion.PickerDuration else Motion.SheetEnter,
             easing=if(closing) Motion.ExitEase else Motion.EnterEase))
         if (closing) closed()
     }
@@ -200,42 +217,65 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
         LaunchedEffect(panel, closing, review) {
             if (closing || panel != Panel.Editor || review != null) { focus.clearFocus(force = true); keyboard?.hide() }
         }
-        Box(Modifier.fillMaxSize().drawWithContent {
-            drawRect(if(concealed)s.canvas else Color.Black.copy(alpha = .25f * dim.value.coerceIn(0f, 1f)))
-            drawContent()
-        }.testTag("backdrop"),
+        Box(Modifier.fillMaxSize().testTag("backdrop"),
             contentAlignment = when { alert -> Alignment.Center; directory -> Alignment.TopEnd; else -> Alignment.BottomCenter }) {
-            Box(Modifier.matchParentSize()
+            // Only the uniform scrim changes opacity. Keep the full sheet out
+            // of this draw pass and make privacy fully opaque immediately.
+            val scrim = if (concealed) Modifier.background(s.canvas) else
+                Modifier.graphicsLayer {
+                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
+                    alpha = shade.value * dim.value.coerceIn(0f, 1f)
+                }.background(popupShade)
+            Box(Modifier.matchParentSize().then(scrim)
                 .clickable(remember { MutableInteractionSource() }, indication = null, onClick = exit)
                 .clearAndSetSemantics { })
-            Column(Modifier.safeDrawingPadding().imePadding().padding(if (alert) 22.dp else 10.dp)
+            // The surface reaches the navigation edge. Only interactive content
+            // avoids the bottom inset. A floating menu or alert has four free sides.
+            val anchored = !alert && !directory
+            val safe = if (anchored) WindowInsets.safeDrawing.only(
+                WindowInsetsSides.Top + WindowInsetsSides.Horizontal) else WindowInsets.safeDrawing
+            val margin = if (alert) 22.dp else 10.dp
+            Box(Modifier.windowInsetsPadding(safe).imePadding()
+                .padding(start=margin, top=margin, end=margin, bottom=if (anchored) 0.dp else margin)
                 .widthIn(max = if (alert) 340.dp else if (split) 1040.dp else if (directory) 370.dp else 560.dp).fillMaxWidth()
                 .then(if (directory || split) Modifier.fillMaxHeight() else Modifier)
                 .graphicsLayer {
                     val remaining = (1f - reveal.value).coerceIn(0f, 1f)
-                    // Translate the entire material surface. Fading its layer would
-                    // blend the form text with whichever chart sits behind it.
-                    // The same path must also work when a close reverses mid-flight.
-                    val travel = remaining
-                    translationX = if (directory) (size.width + 20.dp.toPx()) * travel else 0f
+                    // Follow the same eased position in both directions. Reversing
+                    // during entry must not change the distance or reset the pane.
+                    val pane = 1f - (paneMotion?.value ?: 1f)
+                    transformOrigin=androidx.compose.ui.graphics.TransformOrigin(
+                        if(directory) .94f else .5f, when { directory->.04f; alert->.5f; picker->.28f; else->1f })
+                    if(!concealed) alpha=Motion.sheetOpacity(reveal.value)
+                    // The menu already scales about its top-end button. A second
+                    // horizontal slide would push its actions off the screen.
                     translationY = when {
                         directory -> 0f
-                        alert -> 10.dp.toPx() * remaining
-                        else -> drag + recoil.value + (size.height + 20.dp.toPx()) * travel
+                        alert -> 12.dp.toPx() * maxOf(remaining,pane)
+                        else -> drag + recoil.value + size.height * .42f * remaining
                     }
                     val compression = (drag / 124.dp.toPx()).coerceIn(0f, 1f)
-                    val enterScale = dialogScale?.let { .96f + .04f * Motion.revealGeometry(it.value,0) } ?: 1f
-                    scaleX = enterScale * (1f - .022f * remaining - .018f * compression)
-                    scaleY = enterScale * (1f - .018f * remaining)
+                    val enterScale = dialogScale?.let { .72f + .28f * Motion.revealGeometry(it.value,0) } ?: 1f
+                    scaleX = enterScale * (1f - (if(directory) .35f else .14f) * remaining - .018f * compression - (if(picker) .16f else 0f)*pane)
+                    scaleY = enterScale * (1f - (if(directory) .52f else .17f) * remaining - (if(picker) .25f else 0f)*pane)
                 }
                 // The optical surface, rim and semantics must use the *animated*
                 // outer bounds. Putting these after animateContentSize paints the
                 // target child height immediately while only its container moves.
                 .then(if (closing) Modifier.clearAndSetSemantics { } else Modifier.testTag("sheet").semantics { paneTitle = title })
-                .sheetFace(settings, source, opaque)
+                .then(if (alert) Modifier.alertFace(settings) else Modifier.sheetFace(settings, source, opaque))
                 .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
-                .onSizeChanged { visibleHeight = it.height }
-                .then(heightMotion)
+                .onSizeChanged { visibleHeight = it.height }, propagateMinConstraints = true
+            ) {
+                if (alert && edgeSource != null) {
+                    // A sibling owns the optical edge, never the text or either action.
+                    Box(Modifier.matchParentSize()) { ConfirmationEdge(settings, edgeSource) }
+                } else if (!alert && source != null && !LocalFlatControls.current) {
+                    Box(Modifier.matchParentSize()) { SheetGlassBand(settings, source) }
+                }
+                Column(Modifier.fillMaxWidth().then(heightMotion)
+                .then(if (anchored) Modifier.windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)) else Modifier)
                 .onSizeChanged { contentHeight = it.height }
                 .padding(horizontal = if (panel==Panel.DatePicker) 12.dp else LajurSpacing.inset).padding(bottom = LajurSpacing.inset)
             ) {
@@ -243,27 +283,47 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     Label(title,13,true,s.muted,Modifier.padding(horizontal=4.dp,vertical=16.dp).semantics{heading()})
                 }
                 if (!alert) {
-                    Column(handle.fillMaxWidth().then(if(contentReveal == null) Modifier else Modifier.revealAt(contentReveal,0,6f,.48f)), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(handle.fillMaxWidth().then(if(chrome == null) Modifier else Modifier.revealAt(chrome,0,6f,.48f)), horizontalAlignment = Alignment.CenterHorizontally) {
                         Spacer(Modifier.height(8.dp))
-                        Box(Modifier.size(36.dp, 4.dp).background(s.muted.copy(.48f), CircleShape))
+                        Box(Modifier.size(36.dp, 4.dp).background(s.muted.copy(.42f), CircleShape))
+                        Spacer(Modifier.height(LajurSpacing.caption))
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Label(title, 22, true, modifier = Modifier.weight(1f).semantics { heading() })
-                            if (panel == Panel.Editor && review == null && session.draft?.templateVisible() == true) {
-                                TemplateShortcut(templateFocus, !session.saving && !closing) {
-                                    opener = Panel.Templates
-                                    model.update { if (draft?.key == draftKey) openTemplates() else this }
+                            Label(title, 22, true, modifier = Modifier.weight(1f).padding(end=LajurSpacing.related).testTag("sheet-title").reform(changePhase(title),0).semantics { heading() })
+                            if (panel == Panel.Editor && review == null) {
+                                val showTemplate = session.draft?.templateVisible() == true
+                                androidx.compose.animation.AnimatedVisibility(
+                                    visible = showTemplate,
+                                    modifier = if (showTemplate) Modifier else Modifier.clearAndSetSemantics {},
+                                    enter = if (reduced) androidx.compose.animation.EnterTransition.None else
+                                        androidx.compose.animation.expandHorizontally(expandFrom=Alignment.End) +
+                                        androidx.compose.animation.scaleIn(initialScale=.54f,animationSpec=spring(Motion.ChoiceDamping,Motion.ChoiceStiffness)) +
+                                        androidx.compose.animation.fadeIn(),
+                                    exit = if (reduced) androidx.compose.animation.ExitTransition.None else
+                                        androidx.compose.animation.shrinkHorizontally(shrinkTowards=Alignment.End) +
+                                        androidx.compose.animation.scaleOut(targetScale=.54f) + androidx.compose.animation.fadeOut()
+                                ) {
+                                    val face = Modifier.size(LajurSpacing.iconFace).floatingControl(ControlRole.Close,source,opaque)
+                                    TemplateShortcut(templateFocus,showTemplate && !session.saving && !closing,face) {
+                                        opener = Panel.Templates
+                                        model.update { if (draft?.key == draftKey && draft?.templateVisible()==true) openTemplates() else this }
+                                    }
                                 }
                             }
                             val close = s("Tutup", "Close")
-                            Box(Modifier.testTag("close").size(48.dp).clip(CircleShape)
-                                .motionIconClick(enabled = !session.saving && !closing, onClick = exit)
-                                .semantics { contentDescription = close }, contentAlignment = Alignment.Center) {
+                            val closePressure = remember(panel, reduced) { Animatable(0f) }
+                            Box(Modifier.testTag("close").size(LajurSpacing.touchTarget).clip(CircleShape)
+                                .motionIconClick(closePressure, enabled = !session.saving && !closing, onClick = exit)
+                                .semantics {
+                                    contentDescription = close
+                                    // Scope this to the static close button only. Form tags can carry IDs.
+                                    testTagsAsResourceId = BuildConfig.LAB_CAPTURE_ALLOWED
+                                }, contentAlignment = Alignment.Center) {
                                 Canvas(Modifier.size(LajurSpacing.iconFace).graphicsLayer {
-                                    val p = contentReveal?.let { Motion.revealGeometry(it.value, 2) } ?: 1f
+                                    val p = chrome?.let { Motion.revealGeometry(it.value, 2) } ?: 1f
                                     rotationZ = -32f * (1f - p)
                                     scaleX = .76f + .24f * p
                                     scaleY = scaleX
-                                }.floatingControl(ControlRole.Close, source, opaque)) {
+                                }.floatingControl(ControlRole.Close, source, opaque, pressure = closePressure.asState())) {
                                     val arm = size.width * .16f
                                     for (side in listOf(-1f, 1f)) {
                                         val line = Offset(arm, arm * side)
@@ -277,28 +337,37 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 }
                 if(!alert && !closing)SheetSaveWarning(model,session)
                 CompositionLocalProvider(LocalReveal provides contentReveal, LocalSheetContent provides true,
+                    LocalSheetCardRadius provides (settings.radius - LajurSpacing.inset).coerceIn(12.dp,28.dp),
                     LocalSheetDelta provides { visibleHeight - contentHeight }) {
                 val content: @Composable ColumnScope.() -> Unit = {
                 key(panel, review,activeExercise,session.pickingHistory,if(panel==Panel.Report)session.report else null) {
                     val scroll = when {
-                        limit == null && (activeExercise!=null || directory || internalPicker || panel in setOf(Panel.WidgetLayout,Panel.DatePicker,Panel.Filters,Panel.Split,Panel.Templates,Panel.TemplateEditor,Panel.TemplateField,Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust,Panel.GroupCreate,Panel.GroupEdit,Panel.GroupAdd,Panel.CategoryCreate,Panel.CategoryEdit,Panel.CategoryDelete,Panel.GoalCreate,Panel.GoalEdit,Panel.TrackerCreate,Panel.TrackerEdit,Panel.TrackerLink,Panel.MetadataEditor,Panel.BillCreate,Panel.BillEdit,Panel.BillPay,Panel.BudgetLineCreate,Panel.BudgetLineEdit,Panel.LoanCreate,Panel.LoanEdit,Panel.LoanPay,Panel.LoanLink,Panel.AccountGroupCreate,Panel.AccountGroupEdit,Panel.AccountGroupMove,Panel.AccountGroupLink,Panel.VehicleCreate,Panel.VehicleEdit,Panel.DataExportConfigure,Panel.CsvImport,Panel.AutomationEditor,Panel.AutomationHistory,Panel.Reconciliation,Panel.ReconcileConfirm,Panel.TransferScan,Panel.AiCategorization,Panel.PortfolioEditor,Panel.PortfolioEventEditor,Panel.PortfolioImport,Panel.RegisterImport,Panel.VenturePlatformEditor,Panel.VentureDealEditor,Panel.VentureEventEditor)) -> Modifier
+                        limit == null && (activeExercise!=null || directory || internalPicker || panel in setOf(Panel.WidgetLayout,Panel.DatePicker,Panel.Filters,Panel.Batch,Panel.Split,Panel.Templates,Panel.TemplateEditor,Panel.TemplateField,Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust,Panel.GroupCreate,Panel.GroupEdit,Panel.GroupAdd,Panel.CategoryCreate,Panel.CategoryEdit,Panel.CategoryDelete,Panel.GoalCreate,Panel.GoalEdit,Panel.TrackerCreate,Panel.TrackerEdit,Panel.TrackerLink,Panel.MetadataEditor,Panel.BillCreate,Panel.BillEdit,Panel.BillPay,Panel.BudgetLineCreate,Panel.BudgetLineEdit,Panel.LoanCreate,Panel.LoanEdit,Panel.LoanPay,Panel.LoanLink,Panel.AccountGroupCreate,Panel.AccountGroupEdit,Panel.AccountGroupMove,Panel.AccountGroupLink,Panel.VehicleCreate,Panel.VehicleEdit,Panel.DataExportConfigure,Panel.CsvImport,Panel.AutomationEditor,Panel.AutomationHistory,Panel.Reconciliation,Panel.ReconcileConfirm,Panel.TransferScan,Panel.AiCategorization,Panel.PortfolioEditor,Panel.PortfolioEventEditor,Panel.PortfolioImport,Panel.RegisterImport,Panel.VenturePlatformEditor,Panel.VentureDealEditor,Panel.VentureEventEditor)) -> Modifier
                         // The footer gutter belongs outside the scroll viewport so the
                         // caret cannot scroll flush against the save target.
                         panel == Panel.Editor -> Modifier.padding(bottom=12.dp).drawWithContent {
                             val edge = (size.height + visibleHeight - contentHeight).coerceIn(0f, size.height)
                             clipRect(bottom = edge) { this@drawWithContent.drawContent() }
                         }.fadedScroll(if (review == null) editorScroll else rememberScrollState())
+                        panel==Panel.Planned -> Modifier.fadedScroll(scheduleState.scroll)
                         else -> Modifier.fadedScroll(rememberScrollState())
                     }
-                    Column(Modifier.weight(1f, fill = false).then(scroll).graphicsLayer {
-                        // Privacy denial is immediate and never moves or fades.
-                        val remaining = if(concealed || alert) 0f else 1f - paneMotion.value
+                    val travel = if (concealed || alert || paneMotion == null) Modifier else Modifier.graphicsLayer {
+                        val remaining = 1f - paneMotion.value
                         translationX = (if(panel == Panel.Editor) -18.dp.toPx() else 18.dp.toPx()) * remaining
-                    }.padding(bottom = if (panel == Panel.Editor) 0.dp else 8.dp),
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f,0f)
+                        scaleY = 1f-.04f*remaining
+                        rotationY = (if (panel==Panel.Editor) -6f else 6f)*remaining
+                        cameraDistance = 800.dp.toPx()
+                    }
+                    Column(Modifier.weight(1f, fill = false).then(scroll).then(travel)
+                        .padding(bottom = if (panel == Panel.Editor) 0.dp else 8.dp),
                         verticalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
                         if(switchable)Action(s("English","Bahasa Indonesia"),
                             Modifier.fillMaxWidth().testTag("identity-panel-language"),enabled=!closing){changeLanguage()}
-                        if (limit == null) SectionTabs(session, model)
+                        if (limit == null) CompositionLocalProvider(LocalReveal provides chrome) {
+                            SectionTabs(session, model,sectionChoice)
+                        }
                         if (limit != null) BetaNotice(limit, exit) else when (panel) {
                             Panel.Directory -> if(session.settingsIndex) SectionMenu(session,model,false)
                                 else DirectoryPanel(model, ledger, directoryQuery, directoryList) { directoryQuery = it }
@@ -306,7 +375,9 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                 s("Buat draf baru dari rincian saat ini. Transaksi asli tidak berubah. Tanggal disesuaikan ke sesi ini.",
                                     "Create a new draft from the current details. The original stays unchanged. The date is reset to this session."),
                                 s("Batal","Cancel"),s("Buat draf","Create draft"),"duplicate-confirm",
-                                !session.saving&&!closing,false,exit,intent=ActionIntent.Primary){model.update{confirmDuplicate()}}
+                                !session.saving&&!closing,false,exit,intent=ActionIntent.Primary,
+                                subject=if(session.duplicateOrigin==Panel.Receipt)session.receipt?.let{s.entrySubject(it)}
+                                    else session.draft?.let { s.draftSubject(it) },symbol=LajurGlyph.Layers){model.update{confirmDuplicate()}}
                             Panel.OptionalDraftRemove -> {
                                 val field=when(session.pendingOptionalField){
                                     OptionalDraftField.Tags->s("tag","tags")
@@ -317,7 +388,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                 Confirmation(title,s("Hapus isi ","Clear ")+field+
                                     s(" dari draf ini? Perubahan disimpan hanya jika transaksi disimpan."," from this draft? Changes apply only when the transaction is saved."),
                                     s("Batal","Cancel"),s("Hapus rincian","Clear detail"),"optional-remove-confirm",
-                                    session.pendingOptionalField!=null&&!session.saving&&!closing,false,exit){
+                                    session.pendingOptionalField!=null&&!session.saving&&!closing,false,exit,
+                                    subject=session.draft?.let { s.draftSubject(it) },symbol=LajurGlyph.Clear){
                                     model.update{confirmOptionalRemoval()}
                                 }
                             }
@@ -376,7 +448,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                 model.update { if (this.panel == Panel.Editor && draft?.key == draftKey) copy(panel = target,
                                     pickerBaseline = draft.takeIf { target == Panel.Split || target == Panel.Tags }) else this }
                             }
-                            Panel.Discard -> Discard(title, exit) {
+                            Panel.Discard -> Discard(title, exit, session.draft?.let { s.draftSubject(it) }) {
                                 model.update {
                                     if (this.panel == Panel.Discard)
                                         cancelDraft() else this
@@ -387,7 +459,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             Panel.Receipt -> Receipt(requireNotNull(session.receipt), ledger, model, session)
                             Panel.Lab -> if(activeExercise!=null)TransferExerciseContent(activeExercise,exit)
                             else {
-                                DesignLab(settings, session.opticalPreview, model)
+                                DesignLab(settings.tuning, session.opticalPreview, model)
                                 SheetRule()
                                 ExerciseMenu { choice ->
                                     if(exercise==null) exercise=TransferExercise(choice)
@@ -401,7 +473,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                 Confirmation(title, s("Transaksi bisa dipulihkan dari Sampah. Kedua sisi transfer akan dipindahkan bersama.",
                                     "You can restore this entry from Trash. Both sides of a transfer move together."),
                                     s("Batal", "Cancel"), s("Pindah ke sampah", "Move to trash"), "confirm-delete",
-                                    !session.saving && !closing, session.saveFailed, exit, proceed = model::deleteReceipt)
+                                    !session.saving && !closing, session.saveFailed, exit, subject = session.receipt?.let { s.entrySubject(it) },
+                                    proceed = model::deleteReceipt)
                             }
                             Panel.Batch -> BatchPanel(session,ledger,model)
                             Panel.Filters -> FilterPanel(session, ledger, model)
@@ -423,7 +496,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             Panel.LoanPaymentDelete,Panel.LoanCorrect,Panel.LoanDelete,Panel.LoanNote,Panel.LoanLink,Panel.LoanUnlink -> LoanPanel(session,ledger,model)
                             Panel.Budget,Panel.BudgetLineDetail,Panel.BudgetLineCreate,Panel.BudgetLineEdit,Panel.BudgetAssign,Panel.BudgetLineDelete,Panel.BudgetRename -> BudgetPanel(session,ledger,model)
                             Panel.Planned, Panel.Goals, Panel.Trackers,
-                            Panel.PayeeDirectory, Panel.TagDirectory -> PlanningPanel(panel, ledger, model)
+                            Panel.PayeeDirectory, Panel.TagDirectory -> PlanningPanel(panel, ledger, model, scheduleState)
                             Panel.Groups, Panel.GroupCreate, Panel.GroupDetail, Panel.GroupEdit, Panel.GroupAdd ->
                                 TransactionGroupPanel(session, ledger, model)
                             Panel.GroupRemove, Panel.GroupDelete -> {
@@ -442,7 +515,10 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                         "Remove this member and its transfer pair without deleting transactions.")
                                     else s("Grup dihapus, tetapi semua transaksi tetap ada.", "Delete the group without deleting transactions.")
                                 Confirmation(title,body,s("Batal","Cancel"),if(dissolve) s("Bubarkan","Dissolve") else if(removing) s("Keluarkan","Remove") else s("Hapus grup","Delete group"),
-                                    "group-confirm",group!=null && !session.saving && !closing,session.groupIssue!=null,exit) {
+                                    "group-confirm",group!=null && !session.saving && !closing,session.groupIssue!=null,exit,
+                                    subject=listOfNotNull(group?.let{it.name+" · "+it.transactionIds.size+s(" anggota"," members")}, if(removing) (ledger.entries.asSequence()+ledger.planned.asSequence())
+                                        .firstOrNull{it.id==member}?.let{s.entrySubject(it)} else null).joinToString("\n"),
+                                    symbol=if(removing)LajurGlyph.Group else null) {
                                     if(group!=null) {
                                         if(removing && member!=null) model.applyGroup(GroupChange.Remove(group.id,setOf(member),force=dissolve))
                                         else if(!removing) model.applyGroup(GroupChange.Delete(group.id))
@@ -484,6 +560,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 }
                 }
             }
+            }
             if (closing) Box(Modifier.matchParentSize().pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
@@ -492,3 +569,31 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
         }
     }
 }
+
+// Explicit allowlist. Discard, detach, bulk changes and deletion always have a
+// solid face. A private exercise also removes the source before this decision.
+internal fun Panel.confirmationSurface(): SurfaceEffect? = when (this) {
+    Panel.Duplicate, Panel.TemplateApply, Panel.TrashRestoreAll,
+    Panel.BillSkip, Panel.ReconcileRestore, Panel.TransferConfirm -> SurfaceEffect.Backdrop
+    Panel.OptionalDraftRemove, Panel.TemplateDiscard, Panel.TemplateDelete,
+    Panel.Discard, Panel.Delete, Panel.MetadataDelete,
+    Panel.GroupRemove, Panel.GroupDelete, Panel.GoalDelete,
+    Panel.TrackerDelete, Panel.TrackerUnlink, Panel.TrashPurge,
+    Panel.TrashPurgeAll, Panel.BillDelete, Panel.BudgetLineDelete,
+    Panel.LoanPaymentDelete, Panel.LoanDelete, Panel.LoanUnlink,
+    Panel.AccountGroupUnlink, Panel.AccountGroupDelete, Panel.VehicleDelete,
+    Panel.CsvBatchDelete, Panel.AutomationDiscard, Panel.AutomationDelete,
+    Panel.PortfolioDelete, Panel.PortfolioEventDelete, Panel.VenturePlatformDelete,
+    Panel.VentureDealDelete, Panel.VentureEventDelete, Panel.PayeeBulkConfirm -> SurfaceEffect.Solid
+    else -> null
+}
+
+
+private fun Style.draftSubject(draft: Draft): String {
+    val route = if (draft.kind == Kind.Transfer) draft.to?.name else draft.category.name
+    return listOfNotNull(draft.from.name, route, draft.date?.let { day(it)+" "+it.year }, draft.amount?.let { money(it) })
+        .joinToString(" · ")
+}
+
+internal fun Style.entrySubject(entry: Entry) =
+    entry.account.name + " · " + day(entry.date) + " " + entry.date.year + " · " + money(entry.signed, true)

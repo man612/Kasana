@@ -7,7 +7,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
@@ -62,7 +61,7 @@ internal fun IdentityFlow.sampleRequest(op: IdentityOperation, address: String?,
 @Composable internal fun IdentityPasswordField(value:String,hint:String,tag:String,change:(String)->Unit){
     val s=style
     var focused by remember{mutableStateOf(false)}
-    BasicTextField(value,{change(it.take(128))},Modifier.fillMaxWidth().testTag(tag)
+    LedgerTextInput(value,{change(it.take(128))},Modifier.fillMaxWidth().testTag(tag)
         .semantics{contentDescription=hint}.onFocusChanged{focused=it.isFocused}
         .heightIn(min=52.dp).background(s.field,RoundedCornerShape(17.dp))
         .border(1.dp,if(focused)s.text.copy(.40f)else Color.Transparent,RoundedCornerShape(17.dp)).padding(14.dp),
@@ -104,7 +103,7 @@ private fun AccessInput(value:String, hint:String, tag:String, secret:Boolean, l
     val shape=RoundedCornerShape(18.dp)
     val accent=when { issue!=null -> s.red; active -> s.green; else -> Color.Transparent }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-        BasicTextField(value,{ change(it.take(if(secret)128 else 254)) },
+        LedgerTextInput(value,{ change(it.take(if(secret)128 else 254)) },
             Modifier.fillMaxWidth().testTag(tag).semantics{
                 contentDescription=hint
                 if(secret)password()
@@ -162,15 +161,18 @@ private fun AccessInput(value:String, hint:String, tag:String, secret:Boolean, l
             "Simulation complete. No account access was granted or book changed.")
         IdentityPage.NotFound -> BookScene.Key to s("Tautan ini tidak dikenali.","This link is unknown.")
     }
-    val steps=listOf(IdentityPage.SignUp,IdentityPage.Verify,IdentityPage.Welcome)
+    val steps=when(page){
+        IdentityPage.Forgot, IdentityPage.Reset -> listOf(IdentityPage.Forgot,IdentityPage.Reset)
+        else -> listOf(IdentityPage.SignUp,IdentityPage.Verify,IdentityPage.Welcome)
+    }
     val step=steps.indexOf(page)
     val reveal=rememberReveal(page,Motion.IdentityStepDuration)
     Column(Modifier.fillMaxWidth().revealAt(reveal,0,8f),horizontalAlignment=Alignment.CenterHorizontally) {
         BookArt(scene,Modifier.fillMaxWidth().height(if(tight)90.dp else if(step==0)120.dp else 146.dp))
         if(step>=0) {
-            val progress=s("Langkah ${step+1} dari 3","Step ${step+1} of 3")
+            val progress=s("Langkah ${step+1} dari ${steps.size}","Step ${step+1} of ${steps.size}")
             Row(Modifier.padding(vertical=12.dp).semantics{contentDescription=progress},horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                repeat(3){i->Box(Modifier.size(if(i==step)26.dp else 12.dp,5.dp)
+                repeat(steps.size){i->Box(Modifier.size(if(i==step)26.dp else 12.dp,5.dp)
                     .background(if(i<=step)s.green else s.muted.copy(.35f),RoundedCornerShape(3.dp)))}
             }
         } else Spacer(Modifier.height(14.dp))

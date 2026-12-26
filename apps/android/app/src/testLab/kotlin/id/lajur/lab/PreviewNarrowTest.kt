@@ -4,8 +4,11 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import android.graphics.Bitmap
@@ -28,6 +31,11 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35], qualifiers = "in-rID-w320dp-h740dp-port-night-mdpi")
 class PreviewNarrowTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+    @get:Rule val scenarioName = org.junit.rules.TestName()
+    @org.junit.Before fun trackSamplePanels() {
+        if (System.getenv("LAJUR_AUDIT_DIR") != null)
+            ui.runOnUiThread { ui.activity.recordPanelVisits(javaClass.simpleName+"."+scenarioName.methodName) }
+    }
 
     private fun bounds(tag: String) = ui.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
 
@@ -35,6 +43,69 @@ class PreviewNarrowTest {
         ui.waitUntil(20_000) { ui.activity.model.state.value.firstRun }
         ui.runOnIdle { ui.activity.model.exploreSample() }
         ui.waitUntil(20_000) { ui.activity.model.state.value.ledger != null }
+    }
+
+    @Test fun emblemAndLabelKeepTheirTravelScaleStaggerAndReducedMotion() {
+        openSample()
+        val progress = mutableFloatStateOf(0f)
+        ui.runOnIdle {
+            ui.activity.setContent {
+                CompositionLocalProvider(LocalIconProgress provides progress, LocalBeat provides 2,
+                    LocalDensity provides Density(1f), LocalReducedMotion provides false) {
+                    Column(Modifier.fillMaxSize().padding(24.dp)) {
+                        Spacer(Modifier.size(50.dp).componentEntrance(0, emblem = true).testTag("emblem"))
+                        Spacer(Modifier.size(50.dp).componentEntrance(3).testTag("label"))
+                        CompositionLocalProvider(LocalReducedMotion provides true) {
+                            Spacer(Modifier.size(50.dp).componentEntrance(0, emblem = true).testTag("still"))
+                        }
+                    }
+                }
+            }
+        }
+        for (t in listOf(0f, .18f, .55f, .79f, 1f)) {
+            ui.runOnIdle { progress.floatValue = t }
+            ui.waitForIdle()
+            val icon = Motion.revealGeometry(componentPhase(t, 2), 0)
+            val label = Motion.revealGeometry(componentPhase(t, 5), 0)
+            assertEquals(50f * (.68f + .32f * icon), bounds("emblem").width, .1f)
+            assertEquals(49f + 13f * (1f - icon), bounds("emblem").center.y, .1f)
+            assertEquals(99f + 8f * (1f - label), bounds("label").center.y, .1f)
+            assertEquals(149f, bounds("still").center.y, .1f)
+            assertEquals(50f, bounds("still").width, .1f)
+        }
+    }
+
+    @Test fun portfolioWeaveKeepsBothDiagonalsAtFractionalDensity() {
+        openSample()
+        val theme = Style(dark = false, english = false)
+        ui.runOnIdle {
+            ui.activity.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1.75f)) {
+                    Box(Modifier.fillMaxSize()) {
+                        Spacer(Modifier.size(120.dp, 80.dp).testTag("weave")
+                            .background(theme.card).portfolioWeave(theme))
+                    }
+                }
+            }
+        }
+        val origin = bounds("weave").topLeft
+        val bitmap = ui.runOnIdle {
+            val root = ui.activity.window.decorView
+            Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888).also { root.draw(Canvas(it)) }
+        }
+        try {
+            // 5 dp is 8.75 px here. Four pitches land exactly 35 px apart.
+            // Sample away from the rim and crossings, including the far edge.
+            fun ink(x: Int, y: Int) =
+                bitmap.getPixel(origin.x.toInt() + x, origin.y.toInt() + y) != theme.card.toArgb()
+            for (x in 20..195 step 35) {
+                assertTrue("downstroke at $x", ink(x, 20))
+                assertTrue("upstroke at $x", ink(x, 49))
+                assertTrue("gap at $x", !ink(x, 25))
+            }
+        } finally {
+            bitmap.recycle()
+        }
     }
 
     @Test fun narrowPortfolioSeparatesEqualPositiveAndNegativeSubtotals() {
@@ -167,11 +238,12 @@ class PreviewNarrowTest {
         capture("dashboard-dark-id-320")
         ui.onNodeWithTag("Journal").performTouchInput { click() }.assertIsSelected()
         ui.onNodeWithTag("search").assertIsDisplayed()
+        ui.onNodeWithTag("journal-kinds").performTouchInput { click() }
         val chips = listOf("quick-all","quick-Expense","quick-Income","quick-Transfer").map { bounds(it) }
         chips.forEach { assertTrue(it.width >= 48f && it.height >= 48f) }
         chips.zipWithNext().forEach { (a,b) -> assertTrue(a.right <= b.left) }
         assertTrue(bounds("search").right <= bounds("journal-filters").left)
-        assertTrue(bounds("journal-count").bottom < 360f)
+        assertTrue(ui.onNodeWithTag("journal-count",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot.bottom < 360f)
         capture("journal-dark-id-320")
         ui.onNodeWithTag("workspace").performScrollToIndex(8)
         ui.onNodeWithTag("directory").assertIsDisplayed().assertHasClickAction()

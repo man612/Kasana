@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
@@ -44,7 +45,7 @@ private fun FeatureRoute.keywords(): String = when (this) {
     FeatureRoute.Goals -> "tabungan target menabung saving"
     FeatureRoute.General -> "pengaturan penyimpanan lokal settings storage"
     FeatureRoute.Loans -> "utang hutang cicilan debt"
-    FeatureRoute.Appearance -> "tema gelap terang dark light"
+    FeatureRoute.Appearance -> "tema gelap terang warna kartu modal aksen dark light card color sheet grafit pekat arang baja klasik"
     else -> ""
 }
 
@@ -60,7 +61,17 @@ internal fun ReportKind.glyph(): LajurGlyph = when(this) {
     ReportKind.Fire -> LajurGlyph.Target
 }
 
-private fun destinations(s: Style, model: LabModel, beta: Boolean): List<Pair<String,List<Destination>>> {
+private enum class MenuScope { All, Book, Reports, Settings }
+
+// Navigation ink has one accent per role. Account and category pigments are independent.
+@Composable
+private fun Style.menuTone(item: Destination): Color = when (item.tag) {
+    "theme" -> symbolPurple
+    "guide-open" -> green
+    else -> symbolColor(item.glyph)
+}
+
+private fun destinations(s: Style, model: LabModel, beta: Boolean, scope: MenuScope): List<Pair<String,List<Destination>>> {
     val shortcuts = listOf(
         Destination("customize-dashboard",s("Atur dasbor","Customize home"),LajurGlyph.Sliders,"widget dashboard dasbor") {
             model.update { copy(panel=Panel.WidgetLayout,widgetDraft=widgets) }
@@ -69,7 +80,18 @@ private fun destinations(s: Style, model: LabModel, beta: Boolean): List<Pair<St
             model.update { copy(dark = !s.dark) }
         }
     )
-    val features = FeatureFamily.entries.map { family ->
+    val features = FeatureFamily.entries.filter { family ->
+        val book = when (family) {
+            FeatureFamily.Assets, FeatureFamily.Records, FeatureFamily.Plans -> true
+            FeatureFamily.Personal, FeatureFamily.Workspace -> false
+        }
+        when (scope) {
+            MenuScope.All -> true
+            MenuScope.Book -> book
+            MenuScope.Settings -> !book
+            MenuScope.Reports -> false
+        }
+    }.map { family ->
         s(family.id,family.en) to FeatureRoute.entries.filter { it.family == family && (!beta ||
             it !in setOf(FeatureRoute.Ai, FeatureRoute.Administration, FeatureRoute.Connected)) }.map { route ->
             Destination("feature-"+route.name,
@@ -85,7 +107,8 @@ private fun destinations(s: Style, model: LabModel, beta: Boolean): List<Pair<St
     }
     val reports = ReportKind.entries.map { report ->
         Destination("menu-report-"+report.name,s.reportName(report),report.glyph(),
-            "${report.id} ${report.en} ${report.idDetail} ${report.enDetail}") {
+            "${report.id} ${report.en} ${report.idDetail} ${report.enDetail}",
+            if (scope == MenuScope.Reports) s.reportDescription(report) else null) {
             model.update { copy(panel=Panel.Report,report=report) }
         }
     }
@@ -104,8 +127,13 @@ private fun destinations(s: Style, model: LabModel, beta: Boolean): List<Pair<St
         }
     )
     val visibleTools = if(beta) tools.filter { it.tag == "settings-index-open" } else tools
-    return listOf("" to shortcuts) + features + listOf(s("Laporan","Reports") to reports,
-        (if(beta) s("Pengaturan","Settings") else s("Laboratorium","Lab")) to visibleTools)
+    return buildList {
+        if (scope == MenuScope.All) add("" to shortcuts)
+        addAll(features.filter { it.second.isNotEmpty() })
+        if (scope == MenuScope.All || scope == MenuScope.Reports) add(s("Laporan","Reports") to reports)
+        if (scope == MenuScope.All || scope == MenuScope.Settings)
+            add((if(beta) s("Pengaturan","Settings") else s("Laboratorium","Lab")) to visibleTools)
+    }
 }
 
 // These shortcuts share the same guarded, book-scoped dispatch as the
@@ -149,26 +177,32 @@ internal fun SearchEntry(value: String, hint: String, tag: String, change: (Stri
     val s = style
     Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.weight(1f)) { Field(value,hint,tag) { change(it.take(100)) } }
-        if (value.isNotEmpty()) Action("×",Modifier.width(48.dp).testTag("$tag-clear")
-            .semantics { contentDescription=s("Hapus pencarian","Clear search") }) { change("") }
+        Box(Modifier.weight(1f)) {
+            TextEntry(value,hint,tag,leading={
+                LajurIcon(LajurGlyph.Search,if(value.isEmpty())s.muted else s.blue,Modifier.size(18.dp))
+            }) { change(it.take(100)) }
+        }
+        if(value.isNotEmpty()) LajurIconButton(s("Hapus pencarian","Clear search"),
+            { change("") },Modifier.testTag("$tag-clear"),base=s.field) {
+            LajurIcon(LajurGlyph.Clear,s.text,Modifier.size(20.dp))
+        }
     }
 }
 
 @Composable
-private fun DestinationTile(item: Destination, tone: Color, mod: Modifier) {
+private fun DestinationTile(item: Destination, tone: Color, mod: Modifier, paired:Boolean=false) {
     val s=style
-    Row(mod.heightIn(min=56.dp).testTag(item.tag).motionClick(onClick=item.open)
-        .clip(RoundedCornerShape(14.dp))
-        .padding(horizontal=LajurSpacing.item,vertical=10.dp), verticalAlignment=Alignment.CenterVertically,
-        horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-        Box(Modifier.size(32.dp).background(tone.copy(alpha=.11f),RoundedCornerShape(10.dp)),
-            contentAlignment=Alignment.Center) { LajurIcon(item.glyph,tone,Modifier.size(19.dp)) }
+    Row(mod.heightIn(min=60.dp).testTag(item.tag).motionClick(onClick=item.open)
+        .then(if (paired) Modifier.clip(RoundedCornerShape(18.dp)).background(s.sheetCard) else Modifier)
+        .padding(horizontal=LajurSpacing.item,vertical=10.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(
+            if (paired) LajurSpacing.related else LajurSpacing.item)) {
+        Box(Modifier.componentEntrance(1,emblem=true)) { Badge(item.glyph,tone) }
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-            Label(item.title, 14, true)
-            item.scope?.let { Label(it, 11, color = s.muted) }
+            Label(item.title, if(paired)14 else 15, true)
+            item.scope?.let { Label(it, 12, color = s.muted) }
         }
-        ChoiceChevron()
+        if(!paired) ChoiceChevron()
     }
 }
 
@@ -186,28 +220,37 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
     val noticeList by produceState<NoticeList?>(null,book,rules){
         value=withContext(Dispatchers.Default){book.notices(rules)}
     }
-    val current=noticeList?.takeIf{it.source===book && it.rules==rules}
+    // Observe asynchronous results only where the badge or inbox is drawn.
+    fun notices() = noticeList?.takeIf { it.source === book && it.rules == rules }
     val marks=remember(session.noticeMarks){session.noticeMarks.associateBy{it.id}}
     var inbox by remember(book){mutableStateOf(false)}
-    if(inbox && current!=null){
-        NoticePanel(model,current,marks){inbox=false}
+    val opened = if (inbox) notices() else null
+    if (opened != null) {
+        NoticePanel(model,opened,marks){inbox=false}
         return
     }
-    val index = remember(book) { book.directoryIndex() }
+    // Browsing the menu needs no account aliases or category paths.
+    val searching = query.trim().length >= 2
+    val index = if (searching) remember(book) { book.directoryIndex() } else emptyList()
     val results = remember(index, query) {
         val term = query.trim()
         val tokens = term.split(' ').filter { it.isNotBlank() }
         if (term.length < 2) emptyList() else index.filter { it.matches(tokens) }
             .sortedBy { if (it.title.startsWith(term, true)) 0 else 1 }
     }
-    val catalog = remember(s,model,session.freeBeta) { destinations(s,model,session.freeBeta) }
-    val nested=remember(s,model,book,session.freeBeta) {
-        nestedDestinations(s,model,book).filterNot { session.freeBeta && it.tag in setOf("jump-connected","jump-models") }
+    var scope by remember { mutableStateOf(MenuScope.All) }
+    // Search must still find every authorized destination across all groups.
+    val visibleScope = if (query.isBlank()) scope else MenuScope.All
+    val catalog = remember(s,model,session.freeBeta,visibleScope) {
+        destinations(s,model,session.freeBeta,visibleScope)
     }
+    val nested=if (searching) remember(s,model,book,session.freeBeta) {
+        nestedDestinations(s,model,book).filterNot { session.freeBeta && it.tag in setOf("jump-connected","jump-models") }
+    } else emptyList()
     val groups = remember(query,catalog,nested) {
         val tokens = query.trim().split(' ').filter { it.isNotBlank() }
-        val sections=if(query.trim().length<2)catalog else
-            listOf(s("Pintasan","Shortcuts") to nested)+catalog
+        if (tokens.isEmpty()) return@remember catalog
+        val sections=if(!searching)catalog else listOf(s("Pintasan","Shortcuts") to nested)+catalog
         sections.mapNotNull { (group, rows) ->
             val hits = rows.filter { row ->
                 val terms = "$group ${row.title} ${row.terms}"
@@ -216,15 +259,27 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
             if (hits.isEmpty()) null else group to hits
         }
     }
-    SearchEntry(query,s("Cari menu, laporan, atau nama","Search menus, reports or names"),"menu-search") {
+    SearchEntry(query,s("Cari menu atau nama","Search menus or names"),"menu-search") {
         list.requestScrollToItem(0)
         change(it)
     }
+    if (query.isBlank()) JournalSegments(MenuScope.entries,scope,"menu-scope-",shortLabels=true,label={
+        when (it) {
+            MenuScope.All -> s("Semua","All")
+            MenuScope.Book -> s("Buku","Book")
+            MenuScope.Reports -> s("Laporan","Reports")
+            MenuScope.Settings -> s("Setelan","Settings")
+        }
+    }) { next ->
+        list.requestScrollToItem(0)
+        scope = next
+    }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = if (maxWidth >= 550.dp && LocalDensity.current.fontScale <= 1.12f) 2 else 1
+        // Keep long results, permission labels and large type in reading order.
+        val grid = query.isBlank() && maxWidth >= 320.dp && LocalDensity.current.fontScale <= 1.08f
         val reveal = LocalReveal.current
         LazyColumn(Modifier.fillMaxSize().softEdges(list,style.popup).testTag("menu-list"),state=list,
-            verticalArrangement=Arrangement.spacedBy(5.dp),contentPadding=PaddingValues(bottom=LajurSpacing.inset)) {
+            contentPadding=PaddingValues(bottom=LajurSpacing.inset)) {
             item("status") {
                 val count=groups.sumOf { it.second.size } + results.size
                 if (count == 0) EmptyPanel(LajurGlyph.Tiles, s("Menu tidak ditemukan","No matching menu"),
@@ -233,39 +288,84 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                     Action(s("Hapus pencarian","Clear search"), Modifier.fillMaxWidth().testTag("menu-clear-empty")) { change("") }
                 } else Label(if (query.isBlank()) if(session.startedEmpty) s("Buku di perangkat · offline","On-device book · offline") else s("Data simulasi · offline","Synthetic data · offline")
                     else s("$count hasil","$count results"),12,color=s.muted,
-                    modifier=Modifier.testTag("menu-count").semantics { liveRegion=LiveRegionMode.Polite })
+                    modifier=Modifier.padding(vertical=8.dp).testTag("menu-count").semantics { liveRegion=LiveRegionMode.Polite })
             }
-            if(query.isBlank())item("quick-start"){
-                Action(s("Panduan mulai","Quick start"),Modifier.fillMaxWidth().testTag("guide-open")){guide=true}
-            }
-            if(query.isBlank())item("book-notices"){
-                val unread=current?.items?.count{current.status(it,marks)==NoticeState.Unread}
-                val label=s("Pemberitahuan","Notifications")+when(unread){
-                    null->"…"
-                    0->""
-                    else->" · "+unread+s(" baru"," new")
+            if (query.isBlank() && scope == MenuScope.All) item("shortcuts") {
+                val current = notices()
+                val unread = current?.items?.count { current.status(it,marks)==NoticeState.Unread }
+                val notice = s("Notifikasi","Notifications") + when (unread) {
+                    null -> "…"
+                    0 -> ""
+                    else -> " · $unread"
                 }
-                Action(label,Modifier.fillMaxWidth().testTag("notices-open"),enabled=current!=null){inbox=true}
+                val actions = listOf(
+                    Destination("notices-open",notice,LajurGlyph.Bell,"") { inbox=true },
+                    Destination("guide-open",s("Panduan","Guide"),LajurGlyph.List,"") { guide=true }
+                ) + catalog.first().second
+                val across = if (maxWidth >= 310.dp * LocalDensity.current.fontScale) 4 else 2
+                Column(Modifier.fillMaxWidth().padding(vertical=4.dp)) {
+                    actions.chunked(across).forEachIndexed { line,row ->
+                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                            row.forEachIndexed { column,action ->
+                                val enabled = action.tag != "notices-open" || current != null
+                                Column(Modifier.weight(1f).fillMaxHeight().reform(reveal,line*across+column).testTag(action.tag)
+                                    .motionClick(enabled=enabled,onClick=action.open).padding(vertical=6.dp,horizontal=2.dp),
+                                    horizontalAlignment=Alignment.CenterHorizontally,
+                                    verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                                    val tone=s.menuTone(action)
+                                    Box(Modifier.size(42.dp).background(tone.copy(if(s.dark) .15f else .10f),
+                                        androidx.compose.foundation.shape.CircleShape),
+                                        contentAlignment = Alignment.Center) {
+                                        LajurIcon(action.glyph, tone, Modifier.size(22.dp))
+                                    }
+                                    val label = when (action.tag) {
+                                        "theme" -> s("Tema","Theme")
+                                        "customize-dashboard" -> s("Widget","Widgets")
+                                        else -> action.title
+                                    }
+                                    Label(label,12,true,align=TextAlign.Center)
+                                }
+                            }
+                        }
+                    }
+                }
             }
             groups.forEachIndexed { index, (title,items) ->
+                if (query.isBlank() && title.isEmpty()) return@forEachIndexed
                 if (title.isNotEmpty()) item("section-$title","heading") {
-                    Label(title,17,true,modifier=Modifier.padding(top=12.dp).semantics { heading() })
+                    Row(Modifier.fillMaxWidth().reform(reveal,index*2)
+                        .padding(start=4.dp,top=18.dp,bottom=9.dp,end=4.dp),
+                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                        Label(title,18,true,modifier=Modifier.weight(1f).semantics { heading() })
+                        if(query.isBlank()) Label(items.size.toString(),13,true,s.muted,
+                            Modifier.background(s.sheetCard,RoundedCornerShape(9.dp))
+                                .padding(horizontal=7.dp,vertical=3.dp).clearAndSetSemantics {})
+                    }
                 }
-                items.chunked(columns).forEach { pair ->
+                val paired=grid && items.none { it.scope!=null }
+                val pairs=items.chunked(if(paired) 2 else 1)
+                pairs.forEachIndexed { line,pair ->
                     item(pair.joinToString { it.tag },"pair") {
-                        val accent = when(title) {
-                            s("Akun & aset","Accounts & assets"),s("Laporan","Reports") -> s.blue
-                            s("Perencanaan","Planning"),s("Transaksi","Transactions") -> s.green
-                            else -> s.text
-                        }
-                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)
-                            .edgeResponse(list,pair.joinToString { it.tag })
-                            .then(if (reveal!=null) Modifier.revealAt(reveal,index,6f,.8f) else Modifier)
-                            .clip(RoundedCornerShape(14.dp)).background(s.sheetCard),
-                            horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                            pair.forEachIndexed { slot,item ->
-                                CompositionLocalProvider(LocalBeat provides ((index+slot)*2).coerceAtMost(10)) {
-                                    DestinationTile(item,accent,Modifier.weight(1f).fillMaxHeight())
+                        val top=if(line==0) LajurSpacing.groupRadius else 0.dp
+                        val bottom=if(line==pairs.lastIndex) LajurSpacing.groupRadius else 0.dp
+                        Column(Modifier.fillMaxWidth()
+                            .then(if (reveal!=null) Modifier.revealAt(reveal,index,7f,.78f,12f) else Modifier)
+                            .then(if(paired) Modifier.padding(top=if(line>0)8.dp else 0.dp)
+                                else Modifier.clip(RoundedCornerShape(top,top,bottom,bottom)).background(s.sheetCard))) {
+                            if (!paired && line>0) Box(Modifier.padding(start=60.dp,end=LajurSpacing.item)) { Hairline() }
+                            // Only siblings need a shared height. Avoid an intrinsic text
+                            // measurement for every single-column destination.
+                            if (pair.size == 1) {
+                                val item = pair.first()
+                                CompositionLocalProvider(LocalBeat provides (index*2+line).coerceAtMost(10)) {
+                                    DestinationTile(item,s.menuTone(item),Modifier.fillMaxWidth(),paired=paired)
+                                }
+                            } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                                horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                pair.forEachIndexed { slot,item ->
+                                    CompositionLocalProvider(LocalBeat provides (index*2+line+slot).coerceAtMost(10)) {
+                                        DestinationTile(item,s.menuTone(item),Modifier.weight(1f).fillMaxHeight(),paired=true)
+                                    }
                                 }
                             }
                         }

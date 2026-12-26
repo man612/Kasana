@@ -60,6 +60,7 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
             var activeOnly by rememberReading("BillPanel.activeOnly"){mutableStateOf(true)}
             var type by rememberReading("BillPanel.type"){mutableStateOf<BillType?>(null)}
             var typesOpen by rememberReading("BillPanel.typesOpen"){mutableStateOf(false)}
+            androidx.activity.compose.BackHandler(typesOpen){typesOpen=false}
             @Composable fun Create() {
                 Action(s("Tambah jadwal","Add schedule"),Modifier.fillMaxWidth().testTag("bill-create"),true){
                     model.update{copy(panel=Panel.BillCreate,selectedBillId=null,billIssue=null)}
@@ -74,7 +75,7 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
             }
             RevealItem(0){Card{
                 PanelHeading(LajurGlyph.Repeat,s("Tagihan rutin","Recurring bills"),s("Rata-rata per bulan","Monthly average"))
-                val expenses=ledger.activeBills().filter { it.direction==Kind.Expense && !it.completed }
+                val expenses=remember(ledger){ledger.activeBills().filter { it.direction==Kind.Expense }}
                 if(expenses.isNotEmpty() && expenses.all { it.expectedAmount==null }) {
                     Label(s("Nominal belum diisi","Amounts not set"),18,true)
                 } else {
@@ -87,6 +88,19 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                     Label(s("Tagihan tanpa nominal belum dihitung.","Bills without an amount are excluded."),12,color=s.muted)
                 }
                 if(ledger.bills.monthly(Kind.Income)>0)Label(s("Pemasukan bulanan ","Monthly income ")+s.money(ledger.bills.monthly(Kind.Income)),13,color=s.green)
+                val soonest = remember(expenses){expenses.filter{it.due!=null}.minByOrNull{requireNotNull(it.due)}}
+                if(soonest?.due!=null) {
+                    SheetRule()
+                    val late=soonest.due.isBefore(ledger.asOf)
+                    ValuePair(s.fullDate(soonest.due),Modifier.fillMaxWidth().testTag("bill-earliest"),
+                        ink=if(late)s.red else s.text) {
+                        Column {
+                            Label(if(late)s("Terlambat","Overdue")
+                                else s("Jatuh tempo terdekat","Next due"),12,color=s.muted)
+                            Label(soonest.name,14,true)
+                        }
+                    }
+                }
                 Create()
             }}
             RevealItem(1){SearchEntry(query,s("Cari jadwal","Search schedules"),"bill-search"){query=it.take(100)}}
@@ -94,9 +108,9 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                 Action(if(activeOnly)s("Aktif","Active")else s("Semua status","All statuses"),Modifier.weight(1f).testTag("bill-active-filter"),activeOnly){activeOnly=!activeOnly}
                 Action(type?.let{s.billType(it)}?:s("Semua jenis","All types"),Modifier.weight(1f)){typesOpen=!typesOpen}
             }}
-            MotionVisibility(typesOpen){CatalogGroup{
-                CatalogRow(s("Semua jenis","All types"),open={type=null;typesOpen=false})
-                BillType.entries.forEach{t->SheetRule();CatalogRow(s.billType(t),open={type=t;typesOpen=false})}
+            MotionVisibility(typesOpen,follow=true){CatalogGroup(picker=true){
+                CatalogRow(s("Semua jenis","All types"),selected=type==null,open={type=null;typesOpen=false})
+                BillType.entries.forEach{t->SheetRule();CatalogRow(s.billType(t),selected=type==t,open={type=t;typesOpen=false})}
             }}
             var from by rememberReading("BillPanel.from"){mutableStateOf("")}
             var through by rememberReading("BillPanel.through"){mutableStateOf("")}
@@ -120,8 +134,6 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
             }
             if(!valid)Label(s("Periksa tanggal jatuh tempo.","Check the due date range."),14,color=s.red)
             else if(restricted)Label(from.ifEmpty{"…"}+" – "+through.ifEmpty{"…"},14,true)
-            if(!restricted && query.isBlank() && type==null && ledger.activeBills().isNotEmpty())UpcomingBills(ledger,model)
-            if(!restricted && query.isBlank() && type==null)ScheduleReview(ledger,model)
             val rows=if(!valid)emptyList()else ledger.bills.filter{(!activeOnly||it.active)&&(type==null||it.type==type)&&it.name.contains(query.trim(),true)}
                 .visibleSchedules(start,last,sort)
             if(restricted && valid){
@@ -131,6 +143,7 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                 if(rows.any{it.active && !it.completed && it.expectedAmount==null})
                     Label(s("Nominal kosong tidak dihitung.","Unspecified amounts excluded."),13,color=s.muted)
             }
+            if(rows.isNotEmpty()) Label(s("Daftar jadwal · ","Schedules · ")+rows.size,13,true,s.muted)
             rows.forEachIndexed{i,row->RevealItem(i+3){CatalogGroup{
                 CatalogRow(row.name,s.billType(row.type)+" · "+s.frequency(row.frequency)+" · "+s.fullDate(row.due),
                     row.expectedAmount?.let{if(row.direction==Kind.Expense)-it else it},pigment(row.color),
@@ -139,6 +152,8 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                     modifier=Modifier.testTag("bill-row-"+row.id),open={model.update{copy(panel=Panel.BillDetail,selectedBillId=row.id,billIssue=null)}})
             }}}
             if(rows.isEmpty())RevealItem(3){Card{Label(s("Tidak ada jadwal","No schedules"),14,color=s.muted)}}
+            if(!restricted && query.isBlank() && type==null && ledger.activeBills().isNotEmpty())UpcomingBills(ledger,model)
+            if(!restricted && query.isBlank() && type==null)ScheduleReview(ledger,model)
         }
         Panel.BillDetail->{
             if(b==null)return
@@ -146,7 +161,9 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                 PanelHeading(LajurGlyph.Repeat,b.name,s.billType(b.type)+" · "+s.frequency(b.frequency))
                 if(b.expectedAmount==null)Label(s("Nominal belum ditentukan","Amount not set"),18,true)
                 else FittedRollingMoney(b.amount,30,if(b.direction==Kind.Income)s.green else s.text)
-                Label(if(b.completed)s("Selesai","Completed")else if(b.active)s("Aktif","Active")else s("Dijeda","Paused"),13,color=s.muted)
+                ValuePair(s.fullDate(b.due)){
+                    Label(if(b.completed)s("Selesai","Completed")else if(b.active)s("Jatuh tempo","Due")else s("Dijeda","Paused"),13,color=s.muted)
+                }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("bill-edit"),true){navigate(Panel.BillEdit)}
                     Action(if(b.active)s("Jeda","Pause")else s("Aktifkan","Activate"),Modifier.weight(1f).testTag("bill-toggle"),enabled=!b.completed&&!session.saving){
@@ -246,11 +263,12 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
             var notes by remember{mutableStateOf(b?.notes.orEmpty())}
             var color by remember{mutableStateOf(b?.color?:"#467fe0")}
             var occurrences by remember{mutableStateOf(b?.maxOccurrences?.toString().orEmpty())}
-            var open by remember{mutableStateOf<String?>(null)}
+            val picker=rememberFormPicker()
+            var open by picker
             fun expand(value:String){open=if(open==value)null else value}
             FormWithPinnedAction(body={
                 RevealItem(0){Card{
-                    Label(s("Nama jadwal","Schedule name"),12,true,s.muted)
+                    PanelHeading(LajurGlyph.Repeat,s("Nama jadwal","Schedule name"),s.billType(type)+" · "+s.frequency(frequency),pigment(color))
                     Field(name,s("Nama","Name"),"bill-name"){name=it.take(100)}
                     Palette(color,!session.saving){color=it}
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -261,31 +279,32 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                     Field(amount,s("Opsional","Optional"),"bill-amount",true,24){amount=it}
                 }}
                 RevealItem(1){CatalogGroup{
-                    CatalogRow(s("Jenis","Type"),s.billType(type),modifier=Modifier.testTag("bill-type"),open={expand("type")})
-                    MotionVisibility(open=="type"){Column{BillType.entries.forEach{t->SheetRule();CatalogRow(s.billType(t),open={type=t;open=null})}}}
+                    CatalogRow(s("Jenis","Type"),s.billType(type),modifier=Modifier.testTag("bill-type"),expanded=open=="type",open={expand("type")})
+                    MotionVisibility(open=="type",follow=true){CatalogGroup(picker=true){BillType.entries.forEachIndexed{index,t->if(index>0)SheetRule();CatalogRow(s.billType(t),selected=type==t,modifier=Modifier.testTag("bill-type-"+t.name),open={type=t;open=null})}}}
                     SheetRule()
-                    CatalogRow(s("Frekuensi","Frequency"),s.frequency(frequency),modifier=Modifier.testTag("bill-frequency"),open={expand("frequency")})
-                    MotionVisibility(open=="frequency"){Column{BillFrequency.entries.forEach{f->SheetRule();CatalogRow(s.frequency(f),open={frequency=f;open=null})}}}
+                    CatalogRow(s("Frekuensi","Frequency"),s.frequency(frequency),modifier=Modifier.testTag("bill-frequency"),expanded=open=="frequency",open={expand("frequency")})
+                    MotionVisibility(open=="frequency",follow=true){CatalogGroup(picker=true){BillFrequency.entries.forEachIndexed{index,f->if(index>0)SheetRule();CatalogRow(s.frequency(f),selected=frequency==f,modifier=Modifier.testTag("bill-frequency-"+f.name),open={frequency=f;open=null})}}}
                 }}
-                RevealItem(2){PlanningDate(start,null,"bill-start",s("Tanggal mulai","Start date"),ledger.asOf){start=it?:ledger.asOf}}
-                RevealItem(3){PlanningDate(due,start,"bill-due",s("Jatuh tempo berikutnya","Next due date"),ledger.asOf){due=it}}
-                RevealItem(4){PlanningDate(end,start,"bill-end",s("Tanggal akhir","End date"),ledger.asOf){end=it}}
+                Label(s("Periode jadwal","Schedule dates"),13,true,s.muted)
+                RevealItem(2){PlanningDate(start,null,"bill-start",s("Tanggal mulai","Start date"),ledger.asOf,picker,required=true){start=it?:ledger.asOf}}
+                RevealItem(3){PlanningDate(due,start,"bill-due",s("Jatuh tempo berikutnya","Next due date"),ledger.asOf,picker){due=it}}
+                RevealItem(4){PlanningDate(end,start,"bill-end",s("Tanggal akhir","End date"),ledger.asOf,picker){end=it}}
                 if(type==BillType.Installment)RevealItem(5){Card{Label(s("Jumlah periode","Number of periods"),12,true,s.muted)
                     Field(occurrences,s("Opsional","Optional"),"bill-occurrences"){occurrences=it.filter(Char::isDigit).take(4)}}}
                 RevealItem(6){CatalogGroup{
                     CatalogRow(s("Rekening","Account"),ledger.accounts.firstOrNull{it.id==account}?.name?:s("Tidak ditentukan","Not set"),
-                        modifier=Modifier.testTag("bill-account"),open={expand("account")})
-                    MotionVisibility(open=="account"){Column{
-                        CatalogRow(s("Tidak ditentukan","Not set"),open={account=null;open=null})
-                        ledger.manualAccounts().forEach{a->SheetRule();CatalogRow(a.name,account=a,modifier=Modifier.testTag("bill-account-"+a.id),open={account=a.id;open=null})}
+                        modifier=Modifier.testTag("bill-account"),expanded=open=="account",open={expand("account")})
+                    MotionVisibility(open=="account",follow=true){CatalogGroup(picker=true){
+                        CatalogRow(s("Tidak ditentukan","Not set"),selected=account==null,open={account=null;open=null})
+                        ledger.manualAccounts().forEach{a->SheetRule();CatalogRow(a.name,s.money(ledger.balances.getValue(a)),selected=account==a.id,account=a,modifier=Modifier.testTag("bill-account-"+a.id),open={account=a.id;open=null})}
                     }}
                     SheetRule()
                     CatalogRow(s("Kategori","Category"),ledger.categories.firstOrNull{it.id==category}?.name?:s("Tidak ditentukan","Not set"),
-                        modifier=Modifier.testTag("bill-category"),open={expand("category")})
-                    MotionVisibility(open=="category"){Column{
-                        CatalogRow(s("Tidak ditentukan","Not set"),open={category=null;open=null})
+                        modifier=Modifier.testTag("bill-category"),expanded=open=="category",open={expand("category")})
+                    MotionVisibility(open=="category",follow=true){CatalogGroup(picker=true){
+                        CatalogRow(s("Tidak ditentukan","Not set"),selected=category==null,open={category=null;open=null})
                         ledger.orderedCategories().filter{!it.protected}.forEach{c->SheetRule();CatalogRow(ledger.categoryPath(c.id),
-                            modifier=Modifier.testTag("bill-category-"+c.id),open={category=c.id;open=null})}
+                            selected=category==c.id,modifier=Modifier.testTag("bill-category-"+c.id),open={category=c.id;open=null})}
                     }}
                 }}
                 RevealItem(7){Card{Label(s("Catatan","Notes"),12,true,s.muted);Field(notes,s("Opsional","Optional"),"bill-notes"){notes=it.take(1000)}}}
@@ -294,11 +313,20 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                 val parsed=parseLabAmount(amount)
                 val count=occurrences.toIntOrNull()
                 val safe = creating || b == null || b.canSchedule(due, count.takeIf { type == BillType.Installment })
-                if (!safe) Label(s("Pilih tanggal setelah periode terakhir dan periksa jumlah cicilan.",
+                val datesValid = start?.let { first ->
+                    (end==null || end!!>=first) && (due==null || due!!>=first && (end==null || due!!<=end!!))
+                } == true
+                if(!datesValid) Label(s("Periksa urutan tanggal mulai, jatuh tempo dan akhir.",
+                    "Check the start, due and end dates."),13,color=s.red,modifier=Modifier.testTag("bill-date-order"))
+                else if(type==BillType.Installment && due==null) Label(s("Pilih jatuh tempo cicilan.","Choose an installment due date."),13,color=s.red)
+                else if (!safe) Label(s("Pilih tanggal setelah periode terakhir dan periksa jumlah cicilan.",
                     "Choose a date after the last period and check the installment count."), 13, color = s.red,
                     modifier = Modifier.testTag("bill-period-error"))
+                if(datesValid && safe && due!=null) ValuePair(s.fullDate(due),Modifier.fillMaxWidth().padding(bottom=5.dp)){
+                    Label(s.frequency(frequency),13,true)
+                }
                 Action(s("Simpan jadwal","Save schedule"),Modifier.fillMaxWidth().testTag("bill-save"),true,
-                    safe&&!session.saving&&name.isNotBlank()&&(amount.isBlank()||parsed!=null)&&start!=null&&
+                    datesValid&&safe&&!session.saving&&name.isNotBlank()&&(amount.isBlank()||parsed!=null)&&start!=null&&
                         (type!=BillType.Installment||due!=null&&(occurrences.isBlank()||count!=null&&count>0))){
                     model.applyBill(BillChange.Save(id,name,parsed,type,frequency,kind,requireNotNull(start),end,due,account,category,
                         notes,color,count.takeIf{type==BillType.Installment},creating))
@@ -315,6 +343,7 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                 RevealItem(0){Card{
                     PanelHeading(LajurGlyph.Calendar,b.name,s("Jatuh tempo ", "Due ") + s.fullDate(b.due))
                     Hairline()
+                    if(account!=null)ValuePair(account.name){Label(s("Rekening","Account"),13,color=s.muted)}
                     if(b.expectedAmount==null) Label(s("Nominal belum ditentukan","Amount not set"),16,true) else FittedRollingMoney(b.amount,26)}}
                 RevealItem(1){CatalogGroup{
                     BillPayChoice(s("Tandai saja","Mark only"),s("Tidak membuat transaksi atau mengubah saldo.","No record or balance change."),
@@ -349,7 +378,11 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
             Error()
             Confirmation(if(skip)s("Lewati periode?","Skip period?")else s("Hapus jadwal?","Delete schedule?"),
                 if(skip)s("Periode ini dilewati tanpa membuat transaksi.","This period is skipped without creating a transaction.")else s("Jadwal dihapus. Transaksi yang telah dicatat tetap ada.","Delete the schedule. Recorded transactions remain."),
-                s("Batal","Cancel"),if(skip)s("Lewati","Skip")else s("Hapus jadwal","Delete schedule"),"bill-confirm",!session.saving,false,{model.update{back()}},intent=if(skip)ActionIntent.Primary else ActionIntent.Destructive){
+                s("Batal","Cancel"),if(skip)s("Lewati","Skip")else s("Hapus jadwal","Delete schedule"),"bill-confirm",!session.saving,false,{model.update{back()}},intent=if(skip)ActionIntent.Primary else ActionIntent.Destructive,
+                subject=if(skip) b.name+" · "+s.fullDate(b.due)+"\n"+
+                    (b.upcomingDates(2).getOrNull(1)?.let{s("Berikutnya · ","Next · ")+s.fullDate(it)}
+                        ?:s("Tidak ada periode berikutnya","No further periods"))
+                    else b.name+" · "+s.frequency(b.frequency),symbol=if(skip)LajurGlyph.Calendar else null){
                 if(skip)b.due?.let{model.applyBill(BillChange.Skip(b.id,it))}else model.applyBill(BillChange.Delete(b.id))
             }
         }
@@ -366,7 +399,7 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
             Label(title,14,true,if(enabled)s.text else s.muted)
             Label(subtitle,12,color=s.muted)
         }
-        Box(Modifier.size(26.dp).background(if(selected)s.text else s.field,CircleShape),contentAlignment=Alignment.Center){
+        Box(Modifier.size(26.dp).choiceFill(if(selected)s.text else s.field,CircleShape),contentAlignment=Alignment.Center){
             if(selected)Label("✓",15,true,s.actionText)
         }
     }

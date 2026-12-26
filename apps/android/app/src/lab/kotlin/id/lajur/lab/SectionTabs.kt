@@ -83,7 +83,7 @@ internal fun Session.switchSection(origin: Panel, target: Panel, expected: Ledge
 }
 
 @Composable
-internal fun SectionTabs(session: Session, model: LabModel) {
+internal fun SectionTabs(session: Session, model: LabModel, choice:ChoiceMotion = remember { ChoiceMotion() }) {
     val origin = session.panel ?: return
     val links = sectionLinks(origin)
     if (links.isEmpty()) return
@@ -116,18 +116,19 @@ internal fun SectionTabs(session: Session, model: LabModel) {
             paneTitle = groupTitle
             collectionInfo = CollectionInfo((links.size + columns - 1) / columns, columns)
         }.clip(RoundedCornerShape(17.dp))
-            .background(s.field).padding(4.dp)) {
+            .background(s.field).padding(4.dp).then(choice.track(
+                androidx.compose.ui.graphics.lerp(if(s.dark)s.field else s.card,s.blue,if(s.dark).16f else .085f),13.dp))) {
             for (line in links.chunked(columns)) {
                 Row(Modifier.fillMaxWidth()) {
                     for (link in line) {
                         val selected = link.target == origin
                         val tag = if (link.target == Panel.PayeeSettings) "payee-settings" else "section-" + link.target.name
                         val index = links.indexOf(link)
-                        val fill = animateColorAsState(if(selected) (if(s.dark) androidx.compose.ui.graphics.lerp(s.field,s.text,.13f) else s.card) else Color.Transparent,
-                            if(LocalReducedMotion.current) snap() else tween(Motion.ChoiceDuration),
-                            label="Section selection")
+                        val ink = animateColorAsState(if(choice.covered(tag, selected)) s.blue else s.text,
+                            if(LocalReducedMotion.current) snap() else tween(Motion.FilterChipDuration),
+                            label="Section ink")
                         Box(Modifier.weight(1f).heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(13.dp)).drawBehind { drawRect(fill.value) }
+                            .clip(RoundedCornerShape(13.dp)).then(choice.field(tag, selected))
                             .testTag(tag).semantics {
                                 collectionItemInfo = CollectionItemInfo(index / columns, 1, index % columns, 1)
                                 if (warning && link.target == Panel.AiModels) stateDescription = caution
@@ -150,7 +151,7 @@ internal fun SectionTabs(session: Session, model: LabModel) {
                             }.motionSelect(selected, enabled = enabled, role = Role.Tab) {
                                 model.update { switchSection(origin, link.target, session.ledger) }
                             }.padding(6.dp), contentAlignment = Alignment.Center) {
-                            Label(labels.getValue(link.target), 13, selected, if (selected) s.blue else s.text,
+                            Label(labels.getValue(link.target), 13, selected, ink.value,
                                 align = TextAlign.Center)
                         }
                     }

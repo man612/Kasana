@@ -15,21 +15,28 @@ internal fun Explorer(ledger: Ledger, offset: Int, model: LabModel) {
     val projection=remember(ledger,month) { ledger.monthEndProjection(month) }
     RevealItem(0) { BalanceInspector(month,selected,model) { selected=it } }
     RevealItem(1) {
-        CatalogGroup {
-            CatalogRow(s("Saldo awal","Opening balance"),amount=month.opening,glyph=LajurGlyph.Wallet)
-            SheetRule()
-            CatalogRow(s("Perubahan","Change"),glyph=LajurGlyph.Chart,amount=Math.subtractExact(month.closing,month.opening))
-            if (projection!=null) {
-                SheetRule()
-                CatalogRow(s("Proyeksi akhir bulan","Projected month end"),
-                    if (projection.closing==null) s("Nilai di luar batas","Amount out of range")
-                    else projection.count.toString()+s(" transaksi terencana"," scheduled entries"),
-                    amount=projection.closing,glyph=LajurGlyph.Calendar)
+        Card {
+            ValuePair(s.money(month.opening),Modifier.fillMaxWidth(),size=15) {
+                Label(s("Awal bulan","Month start"),14,color=s.muted)
+            }
+            val delta=Math.subtractExact(month.closing,month.opening)
+            ValuePair(s.money(delta,true),Modifier.fillMaxWidth(),if(delta<0)s.red else if(delta>0)s.green else s.text,15) {
+                Label(s("Perubahan bulan ini","Monthly change"),14,color=s.muted)
+            }
+            if(projection!=null) {
+                Hairline()
+                ValuePair(projection.closing?.let { s.money(it) } ?: s("Di luar batas","Out of range"),
+                    Modifier.fillMaxWidth(),size=15) {
+                    Column {
+                        Label(s("Perkiraan akhir bulan","Projected month end"),14,true)
+                        Label(projection.count.toString()+s(" terjadwal"," scheduled"),12,color=s.muted)
+                    }
+                }
             }
         }
     }
     RevealItem(2) {
-        Label(s("Saldo harian","Daily balances"),14,true)
+        PanelHeading(LajurGlyph.Calendar,s("Saldo harian","Daily balances"),s.day(month.points[selected].date)+" "+month.month.year)
         CatalogGroup {
             month.points.forEachIndexed { index, point ->
                 if(index>0) SheetRule()

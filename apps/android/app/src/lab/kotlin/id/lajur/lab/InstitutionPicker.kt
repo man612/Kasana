@@ -245,66 +245,61 @@ internal fun InstitutionPicker(preview: Account, enabled: Boolean, expanded: Boo
     val display = preview.institution()?.title ?: if (preview.markKey() == CASH_MARK) cash else fallback
     val state = if (expanded) s("Terbuka","Expanded") else s("Tertutup","Collapsed")
     CatalogRow(s("Logo rekening", "Account logo"), if (preview.logoKey == null) "$auto · $display" else display,
-        modifier = Modifier.testTag("logo-picker").semantics { stateDescription = state },
+        expanded=expanded, modifier = Modifier.testTag("logo-picker").semantics { stateDescription = state },
         open = if (enabled) ({ focus.clearFocus(); expand(!expanded) }) else null)
-    if (!expanded) return
-    var query by remember { mutableStateOf("") }
-    var group by remember { mutableIntStateOf(0) }
-    var page by remember(query, group) { mutableIntStateOf(0) }
-    val rows = remember(query, group) {
-        val words = query.trim().lowercase().split(' ').filter { it.isNotEmpty() }
-        Institution.entries.filter { brand ->
-            val matches = words.all { brand.terms.contains(it, ignoreCase = true) }
-            matches && (words.isNotEmpty() || group == 0 || (group == 2) == brand.wallet)
-        }
-    }
-    fun select(value: String?) {
-        if (enabled) { focus.clearFocus(); choose(value); expand(false) }
-    }
-    SearchEntry(query, s("Cari bank atau dompet", "Find bank or wallet"), "logo-search") { query = it }
-    if (query.isBlank()) {
-        @Composable fun Tab(title: String, id: Int, modifier: Modifier) {
-            Box(modifier.heightIn(min = 48.dp).testTag("logo-group-$id")
-                .background(if (group == id) s.field else Color.Transparent, RoundedCornerShape(14.dp))
-                .motionSelect(group == id, enabled) { group = id }.padding(6.dp),
-                contentAlignment = Alignment.Center) { Label(title, 13, group == id) }
-        }
-        val tabs = listOf(s("Semua", "All"), "Bank", s("Dompet","Wallet"))
-        if (LocalDensity.current.fontScale > 1.3f) {
-            Column { tabs.forEachIndexed { i, title -> Tab(title, i, Modifier.fillMaxWidth()) } }
-        } else Row(Modifier.fillMaxWidth()) { tabs.forEachIndexed { i, title -> Tab(title, i, Modifier.weight(1f)) } }
-    }
-    val pages = (rows.size + 5) / 6
-    if (rows.isEmpty()) Label(s("Logo tidak ditemukan. Coba nama lain atau gunakan inisial.",
-        "No logo found. Try another name or use initials."), 13, color = s.muted,
-        modifier = Modifier.testTag("logo-empty").semantics { liveRegion = LiveRegionMode.Polite })
-    rows.drop(page*6).take(6).forEach { brand ->
-        key(brand.key) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("logo-choice-"+brand.key)
-                .motionSelect(preview.logoKey == brand.key, enabled) { select(brand.key) }
-                .padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                CompactMark(brand, 36.dp, brand.title)
-                Label(brand.title, 14, true, modifier = Modifier.weight(1f))
-                SelectionGlyph(preview.logoKey == brand.key, Modifier.size(24.dp))
+    MotionVisibility(expanded,follow=true) {
+        Column(Modifier.fillMaxWidth()) {
+            var query by remember { mutableStateOf("") }
+            var group by remember { mutableIntStateOf(0) }
+            var page by remember(query, group) { mutableIntStateOf(0) }
+            val rows = remember(query, group) {
+                val words = query.trim().lowercase().split(' ').filter { it.isNotEmpty() }
+                Institution.entries.filter { brand ->
+                    val matches = words.all { brand.terms.contains(it, ignoreCase = true) }
+                    matches && (words.isNotEmpty() || group == 0 || (group == 2) == brand.wallet)
+                }
             }
+            fun select(value: String?) {
+                if (enabled) { focus.clearFocus(); choose(value); expand(false) }
+            }
+            SearchEntry(query, s("Cari bank atau dompet", "Find bank or wallet"), "logo-search") { query = it }
+            if (query.isBlank()) {
+                ChoiceSegments(listOf(s("Semua", "All"), "Bank", s("Dompet","Wallet")),
+                    group, { "logo-group-$it" }, enabled = { enabled }) { group = it }
+            }
+            val pages = (rows.size + 5) / 6
+            if (rows.isEmpty()) Label(s("Logo tidak ditemukan. Coba nama lain atau gunakan inisial.",
+                "No logo found. Try another name or use initials."), 13, color = s.muted,
+                modifier = Modifier.testTag("logo-empty").semantics { liveRegion = LiveRegionMode.Polite })
+            rows.drop(page*6).take(6).forEach { brand ->
+                key(brand.key) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("logo-choice-"+brand.key)
+                        .motionSelect(preview.logoKey == brand.key, enabled) { select(brand.key) }
+                        .padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CompactMark(brand, 36.dp, brand.title)
+                        Label(brand.title, 14, true, modifier = Modifier.weight(1f))
+                        SelectionGlyph(preview.logoKey == brand.key, Modifier.size(24.dp))
+                    }
+                }
+            }
+            if (pages > 1) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Action(s("Kembali","Previous"), Modifier.weight(1f).testTag("logo-prev"), enabled = enabled && page > 0) {
+                    page = (page - 1).coerceAtLeast(0)
+                }
+                Label("${page+1} / $pages", 12, color = s.muted)
+                Action(s("Lanjut","Next"), Modifier.weight(1f).testTag("logo-next"), enabled = enabled && page+1 < pages) {
+                    page = (page + 1).coerceAtMost(pages-1)
+                }
+            }
+            SheetRule()
+            listOf(null to auto, INITIALS to fallback, CASH_MARK to cash).forEach { (value, label) ->
+                CatalogRow(label, selected = preview.logoKey == value, modifier = Modifier.testTag("logo-mode-"+(value ?: "auto")),
+                    open = if (enabled) ({ select(value) }) else null)
+            }
+            Label(s("Logo hanya penanda rekening. Tidak ada koneksi ke penyedia.",
+                "Logos identify accounts. No provider is connected."), 12, color = s.muted)
         }
     }
-    if (pages > 1) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Action(s("Kembali","Previous"), Modifier.weight(1f).testTag("logo-prev"), enabled = enabled && page > 0) {
-            page = (page - 1).coerceAtLeast(0)
-        }
-        Label("${page+1} / $pages", 12, color = s.muted)
-        Action(s("Lanjut","Next"), Modifier.weight(1f).testTag("logo-next"), enabled = enabled && page+1 < pages) {
-            page = (page + 1).coerceAtMost(pages-1)
-        }
-    }
-    SheetRule()
-    listOf(null to auto, INITIALS to fallback, CASH_MARK to cash).forEach { (value, label) ->
-        CatalogRow(label, selected = preview.logoKey == value, modifier = Modifier.testTag("logo-mode-"+(value ?: "auto")),
-            open = if (enabled) ({ select(value) }) else null)
-    }
-    Label(s("Logo hanya penanda rekening. Tidak ada koneksi ke penyedia.",
-        "Logos identify accounts. No provider is connected."), 12, color = s.muted)
 }

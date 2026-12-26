@@ -86,7 +86,7 @@ internal fun Session.reviewAccount(book:Ledger,id:String,change:AccountRevision)
     if(book.manualAccounts().none{it.id==id} || id !in book.catalog.accounts)return
     val archived=book.isArchived(id)
     key(id,book){
-        InsightFold("account-manage",s("Kelola rekening","Manage account")){
+        InsightFold("account-manage",s("Kelola rekening","Manage account"),glyph=LajurGlyph.Gear){
             var editing by remember{mutableStateOf(false)}
             var negative by remember{mutableStateOf(account.opening<0)}
             var raw by remember{mutableStateOf(account.opening.toBigInteger().abs().toString())}

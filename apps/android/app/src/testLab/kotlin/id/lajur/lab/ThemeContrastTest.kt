@@ -14,6 +14,29 @@ class ThemeContrastTest {
         val aa=a.luminance();val bb=b.luminance()
         return (maxOf(aa,bb)+.05f)/(minOf(aa,bb)+.05f)
     }
+    @Test fun surfaceVariantsKeepContrastAndFinancialColorsInBothModes() {
+        for(dark in listOf(false,true)) for(accent in InterfaceAccent.entries) {
+            val base=Style(dark,false,accent)
+            for(tone in SurfaceTone.entries) {
+                val s=Style(dark,false,accent,tone=tone)
+                assertEquals(base.canvas,s.canvas)
+                assertEquals(base.green,s.green)
+                assertEquals(base.red,s.red)
+                assertEquals(base.blue,s.blue)
+                assertNotEquals(s.card,s.sheetCard)
+                assertNotEquals(s.popup,s.sheetCard)
+                assertNotEquals(s.sheetCard,s.field)
+                if(tone!=SurfaceTone.Classic) {
+                    val layers=listOf(s.popup,s.card,s.sheetCard,s.field).map { it.luminance() }
+                    assertTrue("$tone order $layers",layers.zipWithNext().all{(a,b)->if(dark)a<b else a>b})
+                }
+                for(face in listOf(s.card,s.popup,s.sheetCard,s.field))
+                    for(ink in listOf(s.text,s.muted,s.green,s.red,s.blue))
+                        assertTrue("$tone $dark $ink $face contrast="+ratio(ink,face),ratio(ink,face)>=4.5f)
+            }
+        }
+    }
+
     @Test fun canonicalMobileSurfacesAndSemanticTextStayReadable() {
         for(dark in listOf(false,true)) for(accent in InterfaceAccent.entries) {
             val s=Style(dark,false,accent)

@@ -39,47 +39,41 @@ internal fun JournalQuery.restrict(day:LocalDate,row:RecordPeriod):JournalFilter
 
 @Composable internal fun JournalPeriods(query:JournalQuery,book:Ledger,summary:JournalResult,model:LabModel){
     val s=style
-    var expanded by rememberReading("fold.journal-periods","journal-periods"){mutableStateOf(false)}
-    val all = !query.filters.active && query.text.isBlank()
-    val title = if (all) s(" catatan · semua bulan"," entries · all months") else s(" catatan"," entries")
-    val description = s("Kelompokkan menurut waktu","Group by time")
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) {
-            Row(Modifier.fillMaxWidth().heightIn(min=48.dp),
-                verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                Label(summary.count.toString()+title,12,color=s.muted,
-                    modifier=Modifier.weight(1f,fill=false).testTag("journal-count"))
-                val rotation = androidx.compose.animation.core.animateFloatAsState(
-                    if (expanded) -90f else 90f, if (LocalReducedMotion.current)
-                        androidx.compose.animation.core.snap() else Motion.choiceSpec(), label="Period disclosure")
-                Box(Modifier.graphicsLayer { rotationZ = rotation.value }) { ChoiceChevron() }
+    var period by rememberReading("RecordReview.period"){mutableStateOf(GridPeriod.Month)}
+    Column(Modifier.fillMaxWidth().resizeForContent().padding(bottom=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        SlipSeam()
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Label(s("Ringkasan periode","Period summary"),15,true)
+                Label(summary.count.toString()+s(" catatan"," entries"),12,color=s.muted,rollCount=true)
             }
-            Box(Modifier.matchParentSize().testTag("journal-periods").semantics {
-                contentDescription = description
-                stateDescription = if(expanded)s("Terbuka","Expanded")else s("Tertutup","Collapsed")
-            }.motionClick { expanded = !expanded })
+            LajurIconAction(s("Ekspor","Export"),LajurGlyph.Export,Modifier.testTag("journal-export")) {
+                model.update { copy(panel=Panel.DataExportConfigure,journalExport=true,exportStatus=null) }
+            }
         }
-        BareAction(s("Ekspor","Export"),Modifier.testTag("journal-export")) {
-            model.update { copy(panel=Panel.DataExportConfigure,journalExport=true,exportStatus=null) }
-        }
-        if(!query.filters.refundsOnly) BareAction(s("Pilih","Select"),Modifier.testTag("journal-select")) {
-            model.update { copy(panel=Panel.Batch,saveFailed=false,saved=false) }
-        }
-    }
-    if (expanded) Column(Modifier.fillMaxWidth().revealAt(rememberReveal(query,Motion.ExpansionDuration),0),
-        verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Label(description,14,true)
-        var period by rememberReading("RecordReview.period"){mutableStateOf(GridPeriod.Month)}
-        PeriodPicker(period,"journal-bucket"){period=it}
+        JournalSegments(GridPeriod.entries,period,"journal-bucket-", { when(it) {
+            GridPeriod.Week -> s("Minggu","Week")
+            GridPeriod.Month -> s("Bulan","Month")
+            GridPeriod.Quarter -> s("Triwulan","Quarter")
+            GridPeriod.Year -> s("Tahun","Year")
+        } }) { period=it }
         var count by remember(period,query){mutableIntStateOf(6)}
         val groups=remember(summary,period){summary.periods(period)}
+        val phase=changePhase(groups,Motion.FilterChipDuration)
+        CatalogGroup {
         for((index,row) in groups.take(count).withIndex()){
             val scope=query.restrict(book.asOf,row)?:continue
-            CatalogRow(scope.from.toString()+" – "+scope.until,row.count.toString()+s(" catatan · "," records · ")+s.grossMoney(row.total),
-                modifier=Modifier.testTag("journal-bucket-row-"+index),open={
+            if(index>0) SheetRule()
+            val start=requireNotNull(scope.from)
+            val end=requireNotNull(scope.until)
+            val range=if(start==end)s.day(start)+" "+start.year else
+                s.day(start)+(if(start.year==end.year)"" else " "+start.year)+" – "+s.day(end)+" "+end.year
+            CatalogRow(range,row.count.toString()+s(" catatan · "," records · ")+s.grossMoney(row.total),
+                glyph=LajurGlyph.Calendar,modifier=Modifier.testTag("journal-bucket-row-"+index).reform(phase,index),open={
                     model.update{if(ledger!==book || panel!=null || tab!=Tab.Journal || journalQuery(book)!=query || !sectionReady())this
                         else copy(filters=scope)}
                 })
+        }
         }
         if(count<groups.size)Action(s("Lainnya","More"),Modifier.fillMaxWidth()){count+=6}
     }

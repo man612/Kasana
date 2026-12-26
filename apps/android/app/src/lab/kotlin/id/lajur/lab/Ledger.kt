@@ -106,6 +106,9 @@ internal data class Ledger(
     internal val postedByDay = journal.groups("")
     internal val plannedByDay = planned.groupBy { it.date }
     val allJournalRows by lazy { collectJournal(JournalQuery("",JournalFilter(),YearMonth.from(asOf))) }
+    // Dashboard, account list and wallet request the same order. Keep the
+    // derived list on this immutable revision so a copy never reuses old rows.
+    val activeAccountsByName by lazy { orderAccounts(AccountSort.Name, archived = false) }
     // Derived only on demand. A ledger copy always owns a new index.
     val protections by lazy { EntryProtections(this) }
     val balances: Map<Account, Long> = run {

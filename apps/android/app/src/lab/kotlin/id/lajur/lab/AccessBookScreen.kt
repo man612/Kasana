@@ -18,7 +18,7 @@ private fun AccessForm(access: ServerAccess) {
     val wide = Modifier.fillMaxWidth()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Label("Lajur. · Server uji", 14, true, style.muted)
+        PanelHeading(LajurGlyph.Shield,"Lajur. · Server uji","Buku terhubung · IDR")
         Label(if (register) "Daftar akun uji" else "Masuk ke buku", 25, true)
         Label("Hanya akun @example.test dan data buatan. Buku baru memakai rupiah.", 14)
         Label("Pakai kata sandi uji 8–128 karakter. Pengiriman email dan login pihak ketiga tidak aktif di sini.", 13, color = style.muted)
@@ -63,15 +63,27 @@ private fun AccessDevices(access: ServerAccess, done: () -> Unit) {
     var next by remember { mutableStateOf("") }
     var again by remember { mutableStateOf("") }
     val wide = Modifier.fillMaxWidth()
-    BackHandler { done() }
+    fun cancelReview() {
+        password = ""
+        next = ""
+        again = ""
+        acknowledgement = ""
+        deleting = false
+        changing = false
+        confirm = false
+    }
+    val reviewing = deleting || changing || confirm
+    BackHandler { if (reviewing) cancelReview() else done() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Label("Keamanan akun uji", 23, true)
         Label("Sesi aktif · " + access.devices, 16, true, modifier = Modifier.testTag("device-count"))
         if (!deleting && !changing && !confirm) {
             var showMethods by remember { mutableStateOf(false) }
-            Action("Metode masuk", wide.testTag("device-methods")) { showMethods = !showMethods }
-            if (showMethods) {
+            BackHandler(showMethods) { showMethods = false }
+            DetailChoice("Metode masuk", if (showMethods) "Tutup" else "Periksa", wide.testTag("device-methods"),
+                expanded=showMethods) { showMethods = !showMethods }
+            if (showMethods) Column(Modifier.pickerSurface().padding(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 var data by remember { mutableStateOf<LoginOptions?>(null) }
                 var loading by remember { mutableStateOf(true) }
                 LaunchedEffect(access) {
@@ -122,12 +134,23 @@ private fun AccessDevices(access: ServerAccess, done: () -> Unit) {
                 access.refresh(true)
             }
         } else {
-            Action("Periksa sesi", wide.testTag("device-refresh")) { done(); access.refresh() }
-            Action("Keluar dari perangkat lain", wide.testTag("device-revoke"), enabled = access.devices > 1) { confirm = true }
-            Action("Ganti kata sandi", wide.testTag("device-password")) { changing = true }
-            Action("Hapus akun uji", wide.testTag("device-delete")) { deleting = true }
-            Action("Keluar dari akun", wide.testTag("device-exit")) { access.exit() }
+            Card {
+                PanelHeading(LajurGlyph.Clock,"Sesi perangkat","Sesi ini tetap aktif jika perangkat lain dikeluarkan.")
+                Action("Periksa sesi", wide.testTag("device-refresh")) { done(); access.refresh() }
+                Action("Keluar dari perangkat lain", wide.testTag("device-revoke"), enabled = access.devices > 1) { confirm = true }
+            }
+            Card {
+                PanelHeading(LajurGlyph.Shield,"Akses akun","Mengganti kata sandi akan mengakhiri semua sesi.")
+                Action("Ganti kata sandi", wide.testTag("device-password")) { changing = true }
+                Action("Keluar dari akun", wide.testTag("device-exit")) { access.exit() }
+            }
+            Card {
+                Label("Penghapusan permanen",15,true,style.red)
+                Label("Akun uji dan seluruh isi bukunya akan dihapus setelah konfirmasi.",13,color=style.muted)
+                IntentAction("Hapus akun uji", wide.testTag("device-delete"),ActionIntent.Destructive,true) { deleting = true }
+            }
         }
+        if (reviewing) Action("Batal", wide.testTag("device-cancel")) { cancelReview() }
         Action("Kembali ke buku", wide.testTag("device-back")) { done() }
     }
 }
@@ -187,7 +210,7 @@ internal fun AccessBookScreen(access: ServerAccess, model: LabModel) {
                     header = {
                         if (!cash.editing) Action("Sesi", Modifier.fillMaxWidth().testTag("book-devices"),
                             enabled = !cash.busy) { devices = true }
-                    }) { shown ->
+                    }) { shown, _ ->
                     ServerCashPanel(directory, shown, model, false) { panel = it }
                 }
             }

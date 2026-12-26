@@ -7,7 +7,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -23,18 +22,21 @@ internal fun TransactionTemplatePanel(session:Session,ledger:Ledger,model:LabMod
         Panel.TemplateDiscard -> Confirmation(title,
             s("Perubahan template dibuang. Draf transaksi tetap ada.","Template changes are discarded. The transaction draft stays."),
             s("Lanjut mengisi","Keep editing"),s("Buang perubahan","Discard changes"),"template-discard-confirm",
-            !session.saving,false,exit) {
+            !session.saving,false,exit,subject=session.templateEdit?.value?.name) {
             model.update{if(panel==Panel.TemplateDiscard)closeTemplateEdit()else this}
         }
         Panel.TemplateDelete -> Confirmation(title,
             s("Template dihapus. Transaksi dan nilai draf tidak berubah.","Delete the template. Transactions and draft values stay unchanged."),
             s("Batal","Cancel"),s("Hapus template","Delete template"),"template-delete-confirm",
-            session.templateEdit!=null&&!session.saving,false,exit,proceed={model.update{deleteTemplate()}})
+            session.templateEdit!=null&&!session.saving,false,exit,subject=session.templateEdit?.value?.name,proceed={model.update{deleteTemplate()}})
         Panel.TemplateApply -> Confirmation(title,
             s("Template akan mengganti rincian draf dan mengosongkan pembagian kategori, referensi, serta tautan. Belum ada transaksi yang disimpan.",
                 "The template replaces draft details and clears splits, reference and link. No transaction has been saved."),
             s("Batal","Cancel"),s("Gunakan template","Apply template"),"template-apply-confirm",
-            session.pendingTemplateId!=null&&!session.saving,false,exit,intent=ActionIntent.Primary) {
+            session.pendingTemplateId!=null&&!session.saving,false,exit,intent=ActionIntent.Primary,
+            subject=session.templates.firstOrNull{it.id==session.pendingTemplateId}?.let{template->
+                listOfNotNull(template.name,s.kind(template.kind),template.amount?.let{s.money(it)}).joinToString(" · ")
+            },symbol=LajurGlyph.Layers) {
             val id=session.pendingTemplateId
             if(id!=null)model.update{chooseTemplate(id,confirmed=true)}
         }
@@ -73,7 +75,8 @@ private fun TemplatesList(session:Session,ledger:Ledger,model:LabModel){
                                 Modifier.weight(1f),if(template.kind==Kind.Income)s.green else s.text,14) {
                                 Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                                     Label(template.name,15,true)
-                                    Label(s.kind(template.kind),12,color=s.muted)
+                                    Label(listOfNotNull(s.kind(template.kind),account?.name)
+                                        .joinToString(" · "),12,color=s.muted)
                                 }
                             }
                             Box(Modifier.graphicsLayer { rotationZ=if(opened)90f else 0f }) { ChoiceChevron() }
@@ -139,28 +142,29 @@ private fun TemplateEditor(session:Session,ledger:Ledger,model:LabModel){
     val unset=s("Pilih nanti","Not pinned")
     val missing=s("Tidak tersedia","Unavailable")
     FormWithPinnedAction(body={
-        PanelHeading(LajurGlyph.Layers,s("Nama template","Template name"))
-        Field(value.name,s("Nama template","Template name"),"template-name"){next->if(next.length<=100)change{copy(name=next)}}
-        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            listOf(Kind.Expense,Kind.Income).forEach{kind->
-                Action(s.kind(kind),Modifier.weight(1f).testTag("template-kind-${kind.name}").semantics{selected=value.kind==kind},primary=value.kind==kind){
-                    change{copy(kind=kind)}
-                }
+        Card {
+            PanelHeading(LajurGlyph.Layers,s("Nama template","Template name"))
+            Field(value.name,s("Nama template","Template name"),"template-name"){next->if(next.length<=100)change{copy(name=next)}}
+            val kinds = listOf(Kind.Expense, Kind.Income)
+            ChoiceSegments(kinds.map(s::kind), kinds.indexOf(value.kind),
+                { "template-kind-${kinds[it].name}" }, inverse=true) { index ->
+                change { copy(kind=kinds[index]) }
             }
+            DetailChoice(s("Rekening","Account"),value.accountId?.let{id->ledger.manualAccounts().firstOrNull{it.id==id}?.name?:missing}?:s("Rekening saat ini","Current account"),
+                Modifier.testTag("template-field-account"),icon=LajurGlyph.Wallet){field(TemplateField.Account)}
+            if(value.accountId!=null){
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                    Label(s("Simpan nominal","Pin amount"),14,true,modifier=Modifier.weight(1f))
+                    SmallToggle(value.amountDigits!=null,true,"template-amount-toggle"){
+                        change{copy(amountDigits=if(amountDigits==null)"" else null)}
+                    }
+                }
+                if(value.amountDigits!=null)Field(value.amountDigits.orEmpty(),s("Nominal rupiah","Amount in rupiah"),"template-amount",numeric=true){
+                    next->change{copy(amountDigits=next)}
+                }
+            }else Label(s("Nominal bebas karena rekening tidak dipatok.","The amount stays variable when no account is pinned."),12,color=s.muted)
         }
-        DetailChoice(s("Rekening","Account"),value.accountId?.let{id->ledger.manualAccounts().firstOrNull{it.id==id}?.name?:missing}?:s("Rekening saat ini","Current account"),
-            Modifier.testTag("template-field-account"),icon=LajurGlyph.Wallet){field(TemplateField.Account)}
-        if(value.accountId!=null){
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                Label(s("Simpan nominal","Pin amount"),14,true,modifier=Modifier.weight(1f))
-                SmallToggle(value.amountDigits!=null,true,"template-amount-toggle"){
-                    change{copy(amountDigits=if(amountDigits==null)"" else null)}
-                }
-            }
-            if(value.amountDigits!=null)Field(value.amountDigits.orEmpty(),s("Nominal rupiah","Amount in rupiah"),"template-amount",numeric=true){
-                next->change{copy(amountDigits=next)}
-            }
-        }else Label(s("Nominal bebas karena rekening tidak dipatok.","The amount stays variable when no account is pinned."),12,color=s.muted)
+        Label(s("Rincian transaksi","Transaction details"),13,true,s.muted)
         DetailChoice(s("Kategori","Category"),value.categoryId?.let{id->ledger.categories.firstOrNull{it.id==id}?.name?:missing}?:unset,
             Modifier.testTag("template-field-category"),icon=LajurGlyph.Tiles){field(TemplateField.Category)}
         DetailChoice(s("Mitra transaksi","Payee / payer"),value.payeeId?.let{id->ledger.catalog.payee(id)?.name?:missing}?:unset,
@@ -219,12 +223,18 @@ private fun TemplateFieldPicker(session:Session,ledger:Ledger,model:LabModel){
         TemplateField.Payment -> setOf(current.payment)
     }
     FormWithPinnedAction(body={
-        SearchEntry(query,s("Cari pilihan","Search options"),"template-field-search"){query=it.take(100)}
+        SearchEntry(query,when(target){
+            TemplateField.Account->s("Cari rekening","Find account")
+            TemplateField.Category->s("Cari kategori","Find category")
+            TemplateField.Payment->s("Cari pembayaran","Find payment method")
+            TemplateField.Payee->s("Cari penerima","Find payee")
+            TemplateField.Tags->s("Cari tag","Find tag")
+        },"template-field-search"){query=it.take(100)}
         if(matches.isEmpty())Label(s("Tidak ada hasil","No matches"),13,color=s.muted)
         matches.take(limit).forEach{opt->
             val selected=opt.id in selection
             Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("template-option-${opt.id?:"none"}")
-                .motionSelect(selected,role=if(target==TemplateField.Tags)Role.Checkbox else Role.RadioButton){
+                .motionOption(selected, multiple = target == TemplateField.Tags){
                     model.update{
                         if(panel!=Panel.TemplateField||templateField!=target)return@update this
                         val next=modifyTemplate{
@@ -243,7 +253,7 @@ private fun TemplateFieldPicker(session:Session,ledger:Ledger,model:LabModel){
                     }
                 }.padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically){
                 Label(opt.label,14,selected,modifier=Modifier.weight(1f))
-                if(selected)SelectionGlyph(true,Modifier.size(24.dp))
+                SelectionGlyph(selected,Modifier.size(24.dp))
             }
             SheetRule()
         }
@@ -255,7 +265,7 @@ private fun TemplateFieldPicker(session:Session,ledger:Ledger,model:LabModel){
                 Modifier.fillMaxWidth().testTag("template-remove-stale-tags")){
                 model.update{if(panel==Panel.TemplateField&&templateField==TemplateField.Tags)modifyTemplate{copy(tagIds=tagIds-stale)}else this}
             }
-            Action(s("Selesai","Done"),Modifier.fillMaxWidth().testTag("template-tags-done"),primary=true){
+            Action(s("Selesai","Done")+" · "+selection.size,Modifier.fillMaxWidth().testTag("template-tags-done"),primary=true){
                 model.update{if(panel==Panel.TemplateField)back()else this}
             }
         }

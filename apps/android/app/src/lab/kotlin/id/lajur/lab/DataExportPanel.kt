@@ -30,10 +30,10 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
     when(session.panel){
         Panel.DataManagement->{
             RevealItem(0){CatalogGroup{
-                CatalogRow(s("Impor data","Import data"),s("Peta dan periksa file sebelum menyimpan","Map and review before saving"),glyph=LajurGlyph.List,
+                CatalogRow(s("Impor data","Import data"),if(session.freeBeta)"CSV" else s("CSV, OFX, mutasi dan migrasi","CSV, OFX, statements and migration"),glyph=LajurGlyph.List,
                     modifier=Modifier.testTag("manage-data-import"),open={model.update{copy(panel=Panel.DataImport,csv=CsvWizard())}})
                 SheetRule()
-                CatalogRow(s("Ekspor data","Export data"),s("Simpan salinan data simulasi","Save simulation data"),glyph=LajurGlyph.Transfer,
+                CatalogRow(s("Ekspor data","Export data"),ExportFormat.entries.joinToString(" · "){it.title.substringBefore(" ")},glyph=LajurGlyph.Export,
                     modifier=Modifier.testTag("manage-data-export"),open={model.update{copy(panel=Panel.DataExport,exportStatus=null)}})
             }}
         }
@@ -43,7 +43,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
             }
             Section(s("Transaksi rekening","Account transactions"))
             RevealItem(0){CatalogGroup{
-                CatalogRow("CSV",s("Atur kolom dan cek duplikat","Column mapping and duplicate review"),glyph=LajurGlyph.List,
+                CatalogRow("CSV",s("Untuk rekening yang sudah ada · periksa duplikat","Existing account · check duplicates"),glyph=LajurGlyph.List,
                     modifier=Modifier.testTag("import-csv"),open={model.update{copy(panel=Panel.CsvImport,csv=CsvWizard(),csvFromStatement=false)}})
                 if (!session.freeBeta) {
                     SheetRule()
@@ -74,7 +74,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
         }
         Panel.DataExport->{
             RevealItem(0){Card{
-                Label(s("Ekspor data simulasi","Export simulation data"),17,true)
+                PanelHeading(LajurGlyph.Transfer,s("Ekspor data simulasi","Export simulation data"),ExportFormat.entries.joinToString(" · "){it.title.substringBefore(" ")})
                 Label(s("Pilih format, periode, rekening dan kelompok data. Simpan melalui pemilih file Android.","Choose format, period, accounts and data groups. Save through Android's file picker."),13,color=s.muted)
                 Action(s("Atur ekspor","Configure export"),Modifier.fillMaxWidth().testTag("configure-export"),true){model.update{copy(panel=Panel.DataExportConfigure,exportStatus=null)}}
             }}
@@ -92,6 +92,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
             val groups = choices.intersect(available)
             var accountQuery by remember { mutableStateOf("") }
             var accountOpen by remember{mutableStateOf(false)}
+            androidx.activity.compose.BackHandler(accountOpen){accountOpen=false}
             val dateShape=remember { Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}") }
             fun parseBound(raw:String):LocalDate? {
                 if(!dateShape.matches(raw))return null
@@ -135,20 +136,21 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
             }}
             FormWithPinnedAction(body={
                 RevealItem(0){Card{
-                    Label(s("Format file","File format"),16,true)
+                    PanelHeading(LajurGlyph.Export,s("Format file","File format"),format.title)
                     BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
                         val options=ExportFormat.entries
                         val compact=fitsEntryRow(listOf("JSON","CSV","Excel"),13,(maxWidth.value-16f)/3f-12f)
-                        if(compact) Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        val choice=remember { ChoiceMotion() }
+                        if(compact) Row(choice.track(s.text,16.dp,s.field),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                             options.forEach { item ->
                                 val chosen=item==format
                                 Box(Modifier.weight(1f).heightIn(min=50.dp).clip(RoundedCornerShape(16.dp))
-                                    .background(if(chosen)s.text else s.field)
+                                    .then(choice.field(item,chosen))
                                     .testTag("export-format-"+item.name)
                                     .semantics{contentDescription=item.title}
                                     .motionSelect(chosen,!session.saving){format=item}
                                     .padding(6.dp),contentAlignment=Alignment.Center) {
-                                    Label(item.title.substringBefore(" "),13,true,if(chosen)s.actionText else s.text,align=TextAlign.Center)
+                                    Label(item.title.substringBefore(" "),13,true,if(choice.covered(item,chosen))s.actionText else s.text,align=TextAlign.Center)
                                 }
                             }
                         } else CatalogGroup {
@@ -162,7 +164,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                         ExportFormat.Json -> s("JSON · Data terstruktur","JSON · Structured data")
                         ExportFormat.Csv -> s("ZIP · Berkas CSV per kelompok","ZIP · CSV files by group")
                         ExportFormat.Xlsx -> s("XLSX · Buku kerja Excel","XLSX · Excel workbook")
-                    },12,true,modifier=Modifier.padding(top=4.dp))
+                    },12,true,modifier=Modifier.reform(changePhase(format),1).padding(top=4.dp))
                     Label(s("Tanpa enkripsi. Gunakan data contoh.","Unencrypted. Use sample data."),12,color=s.muted)
                 }}
                 if(result!=null) {
@@ -180,11 +182,14 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                     val all=s("Semua tanggal","All dates")
                     val preset=s.month(month)
                     val pattern=s("TTTT-BB-HH","YYYY-MM-DD")
+                    val dates=remember { ChoiceMotion() }
+                    val presetActive=(from.isEmpty() && to.isEmpty()) ||
+                        (start==month.atDay(1) && end==month.atEndOfMonth())
                     @Composable fun Period(label:String,tag:String,active:Boolean,mod:Modifier,select:()->Unit) {
                         Box(mod.heightIn(min=48.dp).testTag(tag).clip(RoundedCornerShape(18.dp))
-                            .background(if(active)s.text else s.field).motionSelect(active,!session.saving){select()}
+                            .then(if (presetActive) dates.field(tag,active) else Modifier.background(s.field)).motionSelect(active,!session.saving){select()}
                             .padding(horizontal=12.dp,vertical=10.dp),contentAlignment=Alignment.Center){
-                            Label(label,14,true,if(active)s.actionText else s.text,align=TextAlign.Center)
+                            Label(label,14,true,if(presetActive && dates.covered(tag,active))s.actionText else s.text,align=TextAlign.Center)
                         }
                     }
                     @Composable fun Presets(mod:Modifier){
@@ -195,9 +200,10 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                         }
                     }
                     BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
+                        val track=if(presetActive) dates.track(s.text,18.dp,s.field) else Modifier
                         if(fitsEntryRow(listOf(all,preset),15,(maxWidth.value-8f)/2f-24f))
-                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Presets(Modifier.weight(1f))}
-                        else Column(verticalArrangement=Arrangement.spacedBy(8.dp)){Presets(Modifier.fillMaxWidth())}
+                            Row(track,horizontalArrangement=Arrangement.spacedBy(8.dp)){Presets(Modifier.weight(1f))}
+                        else Column(track,verticalArrangement=Arrangement.spacedBy(8.dp)){Presets(Modifier.fillMaxWidth())}
                     }
                     @Composable fun DateBox(label:String,value:String,tag:String,mod:Modifier,change:(String)->Unit) {
                         Column(mod,verticalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -223,9 +229,8 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                     Label(s("Rekening","Accounts"),15,true)
                     CatalogGroup{
                         CatalogRow(s("Filter rekening","Account filter"),if(!restricted)s("Semua rekening","All accounts")else accounts.size.toString()+s(" dipilih"," selected"),
-                            modifier=Modifier.testTag("export-accounts"),open={if(!session.saving)accountOpen=!accountOpen})
-                        Column(Modifier.resizeForContent()) { if (accountOpen) {
-                            SheetRule()
+                            modifier=Modifier.testTag("export-accounts"),expanded=accountOpen,open={if(!session.saving)accountOpen=!accountOpen})
+                        Column(Modifier.resizeForContent()) { if (accountOpen) CatalogGroup(picker=true){
                             SearchEntry(accountQuery, s("Cari rekening", "Find account"), "export-search") { accountQuery = it }
                             CatalogRow(s("Semua rekening","All accounts"),selected=!restricted,modifier=Modifier.testTag("export-account-all"),
                                 open={if(!session.saving) { restricted=false; selected=arrayListOf(); accountQuery="" }})

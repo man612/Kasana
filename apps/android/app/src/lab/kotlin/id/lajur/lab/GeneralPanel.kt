@@ -14,6 +14,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.*
 
+@kotlinx.serialization.Serializable
+internal enum class NavigationStyle { Clear, Water }
+
+@kotlinx.serialization.Serializable
+internal enum class SheetCorners(val radius: Int) { Classic(28), Soft(36), Round(44) }
+
 // Settings remain scoped to the disposable lab; only preferences with an actual
 // consumer in native are selectable. Per-account default payment takes precedence.
 @kotlinx.serialization.Serializable
@@ -21,7 +27,16 @@ internal data class GeneralPrefs(val defaultAccountId:String?=null,val defaultPa
     val swipeTabs:Boolean=true, val accent:InterfaceAccent=InterfaceAccent.Blue,val payday:Int=1,
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val availableCreditIds:Set<String> = emptySet()){
+    val availableCreditIds:Set<String> = emptySet(),
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val surfaceTone:SurfaceTone=SurfaceTone.Ink,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val navigationStyle:NavigationStyle=NavigationStyle.Clear,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val sheetCorners:SheetCorners=SheetCorners.Soft){
     init{require(payday in 1..28);require(defaultPayment==null||defaultPayment in payments)}
     fun source(ledger:Ledger):Account =
         ledger.activeManual().firstOrNull{it.id==defaultAccountId}?:ledger.activeManual().first()
@@ -40,6 +55,7 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
     val prefs=session.general
     var accountsOpen by remember{mutableStateOf(false)}
     var paymentsOpen by remember{mutableStateOf(false)}
+    androidx.activity.compose.BackHandler(accountsOpen || paymentsOpen){accountsOpen=false;paymentsOpen=false}
     val source=ledger.activeManual().firstOrNull{it.id==prefs.defaultAccountId}
     // The new wallet links straight here. Keep storage above the fold,
     // including at 150% text, without changing the sample settings order.
@@ -50,9 +66,9 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
         Label(s("Pilihan transaksi","Transaction defaults"),13,true,s.muted)
         CatalogGroup{
             CatalogRow(s("Rekening bawaan","Default account"),source?.name?:s("Otomatis","Automatic"),account=source,glyph=LajurGlyph.Wallet,
-                modifier=Modifier.testTag("general-account"),open={accountsOpen=!accountsOpen;paymentsOpen=false})
-            MotionVisibility(accountsOpen) {
-                Column(Modifier.padding(horizontal=4.dp)){
+                modifier=Modifier.testTag("general-account"),expanded=accountsOpen,open={accountsOpen=!accountsOpen;paymentsOpen=false})
+            MotionVisibility(accountsOpen,follow=true) {
+                CatalogGroup(picker=true){
                     SheetRule()
                     CatalogRow(s("Otomatis","Automatic"),selected=source==null,modifier=Modifier.testTag("general-account-auto"),open={
                         model.update{copy(general=general.copy(defaultAccountId=null))};accountsOpen=false
@@ -65,9 +81,9 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
             }
             SheetRule()
             CatalogRow(s("Metode pembayaran","Default payment"),prefs.defaultPayment?.let{s.payment(it)}?:s("Otomatis","Automatic"),
-                glyph=LajurGlyph.Transfer,modifier=Modifier.testTag("general-payment"),open={paymentsOpen=!paymentsOpen;accountsOpen=false})
-            MotionVisibility(paymentsOpen) {
-                Column(Modifier.padding(horizontal=4.dp)){
+                glyph=LajurGlyph.Transfer,modifier=Modifier.testTag("general-payment"),expanded=paymentsOpen,open={paymentsOpen=!paymentsOpen;accountsOpen=false})
+            MotionVisibility(paymentsOpen,follow=true) {
+                CatalogGroup(picker=true){
                     SheetRule();CatalogRow(s("Otomatis","Automatic"),selected=prefs.defaultPayment==null,modifier=Modifier.testTag("general-payment-auto"),open={
                         model.update{copy(general=general.copy(defaultPayment=null))};paymentsOpen=false
                     })

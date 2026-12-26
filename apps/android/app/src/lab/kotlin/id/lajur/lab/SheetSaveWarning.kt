@@ -1,6 +1,8 @@
 package id.lajur.lab
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,7 +30,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
         session.panel==Panel.CsvImport && session.csv.stage==CsvStage.Done ||
         session.panel==Panel.PortfolioImport && session.portfolioImport.stage==CsvStage.Done)return
     Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("sheet-save-warning")
-        .semantics{liveRegion=LiveRegionMode.Polite},verticalAlignment=Alignment.CenterVertically,
+        .semantics{liveRegion=LiveRegionMode.Polite}
+        .background(s.red.copy(.085f),RoundedCornerShape(16.dp))
+        .padding(horizontal=9.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(8.dp)){
         Label(text,13,true,s.red,Modifier.weight(1f))
         if(status==DiskStatus.WriteFailed){

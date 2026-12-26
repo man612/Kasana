@@ -23,6 +23,11 @@ import org.robolectric.annotation.GraphicsMode
 @Config(application=RenderBookApplication::class, sdk=[35], qualifiers="in-rID-w390dp-h844dp-port-night-mdpi")
 class U0RenderTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+    @get:Rule val scenarioName = org.junit.rules.TestName()
+    @org.junit.Before fun trackSamplePanels() {
+        if (System.getenv("LAJUR_AUDIT_DIR") != null)
+            ui.runOnUiThread { ui.activity.recordPanelVisits(javaClass.simpleName+"."+scenarioName.methodName) }
+    }
 
     private fun start() {
         ui.waitUntil(20_000) { ui.activity.model.state.value.firstRun || ui.activity.model.state.value.failed }
@@ -139,6 +144,165 @@ class U0RenderTest {
         assertNull(model.state.value.draft)
     }
 
+    @Test fun balancePocketKeepsThePeriodAndOpensOnlyTheChosenAccount() {
+        start()
+        val model = ui.activity.model
+        val book = requireNotNull(model.state.value.ledger)
+        val accounts = book.sortedAccounts(model.state.value.accountSort)
+        val cards = ui.onNodeWithTag("folio-cards")
+        val front = ui.onNodeWithTag("folio-front")
+        val closing = ui.onNodeWithTag("home-closing", useUnmergedTree = true)
+        val total = Style(true, false).money(book.months.first().closing)
+        closing.assertTextEquals(total)
+        front.assertContentDescriptionEquals(accounts.last().name)
+        // Default mdpi fixture. Leave room for the leather above and below the figures.
+        val balance = ui.onNodeWithTag("balance").fetchSemanticsNode().boundsInRoot
+        assertTrue("Balance area: ${balance.height}", balance.height in 144f..166f)
+        for (tag in listOf("period-picker-back", "period-picker-next")) {
+            val arrow = ui.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+            assertTrue(arrow.width >= 48f && arrow.height >= 48f)
+        }
+        capture("folio-rest-id-390")
+        cards.performTouchInput {
+            down(center)
+            moveBy(Offset(-100f, 0f))
+            cancel()
+        }
+        front.assertContentDescriptionEquals(accounts.last().name)
+        cards.performTouchInput { swipeLeft() }
+        front.assertContentDescriptionEquals(accounts.first().name)
+        assertEquals(Tab.Dashboard, model.state.value.tab)
+        ui.onNodeWithTag("folio-previous").performClick()
+        front.assertContentDescriptionEquals(accounts.last().name)
+        ui.onNodeWithTag("folio-next").performClick()
+        front.performTouchInput { click() }
+        val details = ui.onNodeWithTag("folio-details")
+        details.assertIsDisplayed()
+        closing.assertTextEquals(total)
+        capture("folio-lift-id-390")
+        details.performClick()
+        ui.waitForIdle()
+        assertEquals(Panel.AccountDetail, model.state.value.panel)
+        assertEquals(accounts.first().id, model.state.value.selectedAccountId)
+        ui.onNodeWithTag("close").performClick()
+        front.performClick()
+        details.assertDoesNotExist()
+        ui.runOnIdle { model.update { copy(general = general.copy(lightweight = true)) } }
+        ui.onNodeWithTag("folio-next").performClick()
+        front.assertContentDescriptionEquals(accounts[1].name)
+        front.performClick()
+        details.assertIsDisplayed()
+        closing.assertTextEquals(total)
+        assertEquals(0, model.state.value.offset)
+        assertNull(model.state.value.draft)
+        assertSame(book, model.state.value.ledger)
+    }
+
+    @Test fun inspectAndFlipCardsInBothDecksWithoutChangingTheBook() {
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        val accounts=book.sortedAccounts(model.state.value.accountSort)
+        ui.onNodeWithTag("folio-front").performTouchInput { longClick() }
+        val enlarged=ui.onNodeWithTag("inspect-card")
+        enlarged.assertIsDisplayed().performClick()
+        enlarged.assert(hasStateDescription("Sisi belakang"))
+        enlarged.performTouchInput { swipeLeft() }
+        enlarged.assert(hasStateDescription("Sisi depan"))
+        ui.onNodeWithTag("inspect-next").performClick()
+        ui.onNodeWithTag("inspect-details").performClick()
+        ui.waitForIdle()
+        assertEquals(accounts.first().id, model.state.value.selectedAccountId)
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithTag("folio-front").assertContentDescriptionEquals(accounts.last().name)
+        ui.onNodeWithTag("Accounts").performClick()
+        ui.onNodeWithTag("wallet-toggle").performClick()
+        val tag="wallet-inspect-"+accounts.last().id
+        ui.onNodeWithTag("workspace").performScrollToNode(hasTestTag(tag))
+        ui.onNodeWithTag(tag).performClick()
+        enlarged.assertIsDisplayed()
+        ui.onNodeWithTag("inspect-close").performClick()
+        enlarged.assertDoesNotExist()
+        assertSame(book,model.state.value.ledger)
+        assertNull(model.state.value.draft)
+    }
+
+    @Test fun flowSplitUsesTheLargerBaseAndHandlesAnEmptyMonth() {
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        val income=book.entries.first { it.isCashFlow && it.signed>0L && it.splits.isEmpty() }
+        val expense=book.entries.first { it.isCashFlow && it.signed<0L && it.splits.isEmpty() }
+        fun month(incoming:Long,spending:Long) {
+            val rows=buildList {
+                if(incoming>0L) add(income.copy(date=book.asOf,signed=incoming))
+                if(spending>0L) add(expense.copy(date=book.asOf,signed=-spending))
+            }
+            ui.runOnIdle {
+                model.update { copy(tab=Tab.Analysis,offset=0,ledger=book.copy(entries=rows,refunds=emptyList())) }
+            }
+            ui.waitForIdle()
+        }
+        month(1000,300)
+        ui.onNodeWithContentDescription("Pemasukan. Terpakai 30%. Tersisa 70%").assertIsDisplayed()
+        month(300,1000)
+        ui.onNodeWithContentDescription("Pengeluaran. Terbayar dari pemasukan 30%. Defisit 70%").assertIsDisplayed()
+        capture("flow-deficit")
+        month(0,1000)
+        ui.onNodeWithContentDescription("Defisit 100%",substring=true).assertIsDisplayed()
+        month(1000,1000)
+        ui.onNodeWithContentDescription("Tersisa 0%",substring=true).assertIsDisplayed()
+        month(0,0)
+        ui.onNodeWithText("Belum ada arus kas bulan ini").assertIsDisplayed()
+    }
+
+    @Test fun twoFingerFanPullAndCashAreTemporary() {
+        Settings.Global.putFloat(ui.activity.contentResolver,Settings.Global.ANIMATOR_DURATION_SCALE,1f)
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        val accounts=book.sortedAccounts(model.state.value.accountSort)
+        val deck=ui.onNodeWithTag("folio-cards")
+        fun fan(node:SemanticsNodeInteraction) {
+            node.performTouchInput {
+                down(0,Offset(width*.37f,center.y))
+                down(1,Offset(width*.63f,center.y))
+                moveTo(0,Offset(width*.18f,center.y-22f))
+                moveTo(1,Offset(width*.82f,center.y+22f))
+            }
+            ui.waitForIdle()
+        }
+        fan(deck)
+        ui.onAllNodesWithTag("pocket-fan",useUnmergedTree=true).assertCountEquals(accounts.size-3)
+        capture("fan-pocket")
+        deck.performTouchInput { up(1); up(0) }
+        ui.onAllNodesWithTag("pocket-fan",useUnmergedTree=true).assertCountEquals(0)
+        ui.onNodeWithTag("folio-front").assertContentDescriptionEquals(accounts.last().name)
+        val before=ui.onNodeWithTag("balance").fetchSemanticsNode().boundsInRoot.top
+        deck.performTouchInput { down(center); moveBy(Offset(0f,-60f)) }
+        ui.waitForIdle()
+        assertTrue(ui.onNodeWithTag("balance").fetchSemanticsNode().boundsInRoot.top>before+10f)
+        capture("pull-pocket")
+        deck.performTouchInput { cancel() }
+        ui.waitForIdle()
+        assertEquals(before, ui.onNodeWithTag("balance").fetchSemanticsNode().boundsInRoot.top,1f)
+        ui.onNodeWithTag("folio-front").performTouchInput { longClick() }
+        repeat(accounts.indexOfFirst { it.markKey()==CASH_MARK }+1) { ui.onNodeWithTag("inspect-next").performClick() }
+        ui.onNodeWithTag("cash-fan").performClick().assertIsSelected()
+        ui.onNodeWithTag("inspect-close").performClick()
+        ui.onNodeWithTag("Accounts").performClick()
+        ui.onNodeWithTag("wallet-toggle").performClick()
+        val stack=ui.onNodeWithTag("wallet-deck")
+        fan(stack)
+        capture("fan-accounts")
+        stack.performTouchInput { up(0); up(1) }
+        ui.waitForIdle()
+        ui.onNodeWithTag("wallet-record-"+accounts.last().id).assertExists()
+        assertNull(model.state.value.draft)
+        assertNull(model.state.value.panel)
+        assertSame(book,model.state.value.ledger)
+    }
+
     @Test fun walletSwipeMovesOnlyPresentationAndNeverCreatesARecord() {
         Settings.Global.putFloat(ui.activity.contentResolver,Settings.Global.ANIMATOR_DURATION_SCALE,1f)
         start()
@@ -175,7 +339,7 @@ class U0RenderTest {
         capture("u0-wallet-swipe-id-390")
     }
 
-    @Test fun hideBalancesRemovesAllFinancialViewsUntilExplicitReveal() {
+    @Test fun hideBalancesKeepsAccountsAndRedactsFinancialViewsUntilExplicitReveal() {
         start()
         val model=ui.activity.model
         val book=requireNotNull(model.state.value.ledger)
@@ -189,32 +353,45 @@ class U0RenderTest {
         ui.onNodeWithTag("wallet-visibility").performClick()
         noMoney()
         ui.onNodeWithTag("wallet-toggle").performClick()
-        ui.onNodeWithTag("private-list-reveal").performScrollTo().assertIsDisplayed()
-        ui.onNodeWithTag("portfolio-summary").assertDoesNotExist()
+        ui.onNodeWithTag("portfolio-summary").assertIsDisplayed()
+        val accounts = book.sortedAccounts(AccountSort.Auto)
+        for (account in accounts) {
+            ui.onNodeWithTag("account-"+account.id).assertExists()
+            ui.onAllNodes(hasText(account.name),useUnmergedTree=true).assertCountEquals(1)
+        }
+        ui.onNodeWithTag("portfolio-summary").performClick()
+        noMoney()
+        ui.onNodeWithTag("portfolio-summary").performClick()
         noMoney()
         capture("u0-private-list-id-390")
         for(tab in listOf(Tab.Journal,Tab.Analysis,Tab.Dashboard)) {
             ui.onNodeWithTag(tab.name).performClick()
-            ui.onNodeWithTag("private-money-cover").assertIsDisplayed()
-            ui.onNodeWithTag("add").assertIsNotEnabled()
+            ui.onNodeWithTag("workspace").assertIsDisplayed()
+            ui.onNodeWithTag("add").assertIsEnabled()
+            ui.onNodeWithTag(when(tab) {
+                Tab.Journal -> "journal-summary"
+                Tab.Analysis -> "analysis-net"
+                else -> "balance"
+            }).assertIsDisplayed()
             noMoney()
-            if(tab==Tab.Analysis) capture("u0-private-analysis-id-390")
+            capture("u0-private-"+tab.name+"-id-390")
         }
-        ui.runOnIdle { model.update { copy(panel=Panel.Directory) } }
-        ui.onNodeWithTag("private-money-modal").assertIsDisplayed()
+        ui.runOnIdle { model.update { copy(panel=Panel.Appearance) } }
+        ui.onNodeWithTag("navigation-Water").performScrollTo().performClick().assertIsSelected()
+        noMoney()
+        ui.onNodeWithTag("close").performClick()
+        noMoney()
+        ui.onNodeWithTag("directory").performClick()
+        ui.onNodeWithTag("guide-open").assertExists()
         noMoney()
         capture("u0-private-modal-id-390")
-        ui.onNodeWithTag("private-money-modal").performTouchInput { click(Offset(width/2f,height-24f)) }
-        assertEquals(Tab.Dashboard,model.state.value.tab)
-        assertEquals(Panel.Directory,model.state.value.panel)
-        ui.onNodeWithTag("private-money-back").performClick()
-        ui.onNodeWithTag("private-money-modal").assertDoesNotExist()
-        noMoney()
-        ui.runOnIdle { model.update { copy(clockConflict=true) } }
-        ui.onNodeWithTag("private-money-cover").assertIsDisplayed()
+        ui.runOnIdle { model.update { copy(panel=null,clockConflict=true) } }
+        ui.onNodeWithTag("clock-conflict").assertIsDisplayed()
         noMoney()
         ui.runOnIdle { model.update { copy(clockConflict=false) } }
-        ui.onNodeWithTag("private-money-reveal").performScrollTo().performClick()
+        ui.onNodeWithTag("Accounts").performClick()
+        ui.onNodeWithTag("wallet-visibility").performClick()
+        ui.onNodeWithTag("Dashboard").performClick()
         assertFalse(model.state.value.walletHidden)
         ui.onNodeWithTag("balance").assertIsDisplayed()
         assertSame(book,model.state.value.ledger)
@@ -269,6 +446,8 @@ class U0RenderTest {
             ui.onAllNodes(underAmount and hasText(current),useUnmergedTree=true).assertCountEquals(1)
             assertSame(book,model.state.value.ledger)
         }
+        ui.onNodeWithTag("journal-kinds").performClick()
+        ui.waitForIdle()
         // Drive the actual journal and its lifecycle-collected state rather
         // than replacing Activity content (detached custom test-clock root).
         ui.mainClock.autoAdvance=false

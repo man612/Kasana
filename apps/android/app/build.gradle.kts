@@ -110,6 +110,7 @@ dependencies {
     implementation(libs.serialization.json)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.foundation)
+    implementation(libs.backdrop)
     implementation(libs.compose.material)
     implementation(libs.compose.activity)
     implementation(libs.lifecycle.vm)

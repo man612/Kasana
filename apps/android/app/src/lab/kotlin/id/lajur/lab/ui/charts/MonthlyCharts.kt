@@ -49,37 +49,128 @@ internal fun SpendingDonut(month: MonthView, modifier: Modifier) {
     }
 }
 
+// Read from the larger amount to its two components. In deficit months the
+// base is spending, so uncovered spending never masquerades as new income.
+@Composable
+private fun FlowSplit(month:MonthView) {
+    val s=style
+    val deficit=month.expense>month.income
+    val total=maxOf(month.income,month.expense)
+    val covered=minOf(month.income,month.expense)
+    if(total==0L) {
+        Label(s("Belum ada arus kas bulan ini","No cash flow this month"),14,color=s.muted)
+        return
+    }
+    val share=covered.toDouble()/total
+    val primary=if(deficit)s.green else s.red
+    val rest=if(deficit)s.red else s.green
+    val source=if(deficit)s("Pengeluaran","Expenses") else s("Pemasukan","Income")
+    val used=if(deficit)s("Terbayar dari pemasukan","Covered by income") else s("Terpakai","Spent")
+    val left=if(deficit)s("Defisit","Shortfall") else s("Tersisa","Remaining")
+    val format=remember(s.english) {
+        java.text.NumberFormat.getPercentInstance(if(s.english) java.util.Locale.US else java.util.Locale.forLanguageTag("id-ID"))
+            .apply { maximumFractionDigits=1 }
+    }
+    fun percent(amount:Long):String {
+        val ratio=amount.toDouble()/total
+        return when {
+            amount==0L || amount==total -> format.format(ratio)
+            ratio<.001 -> if(s.english)"<0.1%" else "<0,1%"
+            ratio>.999 -> if(s.english)">99.9%" else ">99,9%"
+            else -> format.format(ratio)
+        }
+    }
+    val a=percent(covered)
+    val b=percent(total-covered)
+    val reveal=rememberReveal(month.month,Motion.ChartDuration)
+    Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription="$source. $used $a. $left $b" },
+        verticalArrangement=Arrangement.spacedBy(6.dp)) {
+        Label(source,13,true,s.muted)
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            Spacer(Modifier.weight(1.6f).height(112.dp).drawWithCache {
+                val w=size.width
+                val rail=5.dp.toPx()
+                val h=size.height
+                val band=h*.56f
+                val part=(band*share).toFloat()
+                val origin=(h-band)/2
+                // Both ribbons preserve thickness from end to end.
+                fun ribbon(y:Float,end:Float,thickness:Float)=Path().apply {
+                    moveTo(rail,y)
+                    cubicTo(w*.46f,y,w*.54f,end,w-rail,end)
+                    lineTo(w-rail,end+thickness)
+                    cubicTo(w*.54f,end+thickness,w*.46f,y+thickness,rail,y+thickness)
+                    close()
+                }
+                val top=ribbon(origin,0f,part)
+                val bottom=ribbon(origin+part,h-band+part,band-part)
+                val topInk=Brush.horizontalGradient(listOf(primary.copy(.22f),primary.copy(.73f)))
+                val bottomInk=Brush.horizontalGradient(listOf(rest.copy(.22f),rest.copy(.73f)))
+                val radius=CornerRadius(2.dp.toPx())
+                onDrawBehind {
+                    clipRect(right=w*Motion.smooth(reveal.value)) {
+                        drawPath(top,topInk)
+                        drawPath(bottom,bottomInk)
+                        drawRoundRect(s.text,Offset(0f,origin),Size(rail,band),radius)
+                        if(part>0f) drawRoundRect(primary,Offset(w-rail,0f),Size(rail,part),radius)
+                        if(part<band) drawRoundRect(rest,Offset(w-rail,h-band+part),Size(rail,band-part),radius)
+                    }
+                }
+            })
+            Column(Modifier.weight(1f).heightIn(min=112.dp),
+                verticalArrangement=Arrangement.spacedBy(12.dp,Alignment.CenterVertically)) {
+                Column {
+                    Label(used,12,color=s.muted)
+                    Label(a,20,true,primary)
+                }
+                Column {
+                    Label(left,12,color=s.muted)
+                    Label(b,20,true,rest)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun CashFlow(month: MonthView, ledger: Ledger, model: LabModel) {
     val s=style
     val net=Math.subtractExact(month.income,month.expense)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(LajurSpacing.cardRadius)).background(s.card).padding(LajurSpacing.inset),
+    Column(Modifier.fillMaxWidth().ledgerCard().padding(LajurSpacing.inset),
         verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
-        Column(Modifier.fillMaxWidth().testTag("analysis-net")
+        Row(Modifier.fillMaxWidth().testTag("analysis-net")
             .motionClick { model.update { copy(panel=Panel.Report,report=ReportKind.CashFlow) } },
-            verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Label(s("Arus kas bersih","Net cash flow"),14,true,s.muted,Modifier.weight(1f))
-                ChoiceChevron()
+            verticalAlignment=Alignment.CenterVertically) {
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    LajurIcon(LajurGlyph.Activity,s.blue,Modifier.size(19.dp))
+                    Label(s("Arus kas bersih","Net cash flow"),15,true,s.muted,Modifier.weight(1f))
+                    if (LocalDensity.current.fontScale <= 1.15f)
+                        Label(s("Rincian", "Details"), 12, true, s.blue)
+                    ChoiceChevron()
+                }
+                FittedRollingMoney(net,34,if(net<0)s.red else s.text,signed=true)
+
             }
-            FittedRollingMoney(net,34,if(net<0)s.red else s.text,signed=true)
-            Label(s("Tanpa transfer dan koreksi saldo","Excludes transfers and balance corrections"),11,color=s.muted)
+
         }
-        MonthlyBars(ledger,month,model)
+        FlowSplit(month)
         @Composable fun Metric(income:Boolean,mod:Modifier) {
             val kind=if(income)Kind.Income else Kind.Expense
             val tone=if(income)s.green else s.red
-            Column(mod.heightIn(min=54.dp).testTag("flow-"+kind.name).motionClick {
+            Column(mod.heightIn(min=54.dp).background(tone.copy(if(s.dark).095f else .068f),RoundedCornerShape(16.dp))
+                .testTag("flow-"+kind.name).motionClick {
                 model.update { openJournal(JournalFilter(monthOnly=true,kind=kind,cashOnly=true)) }
-            }.background(s.field,RoundedCornerShape(15.dp)).padding(horizontal=LajurSpacing.item,vertical=10.dp),
+            }.padding(horizontal=10.dp,vertical=9.dp),
                 verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.size(7.dp).background(tone,CircleShape))
-                    Label(if(income)s("Pemasukan","Income") else s("Pengeluaran","Expenses"),11,
+                    Label(if(income)s("Pemasukan","Income") else s("Pengeluaran","Expenses"),13,
                         color=s.muted,modifier=Modifier.weight(1f))
                     ChoiceChevron()
                 }
-                FittedRollingMoney(if(income)month.income else month.expense,15,tone,minSize=12)
+                FittedRollingMoney(if(income)month.income else month.expense,17,tone,minSize=12)
             }
         }
         if(LocalDensity.current.fontScale>1.15f || maxOf(month.income,month.expense)>999999999L) {
@@ -88,6 +179,9 @@ internal fun CashFlow(month: MonthView, ledger: Ledger, model: LabModel) {
         } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             Metric(true,Modifier.weight(1f).fillMaxHeight())
             Metric(false,Modifier.weight(1f).fillMaxHeight())
+        }
+        Box(Modifier.fillMaxWidth().background(s.canvas.copy(.46f),RoundedCornerShape(16.dp))) {
+            MonthlyBars(ledger,month,model,showTrend=false)
         }
     }
 }
@@ -132,9 +226,10 @@ private fun AmountColumn(amount: String, ink: Color = style.text) {
 
 @Composable
 internal fun Trend(month: MonthView, modifier: Modifier, selected: Int = month.points.lastIndex,
-    showGuide: Boolean = false, tracking: Boolean = false) {
+    showGuide: Boolean = false, tracking: Boolean = false, foil: Boolean = false) {
     val points = month.points
     val s = style
+    val strokeInk=if (foil) lerp(s.blue,s.text,.55f) else s.blue
     val description = s.day(points[selected].date) + ": " + s.money(points[selected].value)
     val reduced = LocalReducedMotion.current
     val chartReveal = rememberReveal(month.month, Motion.ChartDuration)
@@ -164,7 +259,7 @@ internal fun Trend(month: MonthView, modifier: Modifier, selected: Int = month.p
                 cubicTo(a.x+dx, a.y+slopes[index-1]/3f, b.x-dx, b.y-slopes[index]/3f, b.x, b.y)
             }
         }
-        val line = Stroke(2.35.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val line = Stroke((if (foil) 1.85.dp else 2.35.dp).toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
         val outer = 4.dp.toPx()
         val inner = 1.6.dp.toPx()
         val area = Path().apply {
@@ -173,13 +268,16 @@ internal fun Trend(month: MonthView, modifier: Modifier, selected: Int = month.p
             lineTo(coords.first().x, size.height)
             close()
         }
-        val wash = Brush.verticalGradient(listOf(s.blue.copy(.28f), s.blue.copy(.00f)))
-        val edge=Brush.horizontalGradient(0f to s.blue.copy(.24f),.09f to s.blue,.91f to s.blue,1f to s.blue.copy(.55f))
+        val wash = Brush.verticalGradient(listOf(strokeInk.copy(if(foil).10f else .28f), strokeInk.copy(.00f)))
+        val edge=Brush.horizontalGradient(0f to strokeInk.copy(.24f),.09f to strokeInk,.91f to strokeInk,1f to strokeInk.copy(.55f))
         onDrawBehind {
             // Reveal the observed path rather than synthesizing intermediate financial data.
             val visible = Motion.smooth(chartReveal.value)
             clipRect(right = size.width * visible + outer) {
                 if (coords.size > 1) drawPath(area, wash)
+                if (foil) {
+                    drawPath(path,s.canvas.copy(.52f),style=Stroke(3.5.dp.toPx(),cap=StrokeCap.Round))
+                }
                 drawPath(path, edge, style = line)
             }
             val v = visualSelection.value.coerceIn(0f, coords.lastIndex.toFloat())
@@ -193,10 +291,10 @@ internal fun Trend(month: MonthView, modifier: Modifier, selected: Int = month.p
                 u*u*u*a.y+3*u*u*t*(a.y+slopes[index]/3f)+3*u*t*t*(b.y-slopes[(index+1).coerceAtMost(coords.lastIndex)]/3f)+t*t*t*b.y)
             val markerAlpha = Motion.smooth((visible - .70f) / .30f)
             if (showGuide) {
-                drawLine(s.blue.copy(alpha=.38f*markerAlpha),Offset(dot.x,0f),Offset(dot.x,size.height),1.dp.toPx())
-                drawCircle(s.blue.copy(alpha=.15f*markerAlpha),outer*2.4f,dot)
+                drawLine(strokeInk.copy(alpha=.38f*markerAlpha),Offset(dot.x,0f),Offset(dot.x,size.height),1.dp.toPx())
+                drawCircle(strokeInk.copy(alpha=.15f*markerAlpha),outer*2.4f,dot)
             }
-            drawCircle(s.blue.copy(alpha = markerAlpha), outer, dot)
+            drawCircle(strokeInk.copy(alpha = markerAlpha), outer, dot)
             drawCircle(s.card.copy(alpha = markerAlpha), inner, dot)
         }
     })

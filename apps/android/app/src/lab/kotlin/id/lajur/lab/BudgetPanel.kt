@@ -26,10 +26,6 @@ private fun Style.budgetIssue(issue:BudgetIssue)=when(issue){
 private fun budgetAmount(digits:String):Long? =
     if(digits.isNotEmpty()&&digits.length<=12&&digits.all{it=='0'})0L else parseLabAmount(digits)
 
-@Composable private fun BudgetMetric(title:String,value:Long,tone:androidx.compose.ui.graphics.Color,modifier:Modifier=Modifier){
-    Card(modifier){Label(title,12,color=style.muted);FittedRollingMoney(value,22,tone)}
-}
-
 @Composable private fun BudgetEnvelope(assigned:Long,remaining:Long) {
     val s=style
     val consumed=if(assigned>0) (1.0-remaining.toDouble()/assigned).coerceIn(0.0,1.0) else 0.0
@@ -218,17 +214,12 @@ private fun budgetAmount(digits:String):Long? =
                 BudgetEnvelope(assigned,remaining)
                 if(remaining<0) Label(s("Melebihi alokasi","Above allocation"),12,true,s.red)
             }}
-            RevealItem(1) {
-                val large = LocalDensity.current.fontScale>1.15f || maxOf(s.money(assigned).length,s.money(net).length)>14
-                if (large) {
-                    BudgetMetric(s("Dialokasikan","Assigned"),assigned,s.text,Modifier.fillMaxWidth())
-                    BudgetMetric(s("Aktivitas bersih","Net activity"),net,if(net<0)s.red else s.green,Modifier.fillMaxWidth())
-                } else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                    BudgetMetric(s("Dialokasikan","Assigned"),assigned,s.text,Modifier.weight(1f))
-                    BudgetMetric(s("Aktivitas bersih","Net activity"),net,if(net<0)s.red else s.green,Modifier.weight(1f))
+            RevealItem(1){Card{
+                ValuePair(s.money(assigned)){Label(s("Dialokasikan","Assigned"),13,color=s.muted)}
+                ValuePair(s.money(net,true),ink=if(s.masked)s.text else if(net<0)s.red else s.green){
+                    Label(s("Aktivitas bersih","Net activity"),13,color=s.muted)
                 }
-            }
-            BudgetReview(ledger,budget,model)
+            }}
             ShortfallReview(ledger,budget,activity,model,session.saving)
             var compare by rememberReading("BudgetPanel.compare"){ mutableStateOf(false) }
             RevealItem(2) {
@@ -250,7 +241,6 @@ private fun budgetAmount(digits:String):Long? =
                 }
                 MotionVisibility(compare) { CompareBudget(ledger,budget) }
             }
-            BudgetPace(ledger,budget,null,assigned,net)
             val groups=budget.groups.map{it.id to it.name}+listOf(null to s("Tanpa grup","Ungrouped"))
             groups.forEachIndexed{index,(groupId,groupName)->
                 val rows=budget.lines.filter{it.groupId==groupId}
@@ -271,6 +261,8 @@ private fun budgetAmount(digits:String):Long? =
                     }
                 }
             }
+            BudgetReview(ledger,budget,model)
+            BudgetPace(ledger,budget,null,assigned,net)
             if(ledger.catalog.budgetHistory.isNotEmpty()) BudgetHistory(ledger,model)
             LayoutEditor(ledger,budget,activity,model,session.saving)
             if(budget.lines.isEmpty())RevealItem(4){
@@ -289,14 +281,12 @@ private fun budgetAmount(digits:String):Long? =
                 Label(s("Sisa anggaran","Budget remaining"),12,color=s.muted)
                 FittedRollingMoney(remaining,34,if(remaining<0)s.red else s.text)
                 Meter((-net).coerceAtLeast(0),line.assigned,if(remaining<0)s.red else s.green)
+                ValuePair(s.money(line.assigned)){Label(s("Dialokasikan","Assigned"),13,color=s.muted)}
+                ValuePair(s.money(net,true)){Label(s("Aktivitas bersih","Net activity"),13,color=s.muted)}
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     Action(s("Atur nominal","Set amount"),Modifier.weight(1f).testTag("budget-assign"),true){navigate(Panel.BudgetAssign)}
                     Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("budget-edit")){navigate(Panel.BudgetLineEdit)}
                 }
-            }}
-            RevealItem(1){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                BudgetMetric(s("Dialokasikan","Assigned"),line.assigned,s.text,Modifier.weight(1f))
-                BudgetMetric(s("Aktivitas bersih","Net activity"),net,if(net<0)s.red else s.green,Modifier.weight(1f))
             }}
             RevealItem(2){CatalogGroup{
                 CatalogRow(s("Grup","Group"),budget.groups.firstOrNull{it.id==line.groupId}?.name?:s("Tanpa grup","Ungrouped"))
@@ -337,6 +327,7 @@ private fun budgetAmount(digits:String):Long? =
             var categories by rememberReading("BudgetPanel.categories"){mutableStateOf(line?.categoryIds.orEmpty())}
             var groupId by rememberReading("BudgetPanel.groupId"){mutableStateOf(line?.groupId)}
             var groupsOpen by rememberReading("BudgetPanel.groupsOpen"){mutableStateOf(false)}
+            androidx.activity.compose.BackHandler(groupsOpen){groupsOpen=false}
             val choices=remember(ledger,budget,id){ledger.orderedCategories().filterNot{it.protected}}
             FormWithPinnedAction(body={
                 RevealItem(0){Card{
@@ -350,10 +341,10 @@ private fun budgetAmount(digits:String):Long? =
                 }}
                 if(budget.groups.isNotEmpty() || groupId!=null) RevealItem(1){CatalogGroup{
                     CatalogRow(s("Grup","Group"),budget.groups.firstOrNull{it.id==groupId}?.name?:s("Tanpa grup","Ungrouped"),
-                        modifier=Modifier.testTag("budget-line-group"),open={groupsOpen=!groupsOpen})
-                    MotionVisibility(groupsOpen){Column{
-                        SheetRule();CatalogRow(s("Tanpa grup","Ungrouped"),open={groupId=null;groupsOpen=false})
-                        budget.groups.forEach{group->SheetRule();CatalogRow(group.name,modifier=Modifier.testTag("budget-group-"+group.id),open={groupId=group.id;groupsOpen=false})}
+                        modifier=Modifier.testTag("budget-line-group"),expanded=groupsOpen,open={groupsOpen=!groupsOpen})
+                    MotionVisibility(groupsOpen,follow=true){CatalogGroup(picker=true){
+                        SheetRule();CatalogRow(s("Tanpa grup","Ungrouped"),selected=groupId==null,open={groupId=null;groupsOpen=false})
+                        budget.groups.forEach{group->SheetRule();CatalogRow(group.name,modifier=Modifier.testTag("budget-group-"+group.id),selected=groupId==group.id,open={groupId=group.id;groupsOpen=false})}
                     }}
                 }}
                 if(creating && firstMonth==null){
@@ -370,7 +361,8 @@ private fun budgetAmount(digits:String):Long? =
                     }
                 }
                 RevealItem(2){Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
-                    Label(s("Kategori","Categories"),15,true)
+                    PanelHeading(LajurGlyph.Tiles,s("Kategori","Categories")+" · "+categories.size,
+                        choices.filter{it.id in categories}.joinToString(", "){it.name}.ifBlank{null})
                     Label(s("Kategori yang dipilih mencakup subkategorinya. Satu cabang tidak boleh masuk dua alokasi.","A selected category includes its descendants. A branch cannot belong to two allocations."),12,color=s.muted)
                 }}
                 CatalogGroup{
@@ -381,7 +373,7 @@ private fun budgetAmount(digits:String):Long? =
                         val conflict=ledger.budgetConflict(budget,c.id,id)
                         val enabled=!session.saving&&!inherited&&(conflict==null||selected)
                         RevealItem(i+3){Row(Modifier.fillMaxWidth().heightIn(min=52.dp)
-                            .testTag("budget-category-"+c.id).motionSelect(selected||inherited,enabled){
+                            .testTag("budget-category-"+c.id).motionCheckbox(selected||inherited,enabled){
                                 categories=if(selected)categories-c.id else ledger.collapseBudgetCategories(categories+c.id)
                                 if(name.isBlank())name=c.name.take(100)
                             }.padding(start=(12+ledger.categoryAncestors(c.id).size*10).dp,end=12.dp,top=6.dp,bottom=6.dp),
@@ -432,7 +424,8 @@ private fun budgetAmount(digits:String):Long? =
             if(line==null)return
             Error()
             Confirmation(s("Hapus alokasi?","Delete allocation?"),s("Alokasi periode ini dihapus. Transaksi dan saldo akun tetap utuh.","Remove this period allocation. Transactions and balances stay intact."),
-                s("Batal","Cancel"),s("Hapus alokasi","Delete allocation"),"budget-confirm",!session.saving,false,{model.update{back()}}){
+                s("Batal","Cancel"),s("Hapus alokasi","Delete allocation"),"budget-confirm",!session.saving,false,{model.update{back()}},
+                subject=line.name+" · "+s.money(line.assigned)+"\n"+s.day(budget.start)+" – "+s.day(budget.end.minusDays(1))+" "+budget.end.minusDays(1).year){
                 model.applyBudget(BudgetChange.DeleteLine(line.id))
             }
         }
@@ -472,7 +465,7 @@ private fun CompareBudget(ledger:Ledger, plan:BudgetPlan) {
             val assigned=remember(old){old.lines.fold(0L){sum,line->checkedSum(sum,line.assigned)}}
             CatalogRow(s.month(java.time.YearMonth.from(old.start)),s("Total alokasi","Total assigned"),assigned,
                 glyph=LajurGlyph.Calendar,modifier=Modifier.testTag("history-"+old.id),
-                open={open=if(open==old.id)null else old.id})
+                expanded=open==old.id,open={open=if(open==old.id)null else old.id})
             if(open==old.id) {
                 ArchivedLines(book,old,model)
             }

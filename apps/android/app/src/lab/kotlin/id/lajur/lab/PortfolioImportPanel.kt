@@ -48,15 +48,19 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
         }
         CsvStage.Map->{
             val t=w.table?:return;val m=w.mapping?:return
-            var open by remember{mutableStateOf<String?>(null)}
+            var open by rememberFormPicker()
+            val required=listOf(m.date,m.symbol,m.side,m.quantity,m.price)
+            val mapped=(required+listOf(m.fee,m.currency)).filterNotNull()
+            val duplicates=mapped.groupingBy{it}.eachCount().filterValues{it>1}.keys
             fun update(next:PortfolioImportMap){model.update{copy(portfolioImport=portfolioImport.copy(mapping=next,issue=null))}}
             ImportChoiceForm({
-                PanelHeading(LajurGlyph.Tiles,t.rows.size.toString()+s(" baris terdeteksi"," rows detected"))
+                PanelHeading(LajurGlyph.Tiles,t.rows.size.toString()+s(" baris terdeteksi"," rows detected"),p.name+" · "+required.count{it in t.headers}+s("/5 kolom wajib","/5 required columns"))
                 Label(s("Kolom sumber dapat diubah. Harga dan biaya bulat, sisi buy/beli atau sell/jual. Tanpa kolom mata uang, seluruh baris dianggap IDR.","Source columns can be changed. Whole prices/fees, buy or sell. Without a currency column all rows are treated as IDR."),12,color=s.muted)
                 @Composable fun choice(key:String,label:String,value:String?,change:(String?)->Unit){
                     CatalogGroup{
-                        CatalogRow(label,value?:s("Tidak dipetakan","Not mapped"),modifier=Modifier.testTag("portfolio-map-"+key),open={open=if(open==key)null else key})
-                        if(open==key){
+                        CatalogRow(label,value?:s("Tidak dipetakan","Not mapped"),
+                            captionColor=if(value in duplicates)s.red else s.muted,modifier=Modifier.testTag("portfolio-map-"+key),expanded=open==key,open={open=if(open==key)null else key})
+                        if(open==key)CatalogGroup(picker=true){
                             SheetRule();CatalogRow(s("Tidak dipetakan","Not mapped"),selected=value==null,open={change(null);open=null})
                             t.headers.forEach{h->SheetRule();CatalogRow(h,selected=value==h,modifier=Modifier.testTag("portfolio-map-"+key+"-"+h),open={change(h);open=null})}
                         }
@@ -72,6 +76,13 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
                 ImportDateExample(t,m.date,m.dateOrder,!session.saving,false){update(m.copy(dateOrder=it))}
                 Error()
             },{
+                val issue=when{
+                    duplicates.isNotEmpty()->s("Kolom digunakan dua kali · ","Column used twice · ")+duplicates.joinToString(", ")
+                    required.any{it !in t.headers}->s("Lengkapi lima kolom wajib.","Map all five required columns.")
+                    m.dateOrder==null && m.requiresDateOrder(t)->s("Pilih urutan tanggal.","Choose the date order.")
+                    else->null
+                }
+                if(issue!=null)Label(issue,12,color=s.red,modifier=Modifier.testTag("portfolio-map-warning"))
                 Action(s("Periksa transaksi","Review trades"),Modifier.fillMaxWidth().testTag("portfolio-import-review"),true,m.valid(t)&&!session.saving){model.reviewPortfolioImport()}
             })
         }

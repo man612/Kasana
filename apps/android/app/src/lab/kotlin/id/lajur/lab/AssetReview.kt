@@ -1,8 +1,14 @@
 package id.lajur.lab
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import id.lajur.mobile.projectLoan
@@ -37,16 +43,45 @@ internal fun Map<Account,List<ScheduledDay>>.shortfalls()=mapNotNull{(a,days)->
     val s=style
     val rows=remember(book){book.weekAhead()}
     if(rows.isEmpty())return
-    InsightFold("week-ahead",s("Rencana 7 hari","Next 7 days")+" · "+s.grossMoney(rows.sumOf{it.signed.toBigInteger()})){
-        Card{
-            Label(s("Belum dibukukan. Transfer dan tagihan tanpa transaksi rencana dikecualikan.",
-                "Unposted. Excludes transfers and bills without planned entries."),13,color=s.muted)
+    var expanded by rememberReading("fold.week-ahead","week-ahead"){mutableStateOf(false)}
+    val next=rows.first()
+    Card {
+        Column(Modifier.fillMaxWidth().testTag("week-ahead")
+            .semantics { stateDescription=if(expanded)s("Terbuka","Expanded") else s("Tertutup","Collapsed") }
+            .motionClick { expanded=!expanded },verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Label(s("7 hari ke depan","Next 7 days"),17,true,modifier=Modifier.weight(1f))
+                Label(s("${rows.size} terjadwal","${rows.size} scheduled"),13,color=s.muted)
+                val turn=androidx.compose.animation.core.animateFloatAsState(if(expanded)-90f else 90f,
+                    if(LocalReducedMotion.current)androidx.compose.animation.core.snap() else Motion.deckToggleSpring(),label="Upcoming")
+                Box(Modifier.graphicsLayer { rotationZ=turn.value }) { ChoiceChevron() }
+            }
+            if(!expanded) {
+                Hairline()
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.widthIn(min=46.dp).background(s.field,RoundedCornerShape(12.dp)).padding(6.dp),
+                        horizontalAlignment=Alignment.CenterHorizontally) {
+                        Label(s.day(next.date).substringAfter(' ').uppercase(),11,true,s.blue)
+                        Label(next.date.dayOfMonth.toString(),18,true)
+                    }
+                    ValuePair(s.money(next.signed,true),Modifier.weight(1f),if(next.signed<0)s.red else s.green,15) {
+                        Column {
+                            Label(next.note.ifBlank { next.category.name },15,true,lines=2)
+                            Label(next.account.name,12,color=s.muted,lines=1)
+                        }
+                    }
+                }
+            }
+        }
+        if(expanded) {
+            Hairline()
             for(e in rows.take(8))CatalogRow(e.note.ifBlank{e.category.name},s.day(e.date)+" · "+e.account.name,e.signed,
                 modifier=Modifier.testTag("week-item-"+e.id),open={
                     model.update{if(ledger!==book || panel!=null || !sectionReady())this
                         else copy(panel=Panel.Receipt,receipt=e,receiptOrigin=null)}
                 })
-            Action(s("Semua rencana","All planned records"),Modifier.fillMaxWidth().testTag("week-show")){
+            Label(s("Belum masuk saldo","Not in your balance yet"),12,color=s.muted)
+            BareAction(s("Semua jadwal","All scheduled"),Modifier.fillMaxWidth().testTag("week-show")){
                 model.update{if(ledger!==book || panel!=null || !sectionReady())this else copy(panel=Panel.Planned)}
             }
         }
@@ -72,7 +107,7 @@ internal fun Map<Account,List<ScheduledDay>>.shortfalls()=mapNotNull{(a,days)->
 @Composable internal fun PlannedBalance(book:Ledger,account:Account,model:LabModel){
     val s=style
     if(book.isArchived(account.id))return
-    InsightFold("account-forecast",s("Proyeksi saldo harian","Daily balance projection")){
+    InsightFold("account-forecast",s("Proyeksi saldo harian","Daily balance projection"),glyph=LajurGlyph.Calendar){
         var horizon by rememberReading("AssetReview.horizon.2"){mutableIntStateOf(30)}
         for(n in listOf(7,30,90))CatalogRow(n.toString()+s(" hari ke depan"," days ahead"),modifier=Modifier.testTag("forecast-window-"+n),selected=horizon==n,open={horizon=n})
         val rows=remember(book,account,horizon){book.forwardBalances(horizon)[account].orEmpty()}

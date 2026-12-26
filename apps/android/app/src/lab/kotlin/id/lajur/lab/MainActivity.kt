@@ -1,5 +1,6 @@
 package id.lajur.lab
 
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import android.os.Bundle
 import android.os.Build
 import android.view.WindowManager
@@ -9,25 +10,23 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.*
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.rememberLazyListState
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
@@ -121,10 +120,11 @@ internal fun LabApp(model: LabModel) {
     val privateMoney by remember(session) { derivedStateOf { session.value.walletHidden } }
     val isolated by model.isolatedAccess.collectAsStateWithLifecycle()
     isolated?.let { access ->
-        val theme = Style(isSystemInDarkTheme(), false, session.value.shell().accent)
+        val theme = Style(isSystemInDarkTheme(), false, session.value.general.accent, privateMoney, session.value.general.surfaceTone)
         CompositionLocalProvider(LocalStyle provides theme, LocalReducedMotion provides animationsDisabled()) {
+            PreferFastFrames(!LocalReducedMotion.current)
             Box(Modifier.fillMaxSize().background(theme.canvas).safeDrawingPadding().imePadding()) {
-                if(privateMoney) PrivateMoneyCover(model) else AccessBookScreen(access, model)
+                AccessBookScreen(access, model)
             }
         }
         return
@@ -140,15 +140,21 @@ internal fun LabApp(model: LabModel) {
         derivedStateOf { session.value.identityEnglish.takeIf { session.value.identityLab != null } }
     }
     val english = identityLanguage ?: shell.english ?: (LocalConfiguration.current.locales[0].language == "en")
-    val theme = remember(dark, english, shell.accent) { Style(dark, english, shell.accent) }
+    val theme = remember(dark, english, shell.accent, privateMoney, shell.surfaceTone) {
+        Style(dark, english, shell.accent, privateMoney, shell.surfaceTone)
+    }
     val ledger = shell.ledger
     val identity by remember(session){derivedStateOf(structuralEqualityPolicy()){session.value.identityLab}}
     BackHandler(identity==null && !shell.hasPanel && shell.tab != Tab.Dashboard) { model.update { back() } }
     val reduced = animationsDisabled() || shell.lightweight
+    val privacyPhase = androidx.compose.animation.core.animateFloatAsState(if(privateMoney) 1f else 0f,
+        if(reduced) androidx.compose.animation.core.snap() else Motion.flowSpring(), label="Balance veil")
+    val textures = rememberWalletTextures(ledger, !shell.lightweight && shell.tab == Tab.Dashboard)
     CompositionLocalProvider(LocalStyle provides theme, LocalReducedMotion provides reduced,
+        LocalWalletTextures provides textures, LocalPrivacyPhase provides privacyPhase,
         id.lajur.mobile.LocalAmountMotion provides !reduced,
-        LocalFlatControls provides (shell.opaqueDock || privateMoney)) {
-        PreferFastFrames(!reduced)
+        LocalFlatControls provides shell.opaqueDock) {
+        val powerSaving = PreferFastFrames(!reduced)
         Box(Modifier.fillMaxSize().background(theme.canvas), contentAlignment = Alignment.Center) {
             val activeIdentity=identity
             if(activeIdentity!=null) IdentityScreen(activeIdentity,model)
@@ -158,43 +164,24 @@ internal fun LabApp(model: LabModel) {
                 else if (shell.failed) BookUnavailable(model.storage.state.collectAsStateWithLifecycle().value == DiskStatus.ReadFailed, model::load, model::temporarySample)
                 else CircularProgressIndicator(color = theme.text)
             } else if (shell.clockConflict) {
-                if(privateMoney) PrivateMoneyCover(model) else ClockReview(ledger, model)
+                ClockReview(ledger, model)
             } else {
                 val wide=wideSections()
-                LaunchedEffect(wide,shell.tab,privateMoney) {
-                    if(wide && shell.tab==Tab.Analysis && !privateMoney) model.update {
+                LaunchedEffect(wide,shell.tab) {
+                    if(wide && shell.tab==Tab.Analysis) model.update {
                         if(tab!=Tab.Analysis || panel!=null || !sectionReady() || this.ledger!==ledger)this
                         else copy(panel=Panel.Report,report=ReportKind.Trends)
                     }
                 }
-                // Own list positions outside AnimatedContent. Only an actual
-                // change in journal criteria should reset its viewport.
-                val journalKey by remember(session) {
-                    derivedStateOf(structuralEqualityPolicy()) {
-                        val current=session.value
-                        Triple(current.filter,current.filters,current.offset.takeIf{current.filters.monthOnly})
-                    }
-                }
-                val scrolls = Tab.entries.map { tab ->
-                    key(tab, journalKey.takeIf{tab==Tab.Journal}) { rememberLazyListState() }
-                }
-
                 val remote by model.directorySession.collectAsStateWithLifecycle()
                 remote?.let { BindServerBook(it, model, shell.hasPanel) }
-                BookWorkspace(model, shell.tab, shell.opaqueDock || privateMoney, shell.hasPanel, shell.swipeTabs,
-                    canAdd = !privateMoney, opticalPreview = shell.allowLocalOptics(privateMoney, remote != null),
+                BookWorkspace(model, shell.tab, shell.opaqueDock, shell.hasPanel, shell.swipeTabs,
+                    opticalPreview = shell.allowLocalOptics(remote != null) && !powerSaving, navigationStyle = shell.navigationStyle,
+                    edgeToEdgeList = remote == null,
                     header = { if (remote == null) StorageNotice(model) },
-                    overlay = {
-                        // No retained panel snapshot, blurred background or financial semantics
-                        // may survive an explicit hide action. A pending draft stays in the model.
-                        if(privateMoney) {
-                            if(shell.hasPanel) PrivateMoneyCover(model, modal=true)
-                        } else ActivePanel(session, ledger, model)
-                    }) { shownTab ->
+                    overlay = { ActivePanel(session, ledger, model) }) { shownTab, backdrop ->
                     val owner = remote
-                    if(privateMoney && (owner!=null || shownTab!=Tab.Accounts))
-                        PrivateMoneyCover(model, title=style.tab(shownTab))
-                    else if (owner == null) Workspace(session, ledger, scrolls[shownTab.ordinal], model, shownTab)
+                    if (owner == null) Workspace(session, ledger, model, shownTab, backdrop)
                     else key(owner) { ServerCashPanel(owner, shownTab, model, shell.hasPanel) }
                 }
             }
@@ -202,36 +189,6 @@ internal fun LabApp(model: LabModel) {
     }
 }
 
-
-// Unreviewed financial views are deliberately not mounted in private mode.
-// Opacity and blurred/animated stale content are not privacy boundaries.
-@Composable
-private fun PrivateMoneyCover(model:LabModel,title:String?=null,modal:Boolean=false) {
-    val s=style
-    val reveal={model.update { copy(walletHidden=false) }}
-    val leave={model.update { back() }}
-    if(modal) BackHandler { leave() }
-    Box(Modifier.fillMaxSize().background(s.canvas).then(if(modal)Modifier.safeDrawingPadding() else Modifier)
-        .testTag(if(modal)"private-money-modal" else "private-money-cover"), contentAlignment=Alignment.TopCenter) {
-        if(modal) Box(Modifier.matchParentSize().pointerInput(Unit) {
-            awaitPointerEventScope { while(true) awaitPointerEvent().changes.forEach { it.consume() } }
-        })
-        Column(Modifier.widthIn(max=480.dp).fillMaxWidth().padding(16.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement=Arrangement.spacedBy(16.dp)) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Label(title?:s("Privasi saldo","Balance privacy"),26,true,modifier=Modifier.weight(1f))
-                WalletVisibility(true,reveal)
-            }
-            Card {
-                Label(s("Saldo disembunyikan","Balances hidden"),18,true)
-                Label(s("Tampilkan saldo untuk melihat rincian, grafik, dan melakukan tindakan keuangan.",
-                    "Show balances to view details, charts and perform financial actions."),14,color=s.muted)
-                Action(s("Tampilkan saldo","Show balances"),Modifier.fillMaxWidth().testTag(if(modal)"private-modal-reveal" else "private-money-reveal"),true,onClick=reveal)
-                if(modal) Action(s("Kembali","Back"),Modifier.fillMaxWidth().testTag("private-money-back"),onClick=leave)
-            }
-        }
-    }
-}
 
 // Actions for a signed-in book are supplied together. A connected workspace
 // must never let the dock, a swipe or the add button fall back to local state.
@@ -241,11 +198,22 @@ internal class BookNavigation(
     val add: () -> Unit
 )
 
+// Each visible workspace consumes only taps made while it owns the dock.
+internal val LocalScrollHome = staticCompositionLocalOf<MutableSharedFlow<Unit>?> { null }
+
+@Composable
+internal fun OnScrollHome(owner: Any, move: suspend (Boolean) -> Unit) {
+    val events = LocalScrollHome.current ?: return
+    val reduced = LocalReducedMotion.current
+    LaunchedEffect(owner, events, reduced) { events.collectLatest { move(reduced) } }
+}
+
 @Composable
 internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelOpen: Boolean, swipe: Boolean,
     navigation: BookNavigation? = null, showDock: Boolean = true, canAdd: Boolean = true,
     header: @Composable () -> Unit = {}, overlay: @Composable () -> Unit = {},
-    opticalPreview: Boolean = false, content: @Composable (Tab) -> Unit) {
+    opticalPreview: Boolean = false, edgeToEdgeList: Boolean = false,
+    navigationStyle: NavigationStyle = NavigationStyle.Clear, content: @Composable (Tab, GlassSource?) -> Unit) {
     val theme = style
     val reduced = LocalReducedMotion.current
     val canvas = animateColorAsState(theme.canvas,
@@ -253,34 +221,44 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
         label = "Theme")
     // Only sibling controls may read the display list. Descendant icons
     // must never insert the source back into its own recording.
-    val glass = rememberGlassSource(workspaceOpticsEnabled(opticalPreview, opaque))
-    var swipePreview by remember(active) { mutableStateOf<Float?>(null) }
-    val displacement = animateFloatAsState(if(reduced) 0f else swipePreview ?: 0f,
-        if(reduced || swipePreview != null) snap() else spring(Motion.TravelDamping, Motion.TravelStiffness),
-        label = "Workspace gesture settle")
+    val glass = rememberGlassSource(workspaceOpticsEnabled(opticalPreview, opaque), sharedBackdrop = true)
+    val density=androidx.compose.ui.platform.LocalDensity.current.density
+    val navigationEffect = navigationStyle.effective(glass != null, opaque || LocalFlatControls.current)
+    val current=if(showDock && canAdd && !reduced && navigationEffect == NavigationStyle.Water)
+        remember(density) { AddCurrent(density) } else null
+    val dragScope = rememberCoroutineScope()
+    // Keep incoming amounts inside the same inset while the new page settles.
+    val pageInset = LajurSpacing.inset
+    val pageTravel = with(androidx.compose.ui.platform.LocalDensity.current) { pageInset.roundToPx() }
+    val displacement = remember(active, reduced) { DragOffset(dragScope) }
+    val previewDrag by rememberUpdatedState(if (reduced) null else displacement)
     val currentNavigation by rememberUpdatedState(navigation)
-    CompositionLocalProvider(LocalGlassSource provides glass, LocalFlatControls provides (LocalFlatControls.current || opaque || !opticalPreview)) {
-        Box(Modifier.fillMaxSize().drawBehind { drawRect(canvas.value) }.safeDrawingPadding()
+    val home = remember(active) { MutableSharedFlow<Unit>(extraBufferCapacity=1) }
+    CompositionLocalProvider(LocalScrollHome provides home, LocalGlassSource provides glass, LocalFlatControls provides (LocalFlatControls.current || opaque || !opticalPreview)) {
+        val safe = if (edgeToEdgeList) WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+            else WindowInsets.safeDrawing
+        Box(Modifier.fillMaxSize().drawBehind { drawRect(canvas.value) }.windowInsetsPadding(safe)
             .then(if (panelOpen) Modifier.clearAndSetSemantics {} else Modifier)
             .testTag("main"), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.widthIn(max = 720.dp).fillMaxSize().captureGlass(glass)
-                .background(theme.canvas).padding(horizontal = 16.dp)) {
+            Column(Modifier.widthIn(max = 720.dp).fillMaxSize()
+                .then(if(current!=null && !panelOpen) Modifier.nestedScroll(current) else Modifier)
+                .background(theme.canvas).padding(horizontal = pageInset)) {
                 CompositionLocalProvider(LocalGlassSource provides null) {
                 header()
                 AnimatedContent(active, modifier = Modifier.weight(1f).testTag("workspace-swipe").workspaceSwipe(
                     active, !panelOpen && swipe, model, navigation?.owner,
-                    preview = { swipePreview = it }) { destination ->
+                    preview = { previewDrag?.track(it) }) { destination ->
                         currentNavigation?.choose?.invoke(destination)
                     }.graphicsLayer { translationX = displacement.value }, transitionSpec = {
                     val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
                     if (reduced) EnterTransition.None togetherWith ExitTransition.None
                     // Never retain stale financial views for the exit.
                     // A meaningful shared-axis entrance replaces the empty fade.
-                    else (slideInHorizontally(tween(Motion.DestinationEnter,easing=Motion.EnterEase)) { direction * it / 6 } +
-                        fadeIn(tween(Motion.DestinationExit), initialAlpha = .94f)) togetherWith
+                    else (slideInHorizontally(tween(Motion.DestinationEnter,easing=Motion.EnterEase)) { direction * pageTravel } +
+                        fadeIn(tween(Motion.DestinationExit), initialAlpha = .78f)) togetherWith
                         ExitTransition.None
                 }, label = "Workspace transition") { shown ->
-                    if (shown == active) content(shown)
+                    if (shown == active) content(shown, glass)
                 }
                 }
             }
@@ -289,26 +267,81 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
                     .height(84.dp).background(Brush.verticalGradient(
                         0f to theme.canvas.copy(alpha = 0f), .52f to theme.canvas.copy(alpha = .24f),
                         1f to theme.canvas.copy(alpha = .58f))))
-                Dock(active, model, opaque, Modifier.align(Alignment.BottomCenter),
-                    selectBookTab = navigation?.choose, addToBook = navigation?.add, canAdd = canAdd)
+                // While a sheet moves, both dock lenses sample the same static
+                // workspace. Reuse only the small control strip. Its RenderNode
+                // stays live and drops the layer for private / flat surfaces.
+                val dockLayer = if (panelOpen && glass != null && !reduced)
+                    Modifier.graphicsLayer {
+                        compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                    } else Modifier
+                Dock(active, model, opaque, Modifier.align(Alignment.BottomCenter).then(dockLayer),
+                    selectBookTab = navigation?.choose, addToBook = navigation?.add, canAdd = canAdd,current=current,covered=panelOpen, navigationStyle=navigationStyle)
             }
         }
         overlay()
     }
 }
 
+// Separate, non-interactive sibling. Only surface geometry is recorded.
+// No amount, label, logo, editor, or financial display list enters the source.
+@Composable
+internal fun WorkspaceBackdrop(glass: GlassSource?, viewport: androidx.compose.foundation.lazy.LazyListState) {
+    if (glass == null) return
+    val s = style
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val edge = remember(density) { androidx.compose.ui.graphics.drawscope.Stroke(with(density) { 2.dp.toPx() }) }
+    // Extend only the recorded sibling into the gutters. The dock and menu
+    // project outside the list. Never expand the hit region of financial rows.
+    LaunchedEffect(glass, viewport) {
+        snapshotFlow { viewport.firstVisibleItemScrollOffset / 12 }
+            .collect { glass.incidence = ((it % 16) - 8).let { step -> kotlin.math.abs(step) - 4 } }
+    }
+    Spacer(Modifier.fillMaxSize().layout { child, constraints ->
+        val pad = LajurSpacing.inset.roundToPx()
+        val box = child.measure(constraints.copy(minWidth = constraints.maxWidth + 2*pad,
+            maxWidth = constraints.maxWidth + 2*pad))
+        layout(constraints.maxWidth,box.height) { box.place(-pad,0) }
+    }.captureGlass(glass).drawBehind {
+        val gutter = LajurSpacing.inset.toPx()
+        // Soft, non-financial studio reflections give an empty header a real
+        // light/dark boundary for the lens to bend. No idle animation.
+        val light = s.text.copy(if (s.dark) .125f else .085f)
+        drawCircle(light, size.width*.48f, Offset(size.width*.76f, -size.width*.39f))
+        drawCircle(s.blue.copy(.14f), size.width*.34f,
+            Offset(size.width*.91f, size.height + size.width*.23f))
+        val info = viewport.layoutInfo
+        val radius = CornerRadius(LajurSpacing.cardRadius.toPx())
+        val gap = LajurSpacing.caption.toPx()
+        for (item in info.visibleItemsInfo) {
+            val top = (item.offset - info.viewportStartOffset).toFloat()
+            if (item.size > gap) {
+                // Coarse planes follow the list. No label, bar length, row ID or value.
+                val bounds = Size(size.width - 2*gutter, item.size - gap)
+                drawRoundRect(s.field.copy(.64f), Offset(gutter, top), bounds, radius)
+                drawRoundRect(s.text.copy(.14f), Offset(gutter, top), bounds, radius,
+                    style = edge)
+            }
+        }
+        for (mark in glass.reflections) {
+            val point = mark.center
+            if (point != Offset.Unspecified) drawCircle(mark.tone, mark.radius.toPx(), point - glass.origin)
+        }
+    })
+}
+
 internal data class ShellState(
     val ledger: Ledger?, val tab: Tab, val dark: Boolean?, val failed: Boolean,
     val hasPanel: Boolean, val backdropBlur: Int, val opaqueDock: Boolean, val english: Boolean?, val lightweight: Boolean=false, val clockConflict: Boolean=false,
     val swipeTabs: Boolean=true, val accent: InterfaceAccent=InterfaceAccent.Blue,
-    val opticalPreview: Boolean=false
+    val opticalPreview: Boolean=false, val surfaceTone:SurfaceTone=SurfaceTone.Ink,
+    val navigationStyle:NavigationStyle=NavigationStyle.Clear
 )
 
-internal fun ShellState.allowLocalOptics(privateMoney: Boolean, connected: Boolean): Boolean =
-    opticalPreview && !opaqueDock && !lightweight && !privateMoney && !connected
+internal fun ShellState.allowLocalOptics(connected: Boolean): Boolean =
+    opticalPreview && !opaqueDock && !lightweight && !connected
 
 internal fun Session.shell(): ShellState = ShellState(ledger, tab, dark, failed, panel != null,
-    if (panel != null && !tuning.solid && !general.lightweight) tuning.blur else 0, tuning.solid || general.lightweight, english, general.lightweight, clockConflict, general.swipeTabs, general.accent, opticalPreview)
+    if (panel != null && !tuning.solid && !general.lightweight) tuning.blur else 0, tuning.solid || general.lightweight, english, general.lightweight, clockConflict, general.swipeTabs, general.accent, opticalPreview, general.surfaceTone, general.navigationStyle)
 
 @Composable
 private fun ActivePanel(source: State<Session>, ledger: Ledger, model: LabModel) {
@@ -342,37 +375,12 @@ private fun StorageNotice(model: LabModel) {
         DiskStatus.DeleteFailed -> s("Salinan lokal mungkin masih ada.","Local copy may still exist.")
         else -> return
     }
-    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("storage-notice")
+    Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).heightIn(min=48.dp).testTag("storage-notice")
         .motionClick { model.update { copy(panel=Panel.General) } }
         .semantics { liveRegion=LiveRegionMode.Polite },verticalAlignment=Alignment.CenterVertically) {
         Label(message,13,true,s.red,Modifier.weight(1f))
         Label(s("Periksa","Review"),13,true,s.text,Modifier.padding(start=8.dp))
     }
-}
-
-// API 35 treats this as a vote while the Compose view draws. Respect system
-// policy, the current resolution, power saver and the user's motion setting.
-@Composable
-private fun PreferFastFrames(enabled: Boolean) {
-    val view = androidx.compose.ui.platform.LocalView.current
-    if (!enabled || !view.isHardwareAccelerated) return
-    DisposableEffect(view) {
-        val restore = if (Build.VERSION.SDK_INT >= 35) requestFastFrames(view) else null
-        onDispose { restore?.invoke() }
-    }
-}
-
-@androidx.annotation.RequiresApi(35)
-private fun requestFastFrames(view: android.view.View): (() -> Unit)? {
-    val display = view.display ?: return null
-    val mode = display.mode
-    val rate = display.supportedModes.asSequence()
-        .filter { it.physicalWidth == mode.physicalWidth && it.physicalHeight == mode.physicalHeight }
-        .maxOfOrNull { it.refreshRate }?.coerceAtMost(120f) ?: return null
-    if (rate <= 60f) return null
-    val original = view.requestedFrameRate
-    view.requestedFrameRate = rate
-    return { view.requestedFrameRate = original }
 }
 
 // Opt-in, bounded in-memory diagnostics. Only durations and counters leave

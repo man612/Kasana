@@ -22,6 +22,10 @@ import android.provider.Settings
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.performClick as dispatchClick
+import androidx.compose.ui.test.performScrollTo as dispatchScroll
+import androidx.compose.ui.test.performTextReplacement as dispatchReplacement
+import androidx.compose.ui.test.performTouchInput as dispatchTouch
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -52,6 +56,209 @@ internal class RenderBookApplication:android.app.Application(),LocalBookKeys {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application=RenderBookApplication::class, sdk = [35], qualifiers = "en-rUS-w390dp-h844dp-port-night-mdpi")
 class LabRenderTest {
+    @Test fun walletEyeReturnsToItsOriginalFaceAfterTouch() {
+        animationScale(1f)
+        start()
+        ui.onNodeWithTag("Accounts").performClick()
+        val eye = ui.onNodeWithTag("wallet-visibility")
+        // Check the painted face. A stretched icon can still have a square hit target.
+        fun face(): Bitmap {
+            val rect = bounds("wallet-visibility")
+            return ui.runOnIdle {
+                val bitmap = Bitmap.createBitmap(rect.width.toInt(),rect.height.toInt(),Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(bitmap)
+                canvas.translate(-rect.left,-rect.top)
+                ui.activity.window.decorView.draw(canvas)
+                bitmap
+            }
+        }
+        val initial = face()
+        eye.performTouchInput { down(center); advanceEventTime(170); up() }
+        ui.waitForIdle()
+        assertTrue(ui.activity.model.state.value.walletHidden)
+        assertFalse(initial.sameAs(face()))
+        eye.performTouchInput { click() }
+        ui.waitForIdle()
+        assertFalse(ui.activity.model.state.value.walletHidden)
+        assertTrue(initial.sameAs(face()))
+    }
+
+    @Test fun accountScrollOpensFromDirectSwipeInBothDirections() {
+        animationScale(1f)
+        start()
+        ui.onNodeWithTag("Accounts").performClick()
+        val account=AccountMix(ui.activity.model.state.value.ledger!!.activeBalances()).positive.first().key
+        val share=ui.onNodeWithTag("share-"+account.id)
+        val summary=ui.onNodeWithTag("portfolio-summary")
+        summary.performTouchInput { swipeDown() }
+        share.assertIsDisplayed()
+        summary.performClick()
+        share.assertDoesNotExist()
+        ui.onNodeWithTag("wallet-visibility").performClick()
+        summary.performTouchInput { swipeUp() }
+        share.assertIsDisplayed()
+        ui.onAllNodes(hasText("Rp",substring=true),useUnmergedTree=true).assertCountEquals(0)
+    }
+
+    @Test fun accountScrollOpensBreakdownOncePerPass() {
+        animationScale(1f)
+        start()
+        ui.onNodeWithTag("Accounts").performClick()
+        val list=ui.onNodeWithTag("workspace")
+        val account=AccountMix(ui.activity.model.state.value.ledger!!.activeBalances()).positive.first().key
+        val share=ui.onNodeWithTag("share-"+account.id)
+        share.assertDoesNotExist()
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f,58f) }
+        share.assertIsDisplayed()
+        capture("hero-open-scroll")
+        ui.onNodeWithTag("portfolio-summary").performClick()
+        share.assertDoesNotExist()
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f,15f) }
+        share.assertDoesNotExist()
+    }
+
+    @Test fun shortDeckFoldsBeforeItCanReachTheTop() {
+        animationScale(1f)
+        start()
+        ui.onNodeWithTag("Accounts").performClick()
+        ui.onNodeWithTag("wallet-toggle").performClick()
+        val book=ui.activity.model.state.value.ledger!!
+        val accounts=book.sortedAccounts(AccountSort.Auto)
+        fun headers()=accounts.map { bounds("wallet-"+it.id) }
+        val before=headers()
+        val list=ui.onNodeWithTag("workspace")
+        list.performScrollToIndex(0)
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f,70f) }
+        ui.waitForIdle()
+        val after=headers()
+        assertTrue(after[1].top-after[0].top < before[1].top-before[0].top-2f)
+        after.zipWithNext().forEach { (a,b) -> assertTrue(a.height>=48 && a.bottom<=b.top+1f) }
+        assertTrue(after.last().top-after.first().top < before.last().top-before.first().top-40f)
+        assertTrue(after.first().width < before.first().width*.91f)
+        assertTrue(bounds("account-folio").top < bounds("toolbar").bottom)
+        capture("wallet-folded-390")
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f,235f) }
+        ui.waitForIdle()
+        capture("wallet-compact-390")
+        val faces=accounts.map { bounds("face-"+it.id) }
+        assertTrue(faces.last().top-faces.first().top < 42f)
+        ui.onNodeWithTag("wallet-record-"+accounts.last().id).assertIsDisplayed()
+        list.performScrollToIndex(0)
+        assertEquals(before,headers())
+        assertSame(book,ui.activity.model.state.value.ledger)
+    }
+
+    @Test fun pocketPullSettlesWithoutChangingTheBook() {
+        animationScale(1f)
+        start()
+        val before = ui.activity.model.state.value.ledger
+        val list = ui.onNodeWithTag("workspace")
+        fun position() = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        list.performTouchInput { swipe(Offset(center.x,350f),Offset(center.x,395f),400) }
+        ui.waitForIdle()
+        assertEquals(0f,position(),.001f)
+        list.performTouchInput { swipe(Offset(center.x,290f),Offset(center.x,588f),530) }
+        ui.waitForIdle()
+        assertTrue("threshold should retire the wallet a short distance",position()>0f)
+        list.performScrollToIndex(0)
+        ui.waitForIdle()
+        assertEquals(0f,position(),.001f)
+        ui.onNodeWithTag("folio-front").assertIsDisplayed()
+        assertSame(before,ui.activity.model.state.value.ledger)
+        assertNull(ui.activity.model.state.value.panel)
+    }
+
+    @Test fun pocketDoesNotMoveTheListWithReducedMotion() {
+        animationScale(0f)
+        try {
+            start()
+            val list = ui.onNodeWithTag("workspace")
+            list.performTouchInput { swipe(Offset(center.x,290f),Offset(center.x,588f),530) }
+            ui.waitForIdle()
+            assertEquals(0f,list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value(),.001f)
+        } finally { animationScale(1f) }
+    }
+
+    @Test fun interruptedEditorAndPocketStayBoundToCurrentState() {
+        animationScale(1f)
+        start()
+        val before = ui.activity.model.state.value.ledger
+        val list = ui.onNodeWithTag("workspace")
+        ui.mainClock.autoAdvance = false
+        try {
+            fun frame(scene: String, i: Int) {
+                ui.mainClock.advanceTimeBy(32)
+                capture("tour-"+scene+"-"+i.toString().padStart(2,'0'))
+            }
+            list.performTouchInput { down(Offset(center.x,290f)) }
+            for (i in 1..18) {
+                list.performTouchInput { moveBy(Offset(0f,12f),32L) }
+                frame("stretch",i)
+            }
+            list.performTouchInput { up() }
+            for (i in 1..24) frame("spill",i)
+            ui.mainClock.advanceTimeBy(700)
+            list.performTouchInput { down(Offset(center.x,310f)) }
+            for (i in 1..16) {
+                list.performTouchInput { moveBy(Offset(0f,7f),32L) }
+                frame("recover",i)
+            }
+            list.performTouchInput { up() }
+            ui.mainClock.advanceTimeBy(1200)
+            ui.onNodeWithTag("add").performClick()
+            ui.mainClock.advanceTimeBy(1200)
+            for (kind in listOf("Income","Transfer","Expense","Transfer","Income")) {
+                ui.onNodeWithTag(kind).performClick()
+                ui.mainClock.advanceTimeBy(64)
+            }
+            ui.mainClock.advanceTimeBy(1200)
+            ui.onNodeWithTag("payment").assertExists()
+            ui.onNodeWithTag("swap-accounts").assertDoesNotExist()
+            for ((i,digits) in listOf("1","12","125","1250","12500","125000").withIndex()) {
+                ui.onNodeWithTag("amount").performTextReplacement(digits)
+                for (f in 1..4) frame("edit",4*i+f)
+            }
+            for (i in 25..34) frame("edit",i)
+            assertEquals("125000",ui.activity.model.state.value.draft!!.digits)
+        } finally { ui.mainClock.autoAdvance=true }
+        assertSame(before,ui.activity.model.state.value.ledger)
+    }
+
+    @Test fun motionTourUsesRealViewsAndImmediatePrivacy() {
+        animationScale(1f)
+        start()
+        val before=ui.activity.model.state.value.ledger
+        ui.mainClock.autoAdvance=false
+        try {
+            fun view(tag:String,scene:String) {
+                ui.onNodeWithTag(tag).performClick()
+                for(i in 1..24) {
+                    ui.mainClock.advanceTimeBy(32)
+                    if(scene=="veil") ui.onAllNodes(hasText("Rp",substring=true),useUnmergedTree=true).assertCountEquals(0)
+                    capture("tour-"+scene+"-"+i.toString().padStart(2,'0'))
+                }
+                ui.mainClock.advanceTimeBy(520)
+            }
+            view("Journal","journal")
+            view("journal-map","activity")
+            view("journal-map","list")
+            view("Dashboard","pocket")
+            view("Accounts","accounts")
+            view("portfolio-summary","hero")
+            ui.onNodeWithTag("portfolio-summary").performClick()
+            ui.mainClock.advanceTimeBy(1400)
+            view("wallet-toggle","deck")
+            view("wallet-visibility","veil")
+            view("wallet-visibility","unveil")
+            view("directory","menu")
+            view("close","dismiss")
+            view("add","add")
+            view("Transfer","transfer")
+            view("Income","income")
+        } finally { ui.mainClock.autoAdvance=true }
+        assertSame(before,ui.activity.model.state.value.ledger)
+    }
+
     @Test fun expandAccountCompositionAndTraceItsOwnJournal() {
         start()
         val model=ui.activity.model
@@ -229,6 +436,7 @@ class LabRenderTest {
         ui.onNodeWithTag("remove-min").assertIsDisplayed().performClick()
         ui.waitForIdle()
         assertEquals(expected.copy(minimum=null),model.state.value.filters)
+        tap("journal-kinds")
         ui.onNodeWithTag("quick-Expense").assertIsSelected()
         assertTrue(bounds("toolbar").height<=60f)
         capture("journal-single-rule-id-390")
@@ -299,6 +507,39 @@ class LabRenderTest {
         assertEquals(java.time.LocalTime.MIDNIGHT,parseClockDigits("0000"))
     }
 
+    @Test fun reportTilesAndCatalogRowsReturnToTheSameBook() {
+        start()
+        val model = ui.activity.model
+        val book = model.state.value.ledger
+        ui.onNodeWithTag("Analysis").performClick()
+        for (report in ReportKind.entries) {
+            val tag = "report-" + report.name
+            val list = ui.onNodeWithTag("workspace")
+            list.performScrollToNode(hasTestTag(tag))
+            // A node can intersect the viewport while still under the floating
+            // dock. Scroll its whole row into the touchable portion first.
+            val bottom = bounds("add").top
+            val overlap = bounds(tag).bottom - bottom
+            if (overlap >= 0f) {
+                list.performSemanticsAction(SemanticsActions.ScrollBy) {
+                    it(0f, overlap + 160f)
+                }
+                ui.waitForIdle()
+            }
+            assertTrue(tag, bounds(tag).center.y in bounds("toolbar").bottom..bottom)
+            if (report == ReportKind.Pivot) capture("analysis-grid-scroll-390")
+            ui.onNodeWithTag(tag).assertIsDisplayed().performTouchInput { click() }
+            ui.waitForIdle()
+            assertEquals(tag, Panel.Report, model.state.value.panel)
+            assertEquals(report, model.state.value.report)
+            ui.onNodeWithTag("close").performClick()
+            ui.waitForIdle()
+            assertNull(model.state.value.panel)
+            assertEquals(Tab.Analysis, model.state.value.tab)
+            assertSame(book, model.state.value.ledger)
+        }
+    }
+
     @Test fun localizedWorkspacesKeepToolsAndEditorInReach() {
         start()
         val model = ui.activity.model
@@ -307,7 +548,7 @@ class LabRenderTest {
             ui.onNodeWithTag(tab.name).performClick().assertIsSelected()
             ui.onNodeWithTag("directory").assertIsDisplayed().assertHasClickAction()
             assertTrue(bounds("toolbar").height <= 60f)
-            assertTrue(bounds("toolbar").bottom <= bounds("workspace").top)
+            assertTrue(bounds("workspace").top <= bounds("toolbar").top)
             capture("workspace-"+tab.name.lowercase()+"-id-390")
         }
         ui.onNodeWithTag("add").performClick()
@@ -364,8 +605,9 @@ class LabRenderTest {
         val row=book.pivot(book.months.first(),PivotAxis.Category).first()
         assertEquals(pivotFilter(PivotAxis.Category,row.key),initial.filters)
         assertEquals(Tab.Journal,initial.tab)
-        ui.onNodeWithTag("journal-count").assertTextEquals(row.count.toString()+" catatan")
+        ui.onNodeWithTag("journal-count",useUnmergedTree=true).assertTextEquals(row.count.toString())
         capture("journal-pivot-id-390")
+        tap("journal-periods")
         tap("journal-export")
         ui.onNodeWithTag("export-from").assertDoesNotExist()
         tap("export-format-Csv")
@@ -386,6 +628,7 @@ class LabRenderTest {
         ui.onNodeWithTag("filter-apply").assertIsDisplayed().performClick()
         ui.waitForIdle()
         assertEquals(JournalFilter(minimum=50000,maximum=200000),model.state.value.filters)
+        tap("journal-kinds")
         tap("quick-Expense")
         ui.onNodeWithTag("quick-Expense").assertIsSelected()
         capture("journal-expenses-id-390")
@@ -469,6 +712,205 @@ class LabRenderTest {
         assertSame(l,model.state.value.ledger)
     }
 
+    @Test fun journalSlipLandingAndToolbarPreserveReadingAndTargets() {
+        animationScale(1f)
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        ui.runOnIdle { model.update { copy(dark=true,english=false) } }
+        ui.waitForIdle()
+        val record="journal-record-"+book.allJournalRows.groups.values.first().first().id
+        val day="journal-day-"+book.allJournalRows.groups.keys.first()
+        val film=System.getenv("LAJUR_JOURNAL_CAPTURE")=="1"
+        var frame=0
+        fun advance(steps:Int) {
+            repeat(steps) {
+                ui.mainClock.advanceTimeBy(32)
+                if(film) capture("slip-frame-"+(frame++).toString().padStart(3,'0'))
+            }
+        }
+        ui.mainClock.autoAdvance=false
+        try {
+            tap("Journal")
+            advance(5)
+            val falling=bounds(day).top
+            advance(27)
+            val resting=bounds(day).top
+            val calendar=ui.onNodeWithTag("journal-calendar-"+book.allJournalRows.groups.keys.first(),
+                useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+            assertEquals(calendar.width,calendar.height,.1f)
+            ui.onNodeWithTag("issuer-gopay",useUnmergedTree=true).assertIsDisplayed()
+            assertTrue(falling<resting)
+            val cells=listOf("search","journal-filters","journal-kinds","journal-periods","journal-select").map(::bounds)
+            cells.forEach { assertTrue(it.width>=47f && it.height>=47f) }
+            cells.zipWithNext().forEach { (a,b) -> assertTrue(a.right<=b.left && a.top==b.top) }
+            ui.onNodeWithTag("quick-all").assertDoesNotExist()
+            val top=bounds("journal-summary")
+            tap("journal-kinds")
+            advance(4)
+            val expanding=bounds(day).top
+            advance(19)
+            assertTrue(expanding>resting && expanding<bounds(day).top)
+            assertEquals(top,bounds("journal-summary"))
+            tap("journal-kinds")
+            advance(24)
+            assertEquals(resting,bounds(day).top,1f)
+            tap("search")
+            advance(20)
+            assertTrue(bounds("search").width>cells.first().width*2)
+            tap("journal-clear")
+            advance(24)
+            assertEquals(cells.first(),bounds("search"))
+            tap(record)
+            advance(24)
+            assertEquals(Panel.Receipt,model.state.value.panel)
+            assertSame(book,model.state.value.ledger)
+        } finally { ui.mainClock.autoAdvance=true }
+    }
+
+    @Test fun journalSlipFoldInterpolatesAndTheScheduleHasItsOwnTarget() {
+        animationScale(1f)
+        start()
+        val model=ui.activity.model
+        ui.runOnIdle { model.update { copy(english=false,tab=Tab.Journal) } }
+        val start=bounds("journal-summary").height
+        ui.mainClock.autoAdvance=false
+        try {
+            tap("journal-summary")
+            ui.mainClock.advanceTimeBy(128L)
+            val middle=bounds("journal-summary").height
+            ui.mainClock.advanceTimeBy(800L)
+            val end=bounds("journal-summary").height
+            assertTrue("opening: $start $middle $end",middle>start && middle<end)
+            ui.onNodeWithTag("journal-summary").performTouchInput { click(Offset(center.x,height*.73f)) }
+            ui.mainClock.advanceTimeBy(96L)
+            val closing=bounds("journal-summary").height
+            ui.mainClock.advanceTimeBy(800L)
+            assertTrue("closing: $end $closing $start",closing>start && closing<end)
+            assertEquals(start,bounds("journal-summary").height,1f)
+        } finally { ui.mainClock.autoAdvance=true }
+        tap("journal-upcoming")
+        ui.waitForIdle()
+        assertEquals(Panel.Planned,model.state.value.panel)
+    }
+
+    @Test fun journalSlipPlanningLinksReturnWithTheirScheduleFilters() {
+        start()
+        val model=ui.activity.model
+        val ledger=model.state.value.ledger!!
+        ui.runOnIdle { model.update { copy(english=false,tab=Tab.Journal,panel=Panel.Planned) } }
+        fun press(tag:String) { ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick() }
+        val cta=bounds("plan-record")
+        val tool=bounds("plan-filter")
+        assertTrue(tool.height>=47f && tool.width>=47f && cta.right<tool.left)
+        press("plan-filter")
+        press("plan-period-Week")
+        ui.onNodeWithTag("plan-filtered").assertDoesNotExist()
+        ui.onNodeWithTag("plan-period-Week").assertIsSelected()
+        capture("schedule-filter-id-390")
+        for((tag,panel) in listOf("budget" to Panel.Budget,"bills" to Panel.Bills,"trackers" to Panel.Trackers,"goals" to Panel.Goals)) {
+            press("planning-"+tag)
+            ui.waitForIdle()
+            assertEquals(panel,model.state.value.panel)
+            if(panel==Panel.Goals) ui.onNodeWithTag("close").performClick()
+            else ui.runOnIdle { ui.activity.onBackPressedDispatcher.onBackPressed() }
+            ui.waitForIdle()
+            assertEquals(Panel.Planned,model.state.value.panel)
+            ui.onNodeWithTag("plan-period-Week").assertIsSelected()
+        }
+        capture("schedule-planning-id-390")
+        ui.onNodeWithTag("close").performClick()
+        ui.waitForIdle()
+        assertNull(model.state.value.panel)
+        assertSame(ledger,model.state.value.ledger)
+    }
+
+    @Test fun journalSlipFilterIdentityAndPeriodSummary() {
+        start()
+        val model=ui.activity.model
+        ui.runOnIdle { model.update { copy(english=false,tab=Tab.Journal) } }
+        fun press(tag:String) { ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick() }
+        press("journal-periods")
+        capture("journal-period-summary-id-390")
+        press("journal-filters")
+        press("filter-kind")
+        capture("journal-filter-type-id-390")
+        press("filter-kind-Income")
+        press("filter-account")
+        capture("journal-filter-account-id-390")
+        press("filter-category")
+        capture("journal-filter-category-id-390")
+        ui.onNodeWithTag("filter-apply").assertIsDisplayed().performClick()
+        ui.waitForIdle()
+        assertEquals(Kind.Income,model.state.value.filters.kind)
+    }
+
+    @Test fun journalSlipSelectionSpansPagesWithoutChangingTheBook() {
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        ui.runOnIdle { model.update { copy(english=false,tab=Tab.Journal) } }
+        fun tap(tag:String) { ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick() }
+        tap("journal-select")
+        tap("batch-row-0")
+        tap("batch-page-next")
+        ui.onNodeWithTag("batch-row-0").assertIsOff()
+        tap("batch-row-0")
+        tap("batch-only")
+        ui.onNodeWithTag("batch-row-0").assertIsOn()
+        ui.onNodeWithTag("batch-row-1").assertIsOn()
+        ui.onNodeWithTag("batch-row-2").assertDoesNotExist()
+        tap("batch-page")
+        ui.onNodeWithTag("batch-next").assertIsNotEnabled()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun journalSlipSelectionSurvivesSearchAndReview() {
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        ui.runOnIdle { model.update { copy(english=false,tab=Tab.Journal) } }
+        fun tap(tag:String) { ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick() }
+        tap("journal-select")
+        tap("batch-row-0")
+        ui.onNodeWithTag("batch-find").performScrollTo().performTextInput("zzzzzzzx")
+        ui.onNodeWithTag("batch-row-0").assertDoesNotExist()
+        tap("batch-only")
+        ui.onNodeWithTag("batch-row-0").assertIsOn()
+        ui.onNodeWithTag("batch-row-1").assertDoesNotExist()
+        ui.onNodeWithTag("batch-next").assertIsDisplayed().performClick()
+        capture("journal-actions-id-390")
+        tap("batch-Category")
+        capture("journal-batch-category-id-390")
+        ui.runOnIdle { ui.activity.onBackPressedDispatcher.onBackPressed() }
+        tap("batch-edit-selection")
+        ui.onNodeWithTag("batch-row-0").assertIsOn()
+        ui.onNodeWithTag("batch-none").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("batch-next").assertIsNotEnabled()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun journalSlipDraftClearIsLocalAndSearchClearsIndependently() {
+        start()
+        val model=ui.activity.model
+        val initial=JournalFilter(minimum=50000)
+        ui.runOnIdle { model.update { copy(english=false,tab=Tab.Journal,filters=initial,panel=Panel.Filters) } }
+        ui.onNodeWithTag("filter-clear-amount").performScrollTo().performClick()
+        ui.onNodeWithTag("filter-clear-amount").assertDoesNotExist()
+        assertEquals(initial,model.state.value.filters)
+        ui.onNodeWithTag("filter-apply").assertIsDisplayed().performClick()
+        ui.waitForIdle()
+        assertEquals(JournalFilter(),model.state.value.filters)
+        capture("journal-slip-id-390")
+        ui.onNodeWithTag("search").performScrollTo().performTextInput("sabun")
+        ui.waitForIdle()
+        assertEquals("sabun",model.state.value.filter)
+        capture("journal-slip-search-id-390")
+        ui.onNodeWithTag("journal-clear").performClick()
+        ui.waitForIdle()
+        assertEquals("",model.state.value.filter)
+    }
+
     @Test fun batchReviewRequiresConfirmationAndUndoRestoresTheJournal() {
         start()
         val model=ui.activity.model
@@ -480,7 +922,7 @@ class LabRenderTest {
         tap("batch-row-1")
         ui.onNodeWithTag("batch-row-0").assertIsOn()
         capture("batch-selection-id-390")
-        tap("batch-next")
+        ui.onNodeWithTag("batch-next").assertIsDisplayed().performClick()
         tap("batch-Trash")
         capture("batch-review-id-390")
         assertSame(ledger,model.state.value.ledger)
@@ -575,10 +1017,10 @@ class LabRenderTest {
         ui.waitForIdle()
         ui.onNodeWithTag("journal-net-"+credit.id, useUnmergedTree=true).assertExists()
         ui.onNodeWithTag("journal-net-"+purchase.id, useUnmergedTree=true).assertExists()
-        ui.onNodeWithTag("journal-refunds").assertIsSelected()
+        ui.onNodeWithTag("journal-refunds").assertIsOn()
         capture("refund-journal-id-390")
         ui.onNodeWithTag("journal-refunds").performClick()
-        ui.onNodeWithTag("journal-refunds").assertIsNotSelected()
+        ui.onNodeWithTag("journal-refunds").assertIsOff()
         assertSame(current,model.state.value.ledger)
     }
     @Test fun linkRefundReopenChangeFromCreditAndConfirmRemoval(){
@@ -704,6 +1146,80 @@ class LabRenderTest {
         assertSame(ledger,ui.activity.model.state.value.ledger)
     }
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+    @get:Rule val scenarioName = org.junit.rules.TestName()
+    // Synthetic tests only. Never store text, values, coordinates or screenshots
+    // of an external session. Passing XML is joined to these events by audit.py.
+    private val auditFile by lazy {
+        System.getenv("LAJUR_AUDIT_DIR")?.let { File(it, "interaction.tsv") }
+    }
+    private fun trace(kind: String, tag: String, state: Session, role: String = "-", flags: String = "-") {
+        val file = auditFile ?: return
+        val scope = state.panel?.name ?: "tab-" + state.tab.name
+        val phase = if (ui.mainClock.autoAdvance) "auto" else "manual"
+        val conditions = listOfNotNull(
+            "saving".takeIf { state.saving }, "error".takeIf { state.failed || state.saveFailed },
+            "masked".takeIf { state.walletHidden }, "lightweight".takeIf { state.general.lightweight },
+            "empty".takeIf { state.ledger?.entries?.isEmpty() == true },
+            "populated".takeIf { state.ledger?.entries?.isNotEmpty() == true }
+        ).joinToString(",").ifEmpty { "-" }
+        file.appendText(listOf("LabRenderTest." + scenarioName.methodName, scope, kind, tag, role,
+            flags, conditions, phase, ui.mainClock.currentTime).joinToString("\t") + "\n")
+    }
+
+    // Capture a second view after Compose synchronization, independent of the
+    // pre-draw visit observer. Never advance a gesture's manual clock here.
+    private fun idlePanelView(origin: Session, render: File? = null) {
+        val audit = auditFile ?: return
+        val panel = origin.panel ?: return
+        if (!ui.mainClock.autoAdvance || System.getenv("LAJUR_PANEL_VIEWS") != "1" ||
+            System.getenv("LAJUR_PANEL_AUDIT") != "1" || ui.activity.application !is RenderBookApplication) return
+        val folder = File(audit.parentFile, "panel-idle")
+        val target = File(folder, panel.name + ".png")
+        if (target.exists()) return
+        folder.mkdirs()
+        if (render != null) render.copyTo(target)
+        else {
+            val image = ui.runOnIdle {
+                val root = ui.activity.window.decorView
+                if (ui.activity.model.state.value.panel != panel || root.width <= 0 || root.height <= 0) null
+                else Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888).also { root.draw(Canvas(it)) }
+            } ?: return
+            try { image.writeCapture(target) } finally { image.recycle() }
+        }
+        File(folder, panel.name + ".tsv").writeText(
+            "LabRenderTest." + scenarioName.methodName + "\t" + (render?.name ?: "before-input") + "\n")
+    }
+
+    private fun <R> SemanticsNodeInteraction.audited(kind: String, dispatch: () -> R): R {
+        if (auditFile == null) return dispatch()
+        val before = fetchSemanticsNode().config
+        val origin = ui.activity.model.state.value
+        idlePanelView(origin)
+        val result = dispatch()
+        val tag = before.getOrNull(SemanticsProperties.TestTag)?.takeIf {
+            it.matches(Regex("[A-Za-z0-9_-]{1,96}"))
+        } ?: "-"
+        val flags = when {
+            before.contains(SemanticsProperties.Disabled) -> "disabled"
+            before.contains(SemanticsProperties.ToggleableState) -> before[SemanticsProperties.ToggleableState].toString()
+            before.contains(SemanticsProperties.Selected) -> "selected=" + before[SemanticsProperties.Selected]
+            else -> "-"
+        }
+        trace(kind, tag, origin, before.getOrNull(SemanticsProperties.Role)?.toString() ?: "-", flags)
+        return result
+    }
+
+    private fun SemanticsNodeInteraction.performClick() = audited("click") { dispatchClick() }
+    private fun SemanticsNodeInteraction.performScrollTo() = audited("scroll-to") { dispatchScroll() }
+    private fun SemanticsNodeInteraction.performTextReplacement(text: String) =
+        audited("replace") { dispatchReplacement(text) }
+    private fun SemanticsNodeInteraction.performTouchInput(block: TouchInjectionScope.() -> Unit) =
+        audited("touch") { dispatchTouch(block) }
+
+    @org.junit.Before fun trackSamplePanels() {
+        if (System.getenv("LAJUR_AUDIT_DIR") != null)
+            ui.runOnUiThread { ui.activity.recordPanelVisits(javaClass.simpleName+"."+scenarioName.methodName) }
+    }
 
     private fun similarTransferFixture(large:Boolean=false):Ledger {
         start()
@@ -1250,6 +1766,9 @@ class LabRenderTest {
         ui.runOnIdle { model.refreshClock(java.time.LocalDateTime.now().minusDays(2)) }
         ui.onNodeWithTag("clock-conflict").assertIsDisplayed()
         ui.onNodeWithTag("save").assertDoesNotExist()
+        ui.onNodeWithTag("clock-device").assertExists()
+        ui.onNodeWithTag("clock-book").assertExists()
+        assertNotEquals(model.bookCalendar.value.today,model.state.value.ledger!!.asOf)
         capture("clock-conflict-large-id-320")
         ui.onNodeWithTag("clock-review").performScrollTo().performClick()
         ui.onNodeWithTag("clock-history").assertIsDisplayed()
@@ -1513,6 +2032,11 @@ class LabRenderTest {
         val target = File(requireNotNull(System.getProperty("lajur.previews")), "$name.png")
         target.parentFile?.mkdirs()
         bitmap.writeCapture(target)
+        if (auditFile != null) {
+            val scene = ui.activity.model.state.value
+            idlePanelView(scene, target)
+            trace("render", name, scene)
+        }
         if(name.startsWith("motion-")) retainFrame(target)
         bitmap.recycle()
     }
@@ -1686,12 +2210,18 @@ class LabRenderTest {
         assertEquals(original,ui.activity.model.state.value.ledger)
         ui.onNodeWithTag("template-open").assertIsDisplayed().performClick()
         ui.onNodeWithTag("template-edit-${saved.id}").performScrollTo().performClick()
-        ui.onNodeWithTag("template-name").performTextReplacement("Kopi pagi")
+        val alternate = original.manualAccounts().first { it.id != saved.accountId }
+        ui.onNodeWithTag("template-field-account").performScrollTo().performClick()
+        ui.onNodeWithTag("template-option-" + alternate.id).performScrollTo().performClick()
+        assertEquals(alternate.id, ui.activity.model.state.value.templateEdit?.value?.accountId)
+        assertEquals(saved, ui.activity.model.state.value.templates.single())
+        ui.onNodeWithTag("template-name").performScrollTo().performTextReplacement("Kopi pagi")
         ui.onNodeWithTag("close").performClick()
         ui.onNodeWithTag("template-discard-confirm").assertIsDisplayed()
         capture("template-discard-id-390")
         ui.onNodeWithTag("template-discard-confirm").performClick()
         assertEquals("Kopi rutin",ui.activity.model.state.value.templates.single().name)
+        assertEquals(saved, ui.activity.model.state.value.templates.single())
         ui.onNodeWithTag("template-edit-${saved.id}").performScrollTo().performClick()
         ui.onNodeWithTag("template-delete").performScrollTo().performClick()
         capture("template-delete-id-390")
@@ -1866,7 +2396,7 @@ class LabRenderTest {
         ui.runOnIdle{model.update{openInternalPath("/planned/trackers/"+t.id)}}
         ui.onNodeWithTag("tracker-stats").performScrollTo().performClick()
         ui.onNodeWithTag("tracker-pace").performScrollTo().assertIsDisplayed()
-        ui.onNodeWithTag("tracker-category-"+category.id).performScrollTo().performClick()
+        ui.onNodeWithTag("tracker-category-"+category.id).performScrollTo().assertHasClickAction().performClick()
         ui.waitForIdle()
         assertEquals(Tab.Journal,model.state.value.tab)
         assertEquals(JournalSource.Tracker(t.id),model.state.value.filters.source)
@@ -1883,6 +2413,9 @@ class LabRenderTest {
             "horizon-90","simulate-income","simulated-changes")){
             ui.onNodeWithTag(tag).performScrollTo().performClick()
         }
+        ui.onNodeWithTag("horizon-90").assertIsSelected()
+        ui.onNodeWithTag("horizon-30").assertIsNotSelected()
+        ui.onNodeWithTag("simulate-income").assertIsOff()
         ui.onNodeWithText("Sertakan pemasukan").performScrollTo().assertIsDisplayed()
         ui.onNodeWithText("Saldo akhir · "+book.asOf.plusDays(89)).performScrollTo().assertIsDisplayed()
         assertSame(book,model.state.value.ledger)
@@ -3326,7 +3859,8 @@ class LabRenderTest {
         ui.onNodeWithTag("budget-line-save").assertIsNotEnabled()
         val cancelled=requireNotNull(model.state.value.selectedBudgetLineId)
         ui.onNodeWithTag("budget-category-food").performScrollTo().performClick()
-        ui.onNodeWithTag("budget-category-food").assertIsSelected()
+        ui.onNodeWithTag("budget-category-food").assertIsOn().assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Checkbox))
         ui.onNodeWithTag("budget-line-save").assertIsDisplayed().assertIsEnabled()
         ui.runOnIdle { model.update { back() } }
         ui.onNodeWithTag("budget-create").assertIsDisplayed()
@@ -3342,8 +3876,9 @@ class LabRenderTest {
             assertSame(original,model.state.value.ledger)
         }
         ui.onNodeWithTag("budget-first-amount").performScrollTo().performTextReplacement("200000")
-        ui.onNodeWithTag("budget-category-food").performScrollTo().assertIsNotSelected().performClick()
-        ui.onNodeWithTag("budget-category-food").assertIsSelected()
+        ui.onNodeWithTag("budget-category-food").performScrollTo().assertIsOff().performClick()
+        ui.onNodeWithTag("budget-category-food").assertIsOn().assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Checkbox))
         ui.onNodeWithTag("budget-line-save").assertIsEnabled().assertIsDisplayed()
         capture("monthly-category-id-390",dialog=true)
         ui.onNodeWithTag("budget-line-save").performClick()
@@ -4110,6 +4645,7 @@ class LabRenderTest {
         ui.runOnIdle { model.update { copy(english=false,dark=true,tab=Tab.Journal) } }
         ui.onNodeWithTag("journal-summary").performClick()
         capture("journal-flow-id-390")
+        tap("journal-kinds")
         ui.onNodeWithTag("quick-Transfer").performClick()
         ui.onNodeWithTag("journal-net",useUnmergedTree=true).assertDoesNotExist()
         ui.onNodeWithTag("journal-transfer-note").assertIsDisplayed()
@@ -4379,6 +4915,267 @@ class LabRenderTest {
         ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.Planned}
     }
 
+    private fun chooseInsideSheet(tag:String){
+        ui.onNodeWithTag(tag).performScrollTo().performClick()
+        ui.waitForIdle()
+    }
+
+    private fun backToForm(panel:Panel){
+        ui.runOnIdle{ui.activity.onBackPressedDispatcher.onBackPressed()}
+        ui.waitForIdle()
+        assertEquals(panel,ui.activity.model.state.value.panel)
+    }
+
+    @Test fun billPickersShareOneDisclosureAndCheckDatesBeforeSaving(){
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        ui.runOnIdle{model.update{copy(english=false,panel=Panel.BillCreate,selectedBillId=null)}}
+        ui.onNodeWithTag("bill-name").performTextInput("Internet rumah")
+        chooseInsideSheet("bill-type")
+        ui.onNodeWithTag("bill-type-Bill").assertIsSelected()
+        chooseInsideSheet("bill-frequency")
+        ui.onNodeWithTag("bill-type-Bill").assertDoesNotExist()
+        ui.onNodeWithTag("bill-frequency-Monthly").performScrollTo().assertIsSelected()
+        capture("cp27-frequency",dialog=true)
+        chooseInsideSheet("bill-frequency-Weekly")
+        val account="bill-account-"+book.manualAccounts().first().id
+        chooseInsideSheet("bill-account")
+        chooseInsideSheet(account)
+        chooseInsideSheet("bill-account")
+        ui.onNodeWithTag(account).performScrollTo().assertIsSelected()
+        capture("cp27-account",dialog=true)
+        backToForm(Panel.BillCreate)
+        ui.onNodeWithTag(account).assertDoesNotExist()
+        chooseInsideSheet("bill-start")
+        chooseInsideSheet("bill-due")
+        ui.onNodeWithTag("bill-start-"+book.asOf).assertDoesNotExist()
+        ui.onNodeWithTag("bill-due-"+book.asOf.plusDays(2)).performScrollTo()
+        capture("cp27-calendar",dialog=true)
+        chooseInsideSheet("bill-due-"+book.asOf.plusDays(2))
+        chooseInsideSheet("bill-end")
+        chooseInsideSheet("bill-end-"+book.asOf.plusDays(1))
+        ui.onNodeWithTag("bill-date-order").assertIsDisplayed()
+        ui.onNodeWithTag("bill-save").assertIsNotEnabled()
+        capture("cp27-order",dialog=true)
+        chooseInsideSheet("bill-end")
+        chooseInsideSheet("bill-end-"+book.asOf.plusDays(4))
+        ui.onNodeWithTag("bill-date-order").assertDoesNotExist()
+        ui.onNodeWithTag("bill-save").assertIsEnabled()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun trackerPickersKeepSelectionsAcrossSwitchAndBack(){
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        ui.runOnIdle{model.update{copy(english=false,panel=Panel.TrackerCreate)}}
+        chooseInsideSheet("tracker-rules")
+        chooseInsideSheet("tracker-categories")
+        val category="tracker-rule-category-"+book.orderedCategories().first{!it.protected}.id
+        chooseInsideSheet(category)
+        chooseInsideSheet("tracker-tags")
+        ui.onNodeWithTag(category).assertDoesNotExist()
+        val tag="tracker-tag-"+book.catalog.tags.first().id
+        chooseInsideSheet(tag)
+        ui.onNodeWithTag(tag).assertIsOn()
+        capture("cp27-tags",dialog=true)
+        chooseInsideSheet("tracker-categories")
+        ui.onNodeWithTag(tag).assertDoesNotExist()
+        ui.onNodeWithTag(category).performScrollTo().assertIsOn()
+        capture("cp27-categories",dialog=true)
+        backToForm(Panel.TrackerCreate)
+        ui.onNodeWithTag(category).assertDoesNotExist()
+        chooseInsideSheet("tracker-tags")
+        ui.onNodeWithTag(tag).assertIsOn()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun selectingSameVehicleTypePreservesCustomDepreciation(){
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        ui.runOnIdle{model.update{copy(english=false,panel=Panel.VehicleCreate)}}
+        fun scooter(){
+            chooseInsideSheet("vehicle-type")
+            ui.onNodeWithTag("vehicle-type-search").performScrollTo().performTextInput("scooter")
+            chooseInsideSheet("vehicle-type-scooter")
+        }
+        scooter()
+        chooseInsideSheet("vehicle-preset")
+        chooseInsideSheet("vehicle-preset-custom")
+        ui.onNodeWithTag("vehicle-rate").performScrollTo().performTextReplacement("20")
+        scooter()
+        ui.onNodeWithTag("vehicle-rate").performScrollTo().assertTextContains("20")
+        chooseInsideSheet("vehicle-preset")
+        ui.onNodeWithTag("vehicle-preset-custom").performScrollTo().assertIsSelected()
+        capture("cp27-preset",dialog=true)
+        chooseInsideSheet("vehicle-date")
+        ui.onNodeWithTag("vehicle-preset-custom").assertDoesNotExist()
+        backToForm(Panel.VehicleCreate)
+        ui.onNodeWithTag("vehicle-date-"+book.asOf).assertDoesNotExist()
+        ui.onNodeWithTag("vehicle-rate").performScrollTo().assertTextContains("20")
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun portfolioMapBlocksDuplicateAndRecoversBeforeReview(){
+        start()
+        val model=ui.activity.model
+        val original=requireNotNull(model.state.value.ledger)
+        val book=original.savePortfolio(Portfolio("import-p","Uji impor"))
+        ui.runOnIdle{model.update{copy(english=false,ledger=book,panel=Panel.PortfolioDetail,portfolioId="import-p")}}
+        chooseInsideSheet("portfolio-import")
+        capture("cp27-upload",dialog=true)
+        assertEquals(Panel.PortfolioImport,model.state.value.panel)
+        ui.runOnIdle{model.pastePortfolioCsv("date,symbol,side,quantity,price,fee,currency\n"+book.asOf+",TEST,buy,10,5000,100,IDR")}
+        ui.waitUntil(20000){ui.activity.model.state.value.portfolioImport.stage==CsvStage.Map}
+        chooseInsideSheet("portfolio-map-price")
+        ui.onNodeWithTag("portfolio-map-price-price").performScrollTo().assertIsSelected()
+        capture("cp27-map",dialog=true)
+        backToForm(Panel.PortfolioImport)
+        ui.onNodeWithTag("portfolio-map-price-price").assertDoesNotExist()
+        chooseInsideSheet("portfolio-map-price")
+        chooseInsideSheet("portfolio-map-price-quantity")
+        ui.onNodeWithTag("portfolio-map-warning").assertIsDisplayed()
+        ui.onNodeWithTag("portfolio-import-review").assertIsNotEnabled()
+        capture("cp27-duplicate",dialog=true)
+        chooseInsideSheet("portfolio-map-price")
+        chooseInsideSheet("portfolio-map-price-price")
+        ui.onNodeWithTag("portfolio-map-warning").assertDoesNotExist()
+        ui.onNodeWithTag("portfolio-import-review").assertIsEnabled()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun loanSourceReturnsToDraftWithoutPosting(){
+        start()
+        val model=ui.activity.model
+        val initial=requireNotNull(model.state.value.ledger)
+        val book=initial.changeLoan(LoanChange.Save("loan","Pinjaman uji",LoanKind.Personal,12_000_000,10_000_000,12.0,24,
+            initial.asOf.minusMonths(2),900_000,1_000_000,31,"Pemberi uji","123",true))
+        ui.runOnIdle{model.update{copy(ledger=book,english=false,panel=Panel.LoanPay,selectedLoanId="loan")}}
+        ui.onNodeWithTag("loan-amount").performTextReplacement("1000000")
+        val source="loan-source-"+book.manualAccounts()[1].id
+        chooseInsideSheet("loan-source")
+        chooseInsideSheet(source)
+        chooseInsideSheet("loan-source")
+        ui.onNodeWithTag(source).performScrollTo().assertIsSelected()
+        capture("cp27-loan",dialog=true)
+        backToForm(Panel.LoanPay)
+        ui.onNodeWithTag(source).assertDoesNotExist()
+        ui.onNodeWithTag("loan-after").assertExists()
+        ui.onNodeWithTag("loan-pay-save").assertIsEnabled()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun missingIdentityPageReturnsToSignInWithoutOpeningAnyBook(){
+        val model=ui.activity.model
+        ui.waitUntil(20000){ui.activity.model.state.value.firstRun}
+        ui.onNodeWithTag("start-identity").performClick()
+        ui.runOnIdle{model.update{copy(identityLab=requireNotNull(identityLab).navigate(id.lajur.mobile.IdentityPage.NotFound))}}
+        ui.onNodeWithTag("identity-sign-in").performScrollTo().assertIsDisplayed()
+        capture("cp28-identity-missing")
+        ui.onNodeWithTag("identity-sign-in").performClick()
+        ui.onNodeWithTag("identity-submit").assertExists()
+        assertNull(model.state.value.ledger)
+        assertEquals(DiskStatus.Off,model.storage.state.value)
+    }
+
+    @Test fun categoryChoicesKeepTheDraftWhenSwitchingOrGoingBack(){
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        ui.runOnIdle{model.update{copy(english=false,dark=true,panel=Panel.Categories)}}
+        chooseInsideSheet("category-add")
+        ui.onNodeWithTag("category-name").performTextInput("Perjalanan")
+        chooseInsideSheet("category-parent")
+        ui.onNodeWithTag("category-parent-root").performScrollTo().assertIsSelected()
+        capture("cp28-parent",dialog=true)
+        chooseInsideSheet("category-icons")
+        ui.onNodeWithTag("category-parent-root").assertDoesNotExist()
+        ui.onNodeWithTag("category-icon-wallet").assertIsSelected()
+        chooseInsideSheet("category-tags")
+        ui.onNodeWithTag("category-icon-wallet").assertDoesNotExist()
+        val tag="category-tag-"+book.catalog.tags.first().id
+        chooseInsideSheet(tag)
+        ui.onNodeWithTag(tag).assertIsOn()
+        capture("cp28-category-tags",dialog=true)
+        backToForm(Panel.CategoryCreate)
+        ui.onNodeWithTag(tag).assertDoesNotExist()
+        chooseInsideSheet("category-tags")
+        ui.onNodeWithTag(tag).assertIsOn()
+        ui.onNodeWithTag("category-name").performScrollTo().assertTextContains("Perjalanan")
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test @Config(qualifiers="in-rID-w320dp-h740dp-port-notnight-mdpi")
+    fun generalChoicesExposeExpansionAndKeepLightLargeTypeInBounds(){
+        start()
+        val model=ui.activity.model
+        val before=model.state.value.general
+        ui.runOnIdle{
+            model.update{copy(english=false,dark=false,panel=Panel.General)}
+            ui.activity.setContent{CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)){LabApp(model)}}
+        }
+        chooseInsideSheet("general-account")
+        ui.onNodeWithTag("general-account").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,"Terbuka"))
+        ui.onNodeWithTag("general-account-auto").performScrollTo().assertIsDisplayed()
+        assertTrue(bounds("general-account-auto").height>=48f)
+        assertTrue(bounds("general-account-auto").width<bounds("general-account").width)
+        capture("cp28-general-light",dialog=true)
+        chooseInsideSheet("general-payment")
+        ui.onNodeWithTag("general-account-auto").assertDoesNotExist()
+        ui.onNodeWithTag("general-payment-cash").performScrollTo().assertIsDisplayed()
+        capture("cp28-payment-light",dialog=true)
+        backToForm(Panel.General)
+        ui.onNodeWithTag("general-payment-auto").assertDoesNotExist()
+        ui.onNodeWithTag("general-payment").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,"Tertutup"))
+        assertEquals(before,model.state.value.general)
+    }
+
+    @Test fun bankColumnChoicesDismissWithoutLeavingMapping(){
+        start()
+        val model=ui.activity.model
+        val before=requireNotNull(model.state.value.ledger)
+        ui.runOnIdle{
+            model.update{copy(panel=Panel.StatementImport,english=false)}
+            model.mapStatementText("date,posted,amount,note\n2026-12-01,2026-12-02,40000,Pengembalian")
+        }
+        ui.waitUntil(20000){ui.activity.model.state.value.csv.stage==CsvStage.Map}
+        val mapping=model.state.value.csv.mapping
+        chooseInsideSheet("csv-map-date")
+        ui.onNodeWithTag("csv-map-date-date").performScrollTo().assertIsSelected()
+        capture("cp28-bank-date",dialog=true)
+        chooseInsideSheet("csv-map-amount")
+        ui.onNodeWithTag("csv-map-date-date").assertDoesNotExist()
+        ui.onNodeWithTag("csv-map-amount-amount").performScrollTo().assertIsSelected()
+        backToForm(Panel.CsvImport)
+        ui.onNodeWithTag("csv-map-amount-amount").assertDoesNotExist()
+        assertEquals(CsvStage.Map,model.state.value.csv.stage)
+        assertEquals(mapping,model.state.value.csv.mapping)
+        assertSame(before,model.state.value.ledger)
+    }
+
+    @Test fun billingAndModelChoicesCancelWithoutChangingConfiguration(){
+        start()
+        val model=ui.activity.model
+        val initial=model.state.value
+        ui.runOnIdle{model.update{copy(panel=Panel.Billing,english=false)}}
+        chooseInsideSheet("billing-scenario")
+        ui.onNodeWithTag("billing-scenario-PastDue").performScrollTo().assertIsDisplayed()
+        capture("cp28-billing",dialog=true)
+        backToForm(Panel.Billing)
+        ui.onNodeWithTag("billing-scenario-PastDue").assertDoesNotExist()
+        ui.onNodeWithTag("billing-manage").assertIsNotEnabled()
+        ui.runOnIdle{model.update{copy(panel=Panel.AiFeatures)}}
+        chooseInsideSheet("ai-feature-Categorization")
+        ui.onNodeWithTag("ai-pick-auto").performScrollTo().assertIsSelected()
+        capture("cp28-ai",dialog=true)
+        backToForm(Panel.AiFeatures)
+        ui.onNodeWithTag("ai-pick-auto").assertDoesNotExist()
+        assertEquals(initial.aiConfiguration,model.state.value.aiConfiguration)
+        assertSame(initial.ledger,model.state.value.ledger)
+    }
+
     @Test fun vehicleInventoryAndValuationUseNativeLedger(){
         start()
         val initial=ui.activity.model.state.value.ledger!!
@@ -4631,6 +5428,26 @@ class LabRenderTest {
         assertEquals(restored.entries,after.entries)
     }
 
+    @Test fun trackerRulesAllowIndependentSelectionWithoutPosting(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        ui.runOnIdle{model.update{copy(panel=Panel.Trackers)}}
+        ui.onNodeWithTag("tracker-create").performClick()
+        ui.onNodeWithTag("tracker-rules").performScrollTo().assertIsOff().performClick().assertIsOn()
+        ui.onNodeWithTag("tracker-categories").performScrollTo().performClick()
+        val picks=book.orderedCategories().filterNot{it.protected}.take(2).map{
+            ui.onNodeWithTag("tracker-rule-category-"+it.id)
+        }
+        assertEquals(2,picks.size)
+        for(pick in picks)pick.performScrollTo().assertIsOff().assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Checkbox)
+        ).performClick().assertIsOn()
+        picks.first().performScrollTo().assertIsOn().performClick().assertIsOff()
+        picks.last().assertIsOn()
+        assertSame(book,model.state.value.ledger)
+    }
+
     @Test fun trackerCreatesLinksRejectsAndDeletesWithoutChangingTransactions() {
         start()
         ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Trackers)}}
@@ -4807,7 +5624,7 @@ class LabRenderTest {
         assertEquals(2,rows.size)
         ui.onNodeWithTag("group-create").performClick()
         ui.onNodeWithTag("group-name").performTextInput("Grup uji")
-        rows.forEach{ui.onNodeWithTag("group-pick-"+it.id).performScrollTo().performClick()}
+        rows.forEach{ui.onNodeWithTag("group-pick-"+it.id).performScrollTo().assertIsOff().performClick().assertIsOn()}
         ui.onNodeWithTag("group-count").assertTextEquals("2/50 anggota")
         capture("group-create-id-390",dialog=true)
         ui.onNodeWithTag("group-save").assertIsDisplayed().performClick()
@@ -5000,6 +5817,233 @@ class LabRenderTest {
         assertEquals(ledger.balances,ui.activity.model.state.value.ledger!!.balances)
     }
 
+    // Exercise the real cancel action and require a stable ledger after return.
+    private fun verifyPanelCancel(panel: Panel, parent: Panel?) {
+        val model = ui.activity.model
+        val before = model.state.value
+        assertEquals(panel, before.panel)
+        ui.onNodeWithTag("close").assertIsDisplayed().assertIsEnabled().performClick()
+        ui.waitForIdle()
+        val after = model.state.value
+        assertEquals("Cancel from $panel", parent, after.panel)
+        assertSame("Cancel must not post or delete in $panel", before.ledger, after.ledger)
+        assertFalse(after.saving)
+        if (parent == null) ui.onNodeWithTag("sheet").assertDoesNotExist()
+        else ui.onNodeWithTag("sheet").assertIsDisplayed()
+        if (panel == Panel.Discard) assertEquals(before.draft, after.draft)
+        auditFile?.let { File(it.parentFile, "returns.tsv").appendText(
+            "LabRenderTest." + scenarioName.methodName + "\t" + panel.name + "\t" +
+                (after.panel?.name ?: "tab-" + after.tab.name) + "\n") }
+    }
+
+    // Direct setup is still a fixture even after a successful cancel/return.
+    @Test fun cloudDependentPanelLayouts() {
+        start()
+        val model=ui.activity.model
+        val initial=model.state.value
+        val book=requireNotNull(initial.ledger)
+        fun show(state:Session,vararg panels:Panel) {
+            for(panel in panels) {
+                ui.runOnIdle { model.update { state.copy(panel=panel,english=false,dark=true) } }
+                ui.waitForIdle()
+                assertEquals(panel,model.state.value.panel)
+                ui.onNodeWithTag("sheet").assertIsDisplayed()
+                val contents=ui.onAllNodes(hasAnyAncestor(hasTestTag("sheet")),useUnmergedTree=true)
+                    .fetchSemanticsNodes().filterNot { it.boundsInRoot.isEmpty }
+                assertTrue("Empty $panel",contents.size>3)
+                checkSheetActions(panel.name)
+                if(System.getenv("LAJUR_PANEL_AUDIT")=="1") capture("dependent-"+panel.name)
+                verifyPanelCancel(panel, when(panel) {
+                    Panel.AccountGroupEdit, Panel.AccountGroupUnlink -> Panel.AccountGroupDetail
+                    Panel.LoanEdit, Panel.LoanCorrect, Panel.LoanNote, Panel.LoanDelete -> Panel.LoanDetail
+                    Panel.BillEdit, Panel.BillSkip -> Panel.BillDetail
+                    Panel.BudgetLineEdit -> Panel.BudgetLineDetail
+                    Panel.BudgetRename -> Panel.Budget
+                    Panel.TrackerEdit -> Panel.TrackerDetail
+                    Panel.AutomationDelete -> Panel.Automations
+                    Panel.AutomationDiscard -> Panel.AutomationEditor
+                    Panel.GroupAdd, Panel.GroupDelete -> Panel.GroupDetail
+                    Panel.Delete -> Panel.Receipt
+                    Panel.TrashPurge -> Panel.TrashDetail
+                    Panel.TemplateField -> Panel.TemplateEditor
+                    Panel.MetadataAlias, Panel.MetadataMerge -> Panel.PayeeDirectory
+                    Panel.PayeeBulkConfirm -> Panel.PayeeSettings
+                    Panel.TransferScan -> Panel.Optimizations
+                    Panel.TransferConfirm -> Panel.TransferScan
+                    Panel.PortfolioEventDelete, Panel.PortfolioDelete -> Panel.PortfolioDetail
+                    Panel.VenturePlatformDelete -> Panel.VenturePlatforms
+                    Panel.VentureEventDelete, Panel.VentureDealDelete -> Panel.VentureDealDetail
+                    Panel.WidgetDetail, Panel.Feature -> null
+                    else -> error("Specify the expected return destination for $panel")
+                })
+            }
+        }
+        val day=book.asOf
+        val member=book.accounts.first()
+        val accounts=book.changeAccountGroup(AccountGroupChange.Create("audit","Contoh",null,"","#557FC5"))
+            .changeAccountGroup(AccountGroupChange.Link("audit",setOf(member.id)))
+        show(initial.copy(ledger=accounts,selectedAccountGroupId="audit",selectedAccountGroupMember=member.id),
+            Panel.AccountGroupEdit,Panel.AccountGroupUnlink)
+        val loan=book.changeLoan(LoanChange.Save("audit","Pinjaman contoh",LoanKind.Other,12000,10000,12.0,24,
+            day.minusMonths(2),100,1000,31,"","",true))
+        show(initial.copy(ledger=loan,selectedLoanId="audit"),Panel.LoanEdit,Panel.LoanCorrect,Panel.LoanNote,Panel.LoanDelete)
+        show(initial.copy(selectedBillId=book.bills.first().id),Panel.BillEdit,Panel.BillSkip)
+        show(initial.copy(selectedBudgetLineId=requireNotNull(book.catalog.budget).lines.first().id),
+            Panel.BudgetLineEdit,Panel.BudgetRename)
+        show(initial.copy(selectedEntityId=book.catalog.trackers.first().id),Panel.TrackerEdit)
+        val rule=AutoRule("audit","Contoh",conditions=listOf(AutoCondition(text="teh")),
+            actions=listOf(AutoAction(AutoActionKind.Note,note="Minum")))
+        show(initial.copy(ledger=book.saveRule(rule),autoDraft=rule.copy(name="Baru"),autoOriginal=rule,autoId=rule.id),
+            Panel.AutomationDelete,Panel.AutomationDiscard)
+        val grouped=book.catalog.groups.flatMap { it.transactionIds }.toSet()
+        val rows=book.entries.filter { it.isCashFlow && it.id !in grouped }
+        val group=book.changeGroup(GroupChange.Create("audit","Contoh","",null,rows.take(2).map { it.id }.toSet()))
+        show(initial.copy(ledger=group,selectedGroupId="audit"),Panel.GroupAdd,Panel.GroupDelete)
+        show(initial.copy(receipt=rows.first()),Panel.Delete)
+        val trash=DeletedBatch(listOf(rows.first().copy(id="deleted-sample")),false)
+        show(initial.copy(ledger=book.copy(deleted=listOf(trash)),selectedTrashId=trash.key),Panel.TrashPurge)
+        val tmpl=TransactionTemplate("audit","Contoh",Kind.Expense,member.id,null,null,null,emptySet(),null,"")
+        show(initial.copy(templateEdit=TemplateEdit(tmpl),templateField=TemplateField.Account),Panel.TemplateField)
+        val meta=MetadataContext(MetadataKind.Payee,Panel.PayeeDirectory,book.catalog.payees.first().id)
+        show(initial.copy(metadata=meta),Panel.MetadataAlias,Panel.MetadataMerge)
+        show(initial,Panel.PayeeBulkConfirm,Panel.TransferScan)
+        val outgoing=rows.first { it.signed<0 }
+        val incoming=rows.first { it.signed>0 && it.account!=outgoing.account }
+            .copy(signed=-outgoing.signed,date=outgoing.date)
+        val scan=book.copy(entries=book.entries.map{ if(it.id==incoming.id) incoming else it })
+        show(initial.copy(ledger=scan,optimizeScan=TransferScanResult(listOf(TransferCandidate(outgoing,incoming))),
+            optimizeSelection=setOf(outgoing.id,incoming.id)),Panel.TransferConfirm)
+        val portfolio=book.savePortfolio(Portfolio("audit","Portofolio contoh"))
+            .savePortfolioEvent("audit",PortfolioEvent("dep",PortfolioEventKind.Deposit,day.minusDays(5),100_000))
+        show(initial.copy(ledger=portfolio,portfolioId="audit",portfolioEventId="dep"),
+            Panel.PortfolioEventDelete,Panel.PortfolioDelete)
+        val venture=book.saveVenturePlatform(VenturePlatform("store","Platform contoh"))
+            .saveVentureDeal(VentureDeal("audit","Usaha contoh",day.minusDays(8),principal=100000))
+            .addVentureEvent("audit",VentureEvent("first",VentureEventKind.Initial,day.minusDays(8)))
+        show(initial.copy(ledger=venture,venturePlatformId="store",ventureDealId="audit",ventureEventId="first"),
+            Panel.VenturePlatformDelete,Panel.VentureEventDelete,Panel.VentureDealDelete)
+        show(initial.copy(widgetDetail=WidgetId.Pace),Panel.WidgetDetail)
+        // Legacy fallback has no current directory link.
+        show(initial.copy(feature=FeatureRoute.AccountList),Panel.Feature)
+    }
+
+    @Test fun cloudDirectoryPairsDestinationsAndKeepsSearchOnOneTrack() {
+        start()
+        ui.onNodeWithTag("directory").performClick()
+        val title=ui.onNodeWithTag("sheet-title",true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val sheet=ui.onNodeWithTag("sheet").fetchSemanticsNode().boundsInRoot
+        assertEquals(sheet.left+with(ui.density){ LajurSpacing.inset.toPx() },title.left,1f)
+        assertTrue(title.right <= ui.onNodeWithTag("close").fetchSemanticsNode().boundsInRoot.left)
+        val account=ui.onNodeWithTag("feature-AccountList").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val loans=ui.onNodeWithTag("feature-Loans").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue(account.right<=loans.left && account.top==loans.top)
+        capture("directory-paired-390")
+        ui.onNodeWithTag("menu-scope-Book").performClick().assertIsSelected()
+        ui.onNodeWithTag("feature-AccountList").assertIsDisplayed()
+        ui.onNodeWithTag("menu-scope-Settings").performClick().assertIsSelected()
+        ui.onNodeWithTag("menu-list").performScrollToNode(hasTestTag("feature-Appearance"))
+        ui.onNodeWithTag("feature-Appearance").assertIsDisplayed()
+        ui.onNodeWithTag("menu-scope-Reports").performClick().assertIsSelected()
+        ui.onNodeWithTag("menu-report-CashFlow").assertIsDisplayed()
+        ui.onNodeWithTag("feature-AccountList").assertDoesNotExist()
+        capture("directory-reports-390")
+        ui.onNodeWithTag("menu-search").performTextReplacement("loans")
+        val result=ui.onNodeWithTag("feature-Loans").assertIsDisplayed()
+        assertTrue(result.fetchSemanticsNode().boundsInRoot.width>loans.width)
+        result.performClick()
+        assertEquals(Panel.Loans,ui.activity.model.state.value.panel)
+    }
+
+    @Test @Config(qualifiers="in-rID-w320dp-h740dp-port-night-mdpi")
+    fun cloudDirectoryStacksDestinationsOnNarrowScreens() {
+        start()
+        ui.onNodeWithTag("directory").performClick()
+        val a=ui.onNodeWithTag("feature-AccountList").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val b=ui.onNodeWithTag("feature-Loans").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue(a.left==b.left && a.bottom<=b.top)
+        capture("directory-stack-320")
+    }
+
+    @Test @Config(qualifiers="en-rUS-w320dp-h740dp-port-night-mdpi")
+    fun cloudDirectoryKeepsScopeAndMonthTargetsAtDoubleType() {
+        animationScale(0f)
+        start()
+        val model = ui.activity.model
+        val book = requireNotNull(model.state.value.ledger)
+        ui.runOnIdle {
+            model.update { copy(offset = 0, walletHidden = true) }
+            ui.activity.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) { LabApp(model) }
+            }
+        }
+        val steps = listOf("period-picker-back", "period-picker", "period-picker-next")
+        val cells = steps.map { bounds(it) }
+        assertTrue(cells.all { it.width >= 48f && it.height >= 48f })
+        assertTrue(cells.zipWithNext().all { (a, b) -> a.right <= b.left })
+        ui.onNodeWithTag(steps.last()).assertIsNotEnabled()
+        ui.onNodeWithTag(steps.first()).performClick()
+        ui.onNodeWithTag(steps.last()).assertIsEnabled().performClick()
+        ui.waitForIdle()
+        assertEquals(0, model.state.value.offset)
+        ui.onNodeWithTag("directory").performClick()
+        ui.onNodeWithTag("menu-scope-Reports").performClick().assertIsSelected()
+        ui.onNodeWithTag("menu-list").performScrollToNode(hasTestTag("menu-report-CashFlow"))
+        ui.onNodeWithTag("menu-report-CashFlow").assertIsDisplayed()
+        capture("directory-reports-double-320")
+        ui.onNodeWithTag("menu-search").performTextReplacement("no-such-synthetic-item")
+        ui.onNodeWithTag("menu-clear-empty").performScrollTo().performClick()
+        ui.onNodeWithTag("menu-scope-Reports").assertIsSelected()
+        ui.onNodeWithTag("close").performClick()
+        ui.waitForIdle()
+        assertTrue(model.state.value.walletHidden)
+        assertSame(book, model.state.value.ledger)
+    }
+
+    @Test fun cloudDirectoryVisitsEveryFeatureAndReport() {
+        start()
+        val model=ui.activity.model
+        val map=mutableListOf<String>()
+        val opened=mutableSetOf(Panel.Directory)
+        fun visit(tag:String,term:String,panel:Panel?,tab:Tab?=null,report:ReportKind?=null) {
+            ui.onNodeWithTag("directory").performClick()
+            ui.onNodeWithTag("menu-search").performTextReplacement(term)
+            ui.onNodeWithTag("menu-list").performScrollToNode(hasTestTag(tag))
+            ui.onNodeWithTag(tag).assertIsDisplayed().performClick()
+            ui.waitForIdle()
+            val state=model.state.value
+            assertEquals(tag,panel,state.panel)
+            if(report!=null) assertEquals(tag,report,state.report)
+            if(panel!=null) {
+                ui.onNodeWithTag("sheet").assertIsDisplayed()
+                checkSheetActions(tag)
+                if(System.getenv("LAJUR_PANEL_AUDIT")=="1") capture("directory-"+tag)
+                opened+=panel
+                ui.onNodeWithTag("close").assertHasClickAction().performClick()
+            } else {
+                assertEquals(tag,tab,state.tab)
+                ui.onNodeWithTag(requireNotNull(tab).name).assertIsSelected()
+            }
+            ui.waitForIdle()
+            assertNull(tag,model.state.value.panel)
+            map+="$tag\t$term\t${panel?.name ?: tab?.name}"
+        }
+        for(route in FeatureRoute.entries) {
+            val tab=when(route) {
+                FeatureRoute.Journal -> Tab.Journal
+                FeatureRoute.AccountList -> Tab.Accounts
+                else -> null
+            }
+            visit("feature-"+route.name,route.en,if(tab==null)route.target ?: Panel.Feature else null,tab)
+        }
+        for(report in ReportKind.entries)
+            visit("menu-report-"+report.name,report.en,Panel.Report,report=report)
+        System.getenv("LAJUR_AUDIT_DIR")?.let { dir ->
+            val inventory=Tab.entries.map { "tab\t"+it.name }+map+
+                Panel.entries.map { "panel\t"+it.name+"\t"+if(it in opened)"opened" else "inventory" }
+            File(dir,"routes.tsv").writeText(inventory.joinToString("\n",postfix="\n"))
+        }
+    }
+
     @Test fun actualDestinationsAndTheme() {
         start()
         ui.runOnIdle { ui.activity.model.update { copy(dark = true) } }
@@ -5033,15 +6077,24 @@ class LabRenderTest {
         ui.onNodeWithText("This month").assertDoesNotExist()
         ui.onNodeWithTag("workspace").performScrollToNode(hasTestTag("balance"))
         ui.onNodeWithTag("balance").performClick()
-        ui.onNodeWithText("Explore trend", substring = false).assertIsDisplayed()
+        ui.onNodeWithText("Balance trend", substring = false).assertIsDisplayed()
+        assertEquals(Panel.Trend, ui.activity.model.state.value.panel)
         ui.onNodeWithTag("close").performClick()
         ui.onNodeWithTag("workspace").performScrollToIndex(0)
         ui.onNodeWithText("Nov 2026").assertIsDisplayed()
         ui.onNodeWithTag("workspace").performScrollToNode(hasTestTag("all-transactions"))
         ui.onNodeWithTag("all-transactions").performClick()
         ui.onNodeWithTag("Journal").assertIsSelected()
-        ui.onNodeWithTag("workspace").performScrollToNode(hasText("572 entries · all months"))
-        ui.onNodeWithText("572 entries · all months").assertIsDisplayed()
+        ui.onNodeWithTag("workspace").performScrollToNode(hasTestTag("journal-summary"))
+        ui.onNodeWithText("Net cash flow").assertIsDisplayed()
+        val session = ui.activity.model.state.value
+        val ledger = requireNotNull(session.ledger)
+        assertTrue(session.filter.isBlank())
+        assertFalse(session.filters.active)
+        val all = ledger.journalResult(JournalQuery(session.filter, session.filters, ledger.months[session.offset].month))
+        assertSame(ledger.allJournalRows, all)
+        assertEquals(572, all.count)
+        ui.onNodeWithText(Style(dark = true, english = true).money(all.net)).assertIsDisplayed()
     }
 
     private fun bounds(tag: String): Rect = ui.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
@@ -5226,6 +6279,73 @@ class LabRenderTest {
         } finally {
             ui.mainClock.autoAdvance = true
         }
+    }
+
+    @Test fun glassAddRestsAsSoonAsTheDestinationSettles() =
+        checkAddMotion(NavigationStyle.Clear)
+
+    @Test fun dockAddWaterKeepsMovingAfterArrivalAndRestsWithoutShiftingHitBox() =
+        checkAddMotion(NavigationStyle.Water)
+
+    private fun useWater() {
+        val model=ui.activity.model
+        ui.runOnIdle { model.update { copy(general=general.copy(navigationStyle=NavigationStyle.Water)) } }
+        ui.waitForIdle()
+    }
+
+    private fun checkAddMotion(navigation: NavigationStyle) {
+        animationScale(1f)
+        start()
+        if(navigation==NavigationStyle.Water) useWater()
+        assertEquals(navigation,ui.activity.model.state.value.shell().navigationStyle)
+        val prefix=if(navigation==NavigationStyle.Water) "add-current" else "add-glass"
+        val initial = bounds("add")
+        fun face(): Bitmap = ui.runOnIdle {
+            val frame = Bitmap.createBitmap(initial.width.toInt(), initial.height.toInt(), Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(frame)
+            canvas.translate(-initial.left, -initial.top)
+            ui.activity.window.decorView.draw(canvas)
+            frame
+        }
+        ui.mainClock.autoAdvance = false
+        try {
+            tap("Journal")
+            ui.mainClock.advanceTimeBy(1900)
+            val first = face()
+            capture("$prefix-1900")
+            ui.mainClock.advanceTimeBy(760)
+            capture("$prefix-2660")
+            if(navigation==NavigationStyle.Water) assertFalse(first.sameAs(face()))
+            else assertTrue(first.sameAs(face()))
+            ui.mainClock.advanceTimeBy(2300)
+            val settled = face()
+            ui.mainClock.advanceTimeBy(360)
+            assertTrue(settled.sameAs(face()))
+            assertEquals(initial, bounds("add"))
+            assertDisjointDockTouchTargets()
+        } finally { ui.mainClock.autoAdvance = true }
+    }
+
+    @Test fun dockWakeOutlastsTabTravelAndSettlesWithoutMovingTargets() {
+        animationScale(1f)
+        start()
+        useWater()
+        val home=bounds("dock-indicator")
+        ui.mainClock.autoAdvance=false
+        try {
+            tap("Analysis")
+            ui.mainClock.advanceTimeBy(352)
+            capture("dock-bubbles-352")
+            ui.mainClock.advanceTimeBy(560)
+            val resting=bounds("Analysis")
+            assertDisjointDockTouchTargets()
+            capture("dock-wave-912")
+            ui.mainClock.advanceTimeBy(800)
+            assertEquals(resting,bounds("Analysis"))
+            assertEquals(home.top,bounds("dock-indicator").top,1f)
+            ui.onNodeWithTag("Analysis").assertIsSelected()
+            capture("dock-rest-1712")
+        } finally { ui.mainClock.autoAdvance=true }
     }
 
     @Test fun dockTouchPressDoesNotChangeSelectionUntilRelease() {
@@ -5506,6 +6626,36 @@ class LabRenderTest {
         assertEquals(book.balances.getValue(to) - 25000L, after.balances.getValue(to))
     }
 
+    @Test fun sampleBalanceTransferAndDiscardRespectWalletPrivacy() {
+        start()
+        val model = ui.activity.model
+        val book = requireNotNull(model.state.value.ledger)
+        ui.runOnIdle { model.update { copy(english = false, dark = true) } }
+        ui.onNodeWithTag("add").performClick()
+        ui.onNodeWithTag("amount").performTextInput("25000")
+        val source = requireNotNull(model.state.value.draft).from
+        val after = Style(true, false).money(book.balances.getValue(source) - 25000L)
+        ui.onNodeWithTag("entry-balance").assertTextContains(after)
+        capture("posting-balance-id-390",dialog=true)
+        ui.onNodeWithTag("Transfer").performClick()
+        ui.onNodeWithTag("entry-balance").assertDoesNotExist()
+        ui.onNodeWithTag("other").performClick()
+        ui.onNodeWithTag("picker-counterpart").assertIsDisplayed()
+        val to = book.manualAccounts().first { it != source }
+        ui.onNodeWithTag("pick-"+to.id).performScrollTo().performClick()
+        ui.onNodeWithTag("entry-balance").assertTextContains(after)
+        ui.runOnIdle { model.update { copy(walletHidden=true) } }
+        ui.onNodeWithText(after).assertDoesNotExist()
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithTag("discard-subject").assertTextContains(MASKED_AMOUNT,substring=true)
+        ui.onNodeWithText("25.000",substring=true).assertDoesNotExist()
+        capture("discard-private-id-390",dialog=true)
+        ui.onNodeWithTag("close").performClick()
+        ui.waitForIdle()
+        assertEquals(to,model.state.value.draft?.to)
+        assertEquals(book.balances,model.state.value.ledger?.balances)
+    }
+
     @Test fun sampleEditorPickersOptionsAndDiscard() {
         animationScale(1f)
         start()
@@ -5539,6 +6689,19 @@ class LabRenderTest {
             sample("discard", "close")
             assertEquals(Panel.Discard, ui.activity.model.state.value.panel)
         } finally { ui.mainClock.autoAdvance = true }
+        ui.waitForIdle()
+        verifyPanelCancel(Panel.Discard, Panel.Editor)
+        ui.onNodeWithTag("amount").assertIsDisplayed()
+        val before = ui.activity.model.state.value
+        assertEquals("25000", requireNotNull(before.draft).digits)
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithTag("discard").assertIsEnabled().performClick()
+        ui.waitForIdle()
+        val after = ui.activity.model.state.value
+        assertNull(after.panel)
+        assertNull(after.draft)
+        assertNull(after.original)
+        assertSame(before.ledger, after.ledger)
     }
 
     @Test fun searchLocalAccountRecordCancelAndResumeSameQuery() {
@@ -5775,7 +6938,7 @@ class LabRenderTest {
         } finally { ui.mainClock.autoAdvance=true }
     }
 
-    @Test fun walletPrivacyRemovesAmountsAndActionsAndPreservesCardOrder() {
+    @Test fun walletPrivacyRemovesOnlyAmountsAndPreservesCardOrder() {
         animationScale(1f)
         start()
         val model=ui.activity.model
@@ -5794,8 +6957,8 @@ class LabRenderTest {
             }
             ui.mainClock.advanceTimeBy(600L)
         } finally { ui.mainClock.autoAdvance=true }
-        ui.onNodeWithTag("wallet-record-"+first.id).assertDoesNotExist()
-        ui.onNodeWithTag("wallet-detail-"+first.id).assertDoesNotExist()
+        ui.onNodeWithTag("wallet-record-"+first.id).assertIsDisplayed()
+        ui.onNodeWithTag("wallet-detail-"+first.id).assertIsDisplayed()
         ui.onAllNodes(hasText("Rp",substring=true),useUnmergedTree=true).assertCountEquals(0)
         capture("wallet-hidden-id-390")
         ui.onNodeWithTag("wallet-visibility").performClick()
@@ -5934,6 +7097,7 @@ class LabRenderTest {
         val current = s.money(latest.income)
         assertNotEquals(previous, current)
         ui.runOnIdle { model.update { copy(tab = Tab.Journal, dark = true, english = false) } }
+        tap("journal-kinds")
         ui.onNodeWithTag("journal-net", useUnmergedTree = true).assertTextEquals(previous)
         ui.mainClock.autoAdvance = false
         try {
@@ -5952,6 +7116,7 @@ class LabRenderTest {
         val model=ui.activity.model
         ui.runOnIdle { model.update { copy(english=false,tab=Tab.Journal,dark=true) } }
         assertTrue(bounds("workspace").bottom >= bounds("dock-tabs").bottom)
+        tap("journal-kinds")
         recordTransition("journal","quick-Income")
         ui.onNodeWithTag("quick-Income").assertIsSelected()
         assertTrue(bounds("search").right < bounds("journal-filters").left)
@@ -6015,6 +7180,7 @@ class LabRenderTest {
             capture("wallet-design-large-id-320")
             ui.runOnIdle { model.update { copy(tab=Tab.Journal,panel=null) } }
             assertTrue(bounds("search").right < bounds("journal-filters").left)
+            tap("journal-kinds")
             val quick = listOf("all","Expense","Income","Transfer").map { name ->
                 val tag = "quick-"+name
                 ui.onNodeWithTag(tag).assertIsDisplayed()
@@ -6058,8 +7224,139 @@ class LabRenderTest {
         ui.waitForIdle()
         assertEquals(day,model.state.value.filters.from)
         assertEquals(day,model.state.value.filters.until)
-        ui.onNodeWithTag("journal-count").assertTextEquals(book.allJournalRows.groups.getValue(day).size.toString()+" catatan")
+        ui.onNodeWithTag("journal-count",useUnmergedTree=true).assertTextEquals(book.allJournalRows.groups.getValue(day).size.toString())
         capture("activity-day-id-390")
+    }
+
+    @Test fun dailyReceiptsShareOneDashboardSheetAndKeepPicksIndependent() {
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        ui.runOnIdle { model.update { copy(english=false,dark=true) } }
+        val list=ui.onNodeWithTag("workspace")
+        list.performScrollToNode(hasTestTag("all-transactions"))
+        ui.onNodeWithTag("widget-latest-records").performScrollTo()
+        val first=book.months.first().entries.first()
+        val sheet=bounds("recent-receipt")
+        val recent=book.months.first().entries.take(5)
+        assertTrue(recent.map { it.date }.distinct().size>1)
+        recent.forEach { entry ->
+            ui.onNodeWithTag("journal-day-"+entry.date).assertDoesNotExist()
+            val row=bounds("journal-record-"+entry.id)
+            assertTrue(row.top>=sheet.top && row.bottom<=sheet.bottom)
+        }
+        val rows=recent.map { bounds("journal-record-"+it.id) }
+        for((a,b) in rows.zipWithNext()) assertTrue(b.top-a.bottom in 0f..2f)
+        ui.onNodeWithTag("journal-record-"+recent.last().id).performScrollTo()
+        list.performTouchInput { swipeUp() }
+        ui.waitForIdle()
+        assertTrue("Recent items must clear the dock",bounds("journal-record-"+recent.last().id).bottom<=bounds("dock-tabs").top)
+        ui.onNodeWithTag("journal-record-"+first.id).performScrollTo().performClick()
+        ui.waitForIdle()
+        assertEquals(first.id,model.state.value.receipt?.id)
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithTag("all-transactions").performScrollTo().performClick()
+        ui.onNodeWithTag("journal-select").performClick()
+        val pick=ui.onNodeWithTag("batch-row-0")
+        pick.performScrollTo().assertIsOff().performClick()
+        pick.assertIsOn()
+        assertEquals(Panel.Batch,model.state.value.panel)
+        pick.performClick().assertIsOff()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test @Config(qualifiers="in-rID-w320dp-h740dp-port-night-mdpi")
+    fun dailyReceiptsSeparateSelectionFromCategoryAtLargeType() {
+        start()
+        val model=ui.activity.model
+        ui.runOnIdle {
+            model.update { copy(english=false,dark=true,tab=Tab.Journal,panel=Panel.Batch) }
+            ui.activity.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)) { LabApp(model) }
+            }
+        }
+        val row=ui.onNodeWithTag("batch-row-0")
+        row.performScrollTo().assertIsDisplayed().performClick().assertIsOn()
+        val check=ui.onNodeWithTag("batch-check-0",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+        val category=ui.onNodeWithTag("batch-category-0",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+        assertTrue(check.width>0 && category.width>0 && check.right<category.left)
+        assertTrue(bounds("batch-row-0").bottom<=bounds("batch-next").top)
+        ui.onNodeWithTag("batch-next").assertIsEnabled()
+    }
+
+    @Test fun dailyReceiptsUnrollCordBeforePaperWithStationaryPrint() {
+        animationScale(1f)
+        start()
+        val model=ui.activity.model
+        ui.runOnIdle { model.update { copy(english=false,dark=true,tab=Tab.Journal) } }
+        ui.waitForIdle()
+        val list=ui.onNodeWithTag("workspace")
+        val day=requireNotNull(model.state.value.ledger).allJournalRows.groups.keys.elementAt(3)
+        val tag="journal-day-"+day
+        fun advance() {
+            ui.mainClock.advanceTimeBy(32)
+            ui.waitForIdle()
+        }
+        ui.mainClock.autoAdvance=false
+        try {
+            list.performTouchInput { down(Offset(center.x,height*.78f)) }
+            repeat(2) { advance() }
+            repeat(6) {
+                list.performTouchInput { moveBy(Offset(0f,-30f),32L) }
+                advance()
+            }
+            val fixed=bounds(tag)
+            val row="journal-record-"+requireNotNull(model.state.value.ledger).allJournalRows.groups.getValue(day).first().id
+            val printed=bounds(row)
+            // Sample only the joining cord, the empty center of the heading
+            // and the left paper margin below it. No snapshots are written.
+            val trace=List(20) {
+                assertEquals(fixed,bounds(tag))
+                assertEquals(printed,bounds(row))
+                val colors=ui.runOnIdle {
+                    val strip=Bitmap.createBitmap(120,140,Bitmap.Config.ARGB_8888)
+                    val canvas=Canvas(strip)
+                    canvas.translate(-fixed.left,20f-fixed.top)
+                    ui.activity.window.decorView.draw(canvas)
+                    val sample=listOf(strip.getPixel(26,6),strip.getPixel(110,40),strip.getPixel(5,100))
+                    strip.recycle()
+                    sample
+                }
+                advance()
+                colors
+            }
+            val end=trace.last()
+            val order=end.indices.map { i -> trace.indexOfFirst { it[i]==end[i] } }
+            assertTrue("order=$order trace=$trace",order[0]<order[1] && order[1]<order[2])
+            assertEquals(end,trace[trace.lastIndex-1])
+            list.performTouchInput { up() }
+        } finally { ui.mainClock.autoAdvance=true }
+    }
+
+    @Test fun dailyReceiptsRespectDisabledAnimationsAtTheLowerEdge() {
+        animationScale(0f)
+        try {
+            start()
+            val model=ui.activity.model
+            ui.runOnIdle { model.update { copy(tab=Tab.Journal) } }
+            ui.waitForIdle()
+            val day=requireNotNull(model.state.value.ledger).allJournalRows.groups.keys.elementAt(3)
+            val list=ui.onNodeWithTag("workspace")
+            ui.mainClock.autoAdvance=false
+            list.performTouchInput { down(Offset(center.x,height*.78f)) }
+            repeat(6) {
+                list.performTouchInput { moveBy(Offset(0f,-30f),32L) }
+                ui.mainClock.advanceTimeBy(32)
+                ui.waitForIdle()
+            }
+            val atRest=bounds("journal-day-"+day)
+            ui.mainClock.advanceTimeBy(144)
+            assertEquals(atRest,bounds("journal-day-"+day))
+            list.performTouchInput { up() }
+        } finally {
+            ui.mainClock.autoAdvance=true
+            animationScale(1f)
+        }
     }
 
     @Test fun journalCanScrollBehindDockAndEndClearOfIt() {
@@ -6349,7 +7646,7 @@ class LabRenderTest {
         assertTrue(bounds("empty-reset").bottom + 13f <= bounds("empty-filters").top)
         capture("journal-empty-range-id-390")
         ui.onNodeWithTag("empty-reset").performScrollTo().performClick()
-        ui.onNodeWithTag("journal-count").assertExists()
+        ui.onNodeWithTag("journal-count",useUnmergedTree=true).assertExists()
         assertFalse(model.state.value.filters.active)
         assertSame(before, model.state.value.ledger)
     }
@@ -6486,6 +7783,11 @@ class LabRenderTest {
         capture("export-limited-api36-large-id-320")
         ui.onNodeWithTag(tag).performScrollTo().performClick().assertIsOff()
         action.assertIsNotEnabled()
+        backToForm(Panel.DataExportConfigure)
+        ui.onNodeWithTag(tag).assertDoesNotExist()
+        action.assertIsNotEnabled()
+        assertNull(model.state.value.exportRequest)
+        assertSame(before,model.state.value.ledger)
         ui.runOnIdle { ui.activity.onBackPressedDispatcher.onBackPressed() }
         ui.waitForIdle()
         assertEquals(Panel.DataExport, model.state.value.panel)
@@ -6616,6 +7918,367 @@ class LabRenderTest {
             node.assertIsSelected()
             checkSheetActions("section-"+link.target.name)
         }
+    }
+
+    @Test fun cloudDirectoryTransferReviewKeepsFiltersAndSkippedRowsUntilRescan() {
+        start()
+        val model = ui.activity.model
+        val book = requireNotNull(model.state.value.ledger)
+        val source = book.activeManual().first()
+        val target = book.activeManual().last()
+        val out = Entry("out", book.asOf, source, book.defaultCategory, "A", -200, "cash", null)
+        val incoming = out.copy(id = "in", account = target, signed = 200)
+        val sample = book.copy(entries = listOf(out, incoming,
+            out.copy(id = "next-out", signed = -300), incoming.copy(id = "next-in", signed = 300)),
+            planned = emptyList(), catalog = book.catalog.copy(groups = emptyList(), trackers = emptyList()))
+        ui.runOnIdle { model.update { copy(panel = Panel.Optimizations, english = false, ledger = sample) } }
+        fun click(tag: String) = ui.onNodeWithTag(tag).performScrollTo().assertIsEnabled().performClick()
+        fun ready(tag: String) = ui.waitUntil(20_000) {
+            ui.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() && !model.state.value.saving
+        }
+        click("opt-transfers")
+        click("transfer-scope")
+        click("scan-true-" + source.id)
+        click("scan-false-" + target.id)
+        ui.onNodeWithTag("scan-since").performScrollTo().performTextReplacement(book.asOf.toString())
+        click("transfer-scope")
+        click("transfer-scan")
+        ready("transfer-pair-1")
+        click("scan-skip-0")
+        click("transfer-pair-0")
+        assertEquals(setOf("next-out", "next-in"), model.state.value.optimizeSelection)
+        capture("transfer-confirm-id-390")
+        click("close")
+        assertSame(sample, model.state.value.ledger)
+        assertTrue(model.state.value.optimizeSelection.isEmpty())
+        ui.onNodeWithTag("scan-reset-skipped").assertExists()
+        ui.onNodeWithTag("transfer-pair-1").assertDoesNotExist()
+        click("transfer-scope")
+        ui.onNodeWithTag("scan-since").assertTextContains(book.asOf.toString())
+        ui.onNodeWithTag("scan-true-" + source.id).assertIsSelected()
+        ui.onNodeWithTag("scan-false-" + target.id).assertIsSelected()
+        click("transfer-scope")
+        click("transfer-pair-0")
+        click("transfer-confirm")
+        ready("transfer-scan")
+        val after = requireNotNull(model.state.value.ledger)
+        assertEquals(sample.balances, after.balances)
+        assertEquals(listOf(out, incoming), after.entries.filter { it.isCashFlow })
+        assertEquals(setOf("next-out", "next-in"), after.entries.filter { it.isTransfer }.map { it.id }.toSet())
+        assertSame(sample, model.state.value.undoLedger)
+        ui.onNodeWithTag("transfer-pair-0").assertDoesNotExist()
+        click("transfer-scan")
+        ready("transfer-pair-0")
+        ui.onNodeWithTag("scan-reset-skipped").assertDoesNotExist()
+        click("transfer-pair-0")
+        assertEquals(setOf("out", "in"), model.state.value.optimizeSelection)
+        // A stale review must fail without posting or calling it a deletion.
+        val stale = after.copy(entries = after.entries.map {
+            if (it.id == "in") it.copy(note = "Edited after review") else it
+        })
+        ui.runOnIdle { model.update { copy(ledger = stale) } }
+        click("transfer-confirm")
+        ui.waitUntil(20_000) { ui.runOnIdle { model.state.value.optimizeError } }
+        ui.onNodeWithText("Transfer gagal ditautkan.").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Gagal menghapus").assertDoesNotExist()
+        assertSame(stale, model.state.value.ledger)
+        click("close")
+        assertNull(model.state.value.optimizeScan)
+        ui.onNodeWithTag("transfer-pair-0").assertDoesNotExist()
+    }
+
+    @Test @Config(qualifiers="en-rUS-w320dp-h740dp-port-night-mdpi")
+    fun cloudDirectoryTransferAtDoubleTypeKeepsReviewActionsReachable() {
+        animationScale(0f)
+        start()
+        val model = ui.activity.model
+        val book = requireNotNull(model.state.value.ledger)
+        val out = Entry("out", book.asOf, book.activeManual().first(), book.defaultCategory,
+            "Outgoing", -123456789, "cash", null)
+        val incoming = out.copy(id = "in", account = book.activeManual().last(), note = "Incoming", signed = -out.signed)
+        val sample = book.copy(entries = listOf(out, incoming))
+        ui.runOnIdle {
+            model.update { copy(panel = Panel.TransferScan, ledger = sample, english = true) }
+            ui.activity.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) { LabApp(model) }
+            }
+        }
+        ui.onNodeWithTag("transfer-scan").performScrollTo().performClick()
+        ui.waitUntil(20_000) { ui.onAllNodesWithTag("transfer-pair-0").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithTag("transfer-pair-0").performScrollTo().performClick()
+        for (amount in listOf("−Rp123,456,789", "Rp123,456,789")) {
+            val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            ui.onNodeWithText(amount).performScrollTo().assertIsDisplayed()
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val layout = layouts.single()
+            assertEquals("Split amount $amount", 1, layout.lineCount)
+            assertFalse(layout.hasVisualOverflow)
+        }
+        capture("transfer-amount-en-320-large")
+        val cancel = ui.onNodeWithTag("close").performScrollTo().assertIsDisplayed()
+        val link = ui.onNodeWithTag("transfer-confirm").performScrollTo().assertIsDisplayed()
+        val lower = link.fetchSemanticsNode().boundsInRoot
+        val upper = cancel.fetchSemanticsNode().boundsInRoot
+        assertTrue(upper.bottom <= lower.top && upper.height >= 48f && lower.height >= 48f)
+        capture("transfer-actions-en-320-large")
+        cancel.performClick()
+        assertSame(sample, model.state.value.ledger)
+        assertTrue(model.state.value.optimizeSelection.isEmpty())
+    }
+
+    @Test fun cloudDirectoryDeleteTransferKeepsBothLegsTogetherAndUndoRestoresBook() {
+        start()
+        val model = ui.activity.model
+        val book = requireNotNull(model.state.value.ledger)
+        val transfer = book.entries.first { it.transfer != null }
+        val legs = book.entries.filter { it.transfer == transfer.transfer }
+        assertEquals(2, legs.size)
+        ui.runOnIdle { model.update { copy(panel = Panel.Receipt, receipt = transfer, english = false) } }
+        ui.onNodeWithTag("receipt-delete").performScrollTo().performClick()
+        ui.onNodeWithTag("close").performClick()
+        assertEquals(Panel.Receipt, model.state.value.panel)
+        assertSame(book, model.state.value.ledger)
+        ui.onNodeWithTag("receipt-delete").performScrollTo().performClick()
+        ui.onNodeWithTag("confirm-delete").assertIsEnabled().performClick()
+        ui.waitUntil(20_000) { ui.onAllNodesWithTag("undo").fetchSemanticsNodes().isNotEmpty() }
+        val removed = requireNotNull(model.state.value.ledger)
+        assertEquals(book.entries - legs.toSet(), removed.entries)
+        assertEquals(book.deleted + DeletedBatch(legs, false), removed.deleted)
+        ui.onNodeWithTag("undo").performScrollTo().performClick()
+        assertSame(book, model.state.value.ledger)
+        assertNull(model.state.value.undoLedger)
+    }
+
+    @Test fun cloudDirectoryPurgeOnlySelectedTransferAndKeepOtherTrash() {
+        start()
+        val model = ui.activity.model
+        val book = requireNotNull(model.state.value.ledger)
+        val transfer = book.entries.first { it.isTransfer }
+        val sample = book.trash(transfer.id).trash(book.entries.first { it.isCashFlow }.id)
+        val pair = sample.deleted.single { it.entries.size == 2 }
+        ui.runOnIdle { model.update { copy(panel = Panel.Trash, ledger = sample, english = false) } }
+        ui.onNodeWithTag("trash-row-" + pair.key).performScrollTo().performClick()
+        ui.onNodeWithTag("trash-purge").performScrollTo().performClick()
+        ui.onNodeWithTag("close").performClick()
+        assertSame(sample, model.state.value.ledger)
+        assertEquals(Panel.TrashDetail, model.state.value.panel)
+        ui.onNodeWithTag("trash-purge").performScrollTo().performClick()
+        ui.onNodeWithTag("trash-confirm").assertIsEnabled().performClick()
+        ui.waitUntil(20_000) { ui.runOnIdle { model.state.value.panel == Panel.Trash } }
+        val after = requireNotNull(model.state.value.ledger)
+        assertEquals(sample.deleted - pair, after.deleted)
+        assertEquals(sample.balances, after.balances)
+        assertEquals(sample.entries, after.entries)
+        assertNull(model.state.value.undoLedger)
+        ui.onNodeWithTag("trash-row-" + pair.key).assertDoesNotExist()
+    }
+
+    @Test fun cloudDirectoryConnectedBookLoadsRetriesAndReturnsWithoutWriting() {
+        start()
+        val model = ui.activity.model
+        val local = model.state.value.ledger!!
+        val gate = java.util.concurrent.CountDownLatch(1)
+        val attempts = java.util.concurrent.atomic.AtomicInteger()
+        val writes = java.util.concurrent.atomic.AtomicInteger()
+        val account = """{"id":"a","name":"Tunai","type":"system","currencyCode":"IDR","accountCategory":"cash","status":"active","currentBalance":50000}"""
+        val fake = BookTransport { method, path, _ ->
+            if (method != "GET") {
+                writes.incrementAndGet()
+                throw BookRequestFailure(ServerProblem.Forbidden)
+            }
+            if (path != "/accounts") """{"response":[]}"""
+            else when (attempts.incrementAndGet()) {
+                1 -> {
+                    check(gate.await(45, java.util.concurrent.TimeUnit.SECONDS))
+                    throw BookRequestFailure(ServerProblem.Unavailable)
+                }
+                2 -> """{"response":[]}"""
+                else -> """{"response":[$account]}"""
+            }
+        }
+        try {
+            ui.runOnIdle {
+                model.update { copy(tab=Tab.Dashboard,english=false,dark=true) }
+                model.connectDirectory(fake)
+            }
+            val session = requireNotNull(model.directorySession.value)
+            ui.onNodeWithText("Memuat data…").assertIsDisplayed()
+            ui.onNodeWithTag("cash-balance").assertDoesNotExist()
+            capture("connected-loading-390")
+            gate.countDown()
+            // Let Compose and Android's main looper deliver the IO continuation.
+            // Poll the rendered semantics just like IsolatedBookTest, then check state.
+            ui.waitUntil(20_000) { ui.onAllNodesWithTag("cash-error").fetchSemanticsNodes().isNotEmpty() }
+            ui.runOnIdle {
+                assertEquals(ServerProblem.Unavailable, session.cash.error)
+                assertFalse(session.cash.busy)
+            }
+            ui.onNodeWithTag("cash-error").assertIsDisplayed()
+            ui.onNodeWithTag("cash-balance").assertDoesNotExist()
+            capture("connected-error-390")
+            ui.onNodeWithTag("cash-retry").assertIsEnabled().performClick()
+            ui.waitUntil(20_000) { ui.onAllNodesWithTag("cash-refresh").fetchSemanticsNodes().isNotEmpty() }
+            ui.runOnIdle {
+                assertTrue(requireNotNull(session.cash.data).accounts.isEmpty())
+                assertFalse(session.cash.busy)
+            }
+            ui.onNodeWithText("Belum ada rekening yang sesuai.").assertIsDisplayed()
+            ui.onNodeWithTag("cash-error").assertDoesNotExist()
+            capture("connected-empty-390")
+            ui.onNodeWithTag("cash-refresh").performScrollTo().performClick()
+            ui.waitUntil(20_000) { ui.onAllNodesWithTag("cash-balance").fetchSemanticsNodes().isNotEmpty() }
+            ui.runOnIdle {
+                assertEquals(1, requireNotNull(session.cash.data).accounts.size)
+                assertFalse(session.cash.busy)
+            }
+            ui.onNodeWithTag("cash-balance").performScrollTo().assertIsDisplayed()
+            ui.onNodeWithTag("Accounts").performClick().assertIsSelected()
+            ui.onNodeWithTag("cash-account-a").performScrollTo().assertIsDisplayed()
+            capture("connected-accounts-390")
+            ui.onNodeWithTag("cash-account-a").performClick()
+            ui.onNodeWithTag("cash-accounts").performScrollTo().performClick()
+            ui.onNodeWithTag("cash-account-a").assertExists()
+            assertEquals(0, writes.get())
+            assertSame(local, model.state.value.ledger)
+        } finally {
+            gate.countDown()
+            ui.runOnIdle { model.connectDirectory(null) }
+        }
+        ui.onNodeWithTag("cash-account-a").assertDoesNotExist()
+        ui.onNodeWithTag("Accounts").assertIsSelected()
+        assertSame(local, model.state.value.ledger)
+    }
+
+    @Test fun cloudDirectoryAnchorsKeepReceiptAndSleeveIndependent() {
+        start()
+        val model = ui.activity.model
+        val ledger = model.state.value.ledger!!
+        val entry = ledger.entries.first { it.refundable() && it.signed < 0 }
+        for (corner in SheetCorners.entries) {
+            ui.runOnIdle {
+                model.update { copy(english=false, dark=true, panel=null, tab=Tab.Accounts,
+                    walletMode=false, general=general.copy(sheetCorners=corner)) }
+            }
+            capture("sleeve-" + corner.name)
+            ui.runOnIdle { model.update { copy(panel=Panel.Receipt, receipt=entry) } }
+            capture("paper-" + corner.name)
+            val sheet = bounds("sheet")
+            assertEquals(bounds("backdrop").bottom, sheet.bottom, 1f)
+            ui.onNodeWithTag("close").performClick()
+            ui.onNodeWithTag("sheet").assertDoesNotExist()
+            assertSame(ledger, model.state.value.ledger)
+        }
+    }
+
+    @Test fun navigationPreviewSwitchesWithoutLeavingTheSheetOrChangingTheBook() {
+        start()
+        val model=ui.activity.model
+        val ledger=model.state.value.ledger
+        ui.runOnIdle { model.update { copy(panel=Panel.Appearance, english=false, dark=true) } }
+        ui.onNodeWithTag("navigation-Clear").performScrollTo().assertIsSelected()
+        for(choice in listOf(NavigationStyle.Water,NavigationStyle.Clear,NavigationStyle.Water)) {
+            ui.onNodeWithTag("navigation-"+choice.name).performScrollTo().performClick().assertIsSelected()
+            ui.onNodeWithTag("navigation-preview").performScrollTo().assertIsDisplayed()
+            assertEquals(choice,model.state.value.shell().navigationStyle)
+            assertEquals(Panel.Appearance,model.state.value.panel)
+            assertSame(ledger,model.state.value.ledger)
+        }
+        capture("navigation-water-390")
+        assertEquals(SheetCorners.Soft,model.state.value.general.sheetCorners)
+        for (choice in listOf(SheetCorners.Classic,SheetCorners.Round,SheetCorners.Soft)) {
+            ui.onNodeWithTag("corners-"+choice.name).performScrollTo().performClick().assertIsSelected()
+            ui.onNodeWithTag("corners-preview").performScrollTo().assertIsDisplayed()
+            assertEquals(choice,model.state.value.general.sheetCorners)
+            assertSame(ledger,model.state.value.ledger)
+            capture("sheet-corners-"+choice.name+"-390")
+        }
+        ui.onNodeWithTag("close").performClick()
+        val rail=ui.onNodeWithTag("dock-tabs")
+        rail.performTouchInput {
+            down(Offset(width*.15f,center.y))
+            moveTo(Offset(width*.85f,center.y))
+            cancel()
+        }
+        ui.onNodeWithTag("Dashboard").assertIsSelected()
+        ui.onNodeWithTag("workspace").performTouchInput { swipeUp() }
+        ui.onNodeWithTag("add").performClick()
+        ui.onNodeWithTag("amount").assertIsDisplayed()
+        ui.onNodeWithTag("close").performClick()
+        ui.waitForIdle()
+        assertEquals(NavigationStyle.Water,model.state.value.shell().navigationStyle)
+        assertSame(ledger,model.state.value.ledger)
+    }
+
+    @Test fun walletKeepsClosingAndSignedChangeForEmptyAndNegativeMonths() {
+        start()
+        val model=ui.activity.model
+        val ledger=requireNotNull(model.state.value.ledger)
+        val style=Style(true,false,tone=SurfaceTone.Ink)
+        for ((opening,closing) in listOf(0L to 0L, 80_000L to -125_000L, 93_490_000L to 101_288_000L)) {
+            val month=MonthView(ledger.months.first().month,opening,listOf(DayPoint(ledger.asOf,closing)),emptyList())
+            ui.runOnIdle {
+                ui.activity.setContent {
+                    CompositionLocalProvider(LocalStyle provides style,LocalReducedMotion provides true) {
+                        BalanceFolio(month,ledger,AccountSort.Auto,model)
+                    }
+                }
+            }
+            ui.onNodeWithTag("folio-trend",true).assertDoesNotExist()
+            ui.onNodeWithTag("home-closing",true).assertTextEquals(style.money(closing))
+            ui.onNodeWithTag("balance").assertTextContains(style.money(opening))
+                .assertTextContains(style.money(closing-opening,true))
+        }
+    }
+
+    @Test fun surfacePickerUpdatesJournalAndPreservesAccentAndBook() {
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        ui.runOnIdle { model.update { copy(english=false,dark=true,tab=Tab.Journal,panel=Panel.Directory) } }
+        ui.onNodeWithTag("menu-search").performTextReplacement("warna kartu")
+        ui.onNodeWithTag("feature-Appearance").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("surface-Ink").assertIsSelected()
+        capture("surface-picker-dark")
+        for(tone in SurfaceTone.entries) {
+            ui.onNodeWithTag("surface-"+tone.name).performScrollTo().performClick().assertIsSelected()
+            val hex="#"+(tone.colors(true).card.toArgb() and 0xffffff).toString(16).uppercase()
+            ui.onNodeWithTag("surface-hex").assertTextEquals(hex)
+            ui.onNodeWithTag("close").performClick()
+            ui.waitForIdle()
+            if(model.state.value.panel==Panel.Directory) ui.onNodeWithTag("close").performClick()
+            ui.onNodeWithTag("journal-filters").assertIsDisplayed()
+            capture("surface-journal-"+tone.name)
+            assertEquals(tone,model.state.value.shell().surfaceTone)
+            assertEquals(InterfaceAccent.Blue,model.state.value.general.accent)
+            assertSame(book,model.state.value.ledger)
+            ui.runOnIdle { model.update { copy(panel=Panel.Appearance) } }
+        }
+        ui.onNodeWithTag("surface-Slate").performScrollTo().performClick()
+        ui.onNodeWithTag("theme-light").performScrollTo().performClick()
+        ui.onNodeWithTag("surface-Slate").assertIsSelected()
+        ui.onNodeWithTag("surface-hex").assertTextEquals("#F6FAFF")
+        capture("surface-picker-light")
+    }
+
+    @Test @Config(qualifiers = "in-rID-w320dp-h740dp-port-night-mdpi")
+    fun surfacePickerWorksWithLargeTypeAndReducedMotion() {
+        start()
+        val model=ui.activity.model
+        ui.runOnIdle {
+            model.update { copy(english=true,dark=true,panel=Panel.Appearance,general=general.copy(lightweight=true)) }
+            ui.activity.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)) { LabApp(model) }
+            }
+        }
+        for(tone in SurfaceTone.entries)
+            ui.onNodeWithTag("surface-"+tone.name).performScrollTo().assertIsDisplayed().performClick().assertIsSelected()
+        capture("surface-picker-large")
+        ui.onNodeWithTag("navigation-Water").performScrollTo().performClick().assertIsSelected()
+        ui.onNodeWithTag("navigation-hint").performScrollTo().assertTextContains("Solid",substring=true)
+        ui.onNodeWithTag("navigation-Clear").performScrollTo().performClick().assertIsSelected()
+        ui.onNodeWithTag("navigation-preview").performScrollTo().assertIsDisplayed()
+        capture("navigation-clear-large-320")
+        assertTrue(model.state.value.general.lightweight)
     }
 
     @Test fun languageThemeAccentAndSwipePreferencesChangeTheLiveWorkspace(){
@@ -6756,7 +8419,9 @@ class LabRenderTest {
         val book=model.state.value.ledger!!
         ui.runOnIdle{model.update{copy(tab=Tab.Journal,english=false)}}
         fun tap(tag:String){ui.onNodeWithTag(tag).performScrollTo().performClick()}
-        for(tag in listOf("journal-select","batch-row-0","batch-row-1","batch-next","batch-CreateGroup"))tap(tag)
+        for(tag in listOf("journal-select","batch-row-0","batch-row-1"))tap(tag)
+        ui.onNodeWithTag("batch-next").assertIsDisplayed().performClick()
+        tap("batch-CreateGroup")
         ui.onNodeWithTag("batch-group-name").performScrollTo().performTextInput("Perjalanan")
         tap("batch-group-review")
         assertSame(book,model.state.value.ledger)
@@ -7589,7 +9254,9 @@ class LabRenderTest {
         val book=model.state.value.ledger!!
         ui.runOnIdle{model.update{copy(tab=Tab.Journal)}}
         fun tap(tag:String){ui.onNodeWithTag(tag).performScrollTo().performClick()}
-        for(tag in listOf("journal-select","batch-row-0","batch-row-1","batch-next","batch-AppendNote"))tap(tag)
+        for(tag in listOf("journal-select","batch-row-0","batch-row-1"))tap(tag)
+        ui.onNodeWithTag("batch-next").assertIsDisplayed().performClick()
+        tap("batch-AppendNote")
         ui.onNodeWithTag("batch-note").performScrollTo().performTextInput("Trip2026")
         tap("batch-note-review")
         assertSame(book,model.state.value.ledger)
@@ -7649,7 +9316,7 @@ class LabRenderTest {
         assertFalse(model.state.value.filters.active)
     }
 
-    @Test fun journalKeepsPositionThroughOtherTabsAndTheActivityMapButResetsOnNewCriteria(){
+    @Test fun journalResetsAcrossTabsMapAndDoubleTap(){
         start()
         val model=ui.activity.model
         ui.onNodeWithTag(Tab.Journal.name).performClick()
@@ -7662,11 +9329,18 @@ class LabRenderTest {
         ui.onNodeWithTag(Tab.Accounts.name).performClick()
         ui.onNodeWithTag(Tab.Journal.name).performClick()
         ui.waitForIdle()
-        assertEquals(original,position(),0.001f)
+        assertEquals(0f,position(),.001f)
+        list.performScrollToIndex(35)
         ui.onNodeWithTag("journal-map").performClick()
         ui.onNodeWithTag("journal-map").performClick()
         ui.waitForIdle()
-        assertEquals(original,position(),0.001f)
+        assertEquals(0f,position(),.001f)
+        list.performScrollToIndex(24)
+        val tab = ui.onNodeWithTag("Journal")
+        tab.performTouchInput { doubleClick() }
+        ui.waitForIdle()
+        assertEquals(0f,position(),.001f)
+        list.performScrollToIndex(15)
         ui.runOnIdle{model.update{copy(filters=JournalFilter(kind=Kind.Expense))}}
         ui.waitForIdle()
         assertEquals(0f,position(),0.001f)

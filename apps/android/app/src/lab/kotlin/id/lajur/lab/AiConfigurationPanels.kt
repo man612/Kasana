@@ -50,7 +50,7 @@ private fun Style.resolutionName(result:AiResolution):String=when(result){
         model.update{val next=aiConfiguration.block();issue=next==null;if(next==null)this else copy(aiConfiguration=next)}
     }
     Card{
-        Label(s("Model AI · konfigurasi uji","AI models · test configuration"),18,true)
+        PanelHeading(LajurGlyph.Spark,s("Model AI · konfigurasi uji","AI models · test configuration"))
         Label(s("Hanya nama dan model contoh. Tidak memasukkan API key, URL provider atau data finansial. Tidak ada uji jaringan.","Sample names and models only. No API keys, provider URLs or financial data. No network test."),12,color=s.muted)
         Label(s("${config.profiles.size} dari 20 profil"," ${config.profiles.size} of 20 profiles"),13,color=s.muted)
         if(!editing)Action(s("Tambah profil uji","Add test profile"),Modifier.fillMaxWidth().testTag("ai-profile-add"),primary=true,enabled=config.profiles.size<20){draft()}
@@ -60,7 +60,8 @@ private fun Style.resolutionName(result:AiResolution):String=when(result){
         Label(if(editId==null)s("Profil baru","New profile")else s("Ubah profil","Edit profile"),17,true)
         Field(name,s("Nama contoh (maks. 50)","Sample name (max. 50)"),"ai-profile-name"){name=it.take(50);issue=false}
         if(duplicateId==null){
-            CatalogGroup{
+            Label(s("Penyedia contoh","Sample provider"),13,true,s.muted)
+            CatalogGroup(picker=true){
                 AiProvider.entries.forEachIndexed{i,p->
                     if(i>0)SheetRule()
                     CatalogRow(p.displayName(),selected=provider==p,modifier=Modifier.testTag("ai-provider-"+p.name),open={provider=p})
@@ -106,6 +107,7 @@ private fun Style.resolutionName(result:AiResolution):String=when(result){
     val s=style
     val config=session.aiConfiguration
     var selectedFeature by remember{mutableStateOf<AiFeature?>(null)}
+    androidx.activity.compose.BackHandler(selectedFeature!=null){selectedFeature=null}
     var instructions by remember{mutableStateOf(config.instructions)}
     var issue by remember{mutableStateOf(false)}
     fun change(block:AiConfiguration.()->AiConfiguration?){
@@ -122,8 +124,9 @@ private fun Style.resolutionName(result:AiResolution):String=when(result){
             val result=config.resolve(f)
             CatalogRow(s.featureName(f),s.resolutionName(result),
                 tint=if(result is AiResolution.AllConnectionsDown)s.red else s.muted,
-                modifier=Modifier.testTag("ai-feature-"+f.name),open={selectedFeature=if(selectedFeature==f)null else f;issue=false})
-            if(selectedFeature==f){
+                captionColor=if(result is AiResolution.AllConnectionsDown)s.red else s.muted,
+                modifier=Modifier.testTag("ai-feature-"+f.name),expanded=selectedFeature==f,open={selectedFeature=if(selectedFeature==f)null else f;issue=false})
+            if(selectedFeature==f)CatalogGroup(picker=true){
                 val pick=config.picks[f]?:AiPick.Automatic
                 CatalogRow(s("Otomatis","Automatic"),selected=pick==AiPick.Automatic,modifier=Modifier.testTag("ai-pick-auto"),open={change{choose(f,AiPick.Automatic)};selectedFeature=null})
                 config.profiles.forEach{p->

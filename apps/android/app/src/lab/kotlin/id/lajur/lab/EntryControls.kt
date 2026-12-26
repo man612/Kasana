@@ -43,19 +43,13 @@ internal fun Ledger.reverseTransfer(draft: Draft): Draft? {
 }
 
 @Composable
-internal fun TemplateShortcut(focus: FocusRequester, enabled: Boolean, open: () -> Unit) {
+internal fun TemplateShortcut(focus: FocusRequester, enabled: Boolean, face: Modifier, open: () -> Unit) {
     val s = style
     val name = s("Templat", "Templates")
-    Box(Modifier.size(48.dp).testTag("template-open")
-        .focusRequester(focus).motionClick(enabled, onClick = open)
-        .semantics { contentDescription = name }, contentAlignment = Alignment.Center) {
-        Box(Modifier.size(32.dp).background(s.field, androidx.compose.foundation.shape.CircleShape),
-            contentAlignment = Alignment.Center) {
-            val appear = rememberReveal(Unit, Motion.EntryControlDuration)
-            CompositionLocalProvider(LocalIconProgress provides appear) {
-                LajurIcon(LajurGlyph.Layers, s.text, Modifier.size(18.dp))
-            }
-        }
+    Box(Modifier.size(LajurSpacing.touchTarget).testTag("template-open").focusRequester(focus)
+        .semantics { contentDescription = name }.motionIconClick(enabled=enabled,onClick=open),
+        contentAlignment=Alignment.Center) {
+        Box(face,contentAlignment=Alignment.Center) { LajurIcon(LajurGlyph.Layers, s.text) }
     }
 }
 
@@ -108,11 +102,14 @@ internal fun EntryFooter(session: Session, ledger: Ledger, model: LabModel, clos
                         if (panel == Panel.Editor && this.draft?.key == draft.key)
                             copy(createMore = !createMore) else this
                     }
-                }.background(if (active) s.blue.copy(.12f) else s.field, RoundedCornerShape(24.dp))
+                }.choiceFill(if(active) s.blue.copy(.12f) else s.field, RoundedCornerShape(24.dp))
                 .padding(horizontal = if (compact) 6.dp else 12.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center) {
-                if (active) SelectionGlyph(true, Modifier.size(20.dp))
-                else LajurIcon(LajurGlyph.Repeat, ink, Modifier.size(20.dp))
+                val switch = changePhase(active,Motion.FilterChipDuration)
+                Box(Modifier.size(20.dp).reform(switch,0,if(active) 1f else -1f)) {
+                    if (active) SelectionGlyph(true, Modifier.size(20.dp))
+                    else LajurIcon(LajurGlyph.Repeat, ink, Modifier.size(20.dp))
+                }
                 if (!compact) Label(label, 12, true, ink, Modifier.padding(start = 6.dp).clearAndSetSemantics { })
             }
         }

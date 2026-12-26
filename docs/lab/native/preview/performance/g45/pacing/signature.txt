@@ -1,0 +1,17 @@
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: CN=Lajur G45 Synthetic Only
+Signer #1 certificate SHA-256 digest: ed6985c756bb7fb5d1226b35d39e96efc299781389f0ab2d70a601ec0d905ce8
+Signer #1 certificate SHA-1 digest: 83e6c217c9a070b8987b62b9a4ad318b87fbae6d
+Signer #1 certificate MD5 digest: 3616ac3ba372c49ea8b155991805c395
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 2048
+Signer #1 public key SHA-256 digest: 716e1862c3b3ff9dec1ef4ec9a81030e0f63cd2c3cf8b6689abc6a2a2d6cd390
+Signer #1 public key SHA-1 digest: 4a2adc1aeddf38e1c4659fa97ef045c73d97f990
+Signer #1 public key MD5 digest: c3ef600d950878530507f736524561cb

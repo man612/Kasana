@@ -38,16 +38,18 @@ private fun Style.scopeDetail(scope:String):String=when(scope){
 @Composable internal fun AiSettingsPanel(session:Session,model:LabModel){
     val s=style
     Card{
-        Label(s("Pengaturan AI","AI settings"),17,true)
+        PanelHeading(LajurGlyph.Spark,s("Simulasi lokal","Local demo"),tone=s.blue)
         Label(s("Tidak ada koneksi ke provider atau server pada lingkungan ini.","No provider or server connection in this environment."),13,color=s.muted)
     }
+    Label(s("Model dan fitur","Models and features"),13,true,s.muted)
     CatalogGroup{
-        CatalogRow(s("Model AI","AI models"),s("${session.aiConfiguration.profiles.size} profil uji","${session.aiConfiguration.profiles.size} test profiles"),modifier=Modifier.testTag("ai-models"),open={model.update{copy(panel=Panel.AiModels)}})
+        CatalogRow(s("Model AI","AI models"),s("${session.aiConfiguration.profiles.size} profil uji","${session.aiConfiguration.profiles.size} test profiles"),glyph=LajurGlyph.Layers,tint=s.blue,modifier=Modifier.testTag("ai-models"),open={model.update{copy(panel=Panel.AiModels)}})
         SheetRule()
-        CatalogRow(s("Fitur AI","AI features"),s("Pilihan model per fitur","Model selection by feature"),modifier=Modifier.testTag("ai-features"),open={model.update{copy(panel=Panel.AiFeatures)}})
-        SheetRule()
+        CatalogRow(s("Fitur AI","AI features"),s("Pilihan model per fitur","Model selection by feature"),glyph=LajurGlyph.Spark,tint=s.blue,modifier=Modifier.testTag("ai-features"),open={model.update{copy(panel=Panel.AiFeatures)}})
+    }
+    CatalogGroup{
         CatalogRow(s("Aplikasi terhubung","Connected apps"),s("${session.sampleApps.size} koneksi uji","${session.sampleApps.size} test connections"),
-            modifier=Modifier.testTag("ai-connected-apps"),open={model.update{copy(panel=Panel.AiConnectedApps)}})
+            glyph=LajurGlyph.Link,tint=s.blue,modifier=Modifier.testTag("ai-connected-apps"),open={model.update{copy(panel=Panel.AiConnectedApps)}})
     }
 }
 private fun scopeIcon(value:String)=when(value) {
@@ -118,16 +120,21 @@ private enum class ConsentStep { Permissions, Tools, Review }
     })
     when(step){
         ConsentStep.Permissions->{
-            Label(s("Kamu bisa menolak akses tambahan.","You can decline additional permissions."),12,color=s.muted)
-            CatalogGroup{
-                offer.requested.filter{!it.startsWith("toolset:")&&it!="claudeai"}.forEachIndexed{i,scope->
-                    if(i>0)SheetRule()
-                    val optional=scope in setOf("finance:write","finance:delete")
-                    val title=if(optional)s.scopeName(scope) else s.scopeName(scope)+s(" · Wajib"," · Required")
-                    CatalogRow(title,s.scopeDetail(scope),glyph=scopeIcon(scope),
-                        captionColor=if(scope=="finance:delete")s.red else s.muted,
-                        selected=if(optional)scope in state.allowedMutations else null,multiple=true,modifier=Modifier.testTag("consent-scope-"+scope),
-                        open=if(optional)({state=state.mutation(scope,scope !in state.allowedMutations)})else null)
+            val scopes=offer.requested.filter{!it.startsWith("toolset:")&&it!="claudeai"}
+            val additional=setOf("finance:write","finance:delete")
+            for(optional in listOf(false,true)){
+                val items=scopes.filter{(it in additional)==optional}
+                if(items.isEmpty())continue
+                Label(if(optional)s("Izin tambahan · opsional","Additional permissions · optional") else s("Izin wajib","Required permissions"),14,true)
+                CatalogGroup{
+                    items.forEachIndexed{i,scope->
+                        if(i>0)SheetRule()
+                        val title=if(optional)s.scopeName(scope) else s.scopeName(scope)+s(" · Wajib"," · Required")
+                        CatalogRow(title,s.scopeDetail(scope),glyph=scopeIcon(scope),
+                            captionColor=if(scope=="finance:delete")s.red else s.muted,
+                            selected=if(optional)scope in state.allowedMutations else null,multiple=true,modifier=Modifier.testTag("consent-scope-"+scope),
+                            open=if(optional)({state=state.mutation(scope,scope !in state.allowedMutations)})else null)
+                    }
                 }
             }
             Action(s("Pilih fitur","Continue to toolsets"),Modifier.fillMaxWidth().testTag("consent-next"),primary=true,enabled=offer.valid){step=ConsentStep.Tools}
@@ -191,6 +198,7 @@ private enum class ConsentStep { Permissions, Tools, Review }
         Label(s("Callback OAuth · uji","OAuth callback · test"),20,true)
         Label(s("Hanya menguji respons terverifikasi dari adapter sintetis. Tidak menerima URL, cookie, kode OAuth atau token sungguhan.","Tests verified responses from the synthetic adapter only. No real URLs, cookies, OAuth codes or tokens are accepted."),13,color=s.muted)
     }
+    Label(s("Asal permintaan","Request origin"),14,true,s.muted)
     CatalogGroup{
         OAuthOrigin.entries.forEachIndexed{i,item->
             if(i>0)SheetRule()
@@ -201,6 +209,7 @@ private enum class ConsentStep { Permissions, Tools, Review }
             },selected=origin==item,modifier=Modifier.testTag("callback-origin-"+item.name),open={restart(item)})
         }
     }
+    Label(s("Pilih hasil simulasi","Choose a simulated result"),14,true,s.muted)
     OAuthOutcome.entries.forEach{outcome->
         val text=when(outcome){
             OAuthOutcome.VerifiedReady->s("Sesi uji terverifikasi","Verified test session")

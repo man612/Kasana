@@ -63,9 +63,10 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
         TrackerMode.Manual->s("Manual","Manual")
     }
     RevealItem(1){Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
-        Action(s("Filter","Filter")+" · "+caption(mode)+if(attention)s(" · risiko"," · risk")else if(archived)s(" + arsip"," + archived")else "",
-            Modifier.fillMaxWidth().testTag("tracker-filters")){expanded=!expanded}
-        if(expanded)CatalogGroup{
+        DetailChoice(s("Filter","Filter"),caption(mode)+if(attention)s(" · risiko"," · risk")else if(archived)s(" + arsip"," + archived")else "",
+            Modifier.testTag("tracker-filters"),icon=LajurGlyph.Sliders,expanded=expanded){expanded=!expanded}
+        androidx.activity.compose.BackHandler(expanded){expanded=false}
+        if(expanded)CatalogGroup(picker=true){
             for(option in TrackerMode.entries){
                 val n=if(option==TrackerMode.All)live.size else live.count{it.rulesEnabled==(option==TrackerMode.Automatic)}
                 CatalogRow(caption(option)+" · "+n,selected=mode==option,modifier=Modifier.testTag("tracker-mode-"+option.name),
@@ -176,50 +177,54 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
             var cleanup by remember{mutableStateOf(t?.rulesCleanup?:true)}
             var categories by remember{mutableStateOf(t?.categoryIds.orEmpty())}
             var tags by remember{mutableStateOf(t?.tagIds.orEmpty())}
-            var catOpen by remember{mutableStateOf(false)}
-            var tagsOpen by remember{mutableStateOf(false)}
-            var kindOpen by remember{mutableStateOf(false)}
+            val picker=rememberFormPicker()
+            val catOpen=picker.value=="categories"
+            val tagsOpen=picker.value=="tags"
+            val kindOpen=picker.value=="kind"
             FormWithPinnedAction(body={
                 RevealItem(0){Card{
-                    Label(s("Nama pelacak","Tracker name"),12,true,s.muted)
+                    PanelHeading(LajurGlyph.Gauge,s("Nama pelacak","Tracker name"),s.kind(kind),pigment(color))
                     Field(name,s("Nama","Name"),"tracker-name"){name=it.take(100)}
                     Palette(color,!session.saving){color=it}
                 }}
                 RevealItem(1){CatalogGroup{
-                    CatalogRow(s("Jenis batas","Limit type"),s.kind(kind),modifier=Modifier.testTag("tracker-kind"),open={kindOpen=!kindOpen})
-                    MotionVisibility(kindOpen){Column{
-                        TrackerKind.entries.forEach{k->SheetRule();CatalogRow(s.kind(k),if(k==kind)"✓"else null,
-                            modifier=Modifier.testTag("tracker-kind-"+k.key),open={kind=k;kindOpen=false})}
+                    CatalogRow(s("Jenis batas","Limit type"),s.kind(kind),modifier=Modifier.testTag("tracker-kind"),expanded=kindOpen,open={picker.value=if(kindOpen)null else "kind"})
+                    MotionVisibility(kindOpen,follow=true){CatalogGroup(picker=true){
+                        TrackerKind.entries.forEachIndexed{index,k->if(index>0)SheetRule();CatalogRow(s.kind(k),selected=k==kind,
+                            modifier=Modifier.testTag("tracker-kind-"+k.key),open={kind=k;picker.value=null})}
                     }}
                 }}
                 RevealItem(2){Card{
                     Label(s.kind(kind),13,true)
                     Field(limit,s("Opsional","Optional"),"tracker-limit",numeric=true,amountSize=24){limit=it}
                 }}
-                RevealItem(3){PlanningDate(start,null,"tracker-start",s("Mulai","Start"),ledger.asOf){start=it}}
-                RevealItem(4){PlanningDate(end,start,"tracker-end",s("Selesai","End"),ledger.asOf){end=it}}
+                Label(s("Periode pelacakan","Tracking period"),13,true,s.muted)
+                RevealItem(3){PlanningDate(start,null,"tracker-start",s("Mulai","Start"),ledger.asOf,picker){start=it}}
+                RevealItem(4){PlanningDate(end,start,"tracker-end",s("Selesai","End"),ledger.asOf,picker){end=it}}
                 RevealItem(5){Card{
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                         Column(Modifier.weight(1f)){Label(s("Aturan otomatis","Automatic rules"),14,true);Label(s("Hubungkan transaksi yang cocok dengan kategori atau tag","Link records matching categories or tags"),12,color=s.muted)}
-                        SmallToggle(enabled,!session.saving,"tracker-rules"){enabled=!enabled}
+                        SmallToggle(enabled,!session.saving,"tracker-rules"){enabled=!enabled;if(!enabled&&(catOpen||tagsOpen))picker.value=null}
                     }
                     MotionVisibility(enabled){Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
                         CatalogGroup{
-                            CatalogRow(s("Kategori","Categories"),categories.size.toString(),modifier=Modifier.testTag("tracker-categories"),open={catOpen=!catOpen})
-                            MotionVisibility(catOpen){Column{
-                                ledger.orderedCategories().filter{!it.protected}.forEach{c->SheetRule()
-                                    Row(Modifier.fillMaxWidth().heightIn(min=52.dp).testTag("tracker-category-"+c.id)
-                                        .motionSelect(c.id in categories){categories=if(c.id in categories)categories-c.id else categories+c.id}
+                            CatalogRow(s("Kategori","Categories"),categories.size.toString(),modifier=Modifier.testTag("tracker-categories"),expanded=catOpen,open={picker.value=if(catOpen)null else "categories"})
+                            MotionVisibility(catOpen,follow=true){CatalogGroup(picker=true){
+                                ledger.orderedCategories().filter{!it.protected}.forEachIndexed{index,c->if(index>0)SheetRule()
+                                    Row(Modifier.fillMaxWidth().heightIn(min=52.dp).testTag("tracker-rule-category-"+c.id)
+                                        .choiceFill(s.blue.copy(if(c.id in categories).20f else 0f),RoundedCornerShape(LajurSpacing.fieldRadius))
+                                        .motionCheckbox(c.id in categories){categories=if(c.id in categories)categories-c.id else categories+c.id}
                                         .padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                                        Entity(c);Label(ledger.categoryPath(c.id),14,modifier=Modifier.weight(1f))
-                                        if(c.id in categories)Label("✓",16,true,s.green)
+                                        SelectionGlyph(c.id in categories)
+                                        Entity(c);Label(ledger.categoryPath(c.id),14,c.id in categories,modifier=Modifier.weight(1f))
                                     }
                                 }
                             }}
                             SheetRule()
-                            CatalogRow(s("Tag","Tags"),tags.size.toString(),modifier=Modifier.testTag("tracker-tags"),open={tagsOpen=!tagsOpen})
-                            MotionVisibility(tagsOpen){Column{
-                                ledger.catalog.tags.forEach{tag->SheetRule();CatalogRow(tag.name,if(tag.id in tags)"✓"else null,
+                            CatalogRow(s("Tag","Tags"),tags.size.toString(),modifier=Modifier.testTag("tracker-tags"),expanded=tagsOpen,open={picker.value=if(tagsOpen)null else "tags"})
+                            MotionVisibility(tagsOpen,follow=true){CatalogGroup(picker=true){
+                                if(ledger.catalog.tags.isEmpty()) Label(s("Belum ada tag","No tags yet"),13,color=s.muted,modifier=Modifier.padding(12.dp))
+                                ledger.catalog.tags.forEachIndexed{index,tag->if(index>0)SheetRule();CatalogRow(tag.name,selected=tag.id in tags,multiple=true,
                                     modifier=Modifier.testTag("tracker-tag-"+tag.id),open={tags=if(tag.id in tags)tags-tag.id else tags+tag.id})}
                             }}
                         }
@@ -232,6 +237,10 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
                 TrackerError(session)
             },footer={
                 val parsed=parseLabAmount(limit)
+                if(start!=null&&end!=null&&start!!>end!!)
+                    Label(s("Tanggal akhir mendahului tanggal mulai.","End date precedes start date."),13,color=s.red)
+                else if(enabled && categories.isEmpty() && tags.isEmpty())
+                    Label(s("Pilih kategori atau tag untuk aturan otomatis.","Choose a category or tag for automatic rules."),13,color=s.muted)
                 Action(s("Simpan pelacak","Save tracker"),Modifier.fillMaxWidth().testTag("tracker-save"),true,
                     !session.saving&&name.isNotBlank()&&(limit.isBlank()||parsed!=null)&&
                         (start==null||end==null||start!!<=end!!)&&(!enabled||categories.isNotEmpty()||tags.isNotEmpty())){
@@ -246,7 +255,13 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
             RevealItem(0){Card{
                 PanelHeading(LajurGlyph.Gauge,t.name,s.kind(t.kind),pigment(t.color))
                 FittedRollingMoney(value,30)
-                t.limit?.let{Meter(value,it,if(t.kind!=TrackerKind.IncomeTarget&&value>it)s.red else pigment(t.color));Label((if(t.kind==TrackerKind.IncomeTarget)s("Target ","Target ")else s("Batas ","Limit "))+s.money(it),13)}
+                t.limit?.let{limit->
+                    Meter(value,limit,if(t.kind!=TrackerKind.IncomeTarget&&value>limit)s.red else pigment(t.color))
+                    ValuePair(s.money(limit)){Label(if(t.kind==TrackerKind.IncomeTarget)s("Target","Target")else s("Batas","Limit"),13)}
+                    ValuePair(s.grossMoney(limit.toBigInteger()-value.toBigInteger())) {
+                        Label(s("Selisih terhadap batas","Gap to limit"),13,color=s.muted)
+                    }
+                }
                 Label(s.trackerStatus(t)+" · "+s.range(t),12,color=s.muted)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("tracker-edit"),true){navigate(Panel.TrackerEdit)}
@@ -318,22 +333,30 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
             val candidates=remember(ledger,t,query){(ledger.entries+ledger.planned).filter{it.id !in linked&&
                 listOf(it.note,it.category.name,it.account.name).any{label->label.contains(query.trim(),true)}}}
             FormWithPinnedAction(body={
+                PanelHeading(LajurGlyph.Link,t.name,s.range(t))
                 RevealItem(0){Field(query,s("Cari transaksi","Find records"),"tracker-link-search"){query=it.take(100)}}
+                if(candidates.isEmpty())Label(s("Tidak ada transaksi yang cocok.","No matching transactions."),13,color=s.muted)
                 CatalogGroup{candidates.take(shown).forEachIndexed{i,e->
                     if(i>0)SheetRule()
-                    Row(Modifier.fillMaxWidth().heightIn(min=55.dp).motionSelect(e.id in selected){
+                    Row(Modifier.fillMaxWidth().heightIn(min=55.dp).motionCheckbox(e.id in selected){
                         selected=if(e.id in selected)selected-e.id else selected+e.id
                     }.testTag("tracker-link-row-"+e.id).padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,
                         horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        Entity(e.category)
-                        Column(Modifier.weight(1f)){Label(e.note.ifBlank{e.category.name},14,true);Label(s.day(e.date)+" · "+e.account.name,12,color=s.muted)}
-                        Label(s.money(e.signed),13,true)
-                        if(e.id in selected)Label("✓",16,true,s.green)
+                        SelectionGlyph(e.id in selected)
+                        ValuePair(s.money(e.signed,true),Modifier.weight(1f)){
+                            Column{Label(e.note.ifBlank{e.category.name},14,true);Label(s.day(e.date)+" · "+e.account.name,12,color=s.muted)}
+                        }
                     }
                 }}
                 if(candidates.size>shown)Action(s("Tampilkan lagi","Show more"),Modifier.fillMaxWidth()){shown+=12}
                 TrackerError(session)
             },footer={
+                if(selected.isNotEmpty()){
+                    val total=remember(ledger,selected){(ledger.entries+ledger.planned).filter{it.id in selected}.sumOf{it.signed.toBigInteger()}}
+                    ValuePair(s.grossMoney(total),Modifier.fillMaxWidth().padding(bottom=6.dp).testTag("tracker-selection-total")){
+                        Label(s("Bersih pilihan termasuk rencana","Selection net including plans"),12,true)
+                    }
+                }
                 Action(s("Tambahkan","Attach")+" ("+selected.size+")",Modifier.fillMaxWidth().testTag("tracker-link-save"),true,!session.saving&&selected.isNotEmpty()){
                     model.applyTracker(TrackerChange.Link(t.id,selected))
                 }
@@ -346,7 +369,11 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
                 if(unlink)s("Transaksi hanya dilepas dari pelacak dan tidak ditautkan ulang oleh aturan.","The record is detached and will not be relinked by rules.")
                 else s("Pelacak dan kaitannya dihapus. Transaksi dan saldo akun tetap utuh.","The tracker and its links are removed. Transactions and balances stay intact."),
                 s("Batal","Cancel"),if(unlink)s("Lepas","Unlink")else s("Hapus pelacak","Delete tracker"),
-                "tracker-confirm",!session.saving,session.trackerIssue!=null,{model.update{back()}}){
+                "tracker-confirm",!session.saving,session.trackerIssue!=null,{model.update{back()}},
+                subject=listOfNotNull(t.name,if(unlink)(ledger.entries.asSequence()+ledger.planned.asSequence())
+                    .firstOrNull{it.id==session.selectedTrackerRow}?.let{s.entrySubject(it)}
+                    else (t.manualLinks+t.ruleLinks).size.toString()+s(" tautan"," links")).joinToString("\n"),
+                symbol=if(unlink)LajurGlyph.Link else null){
                 if(unlink)session.selectedTrackerRow?.let{model.applyTracker(TrackerChange.Unlink(t.id,setOf(it)))}
                 else model.applyTracker(TrackerChange.Delete(t.id))
             }

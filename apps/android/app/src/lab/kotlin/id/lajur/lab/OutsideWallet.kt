@@ -26,7 +26,7 @@ internal fun Session.classifyOutside(book:Ledger,row:Entry):Session{
     var review by remember(book,row){mutableStateOf(false)}
     val title=if(row.outsideWallet)s("Kembalikan ke arus kas","Include in cash flow again")
         else s("Tandai transfer luar buku","Mark as outside-wallet transfer")
-    if(!review)Action(title,Modifier.fillMaxWidth().testTag("outside-review")){review=true}
+    if(!review) CatalogRow(title,glyph=LajurGlyph.Transfer,modifier=Modifier.testTag("outside-review"),open={review=true})
     else Card{
         Label(title,15,true)
         Label(if(row.outsideWallet)s("Masukkan kembali nominal ini ke laporan pemasukan atau pengeluaran.",

@@ -1,0 +1,10 @@
+// Keep a cloud audit separate from the native-preview PNG set. A new run
+// needs fresh test results even when the Gradle inputs haven't changed.
+gradle.projectsEvaluated {
+    def target = new File(System.getenv('LAJUR_AUDIT_DIR'))
+    gradle.rootProject.project(':app').tasks.named('testLabDebugUnitTest').configure {
+        systemProperty 'lajur.previews', new File(target, 'renders').absolutePath
+        reports.junitXml.outputLocation.set(new File(target, 'tests'))
+        outputs.upToDateWhen { false }
+    }
+}
