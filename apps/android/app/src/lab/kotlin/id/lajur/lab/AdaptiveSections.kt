@@ -104,7 +104,8 @@ internal fun twoPaneSize(width:Int,height:Int,scale:Float)=width>=840 && height>
             focus[index].requestFocus()
             true
         }
-        .motionSelect(selected,enabled=enabled,role=if(rail)Role.Tab else Role.Button,onClick=open)
+        .then(if(rail)Modifier.motionSelect(selected,enabled=enabled,role=Role.Tab,onClick=open)
+            else Modifier.motionClick(enabled,onClick=open))
         .semantics {
             collectionItemInfo=CollectionItemInfo(row,1,0,1)
             if(compact)contentDescription=title
@@ -113,8 +114,9 @@ internal fun twoPaneSize(width:Int,height:Int,scale:Float)=width>=840 && height>
         horizontalArrangement=if(compact)Arrangement.Center else Arrangement.spacedBy(12.dp),
         verticalAlignment=Alignment.CenterVertically){
         val color=if(selected)s.blue else s.text
-        LajurIcon(icon,color,Modifier.size(20.dp))
-        if(!compact)Label(title,14,selected,color,Modifier.weight(1f))
+        if(rail) LajurIcon(icon,color,Modifier.size(20.dp)) else Badge(icon,symbolColor(icon))
+        if(!compact)Label(title,if(rail)14 else 15,selected || !rail,color,Modifier.weight(1f))
+        if(!rail)ChoiceChevron()
     }
 }
 
@@ -162,11 +164,11 @@ internal fun twoPaneSize(width:Int,height:Int,scale:Float)=width>=840 && height>
             if(!collapsed)Label(label,13,true,s.muted,Modifier.padding(start=12.dp,top=8.dp).semantics{heading()})
             else SheetRule()
         }
-        Column(Modifier.fillMaxWidth().selectableGroup().testTag("section-destinations")
+        Column(Modifier.fillMaxWidth().then(if(rail)Modifier.selectableGroup() else Modifier).testTag("section-destinations")
             .semantics{paneTitle=title;collectionInfo=CollectionInfo(count,1)}){
             if(report){
                 for((index,item) in reports.withIndex()){
-                    if(item==ReportKind.Drivers)group(s("Investasi dan target","Investing and goals"))
+                    if(item==ReportKind.Contributions)group(s("Investasi dan target","Investing and goals"))
                     if(item==ReportKind.Spending)group(s("Rincian","Details"))
                     RailDestination(s.reportName(item),item.glyph(),"rail-report-"+item.name,
                         session.report==item,collapsed,enabled,rail,index,focus){
@@ -198,11 +200,13 @@ internal fun twoPaneSize(width:Int,height:Int,scale:Float)=width>=840 && height>
             if(!collapsed)Label(home,14,true,s.blue)
         }
         if(!collapsed){
-            Action(s("Panduan singkat","Quick guide"),Modifier.fillMaxWidth().testTag("rail-help")) { help=!help }
-            if(help)Label(if(report)s.reportDescription(session.report) else
+            CatalogRow(s("Panduan singkat","Quick guide"),modifier=Modifier.testTag("rail-help"),
+                expanded=help,open={help=!help})
+            androidx.activity.compose.BackHandler(help){help=false}
+            MotionVisibility(help,follow=true){Label(if(report)s.reportDescription(session.report) else
                 s("Atur tampilan dan bahasa di Pribadi. Buka Ruang kerja untuk kategori, rekening, dan data. Fitur daring memakai contoh lokal.",
                   "Use Personal for display and language. Workspace contains categories, accounts and data. Online features use local examples."),
-                13,color=s.muted,modifier=Modifier.testTag("rail-guide").padding(8.dp))
+                13,color=s.muted,modifier=Modifier.testTag("rail-guide").padding(8.dp))}
         }
     }
 }

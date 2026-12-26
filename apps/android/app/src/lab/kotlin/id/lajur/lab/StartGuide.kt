@@ -21,7 +21,7 @@ internal enum class StartTask(val group:Int,val code:String,val id:String,val en
     Refund(1,"link-refund","Tautkan pengembalian dana","Link a refund","/transactions"),
     Group(1,"link-transactions","Kelompokkan transaksi","Group transactions","/transaction-groups"),
     Split(1,"split-transaction","Bagi transaksi per kategori","Split a transaction","/transactions"),
-    Outside(1,"mark-transfer-out","Tandai transfer keluar","Mark an external transfer","/transactions"),
+    Outside(1,"mark-transfer-out","Tandai transfer luar buku","Mark an external transfer","/transactions"),
     Category(2,"create-category","Buat kategori","Create a category","/settings/categories"),
     Tag(2,"create-tag","Buat tag","Create a tag","/settings/tags"),
     Tracker(2,"create-tracker","Buat pelacak","Create a tracker","/planned/trackers"),
@@ -64,8 +64,35 @@ internal fun Session.guideEvidence(book:Ledger):Set<StartTask> = buildSet {
         add(StartTask.Invite)
 }
 
+private fun StartTask.available(beta:Boolean) =
+    !beta || (this!=StartTask.Features && this!=StartTask.Models)
+
+private fun Style.step(task:StartTask,needsAccount:Boolean):String = when(task){
+    StartTask.Account -> invoke("Beri nama dan isi saldo awal.","Enter a name and opening balance.")
+    StartTask.Entry -> invoke("Pilih uang masuk atau keluar, lalu isi nominal.","Choose income or expense and enter an amount.")
+    StartTask.Transfer -> if(needsAccount)invoke("Buat rekening kedua dahulu.","Add a second account first.")
+        else invoke("Pilih rekening asal dan tujuan.","Choose the source and destination accounts.")
+    StartTask.Refund -> invoke("Buka uang masuk, lalu pilih pengeluaran asal.","Open the incoming payment and link the original expense.")
+    StartTask.Group -> invoke("Gabungkan catatan untuk satu keperluan.","Keep related entries together.")
+    StartTask.Split -> invoke("Isi nominal lalu pilih Bagi transaksi.","Enter the amount, then split the transaction.")
+    StartTask.Outside -> invoke("Buka detail transaksi, lalu tandai transfer luar buku.","Open a transaction and mark it as an external transfer.")
+    StartTask.Category -> invoke("Pisahkan belanja, makan dan kebutuhan lain.","Separate groceries, meals and other costs.")
+    StartTask.Tag -> invoke("Beri penanda, misalnya Liburan.","Add a label such as Vacation.")
+    StartTask.Tracker -> invoke("Pantau pengeluaran sesuai batas pilihanmu.","Track spending against a limit.")
+    StartTask.Accounts -> invoke("Lihat total beberapa rekening sekaligus.","See the total across several accounts.")
+    StartTask.Reminder -> invoke("Pilih tag, lalu buka pengingat.","Choose a tag, then open reminders.")
+    StartTask.Recurring -> invoke("Pilih nominal dan jadwal tagihan.","Set a bill amount and schedule.")
+    StartTask.Csv -> invoke("Pilih berkas, lalu periksa kolom transaksi.","Choose a file and review the columns.")
+    StartTask.Annual -> invoke("Pilih laporan yang ingin dilihat.","Choose a report to explore.")
+    StartTask.Flow -> invoke("Bandingkan uang masuk dan keluar.","Compare money in and out.")
+    StartTask.Features -> invoke("Lihat fungsi yang tersedia di simulasi.","See the features available in the demo.")
+    StartTask.Models -> invoke("Pilih model untuk simulasi lokal.","Choose a model for the local demo.")
+    StartTask.Invite -> invoke("Coba undangan dengan anggota contoh.","Practice inviting a sample member.")
+    StartTask.Share -> invoke("Buka rincian rekening dan periksa izin akses.","Open account details and review permissions.")
+}
+
 internal fun Session.startTask(book:Ledger,task:StartTask):Session{
-    if(panel!=Panel.Directory || settingsIndex || ledger!==book || !sectionReady())return this
+    if(!task.available(freeBeta) || panel!=Panel.Directory || settingsIndex || ledger!==book || !sectionReady())return this
     val next=when(task){
         StartTask.Account->copy(panel=Panel.AccountCreate,saveFailed=false)
         StartTask.Entry,StartTask.Split,StartTask.Transfer->{
@@ -91,6 +118,9 @@ internal fun Session.startTask(book:Ledger,task:StartTask):Session{
     val s=style
     val session=model.state.collectAsStateWithLifecycle().value
     val present=remember(book,session.aiConfiguration,session.sharingLab,session.tagAlerts,session.resourceInvites){session.guideEvidence(book)}
+    val tasks=remember(session.freeBeta){StartTask.entries.filter{it.available(session.freeBeta)}}
+    val knownCount=tasks.count{it in present}
+    val needsAccount=remember(book){book.manualAccounts().size<2}
     val groups=listOf(s("Mulai","Start"),s("Transaksi lanjutan","Advanced transactions"),
         s("Pengaturan buku","Organize your book"),s("Impor","Import"),s("Analisis","Analytics"),
         s("AI","AI"),s("Berbagi","Sharing"))
@@ -99,33 +129,25 @@ internal fun Session.startTask(book:Ledger,task:StartTask):Session{
     Action(s("Kembali ke menu","Back to menu"),Modifier.fillMaxWidth().testTag("guide-back")){close()}
     LazyColumn(Modifier.fillMaxSize().testTag("guide-list"),verticalArrangement=Arrangement.spacedBy(8.dp)){
         item("progress"){
-            Card{
-                Label(s("Panduan mulai","Quick start"),18,true,modifier=Modifier.semantics{heading()})
-                Label(s("Terdeteksi di buku atau sesi ini","Present in this book or session")+" · "+present.size+
-                    s(" dari "," of ")+StartTask.entries.size,14,true)
-                Label(s("Data contoh juga dihitung. Membuka menu tidak menyelesaikan tugas.",
-                    "Includes sample data. Opening a screen does not complete a task."),13,color=s.muted)
-                Action(if(remaining)s("Tampilkan semua","Show all")else s("Sembunyikan yang sudah ada","Hide detected items"),
-                    Modifier.fillMaxWidth().testTag("guide-filter")){remaining=!remaining}
-            }
+            Label(s("Mau melakukan apa?","What would you like to do?"),18,true,
+                modifier=Modifier.semantics{heading()})
+            Label(if(session.startedEmpty)s("Pilih langkah untuk membuka menunya.","Choose a task to open its screen.")
+                else s("Buku contoh sudah berisi beberapa transaksi.","This sample book already has some entries."),
+                13,color=s.muted,modifier=Modifier.padding(vertical=6.dp))
+            ChoiceCheck(s("Sembunyikan yang sudah ada ($knownCount)","Hide existing items ($knownCount)"),remaining,
+                Modifier.fillMaxWidth().testTag("guide-filter")){remaining=!remaining}
         }
         for((index,title) in groups.withIndex()){
-            val rows=StartTask.entries.filter{it.group==index && (!remaining || it !in present)}
+            val rows=tasks.filter{it.group==index && (!remaining || it !in present)}
             if(rows.isNotEmpty()){
-                item("heading-"+index){Label(title,15,true,modifier=Modifier.semantics{heading()})}
+                item("heading-"+index){
+                    Label(title,15,true,modifier=Modifier.padding(top=6.dp).semantics{heading()})
+                }
                 for(task in rows)item(task.code){
-                    val hint=when{
-                        task==StartTask.Transfer && book.manualAccounts().size<2->s("Buat rekening kedua dahulu","Create a second account first")
-                        task in present->s("Terdeteksi","Detected")
-                        task==StartTask.Outside->s("Buka rincian transaksi biasa","Open an ordinary transaction")
-                        task==StartTask.Reminder->s("Pilih tag lalu buka pengingat","Choose a tag and open reminders")
-                        task==StartTask.Refund->s("Buka rincian pemasukan","Open an income record")
-                        task==StartTask.Split->s("Isi nominal lalu pilih bagi transaksi","Enter an amount, then split it")
-                        task in session.guideVisited->s("Pernah dibuka","Previously opened")
-                        else->s("Buka","Open")
-                    }
+                    val hint=s.step(task,needsAccount)
                     CatalogGroup{
-                        CatalogRow(s(task.id,task.en),hint,modifier=Modifier.testTag("guide-"+task.code),
+                        CatalogRow(s(task.id,task.en),hint,
+                            modifier=Modifier.testTag("guide-"+task.code),
                             open={model.update{startTask(book,task)}})
                     }
                 }

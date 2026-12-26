@@ -277,7 +277,7 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
                 Label(s("Modal mencakup biaya bersih. Bagi hasil diisi manual.","Local multiples use net capital and fees; carry is entered manually. Not an automatic waterfall."),12,color=s.muted)
             }}
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                Action(s("Aktivitas","Activity"),Modifier.weight(1f).testTag("venture-add-event"),true,!closed){model.update{copy(panel=Panel.VentureEventEditor,ventureEventId=null,ventureError=false)}}
+                Action(s("Catat","Record"),Modifier.weight(1f).testTag("venture-add-event"),true,!closed){model.update{copy(panel=Panel.VentureEventEditor,ventureEventId=null,ventureError=false)}}
                 Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("venture-edit")){model.update{copy(panel=Panel.VentureDealEditor,ventureError=false)}}
                 IntentAction(s("Hapus","Delete"),Modifier.weight(1f).testTag("venture-delete"),ActionIntent.Destructive,true){model.update{copy(panel=Panel.VentureDealDelete,ventureError=false)}}
             }
@@ -293,14 +293,19 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
             }
             Label(s("Aktivitas","Activity"),15,true)
             if(d.events.isEmpty())Label(s("Catat investasi awal untuk memulai.","Record the initial investment to begin."),13,color=s.muted)
-            PanelList(Modifier.fillMaxWidth().heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                items(d.events.sortedByDescending{it.date},key={it.id}){e->Card{
+            // Keep activity and its review actions on the parent sheet's scroll axis.
+            val events=remember(d.events){d.events.sortedByDescending{it.date}}
+            var visible by remember(d.id){mutableIntStateOf(6)}
+            for(e in events.take(visible)){
+                key(e.id){Card{
                     CatalogRow(s.ventureKind(e.kind),s.day(e.date),e.nav?:e.gross.takeIf{it>0}?:d.principal.takeIf{e.kind==VentureEventKind.Initial})
                     if(e.note.isNotBlank())Label(e.note,12,color=s.muted)
-                    if(e.carry>0)Label("Carry "+s.money(e.carry),12,color=s.muted)
+                    if(e.carry>0)Label(s("Bagi hasil ","Carry ")+s.money(e.carry),12,color=s.muted)
                     IntentAction(s("Hapus aktivitas","Delete activity"),Modifier.fillMaxWidth().testTag("venture-event-delete-"+e.id),ActionIntent.Destructive,true){model.update{copy(panel=Panel.VentureEventDelete,ventureEventId=e.id,ventureError=false)}}
                 }}
             }
+            if(visible<events.size)BareAction(s("Lihat aktivitas lainnya","Show more activity"),
+                Modifier.fillMaxWidth().testTag("venture-events-more")){visible+=6}
         }
         Panel.VentureDealDelete->{
             val d=deal?:return

@@ -75,18 +75,17 @@ internal fun ComparisonHeader(current:java.time.YearMonth, previous:java.time.Ye
 }
 
 @Composable
-internal fun ReportPeriod(ledger: Ledger, month: MonthView, model: LabModel) {
+internal fun ReportPeriod(ledger: Ledger, month: MonthView, model: LabModel, section:MutableState<String?>) {
     val s=style
     val index=ledger.months.indexOfFirst { it.month==month.month }
-    var selecting by remember(month.month){mutableStateOf(false)}
-    androidx.activity.compose.BackHandler(selecting){selecting=false}
+    val selecting=section.value=="report-period"
     Row(Modifier.fillMaxWidth().toolbarGlass(),verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         PeriodStep(false,s("Bulan sebelumnya","Previous month"),Modifier.testTag("report-prev"),grouped=true,enabled=index<ledger.months.lastIndex) {
             model.update { copy(offset=(offset+1).coerceAtMost(ledger.months.lastIndex)) }
         }
         Row(Modifier.weight(1f).heightIn(min=LajurSpacing.touchTarget).testTag("report-period")
-            .disclosureState(selecting,s).motionClick{selecting=!selecting}.reform(changePhase(month.month),0),
+            .disclosureState(selecting,s).motionClick{section.value=if(selecting)null else "report-period"}.reform(changePhase(month.month),0),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp,Alignment.CenterHorizontally)) {
             LajurIcon(LajurGlyph.Calendar,s.blue,Modifier.size(18.dp))
             Label(s.month(month.month),15,true,align=TextAlign.Center,modifier=Modifier.weight(1f,fill=false))
@@ -99,7 +98,7 @@ internal fun ReportPeriod(ledger: Ledger, month: MonthView, model: LabModel) {
         CatalogGroup(picker=true){
             ledger.months.take(limit).forEachIndexed{i,item->
                 CatalogRow(s.month(item.month),selected=i==index,modifier=Modifier.testTag("report-month-$i"),open={
-                    selecting=false
+                    section.value=null
                     model.update{if(panel==Panel.Report && this.ledger===ledger)copy(offset=i)else this}
                 })
             }

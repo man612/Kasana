@@ -55,7 +55,7 @@ import androidx.compose.ui.unit.dp
                         else copy(panel=Panel.Automations,feature=FeatureRoute.Optimizations,pickingHistory=false,autoResult=null,autoAppliedBook=null)
                     }
                 }
-                Action(s("Kembali ke optimasi","Back to tools"),Modifier.fillMaxWidth().testTag("opt-return")){
+                Action(s("Kembali ke pemeriksaan","Back to tools"),Modifier.fillMaxWidth().testTag("opt-return")){
                     model.update{if (panel==Panel.Optimizations && pickingHistory) back() else this}
                 }
             } else {

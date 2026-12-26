@@ -78,14 +78,14 @@ internal fun Ledger.billWindow():List<DueItem>{
     }.sortedWith(compareBy<DueItem>{it.date}.thenBy{it.bill.id})
 }
 
-@Composable internal fun FlowDetails(book:Ledger,month:MonthView,model:LabModel){
+@Composable internal fun FlowDetails(book:Ledger,month:MonthView,model:LabModel,section:MutableState<String?>){
     val s=style
-    key(month.month){InsightFold("flow-details",s("Rincian hari dan pekan","Daily and weekly detail")){
-        var daily by rememberReading("ReportDrilldown.daily"){mutableStateOf(false)}
+    var daily by rememberReading("ReportDrilldown.daily",month.month){mutableStateOf(false)}
+    key(month.month){InsightFold("flow-details",s("Rincian hari dan pekan","Daily and weekly detail"),group=section){
         val parts=remember(book,month,daily){book.flowIntervals(month,if(daily)1 else 7)}
-        ChoiceSegments(listOf(s("7 hari","7 days"),s("Harian","Daily")),if(daily)1 else 0,
+        ChoiceSegments(listOf(s("Per pekan","Weekly"),s("Harian","Daily")),if(daily)1 else 0,
             tag={if(it==0)"flow-week" else "flow-day"}){ daily=it==1 }
-        Label(s("Arus bersih berdasarkan transaksi setelah pengembalian.","Net cash flow after refunds."),12,color=s.muted)
+        Label(s("Selisih uang masuk dan keluar setelah pengembalian dana.","Net cash flow after refunds."),12,color=s.muted)
         CatalogGroup{
             parts.forEachIndexed{i,part->
                 if(i>0)SheetRule()

@@ -34,7 +34,7 @@ internal fun Style.widgetName(id: WidgetId): String = when (id) {
     WidgetId.Budget -> invoke("Anggaran", "Budget")
     WidgetId.Trackers -> invoke("Pelacak", "Trackers")
     WidgetId.Goals -> invoke("Tujuan", "Goals")
-    WidgetId.Fire -> "FIRE"
+    WidgetId.Fire -> reportName(ReportKind.Fire)
 }
 
 internal fun Session.openWidget(id: WidgetId): Session = when (id) {

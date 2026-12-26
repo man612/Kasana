@@ -30,7 +30,7 @@ private fun FeatureRoute.keywords(): String = when (this) {
     FeatureRoute.Subscriptions -> "langganan tagihan rutin subscription"
     FeatureRoute.ImportExport -> "csv xlsx ofx json mutasi"
     FeatureRoute.Trash -> "hapus pulihkan deleted restore"
-    FeatureRoute.Planned -> "mendatang jadwal upcoming"
+    FeatureRoute.Planned -> "mendatang terencana jadwal upcoming"
     FeatureRoute.Security -> "autentikasi masuk sandi sesi passkey oauth login password sessions authentication"
     FeatureRoute.Sharing -> "izin undangan akses permissions invite"
     FeatureRoute.Household -> "keluarga anggota family members"
@@ -38,13 +38,13 @@ private fun FeatureRoute.keywords(): String = when (this) {
     FeatureRoute.Ai -> "model profil aplikasi terhubung token connected apps"
     FeatureRoute.Administration -> "admin pengumuman broadcast"
     FeatureRoute.Billing -> "paket tagihan plan billing"
-    FeatureRoute.Automations -> "aturan otomatis rule"
-    FeatureRoute.Optimizations -> "deteksi transfer rekonsiliasi categorization"
+    FeatureRoute.Automations -> "otomasi aturan otomatis rule"
+    FeatureRoute.Optimizations -> "optimasi deteksi transfer rekonsiliasi cek duplikat transaksi ganda categorization"
     FeatureRoute.Venture -> "usaha pendanaan modal bisnis deal"
     FeatureRoute.Trackers -> "pemantau batas pengeluaran spending limit"
     FeatureRoute.Goals -> "tabungan target menabung saving"
     FeatureRoute.General -> "pengaturan penyimpanan lokal settings storage"
-    FeatureRoute.Loans -> "utang hutang cicilan debt"
+    FeatureRoute.Loans -> "utang hutang pinjam piutang cicilan debt"
     FeatureRoute.Appearance -> "tema gelap terang warna kartu modal aksen dark light card color sheet grafit pekat arang baja klasik"
     else -> ""
 }
@@ -106,9 +106,17 @@ private fun destinations(s: Style, model: LabModel, beta: Boolean, scope: MenuSc
         }
     }
     val reports = ReportKind.entries.map { report ->
+        val aliases = when (report) {
+            ReportKind.Pivot -> "pivot tabel silang rekap"
+            ReportKind.Drivers -> "penggerak perubahan uang selisih"
+            ReportKind.Fire -> "fire kebebasan finansial pensiun dini"
+            ReportKind.Spending -> "belanja biaya uang keluar habis"
+            ReportKind.CashFlow -> "uang masuk dan keluar sisa arus kas"
+            else -> ""
+        }
         Destination("menu-report-"+report.name,s.reportName(report),report.glyph(),
-            "${report.id} ${report.en} ${report.idDetail} ${report.enDetail}",
-            if (scope == MenuScope.Reports) s.reportDescription(report) else null) {
+            "${report.id} ${report.en} ${report.idDetail} ${report.enDetail} $aliases",
+            s.reportDescription(report)) {
             model.update { copy(panel=Panel.Report,report=report) }
         }
     }
@@ -126,13 +134,16 @@ private fun destinations(s: Style, model: LabModel, beta: Boolean, scope: MenuSc
             model.update { copy(panel=Panel.RouteCheck) }
         }
     )
-    val visibleTools = if(beta) tools.filter { it.tag == "settings-index-open" } else tools
+    val settings = tools.filter { it.tag == "settings-index-open" }
+    val lab = tools.filterNot { it.tag == "settings-index-open" }
     return buildList {
         if (scope == MenuScope.All) add("" to shortcuts)
+        if (scope == MenuScope.Settings) add("" to settings)
         addAll(features.filter { it.second.isNotEmpty() })
         if (scope == MenuScope.All || scope == MenuScope.Reports) add(s("Laporan","Reports") to reports)
-        if (scope == MenuScope.All || scope == MenuScope.Settings)
-            add((if(beta) s("Pengaturan","Settings") else s("Laboratorium","Lab")) to visibleTools)
+        if (scope == MenuScope.All) add(s("Pengaturan","Settings") to settings)
+        if (!beta && (scope == MenuScope.All || scope == MenuScope.Settings))
+            add(s("Laboratorium","Lab") to lab)
     }
 }
 
@@ -159,7 +170,7 @@ private fun nestedDestinations(s:Style,model:LabModel,book:Ledger):List<Destinat
             "/settings/payees/settings","pengaturan penerima pengirim payee detection"),
         item("export",s("Atur ekspor","Configure export"),FeatureRoute.ImportExport,
             "/settings/data-management/export/configure","unduh data export transaksi"),
-        item("platforms",s("Platform venture","Venture platforms"),FeatureRoute.Venture,
+        item("platforms",s("Platform pendanaan","Venture platforms"),FeatureRoute.Venture,
             "/venture/platforms","platform pendanaan venture"),
         item("sessions",s("Sesi aktif","Active sessions"),FeatureRoute.Security,
             "/settings/security/sessions","perangkat masuk sesi devices sessions",true),
@@ -259,14 +270,21 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
             if (hits.isEmpty()) null else group to hits
         }
     }
-    SearchEntry(query,s("Cari menu atau nama","Search menus or names"),"menu-search") {
+    val focus=androidx.compose.ui.platform.LocalFocusManager.current
+    androidx.activity.compose.BackHandler(query.isNotBlank()) {
+        focus.clearFocus()
+        list.requestScrollToItem(0)
+        change("")
+    }
+    val hint=if(LocalDensity.current.fontScale>1.2f)s("Cari","Search") else s("Cari menu atau nama","Search menus or names")
+    SearchEntry(query,hint,"menu-search") {
         list.requestScrollToItem(0)
         change(it)
     }
     if (query.isBlank()) JournalSegments(MenuScope.entries,scope,"menu-scope-",shortLabels=true,label={
         when (it) {
             MenuScope.All -> s("Semua","All")
-            MenuScope.Book -> s("Buku","Book")
+            MenuScope.Book -> s("Keuangan","Book")
             MenuScope.Reports -> s("Laporan","Reports")
             MenuScope.Settings -> s("Setelan","Settings")
         }
@@ -286,8 +304,8 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                     s("Coba nama rekening, laporan, atau menu lain.","Try another account, report or menu name."),
                     Modifier.testTag("menu-count").semantics { liveRegion = LiveRegionMode.Polite }) {
                     Action(s("Hapus pencarian","Clear search"), Modifier.fillMaxWidth().testTag("menu-clear-empty")) { change("") }
-                } else Label(if (query.isBlank()) if(session.startedEmpty) s("Buku di perangkat · offline","On-device book · offline") else s("Data simulasi · offline","Synthetic data · offline")
-                    else s("$count hasil","$count results"),12,color=s.muted,
+                } else Label(if (query.isBlank()) if(session.startedEmpty) s("Buku di perangkat · offline","On-device book · offline") else s("Buku contoh · tanpa internet","Sample book · offline")
+                    else s("$count hasil di semua bagian","$count results across all sections"),12,color=s.muted,
                     modifier=Modifier.padding(vertical=8.dp).testTag("menu-count").semantics { liveRegion=LiveRegionMode.Polite })
             }
             if (query.isBlank() && scope == MenuScope.All) item("shortcuts") {
@@ -319,8 +337,8 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                                         LajurIcon(action.glyph, tone, Modifier.size(22.dp))
                                     }
                                     val label = when (action.tag) {
-                                        "theme" -> s("Tema","Theme")
-                                        "customize-dashboard" -> s("Widget","Widgets")
+                                        "theme" -> if(s.dark)s("Tema terang","Light theme") else s("Tema gelap","Dark theme")
+                                        "customize-dashboard" -> s("Atur dasbor","Widgets")
                                         else -> action.title
                                     }
                                     Label(label,12,true,align=TextAlign.Center)
@@ -331,7 +349,7 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                 }
             }
             groups.forEachIndexed { index, (title,items) ->
-                if (query.isBlank() && title.isEmpty()) return@forEachIndexed
+                if (query.isBlank() && scope==MenuScope.All && title.isEmpty()) return@forEachIndexed
                 if (title.isNotEmpty()) item("section-$title","heading") {
                     Row(Modifier.fillMaxWidth().reform(reveal,index*2)
                         .padding(start=4.dp,top=18.dp,bottom=9.dp,end=4.dp),
@@ -342,7 +360,7 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                                 .padding(horizontal=7.dp,vertical=3.dp).clearAndSetSemantics {})
                     }
                 }
-                val paired=grid && items.none { it.scope!=null }
+                val paired=grid && items.size>1 && items.none { it.scope!=null }
                 val pairs=items.chunked(if(paired) 2 else 1)
                 pairs.forEachIndexed { line,pair ->
                     item(pair.joinToString { it.tag },"pair") {

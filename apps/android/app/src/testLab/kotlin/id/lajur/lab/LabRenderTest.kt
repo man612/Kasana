@@ -1966,6 +1966,299 @@ class LabRenderTest {
         }
     }
 
+    @Test fun cp30MenuGuideAndSettingsScenes() {
+        animationScale(0f)
+        start()
+        val model=ui.activity.model
+        ui.runOnIdle { model.update { copy(english=false) } }
+        ui.onNodeWithTag("directory").performClick()
+        capture("cp30-menu")
+        ui.onNodeWithTag("guide-open").performClick()
+        capture("cp30-guide")
+        ui.onNodeWithTag("guide-filter").performClick()
+        capture("cp30-guide-filter")
+        androidBack()
+        ui.onNodeWithTag("menu-scope-Reports").performClick()
+        capture("cp30-reports")
+        ui.onNodeWithTag("menu-scope-Settings").performClick()
+        capture("cp30-settings-tab")
+        ui.onNodeWithTag("menu-search").performTextReplacement("semua pengaturan")
+        ui.onNodeWithTag("settings-index-open").performClick()
+        capture("cp30-settings")
+        ui.onNodeWithTag("setting-general").performScrollTo().performClick()
+        capture("cp30-general")
+    }
+
+    @Test fun cp30StartTasksOpenWithoutEditsAndRespectAvailability() {
+        animationScale(0f)
+        start()
+        val model=ui.activity.model
+        val base=model.state.value.copy(english=false)
+        val book=requireNotNull(base.ledger)
+        for(task in StartTask.entries) {
+            ui.runOnIdle { model.update { base } }
+            ui.onNodeWithTag("directory").performClick()
+            ui.onNodeWithTag("guide-open").performClick()
+            val tag="guide-"+task.code
+            ui.onNodeWithTag("guide-list").performScrollToNode(hasTestTag(tag))
+            ui.onNodeWithTag(tag).assertIsDisplayed().performClick()
+            ui.waitForIdle()
+            val now=model.state.value
+            assertTrue(task.code,task in now.guideVisited)
+            assertNotEquals(task.code,Panel.Directory,now.panel)
+            assertNotEquals(task.code,Panel.NotFound,now.panel)
+            assertSame(book,now.ledger)
+            if(now.panel!=null)ui.onNodeWithTag("sheet").assertIsDisplayed()
+            capture("cp30-"+tag)
+        }
+        val beta=base.copy(previewBeta=true,panel=Panel.Directory)
+        for(task in listOf(StartTask.Features,StartTask.Models))
+            assertSame(beta,beta.startTask(book,task))
+    }
+
+    @Test fun cp30SettingsOpenFromMenuAndReturnToTheSameList() {
+        animationScale(0f)
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger
+        ui.onNodeWithTag("directory").performClick()
+        ui.onNodeWithTag("menu-scope-Settings").performClick()
+        ui.onNodeWithTag("settings-index-open").assertIsDisplayed().performClick()
+        for(link in settingsLinks()){
+            val tag="setting-"+link.suffix
+            ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+            ui.waitForIdle()
+            assertEquals(tag,link.page,model.state.value.panel)
+            capture("cp30-"+tag)
+            androidBack()
+            ui.onNodeWithTag("settings-index").assertIsDisplayed()
+            assertSame(book,model.state.value.ledger)
+        }
+        ui.onNodeWithTag("rail-help").performScrollTo().performClick()
+        ui.onNodeWithTag("rail-guide").performScrollTo().assertIsDisplayed()
+        androidBack()
+        ui.onNodeWithTag("rail-guide").assertDoesNotExist()
+        ui.onNodeWithTag("settings-index").assertIsDisplayed()
+    }
+
+    @Test fun cp30EveryDashboardShortcutOpensItsOwnDestination() {
+        animationScale(0f)
+        start()
+        val model=ui.activity.model
+        val base=model.state.value.copy(english=false)
+        for(id in WidgetId.entries) {
+            ui.runOnIdle { model.update { base.copy(widgets=listOf(WidgetPlacement(id))) } }
+            val tag=when(id) {
+                WidgetId.Balance -> "balance"
+                WidgetId.Spending -> "insight-spending"
+                WidgetId.Latest -> "all-transactions"
+                WidgetId.Subscriptions -> "insight-bills"
+                else -> "widget-"+id.key
+            }
+            ui.onNodeWithTag("workspace").performScrollToNode(hasTestTag(tag))
+            ui.onNodeWithTag(tag).assertIsDisplayed().performClick()
+            ui.waitForIdle()
+            val now=model.state.value
+            val expected=base.openWidget(id)
+            assertEquals(tag,expected.panel,now.panel)
+            assertEquals(tag,expected.tab,now.tab)
+            if(now.panel==Panel.Report)assertEquals(tag,expected.report,now.report)
+            if(now.panel==Panel.WidgetDetail)assertEquals(tag,id,now.widgetDetail)
+            assertSame(base.ledger,now.ledger)
+            capture("cp30-widget-"+id.name)
+        }
+    }
+
+    @Test @Config(qualifiers="in-rID-w320dp-h740dp-port-night-mdpi")
+    fun cp30PlainSearchBackClearsOnlyTheQueryAtLargeType() {
+        animationScale(0f)
+        start()
+        val model=ui.activity.model
+        ui.runOnIdle {
+            model.update { copy(english=false) }
+            ui.activity.setContent { CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)){LabApp(model)} }
+        }
+        ui.onNodeWithTag("directory").performClick()
+        ui.onNodeWithTag("menu-scope-Reports").performClick()
+        for((query,tag) in listOf("uang keluar" to "menu-report-Spending","pivot" to "menu-report-Pivot",
+                "transaksi ganda" to "jump-reconcile","otomasi" to "feature-Automations","penggerak" to "menu-report-Drivers")){
+            ui.onNodeWithTag("menu-search").performTextReplacement(query)
+            ui.onNodeWithTag("menu-list").performScrollToNode(hasTestTag(tag))
+            ui.onNodeWithTag(tag).assertIsDisplayed()
+            if(tag=="jump-reconcile")capture("cp30-find-320")
+            androidBack()
+            ui.onNodeWithTag("menu-scope-Reports").assertIsSelected()
+        }
+        capture("cp30-reports-320")
+        androidBack()
+        assertNull(model.state.value.panel)
+    }
+
+    @Test fun cp30CashSectionsKeepCustomDatesAndBackUnwindsOneLevel() {
+        animationScale(0f)
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        ui.runOnIdle { model.update { copy(english=false,panel=Panel.Report,report=ReportKind.CashFlow) } }
+        fun tap(tag:String){
+            ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+            ui.waitForIdle()
+        }
+        tap("report-period")
+        tap("flow-details")
+        ui.onNodeWithTag("report-month-1").assertDoesNotExist()
+        tap("flow-day")
+        tap("range-open")
+        ui.onNodeWithTag("flow-day").assertDoesNotExist()
+        tap("range-periods")
+        tap("range-custom")
+        val field=ui.onNodeWithTag("range-from")
+        field.performScrollTo().performTextReplacement("31/02/2026")
+        ui.onNodeWithTag("range-run").assertIsNotEnabled()
+        ui.onNodeWithTag("range-error").performScrollTo()
+        capture("cp30-date-invalid")
+        field.performTextReplacement("1/12/2026")
+        ui.onNodeWithTag("range-to").performTextReplacement("10/12/2026")
+        ui.onNodeWithTag("range-run").assertIsEnabled()
+        tap("range-accounts")
+        androidBack()
+        ui.onNodeWithTag("range-all").assertDoesNotExist()
+        field.assertExists()
+        androidBack()
+        field.assertDoesNotExist()
+        assertEquals(Panel.Report,model.state.value.panel)
+        tap("flow-details")
+        ui.onNodeWithTag("flow-day").assertIsSelected()
+        tap("range-open")
+        field.assertTextContains("1/12/2026")
+        ui.onNodeWithTag("range-run").performScrollTo()
+        capture("cp30-date")
+        tap("range-run")
+        ui.waitUntil(15000){ui.onAllNodesWithTag("range-journal").fetchSemanticsNodes().isNotEmpty()}
+        tap("range-journal")
+        assertEquals(java.time.LocalDate.of(2026,12,1),model.state.value.filters.from)
+        assertEquals(java.time.LocalDate.of(2026,12,10),model.state.value.filters.until)
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun cp30DirectoryShortcutsAndMatchingLocalNames() {
+        animationScale(0f)
+        start()
+        val model=ui.activity.model
+        val base=model.state.value.copy(english=false)
+        val book=requireNotNull(base.ledger)
+        fun open(tag:String,query:String) {
+            ui.runOnIdle{model.update{base}}
+            ui.onNodeWithTag("directory").performClick()
+            ui.onNodeWithTag("menu-search").performTextReplacement(query)
+            ui.onNodeWithTag("menu-list").performScrollToNode(hasTestTag(tag))
+            ui.onNodeWithTag(tag).assertIsDisplayed().performClick()
+            ui.waitForIdle()
+            val after=model.state.value
+            assertNotNull(tag,after.panel)
+            assertNotEquals(tag,Panel.Directory,after.panel)
+            assertNotEquals(tag,Panel.NotFound,after.panel)
+            assertSame(book,after.ledger)
+        }
+        for((tag,term) in listOf("customize-dashboard" to "atur dasbor","lab" to "laboratorium desain",
+            "trial" to "simulasi saldo","route-check" to "uji navigasi","jump-reconcile" to "transaksi ganda",
+            "jump-transfer" to "pasangan transfer","jump-new-rule" to "buat aturan otomatis",
+            "jump-payee" to "aturan penerima","jump-export" to "atur ekspor","jump-platforms" to "platform pendanaan",
+            "jump-sessions" to "sesi aktif","jump-methods" to "metode masuk",
+            "jump-connected" to "aplikasi terhubung","jump-models" to "profil model")) {
+            open(tag,term)
+            capture("cp30-"+tag)
+        }
+        for(hit in book.directoryIndex().filter{it.title.trim().length>=2}.distinctBy{it.route}){
+            open("hit-"+hit.key,hit.title)
+            assertEquals(hit.route,model.state.value.feature)
+            capture("cp30-cari-"+hit.route.name)
+        }
+    }
+
+    // Start from a populated parent, exercise its own control, and cancel without writing.
+    private fun fromParent(state:Session,parent:Panel,tag:String,target:Panel,first:String?=null){
+        val model=ui.activity.model
+        ui.runOnIdle { model.update { state.copy(panel=parent,english=false,dark=true) } }
+        ui.waitForIdle()
+        fun tap(id:String){
+            ui.onNodeWithTag(id).performScrollTo().assertIsDisplayed().performClick()
+            ui.waitForIdle()
+        }
+        if(first!=null)tap(first)
+        if(tag=="close")ui.onNodeWithTag(tag).assertIsDisplayed().performClick() else tap(tag)
+        ui.waitForIdle()
+        assertEquals(tag,target,model.state.value.panel)
+        assertSame(tag,state.ledger,model.state.value.ledger)
+        capture("cp30-parent-"+target.name)
+        verifyPanelCancel(target,parent)
+    }
+
+    @Test fun cp30LoanAndPlanningControlsReturnToTheirParents(){
+        animationScale(0f)
+        start()
+        val base=ui.activity.model.state.value
+        val book=requireNotNull(base.ledger)
+        val loan=book.changeLoan(LoanChange.Save("audit","Pinjaman contoh",LoanKind.Other,12000,10000,
+            12.0,24,book.asOf.minusMonths(2),100,1000,31,"","",true))
+        for((key,target) in listOf("edit" to Panel.LoanEdit,"note" to Panel.LoanNote,
+            "correct" to Panel.LoanCorrect,"delete" to Panel.LoanDelete)){
+            fromParent(base.copy(ledger=loan,selectedLoanId="audit"),Panel.LoanDetail,"loan-"+key,target)
+        }
+        val bill=base.copy(selectedBillId=book.bills.first().id)
+        fromParent(bill,Panel.BillDetail,"bill-edit",Panel.BillEdit)
+        fromParent(bill,Panel.BillDetail,"bill-skip",Panel.BillSkip)
+        fromParent(base.copy(selectedBudgetLineId=requireNotNull(book.catalog.budget).lines.first().id),
+            Panel.BudgetLineDetail,"budget-edit",Panel.BudgetLineEdit)
+        fromParent(base,Panel.Budget,"budget-rename",Panel.BudgetRename)
+        fromParent(base.copy(selectedEntityId=book.catalog.trackers.first().id),
+            Panel.TrackerDetail,"tracker-edit",Panel.TrackerEdit)
+    }
+
+    @Test fun cp30PayeeGroupsAndRuleControlsReturnToTheirParents(){
+        animationScale(0f)
+        start()
+        val base=ui.activity.model.state.value
+        val book=requireNotNull(base.ledger)
+        val payee=base.copy(selectedEntityId=book.catalog.payees.first().id)
+        fromParent(payee,Panel.PayeeDetail,"payee-aliases",Panel.MetadataAlias)
+        fromParent(payee,Panel.PayeeDetail,"merge-payee",Panel.MetadataMerge)
+        fromParent(base,Panel.PayeeSettings,"payee-bulk",Panel.PayeeBulkConfirm)
+        val member=book.accounts.first()
+        val accounts=base.copy(selectedAccountGroupId="audit",ledger=book
+            .changeAccountGroup(AccountGroupChange.Create("audit","Contoh",null,"","#557FC5"))
+            .changeAccountGroup(AccountGroupChange.Link("audit",setOf(member.id))))
+        fromParent(accounts,Panel.AccountGroupDetail,"ag-edit",Panel.AccountGroupEdit)
+        fromParent(accounts,Panel.AccountGroupDetail,"ag-unlink-"+member.id,Panel.AccountGroupUnlink)
+        val group=base.copy(selectedGroupId=book.catalog.groups.first().id)
+        fromParent(group,Panel.GroupDetail,"group-add",Panel.GroupAdd)
+        fromParent(group,Panel.GroupDetail,"group-delete",Panel.GroupDelete)
+        val rule=AutoRule("audit","Contoh",conditions=listOf(AutoCondition(text="teh")),
+            actions=listOf(AutoAction(AutoActionKind.Note,note="Minum")))
+        val saved=base.copy(ledger=book.saveRule(rule))
+        fromParent(saved,Panel.Automations,"auto-delete-audit",Panel.AutomationDelete)
+        fromParent(saved.copy(autoDraft=rule.copy(name="Baru"),autoOriginal=rule,autoId=rule.id),
+            Panel.AutomationEditor,"close",Panel.AutomationDiscard)
+    }
+
+    @Test fun cp30InvestmentControlsReturnToTheirParents(){
+        animationScale(0f)
+        start()
+        val base=ui.activity.model.state.value
+        val book=requireNotNull(base.ledger)
+        val day=book.asOf
+        val portfolio=base.copy(portfolioId="audit",ledger=book.savePortfolio(Portfolio("audit","Portofolio contoh"))
+            .savePortfolioEvent("audit",PortfolioEvent("dep",PortfolioEventKind.Deposit,day.minusDays(5),100_000)))
+        fromParent(portfolio,Panel.PortfolioDetail,"portfolio-delete",Panel.PortfolioDelete)
+        fromParent(portfolio,Panel.PortfolioDetail,"portfolio-event-delete-dep",Panel.PortfolioEventDelete,"portfolio-tab-2")
+        val venture=base.copy(ventureDealId="audit",ledger=book.saveVenturePlatform(VenturePlatform("store","Platform contoh"))
+            .saveVentureDeal(VentureDeal("audit","Usaha contoh",day.minusDays(8),principal=100000))
+            .addVentureEvent("audit",VentureEvent("first",VentureEventKind.Initial,day.minusDays(8))))
+        fromParent(venture,Panel.VenturePlatforms,"venture-platform-delete-store",Panel.VenturePlatformDelete)
+        fromParent(venture,Panel.VentureDealDetail,"venture-delete",Panel.VentureDealDelete)
+        fromParent(venture,Panel.VentureDealDetail,"venture-event-delete-first",Panel.VentureEventDelete)
+    }
+
     private fun start() {
         ui.waitUntil(20_000) { ui.activity.model.state.value.let{it.firstRun || it.failed} }
         assertTrue("Host book discovery failed before sample selection",ui.activity.model.state.value.firstRun)

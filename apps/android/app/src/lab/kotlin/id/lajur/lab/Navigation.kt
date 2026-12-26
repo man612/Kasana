@@ -37,17 +37,17 @@ internal enum class FeatureRoute(val family: FeatureFamily, val id: String, val 
     Loans(FeatureFamily.Assets, "Pinjaman", "Loans", Panel.Loans),
     Inventory(FeatureFamily.Assets, "Inventaris", "Inventory", Panel.Inventory),
     Investments(FeatureFamily.Assets, "Investasi", "Investments", Panel.Investments),
-    Venture(FeatureFamily.Assets, "Venture", "Venture", Panel.Venture),
+    Venture(FeatureFamily.Assets, "Pendanaan usaha", "Venture", Panel.Venture),
     Journal(FeatureFamily.Records, "Jurnal", "Journal"),
     Groups(FeatureFamily.Records, "Grup transaksi", "Transaction groups", Panel.Groups),
-    Optimizations(FeatureFamily.Records, "Optimasi", "Optimizations", Panel.Optimizations),
-    Automations(FeatureFamily.Records, "Otomasi", "Automations", Panel.Automations),
+    Optimizations(FeatureFamily.Records, "Cek transaksi", "Optimizations", Panel.Optimizations),
+    Automations(FeatureFamily.Records, "Aturan otomatis", "Automations", Panel.Automations),
     Trash(FeatureFamily.Records, "Sampah", "Trash", Panel.Trash),
     Budget(FeatureFamily.Plans, "Anggaran", "Budget", Panel.Budget),
     Goals(FeatureFamily.Plans, "Tujuan", "Goals", Panel.Goals),
     Trackers(FeatureFamily.Plans, "Pelacak", "Trackers", Panel.Trackers),
     Subscriptions(FeatureFamily.Plans, "Biaya berulang", "Recurring bills", Panel.Bills),
-    Planned(FeatureFamily.Plans, "Terencana", "Planned records", Panel.Planned),
+    Planned(FeatureFamily.Plans, "Jadwal transaksi", "Planned records", Panel.Planned),
     Appearance(FeatureFamily.Personal, "Tampilan", "Appearance", Panel.Appearance),
     Language(FeatureFamily.Personal, "Bahasa", "Language", Panel.Language),
     General(FeatureFamily.Personal, "Umum", "General", Panel.General),
@@ -66,15 +66,15 @@ internal enum class FeatureRoute(val family: FeatureFamily, val id: String, val 
     Administration(FeatureFamily.Workspace, "Administrasi", "Administration", Panel.Administration)
 }
 internal enum class ReportKind(val id: String, val en: String, val idDetail: String, val enDetail: String) {
-    Spending("Pengeluaran", "Spending", "Komposisi kategori", "Category breakdown"),
-    Trends("Tren", "Trends", "Perubahan saldo", "Balance over time"),
+    Spending("Pengeluaran", "Spending", "Lihat uang yang keluar per kategori atau pekan", "Category breakdown"),
+    Trends("Tren saldo", "Trends", "Bandingkan saldo dari bulan ke bulan", "Balance over time"),
     CashFlow("Arus kas", "Cash flow", "Pemasukan dan pengeluaran", "Income and expense"),
-    NetWorth("Kekayaan bersih", "Net worth", "Aset dan kewajiban akun", "Account assets and liabilities"),
-    Pivot("Pivot", "Pivot", "Kategori, rekening, mitra, pembayaran", "Category, account, payee, payment"),
-    Drivers("Penggerak", "Drivers", "Perubahan bersih periode", "Period net change"),
-    Contributions("Kontribusi investasi", "Investment contributions", "Setoran bersih portofolio", "Net portfolio contributions"),
+    NetWorth("Kekayaan bersih", "Net worth", "Total aset dikurangi utang", "Account assets and liabilities"),
+    Pivot("Tabel transaksi", "Pivot", "Kelompokkan menurut kategori, rekening atau penerima", "Category, account, payee, payment"),
+    Drivers("Perubahan saldo", "Drivers", "Telusuri penyebab saldo naik atau turun", "Period net change"),
+    Contributions("Kontribusi investasi", "Investment contributions", "Setoran investasi dikurangi penarikan", "Net portfolio contributions"),
     InvestmentCalculator("Kalkulator investasi", "Investment calculator", "Proyeksi, setoran dan inflasi", "Projection, contributions and inflation"),
-    Fire("FIRE", "FIRE", "Target kebebasan finansial", "Financial independence target")
+    Fire("Bebas finansial", "FIRE", "Hitung target untuk hidup dari investasi", "Financial independence target")
 }
 internal fun Style.reportName(kind: ReportKind) = invoke(kind.id, kind.en)
 internal fun Style.reportDescription(kind: ReportKind) = invoke(kind.idDetail, kind.enDetail)
@@ -290,8 +290,10 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
         Panel.Period -> PeriodGrid(session, ledger, model)
         Panel.Report -> {
             val report = session.report
+            val section=rememberReading("report.section",report,month.month){mutableStateOf<String?>(null)}
+            androidx.activity.compose.BackHandler(section.value!=null){section.value=null}
             if(report in setOf(ReportKind.Pivot,ReportKind.NetWorth,ReportKind.Drivers,ReportKind.Trends,
-                ReportKind.CashFlow,ReportKind.Spending)) ReportPeriod(ledger,month,model)
+                ReportKind.CashFlow,ReportKind.Spending)) ReportPeriod(ledger,month,model,section)
             when (report) {
                 ReportKind.Pivot -> PivotPanel(ledger,month,model)
                 ReportKind.Spending -> SpendingReport(ledger,month,model)
@@ -302,7 +304,7 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
                         Label(s("Pilih bulan pada grafik untuk melihat rinciannya.","Choose a month on the chart to see its details."),13,color=s.muted)
                         MonthlyBars(ledger,month,model)
                     }
-                    FlowDetails(ledger,month,model)
+                    FlowDetails(ledger,month,model,section)
                     CatalogRow(s("Lihat transaksi arus kas","View cash flow entries"),s.month(month.month),
                         glyph=LajurGlyph.List,modifier=Modifier.testTag("flow-journal")) {
                         model.update { openJournal(JournalFilter(monthOnly=true,cashOnly=true)) }
@@ -323,7 +325,7 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
                 ReportKind.Drivers -> DriverReport(ledger,month,model)
             }
             if(report !in setOf(ReportKind.InvestmentCalculator,ReportKind.Fire,ReportKind.Contributions))
-                RangePanel(ledger,month,report,model)
+                RangePanel(ledger,month,report,model,section)
         }
         Panel.AccountDetail -> AccountDetails(session,ledger,model)
         Panel.AccountCreate, Panel.AccountEdit -> AccountEditor(session,ledger,model)

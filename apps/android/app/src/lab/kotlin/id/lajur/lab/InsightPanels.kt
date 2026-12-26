@@ -8,23 +8,29 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import id.lajur.mobile.parseLabAmount
 
-@Composable internal fun InsightFold(tag:String,title:String,glyph:LajurGlyph?=null,content:@Composable ()->Unit){
+@Composable internal fun InsightFold(tag:String,title:String,glyph:LajurGlyph?=null,
+    group:MutableState<String?>?=null,content:@Composable ()->Unit){
     val s=style
-    var expanded by rememberReading("fold."+tag,tag){mutableStateOf(false)}
+    val local=if(group==null)rememberReading("fold."+tag,tag){mutableStateOf(false)} else null
+    val expanded=local?.value ?: (group?.value==tag)
+    fun toggle(){
+        if(group!=null)group.value=if(group.value==tag)null else tag
+        else local?.let{it.value=!it.value}
+    }
     Column(Modifier.fillMaxWidth().resizeForContent(),verticalArrangement=Arrangement.spacedBy(8.dp)){
         val target=Modifier.fillMaxWidth().testTag(tag)
             .semantics{stateDescription=if(expanded)s("Terbuka","Expanded")else s("Tertutup","Collapsed")}
         if (glyph == null) {
             Row(target.heightIn(min=LajurSpacing.touchTarget)
                 .controlFace(if(expanded)s.blue.copy(.12f) else s.field,LajurSpacing.fieldRadius)
-                .motionClick { expanded = !expanded }
+                .motionClick { toggle() }
                 .padding(horizontal=LajurSpacing.inset,vertical=LajurSpacing.related),
                 verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,
                 horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
                 Label(title,14,true,if(expanded)s.blue else s.text,modifier=Modifier.weight(1f))
                 DisclosureArrow(expanded)
             }
-        } else CatalogRow(title,glyph=glyph,modifier=target,expanded=expanded,open={expanded=!expanded})
+        } else CatalogRow(title,glyph=glyph,modifier=target,expanded=expanded,open={toggle()})
         MotionVisibility(expanded,follow=true) {
             Column(Modifier.fillMaxWidth().padding(start=6.dp)
                 .padding(end=2.dp,bottom=6.dp),

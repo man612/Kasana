@@ -27,25 +27,37 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
     PivotAxis.Payee->book.catalog.payee(key)?.name
 } ?: invoke("Tanpa mitra","No payee")
 
-@Composable internal fun RangePanel(book:Ledger,month:MonthView,kind:ReportKind,model:LabModel){
+// Indonesian dates are accepted alongside the ISO values used by saved reports.
+private fun reportDate(value:String):String {
+    val text=value.trim()
+    if('/' !in text)return text
+    val parts=text.split('/')
+    if(parts.size!=3 || parts[2].length!=4 || parts.any{it.isEmpty() || !it.all(Char::isDigit)})return text
+    return parts[2]+"-"+parts[1].padStart(2,'0')+"-"+parts[0].padStart(2,'0')
+}
+
+@Composable internal fun RangePanel(book:Ledger,month:MonthView,kind:ReportKind,model:LabModel,section:MutableState<String?>){
     val s=style
-    InsightFold("range-open",s("Laporan periode lain","Report for another period")){
-        var from by rememberReading("RangePanel.from",month){mutableStateOf(month.month.atDay(1).toString())}
-        var to by rememberReading("RangePanel.to",month){mutableStateOf(month.points.last().date.toString())}
-        var account by rememberReading("RangePanel.account",book){mutableStateOf<String?>(null)}
-        var axis by rememberReading("RangePanel.axis",kind){mutableStateOf(if(kind in setOf(ReportKind.NetWorth,ReportKind.Drivers))PivotAxis.Account else PivotAxis.Category)}
-        val prefs=if(kind==ReportKind.CashFlow)model.state.collectAsStateWithLifecycle().value.general else GeneralPrefs()
-        val span=parseReportSpan(from,to,account,book)
-        var cursor by rememberReading("RangePanel.cursor",book,month,kind,prefs.payday){mutableStateOf<ReportWindow?>(null)}
-        val current=cursor ?: span?.window(prefs.payday)
+    var from by rememberReading("RangePanel.from",month,kind){mutableStateOf(month.month.atDay(1).toString())}
+    var to by rememberReading("RangePanel.to",month,kind){mutableStateOf(month.points.last().date.toString())}
+    var account by rememberReading("RangePanel.account",book,kind){mutableStateOf<String?>(null)}
+    var axis by rememberReading("RangePanel.axis",kind){mutableStateOf(if(kind in setOf(ReportKind.NetWorth,ReportKind.Drivers))PivotAxis.Account else PivotAxis.Category)}
+    val prefs=if(kind==ReportKind.CashFlow)model.state.collectAsStateWithLifecycle().value.general else GeneralPrefs()
+    val span=remember(from,to,account,book){parseReportSpan(reportDate(from),reportDate(to),account,book)}
+    var cursor by rememberReading("RangePanel.cursor",book,month,kind,prefs.payday){mutableStateOf<ReportWindow?>(null)}
+    var chosen by rememberReading("RangePanel.choice",book,month,kind,prefs.payday){
+        mutableStateOf<ReportPreset?>(ReportPreset.Current.takeIf{
+            it.select(book,prefs,account)?.observed(book.asOf,account)==span
+        })
+    }
+    var manual by rememberReading("RangePanel.manual",book,month,kind){mutableStateOf(false)}
+    var yearToDate by rememberReading("RangePanel.ytd",book,month,kind){mutableStateOf(false)}
+    var lastRun by rememberReading("RangePanel.lastRun",book,month,kind){mutableStateOf<ReportSpan?>(null)}
+    var grid by rememberReading("RangePanel.grid",kind){mutableStateOf(GridOptions())}
+    InsightFold("range-open",s("Laporan periode lain","Report for another period"),group=section){
         val picker=rememberFormPicker()
-        var chosen by rememberReading("RangePanel.choice",book,month,kind,prefs.payday){
-            mutableStateOf<ReportPreset?>(ReportPreset.Current.takeIf{
-                it.select(book,prefs,account)?.observed(book.asOf,account)==span
-            })
-        }
-        var manual by rememberReading("RangePanel.manual",book,month,kind){mutableStateOf(false)}
-        var yearToDate by rememberReading("RangePanel.ytd",book,month,kind){mutableStateOf(false)}
+        val applied=lastRun?.takeIf{it==span}
+        val current=cursor ?: span?.window(prefs.payday)
         fun name(preset:ReportPreset)=when(preset){
             ReportPreset.PreviousYear->s("Tahun lalu","Previous year")
             ReportPreset.All->s("Sejak transaksi pertama","From first transaction")
@@ -70,9 +82,6 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
             from=visible.from.toString()
             to=visible.through.toString()
         }
-        var lastRun by rememberReading("RangePanel.lastRun",book){mutableStateOf<ReportSpan?>(null)}
-        val applied=lastRun?.takeIf{it==span}
-        var grid by rememberReading("RangePanel.grid",kind){mutableStateOf(GridOptions())}
         if(kind==ReportKind.Pivot)GridSettings(grid){grid=it}
         if(kind==ReportKind.Pivot)PivotBookmarks(model,book,span,axis,grid){window,dimension,saved->
             picker.value=null
@@ -117,6 +126,11 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
                             choose(ReportSpan(book.asOf.withDayOfYear(1),book.asOf).window(prefs.payday),year=true)
                         })
                         CatalogRow(custom,selected=manual,modifier=Modifier.testTag("range-custom"),open={
+                            if(!s.english && !manual && span!=null){
+                                val format=java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu",java.util.Locale.ROOT)
+                                from=span.from.format(format)
+                                to=span.through.format(format)
+                            }
                             chosen=null
                             yearToDate=false
                             manual=true
@@ -127,10 +141,10 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
                 }
             }
             if(manual){
-                Label(s("Dari · TTTT-BB-HH","From · YYYY-MM-DD"),13,true)
-                Field(from,"2026-01-01","range-from"){from=it}
+                Label(s("Mulai tanggal","From · YYYY-MM-DD or DD/MM/YYYY"),13,true)
+                Field(from,s("Contoh 01/02/2026","2026-02-01"),"range-from"){from=it}
                 Label(s("Sampai dengan","Through"),13,true)
-                Field(to,"2026-12-31","range-to"){to=it}
+                Field(to,s("Contoh 28/02/2026","2026-02-28"),"range-to"){to=it}
             }else if(span!=null){
                 Row(Modifier.fillMaxWidth().toolbarGlass(),verticalAlignment=Alignment.CenterVertically){
                     @Composable fun Shift(next:Boolean){
@@ -162,7 +176,14 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
                     }
                 }
             }
-            if(span==null)Label(s("Periksa urutan tanggal. Batas akhir ","Check the dates. Latest allowed ")+book.asOf,
+            if(span==null)Label(when{
+                runCatching { java.time.LocalDate.parse(reportDate(from)) }.isFailure ->
+                    s("Periksa hari dan bulan pada tanggal mulai. Contoh 01/02/2026.","Check the start date. Try 2026-02-01.")
+                runCatching { java.time.LocalDate.parse(reportDate(to)) }.isFailure ->
+                    s("Periksa hari dan bulan pada tanggal akhir. Contoh 28/02/2026.","Check the end date. Try 2026-02-28.")
+                reportDate(from)>reportDate(to) -> s("Tanggal mulai harus sama atau lebih awal dari tanggal akhir.","Start on or before the end date.")
+                else -> s("Pilih tanggal sampai ","Choose dates through ")+s.day(book.asOf)+" "+book.asOf.year+"."
+            },
                 13,color=s.red,modifier=Modifier.testTag("range-error").semantics{liveRegion=LiveRegionMode.Polite})
             Action(s("Hitung laporan","Calculate report"),Modifier.fillMaxWidth().testTag("range-run"),true,span!=null){picker.value=null;lastRun=span}
         }
