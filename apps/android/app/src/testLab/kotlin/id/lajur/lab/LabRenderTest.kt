@@ -7605,17 +7605,31 @@ class LabRenderTest {
             ui.onNodeWithTag("cash-balance").assertDoesNotExist()
             capture("connected-loading-390")
             gate.countDown()
-            ui.waitUntil(20_000) { session.cash.error != null && !session.cash.busy }
+            // Let Compose and Android's main looper deliver the IO continuation.
+            // Poll the rendered semantics just like IsolatedBookTest, then check state.
+            ui.waitUntil(20_000) { ui.onAllNodesWithTag("cash-error").fetchSemanticsNodes().isNotEmpty() }
+            ui.runOnIdle {
+                assertEquals(ServerProblem.Unavailable, session.cash.error)
+                assertFalse(session.cash.busy)
+            }
             ui.onNodeWithTag("cash-error").assertIsDisplayed()
             ui.onNodeWithTag("cash-balance").assertDoesNotExist()
             capture("connected-error-390")
             ui.onNodeWithTag("cash-retry").assertIsEnabled().performClick()
-            ui.waitUntil(20_000) { session.cash.data != null && !session.cash.busy }
+            ui.waitUntil(20_000) { ui.onAllNodesWithTag("cash-refresh").fetchSemanticsNodes().isNotEmpty() }
+            ui.runOnIdle {
+                assertTrue(requireNotNull(session.cash.data).accounts.isEmpty())
+                assertFalse(session.cash.busy)
+            }
             ui.onNodeWithText("Belum ada rekening yang sesuai.").assertIsDisplayed()
             ui.onNodeWithTag("cash-error").assertDoesNotExist()
             capture("connected-empty-390")
             ui.onNodeWithTag("cash-refresh").performScrollTo().performClick()
-            ui.waitUntil(20_000) { session.cash.data?.accounts?.size == 1 && !session.cash.busy }
+            ui.waitUntil(20_000) { ui.onAllNodesWithTag("cash-balance").fetchSemanticsNodes().isNotEmpty() }
+            ui.runOnIdle {
+                assertEquals(1, requireNotNull(session.cash.data).accounts.size)
+                assertFalse(session.cash.busy)
+            }
             ui.onNodeWithTag("cash-balance").performScrollTo().assertIsDisplayed()
             ui.onNodeWithTag("Accounts").performClick().assertIsSelected()
             ui.onNodeWithTag("cash-account-a").performScrollTo().assertIsDisplayed()
