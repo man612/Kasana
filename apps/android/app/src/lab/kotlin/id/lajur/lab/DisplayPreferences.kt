@@ -42,7 +42,7 @@ private fun PreferenceOption(label: String, tag: String, selected: Boolean, swat
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (swatch != null) Box(Modifier.size(20.dp).background(swatch, CircleShape))
         Label(label, 15, selected, modifier = Modifier.weight(1f))
-        SelectionGlyph(selected)
+        SelectionGlyph(selected,Modifier.size(26.dp))
     }
 }
 

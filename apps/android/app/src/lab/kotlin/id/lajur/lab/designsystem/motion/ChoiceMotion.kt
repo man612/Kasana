@@ -52,12 +52,16 @@ internal class ChoiceMotion {
             val box = if (reduced || springBox.value==Rect.Zero) dest else springBox.value
             val dx = abs(box.center.x-dest.center.x)
             val dy = abs(box.center.y-dest.center.y)
-            val ex = minOf(dx*.105f,box.width*.09f)
-            val ey = minOf(dy*.08f,box.height*.08f)
-            val left = (box.left-ex).coerceAtLeast(0f)
-            val top = (box.top-ey).coerceAtLeast(0f)
-            val w = minOf(size.width,box.right+ex)-left
-            val h = minOf(size.height,box.bottom+ey)-top
+            // Follow actual travel, including interrupted springs. Keep both
+            // ends at rest when the selected value or geometry has settled.
+            val ex = minOf(dx*.12f,box.width*.115f)
+            val ey = minOf(dy*.11f,box.height*.11f)
+            val pinchY = minOf(ex*.27f,box.height*.065f)
+            val pinchX = minOf(ey*.23f,box.width*.045f)
+            val left = (box.left-ex+pinchX).coerceAtLeast(0f)
+            val top = (box.top-ey+pinchY).coerceAtLeast(0f)
+            val w = minOf(size.width,box.right+ex-pinchX)-left
+            val h = minOf(size.height,box.bottom+ey-pinchY)-top
             if (w>0f && h>0f) drawRoundRect(color,androidx.compose.ui.geometry.Offset(left,top),
                 Size(w,h), CornerRadius(minOf(radius.toPx()+ex*.25f,h/2f)))
         }

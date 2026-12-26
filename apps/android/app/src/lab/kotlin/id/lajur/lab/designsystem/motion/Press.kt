@@ -34,6 +34,9 @@ private fun Modifier.pressLight(source: MutableInteractionSource, enabled: Boole
     // A privacy toggle changes the finish while the release spring is still running.
     // The collector owns the press, independently of the optical treatment.
     LaunchedEffect(source, energy) {
+        // The icon may outlive a disabled or reduced-motion interval.
+        // Never resume a stale compression after missing its release.
+        if (energy.value!=0f) energy.snapTo(0f)
         source.interactions.filter { it is PressInteraction }.collectLatest { event ->
             if (event is PressInteraction.Press) {
                 if (icon && event.pressPosition.x.isFinite() && event.pressPosition.y.isFinite())

@@ -170,7 +170,7 @@ private fun DestinationTile(item: Destination, tone: Color, mod: Modifier, paire
         .then(if(paired)Modifier.ledgerEdge(s.text.copy(.085f),18.dp) else Modifier)
         .padding(horizontal=if(paired)10.dp else LajurSpacing.item,vertical=10.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-        Badge(item.glyph,tone)
+        Box(Modifier.componentEntrance(1,emblem=true)) { Badge(item.glyph,tone) }
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
             Label(item.title, if(paired)14 else 15, true)
             item.scope?.let { Label(it, 12, color = s.muted) }

@@ -202,9 +202,10 @@ internal fun Panel.headerGlyph(report:ReportKind, feature:FeatureRoute?):LajurGl
     Panel.GroupRemove, Panel.GroupDelete -> LajurGlyph.Layers
     Panel.OptionalDraftRemove, Panel.Discard, Panel.Security, Panel.SecurityMethods,
     Panel.SecuritySessions, Panel.SecurityPassword, Panel.SecurityDanger -> LajurGlyph.Shield
-    Panel.Lab, Panel.General, Panel.Administration -> LajurGlyph.Gear
-    Panel.Trial, Panel.Automations, Panel.AutomationEditor, Panel.AutomationDiscard,
-    Panel.AutomationDelete, Panel.AutomationHistory -> LajurGlyph.Activity
+    Panel.Lab, Panel.General, Panel.Appearance, Panel.Administration -> LajurGlyph.Gear
+    Panel.Trial -> LajurGlyph.Activity
+    Panel.Automations, Panel.AutomationEditor, Panel.AutomationDiscard,
+    Panel.AutomationDelete, Panel.AutomationHistory -> LajurGlyph.Spark
     Panel.DatePicker, Panel.Period -> LajurGlyph.Calendar
     Panel.Payee, Panel.PayeeDirectory, Panel.PayeeDetail, Panel.PayeeSettings,
     Panel.PayeeBulkConfirm -> LajurGlyph.Person
@@ -225,7 +226,7 @@ internal fun Panel.headerGlyph(report:ReportKind, feature:FeatureRoute?):LajurGl
     Panel.GoalDelete -> LajurGlyph.Target
     Panel.Trackers, Panel.TrackerDetail, Panel.TrackerCreate, Panel.TrackerEdit,
     Panel.TrackerDelete, Panel.TrackerLink, Panel.TrackerUnlink -> LajurGlyph.Gauge
-    Panel.Appearance, Panel.AiSettings, Panel.AiConnectedApps, Panel.AiModels,
+    Panel.AiSettings, Panel.AiConnectedApps, Panel.AiModels,
     Panel.AiFeatures, Panel.AiCategorization -> LajurGlyph.Spark
     Panel.Language -> LajurGlyph.Globe
     Panel.Loans, Panel.LoanDetail, Panel.LoanCreate, Panel.LoanEdit,
@@ -236,7 +237,8 @@ internal fun Panel.headerGlyph(report:ReportKind, feature:FeatureRoute?):LajurGl
     Panel.SharedWithMe -> LajurGlyph.Group
     Panel.Inventory, Panel.VehicleDetail, Panel.VehicleCreate, Panel.VehicleEdit,
     Panel.VehicleOverride, Panel.VehicleDelete -> LajurGlyph.Vehicle
-    Panel.DataManagement, Panel.Venture, Panel.VenturePlatforms, Panel.VenturePlatformEditor,
+    Panel.DataManagement -> LajurGlyph.Transfer
+    Panel.Venture, Panel.VenturePlatforms, Panel.VenturePlatformEditor,
     Panel.VenturePlatformDelete, Panel.VentureDealDetail, Panel.VentureDealEditor, Panel.VentureDealDelete,
     Panel.VentureEventEditor, Panel.VentureEventDelete -> LajurGlyph.Box
     Panel.DataExport, Panel.DataExportConfigure -> LajurGlyph.Export

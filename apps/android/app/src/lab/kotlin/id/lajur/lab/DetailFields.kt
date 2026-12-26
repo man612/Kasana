@@ -192,7 +192,7 @@ internal fun CalendarPanel(draft: Draft, ledger: Ledger, model: LabModel) {
             ledger.asOf.plusDays(1) to s("Besok","Tomorrow")
         ).filter { bounds.contains(it.first) }
         if(shortcuts.isNotEmpty()) {
-            val quick=remember(day in shortcuts.map { it.first }) { ChoiceMotion() }
+            val quick=remember(shortcuts.any { it.first==day }) { ChoiceMotion() }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup()
                 .then(quick.track(s.blue.copy(.16f),18.dp,s.field)),
                 horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally)) {
@@ -202,7 +202,8 @@ internal fun CalendarPanel(draft: Draft, ledger: Ledger, model: LabModel) {
                         .motionSelect(active,true) { month=YearMonth.from(target);day=target }
                         .padding(vertical=4.dp).then(quick.field(target,active))
                         .padding(horizontal=16.dp,vertical=6.dp),contentAlignment=Alignment.Center) {
-                        Label(label,13,active,if(active)s.blue else s.text)
+                        val lit=quick.covered(target,active)
+                        Label(label,13,lit,if(lit)s.blue else s.text)
                     }
                 }
             }
@@ -272,7 +273,7 @@ internal fun PayeePicker(draft: Draft, ledger: Ledger, model: LabModel) {
                     Box(Modifier.size(36.dp).background(pigment(payee.color).copy(.12f), RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center) { Label(payee.initials, 12, true, pigment(payee.color)) }
                     Label(payee.name, 14, true, modifier = Modifier.weight(1f))
-                    SelectionGlyph(draft.payeeId == payee.id)
+                    SelectionGlyph(draft.payeeId == payee.id,Modifier.size(26.dp))
                 }
             }
         }
@@ -308,7 +309,7 @@ internal fun TagPicker(draft: Draft, ledger: Ledger, model: LabModel) {
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.size(12.dp).background(pigment(tag.color), CircleShape))
                     Label(tag.name, 14, modifier = Modifier.weight(1f))
-                    SelectionGlyph(checked)
+                    SelectionGlyph(checked,Modifier.size(26.dp))
                 }
             }
         }
