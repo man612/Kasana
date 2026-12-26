@@ -6,9 +6,15 @@ Lima kelas, dipilih berdasarkan peran dan backdrop, bukan dekorasi. Palet [LL-00
 | --- | --- | --- |
 | Graphite (G) | Card, tabel, row, label, angka, form, aksi teks pilihan/simpan | Solid, readable; struktur/artwork memberi karakter. Tidak glass karena ramai. |
 | Tactile Objects (T) | Wallet deck, kantong budget, target, receipt, bill identity, onboarding | Massa, ketebalan, offset, artwork original atau berizin; logo proporsional. Tidak semua row ilustrasi. |
-| Polished Controls (P) | Inline icon, toggle, kontrol lokal latar statis | Bidang datar dan respons arah jari. Panah polos. Fokus dan status tetap terlihat. |
-| Living Glass (L) | Bilah navigasi dan tambah | Sumber saudara aman. Kaca memakai blur lokal dan tint. Air memakai lensa dan gerak terbatas. Ikon dan label tetap tajam. |
-| Layered Sheets (S) | Sheet/modal dengan header optik terlokalisasi dan isi solid | Close yang berada dalam header tidak menumpuk kaca; text CTA dan form solid. Critical/privat/lightweight opaque. |
+| Polished Controls (P) | Inline icon, toggle, kontrol lokal latar statis | Kilau lokal mengikuti tekanan ikon. Panah memakai lingkaran tanpa lensa. Fokus dan status tetap terlihat. |
+| Living Glass (L) | Bilah navigasi, tambah, ikon toolbar dan tutup | Sumber saudara aman. Kaca memakai blur lokal dan tint. Air memakai lensa dan gerak terbatas. Ikon dan label tetap tajam. |
+| Layered Sheets (S) | Sheet/modal dengan header optik terlokalisasi dan isi solid | Tutup membaca sumber saudara. Teks aksi dan form solid. Critical/privat/lightweight opaque. |
+
+## Motion 22 · 26 Desember 2026 WIB
+
+Koreksi pemilik berlaku untuk lab G45. Bidang ikon di dalam konten memakai pantulan lokal. Hanya ikon toolbar di luar daftar yang menerima `LocalToolbarSource`. Tombol tutup dan templat membaca sumber geometri yang sama dengan header, tanpa mengambil gambar header itu sendiri.
+
+Sumber merekam bidang transparan dan lingkaran sesuai posisi, ukuran dan warna tanda yang terlihat. Daftar hanya menyumbang geometri warna. Nama, logo, teks dan nominal tidak masuk ke sumber. Pantulan dilepas saat komponen keluar. Kaca memakai tint dan kilau tetap di atas hasil blur lokal. Bilah dan tombol tambah memakai logika yang sama dengan contoh di Tampilan. Mode Air tetap terpisah.
 
 ## Motion 21 · 26 Desember 2026 WIB
 

@@ -26,3 +26,7 @@
 ## M21-A–E · 26 Desember 2026 WIB
 
 **Contract change.** Pemilik meminta [paket Motion 21](../lab/native/preview/MOTION21.md) pada `lajur/motion-g45`. Arah ini menggantikan garis dekoratif dan ikon judul M20. Fokus nominal dan akses Tren menggantikan grafik pada dompet. Pekat dan Kaca menjadi nilai awal bila preferensi kosong. Pilihan Air tetap tersedia. Contoh HTML hanya memperlihatkan hierarki dan perbedaan efek. LL-00, ID komponen, daftar skenario dan ambang audit tetap. Lihat [bukti, batas dan titik pulih](../lab/native/preview/HASIL-M21.md).
+
+## M22 · 26 Desember 2026 WIB
+
+**Contract change.** Koreksi pemilik G45 mempersempit penyederhanaan M21 ke panah beralas lingkaran. Pulihkan kilau ikon, kaca header dan tombol tutup. Perjelas Kaca bawaan dan tambah tinggi badan dompet. Pertahankan pilihan Air, judul tanpa ornamen kiri, perlindungan nominal dan akses Tren. Lihat [komponen, skenario, bukti dan batas M22](../lab/native/preview/MOTION22.md). Persetujuan hasil visual dan pengukuran perangkat masih terbuka. Titik pulih awal `checkpoint/m22-cp0`.
