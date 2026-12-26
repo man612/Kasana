@@ -116,13 +116,13 @@ private fun BatchKind.glyph()=when(this) {
 @Composable
 private fun BatchPages(page: Int, size: Int, update: (Int) -> Unit) {
     val s = style
-    if (size > 8) Row(Modifier.fillMaxWidth().toolbarGlass(),verticalAlignment=Alignment.CenterVertically) {
+    if (size > 8) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
         PeriodStep(false,s("Halaman sebelumnya","Previous page"),Modifier.testTag("batch-page-back"),
-            enabled=page>0,grouped=true){update(page-1)}
+            enabled=page>0){update(page-1)}
         Label(s("Halaman ","Page ")+(page+1)+" / "+((size+7)/8),14,true,modifier=Modifier.weight(1f),
             align=androidx.compose.ui.text.style.TextAlign.Center)
         PeriodStep(true,s("Halaman berikutnya","Next page"),Modifier.testTag("batch-page-next"),
-            enabled=(page+1)*8<size,grouped=true){update(page+1)}
+            enabled=(page+1)*8<size){update(page+1)}
     }
 }
 
@@ -153,12 +153,13 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
     @Composable fun Totals() {
         if(selected.isNotEmpty())InsightFold("batch-totals",s("Rincian per rekening","By account")){
             Label(s("Nilai bersih setelah pengembalian","Net after refunds"),13,color=s.muted)
-            for((a,n) in totals) {
+            for((i,item) in totals.entries.withIndex()) {
+                val (a,n)=item
+                if(i>0)Hairline()
                 ValuePair(s.grossMoney(n.first-n.second),Modifier.fillMaxWidth(),size=15) {
                     Label(a.name,14,true)
                 }
                 Label(s("Masuk ","In ")+s.grossMoney(n.first)+" · "+s("Keluar ","Out ")+s.grossMoney(n.second),13,color=s.muted)
-                Hairline()
             }
             if(!editing)ValuePair(s.grossMoney(net),Modifier.fillMaxWidth()){
                 Label(s("Bersih","Net"),14,true)

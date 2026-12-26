@@ -18,6 +18,27 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.graphics.graphicsLayer
+
+// A child page keeps navigation separate from commands and the scrollable body.
+@Composable
+internal fun DetailHeading(title:String,tag:String,subtitle:String?=null,enabled:Boolean=true,back:()->Unit) {
+    val s=style
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
+        Row(Modifier.heightIn(min=LajurSpacing.touchTarget).testTag(tag)
+            .motionClick(enabled=enabled,onClick=back).padding(end=4.dp),
+            verticalAlignment=Alignment.CenterVertically) {
+            Box(Modifier.graphicsLayer { rotationZ=180f }) { ChoiceChevron() }
+            Label(s("Kembali","Back"),14,true,if(enabled)s.blue else s.muted)
+        }
+        Column(Modifier.weight(1f)) {
+            Label(title,16,true,modifier=Modifier.semantics{heading()})
+            if(subtitle!=null)Label(subtitle,13,color=s.muted)
+        }
+    }
+}
 
 // The open field belongs to the current form. Back dismisses its inline list
 // before the sheet consumes Back, without mutating any of the draft values.

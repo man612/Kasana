@@ -79,9 +79,9 @@ internal fun ReportPeriod(ledger: Ledger, month: MonthView, model: LabModel, sec
     val s=style
     val index=ledger.months.indexOfFirst { it.month==month.month }
     val selecting=section.value=="report-period"
-    Row(Modifier.fillMaxWidth().toolbarGlass(),verticalAlignment=Alignment.CenterVertically,
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        PeriodStep(false,s("Bulan sebelumnya","Previous month"),Modifier.testTag("report-prev"),grouped=true,enabled=index<ledger.months.lastIndex) {
+        PeriodStep(false,s("Bulan sebelumnya","Previous month"),Modifier.testTag("report-prev"),enabled=index<ledger.months.lastIndex) {
             model.update { copy(offset=(offset+1).coerceAtMost(ledger.months.lastIndex)) }
         }
         Row(Modifier.weight(1f).heightIn(min=LajurSpacing.touchTarget).testTag("report-period")
@@ -91,7 +91,7 @@ internal fun ReportPeriod(ledger: Ledger, month: MonthView, model: LabModel, sec
             Label(s.month(month.month),15,true,align=TextAlign.Center,modifier=Modifier.weight(1f,fill=false))
             DisclosureArrow(selecting)
         }
-        PeriodStep(true,s("Bulan berikutnya","Next month"),Modifier.testTag("report-next"),grouped=true,enabled=index>0) { model.update { copy(offset=(offset-1).coerceAtLeast(0)) } }
+        PeriodStep(true,s("Bulan berikutnya","Next month"),Modifier.testTag("report-next"),enabled=index>0) { model.update { copy(offset=(offset-1).coerceAtLeast(0)) } }
     }
     MotionVisibility(selecting,follow=true){
         var limit by remember(index){mutableIntStateOf(12)}

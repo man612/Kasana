@@ -94,11 +94,14 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                 Label(s("Pokok dan bunga, mulai bulan ini.","Principal and interest, starting this month."),13,color=s.muted)
                 if(plan.missing>0)Label(s("Tanpa jadwal yang bisa dihitung · ","Unscheduled loans · ")+plan.missing,14,true)
                 var shown by rememberReading("LoanPanel.shown",ledger){mutableStateOf<java.time.YearMonth?>(null)}
+                androidx.activity.compose.BackHandler(shown!=null){shown=null}
                 for((period,n) in plan.months){
-                    CatalogRow(s.month(period),s.grossMoney(n),selected=shown==period,
-                        modifier=Modifier.testTag("instalment-"+period),expanded=shown==period,open={shown=if(shown==period)null else period})
-                    if(shown==period)for((p,step) in plan.details.getValue(period)){
-                        CatalogRow(ledger.loanAccount(p.id).name,step.date.toString()+" · "+s("Pokok ","Principal ")+
+                    if(shown==null) CatalogRow(s.month(period),s.grossMoney(n),
+                        modifier=Modifier.testTag("instalment-"+period),open={shown=period})
+                    if(shown!=period)continue
+                    DetailHeading(s.month(period),"instalment-back",s.grossMoney(n)){shown=null}
+                    for((p,step) in plan.details.getValue(period)){
+                        CatalogRow(ledger.loanAccount(p.id).name,(step.date?.let{s.day(it)} ?: s.month(period))+" · "+s("Pokok ","Principal ")+
                             s.money(step.principal)+" · "+s("Bunga ","Interest ")+s.money(step.interest),
                             modifier=Modifier.testTag("instalment-loan-"+p.id),open={
                                 model.update{if(this.ledger!==session.ledger || panel!=Panel.Loans || !sectionReady())this

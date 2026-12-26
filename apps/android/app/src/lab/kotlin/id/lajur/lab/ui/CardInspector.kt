@@ -47,7 +47,7 @@ internal fun CardInspector(book: Ledger, accounts: List<Account>, initial: Accou
                         // Secure dialog lives in a different window. Match the sheet close
                         // geometry locally without a cross-window backdrop.
                         LajurIconButton(s("Tutup","Close"), dismiss, Modifier.testTag("inspect-close"),
-                            base = s.field, faceSize = LajurSpacing.iconFace) {
+                            toolbar = true, base = s.field, faceSize = LajurSpacing.iconFace) {
                             LajurIcon(LajurGlyph.Clear,s.text,Modifier.size(20.dp))
                         }
                     }

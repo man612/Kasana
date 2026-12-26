@@ -87,7 +87,7 @@ private fun WidgetAction(model: LabModel) {
 @Composable
 private fun ToolbarAction(label: String, glyph: LajurGlyph?, modifier: Modifier = Modifier, action: () -> Unit) {
     val s = style
-    LajurIconButton(label, action, modifier, beat = if (glyph == null) 4 else 2) {
+    LajurIconButton(label, action, modifier, toolbar = true, beat = if (glyph == null) 4 else 2) {
         if (glyph != null) LajurIcon(glyph, s.text)
         else Canvas(Modifier.size(20.dp)) {
             val side = size.width * .37f
@@ -107,7 +107,7 @@ internal fun PeriodRail(month: MonthView, offset: Int, last: Int, open: () -> Un
     val canGoForward = offset > 0
     BookPeriodRail(month.month, s.month(month.month), "period-picker",
         s("Bulan sebelumnya", "Previous month"), s("Bulan berikutnya", "Next month"),
-        canGoBack, canGoForward, open, { change(offset + 1) }, { change(offset - 1) })
+        canGoBack, canGoForward, open, { change(offset + 1) }, { change(offset - 1) }, toolbar = true)
 }
 
 // Navigation and motion are shared. Each surface decides its own calendar,
@@ -115,14 +115,15 @@ internal fun PeriodRail(month: MonthView, offset: Int, last: Int, open: () -> Un
 @Composable
 internal fun BookPeriodRail(identity: Any, title: String, tag: String,
     backLabel: String, nextLabel: String, canBack: Boolean, canNext: Boolean,
-    open: () -> Unit, previous: () -> Unit, next: () -> Unit, wide: Boolean = false) {
+    open: () -> Unit, previous: () -> Unit, next: () -> Unit, wide: Boolean = false,
+    toolbar: Boolean = false) {
     @Composable fun Step(back: Boolean, enabled: Boolean, click: () -> Unit) {
         PeriodStep(!back, if(back) backLabel else nextLabel,
-            Modifier.testTag(tag + if (back) "-back" else "-next"), enabled, grouped=true, onClick=click)
+            Modifier.testTag(tag + if (back) "-back" else "-next"), enabled, grouped=toolbar, onClick=click)
     }
     Box {
         // One polished surface for the entire rail. The three hit regions stay independent.
-        Spacer(Modifier.matchParentSize()
+        if (toolbar) Spacer(Modifier.matchParentSize()
             .padding(vertical = (LajurSpacing.touchTarget - LajurSpacing.iconFace) / 2)
             .toolbarGlass())
         Row(verticalAlignment = Alignment.CenterVertically) {

@@ -61,6 +61,7 @@ internal fun <T> JournalSegments(items:List<T>, active:T, prefix:String, label:(
 
 @Composable
 internal fun ScheduledEntries(ledger:Ledger,model:LabModel,state:ScheduleState) {
+    androidx.activity.compose.BackHandler(state.filtering){state.filtering=false}
     val s=style
     val period=state.period
     val query=state.query
@@ -121,7 +122,8 @@ internal fun ScheduledEntries(ledger:Ledger,model:LabModel,state:ScheduleState) 
                         LajurIconButton(filter,{ state.filtering=!state.filtering },control,base=s.field) {
                             LajurIcon(LajurGlyph.Sliders,if(state.filtering || active)s.blue else s.text)
                         }
-                    } else LajurIconAction(s("Cari","Search"),LajurGlyph.Sliders,
+                    } else LajurIconAction(if(state.filtering)s("Tutup","Close") else s("Cari","Search"),
+                        if(state.filtering)LajurGlyph.Clear else LajurGlyph.Search,
                         control.semantics { contentDescription=filter }) { state.filtering=!state.filtering }
                 }
                 MotionVisibility(state.filtering,follow=true) {

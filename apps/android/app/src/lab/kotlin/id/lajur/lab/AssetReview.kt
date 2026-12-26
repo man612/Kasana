@@ -107,22 +107,22 @@ internal fun Map<Account,List<ScheduledDay>>.shortfalls()=mapNotNull{(a,days)->
 @Composable internal fun PlannedBalance(book:Ledger,account:Account,model:LabModel){
     val s=style
     if(book.isArchived(account.id))return
-    InsightFold("account-forecast",s("Proyeksi saldo harian","Daily balance projection"),glyph=LajurGlyph.Calendar){
-        var horizon by rememberReading("AssetReview.horizon.2"){mutableIntStateOf(30)}
-        for(n in listOf(7,30,90))CatalogRow(n.toString()+s(" hari ke depan"," days ahead"),modifier=Modifier.testTag("forecast-window-"+n),selected=horizon==n,open={horizon=n})
-        val rows=remember(book,account,horizon){book.forwardBalances(horizon)[account].orEmpty()}
-        Label(s("Hanya transaksi terencana. Saldo tercatat tetap.","Planned entries only. Posted balance stays unchanged."),13,color=s.muted)
-        if(rows.isEmpty())Label(s("Tidak ada rencana.","No planned entries."),14)
-        val events=remember(book,account){book.planned.filter{it.account==account}.groupBy{it.date}}
-        for(d in rows)Card{
-            Label(d.date.toString()+" · "+s.grossMoney(d.closing),15,true,if(d.closing.signum()<0)s.red else s.text)
-            Label(s("Masuk ","In ")+s.grossMoney(d.income)+" · "+s("Keluar ","Out ")+s.grossMoney(d.expense),13)
-            for(e in events[d.date].orEmpty())CatalogRow(e.note.ifBlank{e.category.name},amount=e.signed,
-                modifier=Modifier.testTag("forecast-plan-"+e.id),open={
-                    model.update{if(ledger!==book || panel!=Panel.AccountDetail || selectedAccountId!=account.id || !sectionReady())this
-                        else copy(panel=Panel.Receipt,receipt=e,receiptOrigin=Panel.AccountDetail)}
-                })
-        }
+    var horizon by rememberReading("AssetReview.horizon.2"){mutableIntStateOf(30)}
+    val days=listOf(7,30,90)
+    ChoiceSegments(days.map { it.toString()+s(" hari"," days") },days.indexOf(horizon),
+        tag={"forecast-window-"+days[it]}) { horizon=days[it] }
+    val rows=remember(book,account,horizon){book.forwardBalances(horizon)[account].orEmpty()}
+    Label(s("Hanya transaksi terencana. Saldo tercatat tetap.","Planned entries only. Posted balance stays unchanged."),13,color=s.muted)
+    if(rows.isEmpty())Label(s("Tidak ada rencana.","No planned entries."),14)
+    val events=remember(book,account){book.planned.filter{it.account==account}.groupBy{it.date}}
+    for(d in rows)Card{
+        Label(s.day(d.date)+" "+d.date.year+" · "+s.grossMoney(d.closing),15,true,if(d.closing.signum()<0)s.red else s.text)
+        Label(s("Masuk ","In ")+s.grossMoney(d.income)+" · "+s("Keluar ","Out ")+s.grossMoney(d.expense),13)
+        for(e in events[d.date].orEmpty())CatalogRow(e.note.ifBlank{e.category.name},amount=e.signed,
+            modifier=Modifier.testTag("forecast-plan-"+e.id),open={
+                model.update{if(ledger!==book || panel!=Panel.AccountDetail || selectedAccountId!=account.id || !sectionReady())this
+                    else copy(panel=Panel.Receipt,receipt=e,receiptOrigin=Panel.AccountDetail)}
+            })
     }
 }
 

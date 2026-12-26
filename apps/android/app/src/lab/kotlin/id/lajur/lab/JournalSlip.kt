@@ -114,20 +114,25 @@ internal fun JournalSearch(query:String, filterCount:Int, model:LabModel, edit:(
             }
             if(count>0) {
                 val total=count.toString()+s(" catatan"," entries")
-                Row(Modifier.sizeIn(minWidth=48.dp,minHeight=48.dp).testTag("journal-periods")
+                // The target stays fixed. The capsule has room for both end caps, even with one digit.
+                Box(Modifier.heightIn(min=LajurSpacing.touchTarget).testTag("journal-periods")
                     .semantics {
                         contentDescription=s("Ringkasan periode","Period summary")+", "+total
                         stateDescription=if(periodsOpen)s("Terbuka","Expanded") else s("Tertutup","Collapsed")
-                    }.motionClick { focus.clearFocus(); togglePeriods() }
-                    .background(if (periodsOpen) s.green.copy(.14f) else s.field, RoundedCornerShape(24.dp))
-                    .padding(horizontal=6.dp),
-                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                    LajurIcon(LajurGlyph.Chart,s.green,Modifier.size(19.dp).graphicsLayer {
-                        scaleY=.88f+.22f*period.value
-                    })
-                    Label(count.toString(),13,true,modifier=Modifier.testTag("journal-count"),rollCount=true)
+                    }.motionClick { focus.clearFocus(); togglePeriods() },contentAlignment=Alignment.Center) {
+                    Row(Modifier.sizeIn(minWidth=84.dp,minHeight=LajurSpacing.iconFace)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .drawWithCache {
+                            val active=s.green.copy(.16f).compositeOver(s.field)
+                            onDrawBehind { drawRect(lerp(s.field,active,period.value.coerceIn(0f,1f))) }
+                        }.padding(horizontal=10.dp,vertical=4.dp),
+                        verticalAlignment=Alignment.CenterVertically,
+                        horizontalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterHorizontally)) {
+                        LajurIcon(LajurGlyph.Chart,s.green,Modifier.size(19.dp))
+                        Label(count.toString(),13,true,modifier=Modifier.testTag("journal-count"),rollCount=true)
+                        DisclosureArrow(periodsOpen)
+                    }
                 }
-                if(selecting) Spacer(Modifier.width(LajurSpacing.caption))
                 if(selecting) LajurIconButton(s("Pilih","Select"),{
                     focus.clearFocus()
                     model.update { copy(panel=Panel.Batch,saveFailed=false,saved=false) }
@@ -140,8 +145,8 @@ internal fun JournalSearch(query:String, filterCount:Int, model:LabModel, edit:(
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=6.dp)) {
         val scale=LocalDensity.current.fontScale
         val availableWidth=maxWidth
-        val stacked=maxWidth<315.dp || scale>1.15f || count>=10000 || (query.isNotEmpty() && !focused)
-        val allocation=if(count==0) 112.dp else (if(selecting) 216.dp else 170.dp)
+        val stacked=maxWidth<334.dp || scale>1.10f || count>=1000 || (kind!=null && maxWidth<395.dp) || (query.isNotEmpty() && !focused)
+        val allocation=if(count==0) 112.dp else (if(selecting) 229.dp else 178.dp)
         Column {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 LedgerTextInput(query, { input -> model.update { copy(filter=input.take(100)) } },
@@ -158,12 +163,12 @@ internal fun JournalSearch(query:String, filterCount:Int, model:LabModel, edit:(
                     keyboardActions=KeyboardActions(onSearch={focus.clearFocus()}),
                     textStyle=lajurType(15,color=s.text),cursorBrush=SolidColor(s.blue),singleLine=true,
                     decorationBox={ editor ->
-                        Row(Modifier.fillMaxWidth().padding(start=13.dp,end=3.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().padding(start=10.dp,end=3.dp),verticalAlignment=Alignment.CenterVertically) {
                             LajurIcon(LajurGlyph.Search,if(focused || query.isNotEmpty())s.blue else s.muted,
                                 Modifier.size(20.dp).graphicsLayer { rotationZ=-16f*press.value })
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(4.dp))
                             Box(Modifier.weight(1f)) {
-                                if(query.isEmpty() && (focused || stacked || availableWidth-allocation>=126.dp && scale<=1.05f))
+                                if(query.isEmpty() && (focused || stacked || availableWidth-allocation>=116.dp && scale<=1.05f))
                                     Label(if(stacked || focused) search else s("Cari","Find"),if(focused || stacked)14 else 13,color=s.muted,lines=1)
                                 editor()
                             }

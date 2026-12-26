@@ -382,7 +382,7 @@ internal fun Modifier.sheetMaterial(base: Color, settings: SheetStyle): Modifier
     }
 }
 
-// Only toolbar icons can read the sibling source. Preserve the list slot and its scroll anchor.
+// Only workspace toolbars can read the sibling source. Preserve the list slot and its scroll anchor.
 @Composable
 internal fun WorkspaceGlassLayout(header:@Composable ()->Unit,viewport: androidx.compose.foundation.lazy.LazyListState,backdrop:GlassSource?,body:@Composable (Dp)->Unit) {
     val s=style

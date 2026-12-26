@@ -78,9 +78,10 @@ internal fun Ledger.billWindow():List<DueItem>{
     }.sortedWith(compareBy<DueItem>{it.date}.thenBy{it.bill.id})
 }
 
-@Composable internal fun FlowDetails(book:Ledger,month:MonthView,model:LabModel,section:MutableState<String?>){
+@Composable internal fun FlowDetails(book:Ledger,month:MonthView,model:LabModel,section:MutableState<String?>,
+                                     interval:MutableState<Boolean>){
     val s=style
-    var daily by rememberReading("ReportDrilldown.daily",month.month){mutableStateOf(false)}
+    var daily by interval
     key(month.month){InsightFold("flow-details",s("Rincian hari dan pekan","Daily and weekly detail"),group=section){
         val parts=remember(book,month,daily){book.flowIntervals(month,if(daily)1 else 7)}
         ChoiceSegments(listOf(s("Per pekan","Weekly"),s("Harian","Daily")),if(daily)1 else 0,
@@ -101,38 +102,44 @@ internal fun Ledger.billWindow():List<DueItem>{
     }}
 }
 
-@Composable internal fun MovementByAccount(book:Ledger,month:MonthView,model:LabModel,only:Account?=null){
+@Composable internal fun MovementByAccount(book:Ledger,month:MonthView,model:LabModel) {
+    key(month.month) {
+        InsightFold("account-movements",style("Perubahan tiap rekening","Account changes")) {
+            AccountMovements(book,month,model,null)
+        }
+    }
+}
+
+@Composable internal fun AccountMovements(book:Ledger,month:MonthView,model:LabModel,only:Account?) {
     val s=style
-    key(month.month,only?.id){InsightFold("account-movements",
-        if(only==null)s("Perubahan tiap rekening","Account changes")else s("Rincian perubahan","Balance breakdown"),glyph=if(only!=null)LajurGlyph.Activity else null){
-        val items=remember(book,month,only){book.periodAccounts(month).filter{only==null||it.account==only}}
-        var limit by remember{mutableIntStateOf(6)}
-        var open by remember{mutableStateOf(only?.id)}
-        if(items.isEmpty())Label(s("Rekening belum dibuka.","Account not open yet."),13)
-        for(item in items.take(limit)){
-            val a=item.account
-            CatalogGroup{
-                CatalogRow(a.name,s.month(month.month),item.change,account=a,modifier=Modifier.testTag("change-"+a.id),
-                    expanded=open==a.id,open={open=if(open==a.id)null else a.id})
-                if(open==a.id){
-                    Column(Modifier.padding(horizontal=14.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                        @Composable fun amount(title:String,value:Long){ValuePair(s.money(value)){Label(title,13,color=s.muted)}}
-                        amount(s("Saldo sebelumnya","Previous balance"),item.start)
-                        if(item.opened!=0L)amount(s("Pembukaan","New balance"),item.opened)
-                        amount(s("Transaksi tercatat","Posted activity"),item.flow)
-                        amount(s("Transfer bersih","Net transfers"),item.moves)
-                        if(item.adjustments!=0L)amount(s("Penyesuaian","Adjustments"),item.adjustments)
-                        SheetRule()
-                        amount(s("Saldo akhir","Closing balance"),item.end)
-                        Action(s("Periksa jurnal","Inspect journal"),Modifier.fillMaxWidth().testTag("change-journal-"+a.id)){
-                            model.update{if(ledger===book && panel in listOf(Panel.Report,Panel.AccountDetail))openJournal(item.criteria)else this}
-                        }
+    val items=remember(book,month,only){book.periodAccounts(month).filter{only==null||it.account==only}}
+    var limit by remember{mutableIntStateOf(6)}
+    var open by remember{mutableStateOf(only?.id)}
+    if(items.isEmpty())Label(s("Rekening belum dibuka.","Account not open yet."),13)
+    for(item in items.take(limit)){
+        val a=item.account
+        CatalogGroup{
+            if (only!=null) CatalogRow(s.month(month.month),s("Perubahan bersih","Net change"),item.change)
+            else CatalogRow(a.name,s.month(month.month),item.change,account=a,modifier=Modifier.testTag("change-"+a.id),
+                expanded=open==a.id,open={open=if(open==a.id)null else a.id})
+            if(open==a.id){
+                Column(Modifier.padding(horizontal=14.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    @Composable fun amount(title:String,value:Long){ValuePair(s.money(value)){Label(title,13,color=s.muted)}}
+                    amount(s("Saldo sebelumnya","Previous balance"),item.start)
+                    if(item.opened!=0L)amount(s("Pembukaan","New balance"),item.opened)
+                    amount(s("Transaksi tercatat","Posted activity"),item.flow)
+                    amount(s("Transfer bersih","Net transfers"),item.moves)
+                    if(item.adjustments!=0L)amount(s("Penyesuaian","Adjustments"),item.adjustments)
+                    SheetRule()
+                    amount(s("Saldo akhir","Closing balance"),item.end)
+                    Action(s("Periksa jurnal","Inspect journal"),Modifier.fillMaxWidth().testTag("change-journal-"+a.id)){
+                        model.update{if(ledger===book && panel in listOf(Panel.Report,Panel.AccountDetail))openJournal(item.criteria)else this}
                     }
                 }
             }
         }
-        if(items.size>limit)Action(s("Lihat lainnya","Show more"),Modifier.fillMaxWidth()){limit+=6}
-    }}
+    }
+    if(items.size>limit)Action(s("Lihat lainnya","Show more"),Modifier.fillMaxWidth()){limit+=6}
 }
 
 @Composable internal fun PivotMonths(book:Ledger,month:MonthView,axis:PivotAxis,id:String?,model:LabModel){

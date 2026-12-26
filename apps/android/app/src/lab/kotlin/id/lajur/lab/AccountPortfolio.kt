@@ -83,31 +83,12 @@ internal fun Modifier.portfolioWeave(s:Style, radius:androidx.compose.ui.unit.Dp
 }
 
 @Composable
-internal fun AccountPortfolio(ledger:Ledger, scroll:androidx.compose.foundation.lazy.LazyListState? = null, corners:SheetCorners = SheetCorners.Soft, journal:(Account)->Unit) {
+internal fun AccountPortfolio(ledger:Ledger, corners:SheetCorners = SheetCorners.Soft, journal:(Account)->Unit) {
     val s=style
     val mix=remember(ledger) { AccountMix(ledger.activeBalances()) }
     var expanded by rememberSaveable { mutableStateOf(false) }
     val possible=mix.positive.isNotEmpty() || mix.negative.isNotEmpty()
     val reduced=LocalReducedMotion.current
-    // One expansion on the downward pass. Closing manually stays respected
-    // until the user brings the header all the way back to its resting position.
-    val threshold = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.roundToPx() }
-    if (scroll != null && possible) LaunchedEffect(scroll,threshold) {
-        var armed = !scroll.canScrollBackward
-        snapshotFlow {
-            when {
-                !scroll.canScrollBackward -> 0
-                scroll.firstVisibleItemIndex == 0 && scroll.firstVisibleItemScrollOffset >= threshold -> 1
-                else -> 2
-            }
-        }.collect { position ->
-            if (position == 0) armed = true
-            if (position == 1 && armed) {
-                armed = false
-                expanded = true
-            }
-        }
-    }
     val turn=animateFloatAsState(if(expanded) -90f else 90f,
         if(reduced) snap() else spring(Motion.TravelDamping,Motion.TravelStiffness),label="Account composition")
     val percent=remember(s.english) {
@@ -119,34 +100,7 @@ internal fun AccountPortfolio(ledger:Ledger, scroll:androidx.compose.foundation.
     val radius = LajurSpacing.cardRadius + (corners.radius - SheetCorners.Soft.radius).dp
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(radius)).background(s.card).portfolioWeave(s,radius)
         .resizeForContent().padding(horizontal=14.dp)) {
-        Column(Modifier.fillMaxWidth().testTag("portfolio-summary")
-            // Claim the first vertical swipe on a folded summary before the list
-            // flings it offscreen. Taps, horizontal navigation and subsequent
-            // scrolls on the expanded summary keep their original handlers.
-            .then(if(possible) Modifier.pointerInput(Unit) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
-                    if (expanded || down.isConsumed) return@awaitEachGesture
-                    var opening=false
-                    while (true) {
-                        val change=awaitPointerEvent(PointerEventPass.Initial).changes.singleOrNull() ?: break
-                        if (change.id!=down.id || change.isConsumed) break
-                        if (!opening) {
-                            val delta=change.position-down.position
-                            if (abs(delta.x)>viewConfiguration.touchSlop && abs(delta.x)>=abs(delta.y)) break
-                            if (abs(delta.y)>viewConfiguration.touchSlop && abs(delta.y)>abs(delta.x)) {
-                                opening=true
-                                expanded=true
-                            }
-                        }
-                        if (opening) change.consume()
-                        if (!change.pressed) break
-                    }
-                }
-            }.semantics {
-                stateDescription=if(expanded) s("Terbuka","Expanded") else s("Tertutup","Collapsed")
-            }.motionClick { expanded=!expanded } else Modifier)
-            .padding(vertical=13.dp)) {
+        Column(Modifier.fillMaxWidth().padding(top=13.dp)) {
             val positive=mix.positive.isNotEmpty()
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Label(if(count==ledger.accounts.size)s("Saldo bersih","Account portfolio")else s("Saldo aktif","Active balance"),
@@ -160,23 +114,50 @@ internal fun AccountPortfolio(ledger:Ledger, scroll:androidx.compose.foundation.
             Spacer(Modifier.height(5.dp))
             BookBalanceAmount(mix.net,36)
             if (positive) AccountLayers(mix,Modifier.fillMaxWidth(),expanded)
-            if(possible) {
-                Spacer(Modifier.height(14.dp))
+            if (!possible) Spacer(Modifier.height(13.dp))
+            if(possible) Spacer(Modifier.height(8.dp))
+            // The rest of the portfolio scrolls normally. Only a deliberate gesture on this row toggles it.
+            if(possible) Column(Modifier.fillMaxWidth().heightIn(min=LajurSpacing.touchTarget)
+                .testTag("portfolio-summary")
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
+                        if (down.isConsumed) return@awaitEachGesture
+                        var swiping=false
+                        while (true) {
+                            val change=awaitPointerEvent(PointerEventPass.Initial).changes.singleOrNull() ?: break
+                            if (change.id!=down.id || change.isConsumed) break
+                            if (!swiping) {
+                                val delta=change.position-down.position
+                                if (abs(delta.x)>viewConfiguration.touchSlop && abs(delta.x)>=abs(delta.y)) break
+                                if (abs(delta.y)>viewConfiguration.touchSlop && abs(delta.y)>abs(delta.x)) {
+                                    swiping=true
+                                    expanded=!expanded
+                                }
+                            }
+                            if (swiping) change.consume()
+                            if (!change.pressed) break
+                        }
+                    }
+                }.semantics {
+                    stateDescription=if(expanded) s("Terbuka","Expanded") else s("Tertutup","Collapsed")
+                }.motionClick { expanded=!expanded }) {
+                Spacer(Modifier.height(6.dp))
                 Hairline()
-            }
-            if(possible) Row(Modifier.fillMaxWidth().padding(top=10.dp),
-                horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
-                val caption=when {
-                    mix.positive.isEmpty() -> s("Rincian saldo negatif","Negative balances")
-                    mix.negative.isEmpty() -> s("Komposisi saldo","Balance breakdown")
-                    else -> s("Porsi saldo positif","Positive balance shares")
+                Row(Modifier.fillMaxWidth().padding(top=10.dp,bottom=13.dp),
+                    horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
+                    val caption=when {
+                        mix.positive.isEmpty() -> s("Rincian saldo negatif","Negative balances")
+                        mix.negative.isEmpty() -> s("Komposisi saldo","Balance breakdown")
+                        else -> s("Porsi saldo positif","Positive balance shares")
+                    }
+                    LajurIcon(LajurGlyph.Dial, s.blue, Modifier.size(19.dp))
+                    Label(caption,14,true,modifier=Modifier.weight(1f))
+                    if (androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.15f) {
+                        Label(if (expanded) s("Ringkas", "Less") else s("Rincian", "Details"), 12, true, s.blue)
+                    }
+                    Box(Modifier.graphicsLayer { rotationZ=turn.value }) { ChoiceChevron() }
                 }
-                LajurIcon(LajurGlyph.Dial, s.blue, Modifier.size(19.dp))
-                Label(caption,14,true,modifier=Modifier.weight(1f))
-                if (androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.15f) {
-                    Label(if (expanded) s("Ringkas", "Less") else s("Rincian", "Details"), 12, true, s.blue)
-                }
-                Box(Modifier.graphicsLayer { rotationZ=turn.value }) { ChoiceChevron() }
             }
         }
         MotionVisibility(expanded && possible) {

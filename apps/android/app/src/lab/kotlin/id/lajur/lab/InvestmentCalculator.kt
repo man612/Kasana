@@ -107,17 +107,18 @@ internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
                         valueRange=0f..100f,modifier=Modifier.testTag("projection-years-slider"),
                         colors=SliderDefaults.colors(thumbColor=s.text,activeTrackColor=s.blue,inactiveTrackColor=s.field))
                     Label(s("Asumsi imbal hasil tahunan","Annual return assumption"),13,true,s.muted)
-                    CatalogGroup {
-                        val picked=scenarios.firstOrNull{it.id==preset}
-                        CatalogRow(picked?.let{s(it.labelId,it.labelEn)} ?: s("Kustom","Custom"),rate+"%",glyph=LajurGlyph.Chart,
-                            modifier=Modifier.testTag("projection-return-preset"),expanded=showPresets,open={showPresets=!showPresets})
-                        if(showPresets) CatalogGroup(picker=true){
-                            scenarios.forEach { option->SheetRule();CatalogRow(s(option.labelId,option.labelEn),option.rate.toString()+"%",
+                    val picked=scenarios.firstOrNull{it.id==preset}
+                    if(!showPresets) CatalogRow(picked?.let{s(it.labelId,it.labelEn)} ?: s("Kustom","Custom"),rate+"%",
+                        glyph=LajurGlyph.Chart,modifier=Modifier.testTag("projection-return-preset"),open={showPresets=true})
+                    else {
+                        DetailHeading(s("Pilih asumsi","Choose assumption"),"projection-return-back"){showPresets=false}
+                        CatalogGroup(picker=true){
+                            scenarios.forEach { option->CatalogRow(s(option.labelId,option.labelEn),option.rate.toString()+"%",
                                 selected=option.id==preset,modifier=Modifier.testTag("projection-preset-"+option.id),open={preset=option.id;rate=option.rate.toString();showPresets=false})}
-                            SheetRule();CatalogRow(s("Kustom","Custom"),selected=preset=="custom",open={preset="custom";showPresets=false})
+                            CatalogRow(s("Kustom","Custom"),selected=preset=="custom",open={preset="custom";showPresets=false})
                         }
                     }
-                    if(preset=="custom") Field(rate,s("Persentase tahunan","Annual %"),"projection-rate"){rate=it.take(9)}
+                    if(!showPresets && preset=="custom") Field(rate,s("Persentase tahunan","Annual %"),"projection-rate"){rate=it.take(9)}
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                         Label(s("Inflasi tahunan","Annual inflation"),13,true,s.muted,Modifier.weight(1f))
                         Label(inflation.toString()+"%",14,true)

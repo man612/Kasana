@@ -68,9 +68,14 @@ internal fun Ledger.accountBudget(plan:BudgetPlan):Map<Account,Map<BudgetLine,Bi
         val parts=remember(book,plan){book.accountBudget(plan)}
         var account by rememberReading("PlanReview.account",book,plan){mutableStateOf<Account?>(null)}
         if(parts.isEmpty())Label(s("Belum ada aktivitas.","No activity yet."),14)
+        androidx.activity.compose.BackHandler(account!=null){account=null}
         for((a,lines) in parts){
-            CatalogRow(a.name,s.grossMoney(lines.values.sumOf{it}),modifier=Modifier.testTag("alloc-account-"+a.id),expanded=account==a,open={account=if(account==a)null else a})
-            if(a==account)Card{
+            val amount=s.grossMoney(lines.values.sumOf{it})
+            if(account==null) CatalogRow(a.name,amount,account=a,
+                modifier=Modifier.testTag("alloc-account-"+a.id),open={account=a})
+            if(a!=account)continue
+            DetailHeading(a.name,"alloc-back",amount){account=null}
+            CatalogGroup{
                 for((line,n) in lines)CatalogRow(line.name,s.grossMoney(n),modifier=Modifier.testTag("alloc-line-"+line.id),open={
                     model.update{if(ledger!==book || !sectionReady())this else openJournal(
                         JournalFilter(accountId=a.id,source=JournalSource.Budget(line.id)))}

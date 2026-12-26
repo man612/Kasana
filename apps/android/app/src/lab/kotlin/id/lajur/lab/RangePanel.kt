@@ -45,7 +45,15 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
     var yearToDate by rememberReading("RangePanel.ytd",book,month,kind){mutableStateOf(false)}
     var lastRun by rememberReading("RangePanel.lastRun",book,month,kind){mutableStateOf<ReportSpan?>(null)}
     var grid by rememberReading("RangePanel.grid",kind){mutableStateOf(GridOptions())}
-    InsightFold("range-open",s("Laporan periode lain","Report for another period"),group=section){
+    if(section.value!="range-open") {
+        CatalogGroup {
+            CatalogRow(s("Laporan periode lain","Report for another period"),
+                s("Pilih tanggal dan rekening","Choose dates and accounts"),glyph=LajurGlyph.Calendar,
+                modifier=Modifier.testTag("range-open"),open={section.value="range-open"})
+        }
+        return
+    }
+    Column(Modifier.fillMaxWidth().componentEntrance(0),verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
         val picker=rememberFormPicker()
         val applied=lastRun?.takeIf{it==span}
         val current=cursor ?: span?.window(prefs.payday)
@@ -137,11 +145,11 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
                 Label(s("Sampai dengan","Through"),13,true)
                 Field(to,s("Contoh 28/02/2026","2026-02-28"),"range-to"){to=it}
             }else if(span!=null){
-                Row(Modifier.fillMaxWidth().toolbarGlass(),verticalAlignment=Alignment.CenterVertically){
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                     @Composable fun Shift(next:Boolean){
                         val target=current?.shift(next,book.asOf)
                         PeriodStep(next,if(next)s("Periode berikutnya","Next period")else s("Periode sebelumnya","Previous period"),
-                            Modifier.testTag(if(next)"range-forward" else "range-backward"),enabled=target!=null,grouped=true){
+                            Modifier.testTag(if(next)"range-forward" else "range-backward"),enabled=target!=null){
                             target?.let { choose(it) }
                         }
                     }
@@ -178,7 +186,7 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
                 13,color=s.red,modifier=Modifier.testTag("range-error").semantics{liveRegion=LiveRegionMode.Polite})
             Action(s("Hitung laporan","Calculate report"),Modifier.fillMaxWidth().testTag("range-run"),true,span!=null){picker.value=null;lastRun=span}
         }
-        val request=applied ?: return@InsightFold
+        val request=applied ?: return@Column
         key(book,request,axis,kind){
             var output by remember{mutableStateOf<Pair<RangeReport,RangeReport?>?>(null)}
             var failed by remember{mutableStateOf(false)}
@@ -192,7 +200,9 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
             val result=output
             if(result==null)Label(if(failed)s("Jumlah terlalu besar. Persempit rentang.","Total too large. Narrow the range.")
                 else s("Menghitung…","Calculating…"),14)
-            else RangeDetails(book,result.first,result.second,kind,model,grid){axis=it}
+            else CompositionLocalProvider(LocalAnalysisSection provides picker) {
+                RangeDetails(book,result.first,result.second,kind,model,grid){axis=it}
+            }
         }
     }
 }
@@ -209,7 +219,7 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
         }
     }
     Card(Modifier.testTag("range-result")){
-        Label(span.from.toString()+" – "+span.through,14,true,s.muted,Modifier.semantics{heading()})
+        Label(s.day(span.from)+" "+span.from.year+" – "+s.day(span.through)+" "+span.through.year,14,true,s.muted,Modifier.semantics{heading()})
         Label(s("Arus kas bersih","Net cash flow"),13)
         Label(s.money(r.net),23,true,if(r.net<0)s.red else s.green,Modifier.testTag("range-net"))
         Label(s("Masuk ","Income ")+s.money(r.income),14)
@@ -217,7 +227,7 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
         if(previous!=null){
             Hairline()
             Label(s("Periode sebelumnya · ","Previous period · ")+previous.span.days+s(" hari"," days"),13,true,s.muted)
-            Label(previous.span.from.toString()+" – "+previous.span.through,13)
+            Label(s.day(previous.span.from)+" "+previous.span.from.year+" – "+s.day(previous.span.through)+" "+previous.span.through.year,13)
             Label(s("Selisih arus kas ","Cash flow change ")+s.grossMoney(r.net.toBigInteger()-previous.net.toBigInteger()),15,true)
             if(previous.count>0)Action(s("Rincian sebelumnya","Previous entries"),Modifier.fillMaxWidth().testTag("range-prior")){show(previous.span.filter())}
         }

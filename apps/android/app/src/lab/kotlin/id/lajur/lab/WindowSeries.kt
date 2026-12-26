@@ -126,10 +126,23 @@ internal fun Ledger.windowSeries(span:ReportSpan,period:GridPeriod,portfolios:Li
                     modifier=Modifier.testTag(tag+"-include-"+p.id),open={selected=if(p.id in selected)selected-p.id else selected+p.id})
             }else if(drivers)Label(s("Belum ada portofolio aktif.","No active portfolios."),13)
         }
-        if(kind==ReportKind.Trends)InsightFold("series-categories",category?.let{book.categoryPath(it)}?:s("Semua kategori","All categories")){
-            CatalogRow(s("Semua kategori","All categories"),selected=category==null,open={category=null})
-            for(c in book.orderedCategories().filter{!it.protected && it.parentId==null})
-                CatalogRow(c.name,selected=c.id==category,modifier=Modifier.testTag("series-filter-"+c.id),open={category=c.id})
+        if(kind==ReportKind.Trends) {
+            var choosing by remember { mutableStateOf(false) }
+            androidx.activity.compose.BackHandler(choosing){choosing=false}
+            if(choosing) {
+                Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                    Label(s("Pilih kategori","Choose category"),15,true,modifier=Modifier.weight(1f))
+                    BareAction(s("Batal","Cancel"),Modifier.testTag("series-back")){choosing=false}
+                }
+                CatalogGroup(picker=true) {
+                    CatalogRow(s("Semua kategori","All categories"),selected=category==null,open={category=null;choosing=false})
+                    for(c in book.orderedCategories().filter{!it.protected && it.parentId==null})
+                        CatalogRow(c.name,selected=c.id==category,modifier=Modifier.testTag("series-filter-"+c.id),open={category=c.id;choosing=false})
+                }
+                return@InsightFold
+            }
+            CatalogRow(s("Kategori","Category"),category?.let{book.categoryPath(it)}?:s("Semua kategori","All categories"),
+                glyph=LajurGlyph.Tiles,modifier=Modifier.testTag("series-categories"),open={choosing=true})
         }
         val scope=category
         key(book,span,period,selected,scope){

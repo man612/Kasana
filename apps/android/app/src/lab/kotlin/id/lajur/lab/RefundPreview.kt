@@ -25,9 +25,9 @@ internal fun RefundPreview(entry: Entry, ledger: Ledger, session: Session, model
         removing=null
     }
     androidx.activity.compose.BackHandler(task.refund){cancel()}
-    val inset=if(task.refund || links.isNotEmpty())Modifier.padding(LajurSpacing.inset) else Modifier
+    val inset=if(!task.refund && links.isNotEmpty())Modifier.padding(LajurSpacing.inset) else Modifier
     Column(Modifier.fillMaxWidth().then(inset), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (links.isNotEmpty()) {
+        if (links.isNotEmpty() && !open) {
             Label(s("Pengembalian","Refunds"), 15, true,
                 modifier = Modifier.testTag("refund-saved"))
             ValuePair(s.money(index.net(entry).signed,true),Modifier.fillMaxWidth(),size=15) {
@@ -66,11 +66,14 @@ internal fun RefundPreview(entry: Entry, ledger: Ledger, session: Session, model
             }
         }
         if (open) {
-            Label(if(editing==null)s("Tautkan pengembalian","Link refund") else s("Ubah pengembalian","Edit refund"),16,true)
-            ValuePair(s.money(entry.signed,true),Modifier.fillMaxWidth(),size=14){
-                Label(entry.note.ifBlank{entry.category.name},14,true)
+            DetailHeading(if(editing==null)s("Tautkan pengembalian","Link refund") else s("Ubah pengembalian","Edit refund"),
+                "refund-close",enabled=enabled,back=::cancel)
+            Card {
+                ValuePair(s.money(entry.signed,true),Modifier.fillMaxWidth(),size=16){
+                    Label(entry.note.ifBlank{entry.category.name},14,true)
+                }
+                Label(entry.account.name+" · "+s.day(entry.date)+" "+entry.date.year,13,color=s.muted)
             }
-            SheetRule()
             val old = editing
             val fromCredit = entry.signed > 0
             var other by remember { mutableStateOf(old?.let { index.counterpart(it,entry.id) }) }
@@ -84,10 +87,9 @@ internal fun RefundPreview(entry: Entry, ledger: Ledger, session: Session, model
                 RefundAmount(purchase,credit,ledger,old,enabled,fromCredit,
                     changeCredit={other=null},save={model.saveRefund(ledger,entry.id,old,it)})
             }
-            Action(s("Batal","Cancel"),Modifier.fillMaxWidth().testTag("refund-close"),enabled=enabled){cancel()}
         } else if (removing == null && index.remainingRoom(entry)>0) {
             CatalogRow(if (links.isEmpty()) s("Tautkan pengembalian","Link refund") else s("Tambah pengembalian","Add refund"),
-                glyph=LajurGlyph.Link, expanded=false,modifier=Modifier.testTag("refund-preview"),open=if(enabled) ({ open=true }) else null)
+                glyph=LajurGlyph.Link,modifier=Modifier.testTag("refund-preview"),open=if(enabled) ({ open=true }) else null)
         }
         if (session.saveFailed) Label(s("Tautan gagal diperbarui. Periksa nominal dan coba lagi.",
             "Could not update link. Check the amount and retry."),14,color=s.red)

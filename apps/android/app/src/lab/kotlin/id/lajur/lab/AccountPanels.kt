@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -165,84 +166,143 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
     })
 }
 
+private enum class AccountPage(val tag:String,val glyph:LajurGlyph) {
+    Changes("account-movements",LajurGlyph.Activity),
+    Forecast("account-forecast",LajurGlyph.Calendar),
+    Credit("credit-usage",LajurGlyph.Wallet),
+    Manage("account-manage",LajurGlyph.Gear),
+    Share("resource-share",LajurGlyph.Group)
+}
+
+private fun Style.pageTitle(page:AccountPage)=when(page) {
+    AccountPage.Changes -> invoke("Perubahan saldo","Balance changes")
+    AccountPage.Forecast -> invoke("Perkiraan saldo","Balance forecast")
+    AccountPage.Credit -> invoke("Pemakaian kredit","Credit usage")
+    AccountPage.Manage -> invoke("Kelola rekening","Manage account")
+    AccountPage.Share -> invoke("Simulasi berbagi","Simulate sharing")
+}
+
 @Composable
 internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
     val s=style
     val account=ledger.accounts.firstOrNull{it.id==session.selectedAccountId} ?: return
     val info=ledger.catalog.accounts[account.id]
-    val balance=ledger.balances.getValue(account)
-    RevealItem(0) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.sheetCard)
-            .portfolioWeave(s).padding(LajurSpacing.inset), verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            FolioCard(account,Modifier.width(68.dp).aspectRatio(1.586f))
-            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                Label(account.name,17,true)
-                Label(account.withProvider(s.accountCaption(ledger,account.id)+" · IDR"),12,color=s.muted)
+    val month=ledger.months[session.offset.coerceIn(ledger.months.indices)]
+    val manual=ledger.manualAccounts().any{it.id==account.id}
+    // Keep the list position while visiting a page. A different book or a committed edit starts at details.
+    var page by remember(ledger,account.id){mutableStateOf<AccountPage?>(null)}
+    val mainScroll=rememberScrollState()
+    val current=page
+    androidx.activity.compose.BackHandler(current!=null) { if(!session.saving) page=null }
+    if(current!=null) {
+        DetailHeading(s.pageTitle(current),"account-detail-back",account.name,!session.saving){page=null}
+        key(current) {
+            Column(Modifier.fillMaxWidth().fadedScroll(rememberScrollState()),
+                verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
+                when(current) {
+                    AccountPage.Changes -> AccountMovements(ledger,month,model,account)
+                    AccountPage.Forecast -> PlannedBalance(ledger,account,model)
+                    AccountPage.Credit -> CreditOverview(ledger,model,account)
+                    AccountPage.Manage -> AccountLifecycle(session,ledger,account,model)
+                    AccountPage.Share -> ResourceSharing(session,ledger,model)
+                }
             }
-            BareAction(s("Ubah","Edit"),Modifier.testTag("account-edit")) {model.update{copy(panel=Panel.AccountEdit, saveFailed=false)}}
         }
-        Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
-            Label(s("Saldo aktual","Current balance"),12,color=s.muted)
-            FittedRollingMoney(balance,36,modifier=Modifier.testTag("account-balance"))
-            if((info?.creditLimit ?: 0)>0) Label(s("Limit kredit ","Credit limit ")+s.money(info!!.creditLimit),12,color=s.muted)
-        }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            Action(s("Catat","Record"),Modifier.weight(1f).testTag("account-record"),true) {
-                model.update {contextEntry(ledger, Panel.AccountDetail)}
+        return
+    }
+    @Composable fun destination(target:AccountPage,detail:String) {
+        CatalogRow(s.pageTitle(target),detail,glyph=target.glyph,
+            modifier=Modifier.testTag(target.tag),open={page=target})
+    }
+    Column(Modifier.fillMaxWidth().fadedScroll(mainScroll),verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
+        val balance=ledger.balances.getValue(account)
+        RevealItem(0) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.sheetCard)
+                .portfolioWeave(s).padding(LajurSpacing.inset), verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                FolioCard(account,Modifier.width(68.dp).aspectRatio(1.586f))
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                    Label(account.name,17,true)
+                    Label(account.withProvider(s.accountCaption(ledger,account.id)+" · IDR"),12,color=s.muted)
+                }
+                BareAction(s("Ubah","Edit"),Modifier.testTag("account-edit")) {model.update{copy(panel=Panel.AccountEdit, saveFailed=false)}}
             }
-            if(ledger.activeManual().any { it.id==account.id } && ledger.activeManual().size>1) {
-                Action(s("Transfer","Transfer"),Modifier.weight(1f).testTag("account-transfer")) {
-                    model.update {
-                        val next=contextEntry(ledger,Panel.AccountDetail)
-                        if(next===this) this else {
-                            val draft=next.draft?.changeKind(Kind.Transfer,ledger) ?: return@update this
-                            next.copy(draft=draft,original=draft)
+            Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                Label(s("Saldo aktual","Current balance"),12,color=s.muted)
+                FittedRollingMoney(balance,36,modifier=Modifier.testTag("account-balance"))
+                if((info?.creditLimit ?: 0)>0) Label(s("Limit kredit ","Credit limit ")+s.money(info!!.creditLimit),12,color=s.muted)
+            }
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Action(s("Catat","Record"),Modifier.weight(1f).testTag("account-record"),true) {
+                    model.update {contextEntry(ledger, Panel.AccountDetail)}
+                }
+                if(ledger.activeManual().any { it.id==account.id } && ledger.activeManual().size>1) {
+                    Action(s("Transfer","Transfer"),Modifier.weight(1f).testTag("account-transfer")) {
+                        model.update {
+                            val next=contextEntry(ledger,Panel.AccountDetail)
+                            if(next===this) this else {
+                                val draft=next.draft?.changeKind(Kind.Transfer,ledger) ?: return@update this
+                                next.copy(draft=draft,original=draft)
+                            }
                         }
                     }
                 }
             }
+            MotionVisibility(session.correctionUndoAccountId==account.id && session.undoLedger!=null) {
+                Action(s("Urungkan perubahan saldo","Undo balance change"),Modifier.fillMaxWidth().testTag("account-undo-adjustment"),
+                    onClick=model::undoAccountCorrection)
+            }
+        } }
+        RevealItem(1) { CatalogGroup {
+            Column(Modifier.padding(horizontal=14.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                ReceiptField(s("Saldo awal","Opening balance"),s.money(account.opening))
+                ReceiptField(s("Pembayaran","Payment method"),info?.defaultPayment?.let{s.payment(it)} ?: s("Tidak ada","None"))
+            }
+            SheetRule();CatalogRow(s("Semua transaksi rekening","All account transactions"),glyph=LajurGlyph.List,
+                modifier=Modifier.testTag("account-journal"),open={model.update{copy(tab=Tab.Journal,panel=null,filter="",filters=JournalFilter(accountId=account.id),groupReturnId=null)}})
+        } }
+        Label(s("Saldo","Balance"),13,true,s.muted)
+        CatalogGroup {
+            destination(AccountPage.Changes,s.month(month.month))
+            if (!ledger.isArchived(account.id)) {
+                SheetRule()
+                destination(AccountPage.Forecast,s("Berdasarkan transaksi terjadwal","Based on scheduled entries"))
+            }
+            if (manual && (info?.creditLimit ?: 0)>0) {
+                SheetRule()
+                destination(AccountPage.Credit,s("Limit dan sisa kredit","Limit and available credit"))
+            }
         }
-        MotionVisibility(session.correctionUndoAccountId==account.id && session.undoLedger!=null) {
-            Action(s("Urungkan perubahan saldo","Undo balance change"),Modifier.fillMaxWidth().testTag("account-undo-adjustment"),
-                onClick=model::undoAccountCorrection)
+        Label(s("Pengaturan rekening","Account settings"),13,true,s.muted)
+        CatalogGroup {
+            CatalogRow(s("Sesuaikan saldo","Adjust balance"),s("Cocokkan dengan saldo saat ini","Match the current balance"),glyph=LajurGlyph.Sliders,
+                modifier=Modifier.testTag("account-adjust"),open={ model.update{copy(panel=Panel.AccountAdjust,saveFailed=false)} })
+            if(manual && info!=null) {
+                SheetRule()
+                destination(AccountPage.Manage,if(ledger.isArchived(account.id))s("Aktifkan kembali","Reactivate")
+                    else s("Saldo awal dan arsip","Opening balance and archive"))
+            }
+            if(session.currentItem(ledger)!=null) {
+                SheetRule()
+                destination(AccountPage.Share,s("Tanpa mengirim undangan","No invitation is sent"))
+            }
         }
-    } }
-    RevealItem(1) { CatalogGroup {
-        Column(Modifier.padding(horizontal=14.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            ReceiptField(s("Saldo awal","Opening balance"),s.money(account.opening))
-            ReceiptField(s("Pembayaran","Payment method"),info?.defaultPayment?.let{s.payment(it)} ?: s("Tidak ada","None"))
+        RevealItem(2) { Label(s("Transaksi terbaru","Recent transactions"),13,true,s.muted) }
+        val rows=ledger.entries.filter{it.account.id==account.id}.take(12)
+        if(rows.isEmpty()) RevealItem(3) {
+            EmptyPanel(LajurGlyph.Wallet,s("Belum ada transaksi","No transactions yet"),
+                s("Pilih Catat untuk menambahkan transaksi di rekening ini.",
+                    "Choose Record to add an entry to this account."))
         }
-        SheetRule();CatalogRow(s("Lihat transaksi akun","View account transactions"),glyph=LajurGlyph.List,
-            modifier=Modifier.testTag("account-journal"),open={model.update{copy(tab=Tab.Journal,panel=null,filter="",filters=JournalFilter(accountId=account.id),groupReturnId=null)}})
-    } }
-    CreditOverview(ledger,model,account)
-    CatalogGroup {
-        MovementByAccount(ledger,ledger.months[session.offset.coerceIn(ledger.months.indices)],model,account)
-        PlannedBalance(ledger,account,model)
+        else RevealItem(3) { CatalogGroup {
+            rows.forEachIndexed{i,e->
+                if(i>0) SheetRule()
+                CatalogRow(if(e.balanceAdjustment) s("Penyesuaian saldo","Balance adjustment") else e.note.ifBlank{e.category.name},
+                    s.day(e.date),e.signed,modifier=Modifier.testTag("account-row-"+e.id),
+                    open={model.update{copy(panel=Panel.Receipt,receipt=e,receiptOrigin=Panel.AccountDetail)}})
+            }
+        } }
     }
-    Label(s("Pengaturan rekening","Account settings"),13,true,s.muted)
-    CatalogGroup {
-        CatalogRow(s("Sesuaikan saldo","Adjust balance"),glyph=LajurGlyph.Sliders,
-            modifier=Modifier.testTag("account-adjust"),open={ model.update{copy(panel=Panel.AccountAdjust,saveFailed=false)} })
-        AccountLifecycle(session,ledger,account,model)
-        ResourceSharing(session,ledger,model)
-    }
-    RevealItem(2) { Label(s("Riwayat transaksi","Transaction history"),13,true,s.muted) }
-    val rows=ledger.entries.filter{it.account.id==account.id}.take(12)
-    if(rows.isEmpty()) RevealItem(3) {
-        EmptyPanel(LajurGlyph.Wallet,s("Belum ada transaksi","No transactions yet"),
-            s("Pilih Catat untuk menambahkan transaksi di rekening ini.",
-                "Choose Record to add an entry to this account."))
-    }
-    else RevealItem(3) { CatalogGroup {
-        rows.forEachIndexed{i,e->
-            if(i>0) SheetRule()
-            CatalogRow(if(e.balanceAdjustment) s("Penyesuaian saldo","Balance adjustment") else e.note.ifBlank{e.category.name},
-                s.day(e.date),e.signed,modifier=Modifier.testTag("account-row-"+e.id),
-                open={model.update{copy(panel=Panel.Receipt,receipt=e,receiptOrigin=Panel.AccountDetail)}})
-        }
-    } }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -261,6 +321,7 @@ internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
     var day by remember { mutableStateOf(ledger.asOf) }
     var month by remember { mutableStateOf(YearMonth.from(day)) }
     var calendar by remember{mutableStateOf(false)}
+    androidx.activity.compose.BackHandler(calendar){calendar=false}
     var clock by remember { mutableStateOf(ledger.asOfTime.format(DateTimeFormatter.ofPattern("HH:mm"))) }
     var note by remember { mutableStateOf("") }
     val id=remember { UUID.randomUUID().toString() }
@@ -304,7 +365,7 @@ internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
     } }
     RevealItem(2) { CatalogGroup {
         CatalogRow(s("Tanggal efektif","Effective date"),s.day(day)+" "+day.year,glyph=LajurGlyph.Calendar,
-            modifier=Modifier.testTag("adjust-date"),open={calendar=!calendar})
+            modifier=Modifier.testTag("adjust-date"),expanded=calendar,open={calendar=!calendar})
         if(calendar) {
             Column(Modifier.fillMaxWidth().padding(6.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically) {

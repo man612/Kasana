@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun Discard(title: String, exit: () -> Unit, subject: String?, confirm: () -> Unit) {
     val s = style
-    Confirmation(title, s("Perubahan ini belum disimpan.", "Your changes have not been saved."),
+    Confirmation(title, s("Jika dibuang, isian yang belum disimpan akan hilang.", "Discarding removes your unsaved changes."),
         s("Lanjut mengisi", "Keep editing"), s("Buang draf", "Discard draft"), "discard", true, false, exit, subject = subject, proceed = confirm)
 }
 
@@ -41,7 +41,7 @@ internal fun Confirmation(title: String, description: String, cancel: String, co
         else -> LajurGlyph.Shield
     }
     val appear = LocalReveal.current ?: rememberReveal(tag,Motion.PickerDuration)
-    Column(Modifier.fillMaxWidth().padding(top = if (subject.isNullOrBlank()) 22.dp else 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(17.dp)) {
         RevealItem(0) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
@@ -70,17 +70,13 @@ internal fun Confirmation(title: String, description: String, cancel: String, co
                 Label(title, 20, true, modifier = Modifier.semantics { heading() }, align = TextAlign.Center)
                 Spacer(Modifier.height(LajurSpacing.related))
                 if (!subject.isNullOrBlank()) {
-                    Column(Modifier.fillMaxWidth().background(s.popup,
-                        androidx.compose.foundation.shape.RoundedCornerShape(LajurSpacing.fieldRadius))
-                        .padding(horizontal = LajurSpacing.inset, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Label(subject, 14, true, modifier = Modifier.fillMaxWidth().testTag("$tag-subject"),
-                                align = TextAlign.Center)
-                        Hairline()
-                        Label(description, 14, color = s.text.copy(.86f), align = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth())
-                    }
-                } else Label(description, 14, color = s.text.copy(.86f), align = TextAlign.Center)
+                    // A subject is information, so it must not resemble another dark action.
+                    Label(subject, 14, true, modifier = Modifier.fillMaxWidth().testTag("$tag-subject")
+                        .padding(horizontal=6.dp,vertical=4.dp), align=TextAlign.Center)
+                    Spacer(Modifier.height(6.dp))
+                }
+                Label(description, 14, color = s.text.copy(.86f), align = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal=6.dp))
                 if (failed) Label(failureMessage ?: s("Tindakan gagal.", "Action failed."), color = s.red,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }

@@ -47,6 +47,17 @@ internal fun JournalViewList(session:Session,book:Ledger,model:LabModel,criteria
     val s=style
     var name by remember { mutableStateOf("") }
     var remove by remember { mutableStateOf<JournalView?>(null) }
+    var managing by remember(session.journalViews){mutableStateOf<Int?>(null)}
+    androidx.activity.compose.BackHandler(remove!=null || managing!=null) {
+        remove=null
+        managing=null
+    }
+    val index=managing
+    if(index!=null) {
+        Action(s("Kembali ke daftar filter","Back to saved filters"),Modifier.fillMaxWidth().testTag("view-back")){managing=null}
+        ViewOptions(index,session.journalViews[index],criteria,session,book,model)
+        return
+    }
     val duplicate=session.journalViews.any { it.name.equals(name.trim(),true) }
     Label(s("Filter tersimpan tidak menyertakan teks pencarian. Penyimpanan di perangkat mengikuti pengaturan lokal.",
         "Saved filters exclude search text. Device storage follows your local preference."),12,color=s.muted)
@@ -80,7 +91,8 @@ internal fun JournalViewList(session:Session,book:Ledger,model:LabModel,criteria
             }
             Action(s("Hapus","Remove"),Modifier.testTag("view-remove-"+index)) { remove=view }
         }
-        if(view!=remove)ViewOptions(index,view,criteria,session,book,model)
+        if(view!=remove) CatalogRow(s("Kelola ","Manage ")+view.name,
+            glyph=LajurGlyph.Gear,modifier=Modifier.testTag("view-options-"+index),open={remove=null;managing=index})
     }
 }
 
@@ -103,7 +115,8 @@ internal fun Session.reviseView(expected:Ledger,index:Int,previous:JournalView,t
     session:Session,book:Ledger,model:LabModel){
     val s=style
     key(index,view){
-        InsightFold("view-options-"+index,s("Kelola ","Manage ")+view.name){
+        Card{
+            Label(view.name,16,true)
             var title by remember{mutableStateOf(view.name)}
             val unique=session.journalViews.withIndex().none{it.index!=index && it.value.name.equals(title.trim(),true)}
             Field(title,s("Nama baru","New name"),"view-title-"+index){
@@ -119,6 +132,7 @@ internal fun Session.reviseView(expected:Ledger,index:Int,previous:JournalView,t
             }
             if(criteria!=view.criteria && criteria.source==null && criteria.valid && JournalView(view.name,criteria).available(book)){
                 var review by remember(criteria){mutableStateOf(false)}
+                androidx.activity.compose.BackHandler(review){review=false}
                 if(!review)Action(s("Gunakan pengaturan saat ini","Replace with current filters"),Modifier.fillMaxWidth().testTag("view-replace-"+index)){review=true}
                 else{
                     val month=book.months[session.offset].month

@@ -118,7 +118,7 @@ internal fun DeckToggle(cards: Boolean, change: () -> Unit) {
     val turn = animateFloatAsState(if (cards) 1f else 0f,
         if (LocalReducedMotion.current) snap() else Motion.deckToggleSpring(), label="Wallet switch")
     val label = if (cards) s("Tampilkan daftar","Show list") else s("Tampilkan dompet kartu","Show card wallet")
-    LajurIconButton(label, change, Modifier.testTag("wallet-toggle"), s.field, LajurSpacing.iconFace) {
+    LajurIconButton(label, change, Modifier.testTag("wallet-toggle"), toolbar = true) {
         LajurIcon(if (cards) LajurGlyph.List else LajurGlyph.Cards, s.text, Modifier.size(21.dp).graphicsLayer {
             rotationZ = (turn.value - if (cards) 1f else 0f)*36f
         })
@@ -452,7 +452,7 @@ internal fun WalletVisibility(hidden:Boolean,toggle:()->Unit) {
     val blink=LocalPrivacyPhase.current ?: animateFloatAsState(if(hidden)1f else 0f,
         if(LocalReducedMotion.current) snap() else spring(Motion.TravelDamping,Motion.TravelStiffness),label="Wallet eye")
     LajurIconButton(label, toggle, Modifier.testTag("wallet-visibility"),
-        keepRound = true, base = if (hidden) s.blue.copy(.17f) else s.card) {
+        keepRound = true, toolbar = true, base = if (hidden) s.blue.copy(.17f) else s.card) {
         Canvas(Modifier.size(LajurSpacing.iconFace).padding(10.dp)) {
             val t=blink.value.coerceIn(0f,1f)
             val ink=androidx.compose.ui.graphics.lerp(s.text,s.blue,t)

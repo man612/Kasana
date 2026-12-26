@@ -28,6 +28,7 @@ internal fun LajurIconButton(
     enabled: Boolean = true,
     beat: Int = 2,
     keepRound: Boolean = false,
+    toolbar: Boolean = false,
     glyph: @Composable () -> Unit
 ) {
     val reduced = LocalReducedMotion.current
@@ -39,7 +40,8 @@ internal fun LajurIconButton(
         .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
         val face = Modifier.size(faceSize).componentEntrance(beat, emblem = true)
         Box(if (selected) face.controlFace(style.text, faceSize / 2f)
-            else face.iconControlFace(base, faceSize / 2f, energy.asState()), contentAlignment = Alignment.Center) {
+            else if (toolbar) face.iconControlFace(base, faceSize / 2f, energy.asState())
+            else face.controlFace(base, faceSize / 2f), contentAlignment = Alignment.Center) {
             androidx.compose.runtime.CompositionLocalProvider(LocalIconPressure provides energy.asState()) { glyph() }
         }
     }
@@ -58,19 +60,16 @@ internal fun PeriodStep(next:Boolean, label:String, modifier:Modifier=Modifier,
     }
 }
 
-// Inline actions retain the same material, touch target and pressure as a round icon.
+// In-content actions share the field finish. The 48 dp target includes the outer padding.
 @Composable
 internal fun LajurIconAction(title:String,glyph:LajurGlyph,modifier:Modifier=Modifier,onClick:()->Unit) {
     val s=style
-    val energy=androidx.compose.runtime.remember(LocalReducedMotion.current) { androidx.compose.animation.core.Animatable(0f) }
-    Box(modifier.heightIn(min=LajurSpacing.touchTarget).motionIconClick(energy,true,onClick),
+    Box(modifier.heightIn(min=LajurSpacing.touchTarget).motionClick(onClick=onClick),
         contentAlignment=Alignment.Center) {
-        Row(Modifier.iconControlFace(s.field,19.dp,energy.asState(), optical = false).heightIn(min=38.dp)
+        Row(Modifier.controlFace(s.field,LajurSpacing.iconFace / 2).heightIn(min=LajurSpacing.iconFace)
             .padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            androidx.compose.runtime.CompositionLocalProvider(LocalIconPressure provides energy.asState()) {
-                LajurIcon(glyph,s.blue,Modifier.size(20.dp))
-            }
+            LajurIcon(glyph,s.blue,Modifier.size(20.dp))
             Label(title,13,true,s.text)
         }
     }

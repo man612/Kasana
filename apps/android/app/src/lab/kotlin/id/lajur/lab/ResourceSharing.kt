@@ -58,13 +58,16 @@ internal fun Session.changeInvite(book:Ledger,item:SharedItem,previous:ShareInvi
     val item=session.currentItem(book) ?:return
     val s=style
     key(item){
-        InsightFold("resource-share",s("Bagikan · simulasi","Share · simulation"),glyph=if(session.panel==Panel.AccountDetail)LajurGlyph.Group else null){
+        @Composable fun Form(){
             var email by remember{mutableStateOf("")}
             var permission by remember{mutableStateOf(SharePermission.Read)}
             var scope by remember{mutableStateOf(ShareWriteScope.Own)}
             var review by remember{mutableStateOf<ShareInvite?>(null)}
             var cancel by remember{mutableStateOf<ShareInvite?>(null)}
             var stale by remember{mutableStateOf(false)}
+            androidx.activity.compose.BackHandler(review!=null || cancel!=null) {
+                if(cancel!=null) cancel=null else review=null
+            }
             val held=review
             val now=System.currentTimeMillis()
             Label(s("Hanya alamat @example.invalid. Undangan uji selama sesi ini tidak mengirim surel atau membuka data.",
@@ -135,5 +138,7 @@ internal fun Session.changeInvite(book:Ledger,item:SharedItem,previous:ShareInvi
                 }
             }
         }
+        if(session.panel==Panel.AccountDetail) Form()
+        else InsightFold("resource-share",s("Bagikan · simulasi","Share · simulation")) { Form() }
     }
 }

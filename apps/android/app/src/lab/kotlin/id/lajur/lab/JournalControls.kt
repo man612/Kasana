@@ -322,6 +322,25 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
     val month=ledger.months[session.offset].month
     var draft by remember { mutableStateOf(session.filters) }
     var panel by remember { mutableStateOf("") }
+    androidx.activity.compose.BackHandler(panel.isNotEmpty()) { panel="" }
+    val formScroll=rememberScrollState()
+    val dates=rememberFormPicker()
+    val calendar=dates.value
+    if(calendar!=null) {
+        val start=calendar=="filter-from"
+        DetailHeading(if(start)s("Tanggal mulai","Start date") else s("Tanggal akhir","End date"),
+            "filter-calendar-back"){dates.value=null}
+        Column(Modifier.fillMaxWidth().fadedScroll(rememberScrollState())) {
+            CatalogGroup {
+                PlanningCalendar(if(start)draft.from else draft.until,null,null,calendar,
+                    if(start)month.atDay(1) else draft.from ?: ledger.asOf,false,dates) { value ->
+                    draft=if(start)draft.copy(window=null,from=value,monthOnly=false)
+                        else draft.copy(window=null,until=value,monthOnly=false)
+                }
+            }
+        }
+        return
+    }
     val count=remember(draft,session.filter,month,ledger) {
         if(!draft.valid) null else ledger.journalResult(JournalQuery(session.filter,draft,month)).count
     }
@@ -404,7 +423,7 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
                     else -> draft.copy(detail=null)
                 }
             },Modifier.testTag("filter-clear-"+key).revealAt(rememberReveal(key,Motion.FilterChipDuration),0,5f),
-                faceSize=30.dp) { LajurIcon(LajurGlyph.Clear,s.text,Modifier.size(17.dp)) }
+                base=s.field, faceSize=34.dp) { LajurIcon(LajurGlyph.Clear,s.text,Modifier.size(17.dp)) }
         }
         MotionVisibility(expanded,follow=true) {
             Column(Modifier.fillMaxWidth().padding(horizontal=9.dp,vertical=6.dp)
@@ -440,7 +459,7 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
             }
         }
     }
-    FormWithPinnedAction(body={
+    ScrollableFormWithPinnedAction(formScroll,body={
         JournalSlip {
             val summary=s.criteria(draft,ledger).map{it.label}+listOfNotNull(
                 draft.kind?.let{s.kind(it)},s.month(month).takeIf{draft.monthOnly},
@@ -467,7 +486,8 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
         val period=when {
             draft.window!=null -> s.windowTitle(requireNotNull(draft.window))
             draft.monthOnly -> s.month(month)
-            draft.from!=null || draft.until!=null -> (draft.from?.toString() ?: "…")+" – "+(draft.until?.toString()?:"…")
+            draft.from!=null || draft.until!=null -> (draft.from?.let{s.day(it)+" "+it.year} ?: "…")+" – "+
+                (draft.until?.let{s.day(it)+" "+it.year} ?: "…")
             else -> s("Semua tanggal","All dates")
         }
         CatalogGroup {
@@ -488,12 +508,15 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
                     draft=if(i==labels.lastIndex)draft.sincePayday(session.general,ledger.asOf)
                         else draft.copy(window=windows.getOrNull(i-2),monthOnly=i==1,from=null,until=null)
                 }
-                Label(s("Tanggal khusus","Custom dates"),13,true,s.muted)
-                PlanningDate(draft.from,null,"filter-from",s("Mulai","From"),month.atDay(1)) {
-                    draft=draft.copy(window=null,from=it,monthOnly=false)
-                }
-                PlanningDate(draft.until,null,"filter-until",s("Sampai","Through"),ledger.asOf) {
-                    draft=draft.copy(window=null,until=it,monthOnly=false)
+                Label(s("Atau tentukan tanggal","Or set dates"),13,true,s.muted)
+                CatalogGroup {
+                    @Composable fun DateLink(tag:String,title:String,value:java.time.LocalDate?) {
+                        CatalogRow(title,value?.let { s.day(it)+" "+it.year } ?: s("Belum dipilih","Not set"),
+                            modifier=Modifier.testTag(tag),glyph=LajurGlyph.Calendar,open={dates.value=tag})
+                    }
+                    DateLink("filter-from",s("Mulai","From"),draft.from)
+                    SheetRule()
+                    DateLink("filter-until",s("Sampai","Through"),draft.until)
                 }
             }
             SheetRule()

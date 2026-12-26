@@ -98,7 +98,7 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, model: LabModel, 
             }
         }
         WorkspaceGlassLayout(header,viewport,backdrop) { inset ->
-            WorkspaceList(viewport,tab,ledger,session,month,paired,result,reveal,model,activityDay,inset) { activityDay=it }
+            WorkspaceList(viewport,tab,ledger,session,month,paired,result,reveal,model,activityDay,inset,backdrop,source) { activityDay=it }
         }
     }
 }
@@ -107,7 +107,7 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, model: LabModel, 
 @Composable
 private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, session: WorkspaceState,
     month: MonthView, paired: Boolean, result: JournalResult?, reveal: State<Float>, model: LabModel, activityDay:java.time.LocalDate?,
-    barHeight:Dp, activitySelect:(java.time.LocalDate?)->Unit) {
+    barHeight:Dp, toolbarSource:GlassSource?, source:State<Session>, activitySelect:(java.time.LocalDate?)->Unit) {
     val s = style
     val filter = session.filter
     val filters = session.filters
@@ -120,6 +120,10 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
     SideEffect { previous[0]=result }
     // A fold belongs to this workspace, not to a recycled header or a result page.
     val journalFold=if(tab==Tab.Journal) rememberReading("journal.fold"){mutableStateOf(JournalFold.Closed)} else null
+    if (journalFold!=null) {
+        androidx.activity.compose.BackHandler(activityDay==null && journalFold.value!=JournalFold.Closed &&
+            source.value.panel==null) { journalFold.value=JournalFold.Closed }
+    }
     val stream = if (tab == Tab.Journal) rememberReveal(result to (activityDay != null), Motion.RevealDuration) else reveal
     val arrivals=if(tab==Tab.Journal && activityDay==null && !LocalReducedMotion.current) {
         val flow=remember(scroll,result){ReceiptArrivals(scroll)}
@@ -212,30 +216,35 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                             Label(balances.size.toString()+s(" akun"," accounts"),12,true,s.blue)
                         }
                         BookBalanceAmount(total, 34)
-                    } else AccountPortfolio(ledger,scroll,session.corners) { account ->
+                    } else AccountPortfolio(ledger,session.corners) { account ->
                         model.update { openJournal(JournalFilter(accountId=account.id)).copy(groupReturnId=null) }
                     }
                 } }
                 item("account-title") {
-                    Row(Modifier.fillMaxWidth().tabItem(reveal,1).padding(top=LajurSpacing.inset,bottom=LajurSpacing.related),verticalAlignment=Alignment.CenterVertically) {
-                        Label(if (session.walletMode) s("Dompet","Wallet") else s("Rekening", "Account list"),
-                            19,true,modifier=Modifier.weight(1f).semantics { heading() })
-                        DeckToggle(session.walletMode) { model.update { copy(walletMode = !walletMode) } }
-                        Spacer(Modifier.width(LajurSpacing.related))
-                        Box(Modifier.testTag("account-sort").heightIn(min=LajurSpacing.touchTarget)
-                            .semantics { contentDescription = s("Urutkan akun", "Sort accounts") }
-                            .motionIconClick { model.update { copy(panel=Panel.AccountSort) } },
-                            contentAlignment=Alignment.Center) {
-                            Row(Modifier.toolbarGlass().heightIn(min=LajurSpacing.iconFace)
-                                .padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,
-                                horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                                LajurIcon(LajurGlyph.Sliders,s.text,Modifier.size(16.dp))
-                                val sort = when (session.accountSort) {
-                                    AccountSort.Auto -> s("Urutkan", "Sort")
-                                    AccountSort.Name -> s("Nama", "Name")
-                                    AccountSort.Balance -> s("Saldo", "Balance")
+                    // The list draws over an independent geometry-only backdrop. Scope it to these two tools.
+                    CompositionLocalProvider(LocalToolbarSource provides toolbarSource) {
+                        Row(Modifier.fillMaxWidth().tabItem(reveal,1).padding(top=LajurSpacing.inset,bottom=LajurSpacing.related),verticalAlignment=Alignment.CenterVertically) {
+                            Label(if (session.walletMode) s("Dompet","Wallet") else s("Rekening", "Account list"),
+                                19,true,modifier=Modifier.weight(1f).semantics { heading() })
+                            DeckToggle(session.walletMode) { model.update { copy(walletMode = !walletMode) } }
+                            Spacer(Modifier.width(LajurSpacing.related))
+                            Box(Modifier.testTag("account-sort").heightIn(min=LajurSpacing.touchTarget)
+                                .semantics { contentDescription = s("Urutkan akun", "Sort accounts") }
+                                .motionIconClick { model.update { copy(panel=Panel.AccountSort) } },
+                                contentAlignment=Alignment.Center) {
+                                Spacer(Modifier.matchParentSize()
+                                    .padding(vertical=(LajurSpacing.touchTarget-LajurSpacing.iconFace)/2).toolbarGlass())
+                                Row(Modifier.heightIn(min=LajurSpacing.touchTarget)
+                                    .padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,
+                                    horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                                    LajurIcon(LajurGlyph.Sliders,s.text,Modifier.size(16.dp))
+                                    val sort = when (session.accountSort) {
+                                        AccountSort.Auto -> s("Urutkan", "Sort")
+                                        AccountSort.Name -> s("Nama", "Name")
+                                        AccountSort.Balance -> s("Saldo", "Balance")
+                                    }
+                                    Label(sort, 13, true, if (session.accountSort == AccountSort.Auto) s.text else s.blue)
                                 }
-                                Label(sort, 13, true, if (session.accountSort == AccountSort.Auto) s.text else s.blue)
                             }
                         }
                     }

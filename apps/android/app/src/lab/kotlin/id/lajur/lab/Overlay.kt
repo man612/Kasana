@@ -349,6 +349,9 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             val edge = (size.height + visibleHeight - contentHeight).coerceIn(0f, size.height)
                             clipRect(bottom = edge) { this@drawWithContent.drawContent() }
                         }.fadedScroll(if (review == null) editorScroll else rememberScrollState())
+                        // Keep a separate scroll position for each page and the parent list.
+                        limit==null && (panel==Panel.AccountDetail ||
+                            (panel==Panel.Report && session.report.hasRangePage())) -> Modifier
                         panel==Panel.Planned -> Modifier.fadedScroll(scheduleState.scroll)
                         else -> Modifier.fadedScroll(rememberScrollState())
                     }
@@ -372,7 +375,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             Panel.Directory -> if(session.settingsIndex) SectionMenu(session,model,false)
                                 else DirectoryPanel(model, ledger, directoryQuery, directoryList) { directoryQuery = it }
                             Panel.Duplicate -> Confirmation(title,
-                                s("Buat draf baru dari rincian saat ini. Transaksi asli tidak berubah. Tanggal disesuaikan ke sesi ini.",
+                                s("Salinan dibuka sebagai draf dengan tanggal sesi ini. Transaksi asli tetap sama.",
                                     "Create a new draft from the current details. The original stays unchanged. The date is reset to this session."),
                                 s("Batal","Cancel"),s("Buat draf","Create draft"),"duplicate-confirm",
                                 !session.saving&&!closing,false,exit,intent=ActionIntent.Primary,

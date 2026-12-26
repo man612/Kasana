@@ -67,21 +67,25 @@ internal fun Ledger.projectBills(account:Account,length:Int,includeIncome:Boolea
             tag={"horizon-"+horizons[it]}){length=horizons[it]}
         ChoiceCheck(s("Sertakan pemasukan","Include income"),income,
             Modifier.fillMaxWidth().testTag("simulate-income")){income=!income}
+        val tabs=listOf(s("Ringkasan","Summary"),s("Per hari","Daily"))
+        var daily by remember{mutableStateOf(false)}
+        ChoiceSegments(tabs,if(daily)1 else 0,tag={if(it==0)"simulated-summary" else "simulated-changes"}){daily=it==1}
         Card{
             Label(selected.name+" · "+if(income)s("Dengan pemasukan","With income")else s("Pengeluaran saja","Expenses only"),14,true)
             projection.ignored.forEach{Label(it.name+s(" belum dihitung. Periksa tanggal, nominal dan tunggakan.",
                 " excluded. Check dates, amount and overdue payments."),13,color=s.muted)}
-            CatalogRow(s("Saldo terkini","Current balance"),s.money(projection.opening))
+            if(!daily)CatalogRow(s("Saldo terkini","Current balance"),s.money(projection.opening))
             projection.shortfall?.let{Label(s("Pertama minus pada ","First negative close on ")+it.date+" · "+s.grossMoney(it.closing),14,true,color=s.red)}
-            CatalogRow(s("Terendah · ","Lowest · ")+projection.lowest.date,s.grossMoney(projection.lowest.closing))
+            if(!daily)CatalogRow(s("Terendah · ","Lowest · ")+projection.lowest.date,s.grossMoney(projection.lowest.closing))
             val last=projection.days.last()
             CatalogRow(s("Saldo akhir · ","Closing · ")+last.date,s.grossMoney(last.closing))
         }
-        InsightFold("simulated-changes",s("Hari dengan perubahan saldo","Dates with balance changes")){
+        if(daily) {
+            Label(s("Hari dengan perubahan saldo","Dates with balance changes"),14,true)
             val changes=projection.days.filter{it.change.signum()!=0}
             if(changes.isEmpty())Label(s("Tidak ada perubahan bersih.","No net changes."),13)
             else CatalogGroup{
-                for(d in changes)CatalogRow(d.date.toString()+" · "+s.grossMoney(d.change),s.grossMoney(d.closing))
+                for(d in changes)CatalogRow(s.day(d.date)+" · "+s.grossMoney(d.change),s("Saldo akhir ","Closing balance ")+s.grossMoney(d.closing))
             }
         }
     }

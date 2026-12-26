@@ -36,11 +36,10 @@ internal fun creditPosition(balance:Long,limit:Long,basis:CreditBasis):CreditPos
         }
     }
     Card {
-        CatalogRow(s("Pemakaian kredit","Credit usage"),
-            if (only==null) accounts.size.toString()+s(" rekening dengan limit"," accounts with limits")
-            else s("Simulasi berdasarkan saldo","Estimate from balance"),
-            glyph=LajurGlyph.Wallet,modifier=Modifier.testTag("credit-usage"),open={expanded=!expanded})
-        if(expanded){
+        if(only==null) CatalogRow(s("Pemakaian kredit","Credit usage"),
+            accounts.size.toString()+s(" rekening dengan limit"," accounts with limits"),
+            glyph=LajurGlyph.Wallet,modifier=Modifier.testTag("credit-usage"),expanded=expanded,open={expanded=!expanded})
+        if(expanded || only!=null){
             Label(s("Centang hanya jika saldo menunjukkan sisa limit. Jika tidak, saldo negatif dihitung sebagai utang. Simulasi ini tidak mengubah saldo.",
                 "Check only accounts whose balance shows remaining credit. Otherwise a negative balance counts as debt. This estimate leaves balances unchanged."),13,color=s.muted)
             for ((a,value) in positions) {

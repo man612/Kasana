@@ -248,10 +248,10 @@ private fun PeriodGrid(session: Session, ledger: Ledger, model: LabModel) {
     val focus = years[year]
     val columns = if (LocalDensity.current.fontScale > 1.25f) 2 else 3
     val lookup = remember(periods) { periods.withIndex().associate { it.value.month to it.index } }
-    Row(Modifier.fillMaxWidth().toolbarGlass(),verticalAlignment=Alignment.CenterVertically) {
-        PeriodStep(false,s("Tahun sebelumnya","Previous year"),Modifier.testTag("year-prev"),grouped=true,enabled=year>0) { year-- }
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+        PeriodStep(false,s("Tahun sebelumnya","Previous year"),Modifier.testTag("year-prev"),enabled=year>0) { year-- }
         Label(focus.toString(),18,true,modifier=Modifier.weight(1f).semantics { heading() },align=TextAlign.Center)
-        PeriodStep(true,s("Tahun berikutnya","Next year"),Modifier.testTag("year-next"),grouped=true,enabled=year<years.lastIndex) { year++ }
+        PeriodStep(true,s("Tahun berikutnya","Next year"),Modifier.testTag("year-next"),enabled=year<years.lastIndex) { year++ }
     }
     val progress=rememberReveal(focus,Motion.PeriodFocusDuration)
     Column(Modifier.fillMaxWidth().selectableGroup(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -282,6 +282,11 @@ private fun PeriodGrid(session: Session, ledger: Ledger, model: LabModel) {
     }
 }
 
+internal fun ReportKind.hasRangePage()=when(this) {
+    ReportKind.InvestmentCalculator, ReportKind.Fire, ReportKind.Contributions -> false
+    else -> true
+}
+
 @Composable
 internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
     val s = style
@@ -292,40 +297,54 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
             val report = session.report
             val section=rememberReading("report.section",report,month.month){mutableStateOf<String?>(null)}
             androidx.activity.compose.BackHandler(section.value!=null){section.value=null}
-            if(report in setOf(ReportKind.Pivot,ReportKind.NetWorth,ReportKind.Drivers,ReportKind.Trends,
-                ReportKind.CashFlow,ReportKind.Spending)) ReportPeriod(ledger,month,model,section)
-            when (report) {
-                ReportKind.Pivot -> PivotPanel(ledger,month,model)
-                ReportKind.Spending -> SpendingReport(ledger,month,model)
-                ReportKind.CashFlow -> {
-                    CashSummary(month)
-                    Card {
-                        Label(s("Pemasukan dan pengeluaran","Income and expenses"),15,true)
-                        Label(s("Pilih bulan pada grafik untuk melihat rinciannya.","Choose a month on the chart to see its details."),13,color=s.muted)
-                        MonthlyBars(ledger,month,model)
+            val interval=rememberReading("ReportDrilldown.daily",month.month){mutableStateOf(false)}
+            @Composable fun Overview(){
+                if(report.hasRangePage()) ReportPeriod(ledger,month,model,section)
+                when (report) {
+                    ReportKind.Pivot -> PivotPanel(ledger,month,model)
+                    ReportKind.Spending -> SpendingReport(ledger,month,model)
+                    ReportKind.CashFlow -> {
+                        CashSummary(month)
+                        Card {
+                            Label(s("Pemasukan dan pengeluaran","Income and expenses"),15,true)
+                            Label(s("Pilih bulan pada grafik untuk melihat rinciannya.","Choose a month on the chart to see its details."),13,color=s.muted)
+                            MonthlyBars(ledger,month,model)
+                        }
+                        FlowDetails(ledger,month,model,section,interval)
+                        CatalogRow(s("Lihat transaksi arus kas","View cash flow entries"),s.month(month.month),
+                            glyph=LajurGlyph.List,modifier=Modifier.testTag("flow-journal")) {
+                            model.update { openJournal(JournalFilter(monthOnly=true,cashOnly=true)) }
+                        }
                     }
-                    FlowDetails(ledger,month,model,section)
-                    CatalogRow(s("Lihat transaksi arus kas","View cash flow entries"),s.month(month.month),
-                        glyph=LajurGlyph.List,modifier=Modifier.testTag("flow-journal")) {
-                        model.update { openJournal(JournalFilter(monthOnly=true,cashOnly=true)) }
+                    ReportKind.Trends -> TrendsReport(ledger,month,model)
+                    ReportKind.NetWorth -> AccountHistory(ledger,month,model)
+                    ReportKind.InvestmentCalculator -> {
+                        InvestmentCalculator(ledger,model)
+                        Action(s("Buka rencana kebebasan finansial","Open financial independence plan"),
+                            Modifier.fillMaxWidth().testTag("calculator-fire")) {
+                            model.update { if (panel==Panel.Report && this.report==ReportKind.InvestmentCalculator)
+                                copy(report=ReportKind.Fire) else this }
+                        }
                     }
+                    ReportKind.Fire -> FirePanel(session,ledger,model)
+                    ReportKind.Contributions -> ContributionsPanel(ledger,model)
+                    ReportKind.Drivers -> DriverReport(ledger,month,model)
                 }
-                ReportKind.Trends -> TrendsReport(ledger,month,model)
-                ReportKind.NetWorth -> AccountHistory(ledger,month,model)
-                ReportKind.InvestmentCalculator -> {
-                    InvestmentCalculator(ledger,model)
-                    Action(s("Buka rencana kebebasan finansial","Open financial independence plan"),
-                        Modifier.fillMaxWidth().testTag("calculator-fire")) {
-                        model.update { if (panel==Panel.Report && this.report==ReportKind.InvestmentCalculator)
-                            copy(report=ReportKind.Fire) else this }
-                    }
-                }
-                ReportKind.Fire -> FirePanel(session,ledger,model)
-                ReportKind.Contributions -> ContributionsPanel(ledger,model)
-                ReportKind.Drivers -> DriverReport(ledger,month,model)
             }
-            if(report !in setOf(ReportKind.InvestmentCalculator,ReportKind.Fire,ReportKind.Contributions))
-                RangePanel(ledger,month,report,model,section)
+            if(report.hasRangePage()) {
+                val overview=rememberScrollState()
+                val range=section.value=="range-open"
+                if(range) DetailHeading(s("Laporan periode lain","Report for another period"),"range-return") {
+                    section.value=null
+                }
+                val scroll=if(range) rememberScrollState() else overview
+                Column(Modifier.fillMaxWidth().fadedScroll(scroll),
+                    verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
+                    if(!range) Overview()
+                    // Keep the date draft in composition while switching back to the overview.
+                    RangePanel(ledger,month,report,model,section)
+                }
+            } else Overview()
         }
         Panel.AccountDetail -> AccountDetails(session,ledger,model)
         Panel.AccountCreate, Panel.AccountEdit -> AccountEditor(session,ledger,model)

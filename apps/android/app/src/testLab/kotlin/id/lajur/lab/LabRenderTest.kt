@@ -100,7 +100,7 @@ class LabRenderTest {
         ui.onAllNodes(hasText("Rp",substring=true),useUnmergedTree=true).assertCountEquals(0)
     }
 
-    @Test fun accountScrollOpensBreakdownOncePerPass() {
+    @Test fun accountScrollNeverTogglesTheBreakdown() {
         animationScale(1f)
         start()
         ui.onNodeWithTag("Accounts").performClick()
@@ -109,11 +109,16 @@ class LabRenderTest {
         val share=ui.onNodeWithTag("share-"+account.id)
         share.assertDoesNotExist()
         list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f,58f) }
+        share.assertDoesNotExist()
+        capture("cp31-scroll-folded")
+        ui.onNodeWithTag("portfolio-summary").performClick()
         share.assertIsDisplayed()
-        capture("hero-open-scroll")
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f,15f) }
+        share.assertIsDisplayed()
         ui.onNodeWithTag("portfolio-summary").performClick()
         share.assertDoesNotExist()
-        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f,15f) }
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f,-73f) }
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f,30f) }
         share.assertDoesNotExist()
     }
 
@@ -2379,6 +2384,161 @@ class LabRenderTest {
         ui.runOnIdle{model.update{original}}
         ui.onNodeWithTag("balance").assertIsDisplayed()
         assertSame(original.ledger,model.state.value.ledger)
+    }
+
+    @Test fun cp31ToolbarAndJournalUnwindWithoutLosingFilters() {
+        animationScale(0f)
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger
+        ui.runOnIdle { model.update { copy(english=false,dark=true) } }
+        fun tap(tag:String)=ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+        ui.onNodeWithTag("period-picker").performClick()
+        capture("cp31-year")
+        androidBack()
+        ui.onNodeWithTag("Journal").performClick()
+        val area=bounds("journal-periods")
+        assertTrue(area.width>=84f && area.height>=48f)
+        ui.onNodeWithTag("journal-periods").performClick()
+        ui.onNodeWithTag("journal-export").assertIsDisplayed()
+        capture("cp31-period-summary")
+        androidBack()
+        ui.onNodeWithTag("journal-export").assertDoesNotExist()
+        assertEquals(Tab.Journal,model.state.value.tab)
+        ui.onNodeWithTag("journal-filters").performClick()
+        tap("filter-dates")
+        tap("filter-window-Quarter")
+        capture("cp31-filter-clear")
+        tap("filter-from")
+        ui.onNodeWithTag("filter-until").assertDoesNotExist()
+        ui.onNodeWithTag("filter-month").assertDoesNotExist()
+        capture("cp31-filter-calendar")
+        androidBack()
+        ui.onNodeWithTag("filter-until").assertExists()
+        androidBack()
+        ui.onNodeWithTag("filter-from").assertDoesNotExist()
+        ui.onNodeWithTag("filter-apply").performClick()
+        ui.waitForIdle()
+        assertEquals(JournalWindow.Quarter,model.state.value.filters.window)
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun cp31AccountPagesReturnToDetailsAndBackCancelsTheReview(){
+        animationScale(0f)
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        val account=book.manualAccounts().first()
+        ui.runOnIdle { model.update { copy(english=false,dark=true,tab=Tab.Accounts,
+            selectedAccountId=account.id,panel=Panel.AccountDetail) } }
+        fun hit(tag:String)=ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+        capture("cp31-account")
+        hit("account-movements")
+        ui.onNodeWithTag("change-journal-"+account.id).assertExists()
+        ui.onNodeWithTag("change-"+account.id).assertDoesNotExist()
+        capture("cp31-changes")
+        androidBack()
+        hit("account-forecast")
+        hit("forecast-window-90")
+        capture("cp31-forecast")
+        ui.onNodeWithTag("account-detail-back").assertIsDisplayed().performClick()
+        hit("account-manage")
+        capture("cp31-manage")
+        hit("opening-edit")
+        ui.onNodeWithTag("opening-revise").performScrollTo().performTextReplacement("17025")
+        hit("opening-review")
+        capture("cp31-review")
+        androidBack()
+        ui.onNodeWithTag("opening-revise").assertTextContains("17025")
+        androidBack()
+        ui.onNodeWithTag("opening-edit").assertExists()
+        androidBack()
+        hit("resource-share")
+        capture("cp31-share")
+        androidBack()
+        ui.onNodeWithTag("account-record").assertExists()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun cp31ScheduleFiltersAndSimulationAreSeparate(){
+        animationScale(0f)
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        ui.runOnIdle { model.update { copy(english=false,dark=true,panel=Panel.Bills) } }
+        fun hit(tag:String)=ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+        capture("cp31-schedules")
+        hit("bill-type-filter")
+        capture("cp31-types")
+        hit("bill-window")
+        ui.onNodeWithTag("bill-from").performScrollTo().performTextReplacement("01/12/2026")
+        ui.onNodeWithTag("bill-through").performScrollTo().performTextReplacement("31/12/2026")
+        ui.onNodeWithTag("bill-visible-total").performScrollTo().assertIsDisplayed()
+        capture("cp31-bill-dates")
+        androidBack()
+        ui.onNodeWithTag("bill-from").assertDoesNotExist()
+        hit("bill-calendar")
+        hit("bill-simulation")
+        hit("simulated-changes")
+        ui.onNodeWithTag("simulated-changes").assertIsSelected()
+        capture("cp31-simulation")
+        androidBack()
+        ui.onNodeWithTag("simulated-changes").assertDoesNotExist()
+        assertEquals(Panel.Bills,model.state.value.panel)
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun cp31ReportChoicesCloseBeforeGoingBackToOverview(){
+        animationScale(0f)
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        ui.runOnIdle { model.update { copy(english=false,dark=true,panel=Panel.Report,report=ReportKind.Trends) } }
+        fun hit(tag:String)=ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+        hit("range-open")
+        ui.onNodeWithTag("report-period").assertDoesNotExist()
+        hit("range-run")
+        ui.waitUntil(15000){ui.onAllNodesWithTag("range-balance").fetchSemanticsNodes().isNotEmpty()}
+        hit("range-axes")
+        ui.onNodeWithTag("range-axis-Payee").assertExists()
+        hit("range-balance")
+        ui.onNodeWithTag("range-axis-Payee").assertDoesNotExist()
+        hit("series-Trends")
+        hit("series-categories")
+        ui.onNodeWithTag("series-back").performScrollTo()
+        capture("cp31-trend-category")
+        androidBack()
+        ui.onNodeWithTag("series-categories").assertExists()
+        androidBack()
+        ui.onNodeWithTag("series-categories").assertDoesNotExist()
+        ui.onNodeWithTag("range-return").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("report-period").assertExists()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test @Config(qualifiers="in-rID-w320dp-h740dp-port-mdpi")
+    fun cp31NarrowJournalAndAccountAtLargeType() {
+        animationScale(0f)
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        ui.runOnIdle {
+            model.update { copy(english=false,dark=false,tab=Tab.Journal) }
+            ui.activity.setContent { CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)){LabApp(model)} }
+        }
+        fun hit(tag:String)=ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+        hit("journal-periods")
+        ui.onNodeWithTag("journal-export").performScrollTo().assertIsDisplayed()
+        capture("cp31-journal-320")
+        ui.runOnIdle{model.update{copy(tab=Tab.Accounts,panel=Panel.AccountDetail,selectedAccountId=book.manualAccounts().first().id)}}
+        hit("account-movements")
+        ui.onNodeWithTag("account-detail-back").assertIsDisplayed()
+        capture("cp31-account-320")
+        androidBack()
+        hit("account-manage")
+        ui.onNodeWithTag("account-detail-back").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("account-manage").assertExists()
+        assertSame(book,model.state.value.ledger)
     }
 
     private fun start() {

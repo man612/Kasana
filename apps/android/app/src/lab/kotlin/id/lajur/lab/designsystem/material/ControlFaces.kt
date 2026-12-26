@@ -87,10 +87,10 @@ internal fun Modifier.controlFace(base: Color, radius: Dp = LajurSpacing.buttonR
     clip(RoundedCornerShape(radius)).background(base)
 
 @Composable
-internal fun Modifier.iconControlFace(base: Color, radius: Dp = 21.dp, pressure: State<Float>? = null, optical: Boolean = true): Modifier {
+internal fun Modifier.iconControlFace(base: Color, radius: Dp = 21.dp, pressure: State<Float>? = null): Modifier {
     // A tinted state (e.g. hidden balances) owns its alpha. A lens would
     // replace it with the surface tint, hiding a glyph of the same hue.
-    val source = LocalToolbarSource.current?.takeIf { optical && base.alpha == 1f }
+    val source = LocalToolbarSource.current?.takeIf { base.alpha == 1f }
     val effect = surfaceEffect(ControlRole.InlineIcon, LocalFlatControls.current, source != null)
     if (source!=null && effect == SurfaceEffect.Backdrop) {
         return lensedGlass(source, LensTarget.Toolbar, RoundedCornerShape(radius),
@@ -108,8 +108,8 @@ internal fun Modifier.iconControlFace(base: Color, radius: Dp = 21.dp, pressure:
 
 @Composable
 internal fun Modifier.toolbarGlass(): Modifier {
-    // Period and filter pills contain text. Only their local finish is allowed.
-    return iconControlFace(style.field, LajurSpacing.iconFace / 2, optical = false)
+    // The empty backplate is a sibling of its labels. Never lens the content itself.
+    return iconControlFace(style.card, LajurSpacing.iconFace / 2)
 }
 
 @Composable

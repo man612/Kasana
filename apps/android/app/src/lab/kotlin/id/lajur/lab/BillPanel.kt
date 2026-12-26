@@ -59,8 +59,8 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
             var query by rememberReading("BillPanel.query"){mutableStateOf("")}
             var activeOnly by rememberReading("BillPanel.activeOnly"){mutableStateOf(true)}
             var type by rememberReading("BillPanel.type"){mutableStateOf<BillType?>(null)}
-            var typesOpen by rememberReading("BillPanel.typesOpen"){mutableStateOf(false)}
-            androidx.activity.compose.BackHandler(typesOpen){typesOpen=false}
+            val section=rememberFormPicker()
+            val typesOpen=section.value=="type"
             @Composable fun Create() {
                 Action(s("Tambah jadwal","Add schedule"),Modifier.fillMaxWidth().testTag("bill-create"),true){
                     model.update{copy(panel=Panel.BillCreate,selectedBillId=null,billIssue=null)}
@@ -78,7 +78,7 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
             if(active.isNotEmpty()){
                 ChoiceSegments(listOf(s("Daftar jadwal","Schedules"),s("Agenda 30 hari","30-day agenda")),
                     if(agenda)1 else 0,tag={if(it==0)"bill-list" else "bill-calendar"}){
-                    typesOpen=false
+                    section.value=null
                     agenda=it==1
                 }
                 if(agenda){
@@ -102,32 +102,50 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                 Create()
             }}
             RevealItem(1){SearchEntry(query,s("Cari jadwal","Search schedules"),"bill-search"){query=it.take(100)}}
-            RevealItem(2){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                ChoiceCheck(s("Hanya aktif","Active only"),activeOnly,Modifier.weight(1f).testTag("bill-active-filter")){activeOnly=!activeOnly}
-                CatalogRow(type?.let{s.billType(it)}?:s("Semua jenis","All types"),modifier=Modifier.weight(1f).testTag("bill-type-filter"),
-                    expanded=typesOpen,open={typesOpen=!typesOpen})
-            }}
+            RevealItem(2){
+                @Composable fun Active(m:Modifier) {
+                    ChoiceCheck(s("Hanya aktif","Active only"),activeOnly,m.testTag("bill-active-filter")){activeOnly=!activeOnly}
+                }
+                @Composable fun Type(m:Modifier) {
+                    CatalogRow(type?.let{s.billType(it)}?:s("Semua jenis","All types"),
+                        modifier=m.testTag("bill-type-filter").controlFace(s.field,LajurSpacing.fieldRadius),
+                        expanded=typesOpen,open={section.value=if(typesOpen)null else "type"})
+                }
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    if(maxWidth<320.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.15f) {
+                        Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                            Active(Modifier.fillMaxWidth())
+                            Type(Modifier.fillMaxWidth())
+                        }
+                    } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        Active(Modifier.weight(1f).fillMaxHeight())
+                        Type(Modifier.weight(1f).fillMaxHeight())
+                    }
+                }
+            }
             MotionVisibility(typesOpen,follow=true){CatalogGroup(picker=true){
-                CatalogRow(s("Semua jenis","All types"),selected=type==null,open={type=null;typesOpen=false})
-                BillType.entries.forEach{t->SheetRule();CatalogRow(s.billType(t),selected=type==t,open={type=t;typesOpen=false})}
+                CatalogRow(s("Semua jenis","All types"),selected=type==null,open={type=null;section.value=null})
+                BillType.entries.forEach{t->SheetRule();CatalogRow(s.billType(t),selected=type==t,open={type=t;section.value=null})}
             }}
             var from by rememberReading("BillPanel.from"){mutableStateOf("")}
             var through by rememberReading("BillPanel.through"){mutableStateOf("")}
             var sort by rememberReading("BillPanel.sort"){mutableStateOf(ScheduleSort.Due)}
-            val start=runCatching{LocalDate.parse(from)}.getOrNull()
-            val last=runCatching{LocalDate.parse(through)}.getOrNull()
+            val start=bookDay(reportDate(from))
+            val last=bookDay(reportDate(through))
             val valid=(from.isEmpty() || start!=null) && (through.isEmpty() || last!=null) &&
                 (start==null || last==null || start<=last)
             val restricted=from.isNotBlank() || through.isNotBlank()
-            InsightFold("bill-window",s("Urutan dan tanggal · ","Sort and dates · ")+s(sort.idText,sort.enText)){
+            InsightFold("bill-window",s("Urutan dan tanggal · ","Sort and dates · ")+s(sort.idText,sort.enText),group=section){
                 CatalogGroup(picker=true){for(item in ScheduleSort.entries)CatalogRow(s(item.idText,item.enText),selected=item==sort,
                     modifier=Modifier.testTag("bill-sort-"+item.name),open={sort=item})}
-                Label(s("Jatuh tempo berikutnya · TTTT-BB-HH","Next due date · YYYY-MM-DD"),14)
-                Field(from,s("Dari","From"),"bill-from"){from=it.trim().take(10)}
-                Field(through,s("Sampai","Through"),"bill-through"){through=it.trim().take(10)}
+                Label(s("Jatuh tempo mulai","Due from"),14,true)
+                Field(from,s("HH/BB/TTTT","YYYY-MM-DD"),"bill-from"){from=it.trim().take(10)}
+                Label(s("Sampai dengan","Through"),14,true)
+                Field(through,s("HH/BB/TTTT","YYYY-MM-DD"),"bill-through"){through=it.trim().take(10)}
                 Action(s("30 hari ke depan","Next 30 days"),Modifier.fillMaxWidth().testTag("bill-next-30")){
-                    from=ledger.asOf.toString()
-                    through=ledger.asOf.plusDays(29).toString()
+                    fun date(d:LocalDate)=if(s.english)d.toString() else d.toString().split('-').reversed().joinToString("/")
+                    from=date(ledger.asOf)
+                    through=date(ledger.asOf.plusDays(29))
                 }
                 Action(s("Semua tanggal","Any date"),Modifier.fillMaxWidth().testTag("bill-any")){from="";through=""}
             }
@@ -152,7 +170,7 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
             }}}
             if(rows.isEmpty())RevealItem(3){Card{Label(s("Tidak ada jadwal","No schedules"),14,color=s.muted)}}
             if(!restricted && query.isBlank() && type==null && active.isNotEmpty()){
-                InsightFold("bill-estimate",s("Perkiraan semua jadwal aktif","Estimates for all active schedules")){
+                InsightFold("bill-estimate",s("Perkiraan semua jadwal aktif","Estimates for all active schedules"),group=section){
                     Card {
                         if(expenses.isNotEmpty() && expenses.all{it.expectedAmount==null}){
                             Label(s("Nominal belum diisi","Amounts not set"),15,true)

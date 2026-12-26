@@ -112,52 +112,61 @@ private fun Style.goalIssue(issue:GoalIssue)=when(issue){
 ) {
     val s=style
     val expanded = picker.value == tag
-    val initial = value ?: anchor ?: earliest ?: LocalDate.now()
-    val first = initial.coerceAtLeast(earliest ?: LocalDate.MIN).coerceAtMost(latest ?: LocalDate.MAX)
-    var month by remember(first,expanded){mutableStateOf(YearMonth.from(first))}
     CatalogGroup{
         CatalogRow(title ?: s("Tanggal target","Target date"),value?.let{s.day(it)+" "+it.year} ?: s("Tidak ditentukan","Not set"),
             modifier=Modifier.testTag(tag),glyph=LajurGlyph.Calendar,expanded=expanded,
             open={picker.value=if(expanded)null else tag})
         MotionVisibility(expanded,follow=true){
             Column(Modifier.pickerSurface(),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                    PeriodStep(false,s("Bulan sebelumnya","Previous month"),enabled=earliest==null||month.atDay(1)>earliest){month=month.minusMonths(1)}
-                    Label(s.month(month),14,true,modifier=Modifier.weight(1f),align=TextAlign.Center)
-                    PeriodStep(true,s("Bulan berikutnya","Next month"),enabled=latest==null||month.atEndOfMonth()<latest){month=month.plusMonths(1)}
-                }
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-                    listOf("Sen","Sel","Rab","Kam","Jum","Sab","Min").zip(listOf("Mon","Tue","Wed","Thu","Fri","Sat","Sun")).forEach{
-                        Label(s(it.first,it.second),11,color=s.muted,modifier=Modifier.weight(1f),align=TextAlign.Center)
+                PlanningCalendar(value,earliest,latest,tag,anchor,required,picker,change)
+            }
+        }
+    }
+}
+
+@Composable internal fun PlanningCalendar(
+    value:LocalDate?, earliest:LocalDate?, latest:LocalDate?, tag:String, anchor:LocalDate?,
+    required:Boolean, picker:MutableState<String?>, change:(LocalDate?)->Unit
+) {
+    val s=style
+    val expanded=picker.value==tag
+    val initial = value ?: anchor ?: earliest ?: LocalDate.now()
+    val first = initial.coerceAtLeast(earliest ?: LocalDate.MIN).coerceAtMost(latest ?: LocalDate.MAX)
+    var month by remember(first,expanded){mutableStateOf(YearMonth.from(first))}
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+        PeriodStep(false,s("Bulan sebelumnya","Previous month"),enabled=earliest==null||month.atDay(1)>earliest){month=month.minusMonths(1)}
+        Label(s.month(month),14,true,modifier=Modifier.weight(1f),align=TextAlign.Center)
+        PeriodStep(true,s("Bulan berikutnya","Next month"),enabled=latest==null||month.atEndOfMonth()<latest){month=month.plusMonths(1)}
+    }
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+        listOf("Sen","Sel","Rab","Kam","Jum","Sab","Min").zip(listOf("Mon","Tue","Wed","Thu","Fri","Sat","Sun")).forEach{
+            Label(s(it.first,it.second),11,color=s.muted,modifier=Modifier.weight(1f),align=TextAlign.Center)
+        }
+    }
+    val offset=month.atDay(1).dayOfWeek.value-1
+    repeat((offset+month.lengthOfMonth()+6)/7){r->
+        Row {
+            repeat(7){c->
+                val n=r*7+c-offset+1
+                if(n !in 1..month.lengthOfMonth())Spacer(Modifier.weight(1f).height(LajurSpacing.touchTarget))
+                else{
+                    val d=month.atDay(n)
+                    val enabled=(earliest==null||d>=earliest)&&(latest==null||d<=latest)
+                    Box(Modifier.weight(1f).height(LajurSpacing.touchTarget).testTag(tag+"-"+d)
+                        .semantics { contentDescription=s.day(d)+" "+d.year }
+                        .motionSelect(d==value,enabled && expanded){change(d);picker.value=null}
+                        .padding(3.dp).clip(CircleShape).background(if(d==value)s.text else Color.Transparent),contentAlignment=Alignment.Center){
+                        Label(n.toString(),14,d==value,if(d==value)s.actionText else if(enabled)s.text else s.muted.copy(.5f))
                     }
-                }
-                val offset=month.atDay(1).dayOfWeek.value-1
-                repeat((offset+month.lengthOfMonth()+6)/7){r->
-                    Row {
-                        repeat(7){c->
-                            val n=r*7+c-offset+1
-                            if(n !in 1..month.lengthOfMonth())Spacer(Modifier.weight(1f).height(46.dp))
-                            else{
-                                val d=month.atDay(n)
-                                val enabled=(earliest==null||d>=earliest)&&(latest==null||d<=latest)
-                                Box(Modifier.weight(1f).height(46.dp).testTag(tag+"-"+d)
-                                    .semantics { contentDescription=s.day(d)+" "+d.year }
-                                    .motionSelect(d==value,enabled && expanded){change(d);picker.value=null}
-                                    .padding(2.dp).clip(CircleShape).background(if(d==value)s.text else Color.Transparent),contentAlignment=Alignment.Center){
-                                    Label(n.toString(),14,d==value,if(d==value)s.actionText else if(enabled)s.text else s.muted.copy(.5f))
-                                }
-                            }
-                        }
-                    }
-                }
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                    Action("−1 "+s("tahun","year"),Modifier.weight(1f),enabled=earliest==null||month.minusYears(1).atEndOfMonth()>=earliest){month=month.minusYears(1)}
-                    Action("+1 "+s("tahun","year"),Modifier.weight(1f),enabled=latest==null||month.plusYears(1).atDay(1)<=latest){month=month.plusYears(1)}
-                    if(!required) Action(s("Kosongkan","Clear"),Modifier.weight(1f)){change(null);picker.value=null}
-                    else Action(s("Tutup","Close"),Modifier.weight(1f)){picker.value=null}
                 }
             }
         }
+    }
+    Row(Modifier.fillMaxWidth().padding(6.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        Action("−1 "+s("tahun","year"),Modifier.weight(1f),enabled=earliest==null||month.minusYears(1).atEndOfMonth()>=earliest){month=month.minusYears(1)}
+        Action("+1 "+s("tahun","year"),Modifier.weight(1f),enabled=latest==null||month.plusYears(1).atDay(1)<=latest){month=month.plusYears(1)}
+        if(!required) Action(s("Kosongkan","Clear"),Modifier.weight(1f)){change(null);picker.value=null}
+        else Action(s("Tutup","Close"),Modifier.weight(1f)){picker.value=null}
     }
 }
 private data class ShareEdit(val fixed:Boolean,val amount:String,val position:String)

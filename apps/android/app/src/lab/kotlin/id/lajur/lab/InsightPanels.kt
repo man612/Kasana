@@ -8,11 +8,17 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import id.lajur.mobile.parseLabAmount
 
+// Only read-only sibling analyses opt into mutual exclusion. Forms retain their own drafts.
+internal val LocalAnalysisSection = staticCompositionLocalOf<MutableState<String?>?> { null }
+
 @Composable internal fun InsightFold(tag:String,title:String,glyph:LajurGlyph?=null,
-    group:MutableState<String?>?=null,content:@Composable ()->Unit){
+    group:MutableState<String?>?=LocalAnalysisSection.current,content:@Composable ()->Unit){
     val s=style
     val local=if(group==null)rememberReading("fold."+tag,tag){mutableStateOf(false)} else null
     val expanded=local?.value ?: (group?.value==tag)
+    if(local!=null && LocalSheetContent.current) {
+        androidx.activity.compose.BackHandler(expanded){ local.value=false }
+    }
     fun toggle(){
         if(group!=null)group.value=if(group.value==tag)null else tag
         else local?.let{it.value=!it.value}
@@ -32,9 +38,10 @@ import id.lajur.mobile.parseLabAmount
             }
         } else CatalogRow(title,glyph=glyph,modifier=target,expanded=expanded,open={toggle()})
         MotionVisibility(expanded,follow=true) {
-            Column(Modifier.fillMaxWidth().padding(start=6.dp)
-                .padding(end=2.dp,bottom=6.dp),
-                verticalArrangement=Arrangement.spacedBy(8.dp)) { content() }
+            Column(Modifier.fillMaxWidth().padding(bottom=6.dp),
+                verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                CompositionLocalProvider(LocalAnalysisSection provides null) { content() }
+            }
         }
     }
 }
