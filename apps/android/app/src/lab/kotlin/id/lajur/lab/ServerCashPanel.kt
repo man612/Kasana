@@ -1000,7 +1000,8 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                         Label(items.size.toString() + " mutasi · " + s.grossMoney(delta), 15, true,
                             modifier = Modifier.testTag("filtered-net"))
                         Label(if (removed) "Nilai baris dalam sampah. Pemulihan transfer menyertakan kedua sisi."
-                            else "Selisih baris yang ditampilkan, termasuk transfer. Saldo di atas tetap saldo rekening.", 13)
+                            else s("Total ini hanya untuk transaksi yang tampil, termasuk transfer. Saldo rekening tetap.",
+                                "Includes transfers in this view. Account balances stay the same."), 13)
                     }
                     if (!removed && data.cursor != null) {
                         Label(s("Sebagian riwayat sudah dimuat. Filter berlaku pada baris yang dimuat.",

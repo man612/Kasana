@@ -162,7 +162,11 @@ internal fun LabApp(model: LabModel) {
                 if (session.value.creationFailed) CreationInterrupted(model::load)
                 else if (session.value.firstRun) StartBook(model)
                 else if (shell.failed) BookUnavailable(model.storage.state.collectAsStateWithLifecycle().value == DiskStatus.ReadFailed, model::load, model::temporarySample)
-                else CircularProgressIndicator(color = theme.text)
+                else Column(Modifier.testTag("book-loading").padding(24.dp),
+                    horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)){
+                    if(!reduced)CircularProgressIndicator(color=theme.blue)
+                    Label(theme("Membuka buku…","Opening your book…"),16,true)
+                }
             } else if (shell.clockConflict) {
                 ClockReview(ledger, model)
             } else {

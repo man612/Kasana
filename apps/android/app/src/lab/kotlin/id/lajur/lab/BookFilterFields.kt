@@ -12,12 +12,17 @@ internal fun BookFilterFields(data: CashSnapshot, trashed: Boolean, value: BookF
     var show by remember(data, trashed) { mutableStateOf(false) }
     val active = value != BookFilter()
     val s=style
-    val first=today.withDayOfMonth(1).toString()
-    val last=today.withDayOfMonth(today.lengthOfMonth()).toString()
-    val recent=today.minusDays(29).toString()
+    val format=remember(s.english){
+        if(s.english)java.time.format.DateTimeFormatter.ISO_LOCAL_DATE
+        else java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu",java.util.Locale.ROOT)
+    }
+    val first=today.withDayOfMonth(1).format(format)
+    val last=today.withDayOfMonth(today.lengthOfMonth()).format(format)
+    val recent=today.minusDays(29).format(format)
+    val through=today.format(format)
     var choseRecent by remember(data,trashed,today){mutableStateOf(false)}
     val matchesMonth=value.start==first && value.end==last
-    val matchesRecent=value.start==recent && value.end==today.toString()
+    val matchesRecent=value.start==recent && value.end==through
     val recentDays=matchesRecent && (!matchesMonth || choseRecent)
     val currentMonth=matchesMonth && !recentDays
     val dates=when{
@@ -42,7 +47,7 @@ internal fun BookFilterFields(data: CashSnapshot, trashed: Boolean, value: BookF
             glyph=LajurGlyph.Sliders,modifier=full.testTag("period-toggle"),expanded=show,open={show=!show})
         if(active)BareAction(s("Hapus filter","Clear filters"),full.testTag("period-clear")){choseRecent=false;change(BookFilter())}
     }
-    if(!value.valid)Label(s("Periksa tanggal mulai dan akhir. Contoh 2026-02-01.","Check the dates. Use YYYY-MM-DD."),14,color=s.red)
+    if(!value.valid)Label(s("Periksa tanggal mulai dan akhir. Contoh 01/02/2026.","Check the dates. Use YYYY-MM-DD."),14,color=s.red)
     androidx.activity.compose.BackHandler(show){show=false}
     if(!show)return
     Label(s("Rentang tanggal","Date range"),14,true)
@@ -53,11 +58,13 @@ internal fun BookFilterFields(data: CashSnapshot, trashed: Boolean, value: BookF
         }
         CatalogRow(s("30 hari terakhir","Last 30 days"),selected=recentDays,modifier=full.testTag("period-recent")){
             choseRecent=true
-            change(value.copy(start=recent,end=today.toString()))
+            change(value.copy(start=recent,end=through))
         }
     }
-    Field(value.start,s("Mulai · 2026-02-01","From · YYYY-MM-DD"),"period-from"){change(value.copy(start=it))}
-    Field(value.end,s("Sampai · 2026-02-28","Through · YYYY-MM-DD"),"period-to"){change(value.copy(end=it))}
+    Label(s("Mulai tanggal","From"),14,true)
+    Field(value.start,s("Contoh 01/02/2026","YYYY-MM-DD"),"period-from"){change(value.copy(start=it))}
+    Label(s("Sampai dengan","Through"),14,true)
+    Field(value.end,s("Contoh 28/02/2026","YYYY-MM-DD"),"period-to"){change(value.copy(end=it))}
     val picker = rememberFormPicker()
     BookChoice(s("Jenis transaksi","Entry type"), "period-type", mapOf("" to s("Semua","All"), "in" to s("Pemasukan","Income"),
         "out" to s("Pengeluaran","Expenses"), "pair" to s("Transfer","Transfers"), "split" to s("Transaksi terbagi","Split entries"), "refund" to s("Terkait pengembalian","Refunds")),

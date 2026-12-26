@@ -27,15 +27,6 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
     PivotAxis.Payee->book.catalog.payee(key)?.name
 } ?: invoke("Tanpa mitra","No payee")
 
-// Indonesian dates are accepted alongside the ISO values used by saved reports.
-private fun reportDate(value:String):String {
-    val text=value.trim()
-    if('/' !in text)return text
-    val parts=text.split('/')
-    if(parts.size!=3 || parts[2].length!=4 || parts.any{it.isEmpty() || !it.all(Char::isDigit)})return text
-    return parts[2]+"-"+parts[1].padStart(2,'0')+"-"+parts[0].padStart(2,'0')
-}
-
 @Composable internal fun RangePanel(book:Ledger,month:MonthView,kind:ReportKind,model:LabModel,section:MutableState<String?>){
     val s=style
     var from by rememberReading("RangePanel.from",month,kind){mutableStateOf(month.month.atDay(1).toString())}

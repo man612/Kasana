@@ -2323,6 +2323,10 @@ class LabRenderTest {
             shown("journal-total")
             capture("extra-journal")
             press("period-toggle")
+            ui.onNodeWithTag("period-from").performScrollTo().performTextReplacement("31/02/2026")
+            ui.onNodeWithTag("filtered-net").assertDoesNotExist()
+            ui.onNodeWithTag("period-from").performTextReplacement("01/02/2026")
+            shown("filtered-net")
             press("period-recent")
             ui.onNodeWithTag("period-recent").assertIsSelected()
             press("period-type")
@@ -2360,6 +2364,21 @@ class LabRenderTest {
         }finally{
             ui.runOnIdle{model.connectDirectory(null)}
         }
+    }
+
+    @Test fun cp30LoadingShowsProgressAndWithholdsThePreviousBook() {
+        start()
+        val model=ui.activity.model
+        val original=model.state.value
+        ui.runOnIdle{model.update{Session(english=false,dark=true)}}
+        ui.onNodeWithTag("workspace").assertDoesNotExist()
+        ui.onNodeWithTag("balance").assertDoesNotExist()
+        ui.onNodeWithTag("add").assertDoesNotExist()
+        ui.onNodeWithTag("book-loading").assertIsDisplayed()
+        capture("extra-loading")
+        ui.runOnIdle{model.update{original}}
+        ui.onNodeWithTag("balance").assertIsDisplayed()
+        assertSame(original.ledger,model.state.value.ledger)
     }
 
     private fun start() {
