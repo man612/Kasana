@@ -69,6 +69,15 @@ jobs:
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -noaudio -no-boot-anim -no-snapshot -camera-back none
           script: /usr/bin/python3 -B scripts/lab/native-preview/cloud/emulator.py
+      # KVM access can be reset when the last API 30 VM shuts down. The
+      # action probes it before running any of its own setup commands.
+      - name: Recheck KVM for the second disposable AVD
+        if: contains(github.event.head_commit.message, '[optics]')
+        run: |
+          test -c /dev/kvm
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -accel-check
       - name: Verify Backdrop draw calls on API 35
         if: contains(github.event.head_commit.message, '[optics]')
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
@@ -77,6 +86,7 @@ jobs:
           arch: x86_64
           target: default
           avd-name: optics
+          disable-linux-hw-accel: false
           profile: pixel_6
           ram-size: 3072M
           heap-size: 512M
