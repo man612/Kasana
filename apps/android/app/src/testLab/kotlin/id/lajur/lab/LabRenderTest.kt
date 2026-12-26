@@ -5514,8 +5514,26 @@ class LabRenderTest {
         assertEquals(ledger.balances,ui.activity.model.state.value.ledger!!.balances)
     }
 
-    // Use valid, isolated prerequisites for subpanels which would otherwise
-    // require saving/deleting records. This checks rendering, not user navigation.
+    // Exercise the real cancel action and require a stable ledger after return.
+    private fun verifyPanelCancel(panel: Panel, parent: Panel?) {
+        val model = ui.activity.model
+        val before = model.state.value
+        assertEquals(panel, before.panel)
+        ui.onNodeWithTag("close").assertIsDisplayed().assertIsEnabled().performClick()
+        ui.waitForIdle()
+        val after = model.state.value
+        assertEquals("Cancel from $panel", parent, after.panel)
+        assertSame("Cancel must not post or delete in $panel", before.ledger, after.ledger)
+        assertFalse(after.saving)
+        if (parent == null) ui.onNodeWithTag("sheet").assertDoesNotExist()
+        else ui.onNodeWithTag("sheet").assertIsDisplayed()
+        if (panel == Panel.Discard) assertEquals(before.draft, after.draft)
+        auditFile?.let { File(it.parentFile, "returns.tsv").appendText(
+            "LabRenderTest." + scenarioName.methodName + "\t" + panel.name + "\t" +
+                (after.panel?.name ?: "tab-" + after.tab.name) + "\n") }
+    }
+
+    // Direct setup is still a fixture even after a successful cancel/return.
     @Test fun cloudDependentPanelLayouts() {
         start()
         val model=ui.activity.model
@@ -5532,6 +5550,29 @@ class LabRenderTest {
                 assertTrue("Empty $panel",contents.size>3)
                 checkSheetActions(panel.name)
                 if(System.getenv("LAJUR_PANEL_AUDIT")=="1") capture("dependent-"+panel.name)
+                verifyPanelCancel(panel, when(panel) {
+                    Panel.AccountGroupEdit, Panel.AccountGroupUnlink -> Panel.AccountGroupDetail
+                    Panel.LoanEdit, Panel.LoanCorrect, Panel.LoanNote, Panel.LoanDelete -> Panel.LoanDetail
+                    Panel.BillEdit, Panel.BillSkip -> Panel.BillDetail
+                    Panel.BudgetLineEdit -> Panel.BudgetLineDetail
+                    Panel.BudgetRename -> Panel.Budget
+                    Panel.TrackerEdit -> Panel.TrackerDetail
+                    Panel.AutomationDelete -> Panel.Automations
+                    Panel.AutomationDiscard -> Panel.AutomationEditor
+                    Panel.GroupAdd, Panel.GroupDelete -> Panel.GroupDetail
+                    Panel.Delete -> Panel.Receipt
+                    Panel.TrashPurge -> Panel.TrashDetail
+                    Panel.TemplateField -> Panel.TemplateEditor
+                    Panel.MetadataAlias, Panel.MetadataMerge -> Panel.PayeeDirectory
+                    Panel.PayeeBulkConfirm -> Panel.PayeeSettings
+                    Panel.TransferScan -> Panel.Optimizations
+                    Panel.TransferConfirm -> Panel.TransferScan
+                    Panel.PortfolioEventDelete, Panel.PortfolioDelete -> Panel.PortfolioDetail
+                    Panel.VenturePlatformDelete -> Panel.VenturePlatforms
+                    Panel.VentureEventDelete, Panel.VentureDealDelete -> Panel.VentureDealDetail
+                    Panel.WidgetDetail, Panel.Feature -> null
+                    else -> error("Specify the expected return destination for $panel")
+                })
             }
         }
         val day=book.asOf
@@ -6315,6 +6356,9 @@ class LabRenderTest {
             sample("discard", "close")
             assertEquals(Panel.Discard, ui.activity.model.state.value.panel)
         } finally { ui.mainClock.autoAdvance = true }
+        ui.waitForIdle()
+        verifyPanelCancel(Panel.Discard, Panel.Editor)
+        ui.onNodeWithTag("amount").assertIsDisplayed()
     }
 
     @Test fun searchLocalAccountRecordCancelAndResumeSameQuery() {
