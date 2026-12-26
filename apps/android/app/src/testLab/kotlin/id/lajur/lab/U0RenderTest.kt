@@ -369,6 +369,11 @@ class U0RenderTest {
             noMoney()
             capture("u0-private-"+tab.name+"-id-390")
         }
+        ui.runOnIdle { model.update { copy(panel=Panel.Appearance) } }
+        ui.onNodeWithTag("navigation-Water").performScrollTo().performClick().assertIsSelected()
+        noMoney()
+        ui.onNodeWithTag("close").performClick()
+        noMoney()
         ui.onNodeWithTag("directory").performClick()
         ui.onNodeWithTag("guide-open").assertExists()
         noMoney()

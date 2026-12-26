@@ -7364,6 +7364,58 @@ class LabRenderTest {
         }
     }
 
+    @Test fun navigationPreviewSwitchesWithoutLeavingTheSheetOrChangingTheBook() {
+        start()
+        val model=ui.activity.model
+        val ledger=model.state.value.ledger
+        ui.runOnIdle { model.update { copy(panel=Panel.Appearance, english=false, dark=true) } }
+        ui.onNodeWithTag("navigation-Clear").performScrollTo().assertIsSelected()
+        for(choice in listOf(NavigationStyle.Water,NavigationStyle.Clear,NavigationStyle.Water)) {
+            ui.onNodeWithTag("navigation-"+choice.name).performScrollTo().performClick().assertIsSelected()
+            ui.onNodeWithTag("navigation-preview").performScrollTo().assertIsDisplayed()
+            assertEquals(choice,model.state.value.shell().navigationStyle)
+            assertEquals(Panel.Appearance,model.state.value.panel)
+            assertSame(ledger,model.state.value.ledger)
+        }
+        capture("navigation-water-390")
+        ui.onNodeWithTag("close").performClick()
+        val rail=ui.onNodeWithTag("dock-tabs")
+        rail.performTouchInput {
+            down(Offset(width*.15f,center.y))
+            moveTo(Offset(width*.85f,center.y))
+            cancel()
+        }
+        ui.onNodeWithTag("Dashboard").assertIsSelected()
+        ui.onNodeWithTag("workspace").performTouchInput { swipeUp() }
+        ui.onNodeWithTag("add").performClick()
+        ui.onNodeWithTag("amount").assertIsDisplayed()
+        ui.onNodeWithTag("close").performClick()
+        ui.waitForIdle()
+        assertEquals(NavigationStyle.Water,model.state.value.shell().navigationStyle)
+        assertSame(ledger,model.state.value.ledger)
+    }
+
+    @Test fun walletKeepsClosingAndSignedChangeForEmptyAndNegativeMonths() {
+        start()
+        val model=ui.activity.model
+        val ledger=requireNotNull(model.state.value.ledger)
+        val style=Style(true,false,tone=SurfaceTone.Ink)
+        for ((opening,closing) in listOf(0L to 0L, 80_000L to -125_000L, 93_490_000L to 101_288_000L)) {
+            val month=MonthView(ledger.months.first().month,opening,listOf(DayPoint(ledger.asOf,closing)),emptyList())
+            ui.runOnIdle {
+                ui.activity.setContent {
+                    CompositionLocalProvider(LocalStyle provides style,LocalReducedMotion provides true) {
+                        BalanceFolio(month,ledger,AccountSort.Auto,model)
+                    }
+                }
+            }
+            ui.onNodeWithTag("folio-trend",true).assertDoesNotExist()
+            ui.onNodeWithTag("home-closing",true).assertTextEquals(style.money(closing))
+            ui.onNodeWithTag("balance").assertTextContains(style.money(opening))
+                .assertTextContains(style.money(closing-opening,true))
+        }
+    }
+
     @Test fun surfacePickerUpdatesJournalAndPreservesAccentAndBook() {
         start()
         val model=ui.activity.model
@@ -7407,6 +7459,11 @@ class LabRenderTest {
         for(tone in SurfaceTone.entries)
             ui.onNodeWithTag("surface-"+tone.name).performScrollTo().assertIsDisplayed().performClick().assertIsSelected()
         capture("surface-picker-large")
+        ui.onNodeWithTag("navigation-Water").performScrollTo().performClick().assertIsSelected()
+        ui.onNodeWithTag("navigation-hint").performScrollTo().assertTextContains("Solid",substring=true)
+        ui.onNodeWithTag("navigation-Clear").performScrollTo().performClick().assertIsSelected()
+        ui.onNodeWithTag("navigation-preview").performScrollTo().assertIsDisplayed()
+        capture("navigation-clear-large-320")
         assertTrue(model.state.value.general.lightweight)
     }
 

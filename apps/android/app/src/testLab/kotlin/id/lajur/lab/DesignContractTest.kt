@@ -11,6 +11,18 @@ class DesignContractTest {
         assertEquals(LajurGlyph.Dial,ReportKind.Spending.glyph())
     }
 
+    @Test fun solidFallbackNeverReplacesTheSavedNavigationChoice() {
+        for (choice in NavigationStyle.entries) {
+            val session=Session(general=GeneralPrefs(navigationStyle=choice))
+            val shell=session.shell()
+            assertEquals(choice,shell.navigationStyle.effective(true,false))
+            assertNull(choice.effective(false,false))
+            assertNull(choice.effective(true,true))
+            assertNull(choice.effective(shell.allowLocalOptics(connected=true),false))
+            assertEquals(choice,session.shell().navigationStyle)
+        }
+    }
+
     @Test fun opticsStayIndependentOfBalanceMasking() {
         val shell = Session().shell()
         assertTrue(shell.allowLocalOptics(false))

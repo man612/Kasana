@@ -175,6 +175,8 @@ internal fun DisplayPreferences(session: Session, book: Ledger, model: LabModel)
         val hint=when {
             LocalFlatControls.current || LocalGlassSource.current==null ->
                 s("Tampil solid di mode ini. Pilihan tetap tersimpan.","Solid in this mode. Your choice is saved.")
+            navigation==NavigationStyle.Water && LocalReducedMotion.current ->
+                s("Air tanpa gerakan tambahan.","Water without extra motion.")
             navigation==NavigationStyle.Clear ->
                 s("Kaca transparan dengan sedikit buram.","Clear glass with a soft blur.")
             else -> s("Gelombang dan gelembung saat disentuh.","Waves and bubbles on touch.")

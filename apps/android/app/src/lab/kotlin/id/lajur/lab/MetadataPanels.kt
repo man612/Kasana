@@ -42,7 +42,106 @@ internal fun Palette(color: String, enabled: Boolean, choose: (String) -> Unit) 
             Box(Modifier.weight(1f).height(48.dp)
                 .testTag("metadata-color-$i").motionSelect(value.equals(color,true), enabled) { choose(value) }
                 .semantics { contentDescription = s("Warna ", "Color ") + value }, contentAlignment = Alignment.Center) {
-                Box(Modifier.size(36.dp).clip(CircleShape).background(pigment(value)), contentAlignment=Alignment.Center) {
+                Box(Modifier.size(36.dp).clip(CircleShape).background(pigment(value)), contentAlignment = Alignment.Center) {
+                    if(value.equals(color,true)) Label("✓", 17, true, if(pigment(value).luminance()>.179f) Color.Black else Color.White)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun MetadataPanel(session: Session, ledger: Ledger, model: LabModel) {
+    val s = style
+    val context = session.metadata ?: return
+    val isPayee = context.kind == MetadataKind.Payee
+    val payee = if(isPayee) ledger.catalog.payee(context.id) else null
+    val tag = if(!isPayee) ledger.catalog.tags.firstOrNull { it.id == context.id } else null
+    val enabled = !session.saving
+    val title = payee?.name ?: tag?.name.orEmpty()
+    when(session.panel) {
+        Panel.MetadataEditor -> {
+            val id = remember(context) { context.id ?: UUID.randomUUID().toString() }
+            var name by remember(context) { mutableStateOf(payee?.name ?: tag?.name ?: context.seed) }
+            var color by remember(context) { mutableStateOf(payee?.color ?: tag?.color ?: metadataColors.first()) }
+            var initials by remember(context) { mutableStateOf(payee?.initials.orEmpty()) }
+            var mode by remember(context){mutableStateOf(payee?.categoryMode?:PayeeCategoryMode.Hint)}
+            var category by remember(context) { mutableStateOf(payee?.categoryId) }
+            var description by remember(context) { mutableStateOf(tag?.description.orEmpty()) }
+            var icon by remember(context) { mutableStateOf(tag?.icon) }
+            var selecting by remember(context) { mutableStateOf(false) }
+            var defaultTags by remember(context){mutableStateOf(payee?.defaultTags.orEmpty())}
+            var tagSelecting by remember(context){mutableStateOf(false)}
+            val protected = tag?.let { coreTag(it.name) } == true
+            FormWithPinnedAction(body={
+            RevealItem(0) {
+                Card {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(pigment(color).copy(.14f)), contentAlignment = Alignment.Center) {
+                            if(isPayee) Label(initials.ifBlank { name.take(2).uppercase() }.ifBlank { "?" }, 19, true, pigment(color))
+                            else LajurIcon(if(icon == "target") LajurGlyph.Target else if(icon == "spark") LajurGlyph.Spark else LajurGlyph.Tag, pigment(color))
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Label(name.ifBlank { s("Nama baru", "New name") }, 17, true)
+                            Label(if(isPayee) s("Penerima / pengirim", "Payee / payer") else s("Tag transaksi", "Transaction tag"), 12, color=s.muted)
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Label(s("Nama", "Name"),12,true,s.muted)
+                    if(protected) {
+                        Label(name,16,true)
+                        Label(s("Nama tag bawaan tetap.", "Built-in tag name is fixed."),12,color=s.muted)
+                    } else Field(name,s("Nama", "Name"),"metadata-name") { if(enabled) name=it.take(if(isPayee) 200 else 100) }
+                    if(isPayee) {
+                        Label(s("Inisial logo", "Logo initials"),12,true,s.muted)
+                        Field(initials,s("Otomatis", "Automatic"),"metadata-initials") { if(enabled) initials=it.take(8) }
+                    }
+                    Palette(color,enabled) { color=it }
+                }
+            }
+            if(isPayee) RevealItem(1) {
+                CatalogGroup {
+                    InsightFold("payee-local-mode",s("Kategori saat impor","Import category")+" · "+s.payeeMode(mode)){
+                        for(m in PayeeCategoryMode.entries)CatalogRow(s.payeeMode(m),selected=m==mode,
+                            modifier=Modifier.testTag("payee-local-"+m.name),open=if(enabled)({mode=m})else null)
+                        Label(s("Berlaku untuk impor CSV yang mengizinkan kategori otomatis.",
+                            "Applies to CSV imports with auto-categorization enabled."),13,color=s.muted)
+                    }
+                    CatalogRow(s("Kategori bawaan", "Default category"),
+                        ledger.categories.firstOrNull { it.id==category }?.name ?: s("Tidak ada", "None"),
+                        glyph=LajurGlyph.Tag, modifier=Modifier.testTag("metadata-category"),
+                        open={ if(enabled) selecting=!selecting })
+                    if(selecting) {
+                        SheetRule()
+                        CatalogRow(s("Tidak ada", "None"), open={category=null;selecting=false})
+                        ledger.orderedCategories().filterNot { it.protected }.forEach { c ->
+                            SheetRule()
+                            CatalogRow(ledger.categoryPath(c.id),tint=pigment(c.color),modifier=Modifier.testTag("metadata-category-"+c.id),
+                                open={category=c.id;selecting=false})
+                        }
+                    }
+                    SheetRule()
+                    CatalogRow(s("Tag bawaan","Default tags"),if(defaultTags.isEmpty())s("Tidak ada","None")else ledger.catalog.tags(defaultTags).joinToString(", "){it.name},
+                        modifier=Modifier.testTag("metadata-payee-tags"),open={tagSelecting=!tagSelecting})
+                    MotionVisibility(tagSelecting){
+                        Column{
+                            ledger.catalog.tags.forEach{tag->SheetRule()
+                                CatalogRow(tag.name,if(defaultTags.contains(tag.id))"✓"else null,
+                                    modifier=Modifier.testTag("metadata-payee-tag-"+tag.id),
+                                    open={if(enabled)defaultTags=if(tag.id in defaultTags)defaultTags-tag.id else defaultTags+tag.id})
+                            }
+                        }
+                    }
+                }
+            } else RevealItem(1) {
+                Card {
+                    Label(s("Ikon", "Icon"),12,true,s.muted)
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                        listOf(null to LajurGlyph.Tag, "target" to LajurGlyph.Target, "spark" to LajurGlyph.Spark).forEachIndexed { index, (value,glyph) ->
+                            Box(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(16.dp))
+                                .background(if(icon==value)s.field else s.card)
+                                .motionSelect(icon==value,enabled){icon=value}
+                                .semantics {contentDescription=s("Ikon ", "Icon ")+(index+1)}, contentAlignment=Alignment.Center) {
                                 LajurIcon(glyph,s.text)
                             }
                         }

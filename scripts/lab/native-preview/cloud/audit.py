@@ -15,6 +15,8 @@ ROOT = HERE.parents[3]
 ANDROID = ROOT / "apps/android"
 TESTS = """
 LabRenderTest.cloudDirectory*
+LabRenderTest.navigationPreviewSwitchesWithoutLeavingTheSheetOrChangingTheBook
+LabRenderTest.walletKeepsClosingAndSignedChangeForEmptyAndNegativeMonths
 LabRenderTest.cloudDependentPanelLayouts
 LabRenderTest.filterPlansAndPreviewBillsWithoutRecordingThem
 LabRenderTest.localizedWorkspacesKeepToolsAndEditorInReach

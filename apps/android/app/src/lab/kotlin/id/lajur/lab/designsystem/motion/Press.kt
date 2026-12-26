@@ -1,6 +1,9 @@
 package id.lajur.lab
 
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -24,7 +27,9 @@ import kotlinx.coroutines.flow.filter
 @Composable
 private fun Modifier.pressLight(source: MutableInteractionSource, enabled: Boolean, icon: Boolean = false,
     pressure: Animatable<Float,AnimationVector1D>? = null): Modifier {
-    if (!enabled || LocalReducedMotion.current) return this
+    val focused by source.collectIsFocusedAsState()
+    val face = if (enabled && focused) border(2.dp, style.blue, RoundedCornerShape(LajurSpacing.fieldRadius)) else this
+    if (!enabled || LocalReducedMotion.current) return face
     val energy = pressure ?: remember(source) { Animatable(0f) }
     val touch = remember(source) { mutableStateOf(Offset.Zero) }
     LaunchedEffect(source, energy) {
@@ -46,7 +51,7 @@ private fun Modifier.pressLight(source: MutableInteractionSource, enabled: Boole
             }
         }
     }
-    return graphicsLayer {
+    return face.graphicsLayer {
         val depth = if (size.width > 140.dp.toPx()) .022f else .046f
         scaleX = 1f - depth * energy.value
         scaleY = scaleX
