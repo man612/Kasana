@@ -261,7 +261,7 @@ internal fun PayeePicker(draft: Draft, ledger: Ledger, model: LabModel) {
             model.openMetadata(MetadataKind.Payee, seed=query)
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(s.field)) {
-            DetailChoice(s("Tanpa penerima", "No payee"), if (draft.payeeId == null) "✓" else "") { choose(null) }
+            CatalogRow(s("Tanpa penerima", "No payee"), selected = draft.payeeId == null, open = { choose(null) })
             val matches = ledger.catalog.payees.filter { it.name.contains(query.trim(), true) || it.aliases.any { alias -> alias.contains(query.trim(),true) } }
             if (matches.isEmpty()) Label(s("Mitra tidak ditemukan", "No matching payee"), 13, color = s.muted,
                 modifier = Modifier.padding(14.dp).testTag("payee-empty"))

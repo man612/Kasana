@@ -2325,7 +2325,7 @@ class LabRenderTest {
         ui.runOnIdle{model.update{openInternalPath("/planned/trackers/"+t.id)}}
         ui.onNodeWithTag("tracker-stats").performScrollTo().performClick()
         ui.onNodeWithTag("tracker-pace").performScrollTo().assertIsDisplayed()
-        ui.onNodeWithTag("tracker-category-"+category.id).performScrollTo().assertIsOff().performClick().assertIsOn()
+        ui.onNodeWithTag("tracker-category-"+category.id).performScrollTo().assertHasClickAction().performClick()
         ui.waitForIdle()
         assertEquals(Tab.Journal,model.state.value.tab)
         assertEquals(JournalSource.Tracker(t.id),model.state.value.filters.source)
@@ -2342,6 +2342,9 @@ class LabRenderTest {
             "horizon-90","simulate-income","simulated-changes")){
             ui.onNodeWithTag(tag).performScrollTo().performClick()
         }
+        ui.onNodeWithTag("horizon-90").assertIsSelected()
+        ui.onNodeWithTag("horizon-30").assertIsNotSelected()
+        ui.onNodeWithTag("simulate-income").assertIsOff()
         ui.onNodeWithText("Sertakan pemasukan").performScrollTo().assertIsDisplayed()
         ui.onNodeWithText("Saldo akhir · "+book.asOf.plusDays(89)).performScrollTo().assertIsDisplayed()
         assertSame(book,model.state.value.ledger)
@@ -5091,6 +5094,26 @@ class LabRenderTest {
         assertTrue(after.deleted.isEmpty())
         assertEquals(restored.balances,after.balances)
         assertEquals(restored.entries,after.entries)
+    }
+
+    @Test fun trackerRulesAllowIndependentSelectionWithoutPosting(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        ui.runOnIdle{model.update{copy(panel=Panel.Trackers)}}
+        ui.onNodeWithTag("tracker-create").performClick()
+        ui.onNodeWithTag("tracker-rules").performScrollTo().assertIsOff().performClick().assertIsOn()
+        ui.onNodeWithTag("tracker-categories").performScrollTo().performClick()
+        val picks=book.orderedCategories().filterNot{it.protected}.take(2).map{
+            ui.onNodeWithTag("tracker-rule-category-"+it.id)
+        }
+        assertEquals(2,picks.size)
+        for(pick in picks)pick.performScrollTo().assertIsOff().assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Checkbox)
+        ).performClick().assertIsOn()
+        picks.first().performScrollTo().assertIsOn().performClick().assertIsOff()
+        picks.last().assertIsOn()
+        assertSame(book,model.state.value.ledger)
     }
 
     @Test fun trackerCreatesLinksRejectsAndDeletesWithoutChangingTransactions() {

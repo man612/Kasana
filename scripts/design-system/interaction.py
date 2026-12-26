@@ -13,7 +13,7 @@ FIELDS = "designsystem/components/Fields"
 GROUPS = {
     "AccountPanels", "VehiclePanel", "ImportEntry", "InvestmentCalculator",
     "TransactionTemplatePanel", "WidgetUI", "RefundPreview", "ReportPanels",
-    "AiCategorizationPanel", "ServiceBoundaryPanels", "InstitutionPicker",
+    "AiCategorizationPanel", "ServiceBoundaryPanels", "InstitutionPicker", "BillBalances",
 }
 CHECKS = {
     "BudgetPanel": "selected||inherited",
@@ -68,7 +68,7 @@ def validate(sources, motion_doc):
             issues.append(f"{name}: expected independent check for {args}")
     for key in MOTION:
         value = re.search(r"\bconst val " + key + r"\s*=\s*(\d+)\b", sources["Motion"])
-        if not value or f"`{key}` | {value[1]} |" not in motion_doc:
+        if not value or not re.search(rf"^\|\s*`{key}`\s*\|\s*{value[1]}\s*\|$", motion_doc, re.M):
             issues.append(f"LL-04: synchronize motion.md with {key}")
     return issues
 

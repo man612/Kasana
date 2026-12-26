@@ -126,9 +126,11 @@ internal fun MetadataPanel(session: Session, ledger: Ledger, model: LabModel) {
                     MotionVisibility(tagSelecting){
                         Column{
                             ledger.catalog.tags.forEach{tag->SheetRule()
-                                CatalogRow(tag.name,if(defaultTags.contains(tag.id))"✓"else null,
+                                CatalogRow(tag.name,selected=tag.id in defaultTags,multiple=true,
                                     modifier=Modifier.testTag("metadata-payee-tag-"+tag.id),
-                                    open={if(enabled)defaultTags=if(tag.id in defaultTags)defaultTags-tag.id else defaultTags+tag.id})
+                                    open=if(enabled) ({
+                                        defaultTags=if(tag.id in defaultTags)defaultTags-tag.id else defaultTags+tag.id
+                                    }) else null)
                             }
                         }
                     }

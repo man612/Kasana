@@ -59,12 +59,13 @@ internal fun Ledger.projectBills(account:Account,length:Int,includeIncome:Boolea
             "End-of-day balances for recurring schedules only. Plans are separate. No transactions are posted."),13)
         if(unassigned>0)Label(unassigned.toString()+s(" jadwal aktif tanpa rekening yang cocok."," active schedules have no matching account."),13,color=s.muted)
         CatalogGroup{
-            for(a in accounts)CatalogRow(a.name,if(a==selected)s("Dipilih","Selected")else s("Pilih","Select"),
-                book.balances.getValue(a),modifier=Modifier.testTag("simulate-"+a.id),open={selected=a})
+            for(a in accounts)CatalogRow(a.name,amount=book.balances.getValue(a),selected=a==selected,
+                modifier=Modifier.testTag("simulate-"+a.id),open={selected=a})
         }
-        for(n in listOf(7,30,90))Action((if(n==length)"✓ " else "")+n+s(" hari"," days"),
-            Modifier.fillMaxWidth().testTag("horizon-"+n)){length=n}
-        Action(if(income)s("Simulasikan tanpa pemasukan","Simulate without income")else s("Sertakan pemasukan","Include income"),
+        val horizons=listOf(7,30,90)
+        ChoiceSegments(horizons.map{it.toString()+s(" hari"," days")},horizons.indexOf(length),
+            tag={"horizon-"+horizons[it]}){length=horizons[it]}
+        ChoiceCheck(s("Sertakan pemasukan","Include income"),income,
             Modifier.fillMaxWidth().testTag("simulate-income")){income=!income}
         Card{
             Label(selected.name+" · "+if(income)s("Dengan pemasukan","With income")else s("Pengeluaran saja","Expenses only"),14,true)
