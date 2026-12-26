@@ -175,12 +175,12 @@ internal fun LabApp(model: LabModel) {
                 val remote by model.directorySession.collectAsStateWithLifecycle()
                 remote?.let { BindServerBook(it, model, shell.hasPanel) }
                 BookWorkspace(model, shell.tab, shell.opaqueDock, shell.hasPanel, shell.swipeTabs,
-                    opticalPreview = shell.allowLocalOptics(remote != null),
+                    opticalPreview = shell.allowLocalOptics(remote != null), navigationStyle = shell.navigationStyle,
                     edgeToEdgeList = remote == null,
                     header = { if (remote == null) StorageNotice(model) },
-                    overlay = { ActivePanel(session, ledger, model) }) { shownTab ->
+                    overlay = { ActivePanel(session, ledger, model) }) { shownTab, backdrop ->
                     val owner = remote
-                    if (owner == null) Workspace(session, ledger, model, shownTab)
+                    if (owner == null) Workspace(session, ledger, model, shownTab, backdrop)
                     else key(owner) { ServerCashPanel(owner, shownTab, model, shell.hasPanel) }
                 }
             }
@@ -211,7 +211,8 @@ internal fun OnScrollHome(owner: Any, move: suspend (Boolean) -> Unit) {
 internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelOpen: Boolean, swipe: Boolean,
     navigation: BookNavigation? = null, showDock: Boolean = true, canAdd: Boolean = true,
     header: @Composable () -> Unit = {}, overlay: @Composable () -> Unit = {},
-    opticalPreview: Boolean = false, edgeToEdgeList: Boolean = false, content: @Composable (Tab) -> Unit) {
+    opticalPreview: Boolean = false, edgeToEdgeList: Boolean = false,
+    navigationStyle: NavigationStyle = NavigationStyle.Clear, content: @Composable (Tab, GlassSource?) -> Unit) {
     val theme = style
     val reduced = LocalReducedMotion.current
     val canvas = animateColorAsState(theme.canvas,
@@ -221,7 +222,8 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
     // must never insert the source back into its own recording.
     val glass = rememberGlassSource(workspaceOpticsEnabled(opticalPreview, opaque), sharedBackdrop = true)
     val density=androidx.compose.ui.platform.LocalDensity.current.density
-    val current=if(showDock && canAdd && !reduced && opticalPreview && !opaque && !LocalFlatControls.current)
+    val navigationEffect = navigationStyle.effective(glass != null, opaque || LocalFlatControls.current)
+    val current=if(showDock && canAdd && !reduced && navigationEffect == NavigationStyle.Water)
         remember(density) { AddCurrent(density) } else null
     val dragScope = rememberCoroutineScope()
     // Keep incoming amounts inside the same inset while the new page settles.
@@ -239,7 +241,6 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
             .testTag("main"), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxSize()
                 .then(if(current!=null && !panelOpen) Modifier.nestedScroll(current) else Modifier)
-                .captureGlass(glass)
                 .background(theme.canvas).padding(horizontal = pageInset)) {
                 CompositionLocalProvider(LocalGlassSource provides null) {
                 header()
@@ -256,7 +257,7 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
                         fadeIn(tween(Motion.DestinationExit), initialAlpha = .78f)) togetherWith
                         ExitTransition.None
                 }, label = "Workspace transition") { shown ->
-                    if (shown == active) content(shown)
+                    if (shown == active) content(shown, glass)
                 }
                 }
             }
@@ -273,11 +274,30 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
                         compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
                     } else Modifier
                 Dock(active, model, opaque, Modifier.align(Alignment.BottomCenter).then(dockLayer),
-                    selectBookTab = navigation?.choose, addToBook = navigation?.add, canAdd = canAdd,current=current,covered=panelOpen)
+                    selectBookTab = navigation?.choose, addToBook = navigation?.add, canAdd = canAdd,current=current,covered=panelOpen, navigationStyle=navigationStyle)
             }
         }
         overlay()
     }
+}
+
+// Separate, non-interactive sibling. Only surface geometry is recorded.
+// No amount, label, logo, editor, or financial display list enters the source.
+@Composable
+internal fun WorkspaceBackdrop(glass: GlassSource?, viewport: androidx.compose.foundation.lazy.LazyListState) {
+    if (glass == null) return
+    val s = style
+    Spacer(Modifier.fillMaxSize().captureGlass(glass).drawBehind {
+        drawRect(s.canvas)
+        val info = viewport.layoutInfo
+        val radius = CornerRadius(LajurSpacing.cardRadius.toPx())
+        val gap = LajurSpacing.caption.toPx()
+        for (item in info.visibleItemsInfo) {
+            val top = (item.offset - info.viewportStartOffset).toFloat()
+            if (item.size > gap) drawRoundRect(s.field, Offset(0f, top),
+                Size(size.width, item.size - gap), radius)
+        }
+    })
 }
 
 internal data class ShellState(

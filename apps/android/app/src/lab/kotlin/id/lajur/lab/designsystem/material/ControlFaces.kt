@@ -83,7 +83,8 @@ internal fun Modifier.controlFace(base: Color, radius: Dp = LajurSpacing.buttonR
 internal fun Modifier.iconControlFace(base: Color, radius: Dp) = controlFace(base, radius)
 
 @Composable
-internal fun Modifier.floatingControl(role: ControlRole, source: GlassSource?, opaque: Boolean): Modifier {
+internal fun Modifier.floatingControl(role: ControlRole, source: GlassSource?, opaque: Boolean,
+    navigationStyle: NavigationStyle = NavigationStyle.Clear): Modifier {
     require(role == ControlRole.Dock || role == ControlRole.Add || role == ControlRole.Close)
     val s = style
     val base = if (role == ControlRole.Close) s.field else s.card
@@ -92,15 +93,13 @@ internal fun Modifier.floatingControl(role: ControlRole, source: GlassSource?, o
     if (surfaceEffect(role, flat, source != null) != SurfaceEffect.Backdrop) {
         return face.background(base)
     }
-    val tint = when (role) {
-        ControlRole.Close -> if (s.dark) .25f else .58f
-        ControlRole.Add -> if (s.dark) .20f else .55f
-        else -> if (s.dark) .24f else .56f
-    }
-    val radius = if (role == ControlRole.Close) 21.dp else null
-    return face.lensedGlass(source, radius, 0.dp, base, clearControl = role != ControlRole.Close)
-        .glassFace(source, base, false, tint, fallbackTint = 1f, radius = radius)
-        .glassRim(s.dark, false, radius)
+    if (source == null) return face.background(base)
+    if (navigationStyle == NavigationStyle.Clear)
+        return face.clearGlass(source, s.field, if (s.dark) .64f else .72f)
+    val tint = if (role == ControlRole.Add) { if (s.dark) .20f else .55f }
+        else if (s.dark) .24f else .56f
+    return face.lensedGlass(source, null, 0.dp, base, clearControl = true)
+        .glassFace(source, base, false, tint, fallbackTint = 1f)
 }
 
 @Composable

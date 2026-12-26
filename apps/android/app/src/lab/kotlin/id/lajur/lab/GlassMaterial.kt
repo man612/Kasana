@@ -33,9 +33,9 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.IntSize
 import kotlin.math.roundToInt
 
-// Reuse the workspace display list. Only small control surfaces are filtered.
+// Share a financial-content-free surface layer. Only small control surfaces are filtered.
 // No bitmap readback, screenshot, network, third-party dependency or refraction
-// on financial content. Older/software rendering keeps the existing solid rim.
+// on financial content. Older/software rendering keeps the existing solid face.
 internal class GlassSource(val layer: GraphicsLayer) {
     var origin by mutableStateOf(Offset.Zero)
 }
@@ -43,7 +43,7 @@ internal class GlassSource(val layer: GraphicsLayer) {
 internal val LocalGlassSource = staticCompositionLocalOf<GlassSource?> { null }
 
 // The source is session-local. Never sample the view on a software canvas.
-// Invalidate any previously recorded amount before sampling masked content.
+// Keep a distinct layer when entering and leaving privacy.
 internal fun workspaceOpticsEnabled(preview: Boolean, opaque: Boolean): Boolean = preview && !opaque
 
 @Composable
@@ -51,8 +51,7 @@ internal fun rememberGlassSource(enabled: Boolean, sharedBackdrop: Boolean = fal
     if (!enabled || Build.VERSION.SDK_INT < 33 || !LocalView.current.isHardwareAccelerated) return null
     val layer = key(style.masked) { rememberGraphicsLayer() }
     // The dock, add button and active sheet consume the same workspace.
-    // Cache only that shared layer on the GPU. RenderNode still invalidates
-    // changed children, so a live scroll or an edit updates all lenses.
+    // Share the GPU surface across controls. Never cache an image of the book.
     SideEffect {
         layer.compositingStrategy = if (sharedBackdrop) CompositingStrategy.Offscreen
             else CompositingStrategy.Auto
@@ -63,8 +62,7 @@ internal fun rememberGlassSource(enabled: Boolean, sharedBackdrop: Boolean = fal
 internal fun Modifier.captureGlass(source: GlassSource?): Modifier {
     if (source == null) return this
     return onGloballyPositioned { source.origin = it.positionInRoot() }.drawWithContent {
-        if (!drawContext.canvas.nativeCanvas.isHardwareAccelerated) drawContent()
-        else {
+        if (drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
             source.layer.record { this@drawWithContent.drawContent() }
             drawLayer(source.layer)
         }
@@ -133,7 +131,7 @@ internal fun Modifier.lensedGlass(source: GlassSource?, radius: Dp?, blur: Dp, f
     // Construct the AGSL program once per material instance, not once per animated size.
     val shader = remember { runCatching { RuntimeShader(LensShader) }.getOrNull() }
     // Only the two small navigation lenses bypass resampling and frost.
-    // Sheets and toolbar controls retain the half-resolution pass.
+    // Sheets retain the half-resolution pass.
     val sample = if (clearControl) 1f else .5f
     val blurPixels=with(LocalDensity.current){blur.toPx() * sample}
     // The blur kernel is independent of animated sheet bounds. Do not recreate
@@ -166,6 +164,39 @@ internal fun Modifier.lensedGlass(source: GlassSource?, radius: Dp?, blur: Dp, f
     }
 }
 
+
+@Composable
+internal fun NavigationSwatch(modifier:Modifier, source:GlassSource) {
+    val s=style
+    androidx.compose.foundation.Canvas(modifier.captureGlass(source)) {
+        drawRect(s.sheetCard)
+        drawCircle(s.blue.copy(.42f),size.height*.54f,Offset(size.width*.27f,0f))
+        drawCircle(s.symbolPurple.copy(.36f),size.height*.66f,Offset(size.width*.87f,size.height))
+    }
+}
+
+// Blur only the clipped control rectangle. No water shader or animated uniforms.
+@Composable
+internal fun Modifier.clearGlass(source: GlassSource, base: Color, tint: Float): Modifier {
+    if (Build.VERSION.SDK_INT < 33) return background(base)
+    val blur = with(LocalDensity.current) { 3.dp.toPx() }
+    val effect = remember(blur) {
+        runCatching { PlatformEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP).asComposeRenderEffect() }.getOrNull()
+    } ?: return background(base)
+    val patch = rememberGraphicsLayer()
+    SideEffect { patch.renderEffect = effect }
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    return onGloballyPositioned { origin = it.positionInRoot() }.drawWithContent {
+        if (drawContext.canvas.nativeCanvas.isHardwareAccelerated && source.layer.size.width > 0 && source.layer.size.height > 0) {
+            val delta = source.origin - origin
+            patch.record { translate(delta.x, delta.y) { drawLayer(source.layer) } }
+            drawRect(base)
+            drawLayer(patch)
+            drawRect(base.copy(alpha=tint))
+        } else drawRect(base)
+        drawContent()
+    }
+}
 
 internal data class GlassBlend(val edge:Float,val inner:Float) {
     val center get()=edge+(1f-edge)*inner
@@ -221,11 +252,12 @@ internal fun Modifier.sheetMaterial(source: GlassSource?, base: Color, opaque: B
 
 // The toolbar is solid. Preserve the list slot and its scroll anchor.
 @Composable
-internal fun WorkspaceGlassLayout(header:@Composable ()->Unit,viewport: androidx.compose.foundation.lazy.LazyListState,body:@Composable (Dp)->Unit) {
+internal fun WorkspaceGlassLayout(header:@Composable ()->Unit,viewport: androidx.compose.foundation.lazy.LazyListState,backdrop:GlassSource?,body:@Composable (Dp)->Unit) {
     val s=style
     Box(Modifier.fillMaxSize()) {
         val density=LocalDensity.current
         var bar by remember(density) { mutableStateOf(56.dp) }
+        WorkspaceBackdrop(backdrop,viewport)
         Box(Modifier.fillMaxSize().background(s.canvas)) {
             body(bar)
         }

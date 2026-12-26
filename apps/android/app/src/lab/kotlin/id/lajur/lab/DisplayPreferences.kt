@@ -171,6 +171,7 @@ internal fun DisplayPreferences(session: Session, book: Ledger, model: LabModel)
         }) { next ->
             if (next!=navigation) change { copy(general=general.copy(navigationStyle=next)) }
         }
+        NavigationPreview(navigation)
         val hint=when {
             LocalFlatControls.current || LocalGlassSource.current==null ->
                 s("Tampil solid di mode ini. Pilihan tetap tersimpan.","Solid in this mode. Your choice is saved.")

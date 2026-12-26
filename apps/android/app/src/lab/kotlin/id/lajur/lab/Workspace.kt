@@ -30,7 +30,7 @@ private fun Modifier.tabItem(progress:State<Float>,index:Int)=
     revealAt(progress,index,travel=15f,initialAlpha=.60f)
 
 @Composable
-internal fun Workspace(source: State<Session>, ledger: Ledger, model: LabModel, renderTab: Tab) {
+internal fun Workspace(source: State<Session>, ledger: Ledger, model: LabModel, renderTab: Tab, backdrop:GlassSource? = null) {
     val session by remember(source) { derivedStateOf(structuralEqualityPolicy()) { source.value.workspace() } }
     val month = ledger.months[session.offset.coerceIn(0, ledger.months.lastIndex)]
     val tab = renderTab
@@ -94,7 +94,7 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, model: LabModel, 
                 }
             }
         }
-        WorkspaceGlassLayout(header,viewport) { inset ->
+        WorkspaceGlassLayout(header,viewport,backdrop) { inset ->
             WorkspaceList(viewport,tab,ledger,session,month,paired,result,reveal,model,activityDay,inset) { activityDay=it }
         }
     }

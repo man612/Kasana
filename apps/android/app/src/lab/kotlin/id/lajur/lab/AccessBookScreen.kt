@@ -187,7 +187,7 @@ internal fun AccessBookScreen(access: ServerAccess, model: LabModel) {
                     header = {
                         if (!cash.editing) Action("Sesi", Modifier.fillMaxWidth().testTag("book-devices"),
                             enabled = !cash.busy) { devices = true }
-                    }) { shown ->
+                    }) { shown, _ ->
                     ServerCashPanel(directory, shown, model, false) { panel = it }
                 }
             }

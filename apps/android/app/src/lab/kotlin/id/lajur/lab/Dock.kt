@@ -50,6 +50,10 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+// null is a transient solid fallback, never a third stored preference.
+internal fun NavigationStyle.effective(sourceReady:Boolean, flat:Boolean):NavigationStyle? =
+    takeIf { sourceReady && !flat }
+
 // This one coordinate owns visuals only. Destination and accessibility selection are immediate.
 private const val DockDamping = Motion.TravelDamping
 private const val DockStiffness = Motion.TravelStiffness
@@ -139,14 +143,16 @@ internal class AddCurrent(private val density:Float) : NestedScrollConnection {
 @Composable
 internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modifier,
     selectBookTab: ((Tab) -> Unit)? = null, addToBook: (() -> Unit)? = null, canAdd: Boolean = true,
-    current:AddCurrent?=null, covered:Boolean=false) {
+    current:AddCurrent?=null, covered:Boolean=false, navigationStyle:NavigationStyle=NavigationStyle.Clear) {
     val choose by rememberUpdatedState<(Tab) -> Unit>({ destination ->
         if (selectBookTab != null) selectBookTab(destination)
         else model.update { copy(tab = destination, saved = false) }
     })
     val s = style
     val source = LocalGlassSource.current.takeUnless { opaque }
-    val glass = !opaque && !LocalFlatControls.current
+    val effect = navigationStyle.effective(source != null, opaque || LocalFlatControls.current)
+    val glass = effect != null
+    val liquid = effect == NavigationStyle.Water
     val selectedInk = if (glass) s.text else s.actionText
     val large = LocalDensity.current.fontScale > 1.2f
     val reduce = LocalReducedMotion.current
@@ -160,7 +166,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
         label = "Dock rail"
     )
     // A slower fluid mass follows the finger. The rail itself always owns hit testing.
-    val water = if (glass && !reduce) animateFloatAsState(target,
+    val water = if (liquid && !reduce) animateFloatAsState(target,
         spring(dampingRatio=.56f, stiffness=79f, visibilityThreshold=.006f), label="Dock water")
         else position
     val last = remember { arrayOf(active) }
@@ -180,21 +186,21 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
         if (reduce) androidx.compose.animation.core.snap() else
             spring(dampingRatio = Motion.TravelDamping, stiffness = Motion.LayoutStiffness), label = "Dock light")
 
-    val flow = remember(position, water, pulse, layoutDirection, reduce, glass) {
+    val flow = if (!liquid) null else remember(position, water, pulse, layoutDirection) {
         DockWater(position, water, pulse, if (layoutDirection == LayoutDirection.Rtl) -1f else 1f)
     }
-    if (glass && !reduce) LaunchedEffect(active,flow) {
+    if (flow != null && !reduce) LaunchedEffect(active,flow) {
         if (previous!=active) flow.cross(previous.ordinal,active.ordinal)
     }
     val scope = rememberCoroutineScope()
     Row(modifier.widthIn(max = 490.dp).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BoxWithConstraints(Modifier.weight(1f).shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false)
-            .floatingControl(ControlRole.Dock, source, opaque)
-            .then(if (glass) Modifier.waterSurface(s,flow) else Modifier)
+            .floatingControl(ControlRole.Dock, source, opaque, navigationStyle)
+            .then(if (flow != null) Modifier.waterSurface(s,flow) else Modifier)
             // Observe the real impact point, even on a short tap. Never claim
             // the gesture from the tab, scrub or double-tap handlers.
-            .then(if (!glass || reduce) Modifier else Modifier.pointerInput(flow) {
+            .then(if (flow == null || reduce) Modifier else Modifier.pointerInput(flow) {
                 awaitEachGesture {
                     val down=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
                     scope.launch { flow.impact(down.position) }
@@ -226,16 +232,16 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                     },
                 content = {
                     Box(Modifier.testTag("dock-indicator").graphicsLayer {
-                        val delta = if (glass) flow.drift * .5f else position.value - position.value.roundToInt()
+                        val delta = if (flow != null) flow.drift * .5f else position.value - position.value.roundToInt()
                         val moving = kotlin.math.sin(abs(delta) * Math.PI).toFloat()
                         val distance = (target-position.value).coerceIn(-1f,1f)
                         transformOrigin = TransformOrigin(.5f-.30f*distance,.5f)
                         scaleY = 1f - .085f * moving + .036f * pulse.value
                         scaleX = 1f + .115f * moving + .024f * pulse.value
-                        rotationZ = delta * moving * (if (glass) 4f else 1.6f)
-                        if (glass) translationY=flow.slosh*1.7.dp.toPx()
-                    }.then(if (glass) Modifier.liquidSelection(s,flow)
-                        else Modifier.clip(CircleShape).background(s.text)))
+                        rotationZ = delta * moving * (if (liquid) 4f else 1.6f)
+                        if (flow != null) translationY=flow.slosh*1.7.dp.toPx()
+                    }.then(if (flow != null) Modifier.liquidSelection(s,flow)
+                        else Modifier.clip(CircleShape).background(if (glass) lerp(s.field,s.text,.16f) else s.text)))
                     Tab.entries.forEach { tab ->
                         val selected = active == tab
                         val index = tab.ordinal
@@ -264,7 +270,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                                     testTagsAsResourceId = BuildConfig.LAB_CAPTURE_ALLOWED
                                 },
                             content = {
-                                Glyph(tab, position, trackWidth, scale, foreground = if(glass && s.dark) lerp(s.text,s.muted,.38f) else s.text, inverse = selectedInk)
+                                Glyph(tab, position, trackWidth, scale, foreground = if(liquid && s.dark) lerp(s.text,s.muted,.38f) else s.text, inverse = selectedInk)
                                 // Only the two endpoints can carry a caption. The
                                 // previous word tucks into its icon as the pill leaves.
                                 if ((selected || (departing && tab==previous)) && !large) {
@@ -337,7 +343,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
             }
         }
         val add = s("Tambah transaksi", "Add transaction")
-        if(current!=null && !covered && glass && !reduce && canAdd) {
+        if(current!=null && !covered && liquid && !reduce && canAdd) {
             val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
             LaunchedEffect(current,active,lifecycle) {
                 lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { current.settle() }
@@ -351,8 +357,8 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
             else if (!remote.expired && model.state.value.panel == null) remote.cash.start(false)
         })
             .shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false)
-            .floatingControl(ControlRole.Add, source, opaque)
-            .then(if (glass) Modifier.graphicsLayer().addBubble(s,flow,addPressure.asState(),current) else Modifier)
+            .floatingControl(ControlRole.Add, source, opaque, navigationStyle)
+            .then(if (flow != null) Modifier.graphicsLayer().addBubble(s,flow,addPressure.asState(),current) else Modifier)
             .semantics {
                 contentDescription = add
                 testTagsAsResourceId = BuildConfig.LAB_CAPTURE_ALLOWED
@@ -366,6 +372,46 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                 drawLine(ink, Offset(0f, center.y), Offset(size.width, center.y), 1.9.dp.toPx(), StrokeCap.Round)
                 drawLine(ink, Offset(center.x, 0f), Offset(center.x, size.height), 1.9.dp.toPx(), StrokeCap.Round)
             }
+        }
+    }
+}
+
+// A non-interactive sample uses the same finishes as the dock, with a
+// dedicated sibling graphic. It can never dispatch a tab change or a write.
+@Composable
+internal fun NavigationPreview(navigation: NavigationStyle) {
+    val s=style
+    val flat=LocalFlatControls.current || LocalGlassSource.current==null
+    val source=rememberGlassSource(!flat)
+    val zero=rememberUpdatedState(0f)
+    val one=rememberUpdatedState(1f)
+    val water=if(navigation.effective(source!=null,flat)==NavigationStyle.Water)
+        remember { DockWater(zero,zero,zero,1f) } else null
+    if(water!=null && !LocalReducedMotion.current) LaunchedEffect(water) { water.cross(1,0) }
+    Box(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+        .background(s.sheetCard).testTag("navigation-preview")) {
+        if(source!=null) NavigationSwatch(Modifier.matchParentSize(), source)
+        Row(Modifier.fillMaxWidth().padding(10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),
+            verticalAlignment=Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).height(48.dp).floatingControl(ControlRole.Dock,source,flat,navigation)
+                .then(if(water!=null) Modifier.waterSurface(s,water) else Modifier).padding(4.dp),
+                verticalAlignment=Alignment.CenterVertically) {
+                Tab.entries.forEach { tab ->
+                    val selected=tab==Tab.Dashboard
+                    val face=when {
+                        !selected -> Modifier
+                        water!=null -> Modifier.liquidSelection(s,water)
+                        source!=null -> Modifier.clip(CircleShape).background(lerp(s.field,s.text,.16f))
+                        else -> Modifier.clip(CircleShape).background(s.text)
+                    }
+                    Box(Modifier.weight(1f).fillMaxHeight().then(face),contentAlignment=Alignment.Center) {
+                        Glyph(tab,zero,240f,one,s.text,if(source==null)s.actionText else s.text)
+                    }
+                }
+            }
+            Box(Modifier.size(48.dp).floatingControl(ControlRole.Add,source,flat,navigation)
+                .then(if(water!=null) Modifier.addBubble(s,water,zero,null) else Modifier),
+                contentAlignment=Alignment.Center) { LajurIcon(LajurGlyph.Plus,s.text,Modifier.size(22.dp)) }
         }
     }
 }
