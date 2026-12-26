@@ -14,6 +14,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.*
 
+@kotlinx.serialization.Serializable
+internal enum class NavigationStyle { Clear, Water }
+
 // Settings remain scoped to the disposable lab; only preferences with an actual
 // consumer in native are selectable. Per-account default payment takes precedence.
 @kotlinx.serialization.Serializable
@@ -24,7 +27,10 @@ internal data class GeneralPrefs(val defaultAccountId:String?=null,val defaultPa
     val availableCreditIds:Set<String> = emptySet(),
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val surfaceTone:SurfaceTone=SurfaceTone.Graphite){
+    val surfaceTone:SurfaceTone=SurfaceTone.Ink,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val navigationStyle:NavigationStyle=NavigationStyle.Clear){
     init{require(payday in 1..28);require(defaultPayment==null||defaultPayment in payments)}
     fun source(ledger:Ledger):Account =
         ledger.activeManual().firstOrNull{it.id==defaultAccountId}?:ledger.activeManual().first()

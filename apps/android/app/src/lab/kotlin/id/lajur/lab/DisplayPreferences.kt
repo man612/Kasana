@@ -1,7 +1,6 @@
 package id.lajur.lab
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -97,8 +96,7 @@ private fun SurfacePicker(select:(SurfaceTone)->Unit) {
                                     .padding(horizontal=5.dp,vertical=8.dp),
                                     horizontalAlignment=Alignment.CenterHorizontally,
                                     verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                                    Box(Modifier.fillMaxWidth().height(48.dp).background(colors.card,shape)
-                                        .border(if(on)2.dp else 1.dp,if(on)s.blue else s.muted.copy(.45f),shape),
+                                    Box(Modifier.fillMaxWidth().height(48.dp).background(colors.card,shape),
                                         contentAlignment=Alignment.Center) {
                                         SelectionGlyph(on,Modifier.size(28.dp))
                                     }
@@ -161,6 +159,26 @@ internal fun DisplayPreferences(session: Session, book: Ledger, model: LabModel)
     }
     SurfacePicker { tone ->
         change { copy(general=general.copy(surfaceTone=tone)) }
+    }
+    val navigation=session.general.navigationStyle
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
+        Label(s("Bilah navigasi","Navigation bar"),16,true,modifier=Modifier.semantics { heading() })
+        JournalSegments(NavigationStyle.entries,navigation,"navigation-",label={
+            when(it) {
+                NavigationStyle.Clear -> s("Kaca","Glass")
+                NavigationStyle.Water -> s("Air","Water")
+            }
+        }) { next ->
+            if (next!=navigation) change { copy(general=general.copy(navigationStyle=next)) }
+        }
+        val hint=when {
+            LocalFlatControls.current || LocalGlassSource.current==null ->
+                s("Tampil solid di mode ini. Pilihan tetap tersimpan.","Solid in this mode. Your choice is saved.")
+            navigation==NavigationStyle.Clear ->
+                s("Kaca transparan dengan sedikit buram.","Clear glass with a soft blur.")
+            else -> s("Gelombang dan gelembung saat disentuh.","Waves and bubbles on touch.")
+        }
+        Label(hint,13,color=s.muted,modifier=Modifier.testTag("navigation-hint"))
     }
     ChoiceGroup(s("Warna aksen", "Accent color")) {
         InterfaceAccent.entries.forEachIndexed { i, accent ->

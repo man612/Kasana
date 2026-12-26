@@ -183,14 +183,22 @@ class LocalBookTest {
         }
     }
 
-    @Test fun surfacePreferenceSurvivesRestartAndOldBooksOpenInGraphite() {
+    @Test fun displayPreferencesRespectExplicitChoicesAndDefaultToInkAndGlass() {
         val old=kotlinx.serialization.json.Json.decodeFromString(GeneralPrefs.serializer(),"""{"lightweight":true}""")
-        assertEquals(SurfaceTone.Graphite,old.surfaceTone)
+        assertEquals(SurfaceTone.Ink,old.surfaceTone)
+        assertEquals(NavigationStyle.Clear,old.navigationStyle)
+        assertEquals(GeneralPrefs().surfaceTone,old.surfaceTone)
+        assertEquals(GeneralPrefs().navigationStyle,old.navigationStyle)
         val secret=key()
-        for(tone in SurfaceTone.entries) {
-            val session=Session(ledger=ledger,general=old.copy(surfaceTone=tone,accent=InterfaceAccent.Purple))
+        for(tone in SurfaceTone.entries) for(nav in NavigationStyle.entries) {
+            val legacy=kotlinx.serialization.json.Json.decodeFromString(GeneralPrefs.serializer(),
+                """{"surfaceTone":"${tone.name}"}""")
+            assertEquals(tone,legacy.surfaceTone)
+            assertEquals(NavigationStyle.Clear,legacy.navigationStyle)
+            val session=Session(ledger=ledger,general=legacy.copy(navigationStyle=nav,accent=InterfaceAccent.Purple))
             val restored=BookCodec.open(BookCodec.seal(session.committedBook()!!,secret),secret).session()
             assertEquals(tone,restored.shell().surfaceTone)
+            assertEquals(nav,restored.shell().navigationStyle)
             assertEquals(session.general,restored.general)
             assertEquals(ledger.entries,restored.ledger!!.entries)
         }

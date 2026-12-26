@@ -284,14 +284,15 @@ internal data class ShellState(
     val ledger: Ledger?, val tab: Tab, val dark: Boolean?, val failed: Boolean,
     val hasPanel: Boolean, val backdropBlur: Int, val opaqueDock: Boolean, val english: Boolean?, val lightweight: Boolean=false, val clockConflict: Boolean=false,
     val swipeTabs: Boolean=true, val accent: InterfaceAccent=InterfaceAccent.Blue,
-    val opticalPreview: Boolean=false, val surfaceTone:SurfaceTone=SurfaceTone.Graphite
+    val opticalPreview: Boolean=false, val surfaceTone:SurfaceTone=SurfaceTone.Ink,
+    val navigationStyle:NavigationStyle=NavigationStyle.Clear
 )
 
 internal fun ShellState.allowLocalOptics(connected: Boolean): Boolean =
     opticalPreview && !opaqueDock && !lightweight && !connected
 
 internal fun Session.shell(): ShellState = ShellState(ledger, tab, dark, failed, panel != null,
-    if (panel != null && !tuning.solid && !general.lightweight) tuning.blur else 0, tuning.solid || general.lightweight, english, general.lightweight, clockConflict, general.swipeTabs, general.accent, opticalPreview, general.surfaceTone)
+    if (panel != null && !tuning.solid && !general.lightweight) tuning.blur else 0, tuning.solid || general.lightweight, english, general.lightweight, clockConflict, general.swipeTabs, general.accent, opticalPreview, general.surfaceTone, general.navigationStyle)
 
 @Composable
 private fun ActivePanel(source: State<Session>, ledger: Ledger, model: LabModel) {

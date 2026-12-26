@@ -7371,7 +7371,7 @@ class LabRenderTest {
         ui.runOnIdle { model.update { copy(english=false,dark=true,tab=Tab.Journal,panel=Panel.Directory) } }
         ui.onNodeWithTag("menu-search").performTextReplacement("warna kartu")
         ui.onNodeWithTag("feature-Appearance").assertIsDisplayed().performClick()
-        ui.onNodeWithTag("surface-Graphite").assertIsSelected()
+        ui.onNodeWithTag("surface-Ink").assertIsSelected()
         capture("surface-picker-dark")
         for(tone in SurfaceTone.entries) {
             ui.onNodeWithTag("surface-"+tone.name).performScrollTo().performClick().assertIsSelected()
