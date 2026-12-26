@@ -2,7 +2,7 @@
 
 ## Motion 22 · Dompet, kaca dan panah
 
-Mulai dari [perubahan, APK contoh M22b dan bukti](MOTION22.md). Kode aplikasi `b5c5de6a1` di `checkpoint/m22-cp4`. Gunakan M22b untuk pemeriksaan fisik. M22 awal menutupi ikon mata dalam mode privat. Instruksi pemilik terbaru memulihkan kilau ikon biasa, memperjelas Kaca bawaan dan memberi panah lingkaran tenang. Tinggi badan dompet naik 22 dp pada isi yang sama. Angka FPS serta hasil optik di G45 masih terbuka.
+Mulai dari [perubahan, APK contoh M22b dan bukti](MOTION22.md). Kode aplikasi `b5c5de6a1` di `checkpoint/m22-cp4`, laporan lengkap di `checkpoint/m22-cp7`. Gunakan M22b untuk pemeriksaan fisik. M22 awal menutupi ikon mata dalam mode privat. Instruksi pemilik terbaru memulihkan kilau ikon biasa, memperjelas Kaca bawaan dan memberi panah lingkaran tenang. Tinggi badan dompet naik 22 dp pada isi yang sama. Angka FPS serta hasil optik di G45 masih terbuka.
 
 ## Motion 21 · Pekat, Kaca dan Air
 
@@ -18,7 +18,7 @@ Untuk membuka salinan baru di folder terpisah, jalankan dari luar checkout lain.
 git clone --branch lajur/motion-g45 https://github.com/man612/Kasana.git Kasana-G45
 cd Kasana-G45
 git status -sb
-git merge-base --is-ancestor checkpoint/m22-cp4 HEAD
+git merge-base --is-ancestor checkpoint/m22-cp7 HEAD
 ```
 
 Pada checkout bersih yang sudah berada di `lajur/motion-g45`, gunakan `git pull --ff-only origin lajur/motion-g45`. Jika riwayat bercabang, tinjau kedua sisi dan pertahankan perubahan lokal. Untuk serah terima, catat hasil `git rev-parse HEAD` dan cocokkan dengan `git ls-remote origin refs/heads/lajur/motion-g45` setelah push. Laporkan terpisah apakah perubahan sudah masuk ke `main`.
