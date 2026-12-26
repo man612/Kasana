@@ -62,12 +62,16 @@ def wait(tag, selected=False):
     raise RuntimeError(f"Missing {tag}, selected={selected}")
 
 
-def open_sample():
+def require_runner():
     if (os.getenv("GITHUB_ACTIONS") != "true" or os.getenv("RUNNER_ENVIRONMENT") != "github-hosted"
             or os.getenv("GITHUB_REPOSITORY") != "man612/Kasana"):
         raise SystemExit("Disposable GitHub runner required")
     if adb("shell", "getprop", "ro.kernel.qemu").strip() != b"1":
         raise SystemExit("Android emulator required")
+
+
+def open_sample():
+    require_runner()
     apk = Path("apps/android/app/build/outputs/apk/lab/debug/app-lab-debug.apk")
     # Keep the same 390 dp viewport as the host while reducing SwiftShader
     # work on a CPU-only runner. Do not disable the app's motion.

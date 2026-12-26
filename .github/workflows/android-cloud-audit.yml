@@ -92,7 +92,9 @@ jobs:
           heap-size: 512M
           emulator-port: 5554
           disable-animations: false
-          emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -noaudio -no-boot-anim -no-snapshot -camera-back none
+          # Keep an accelerated Android canvas. Use ANGLE over SwiftShader
+          # for API 35 instead of the deprecated direct GLES translator.
+          emulator-options: -no-window -gpu swangle -noaudio -no-boot-anim -no-snapshot -camera-back none
           script: /usr/bin/python3 -B scripts/lab/native-preview/cloud/optics.py
       - name: Check runner resources on failure
         if: failure()

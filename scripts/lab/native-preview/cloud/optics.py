@@ -1,11 +1,12 @@
 """Check the real debug sample on a fresh API 35 AVD. No stored images."""
 import io
 import re
+import subprocess
 import time
 
 from PIL import Image, ImageChops
 
-from emulator import PACKAGE, adb, open_sample, wait
+from emulator import PACKAGE, SERIAL, adb, open_sample, wait, require_runner
 
 
 def rendered(pid, roles):
@@ -29,9 +30,23 @@ def dock(y):
 
 
 def main():
-    open_sample()
+    require_runner()
     if adb("shell", "getprop", "ro.build.version.sdk").strip() != b"35":
         raise RuntimeError("Expected API 35")
+    # A cold image can report boot_completed during package optimization.
+    # Emit only our debug markers while the sample runs. A lost AVD would
+    # otherwise erase all evidence before the first PID-scoped assertion.
+    time.sleep(20)
+    with subprocess.Popen(["adb", "-s", SERIAL, "logcat", "-b", "main",
+                           "-v", "raw", "-s", "LajurOptics:I"]) as events:
+        try:
+            check_sample()
+        finally:
+            events.terminate()
+
+
+def check_sample():
+    open_sample()
     _, y, _ = wait("Dashboard", selected=True)
     pid = adb("shell", "pidof", PACKAGE).decode().strip()
     if not pid.isdecimal():
