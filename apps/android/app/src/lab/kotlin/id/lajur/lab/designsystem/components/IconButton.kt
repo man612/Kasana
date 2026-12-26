@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -41,6 +42,18 @@ internal fun LajurIconButton(
             else face.iconControlFace(base, faceSize / 2f, energy.asState()), contentAlignment = Alignment.Center) {
             androidx.compose.runtime.CompositionLocalProvider(LocalIconPressure provides energy.asState()) { glyph() }
         }
+    }
+}
+
+// Preserve a full touch target and the previous/next semantics at any font scale.
+@Composable
+internal fun PeriodStep(next:Boolean, label:String, modifier:Modifier=Modifier,
+    enabled:Boolean=true, onClick:()->Unit) {
+    LajurIconButton(label,onClick,modifier,base=style.field,enabled=enabled) {
+        Box(Modifier.graphicsLayer {
+            scaleX=if(next) 1f else -1f
+            alpha=if(enabled) 1f else .48f
+        }) { ChoiceChevron() }
     }
 }
 

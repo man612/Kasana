@@ -334,9 +334,9 @@ internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
         if(calendar) {
             Column(Modifier.fillMaxWidth().padding(6.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    Action("‹",Modifier.width(48.dp).semantics{contentDescription=s("Bulan sebelumnya","Previous month")},enabled=month.atDay(1)>earliest){month=month.minusMonths(1)}
+                    PeriodStep(false,s("Bulan sebelumnya","Previous month"),enabled=month.atDay(1)>earliest){month=month.minusMonths(1)}
                     Label(s.month(month),15,true,modifier=Modifier.weight(1f),align=TextAlign.Center)
-                    Action("›",Modifier.width(48.dp).semantics{contentDescription=s("Bulan berikutnya","Next month")},enabled=month.atEndOfMonth()<ledger.asOf){month=month.plusMonths(1)}
+                    PeriodStep(true,s("Bulan berikutnya","Next month"),enabled=month.atEndOfMonth()<ledger.asOf){month=month.plusMonths(1)}
                 }
                 val locale=if(s.english)Locale.ENGLISH else Locale.forLanguageTag("id-ID")
                 BoxWithConstraints(Modifier.fillMaxWidth()){
@@ -359,12 +359,10 @@ internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
                         }
                         Column(Modifier.fillMaxWidth().bringIntoViewRequester(reveal).padding(bottom=24.dp)){
                             Row(verticalAlignment=Alignment.CenterVertically) {
-                                Action("‹",Modifier.width(48.dp).testTag("adjust-earlier")
-                                    .semantics{contentDescription=s("Tanggal sebelumnya","Earlier dates")},enabled=page>0){page--}
+                                PeriodStep(false,s("Tanggal sebelumnya","Earlier dates"),Modifier.testTag("adjust-earlier"),enabled=page>0){page--}
                                 Label(visible.first().dayOfMonth.toString()+"–"+visible.last().dayOfMonth,13,true,
                                     modifier=Modifier.weight(1f).semantics{liveRegion=LiveRegionMode.Polite},align=TextAlign.Center)
-                                Action("›",Modifier.width(48.dp).testTag("adjust-later")
-                                    .semantics{contentDescription=s("Tanggal berikutnya","Later dates")},
+                                PeriodStep(true,s("Tanggal berikutnya","Later dates"),Modifier.testTag("adjust-later"),
                                     enabled=firstIndex+pageSize<dates.size){page++}
                             }
                             Column(Modifier.fillMaxWidth().selectableGroup()){

@@ -282,7 +282,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                 }
                             }
                             val close = s("Tutup", "Close")
-                            Box(Modifier.testTag("close").size(48.dp).clip(CircleShape)
+                            Box(Modifier.testTag("close").size(LajurSpacing.touchTarget).clip(CircleShape)
                                 .motionIconClick(enabled = !session.saving && !closing, onClick = exit)
                                 .semantics { contentDescription = close }, contentAlignment = Alignment.Center) {
                                 Canvas(Modifier.size(LajurSpacing.iconFace).graphicsLayer {

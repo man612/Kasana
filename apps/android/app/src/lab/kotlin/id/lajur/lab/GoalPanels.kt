@@ -114,9 +114,9 @@ private fun Style.goalIssue(issue:GoalIssue)=when(issue){
         MotionVisibility(expanded,follow=true){
             Column(Modifier.padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                    Action("‹",Modifier.width(48.dp),enabled=earliest==null||month.atDay(1)>earliest){month=month.minusMonths(1)}
+                    PeriodStep(false,s("Bulan sebelumnya","Previous month"),enabled=earliest==null||month.atDay(1)>earliest){month=month.minusMonths(1)}
                     Label(s.month(month),14,true,modifier=Modifier.weight(1f),align=TextAlign.Center)
-                    Action("›",Modifier.width(48.dp)){month=month.plusMonths(1)}
+                    PeriodStep(true,s("Bulan berikutnya","Next month")){month=month.plusMonths(1)}
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
                     listOf("Sen","Sel","Rab","Kam","Jum","Sab","Min").zip(listOf("Mon","Tue","Wed","Thu","Fri","Sat","Sun")).forEach{

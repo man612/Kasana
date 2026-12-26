@@ -95,11 +95,18 @@ internal fun ScheduledEntries(ledger:Ledger,model:LabModel,state:ScheduleState) 
             Column(Modifier.padding(horizontal=10.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.weight(1f)){ ScheduleEntry() }
-                    LajurIconButton(s("Saring jadwal","Filter schedule"),{ state.filtering=!state.filtering },
-                        Modifier.testTag("plan-filter").semantics { selected=state.filtering || active },
-                        base=s.field,selected=state.filtering) {
-                        LajurIcon(LajurGlyph.Sliders,if(state.filtering)s.actionText else if(active)s.blue else s.text)
+                    val control=Modifier.testTag("plan-filter").semantics {
+                        selected=active
+                        stateDescription=if(state.filtering)s("Terbuka","Expanded") else s("Tertutup","Collapsed")
                     }
+                    val filter=s("Cari dan saring jadwal","Search and filter plans")
+                    if(LocalDensity.current.fontScale>1.15f ||
+                        androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp<350) {
+                        LajurIconButton(filter,{ state.filtering=!state.filtering },control,base=s.field) {
+                            LajurIcon(LajurGlyph.Sliders,if(state.filtering || active)s.blue else s.text)
+                        }
+                    } else LajurIconAction(s("Cari","Search"),LajurGlyph.Sliders,
+                        control.semantics { contentDescription=filter }) { state.filtering=!state.filtering }
                 }
                 MotionVisibility(state.filtering,follow=true) {
                     Column(Modifier.padding(top=10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
@@ -116,7 +123,7 @@ internal fun ScheduledEntries(ledger:Ledger,model:LabModel,state:ScheduleState) 
                         }
                     }
                 }
-                if(active) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                if(active && (!state.filtering || matching.isEmpty() || query.isNotBlank())) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                     val status=when {
                         matching.isEmpty() -> s("Tidak ada jadwal yang cocok","No matching plans")
                         period==PlanPeriod.Due -> s("Hari ini dan tertunda","Today and overdue")

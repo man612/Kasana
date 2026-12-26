@@ -266,10 +266,21 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
             SlipStamp(if(action==null)s("Pilih tindakan","Choose an action") else s.batchLabel(action),
                 ids.size.toString()+s(" transaksi dipilih"," entries selected"),action?.glyph() ?: LajurGlyph.Checklist,"batch-count")
             SlipSeam()
-            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { Totals() }
+            @Composable fun EditSelection() {
                 BareAction(if(action==null)s("Ubah pilihan","Edit selection") else s("Kembali","Back"),
                     Modifier.testTag("batch-edit-selection"),enabled=!session.saving) { previous() }
+            }
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=LajurSpacing.item)) {
+                if(maxWidth<292.dp || LocalDensity.current.fontScale>1.15f) {
+                    Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.End) {
+                        Totals()
+                        EditSelection()
+                    }
+                } else Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+                    horizontalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
+                    Box(Modifier.weight(1f)) { Totals() }
+                    EditSelection()
+                }
             }
         }
         val stage=changePhase(step,Motion.ContextChangeDuration)
@@ -277,7 +288,8 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
             if (action == null) {
                 val shortcuts=listOf(BatchKind.Category,BatchKind.AddTag,BatchKind.Payee,BatchKind.Payment,
                     BatchKind.AppendNote,BatchKind.CreateGroup)
-                val columns=if(LocalDensity.current.fontScale>1.25f)1 else 2
+                val columns=if(LocalDensity.current.fontScale>1.15f ||
+                    androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp<350)1 else 2
                 val reveal=rememberReveal(Unit,Motion.ContextChangeDuration)
                 shortcuts.chunked(columns).forEachIndexed { i,items ->
                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -288,7 +300,7 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
                                 .revealAt(reveal,i*columns+j,travel=8f)
                                 .controlFace(s.sheetCard,18.dp).motionClick(enabled=enabled) { kind=item }.padding(12.dp),
                                 verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                                Row(verticalAlignment=Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                                     Badge(glyph,if(enabled)symbolColor(glyph) else s.muted)
                                     Spacer(Modifier.weight(1f))
                                     if(enabled) ChoiceChevron()

@@ -79,15 +79,11 @@ internal fun ActivityMap(result:JournalResult,book:Ledger,selected:LocalDate,fil
         } else if(next)s("Hari berikutnya","Next day") else s("Hari sebelumnya","Previous day")
         val available=if(byMonth) YearMonth.from(target) in YearMonth.from(floor)..YearMonth.from(today)
             else target in floor..today
-        Box(Modifier.size(48.dp).testTag("activity-"+(if(byMonth)"month-" else "day-")+(if(next)"next" else "prev"))
-            .semantics { contentDescription=label }.motionClick(available) {
-                val date=target.coerceIn(floor,today)
-                if(byMonth) end=YearMonth.from(date)
-                choose(date)
-            },contentAlignment=Alignment.Center) {
-            Box(Modifier.size(33.dp).background(s.field,CircleShape),contentAlignment=Alignment.Center) {
-                Label(if(next)"›" else "‹",20,true,if(available)s.text else s.muted.copy(.4f))
-            }
+        PeriodStep(next,label,Modifier.testTag("activity-"+(if(byMonth)"month-" else "day-")+
+            (if(next)"next" else "prev")),enabled=available) {
+            val date=target.coerceIn(floor,today)
+            if(byMonth) end=YearMonth.from(date)
+            choose(date)
         }
     }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(s.card)

@@ -401,7 +401,7 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
         MotionVisibility(expanded,follow=true) {
             Column(Modifier.fillMaxWidth().padding(horizontal=9.dp,vertical=6.dp)
                 .clip(RoundedCornerShape(16.dp)).background(lerp(s.popup,tone,if(s.dark).045f else .028f))
-                .border(1.dp,tone.copy(.23f),RoundedCornerShape(16.dp)).padding(9.dp),
+                .padding(9.dp),
                 verticalArrangement=Arrangement.spacedBy(6.dp)) { body() }
         }
     }

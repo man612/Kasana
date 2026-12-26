@@ -182,13 +182,9 @@ internal fun CalendarPanel(draft: Draft, ledger: Ledger, model: LabModel) {
     }
     FormWithPinnedAction(body={
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-            Action("‹",Modifier.width(48.dp).testTag("calendar-prev").semantics {
-                contentDescription=s("Bulan sebelumnya","Previous month")
-            },enabled=month.atDay(1)>bounds.first) { month=month.minusMonths(1) }
+            PeriodStep(false,s("Bulan sebelumnya","Previous month"),Modifier.testTag("calendar-prev"),enabled=month.atDay(1)>bounds.first) { month=month.minusMonths(1) }
             Label(s.month(month),16,true,modifier=Modifier.weight(1f),align=TextAlign.Center)
-            Action("›",Modifier.width(48.dp).testTag("calendar-next").semantics {
-                contentDescription=s("Bulan berikutnya","Next month")
-            },enabled=month.atEndOfMonth()<bounds.last) { month=month.plusMonths(1) }
+            PeriodStep(true,s("Bulan berikutnya","Next month"),Modifier.testTag("calendar-next"),enabled=month.atEndOfMonth()<bounds.last) { month=month.plusMonths(1) }
         }
         val shortcuts=listOf(
             ledger.asOf.minusDays(1) to s("Kemarin","Yesterday"),

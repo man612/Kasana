@@ -45,7 +45,7 @@ internal fun CardInspector(book: Ledger, accounts: List<Account>, initial: Accou
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                         Label(s("Kartu rekening","Account card"),20,true,modifier=Modifier.weight(1f))
                         LajurIconButton(s("Tutup","Close"),dismiss,Modifier.testTag("inspect-close")) {
-                            Label("×",22)
+                            LajurIcon(LajurGlyph.Clear,s.text,Modifier.size(20.dp))
                         }
                     }
                     key(account.id) {
