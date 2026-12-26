@@ -1,6 +1,8 @@
 """Validate the window boundaries without a phone or an APK."""
 from pathlib import Path
+import os
 import runpy
+from unittest.mock import patch
 
 tool = runpy.run_path(str(Path(__file__).with_name("measure-menus.py")))
 summarize = tool["summarize_sweep"]
@@ -59,3 +61,20 @@ touch["measure_actions"](lambda label, *args: actions.update({label: args}),
 assert actions["privacy-on"] == ("Sembunyikan saldo",)
 assert actions["privacy-off"] == ("Tampilkan saldo",)
 print("G45-only input plan OK, 40 reference actions and 18 motion probes")
+
+# The standalone build must use its own package and checksum, including touch queries.
+with patch.dict(os.environ, LAJUR_G45_VARIANT="m22"):
+    separate = runpy.run_path(str(Path(__file__).with_name("measure-touch.py")))
+    profile = separate["tool"]
+    assert profile["PACKAGE"] == "id.lajur.lab.profile.g45.m22"
+    assert separate["target"].__globals__["PACKAGE"] == profile["PACKAGE"]
+    assert profile["frames"].__globals__["PACKAGE"] == profile["PACKAGE"]
+    assert list(profile["EXPECTED"].values()) == ["Motion22"]
+    assert not set(profile["EXPECTED"]).intersection(tool["EXPECTED"])
+with patch.dict(os.environ, LAJUR_G45_VARIANT="unrecognized"):
+    try:
+        runpy.run_path(str(Path(__file__).with_name("measure-menus.py")))
+    except RuntimeError as error:
+        assert "Varian G45" in str(error)
+    else:
+        raise AssertionError("unexpected variant accepted")

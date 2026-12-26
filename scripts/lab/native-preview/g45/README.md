@@ -2,7 +2,15 @@
 
 [Bukti perangkat dan batas cakupan](../../../../docs/lab/native/preview/performance/g45/pacing/README.md) · [Rumus frame](../measure-g45.py)
 
-Dari root repo, jalankan `python3 -B scripts/lab/native-preview/g45/test-measure-menus.py` untuk tes lokal tanpa HP. Untuk merekam ulang, gunakan `python3 -B scripts/lab/native-preview/g45/measure-menus.py` dengan Python 3.11 dan ADB pada satu Moto G45 5G terbuka 720 × 1600. Pengukur hanya menerima SHA-256 APK uji G45 B, C, Motion, Motion2, Motion3, Motion4, Motion5, Motion6, Motion7, Motion8, Motion9, Motion10, Motion11, Motion12, Motion13, Motion14, Motion15, Motion16, Motion17, Motion18, Motion19 dan Motion20 yang sudah dipasang. Ia memulai ulang proses Profile G45, membuka contoh sintetis, membaca penanda proses tersebut, dan membuat CSV lokal setelah 100 skenario lengkap. Biarkan layar di aplikasi selama sekitar dua menit. Tidak ada perintah memasang atau menghapus aplikasi.
+Dari root repo, jalankan `python3 -B scripts/lab/native-preview/g45/test-measure-menus.py` untuk tes lokal tanpa HP. Untuk merekam ulang, gunakan `python3 -B scripts/lab/native-preview/g45/measure-menus.py` dengan Python 3.11 dan ADB pada satu Moto G45 5G terbuka 720 × 1600. Pengukur hanya menerima SHA-256 APK uji G45 B, C, Motion, Motion2, Motion3, Motion4, Motion5, Motion6, Motion7, Motion8, Motion9, Motion10, Motion11, Motion12, Motion13, Motion14, Motion15, Motion16, Motion17, Motion18, Motion19, Motion20 dan Motion21 yang sudah dipasang. Ia memulai ulang proses Profile G45, membuka contoh sintetis, membaca penanda proses tersebut, dan membuat CSV lokal setelah 100 skenario lengkap. Biarkan layar di aplikasi selama sekitar dua menit. Tidak ada perintah memasang atau menghapus aplikasi.
+
+Untuk **Lajur. M22 G45** yang dipasang terpisah, pilih paket secara eksplisit. Masing-masing perintah hanya menerima `id.lajur.lab.profile.g45.m22` dengan SHA-256 yang terdaftar. Jika paket atau sidik berbeda, pengukuran berhenti. Pada salinan sementara ProfileSweep.kt untuk build ini, pemeriksaan paket juga memakai akhiran `.m22`.
+
+```sh
+LAJUR_G45_VARIANT=m22 python3 -B scripts/lab/native-preview/g45/measure-menus.py
+LAJUR_G45_VARIANT=m22 python3 -B scripts/lab/native-preview/g45/measure-touch.py taps
+LAJUR_G45_VARIANT=m22 python3 -B scripts/lab/native-preview/g45/measure-touch.py actions
+```
 
 Dua berkas Kotlin adalah salinan alat temporer untuk merekam pengujian. Keduanya mendefinisikan Sweep dan tidak boleh digabungkan. Kode aplikasi reguler tidak memanggil alat ini. Saat pengukuran, satu salinan ditempatkan sebagai Sweep.kt di samping MainActivity.kt pada checkout sementara, dengan satu panggilan `Sweep()` tepat sesudah `LabApp(model)`. Profile memakai ProfileSweep.kt, labProfile track sample, versionCode 1, init script Gradle di direktori kerja terpisah dengan AndroidManifest.xml di sebelahnya, dan sertifikat lab terpisah. APK hasil build ulang memiliki sidik berbeda. Kunci privat tidak disertakan.
 

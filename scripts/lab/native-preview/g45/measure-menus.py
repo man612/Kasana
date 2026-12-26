@@ -1,5 +1,6 @@
 """Measure the already installed G45 test build on one unlocked Moto G45."""
 import csv
+import os
 from pathlib import Path
 import re
 import runpy
@@ -35,6 +36,14 @@ EXPECTED = {
     "56618ae22d15e2d8eb0c3b5357f38f5ac936b5d37e409bec0a4f2b640fde8840": "C",
     "b7c7ec6f34b7fc35f9dafb0b5a6c7c47c9c0d4af6a7e7c40ca5fa2be284ec4e4": "B",
 }
+
+
+# Never probe or fall back to another installed build if the variant is wrong.
+variant = os.environ.get("LAJUR_G45_VARIANT", "")
+check(variant in ("", "m22"), "Varian G45 tidak dikenal")
+if variant == "m22":
+    PACKAGE += ".m22"
+    EXPECTED = {"46c7855fa9d40f083a74de12ef70a2d13b04e454250b7717667c9fc2a57beea2": "Motion22"}
 
 
 # run_path returns a copy. Bind the shared helpers in this private module
