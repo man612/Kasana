@@ -1133,7 +1133,7 @@ class LabRenderTest {
             flags, conditions, phase, ui.mainClock.currentTime).joinToString("\t") + "\n")
     }
 
-    private fun SemanticsNodeInteraction.audited(kind: String, dispatch: () -> SemanticsNodeInteraction): SemanticsNodeInteraction {
+    private fun <R> SemanticsNodeInteraction.audited(kind: String, dispatch: () -> R): R {
         if (auditFile == null) return dispatch()
         val before = fetchSemanticsNode().config
         val origin = ui.activity.model.state.value

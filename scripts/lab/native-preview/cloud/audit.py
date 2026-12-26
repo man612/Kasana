@@ -131,6 +131,7 @@ def main():
     (folder / "source.txt").write_text(source + "\n")
     print(f"Cloud audit {source}\nRun: {folder}", flush=True)
     for script in ("design-system/check.py", "design-system/test_check.py",
+                   "design-system/interaction.py", "design-system/test_interaction.py",
                    "lab/native-preview/g45/check-pacing.py"):
         subprocess.run(["python3", "-B", "scripts/" + script], cwd=ROOT, check=True)
     command = ["./gradlew", "--console=plain", "--max-workers=2", "--no-build-cache"]
