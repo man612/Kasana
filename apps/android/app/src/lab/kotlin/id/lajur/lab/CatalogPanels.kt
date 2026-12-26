@@ -38,8 +38,8 @@ internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? =
         else if (selected == null && tint != null) Box(Modifier.size(10.dp).background(tint, CircleShape))
         @Composable fun Details(mod: Modifier) {
             Column(mod, verticalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
-                Label(title, 14, true)
-                subtitle?.let { Label(it, 12, color = captionColor) }
+                Label(title, 15, true)
+                subtitle?.let { Label(it, 13, color = captionColor) }
             }
         }
         if (amount == null) Details(Modifier.weight(1f))

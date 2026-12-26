@@ -14,8 +14,16 @@ import id.lajur.mobile.parseLabAmount
     Column(Modifier.fillMaxWidth().resizeForContent(),verticalArrangement=Arrangement.spacedBy(8.dp)){
         val target=Modifier.fillMaxWidth().testTag(tag)
             .semantics{stateDescription=if(expanded)s("Terbuka","Expanded")else s("Tertutup","Collapsed")}
-        if(glyph==null) Action(if(expanded)s("Tutup · ","Close · ")+title else title,target){expanded=!expanded}
-        else CatalogRow(if(expanded)s("Tutup · ","Close · ")+title else title,glyph=glyph,modifier=target,expanded=expanded,open={expanded=!expanded})
+        if (glyph == null) {
+            Row(target.heightIn(min=LajurSpacing.touchTarget)
+                .controlFace(s.field,LajurSpacing.fieldRadius).motionClick { expanded = !expanded }
+                .padding(horizontal=LajurSpacing.inset,vertical=LajurSpacing.related),
+                verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
+                Label(title,14,true,modifier=Modifier.weight(1f))
+                DisclosureArrow(expanded)
+            }
+        } else CatalogRow(title,glyph=glyph,modifier=target,expanded=expanded,open={expanded=!expanded})
         MotionVisibility(expanded,follow=true) {
             Column(if(glyph!=null)Modifier.padding(horizontal=12.dp,vertical=8.dp) else Modifier,
                 verticalArrangement=Arrangement.spacedBy(8.dp)) { content() }

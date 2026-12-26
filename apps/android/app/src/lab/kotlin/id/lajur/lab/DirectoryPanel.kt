@@ -61,7 +61,17 @@ internal fun ReportKind.glyph(): LajurGlyph = when(this) {
     ReportKind.Fire -> LajurGlyph.Target
 }
 
-private fun destinations(s: Style, model: LabModel, beta: Boolean): List<Pair<String,List<Destination>>> {
+private enum class MenuScope { All, Book, Reports, Settings }
+
+// Navigation ink has one accent per role. Account and category pigments are independent.
+private fun Style.menuTone(item: Destination): Color = when {
+    item.tag == "feature-Trash" -> red
+    item.tag == "notices-open" -> symbolGold
+    item.tag.startsWith("menu-report-") -> symbolPurple
+    else -> blue
+}
+
+private fun destinations(s: Style, model: LabModel, beta: Boolean, scope: MenuScope): List<Pair<String,List<Destination>>> {
     val shortcuts = listOf(
         Destination("customize-dashboard",s("Atur dasbor","Customize home"),LajurGlyph.Sliders,"widget dashboard dasbor") {
             model.update { copy(panel=Panel.WidgetLayout,widgetDraft=widgets) }
@@ -70,7 +80,15 @@ private fun destinations(s: Style, model: LabModel, beta: Boolean): List<Pair<St
             model.update { copy(dark = !s.dark) }
         }
     )
-    val features = FeatureFamily.entries.map { family ->
+    val features = FeatureFamily.entries.filter { family ->
+        val book = family in setOf(FeatureFamily.Assets, FeatureFamily.Records, FeatureFamily.Plans)
+        when (scope) {
+            MenuScope.All -> true
+            MenuScope.Book -> book
+            MenuScope.Settings -> !book
+            MenuScope.Reports -> false
+        }
+    }.map { family ->
         s(family.id,family.en) to FeatureRoute.entries.filter { it.family == family && (!beta ||
             it !in setOf(FeatureRoute.Ai, FeatureRoute.Administration, FeatureRoute.Connected)) }.map { route ->
             Destination("feature-"+route.name,
@@ -105,8 +123,13 @@ private fun destinations(s: Style, model: LabModel, beta: Boolean): List<Pair<St
         }
     )
     val visibleTools = if(beta) tools.filter { it.tag == "settings-index-open" } else tools
-    return listOf("" to shortcuts) + features + listOf(s("Laporan","Reports") to reports,
-        (if(beta) s("Pengaturan","Settings") else s("Laboratorium","Lab")) to visibleTools)
+    return buildList {
+        if (scope == MenuScope.All) add("" to shortcuts)
+        addAll(features.filter { it.second.isNotEmpty() })
+        if (scope == MenuScope.All || scope == MenuScope.Reports) add(s("Laporan","Reports") to reports)
+        if (scope == MenuScope.All || scope == MenuScope.Settings)
+            add((if(beta) s("Pengaturan","Settings") else s("Laboratorium","Lab")) to visibleTools)
+    }
 }
 
 // These shortcuts share the same guarded, book-scoped dispatch as the
@@ -166,9 +189,10 @@ internal fun SearchEntry(value: String, hint: String, tag: String, change: (Stri
 private fun DestinationTile(item: Destination, tone: Color, mod: Modifier, paired:Boolean=false) {
     val s=style
     Row(mod.heightIn(min=60.dp).testTag(item.tag).motionClick(onClick=item.open)
-        .clip(RoundedCornerShape(18.dp)).background(s.sheetCard)
-        .padding(horizontal=if(paired)10.dp else LajurSpacing.item,vertical=10.dp),
-        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+        .then(if (paired) Modifier.clip(RoundedCornerShape(18.dp)).background(s.sheetCard) else Modifier)
+        .padding(horizontal=LajurSpacing.item,vertical=10.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(
+            if (paired) LajurSpacing.related else LajurSpacing.item)) {
         Box(Modifier.componentEntrance(1,emblem=true)) { Badge(item.glyph,tone) }
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
             Label(item.title, if(paired)14 else 15, true)
@@ -210,7 +234,12 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
         if (term.length < 2) emptyList() else index.filter { it.matches(tokens) }
             .sortedBy { if (it.title.startsWith(term, true)) 0 else 1 }
     }
-    val catalog = remember(s,model,session.freeBeta) { destinations(s,model,session.freeBeta) }
+    var scope by remember { mutableStateOf(MenuScope.All) }
+    // Search must still find every authorized destination across all groups.
+    val visibleScope = if (query.isBlank()) scope else MenuScope.All
+    val catalog = remember(s,model,session.freeBeta,visibleScope) {
+        destinations(s,model,session.freeBeta,visibleScope)
+    }
     val nested=if (searching) remember(s,model,book,session.freeBeta) {
         nestedDestinations(s,model,book).filterNot { session.freeBeta && it.tag in setOf("jump-connected","jump-models") }
     } else emptyList()
@@ -230,6 +259,17 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
         list.requestScrollToItem(0)
         change(it)
     }
+    if (query.isBlank()) JournalSegments(MenuScope.entries,scope,"menu-scope-",label={
+        when (it) {
+            MenuScope.All -> s("Semua","All")
+            MenuScope.Book -> s("Buku","Book")
+            MenuScope.Reports -> s("Laporan","Reports")
+            MenuScope.Settings -> s("Setelan","Settings")
+        }
+    }) { next ->
+        list.requestScrollToItem(0)
+        scope = next
+    }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Keep long results, permission labels and large type in reading order.
         val grid = query.isBlank() && maxWidth >= 320.dp && LocalDensity.current.fontScale <= 1.08f
@@ -246,7 +286,7 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                     else s("$count hasil","$count results"),12,color=s.muted,
                     modifier=Modifier.padding(vertical=8.dp).testTag("menu-count").semantics { liveRegion=LiveRegionMode.Polite })
             }
-            if (query.isBlank()) item("shortcuts") {
+            if (query.isBlank() && scope == MenuScope.All) item("shortcuts") {
                 val current = notices()
                 val unread = current?.items?.count { current.status(it,marks)==NoticeState.Unread }
                 val notice = s("Notifikasi","Notifications") + when (unread) {
@@ -268,7 +308,7 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                                     .motionClick(enabled=enabled,onClick=action.open).padding(vertical=6.dp,horizontal=2.dp),
                                     horizontalAlignment=Alignment.CenterHorizontally,
                                     verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                                    val tone=symbolColor(action.glyph)
+                                    val tone=s.menuTone(action)
                                     Badge(action.glyph,tone)
                                     val label = when (action.tag) {
                                         "theme" -> s("Tema","Theme")
@@ -288,7 +328,7 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                     Row(Modifier.fillMaxWidth().reform(reveal,index*2)
                         .padding(start=4.dp,top=18.dp,bottom=9.dp,end=4.dp),
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                        Label(title,18,true,modifier=Modifier.weight(1f,fill=false).semantics { heading() })
+                        Label(title,16,true,modifier=Modifier.weight(1f,fill=false).semantics { heading() })
                         if(query.isBlank()) Label(items.size.toString(),12,true,s.muted,
                             Modifier.background(s.sheetCard,RoundedCornerShape(9.dp))
                                 .padding(horizontal=7.dp,vertical=3.dp).clearAndSetSemantics {})
@@ -298,25 +338,25 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                 val pairs=items.chunked(if(paired) 2 else 1)
                 pairs.forEachIndexed { line,pair ->
                     item(pair.joinToString { it.tag },"pair") {
-                        val top=if(line==0) 22.dp else 0.dp
-                        val bottom=if(line==pairs.lastIndex) 22.dp else 0.dp
+                        val top=if(line==0) LajurSpacing.groupRadius else 0.dp
+                        val bottom=if(line==pairs.lastIndex) LajurSpacing.groupRadius else 0.dp
                         Column(Modifier.fillMaxWidth()
                             .then(if (reveal!=null) Modifier.revealAt(reveal,index,7f,.78f,12f) else Modifier)
                             .then(if(paired) Modifier.padding(top=if(line>0)8.dp else 0.dp)
                                 else Modifier.clip(RoundedCornerShape(top,top,bottom,bottom)).background(s.sheetCard))) {
-                            if (!paired && line>0) Box(Modifier.padding(start=56.dp,end=12.dp)) { Hairline() }
+                            if (!paired && line>0) Box(Modifier.padding(start=60.dp,end=LajurSpacing.item)) { Hairline() }
                             // Only siblings need a shared height. Avoid an intrinsic text
                             // measurement for every single-column destination.
                             if (pair.size == 1) {
                                 val item = pair.first()
                                 CompositionLocalProvider(LocalBeat provides (index*2+line).coerceAtMost(10)) {
-                                    DestinationTile(item,symbolColor(item.glyph),Modifier.fillMaxWidth())
+                                    DestinationTile(item,s.menuTone(item),Modifier.fillMaxWidth(),paired=paired)
                                 }
                             } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                                 horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                 pair.forEachIndexed { slot,item ->
                                     CompositionLocalProvider(LocalBeat provides (index*2+line+slot).coerceAtMost(10)) {
-                                        DestinationTile(item,symbolColor(item.glyph),Modifier.weight(1f).fillMaxHeight(),paired=true)
+                                        DestinationTile(item,s.menuTone(item),Modifier.weight(1f).fillMaxHeight(),paired=true)
                                     }
                                 }
                             }
