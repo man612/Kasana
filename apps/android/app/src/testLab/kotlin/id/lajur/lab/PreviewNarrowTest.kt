@@ -28,7 +28,9 @@ import org.robolectric.annotation.GraphicsMode
 /** Host geometry/semantics witness at 320 logical dp, not an OEM gesture inset test. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "in-rID-w320dp-h740dp-port-night-mdpi")
+// Same isolated sample store as the other render suites. Running this class
+// first on a JVM must not ask the platform for AndroidKeyStore.
+@Config(application = RenderBookApplication::class, sdk = [35], qualifiers = "in-rID-w320dp-h740dp-port-night-mdpi")
 class PreviewNarrowTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
     @get:Rule val scenarioName = org.junit.rules.TestName()
