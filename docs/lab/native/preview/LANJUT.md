@@ -2,7 +2,7 @@
 
 ## Melanjutkan dari GitHub
 
-Gunakan [man612/Kasana di branch lajur/motion-g45](https://github.com/man612/Kasana/tree/lajur/motion-g45). Revisi `8f3eba5ee` memuat kode Motion 18. Branch ini meneruskan `lab/lajur-design-system-20261222` dari `51eab03f4`. Bundle dan instruksi pemulihan lama di bawah adalah arsip.
+Gunakan [man612/Kasana di branch lajur/motion-g45](https://github.com/man612/Kasana/tree/lajur/motion-g45). Revisi `f67518a42` memuat kode Motion 19. Branch ini meneruskan `lab/lajur-design-system-20261222` dari `51eab03f4`. Bundle dan instruksi pemulihan lama di bawah adalah arsip.
 
 Untuk membuka salinan baru di folder terpisah, jalankan dari luar checkout lain.
 
@@ -10,7 +10,7 @@ Untuk membuka salinan baru di folder terpisah, jalankan dari luar checkout lain.
 git clone --branch lajur/motion-g45 https://github.com/man612/Kasana.git Kasana-G45
 cd Kasana-G45
 git status -sb
-git merge-base --is-ancestor 8f3eba5ee HEAD
+git merge-base --is-ancestor f67518a42 HEAD
 ```
 
 Pada checkout bersih yang sudah berada di `lajur/motion-g45`, gunakan `git pull --ff-only origin lajur/motion-g45`. Jika riwayat bercabang, tinjau kedua sisi dan pertahankan perubahan lokal. Untuk serah terima, catat hasil `git rev-parse HEAD` dan cocokkan dengan `git ls-remote origin refs/heads/lajur/motion-g45` setelah push. Laporkan terpisah apakah perubahan sudah masuk ke `main`.
@@ -19,12 +19,22 @@ Pada checkout bersih yang sudah berada di `lajur/motion-g45`, gunakan `git pull 
 
 Jalankan `/workspace/.lajur-android/lajur-audit` untuk audit host. Jika workspace baru belum memiliki pintasan, gunakan [panduan audit di repo](../../../../scripts/lab/native-preview/cloud/README.md). Baca `routes.tsv`, XML tes dan `review.txt` dari direktori yang dicetak. Untuk perubahan kecil, jalankan tes yang relevan dahulu. Gunakan penanda commit `[cloud-audit]` saat diperlukan verifikasi AVD di branch ini. Jangan gunakan jembatan PC atau HP untuk alur ini.
 
-**Contract change · Infrastruktur uji atas permintaan pemilik.** Revisi `6538b74b1`, [GitHub Actions 51872056308](https://github.com/man612/Kasana/actions/runs/51872056308) lulus dalam 7 menit 17 detik. Tidak ada perubahan kode aplikasi, aturan palet atau persetujuan visual baru. APK acuan tetap Motion 18.
+**Contract change · Infrastruktur uji atas permintaan pemilik.** Revisi `6538b74b1`, [GitHub Actions 51872056308](https://github.com/man612/Kasana/actions/runs/51872056308) lulus dalam 7 menit 17 detik. Tidak ada perubahan kode aplikasi, aturan palet atau persetujuan visual baru. Saat audit awal, APK acuannya Motion 18.
 
 - Host Compose API 35 dan pemeriksaan pendukung lulus. Ada 46 tes Gradle tanpa skip, 5 tes alat dan 8 tes pemeriksa kontrak. Semua 26 tampilan sintetis berada dalam ambang awal. Cakupan mencakup `ds.directory-panel` (search), `ds.dock` (empat tujuan), ukuran sempit, teks besar, privasi dan gerak nota. Peta uji mencatat 4 tab, 31 fitur, 9 laporan dan 178 panel. Uji direktori membuka 31 panel berbeda. Panel lain hanya terdaftar pada peta ini.
 - Tiga percobaan AVD API 35 tidak stabil saat membaca layar atau berpindah tab. Uji navigasi memakai AVD API 30 setelah daemon Gradle berhenti, dengan Vulkan dinonaktifkan. Urutan Dasbor → Akun → Jurnal → Analisis → Dasbor lulus dengan pemeriksaan seleksi dan perubahan isi layar. Belum ada angka FPS perangkat atau validasi optik oleh pemilik. CI frontend dan backend terpisah masih gagal seperti sebelum audit ini.
 
 ## Hasil pengujian
+
+**Motion 19 · Konsistensi komponen dan cakupan panel.** Kode aplikasi `f67518a42`, pengujian beserta acuan `52ae3b3cb`. Titik awal `checkpoint/motion18-before-ui-audit` (`a0838d969`). Untuk membandingkan atau mencoba ulang satu tahap tanpa mengubah riwayat, gunakan tag berikut di worktree terpisah.
+
+- `checkpoint/m19-cp1` · Fokus kolom, ikon pencarian dan hapus, pilihan, nilai kosong serta teks panjang. Acuan `ds.text-entry` (focus, ime), `ds.multiline-field` (expand, ime) dan `ds.value-pair` (long-amount, narrow).
+- `checkpoint/m19-cp2` · Rapikan judul dan tautan nota Dashboard, target sentuh dompet, jarak kontrol Jurnal dan penanda bulan di Analisis. Acuan `ds.recent-activity` (subset, empty) dan `ds.journal-header` (collapse, search, large-type).
+- `checkpoint/m19-cp3` · Samakan panah periode, tombol tutup, pencarian jadwal dan filter. Aksi pilihan menyesuaikan lebar sempit serta ukuran teks. Acuan `ds.filter-panel` (open, apply, cancel, restore) dan `ds.directory-panel` (search, empty, access).
+- `checkpoint/m19-cp4` · Isi kelompok mengikuti buka dan tutup, perubahan pilihan mengikuti indikator aktif dan tetap mendukung pengurangan gerak. Periksa ketukan cepat dan pembalikan transisi pada `ds.selection-glyph` (selected, retarget, semantics).
+- `checkpoint/m19-cp5` · [Peta pengujian](performance/g45/motion/panels-M19.md) dan [hasil host](performance/g45/motion/host-M19.txt). Jalankan `/workspace/.lajur-android/lajur-audit --panels`. Hanya panel dari tes lulus yang masuk cakupan. Pada host API 35, 347 tes lulus tanpa skip. Seluruh 178 panel tercatat, 148 melalui skenario dan 30 melalui kondisi contoh langsung. Seluruh 26 tampilan acuan berada dalam ambang.
+- [GitHub Actions 51875551943](https://github.com/man612/Kasana/actions/runs/51875551943) pada `42967f8fa` lulus, termasuk navigasi empat tab di emulator API 30. Acuan `schedule-planning-id-390` diperbarui setelah membandingkan hasil sebelum dan sesudah serta mengulang render. Penghapusan baris periode yang berulang memberi ruang untuk ringkasan. Sebanyak 25 acuan lain dan ambang selisih tetap. Perbandingan tambahan atas 494 tampilan yang sama namanya dengan Motion 18 menandai tiga hasil. Dua terkait tata letak jadwal dan satu terkait warna pilihan impor investasi pada lebar 320 dp dengan teks 150%.
+- APK Profile contoh `id.lajur.lab.profile.g45` bernama `Lajur-Motion19-G45.apk`, SHA-256 `7038768a577044f4058af011d3040996f3ad35a5695c313f744135bf3c1e8821`. Sertifikat sama dengan Motion 18. Belum dipasang atau diukur di Moto G45. Uji dengan buku contoh, cek fokus pencarian, pilihan di layar sempit, kembali dari jadwal, nota terakhir di atas navigasi serta gerak saat ketukan cepat. Ukur ulang frame pacing di perangkat sebelum menyimpulkan hasil 120 FPS.
 
 **Motion 18 · Tali lebih dulu, satu nota di Dashboard.** Kode `8f3eba5ee`. APK Profile contoh `id.lajur.lab.profile.g45` ditandatangani seperti Motion 17. SHA-256 `d1c372c735e0851292dba8c0b5fbad07bd7e6ba912c08c9352f987ef576ce39f`. Belum dipasang di HP.
 
