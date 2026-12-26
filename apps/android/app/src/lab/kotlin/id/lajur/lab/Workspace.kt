@@ -204,7 +204,9 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                         val total = remember(ledger) { AccountMix(balances).net }
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                             Label(if(ledger.catalog.accounts.values.any{it.archived})s("Saldo aktif","Active balance")else s("Saldo bersih","Net balance"), 13, true, s.muted, Modifier.weight(1f))
-                            Label(balances.size.toString()+s(" akun"," accounts"),12,color=s.muted)
+                            LajurIcon(LajurGlyph.Cards,s.blue,Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Label(balances.size.toString()+s(" akun"," accounts"),12,true,s.blue)
                         }
                         BookBalanceAmount(total, 34)
                     } else AccountPortfolio(ledger,scroll) { account ->
@@ -232,7 +234,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 if (session.walletMode) item("wallet") {
                     WalletDeck(ledger, session.accountSort, model,session.walletHidden,scroll)
                 } else item("account-rows") {
-                    Column(Modifier.reform(mode,2,-1f).clip(RoundedCornerShape(LajurSpacing.cardRadius)).background(s.card).padding(horizontal = 12.dp)) {
+                    Column(Modifier.reform(mode,2,-1f).ledgerCard().padding(horizontal = 12.dp)) {
                         val sorted=remember(ledger,session.accountSort) { ledger.sortedAccounts(session.accountSort) }
                         val roots=ledger.childAccountGroups(null)
                         @Composable fun GroupRows(group:AccountGroup,depth:Int){

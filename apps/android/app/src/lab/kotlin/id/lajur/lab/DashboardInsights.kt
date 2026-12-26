@@ -146,12 +146,14 @@ private fun Insight(id:String,modifier:Modifier,title:String,amount:Long,period:
         compact -> 40.dp
         else -> 44.dp
     }
-    Column(modifier.testTag("insight-$id").clip(RoundedCornerShape(LajurSpacing.cardRadius)).background(s.card)
+    Column(modifier.testTag("insight-$id").ledgerCard()
+        .background(Brush.verticalGradient(listOf(tone.copy(if(s.dark).12f else .085f),tone.copy(0f))))
         .motionClick(onClick=open).padding(if(compact)12.dp else 14.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            Label(title,14,true,modifier=Modifier.weight(1f))
-            ChoiceChevron()
+            LajurIcon(glyph,tone,Modifier.size(17.dp))
+            Label(title,if(compact)13 else 14,true,modifier=Modifier.weight(1f))
+            if(!compact) ChoiceChevron()
         }
         Spacer(Modifier.height(if(compact)6.dp else 8.dp))
         if(unknown) Label(s("Belum diisi","Not set"),18,true)

@@ -167,6 +167,7 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
             Column(modifier.heightIn(min=52.dp),
                 verticalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterVertically)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                    LajurIcon(LajurGlyph.Activity,s.blue,Modifier.size(18.dp))
                     Label(title,14,true,s.muted,modifier=Modifier.weight(1f,fill=false))
                     val rotation=animateFloatAsState(if(showTotals) -90f else 90f,
                         if(LocalReducedMotion.current) androidx.compose.animation.core.snap() else spring(Motion.TravelDamping,Motion.TravelStiffness),
@@ -181,10 +182,13 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
             val tag=if(next==null) "journal-planned" else "journal-upcoming"
             Row(Modifier.fillMaxWidth().testTag(tag).heightIn(min=48.dp).motionClick { model.update { copy(panel=Panel.Planned) } },
                 verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                LajurIcon(LajurGlyph.Calendar,s.muted,Modifier.size(19.dp))
+                LajurIcon(LajurGlyph.Calendar,s.symbolGold,Modifier.size(19.dp))
                 Label(s("Terjadwal","Scheduled"),13,true)
-                if(next!=null) Label("${upcoming.size} · ${s.day(next.date)}",12,color=s.muted,
-                    modifier=Modifier.weight(1f),align=androidx.compose.ui.text.style.TextAlign.End)
+                if(next!=null) Box(Modifier.weight(1f),contentAlignment=Alignment.CenterEnd) {
+                    Label("${upcoming.size} · ${s.day(next.date)}",12,true,s.symbolGold,
+                        Modifier.background(s.symbolGold.copy(.12f),RoundedCornerShape(10.dp))
+                            .padding(horizontal=9.dp,vertical=5.dp))
+                }
                 else Spacer(Modifier.weight(1f))
                 ChoiceChevron()
             }

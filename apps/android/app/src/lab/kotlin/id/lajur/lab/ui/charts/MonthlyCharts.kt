@@ -137,13 +137,14 @@ private fun FlowSplit(month:MonthView) {
 internal fun CashFlow(month: MonthView, ledger: Ledger, model: LabModel) {
     val s=style
     val net=Math.subtractExact(month.income,month.expense)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(LajurSpacing.cardRadius)).background(s.card).padding(LajurSpacing.inset),
+    Column(Modifier.fillMaxWidth().ledgerCard().padding(LajurSpacing.inset),
         verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
         Row(Modifier.fillMaxWidth().testTag("analysis-net")
             .motionClick { model.update { copy(panel=Panel.Report,report=ReportKind.CashFlow) } },
             verticalAlignment=Alignment.CenterVertically) {
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    LajurIcon(LajurGlyph.Activity,s.blue,Modifier.size(19.dp))
                     Label(s("Arus kas bersih","Net cash flow"),15,true,s.muted,Modifier.weight(1f,fill=false))
                     ChoiceChevron()
                 }
@@ -153,13 +154,13 @@ internal fun CashFlow(month: MonthView, ledger: Ledger, model: LabModel) {
 
         }
         FlowSplit(month)
-        Hairline()
         @Composable fun Metric(income:Boolean,mod:Modifier) {
             val kind=if(income)Kind.Income else Kind.Expense
             val tone=if(income)s.green else s.red
-            Column(mod.heightIn(min=54.dp).testTag("flow-"+kind.name).motionClick {
+            Column(mod.heightIn(min=54.dp).background(tone.copy(if(s.dark).095f else .068f),RoundedCornerShape(16.dp))
+                .ledgerEdge(tone.copy(.21f),16.dp).testTag("flow-"+kind.name).motionClick {
                 model.update { openJournal(JournalFilter(monthOnly=true,kind=kind,cashOnly=true)) }
-            }.padding(horizontal=4.dp,vertical=6.dp),
+            }.padding(horizontal=10.dp,vertical=9.dp),
                 verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.size(7.dp).background(tone,CircleShape))
@@ -177,7 +178,9 @@ internal fun CashFlow(month: MonthView, ledger: Ledger, model: LabModel) {
             Metric(true,Modifier.weight(1f).fillMaxHeight())
             Metric(false,Modifier.weight(1f).fillMaxHeight())
         }
-        MonthlyBars(ledger,month,model,showTrend=false)
+        Box(Modifier.fillMaxWidth().background(s.canvas.copy(.46f),RoundedCornerShape(16.dp))) {
+            MonthlyBars(ledger,month,model,showTrend=false)
+        }
     }
 }
 

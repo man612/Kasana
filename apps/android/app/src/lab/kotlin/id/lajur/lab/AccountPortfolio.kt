@@ -6,6 +6,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -109,7 +110,7 @@ internal fun AccountPortfolio(ledger:Ledger, scroll:androidx.compose.foundation.
             .apply { maximumFractionDigits=1 }
     }
     val count=ledger.balances.size-ledger.catalog.accounts.values.count{it.archived}
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card).portfolioWeave(s)
+    Column(Modifier.fillMaxWidth().ledgerCard().portfolioWeave(s)
         .resizeForContent().padding(horizontal=14.dp)) {
         Column(Modifier.fillMaxWidth().testTag("portfolio-summary")
             // Claim the first vertical swipe on a folded summary before the list
@@ -143,7 +144,11 @@ internal fun AccountPortfolio(ledger:Ledger, scroll:androidx.compose.foundation.
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Label(if(count==ledger.accounts.size)s("Saldo bersih","Account portfolio")else s("Saldo aktif","Active balance"),
                     15,true,s.muted,modifier=Modifier.weight(1f))
-                Label(s("$count akun",if(count==1) "1 account" else "$count accounts"),13,color=s.muted)
+                Row(Modifier.background(s.blue.copy(.12f),CircleShape).padding(horizontal=9.dp,vertical=4.dp),
+                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                    LajurIcon(LajurGlyph.Cards,s.blue,Modifier.size(16.dp))
+                    Label(s("$count akun",if(count==1) "1 account" else "$count accounts"),12,true,s.blue)
+                }
             }
             Spacer(Modifier.height(5.dp))
             BookBalanceAmount(mix.net,36)
@@ -159,6 +164,7 @@ internal fun AccountPortfolio(ledger:Ledger, scroll:androidx.compose.foundation.
                     mix.negative.isEmpty() -> s("Komposisi saldo","Balance breakdown")
                     else -> s("Porsi saldo positif","Positive balance shares")
                 }
+                LajurIcon(LajurGlyph.Dial,s.blue,Modifier.size(19.dp))
                 Label(caption,14,true,modifier=Modifier.weight(1f))
                 Box(Modifier.graphicsLayer { rotationZ=turn.value }) { ChoiceChevron() }
             }
@@ -231,6 +237,29 @@ internal fun AccountLayers(mix:AccountMix,modifier:Modifier=Modifier,expanded:Bo
                 rotationX=(1f-arrival)*-18f + 11f*arc
             }.shadow(6.dp,shape).clip(shape))
         }
+        // Shallow curved pocket in front of the real cards. Move only its lip
+        // as the fan opens, independently of the proportional rail below.
+        Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(21.dp).graphicsLayer {
+            translationY=spread.value.coerceIn(0f,1f)*10.dp.toPx()
+        }.drawWithCache {
+            val w=size.width
+            val h=size.height
+            val edge=androidx.compose.ui.graphics.Path().apply {
+                moveTo(0f,0f)
+                cubicTo(w*.28f,0f,w*.34f,h*.62f,w*.5f,h*.62f)
+                cubicTo(w*.66f,h*.62f,w*.72f,0f,w,0f)
+            }
+            val pocket=androidx.compose.ui.graphics.Path().apply {
+                addPath(edge); lineTo(w,h); lineTo(0f,h); close()
+            }
+            val thread=Stroke(.9.dp.toPx(),pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+                floatArrayOf(3.dp.toPx(),3.dp.toPx())))
+            onDrawBehind {
+                drawPath(pocket,s.field)
+                drawPath(edge,s.text.copy(.23f),style=Stroke(1.dp.toPx()))
+                translate(top=3.dp.toPx()) { drawPath(edge,s.muted.copy(.58f),style=thread) }
+            }
+        })
     }
     Spacer(Modifier.height(14.dp))
     val weights=remember(mix){mix.positive.map{it.value.toDouble() to pigment(it.key.color)}}

@@ -27,8 +27,12 @@ internal fun RecentActivity(month: MonthView,ledger: Ledger,model: LabModel,coun
                 .motionClick { model.update { openJournal(JournalFilter()) } }
                 .padding(horizontal=LajurSpacing.related),verticalAlignment=Alignment.CenterVertically,
                 horizontalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
-                Label(s("Semua","See all"),13,true)
-                ChoiceChevron()
+                Row(Modifier.background(s.blue.copy(.12f),RoundedCornerShape(16.dp))
+                    .padding(horizontal=10.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,
+                    horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                    Label(s("Semua","See all"),13,true,s.blue)
+                    ChoiceChevron()
+                }
             }
         }
         if(month.entries.isEmpty()) Label(s("Belum ada transaksi bulan ini.","No records this month."),
