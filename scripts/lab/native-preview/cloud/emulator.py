@@ -25,9 +25,12 @@ def tree():
     try:
         report = adb("shell", "uiautomator", "dump", path)
     except subprocess.CalledProcessError as error:
-        report = error.output
-        if b"null root node" not in report and b"could not get idle state" not in report:
+        if error.returncode != 255:
             raise
+        # UiAutomation can lose its binder during a window transition.
+        # A failure is never a match. Retry only the read, not the tap.
+        print("dump returned 255:", error.output[:250], flush=True)
+        return []
     if b"null root node" in report or b"could not get idle state" in report:
         return []
     root = ET.fromstring(adb("exec-out", "cat", path))
@@ -47,7 +50,7 @@ def target(nodes, tag):
 
 
 def wait(tag, selected=False):
-    for attempt in range(6):
+    for attempt in range(4):
         nodes = tree()
         result = target(nodes, tag)
         print(tag, "attempt", attempt + 1, "nodes", len(nodes), "match", result, flush=True)
@@ -55,7 +58,7 @@ def wait(tag, selected=False):
             return result
         if nodes and tag == "sample":
             adb("shell", "input", "swipe", "360", "1210", "360", "400", "300")
-        time.sleep(.4)
+        time.sleep(2)
     raise RuntimeError(f"Missing {tag}, selected={selected}")
 
 
@@ -74,12 +77,13 @@ def main():
     adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.MainActivity")
     x, y, _ = wait("sample")
     adb("shell", "input", "tap", str(x), str(y))
-    time.sleep(4)
+    time.sleep(6)
     previous = None
     for tab in ("Dashboard", "Accounts", "Journal", "Analysis", "Dashboard"):
         x, y, selected = wait(tab)
         if not selected:
             adb("shell", "input", "tap", str(x), str(y))
+            time.sleep(3)
             wait(tab, selected=True)
         time.sleep(.6)
         frame = Image.open(io.BytesIO(adb("exec-out", "screencap", "-p"))).convert("RGB")

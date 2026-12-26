@@ -46,6 +46,15 @@ class CloudAuditTest(unittest.TestCase):
         sleep.assert_called_once()
         self.assertEqual(5, adb.call_count)
 
+    @patch("emulator.time.sleep")
+    @patch("emulator.adb")
+    def test_persistent_dump_failure_is_fatal_and_never_taps(self, adb, sleep):
+        error = subprocess.CalledProcessError(255, ["dump"], b"bridge unavailable")
+        adb.side_effect = [b"", error] * 4
+        with self.assertRaisesRegex(RuntimeError, "Missing Journal"):
+            emulator.wait("Journal", selected=True)
+        self.assertTrue(all("input" not in call.args for call in adb.call_args_list))
+
     @patch.dict("os.environ", {}, clear=True)
     @patch("emulator.adb")
     def test_never_contact_a_local_device(self, adb):
