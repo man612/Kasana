@@ -514,10 +514,23 @@ class LabRenderTest {
         ui.onNodeWithTag("Analysis").performClick()
         for (report in ReportKind.entries) {
             val tag = "report-" + report.name
-            ui.onNodeWithTag("workspace").performScrollToNode(hasTestTag(tag))
-            ui.onNodeWithTag(tag).assertIsDisplayed().performClick()
+            val list = ui.onNodeWithTag("workspace")
+            list.performScrollToNode(hasTestTag(tag))
+            // A node can intersect the viewport while still under the floating
+            // dock. Scroll its whole row into the touchable portion first.
+            val bottom = bounds("add").top
+            val overlap = bounds(tag).bottom - bottom
+            if (overlap >= 0f) {
+                list.performSemanticsAction(SemanticsActions.ScrollBy) {
+                    it(0f, overlap + 160f)
+                }
+                ui.waitForIdle()
+            }
+            assertTrue(tag, bounds(tag).center.y in bounds("toolbar").bottom..bottom)
+            if (report == ReportKind.Pivot) capture("analysis-grid-scroll-390")
+            ui.onNodeWithTag(tag).assertIsDisplayed().performTouchInput { click() }
             ui.waitForIdle()
-            assertEquals(Panel.Report, model.state.value.panel)
+            assertEquals(tag, Panel.Report, model.state.value.panel)
             assertEquals(report, model.state.value.report)
             ui.onNodeWithTag("close").performClick()
             ui.waitForIdle()
