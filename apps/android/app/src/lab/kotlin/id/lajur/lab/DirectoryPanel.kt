@@ -150,9 +150,15 @@ internal fun SearchEntry(value: String, hint: String, tag: String, change: (Stri
     val s = style
     Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.weight(1f)) { Field(value,hint,tag) { change(it.take(100)) } }
-        if (value.isNotEmpty()) Action("×",Modifier.width(48.dp).testTag("$tag-clear")
-            .semantics { contentDescription=s("Hapus pencarian","Clear search") }) { change("") }
+        Box(Modifier.weight(1f)) {
+            TextEntry(value,hint,tag,leading={
+                LajurIcon(LajurGlyph.Search,if(value.isEmpty())s.muted else s.blue,Modifier.size(18.dp))
+            }) { change(it.take(100)) }
+        }
+        if(value.isNotEmpty()) LajurIconButton(s("Hapus pencarian","Clear search"),
+            { change("") },Modifier.testTag("$tag-clear"),base=s.field) {
+            LajurIcon(LajurGlyph.Clear,s.text,Modifier.size(20.dp))
+        }
     }
 }
 

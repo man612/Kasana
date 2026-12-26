@@ -35,7 +35,8 @@ internal fun ValuePair(amount: String, modifier: Modifier = Modifier, ink: Color
     size: Int = 13, details: @Composable () -> Unit) {
     Layout(modifier=modifier, content={
         Box { details() }
-        if (amount == MASKED_AMOUNT) PrivateDigits(size,ink)
+        if (amount.isEmpty()) Spacer(Modifier)
+        else if (amount == MASKED_AMOUNT) PrivateDigits(size,ink)
         else {
             val roll = id.lajur.mobile.rememberDigitRoll(amount, !LocalReducedMotion.current)
             Text(amount, (if (amount.contains("Rp")) Modifier.revealDigits(roll) else Modifier).then(roll.paint).componentEntrance(2),
@@ -47,8 +48,8 @@ internal fun ValuePair(amount: String, modifier: Modifier = Modifier, ink: Color
         val value = children[1].measure(loose)
         val gap = LajurSpacing.item.roundToPx()
         val width = constraints.maxWidth
-        val inline = width - value.width - gap >= (102.dp.toPx() * fontScale)
-        val label = children[0].measure(loose.copy(maxWidth=if (inline) width - value.width - gap else width))
+        val inline = amount.isEmpty() || width - value.width - gap >= (102.dp.toPx() * fontScale)
+        val label = children[0].measure(loose.copy(maxWidth=if (inline && amount.isNotEmpty()) width - value.width - gap else width))
         val height = (if (inline) maxOf(value.height,label.height)
             else label.height + LajurSpacing.caption.roundToPx() + value.height).coerceIn(constraints.minHeight,constraints.maxHeight)
         layout(width,height) {

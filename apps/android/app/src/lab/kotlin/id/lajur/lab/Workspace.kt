@@ -448,10 +448,11 @@ private fun Section(value: String, modifier: Modifier = Modifier) {
 
 @Composable
 internal fun BareAction(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, action: () -> Unit) {
-    Box(modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).componentEntrance(4).clip(CircleShape)
+    Box(modifier.sizeIn(minWidth=LajurSpacing.touchTarget,minHeight=LajurSpacing.touchTarget).componentEntrance(4)
+        .clip(RoundedCornerShape(LajurSpacing.buttonRadius))
         .motionClick(enabled = enabled, onClick = action).padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center) {
-        Label(text, 13, true, if (enabled) style.text else style.muted)
+        Label(text, 13, true, if (enabled) style.text else style.muted, align=androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
