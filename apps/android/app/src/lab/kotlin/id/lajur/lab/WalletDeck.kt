@@ -118,7 +118,7 @@ internal fun DeckToggle(cards: Boolean, change: () -> Unit) {
     val turn = animateFloatAsState(if (cards) 1f else 0f,
         if (LocalReducedMotion.current) snap() else Motion.deckToggleSpring(), label="Wallet switch")
     val label = if (cards) s("Tampilkan daftar","Show list") else s("Tampilkan dompet kartu","Show card wallet")
-    LajurIconButton(label, change, Modifier.testTag("wallet-toggle"), s.field, LajurSpacing.touchTarget) {
+    LajurIconButton(label, change, Modifier.testTag("wallet-toggle"), s.field, LajurSpacing.iconFace) {
         LajurIcon(if (cards) LajurGlyph.List else LajurGlyph.Cards, s.text, Modifier.size(21.dp).graphicsLayer {
             rotationZ = (turn.value - if (cards) 1f else 0f)*36f
         })

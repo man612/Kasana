@@ -125,10 +125,11 @@ internal fun JournalSearch(query:String, filterCount:Int, model:LabModel, edit:(
                     })
                     Label(count.toString(),13,true,modifier=Modifier.testTag("journal-count"),rollCount=true)
                 }
+                if(selecting) Spacer(Modifier.width(LajurSpacing.caption))
                 if(selecting) LajurIconButton(s("Pilih","Select"),{
                     focus.clearFocus()
                     model.update { copy(panel=Panel.Batch,saveFailed=false,saved=false) }
-                },Modifier.testTag("journal-select"),base=s.field,faceSize=40.dp) {
+                },Modifier.testTag("journal-select"),base=s.field) {
                     LajurIcon(LajurGlyph.Checklist,s.blue,Modifier.size(21.dp))
                 }
             }

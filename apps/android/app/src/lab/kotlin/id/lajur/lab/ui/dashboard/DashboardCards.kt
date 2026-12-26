@@ -22,9 +22,13 @@ internal fun RecentActivity(month: MonthView,ledger: Ledger,model: LabModel,coun
     Column(Modifier.fillMaxWidth().testTag("widget-latest-records"),
         verticalArrangement=Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-            Label(s("Transaksi terbaru","Recent activity"),19,true,modifier=Modifier.weight(1f).padding(start=4.dp))
-            BareAction(s("Semua  ›","See all  ›"),Modifier.testTag("all-transactions")) {
-                model.update { openJournal(JournalFilter()) }
+            Label(s("Transaksi terbaru","Recent activity"),18,true,modifier=Modifier.weight(1f).padding(start=LajurSpacing.caption))
+            Row(Modifier.testTag("all-transactions").heightIn(min=LajurSpacing.touchTarget)
+                .motionClick { model.update { openJournal(JournalFilter()) } }
+                .padding(horizontal=LajurSpacing.related),verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
+                Label(s("Semua","See all"),13,true)
+                ChoiceChevron()
             }
         }
         if(month.entries.isEmpty()) Label(s("Belum ada transaksi bulan ini.","No records this month."),

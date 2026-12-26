@@ -182,8 +182,12 @@ internal fun MonthlyBars(ledger: Ledger, month: MonthView, model: LabModel, show
             val position=highlight.value.coerceIn(0f,periods.lastIndex.toFloat())
             val x=if(layoutDirection==androidx.compose.ui.unit.LayoutDirection.Rtl) periods.lastIndex-position else position
             if(!showTrend) {
+                val centerX=(x+.5f)*cell
                 drawRoundRect(s.field,Offset(x*cell+2.dp.toPx(),0f),Size(cell-4.dp.toPx(),size.height),
                     CornerRadius(14.dp.toPx()))
+                // The underline and pill travel on the same clock, including on reversal.
+                drawRoundRect(s.blue, Offset(centerX-8.dp.toPx(),size.height-7.dp.toPx()),
+                    Size(16.dp.toPx(),2.dp.toPx()),CornerRadius(1.dp.toPx()))
                 return@drawBehind
             }
             val height=124.dp.toPx()
