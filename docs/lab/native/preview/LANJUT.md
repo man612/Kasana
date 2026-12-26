@@ -1,5 +1,9 @@
 # Lajur. di Moto G45 5G · gerak antarkomponen
 
+## Motion 23 CP28 · Pengaturan dan pemilih di dalam lembar
+
+Baca [perubahan dan batas CP28](MOTION23.md#motion-23-cp28--pengaturan-dan-pemilih-di-dalam-lembar). Tahap 4 dari 4 memakai kode dan tes Android `e4df3f3e6` pada cabang lokal `lajur/motion-g45-cp28` dengan basis CP27 `578254c4e`. Periksa daftar perbedaan visual dan galeri pemilih sebelum peninjauan pemilik. Pengujian fisik Moto G45 membutuhkan perangkat dan izin yang sesuai. Efek kaca, TalkBack serta kelancaran gerak di perangkat masih perlu diperiksa.
+
 ## Motion 23 CP27 · Perencanaan, aset dan laporan
 
 Baca [perubahan dan pemeriksaan CP27](MOTION23.md#motion-23-cp27--perencanaan-aset-dan-laporan). Cabang lokal `lajur/motion-g45-cp27` memakai kode aplikasi `359df3fac` dan tes hingga `36959dd81`. Periksa versi lokal dan remote sebelum melanjutkan giliran 4 dari daftar CP24. Fokus berikutnya mencakup 41 panel pengaturan, kategori, akun, keamanan, impor, ekspor, koneksi, berbagi, AI dan administrasi beserta alur identitas. Pertahankan draf, pemilih tunggal dan validasi sebelum tindakan. Pemeriksaan optik dan gerak di perangkat tetap terbuka.

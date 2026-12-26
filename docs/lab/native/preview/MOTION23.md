@@ -1,5 +1,35 @@
 # Motion 23 · Navigasi, lembar dan kaca Lajur.
 
+## Motion 23 CP28 · Pengaturan dan pemilih di dalam lembar
+
+Giliran 4 dari 4 mengikuti daftar CP24 dan mencakup 103 entri. Kode dan tes Android ada di `e4df3f3e6`, cabang lokal `lajur/motion-g45-cp28` dengan basis CP27 `578254c4e`. Remote `lajur/motion-g45` yang diperiksa masih di CP23 `3bc47b4b9`. Perubahan menyentuh 37 berkas aplikasi dan dua berkas tes. Cakupan audit tahap ini berisi 41 panel, 12 menu, delapan pintasan, 11 rute pengaturan, delapan halaman identitas dan 23 rincian lintas layar. Sejumlah entri mengarah ke panel yang sama. Status per entri tersedia di CSV.
+
+### Dasar rancangan CP28
+
+Pada CP27, judul, pilihan dan baris selanjutnya sering berbagi latar, garis pemisah dan lebar. Posisi centang kategori juga berbeda dari tag. Pada CP28, bagian yang terbuka menjorok 8 dp per sisi, memakai warna popup dari tema aktif, garis tepi 1 dp dan ruang dalam 4 dp. Baris pilihan katalog memiliki tinggi minimum 52 dp dan dapat bertambah saat teks membesar. Penanda pilihan, warna pemicu, panah dan status Terbuka atau Tertutup memberi petunjuk yang saling melengkapi. Daftar yang ditampilkan di dalam lembar mengikuti guliran formulir. Pencarian panjang yang sebelumnya memiliki batas tinggi tetap menggunakan batasnya.
+
+- [Menu di Jetpack Compose](https://developer.android.com/develop/ui/compose/components/menu) menjelaskan hubungan antara pemicu, opsi, status terbuka dan penutupan. Lajur memakai kelompok pilihan di dalam lembar yang sama agar pemetaan dan tombol formulir tetap berada dalam konteksnya.
+- [Aksesibilitas Compose](https://developer.android.com/develop/ui/compose/accessibility/api-defaults) memberi acuan sasaran sentuh minimal 48 dp. Pada layar 320 dp, tes memeriksa dimensi pilihan rekening otomatis, label buka-tutup dan perilaku Kembali pada skala teks 150%.
+- [Pengelompokan kontrol W3C](https://www.w3.org/WAI/tutorials/forms/grouping/) dan [pola disclosure](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/) menjadi rujukan untuk batas grup serta hubungan kontrol dan isi. Aplikasi memakai semantik Compose. Jarak dan warna adalah keputusan lokal. Pengalaman TalkBack masih perlu diperiksa di perangkat.
+
+Variasi memakai katalog dan kontrol yang sudah terdaftar. Tidak ada palet, pustaka, keluarga komponen atau filter kaca baru. Pita atas mengikuti dukungan optik CP25. Isi tetap solid agar teks dan nominal terbaca. Skenario terkait meliputi `ds.picker/cancel`, `ds.selection-glyph/selected`, `ds.motion-checkbox/multi-select`, `ds.confirmation/large-type`, `ds.sheet-face/body-solid`, `ds.intent-action/disabled` dan `ds.value-pair/long-amount`.
+
+### Cara memeriksa CP28
+
+1. Pilih Jelajahi data contoh. Di Pengaturan umum buka rekening lalu metode. Kembali melipat daftar aktif. Coba tema terang, gelap, mode ringan dan teks besar. Buka kategori, isi nama, pilih induk, ikon dan beberapa tag. Ganti pilihan lalu periksa draf. Pada penghapusan, cari pengganti dan periksa tujuan pemindahan sebelum mengonfirmasi.
+2. Periksa Frekuensi pada biaya berulang, tag serta kategori pelacak, rekening sumber pinjaman, depresiasi kendaraan dan kolom harga portofolio. Bandingkan posisi centang, batas dan label aktif. Pada otomasi, coba ganti dari bidang ke operator lalu kembali. Periksa juga pilihan pada tujuan, anggaran, venture, kalkulator investasi dan FIRE.
+3. Di Pengelolaan data, periksa pilihan format, rekening, rentang dan ringkasan ekspor. Kembali pertama menutup daftar, berikutnya keluar dari formulir. Pada impor, bedakan CSV, OFX, pemeriksaan file, YNAB dan Wallet. Periksa duplikat, tanggal ambigu, hasil gagal simpan, total masuk dan keluar di detail batch serta konteks saat menghapus. Catatan batch tidak memuat nama file asli. Konfirmasi memakai format, tanggal dan rekening.
+4. Pada Keamanan, bedakan perangkat saat ini dan sesi lain, uji kata sandi dengan data rekaan, serta batalkan konfirmasi penghapusan. Periksa akses wajib dan opsional, asal callback, model per fitur, pemberian dan pencabutan izin serta undangan rumah tangga. Paket dan administrasi tetap simulasi. Akses beta mengikuti batas sebelumnya.
+5. Di luar contoh, periksa penyimpanan dan hasil belum pasti. Saat waktu bertentangan, bandingkan tanggal perangkat, zona dan tanggal buku. Riwayat tetap hanya baca. Pada buku terhubung uji, periksa apakah saldo dibatasi pemilik, apakah arus kas parsial diberi penanda, serta apakah rincian transfer sesuai bukti. Jangan gunakan data nyata. Gulir hingga tindakan terakhir dan periksa kembali asal, tujuan serta jumlah saat membatalkan.
+
+### Hasil CP28
+
+Audit baku meluluskan 74 tes. Pemeriksaan tambahan meluluskan 48 skenario alur dan tampilan, empat tes pemilih dan 622 tes lain yang sebagian beririsan. Setelah nama tes yang sama dihitung sekali, 743 tes Android lulus. Satu tes integrasi `IsolatedBookTest.authenticatedCatalogRoundTrip` dilewati karena memerlukan layanan uji terisolasi di CI. Pemeriksaan komponen meliputi 209 berkas Kotlin dan 61 keluarga komponen.
+
+Semua 41 panel menerima input dalam pengujian otomatis. Galeri membandingkan 41 panel, tujuh halaman identitas dan sepuluh keadaan di dalam formulir. Dari 58 pasang gambar, 41 berbeda dan 17 identik. Sebagian perubahan muncul setelah interaksi berikutnya. Dua belas gambar tambahan mencakup tautan identitas yang tidak dikenal, teks besar dan status koneksi. Galeri diperiksa di lebar 360 piksel. Pada pemeriksaan terpisah terhadap 28 acuan visual, 25 masih ditandai untuk ditinjau. Daftar dan nilai selisih sama dengan CP27. Acuan dipertahankan. Pemeriksaan tipe web masih menemukan enam kesalahan lama pada `immediate-section-transition.vue` dan `subscriptions-overview.vue`.
+
+APK profil contoh memakai paket terpisah `id.lajur.lab.profile.g45.m23u.cp28`, tanpa izin internet dan dengan 572 transaksi rekaan yang sama seperti CP27. Belum ada instalasi, publikasi atau pengukuran baru di Moto G45. Periksa gerak, efek kaca, keterbacaan dan TalkBack di perangkat sebelum menyimpulkan hasil akhir. Persetujuan pemilik masih terbuka.
+
 ## Motion 23 CP27 · Perencanaan, aset dan laporan
 
 Giliran 3 dari 4 mengikuti daftar CP24. Kode Android lokal `359df3fac` pada `lajur/motion-g45-cp27` meneruskan CP26 `b5c1e4227`. Dari 95 entri, ada 67 panel, sembilan laporan dan 19 pintu masuk menuju panel tersebut. Empat formulir dipertahankan sesuai audit, yaitu Atur nominal, Ubah nama anggaran, Catatan pinjaman dan Ubah grup akun. Tidak ada penambahan pustaka atau keluarga komponen.
