@@ -62,7 +62,7 @@ def wait(tag, selected=False):
     raise RuntimeError(f"Missing {tag}, selected={selected}")
 
 
-def main():
+def open_sample():
     if (os.getenv("GITHUB_ACTIONS") != "true" or os.getenv("RUNNER_ENVIRONMENT") != "github-hosted"
             or os.getenv("GITHUB_REPOSITORY") != "man612/Kasana"):
         raise SystemExit("Disposable GitHub runner required")
@@ -78,6 +78,10 @@ def main():
     x, y, _ = wait("sample")
     adb("shell", "input", "tap", str(x), str(y))
     time.sleep(6)
+
+
+def main():
+    open_sample()
     previous = None
     for tab in ("Dashboard", "Accounts", "Journal", "Analysis", "Dashboard"):
         x, y, selected = wait(tab)
