@@ -84,14 +84,16 @@ internal fun Modifier.controlFace(base: Color, radius: Dp = LajurSpacing.buttonR
 
 @Composable
 internal fun Modifier.iconControlFace(base: Color, radius: Dp = 21.dp, pressure: State<Float>? = null): Modifier {
-    val source=LocalToolbarSource.current
+    // A tinted state (e.g. hidden balances) owns its alpha. A lens would
+    // replace it with the surface tint, hiding a glyph of the same hue.
+    val source = LocalToolbarSource.current?.takeIf { base.alpha == 1f }
     val effect = surfaceEffect(ControlRole.InlineIcon, LocalFlatControls.current, source != null)
     if (source!=null && effect == SurfaceEffect.Backdrop) {
         return clip(RoundedCornerShape(radius)).lensedGlass(source,radius,0.dp,base)
             .glassFace(source,base,false,.29f,fallbackTint=1f,radius=radius)
             .glassRim(style.dark,false,radius).iconDew(style,pressure)
     }
-    val fill = if (style.dark && effect == SurfaceEffect.Rim) androidx.compose.ui.graphics.lerp(base,style.text,.024f) else base
+    val fill = if (style.dark && base.alpha == 1f && effect == SurfaceEffect.Rim) androidx.compose.ui.graphics.lerp(base,style.text,.024f) else base
     val face = controlFace(fill, radius)
     return if (effect == SurfaceEffect.Rim)
         face.drawWithCache(GlassRimDrawCache(style.dark, radius, true)).iconDew(style,pressure) else face
