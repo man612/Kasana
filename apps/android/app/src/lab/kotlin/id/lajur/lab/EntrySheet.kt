@@ -84,7 +84,15 @@ internal fun Editor(
         askTransfer(needsConfirmation)
         if (!needsConfirmation && next != null) edit { changeKind(next, ledger) }
     } }
-    RevealItem(1) { Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+    val amountTone = when (draft.kind) {
+        Kind.Expense -> s.red
+        Kind.Income -> s.green
+        Kind.Transfer -> s.blue
+    }
+    RevealItem(1) { Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()
+        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(
+            amountTone.copy(if(s.dark) .15f else .10f), amountTone.copy(.035f))), RoundedCornerShape(22.dp))
+        .padding(vertical = 4.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             // Budget a whole grouped run including the currency and caret. Keep the same
             // editable node and selection, including at the 9 -> 10 digit boundary.
@@ -185,16 +193,17 @@ internal fun Editor(
             Label(s("Tambahkan rekening kedua di menu Rekening untuk melakukan transfer.",
                 "Add a second account in Accounts to transfer money."), 12, color = s.muted,
                 modifier = Modifier.testTag("transfer-needs-account"))
-        } else if (freshBook && draft.editingId == null && draft.amount != null) {
+        } else if (draft.editingId == null && draft.amount != null) {
             if (draft.isPlanned) {
                 Label(s("Rencana belum mengubah saldo.", "Plans do not change the balance yet."),
                     12, color = s.muted, modifier = Modifier.testTag("planned-balance"))
             } else if (ledger.accepts(draft)) {
                 val after = ledger.balanceAfterEntry(draft)
                 if (after != null) {
-                    val tone = if (after < 0L) s.red else s.text
+                    val tone = if (!s.masked && after < 0L) s.red else s.text
                     ValuePair(s.money(after), Modifier.fillMaxWidth().testTag("entry-balance")
-                        .semantics(mergeDescendants = true) { }.padding(horizontal = 8.dp), tone) {
+                        .semantics(mergeDescendants = true) { }.background(s.sheetCard, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp), tone) {
                         Label(if (transfer) s("Sisa di rekening asal", "Source balance after transfer")
                             else s("Saldo setelah dicatat", "Balance after posting"), 12, color = s.muted)
                     }
@@ -478,7 +487,8 @@ private fun ChoiceTile(
         if (stacked) IntOffset(0, delta) else IntOffset(delta, 0)
     }
     Column(modifier.heightIn(min = 80.dp).motionClick(enabled = enabled, onClick = open)
-        .clip(RoundedCornerShape(LajurSpacing.fieldRadius)).background(s.field)
+        .clip(RoundedCornerShape(LajurSpacing.fieldRadius))
+        .background(if (missing) s.blue.copy(.12f) else s.field)
         .padding(horizontal=choiceInset(narrow),vertical=10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -563,6 +573,21 @@ internal fun Picker(panel: Panel, draft: Draft, ledger: Ledger, model: LabModel)
             }
         }
     }
+    val counterpart = when {
+        panel == Panel.Destination -> draft.from
+        panel == Panel.Source && draft.kind == Kind.Transfer -> draft.to
+        else -> null
+    }
+    if (counterpart != null) {
+        Row(Modifier.fillMaxWidth().testTag("picker-counterpart").padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LajurIcon(LajurGlyph.Transfer, s.blue, Modifier.size(18.dp))
+            Label((if(panel == Panel.Destination) s("Dari ", "From ") else s("Ke ", "To ")) + counterpart.name,
+                13, true, modifier = Modifier.weight(1f))
+        }
+    }
+    if (panel == Panel.Category && term.isNotEmpty() && matches.isNotEmpty())
+        Label(s("Kategori ditemukan · ", "Matching categories · ") + matches.size, 12, true, s.muted)
     // With an on-screen keyboard keep the search target stable. A short list
     // shrinks naturally when the keyboard is hidden or a physical keyboard is used.
     val ime = WindowInsets.ime.getBottom(LocalDensity.current)>0

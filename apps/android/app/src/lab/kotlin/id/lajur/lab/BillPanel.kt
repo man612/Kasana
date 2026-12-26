@@ -87,6 +87,18 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                     Label(s("Tagihan tanpa nominal belum dihitung.","Bills without an amount are excluded."),12,color=s.muted)
                 }
                 if(ledger.bills.monthly(Kind.Income)>0)Label(s("Pemasukan bulanan ","Monthly income ")+s.money(ledger.bills.monthly(Kind.Income)),13,color=s.green)
+                val soonest = expenses.filter{it.due!=null}.minByOrNull{requireNotNull(it.due)}
+                if(soonest!=null) {
+                    SheetRule()
+                    ValuePair(s.fullDate(soonest.due),Modifier.fillMaxWidth().testTag("bill-earliest"),
+                        ink=if(requireNotNull(soonest.due).isBefore(ledger.asOf))s.red else s.text) {
+                        Column {
+                            Label(if(requireNotNull(soonest.due).isBefore(ledger.asOf))s("Terlambat","Overdue")
+                                else s("Jatuh tempo terdekat","Next due"),12,color=s.muted)
+                            Label(soonest.name,14,true)
+                        }
+                    }
+                }
                 Create()
             }}
             RevealItem(1){SearchEntry(query,s("Cari jadwal","Search schedules"),"bill-search"){query=it.take(100)}}
@@ -131,6 +143,7 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                 if(rows.any{it.active && !it.completed && it.expectedAmount==null})
                     Label(s("Nominal kosong tidak dihitung.","Unspecified amounts excluded."),13,color=s.muted)
             }
+            if(rows.isNotEmpty()) Label(s("Daftar jadwal · ","Schedules · ")+rows.size,13,true,s.muted)
             rows.forEachIndexed{i,row->RevealItem(i+3){CatalogGroup{
                 CatalogRow(row.name,s.billType(row.type)+" · "+s.frequency(row.frequency)+" · "+s.fullDate(row.due),
                     row.expectedAmount?.let{if(row.direction==Kind.Expense)-it else it},pigment(row.color),

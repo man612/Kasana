@@ -100,6 +100,11 @@ internal fun ScheduledEntries(ledger:Ledger,model:LabModel,state:ScheduleState) 
                         Money(totals.expense,16,s.red)
                     }
                 }
+                matching.minByOrNull{it.date}?.let{next->
+                    ValuePair(s.day(next.date)+" "+next.date.year,Modifier.fillMaxWidth(),ink=s.symbolGold) {
+                        Label(s("Terdekat · ","Next · ")+next.note.ifBlank{next.category.name},13,true)
+                    }
+                }
                 Label(s("Belum dihitung dalam saldo.","Excluded from actual balances."),12,color=s.muted)
             }
             SlipSeam()

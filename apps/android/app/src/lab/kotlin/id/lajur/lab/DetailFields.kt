@@ -216,7 +216,7 @@ internal fun CalendarPanel(draft: Draft, ledger: Ledger, model: LabModel) {
                     LajurIcon(LajurGlyph.Clock,s.blue,Modifier.size(19.dp))
                     Label(s("Jam transaksi","Transaction time"),13,true)
                 }
-                Label(s("Format 24 jam","24-hour clock"),11,color=s.muted)
+                Label(if(parsed==null)s("Format 24 jam","24-hour clock") else s.day(day)+" "+day.year,11,color=s.muted)
             }
             Box(Modifier.width(116.dp)) {
                 TextEntry(clock,"HH:mm","transaction-clock",
@@ -272,7 +272,14 @@ internal fun PayeePicker(draft: Draft, ledger: Ledger, model: LabModel) {
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.size(36.dp).background(pigment(payee.color).copy(.12f), RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center) { Label(payee.initials, 12, true, pigment(payee.color)) }
-                    Label(payee.name, 14, true, modifier = Modifier.weight(1f))
+                    Column(Modifier.weight(1f)) {
+                        Label(payee.name, 14, true)
+                        val term = query.trim()
+                        if (term.isNotEmpty() && !payee.name.contains(term, true))
+                            payee.aliases.firstOrNull { it.contains(term, true) }?.let {
+                                Label(s("Alias · ", "Alias · ") + it, 12, color = s.muted)
+                            }
+                    }
                     SelectionGlyph(draft.payeeId == payee.id,Modifier.size(26.dp))
                 }
             }
@@ -308,13 +315,13 @@ internal fun TagPicker(draft: Draft, ledger: Ledger, model: LabModel) {
                     }.padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.size(12.dp).background(pigment(tag.color), CircleShape))
-                    Label(tag.name, 14, modifier = Modifier.weight(1f))
+                    Label(tag.name, 14, checked, modifier = Modifier.weight(1f))
                     SelectionGlyph(checked,Modifier.size(26.dp))
                 }
             }
         }
     } }
-    Action(s("Selesai", "Done"), Modifier.fillMaxWidth().testTag("tags-done"), primary = true) {
+    Action(s("Selesai", "Done") + " · " + draft.tagIds.size, Modifier.fillMaxWidth().testTag("tags-done"), primary = true) {
         model.update { if (panel == Panel.Tags && this.draft == draft) copy(panel = Panel.Editor, pickerBaseline = null, saveFailed = false) else this }
     }
 }

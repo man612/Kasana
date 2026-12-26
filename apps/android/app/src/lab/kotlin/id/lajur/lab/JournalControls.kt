@@ -442,10 +442,15 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
     }
     FormWithPinnedAction(body={
         JournalSlip {
-            val active=s.criteria(draft,ledger).size + listOf(draft.kind!=null,draft.monthOnly,draft.refundsOnly).count{it}
+            val summary=s.criteria(draft,ledger).map{it.label}+listOfNotNull(
+                draft.kind?.let{s.kind(it)},s.month(month).takeIf{draft.monthOnly},
+                s("Pengembalian","Refunds").takeIf{draft.refundsOnly})
+            val active=summary.size
             SlipStamp(if(active==0)s("Semua transaksi","All transactions") else s("$active filter aktif","$active active filters"),
                 if(count==null)s("Periksa rentang","Check range") else "$count "+s("catatan","entries"),
                 LajurGlyph.Sliders,"filter-count")
+            if(summary.isNotEmpty()) Label(summary.joinToString(" · "),13,true,
+                modifier=Modifier.padding(horizontal=14.dp,vertical=4.dp).testTag("filter-summary"))
             if(session.filter.isNotBlank()) Label(s("Pencarian · ","Search · ")+session.filter,12,color=s.muted,
                 modifier=Modifier.padding(horizontal=14.dp,vertical=4.dp))
             SlipSeam()

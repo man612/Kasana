@@ -86,7 +86,7 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
         if (!designOpen) {
             Row(Modifier.bringIntoViewRequester(summary), verticalAlignment=Alignment.CenterVertically,
                 horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                AccountMark(preview, 48.dp, captioned = true)
+                FolioCard(preview, Modifier.width(84.dp).aspectRatio(1.586f).testTag("account-preview"))
                 Column(Modifier.weight(1f)) {
                     Label(name.ifBlank{s("Akun baru","New account")},18,true)
                     Label(preview.withProvider(s.accountKind(kind.key)+" · IDR"),12,color=s.muted)
@@ -220,6 +220,9 @@ internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
     CatalogGroup {
         MovementByAccount(ledger,ledger.months[session.offset.coerceIn(ledger.months.indices)],model,account)
         PlannedBalance(ledger,account,model)
+    }
+    Label(s("Pengaturan rekening","Account settings"),13,true,s.muted)
+    CatalogGroup {
         CatalogRow(s("Sesuaikan saldo","Adjust balance"),glyph=LajurGlyph.Sliders,
             modifier=Modifier.testTag("account-adjust"),open={ model.update{copy(panel=Panel.AccountAdjust,saveFailed=false)} })
         AccountLifecycle(session,ledger,account,model)
@@ -287,10 +290,11 @@ internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
             update={setAmount=it},sign={setNegative=it})
     } }
     if(target!=null) RevealItem(1) { Card {
-        val tone=when { delta==null || delta==0L -> s.muted; delta<0 -> s.red; else -> s.green }
+        val tone=when { s.masked || delta==null || delta==0L -> s.muted; delta<0 -> s.red; else -> s.green }
         ValuePair(if(delta!=null)s.money(delta,true) else "",ink=tone,size=15) {
-            Label(s("Saldo setelah koreksi","Corrected balance"),13,true)
+            Label(s("Selisih","Difference"),13,true)
         }
+        Label(s("Saldo setelah koreksi","Corrected balance"),12,color=s.muted)
         FittedRollingMoney(target,26,modifier=Modifier.testTag("adjust-preview"))
         if(delta!=null) {
             if(delta==0L) Label(s("Saldo sudah sesuai.","Balance already matches."),12,color=s.muted)
@@ -398,7 +402,8 @@ internal fun AccountSortPanel(session:Session,model:LabModel) {
         AccountSort.entries.forEachIndexed{i,sort->
             if(i>0)SheetRule()
             val label=when(sort){AccountSort.Auto->s("Otomatis","Automatic");AccountSort.Name->s("Nama","Name");AccountSort.Balance->s("Saldo terbesar","Largest balance")}
-            CatalogRow(label,if(session.accountSort==sort)s("Dipilih","Selected") else null,
+            CatalogRow(label,selected=session.accountSort==sort,
+                glyph=when(sort){AccountSort.Auto->LajurGlyph.Layers; AccountSort.Name->LajurGlyph.List; AccountSort.Balance->LajurGlyph.Wallet},
                 modifier=Modifier.testTag("account-sort-"+sort.name),open={model.update{copy(accountSort=sort,panel=null)}})
         }
     }

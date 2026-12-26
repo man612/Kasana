@@ -26,7 +26,8 @@ import androidx.compose.ui.unit.dp
                     return
                 }
                 RevealItem(0){Card{
-                    Label(ledger.deleted.size.toString()+" "+s("item di sampah","items in trash"),18,true)
+                    PanelHeading(LajurGlyph.Trash,ledger.deleted.size.toString()+" "+s("item di sampah","items in trash"),
+                        ledger.deleted.count{it.entries.size>1}.toString()+s(" transfer berpasangan"," paired transfers"))
                     Label(s("Pulihkan atau hapus permanen data sesi ini.","Restore or permanently remove records in this session."),13,color=s.muted)
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                         Action(s("Pulihkan semua","Restore all"),Modifier.weight(1f).testTag("trash-restore-all"),true){
@@ -65,7 +66,9 @@ import androidx.compose.ui.unit.dp
             RevealItem(1){CatalogGroup{
                 selected.entries.forEachIndexed{i,e->
                     if(i>0)SheetRule()
-                    CatalogRow(e.account.name,e.category.name,e.signed)
+                    CatalogRow(e.account.name,if(selected.entries.size==1)e.category.name
+                        else if(e.signed<0)s("Asal transfer","Transfer source") else s("Tujuan transfer","Transfer destination"),
+                        e.signed,glyph=LajurGlyph.Wallet)
                     if(e.note.isNotBlank())CatalogRow(s("Catatan","Note"),e.note)
                     e.payeeId?.let{ledger.catalog.payee(it)?.let{p->CatalogRow(s("Penerima / pengirim","Payee / payer"),p.name)}}
                     if(e.tagIds.isNotEmpty())CatalogRow(s("Tag","Tags"),ledger.catalog.tags(e.tagIds).joinToString(", "){it.name})
@@ -92,19 +95,20 @@ import androidx.compose.ui.unit.dp
             val count=if(all)ledger.deleted.size else 1
             val action=if(restore)TrashAction.RestoreAll else if(all)TrashAction.PurgeAll else TrashAction.Purge
             val headline=if(restore)s("Pulihkan semua?","Restore all?")else if(all)s("Kosongkan sampah?","Empty trash?")else s("Hapus permanen?","Delete permanently?")
-            val description=if(restore)s("$count item dipulihkan ke status awal; saldo aktual dihitung kembali.","$count items return to their original state; actual balances are recalculated.")
-                else s("$count item dihapus permanen. Tindakan ini tidak dapat dibatalkan dan tidak mengubah saldo aktual.","$count items will be permanently deleted. This cannot be undone and does not change actual balances.")
-            if(restore){
-                Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
-                    RevealItem(0){Label(headline,19,true);Label(description,13,color=s.muted)}
-                    if(session.trashFailed)Label(s("Pemulihan gagal","Restore failed"),13,color=s.red)
-                    RevealItem(1){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        Action(s("Batal","Cancel"),Modifier.weight(1f),enabled=!session.saving){model.update{back()}}
-                        Action(s("Pulihkan","Restore"),Modifier.weight(1f).testTag("trash-confirm"),true,!session.saving){model.applyTrash(TrashChange(action))}
-                    }}
-                }
-            }else Confirmation(headline,description,s("Batal","Cancel"),s("Hapus permanen","Delete permanently"),
-                "trash-confirm",!session.saving&&count>0&& (all||selected!=null),session.trashFailed,{model.update{back()}}){
+            val entries=if(all)ledger.deleted.flatMap{it.entries} else selected?.entries.orEmpty()
+            val planned=entries.count{it.isPlanned}
+            val subject=if(all) s("${entries.size-planned} baris aktual · $planned terencana",
+                "${entries.size-planned} posted rows · $planned planned")
+                else entries.joinToString("\n"){s.entrySubject(it)}
+            val description=if(restore)s("$count item dipulihkan ke status awal; saldo aktual dihitung kembali.",
+                "$count items return to their original state; actual balances are recalculated.")
+                else s("$count item dihapus permanen. Tindakan ini tidak dapat dibatalkan dan tidak mengubah saldo aktual.",
+                    "$count items will be permanently deleted. This cannot be undone and does not change actual balances.")
+            Confirmation(headline,description,s("Batal","Cancel"),
+                if(restore)s("Pulihkan","Restore") else s("Hapus permanen","Delete permanently"),
+                "trash-confirm",!session.saving&&count>0&&(all||selected!=null),session.trashFailed,{model.update{back()}},
+                intent=if(restore)ActionIntent.Primary else ActionIntent.Destructive,subject=subject,
+                symbol=if(restore)LajurGlyph.Clock else null) {
                 model.applyTrash(TrashChange(action,if(all)null else selected?.key))
             }
         }

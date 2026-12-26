@@ -79,10 +79,13 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel, schedu
             PayeeModes(ledger,model,query)
             RevealItem(1) {
                 CatalogGroup {
-                    ledger.catalog.payees.filter { it.name.contains(query,true) || it.aliases.any { alias -> alias.contains(query,true) } }.forEachIndexed { index, payee ->
+                    val matches=ledger.catalog.payees.filter { it.name.contains(query,true) || it.aliases.any { alias -> alias.contains(query,true) } }
+                    if(matches.isEmpty()) Label(s("Penerima tidak ditemukan","No matching payees"),13,color=s.muted,modifier=Modifier.padding(16.dp))
+                    matches.forEachIndexed { index, payee ->
                         if (index > 0) SheetRule()
                         val rows = ledger.entries.filter { it.payeeId == payee.id }
-                        CatalogRow(payee.name, rows.size.toString() + s(" transaksi", " entries"), rows.sumOf { it.signed },
+                        val alias=if(payee.name.contains(query,true))null else payee.aliases.firstOrNull{it.contains(query,true)}
+                        CatalogRow(payee.name, listOfNotNull(alias,rows.size.toString() + s(" transaksi", " entries")).joinToString(" · "), rows.sumOf { it.signed },
                             pigment(payee.color), modifier = Modifier.testTag("payee-"+payee.id),
                             open = { model.update { copy(panel = Panel.PayeeDetail, selectedEntityId = payee.id) } })
                     }
@@ -100,10 +103,12 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel, schedu
             TagCalendar(ledger,model,query)
             RevealItem(1) {
                 CatalogGroup {
-                    ledger.catalog.tags.filter{it.name.contains(query,true)}.forEachIndexed { index, tag ->
+                    val matches=ledger.catalog.tags.filter{it.name.contains(query,true)}
+                    if(matches.isEmpty()) Label(s("Tag tidak ditemukan","No matching tags"),13,color=s.muted,modifier=Modifier.padding(16.dp))
+                    matches.forEachIndexed { index, tag ->
                         if (index > 0) SheetRule()
                         val rows = ledger.entries.filter { tag.id in it.tagIds }
-                        CatalogRow(tag.name, rows.size.toString() + s(" transaksi", " entries"), rows.sumOf { it.signed },
+                        CatalogRow(tag.name, listOfNotNull(tag.description.takeIf{it.isNotBlank()},rows.size.toString() + s(" transaksi", " entries")).joinToString(" · "), rows.sumOf { it.signed },
                             pigment(tag.color), modifier=Modifier.testTag("tag-directory-"+tag.id),
                             open = { model.update { copy(panel = Panel.TagDetail, selectedEntityId = tag.id) } })
                     }

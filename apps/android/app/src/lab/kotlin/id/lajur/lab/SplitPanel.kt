@@ -193,6 +193,11 @@ internal fun SplitPanel(draft: Draft, ledger: Ledger, model: LabModel) {
             Label(s("Nominal harus lebih dari nol dan maksimal 12 digit.","Enter a positive amount up to 12 digits."),13,color=s.red)
         } else if (!valid && !over && total!=null) Label(s("Pilih kategori dan isi nominalnya.","Choose a category and amount."),13,color=s.muted)
     },footer={
+        if (!over && remaining != null && draft.splits.isNotEmpty()) {
+            ValuePair(s.money(remaining), Modifier.fillMaxWidth().testTag("split-balance").padding(bottom=6.dp)) {
+                Label(s("Sisa · ","Remaining · ")+draft.category.name,12,true,s.muted)
+            }
+        }
         if(over) Label(s("Kurangi pembagian sebesar ","Reduce allocations by ")+s.money(-requireNotNull(remaining)),
             13,true,s.red,Modifier.padding(bottom=6.dp).semantics{liveRegion=LiveRegionMode.Polite})
         Action(s("Selesai","Done"),Modifier.fillMaxWidth().testTag("split-done"),primary=true,enabled=valid) {

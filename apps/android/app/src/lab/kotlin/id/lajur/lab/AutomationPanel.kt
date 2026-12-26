@@ -123,6 +123,8 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
             RevealItem(0){Card{
                 PanelHeading(LajurGlyph.Repeat,s("Aturan impor","Import rules"),
                     s("CSV dan OFX · urut dari atas","CSV and OFX · top to bottom"))
+                val rules=ledger.catalog.automations
+                if(rules.isNotEmpty()) Label(s("Aktif · ","Active · ")+rules.count{it.enabled&&!it.paused}+" / "+rules.size,14,true)
                 Label(s("Transaksi manual dan transfer tidak diubah.","Manual transactions and transfers stay unchanged."),12,color=s.muted)
                 Action(s("Buat aturan","Create rule"),Modifier.fillMaxWidth().testTag("auto-create"),true,ledger.catalog.automations.size<100){
                     model.update{editAutomation(AutoRule(UUID.randomUUID().toString()))}
@@ -196,7 +198,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
                     }
                 }
                 RuleTools(ledger,r){next->edit{if(this==AutoRule(id) && next.id==id)next else this}}
-                PanelHeading(LajurGlyph.Sliders,s("Jika","If"))
+                PanelHeading(LajurGlyph.Sliders,s("Jika","If")+" · "+r.conditions.size+"/10")
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     Action(s("Semua kondisi","All conditions"),Modifier.weight(1f).testTag("auto-all"),r.all){edit{copy(all=true)}}
                     Action(s("Salah satu","Any condition"),Modifier.weight(1f).testTag("auto-any"),!r.all){edit{copy(all=false)}}
@@ -206,7 +208,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
                     if(r.conditions.size>1)Action(s("Hapus kondisi","Remove condition"),Modifier.fillMaxWidth()){edit{copy(conditions=conditions.filterIndexed{j,_->j!=i})}}
                 }}}
                 Action(s("Tambah kondisi","Add condition"),Modifier.fillMaxWidth().testTag("auto-add-condition"),enabled=r.conditions.size<10){edit{copy(conditions=conditions+AutoCondition())}}
-                PanelHeading(LajurGlyph.Repeat,s("Lakukan","Then"))
+                PanelHeading(LajurGlyph.Repeat,s("Lakukan","Then")+" · "+r.actions.size+"/4")
                 r.actions.forEachIndexed{i,a->key(i,a.kind){Card{
                     ActionForm(a,i,ledger,AutoActionKind.entries.filter{it==a.kind||r.actions.none{other->other.kind==it}}){next->edit{copy(actions=actions.mapIndexed{j,old->if(i==j)next else old})}}
                     if(r.actions.size>1)Action(s("Hapus aksi","Remove action"),Modifier.fillMaxWidth()){edit{copy(actions=actions.filterIndexed{j,_->j!=i})}}
@@ -230,7 +232,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
         Panel.AutomationHistory->{
             val preview=session.autoPreview
             FormWithPinnedAction({
-                Label(ledger.rule(session.autoId)?.name.orEmpty(),17,true)
+                PanelHeading(LajurGlyph.Clock,ledger.rule(session.autoId)?.name.orEmpty())
                 Label(s("Pilih transaksi yang akan diubah. Saldo tidak berubah.","Choose records to update. Balances remain unchanged."),13,color=s.muted)
                 if(preview==null)Label(if(session.saving)s("Memeriksa…","Checking…")else s("Belum ada pratinjau","No preview"),13,color=s.muted)
                 else {
@@ -265,12 +267,14 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
         }
         Panel.AutomationDelete->Confirmation(s("Hapus aturan?","Delete rule?"),
             s("Transaksi yang telah diubah tetap disimpan.","Previously updated transactions are kept."),
-            s("Batal","Cancel"),s("Hapus","Delete"),"auto-confirm",true,session.autoError,{model.update{back()}}){
+            s("Batal","Cancel"),s("Hapus","Delete"),"auto-confirm",true,session.autoError,{model.update{back()}},
+            subject=ledger.catalog.automations.firstOrNull{it.id==session.autoId}?.name){
             session.autoId?.let{id->mutate({removeRule(id)},true)}
         }
         Panel.AutomationDiscard->Confirmation(s("Buang perubahan?","Discard changes?"),
             s("Perubahan aturan belum disimpan.","Rule changes are not saved."),
-            s("Lanjut edit","Keep editing"),s("Buang","Discard"),"auto-discard",true,false,{model.update{back()}}){model.update{closeAutomationDetail()}}
+            s("Lanjut edit","Keep editing"),s("Buang","Discard"),"auto-discard",true,false,{model.update{back()}},
+            subject=session.autoDraft?.name){model.update{closeAutomationDetail()}}
         else->Unit
     }
 }

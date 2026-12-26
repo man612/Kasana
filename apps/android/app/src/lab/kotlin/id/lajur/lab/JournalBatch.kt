@@ -189,6 +189,11 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
                 SearchEntry(lookup,s("Cari transaksi atau rekening","Find entry or account"),
                     "batch-find") { lookup=it; page=0 }
             }
+            if(ids.isNotEmpty() && lookup.isNotBlank()) {
+                val hidden=ids.size-found.count{it.id in ids}
+                if(hidden>0) Label(hidden.toString()+s(" pilihan di luar hasil pencarian"," selections outside search results"),
+                    12,true,s.muted,Modifier.testTag("batch-hidden"))
+            }
             if(ids.size==100) Label(s("Batas 100 transaksi tercapai.","Limit of 100 entries reached."),12,true,s.blue)
             if(found.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),
@@ -243,7 +248,7 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
         },footer={
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 if(ids.isNotEmpty()) BareAction(s("Bersihkan","Clear"),Modifier.testTag("batch-none")) { update(emptySet()) }
-                else Label(s("Maks. 100","Max. 100"),13,true,s.muted)
+                else Label(s("Pilih 1–100","Select 1–100"),13,true,s.muted)
                 CountAction(s("Lanjut","Continue")+" · "+ids.size,Modifier.weight(1f).testTag("batch-next"),
                     ids.isNotEmpty()) { editing=true }
             }

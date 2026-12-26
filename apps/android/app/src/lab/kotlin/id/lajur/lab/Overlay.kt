@@ -375,7 +375,9 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                 s("Buat draf baru dari rincian saat ini. Transaksi asli tidak berubah. Tanggal disesuaikan ke sesi ini.",
                                     "Create a new draft from the current details. The original stays unchanged. The date is reset to this session."),
                                 s("Batal","Cancel"),s("Buat draf","Create draft"),"duplicate-confirm",
-                                !session.saving&&!closing,false,exit,intent=ActionIntent.Primary){model.update{confirmDuplicate()}}
+                                !session.saving&&!closing,false,exit,intent=ActionIntent.Primary,
+                                subject=if(session.duplicateOrigin==Panel.Receipt)session.receipt?.let{s.entrySubject(it)}
+                                    else session.draft?.let { s.draftSubject(it) },symbol=LajurGlyph.Layers){model.update{confirmDuplicate()}}
                             Panel.OptionalDraftRemove -> {
                                 val field=when(session.pendingOptionalField){
                                     OptionalDraftField.Tags->s("tag","tags")
@@ -386,7 +388,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                 Confirmation(title,s("Hapus isi ","Clear ")+field+
                                     s(" dari draf ini? Perubahan disimpan hanya jika transaksi disimpan."," from this draft? Changes apply only when the transaction is saved."),
                                     s("Batal","Cancel"),s("Hapus rincian","Clear detail"),"optional-remove-confirm",
-                                    session.pendingOptionalField!=null&&!session.saving&&!closing,false,exit){
+                                    session.pendingOptionalField!=null&&!session.saving&&!closing,false,exit,
+                                    subject=session.draft?.let { s.draftSubject(it) },symbol=LajurGlyph.Clear){
                                     model.update{confirmOptionalRemoval()}
                                 }
                             }
@@ -445,7 +448,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                 model.update { if (this.panel == Panel.Editor && draft?.key == draftKey) copy(panel = target,
                                     pickerBaseline = draft.takeIf { target == Panel.Split || target == Panel.Tags }) else this }
                             }
-                            Panel.Discard -> Discard(title, exit) {
+                            Panel.Discard -> Discard(title, exit, session.draft?.let { s.draftSubject(it) }) {
                                 model.update {
                                     if (this.panel == Panel.Discard)
                                         cancelDraft() else this
@@ -470,7 +473,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                 Confirmation(title, s("Transaksi bisa dipulihkan dari Sampah. Kedua sisi transfer akan dipindahkan bersama.",
                                     "You can restore this entry from Trash. Both sides of a transfer move together."),
                                     s("Batal", "Cancel"), s("Pindah ke sampah", "Move to trash"), "confirm-delete",
-                                    !session.saving && !closing, session.saveFailed, exit, proceed = model::deleteReceipt)
+                                    !session.saving && !closing, session.saveFailed, exit, subject = session.receipt?.let { s.entrySubject(it) },
+                                    proceed = model::deleteReceipt)
                             }
                             Panel.Batch -> BatchPanel(session,ledger,model)
                             Panel.Filters -> FilterPanel(session, ledger, model)
@@ -511,7 +515,10 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                         "Remove this member and its transfer pair without deleting transactions.")
                                     else s("Grup dihapus, tetapi semua transaksi tetap ada.", "Delete the group without deleting transactions.")
                                 Confirmation(title,body,s("Batal","Cancel"),if(dissolve) s("Bubarkan","Dissolve") else if(removing) s("Keluarkan","Remove") else s("Hapus grup","Delete group"),
-                                    "group-confirm",group!=null && !session.saving && !closing,session.groupIssue!=null,exit) {
+                                    "group-confirm",group!=null && !session.saving && !closing,session.groupIssue!=null,exit,
+                                    subject=listOfNotNull(group?.name, if(removing) (ledger.entries.asSequence()+ledger.planned.asSequence())
+                                        .firstOrNull{it.id==member}?.let{s.entrySubject(it)} else null).joinToString("\n"),
+                                    symbol=if(removing)LajurGlyph.Group else null) {
                                     if(group!=null) {
                                         if(removing && member!=null) model.applyGroup(GroupChange.Remove(group.id,setOf(member),force=dissolve))
                                         else if(!removing) model.applyGroup(GroupChange.Delete(group.id))
@@ -580,3 +587,12 @@ internal fun Panel.confirmationSurface(): SurfaceEffect? = when (this) {
     Panel.VentureDealDelete, Panel.VentureEventDelete, Panel.PayeeBulkConfirm -> SurfaceEffect.Solid
     else -> null
 }
+
+
+private fun Style.draftSubject(draft: Draft): String {
+    val route = if (draft.kind == Kind.Transfer) draft.to?.name else draft.category.name
+    return listOfNotNull(draft.from.name, route, draft.amount?.let { money(it) }).joinToString(" · ")
+}
+
+internal fun Style.entrySubject(entry: Entry) =
+    entry.account.name + " · " + day(entry.date) + " " + entry.date.year + " · " + money(entry.signed, true)

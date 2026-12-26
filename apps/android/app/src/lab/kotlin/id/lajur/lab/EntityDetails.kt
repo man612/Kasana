@@ -63,7 +63,7 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
             val payee=ledger.catalog.payees.firstOrNull { it.id==id } ?: return
             val entries=remember(ledger,id) { ledger.entries.filter { it.payeeId==payee.id } }
             RevealItem(0) { Card {
-                Label(payee.name,20,true)
+                PanelHeading(LajurGlyph.Person,payee.name,tone=pigment(payee.color))
                 Label(s("Arus kas bersih", "Net cash flow"),12,color=s.muted)
                 RollingMoney(remember(ledger,id) { entries.filter { it.isCashFlow }.fold(0L) { sum,row -> checkedSum(sum,ledger.refundIndex.net(row).signed) } },28,signed=true)
                 Label(entries.size.toString()+s(" transaksi", " transactions"),12,color=s.muted)
@@ -100,7 +100,8 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
             val tag=ledger.catalog.tags.firstOrNull{it.id==id} ?: return
             val entries=remember(ledger,id) { ledger.entries.filter { tag.id in it.tagIds } }
             RevealItem(0) { Card {
-                Label(tag.name,20,true,pigment(tag.color))
+                PanelHeading(LajurGlyph.Tag,tag.name,tone=pigment(tag.color))
+                Label(s("Arus kas bersih", "Net cash flow"),12,color=s.muted)
                 if(tag.description.isNotBlank()) Label(tag.description,14,color=s.muted)
                 RollingMoney(remember(ledger,id) { entries.filter { it.isCashFlow }.fold(0L) { sum,row -> checkedSum(sum,ledger.refundIndex.net(row).signed) } },28,signed=true)
                 Label(entries.size.toString()+s(" transaksi"," transactions"),12,color=s.muted)

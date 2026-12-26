@@ -36,7 +36,7 @@ internal fun Explorer(ledger: Ledger, offset: Int, model: LabModel) {
         }
     }
     RevealItem(2) {
-        Label(s("Saldo harian","Daily balances"),14,true)
+        PanelHeading(LajurGlyph.Calendar,s("Saldo harian","Daily balances"),s.month(java.time.YearMonth.from(month.points[selected].date)))
         CatalogGroup {
             month.points.forEachIndexed { index, point ->
                 if(index>0) SheetRule()

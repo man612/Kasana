@@ -35,9 +35,9 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
                 Action(s("Buat","Create"),Modifier.testTag("group-create"),true){navigate(Panel.GroupCreate,null)}
             } }
             RevealItem(1) { CatalogGroup {
-                CatalogRow(s("Urutkan","Sort"),sortOptions[order],modifier=Modifier.testTag("group-sort"),expanded=ordering,open={ordering=!ordering})
+                CatalogRow(s("Urutkan","Sort"),sortOptions[order],glyph=LajurGlyph.Sliders,modifier=Modifier.testTag("group-sort"),expanded=ordering,open={ordering=!ordering})
                 MotionVisibility(ordering,follow=true){Column{sortOptions.forEachIndexed{i,label->
-                    SheetRule();CatalogRow(label,if(i==order)s("Dipilih","Selected") else null,open={order=i;ordering=false})
+                    SheetRule();CatalogRow(label,selected=i==order,open={order=i;ordering=false})
                 }}}
             } }
             if(sorted.isEmpty()) RevealItem(2){EmptyPanel(LajurGlyph.Layers,s("Tidak ada grup transaksi","No transaction groups"),
@@ -56,7 +56,7 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
             if(group==null) return
             val rows=remember(ledger,group){ledger.groupRows(group)}
             RevealItem(0){Card{
-                PanelHeading(group.symbol.glyph,group.name)
+                PanelHeading(group.symbol.glyph,group.name,rows.size.toString()+s(" dari 50 anggota"," of 50 members"),pigment(group.color))
                 if(group.note.isNotBlank()) Label(group.note,13,color=s.muted)
                 Spacer(Modifier.height(4.dp))
                 Label(s("Total bersih","Net total"),12,color=s.muted)
@@ -128,7 +128,8 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
             }}
             if(!editing) {
                 RevealItem(1){Card{
-                    Label(s("Pilih transaksi","Select transactions"),15,true)
+                    Label(if(adding && group!=null) s("Tambahkan ke ","Add to ")+group.name
+                        else s("Pilih 2–50 transaksi","Select 2–50 transactions"),15,true)
                     Field(query,s("Cari transaksi","Find transactions"),"group-member-search"){query=it.take(100)}
                     Label(s("Sisi transfer dipilih bersama.","Transfer legs are selected together."),12,color=s.muted)
                 }}
@@ -140,12 +141,13 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
                         .motionCheckbox(active,enabled){selected=if(active) selected-ids else selected+ids}
                         .clip(RoundedCornerShape(16.dp)).choiceFill(if(active)s.text.copy(.12f) else s.field).padding(10.dp),
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                        Label(if(active)"✓" else "○",18,true,if(active)s.text else s.muted)
-                        Column(Modifier.weight(1f)){
-                            Label(row.note.ifBlank{row.category.name},13,true)
-                            Label(row.account.name+" · "+s.day(row.date)+if(row.isPlanned) " · "+s("Terencana","Planned") else "",12,color=s.muted)
+                        SelectionGlyph(active,Modifier.size(24.dp))
+                        ValuePair(s.money(row.signed,true),Modifier.weight(1f)) {
+                            Column {
+                                Label(row.note.ifBlank{row.category.name},13,true)
+                                Label(row.account.name+" · "+s.day(row.date)+if(row.isPlanned) " · "+s("Terencana","Planned") else "",12,color=s.muted)
+                            }
                         }
-                        Label(s.money(row.signed,true),13,true)
                     }
                 }}
                 if(candidates.size>shown) Action(s("Tampilkan lainnya","Show more"),Modifier.fillMaxWidth().testTag("group-more")){shown+=12}

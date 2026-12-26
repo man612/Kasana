@@ -66,17 +66,20 @@ import androidx.compose.ui.unit.dp
                     else -> s("Simulasi lokal · tanpa jaringan","Local simulation · offline")
                 }
                 RevealItem(0){CatalogGroup{
+                    PanelHeading(LajurGlyph.Scan,s("Periksa jurnal","Review journal"))
                     CatalogRow(s("Deteksi transfer","Transfer detection"),s("Pasangkan arus keluar dan masuk","Pair outgoing and incoming records"),
                         glyph=LajurGlyph.Transfer,modifier=Modifier.testTag("opt-transfers"),open={resetTo(Panel.TransferScan)})
-                    if (!session.freeBeta) {
-                        SheetRule()
-                        CatalogRow(s("Kategorisasi AI","AI categorization"),status,glyph=LajurGlyph.Spark,
-                            modifier=Modifier.testTag("opt-ai-cat"),open={resetTo(Panel.AiCategorization)})
-                    }
                     SheetRule()
                     CatalogRow(s("Rekonsiliasi","Reconciliation"),s("Telaah duplikat, hapus atau pulihkan","Review duplicates, remove or restore"),
                         glyph=LajurGlyph.List,modifier=Modifier.testTag("opt-reconcile"),open={resetTo(Panel.Reconciliation)})
-                    SheetRule()
+                }}
+                RevealItem(1){CatalogGroup{
+                    PanelHeading(LajurGlyph.Sliders,s("Atur kategori dan aturan","Categories and rules"))
+                    if (!session.freeBeta) {
+                        CatalogRow(s("Kategorisasi AI","AI categorization"),status,glyph=LajurGlyph.Spark,
+                            modifier=Modifier.testTag("opt-ai-cat"),open={resetTo(Panel.AiCategorization)})
+                        SheetRule()
+                    }
                     CatalogRow(s("Terapkan aturan","Apply rules"),s("Periksa perubahan pada transaksi lama","Review changes to earlier records"),
                         glyph=LajurGlyph.Gear,modifier=Modifier.testTag("opt-auto"),open={model.update{
                             if(panel!=Panel.Optimizations)this else copy(pickingHistory=true,feature=FeatureRoute.Optimizations)
@@ -106,6 +109,8 @@ import androidx.compose.ui.unit.dp
                 }
                 when(session.optimizeTab){
                     0->{
+                        if(duplicates.isNotEmpty()) PanelHeading(LajurGlyph.Layers,
+                            duplicates.size.toString()+s(" kelompok perlu diperiksa"," groups to review"))
                         Label(s("Kecocokan persis: akun, tanggal, nominal dan catatan. Selalu periksa sebelum menghapus.","Exact account, date, amount and note matches. Always review before removing."),12,color=s.muted)
                         if(duplicates.isEmpty())Card{Label(s("Tidak ada duplikat yang cocok","No exact duplicates"),16,true)}
                         duplicates.forEachIndexed{i,group->key(group.rows.first().id){Card{
@@ -152,7 +157,7 @@ import androidx.compose.ui.unit.dp
             val rows=ledger.entries.filter{it.id in session.optimizeSelection}
             val removals=if(session.optimizeMerge&&session.optimizeKeep==null)emptyList()else rows.filterNot{it.id==session.optimizeKeep}
             FormWithPinnedAction({
-                Label(if(!session.optimizeMerge)s("Pindahkan ke sampah","Move to trash")else s("Pilih transaksi yang dipertahankan","Choose the transaction to keep"),16,true)
+                PanelHeading(LajurGlyph.Checklist,if(!session.optimizeMerge)s("Pindahkan ke sampah","Move to trash")else s("Pilih transaksi yang dipertahankan","Choose the transaction to keep"))
                 CatalogGroup{PanelList(Modifier.fillMaxWidth().heightIn(max=360.dp)){
                     itemsIndexed(rows,key={_,e->e.id}){i,e->
                         if(i>0)SheetRule()
@@ -184,7 +189,9 @@ import androidx.compose.ui.unit.dp
         Panel.ReconcileRestore->{
             val event=ledger.catalog.reconciliation.firstOrNull{it.id==session.optimizeEvent}?:return
             Confirmation(s("Pulihkan transaksi?","Restore records?"),event.removed.size.toString()+s(" transaksi akan kembali ke jurnal dan saldo kembali diperhitungkan."," records will return to the journal and balances will be recalculated."),
-                s("Batal","Cancel"),s("Pulihkan","Restore"),"reconcile-restore-confirm",!session.saving&&ledger.canRestoreReconcile(event),session.optimizeError,{model.update{back()}},ActionIntent.Primary){model.commitOptimization()}
+                s("Batal","Cancel"),s("Pulihkan","Restore"),"reconcile-restore-confirm",!session.saving&&ledger.canRestoreReconcile(event),session.optimizeError,{model.update{back()}},ActionIntent.Primary,
+                subject=ledger.deleted.asSequence().flatMap{it.entries.asSequence()}.filter{it.id in event.removed}
+                    .map{it.account.name}.distinct().joinToString(" · "),symbol=LajurGlyph.Clock){model.commitOptimization()}
         }
         Panel.TransferScan->FormWithPinnedAction({
             val result = session.optimizeScan
@@ -197,7 +204,10 @@ import androidx.compose.ui.unit.dp
             val valid=(since.isEmpty() || from!=null) && (until.isEmpty() || through!=null) &&
                 (from==null || through==null || from<=through)
             val range=listOf(since.ifEmpty{"…"},until.ifEmpty{"…"}).joinToString(" – ")
-            val scope=s("Rekening dan tanggal","Accounts and dates")+
+            val route = if(source==null && destination==null) "" else listOf(source,destination).joinToString(" → "){id->
+                ledger.accounts.firstOrNull{it.id==id}?.name ?: s("Semua","All")
+            }
+            val scope=route.ifEmpty{s("Rekening dan tanggal","Accounts and dates")}+
                 (if(since.isEmpty() && until.isEmpty())"" else " · "+range)
             InsightFold("transfer-scope",scope){
                 for(outgoing in listOf(true,false)){
@@ -290,7 +300,7 @@ import androidx.compose.ui.unit.dp
                 s("Saldo kedua rekening tetap. Kedua transaksi ini tidak lagi dihitung sebagai pemasukan dan pengeluaran.","Both balances stay the same. These records will no longer count as income or expenses."),
                 s("Batal","Cancel"),s("Tautkan","Link"),"transfer-confirm", !session.saving, session.optimizeError,
                 { model.update { back() } }, ActionIntent.Primary,
-                failureMessage = s("Transfer gagal ditautkan.", "Could not link the transfer.")) { model.commitOptimization() }
+                symbol = LajurGlyph.Transfer, failureMessage = s("Transfer gagal ditautkan.", "Could not link the transfer.")) { model.commitOptimization() }
         }
         else->Unit
     }

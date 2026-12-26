@@ -17,16 +17,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun Discard(title: String, exit: () -> Unit, confirm: () -> Unit) {
+internal fun Discard(title: String, exit: () -> Unit, subject: String?, confirm: () -> Unit) {
     val s = style
     Confirmation(title, s("Perubahan ini belum disimpan.", "Your changes have not been saved."),
-        s("Lanjut mengisi", "Keep editing"), s("Buang draf", "Discard draft"), "discard", true, false, exit, proceed = confirm)
+        s("Lanjut mengisi", "Keep editing"), s("Buang draf", "Discard draft"), "discard", true, false, exit, subject = subject, proceed = confirm)
 }
 
 @Composable
 internal fun Confirmation(title: String, description: String, cancel: String, confirm: String,
     tag: String, enabled: Boolean, failed: Boolean, exit: () -> Unit, intent:ActionIntent=ActionIntent.Destructive,
-    failureMessage: String? = null, proceed: () -> Unit) {
+    failureMessage: String? = null, subject: String? = null, symbol: LajurGlyph? = null,
+    proceed: () -> Unit) {
     val s = style
     val large = LocalDensity.current.fontScale > 1.12f ||
         androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp<350 ||
@@ -35,11 +36,12 @@ internal fun Confirmation(title: String, description: String, cancel: String, co
     val tone = if (danger) s.red else s.blue
     val icon = when {
         failed -> LajurGlyph.Shield
+        symbol != null -> symbol
         danger -> LajurGlyph.Trash
         else -> LajurGlyph.Shield
     }
     val appear = LocalReveal.current ?: rememberReveal(tag,Motion.PickerDuration)
-    Column(Modifier.fillMaxWidth().padding(top = 22.dp), horizontalAlignment = Alignment.CenterHorizontally,
+    Column(Modifier.fillMaxWidth().padding(top = if (subject.isNullOrBlank()) 22.dp else 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(17.dp)) {
         RevealItem(0) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
@@ -67,6 +69,12 @@ internal fun Confirmation(title: String, description: String, cancel: String, co
                 Spacer(Modifier.height(12.dp))
                 Label(title, 20, true, modifier = Modifier.semantics { heading() }, align = TextAlign.Center)
                 Spacer(Modifier.height(LajurSpacing.related))
+                if (!subject.isNullOrBlank()) {
+                    Label(subject, 14, true, modifier = Modifier.fillMaxWidth().testTag("$tag-subject")
+                        .background(s.field, androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp), align = TextAlign.Center)
+                    Spacer(Modifier.height(10.dp))
+                }
                 Label(description, 14, color = s.text.copy(.86f), align = TextAlign.Center)
                 if (failed) Label(failureMessage ?: s("Tindakan gagal.", "Action failed."), color = s.red,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })

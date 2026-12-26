@@ -20,14 +20,14 @@ internal fun Receipt(entry: Entry, ledger: Ledger, model: LabModel, session: Ses
         }
         AccountDetail(s("Rekening", "Account"), entry.account)
         Hairline()
-        ReceiptField(s("Kategori", "Category"), if(entry.balanceAdjustment) s("Penyesuaian saldo","Balance adjustment") else entry.category.name)
+        ReceiptField(s("Kategori", "Category"), if(entry.balanceAdjustment) s("Penyesuaian saldo","Balance adjustment") else ledger.categoryPath(entry.category.id))
         Hairline()
         if(entry.balanceAdjustment) ReceiptField(s("Jenis", "Type"), s("Koreksi saldo · bukan arus kas","Balance correction · not cash flow"))
         else if(entry.outsideWallet)ReceiptField(s("Jenis","Type"),s("Transfer luar buku","Outside-wallet transfer"))
         else if (entry.transfer == null) ReceiptField(s("Pembayaran", "Payment"), s.payment(entry.payment))
         else {
             val other = (ledger.entries + ledger.planned).firstOrNull { it.transfer == entry.transfer && it.id != entry.id }
-            if (other != null) AccountDetail(s("Akun lawan", "Other account"), other.account)
+            if (other != null) AccountDetail(if(entry.signed<0)s("Ke rekening", "To account") else s("Dari rekening","From account"), other.account)
         }
         ledger.catalog.payee(entry.payeeId)?.let { Hairline(); ReceiptField(s("Mitra", "Payee / payer"), it.name) }
         val tags = ledger.catalog.tags(entry.tagIds)

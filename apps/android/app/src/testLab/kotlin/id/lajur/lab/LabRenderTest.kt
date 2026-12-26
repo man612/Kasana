@@ -6362,6 +6362,36 @@ class LabRenderTest {
         assertEquals(book.balances.getValue(to) - 25000L, after.balances.getValue(to))
     }
 
+    @Test fun sampleBalanceTransferAndDiscardRespectWalletPrivacy() {
+        start()
+        val model = ui.activity.model
+        val book = requireNotNull(model.state.value.ledger)
+        ui.runOnIdle { model.update { copy(english = false, dark = true) } }
+        ui.onNodeWithTag("add").performClick()
+        ui.onNodeWithTag("amount").performTextInput("25000")
+        val source = requireNotNull(model.state.value.draft).from
+        val after = Style(true, false).money(book.balances.getValue(source) - 25000L)
+        ui.onNodeWithTag("entry-balance").assertTextContains(after)
+        capture("posting-balance-id-390",dialog=true)
+        ui.onNodeWithTag("Transfer").performClick()
+        ui.onNodeWithTag("entry-balance").assertDoesNotExist()
+        ui.onNodeWithTag("other").performClick()
+        ui.onNodeWithTag("picker-counterpart").assertIsDisplayed()
+        val to = book.manualAccounts().first { it != source }
+        ui.onNodeWithTag("pick-"+to.id).performScrollTo().performClick()
+        ui.onNodeWithTag("entry-balance").assertTextContains(after)
+        ui.runOnIdle { model.update { copy(walletHidden=true) } }
+        ui.onNodeWithText(after).assertDoesNotExist()
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithTag("discard-subject").assertTextContains(MASKED_AMOUNT,substring=true)
+        ui.onNodeWithText("25.000",substring=true).assertDoesNotExist()
+        capture("discard-private-id-390",dialog=true)
+        ui.onNodeWithTag("close").performClick()
+        ui.waitForIdle()
+        assertEquals(to,model.state.value.draft?.to)
+        assertEquals(book.balances,model.state.value.ledger?.balances)
+    }
+
     @Test fun sampleEditorPickersOptionsAndDiscard() {
         animationScale(1f)
         start()
