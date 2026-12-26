@@ -2,7 +2,7 @@
 
 ## Motion 21 · Pekat, Kaca dan Air
 
-Mulai dari [implementasi dan bukti Motion 21](HASIL-M21.md), [arahan pemilik](MOTION21.md), [konsep sederhana](MOTION21.html) dan [audit sumber sebelumnya](AUDIT-M21.tsv). Gunakan kode mulai `checkpoint/m21-cp5`. Jangan menyamakan hasil host dengan pengukuran perangkat.
+Mulai dari [implementasi dan bukti Motion 21](HASIL-M21.md), [arahan pemilik](MOTION21.md), [konsep sederhana](MOTION21.html) dan [audit sumber sebelumnya](AUDIT-M21.tsv). Gunakan `checkpoint/m21-cp8` untuk paket lengkap dengan bukti host dan emulator. Jangan menyamakan hasil host dengan pengukuran perangkat.
 
 ## Melanjutkan dari GitHub
 
@@ -14,7 +14,7 @@ Untuk membuka salinan baru di folder terpisah, jalankan dari luar checkout lain.
 git clone --branch lajur/motion-g45 https://github.com/man612/Kasana.git Kasana-G45
 cd Kasana-G45
 git status -sb
-git merge-base --is-ancestor checkpoint/m21-cp5 HEAD
+git merge-base --is-ancestor checkpoint/m21-cp8 HEAD
 ```
 
 Pada checkout bersih yang sudah berada di `lajur/motion-g45`, gunakan `git pull --ff-only origin lajur/motion-g45`. Jika riwayat bercabang, tinjau kedua sisi dan pertahankan perubahan lokal. Untuk serah terima, catat hasil `git rev-parse HEAD` dan cocokkan dengan `git ls-remote origin refs/heads/lajur/motion-g45` setelah push. Laporkan terpisah apakah perubahan sudah masuk ke `main`.
