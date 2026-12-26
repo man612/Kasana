@@ -1,5 +1,9 @@
 # Lajur. di Moto G45 5G · gerak antarkomponen
 
+## CP31 lokal · pemilihan, gestur dan detail
+
+Baca [CP31](CP31.md) lebih dahulu. Kode Android yang diuji adalah `886134c81` setelah [CP30](CP30.md). Saat diperiksa, GitHub masih memuat CP28. Pertahankan isi Dasbor dan kartu utama Akun. Bedakan kaca di toolbar dari kendali di dalam lembar, serta pilihan tunggal dari pilihan gabungan. Uji gulir Komposisi saldo, rotasi dan Kembali di Moto G45.
+
 ## CP30 lokal · menu, laporan dan pengaturan
 
 Mulai dari [CP30](CP30.md). Revisi Android terakhir yang diuji adalah `ee0e80978`, lanjutan [CP29](CP29.md) di `lajur/motion-g45`. Saat diperiksa, cabang GitHub masih di CP28. Jika membuka checkout baru, pastikan riwayat memuat CP29 dan CP30 sebelum melanjutkan. Pertahankan isi Dasbor dan kartu utama Akun. Bedakan bukti membuka suatu layar, bukti menyelesaikan tugas dan pengalaman langsung di Moto G45.

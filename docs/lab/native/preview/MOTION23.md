@@ -1,5 +1,9 @@
 # Motion 23 · Navigasi, lembar dan kaca Lajur.
 
+## Motion 23 CP31 · kendali dan navigasi
+
+[Catatan CP31](CP31.md) mencakup pengalih Akun, pemilih bulan, ringkasan Jurnal, detail rekening, pilihan di menu lain, pemulihan setelah rotasi serta batas bukti komputer.
+
 ## Motion 23 CP30 · cari, pilih dan kembali
 
 [Catatan CP30](CP30.md) menjelaskan perubahan menu, panduan, tanggal dan filter, cek 369 entri, hasil perbandingan visual dan batas pengujian di komputer.
