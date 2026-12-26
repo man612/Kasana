@@ -87,29 +87,33 @@ internal fun EntryFooter(session: Session, ledger: Ledger, model: LabModel, clos
         draft.kind == Kind.Income -> s("Catat pemasukan", "Record income")
         else -> s("Catat pengeluaran", "Record expense")
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        if (draft.editingId == null) {
-            val label = s("Buat lagi", "Create another")
-            val active = session.createMore
-            val compact = LocalDensity.current.fontScale > 1.15f ||
-                (s.english && LocalConfiguration.current.screenWidthDp < 365)
-            val ink = if (active) s.blue else s.text
-            Row(Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).testTag("create-more")
-                .semantics { contentDescription = s("Buka formulir baru setelah menyimpan","Open a new form after saving") }
-                .motionCheckbox(active, ready) {
-                    model.update {
-                        if (panel == Panel.Editor && this.draft?.key == draft.key)
-                            copy(createMore = !createMore) else this
-                    }
-                }.choiceFill(if(active) s.blue.copy(.12f) else s.field, RoundedCornerShape(24.dp))
-                .padding(horizontal = if (compact) 6.dp else 12.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center) {
-                SelectionGlyph(active,Modifier.size(26.dp),multiple=true)
-                if (!compact) Label(label, 12, true, ink, Modifier.padding(start = 6.dp).clearAndSetSemantics { })
-            }
+    @Composable fun Again() {
+        val active=session.createMore
+        Row(Modifier.heightIn(min=LajurSpacing.touchTarget).testTag("create-more")
+            .semantics { contentDescription = s("Buka formulir baru setelah menyimpan","Open a new form after saving") }
+            .motionCheckbox(active,ready) {
+                model.update {
+                    if(panel==Panel.Editor && this.draft?.key==draft.key)copy(createMore=!createMore) else this
+                }
+            }.choiceFill(if(active)s.blue.copy(.12f) else s.field,RoundedCornerShape(24.dp))
+            .padding(horizontal=10.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
+            SelectionGlyph(active,Modifier.size(26.dp),multiple=true)
+            Label(s("Buat lagi","Create another"),12,true,if(active)s.blue else s.text,
+                Modifier.padding(start=4.dp).clearAndSetSemantics { })
         }
-        Action(title, Modifier.weight(1f).testTag("save"), true, ready && ledger.accepts(draft), model::save)
+    }
+    @Composable fun Save(m:Modifier) {
+        Action(title,m.testTag("save"),true,ready && ledger.accepts(draft),model::save)
+    }
+    val stack=LocalDensity.current.fontScale>1.15f || (s.english && LocalConfiguration.current.screenWidthDp<365)
+    if(draft.editingId!=null) Save(Modifier.fillMaxWidth())
+    else if(stack) Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        Again()
+        Save(Modifier.fillMaxWidth())
+    } else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),
+        verticalAlignment=Alignment.CenterVertically){
+        Again()
+        Save(Modifier.weight(1f))
     }
 }
 

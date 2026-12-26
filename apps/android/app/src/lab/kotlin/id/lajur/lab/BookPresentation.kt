@@ -75,13 +75,13 @@ internal fun BookReceipt(item: JournalItem, timestamp: String, mark: @Composable
     fields: @Composable ColumnScope.() -> Unit) {
     val s = style
     RevealItem(0) {
-        Column(Modifier.fillMaxWidth().receiptPaper(s).padding(horizontal=LajurSpacing.inset,vertical=20.dp),
+        Column(Modifier.fillMaxWidth().receiptPaper(s,sideCuts=false).padding(horizontal=LajurSpacing.inset,vertical=20.dp),
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Box(Modifier.componentEntrance(1,emblem=true)) { mark() }
             Label(item.title, 17, true, align=TextAlign.Center)
             FittedRollingMoney(item.signed, 34, if (item.cashFlow && item.signed > 0) s.green else s.text,
                 modifier=Modifier.testTag("receipt-amount"),signed=true,align=TextAlign.Center)
-            Row(Modifier.padding(vertical=3.dp),
+            Row(Modifier.padding(vertical=5.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 LajurIcon(LajurGlyph.Calendar,s.blue,Modifier.size(16.dp))
                 Label(timestamp,13,color=s.muted,align=TextAlign.Center)

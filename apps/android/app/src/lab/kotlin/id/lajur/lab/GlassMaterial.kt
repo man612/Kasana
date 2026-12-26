@@ -163,8 +163,11 @@ internal fun Modifier.lensedGlass(
     val reduced = LocalReducedMotion.current
     val backing = style.canvas
     val reflection = if(target==LensTarget.Header)null else controlReflection(target==LensTarget.Add)
+    val floor = if(target==LensTarget.Toolbar)
+        androidx.compose.ui.graphics.lerp(backing,base,if(style.dark).52f else .84f)
+    else base
     // Keep the modifier node and its shader cache through drag recompositions.
-    val filter = remember(source, target, shape, base, tint, frost, pressure, location, reduced, backing, reflection) {
+    val filter = remember(source, target, shape, base, tint, frost, pressure, location, reduced, backing, reflection, floor) {
         // A hardware View can still be replayed into a software canvas. Check
         // *outside* Kyant's highlight layer, before it creates a RuntimeShader.
         Modifier.drawWithContent {
@@ -208,8 +211,10 @@ internal fun Modifier.lensedGlass(
             onDrawSurface = {
                 val live = status.hardware && status.ready && drawContext.canvas.nativeCanvas.isHardwareAccelerated &&
                     source.layer.size.width > 0 && source.layer.size.height > 0
-                drawRect(if (live) base.copy(alpha = tint) else base)
-                if (live && reflection != null) drawRect(reflection)
+                // A software canvas cannot sample the layer. Match the local rail
+                // with the same opaque floor and light stops, without a shader.
+                drawRect(if (live) base.copy(alpha = tint) else floor)
+                if (reflection != null && (live || target==LensTarget.Toolbar)) drawRect(reflection)
                 if (BuildConfig.DEBUG && live && !status.reported) {
                     status.reported = true
                     android.util.Log.i("LajurOptics", "Backdrop draw $target")

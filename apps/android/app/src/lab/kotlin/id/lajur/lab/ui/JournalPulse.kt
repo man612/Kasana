@@ -63,10 +63,12 @@ internal fun JournalPulse(result:JournalResult) {
 
 // Rounded thermal paper with a cut edge and real holes at the tear seam.
 // Cache the contour and grain so the sheet can move without regenerating it.
-internal fun Modifier.receiptPaper(s:Style)=drawWithCache {
+internal fun Modifier.receiptPaper(s:Style,sideCuts:Boolean=true)=drawWithCache {
     val w=size.width
     val h=size.height
     val radius=minOf(17.dp.toPx(),w/2,h/2)
+    val notch=6.dp.toPx()
+    val y=(h-61.dp.toPx()).coerceAtLeast(radius+notch)
     val zig=3.dp.toPx()
     val steps=(w/10.dp.toPx()).toInt().coerceAtLeast(1)
     val paper=Path().apply {
@@ -74,10 +76,18 @@ internal fun Modifier.receiptPaper(s:Style)=drawWithCache {
         quadraticTo(0f,0f,radius,0f)
         lineTo(w-radius,0f)
         quadraticTo(w,0f,w,radius)
+        if(sideCuts){
+            lineTo(w,y-notch)
+            cubicTo(w-notch*1.34f,y-notch,w-notch*1.34f,y+notch,w,y+notch)
+        }
         lineTo(w,h-zig)
         for(i in steps downTo 1) {
             lineTo(w*(i-.5f)/steps,h)
             lineTo(w*(i-1)/steps,h-zig)
+        }
+        if(sideCuts){
+            lineTo(0f,y+notch)
+            cubicTo(notch*1.34f,y+notch,notch*1.34f,y-notch,0f,y-notch)
         }
         close()
     }
