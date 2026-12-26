@@ -20,22 +20,16 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
             RevealItem(0) { Card {
                 PanelHeading(LajurGlyph.Target,goal.name,s.goalStatus(goal.status),pigment(goal.color))
                 Label(s("Terkumpul", "Saved"), 12, color = s.muted)
-                RollingMoney(saved, 30)
+                FittedRollingMoney(saved, 30)
                 Meter(saved, goal.target, pigment(goal.color))
                 ValuePair(s.money(goal.target)){Label(s("Target","Target"),13,color=s.muted)}
+                ValuePair(s.money((goal.target-saved).coerceAtLeast(0L))){Label(s("Kekurangan","Remaining"),13,true)}
                 goal.plannedMonthly?.let{ValuePair(s.money(it)){Label(s("Per bulan","Monthly"),13,color=s.muted)}}
                 ValuePair(ledger.goalDateLabel(goal,s)){Label(s("Tanggal target","Target date"),13,color=s.muted)}
             } }
             RevealItem(1) {
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Card(Modifier.weight(1f).fillMaxHeight()) {
-                        Label(s("Kekurangan", "Remaining"), 12, color = s.muted)
-                        RollingMoney((goal.target-saved).coerceAtLeast(0), 18)
-                    }
-                    Card(Modifier.weight(1f).fillMaxHeight()) {
-                        Label(s("Akun terkait", "Linked accounts"), 12, color = s.muted)
-                        Label(goal.shares.size.toString(), 20, true)
-                    }
+                ValuePair(goal.shares.size.toString(),Modifier.fillMaxWidth().padding(horizontal=12.dp)) {
+                    Label(s("Akun terkait","Linked accounts"),13,true)
                 }
             }
             GoalScenario(ledger,goal,model)

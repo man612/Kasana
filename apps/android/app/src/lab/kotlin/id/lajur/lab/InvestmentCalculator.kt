@@ -62,6 +62,7 @@ internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
     var preset by rememberReading("InvestmentCalculator.preset"){ mutableStateOf("sp500") }
     var expanded by rememberReading("InvestmentCalculator.expanded"){ mutableStateOf(false) }
     var showPresets by rememberReading("InvestmentCalculator.showPresets"){ mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(expanded && showPresets){showPresets=false}
     val params=remember(initial,contribution,years,rate,inflation) {
         InvestmentProjectionParams(initial.ifEmpty{"0"}.takeIf { it.wholeInput(16) }?.toDoubleOrNull() ?: Double.NaN,
             contribution.ifEmpty{"0"}.takeIf { it.wholeInput(16) }?.toDoubleOrNull() ?: Double.NaN,
@@ -71,13 +72,13 @@ internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
     val projection=remember(params){projectInvestment(params)}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         RevealItem(0) { Card {
-            PanelHeading(LajurGlyph.Chart,s("Proyeksi investasi","Investment projection"))
+            PanelHeading(LajurGlyph.Chart,s("Proyeksi investasi","Investment projection"),s("Imbal hasil ","Return ")+rate+"% · "+s("inflasi ","inflation ")+inflation+"%")
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Label(s.money(initial.toLongOrNull() ?: 0),15,true)
                     Label(s.money(contribution.toLongOrNull() ?: 0)+s(" / bulan", " / month")+" · "+years+s(" tahun"," years"),12,color=s.muted)
                 }
-                Action(if(expanded)s("Tutup","Close") else s("Atur","Configure"),Modifier.testTag("projection-configure")){expanded=!expanded}
+                Action(if(expanded)s("Tutup","Close") else s("Atur","Configure"),Modifier.testTag("projection-configure")){expanded=!expanded;showPresets=false}
             }
             MotionVisibility(expanded,follow=true) {
                 Column(Modifier.fillMaxWidth().padding(top=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -109,11 +110,11 @@ internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
                     CatalogGroup {
                         val picked=scenarios.firstOrNull{it.id==preset}
                         CatalogRow(picked?.let{s(it.labelId,it.labelEn)} ?: s("Kustom","Custom"),rate+"%",glyph=LajurGlyph.Chart,
-                            modifier=Modifier.testTag("projection-return-preset"),open={showPresets=!showPresets})
+                            modifier=Modifier.testTag("projection-return-preset"),expanded=showPresets,open={showPresets=!showPresets})
                         if(showPresets) {
                             scenarios.forEach { option->SheetRule();CatalogRow(s(option.labelId,option.labelEn),option.rate.toString()+"%",
-                                modifier=Modifier.testTag("projection-preset-"+option.id),open={preset=option.id;rate=option.rate.toString();showPresets=false})}
-                            SheetRule();CatalogRow(s("Kustom","Custom"),open={preset="custom";showPresets=false})
+                                selected=option.id==preset,modifier=Modifier.testTag("projection-preset-"+option.id),open={preset=option.id;rate=option.rate.toString();showPresets=false})}
+                            SheetRule();CatalogRow(s("Kustom","Custom"),selected=preset=="custom",open={preset="custom";showPresets=false})
                         }
                     }
                     if(preset=="custom") Field(rate,s("Persentase tahunan","Annual %"),"projection-rate"){rate=it.take(9)}
@@ -135,7 +136,7 @@ internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
         } } else {
             RevealItem(1) { ProjectionSummary(projection) }
             ProjectionTarget(params){contribution=it;seedPeriod=0}
-            RevealItem(2) { ProjectionChart(projection) }
+            RevealItem(2) { ProjectionChart(projection,inflation) }
             InsightFold("projection-to-plan",s("Bawa asumsi ke rencana FIRE","Use these assumptions in FIRE")){
                 val amount=contribution.ifBlank{"0"}
                 val nominal=rate.replace(',','.')
@@ -196,7 +197,7 @@ private fun ProjectionSummary(projection: InvestmentProjection) {
 }
 
 @Composable
-private fun ProjectionChart(projection: InvestmentProjection) {
+private fun ProjectionChart(projection: InvestmentProjection,inflation:Float) {
     val s=style
     val pts=projection.points
     var selected by remember { mutableIntStateOf(-1) }
@@ -204,7 +205,7 @@ private fun ProjectionChart(projection: InvestmentProjection) {
     val point=pts[index]
     val ceiling=remember(pts){pts.maxOf{maxOf(it.nominal,it.real,it.totalInvested)}.coerceAtLeast(1.0)}
     Card {
-        PanelHeading(LajurGlyph.Gauge,s("Perjalanan nilai","Value over time"))
+        PanelHeading(LajurGlyph.Gauge,s("Perjalanan nilai","Value over time"),s("Inflasi tahunan · ","Annual inflation · ")+inflation+"%")
         Label(s("Bulan ","Month ")+point.month,12,color=s.muted)
         FittedRollingMoney(point.real.roundToLong(),22,s.blue)
         Canvas(Modifier.fillMaxWidth().height(160.dp).testTag("projection-chart")

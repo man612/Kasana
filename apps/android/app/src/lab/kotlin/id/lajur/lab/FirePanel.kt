@@ -110,6 +110,7 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
     val plan=remember(params){params?.let(::estimateFire)}
     var assumptions by rememberReading("FirePanel.assumptions"){mutableStateOf(plan==null)}
     var sourceOpen by rememberReading("FirePanel.sourceOpen"){mutableStateOf(false)}
+    androidx.activity.compose.BackHandler(assumptions && sourceOpen){sourceOpen=false}
     RevealItem(1){Card{
         PanelHeading(LajurGlyph.Target,s("Target dana","Target fund"),s.fireTarget(draft.target))
         if(plan==null){
@@ -121,6 +122,9 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
             RatioRail(listOf(fraction to s.blue,(1.0-fraction) to s.field))
             ValuePair(((fraction*100).toInt()).toString()+"%",ink=s.blue){
                 Label(s("Progres dana","Goal funded"),12,color=s.muted)
+            }
+            ValuePair(s.money(safeMoney((plan.target-plan.balance).coerceAtLeast(0.0)))){
+                Label(s("Sisa menuju target","Remaining to target"),13,true)
             }
             if(!assumptions) FireLine(plan)
             Hairline()
@@ -147,14 +151,16 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
             FittedRollingMoney(safeMoney(plan.monthlyIncome),20)
             }
         }
-        Action(if(assumptions)s("Tutup asumsi","Close assumptions")else s("Atur asumsi","Edit assumptions"),Modifier.fillMaxWidth().testTag("fire-configure")){assumptions=!assumptions}
+        Action(if(assumptions)s("Tutup asumsi","Close assumptions")else s("Atur asumsi","Edit assumptions"),Modifier.fillMaxWidth().testTag("fire-configure")){assumptions=!assumptions;sourceOpen=false}
         MotionVisibility(assumptions){
             Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Label(s("Aset likuid (IDR)","Liquid assets (IDR)"),13,true)
                 Field(draft.assets,s("Aset","Assets"),"fire-assets",true,18){edit{copy(assets=it)}}
                 Label(s("Kewajiban tetap (IDR)","Fixed liabilities (IDR)"),13,true)
                 Field(draft.debts,s("Kewajiban","Liabilities"),"fire-debt",true,18){edit{copy(debts=it)}}
-                Action(if(sourceOpen)s("Tutup sumber saldo","Close sources")else s("Pilih sumber saldo","Choose balance sources"),Modifier.fillMaxWidth().testTag("fire-source-choice")){sourceOpen=!sourceOpen}
+                DetailChoice(s("Sumber saldo","Balance sources"),
+                    if(draft.sources.isEmpty())s("Akun lokal","Local accounts")else s("Akun lokal + ","Local accounts + ")+draft.sources.size,
+                    Modifier.testTag("fire-source-choice"),icon=LajurGlyph.Wallet,expanded=sourceOpen){sourceOpen=!sourceOpen}
                 MotionVisibility(sourceOpen,follow=true){
                     Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
                         CatalogGroup{

@@ -115,7 +115,7 @@ internal fun Ledger.billWindow():List<DueItem>{
             val a=item.account
             CatalogGroup{
                 CatalogRow(a.name,s.month(month.month),item.change,account=a,modifier=Modifier.testTag("change-"+a.id),
-                    open={open=if(open==a.id)null else a.id})
+                    expanded=open==a.id,open={open=if(open==a.id)null else a.id})
                 if(open==a.id){
                     Column(Modifier.padding(horizontal=14.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                         @Composable fun amount(title:String,value:Long){ValuePair(s.money(value)){Label(title,13,color=s.muted)}}

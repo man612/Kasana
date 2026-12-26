@@ -69,7 +69,7 @@ internal fun Ledger.accountBudget(plan:BudgetPlan):Map<Account,Map<BudgetLine,Bi
         var account by rememberReading("PlanReview.account",book,plan){mutableStateOf<Account?>(null)}
         if(parts.isEmpty())Label(s("Belum ada aktivitas.","No activity yet."),14)
         for((a,lines) in parts){
-            CatalogRow(a.name,s.grossMoney(lines.values.sumOf{it}),modifier=Modifier.testTag("alloc-account-"+a.id),selected=account==a,open={account=if(account==a)null else a})
+            CatalogRow(a.name,s.grossMoney(lines.values.sumOf{it}),modifier=Modifier.testTag("alloc-account-"+a.id),expanded=account==a,open={account=if(account==a)null else a})
             if(a==account)Card{
                 for((line,n) in lines)CatalogRow(line.name,s.grossMoney(n),modifier=Modifier.testTag("alloc-line-"+line.id),open={
                     model.update{if(ledger!==book || !sectionReady())this else openJournal(

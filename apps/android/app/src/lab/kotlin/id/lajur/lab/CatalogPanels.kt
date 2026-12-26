@@ -16,12 +16,28 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+
+// The open field belongs to the current form. Back dismisses its inline list
+// before the sheet consumes Back, without mutating any of the draft values.
+@Composable
+internal fun rememberFormPicker(): MutableState<String?> {
+    val field = remember { mutableStateOf<String?>(null) }
+    androidx.activity.compose.BackHandler(enabled = field.value != null) { field.value = null }
+    return field
+}
+
+internal fun Modifier.disclosureState(expanded: Boolean?, s: Style): Modifier =
+    if (expanded == null) this else semantics {
+        stateDescription = if (expanded) s("Terbuka","Expanded") else s("Tertutup","Collapsed")
+    }
 
 @Composable
 internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? = null,
     tint: Color? = null, modifier: Modifier = Modifier, glyph: LajurGlyph? = null, selected: Boolean? = null, multiple: Boolean = false, account: Account? = null, captionColor:Color=style.muted, expanded:Boolean?=null, open: (() -> Unit)? = null) {
     val s = style
-    Row(modifier.fillMaxWidth().heightIn(min = LajurSpacing.rowHeight).componentEntrance(1, byRow = true)
+    Row(modifier.disclosureState(expanded,s).fillMaxWidth().heightIn(min = LajurSpacing.rowHeight).componentEntrance(1, byRow = true)
         .then(if(selected==null) Modifier else Modifier.choiceFill(
             s.blue.copy(alpha=if(selected) .14f else 0f), RoundedCornerShape(LajurSpacing.fieldRadius)))
         .then(when {

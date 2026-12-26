@@ -295,16 +295,23 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
             when (report) {
                 ReportKind.Pivot -> PivotPanel(ledger,month,model)
                 ReportKind.Spending -> {
-                    FittedRollingMoney(month.expense, 29)
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SpendingDonut(month, Modifier.size(145.dp)) }
+                    Card {
+                        PanelHeading(LajurGlyph.Chart,s("Total pengeluaran","Total spending"),s.month(month.month))
+                        FittedRollingMoney(month.expense, 29)
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SpendingDonut(month, Modifier.size(145.dp)) }
+                    }
                     CatalogGroup { month.spending.forEachIndexed { i, (category, amount) ->
                         if (i > 0) SheetRule()
-                        CatalogRow(category.name, amount = amount, tint = pigment(category.color),
+                        val share=if(s.masked || month.expense<=0L)null else java.text.NumberFormat.getPercentInstance(
+                            if(s.english)java.util.Locale.US else java.util.Locale.forLanguageTag("id-ID")
+                        ).apply{maximumFractionDigits=1}.format(amount.toDouble()/month.expense)
+                        CatalogRow(category.name, share, amount = amount, tint = pigment(category.color),
                             open = { model.update { copy(tab = Tab.Journal, panel = null,
                                 filters = JournalFilter(categoryId = category.id, monthOnly = true, kind=Kind.Expense, cashOnly=true), filter = "") } })
                     } }
                 }
                 ReportKind.CashFlow -> {
+                    PanelHeading(LajurGlyph.Activity,s("Arus kas bersih","Net cash flow"),s.month(month.month))
                     CashSummary(month)
                     MonthlyBars(ledger,month,model)
                     FlowDetails(ledger,month,model)

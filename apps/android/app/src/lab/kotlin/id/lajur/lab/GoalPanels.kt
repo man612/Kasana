@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import id.lajur.mobile.parseLabAmount
@@ -44,7 +45,6 @@ private fun Style.goalIssue(issue:GoalIssue)=when(issue){
         Action(s("Aktif & jeda","Active & paused"),Modifier.weight(1f),!archived){archived=false}
         Action(s("Arsip","Archived"),Modifier.weight(1f).testTag("goal-archived"),archived){archived=true}
     }}
-    if(!archived && query.isBlank())SavingCapacity(ledger,model)
     var urgent by rememberReading("GoalPanels.urgent"){mutableStateOf(false)}
     if(!archived && ledger.catalog.goals.size>1)CatalogRow(s("Dahulukan target terdekat","Prioritize upcoming deadlines"),
         selected=urgent,multiple=true,modifier=Modifier.testTag("goal-order"),open={urgent=!urgent})
@@ -72,8 +72,9 @@ private fun Style.goalIssue(issue:GoalIssue)=when(issue){
             Label(s.goalStatus(goal.status)+" · "+ledger.goalDateLabel(goal,s),12,color=s.muted,modifier=Modifier.padding(horizontal=12.dp,vertical=10.dp))
         }}
     }
+    if(!archived && query.isBlank())SavingCapacity(ledger,model)
     if(list.isEmpty()) RevealItem(2){EmptyPanel(LajurGlyph.Target,s("Tidak ada tujuan","No goals"),
-        if(query.isNotBlank() || archived)s("Coba kata lain atau periksa pilihan tampilan.","Try another search or check the selected view.")
+        if(query.isNotBlank() || archived || filter!=0)s("Coba kata lain atau periksa pilihan tampilan.","Try another search or check the selected view.")
         else s("Tetapkan nominal dan tanggal untuk memantau tabunganmu.","Set a target amount and date to track your savings."))}
 }
 
@@ -104,19 +105,26 @@ private fun Style.goalIssue(issue:GoalIssue)=when(issue){
 
 // Calendar stays in the editor, so changing its height does not navigate away
 // or drop the account allocation draft.
-@Composable internal fun PlanningDate(value:LocalDate?,earliest:LocalDate?,tag:String,title:String?=null,anchor:LocalDate?=null,change:(LocalDate?)->Unit){
+@Composable internal fun PlanningDate(
+    value: LocalDate?, earliest: LocalDate?, tag: String, title: String? = null, anchor: LocalDate? = null,
+    picker: MutableState<String?> = rememberFormPicker(), latest: LocalDate? = null, required: Boolean = false,
+    change: (LocalDate?) -> Unit
+) {
     val s=style
-    var expanded by remember{mutableStateOf(false)}
-    var month by remember{mutableStateOf(YearMonth.from(value ?: earliest ?: anchor ?: LocalDate.now()))}
+    val expanded = picker.value == tag
+    val initial = value ?: anchor ?: earliest ?: LocalDate.now()
+    val first = initial.coerceAtLeast(earliest ?: LocalDate.MIN).coerceAtMost(latest ?: LocalDate.MAX)
+    var month by remember(first,expanded){mutableStateOf(YearMonth.from(first))}
     CatalogGroup{
         CatalogRow(title ?: s("Tanggal target","Target date"),value?.let{s.day(it)+" "+it.year} ?: s("Tidak ditentukan","Not set"),
-            modifier=Modifier.testTag(tag),open={expanded=!expanded})
+            modifier=Modifier.testTag(tag),glyph=LajurGlyph.Calendar,expanded=expanded,
+            open={picker.value=if(expanded)null else tag})
         MotionVisibility(expanded,follow=true){
             Column(Modifier.padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                     PeriodStep(false,s("Bulan sebelumnya","Previous month"),enabled=earliest==null||month.atDay(1)>earliest){month=month.minusMonths(1)}
                     Label(s.month(month),14,true,modifier=Modifier.weight(1f),align=TextAlign.Center)
-                    PeriodStep(true,s("Bulan berikutnya","Next month")){month=month.plusMonths(1)}
+                    PeriodStep(true,s("Bulan berikutnya","Next month"),enabled=latest==null||month.atEndOfMonth()<latest){month=month.plusMonths(1)}
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
                     listOf("Sen","Sel","Rab","Kam","Jum","Sab","Min").zip(listOf("Mon","Tue","Wed","Thu","Fri","Sat","Sun")).forEach{
@@ -131,9 +139,10 @@ private fun Style.goalIssue(issue:GoalIssue)=when(issue){
                             if(n !in 1..month.lengthOfMonth())Spacer(Modifier.weight(1f).height(46.dp))
                             else{
                                 val d=month.atDay(n)
-                                val enabled=earliest==null||d>=earliest||d==value
+                                val enabled=(earliest==null||d>=earliest)&&(latest==null||d<=latest)
                                 Box(Modifier.weight(1f).height(46.dp).testTag(tag+"-"+d)
-                                    .motionSelect(d==value,enabled){change(d);expanded=false}
+                                    .semantics { contentDescription=s.day(d)+" "+d.year }
+                                    .motionSelect(d==value,enabled && expanded){change(d);picker.value=null}
                                     .padding(2.dp).clip(CircleShape).background(if(d==value)s.text else Color.Transparent),contentAlignment=Alignment.Center){
                                     Label(n.toString(),14,d==value,if(d==value)s.actionText else if(enabled)s.text else s.muted.copy(.5f))
                                 }
@@ -143,8 +152,9 @@ private fun Style.goalIssue(issue:GoalIssue)=when(issue){
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     Action("−1 "+s("tahun","year"),Modifier.weight(1f),enabled=earliest==null||month.minusYears(1).atEndOfMonth()>=earliest){month=month.minusYears(1)}
-                    Action("+1 "+s("tahun","year"),Modifier.weight(1f)){month=month.plusYears(1)}
-                    Action(s("Kosongkan","Clear"),Modifier.weight(1f)){change(null);expanded=false}
+                    Action("+1 "+s("tahun","year"),Modifier.weight(1f),enabled=latest==null||month.plusYears(1).atDay(1)<=latest){month=month.plusYears(1)}
+                    if(!required) Action(s("Kosongkan","Clear"),Modifier.weight(1f)){change(null);picker.value=null}
+                    else Action(s("Tutup","Close"),Modifier.weight(1f)){picker.value=null}
                 }
             }
         }
@@ -172,7 +182,8 @@ private fun ShareEdit.asShare(account:String):GoalShare?{
         Confirmation(s("Hapus tujuan?","Delete goal?"),
             s("Tujuan akan dihapus. Saldo akun dan transaksi tidak berubah.","The goal will be deleted. Account balances and transactions stay unchanged."),
             s("Batal","Cancel"),s("Hapus tujuan","Delete goal"),"goal-confirm",!session.saving,session.goalIssue!=null,
-            {model.update{back()}}){model.applyGoal(GoalChange.Delete(goal.id))}
+            {model.update{back()}},subject=goal.name+" · "+s.money(ledger.goalValue(goal))+
+                " · "+goal.shares.size+s(" akun"," accounts")){model.applyGoal(GoalChange.Delete(goal.id))}
         return
     }
     val id=remember{goal?.id ?: UUID.randomUUID().toString()}
@@ -182,7 +193,8 @@ private fun ShareEdit.asShare(account:String):GoalShare?{
     var monthly by remember{mutableStateOf(goal?.plannedMonthly?.toString().orEmpty())}
     var color by remember{mutableStateOf(goal?.color ?: "#4384ce")}
     var hold by remember{mutableStateOf((goal?.holdDays ?: 30).toString())}
-    var allocationsOpen by remember{mutableStateOf(false)}
+    val picker=rememberFormPicker()
+    val allocationsOpen=picker.value=="allocations"
     val links=remember{mutableStateMapOf<String,ShareEdit>().apply{
         goal?.shares?.forEach{share->put(share.accountId,ShareEdit(share.fixedAmount!=null,share.fixedAmount?.toString()?:share.percentText,
             (1+(share.fixedPosition?:0)).toString()))}
@@ -194,13 +206,14 @@ private fun ShareEdit.asShare(account:String):GoalShare?{
     }
     FormWithPinnedAction(body={
         RevealItem(0){Card{
-            Label(s("Nama tujuan","Goal name"),12,true,s.muted)
+            PanelHeading(LajurGlyph.Target,s("Nama tujuan","Goal name"),
+                goal?.let{s("Target saat ini · ","Current target · ")+s.money(it.target)},pigment(color))
             Field(name,s("Nama","Name"),"goal-name"){name=it.take(100)}
             Label(s("Nominal target","Target amount"),12,true,s.muted)
             Field(target,s("Rp 0","Rp 0"),"goal-target",numeric=true,amountSize=25){target=it}
             Palette(color,!session.saving){color=it}
         }}
-        RevealItem(1){PlanningDate(date,ledger.asOf.plusDays(1),"goal-date"){date=it}}
+        RevealItem(1){PlanningDate(date,ledger.asOf.plusDays(1),"goal-date",picker=picker){date=it}}
         RevealItem(2){Card{
             Label(s("Rencana tabungan per bulan","Monthly savings plan"),13,true)
             Field(monthly,s("Opsional","Optional"),"goal-monthly",numeric=true){monthly=it}
@@ -209,14 +222,14 @@ private fun ShareEdit.asShare(account:String):GoalShare?{
         }}
         RevealItem(3){CatalogGroup{
             CatalogRow(s("Alokasi akun","Account allocations"),links.size.toString()+" "+s("akun","accounts"),
-                modifier=Modifier.testTag("goal-allocations"),open={allocationsOpen=!allocationsOpen})
+                modifier=Modifier.testTag("goal-allocations"),expanded=allocationsOpen,open={picker.value=if(allocationsOpen)null else "allocations"})
             MotionVisibility(allocationsOpen,follow=true){
                 Column(Modifier.padding(horizontal=10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     eligible.forEach{account->
                         val linked=links[account.id]
                         val free=ledger.goalFreeBasisPoints(account.id,id)
                         CatalogRow(account.name,s("Tersedia ","Available ")+java.math.BigDecimal.valueOf(free.toLong(),2).stripTrailingZeros().toPlainString()+"%",
-                            account=account,modifier=Modifier.testTag("goal-link-"+account.id),open={
+                            account=account,selected=linked!=null,multiple=true,modifier=Modifier.testTag("goal-link-"+account.id),open={
                                 if(linked!=null)links.remove(account.id)else links[account.id]=ShareEdit(free<=0,
                                     if(free>0)java.math.BigDecimal.valueOf(free.toLong(),2).stripTrailingZeros().toPlainString()else "","1")
                             })
@@ -248,6 +261,19 @@ private fun ShareEdit.asShare(account:String):GoalShare?{
         val amount=parseLabAmount(target)
         val plan=parseLabAmount(monthly)
         val days=hold.toIntOrNull()
+        if(amount!=null && valid && name.isNotBlank()){
+            val preview=GoalChange.Save(id,name,amount,date,plan,color,parsed.filterNotNull(),days?:30,creating)
+            val saved=remember(ledger,preview){
+                try {
+                    val updated=ledger.changeGoal(preview)
+                    updated.goalValue(updated.catalog.goals.first{it.id==id})
+                } catch(_:IllegalArgumentException){null} catch(_:ArithmeticException){null}
+            }
+            if(saved!=null) ValuePair(s.money((amount-saved).coerceAtLeast(0L)),
+                Modifier.fillMaxWidth().padding(bottom=6.dp).testTag("goal-gap")) {
+                Label(s("Sisa target","Remaining to goal"),13,true)
+            }
+        }
         Action(if(session.saving)s("Menyimpan…","Saving…")else s("Simpan tujuan","Save goal"),Modifier.fillMaxWidth().testTag("goal-save"),
             true,!session.saving&&name.isNotBlank()&&amount!=null&&(monthly.isBlank()||plan!=null)&&valid&&days!=null&&days in 0..365){
             if(amount!=null&&days!=null)model.applyGoal(GoalChange.Save(id,name,amount,date,plan,color,parsed.filterNotNull(),days,creating))

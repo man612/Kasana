@@ -86,6 +86,7 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                 Action(s("Kontribusi investasi","Investment contributions"),Modifier.fillMaxWidth().testTag("portfolio-contrib")){model.update{copy(panel=Panel.Report,report=ReportKind.Contributions)}}
             }}
             CapitalHistory(ledger,portfolios.filter{it.enabled},"all-capital")
+            if(portfolios.isEmpty()) Label(s("Alat perencanaan","Planning tools"),13,true,s.muted)
             if(portfolios.isEmpty()) CatalogGroup {
                 listOf(ReportKind.InvestmentCalculator,ReportKind.Fire).forEachIndexed { i,kind ->
                     if(i>0) Hairline()
@@ -109,6 +110,14 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
             var tab by rememberReading("PortfolioPanel.tab",p.id){mutableIntStateOf(0)}
             var search by rememberReading("PortfolioPanel.search",p.id){mutableStateOf("")}
             RevealItem(0){PortfolioSummary(p,balance)}
+            RevealItem(1){Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                Action(s("Catat","Record"),Modifier.weight(1f).testTag("portfolio-add-event"),true,p.enabled){model.update{copy(panel=Panel.PortfolioEventEditor,portfolioEventId=null,portfolioError=false)}}
+                Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("portfolio-edit")){model.update{copy(panel=Panel.PortfolioEditor,portfolioError=false)}}
+                IntentAction(s("Hapus","Delete"),Modifier.weight(1f).testTag("portfolio-delete"),ActionIntent.Destructive,true){model.update{copy(panel=Panel.PortfolioDelete,portfolioError=false)}}
+            }}
+            if(p.enabled && !session.freeBeta)Action(s("Impor transaksi CSV","Import CSV trades"),Modifier.fillMaxWidth().testTag("portfolio-import")){
+                model.update{copy(panel=Panel.PortfolioImport,portfolioImport=PortfolioImportWizard(),importRequest=null)}
+            }
             CapitalHistory(ledger,listOf(p),"book-capital")
             if(p.events.isNotEmpty())InsightFold("portfolio-income",s("Dividen dan biaya bulanan","Monthly dividends and fees")){
                 val history=remember(p){p.incomeCalendar()}
@@ -122,14 +131,6 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                     }
                 }
                 if(size<history.size)Action(s("Lainnya","More"),Modifier.fillMaxWidth()){size+=12}
-            }
-            RevealItem(1){Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                Action(s("Catat","Record"),Modifier.weight(1f).testTag("portfolio-add-event"),true,p.enabled){model.update{copy(panel=Panel.PortfolioEventEditor,portfolioEventId=null,portfolioError=false)}}
-                Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("portfolio-edit")){model.update{copy(panel=Panel.PortfolioEditor,portfolioError=false)}}
-                IntentAction(s("Hapus","Delete"),Modifier.weight(1f).testTag("portfolio-delete"),ActionIntent.Destructive,true){model.update{copy(panel=Panel.PortfolioDelete,portfolioError=false)}}
-            }}
-            if(p.enabled && !session.freeBeta)Action(s("Impor transaksi CSV","Import CSV trades"),Modifier.fillMaxWidth().testTag("portfolio-import")){
-                model.update{copy(panel=Panel.PortfolioImport,portfolioImport=PortfolioImportWizard(),importRequest=null)}
             }
             Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 listOf(s("Ringkasan","Summary"),s("Posisi","Holdings"),s("Aktivitas","Activity")).forEachIndexed{i,label->
@@ -207,6 +208,8 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                     CatalogRow(s.portfolioKind(k),selected=k==draft.kind,modifier=Modifier.testTag("portfolio-type-"+k.name),open={draft=draft.copy(kind=k)})
                 }}
                 Field(draft.description,s("Deskripsi (opsional)","Description (optional)"),"portfolio-description"){draft=draft.copy(description=it.take(500))}
+                Label(s("Portofolio nonaktif tidak masuk total aktif dan tidak menerima catatan baru.",
+                    "Inactive portfolios are excluded from active totals and cannot accept new records."),12,color=s.muted)
                 Row(verticalAlignment=Alignment.CenterVertically){Label(s("Aktif","Active"),14,true,modifier=Modifier.weight(1f));SmallToggle(draft.enabled,!session.saving,"portfolio-enabled"){draft=draft.copy(enabled=!draft.enabled)}}
             },{
                 if(session.portfolioError)Label(s("Nama sudah ada atau masukan tidak valid.","Name already exists or input is invalid."),13,color=s.red)
@@ -218,7 +221,8 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
         Panel.PortfolioDelete->{
             val p=portfolio?:return
             Confirmation(s("Hapus portofolio?","Delete portfolio?"),s("Semua catatan simulasi pada portofolio ini dihapus. Rekening jurnal tidak berubah.","All simulated records in this portfolio are removed. Ledger accounts stay unchanged."),
-                s("Batal","Cancel"),s("Hapus","Delete"),"portfolio-delete-confirm",!session.saving,session.portfolioError,{model.update{back()}}){model.changePortfolio({deletePortfolio(p.id)},Panel.Investments,null)}
+                s("Batal","Cancel"),s("Hapus","Delete"),"portfolio-delete-confirm",!session.saving,session.portfolioError,{model.update{back()}},
+                subject=p.name+" · "+p.events.size+s(" catatan"," records")){model.changePortfolio({deletePortfolio(p.id)},Panel.Investments,null)}
         }
         Panel.PortfolioEventEditor->{
             val p=portfolio?:return
@@ -234,6 +238,7 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
             var fee by remember(id){mutableStateOf(old?.fee?.toString()?:"0")}
             var note by remember(id){mutableStateOf(old?.note.orEmpty())}
             var expanded by remember(id){mutableStateOf(false)}
+            androidx.activity.compose.BackHandler(expanded){expanded=false}
             val trade=kind in setOf(PortfolioEventKind.Buy,PortfolioEventKind.Sell)
             val marked=kind==PortfolioEventKind.Price
             val parsed=runCatching{LocalDate.parse(date)}.getOrNull()
@@ -248,12 +253,13 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
             }
             FormWithPinnedAction({
                 PanelHeading(LajurGlyph.Wallet,p.name,s("Kas saat ini · ","Current cash · ")+s.money(remember(p,ledger.asOf){p.balance(ledger.asOf).cash}))
-                DetailChoice(s("Jenis transaksi","Record type"),s.eventKind(kind),Modifier.testTag("portfolio-event-kind")){expanded=!expanded}
+                DetailChoice(s("Jenis transaksi","Record type"),s.eventKind(kind),Modifier.testTag("portfolio-event-kind"),icon=LajurGlyph.Activity,expanded=expanded){expanded=!expanded}
                 if(expanded)CatalogGroup{PortfolioEventKind.entries.forEachIndexed{i,k->
                     if(i>0)SheetRule()
                     CatalogRow(s.eventKind(k),selected=k==kind,modifier=Modifier.testTag("portfolio-kind-"+k.name),open={kind=k;expanded=false})
                 }}
                 Label(s("Tanggal (TTTT-BB-HH)","Date (YYYY-MM-DD)"),13,true)
+                if(parsed==null) Label(s("Periksa format tanggal.","Check the date format."),12,color=s.red)
                 Field(date,ledger.asOf.toString(),"portfolio-event-date"){date=it.take(10)}
                 if(trade||marked){
                     Label(s("Simbol manual","Manual symbol"),13,true)
@@ -285,7 +291,10 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
             val p=portfolio?:return
             val event=p.events.firstOrNull{it.id==session.portfolioEventId}?:return
             Confirmation(s("Hapus catatan investasi?","Delete investment record?"),s("Penghapusan diblokir jika membuat saldo kas atau jumlah unit menjadi negatif.","Deletion is blocked if cash or units would become negative."),
-                s("Batal","Cancel"),s("Hapus","Delete"),"portfolio-event-delete-confirm",!session.saving,session.portfolioError,{model.update{back()}}){model.changePortfolio({removePortfolioEvent(p.id,event.id)},Panel.PortfolioDetail,p.id)}
+                s("Batal","Cancel"),s("Hapus","Delete"),"portfolio-event-delete-confirm",!session.saving,session.portfolioError,{model.update{back()}},
+                subject=listOfNotNull(p.name,s.eventKind(event.kind),s.day(event.date)+" "+event.date.year,
+                    event.symbol.ifBlank{null},event.amount.takeIf{it>0}?.let{s.money(it)}
+                        ?:event.price.takeIf{it>0}?.let{s.money(it)+s(" per unit"," per unit")}).joinToString(" · ")){model.changePortfolio({removePortfolioEvent(p.id,event.id)},Panel.PortfolioDetail,p.id)}
         }
         else->Unit
     }
@@ -296,7 +305,8 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
     var ids by rememberReading("PortfolioPanel.ids"){mutableStateOf(emptySet<String>())}
     val portfolios=ledger.catalog.portfolios.filter{it.enabled}
     if(portfolios.isEmpty()){
-        EmptyPanel(LajurGlyph.Chart,s("Belum ada portofolio aktif","No active portfolios"),
+        EmptyPanel(LajurGlyph.Chart,if(ledger.catalog.portfolios.isEmpty())s("Belum ada portofolio","No portfolios yet")
+            else s("Belum ada portofolio aktif","No active portfolios"),
             s("Tambahkan atau aktifkan portofolio untuk melihat setoran dan penarikan.",
                 "Add or enable a portfolio to review deposits and withdrawals.")) {
             Action(s("Buka investasi","Open investments"),Modifier.fillMaxWidth().testTag("contrib-investments"),true){model.update{copy(panel=Panel.Investments)}}
@@ -308,6 +318,7 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
     RevealItem(1){Card{
         PanelHeading(LajurGlyph.Transfer,s("Setoran bersih","Net contributions"),s.month(series.first().first)+" – "+s.month(report.periods.last().through))
         FittedRollingMoney(report.net,28)
+        if(report.net==0L)Label(s("Setoran dan penarikan bersih nol untuk periode ini.","Net deposits and withdrawals are zero for this period."),12,color=s.muted)
         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf(3,6,12).forEach{n->Action(n.toString()+s(" bln"," mo"),Modifier.weight(1f).testTag("capital-span-"+n),months==n){months=n}}}
         InsightFold("capital-period",s("Pilih jumlah bulan","Set months")){
             Action(s("Sejak awal tahun","Year to date"),Modifier.fillMaxWidth().testTag("capital-ytd")){months=ledger.asOf.monthValue}
