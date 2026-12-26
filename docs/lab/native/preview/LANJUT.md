@@ -2,7 +2,7 @@
 
 ## Melanjutkan dari GitHub
 
-Gunakan [man612/Kasana di branch lajur/motion-g45](https://github.com/man612/Kasana/tree/lajur/motion-g45). Revisi `f67518a42` memuat kode Motion 19. Branch ini meneruskan `lab/lajur-design-system-20261222` dari `51eab03f4`. Bundle dan instruksi pemulihan lama di bawah adalah arsip.
+Gunakan [man612/Kasana di branch lajur/motion-g45](https://github.com/man612/Kasana/tree/lajur/motion-g45). Mulai dari [konteks lintas akun dan panduan Motion 20](MOTION20.md). Revisi `331f4da98` memuat kode Motion 20. Branch ini meneruskan `lab/lajur-design-system-20261222` dari `51eab03f4`. Bundle dan instruksi pemulihan lama di bawah adalah arsip.
 
 Untuk membuka salinan baru di folder terpisah, jalankan dari luar checkout lain.
 
@@ -10,7 +10,7 @@ Untuk membuka salinan baru di folder terpisah, jalankan dari luar checkout lain.
 git clone --branch lajur/motion-g45 https://github.com/man612/Kasana.git Kasana-G45
 cd Kasana-G45
 git status -sb
-git merge-base --is-ancestor f67518a42 HEAD
+git merge-base --is-ancestor checkpoint/m20-cp7 HEAD
 ```
 
 Pada checkout bersih yang sudah berada di `lajur/motion-g45`, gunakan `git pull --ff-only origin lajur/motion-g45`. Jika riwayat bercabang, tinjau kedua sisi dan pertahankan perubahan lokal. Untuk serah terima, catat hasil `git rev-parse HEAD` dan cocokkan dengan `git ls-remote origin refs/heads/lajur/motion-g45` setelah push. Laporkan terpisah apakah perubahan sudah masuk ke `main`.
@@ -25,6 +25,8 @@ Jalankan `/workspace/.lajur-android/lajur-audit` untuk audit host. Jika workspac
 - Tiga percobaan AVD API 35 tidak stabil saat membaca layar atau berpindah tab. Uji navigasi memakai AVD API 30 setelah daemon Gradle berhenti, dengan Vulkan dinonaktifkan. Urutan Dasbor → Akun → Jurnal → Analisis → Dasbor lulus dengan pemeriksaan seleksi dan perubahan isi layar. Belum ada angka FPS perangkat atau validasi optik oleh pemilik. CI frontend dan backend terpisah masih gagal seperti sebelum audit ini.
 
 ## Hasil pengujian
+
+**Motion 20 · Satu paket konsistensi dan serah terima lintas akun.** Mulai dari [panduan Motion 20](MOTION20.md). Tag `checkpoint/m20-cp7` memuat hasil akhir, `checkpoint/m19-cp5` titik pemulihan awal. Kode aplikasi `331f4da98`, checkout build dan audit lengkap `3175373a1`. Cek kisi direktori, dua ubin Dasbor, kantong kartu Akun, bidang masuk dan keluar Analisis, jadwal Jurnal, tanggal serta indikator jenis transaksi. Lihat [350 tes host](performance/g45/motion/host-M20.txt), [peta 178 panel](performance/g45/motion/panels-M20.md), [perbandingan tampilan](performance/g45/motion/views-M20.tsv) dan [emulator API 30](https://github.com/man612/Kasana/actions/runs/51879201276). Belum ada validasi fisik baru.
 
 **Motion 19 · Konsistensi komponen dan cakupan panel.** Kode aplikasi `f67518a42`, pengujian beserta acuan `52ae3b3cb`. Titik awal `checkpoint/motion18-before-ui-audit` (`a0838d969`). Untuk membandingkan atau mencoba ulang satu tahap tanpa mengubah riwayat, gunakan tag berikut di worktree terpisah.
 

@@ -1,6 +1,6 @@
 # Android lab
 
-For Moto G45 work, read the [current Android handoff](../../docs/lab/native/preview/LANJUT.md) before choosing a baseline. Compare the current checkout with the remote `lajur/motion-g45` branch. Report the branch and commit actually tested. A local commit or bundle alone does not confirm that GitHub has the changes.
+For Moto G45 work, read the [current Android handoff](../../docs/lab/native/preview/LANJUT.md) before choosing a baseline. For a new session or account, see the [Motion 20 project context, checkpoints and reproduction guide](../../docs/lab/native/preview/MOTION20.md). Compare the current checkout with the remote `lajur/motion-g45` branch. Report the branch and commit actually tested. A local commit or bundle alone does not confirm that GitHub has the changes.
 
 Start at the [active design system](../../docs/design-system/README.md). Read the [decision register](../../docs/design-system/decisions.md), [governance](../../docs/design-system/governance.md), the relevant [family ID and stories](../../docs/design-system/components.md), and actual Kotlin callers. Read only the relevant normative contract for the task, not the whole historical roadmap again. See [scope and evidence](../../docs/lab/native/EXECUTION-MANDATE.md) for product work. Preserve root invariants.
 

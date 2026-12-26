@@ -9,9 +9,25 @@ from PIL import Image, ImageDraw
 
 from audit import compare, panel_checklist, signature
 import emulator
+from compare_views import review
 
 
 class CloudAuditTest(unittest.TestCase):
+    def test_comparison_preserves_additions_removals_and_motion_scope(self):
+        with tempfile.TemporaryDirectory() as directory:
+            old, new = (Path(directory) / name for name in ("before", "after"))
+            for folder in (old, new):
+                (folder / "renders").mkdir(parents=True)
+                Image.new("RGB", (390, 844), "white").save(folder / "renders/common.png")
+            for name in ("missing", "change", "tour-a"):
+                Image.new("RGB", (390, 844), "black").save(old / f"renders/{name}.png")
+            for name in ("change", "added"):
+                Image.new("RGB", (390, 844), "white").save(new / f"renders/{name}.png")
+            self.assertEqual({name: state for name, state, _ in review(old, new)}, {
+                "common.png": "identical", "change.png": "review",
+                "added.png": "added", "missing.png": "missing"})
+            self.assertIn(("tour-a.png", "missing", ""), list(review(old, new, True)))
+
     def test_visual_drift(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "view.png"

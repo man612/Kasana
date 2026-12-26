@@ -15,7 +15,7 @@ python3 -B scripts/lab/native-preview/cloud/audit.py
 - `source.txt` memuat SHA dan tanda perubahan lokal. `tests/` berisi XML Gradle. Tes yang absen, gagal atau dilewati menggagalkan audit. Jika Gradle gagal, baca kasus yang gagal terlebih dahulu. Perbaiki sumbernya dan jalankan ulang. Tidak ada pengulangan otomatis yang menyembunyikan kegagalan.
 - `routes.tsv` berasal dari enum aplikasi saat tes, mencakup tab, fitur, laporan dan panel. Fitur dan laporan harus bisa dicari dan dibuka, memiliki tujuan yang sesuai dan bisa ditutup jika berupa panel. Audit juga memeriksa tab dan benturan aksi yang terlihat pada panel. `opened` berarti dibuka lewat uji direktori. `inventory` hanya menandai panel terdaftar, tanpa klaim pengujian interaksi detailnya. Gunakan data contoh lokal.
 - `review.txt` merangkum perbedaan visual setelah Gradle lulus. Buka hanya render terkait di `renders/` dan bandingkan dengan checkout acuan dalam lingkungan yang setara. Untuk perubahan yang disengaja, pisahkan tinjauan acuan dari perbaikan fitur. Jangan otomatis memperbarui referensi atau melonggarkan ambang agar lulus.
-- `visual.json` mencatat ukuran dan rata-rata RGB 16 × 32 area dari 26 tampilan sintetis. Acuan awal Motion 18 berasal dari `a83ed1f6c`. Audit menandai ukuran berubah, rata-rata selisih kanal di atas 2,5 dari 255, atau sedikitnya lima area dengan perubahan kanal sedikitnya 24. Perbedaan kecil di dalam satu area bisa luput. Pemeriksaan semantik, gerak, kontras dan tumpang tindih tetap diperlukan. Referensi awal ini belum menyatakan persetujuan visual.
+- `visual.json` mencatat ukuran dan rata-rata RGB 16 × 32 area dari 28 tampilan sintetis. Acuan awal Motion 18 berasal dari `a83ed1f6c`. Audit menandai ukuran berubah, rata-rata selisih kanal di atas 2,5 dari 255, atau sedikitnya lima area dengan perubahan kanal sedikitnya 24. Perbedaan kecil di dalam satu area bisa luput. Pemeriksaan semantik, gerak, kontras dan tumpang tindih tetap diperlukan. Referensi awal ini belum menyatakan persetujuan visual.
 
 ## GitHub Actions
 
@@ -40,3 +40,15 @@ Tinjauan visual Motion 19 mengubah satu acuan saja, `schedule-planning-id-390`, 
 ### Tinjauan Motion 20
 
 Perbandingan berpasangan terhadap Motion 19 memakai 15 tampilan yang ditandai pada host `43c058b92`. Empat tampilan Akun memperlihatkan bibir kantong dan jumlah rekening, tiga Analisis memisahkan dua aksi arus kas dan lima Dasbor menandai pengeluaran dan tagihan. Tiga tampilan lain mencakup editor, filter dan jadwal. Teks besar, mode privat, lebar 320 dp, serta mode terang dan gelap termasuk dalam tinjauan. Angka tersembunyi tetap disamarkan dan daftar rekening tetap ada. Sebelas acuan lain tetap dari versi sebelumnya. Toleransi dan dimensi tidak berubah. Ini acuan regresi teknis untuk data sintetis. Persetujuan visual pemilik dan pengukuran perangkat dilacak terpisah.
+
+Dua acuan baru dari tes direktori pada `3175373a1` merekam menu satu kolom 320 dp dan menu dua kolom 390 dp. Tinjauan mencakup urutan tujuan, jumlah per kelompok, kolom pencarian, keterangan akses dan label panjang. Total acuan menjadi 28.
+
+### Membandingkan dua hasil lengkap
+
+Untuk meninjau lebih dari acuan tetap, jalankan perintah ini dari akar repo. Kedua variabel menunjuk ke direktori hasil audit dengan subfolder `renders/`. Pakai mode, versi SDK, data contoh dan ukuran yang sama.
+
+```sh
+python3 -B scripts/lab/native-preview/cloud/compare_views.py "$BEFORE" "$AFTER" > /tmp/lajur-views.tsv
+```
+
+Ringkasan tampil di terminal. Kode keluar 1 menandai perbedaan untuk ditinjau. `added` dan `missing` menandai berkas baru atau hilang. `inspect` berarti format atau ukuran perlu diperiksa. `review` melewati ambang area atau dimensi. `within` tetap dapat memuat perubahan kecil. `identical` berarti isi berkas identik. Opsi `--frames` menyertakan cuplikan urutan animasi. Perbandingan ini tidak mengubah acuan dan tidak menggantikan pengujian interaksi atau waktu frame.
