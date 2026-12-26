@@ -15,6 +15,8 @@ ROOT = HERE.parents[3]
 ANDROID = ROOT / "apps/android"
 TESTS = """
 LabRenderTest.cloudDirectory*
+LabRenderTest.cloudDependentPanelLayouts
+LabRenderTest.filterPlansAndPreviewBillsWithoutRecordingThem
 LabRenderTest.localizedWorkspacesKeepToolsAndEditorInReach
 LabRenderTest.actualDestinationsAndTheme
 LabRenderTest.dailyReceipts*
@@ -57,7 +59,29 @@ def compare(expected, actual):
         return f"{changed} tiles, mean difference {mean:.2f}"
 
 
-def verify(folder):
+def panel_checklist(folder, routes, passed):
+    """Only count pre-draw events from completed, passing test cases."""
+    panels = {row.split("\t")[1] for row in routes if row.startswith("panel\t")}
+    visits = {panel: set() for panel in panels}
+    for row in (folder / "visits.tsv").read_text().splitlines():
+        panel, test = row.split("\t")
+        if test in passed:
+            visits[panel].add(test)
+    rows = ["panel\tstatus\texample_test\tpassing_cases"]
+    missing = []
+    for panel, tests in sorted(visits.items()):
+        regular = sorted(t for t in tests if not t.endswith(".cloudDependentPanelLayouts"))
+        status = "scenario" if regular else "fixture" if tests else "missing"
+        example = (regular or sorted(tests) or ["-"])[0]
+        rows.append(f"{panel}\t{status}\t{example}\t{len(tests)}")
+        if not tests:
+            missing.append(panel)
+    (folder / "panels.tsv").write_text("\n".join(rows) + "\n")
+    print(f"Pre-draw coverage: {len(panels)-len(missing)}/{len(panels)} panels")
+    return missing
+
+
+def verify(folder, panels=False):
     cases = [case for path in (folder / "tests").glob("TEST-*.xml")
              for case in ET.parse(path).findall("testcase")]
     failures = [case.get("name") for case in cases if len(case)]
@@ -73,6 +97,9 @@ def verify(folder):
         print(group.rstrip("-"), count)
         if not count:
             failures.append("missing route group " + group)
+    if panels:
+        passed = {name for name, case in zip(names, cases) if not len(case)}
+        failures += ["unvisited " + name for name in panel_checklist(folder, routes, passed)]
     reference = json.loads((HERE / "visual.json").read_text())
     if not reference:
         raise ValueError("Empty visual reference")
@@ -91,6 +118,7 @@ def verify(folder):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--online", action="store_true", help="allow Gradle dependency downloads on a cold runner")
+    parser.add_argument("--panels", action="store_true", help="exercise all three render suites and require every panel")
     args = parser.parse_args()
     parent = ANDROID / "app/build/cloud-audit"
     parent.mkdir(parents=True, exist_ok=True)
@@ -108,10 +136,14 @@ def main():
         command.append("--offline")
     command += ["-I", str(HERE.parent / "preview-only.gradle"), "-I", str(HERE / "isolated.gradle"),
                 ":app:testLabDebugUnitTest"]
-    for test in TESTS:
+    selectors = TESTS
+    if args.panels:
+        selectors = list(dict.fromkeys(test.split(".")[0] for test in TESTS))
+    for test in selectors:
         command += ["--tests", "id.lajur.lab." + test]
-    subprocess.run(command, cwd=ANDROID, check=True, env=dict(os.environ, LAJUR_AUDIT_DIR=str(folder)))
-    verify(folder)
+    subprocess.run(command, cwd=ANDROID, check=True, env=dict(
+        os.environ, LAJUR_AUDIT_DIR=str(folder), LAJUR_PANEL_AUDIT="1" if args.panels else "0"))
+    verify(folder, args.panels)
 
 
 if __name__ == "__main__":

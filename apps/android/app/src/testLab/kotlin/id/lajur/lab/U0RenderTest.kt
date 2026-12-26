@@ -23,6 +23,11 @@ import org.robolectric.annotation.GraphicsMode
 @Config(application=RenderBookApplication::class, sdk=[35], qualifiers="in-rID-w390dp-h844dp-port-night-mdpi")
 class U0RenderTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+    @get:Rule val scenarioName = org.junit.rules.TestName()
+    @org.junit.Before fun trackSamplePanels() {
+        if (System.getenv("LAJUR_AUDIT_DIR") != null)
+            ui.runOnUiThread { ui.activity.recordPanelVisits(javaClass.simpleName+"."+scenarioName.methodName) }
+    }
 
     private fun start() {
         ui.waitUntil(20_000) { ui.activity.model.state.value.firstRun || ui.activity.model.state.value.failed }

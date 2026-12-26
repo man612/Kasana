@@ -763,8 +763,13 @@ class LabRenderTest {
         val ledger=model.state.value.ledger!!
         ui.runOnIdle { model.update { copy(english=false,tab=Tab.Journal,panel=Panel.Planned) } }
         fun press(tag:String) { ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick() }
+        val cta=bounds("plan-record")
+        val tool=bounds("plan-filter")
+        assertTrue(tool.height>=47f && tool.width>=47f && cta.right<tool.left)
         press("plan-filter")
         press("plan-period-Week")
+        ui.onNodeWithTag("plan-filtered").assertDoesNotExist()
+        ui.onNodeWithTag("plan-period-Week").assertIsSelected()
         capture("schedule-filter-id-390")
         for((tag,panel) in listOf("budget" to Panel.Budget,"bills" to Panel.Bills,"trackers" to Panel.Trackers,"goals" to Panel.Goals)) {
             press("planning-"+tag)
@@ -1104,6 +1109,11 @@ class LabRenderTest {
         assertSame(ledger,ui.activity.model.state.value.ledger)
     }
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+    @get:Rule val scenarioName = org.junit.rules.TestName()
+    @org.junit.Before fun trackSamplePanels() {
+        if (System.getenv("LAJUR_AUDIT_DIR") != null)
+            ui.runOnUiThread { ui.activity.recordPanelVisits(javaClass.simpleName+"."+scenarioName.methodName) }
+    }
 
     private fun similarTransferFixture(large:Boolean=false):Ledger {
         start()
@@ -5401,6 +5411,75 @@ class LabRenderTest {
         assertEquals(ledger.balances,ui.activity.model.state.value.ledger!!.balances)
     }
 
+    // Use valid, isolated prerequisites for subpanels which would otherwise
+    // require saving/deleting records. This checks rendering, not user navigation.
+    @Test fun cloudDependentPanelLayouts() {
+        start()
+        val model=ui.activity.model
+        val initial=model.state.value
+        val book=requireNotNull(initial.ledger)
+        fun show(state:Session,vararg panels:Panel) {
+            for(panel in panels) {
+                ui.runOnIdle { model.update { state.copy(panel=panel,english=false,dark=true) } }
+                ui.waitForIdle()
+                assertEquals(panel,model.state.value.panel)
+                ui.onNodeWithTag("sheet").assertIsDisplayed()
+                val contents=ui.onAllNodes(hasAnyAncestor(hasTestTag("sheet")),useUnmergedTree=true)
+                    .fetchSemanticsNodes().filterNot { it.boundsInRoot.isEmpty }
+                assertTrue("Empty $panel",contents.size>3)
+                checkSheetActions(panel.name)
+                if(System.getenv("LAJUR_PANEL_AUDIT")=="1") capture("dependent-"+panel.name)
+            }
+        }
+        val day=book.asOf
+        val member=book.accounts.first()
+        val accounts=book.changeAccountGroup(AccountGroupChange.Create("audit","Contoh",null,"","#557FC5"))
+            .changeAccountGroup(AccountGroupChange.Link("audit",setOf(member.id)))
+        show(initial.copy(ledger=accounts,selectedAccountGroupId="audit",selectedAccountGroupMember=member.id),
+            Panel.AccountGroupEdit,Panel.AccountGroupUnlink)
+        val loan=book.changeLoan(LoanChange.Save("audit","Pinjaman contoh",LoanKind.Other,12000,10000,12.0,24,
+            day.minusMonths(2),100,1000,31,"","",true))
+        show(initial.copy(ledger=loan,selectedLoanId="audit"),Panel.LoanEdit,Panel.LoanCorrect,Panel.LoanNote,Panel.LoanDelete)
+        show(initial.copy(selectedBillId=book.bills.first().id),Panel.BillEdit,Panel.BillSkip)
+        show(initial.copy(selectedBudgetLineId=requireNotNull(book.catalog.budget).lines.first().id),
+            Panel.BudgetLineEdit,Panel.BudgetRename)
+        show(initial.copy(selectedEntityId=book.catalog.trackers.first().id),Panel.TrackerEdit)
+        val rule=AutoRule("audit","Contoh",conditions=listOf(AutoCondition(text="teh")),
+            actions=listOf(AutoAction(AutoActionKind.Note,note="Minum")))
+        show(initial.copy(ledger=book.saveRule(rule),autoDraft=rule.copy(name="Baru"),autoOriginal=rule,autoId=rule.id),
+            Panel.AutomationDelete,Panel.AutomationDiscard)
+        val grouped=book.catalog.groups.flatMap { it.transactionIds }.toSet()
+        val rows=book.entries.filter { it.isCashFlow && it.id !in grouped }
+        val group=book.changeGroup(GroupChange.Create("audit","Contoh","",null,rows.take(2).map { it.id }.toSet()))
+        show(initial.copy(ledger=group,selectedGroupId="audit"),Panel.GroupAdd,Panel.GroupDelete)
+        show(initial.copy(receipt=rows.first()),Panel.Delete)
+        val trash=DeletedBatch(listOf(rows.first().copy(id="deleted-sample")),false)
+        show(initial.copy(ledger=book.copy(deleted=listOf(trash)),selectedTrashId=trash.key),Panel.TrashPurge)
+        val tmpl=TransactionTemplate("audit","Contoh",Kind.Expense,member.id,null,null,null,emptySet(),null,"")
+        show(initial.copy(templateEdit=TemplateEdit(tmpl),templateField=TemplateField.Account),Panel.TemplateField)
+        val meta=MetadataContext(MetadataKind.Payee,Panel.PayeeDirectory,book.catalog.payees.first().id)
+        show(initial.copy(metadata=meta),Panel.MetadataAlias,Panel.MetadataMerge)
+        show(initial,Panel.PayeeBulkConfirm,Panel.TransferScan)
+        val outgoing=rows.first { it.signed<0 }
+        val incoming=rows.first { it.signed>0 && it.account!=outgoing.account }
+            .copy(signed=-outgoing.signed,date=outgoing.date)
+        val scan=book.copy(entries=book.entries.map{ if(it.id==incoming.id) incoming else it })
+        show(initial.copy(ledger=scan,optimizeScan=listOf(TransferCandidate(outgoing,incoming)),
+            optimizeSelection=setOf(outgoing.id,incoming.id)),Panel.TransferConfirm)
+        val portfolio=book.savePortfolio(Portfolio("audit","Portofolio contoh"))
+            .savePortfolioEvent("audit",PortfolioEvent("dep",PortfolioEventKind.Deposit,day.minusDays(5),100_000))
+        show(initial.copy(ledger=portfolio,portfolioId="audit",portfolioEventId="dep"),
+            Panel.PortfolioEventDelete,Panel.PortfolioDelete)
+        val venture=book.saveVenturePlatform(VenturePlatform("store","Platform contoh"))
+            .saveVentureDeal(VentureDeal("audit","Usaha contoh",day.minusDays(8),principal=100000))
+            .addVentureEvent("audit",VentureEvent("first",VentureEventKind.Initial,day.minusDays(8)))
+        show(initial.copy(ledger=venture,venturePlatformId="store",ventureDealId="audit",ventureEventId="first"),
+            Panel.VenturePlatformDelete,Panel.VentureEventDelete,Panel.VentureDealDelete)
+        show(initial.copy(widgetDetail=WidgetId.Pace),Panel.WidgetDetail)
+        // Legacy fallback has no current directory link.
+        show(initial.copy(feature=FeatureRoute.AccountList),Panel.Feature)
+    }
+
     @Test fun cloudDirectoryVisitsEveryFeatureAndReport() {
         start()
         val model=ui.activity.model
@@ -5418,6 +5497,7 @@ class LabRenderTest {
             if(panel!=null) {
                 ui.onNodeWithTag("sheet").assertIsDisplayed()
                 checkSheetActions(tag)
+                if(System.getenv("LAJUR_PANEL_AUDIT")=="1") capture("directory-"+tag)
                 opened+=panel
                 ui.onNodeWithTag("close").assertHasClickAction().performClick()
             } else {
@@ -6588,7 +6668,11 @@ class LabRenderTest {
         }
         val rows=recent.map { bounds("journal-record-"+it.id) }
         for((a,b) in rows.zipWithNext()) assertTrue(b.top-a.bottom in 0f..2f)
-        ui.onNodeWithTag("journal-record-"+first.id).performClick()
+        ui.onNodeWithTag("journal-record-"+recent.last().id).performScrollTo()
+        list.performTouchInput { swipeUp() }
+        ui.waitForIdle()
+        assertTrue("Recent items must clear the dock",bounds("journal-record-"+recent.last().id).bottom<=bounds("dock-tabs").top)
+        ui.onNodeWithTag("journal-record-"+first.id).performScrollTo().performClick()
         ui.waitForIdle()
         assertEquals(first.id,model.state.value.receipt?.id)
         ui.onNodeWithTag("close").performClick()

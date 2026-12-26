@@ -31,6 +31,11 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35], qualifiers = "in-rID-w320dp-h740dp-port-night-mdpi")
 class PreviewNarrowTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+    @get:Rule val scenarioName = org.junit.rules.TestName()
+    @org.junit.Before fun trackSamplePanels() {
+        if (System.getenv("LAJUR_AUDIT_DIR") != null)
+            ui.runOnUiThread { ui.activity.recordPanelVisits(javaClass.simpleName+"."+scenarioName.methodName) }
+    }
 
     private fun bounds(tag: String) = ui.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
 

@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from PIL import Image, ImageDraw
 
-from audit import compare, signature
+from audit import compare, panel_checklist, signature
 import emulator
 
 
@@ -26,6 +26,18 @@ class CloudAuditTest(unittest.TestCase):
             self.assertIsNotNone(compare(expected, signature(path)))
             image.resize((320, 740)).save(path)
             self.assertEqual("dimensions", compare(expected, signature(path)))
+
+    def test_only_passed_visits_cover_a_panel(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            routes = ["panel\tReceipt\tinventory", "panel\tDelete\tinventory", "panel\tEditor\tinventory"]
+            (out / "visits.tsv").write_text("Receipt\tT.open\nReceipt\tT.open\nDelete\tT.failed\n"
+                                             "Editor\tT.cloudDependentPanelLayouts\n")
+            missing = panel_checklist(out, routes, {"T.open", "T.cloudDependentPanelLayouts"})
+            self.assertEqual(["Delete"], missing)
+            report = (out / "panels.tsv").read_text()
+            self.assertIn("Receipt\tscenario\tT.open\t1", report)
+            self.assertIn("Editor\tfixture", report)
 
     def test_only_visible_dock_ids(self):
         nodes = ET.fromstring('<hierarchy><node text="Journal" bounds="[1,2][3,4]"/>'
