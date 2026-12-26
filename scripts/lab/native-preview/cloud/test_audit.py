@@ -1,0 +1,47 @@
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from unittest.mock import patch
+
+from PIL import Image, ImageDraw
+
+from audit import compare, signature
+import emulator
+
+
+class CloudAuditTest(unittest.TestCase):
+    def test_visual_drift(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "view.png"
+            image = Image.new("RGB", (390, 844), "#171717")
+            image.save(path)
+            expected = signature(path)
+            image.putpixel((0, 0), (255, 255, 255))
+            image.save(path, compress_level=1)
+            self.assertIsNone(compare(expected, signature(path)))
+            ImageDraw.Draw(image).rectangle((4, 100, 385, 160), fill="white")
+            image.save(path)
+            self.assertIsNotNone(compare(expected, signature(path)))
+            image.resize((320, 740)).save(path)
+            self.assertEqual("dimensions", compare(expected, signature(path)))
+
+    def test_only_visible_dock_ids(self):
+        nodes = ET.fromstring('<hierarchy><node text="Journal" bounds="[1,2][3,4]"/>'
+                             '<node resource-id="Journal" selected="true" bounds="[40,60][80,80]"/>'
+                             '<node resource-id="Accounts" bounds="[0,0][0,0]"/>'
+                             '<node text="Jelajahi data contoh" bounds="[5,1][15,9]"/></hierarchy>')
+        self.assertEqual((60, 70, True), emulator.target(nodes, "Journal"))
+        self.assertEqual((10, 5, False), emulator.target(nodes, "sample"))
+        self.assertIsNone(emulator.target(nodes, "Accounts"))
+
+    @patch.dict("os.environ", {}, clear=True)
+    @patch("emulator.adb")
+    def test_never_contact_a_local_device(self, adb):
+        with self.assertRaises(SystemExit):
+            emulator.main()
+        adb.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

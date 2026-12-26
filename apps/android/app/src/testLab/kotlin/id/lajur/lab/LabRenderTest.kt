@@ -5401,6 +5401,50 @@ class LabRenderTest {
         assertEquals(ledger.balances,ui.activity.model.state.value.ledger!!.balances)
     }
 
+    @Test fun cloudDirectoryVisitsEveryFeatureAndReport() {
+        start()
+        val model=ui.activity.model
+        val map=mutableListOf<String>()
+        val opened=mutableSetOf(Panel.Directory)
+        fun visit(tag:String,term:String,panel:Panel?,tab:Tab?=null,report:ReportKind?=null) {
+            ui.onNodeWithTag("directory").performClick()
+            ui.onNodeWithTag("menu-search").performTextReplacement(term)
+            ui.onNodeWithTag("menu-list").performScrollToNode(hasTestTag(tag))
+            ui.onNodeWithTag(tag).assertIsDisplayed().performClick()
+            ui.waitForIdle()
+            val state=model.state.value
+            assertEquals(tag,panel,state.panel)
+            if(report!=null) assertEquals(tag,report,state.report)
+            if(panel!=null) {
+                ui.onNodeWithTag("sheet").assertIsDisplayed()
+                checkSheetActions(tag)
+                opened+=panel
+                ui.onNodeWithTag("close").assertHasClickAction().performClick()
+            } else {
+                assertEquals(tag,tab,state.tab)
+                ui.onNodeWithTag(requireNotNull(tab).name).assertIsSelected()
+            }
+            ui.waitForIdle()
+            assertNull(tag,model.state.value.panel)
+            map+="$tag\t$term\t${panel?.name ?: tab?.name}"
+        }
+        for(route in FeatureRoute.entries) {
+            val tab=when(route) {
+                FeatureRoute.Journal -> Tab.Journal
+                FeatureRoute.AccountList -> Tab.Accounts
+                else -> null
+            }
+            visit("feature-"+route.name,route.en,if(tab==null)route.target ?: Panel.Feature else null,tab)
+        }
+        for(report in ReportKind.entries)
+            visit("menu-report-"+report.name,report.en,Panel.Report,report=report)
+        System.getenv("LAJUR_AUDIT_DIR")?.let { dir ->
+            val inventory=Tab.entries.map { "tab\t"+it.name }+map+
+                Panel.entries.map { "panel\t"+it.name+"\t"+if(it in opened)"opened" else "inventory" }
+            File(dir,"routes.tsv").writeText(inventory.joinToString("\n",postfix="\n"))
+        }
+    }
+
     @Test fun actualDestinationsAndTheme() {
         start()
         ui.runOnIdle { ui.activity.model.update { copy(dark = true) } }

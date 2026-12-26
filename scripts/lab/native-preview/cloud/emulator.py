@@ -1,0 +1,82 @@
+"""Exercise only the disposable CI AVD, with the offline debug sample."""
+import io
+import os
+from pathlib import Path
+import re
+import subprocess
+import time
+import xml.etree.ElementTree as ET
+
+from PIL import Image, ImageChops
+
+PACKAGE = "id.lajur.lab"
+SERIAL = "emulator-5554"
+
+
+def adb(*args):
+    return subprocess.check_output(["adb", "-s", SERIAL, *args], timeout=35)
+
+
+def tree():
+    adb("shell", "uiautomator", "dump", "/data/local/tmp/sample.xml")
+    root = ET.fromstring(adb("exec-out", "cat", "/data/local/tmp/sample.xml"))
+    return [n for n in root.iter("node") if n.get("package") == PACKAGE]
+
+
+def target(nodes, tag):
+    for node in nodes:
+        if tag == "sample":
+            if node.get("text") not in ("Explore sample data", "Jelajahi data contoh"):
+                continue
+        elif node.get("resource-id") != tag:
+            continue
+        x, y, right, bottom = map(int, re.findall(r"-?\d+", node.get("bounds")))
+        if right > x and bottom > y:
+            return ((right+x)//2, (bottom+y)//2, node.get("selected") == "true")
+
+
+def wait(tag, selected=False):
+    for _ in range(5):
+        result = target(tree(), tag)
+        if result and (not selected or result[2]):
+            return result
+        if tag == "sample":
+            adb("shell", "input", "swipe", "500", "1450", "500", "440", "300")
+        time.sleep(.4)
+    raise RuntimeError(f"Missing {tag}, selected={selected}")
+
+
+def main():
+    if (os.getenv("GITHUB_ACTIONS") != "true" or os.getenv("RUNNER_ENVIRONMENT") != "github-hosted"
+            or os.getenv("GITHUB_REPOSITORY") != "man612/Kasana"):
+        raise SystemExit("Disposable GitHub runner required")
+    if adb("shell", "getprop", "ro.kernel.qemu").strip() != b"1":
+        raise SystemExit("Android emulator required")
+    apk = Path("apps/android/app/build/outputs/apk/lab/debug/app-lab-debug.apk")
+    adb("install", str(apk))
+    adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.MainActivity")
+    x, y, _ = wait("sample")
+    adb("shell", "input", "tap", str(x), str(y))
+    previous = None
+    for tab in ("Dashboard", "Accounts", "Journal", "Analysis", "Dashboard"):
+        x, y, selected = wait(tab)
+        if not selected:
+            adb("shell", "input", "tap", str(x), str(y))
+            wait(tab, selected=True)
+        time.sleep(.6)
+        frame = Image.open(io.BytesIO(adb("exec-out", "screencap", "-p"))).convert("RGB")
+        # Exclude status bar and dock so an indicator change alone cannot pass.
+        body = frame.crop((0, frame.height//6, frame.width, frame.height*4//5))
+        sample = body.resize((64, 96), Image.Resampling.BOX)
+        if sample.getcolors(15) is not None:
+            raise RuntimeError(f"{tab}: flat content")
+        if previous is not None:
+            diff = ImageChops.difference(previous, sample).convert("L")
+            if sum(diff.histogram()[8:]) < 62:
+                raise RuntimeError(f"{tab}: body did not change")
+        previous = sample
+        print(tab, "selected, rendered and distinct")
+
+
+if __name__ == "__main__":
+    main()
