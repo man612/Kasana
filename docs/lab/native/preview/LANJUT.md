@@ -1,12 +1,12 @@
 # Lajur. di Moto G45 5G · gerak antarkomponen
 
-## Baca lebih dulu untuk pekerjaan setelah Motion 20
+## Motion 21 · Pekat, Kaca dan Air
 
-[Arah terbaru, riset, audit dan urutan implementasi](MOTION21.md) · [Konsep interaktif](MOTION21.html) · [Inventaris sumber](AUDIT-M21.tsv). Pemilik memilih Pekat dan navigasi Kaca sebagai default berikutnya, dengan Air tetap tersedia. Arahan ini menggantikan preferensi visual lama yang bertentangan. Belum diterapkan di aplikasi. Kode, build dan hasil uji terakhir tetap Motion 20.
+Mulai dari [implementasi dan bukti Motion 21](HASIL-M21.md), [arahan pemilik](MOTION21.md), [konsep sederhana](MOTION21.html) dan [audit sumber sebelumnya](AUDIT-M21.tsv). Gunakan kode mulai `checkpoint/m21-cp5`. Jangan menyamakan hasil host dengan pengukuran perangkat.
 
 ## Melanjutkan dari GitHub
 
-Gunakan [man612/Kasana di branch lajur/motion-g45](https://github.com/man612/Kasana/tree/lajur/motion-g45). Mulai dari [konteks lintas akun dan panduan Motion 20](MOTION20.md). Revisi `331f4da98` memuat kode Motion 20. Branch ini meneruskan `lab/lajur-design-system-20261222` dari `51eab03f4`. Bundle dan instruksi pemulihan lama di bawah adalah arsip.
+Gunakan [man612/Kasana di branch lajur/motion-g45](https://github.com/man612/Kasana/tree/lajur/motion-g45). Riwayat tersedia di [panduan Motion 20](MOTION20.md). Revisi `331f4da98` memuat kode Motion 20. Branch ini meneruskan `lab/lajur-design-system-20261222` dari `51eab03f4`. Bundle dan instruksi pemulihan lama di bawah adalah arsip.
 
 Untuk membuka salinan baru di folder terpisah, jalankan dari luar checkout lain.
 
@@ -14,7 +14,7 @@ Untuk membuka salinan baru di folder terpisah, jalankan dari luar checkout lain.
 git clone --branch lajur/motion-g45 https://github.com/man612/Kasana.git Kasana-G45
 cd Kasana-G45
 git status -sb
-git merge-base --is-ancestor checkpoint/m20-cp7 HEAD
+git merge-base --is-ancestor checkpoint/m21-cp5 HEAD
 ```
 
 Pada checkout bersih yang sudah berada di `lajur/motion-g45`, gunakan `git pull --ff-only origin lajur/motion-g45`. Jika riwayat bercabang, tinjau kedua sisi dan pertahankan perubahan lokal. Untuk serah terima, catat hasil `git rev-parse HEAD` dan cocokkan dengan `git ls-remote origin refs/heads/lajur/motion-g45` setelah push. Laporkan terpisah apakah perubahan sudah masuk ke `main`.

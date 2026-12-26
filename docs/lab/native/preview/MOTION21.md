@@ -1,5 +1,7 @@
 # Lajur. · Arahan desain setelah Motion 20
 
+> Tahap implementasi dilanjutkan di [hasil Motion 21](HASIL-M21.md). Bagian di bawah merekam arahan sebelum kode diubah.
+
 **26 Desember 2026 WIB · Riset dan konsep saja.** Pemilik meminta audit lintas aplikasi dan prototipe untuk dilanjutkan di akun lain. Belum ada perubahan aplikasi atau APK Motion 21. Kode uji terakhir tetap [Motion 20 CP7](https://github.com/man612/Kasana/tree/6db50615113eadc8e9a859db5557ad9f6e119f11). Instruksi baru di bawah menggantikan preferensi lama yang bertentangan. Angka kalibrasi, ilustrasi, teks dan bentuk persis prototipe masih usulan.
 
 ## Cara melanjutkan di akun lain

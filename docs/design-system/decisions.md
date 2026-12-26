@@ -22,3 +22,7 @@
 - Angka yang diberi label baseline adalah yang terbaca pada source awal (bukan bukti actual render semua caller). Angka kandidat adalah usulan yang akan dikalibrasi ketika implementasi diizinkan; jangan mengarang approval. Jika keduanya berbeda, jangan mengubah baseline dalam tahap governance.
 - Semua story baru NOT_RUN; penerimaan owner aktual dan device metrics belum diukur. Tidak menyebut U0 selesai, route verified, public release ready, atau 120 FPS hanya karena dokumen ini.
 - Perubahan lanjut: tambah decision ID/revisi, tanggal WIB, issuer/approval scope, keputusan sebelumnya, alasan, touched families/stories, evidence, owner receipt, rollback path. Perubahan lock/guard/golden canonical memerlukan review tersendiri oleh pemilik; tidak copy persetujuan lama ke visual baru.
+
+## M21-A–E · 26 Desember 2026 WIB
+
+**Contract change.** Pemilik meminta [paket Motion 21](../lab/native/preview/MOTION21.md) pada `lajur/motion-g45`. Arah ini menggantikan garis dekoratif dan ikon judul M20. Fokus nominal dan akses Tren menggantikan grafik pada dompet. Pekat dan Kaca menjadi nilai awal bila preferensi kosong. Pilihan Air tetap tersedia. Contoh HTML hanya memperlihatkan hierarki dan perbedaan efek. LL-00, ID komponen, daftar skenario dan ambang audit tetap. Lihat [bukti, batas dan titik pulih](../lab/native/preview/HASIL-M21.md).

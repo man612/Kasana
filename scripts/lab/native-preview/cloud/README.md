@@ -52,3 +52,7 @@ python3 -B scripts/lab/native-preview/cloud/compare_views.py "$BEFORE" "$AFTER" 
 ```
 
 Ringkasan tampil di terminal. Kode keluar 1 menandai perbedaan untuk ditinjau. `added` dan `missing` menandai berkas baru atau hilang. `inspect` berarti format atau ukuran perlu diperiksa. `review` melewati ambang area atau dimensi. `within` tetap dapat memuat perubahan kecil. `identical` berarti isi berkas identik. Opsi `--frames` menyertakan cuplikan urutan animasi. Perbandingan ini tidak mengubah acuan dan tidak menggantikan pengujian interaksi atau waktu frame.
+
+### Tinjauan Motion 21
+
+Perbandingan berpasangan dari `28fc85239` ke `2b58532f7` mencakup 28 tampilan. Dua acuan terang Akun dan Analisis tetap. Perubahan 26 acuan mengikuti M21-A–E, tanpa mengubah dimensi atau ambang. Pekat mengubah bidang pada tema gelap. Dompet lebih pendek setelah grafik berpindah sepenuhnya ke Tren. Ikon kategori dan tanda pilihan tetap ada, termasuk di direktori dua kolom dan satu kolom. Tinjauan juga mencakup judul dan nominal panjang, fokus editor, jadwal, filter, nota dan tiga tampilan privat. Angka tersensor dan nama rekening tetap terlihat. Audit awal menemukan satu tes gerak yang mengasumsikan Air sebagai default. CP6 menguji Kaca dan Air secara terpisah dengan kode aplikasi yang sama. Lihat [hasil dan batas pengujian](../../../../docs/lab/native/preview/HASIL-M21.md).

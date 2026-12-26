@@ -6,20 +6,22 @@ Lima kelas, dipilih berdasarkan peran dan backdrop, bukan dekorasi. Palet [LL-00
 | --- | --- | --- |
 | Graphite (G) | Card, tabel, row, label, angka, form, aksi teks pilihan/simpan | Solid, readable; struktur/artwork memberi karakter. Tidak glass karena ramai. |
 | Tactile Objects (T) | Wallet deck, kantong budget, target, receipt, bill identity, onboarding | Massa, ketebalan, offset, artwork original atau berizin; logo proporsional. Tidak semua row ilustrasi. |
-| Polished Controls (P) | Inline icon, toggle, kontrol lokal latar statis | Rim lokal respons arah jari; tidak capture ulang backdrop induk. Active solid. |
-| Living Glass (L) | Dock, Add floating, ikon/toolbar/menu mengambang benar-benar di atas konten, close standalone | Satu source/satu lens per region, blur + edge refraction + adaptive tint/rim; foreground sharp. Bukan transparansi saja. |
+| Polished Controls (P) | Inline icon, toggle, kontrol lokal latar statis | Bidang datar dan respons arah jari. Panah polos. Fokus dan status tetap terlihat. |
+| Living Glass (L) | Bilah navigasi dan tambah | Sumber saudara aman. Kaca memakai blur lokal dan tint. Air memakai lensa dan gerak terbatas. Ikon dan label tetap tajam. |
 | Layered Sheets (S) | Sheet/modal dengan header optik terlokalisasi dan isi solid | Close yang berada dalam header tidak menumpuk kaca; text CTA dan form solid. Critical/privat/lightweight opaque. |
 
-## Actual baseline dan target
+## Motion 21 · 26 Desember 2026 WIB
 
-`GlassMaterial.kt`, `designsystem/material/ControlFaces.kt`, `MainActivity.kt`, `Session.kt`, `Dock.kt`, `Overlay.kt` mengendalikan sumber dan pembaca. Source sibling, bukan parent mengambil ulang dirinya. Rekam sekali, capture dilepas di subtree direkam (`LocalGlassSource provides null`). API 33+, hardware accelerated, source tersedia; RuntimeShader AGSL, RenderEffect, GraphicsLayer dan sampling separuh pada kedua sumbu. Baseline: dock/Add blur 11 dp, standalone close 9 dp, header maksimal 84 dp dengan transisi alas solid di 72 dp. Tint dark dock sekitar .46 dari kode awal; perhitungan sederhana di atas putih memberi ~2.96:1, bukan pengukuran shader. Nilai akhir blur, refraction, tint, contrast adaptation dan pita header adalah kandidat device review.
+[Arahan pemilik M21-A–E](../lab/native/preview/MOTION21.md) memperbarui pemakaian material pada lab G45. `Session.shell()` meneruskan pilihan ke `BookWorkspace`. Pada jalur lokal dengan akselerasi perangkat keras API 33+, `WorkspaceBackdrop` merekam geometri bidang dari posisi baris yang terlihat. Isi buku berada di lapisan terpisah dengan `LocalGlassSource provides null`. Pratinjau Tampilan memakai bidang warna sintetis tersendiri.
+
+Kaca memakai kandidat blur 3 dp pada area kontrol, tint mengikuti tema, tanpa shader Air. Air tetap memakai `DockWater` serta respons gulir pada tambah saat gerak diizinkan. Header modal memiliki blur terpisah, pita atas maksimal 84 dp dan isi solid mulai 72 dp. Kalibrasi kontras dan biaya GPU perlu perangkat fisik.
 
 | Kondisi | Rendering |
 | --- | --- |
 | Local ordinary + opt-in optik + source tersedia + GPU/API aman | Hanya role L/S boleh baca backdrop yang sesuai |
-| Opaque, lightweight, privacy, connected, unsupported, shader gagal/source kosong | Fallback solid dengan role/palet resmi; indikator dan feedback tetap |
+| Solid, ringan, terhubung, sumber tidak aman, render tidak didukung atau gagal | Fallback solid dengan role/palet resmi; indikator dan feedback tetap |
 | Inline icon, CTA teks, data/row, logo | P atau G/T; tidak blur/refraction, tidak menyalin layer privat |
 
-Privacy menyembunyikan nominal dan memutus sampling sebelum animasi apa pun; jangan simpan bitmap finansial lama atau screenshot private. Tidak stacking glass-on-glass, tidak blur per digit/row/logo, tidak alokasi bitmap per frame, cache shader/layer berdasarkan dependencies dan ukuran yang benar. Audit jank/overdraw; A/B optics vs solid dengan data sama. `LocalGlassSource` available bukan bukti efek aktual.
+Privasi menyembunyikan nominal sebelum animasi dan mengganti lapisan geometri. Sumber tidak pernah berisi nominal. Jangan simpan bitmap finansial lama atau screenshot private. Tidak stacking glass-on-glass, tidak blur per digit/row/logo, tidak alokasi bitmap per frame, cache shader/layer berdasarkan dependencies dan ukuran yang benar. Audit jank/overdraw; A/B optics vs solid dengan data sama. `LocalGlassSource` available bukan bukti efek aktual.
 
 Rujukan [Apple materials](https://developer.apple.com/design/human-interface-guidelines/materials), [Haze](https://github.com/chrisbanes/haze), [Backdrop](https://github.com/Kyant0/AndroidLiquidGlass); pelajari pendekatan, jangan meng-copy aset/UI atau otomatis menambah dependency.
