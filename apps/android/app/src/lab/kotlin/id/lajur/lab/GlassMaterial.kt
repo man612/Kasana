@@ -120,15 +120,22 @@ half4 main(float2 p) {
     half4 c = content.eval(sampleP);
     // Limit highlights directly under white glyphs without fogging dark pixels.
     float luma = dot(float3(c.rgb), float3(0.2126, 0.7152, 0.0722));
-    // Keep the detail of the real backdrop, but temper saturated transaction
-    // colours and bright lettering where they compete with the dock glyphs.
+    // Only synthetic colour marks and surface shapes reach this sampler.
+    // Control excessive luminance under the foreground glyphs.
     c.rgb = mix(c.rgb, half3(half(luma)), half(clearControl * dark * 0.26));
     c.rgb *= half(1.0 - dark * (0.68 + 0.06 * clearControl) * smoothstep(0.16, 0.91, luma));
     // A small ambient reflection keeps the outline readable over pure black.
     c.rgb += half3(half(dark * (0.078 - 0.062 * clearControl) * (1.0 - smoothstep(0.0, 0.26, luma)))) * c.a;
-    float light = max(0.0, dot(normal, float2(-0.55, -0.835)));
-    float glint = light * light * smoothstep(0.89, 1.0, u) * 0.16;
-    return half4(mix(c.rgb, half3(c.a), half(glint)), c.a);
+    // Two opposing catchlights live on the curved edge. Keep the centre
+    // optically quiet. Reuse the same premultiplied sample and edge normal.
+    float incident = dot(normal, float2(-0.55, -0.835));
+    float front = max(0.0, incident);
+    float back = max(0.0, -incident);
+    float rim = smoothstep(0.74, 1.0, u);
+    float specular = (front*front*0.31 + back*back*0.18) * rim;
+    float shoulder = 4.0*u*(1.0-u);
+    c.rgb *= half(1.0 - 0.085*shoulder*shoulder);
+    return half4(mix(c.rgb, half3(c.a), half(specular)), c.a);
 }
 """
 
@@ -152,9 +159,9 @@ internal fun Modifier.lensedGlass(source: GlassSource?, radius: Dp?, blur: Dp, f
     val lens = rememberGraphicsLayer()
     // Construct the AGSL program once per material instance, not once per animated size.
     val shader = remember { runCatching { RuntimeShader(LensShader) }.getOrNull() }
-    // Only the two small navigation lenses bypass resampling and frost.
-    // Sheets retain the half-resolution pass.
-    val sample = if (clearControl) 1f else .5f
+    // Unfrosted Water needs full detail. Sample frosted controls at half
+    // resolution, including the sheet band, before applying the edge lens.
+    val sample = if (clearControl && blur == 0.dp) 1f else .5f
     val blurPixels=with(LocalDensity.current){blur.toPx() * sample}
     // The blur kernel is independent of animated sheet bounds. Do not recreate
     // that GPU resource merely because the sheet height springs to a new value.
@@ -197,27 +204,11 @@ internal fun NavigationSwatch(modifier:Modifier, source:GlassSource) {
     }
 }
 
-// Blur only the clipped control rectangle. No water shader or animated uniforms.
+// Clear keeps one bounded blur + lens chain per capsule, with no idle clock.
 @Composable
-internal fun Modifier.clearGlass(source: GlassSource, base: Color, tint: Float): Modifier {
-    if (Build.VERSION.SDK_INT < 33) return background(base)
-    val blur = with(LocalDensity.current) { 3.dp.toPx() }
-    val effect = remember(blur) {
-        runCatching { PlatformEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP).asComposeRenderEffect() }.getOrNull()
-    } ?: return background(base)
-    val patch = rememberGraphicsLayer()
-    SideEffect { patch.renderEffect = effect }
-    var origin by remember { mutableStateOf(Offset.Zero) }
-    return onGloballyPositioned { origin = it.positionInRoot() }.drawWithContent {
-        if (drawContext.canvas.nativeCanvas.isHardwareAccelerated && source.layer.size.width > 0 && source.layer.size.height > 0) {
-            val delta = source.origin - origin
-            patch.record { translate(delta.x, delta.y) { drawLayer(source.layer) } }
-            drawLayer(patch)
-            drawRect(base.copy(alpha=tint))
-        } else drawRect(base)
-        drawContent()
-    }
-}
+internal fun Modifier.clearGlass(source: GlassSource, base: Color, tint: Float): Modifier =
+    lensedGlass(source, null, 3.dp, base, clearControl = true)
+        .glassFace(source, base, false, tint, fallbackTint = 1f)
 
 internal data class GlassBlend(val edge:Float,val inner:Float) {
     val center get()=edge+(1f-edge)*inner
@@ -259,11 +250,11 @@ internal fun Modifier.glassFace(
 // also covers the sampled strip's bottom clamp and optical edge.
 internal fun Modifier.sheetMaterial(source: GlassSource?, base: Color, opaque: Boolean, opacity: Int, light: Color) =
     drawWithCache {
-        val tint = (opacity / 100f - .44f).coerceIn(.44f,.68f)
+        val tint = (opacity / 100f - .50f).coerceIn(.36f,.58f)
         val band = Size(size.width, minOf(size.height, 72.dp.toPx()))
-        val reflection = androidx.compose.ui.graphics.Brush.verticalGradient(
-            0f to light.copy(.145f), .22f to light.copy(.055f),
-            1f to light.copy(0f), endY = band.height.coerceAtLeast(1f))
+        val reflection = androidx.compose.ui.graphics.Brush.radialGradient(
+            listOf(light.copy(.19f), light.copy(.065f), light.copy(0f)),
+            center = Offset(size.width * .22f, 0f), radius = band.height.coerceAtLeast(1f))
         val wash = androidx.compose.ui.graphics.Brush.verticalGradient(
             0f to base.copy(alpha = tint), .62f to base.copy(alpha = tint + .14f),
             1f to base, endY = 72.dp.toPx())
@@ -271,7 +262,11 @@ internal fun Modifier.sheetMaterial(source: GlassSource?, base: Color, opaque: B
             if (!opaque && source != null && drawContext.canvas.nativeCanvas.isHardwareAccelerated)
                 drawRect(wash)
             else drawRect(base)
-            if (!opaque && source != null) drawRect(reflection, size=band)
+            if (!opaque && source != null && band.height > 0f) {
+                // Elliptical falloff along the leading shoulder, fading into
+                // the opaque reading surface before the first field.
+                scale(3.5f, 1f, Offset(size.width * .22f, 0f)) { drawRect(reflection, size=band) }
+            }
             drawContent()
         }
     }

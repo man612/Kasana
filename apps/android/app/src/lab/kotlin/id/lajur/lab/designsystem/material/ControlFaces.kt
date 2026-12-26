@@ -120,7 +120,7 @@ internal fun Modifier.floatingControl(role: ControlRole, source: GlassSource?, o
             .glassRim(s.dark, false, 21.dp).iconDew(s, null)
     }
     if (navigationStyle == NavigationStyle.Clear)
-        return face.clearGlass(source, s.field, if (s.dark) .46f else .56f)
+        return face.clearGlass(source, s.field, if (s.dark) .36f else .49f)
             .glassRim(s.dark, false).clearSheen(s)
     val tint = if (role == ControlRole.Add) { if (s.dark) .20f else .55f }
         else if (s.dark) .24f else .56f
@@ -129,18 +129,40 @@ internal fun Modifier.floatingControl(role: ControlRole, source: GlassSource?, o
         .glassRim(s.dark, false)
 }
 
-// Stationary highlights follow the capsule. No clock or water shader in Clear.
+// A static shoulder and reflected lower edge also read over a plain canvas.
 private fun Modifier.clearSheen(s: Style) = drawWithCache {
     val light = if (s.dark) s.text else Color.White
     val wash = Brush.verticalGradient(
-        0f to light.copy(.22f), .24f to light.copy(.065f),
-        .65f to light.copy(0f), 1f to s.reflectedInk().copy(.085f))
-    onDrawBehind { drawRect(wash) }
+        0f to light.copy(.19f), .20f to light.copy(.045f),
+        .66f to light.copy(0f), 1f to s.reflectedInk().copy(.12f))
+    val highlight = Brush.linearGradient(
+        0f to light.copy(.16f), .27f to light.copy(0f),
+        .73f to light.copy(0f), 1f to light.copy(.11f),
+        start=Offset.Zero, end=Offset(size.width,size.height))
+    onDrawBehind { drawRect(wash); drawRect(highlight) }
 }
 
-internal fun Modifier.clearSelection(s: Style) = clip(CircleShape)
-    .background(lerp(s.field, s.text, if (s.dark) .22f else .15f).copy(.79f))
+// The indicator follows the existing scrub spring. Move a single cached
+// reflection with the finger. Do not start an extra animation or blur the label.
+internal fun Modifier.clearSelection(s: Style, position: State<Float>? = null,
+    pressure: State<Float>? = null) = clip(CircleShape)
+    .background(lerp(s.field, s.blue, if (s.dark) .21f else .14f).copy(.83f))
     .drawWithCache(GlassRimDrawCache(s.dark, null, true))
+    .drawWithCache {
+        val glow = if (s.dark) s.text else Color.White
+        val radius = size.maxDimension.coerceAtLeast(1f)
+        val shine = Brush.radialGradient(listOf(glow.copy(.23f),glow.copy(0f)),
+            center=Offset.Zero,radius=radius)
+        val sign = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Ltr) 1f else -1f
+        onDrawBehind {
+            val index = position?.value ?: 0f
+            val phase = (index - kotlin.math.round(index)) * sign
+            val pressed = (pressure?.value ?: 0f).coerceIn(0f,1f)
+            translate(size.width*(.32f + phase*.55f),size.height*(-.18f + pressed*.28f)) {
+                drawCircle(shine,radius,Offset.Zero,alpha=.55f + .45f*pressed)
+            }
+        }
+    }
 
 internal data class SheetStyle(val tuning: Tuning, val radius: Dp)
 

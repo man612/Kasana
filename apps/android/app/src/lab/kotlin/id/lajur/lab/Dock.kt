@@ -241,7 +241,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                         rotationZ = delta * moving * (if (liquid) 4f else 1.6f)
                         if (flow != null) translationY=flow.slosh*1.7.dp.toPx()
                     }.then(if (flow != null) Modifier.liquidSelection(s,flow)
-                        else if (glass) Modifier.clearSelection(s) else Modifier.clip(CircleShape).background(s.text)))
+                        else if (glass) Modifier.clearSelection(s, if (reduce) null else position, pulse) else Modifier.clip(CircleShape).background(s.text)))
                     Tab.entries.forEach { tab ->
                         val selected = active == tab
                         val index = tab.ordinal

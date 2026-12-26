@@ -287,15 +287,22 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
 internal fun WorkspaceBackdrop(glass: GlassSource?, viewport: androidx.compose.foundation.lazy.LazyListState) {
     if (glass == null) return
     val s = style
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val edge = remember(density) { androidx.compose.ui.graphics.drawscope.Stroke(with(density) { 2.dp.toPx() }) }
     Spacer(Modifier.fillMaxSize().captureGlass(glass).drawBehind {
-        drawRect(s.canvas.copy(.14f))
+        drawRect(s.canvas.copy(.25f))
         val info = viewport.layoutInfo
         val radius = CornerRadius(LajurSpacing.cardRadius.toPx())
         val gap = LajurSpacing.caption.toPx()
         for (item in info.visibleItemsInfo) {
             val top = (item.offset - info.viewportStartOffset).toFloat()
-            if (item.size > gap) drawRoundRect(s.field.copy(.28f), Offset(0f, top),
-                Size(size.width, item.size - gap), radius)
+            if (item.size > gap) {
+                // Coarse planes follow the list. No label, bar length, row ID or value.
+                val bounds = Size(size.width, item.size - gap)
+                drawRoundRect(s.field.copy(.40f), Offset(0f, top), bounds, radius)
+                drawRoundRect(s.text.copy(.085f), Offset(0f, top), bounds, radius,
+                    style = edge)
+            }
         }
         for (mark in glass.reflections) {
             val point = mark.center
