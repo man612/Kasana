@@ -10,7 +10,16 @@ import androidx.annotation.RequiresApi
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.ui.geometry.isSpecified
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.highlight.HighlightStyle
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
@@ -19,7 +28,6 @@ import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -34,9 +42,10 @@ import androidx.compose.ui.unit.IntSize
 import kotlin.math.roundToInt
 
 // Share a financial-content-free surface layer. Only small control surfaces are filtered.
-// No bitmap readback, screenshot, network, third-party dependency or refraction
+// No bitmap readback, screenshot, network or refraction
 // on financial content. Older/software rendering keeps the existing solid face.
-internal class GlassSource(val layer: GraphicsLayer) {
+internal class GlassSource(val backdrop: LayerBackdrop) {
+    val layer get() = backdrop.graphicsLayer
     var origin by mutableStateOf(Offset.Zero)
     val reflections = mutableStateListOf<Reflection>()
 }
@@ -78,27 +87,97 @@ internal fun rememberGlassSource(enabled: Boolean, sharedBackdrop: Boolean = fal
         layer.compositingStrategy = if (sharedBackdrop) CompositingStrategy.Offscreen
             else CompositingStrategy.Auto
     }
-    return remember(layer) { GlassSource(layer) }
+    val canvas = style.canvas
+    val backdrop = rememberLayerBackdrop(layer) {
+        // Opaque safe backing prevents the real, unfiltered list showing
+        // through the gaps between reflected shapes or outside page insets.
+        drawRect(canvas)
+        drawContent()
+    }
+    return remember(backdrop) { GlassSource(backdrop) }
 }
 
 internal fun Modifier.captureGlass(source: GlassSource?): Modifier {
     if (source == null) return this
-    return onGloballyPositioned { source.origin = it.positionInRoot() }.drawWithContent {
-        if (drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
-            source.layer.record { this@drawWithContent.drawContent() }
-            drawLayer(source.layer)
-        }
-    }
+    // Only the empty workspace Spacer and synthetic navigation swatch use this.
+    return onGloballyPositioned { source.origin = it.positionInRoot() }
+        .layerBackdrop(source.backdrop)
 }
 
-// A capsule-shaped optical gradient bends samples inward only near its edge.
-// The UI above it is not the input texture and remains sharp. One filtered sample,
-// clamped sample coordinates, no temporal readback or per-pixel loops.
+internal enum class LensTarget(val shoulder: Dp, val depth: Dp) {
+    Rail(13.dp, 18.dp), Selection(10.dp, 16.dp), Add(12.dp, 17.dp),
+    Toolbar(8.dp, 11.dp), Close(8.dp, 11.dp), Header(14.dp, 17.dp)
+}
+
+// Draw callbacks are serial on the UI thread. Keep failure local to this face.
+// No snapshot writes while attaching a node or recording a frame.
+private class LensStatus {
+    var ready = false
+    var reported = false
+}
+
+// A small range of incident angles. The press clock drives the reflection
+// without changing any blur/lens uniform or allocating a style per frame.
+private val glints = Array(25) { step ->
+    Highlight(width = .8.dp, blurRadius = 0.dp, style = HighlightStyle.Default(
+        intensity = .48f, angle = 24f + step * 1.75f, falloff = 1.6f))
+}
+
+@Composable
+internal fun Modifier.lensedGlass(
+    source: GlassSource, target: LensTarget, shape: CornerBasedShape,
+    base: Color, tint: Float, frost: Dp, pressure: State<Float>? = null,
+    location: State<Float>? = null
+): Modifier {
+    val status = remember(source, target) { LensStatus() }
+    val reduced = LocalReducedMotion.current
+    // Keep the modifier node and its shader cache through drag recompositions.
+    val filter = remember(source, target, shape, base, tint, frost, pressure, location, reduced) {
+        Modifier.drawBackdrop(
+            backdrop = source.backdrop,
+            shape = { shape },
+            shadow = null,
+            effects = {
+                // Backdrop also invokes effects on attach, before first measure.
+                status.ready = false
+                if (size.isSpecified && size.minDimension > 0f) {
+                    try {
+                        blur(frost.toPx())
+                        lens(minOf(target.shoulder.toPx(), size.minDimension * .44f),
+                            target.depth.toPx(), depthEffect = true)
+                        status.ready = renderEffect != null
+                    } catch (_: RuntimeException) {
+                        renderEffect = null
+                    }
+                }
+            },
+            highlight = {
+                if (!status.ready) null else {
+                    val press = if (reduced) 0f else pressure?.value ?: 0f
+                    val x = if (reduced) 1.5f else location?.value ?: 1.5f
+                    glints[(6f + 4f * x + 6f * press).roundToInt().coerceIn(glints.indices)]
+                }
+            },
+            onDrawSurface = {
+                val live = status.ready && drawContext.canvas.nativeCanvas.isHardwareAccelerated &&
+                    source.layer.size.width > 0 && source.layer.size.height > 0
+                drawRect(if (live) base.copy(alpha = tint) else base)
+                if (BuildConfig.DEBUG && live && !status.reported) {
+                    status.reported = true
+                    android.util.Log.i("LajurOptics", "Backdrop draw $target")
+                }
+            }
+        )
+    }
+    return then(filter)
+}
+
+// The existing inset of a dark confirmation is a separate, downsampled
+// perimeter. Never apply a full-size backdrop modifier to its text or CTA.
 private const val LensShader = """
 uniform shader content;
 uniform float2 bounds;
 uniform float dark;
-uniform float clearControl;
 uniform float depth;
 uniform float radius;
 half4 main(float2 p) {
@@ -122,10 +201,9 @@ half4 main(float2 p) {
     float luma = dot(float3(c.rgb), float3(0.2126, 0.7152, 0.0722));
     // Only synthetic colour marks and surface shapes reach this sampler.
     // Control excessive luminance under the foreground glyphs.
-    c.rgb = mix(c.rgb, half3(half(luma)), half(clearControl * dark * 0.26));
-    c.rgb *= half(1.0 - dark * (0.68 + 0.06 * clearControl) * smoothstep(0.16, 0.91, luma));
+    c.rgb *= half(1.0 - dark * 0.68 * smoothstep(0.16, 0.91, luma));
     // A small ambient reflection keeps the outline readable over pure black.
-    c.rgb += half3(half(dark * (0.078 - 0.062 * clearControl) * (1.0 - smoothstep(0.0, 0.26, luma)))) * c.a;
+    c.rgb += half3(half(dark * 0.078 * (1.0 - smoothstep(0.0, 0.26, luma)))) * c.a;
     // Two opposing catchlights live on the curved edge. Keep the centre
     // optically quiet. Reuse the same premultiplied sample and edge normal.
     float incident = dot(normal, float2(-0.55, -0.835));
@@ -140,11 +218,10 @@ half4 main(float2 p) {
 """
 
 @RequiresApi(33)
-private fun lensEffect(shader: RuntimeShader, width: Float, height: Float, depth: Float, radius: Float, dark: Boolean, clearControl: Boolean, frost: PlatformEffect?): androidx.compose.ui.graphics.RenderEffect? =
+private fun lensEffect(shader: RuntimeShader, width: Float, height: Float, depth: Float, radius: Float, dark: Boolean, frost: PlatformEffect?): androidx.compose.ui.graphics.RenderEffect? =
     runCatching {
         shader.setFloatUniform("bounds", width, height)
         shader.setFloatUniform("dark", if (dark) 1f else 0f)
-        shader.setFloatUniform("clearControl", if (clearControl) 1f else 0f)
         shader.setFloatUniform("depth", depth)
         shader.setFloatUniform("radius", radius)
         val optical = PlatformEffect.createRuntimeShaderEffect(shader, "content")
@@ -153,15 +230,13 @@ private fun lensEffect(shader: RuntimeShader, width: Float, height: Float, depth
     }.getOrNull()
 
 @Composable
-internal fun Modifier.lensedGlass(source: GlassSource?, radius: Dp?, blur: Dp, fallback: Color, band: Dp? = null, clearControl: Boolean = false): Modifier {
-    if (source == null || Build.VERSION.SDK_INT < 33) return this
+internal fun Modifier.alertPerimeter(source: GlassSource, radius: Dp, blur: Dp, fallback: Color): Modifier {
+    if (Build.VERSION.SDK_INT < 33) return background(fallback)
     val dark = style.dark
     val lens = rememberGraphicsLayer()
     // Construct the AGSL program once per material instance, not once per animated size.
     val shader = remember { runCatching { RuntimeShader(LensShader) }.getOrNull() }
-    // Unfrosted Water needs full detail. Sample frosted controls at half
-    // resolution, including the sheet band, before applying the edge lens.
-    val sample = if (clearControl && blur == 0.dp) 1f else .5f
+    val sample = .5f
     val blurPixels=with(LocalDensity.current){blur.toPx() * sample}
     // The blur kernel is independent of animated sheet bounds. Do not recreate
     // that GPU resource merely because the sheet height springs to a new value.
@@ -170,12 +245,12 @@ internal fun Modifier.lensedGlass(source: GlassSource?, radius: Dp?, blur: Dp, f
     }.getOrNull()else null}
     var origin by remember { mutableStateOf(Offset.Zero) }
     return onGloballyPositioned { origin = it.positionInRoot() }.drawWithCache {
-        val height = minOf(size.height, band?.toPx() ?: size.height)
+        val height = size.height
         val pixels = IntSize((size.width*sample).roundToInt().coerceAtLeast(1),
             (height*sample).roundToInt().coerceAtLeast(1))
         val effect = if (Build.VERSION.SDK_INT >= 33 && shader != null && (blurPixels == 0f || frost != null) && size.width > 0f && height > 0f)
-            lensEffect(shader, pixels.width.toFloat(), pixels.height.toFloat(), (if (clearControl) 10f else 15f) * density * sample,
-                (radius?.toPx() ?: height / 2f) * sample, dark, clearControl, frost) else null
+            lensEffect(shader, pixels.width.toFloat(), pixels.height.toFloat(), 15f * density * sample,
+                radius.toPx() * sample, dark, frost) else null
         lens.renderEffect = effect
         onDrawWithContent {
             if (effect != null && drawContext.canvas.nativeCanvas.isHardwareAccelerated &&
@@ -203,12 +278,6 @@ internal fun NavigationSwatch(modifier:Modifier, source:GlassSource) {
         drawCircle(s.symbolPurple.copy(.36f),size.height*.66f,Offset(size.width*.87f,size.height))
     }
 }
-
-// Clear keeps one bounded blur + lens chain per capsule, with no idle clock.
-@Composable
-internal fun Modifier.clearGlass(source: GlassSource, base: Color, tint: Float): Modifier =
-    lensedGlass(source, null, 3.dp, base, clearControl = true)
-        .glassFace(source, base, false, tint, fallbackTint = 1f)
 
 internal data class GlassBlend(val edge:Float,val inner:Float) {
     val center get()=edge+(1f-edge)*inner
@@ -246,30 +315,17 @@ internal fun Modifier.glassFace(
     }
 }
 
-// The frosted area ends above the editable body. Its opaque lower stop
-// also covers the sampled strip's bottom clamp and optical edge.
-internal fun Modifier.sheetMaterial(source: GlassSource?, base: Color, opaque: Boolean, opacity: Int, light: Color) =
-    drawWithCache {
-        val tint = (opacity / 100f - .50f).coerceIn(.36f,.58f)
-        val band = Size(size.width, minOf(size.height, 72.dp.toPx()))
-        val reflection = androidx.compose.ui.graphics.Brush.radialGradient(
-            listOf(light.copy(.19f), light.copy(.065f), light.copy(0f)),
-            center = Offset(size.width * .22f, 0f), radius = band.height.coerceAtLeast(1f))
-        val wash = androidx.compose.ui.graphics.Brush.verticalGradient(
-            0f to base.copy(alpha = tint), .62f to base.copy(alpha = tint + .14f),
-            1f to base, endY = 72.dp.toPx())
-        onDrawWithContent {
-            if (!opaque && source != null && drawContext.canvas.nativeCanvas.isHardwareAccelerated)
-                drawRect(wash)
-            else drawRect(base)
-            if (!opaque && source != null && band.height > 0f) {
-                // Elliptical falloff along the leading shoulder, fading into
-                // the opaque reading surface before the first field.
-                scale(3.5f, 1f, Offset(size.width * .22f, 0f)) { drawRect(reflection, size=band) }
-            }
-            drawContent()
-        }
+// Fade to the fully opaque body before the lower edge of the 84 dp strip.
+internal fun Modifier.sheetMaterial(base: Color, opacity: Int): Modifier = drawWithCache {
+    val tint = (opacity / 100f - .50f).coerceIn(.36f,.58f)
+    val wash = androidx.compose.ui.graphics.Brush.verticalGradient(
+        0f to base.copy(alpha = tint), .62f to base.copy(alpha = tint + .14f),
+        1f to base, endY = 72.dp.toPx())
+    onDrawWithContent {
+        drawContent()
+        drawRect(wash)
     }
+}
 
 // Only toolbar icons can read the sibling source. Preserve the list slot and its scroll anchor.
 @Composable

@@ -153,7 +153,7 @@ internal fun LabApp(model: LabModel) {
         LocalWalletTextures provides textures, LocalPrivacyPhase provides privacyPhase,
         id.lajur.mobile.LocalAmountMotion provides !reduced,
         LocalFlatControls provides shell.opaqueDock) {
-        PreferFastFrames(!reduced)
+        val powerSaving = PreferFastFrames(!reduced)
         Box(Modifier.fillMaxSize().background(theme.canvas), contentAlignment = Alignment.Center) {
             val activeIdentity=identity
             if(activeIdentity!=null) IdentityScreen(activeIdentity,model)
@@ -175,7 +175,7 @@ internal fun LabApp(model: LabModel) {
                 val remote by model.directorySession.collectAsStateWithLifecycle()
                 remote?.let { BindServerBook(it, model, shell.hasPanel) }
                 BookWorkspace(model, shell.tab, shell.opaqueDock, shell.hasPanel, shell.swipeTabs,
-                    opticalPreview = shell.allowLocalOptics(remote != null), navigationStyle = shell.navigationStyle,
+                    opticalPreview = shell.allowLocalOptics(remote != null) && !powerSaving, navigationStyle = shell.navigationStyle,
                     edgeToEdgeList = remote == null,
                     header = { if (remote == null) StorageNotice(model) },
                     overlay = { ActivePanel(session, ledger, model) }) { shownTab, backdrop ->

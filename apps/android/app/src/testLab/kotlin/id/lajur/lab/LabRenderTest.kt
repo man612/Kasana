@@ -5517,6 +5517,41 @@ class LabRenderTest {
         capture("directory-stack-320")
     }
 
+    @Test @Config(qualifiers="en-rUS-w320dp-h740dp-port-night-mdpi")
+    fun cloudDirectoryKeepsScopeAndMonthTargetsAtDoubleType() {
+        animationScale(0f)
+        start()
+        val model = ui.activity.model
+        val book = requireNotNull(model.state.value.ledger)
+        ui.runOnIdle {
+            model.update { copy(offset = 0, walletHidden = true) }
+            ui.activity.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) { LabApp(model) }
+            }
+        }
+        val steps = listOf("period-picker-back", "period-picker", "period-picker-next")
+        val cells = steps.map { bounds(it) }
+        assertTrue(cells.all { it.width >= 48f && it.height >= 48f })
+        assertTrue(cells.zipWithNext().all { (a, b) -> a.right <= b.left })
+        ui.onNodeWithTag(steps.last()).assertIsNotEnabled()
+        ui.onNodeWithTag(steps.first()).performClick()
+        ui.onNodeWithTag(steps.last()).assertIsEnabled().performClick()
+        ui.waitForIdle()
+        assertEquals(0, model.state.value.offset)
+        ui.onNodeWithTag("directory").performClick()
+        ui.onNodeWithTag("menu-scope-Reports").performClick().assertIsSelected()
+        ui.onNodeWithTag("menu-list").performScrollToNode(hasTestTag("menu-report-CashFlow"))
+        ui.onNodeWithTag("menu-report-CashFlow").assertIsDisplayed()
+        capture("directory-reports-double-320")
+        ui.onNodeWithTag("menu-search").performTextReplacement("no-such-synthetic-item")
+        ui.onNodeWithTag("menu-clear-empty").performScrollTo().performClick()
+        ui.onNodeWithTag("menu-scope-Reports").assertIsSelected()
+        ui.onNodeWithTag("close").performClick()
+        ui.waitForIdle()
+        assertTrue(model.state.value.walletHidden)
+        assertSame(book, model.state.value.ledger)
+    }
+
     @Test fun cloudDirectoryVisitsEveryFeatureAndReport() {
         start()
         val model=ui.activity.model

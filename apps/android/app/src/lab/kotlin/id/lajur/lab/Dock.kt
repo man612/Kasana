@@ -196,7 +196,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
     Row(modifier.widthIn(max = 490.dp).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BoxWithConstraints(Modifier.weight(1f).shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false)
-            .floatingControl(ControlRole.Dock, source, opaque, navigationStyle)
+            .floatingControl(ControlRole.Dock, source, opaque, navigationStyle, pulse, position)
             .then(if (flow != null) Modifier.waterSurface(s,flow) else Modifier)
             // Observe the real impact point, even on a short tap. Never claim
             // the gesture from the tab, scrub or double-tap handlers.
@@ -240,8 +240,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                         scaleX = 1f + .115f * moving + .024f * pulse.value
                         rotationZ = delta * moving * (if (liquid) 4f else 1.6f)
                         if (flow != null) translationY=flow.slosh*1.7.dp.toPx()
-                    }.then(if (flow != null) Modifier.liquidSelection(s,flow)
-                        else if (glass) Modifier.clearSelection(s, if (reduce) null else position, pulse) else Modifier.clip(CircleShape).background(s.text)))
+                    }.dockSelection(if (glass) source else null, flow, position, pulse))
                     Tab.entries.forEach { tab ->
                         val selected = active == tab
                         val index = tab.ordinal
@@ -357,7 +356,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
             else if (!remote.expired && model.state.value.panel == null) remote.cash.start(false)
         })
             .shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false)
-            .floatingControl(ControlRole.Add, source, opaque, navigationStyle)
+            .floatingControl(ControlRole.Add, source, opaque, navigationStyle, addPressure.asState())
             .then(if (flow != null) Modifier.graphicsLayer().addBubble(s,flow,addPressure.asState(),current) else Modifier)
             .semantics {
                 contentDescription = add
@@ -398,12 +397,7 @@ internal fun NavigationPreview(navigation: NavigationStyle) {
                 verticalAlignment=Alignment.CenterVertically) {
                 Tab.entries.forEach { tab ->
                     val selected=tab==Tab.Dashboard
-                    val face=when {
-                        !selected -> Modifier
-                        water!=null -> Modifier.liquidSelection(s,water)
-                        source!=null -> Modifier.clearSelection(s)
-                        else -> Modifier.clip(CircleShape).background(s.text)
-                    }
+                    val face = if (selected) Modifier.dockSelection(source, water, zero, zero) else Modifier
                     Box(Modifier.weight(1f).fillMaxHeight().then(face),contentAlignment=Alignment.Center) {
                         Glyph(tab,zero,240f,one,s.text,if(source==null)s.actionText else s.text)
                     }

@@ -121,13 +121,14 @@ internal fun BookPeriodRail(identity: Any, title: String, tag: String,
             Modifier.testTag(tag + if (back) "-back" else "-next"), enabled, grouped=true, onClick=click)
     }
     Box {
-        // One lens for the entire rail. The three hit regions stay independent.
+        // One polished surface for the entire rail. The three hit regions stay independent.
         Spacer(Modifier.matchParentSize()
             .padding(vertical = (LajurSpacing.touchTarget - LajurSpacing.iconFace) / 2)
             .toolbarGlass())
         Row(verticalAlignment = Alignment.CenterVertically) {
             Step(true, canBack, previous)
-            val center = if (wide) Modifier.weight(1f) else Modifier
+            // Measure both step targets before the month at large font scales.
+            val center = Modifier.weight(1f, fill = wide)
             Box(center.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                 .motionClick(onClick = open).testTag(tag), contentAlignment = Alignment.Center) {
                 val reveal = rememberReveal(identity, Motion.ChoiceDuration)

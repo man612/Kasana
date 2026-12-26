@@ -4,6 +4,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -83,15 +86,14 @@ internal fun Modifier.controlFace(base: Color, radius: Dp = LajurSpacing.buttonR
     clip(RoundedCornerShape(radius)).background(base)
 
 @Composable
-internal fun Modifier.iconControlFace(base: Color, radius: Dp = 21.dp, pressure: State<Float>? = null): Modifier {
+internal fun Modifier.iconControlFace(base: Color, radius: Dp = 21.dp, pressure: State<Float>? = null, optical: Boolean = true): Modifier {
     // A tinted state (e.g. hidden balances) owns its alpha. A lens would
     // replace it with the surface tint, hiding a glyph of the same hue.
-    val source = LocalToolbarSource.current?.takeIf { base.alpha == 1f }
+    val source = LocalToolbarSource.current?.takeIf { optical && base.alpha == 1f }
     val effect = surfaceEffect(ControlRole.InlineIcon, LocalFlatControls.current, source != null)
     if (source!=null && effect == SurfaceEffect.Backdrop) {
-        return clip(RoundedCornerShape(radius)).lensedGlass(source,radius,0.dp,base)
-            .glassFace(source,base,false,.29f,fallbackTint=1f,radius=radius)
-            .glassRim(style.dark,false,radius).iconDew(style,pressure)
+        return lensedGlass(source, LensTarget.Toolbar, RoundedCornerShape(radius),
+            base, if (style.dark) .32f else .50f, 2.dp, pressure)
     }
     val fill = if (style.dark && base.alpha == 1f && effect == SurfaceEffect.Rim) androidx.compose.ui.graphics.lerp(base,style.text,.024f) else base
     val face = controlFace(fill, radius)
@@ -101,13 +103,15 @@ internal fun Modifier.iconControlFace(base: Color, radius: Dp = 21.dp, pressure:
 
 @Composable
 internal fun Modifier.toolbarGlass(): Modifier {
-    val face = iconControlFace(style.card, LajurSpacing.iconFace / 2)
+    // Period and filter pills contain text. Only their local finish is allowed.
+    val face = iconControlFace(style.card, LajurSpacing.iconFace / 2, optical = false)
     return if (LocalFlatControls.current) face else face.clearSheen(style)
 }
 
 @Composable
 internal fun Modifier.floatingControl(role: ControlRole, source: GlassSource?, opaque: Boolean,
-    navigationStyle: NavigationStyle = NavigationStyle.Clear): Modifier {
+    navigationStyle: NavigationStyle = NavigationStyle.Clear,
+    pressure: State<Float>? = null, location: State<Float>? = null): Modifier {
     require(role == ControlRole.Dock || role == ControlRole.Add || role == ControlRole.Close)
     val s = style
     val base = if (role == ControlRole.Close) s.field else s.card
@@ -117,19 +121,15 @@ internal fun Modifier.floatingControl(role: ControlRole, source: GlassSource?, o
         return face.background(base)
     }
     if (source == null) return face.background(base)
-    if (role == ControlRole.Close) {
-        return face.lensedGlass(source, 21.dp, 0.dp, base)
-            .glassFace(source, base, false, if (s.dark) .25f else .58f, fallbackTint=1f, radius=21.dp)
-            .glassRim(s.dark, false, 21.dp).iconDew(s, null)
+    val target = when (role) {
+        ControlRole.Close -> LensTarget.Close
+        ControlRole.Add -> LensTarget.Add
+        else -> LensTarget.Rail
     }
-    if (navigationStyle == NavigationStyle.Clear)
-        return face.clearGlass(source, s.field, if (s.dark) .36f else .49f)
-            .glassRim(s.dark, false).clearSheen(s)
-    val tint = if (role == ControlRole.Add) { if (s.dark) .20f else .55f }
-        else if (s.dark) .24f else .56f
-    return face.lensedGlass(source, null, 0.dp, base, clearControl = true)
-        .glassFace(source, base, false, tint, fallbackTint = 1f)
-        .glassRim(s.dark, false)
+    val water = navigationStyle == NavigationStyle.Water
+    val tint = if (s.dark) { if (water) .22f else .34f } else if (water) .42f else .51f
+    return lensedGlass(source, target, CircleShape, if (water) base else s.field,
+        tint, if (water) 1.dp else 3.dp, pressure, location)
 }
 
 // A static shoulder and reflected lower edge also read over a plain canvas.
@@ -145,27 +145,17 @@ private fun Modifier.clearSheen(s: Style) = drawWithCache {
     onDrawBehind { drawRect(wash); drawRect(highlight) }
 }
 
-// The indicator follows the existing scrub spring. Move a single cached
-// reflection with the finger. Do not start an extra animation or blur the label.
-internal fun Modifier.clearSelection(s: Style, position: State<Float>? = null,
-    pressure: State<Float>? = null) = clip(CircleShape)
-    .background(lerp(s.field, s.blue, if (s.dark) .21f else .14f).copy(.83f))
-    .drawWithCache(GlassRimDrawCache(s.dark, null, true))
-    .drawWithCache {
-        val glow = if (s.dark) s.text else Color.White
-        val radius = size.maxDimension.coerceAtLeast(1f)
-        val shine = Brush.radialGradient(listOf(glow.copy(.23f),glow.copy(0f)),
-            center=Offset.Zero,radius=radius)
-        val sign = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Ltr) 1f else -1f
-        onDrawBehind {
-            val index = position?.value ?: 0f
-            val phase = (index - kotlin.math.round(index)) * sign
-            val pressed = (pressure?.value ?: 0f).coerceIn(0f,1f)
-            translate(size.width*(.32f + phase*.55f),size.height*(-.18f + pressed*.28f)) {
-                drawCircle(shine,radius,Offset.Zero,alpha=.55f + .45f*pressed)
-            }
-        }
-    }
+// Read the same sibling geometry as the rail, never the rail or its labels.
+@Composable
+internal fun Modifier.dockSelection(source: GlassSource?, flow: DockWater?,
+    position: State<Float>, pulse: State<Float>): Modifier {
+    val s = style
+    if (source == null) return clip(CircleShape).background(s.text)
+    val ink = lerp(s.field, s.blue, if (s.dark) .32f else .25f)
+    val lens = lensedGlass(source, LensTarget.Selection, CircleShape, ink,
+        if (flow == null) .58f else .32f, 1.dp, pulse, position)
+    return if (flow == null) lens else lens.liquidSelection(s, flow)
+}
 
 internal data class SheetStyle(val tuning: Tuning, val radius: Dp)
 
@@ -178,10 +168,22 @@ internal fun Modifier.sheetFace(settings: SheetStyle, source: GlassSource?, opaq
     val effect = surfaceEffect(ControlRole.SheetHeader, flat, source != null)
     if (effect != SurfaceEffect.Backdrop)
         return clip(shape).background(s.popup)
-    return clip(shape)
-        .lensedGlass(source, radius, (settings.tuning.blur * .65f).dp, s.popup, band = 84.dp)
-        .sheetMaterial(source, s.popup, false, settings.tuning.opacity, if (s.dark) s.text else s.card)
-        .glassRim(s.dark, false, radius)
+    return clip(shape).drawWithCache {
+        val top = 72.dp.toPx().coerceAtMost(size.height)
+        val body = androidx.compose.ui.geometry.Size(size.width, size.height - top)
+        onDrawBehind { drawRect(s.popup, Offset(0f, top), body) }
+    }
+}
+
+// A sibling strip inside the animated outline. Never allocate a sheet-sized
+// filter or include a field, title, close button or nested panel in its input.
+@Composable
+internal fun SheetGlassBand(settings: SheetStyle, source: GlassSource) {
+    val shape = RoundedCornerShape(topStart = settings.radius, topEnd = settings.radius)
+    Spacer(Modifier.fillMaxWidth().height(84.dp)
+        .sheetMaterial(style.popup, settings.tuning.opacity)
+        .lensedGlass(source, LensTarget.Header, shape, style.popup, 0f,
+            (settings.tuning.blur * .65f).dp))
 }
 
 internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawChoice(
@@ -495,7 +497,7 @@ internal fun Modifier.alertFace(settings: SheetStyle, source: GlassSource?, opaq
     // The confirmation only transmits the backdrop at its perimeter.
     // Keep a single, opaque reading surface behind all copy and actions.
     val edge=if(source==null) face.background(s.field)
-        else face.lensedGlass(source,radius,settings.tuning.blur.dp,s.popup)
+        else face.alertPerimeter(source,radius,settings.tuning.blur.dp,s.popup)
             .glassFace(source,s.popup,false,.34f,fallbackTint=1f,radius=radius)
     return edge.glassRim(true,false,radius).drawWithCache {
         val inset=7.dp.toPx()

@@ -220,7 +220,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
             Box(Modifier.matchParentSize().then(scrim)
                 .clickable(remember { MutableInteractionSource() }, indication = null, onClick = exit)
                 .clearAndSetSemantics { })
-            Column(Modifier.safeDrawingPadding().imePadding().padding(if (alert) 22.dp else 10.dp)
+            Box(Modifier.safeDrawingPadding().imePadding().padding(if (alert) 22.dp else 10.dp)
                 .widthIn(max = if (alert) 340.dp else if (split) 1040.dp else if (directory) 370.dp else 560.dp).fillMaxWidth()
                 .then(if (directory || split) Modifier.fillMaxHeight() else Modifier)
                 .graphicsLayer {
@@ -249,8 +249,12 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 .then(if (closing) Modifier.clearAndSetSemantics { } else Modifier.testTag("sheet").semantics { paneTitle = title })
                 .then(if (alert) Modifier.alertFace(settings, source, opaque) else Modifier.sheetFace(settings, source, opaque))
                 .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
-                .onSizeChanged { visibleHeight = it.height }
-                .then(heightMotion)
+                .onSizeChanged { visibleHeight = it.height }, propagateMinConstraints = true
+            ) {
+                if (!alert && source != null && !LocalFlatControls.current) {
+                    Box(Modifier.matchParentSize()) { SheetGlassBand(settings, source) }
+                }
+                Column(Modifier.fillMaxWidth().then(heightMotion)
                 .onSizeChanged { contentHeight = it.height }
                 .padding(horizontal = if (panel==Panel.DatePicker) 12.dp else LajurSpacing.inset).padding(bottom = LajurSpacing.inset)
             ) {
@@ -285,15 +289,16 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                 }
                             }
                             val close = s("Tutup", "Close")
+                            val closePressure = remember(panel, reduced) { Animatable(0f) }
                             Box(Modifier.testTag("close").size(LajurSpacing.touchTarget).clip(CircleShape)
-                                .motionIconClick(enabled = !session.saving && !closing, onClick = exit)
+                                .motionIconClick(closePressure, enabled = !session.saving && !closing, onClick = exit)
                                 .semantics { contentDescription = close }, contentAlignment = Alignment.Center) {
                                 Canvas(Modifier.size(LajurSpacing.iconFace).graphicsLayer {
                                     val p = chrome?.let { Motion.revealGeometry(it.value, 2) } ?: 1f
                                     rotationZ = -32f * (1f - p)
                                     scaleX = .76f + .24f * p
                                     scaleY = scaleX
-                                }.floatingControl(ControlRole.Close, source, opaque)) {
+                                }.floatingControl(ControlRole.Close, source, opaque, pressure = closePressure.asState())) {
                                     val arm = size.width * .16f
                                     for (side in listOf(-1f, 1f)) {
                                         val line = Offset(arm, arm * side)
@@ -522,6 +527,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     }
                 }
                 }
+            }
             }
             if (closing) Box(Modifier.matchParentSize().pointerInput(Unit) {
                 awaitPointerEventScope {

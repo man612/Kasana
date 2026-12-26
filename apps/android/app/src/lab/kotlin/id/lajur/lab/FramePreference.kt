@@ -10,6 +10,10 @@ import android.view.View
 import android.view.Window
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -22,16 +26,18 @@ internal fun preferredRate(rates: Sequence<Float>): Float? =
 // A View vote alone did not produce 120 Hz during tap transitions on G45.
 // Keep the window preference scoped to foreground use and yield to power saver.
 @Composable
-internal fun PreferFastFrames(enabled: Boolean) {
+internal fun PreferFastFrames(enabled: Boolean): Boolean {
     val view = LocalView.current
-    val window = LocalActivity.current?.window ?: return
-    if (!enabled || !view.isHardwareAccelerated) return
-    LifecycleResumeEffect(view, window) {
-        val context = view.context
-        val power = context.getSystemService(PowerManager::class.java)
+    val window = LocalActivity.current?.window ?: return false
+    if (!view.isHardwareAccelerated) return false
+    val context = view.context
+    val power = remember(context) { context.getSystemService(PowerManager::class.java) }
+    var saving by remember(power) { mutableStateOf(power.isPowerSaveMode) }
+    LifecycleResumeEffect(view, window, enabled) {
         var restore: (() -> Unit)? = null
         fun update() {
-            if (power.isPowerSaveMode) {
+            saving = power.isPowerSaveMode
+            if (saving || !enabled) {
                 restore?.invoke()
                 restore = null
             } else if (restore == null) {
@@ -49,6 +55,7 @@ internal fun PreferFastFrames(enabled: Boolean) {
             restore?.invoke()
         }
     }
+    return saving
 }
 
 private fun requestFastFrames(view: View, window: Window): (() -> Unit)? {
