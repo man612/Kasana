@@ -586,8 +586,11 @@ internal fun Picker(panel: Panel, draft: Draft, ledger: Ledger, model: LabModel)
                 13, true, modifier = Modifier.weight(1f))
         }
     }
-    if (panel == Panel.Category && term.isNotEmpty() && matches.isNotEmpty())
-        Label(s("Kategori ditemukan · ", "Matching categories · ") + matches.size, 12, true, s.muted)
+    if (panel == Panel.Category && matches.isNotEmpty()) {
+        val hint = if(term.isNotEmpty()) s("Kategori ditemukan · ", "Matching categories · ") + matches.size
+            else s("Dipilih · ", "Selected · ") + ledger.categoryPath(draft.category.id)
+        Label(hint, 12, true, s.muted, Modifier.padding(horizontal=10.dp))
+    }
     // With an on-screen keyboard keep the search target stable. A short list
     // shrinks naturally when the keyboard is hidden or a physical keyboard is used.
     val ime = WindowInsets.ime.getBottom(LocalDensity.current)>0

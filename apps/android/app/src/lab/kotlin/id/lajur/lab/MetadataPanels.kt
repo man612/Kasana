@@ -83,7 +83,12 @@ internal fun MetadataPanel(session: Session, ledger: Ledger, model: LabModel) {
                         }
                         Column(Modifier.weight(1f)) {
                             Label(name.ifBlank { s("Nama baru", "New name") }, 17, true)
-                            Label(if(isPayee) s("Penerima / pengirim", "Payee / payer") else s("Tag transaksi", "Transaction tag"), 12, color=s.muted)
+                            val defaultCategory=ledger.categories.firstOrNull{it.id==category}
+                            Label(when {
+                                !isPayee -> s("Tag transaksi", "Transaction tag")
+                                defaultCategory!=null -> s("Kategori bawaan · ","Default category · ")+defaultCategory.name
+                                else -> s("Penerima / pengirim", "Payee / payer")
+                            }, 12, color=s.muted)
                         }
                     }
                     Spacer(Modifier.height(8.dp))
@@ -182,7 +187,8 @@ internal fun MetadataPanel(session: Session, ledger: Ledger, model: LabModel) {
             var query by remember { mutableStateOf("") }
             val target=ledger.catalog.payee(selected)
             RevealItem(0) { Card {
-                Label(s("Gabungkan ", "Merge ")+source.name,18,true)
+                PanelHeading(LajurGlyph.Person,source.name,s("Asal","From"),pigment(source.color))
+                if(target!=null) PanelHeading(LajurGlyph.Link,target.name,s("Tujuan","Into"),pigment(target.color))
                 Label(s("Semua transaksi dan alias akan dipindah ke penerima tujuan. Saldo tidak berubah.",
                     "Transactions and aliases move to the selected payee. Balances remain unchanged."),13,color=s.muted)
             } }

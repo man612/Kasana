@@ -66,7 +66,7 @@ import androidx.compose.ui.unit.dp
                     else -> s("Simulasi lokal · tanpa jaringan","Local simulation · offline")
                 }
                 RevealItem(0){CatalogGroup{
-                    PanelHeading(LajurGlyph.Scan,s("Periksa jurnal","Review journal"))
+                    PanelHeading(LajurGlyph.Scan,s("Periksa jurnal","Review journal"),modifier=Modifier.padding(horizontal=14.dp,vertical=8.dp))
                     CatalogRow(s("Deteksi transfer","Transfer detection"),s("Pasangkan arus keluar dan masuk","Pair outgoing and incoming records"),
                         glyph=LajurGlyph.Transfer,modifier=Modifier.testTag("opt-transfers"),open={resetTo(Panel.TransferScan)})
                     SheetRule()
@@ -74,7 +74,7 @@ import androidx.compose.ui.unit.dp
                         glyph=LajurGlyph.List,modifier=Modifier.testTag("opt-reconcile"),open={resetTo(Panel.Reconciliation)})
                 }}
                 RevealItem(1){CatalogGroup{
-                    PanelHeading(LajurGlyph.Sliders,s("Atur kategori dan aturan","Categories and rules"))
+                    PanelHeading(LajurGlyph.Sliders,s("Atur kategori dan aturan","Categories and rules"),modifier=Modifier.padding(horizontal=14.dp,vertical=8.dp))
                     if (!session.freeBeta) {
                         CatalogRow(s("Kategorisasi AI","AI categorization"),status,glyph=LajurGlyph.Spark,
                             modifier=Modifier.testTag("opt-ai-cat"),open={resetTo(Panel.AiCategorization)})

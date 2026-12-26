@@ -232,7 +232,8 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
         Panel.AutomationHistory->{
             val preview=session.autoPreview
             FormWithPinnedAction({
-                PanelHeading(LajurGlyph.Clock,ledger.rule(session.autoId)?.name.orEmpty())
+                PanelHeading(LajurGlyph.Clock,ledger.rule(session.autoId)?.name.orEmpty(),
+                    preview?.let{session.autoSelected.size.toString()+" / "+it.matches.size+s(" dipilih"," selected")})
                 Label(s("Pilih transaksi yang akan diubah. Saldo tidak berubah.","Choose records to update. Balances remain unchanged."),13,color=s.muted)
                 if(preview==null)Label(if(session.saving)s("Memeriksa…","Checking…")else s("Belum ada pratinjau","No preview"),13,color=s.muted)
                 else {
@@ -268,7 +269,13 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
         Panel.AutomationDelete->Confirmation(s("Hapus aturan?","Delete rule?"),
             s("Transaksi yang telah diubah tetap disimpan.","Previously updated transactions are kept."),
             s("Batal","Cancel"),s("Hapus","Delete"),"auto-confirm",true,session.autoError,{model.update{back()}},
-            subject=ledger.catalog.automations.firstOrNull{it.id==session.autoId}?.name){
+            subject=ledger.rule(session.autoId)?.let{r->
+                r.name+" · "+when {
+                    r.paused->s("Perlu diperbaiki","Needs repair")
+                    r.enabled->s("Aktif","Active")
+                    else->s("Nonaktif","Disabled")
+                }
+            }){
             session.autoId?.let{id->mutate({removeRule(id)},true)}
         }
         Panel.AutomationDiscard->Confirmation(s("Buang perubahan?","Discard changes?"),

@@ -34,7 +34,9 @@ internal fun TransactionTemplatePanel(session:Session,ledger:Ledger,model:LabMod
                 "The template replaces draft details and clears splits, reference and link. No transaction has been saved."),
             s("Batal","Cancel"),s("Gunakan template","Apply template"),"template-apply-confirm",
             session.pendingTemplateId!=null&&!session.saving,false,exit,intent=ActionIntent.Primary,
-            subject=session.templates.firstOrNull{it.id==session.pendingTemplateId}?.name,symbol=LajurGlyph.Layers) {
+            subject=session.templates.firstOrNull{it.id==session.pendingTemplateId}?.let{template->
+                listOfNotNull(template.name,s.kind(template.kind),template.amount?.let{s.money(it)}).joinToString(" · ")
+            },symbol=LajurGlyph.Layers) {
             val id=session.pendingTemplateId
             if(id!=null)model.update{chooseTemplate(id,confirmed=true)}
         }
@@ -73,7 +75,7 @@ private fun TemplatesList(session:Session,ledger:Ledger,model:LabModel){
                                 Modifier.weight(1f),if(template.kind==Kind.Income)s.green else s.text,14) {
                                 Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                                     Label(template.name,15,true)
-                                    Label(listOfNotNull(s.kind(template.kind),ledger.accounts.firstOrNull{it.id==template.accountId}?.name)
+                                    Label(listOfNotNull(s.kind(template.kind),account?.name)
                                         .joinToString(" · "),12,color=s.muted)
                                 }
                             }
@@ -141,26 +143,26 @@ private fun TemplateEditor(session:Session,ledger:Ledger,model:LabModel){
     val missing=s("Tidak tersedia","Unavailable")
     FormWithPinnedAction(body={
         Card {
-        PanelHeading(LajurGlyph.Layers,s("Nama template","Template name"))
-        Field(value.name,s("Nama template","Template name"),"template-name"){next->if(next.length<=100)change{copy(name=next)}}
-        val kinds = listOf(Kind.Expense, Kind.Income)
-        ChoiceSegments(kinds.map(s::kind), kinds.indexOf(value.kind),
-            { "template-kind-${kinds[it].name}" }, inverse=true) { index ->
-            change { copy(kind=kinds[index]) }
-        }
-        DetailChoice(s("Rekening","Account"),value.accountId?.let{id->ledger.manualAccounts().firstOrNull{it.id==id}?.name?:missing}?:s("Rekening saat ini","Current account"),
-            Modifier.testTag("template-field-account"),icon=LajurGlyph.Wallet){field(TemplateField.Account)}
-        if(value.accountId!=null){
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                Label(s("Simpan nominal","Pin amount"),14,true,modifier=Modifier.weight(1f))
-                SmallToggle(value.amountDigits!=null,true,"template-amount-toggle"){
-                    change{copy(amountDigits=if(amountDigits==null)"" else null)}
+            PanelHeading(LajurGlyph.Layers,s("Nama template","Template name"))
+            Field(value.name,s("Nama template","Template name"),"template-name"){next->if(next.length<=100)change{copy(name=next)}}
+            val kinds = listOf(Kind.Expense, Kind.Income)
+            ChoiceSegments(kinds.map(s::kind), kinds.indexOf(value.kind),
+                { "template-kind-${kinds[it].name}" }, inverse=true) { index ->
+                change { copy(kind=kinds[index]) }
+            }
+            DetailChoice(s("Rekening","Account"),value.accountId?.let{id->ledger.manualAccounts().firstOrNull{it.id==id}?.name?:missing}?:s("Rekening saat ini","Current account"),
+                Modifier.testTag("template-field-account"),icon=LajurGlyph.Wallet){field(TemplateField.Account)}
+            if(value.accountId!=null){
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                    Label(s("Simpan nominal","Pin amount"),14,true,modifier=Modifier.weight(1f))
+                    SmallToggle(value.amountDigits!=null,true,"template-amount-toggle"){
+                        change{copy(amountDigits=if(amountDigits==null)"" else null)}
+                    }
                 }
-            }
-            if(value.amountDigits!=null)Field(value.amountDigits.orEmpty(),s("Nominal rupiah","Amount in rupiah"),"template-amount",numeric=true){
-                next->change{copy(amountDigits=next)}
-            }
-        }else Label(s("Nominal bebas karena rekening tidak dipatok.","The amount stays variable when no account is pinned."),12,color=s.muted)
+                if(value.amountDigits!=null)Field(value.amountDigits.orEmpty(),s("Nominal rupiah","Amount in rupiah"),"template-amount",numeric=true){
+                    next->change{copy(amountDigits=next)}
+                }
+            }else Label(s("Nominal bebas karena rekening tidak dipatok.","The amount stays variable when no account is pinned."),12,color=s.muted)
         }
         Label(s("Rincian transaksi","Transaction details"),13,true,s.muted)
         DetailChoice(s("Kategori","Category"),value.categoryId?.let{id->ledger.categories.firstOrNull{it.id==id}?.name?:missing}?:unset,

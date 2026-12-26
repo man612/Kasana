@@ -74,7 +74,7 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
             }
             RevealItem(0){Card{
                 PanelHeading(LajurGlyph.Repeat,s("Tagihan rutin","Recurring bills"),s("Rata-rata per bulan","Monthly average"))
-                val expenses=ledger.activeBills().filter { it.direction==Kind.Expense && !it.completed }
+                val expenses=remember(ledger){ledger.activeBills().filter { it.direction==Kind.Expense }}
                 if(expenses.isNotEmpty() && expenses.all { it.expectedAmount==null }) {
                     Label(s("Nominal belum diisi","Amounts not set"),18,true)
                 } else {
@@ -87,13 +87,14 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                     Label(s("Tagihan tanpa nominal belum dihitung.","Bills without an amount are excluded."),12,color=s.muted)
                 }
                 if(ledger.bills.monthly(Kind.Income)>0)Label(s("Pemasukan bulanan ","Monthly income ")+s.money(ledger.bills.monthly(Kind.Income)),13,color=s.green)
-                val soonest = expenses.filter{it.due!=null}.minByOrNull{requireNotNull(it.due)}
-                if(soonest!=null) {
+                val soonest = remember(expenses){expenses.filter{it.due!=null}.minByOrNull{requireNotNull(it.due)}}
+                if(soonest?.due!=null) {
                     SheetRule()
+                    val late=soonest.due.isBefore(ledger.asOf)
                     ValuePair(s.fullDate(soonest.due),Modifier.fillMaxWidth().testTag("bill-earliest"),
-                        ink=if(requireNotNull(soonest.due).isBefore(ledger.asOf))s.red else s.text) {
+                        ink=if(late)s.red else s.text) {
                         Column {
-                            Label(if(requireNotNull(soonest.due).isBefore(ledger.asOf))s("Terlambat","Overdue")
+                            Label(if(late)s("Terlambat","Overdue")
                                 else s("Jatuh tempo terdekat","Next due"),12,color=s.muted)
                             Label(soonest.name,14,true)
                         }
@@ -132,8 +133,6 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
             }
             if(!valid)Label(s("Periksa tanggal jatuh tempo.","Check the due date range."),14,color=s.red)
             else if(restricted)Label(from.ifEmpty{"…"}+" – "+through.ifEmpty{"…"},14,true)
-            if(!restricted && query.isBlank() && type==null && ledger.activeBills().isNotEmpty())UpcomingBills(ledger,model)
-            if(!restricted && query.isBlank() && type==null)ScheduleReview(ledger,model)
             val rows=if(!valid)emptyList()else ledger.bills.filter{(!activeOnly||it.active)&&(type==null||it.type==type)&&it.name.contains(query.trim(),true)}
                 .visibleSchedules(start,last,sort)
             if(restricted && valid){
@@ -152,6 +151,8 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                     modifier=Modifier.testTag("bill-row-"+row.id),open={model.update{copy(panel=Panel.BillDetail,selectedBillId=row.id,billIssue=null)}})
             }}}
             if(rows.isEmpty())RevealItem(3){Card{Label(s("Tidak ada jadwal","No schedules"),14,color=s.muted)}}
+            if(!restricted && query.isBlank() && type==null && ledger.activeBills().isNotEmpty())UpcomingBills(ledger,model)
+            if(!restricted && query.isBlank() && type==null)ScheduleReview(ledger,model)
         }
         Panel.BillDetail->{
             if(b==null)return

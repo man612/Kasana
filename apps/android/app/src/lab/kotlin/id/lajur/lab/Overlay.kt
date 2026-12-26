@@ -516,7 +516,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                     else s("Grup dihapus, tetapi semua transaksi tetap ada.", "Delete the group without deleting transactions.")
                                 Confirmation(title,body,s("Batal","Cancel"),if(dissolve) s("Bubarkan","Dissolve") else if(removing) s("Keluarkan","Remove") else s("Hapus grup","Delete group"),
                                     "group-confirm",group!=null && !session.saving && !closing,session.groupIssue!=null,exit,
-                                    subject=listOfNotNull(group?.name, if(removing) (ledger.entries.asSequence()+ledger.planned.asSequence())
+                                    subject=listOfNotNull(group?.let{it.name+" · "+it.transactionIds.size+s(" anggota"," members")}, if(removing) (ledger.entries.asSequence()+ledger.planned.asSequence())
                                         .firstOrNull{it.id==member}?.let{s.entrySubject(it)} else null).joinToString("\n"),
                                     symbol=if(removing)LajurGlyph.Group else null) {
                                     if(group!=null) {
@@ -591,7 +591,8 @@ internal fun Panel.confirmationSurface(): SurfaceEffect? = when (this) {
 
 private fun Style.draftSubject(draft: Draft): String {
     val route = if (draft.kind == Kind.Transfer) draft.to?.name else draft.category.name
-    return listOfNotNull(draft.from.name, route, draft.amount?.let { money(it) }).joinToString(" · ")
+    return listOfNotNull(draft.from.name, route, draft.date?.let { day(it)+" "+it.year }, draft.amount?.let { money(it) })
+        .joinToString(" · ")
 }
 
 internal fun Style.entrySubject(entry: Entry) =

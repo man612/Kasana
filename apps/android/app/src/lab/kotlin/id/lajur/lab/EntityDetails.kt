@@ -85,8 +85,9 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
                     SheetRule()
                     CatalogRow(s("Gabungkan penerima", "Merge payee"),glyph=LajurGlyph.Group,modifier=Modifier.testTag("merge-payee"),
                         open={model.openMetadata(MetadataKind.Payee,Panel.MetadataMerge,payee.id)})
-                    SheetRule()
-                    CatalogRow(s("Hapus penerima", "Delete payee"),glyph=LajurGlyph.Trash,modifier=Modifier.testTag("delete-payee"),
+                }
+                CatalogGroup {
+                    CatalogRow(s("Hapus penerima", "Delete payee"),glyph=LajurGlyph.Trash,tint=s.red,modifier=Modifier.testTag("delete-payee"),
                         open={model.openMetadata(MetadataKind.Payee,Panel.MetadataDelete,payee.id)})
                 }
                 Action(s("Buka di jurnal", "Open in journal"),Modifier.fillMaxWidth(),true) {
@@ -113,9 +114,10 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
                     SheetRule()
                     CatalogRow(s("Ubah tag", "Edit tag"),glyph=LajurGlyph.Gear,modifier=Modifier.testTag("edit-tag"),
                         open={model.openMetadata(MetadataKind.Tag,id=tag.id)})
+                }
+                CatalogGroup {
                     if(!coreTag(tag.name)) {
-                        SheetRule()
-                        CatalogRow(s("Hapus tag","Delete tag"),glyph=LajurGlyph.Trash,modifier=Modifier.testTag("delete-tag"),
+                        CatalogRow(s("Hapus tag","Delete tag"),glyph=LajurGlyph.Trash,tint=s.red,modifier=Modifier.testTag("delete-tag"),
                             open={model.openMetadata(MetadataKind.Tag,Panel.MetadataDelete,tag.id)})
                     } else Label(s("Tag bawaan dilindungi.", "Built-in tag is protected."),12,color=s.muted,
                         modifier=Modifier.padding(12.dp))

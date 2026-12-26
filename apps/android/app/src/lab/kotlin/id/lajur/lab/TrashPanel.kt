@@ -28,14 +28,10 @@ import androidx.compose.ui.unit.dp
                 RevealItem(0){Card{
                     PanelHeading(LajurGlyph.Trash,ledger.deleted.size.toString()+" "+s("item di sampah","items in trash"),
                         ledger.deleted.count{it.entries.size>1}.toString()+s(" transfer berpasangan"," paired transfers"))
-                    Label(s("Pulihkan atau hapus permanen data sesi ini.","Restore or permanently remove records in this session."),13,color=s.muted)
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        Action(s("Pulihkan semua","Restore all"),Modifier.weight(1f).testTag("trash-restore-all"),true){
-                            model.update{copy(panel=Panel.TrashRestoreAll,trashFailed=false)}
-                        }
-                        IntentAction(s("Kosongkan","Empty trash"),Modifier.weight(1f).testTag("trash-purge-all"),ActionIntent.Destructive,true){
-                            model.update{copy(panel=Panel.TrashPurgeAll,trashFailed=false)}
-                        }
+                    Label(s("Pilih satu item untuk melihat dampak pemulihan pada saldo.",
+                        "Select an item to review the effect of restoring it."),13,color=s.muted)
+                    Action(s("Pulihkan semua","Restore all"),Modifier.fillMaxWidth().testTag("trash-restore-all"),true){
+                        model.update{copy(panel=Panel.TrashRestoreAll,trashFailed=false)}
                     }
                 }}
                 Action(s("Cari dan pilih transaksi","Search and select"),Modifier.fillMaxWidth().testTag("bin-start")){choosing=true}
@@ -49,6 +45,10 @@ import androidx.compose.ui.unit.dp
                                 model.update{copy(panel=Panel.TrashDetail,selectedTrashId=batch.key,trashFailed=false)}
                             })
                     }}
+                }
+                IntentAction(s("Kosongkan sampah","Empty trash"),Modifier.fillMaxWidth().testTag("trash-purge-all"),
+                    ActionIntent.Destructive,true){
+                    model.update{copy(panel=Panel.TrashPurgeAll,trashFailed=false)}
                 }
             }
         }
