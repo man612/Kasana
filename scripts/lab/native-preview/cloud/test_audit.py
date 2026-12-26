@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from PIL import Image, ImageDraw
 
+from brief import classify, read_run
 from audit import compare, panel_checklist, signature
 import emulator
 import optics
@@ -40,6 +41,39 @@ class CloudAuditTest(unittest.TestCase):
             optics.perimeter(frame)
         draw.line((568,310,568,940), "white")
         self.assertEqual([620,620], optics.perimeter(frame))
+
+    def test_brief_distinguishes_closing_from_other_input(self):
+        areas = {"Editor", "Review", "List", "Idle"}
+        events = [["T", "Editor", "replace", "amount"],
+                  ["T", "Review", "click", "close"],
+                  ["T", "Review", "scroll-to", "confirm"],
+                  ["T", "Review", "render", "dialog"],
+                  ["T", "List", "click", "close"],
+                  ["T", "List", "touch", "item"]]
+        self.assertEqual(classify(areas, events),
+                         {"Editor": "other", "Review": "close", "List": "other", "Idle": "none"})
+        with self.assertRaises(ValueError):
+            classify({"Review"}, events)
+
+    def test_brief_rejects_skipped_tests_and_incomplete_panels(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "tests").mkdir()
+            (root / "source.txt").write_text("source")
+            (root / "review.txt").write_text("")
+            (root / "panels.tsv").write_text("panel\tstatus\nEditor\tscenario\n")
+            (root / "coverage.tsv").write_text("scope\tvisits\nEditor\tscenario\n")
+            (root / "routes.tsv").write_text("panel\tEditor\npanel\tTags\n")
+            xml = root / "tests/TEST-S.xml"
+            xml.write_text('<testsuite><testcase name="bad"><skipped/></testcase></testsuite>')
+            with self.assertRaisesRegex(ValueError, "failed/skipped"):
+                read_run(root)
+            xml.write_text('<testsuite><testcase name="ok"/></testsuite>')
+            with self.assertRaisesRegex(ValueError, "complete"):
+                read_run(root)
+            (root / "routes.tsv").write_text("panel\tEditor\n")
+            (root / "actions.tsv").write_text("test\tscope\tevent\ttag_or_frame\nS.ok\tEditor\tclick\tclose\n")
+            self.assertEqual(read_run(root), ("source", 1, {"Editor": "close"}))
 
     def test_action_coverage_excludes_failed_and_missing_cases(self):
         with tempfile.TemporaryDirectory() as d:

@@ -2174,12 +2174,18 @@ class LabRenderTest {
         assertEquals(original,ui.activity.model.state.value.ledger)
         ui.onNodeWithTag("template-open").assertIsDisplayed().performClick()
         ui.onNodeWithTag("template-edit-${saved.id}").performScrollTo().performClick()
-        ui.onNodeWithTag("template-name").performTextReplacement("Kopi pagi")
+        val alternate = original.manualAccounts().first { it.id != saved.accountId }
+        ui.onNodeWithTag("template-field-account").performScrollTo().performClick()
+        ui.onNodeWithTag("template-option-" + alternate.id).performScrollTo().performClick()
+        assertEquals(alternate.id, ui.activity.model.state.value.templateEdit?.value?.accountId)
+        assertEquals(saved, ui.activity.model.state.value.templates.single())
+        ui.onNodeWithTag("template-name").performScrollTo().performTextReplacement("Kopi pagi")
         ui.onNodeWithTag("close").performClick()
         ui.onNodeWithTag("template-discard-confirm").assertIsDisplayed()
         capture("template-discard-id-390")
         ui.onNodeWithTag("template-discard-confirm").performClick()
         assertEquals("Kopi rutin",ui.activity.model.state.value.templates.single().name)
+        assertEquals(saved, ui.activity.model.state.value.templates.single())
         ui.onNodeWithTag("template-edit-${saved.id}").performScrollTo().performClick()
         ui.onNodeWithTag("template-delete").performScrollTo().performClick()
         capture("template-delete-id-390")
@@ -5608,7 +5614,7 @@ class LabRenderTest {
         val incoming=rows.first { it.signed>0 && it.account!=outgoing.account }
             .copy(signed=-outgoing.signed,date=outgoing.date)
         val scan=book.copy(entries=book.entries.map{ if(it.id==incoming.id) incoming else it })
-        show(initial.copy(ledger=scan,optimizeScan=listOf(TransferCandidate(outgoing,incoming)),
+        show(initial.copy(ledger=scan,optimizeScan=TransferScanResult(listOf(TransferCandidate(outgoing,incoming))),
             optimizeSelection=setOf(outgoing.id,incoming.id)),Panel.TransferConfirm)
         val portfolio=book.savePortfolio(Portfolio("audit","Portofolio contoh"))
             .savePortfolioEvent("audit",PortfolioEvent("dep",PortfolioEventKind.Deposit,day.minusDays(5),100_000))
@@ -6359,6 +6365,16 @@ class LabRenderTest {
         ui.waitForIdle()
         verifyPanelCancel(Panel.Discard, Panel.Editor)
         ui.onNodeWithTag("amount").assertIsDisplayed()
+        val before = ui.activity.model.state.value
+        assertEquals("25000", requireNotNull(before.draft).digits)
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithTag("discard").assertIsEnabled().performClick()
+        ui.waitForIdle()
+        val after = ui.activity.model.state.value
+        assertNull(after.panel)
+        assertNull(after.draft)
+        assertNull(after.original)
+        assertSame(before.ledger, after.ledger)
     }
 
     @Test fun searchLocalAccountRecordCancelAndResumeSameQuery() {
@@ -7570,6 +7586,159 @@ class LabRenderTest {
             node.assertIsSelected()
             checkSheetActions("section-"+link.target.name)
         }
+    }
+
+    @Test fun cloudDirectoryTransferReviewKeepsFiltersAndSkippedRowsUntilRescan() {
+        start()
+        val model = ui.activity.model
+        val book = requireNotNull(model.state.value.ledger)
+        val source = book.activeManual().first()
+        val target = book.activeManual().last()
+        val out = Entry("out", book.asOf, source, book.defaultCategory, "A", -200, "cash", null)
+        val incoming = out.copy(id = "in", account = target, signed = 200)
+        val sample = book.copy(entries = listOf(out, incoming,
+            out.copy(id = "next-out", signed = -300), incoming.copy(id = "next-in", signed = 300)),
+            planned = emptyList(), catalog = book.catalog.copy(groups = emptyList(), trackers = emptyList()))
+        ui.runOnIdle { model.update { copy(panel = Panel.Optimizations, english = false, ledger = sample) } }
+        fun click(tag: String) = ui.onNodeWithTag(tag).performScrollTo().assertIsEnabled().performClick()
+        fun ready(tag: String) = ui.waitUntil(20_000) {
+            ui.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() && !model.state.value.saving
+        }
+        click("opt-transfers")
+        click("transfer-scope")
+        click("scan-true-" + source.id)
+        click("scan-false-" + target.id)
+        ui.onNodeWithTag("scan-since").performScrollTo().performTextReplacement(book.asOf.toString())
+        click("transfer-scope")
+        click("transfer-scan")
+        ready("transfer-pair-1")
+        click("scan-skip-0")
+        click("transfer-pair-0")
+        assertEquals(setOf("next-out", "next-in"), model.state.value.optimizeSelection)
+        capture("transfer-confirm-id-390")
+        click("close")
+        assertSame(sample, model.state.value.ledger)
+        assertTrue(model.state.value.optimizeSelection.isEmpty())
+        ui.onNodeWithTag("scan-reset-skipped").assertExists()
+        ui.onNodeWithTag("transfer-pair-1").assertDoesNotExist()
+        click("transfer-scope")
+        ui.onNodeWithTag("scan-since").assertTextContains(book.asOf.toString())
+        ui.onNodeWithTag("scan-true-" + source.id).assertIsSelected()
+        ui.onNodeWithTag("scan-false-" + target.id).assertIsSelected()
+        click("transfer-scope")
+        click("transfer-pair-0")
+        click("transfer-confirm")
+        ready("transfer-scan")
+        val after = requireNotNull(model.state.value.ledger)
+        assertEquals(sample.balances, after.balances)
+        assertEquals(listOf(out, incoming), after.entries.filter { it.isCashFlow })
+        assertEquals(setOf("next-out", "next-in"), after.entries.filter { it.isTransfer }.map { it.id }.toSet())
+        assertSame(sample, model.state.value.undoLedger)
+        ui.onNodeWithTag("transfer-pair-0").assertDoesNotExist()
+        click("transfer-scan")
+        ready("transfer-pair-0")
+        ui.onNodeWithTag("scan-reset-skipped").assertDoesNotExist()
+        click("transfer-pair-0")
+        assertEquals(setOf("out", "in"), model.state.value.optimizeSelection)
+        // A stale review must fail without posting or calling it a deletion.
+        val stale = after.copy(entries = after.entries.map {
+            if (it.id == "in") it.copy(note = "Edited after review") else it
+        })
+        ui.runOnIdle { model.update { copy(ledger = stale) } }
+        click("transfer-confirm")
+        ui.waitUntil(20_000) { ui.runOnIdle { model.state.value.optimizeError } }
+        ui.onNodeWithText("Transfer gagal ditautkan.").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Gagal menghapus").assertDoesNotExist()
+        assertSame(stale, model.state.value.ledger)
+        click("close")
+        assertNull(model.state.value.optimizeScan)
+        ui.onNodeWithTag("transfer-pair-0").assertDoesNotExist()
+    }
+
+    @Test @Config(qualifiers="en-rUS-w320dp-h740dp-port-night-mdpi")
+    fun cloudDirectoryTransferAtDoubleTypeKeepsReviewActionsReachable() {
+        animationScale(0f)
+        start()
+        val model = ui.activity.model
+        val book = requireNotNull(model.state.value.ledger)
+        val out = Entry("out", book.asOf, book.activeManual().first(), book.defaultCategory,
+            "Outgoing", -123456789, "cash", null)
+        val incoming = out.copy(id = "in", account = book.activeManual().last(), note = "Incoming", signed = -out.signed)
+        val sample = book.copy(entries = listOf(out, incoming))
+        ui.runOnIdle {
+            model.update { copy(panel = Panel.TransferScan, ledger = sample, english = true) }
+            ui.activity.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) { LabApp(model) }
+            }
+        }
+        ui.onNodeWithTag("transfer-scan").performScrollTo().performClick()
+        ui.waitUntil(20_000) { ui.onAllNodesWithTag("transfer-pair-0").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithTag("transfer-pair-0").performScrollTo().performClick()
+        for (amount in listOf("−Rp123,456,789", "Rp123,456,789")) {
+            val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            ui.onNodeWithText(amount).performScrollTo().assertIsDisplayed()
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val layout = layouts.single()
+            assertEquals("Split amount $amount", 1, layout.lineCount)
+            assertFalse(layout.hasVisualOverflow)
+        }
+        capture("transfer-amount-en-320-large")
+        val cancel = ui.onNodeWithTag("close").performScrollTo().assertIsDisplayed()
+        val link = ui.onNodeWithTag("transfer-confirm").performScrollTo().assertIsDisplayed()
+        val lower = link.fetchSemanticsNode().boundsInRoot
+        val upper = cancel.fetchSemanticsNode().boundsInRoot
+        assertTrue(upper.bottom <= lower.top && upper.height >= 48f && lower.height >= 48f)
+        capture("transfer-actions-en-320-large")
+        cancel.performClick()
+        assertSame(sample, model.state.value.ledger)
+        assertTrue(model.state.value.optimizeSelection.isEmpty())
+    }
+
+    @Test fun cloudDirectoryDeleteTransferKeepsBothLegsTogetherAndUndoRestoresBook() {
+        start()
+        val model = ui.activity.model
+        val book = requireNotNull(model.state.value.ledger)
+        val transfer = book.entries.first { it.transfer != null }
+        val legs = book.entries.filter { it.transfer == transfer.transfer }
+        assertEquals(2, legs.size)
+        ui.runOnIdle { model.update { copy(panel = Panel.Receipt, receipt = transfer, english = false) } }
+        ui.onNodeWithTag("receipt-delete").performScrollTo().performClick()
+        ui.onNodeWithTag("close").performClick()
+        assertEquals(Panel.Receipt, model.state.value.panel)
+        assertSame(book, model.state.value.ledger)
+        ui.onNodeWithTag("receipt-delete").performScrollTo().performClick()
+        ui.onNodeWithTag("confirm-delete").assertIsEnabled().performClick()
+        ui.waitUntil(20_000) { ui.onAllNodesWithTag("undo").fetchSemanticsNodes().isNotEmpty() }
+        val removed = requireNotNull(model.state.value.ledger)
+        assertEquals(book.entries - legs.toSet(), removed.entries)
+        assertEquals(book.deleted + DeletedBatch(legs, false), removed.deleted)
+        ui.onNodeWithTag("undo").performScrollTo().performClick()
+        assertSame(book, model.state.value.ledger)
+        assertNull(model.state.value.undoLedger)
+    }
+
+    @Test fun cloudDirectoryPurgeOnlySelectedTransferAndKeepOtherTrash() {
+        start()
+        val model = ui.activity.model
+        val book = requireNotNull(model.state.value.ledger)
+        val transfer = book.entries.first { it.isTransfer }
+        val sample = book.trash(transfer.id).trash(book.entries.first { it.isCashFlow }.id)
+        val pair = sample.deleted.single { it.entries.size == 2 }
+        ui.runOnIdle { model.update { copy(panel = Panel.Trash, ledger = sample, english = false) } }
+        ui.onNodeWithTag("trash-row-" + pair.key).performScrollTo().performClick()
+        ui.onNodeWithTag("trash-purge").performScrollTo().performClick()
+        ui.onNodeWithTag("close").performClick()
+        assertSame(sample, model.state.value.ledger)
+        assertEquals(Panel.TrashDetail, model.state.value.panel)
+        ui.onNodeWithTag("trash-purge").performScrollTo().performClick()
+        ui.onNodeWithTag("trash-confirm").assertIsEnabled().performClick()
+        ui.waitUntil(20_000) { ui.runOnIdle { model.state.value.panel == Panel.Trash } }
+        val after = requireNotNull(model.state.value.ledger)
+        assertEquals(sample.deleted - pair, after.deleted)
+        assertEquals(sample.balances, after.balances)
+        assertEquals(sample.entries, after.entries)
+        assertNull(model.state.value.undoLedger)
+        ui.onNodeWithTag("trash-row-" + pair.key).assertDoesNotExist()
     }
 
     @Test fun cloudDirectoryConnectedBookLoadsRetriesAndReturnsWithoutWriting() {

@@ -25,7 +25,8 @@ internal fun Discard(title: String, exit: () -> Unit, confirm: () -> Unit) {
 
 @Composable
 internal fun Confirmation(title: String, description: String, cancel: String, confirm: String,
-    tag: String, enabled: Boolean, failed: Boolean, exit: () -> Unit, intent:ActionIntent=ActionIntent.Destructive, proceed: () -> Unit) {
+    tag: String, enabled: Boolean, failed: Boolean, exit: () -> Unit, intent:ActionIntent=ActionIntent.Destructive,
+    failureMessage: String? = null, proceed: () -> Unit) {
     val s = style
     val large = LocalDensity.current.fontScale > 1.12f ||
         androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp<350 ||
@@ -67,7 +68,8 @@ internal fun Confirmation(title: String, description: String, cancel: String, co
                 Label(title, 20, true, modifier = Modifier.semantics { heading() }, align = TextAlign.Center)
                 Spacer(Modifier.height(LajurSpacing.related))
                 Label(description, 14, color = s.text.copy(.86f), align = TextAlign.Center)
-                if (failed) Label(s("Gagal menghapus", "Delete failed"), color = s.red)
+                if (failed) Label(failureMessage ?: s("Tindakan gagal.", "Action failed."), color = s.red,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
         }
         RevealItem(1) {

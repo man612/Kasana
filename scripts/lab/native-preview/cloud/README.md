@@ -64,3 +64,14 @@ Perbandingan berpasangan dari `28fc85239` ke `2b58532f7` mencakup 28 tampilan. D
 CP6 dirender ulang di worktree bersih. 54 tes dan 28 acuan lulus. Pada CP10, 55 tes lulus dengan tujuh perbedaan terhadap acuan. Perbandingan langsung 43 pasang gambar host juga mencakup tampilan di luar acuan. Delapan pasang melampaui ambang dan ada satu gambar tambahan direktori 320 dp dengan teks 200%. Acuan lama dan hasil render ulang CP6 sendiri dapat berbeda dalam toleransi.
 
 Tujuh acuan diperbarui setelah memeriksa PNG berpasangan. Pada editor berisi, editor panjang 320 dp dan transfer, header, tombol tutup dan pil periode memakai hasil software baru. Nominal, judul dua baris, pilihan dan status transfer nonaktif tetap terbaca. Pada kategori massal dan direktori 320 dp, pita dan tombol tutup kembali opak tanpa kilau buatan. Pada dasbor besar dan jurnal 320 dp, periksa bidang dock, indikator dan keselarasan ikon. Dompet, nota dan pilihan aktif tetap terlihat. Tiga radius 28, 36, 44 dp dan pratinjau Air juga diperiksa terpisah. Tidak ada perubahan dimensi, pembanding, ambang, 21 acuan lain atau palet. Bukti host ini tidak menilai lensa perangkat.
+
+## Ringkasan perbandingan audit panel
+
+Jalankan dari root setelah audit `--panels` selesai. Gunakan direktori hasil yang dicetak oleh audit. Perintah pertama menunjukkan area yang hanya menerima aksi tutup atau belum menerima input. Perintah kedua hanya menampilkan perubahan kelompok antardua audit beserta SHA dan jumlah tes.
+
+```sh
+python3 -B scripts/lab/native-preview/cloud/brief.py "$AFTER"
+python3 -B scripts/lab/native-preview/cloud/brief.py "$AFTER" --before "$BEFORE"
+```
+
+`close-only` berarti semua klik, sentuhan dan penggantian teks yang terekam di area tersebut memakai tag `close`. `other-input` berarti ada setidaknya satu input lain. Angka ini tidak membuktikan semua aksi berhasil. Lihat `actions.tsv` dan XML tes untuk menelusuri satu kasus. Ringkasan tidak menjalankan ulang tes, mengubah acuan, atau menggantikan pemeriksaan visual dan perangkat.
