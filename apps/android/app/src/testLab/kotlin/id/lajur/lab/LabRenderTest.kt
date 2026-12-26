@@ -5790,9 +5790,24 @@ class LabRenderTest {
         }
     }
 
-    @Test fun dockAddWaterKeepsMovingAfterArrivalAndRestsWithoutShiftingHitBox() {
+    @Test fun glassAddRestsAsSoonAsTheDestinationSettles() =
+        checkAddMotion(NavigationStyle.Clear)
+
+    @Test fun dockAddWaterKeepsMovingAfterArrivalAndRestsWithoutShiftingHitBox() =
+        checkAddMotion(NavigationStyle.Water)
+
+    private fun useWater() {
+        val model=ui.activity.model
+        ui.runOnIdle { model.update { copy(general=general.copy(navigationStyle=NavigationStyle.Water)) } }
+        ui.waitForIdle()
+    }
+
+    private fun checkAddMotion(navigation: NavigationStyle) {
         animationScale(1f)
         start()
+        if(navigation==NavigationStyle.Water) useWater()
+        assertEquals(navigation,ui.activity.model.state.value.shell().navigationStyle)
+        val prefix=if(navigation==NavigationStyle.Water) "add-current" else "add-glass"
         val initial = bounds("add")
         fun face(): Bitmap = ui.runOnIdle {
             val frame = Bitmap.createBitmap(initial.width.toInt(), initial.height.toInt(), Bitmap.Config.ARGB_8888)
@@ -5806,10 +5821,11 @@ class LabRenderTest {
             tap("Journal")
             ui.mainClock.advanceTimeBy(1900)
             val first = face()
-            capture("add-current-1900")
+            capture("$prefix-1900")
             ui.mainClock.advanceTimeBy(760)
-            capture("add-current-2660")
-            assertFalse(first.sameAs(face()))
+            capture("$prefix-2660")
+            if(navigation==NavigationStyle.Water) assertFalse(first.sameAs(face()))
+            else assertTrue(first.sameAs(face()))
             ui.mainClock.advanceTimeBy(2300)
             val settled = face()
             ui.mainClock.advanceTimeBy(360)
@@ -5822,6 +5838,7 @@ class LabRenderTest {
     @Test fun dockWakeOutlastsTabTravelAndSettlesWithoutMovingTargets() {
         animationScale(1f)
         start()
+        useWater()
         val home=bounds("dock-indicator")
         ui.mainClock.autoAdvance=false
         try {
