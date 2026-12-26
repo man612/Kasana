@@ -57,6 +57,39 @@ class EntryJourneyTest {
         assertEquals(0,nearestProjection(samples.take(1),.9f))
     }
 
+    @Test fun settingsShortcutsResolveToTheExpectedPanelWithoutChangingBooks(){
+        val initial=Session(ledger=book,panel=Panel.Directory)
+        val paths=mapOf(
+            "/settings/language" to Panel.Language,
+            "/settings/general" to Panel.General,
+            "/settings/security" to Panel.SecurityMethods,
+            "/settings/plan-billing" to Panel.Billing,
+            "/settings/currencies" to Panel.Currencies,
+            "/settings/categories" to Panel.Categories,
+            "/settings/data-management" to Panel.DataImport,
+            "/settings/ai" to Panel.AiFeatures,
+            "/settings/shared-with-me" to Panel.SharedWithMe,
+            "/settings/household" to Panel.Household,
+            "/settings/admin" to Panel.Administration,
+            "/settings/payees/settings" to Panel.PayeeSettings,
+            "/settings/data-management/export/configure" to Panel.DataExportConfigure,
+            "/settings/security/sessions" to Panel.SecuritySessions,
+            "/settings/security/login-methods" to Panel.SecurityMethods,
+            "/settings/ai/connected-apps" to Panel.AiConnectedApps,
+            "/settings/ai/models" to Panel.AiModels
+        )
+        for((path,panel) in paths){
+            val opened=initial.openInternalPath(path,book)
+            assertEquals(path,panel,opened.panel)
+            assertSame(book,opened.ledger)
+        }
+        val hit=book.directoryIndex().first{it.route==FeatureRoute.Categories}
+        val detail=initial.openDirectoryHit(book,hit)
+        assertEquals(Panel.CategoryDetail,detail.panel)
+        assertEquals(hit.id,detail.selectedEntityId)
+        assertEquals(Panel.Directory,detail.back().panel)
+    }
+
     @Test fun planningAndAssetShortcutsResolveToTheExpectedPanel(){
         val data=book.changeLoan(LoanChange.Save("loan","Pinjaman uji",LoanKind.Personal,12_000_000,10_000_000,12.0,24,
             book.asOf.minusMonths(2),900_000,1_000_000,31,"Pemberi uji","123",true))

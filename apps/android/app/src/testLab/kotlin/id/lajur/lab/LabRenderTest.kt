@@ -1766,6 +1766,9 @@ class LabRenderTest {
         ui.runOnIdle { model.refreshClock(java.time.LocalDateTime.now().minusDays(2)) }
         ui.onNodeWithTag("clock-conflict").assertIsDisplayed()
         ui.onNodeWithTag("save").assertDoesNotExist()
+        ui.onNodeWithTag("clock-device").assertExists()
+        ui.onNodeWithTag("clock-book").assertExists()
+        assertNotEquals(model.bookCalendar.value.today,model.state.value.ledger!!.asOf)
         capture("clock-conflict-large-id-320")
         ui.onNodeWithTag("clock-review").performScrollTo().performClick()
         ui.onNodeWithTag("clock-history").assertIsDisplayed()
@@ -5062,6 +5065,19 @@ class LabRenderTest {
         ui.onNodeWithTag("loan-after").assertExists()
         ui.onNodeWithTag("loan-pay-save").assertIsEnabled()
         assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun missingIdentityPageReturnsToSignInWithoutOpeningAnyBook(){
+        val model=ui.activity.model
+        ui.waitUntil(20000){ui.activity.model.state.value.firstRun}
+        ui.onNodeWithTag("start-identity").performClick()
+        ui.runOnIdle{model.update{copy(identityLab=requireNotNull(identityLab).navigate(id.lajur.mobile.IdentityPage.NotFound))}}
+        ui.onNodeWithTag("identity-sign-in").performScrollTo().assertIsDisplayed()
+        capture("cp28-identity-missing")
+        ui.onNodeWithTag("identity-sign-in").performClick()
+        ui.onNodeWithTag("identity-submit").assertExists()
+        assertNull(model.state.value.ledger)
+        assertEquals(DiskStatus.Off,model.storage.state.value)
     }
 
     @Test fun categoryChoicesKeepTheDraftWhenSwitchingOrGoingBack(){
