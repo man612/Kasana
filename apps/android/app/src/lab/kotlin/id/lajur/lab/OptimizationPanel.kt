@@ -70,11 +70,11 @@ import androidx.compose.ui.unit.dp
                     CatalogRow(s("Deteksi transfer","Transfer detection"),s("Pasangkan arus keluar dan masuk","Pair outgoing and incoming records"),
                         glyph=LajurGlyph.Transfer,modifier=Modifier.testTag("opt-transfers"),open={resetTo(Panel.TransferScan)})
                     SheetRule()
-                    CatalogRow(s("Rekonsiliasi","Reconciliation"),s("Telaah duplikat, hapus atau pulihkan","Review duplicates, remove or restore"),
+                    CatalogRow(s("Cek transaksi ganda","Reconciliation"),s("Bandingkan catatan sebelum menghapus","Review duplicates, remove or restore"),
                         glyph=LajurGlyph.List,modifier=Modifier.testTag("opt-reconcile"),open={resetTo(Panel.Reconciliation)})
                 }}
                 RevealItem(1){CatalogGroup{
-                    PanelHeading(LajurGlyph.Sliders,s("Atur kategori dan aturan","Categories and rules"),modifier=Modifier.padding(horizontal=14.dp,vertical=8.dp))
+                    PanelHeading(LajurGlyph.Sliders,s("Kategori dan aturan","Categories and rules"),modifier=Modifier.padding(horizontal=14.dp,vertical=8.dp))
                     if (!session.freeBeta) {
                         CatalogRow(s("Kategorisasi AI","AI categorization"),status,glyph=LajurGlyph.Spark,
                             modifier=Modifier.testTag("opt-ai-cat"),open={resetTo(Panel.AiCategorization)})
@@ -85,13 +85,13 @@ import androidx.compose.ui.unit.dp
                             if(panel!=Panel.Optimizations)this else copy(pickingHistory=true,feature=FeatureRoute.Optimizations)
                         }})
                 }}
-                var help by remember { mutableStateOf(false) }
-                Action(s("Cara kerja optimasi","How the tools work"),Modifier.fillMaxWidth().testTag("opt-help")){help=!help}
-                if (help) Card {
+                InsightFold("opt-help",s("Cara memeriksa transaksi","How the tools work")){
+                    Card {
                     Label(s("Periksa tanggal, rekening, dan nominal sebelum memasangkan transfer atau menghapus duplikat.",
                         "Check dates, accounts and amounts before pairing transfers or removing duplicates."),14)
                     Label(s("Aturan hanya menyentuh transaksi impor yang memenuhi syarat. Transaksi manual dan transfer tetap utuh. Simulasi AI tidak mengirim data.",
                         "Rules only affect eligible imported records. Manual entries and transfers are preserved. The AI exercise sends no data."),14)
+                    }
                 }
             }
         }
@@ -122,7 +122,7 @@ import androidx.compose.ui.unit.dp
                     }
                     1->{
                         Field(session.optimizeQuery,s("Cari transaksi","Search transactions"),"reconcile-search"){v->model.update{copy(optimizeQuery=v.take(100),optimizeSelection=emptySet())}}
-                        Label(s("Transaksi tertaut, transfer, split dan koreksi saldo tidak dapat direkonsiliasi di lab.","Linked, transfer, split and balance adjustment records are excluded in the lab."),12,color=s.muted)
+                        Label(s("Pemeriksaan ini melewati transfer, koreksi saldo, transaksi tertaut dan transaksi yang dibagi.","Linked, transfer, split and balance adjustment records are excluded in the lab."),12,color=s.muted)
                         CatalogGroup{PanelList(Modifier.fillMaxWidth().heightIn(max=440.dp)){
                             itemsIndexed(shown,key={_,e->e.id}){i,e->
                                 if(i>0)SheetRule()

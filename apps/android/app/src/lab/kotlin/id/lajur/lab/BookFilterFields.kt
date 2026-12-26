@@ -11,29 +11,64 @@ internal fun BookFilterFields(data: CashSnapshot, trashed: Boolean, value: BookF
     val full = Modifier.fillMaxWidth()
     var show by remember(data, trashed) { mutableStateOf(false) }
     val active = value != BookFilter()
-    Action("Filter mutasi" + if (active) " · Aktif" else "", full.testTag("period-toggle")) { show = !show }
-    if (active) Action("Hapus filter mutasi", full.testTag("period-clear")) { change(BookFilter()) }
-    if (!value.valid) Label("Periksa tanggal awal dan akhir. Gunakan format TTTT-BB-HH.", 14, color = style.red)
-    if (!show) return
-    Action("Bulan ini", full.testTag("period-month")) {
-        change(value.copy(start = today.withDayOfMonth(1).toString(), end = today.withDayOfMonth(today.lengthOfMonth()).toString()))
+    val s=style
+    val first=today.withDayOfMonth(1).toString()
+    val last=today.withDayOfMonth(today.lengthOfMonth()).toString()
+    val recent=today.minusDays(29).toString()
+    var choseRecent by remember(data,trashed,today){mutableStateOf(false)}
+    val matchesMonth=value.start==first && value.end==last
+    val matchesRecent=value.start==recent && value.end==today.toString()
+    val recentDays=matchesRecent && (!matchesMonth || choseRecent)
+    val currentMonth=matchesMonth && !recentDays
+    val dates=when{
+        currentMonth -> s("Bulan ini","This month")
+        recentDays -> s("30 hari terakhir","Last 30 days")
+        value.start.isNotBlank() || value.end.isNotBlank() -> s("Tanggal khusus","Custom dates")
+        else -> null
     }
-    Action("30 hari terakhir", full.testTag("period-recent")) {
-        change(value.copy(start = today.minusDays(29).toString(), end = today.toString()))
+    val summary=if(!active)"" else listOfNotNull(dates,
+        when(value.type) {
+            "in" -> s("Uang masuk","Income")
+            "out" -> s("Uang keluar","Expenses")
+            "pair" -> s("Transfer","Transfers")
+            "split" -> s("Transaksi terbagi","Split entries")
+            "refund" -> s("Pengembalian","Refunds")
+            else -> null
+        },paymentKinds[value.method],data.tags.find{it.id==value.tag}?.name,
+        data.categories.find{it.id==value.category}?.name).joinToString(" · ")
+    CatalogGroup {
+        CatalogRow(s("Filter transaksi","Filter entries"),
+            if(active)summary.ifBlank{s("Filter aktif","Filters applied")} else s("Semua tanggal dan jenis","All dates and types"),
+            glyph=LajurGlyph.Sliders,modifier=full.testTag("period-toggle"),expanded=show,open={show=!show})
+        if(active)BareAction(s("Hapus filter","Clear filters"),full.testTag("period-clear")){choseRecent=false;change(BookFilter())}
     }
-    Field(value.start, "Dari · TTTT-BB-HH", "period-from") { change(value.copy(start = it)) }
-    Field(value.end, "Sampai · TTTT-BB-HH", "period-to") { change(value.copy(end = it)) }
+    if(!value.valid)Label(s("Periksa tanggal mulai dan akhir. Contoh 2026-02-01.","Check the dates. Use YYYY-MM-DD."),14,color=s.red)
+    androidx.activity.compose.BackHandler(show){show=false}
+    if(!show)return
+    Label(s("Rentang tanggal","Date range"),14,true)
+    CatalogGroup(picker=true){
+        CatalogRow(s("Bulan ini","This month"),selected=currentMonth,modifier=full.testTag("period-month")){
+            choseRecent=false
+            change(value.copy(start=first,end=last))
+        }
+        CatalogRow(s("30 hari terakhir","Last 30 days"),selected=recentDays,modifier=full.testTag("period-recent")){
+            choseRecent=true
+            change(value.copy(start=recent,end=today.toString()))
+        }
+    }
+    Field(value.start,s("Mulai · 2026-02-01","From · YYYY-MM-DD"),"period-from"){change(value.copy(start=it))}
+    Field(value.end,s("Sampai · 2026-02-28","Through · YYYY-MM-DD"),"period-to"){change(value.copy(end=it))}
     val picker = rememberFormPicker()
-    BookChoice("Jenis mutasi", "period-type", mapOf("" to "Semua", "in" to "Pemasukan",
-        "out" to "Pengeluaran", "pair" to "Transfer", "split" to "Pecahan", "refund" to "Terkait pengembalian"),
+    BookChoice(s("Jenis transaksi","Entry type"), "period-type", mapOf("" to s("Semua","All"), "in" to s("Pemasukan","Income"),
+        "out" to s("Pengeluaran","Expenses"), "pair" to s("Transfer","Transfers"), "split" to s("Transaksi terbagi","Split entries"), "refund" to s("Terkait pengembalian","Refunds")),
         value.type, picker) { change(value.copy(type = it)) }
-    BookChoice("Pembayaran", "period-payment", mapOf("" to "Semua") + paymentKinds, value.method, picker) {
+    BookChoice(s("Pembayaran","Payment"), "period-payment", mapOf("" to s("Semua","All")) + paymentKinds, value.method, picker) {
         change(value.copy(method = it))
     }
-    if (!trashed && data.tags.isNotEmpty()) PickMetadata("Label", "period-tag", data.tags, value.tag, picker) {
+    if (!trashed && data.tags.isNotEmpty()) PickMetadata(s("Tag","Tags"), "period-tag", data.tags, value.tag, picker) {
         change(value.copy(tag = it))
     }
-    PickMetadata("Kategori utama", "period-category", data.categories, value.category, picker) {
+    PickMetadata(s("Kategori utama","Main category"), "period-category", data.categories, value.category, picker) {
         change(value.copy(category = it))
     }
 }
@@ -43,18 +78,19 @@ private fun PickMetadata(title: String, key: String, rows: List<ServerItem>, id:
     val open = picker.value == key
     val selected = rows.find { it.id == id }
     val full = Modifier.fillMaxWidth()
-    DetailChoice(title, selected?.name ?: "Semua", full.testTag(key), expanded=open) { picker.value = if(open)null else key }
+    DetailChoice(title, selected?.name ?: style("Semua","All"), full.testTag(key), expanded=open) { picker.value = if(open)null else key }
     if (!open) return
     var search by remember { mutableStateOf("") }
-    Field(search, "Cari", key + "-search") { search = it }
+    Field(search, style("Cari","Search"), key + "-search") { search = it }
     val matches = rows.filter { it.name.contains(search.trim(), true) }
     var limit by remember(search) { mutableIntStateOf(12) }
     CatalogGroup(picker=true) {
-        CatalogRow("Semua", selected = id == null) { choose(null); picker.value = null }
+        CatalogRow(style("Semua","All"), selected = id == null) { choose(null); picker.value = null }
         for (item in matches.take(limit)) CatalogRow(item.name, selected = item.id == id,
             modifier = Modifier.testTag(key + "-" + item.id)) { choose(item.id); picker.value = null }
     }
-    if (matches.size > limit) Action("Lainnya", full) { limit += 12 }
+    if(matches.isEmpty() && search.isNotBlank())Label(style("Tidak ada yang cocok.","No matches."),13,color=style.muted)
+    if (matches.size > limit) Action(style("Lainnya","More"), full) { limit += 12 }
 }
 
 @Composable

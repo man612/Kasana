@@ -151,7 +151,8 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
             FittedRollingMoney(safeMoney(plan.monthlyIncome),20)
             }
         }
-        Action(if(assumptions)s("Tutup asumsi","Close assumptions")else s("Atur asumsi","Edit assumptions"),Modifier.fillMaxWidth().testTag("fire-configure")){assumptions=!assumptions;sourceOpen=false}
+        CatalogRow(s("Atur angka simulasi","Edit assumptions"),glyph=LajurGlyph.Sliders,
+            modifier=Modifier.testTag("fire-configure"),expanded=assumptions,open={assumptions=!assumptions;sourceOpen=false})
         MotionVisibility(assumptions){
             Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Label(s("Aset likuid (IDR)","Liquid assets (IDR)"),13,true)
@@ -179,7 +180,7 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
                             Label(s("Lengkapi harga atau valuasi untuk ","Complete prices or valuations for ")+names+
                                 if(gaps.size>4) " +"+(gaps.size-4) else "",12,color=s.red,modifier=Modifier.testTag("fire-missing"))
                         }
-                        Label(s("Portofolio dan venture disimpan terpisah dari jurnal. Pilih hanya aset yang belum dihitung di rekening agar tidak ganda. Kendaraan bukan aset likuid otomatis.","Portfolio and venture books are separate from the journal. Select only assets not already counted in accounts. Vehicles are not automatically liquid."),12,color=s.muted)
+                        Label(s("Portofolio dan pendanaan usaha disimpan terpisah dari jurnal. Pilih hanya aset yang belum dihitung di rekening agar tidak ganda. Kendaraan bukan aset likuid otomatis.","Portfolio and venture books are separate from the journal. Select only assets not already counted in accounts. Vehicles are not automatically liquid."),12,color=s.muted)
                         if(local.assumptions(draft.sources)==null)Label(s("Valuasi belum lengkap atau total melewati batas simulasi.","Valuation incomplete or total exceeds simulation bounds."),12,color=s.red)
                     }
                 }
@@ -252,6 +253,6 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
             }
         }}
     }
-    Label(s("Simulasi dalam rupiah hari ini, bukan jaminan hasil. Portofolio, venture, kendaraan dan pinjaman dapat dimasukkan secara eksplisit dari saldo lokal. Tidak mengubah transaksi.",
+    Label(s("Simulasi dalam rupiah hari ini, bukan jaminan hasil. Pilih sendiri apakah portofolio, usaha, kendaraan dan pinjaman ikut dihitung. Transaksi tetap sama.",
         "Simulation in today's IDR, not a guaranteed return. Portfolio, venture, vehicles and loans may be included explicitly from local balances. No ledger balances are modified."),12,color=s.muted)
 }

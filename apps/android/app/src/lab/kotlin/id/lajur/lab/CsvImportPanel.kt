@@ -175,7 +175,7 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                                 Column(Modifier.weight(1f)){
                                     Label(s("Izinkan kategori otomatis","Allow automatic category"),15,true)
-                                    Label(s("Aturan otomasi boleh mengganti kategori yang dipetakan. Nonaktif melindungi pilihan kategori.","Rules may replace the mapped category. Off protects your category choice."),12,color=s.muted)
+                                    Label(s("Izinkan aturan otomatis mengganti kategori saat impor. Matikan untuk mempertahankan pilihanmu.","Rules may replace the mapped category. Off protects your category choice."),12,color=s.muted)
                                 }
                                 SmallToggle(map.allowAutoCategory,!session.saving,"csv-auto-category"){update(map.copy(allowAutoCategory=!map.allowAutoCategory))}
                             }

@@ -141,7 +141,9 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
     if(rows.isEmpty())return
     var show by remember(t.id){mutableStateOf(false)}
     var limit by remember(t.id){mutableIntStateOf(10)}
-    Action(s("Dikecualikan","Excluded")+" · "+rows.size,Modifier.fillMaxWidth().testTag("tracker-exclusions")){show=!show}
+    CatalogRow(s("Transaksi yang dikecualikan","Excluded entries")+" · "+rows.size,
+        modifier=Modifier.testTag("tracker-exclusions"),expanded=show,open={show=!show})
+    androidx.activity.compose.BackHandler(show){show=false}
     if(show)CatalogGroup{
         Label(s("Izinkan lagi agar transaksi bisa ditautkan jika memenuhi aturan. Saldo tetap.",
             "Allow a record again to let matching rules link it. Balances stay the same."),13,color=s.muted,

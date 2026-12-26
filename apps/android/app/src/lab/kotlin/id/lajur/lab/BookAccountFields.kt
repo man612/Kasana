@@ -41,19 +41,21 @@ internal fun BookChoice(title: String, key: String, choices: Map<String, String>
 internal fun AccountFields(editor: CashEditor, account: CashAccount, initial: Long) {
     val full = Modifier.fillMaxWidth()
     var show by remember(account, initial) { mutableStateOf(false) }
-    Action("Rincian · " + manualKinds.getValue(account.kind), full.testTag("account-options")) { show = !show }
-    if (!show) return
     var opening by remember(account, initial) { mutableStateOf(initial.toString().removePrefix("-")) }
     var negative by remember(account, initial) { mutableStateOf(initial < 0) }
     var limit by remember(account) { mutableStateOf(account.credit.toString()) }
     var kind by remember(account) { mutableStateOf(account.kind) }
     var method by remember(account) { mutableStateOf(account.payment.orEmpty()) }
+    CatalogRow(style("Rincian rekening","Account details"),manualKinds.getValue(kind),
+        modifier=full.testTag("account-options"),expanded=show,open={show=!show})
+    androidx.activity.compose.BackHandler(show){show=false}
+    if(!show)return
     val picker = rememberFormPicker()
     BookChoice("Jenis", "account-kind", manualKinds, kind, picker) { kind = it }
     BookChoice("Metode bawaan", "account-method", mapOf("" to "Tidak diatur") + paymentKinds, method, picker) { method = it }
     Label("Saldo awal (Rp)", 14)
     Field(opening, "0", "account-opening", numeric = true) { opening = it }
-    Action(if (negative) "Saldo negatif" else "Saldo positif", full.testTag("account-sign")) { negative = !negative }
+    ChoiceCheck(style("Saldo negatif","Negative balance"),negative,full.testTag("account-sign")){negative=!negative}
     Label("Batas kredit (Rp)", 14)
     Field(limit, "0", "account-credit", numeric = true) { limit = it }
     val credit = limit.toLongOrNull()?.takeIf { it in 0..999_999_999_999L }
@@ -77,7 +79,13 @@ internal fun BalanceAdjustmentFields(editor: CashEditor, account: CashAccount, d
     val s = style
     val full = Modifier.fillMaxWidth()
     var show by remember(account) { mutableStateOf(false) }
-    Action(s("Sesuaikan saldo", "Adjust balance"), full.testTag("adjust-open")) { show = !show }
+    var target by remember(account) { mutableStateOf("") }
+    var negative by remember(account) { mutableStateOf(false) }
+    var note by remember(account) { mutableStateOf("") }
+    var day by remember(account) { mutableStateOf("") }
+    CatalogRow(s("Sesuaikan saldo","Adjust balance"),modifier=full.testTag("adjust-open"),
+        expanded=show,open={show=!show})
+    androidx.activity.compose.BackHandler(show){show=false}
     if (!show) return
     val history = data.adjustments.filter { it.account == account.id }
     if (history.isNotEmpty()) {
@@ -97,13 +105,9 @@ internal fun BalanceAdjustmentFields(editor: CashEditor, account: CashAccount, d
         Label(s("Riwayat yang tampil sebagian. Penyesuaian memakai saldo rekening yang diperiksa server.",
             "History is partial. Adjustments use the account balance checked by the server."), 14)
     }
-    var target by remember(account) { mutableStateOf("") }
-    var negative by remember(account) { mutableStateOf(false) }
-    var note by remember(account) { mutableStateOf("") }
-    var day by remember(account) { mutableStateOf("") }
     Label("Saldo sebenarnya (Rp). Selisih dicatat terpisah dari belanja dan pemasukan.", 14)
     Field(target, "0", "adjust-amount", numeric = true) { target = it }
-    Action(if (negative) "Saldo negatif" else "Saldo positif", full.testTag("adjust-sign")) { negative = !negative }
+    ChoiceCheck(style("Saldo negatif","Negative balance"),negative,full.testTag("adjust-sign")){negative=!negative}
     Field(note, "Alasan penyesuaian", "adjust-note") { note = it }
     Field(day, "Tanggal opsional · TTTT-BB-HH", "adjust-date") { day = it }
     val date = bookDay(day)

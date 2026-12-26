@@ -95,7 +95,7 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
                         open={model.update{copy(panel=Panel.VentureDealDetail,ventureDealId=item.id,ventureError=false)}})
                 }
             }
-            if(deals.isNotEmpty())Field(query,s("Cari venture","Search deals"),"venture-search"){query=it.take(100)}
+            if(deals.isNotEmpty())Field(query,s("Cari usaha","Search deals"),"venture-search"){query=it.take(100)}
             PanelList(Modifier.fillMaxWidth().heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 items(deals.filter{it.name.contains(query,true)},key={it.id}){d->
                     val m=remember(d,ledger.asOf){d.metrics(ledger.asOf)}
@@ -168,7 +168,7 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
         Panel.VenturePlatformDelete->{
             val p=platform?:return
             val uses=ledger.catalog.ventureDeals.count{it.platformId==p.id}
-            Confirmation(s("Hapus platform?","Delete platform?"),s("Platform yang masih dipakai venture tidak bisa dihapus.","A platform in use by a deal cannot be deleted."),s("Batal","Cancel"),s("Hapus","Delete"),"venture-platform-confirm",uses==0&&!session.saving,session.ventureError,{model.update{back()}},
+            Confirmation(s("Hapus platform?","Delete platform?"),s("Platform masih dipakai untuk pendanaan. Lepaskan kaitannya dahulu.","A platform in use by a deal cannot be deleted."),s("Batal","Cancel"),s("Hapus","Delete"),"venture-platform-confirm",uses==0&&!session.saving,session.ventureError,{model.update{back()}},
                 subject=p.name+" · "+uses+s(" usaha"," deals")){
                 model.changeVenture({deleteVenturePlatform(p.id)},Panel.VenturePlatforms)
             }
@@ -228,7 +228,7 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
                 Field(notes,s("Catatan","Notes"),"venture-notes"){notes=it.take(500)}
             },{
                 if(session.ventureError)Label(s("Periksa nama, pokok, tanggal dan ketentuan investasi.","Check name, principal, dates and terms."),13,color=s.red)
-                Action(s("Simpan venture","Save deal"),Modifier.fillMaxWidth().testTag("venture-save"),true,valid&&!session.saving){
+                Action(s("Simpan pendanaan","Save deal"),Modifier.fillMaxWidth().testTag("venture-save"),true,valid&&!session.saving){
                     val d=VentureDeal(id,name,day!!,platformId,subtype,company,principal.toLong(),fee.toLongOrNull(),terms.parsed()!!,exit,notes,deal?.events.orEmpty())
                     model.changeVenture({saveVentureDeal(d)},Panel.VentureDealDetail,dealId=id)
                 }
@@ -309,7 +309,7 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
         }
         Panel.VentureDealDelete->{
             val d=deal?:return
-            Confirmation(s("Hapus venture?","Delete deal?"),s("Semua peristiwa venture lokal ini dihapus. Saldo jurnal tidak berubah.","All local venture events are removed. Journal balances stay unchanged."),s("Batal","Cancel"),s("Hapus","Delete"),"venture-delete-confirm",!session.saving,session.ventureError,{model.update{back()}},
+            Confirmation(s("Hapus pendanaan?","Delete deal?"),s("Semua aktivitas pendanaan ini akan dihapus dari perangkat. Saldo jurnal tetap.","All local venture events are removed. Journal balances stay unchanged."),s("Batal","Cancel"),s("Hapus","Delete"),"venture-delete-confirm",!session.saving,session.ventureError,{model.update{back()}},
                 subject=d.name+" · "+d.events.size+s(" aktivitas"," events")){
                 model.changeVenture({deleteVentureDeal(d.id)},Panel.Venture)
             }
@@ -348,7 +348,7 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
                 }
                 if(grossRequired){Label(s("Jumlah bruto (IDR)","Gross amount (IDR)"),13,true);Field(gross,"IDR","venture-event-gross",true,18){gross=it}}
                 if(carryBearing){
-                    Label(s("Carry aktual (isi 0 bila tidak ada)","Actual carry (enter 0 if none)"),13,true)
+                    Label(s("Bagi hasil (isi 0 bila tidak ada)","Actual carry (enter 0 if none)"),13,true)
                     Field(carry,"IDR","venture-event-carry",true,18){carry=it}
                     if(gross.wholeInput()&&carry.wholeInput()&&carry.toLong()<=gross.toLong())VentureMoney(s("Distribusi bersih","Net distribution"),gross.toLong()-carry.toLong())
                 }

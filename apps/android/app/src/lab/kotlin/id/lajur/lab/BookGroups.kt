@@ -119,7 +119,8 @@ internal class BookGroups(private val http: BookTransport) {
 internal fun AccountGroupsPanel(session: DirectorySession, editor: CashEditor, data: CashSnapshot) {
     val full = Modifier.fillMaxWidth()
     var expanded by remember(data) { mutableStateOf(false) }
-    Action("Grup rekening", full.testTag("groups")) { expanded = !expanded }
+    CatalogRow(style("Grup rekening","Account groups"),glyph=LajurGlyph.Group,
+        modifier=full.testTag("groups"),expanded=expanded,open={expanded=!expanded})
     if (!expanded) return
     var loaded by remember(data) { mutableStateOf<List<BookGroup>?>(null) }
     var error by remember(data) { mutableStateOf(false) }

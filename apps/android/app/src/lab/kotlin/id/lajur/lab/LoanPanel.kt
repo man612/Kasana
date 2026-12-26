@@ -401,7 +401,7 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
             }
             Confirmation(if(payment)s("Hapus pembayaran?","Delete payment?")else s("Hapus pinjaman?","Delete loan?"),
                 if(payment)s("Dua kaki transfer dipindahkan ke sampah. Saldo sumber dan pokok tercatat dihitung ulang.","Both transfer legs move to trash. Source and outstanding balances recalculate.")
-                else s("Rekening liabilitas dihapus. Kekayaan bersih berubah, tetapi tidak ada arus kas.","Remove the liability account. Net worth changes, but no cash moves."),
+                else s("Catatan utang ini akan dihapus dari perhitungan kekayaan bersih. Tidak ada uang yang dibayarkan.","Remove the liability account. Net worth changes, but no cash moves."),
                 s("Batal","Cancel"),s("Hapus","Delete"),"loan-confirm",!session.saving&&(payment||!protected),false,{model.update{back()}},
                 subject=if(payment) ledger.loanPayments(loan.id).firstOrNull{it.id==session.selectedLoanPaymentId}?.let{
                     account?.name.orEmpty()+"\n"+s.entrySubject(it)
@@ -462,7 +462,7 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                 Label(s("Sisa pokok saat ini","Current outstanding"),12,true,s.muted)
                 Field(outstanding,s("Nominal","Amount"),"loan-outstanding",true,24){outstanding=it}
                 Action(s("Sama dengan pokok awal","Same as original"),Modifier.fillMaxWidth().testTag("loan-same"),enabled=p!=null){outstanding=original}
-                Label(s("Saldo awal dicatat sebagai liabilitas negatif, bukan transaksi masuk.","Opening amount is recorded as a negative liability, not new income."),12,color=s.muted)
+                Label(s("Saldo awal dicatat sebagai utang. Uang masuk tetap sama.","Opening amount is recorded as a negative liability, not new income."),12,color=s.muted)
             }else{
                 Label(s("Pokok awal","Original principal"),12,color=s.muted)
                 FittedRollingMoney(requireNotNull(loan).original,22)

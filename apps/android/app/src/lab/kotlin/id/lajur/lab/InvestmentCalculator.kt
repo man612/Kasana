@@ -137,15 +137,15 @@ internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
             RevealItem(1) { ProjectionSummary(projection) }
             ProjectionTarget(params){contribution=it;seedPeriod=0}
             RevealItem(2) { ProjectionChart(projection,inflation) }
-            InsightFold("projection-to-plan",s("Bawa asumsi ke rencana FIRE","Use these assumptions in FIRE")){
+            InsightFold("projection-to-plan",s("Gunakan untuk target bebas finansial","Use these assumptions in FIRE")){
                 val amount=contribution.ifBlank{"0"}
                 val nominal=rate.replace(',','.')
                 val possible=nominal.toDoubleOrNull()?.let{it in -10.0..30.0}==true && amount.wholeInput(16)
-                Label(s("Ganti setoran, imbal hasil, dan inflasi simulasi FIRE. Saldo hari ini dan pengeluaran tetap.",
+                Label(s("Setoran, imbal hasil, dan inflasi akan menggantikan angka di simulasi bebas finansial. Saldo dan pengeluaran tetap.",
                     "Replace the FIRE contribution, return and inflation assumptions. Keep current balances and spending."),14)
                 Label(s.money(amount.toLongOrNull()?:0L)+s(" per bulan"," per month")+" · "+nominal+"% · "+inflation+"%",14,true)
                 if(!possible)Label(s("Periksa setoran dan imbal hasil antara −10% dan 30%.","Check contribution and return between −10% and 30%."),13,color=s.red)
-                Action(s("Gunakan di FIRE","Use in FIRE"),Modifier.fillMaxWidth().testTag("projection-send"),enabled=possible){
+                Action(s("Gunakan angka ini","Use in FIRE"),Modifier.fillMaxWidth().testTag("projection-send"),enabled=possible){
                     val base=ledger
                     model.update{
                         if(this.ledger!==base || panel!=Panel.Report || report!=ReportKind.InvestmentCalculator || !sectionReady())this

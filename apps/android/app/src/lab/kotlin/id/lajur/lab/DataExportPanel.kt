@@ -21,7 +21,7 @@ import java.time.LocalDate
 
 private fun Style.exportGroup(group:ExportGroup)=when(group){
     ExportGroup.Transactions->invoke("Transaksi & akun","Transactions & accounts")
-    ExportGroup.Investments->invoke("Portofolio & venture","Portfolios & venture")
+    ExportGroup.Investments->invoke("Portofolio & pendanaan usaha","Portfolios & venture")
     ExportGroup.Budgets->invoke("Anggaran","Budgets")
     ExportGroup.Subscriptions->invoke("Biaya berulang","Recurring bills")
 }

@@ -27,7 +27,7 @@ internal fun Style.widgetName(id: WidgetId): String = when (id) {
     WidgetId.Taxes -> invoke("Pajak", "Taxes")
     WidgetId.NetWorth -> invoke("Kekayaan bersih", "Net worth")
     WidgetId.CashAccounts -> invoke("Akun likuid", "Cash accounts")
-    WidgetId.Assets -> invoke("Aset & liabilitas", "Assets & liabilities")
+    WidgetId.Assets -> invoke("Aset & utang", "Assets & liabilities")
     WidgetId.Credit -> invoke("Penggunaan kredit", "Credit utilization")
     WidgetId.Planned -> invoke("Transaksi terencana", "Planned records")
     WidgetId.Subscriptions -> invoke("Tagihan & langganan", "Bills & subscriptions")

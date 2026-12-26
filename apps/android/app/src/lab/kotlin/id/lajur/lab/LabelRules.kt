@@ -87,7 +87,8 @@ internal class LabelRules(private val http: BookTransport) {
 internal fun LabelReminders(session: DirectorySession, editor: DirectorySession.DirectoryEditor, tag: ServerItem) {
     var opened by remember(tag) { mutableStateOf(false) }
     val full = Modifier.fillMaxWidth()
-    Action("Pengingat label", full.testTag("rules-open")) { opened = !opened }
+    CatalogRow(style("Pengingat tag","Tag reminders"),glyph=LajurGlyph.Bell,
+        modifier=full.testTag("rules-open"),expanded=opened,open={opened=!opened})
     if (!opened) return
     var result by remember(tag) { mutableStateOf<List<RuleActivity>?>(null) }
     var failed by remember(tag) { mutableStateOf(false) }
@@ -132,6 +133,7 @@ internal fun LabelReminders(session: DirectorySession, editor: DirectorySession.
     var active by remember(old) { mutableStateOf(old?.enabled ?: false) }
     var day by remember(old) { mutableStateOf(old?.day?.toString().orEmpty()) }
     var deleting by remember(old) { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(deleting){deleting=false}
     if (deleting) {
         Label("Hapus pengingat ini? Label dan transaksi tetap ada.", 15, true)
         IntentAction("Hapus pengingat", full.testTag("rule-confirm"), ActionIntent.Destructive, true) {
@@ -140,12 +142,12 @@ internal fun LabelReminders(session: DirectorySession, editor: DirectorySession.
         Action("Kembali", full.testTag("rule-keep")) { deleting = false }
         return
     }
-    Action(if (money) "Batas nominal" else "Ada transaksi", full.testTag("rule-type")) { money = !money }
+    ChoiceCheck(style("Gunakan batas nominal","Set an amount threshold"),money,full.testTag("rule-type")){money=!money}
     if (money) Field(threshold, "Batas (Rp)", "rule-threshold", numeric = true) { threshold = it }
     BookChoice("Jadwal", "rule-frequency", reminderPeriods, period) { period = it }
     val scheduled = period in listOf("monthly", "quarterly", "yearly")
     if (scheduled) Field(day, "Tanggal 1–31, bawaan 1", "rule-day", numeric = true) { day = it }
-    Action(if (active) "Aktif" else "Nonaktif", full.testTag("rule-active")) { active = !active }
+    ChoiceCheck(style("Aktifkan pengingat","Enable reminder"),active,full.testTag("rule-active")){active=!active}
     val valid = (!money || threshold.toLongOrNull()?.let { it in 1..999_999_999_999L } == true) &&
         (!scheduled || day.isEmpty() || day.toIntOrNull()?.let { it in 1..31 } == true)
     val next = if (valid) LabelRule(old?.id, if (money) threshold.toLong() else null, period,

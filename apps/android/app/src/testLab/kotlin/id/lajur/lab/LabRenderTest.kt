@@ -2259,6 +2259,109 @@ class LabRenderTest {
         fromParent(venture,Panel.VentureDealDetail,"venture-event-delete-first",Panel.VentureEventDelete)
     }
 
+    @Test fun cp30SearchFindsAllFifteenKindsInAnExtendedSample() {
+        animationScale(0f)
+        start()
+        val model=ui.activity.model
+        val book=RouteBooks().book.changeAccountGroup(
+            AccountGroupChange.Create("extra","Rekening liburan",null,"","#557FC5"))
+        val base=model.state.value.copy(english=false,ledger=book)
+        val hits=book.directoryIndex().filter{it.title.trim().length>=2}.distinctBy{it.route}
+        assertEquals(15,hits.size)
+        for(hit in hits){
+            ui.runOnIdle{model.update{base}}
+            ui.onNodeWithTag("directory").performClick()
+            ui.onNodeWithTag("menu-search").performTextReplacement(hit.title)
+            val tag="hit-"+hit.key
+            ui.onNodeWithTag("menu-list").performScrollToNode(hasTestTag(tag))
+            ui.onNodeWithTag(tag).assertIsDisplayed().performClick()
+            ui.waitForIdle()
+            val opened=model.state.value
+            assertNotEquals(tag,Panel.Directory,opened.panel)
+            assertNotEquals(tag,Panel.NotFound,opened.panel)
+            assertEquals(tag,opened.panel,opened.directoryReturn)
+            assertEquals(tag,hit.route,opened.feature)
+            assertSame(book,opened.ledger)
+            capture("extra-cari-"+hit.route.name)
+            androidBack()
+            assertEquals(tag,Panel.Directory,model.state.value.panel)
+            assertSame(book,model.state.value.ledger)
+        }
+    }
+
+    @Test fun cp30ConnectedSampleBrowseAndCancelNeverPosts(){
+        animationScale(0f)
+        start()
+        val model=ui.activity.model
+        val local=requireNotNull(model.state.value.ledger)
+        val writes=java.util.concurrent.atomic.AtomicInteger()
+        val account="""{"id":"a","name":"Tunai","type":"system","currencyCode":"IDR","accountCategory":"cash","status":"active","currentBalance":50000}"""
+        val fake=BookTransport{method,path,_ ->
+            if(method!="GET"){
+                writes.incrementAndGet()
+                throw BookRequestFailure(ServerProblem.Forbidden)
+            }
+            if(path=="/accounts") """{"response":[$account]}""" else """{"response":[]}"""
+        }
+        fun shown(tag:String){
+            ui.waitUntil(15000){ui.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()}
+            ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
+        }
+        fun press(tag:String){
+            shown(tag)
+            ui.onNodeWithTag(tag).performClick()
+            ui.waitForIdle()
+        }
+        fun tab(name:String){ui.onNodeWithTag(name).performClick().assertIsSelected();ui.waitForIdle()}
+        try{
+            ui.runOnIdle{model.update{copy(english=false)};model.connectDirectory(fake)}
+            shown("cash-balance")
+            tab("Journal")
+            press("cash-trash")
+            capture("extra-trash")
+            androidBack()
+            shown("journal-total")
+            capture("extra-journal")
+            press("period-toggle")
+            press("period-recent")
+            ui.onNodeWithTag("period-recent").assertIsSelected()
+            press("period-type")
+            press("period-type-pair")
+            ui.onNodeWithTag("period-type-pair").assertDoesNotExist()
+            shown("period-type")
+            capture("extra-filter")
+            press("period-type")
+            androidBack()
+            ui.onNodeWithTag("period-type-pair").assertDoesNotExist()
+            androidBack()
+            ui.onNodeWithTag("period-recent").assertDoesNotExist()
+            shown("period-clear")
+            capture("extra-filter-closed")
+            press("period-clear")
+            ui.onNodeWithTag("period-clear").assertDoesNotExist()
+            tab("Analysis")
+            shown("cash-flow-net")
+            capture("extra-analysis")
+            tab("Accounts")
+            press("cash-create")
+            shown("cash-name")
+            capture("extra-account")
+            press("cash-cancel")
+            tab("Dashboard")
+            for(kind in ServerDirectory.entries){
+                press("book-directory-"+kind.name)
+                shown("server-add")
+                capture("extra-server-"+kind.name)
+                androidBack()
+                assertNull(model.state.value.panel)
+            }
+            assertSame(local,model.state.value.ledger)
+            assertEquals(0,writes.get())
+        }finally{
+            ui.runOnIdle{model.connectDirectory(null)}
+        }
+    }
+
     private fun start() {
         ui.waitUntil(20_000) { ui.activity.model.state.value.let{it.firstRun || it.failed} }
         assertTrue("Host book discovery failed before sample selection",ui.activity.model.state.value.firstRun)

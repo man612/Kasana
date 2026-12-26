@@ -502,10 +502,11 @@ private fun CashForm(editor: CashEditor, data: CashSnapshot) {
     val s = style
     val full = Modifier.fillMaxWidth()
     if (editor.creating) {
-        Field(editor.note, s("Nama akun", "Account name"), "cash-name") { editor.note = it }
+        Label(s("Nama rekening","Account name"),14,true)
+        Field(editor.note, s("Contoh Kas harian", "For example, Everyday cash"), "cash-name") { editor.note = it }
         if (editor.transfers) {
             BookChoice("Jenis rekening", "create-kind", manualKinds, editor.kind) { editor.kind = it }
-            Action(if (editor.negative) "Saldo negatif" else "Saldo positif", full.testTag("opening-sign")) {
+            ChoiceCheck(s("Saldo negatif","Negative balance"),editor.negative,full.testTag("opening-sign")) {
                 editor.negative = !editor.negative
             }
         }
@@ -945,17 +946,18 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                 if (tab == Tab.Journal) {
                     if(editor.trash) PanelHeading(LajurGlyph.Trash,s("Catatan terhapus","Deleted entries"),
                         s("Tinjau pilihan sebelum memulihkan atau menghapus permanen.","Review the selection before restoring or permanently deleting."))
-                    Action(if (editor.trash) s("Kembali ke jurnal", "Return to journal") else s("Buka sampah", "Open trash"),
-                        full.testTag("cash-trash")) { editor.trash = !editor.trash }
+                    if(editor.trash)BareAction(s("Kembali ke jurnal","Return to journal"),full.testTag("cash-trash")){editor.trash=false}
+                    else CatalogRow(s("Sampah","Trash"),glyph=LajurGlyph.Trash,modifier=full.testTag("cash-trash"),
+                        open={editor.trash=true})
                 }
                 if (tab == Tab.Journal) {
                     if (accounts.isNotEmpty()) {
-                        Label(s("Saldo akun aktif", "Active accounts") + " · " + s.grossMoney(data.serverBalance(null)),
+                        Label(s("Saldo rekening aktif", "Active accounts") + " · " + s.grossMoney(data.serverBalance(null)),
                             15, true, modifier = Modifier.testTag("journal-total"))
                         if (data.excludedAccounts > 0) Label(s("Di luar saldo IDR · ", "Excluded from IDR balance · ") +
                             data.excludedAccounts + s(" rekening", " accounts"), 13, color = s.muted)
                     } else Label(s("Belum ada rekening IDR yang sesuai.", "No eligible IDR accounts."), 15)
-                    Field(query, s("Cari catatan, kategori, penerima", "Find note, category, payee"), "journal-find") { query = it }
+                    SearchEntry(query, s("Cari transaksi", "Search entries"), "journal-find") { query = it }
                     if (accounts.size > 1) CatalogGroup {
                         CatalogRow(s("Semua akun", "All accounts"), selected = scopeId == null,
                             modifier = Modifier.testTag("journal-all")) { scopeId = null }
@@ -990,8 +992,8 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                 }
                 if ((tab != Tab.Accounts || account != null) &&
                     (tab != Tab.Dashboard || (display.recent && home != null))) {
-                    Label(if (removed) s("Transaksi yang bisa dipulihkan", "Restorable transactions")
-                        else s("Mutasi rekening", "Account activity"), 16, true)
+                    if(tab!=Tab.Analysis)Label(if (removed) s("Transaksi yang bisa dipulihkan", "Restorable transactions")
+                        else s("Riwayat transaksi", "Account activity"), 16, true)
                     if (canFilter && criteria.valid && (criteria != BookFilter() || query.isNotBlank() ||
                             scopeId != null || account != null)) {
                         val delta = items.fold(java.math.BigInteger.ZERO) { n, row -> n + row.signed.toBigInteger() }
@@ -1008,10 +1010,10 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                     if (!removed) Label(if (data.excludedEntries > 0)
                         s("Sebagian riwayat di luar cakupan · ", "History outside this view · ") + data.excludedEntries +
                             s(" baris", " rows")
-                        else s("Hanya mutasi akun aktif yang didukung.", "Supported active account entries only."),
+                        else s("Hanya transaksi dari rekening aktif yang didukung.", "Supported active account entries only."),
                         13, color = s.muted, modifier = Modifier.testTag("history-scope"))
                     if (tab == Tab.Analysis && accounts.isNotEmpty()) {
-                        PostedFlowCard(s("Arus bersih · riwayat termuat", "Net flow · loaded history"),
+                        PostedFlowCard(s("Arus kas bersih · data yang dimuat", "Net cash flow · loaded history"),
                             remember(items) { items.postedFlow() },
                             data.truncated || data.excludedAccounts > 0 || data.excludedEntries > 0)
                     }

@@ -98,10 +98,14 @@ internal class PayeeManagement(private val http: BookTransport) {
 internal fun PayeeManagementPanel(editor: DirectorySession.DirectoryEditor, rows: List<ServerItem>) {
     val full = Modifier.fillMaxWidth()
     var expanded by remember { mutableStateOf(editor.ignored != null) }
-    Action("Kelola daftar", full.testTag("manage-payees")) { expanded = !expanded }
+    CatalogRow(style("Kelola penerima","Manage payees"),glyph=LajurGlyph.Sliders,
+        modifier=full.testTag("manage-payees"),expanded=expanded,open={expanded=!expanded})
     if (!expanded) return
     var pending by remember { mutableStateOf<PayeeBatch?>(null) }
     val action = pending
+    androidx.activity.compose.BackHandler(expanded && !editor.busy) {
+        if(pending!=null)pending=null else expanded=false
+    }
     if (action != null) {
         when (action) {
             is PayeeBatch.Delete -> {
@@ -114,7 +118,13 @@ internal fun PayeeManagementPanel(editor: DirectorySession.DirectoryEditor, rows
             is PayeeBatch.Ignore -> Label("Abaikan saat impor · " + action.raw, 15)
             is PayeeBatch.Allow -> Label("Izinkan pencocokan kembali · " + action.row.name, 15)
         }
-        IntentAction("Konfirmasi", full.testTag("manage-confirm"),
+        val confirm=when(action){
+            is PayeeBatch.Delete -> style("Hapus penerima","Delete payees")+" · "+action.rows.size
+            is PayeeBatch.Modes -> style("Terapkan ke semua","Apply to all")
+            is PayeeBatch.Ignore -> style("Abaikan nama","Ignore name")
+            is PayeeBatch.Allow -> style("Izinkan pencocokan","Allow matching")
+        }
+        IntentAction(confirm, full.testTag("manage-confirm"),
             if (action is PayeeBatch.Delete) ActionIntent.Destructive else ActionIntent.Primary, true) {
             editor.manage(rows, action)
         }
@@ -139,7 +149,9 @@ internal fun PayeeManagementPanel(editor: DirectorySession.DirectoryEditor, rows
     if (rows.isEmpty()) return
     BookChoice("Aturan untuk semua", "manage-mode", payeeModes, "") { pending = PayeeBatch.Modes(it) }
     var deleting by remember { mutableStateOf(false) }
-    Action("Pilih penerima untuk dihapus", full.testTag("manage-delete")) { deleting = !deleting }
+    CatalogRow(style("Pilih penerima untuk dihapus","Choose payees to delete"),
+        modifier=full.testTag("manage-delete"),expanded=deleting,open={deleting=!deleting})
+    androidx.activity.compose.BackHandler(deleting){deleting=false}
     if (!deleting) return
     var selected by remember { mutableStateOf(emptySet<ServerItem>()) }
     var ignore by remember { mutableStateOf(false) }
@@ -155,7 +167,7 @@ internal fun PayeeManagementPanel(editor: DirectorySession.DirectoryEditor, rows
         }
     }
     if (limit < matches.size) Action("Lainnya", full) { limit += 10 }
-    Action("Abaikan saat impor · " + if (ignore) "Ya" else "Tidak", full.testTag("manage-ignore")) { ignore = !ignore }
+    ChoiceCheck(style("Abaikan saat impor","Ignore on import"),ignore,full.testTag("manage-ignore")){ignore=!ignore}
     Action("Tinjau " + selected.size + " penerima", full.testTag("manage-review"), enabled = selected.isNotEmpty()) {
         pending = PayeeBatch.Delete(selected.toList(), ignore)
     }
