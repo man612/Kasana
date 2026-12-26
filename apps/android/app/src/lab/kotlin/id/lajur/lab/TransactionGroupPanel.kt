@@ -56,7 +56,7 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
             if(group==null) return
             val rows=remember(ledger,group){ledger.groupRows(group)}
             RevealItem(0){Card{
-                PanelHeading(group.symbol.glyph,group.name,rows.size.toString()+s(" dari 50 anggota"," of 50 members"),pigment(group.color))
+                PanelHeading(group.symbol.glyph,group.name,rows.size.toString()+s(" dari 50 anggota"," of 50 members"),group.color?.let{pigment(it)} ?: symbolColor(group.symbol.glyph))
                 if(group.note.isNotBlank()) Label(group.note,13,color=s.muted)
                 Spacer(Modifier.height(4.dp))
                 Label(s("Total bersih","Net total"),12,color=s.muted)
