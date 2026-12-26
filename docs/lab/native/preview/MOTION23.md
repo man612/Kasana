@@ -1,5 +1,9 @@
 # Motion 23 · Navigasi, lembar dan kaca Lajur.
 
+## Motion 23 CP30 · cari, pilih dan kembali
+
+[Catatan CP30](CP30.md) menjelaskan perubahan menu, panduan, tanggal dan filter, cek 369 entri, hasil perbandingan visual dan batas pengujian di komputer.
+
 ## Motion 23 CP29 · kontrol dan keputusan di dalam lembar
 
 [Catatan CP29](CP29.md) memuat perubahan setelah masukan pemilik, keluarga komponen, tes, perbandingan dengan CP28 dan pekerjaan perangkat yang tersisa.
