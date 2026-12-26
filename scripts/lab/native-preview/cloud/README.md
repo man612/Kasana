@@ -23,6 +23,8 @@ python3 -B scripts/lab/native-preview/cloud/audit.py
 
 Setelah host lulus, runner membangun Debug sementara dan menjalankan emulator baru API 30. Skrip hanya menerima emulator GitHub yang ditentukan. UI Automator membuka data contoh, memeriksa tab aktif dan membandingkan isi layar di luar dock. Tidak ada unggahan APK, tangkapan layar atau rekaman. Hasil ini tidak mengukur latensi sentuhan, kualitas GPU atau 120 FPS Moto G45. Gunakan [prosedur perangkat](../g45/README.md) untuk pengukuran fisik terpisah.
 
+Untuk [Motion 23](../../../../docs/lab/native/preview/MOTION23.md), sertakan `[cloud-audit] [optics]` pada commit pengujian. Sesudah navigasi API 30, AVD baru API 35 menjalankan sampel yang sama. `optics.py` memeriksa jejak gambar Debug dari proses sampel untuk rail, indikator, tambah, ikon toolbar, tutup dan header. Skrip membandingkan piksel interior dock di memori sebelum dan sesudah gulir. Hanya jumlah piksel berubah dan nama peran yang dicatat untuk optik. KVM diperiksa kembali sebelum AVD kedua. ANGLE dengan SwiftShader menguji jalur Android dengan akselerasi canvas. Kualitas visual dan waktu GPU Adreno tetap memerlukan perangkat.
+
 ## Pilihan alat
 
 Compose UI Testing, Robolectric native graphics, pemeriksaan kontrak desain dan analisis frame sudah ada. Audit menambah perbandingan visual ringan dan pengujian AVD tanpa dependensi aplikasi baru. Roborazzi dapat dipertimbangkan jika butuh pembandingan piksel lebih rinci, Detekt untuk analisis Kotlin tambahan, Maestro untuk alur lintas aplikasi dan Macrobenchmark untuk metrik build teroptimasi di perangkat khusus. Keempatnya belum dipasang atau divalidasi kompatibilitasnya.

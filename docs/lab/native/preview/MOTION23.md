@@ -1,0 +1,87 @@
+# Motion 23 · Navigasi, lembar dan kaca Lajur.
+
+Serah terima `checkpoint/m23-cp15` di branch `lajur/motion-g45`, [draft PR 168](https://github.com/man612/Kasana/pull/168). Basis penerusan `3128d4d6b91fedc0454c94c44a6467edd94ed071` di `checkpoint/m23-cp6`. Untuk membandingkan dua revisi gunakan worktree terpisah. Jangan memasang ulang paket lama, menghapus data atau mengganti acuan.
+
+## Jalur aktual dan titik pemeriksaan
+
+- CP1 menambah rekaman panel sintetis. CP2 menyatukan pil periode dan preferensi sudut. CP3 membatasi menu menurut akses dan tujuan. CP4 menambah geometri dan respons tekan. CP5 menyelaraskan sudut kartu, grup dan penjelasan laporan. CP6 meninjau 13 acuan visual. Kontrak LL-00 dan seluruh ambang CP6 dipertahankan.
+- `Session.shell()` → `LabApp` → `BookWorkspace` → `WorkspaceGlassLayout`. Hanya sumber saudara `WorkspaceBackdrop` dan contoh sintetis `NavigationSwatch` yang merekam. Rect, bidang kartu dan lingkaran warna mengikuti posisi aktual. Kanvas dasar opak mencegah teks daftar terlihat menembus celah geometri. Tidak ada batas nominal, glyph, logo, gambar buku atau isi editor di dalam rekaman. Sumber diganti saat status penyamaran berubah.
+- `ds.book-workspace`, `ds.dock`, `ds.floating-control`, `ds.lensed-glass` dan `ds.lajur-icon-button` memakai satu sumber per workspace. Indikator membaca sumber yang sama secara langsung, terpisah dari gambar rail dan label. Nilai geser masih milik `DockGeometry`. Seret melewati dua tab, balik arah, batalkan, lalu ulangi dan lepaskan. Periksa seleksi aksesibilitas hanya berubah pada komit. Ketuk dua kali tab aktif untuk kembali ke atas. Tekan tambah dan ikon toolbar lalu batalkan.
+- `ds.overlay` dan `ds.sheet-face` membatasi filter ke 84 dp teratas. Badan opak mulai 72 dp. Tombol tutup dan templat membaca sumber saudara. Konfirmasi gelap mempertahankan perimeter tersendiri pada separuh resolusi dengan bagian baca solid. Buka editor → tanggal → kembali → templat, seret batal dan uji penjaga draf. Periksa Klasik 28, Lembut 36 dan Bulat 44 dp pada lembar dan kartu di dalamnya.
+- `ds.book-period-rail`, `ds.motion-select`, `ds.section-tabs`, `ds.directory-panel` dan `ds.empty-panel`. Uji batas bulan, skala font 200%, pencarian dari kelompok Laporan ke Buku, kosongkan pencarian dan pastikan kelompok kembali. Uji tanpa izin fitur beta dan periksa pembukaan laporan, filter, hasil tanpa data, kesalahan simpan dan kembali. Aksi teks dan pil bulan tidak menerima lensa.
+- Kaca memakai blur dock 3 dp. Air memakai blur 1 dp dan mempertahankan gelombang, gelembung serta respons gulir. Gerak terbatas meniadakan gerakan tambahan. Solid, Ringan, sesi terhubung, hemat daya atau dukungan perangkat yang tidak cukup tidak menjalankan optik workspace. Pilihan tersimpan tetap utuh. Matikan dan pulihkan masing-masing kondisi saat panel terbuka.
+
+## Keputusan teknis M23
+
+[Metadata Maven](https://repo.maven.apache.org/maven2/io/github/kyant0/backdrop/maven-metadata.xml) dan isi `aar-metadata.properties` menentukan batas versi. Backdrop 2.0.2 memerlukan SDK 37.2 dan Kotlin 2.4.21. Versi 2.0.0–2.0.1 juga memerlukan SDK 37. Versi 1.0.3–1.0.6 memakai Kotlin 2.3 yang [memerlukan R8 8.13.19](https://developer.android.com/build/kotlin-support). R8 bawaan proyek 8.10.24. [Backdrop 1.0.2](https://github.com/Kyant0/AndroidLiquidGlass/tree/1.0.2) menggunakan Kotlin 2.2.21 dan Compose UI/Foundation 1.10.0. BOM Android 2025.12.00 menyelaraskan UI, foundation dan pengujian. AGP 8.10.1, Gradle 8.11.1, SDK 36, minSdk 26, JVM 17 serta modul shared dipertahankan. Pustaka tidak dimodifikasi. Lisensi Apache 2.0 dan atribusi Kyant ikut di `assets/NOTICE-backdrop.txt`.
+
+Inspeksi [LiquidButton dan LiquidBottomTabs](https://github.com/Kyant0/AndroidLiquidGlass/tree/2.0.2/app/src/commonMain/kotlin/com/kyant/backdrop/catalog/components), [dokumentasi efek](https://kyant.gitbook.io/backdrop/api/backdrop-effects) dan [risiko rekursi](https://kyant.gitbook.io/backdrop/tutorials/glass-bottom-sheet) mendasari urutan menangkap → blur → lensa kedalaman → tint → gambar isi tajam. Tidak mengekspor hasil filter sebagai sumber. [Laporan benchmark katalog #126](https://github.com/Kyant0/AndroidLiquidGlass/issues/126) membahas biaya rekam ulang, cache shader dan pass tambahan pada versi lain. Hasilnya tidak dapat dipindahkan ke G45. Pertahankan node dengan remember, gunakan cache shader per node Kyant, arah pantulan prahitung dan baca progres pada tahap gambar sesuai [panduan fase Compose](https://developer.android.com/develop/ui/compose/performance/phases). Tidak ada dispersi warna, pass vibrancy atau bayangan tambahan Kyant. Biaya lapisan offscreen bersama, blur dan highlight tetap perlu diukur.
+
+## Protokol fisik
+
+Gunakan [panduan G45](../../../../scripts/lab/native-preview/g45/README.md) hanya sesudah izin pemasangan terpisah. Bandingkan kondisi termal, orientasi, skala animator, kecerahan dan jumlah data yang sama. Catat refresh aktual, porsi frame memenuhi tenggat dan interval presentasi 7,7–9 ms secara terpisah. Anggaran 8,33 ms pada 120 Hz. Sasaran ≥99% memenuhi tenggat. Periksa cold start, kunjungan ulang, pembukaan direktori, empat tab, tambah, pergantian lembar, gulir dan kembali. Bandingkan Kaca, Air dan Solid secara manual pada buku contoh yang sama karena skrip otomatis memulai ulang sampel bawaan. Pisahkan sesi manual dari hasil otomatis. Periksa [FrameTimeline](https://perfetto.dev/docs/data-sources/frametimeline) dan biaya RenderThread/GC terutama saat pembentukan lensa pertama dan gulir cepat. Belum ada hasil fisik M23, persetujuan optik pemilik atau izin rilis.
+
+## Reproduksi dan diagnosis
+
+- CP7 `135cd4c42` memasang Kyant. CP8 `c68cddf0d` dan CP9 `13773f6c7` menambahkan pengujian optik. Pada percobaan host pertama, replay ke canvas software gagal ketika pustaka menggambar highlight. CP10 `24d07ea40` memeriksa canvas sebelum merekam atau menggambar highlight dan memakai warna opak ketika sumber tidak siap.
+- Dari 192 tes tambahan, `negativeForecastOpensOnlyTheAffectedAccount` semula kehilangan pilihan tujuh hari setelah pembuatan ulang Activity. Daftar Akun kembali ke atas sebelum komponen prakiraan bisa dipulihkan. CP11 `0774472c0f97e56c1c9244a360740c82bace4763` memakai `rememberLazyListState` dengan kunci tab dan mode aktivitas. Android hanya menyimpan indeks dan offset. Pilihan baca tetap terikat sesi di `ReviewMemory`. Tes asli lulus saat diulang dengan batas 15 detik yang sama.
+- CP12 `9c813d4607523aba3898d27618565e0eb26f7900` memuat [tinjauan tujuh acuan software](../../../../scripts/lab/native-preview/cloud/README.md#tinjauan-motion-23). Kode aplikasi sama dengan CP11. Tes `cloudDirectoryKeepsScopeAndMonthTargetsAtDoubleType` mencakup direktori, kelompok laporan dan sasaran periode pada lebar 320 dp dengan teks 200%.
+- Jalankan perintah berikut dari root dengan SDK 36 dan JDK 17 serta toolchain pengujian JDK 21. Gunakan `--online` pada cache baru. Lihat [prosedur host](../../../../scripts/lab/native-preview/cloud/README.md) untuk sumber dependensi dan pembandingan.
+
+```sh
+python3 -B scripts/design-system/check.py
+python3 -B scripts/design-system/test_check.py
+python3 -B scripts/lab/native-preview/g45/check-pacing.py
+python3 -B scripts/lab/native-preview/cloud/test_audit.py
+LAJUR_PANEL_VIEWS=1 python3 -B scripts/lab/native-preview/cloud/audit.py --panels
+```
+
+## Kandidat Profile G45 M23
+
+Varian `labProfile` sample versi 0.1.1 (1). Kode CP11 ditambah salinan sementara `ProfileSweep.kt` untuk sufiks M23, satu panggilan `Sweep()` setelah `LabApp(model)` dan overlay manifest di worktree terpisah. Identitas `id.lajur.lab.profile.g45.m23`, label `Lajur. M23 G45`. Tidak ada pemicu Sweep pada kode aplikasi di branch. Kunci penandatanganan sekali pakai sudah dihapus. Instalasi berikut dengan sertifikat berbeda perlu identitas paket terpisah. APK dan kunci tidak masuk Git.
+
+- APK 5.323.402 byte. SHA-256 `9f9f6fb175a77a00060d034c8f0e2bbc7fc6f0096912475335b14c16e0e38d43`.
+- Sertifikat SHA-256 `47967e0f6a8b9af942cd2258cc94912565d3e44ba376e3383df29b4c5dc42f46`.
+- R8 mengganti 1.857 nama kelas Lab. Pemetaan memuat `com.kyant.backdrop.DrawBackdropElement`. SHA-256 mapping `3276b281545f4d381a52cc52ab97391c92f49f103a0c2993a6cc5df31b022577`.
+- Build, lintVital, verifikasi v2/v3, integritas ZIP, zipalign, dua ELF 16 KiB dan pencocokan NOTICE lulus. Manifest min 26, target 36, shell profiling aktif, debug, backup dan cleartext nonaktif. Tanpa izin internet. Debug tidak membuka profiling shell.
+- Alat ukur mencocokkan paket dan SHA secara terpisah untuk M23. Perbaikan mencakup penerimaan Motion21 dan Motion22b yang sebelumnya tertolak di jalur sentuhan serta koordinat X kedua yang hilang pada swipe aksi. Tes lokal memeriksa empat koordinat dan durasi. Belum ada eksekusi APK Profile pada HP.
+
+## Hasil pemeriksaan
+
+Audit lengkap CP12 meluluskan [355 tes host](performance/g45/motion/host-M23.txt) tanpa lewati atau gagal. 28 dari 28 acuan sesuai. [Rute](performance/g45/motion/routes-M23.tsv) mencakup 4 tab, 31 fitur dan 9 laporan direktori. [Daftar panel](performance/g45/motion/panels-M23.tsv) merekam 178 dari 178 pada tahap pre-draw dalam tes yang lulus. 148 dijangkau skenario biasa. 30 hanya dijangkau dengan menyiapkan keadaan panel langsung, termasuk TransferConfirm, TransferScan dan WidgetDetail. Bukti ini tidak mencakup semua aksi. Dari 178 PNG sintetis terpisah, 117 berasal dari frame pertama, 57 dari frame kelima dan 4 dari frame ke-24. Gunakan tangkapan bernama di `renders` untuk menilai keadaan stabil.
+
+[Inventaris 61 keluarga](performance/g45/motion/families-M23.tsv) menghubungkan ID, simbol, berkas definisi dan story dengan contoh referensi Kotlin. Kolom referensi menghitung berkas lain yang menyebut simbol setelah komentar dan string disaring. Ini pemeriksaan sumber, bukan bukti interaksi atau persetujuan tiap story. `DueStamp` dan `AccountLayers` dipakai di berkas definisinya masing-masing. Guard LL-00 dan registry lulus. Fokus pemeriksaan berikutnya meliputi `ds.dock/scrub,cancel`, `ds.lensed-glass/edge-refraction,contrast,fallback`, `ds.sheet-face/header-backdrop,body-solid`, `ds.overlay/drag-cancel,dirty-guard` dan `ds.lajur-icon-button/pressed,cancel-scroll,focus`.
+
+Pemeriksaan visual host meliputi hasil kosong, editor isi dan transfer nonaktif, nominal panjang, layar sempit, pilihan laporan 200%, pengaturan radius, pratinjau Air, gerak terbatas, saldo tersamar, kegagalan jam efektif, bukti tidak terbaca dan status transfer yang menunggu pemeriksaan. Ketika bukti belum pasti, tindakan yang ditawarkan adalah memeriksa bukti. Tidak ada pengiriman ulang otomatis. Tidak ada penggantian artwork atau warna peran.
+
+[192 tes tambahan](performance/g45/motion/contracts-M23.txt) lulus setelah CP11. Tidak ada pasangan kelas dan nama tes yang sama dengan 355 di atas. Jumlah akhir 547. Cakupan tambahan mencakup saldo, buku lokal, jurnal, jendela laporan, pemulihan transfer dan aksi rute. Pada suite utama, `cancellingASlowProviderAllowsFreshReviewBeforeTheOldStreamCloses` dan `twoBlockedOpensRejectAdditionalReadsAndReleaseSlotsOnExit` memeriksa pembatalan saat menunggu. `retryFromFailedStateKeepsPayeeUntilConfirmed` memeriksa kegagalan dan pemulihan. Cakupan ini tidak menyatakan semua kombinasi state sudah diuji.
+
+Untuk mengulang tes tambahan gunakan daftar kelas dari bukti. Perintah berikut memakai Bash dari root.
+
+```bash
+selectors=()
+while read -r suite; do
+  selectors+=(--tests "$suite")
+done < <(awk '{print $2}' docs/lab/native/preview/performance/g45/motion/contracts-M23.txt | sort -u)
+(cd apps/android && ./gradlew --max-workers=3 :app:assembleLabDebug :app:testLabDebugUnitTest "${selectors[@]}")
+```
+
+### Pemeriksaan lintas proyek
+
+Pemeriksaan identitas, batas Compose, tautan, format, delapan tes kontrak, sepuluh tes pacing, tujuh tes alat audit dan replay alat ukur lulus. [Pacing CP14](https://github.com/man612/Kasana/actions/runs/51908423321) memeriksa referensi lama dan rute. Tidak ada tujuan baru yang memerlukan pengecualian.
+
+[CI umum CP12](https://github.com/man612/Kasana/actions/runs/51904955145) masih gagal. Typecheck lokal mengonfirmasi kesalahan Vue di `immediate-section-transition.vue:24` dan `subscriptions-overview.vue:414`. Build frontend, Docker frontend dan smoke browser gagal. Shard E2E backend 2 gagal pada `real-transactions-view-columns`, shard 4 pada `base-currency-guard-coverage`. Tidak ada perubahan kode frontend, backend, migrasi atau pengecualian CI. Lint lokal selesai dengan peringatan. Pemeriksaan PowerShell lokal tidak dijalankan karena pwsh tidak tersedia. Job PowerShell GitHub lulus.
+
+### Runtime Android
+
+[CP14 di GitHub Actions](https://github.com/man612/Kasana/actions/runs/51908418183/job/160487826257) lulus pada `bfef8de6004b582836c5820926d7d8b10b37c948`. [Kutipan log](performance/g45/motion/avd-M23.txt) berasal dari sampel Debug offline. Kode Android sama dengan CP11. Ada 55 tes host terarah yang juga tercakup pada audit lengkap dan 28 acuan visual. API 30 memeriksa tab terpilih dan perubahan badan layar selama Dasbor → Akun → Jurnal → Analisis → Dasbor.
+
+API 35 memakai KVM dan ANGLE dengan SwiftShader. Proses aplikasi yang sama mencatat pemanggilan gambar Kyant pada Toolbar, Rail, Selection dan Add. Sesudah gulir, 2.617 piksel interior dock menghasilkan selisih RGB yang setara dengan minimal 3 tingkat setelah konversi selisih ke abu-abu 8 bit. Editor memicu Header dan Close. Proses tetap hidup sesudah kembali. Penanda hanya aktif pada Debug sesudah pass gambar Backdrop di canvas terakselerasi dengan efek siap dan ukuran sumber positif. Perubahan piksel mendukung pemeriksaan saat gulir. Angka itu tidak mengukur mutu lensa, kontras fisik ataupun kecepatan frame.
+
+[CP12](https://github.com/man612/Kasana/actions/runs/51904949313) kehilangan akses KVM sesudah AVD pertama. [CP13](https://github.com/man612/Kasana/actions/runs/51907066746) memulihkan akses dan berhasil boot, kemudian kehilangan koneksi ke emulator sesudah memilih contoh. Penyebab keluarnya emulator lama belum terisolasi. CP14 menggunakan ANGLE untuk AVD kedua, memberi waktu setelah boot dan mencatat peran Debug langsung. Pemeriksaan PID, perubahan piksel dan navigasi tetap berlaku. Tidak ada pengunggahan APK, tangkapan layar, atau data pelanggan ke workflow.
+
+Percobaan tambahan pada emulator lokal API 35 tanpa KVM menghasilkan layar awal dan loading. Dengan emulasi CPU TCG satu inti, System UI, beberapa layanan Android dan Lajur mengalami ANR. Percobaan itu gagal dan tidak menghasilkan gambar dock yang layak. Kasus ini tidak muncul pada uji KVM CP14. Ulangi cold start dan buka data contoh pada G45 untuk memeriksa risikonya. Bukti enam peran di atas adalah log runtime dan perbandingan area dock pada CI. PNG host menggambarkan tata letak dan fallback software. Belum ada gambar yang membuktikan mutu optik GPU fisik.
+
+## Batas serah terima
+
+CP15 menyerahkan kandidat untuk validasi G45 beserta daftar tes, acuan dan alat pengukuran. Pemeriksaan rekayasa Android di atas selesai. Tahap berikutnya tetap memerlukan izin pemasangan terpisah, peninjauan pemilik terhadap hasil Kaca dan Air serta pengukuran frame fisik. Jangan tandai penerimaan visual, 120 FPS, atau kesiapan rilis berdasarkan hasil host atau emulator.

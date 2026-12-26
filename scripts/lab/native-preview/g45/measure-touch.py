@@ -62,12 +62,33 @@ def measure_actions(click, move, amount_only=False):
     click("select-expense", "Keluar")
 
 
+def measure_optics(click, move):
+    # Fresh local sample, Indonesian labels. Stay out of all save/submit paths.
+    click("open-menu", "Menu")
+    click("scope-reports", "Laporan")
+    move("reports-scroll", 1180, 630)
+    move("reports-return", 630, 1180)
+    click("scope-settings", "Setelan")
+    click("scope-book", "Buku")
+    click("menu-close", "Tutup")
+    move("rail-scroll", 1245, 514)
+    move("rail-return", 514, 1245)
+    click("open-add", "Tambah transaksi")
+    click("close-add", "Tutup")
+
+
+# Package and SHA must first be admitted by measure-menus.verify().
+MOTION_BUILDS = {"Motion", "Motion22b", "Motion23"} | {f"Motion{n}" for n in range(2, 22)}
+LEGACY_PRIVACY = {"Motion", "Motion2", "Motion3", "Motion4", "Motion5"}
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("actions", "taps"))
+    parser.add_argument("mode", choices=("actions", "taps", "optics"))
     mode = parser.parse_args().mode
     build = tool["verify"]()
-    check(build in {"Motion", "Motion2", "Motion3", "Motion4", "Motion5", "Motion6", "Motion7", "Motion8", "Motion9", "Motion10", "Motion11", "Motion12", "Motion13", "Motion14", "Motion15", "Motion16", "Motion17", "Motion18", "Motion19", "Motion20"}, "Gunakan Profile Motion G45")
+    check(build in MOTION_BUILDS, "Gunakan Profile Motion G45")
+    check(mode != "optics" or build == "Motion23", "Optik memerlukan Profile Motion 23")
     foreground()
     dest = Path(time.strftime(f"g45-{build}-%Y%m%d-%H%M%S-{mode}.csv"))
     with dest.open("x", newline="", encoding="utf8") as stream:
@@ -89,9 +110,12 @@ def main():
                 write(label, target([words], bottom))
 
             def move(label, start, end):
-                write(label, f"swipe 348 {start} {end} 530")
+                write(label, f"swipe 348 {start} 348 {end} 530")
 
-            measure_actions(click, move, amount_only=build in {"Motion6", "Motion7", "Motion8", "Motion9", "Motion10", "Motion11", "Motion12", "Motion13", "Motion14", "Motion15", "Motion16", "Motion17", "Motion18", "Motion19", "Motion20"})
+            if mode == "optics":
+                measure_optics(click, move)
+            else:
+                measure_actions(click, move, amount_only=build not in LEGACY_PRIVACY)
     print("Selesai", dest)
 
 

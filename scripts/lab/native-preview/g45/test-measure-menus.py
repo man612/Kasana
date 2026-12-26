@@ -2,6 +2,8 @@
 from pathlib import Path
 import os
 import runpy
+import sys
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 tool = runpy.run_path(str(Path(__file__).with_name("measure-menus.py")))
@@ -71,6 +73,23 @@ with patch.dict(os.environ, LAJUR_G45_VARIANT="m22b"):
     assert profile["frames"].__globals__["PACKAGE"] == profile["PACKAGE"]
     assert list(profile["EXPECTED"].values()) == ["Motion22b"]
     assert not set(profile["EXPECTED"]).intersection(tool["EXPECTED"])
+with patch.dict(os.environ, LAJUR_G45_VARIANT="m23"):
+    current = runpy.run_path(str(Path(__file__).with_name("measure-touch.py")))
+    profile = current["tool"]
+    assert profile["PACKAGE"] == "id.lajur.lab.profile.g45.m23"
+    assert current["target"].__globals__["PACKAGE"] == profile["PACKAGE"]
+    assert profile["frames"].__globals__["PACKAGE"] == profile["PACKAGE"]
+    assert list(profile["EXPECTED"].values()) == ["Motion23"]
+    assert len(bytes.fromhex(next(iter(profile["EXPECTED"])))) == 32
+    assert not set(profile["EXPECTED"]).intersection(tool["EXPECTED"] | separate["tool"]["EXPECTED"])
+    assert {"Motion21", "Motion22b", "Motion23"} <= current["MOTION_BUILDS"]
+    assert not current["LEGACY_PRIVACY"].intersection({"Motion21", "Motion22b", "Motion23"})
+    optics = {}
+    current["measure_optics"](lambda label, name: optics.update({label: name}),
+                             lambda label, a, b: optics.update({label: (a, b)}))
+    assert len(optics) == 11 and list(optics)[-2:] == ["open-add", "close-add"]
+    assert optics["scope-reports"] == "Laporan" and optics["close-add"] == "Tutup"
+    assert optics["reports-scroll"] == optics["reports-return"][::-1]
 with patch.dict(os.environ, LAJUR_G45_VARIANT="unrecognized"):
     try:
         runpy.run_path(str(Path(__file__).with_name("measure-menus.py")))
@@ -78,3 +97,19 @@ with patch.dict(os.environ, LAJUR_G45_VARIANT="unrecognized"):
         assert "Varian G45" in str(error)
     else:
         raise AssertionError("unexpected variant accepted")
+
+
+# Exercise the CLI path including Android's four coordinates and duration.
+with TemporaryDirectory() as temp, patch.dict(os.environ, LAJUR_G45_VARIANT="m23"):
+    main = current["main"]
+    calls = []
+    with patch.dict(main.__globals__, tool={"verify": lambda: "Motion23"},
+                    foreground=lambda: None, sample=lambda: None,
+                    target=lambda labels, bottom=False: "tap " + labels[0],
+                    measure=lambda writer, label, action: calls.append((label, action)),
+                    Path=lambda name: Path(temp) / name), patch.object(sys, "argv", ["measure-touch.py", "optics"]):
+        main()
+    assert len(calls) == 11
+    assert calls[2] == ("reports-scroll", "swipe 348 1180 348 630 530")
+    assert calls[8] == ("rail-return", "swipe 348 514 348 1245 530")
+    assert calls[-1] == ("close-add", "tap Tutup")

@@ -2,13 +2,20 @@
 
 Lima kelas, dipilih berdasarkan peran dan backdrop, bukan dekorasi. Palet [LL-00](palette.md) tidak berubah. Warna/tint adaptif yang berasal dari sampling bukan izin mengganti warna role. Foreground tajam. Kontras biasa >=4.5:1, large/significant controls >=3:1 sebagai sasaran pengukuran; tidak cukup menebak dari alpha.
 
+<!-- prettier-ignore -->
 | Kelas | Peran | Batas |
 | --- | --- | --- |
 | Graphite (G) | Card, tabel, row, label, angka, form, aksi teks pilihan/simpan | Solid, readable; struktur/artwork memberi karakter. Tidak glass karena ramai. |
 | Tactile Objects (T) | Wallet deck, kantong budget, target, receipt, bill identity, onboarding | Massa, ketebalan, offset, artwork original atau berizin; logo proporsional. Tidak semua row ilustrasi. |
 | Polished Controls (P) | Inline icon, toggle, kontrol lokal latar statis | Kilau lokal mengikuti tekanan ikon. Panah memakai lingkaran tanpa lensa. Fokus dan status tetap terlihat. |
-| Living Glass (L) | Bilah navigasi, tambah, ikon toolbar dan tutup | Sumber saudara aman. Kaca memakai blur lokal dan tint. Air memakai lensa dan gerak terbatas. Ikon dan label tetap tajam. |
+| Living Glass (L) | Bilah navigasi, tambah, ikon toolbar dan tutup | Sumber saudara aman. Kaca dan Air memakai lensa lokal. Air menambah respons permukaan. Ikon dan label tetap tajam. |
 | Layered Sheets (S) | Sheet/modal dengan header optik terlokalisasi dan isi solid | Tutup membaca sumber saudara. Teks aksi dan form solid. Critical/privat/lightweight opaque. |
+
+## Motion 23 · Lajur G45
+
+[Implementasi dan batas verifikasi](../lab/native/preview/MOTION23.md). Kaca dan Air sekarang sama-sama memakai blur dan pembiasan kedalaman Kyant pada jalur lokal API 33+ dengan akselerasi. Air mempertahankan gerak permukaan terpisah. Dock, indikator, tambah, ikon toolbar, tutup dan pita header membaca bidang saudara yang sama. Indikator tidak memfilter hasil dock. Sumber opak hanya memuat geometri dan warna. Lensa tidak diterapkan pada pil periode, label, tombol teks, baris, isi formulir atau kartu.
+
+Perubahan penyamaran membuat lapisan baru. Hemat daya, Ringan, Solid dan sesi terhubung meniadakan lensa workspace. Canvas software tetap opak termasuk saat View melaporkan akselerasi. Gerak terbatas menghentikan perubahan sudut kilau akibat tekanan dan geser. Tinjau kontras dan anggaran frame di perangkat.
 
 ## Motion 22 · 26 Desember 2026 WIB
 
@@ -22,6 +29,7 @@ Sumber merekam bidang transparan dan lingkaran sesuai posisi, ukuran dan warna t
 
 Kaca memakai kandidat blur 3 dp pada area kontrol, tint mengikuti tema, tanpa shader Air. Air tetap memakai `DockWater` serta respons gulir pada tambah saat gerak diizinkan. Header modal memiliki blur terpisah, pita atas maksimal 84 dp dan isi solid mulai 72 dp. Kalibrasi kontras dan biaya GPU perlu perangkat fisik.
 
+<!-- prettier-ignore -->
 | Kondisi | Rendering |
 | --- | --- |
 | Local ordinary + opt-in optik + source tersedia + GPU/API aman | Hanya role L/S boleh baca backdrop yang sesuai |

@@ -1,5 +1,9 @@
 # Lajur. di Moto G45 5G · gerak antarkomponen
 
+## Motion 23 · Navigasi dan Kyant Backdrop
+
+Mulai dari [implementasi, bukti dan batas Motion 23](MOTION23.md). Gunakan branch `lajur/motion-g45` dan PR draf 168. Kode aplikasi dari `checkpoint/m23-cp11`. Audit penuh CP12 lulus. [Pengujian API 30 dan 35 di CP14](https://github.com/man612/Kasana/actions/runs/51908418183) lulus. Serah terima dan sidik kandidat ada di `checkpoint/m23-cp15`. Untuk validasi berikutnya, gunakan sampel Profile M23 terpisah sesudah izin pemasangan. Pertahankan instalasi lama. Pengukuran Moto G45 dan persetujuan optik pemilik masih terbuka.
+
 ## Motion 22 · Dompet, kaca dan panah
 
 Mulai dari [perubahan, APK contoh M22b dan bukti](MOTION22.md). Kode aplikasi `b5c5de6a1` di `checkpoint/m22-cp4`, laporan lengkap di `checkpoint/m22-cp7`. Gunakan M22b untuk pemeriksaan fisik. M22 awal menutupi ikon mata dalam mode privat. Instruksi pemilik terbaru memulihkan kilau ikon biasa, memperjelas Kaca bawaan dan memberi panah lingkaran tenang. Tinggi badan dompet naik 22 dp pada isi yang sama. Angka FPS serta hasil optik di G45 masih terbuka.
@@ -18,12 +22,14 @@ Untuk membuka salinan baru di folder terpisah, jalankan dari luar checkout lain.
 git clone --branch lajur/motion-g45 https://github.com/man612/Kasana.git Kasana-G45
 cd Kasana-G45
 git status -sb
-git merge-base --is-ancestor checkpoint/m22-cp7 HEAD
+git merge-base --is-ancestor checkpoint/m23-cp15 HEAD
 ```
 
 Pada checkout bersih yang sudah berada di `lajur/motion-g45`, gunakan `git pull --ff-only origin lajur/motion-g45`. Jika riwayat bercabang, tinjau kedua sisi dan pertahankan perubahan lokal. Untuk serah terima, catat hasil `git rev-parse HEAD` dan cocokkan dengan `git ls-remote origin refs/heads/lajur/motion-g45` setelah push. Laporkan terpisah apakah perubahan sudah masuk ke `main`.
 
 ## Audit cloud tanpa HP
+
+Untuk M23, [lihat hasil terbaru dan protokol](MOTION23.md#hasil-pemeriksaan). Rekaman 46 tes di bawah adalah riwayat awal infrastruktur.
 
 Jalankan `/workspace/.lajur-android/lajur-audit` untuk audit host. Jika workspace baru belum memiliki pintasan, gunakan [panduan audit di repo](../../../../scripts/lab/native-preview/cloud/README.md). Baca `routes.tsv`, XML tes dan `review.txt` dari direktori yang dicetak. Untuk perubahan kecil, jalankan tes yang relevan dahulu. Gunakan penanda commit `[cloud-audit]` saat diperlukan verifikasi AVD di branch ini. Jangan gunakan jembatan PC atau HP untuk alur ini.
 

@@ -4,6 +4,17 @@
 
 Dari root repo, jalankan `python3 -B scripts/lab/native-preview/g45/test-measure-menus.py` untuk tes lokal tanpa HP. Untuk merekam ulang, gunakan `python3 -B scripts/lab/native-preview/g45/measure-menus.py` dengan Python 3.11 dan ADB pada satu Moto G45 5G terbuka 720 × 1600. Pengukur hanya menerima SHA-256 APK uji G45 B, C, Motion, Motion2, Motion3, Motion4, Motion5, Motion6, Motion7, Motion8, Motion9, Motion10, Motion11, Motion12, Motion13, Motion14, Motion15, Motion16, Motion17, Motion18, Motion19, Motion20 dan Motion21 yang sudah dipasang. Ia memulai ulang proses Profile G45, membuka contoh sintetis, membaca penanda proses tersebut, dan membuat CSV lokal setelah 100 skenario lengkap. Biarkan layar di aplikasi selama sekitar dua menit. Tidak ada perintah memasang atau menghapus aplikasi.
 
+Untuk [Motion 23](../../../../docs/lab/native/preview/MOTION23.md), gunakan paket terpisah `id.lajur.lab.profile.g45.m23` hanya sesudah izin pemasangan. Skrip menolak paket atau SHA-256 lain. Aktifkan bahasa Indonesia dan buka sampel lokal di depan sebelum pengukuran sentuhan. Jalankan dari root repo.
+
+```sh
+LAJUR_G45_VARIANT=m23 python3 -B scripts/lab/native-preview/g45/measure-menus.py
+LAJUR_G45_VARIANT=m23 python3 -B scripts/lab/native-preview/g45/measure-touch.py taps
+LAJUR_G45_VARIANT=m23 python3 -B scripts/lab/native-preview/g45/measure-touch.py actions
+LAJUR_G45_VARIANT=m23 python3 -B scripts/lab/native-preview/g45/measure-touch.py optics
+```
+
+Mode `optics` mengambil 11 jendela frame saat masuk direktori, membuka Laporan, menggulir bolak-balik, memilih Setelan dan Buku, menutup direktori, menggulir dasbor dan membuka lalu menutup tambah. Mode ini mengukur waktu frame. Tinjau pembiasan, keterbacaan dan respons seret secara langsung. Pengukuran ini tidak menyimpan gambar. Swipe aksi menggunakan dua pasang koordinat tetap dan durasi eksplisit. Bandingkan hasil dengan input dan build yang tercatat.
+
 Untuk **Lajur. M22b G45** yang dipasang terpisah, pilih paket secara eksplisit. Masing-masing perintah hanya menerima `id.lajur.lab.profile.g45.m22b` dengan SHA-256 yang terdaftar. Jika paket atau sidik berbeda, pengukuran berhenti. Pada salinan sementara ProfileSweep.kt untuk build ini, pemeriksaan paket juga memakai akhiran `.m22b`.
 
 ```sh

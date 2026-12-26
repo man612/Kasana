@@ -2,6 +2,7 @@
 
 23 Desember 2026 WIB. Basis integrasi: source `4521fd9e778a2c32aae49755df63c94aef7cf668`. Pemilik meminta "lest go tahap 2 sambil ttp riset mendalam" setelah rincian LL-09 dan urutan tahap 2 (merapikan/mengunci repo), 3 (implementasi UI), 4 (optimasi), 5 (APK). Arah LL-00–09 berlaku untuk tahap ini, bukan persetujuan setiap pixel atau setiap angka kandidat. Permission hanya governance design branch; bukan merge, deploy, build, release, perubahan main, modifikasi desain UI atau pengeluaran.
 
+<!-- prettier-ignore -->
 | ID | Status arah | Ketetapan dan alasan | Kontrak |
 | --- | --- | --- | --- |
 | LL-00 | LOCKED | Palet lama dipertahankan utuh, termasuk light/dark dan aksen. Warna institusi tidak ditint global. | [Palette](palette.md) |
@@ -30,3 +31,7 @@
 ## M22 · 26 Desember 2026 WIB
 
 **Contract change.** Koreksi pemilik G45 mempersempit penyederhanaan M21 ke panah beralas lingkaran. Pulihkan kilau ikon, kaca header dan tombol tutup. Perjelas Kaca bawaan dan tambah tinggi badan dompet. Pertahankan pilihan Air, judul tanpa ornamen kiri, perlindungan nominal dan akses Tren. Lihat [komponen, skenario, bukti dan batas M22](../lab/native/preview/MOTION22.md). Persetujuan hasil visual dan pengukuran perangkat masih terbuka. Titik pulih awal `checkpoint/m22-cp0`.
+
+## M23 · Lajur G45
+
+**Contract change.** Pemilik meminta Kyant Backdrop untuk kontrol mengambang, ikon dan pita header. [Motion 23](../lab/native/preview/MOTION23.md) memperbarui [LL-03](materials.md) pada keluarga yang sama. Hanya geometri aman boleh menjadi masukan. Pertahankan identitas, palet, artwork, mode Kaca, Air dan Solid serta pembatalan gestur. Uji perangkat dan persetujuan optik pemilik masih terbuka.
