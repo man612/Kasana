@@ -22,8 +22,14 @@ Belum ada CSV fisik M22. Ulangi buka, gulir, kembali dan tutup pada empat tab, t
 
 ## APK contoh G45
 
-Kode aplikasi dan pengujian `cc65002e4b8a5ef0d6c594c13bab3845ecc34472`, ditambah instrumentasi sementara ProfileSweep sesuai [jalur G45](../../../../scripts/lab/native-preview/g45/README.md). Varian labProfile sample, versionCode 1, R8 aktif, sertifikat sementara. Nama launcher **Lajur. M22 G45**, paket `id.lajur.lab.profile.g45.m22`. Paket baru memakai penyimpanan terpisah. Build ini tidak memperbarui M21. Simpan data pribadi di luar APK contoh.
+Kode aplikasi dan pengujian `b5c5de6a14705cdd9676bf3dfc213629205d4660`, ditambah instrumentasi sementara ProfileSweep sesuai [jalur G45](../../../../scripts/lab/native-preview/g45/README.md). Varian labProfile sample, versionCode 1, R8 aktif, sertifikat sementara. Nama launcher **Lajur. M22b G45**, paket `id.lajur.lab.profile.g45.m22b`. Paket baru memakai penyimpanan terpisah. Gunakan M22b untuk uji perangkat. M22 awal menutupi ikon mata saat saldo disembunyikan. M22b menjaga alpha alas biru dan mempertahankan kilau lokal. Varian ini dapat berdampingan dengan M21 dan M22. Simpan data pribadi di luar APK contoh.
 
-- SHA-256 APK `46c7855fa9d40f083a74de12ef70a2d13b04e454250b7717667c9fc2a57beea2`
-- SHA-256 sertifikat `012f682dcc1a093fba3047338d6aa51fae05936d0b6bbc6af37ead6dbdf6c62f`
+- SHA-256 APK `22d54b7341ff4812c63c867f3ce2735e7d0f30261ab5e3dbc6ebdb7fec81bcf9`
+- SHA-256 sertifikat `39ce68467661922345b73d187834dd8f199495e739cf78f13d9f5750ba6da286`
 - Ukuran 5.203.079 byte. Tanda tangan v2/v3, ZIP, zipalign dan dua pustaka ELF 16 KiB lulus. Manifest sama dengan Profile G45 sebelumnya kecuali identitas paket dan nama launcher. Tanpa izin internet.
+
+## Jejak pengujian
+
+- `checkpoint/m22-cp0` menunjuk M21 lengkap `455ea8d06`. CP1 menambah tinggi kantong dan memulihkan kaca. CP2 mencatat keputusan. CP3 mengidentifikasi APK awal. CP4 memperbaiki kontras ikon mata. Gunakan worktree terpisah untuk membandingkan revisi.
+- Pada CP4, 54 tes host terarah dan [23 tes tambahan](performance/g45/motion/local-M22.txt) lulus. Ada irisan cakupan. Perbandingan 39 PNG terarah CP1 dan CP4 menghasilkan satu perubahan pada daftar akun privat. Ikon mata kembali terbaca dengan nominal tetap tertutup.
+- Tinjauan M21 ke CP4 menemukan tujuh perubahan acuan. Enam tampilan Dasbor mencakup tema terang, gelap, 320 dp, teks besar, mode privat dan tab utama. Panel setelah dompet bergeser mengikuti tambahan tinggi. Pada Jurnal 320 dp, alas panah dan kilau ikon berubah. CP5 `bce774241` menyimpan tujuh acuan teknis setelah peninjauan. Dimensi gambar, ambang perbandingan dan 21 acuan lain tetap.

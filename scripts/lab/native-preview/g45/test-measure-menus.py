@@ -63,13 +63,13 @@ assert actions["privacy-off"] == ("Tampilkan saldo",)
 print("G45-only input plan OK, 40 reference actions and 18 motion probes")
 
 # The standalone build must use its own package and checksum, including touch queries.
-with patch.dict(os.environ, LAJUR_G45_VARIANT="m22"):
+with patch.dict(os.environ, LAJUR_G45_VARIANT="m22b"):
     separate = runpy.run_path(str(Path(__file__).with_name("measure-touch.py")))
     profile = separate["tool"]
-    assert profile["PACKAGE"] == "id.lajur.lab.profile.g45.m22"
+    assert profile["PACKAGE"] == "id.lajur.lab.profile.g45.m22b"
     assert separate["target"].__globals__["PACKAGE"] == profile["PACKAGE"]
     assert profile["frames"].__globals__["PACKAGE"] == profile["PACKAGE"]
-    assert list(profile["EXPECTED"].values()) == ["Motion22"]
+    assert list(profile["EXPECTED"].values()) == ["Motion22b"]
     assert not set(profile["EXPECTED"]).intersection(tool["EXPECTED"])
 with patch.dict(os.environ, LAJUR_G45_VARIANT="unrecognized"):
     try:

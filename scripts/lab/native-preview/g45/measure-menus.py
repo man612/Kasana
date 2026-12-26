@@ -40,10 +40,10 @@ EXPECTED = {
 
 # Never probe or fall back to another installed build if the variant is wrong.
 variant = os.environ.get("LAJUR_G45_VARIANT", "")
-check(variant in ("", "m22"), "Varian G45 tidak dikenal")
-if variant == "m22":
-    PACKAGE += ".m22"
-    EXPECTED = {"46c7855fa9d40f083a74de12ef70a2d13b04e454250b7717667c9fc2a57beea2": "Motion22"}
+check(variant in ("", "m22b"), "Varian G45 tidak dikenal")
+if variant == "m22b":
+    PACKAGE += ".m22b"
+    EXPECTED = {"22d54b7341ff4812c63c867f3ce2735e7d0f30261ab5e3dbc6ebdb7fec81bcf9": "Motion22b"}
 
 
 # run_path returns a copy. Bind the shared helpers in this private module
