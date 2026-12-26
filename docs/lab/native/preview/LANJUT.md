@@ -1,5 +1,9 @@
 # Lajur. di Moto G45 5G · gerak antarkomponen
 
+## Motion 23 CP27 · Perencanaan, aset dan laporan
+
+Baca [perubahan dan pemeriksaan CP27](MOTION23.md#motion-23-cp27--perencanaan-aset-dan-laporan). Cabang lokal `lajur/motion-g45-cp27` memakai kode aplikasi `359df3fac` dan tes hingga `36959dd81`. Periksa versi lokal dan remote sebelum melanjutkan giliran 4 dari daftar CP24. Fokus berikutnya mencakup 41 panel pengaturan, kategori, akun, keamanan, impor, ekspor, koneksi, berbagi, AI dan administrasi beserta alur identitas. Pertahankan draf, pemilih tunggal dan validasi sebelum tindakan. Pemeriksaan optik dan gerak di perangkat tetap terbuka.
+
 ## Motion 23 CP26 · Pencatatan dan peninjauan uang
 
 Baca [perubahan, hasil dan batas CP26](MOTION23.md#motion-23-cp26--pencatatan-dan-peninjauan-uang). Sumber Android ada di `63772ee88` pada cabang lokal `lajur/motion-g45-cp26`. Basis CP25 adalah `52cf68c87`. Untuk giliran 3, periksa versi lokal serta remote sebelum melanjutkan ke 67 panel perencanaan, analisis, aset dan pinjaman dalam audit CP24. Pertahankan interaksi editor, konfirmasi, pengelompokan transfer dan privasi saat menguji fitur terkait.

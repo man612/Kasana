@@ -1,5 +1,25 @@
 # Motion 23 · Navigasi, lembar dan kaca Lajur.
 
+## Motion 23 CP27 · Perencanaan, aset dan laporan
+
+Giliran 3 dari 4 mengikuti daftar CP24. Kode Android lokal `359df3fac` pada `lajur/motion-g45-cp27` meneruskan CP26 `b5c1e4227`. Dari 95 entri, ada 67 panel, sembilan laporan dan 19 pintu masuk menuju panel tersebut. Empat formulir dipertahankan sesuai audit, yaitu Atur nominal, Ubah nama anggaran, Catatan pinjaman dan Ubah grup akun. Tidak ada penambahan pustaka atau keluarga komponen.
+
+### Cara memeriksa CP27
+
+- Pilih Jelajahi data contoh. Tambah biaya berulang, buka Jenis lalu Frekuensi. Hanya daftar terakhir yang terbuka. Pilih rekening, buka lagi dan tekan Kembali. Formulir serta pilihan tetap ada. Atur tanggal akhir sebelum jatuh tempo, periksa peringatan dan tombol Simpan. Perbaiki tanggal. Periksa juga tanggal berikutnya ketika melewati periode.
+- Di pelacak aktifkan aturan otomatis, pilih beberapa kategori, lalu buka Tag. Kembali menutup daftar. Periksa pilihan sebelumnya dan total transaksi yang dipilih setelah menyaring daftar. Untuk tujuan, ubah alokasi dan lihat sisa target sebelum menyimpan. Pada anggaran, buka kategori, riwayat dan rincian per rekening.
+- Saat membayar pinjaman, isi nominal lalu ganti rekening sumber. Buka ulang pilihan dan tekan Kembali. Periksa nominal, saldo sumber serta sisa pokok. Pada koreksi, periksa selisih. Saat memindahkan grup, pastikan jalur asal dan tujuan terbaca. Pada pemilihan akun, jumlah saldo tetap mencakup pilihan di luar hasil pencarian.
+- Di inventaris pilih skuter, atur depresiasi khusus, lalu pilih skuter lagi. Tarif harus tetap ada. Periksa tanggal nilai ketika mengoreksi. Saat mengimpor portofolio, petakan harga dan jumlah ke kolom yang sama. Periksa peringatan dan tombol Periksa transaksi, kemudian perbaiki. Pada venture, periksa penggunaan platform, ketentuan ketika memilih ulang dan jenis tetap pada investasi awal.
+- Bandingkan pengeluaran dan proporsi kategori, arus kas bersih, kelompok kekayaan, rentang tren, sumbu pivot dan perubahan saldo. Periksa kontribusi kosong, asumsi inflasi di kalkulator, serta sumber dana dan sisa menuju target FIRE. Ulangi pada teks besar dan saat saldo disamarkan.
+
+### Pemeriksaan CP27
+
+Sebanyak 19 tes pembanding merekam interaksi pada 67 panel dan membuka sembilan laporan lewat direktori. Dari 76 pasangan, 71 berkas gambar berbeda. Lima identik terdiri dari empat formulir yang dipertahankan dan pembayaran pinjaman saat pemilih sumber tertutup. Perbedaan berkas bisa berasal dari latar atau animasi. Galeri tambahan merekam sepuluh keadaan di dalam formulir. Delapan menu direktori dibuka langsung. Tes navigasi memeriksa sembilan hasil pencarian beserta perilaku Kembali, pintasan platform dan rute pengaturan akun. Sebelas jalur itu diuji melalui logika aplikasi tanpa simulasi ketukan.
+
+Skenario yang dipakai meliputi `ds.picker/cancel`, `ds.motion-checkbox/multi-select`, `ds.selection-glyph/selected`, `ds.value-pair/long-amount`, `ds.intent-action/disabled`, `ds.confirmation/large-type`, `ds.sheet-face/body-solid` dan `ds.fitted-rolling-money/privacy`. Material lembar CP25 membatasi lensa pada pita atas saat tersedia. Badan formulir tetap solid untuk menjaga keterbacaan. Sampel sintetis memakai paket terpisah `id.lajur.lab.profile.g45.m23u.cp27` tanpa izin internet. Belum ada pemasangan, pengukuran gerak, penilaian kaca di Moto G45 atau persetujuan pemilik.
+
+Tes popup ada di `6cae0a7b7` dan tes navigasi di `36959dd81`. Hasil host berisi 455 tes Android unik setelah menghapus hitungan ganda. Rinciannya mencakup 74 tes audit, 325 tes logika, 19 tes pembanding, 24 skenario tambahan, 5 tes popup dan 16 tes perjalanan pengguna. Pemeriksa desain, interaksi, referensi G45 dan 61 keluarga komponen lulus. Dari 28 acuan visual, 25 masih memerlukan pemeriksaan. Daftar serta angka perbedaan sama dengan CP26. Ambang dan acuan tetap utuh. Pemeriksaan tipe web tetap mencatat enam galat yang sama di `immediate-section-transition.vue` dan `subscriptions-overview.vue`.
+
 ## Motion 23 CP26 · Pencatatan dan peninjauan uang
 
 Giliran 2 dari 4 mengikuti daftar CP24. Cakupan berisi 62 panel, 19 pintu masuk menuju panel yang sama dan 10 rincian lintas layar. Tiga panel dipertahankan sesuai audit, yaitu Pembayaran, Simulasi saldo dan Ubah grup. Kode Android beserta tes ada di `63772ee88`. Cabang `lajur/motion-g45-cp26` masih lokal.
