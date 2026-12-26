@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -42,7 +43,9 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, model: LabModel, 
         if(tab==Tab.Journal) ledger.journalResult(JournalQuery(filter,filters,month.month)) else null
     }
     var activityDay by remember(tab,filter,filters,session.offset,session.saved) { mutableStateOf<java.time.LocalDate?>(null) }
-    val viewport = remember(tab,activityDay != null) { LazyListState() }
+    // Restore the visible lazy item before ReviewMemory rebinds the controls
+    // inside it. Save only the index and pixel offset, never a row or its key.
+    val viewport = key(tab, activityDay != null) { rememberLazyListState() }
     OnScrollHome(viewport) { reduce ->
         if (reduce) viewport.scrollToItem(0) else viewport.animateScrollToItem(0)
     }
