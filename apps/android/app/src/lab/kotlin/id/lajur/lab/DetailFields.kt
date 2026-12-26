@@ -37,7 +37,7 @@ internal fun DetailChoice(title: String, value: String, modifier: Modifier = Mod
     enabled: Boolean = true, icon: LajurGlyph? = null, expanded:Boolean?=null, open: () -> Unit) {
     val s = style
     Row(modifier.fillMaxWidth().heightIn(min = 56.dp).motionClick(enabled, onClick = open)
-        .clip(RoundedCornerShape(LajurSpacing.fieldRadius)).background(s.field).padding(horizontal = 14.dp, vertical = 10.dp),
+        .clip(RoundedCornerShape(LajurSpacing.fieldRadius)).background(s.field).ledgerEdge(s.text.copy(.11f),LajurSpacing.fieldRadius).padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) LajurIcon(icon,symbolColor(icon),Modifier.size(20.dp))
         if (LocalDensity.current.fontScale > 1.15f || (icon!=null && title.length>17)) {
@@ -127,9 +127,9 @@ private fun CalendarDays(month:YearMonth,day:LocalDate,bounds:DraftDateBounds,se
         val start=if(weekly) month.atDay(1).dayOfWeek.value-1 else 0
         val rows=(month.lengthOfMonth()+start+columns-1)/columns
         Column {
-            if(weekly) Row(Modifier.padding(vertical=5.dp)) {
+            if(weekly) Row(Modifier.background(s.blue.copy(.085f),RoundedCornerShape(9.dp)).padding(vertical=7.dp)) {
                 java.time.DayOfWeek.entries.forEach { weekday ->
-                    Label(weekday.getDisplayName(TextStyle.SHORT,locale),11,color=s.muted,
+                    Label(weekday.getDisplayName(TextStyle.SHORT,locale),11,true,s.blue,
                         modifier=Modifier.weight(1f),align=TextAlign.Center)
                 }
             }
@@ -183,7 +183,7 @@ internal fun CalendarPanel(draft: Draft, ledger: Ledger, model: LabModel) {
     FormWithPinnedAction(body={
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             PeriodStep(false,s("Bulan sebelumnya","Previous month"),Modifier.testTag("calendar-prev"),enabled=month.atDay(1)>bounds.first) { month=month.minusMonths(1) }
-            Label(s.month(month),16,true,modifier=Modifier.weight(1f),align=TextAlign.Center)
+            Label(s.month(month),18,true,modifier=Modifier.weight(1f).reform(changePhase(month),0),align=TextAlign.Center)
             PeriodStep(true,s("Bulan berikutnya","Next month"),Modifier.testTag("calendar-next"),enabled=month.atEndOfMonth()<bounds.last) { month=month.plusMonths(1) }
         }
         val shortcuts=listOf(
@@ -192,13 +192,15 @@ internal fun CalendarPanel(draft: Draft, ledger: Ledger, model: LabModel) {
             ledger.asOf.plusDays(1) to s("Besok","Tomorrow")
         ).filter { bounds.contains(it.first) }
         if(shortcuts.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
+            val quick=remember(day in shortcuts.map { it.first }) { ChoiceMotion() }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup()
+                .then(quick.track(s.blue.copy(.16f),18.dp,s.field)),
                 horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally)) {
                 shortcuts.forEach { (target,label) ->
                     val active=day==target
                     Box(Modifier.heightIn(min=48.dp).testTag("quick-date-$target")
                         .motionSelect(active,true) { month=YearMonth.from(target);day=target }
-                        .padding(vertical=4.dp).choiceFill(if(active)s.blue.copy(.16f) else s.field,RoundedCornerShape(18.dp))
+                        .padding(vertical=4.dp).then(quick.field(target,active))
                         .padding(horizontal=16.dp,vertical=6.dp),contentAlignment=Alignment.Center) {
                         Label(label,13,active,if(active)s.blue else s.text)
                     }
@@ -270,7 +272,7 @@ internal fun PayeePicker(draft: Draft, ledger: Ledger, model: LabModel) {
                     Box(Modifier.size(36.dp).background(pigment(payee.color).copy(.12f), RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center) { Label(payee.initials, 12, true, pigment(payee.color)) }
                     Label(payee.name, 14, true, modifier = Modifier.weight(1f))
-                    if (draft.payeeId == payee.id) Label("✓", 16, true)
+                    SelectionGlyph(draft.payeeId == payee.id)
                 }
             }
         }
@@ -306,7 +308,7 @@ internal fun TagPicker(draft: Draft, ledger: Ledger, model: LabModel) {
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.size(12.dp).background(pigment(tag.color), CircleShape))
                     Label(tag.name, 14, modifier = Modifier.weight(1f))
-                    Label(if (checked) "✓" else "○", 18, true, if (checked) s.text else s.muted)
+                    SelectionGlyph(checked)
                 }
             }
         }

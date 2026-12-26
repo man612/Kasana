@@ -143,7 +143,7 @@ internal fun Modifier.sheetFace(settings: Tuning, source: GlassSource?, opaque: 
 }
 
 internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawChoice(
-    theme: Style, flat: Boolean, origin: Offset, bounds: androidx.compose.ui.geometry.Size, corner: CornerRadius
+    theme: Style, flat: Boolean, origin: Offset, bounds: androidx.compose.ui.geometry.Size, corner: CornerRadius, tone:Color?=null
 ) {
     val selected = if (theme.dark) androidx.compose.ui.graphics.lerp(theme.field, theme.text, .13f) else theme.card
     val x = if (bounds.width > 0f) Motion.indicatorStretch(origin.x/bounds.width) else 0f
@@ -151,8 +151,11 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawChoice(
     val dx = minOf(bounds.width*.094f,10.dp.toPx())*x
     val dy = minOf(bounds.height*.085f,6.dp.toPx())*y
     val squeeze = 1.4.dp.toPx()*x
-    drawRoundRect(selected, origin-Offset(dx,dy-squeeze),
-        androidx.compose.ui.geometry.Size(bounds.width+2f*dx,(bounds.height+2f*(dy-squeeze)).coerceAtLeast(0f)),corner)
+    val start=origin-Offset(dx,dy-squeeze)
+    val face=androidx.compose.ui.geometry.Size(bounds.width+2f*dx,(bounds.height+2f*(dy-squeeze)).coerceAtLeast(0f))
+    val tint=if(tone==null || flat)selected else lerp(if(theme.dark)theme.field else theme.card,tone,if(theme.dark).17f else .10f)
+    drawRoundRect(tint,start,face,corner)
+    if(tone!=null && !flat) drawRoundRect(tone.copy(.35f),start,face,corner,style=Stroke(1.dp.toPx()))
 }
 
 // The captured lens stays shared. All moving reflections are drawn underneath

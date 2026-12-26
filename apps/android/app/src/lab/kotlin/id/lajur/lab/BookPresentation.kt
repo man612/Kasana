@@ -81,9 +81,12 @@ internal fun BookReceipt(item: JournalItem, timestamp: String, mark: @Composable
             Label(item.title, 17, true, align=TextAlign.Center)
             FittedRollingMoney(item.signed, 34, if (item.cashFlow && item.signed > 0) s.green else s.text,
                 modifier=Modifier.testTag("receipt-amount"),signed=true,align=TextAlign.Center)
-            Label(timestamp,13,color=s.muted,align=TextAlign.Center)
-            Spacer(Modifier.height(4.dp))
-            Hairline()
+            Row(Modifier.background(s.field,RoundedCornerShape(14.dp)).padding(horizontal=11.dp,vertical=5.dp),
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                LajurIcon(LajurGlyph.Calendar,s.blue,Modifier.size(16.dp))
+                Label(timestamp,13,color=s.text,align=TextAlign.Center)
+            }
+            SlipSeam()
             RevealItem(2) {
                 Column(Modifier.fillMaxWidth().padding(vertical=6.dp),
                     verticalArrangement=Arrangement.spacedBy(12.dp),content=fields)

@@ -103,9 +103,12 @@ internal fun Editor(
         val day = draft.date ?: ledger.asOf
         val dateIssue=ledger.draftDateIssue(draft)
         Row(Modifier.componentEntrance(3).heightIn(min = 48.dp).testTag("entry-date").focusRequester(dateFocus)
-            .motionClick(enabled = !saving) { open(Panel.DatePicker) }.padding(horizontal = 10.dp),
+            .motionClick(enabled = !saving) { open(Panel.DatePicker) }
+            .padding(vertical=5.dp).background(s.sheetCard,RoundedCornerShape(18.dp))
+            .ledgerEdge(if(dateIssue==null)s.text.copy(.11f) else s.red.copy(.52f),18.dp)
+            .padding(horizontal=13.dp,vertical=6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            LajurIcon(LajurGlyph.Calendar, if (draft.isPlanned) s.blue else s.muted, Modifier.size(18.dp))
+            LajurIcon(LajurGlyph.Calendar, if (draft.isPlanned) s.symbolGold else s.blue, Modifier.size(18.dp))
             Label(s.day(day) + " " + day.year + " · " + (draft.time ?: ledger.asOfTime).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")) + if (draft.isPlanned) s(" · terencana", " · planned") else "",
                 13, color = if(dateIssue==null)s.text else s.red, align = TextAlign.Center,
                 modifier = Modifier.weight(1f, fill = false))
@@ -364,14 +367,21 @@ internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean
         val kindSize = if (inlineJournal && maxWidth < 216.dp) 11 else if (includeAll || scale > 1.25f) 12 else 13
         val vertical = !includeAll && !fitsEntryRow(Kind.entries.map(s::kind), kindSize, (maxWidth.value - 6f) / slots - 26f)
         val radius = if (vertical) 18.dp else 28.dp
+        val tones=remember(s,includeAll) {
+            (if(includeAll) listOf(s.blue) else emptyList()) + Kind.entries.map {
+                when(it){Kind.Expense->s.red;Kind.Income->s.green;Kind.Transfer->s.blue}
+            }
+        }
         val track = Modifier.selectableGroup().clip(RoundedCornerShape(radius))
             .background(s.field).padding(3.dp).drawBehind {
                 val raw = phase.value.coerceIn(0f, (slots - 1).toFloat())
                 val width = if (vertical) size.width else size.width / slots
                 val height = if (vertical) size.height / slots else size.height
                 val progress = if (layoutDirection == LayoutDirection.Rtl && !vertical) slots - 1 - raw else raw
+                val left=raw.toInt()
+                val ink=androidx.compose.ui.graphics.lerp(tones[left],tones[minOf(tones.lastIndex,left+1)],raw-left)
                 drawChoice(s, flat, if (vertical) Offset(0f, progress * height) else Offset(progress * width, 0f),
-                    Size(width, height), CornerRadius(if (vertical) 15.dp.toPx() else height / 2f))
+                    Size(width, height), CornerRadius(if (vertical) 15.dp.toPx() else height / 2f),ink)
             }
         @Composable fun Option(item: Kind?, modifier: Modifier) {
             val selected = kind == item
@@ -498,7 +508,7 @@ private fun ChoiceTile(
     }
     Column(modifier.heightIn(min = 80.dp).motionClick(enabled = enabled, onClick = open)
         .clip(RoundedCornerShape(LajurSpacing.fieldRadius)).background(s.field)
-        .then(if (missing) Modifier.border(1.dp, s.blue, RoundedCornerShape(18.dp)) else Modifier)
+        .ledgerEdge(if(missing)s.blue else s.text.copy(.115f),LajurSpacing.fieldRadius)
         .padding(horizontal=choiceInset(narrow),vertical=10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
