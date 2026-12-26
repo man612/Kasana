@@ -5064,6 +5064,102 @@ class LabRenderTest {
         assertSame(book,model.state.value.ledger)
     }
 
+    @Test fun categoryChoicesKeepTheDraftWhenSwitchingOrGoingBack(){
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        ui.runOnIdle{model.update{copy(english=false,dark=true,panel=Panel.Categories)}}
+        chooseInsideSheet("category-add")
+        ui.onNodeWithTag("category-name").performTextInput("Perjalanan")
+        chooseInsideSheet("category-parent")
+        ui.onNodeWithTag("category-parent-root").performScrollTo().assertIsSelected()
+        capture("cp28-parent",dialog=true)
+        chooseInsideSheet("category-icons")
+        ui.onNodeWithTag("category-parent-root").assertDoesNotExist()
+        ui.onNodeWithTag("category-icon-wallet").assertIsSelected()
+        chooseInsideSheet("category-tags")
+        ui.onNodeWithTag("category-icon-wallet").assertDoesNotExist()
+        val tag="category-tag-"+book.catalog.tags.first().id
+        chooseInsideSheet(tag)
+        ui.onNodeWithTag(tag).assertIsOn()
+        capture("cp28-category-tags",dialog=true)
+        backToForm(Panel.CategoryCreate)
+        ui.onNodeWithTag(tag).assertDoesNotExist()
+        chooseInsideSheet("category-tags")
+        ui.onNodeWithTag(tag).assertIsOn()
+        ui.onNodeWithTag("category-name").performScrollTo().assertTextContains("Perjalanan")
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test @Config(qualifiers="in-rID-w320dp-h740dp-port-notnight-mdpi")
+    fun generalChoicesExposeExpansionAndKeepLightLargeTypeInBounds(){
+        start()
+        val model=ui.activity.model
+        val before=model.state.value.general
+        ui.runOnIdle{
+            model.update{copy(english=false,dark=false,panel=Panel.General)}
+            ui.activity.setContent{CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)){LabApp(model)}}
+        }
+        chooseInsideSheet("general-account")
+        ui.onNodeWithTag("general-account").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,"Terbuka"))
+        ui.onNodeWithTag("general-account-auto").performScrollTo().assertIsDisplayed()
+        assertTrue(bounds("general-account-auto").height>=48f)
+        assertTrue(bounds("general-account-auto").width<bounds("general-account").width)
+        capture("cp28-general-light",dialog=true)
+        chooseInsideSheet("general-payment")
+        ui.onNodeWithTag("general-account-auto").assertDoesNotExist()
+        ui.onNodeWithTag("general-payment-cash").performScrollTo().assertIsDisplayed()
+        capture("cp28-payment-light",dialog=true)
+        backToForm(Panel.General)
+        ui.onNodeWithTag("general-payment-auto").assertDoesNotExist()
+        ui.onNodeWithTag("general-payment").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,"Tertutup"))
+        assertEquals(before,model.state.value.general)
+    }
+
+    @Test fun bankColumnChoicesDismissWithoutLeavingMapping(){
+        start()
+        val model=ui.activity.model
+        val before=requireNotNull(model.state.value.ledger)
+        ui.runOnIdle{
+            model.update{copy(panel=Panel.StatementImport,english=false)}
+            model.mapStatementText("date,posted,amount,note\n2026-12-01,2026-12-02,40000,Pengembalian")
+        }
+        ui.waitUntil(20000){ui.activity.model.state.value.csv.stage==CsvStage.Map}
+        val mapping=model.state.value.csv.mapping
+        chooseInsideSheet("csv-map-date")
+        ui.onNodeWithTag("csv-map-date-date").performScrollTo().assertIsSelected()
+        capture("cp28-bank-date",dialog=true)
+        chooseInsideSheet("csv-map-amount")
+        ui.onNodeWithTag("csv-map-date-date").assertDoesNotExist()
+        ui.onNodeWithTag("csv-map-amount-amount").performScrollTo().assertIsSelected()
+        backToForm(Panel.CsvImport)
+        ui.onNodeWithTag("csv-map-amount-amount").assertDoesNotExist()
+        assertEquals(CsvStage.Map,model.state.value.csv.stage)
+        assertEquals(mapping,model.state.value.csv.mapping)
+        assertSame(before,model.state.value.ledger)
+    }
+
+    @Test fun billingAndModelChoicesCancelWithoutChangingConfiguration(){
+        start()
+        val model=ui.activity.model
+        val initial=model.state.value
+        ui.runOnIdle{model.update{copy(panel=Panel.Billing,english=false)}}
+        chooseInsideSheet("billing-scenario")
+        ui.onNodeWithTag("billing-scenario-PastDue").performScrollTo().assertIsDisplayed()
+        capture("cp28-billing",dialog=true)
+        backToForm(Panel.Billing)
+        ui.onNodeWithTag("billing-scenario-PastDue").assertDoesNotExist()
+        ui.onNodeWithTag("billing-manage").assertIsNotEnabled()
+        ui.runOnIdle{model.update{copy(panel=Panel.AiFeatures)}}
+        chooseInsideSheet("ai-feature-Categorization")
+        ui.onNodeWithTag("ai-pick-auto").performScrollTo().assertIsSelected()
+        capture("cp28-ai",dialog=true)
+        backToForm(Panel.AiFeatures)
+        ui.onNodeWithTag("ai-pick-auto").assertDoesNotExist()
+        assertEquals(initial.aiConfiguration,model.state.value.aiConfiguration)
+        assertSame(initial.ledger,model.state.value.ledger)
+    }
+
     @Test fun vehicleInventoryAndValuationUseNativeLedger(){
         start()
         val initial=ui.activity.model.state.value.ledger!!
@@ -7671,6 +7767,11 @@ class LabRenderTest {
         capture("export-limited-api36-large-id-320")
         ui.onNodeWithTag(tag).performScrollTo().performClick().assertIsOff()
         action.assertIsNotEnabled()
+        backToForm(Panel.DataExportConfigure)
+        ui.onNodeWithTag(tag).assertDoesNotExist()
+        action.assertIsNotEnabled()
+        assertNull(model.state.value.exportRequest)
+        assertSame(before,model.state.value.ledger)
         ui.runOnIdle { ui.activity.onBackPressedDispatcher.onBackPressed() }
         ui.waitForIdle()
         assertEquals(Panel.DataExport, model.state.value.panel)
