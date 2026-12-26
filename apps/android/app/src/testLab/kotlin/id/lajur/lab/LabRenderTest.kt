@@ -1133,10 +1133,35 @@ class LabRenderTest {
             flags, conditions, phase, ui.mainClock.currentTime).joinToString("\t") + "\n")
     }
 
+    // Capture a second view after Compose synchronization, independent of the
+    // pre-draw visit observer. Never advance a gesture's manual clock here.
+    private fun idlePanelView(origin: Session, render: File? = null) {
+        val audit = auditFile ?: return
+        val panel = origin.panel ?: return
+        if (!ui.mainClock.autoAdvance || System.getenv("LAJUR_PANEL_VIEWS") != "1" ||
+            System.getenv("LAJUR_PANEL_AUDIT") != "1" || ui.activity.application !is RenderBookApplication) return
+        val folder = File(audit.parentFile, "panel-idle")
+        val target = File(folder, panel.name + ".png")
+        if (target.exists()) return
+        folder.mkdirs()
+        if (render != null) render.copyTo(target)
+        else {
+            val image = ui.runOnIdle {
+                val root = ui.activity.window.decorView
+                if (ui.activity.model.state.value.panel != panel || root.width <= 0 || root.height <= 0) null
+                else Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888).also { root.draw(Canvas(it)) }
+            } ?: return
+            try { image.writeCapture(target) } finally { image.recycle() }
+        }
+        File(folder, panel.name + ".tsv").writeText(
+            "LabRenderTest." + scenarioName.methodName + "\t" + (render?.name ?: "before-input") + "\n")
+    }
+
     private fun <R> SemanticsNodeInteraction.audited(kind: String, dispatch: () -> R): R {
         if (auditFile == null) return dispatch()
         val before = fetchSemanticsNode().config
         val origin = ui.activity.model.state.value
+        idlePanelView(origin)
         val result = dispatch()
         val tag = before.getOrNull(SemanticsProperties.TestTag)?.takeIf {
             it.matches(Regex("[A-Za-z0-9_-]{1,96}"))
@@ -1971,7 +1996,11 @@ class LabRenderTest {
         val target = File(requireNotNull(System.getProperty("lajur.previews")), "$name.png")
         target.parentFile?.mkdirs()
         bitmap.writeCapture(target)
-        if (auditFile != null) trace("render", name, ui.activity.model.state.value)
+        if (auditFile != null) {
+            val scene = ui.activity.model.state.value
+            idlePanelView(scene, target)
+            trace("render", name, scene)
+        }
         if(name.startsWith("motion-")) retainFrame(target)
         bitmap.recycle()
     }

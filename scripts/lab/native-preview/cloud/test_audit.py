@@ -9,6 +9,9 @@ from PIL import Image, ImageDraw
 
 from audit import compare, panel_checklist, signature
 import emulator
+import optics
+from coverage_matrix import generate, table
+from snapshot import summarize
 from compare_views import review
 
 
@@ -27,6 +30,45 @@ class CloudAuditTest(unittest.TestCase):
                 "common.png": "identical", "change.png": "review",
                 "added.png": "added", "missing.png": "missing"})
             self.assertIn(("tour-a.png", "missing", ""), list(review(old, new, True)))
+
+    def test_only_both_interior_menu_edges_count(self):
+        frame = Image.new("RGB", (585,1266), "black")
+        draw = ImageDraw.Draw(frame)
+        draw.line((15,310,15,940), "white")
+        draw.line((16,310,16,940), "white")
+        with self.assertRaises(RuntimeError):
+            optics.perimeter(frame)
+        draw.line((568,310,568,940), "white")
+        self.assertEqual([620,620], optics.perimeter(frame))
+
+    def test_action_coverage_excludes_failed_and_missing_cases(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "tests").mkdir()
+            (root / "tests/TEST-S.xml").write_text(
+                '<testsuite><testcase classname="S" name="ok"/><testcase classname="S" name="bad">'
+                '<skipped/></testcase></testsuite>')
+            (root / "routes.tsv").write_text("panel\tEditor\npanel\tTags\ntab\tAccounts\n")
+            (root / "visits.tsv").write_text("Editor\tS.ok\nTags\tS.bad\n")
+            (root / "interaction.tsv").write_text("".join(
+                f"S.{test}\tEditor\tclick\tclose\tButton\t-\tpopulated\tauto\t16\n"
+                for test in ("ok", "bad", "unknown")))
+            generate(root)
+            self.assertEqual(2, len(list(table(root / "actions.tsv"))))
+            rows = list(table(root / "coverage.tsv"))
+            self.assertEqual(["Editor", "scenario", "1"], rows[1][:3])
+            self.assertEqual(["Tags", "missing", "0"], rows[2][:3])
+            self.assertEqual(["tab-Accounts", "tab", "0"], rows[3][:3])
+
+    def test_motion_samples_need_real_manual_offsets_and_no_input_leaks(self):
+        rows = [("S.test", "Editor", kind, tag, "Button", "-", "populated", clock, "999")
+                for kind, tag, clock in (("render", "motion-editor-032", "manual"),
+                                         ("render", "motion-editor-000", "auto"),
+                                         ("replace", "private-value", "auto"))]
+        cases, offsets = summarize(rows)
+        self.assertNotIn("private-value", str(cases))
+        self.assertEqual([("S.test", "motion-editor", "Editor", "32")], offsets)
+        self.assertEqual((0, 0, 0, 1, 2), cases[0][2:7])
 
     def test_visual_drift(self):
         with tempfile.TemporaryDirectory() as directory:

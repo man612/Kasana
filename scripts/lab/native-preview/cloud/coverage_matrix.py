@@ -27,6 +27,19 @@ def generate(folder):
     for panel, test in table(folder / "visits.tsv"):
         if test in successful:
             observed[panel].add(test)
+    idle = folder / "panel-idle"
+    if idle.is_dir():
+        with (folder / "idle.tsv").open("w", newline="") as file:
+            out = csv.writer(file, delimiter="\t", lineterminator="\n")
+            out.writerow(["panel", "passing_test", "capture"])
+            for area in sorted(scope):
+                if area.startswith("tab-"):
+                    continue
+                marker = idle / (area + ".tsv")
+                test, source = next(table(marker)) if marker.is_file() else ("-", "-")
+                if test not in observed[area] or not (idle / (area + ".png")).is_file():
+                    test, source = "-", "unobserved"
+                out.writerow([area, test, source])
     counts = defaultdict(Counter)
     flags = defaultdict(set)
     phase = defaultdict(set)

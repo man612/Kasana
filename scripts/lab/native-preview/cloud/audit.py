@@ -146,6 +146,8 @@ def main():
         command += ["--tests", "id.lajur.lab." + test]
     subprocess.run(command, cwd=ANDROID, check=True, env=dict(
         os.environ, LAJUR_AUDIT_DIR=str(folder), LAJUR_PANEL_AUDIT="1" if args.panels else "0"))
+    from coverage_matrix import generate
+    generate(folder)
     verify(folder, args.panels)
 
 

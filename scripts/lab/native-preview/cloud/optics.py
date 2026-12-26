@@ -6,7 +6,7 @@ import time
 
 from PIL import Image, ImageChops
 
-from emulator import PACKAGE, SERIAL, adb, open_sample, wait, require_runner
+from emulator import PACKAGE, SERIAL, adb, open_sample, wait, require_runner, tree
 
 
 def rendered(pid, roles):
@@ -27,6 +27,39 @@ def dock(y):
     frame = Image.open(io.BytesIO(adb("exec-out", "screencap", "-p"))).convert("RGB")
     # Interior of the 390 dp sample rail, away from system bars and shadows.
     return frame.crop((42, y - 26, frame.width - 137, y + 26))
+
+
+def menu_action(labels):
+    for _ in range(5):
+        buttons = [node for node in tree() if node.get("content-desc") in labels
+                   and node.get("enabled") == "true" and node.get("clickable") == "true"]
+        if len(buttons) == 1:
+            left, top, right, bottom = map(int, re.findall(r"-?\d+", buttons[0].get("bounds")))
+            if right > left and bottom > top:
+                adb("shell", "input", "tap", str((left + right) // 2), str((top + bottom) // 2))
+                return
+        time.sleep(1)
+    raise RuntimeError("Expected a unique menu control in the synthetic app")
+
+
+def perimeter(frame):
+    # Fixed CI portrait at 390 dp / density 1.5. Ignore exterior antialiasing,
+    # text, the first 84 dp, rounded ends, status and gesture navigation bars.
+    if frame.size != (585, 1266):
+        raise ValueError("Unexpected menu viewport")
+    counts = []
+    for right in (False, True):
+        def column(x):
+            return frame.width - x - 1 if right else x
+        rows = 0
+        for y in range(320, 940):
+            body = frame.getpixel((column(30), y))
+            rows += any(max(abs(a-b) for a, b in zip(frame.getpixel((column(x), y)), body)) >= 3
+                        for x in range(16, 22))
+        counts.append(rows)
+    if min(counts) == 0:
+        raise RuntimeError("Menu has no distinguishable side material")
+    return counts
 
 
 def main():
@@ -67,6 +100,13 @@ def check_sample():
     time.sleep(2)
     adb("shell", "input", "keyevent", "BACK")
     time.sleep(2)
+    wait("Dashboard", selected=True)
+    menu_action({"Menu"})
+    time.sleep(4)
+    frame = Image.open(io.BytesIO(adb("exec-out", "screencap", "-p"))).convert("RGB")
+    print("Menu side rows distinct from body (left, right):", perimeter(frame), flush=True)
+    menu_action({"Close", "Tutup"})
+    wait("Dashboard", selected=True)
     if adb("shell", "pidof", PACKAGE).decode().strip() != pid:
         raise RuntimeError("Sample process did not survive the sheet")
 
