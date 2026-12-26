@@ -15,7 +15,7 @@ python3 -B scripts/lab/native-preview/cloud/audit.py
 - `source.txt` memuat SHA dan tanda perubahan lokal. `tests/` berisi XML Gradle. Tes yang absen, gagal atau dilewati menggagalkan audit. Jika Gradle gagal, baca kasus yang gagal terlebih dahulu. Perbaiki sumbernya dan jalankan ulang. Tidak ada pengulangan otomatis yang menyembunyikan kegagalan.
 - `routes.tsv` berasal dari enum aplikasi saat tes, mencakup tab, fitur, laporan dan panel. Fitur dan laporan harus bisa dicari dan dibuka, memiliki tujuan yang sesuai dan bisa ditutup jika berupa panel. Audit juga memeriksa tab dan benturan aksi yang terlihat pada panel. `opened` berarti dibuka lewat uji direktori. `inventory` hanya menandai panel terdaftar, tanpa klaim pengujian interaksi detailnya. Gunakan data contoh lokal.
 - `review.txt` merangkum perbedaan visual setelah Gradle lulus. Buka hanya render terkait di `renders/` dan bandingkan dengan checkout acuan dalam lingkungan yang setara. Untuk perubahan yang disengaja, pisahkan tinjauan acuan dari perbaikan fitur. Jangan otomatis memperbarui referensi atau melonggarkan ambang agar lulus.
-- `visual.json` mencatat ukuran dan rata-rata RGB 16 × 32 area dari 26 tampilan sintetis Motion 18. Aplikasi pada saat pengambilan identik dengan `a83ed1f6c`. Audit menandai ukuran berubah, rata-rata selisih kanal di atas 2,5 dari 255, atau sedikitnya lima area dengan perubahan kanal sedikitnya 24. Perbedaan kecil di dalam satu area bisa luput. Pemeriksaan semantik, gerak, kontras dan tumpang tindih tetap diperlukan. Referensi awal ini belum menyatakan persetujuan visual.
+- `visual.json` mencatat ukuran dan rata-rata RGB 16 × 32 area dari 26 tampilan sintetis. Acuan awal Motion 18 berasal dari `a83ed1f6c`. Audit menandai ukuran berubah, rata-rata selisih kanal di atas 2,5 dari 255, atau sedikitnya lima area dengan perubahan kanal sedikitnya 24. Perbedaan kecil di dalam satu area bisa luput. Pemeriksaan semantik, gerak, kontras dan tumpang tindih tetap diperlukan. Referensi awal ini belum menyatakan persetujuan visual.
 
 ## GitHub Actions
 
@@ -26,3 +26,13 @@ Setelah host lulus, runner membangun Debug sementara dan menjalankan emulator ba
 ## Pilihan alat
 
 Compose UI Testing, Robolectric native graphics, pemeriksaan kontrak desain dan analisis frame sudah ada. Audit menambah perbandingan visual ringan dan pengujian AVD tanpa dependensi aplikasi baru. Roborazzi dapat dipertimbangkan jika butuh pembandingan piksel lebih rinci, Detekt untuk analisis Kotlin tambahan, Maestro untuk alur lintas aplikasi dan Macrobenchmark untuk metrik build teroptimasi di perangkat khusus. Keempatnya belum dipasang atau divalidasi kompatibilitasnya.
+
+## Audit semua panel
+
+Tambahkan `--panels` untuk menjalankan ketiga kelas render lengkap beserta tes kontrak. Perintah di workspace ini adalah `/workspace/.lajur-android/lajur-audit --panels`. Tanpa pintasan, gunakan `python3 -B scripts/lab/native-preview/cloud/audit.py --panels` setelah mengaktifkan lingkungan Android. Jalankan audit ini untuk perubahan lintas menu atau sebelum checkpoint besar. Audit biasa lebih cepat untuk perbaikan terarah.
+
+- `visits.tsv` mencatat nama enum panel dan tes pada saat Android menyiapkan frame. Rekaman hanya aktif pada proses uji sintetis. Tidak ada kode pencatatan dalam aplikasi.
+- `panels.tsv` mencocokkan rekaman dengan hasil XML yang lulus. Status `scenario` berarti setidaknya satu skenario uji mencapai panel. Status `fixture` berarti panel hanya dirender langsung dalam kondisi sintetis yang disiapkan, seperti dialog penghapusan atau jalur cadangan tanpa tautan aktif. Status `missing` menggagalkan audit lengkap. Lihat `routes.tsv` untuk peta menu direktori dan laporan.
+- Satu kunjungan tidak membuktikan seluruh interaksi pada suatu panel. Untuk perubahan spesifik, uji juga jalur masuk, batal, simpan, data kosong, ukuran sempit dan pengurangan gerak yang relevan. File render tetap di direktori lokal pengujian.
+
+Tinjauan visual Motion 19 mengubah satu acuan saja, `schedule-planning-id-390`, setelah membandingkan versi lama dan baru. Baris keterangan rentang setinggi 48 dp kini disembunyikan saat pilihan rentang sudah terlihat dan hasil tersedia tanpa kata kunci. Tombol cari sekunder dan tombol jadwalkan tetap terpisah. Posisi nota pertama dan tautan perencanaan tetap sama saat kembali dari Tujuan. Untuk 25 tampilan lainnya dan ambang perbandingan, acuan Motion 18 tetap berlaku.
