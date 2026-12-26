@@ -339,7 +339,7 @@ private fun CashReview(action: CashAction, editor: CashEditor) {
         is CashAction.Batch -> if (action.restore) s("Pulihkan pilihan", "Restore selection") else s("Pindahkan pilihan ke sampah", "Trash selection")
         is CashAction.Move -> if (action.restore) s("Pulihkan transaksi", "Restore entry") else s("Pindahkan ke sampah", "Move to trash")
     }
-    Label(title, 20, true)
+    PanelHeading(LajurGlyph.Checklist,title,s("Tinjau sebelum mengirim ke server uji","Review before sending to the test server"))
     Card {
         when (action) {
             is CashAction.Create -> {
@@ -687,7 +687,7 @@ private fun EntryActions(editor: CashEditor, data: CashSnapshot, row: CashRecord
 private fun PostedFlowCard(title: String, flow: PostedFlow, partial: Boolean) {
     val s = style
     Card {
-        Label(title, 14, true, s.muted)
+        PanelHeading(LajurGlyph.Activity,title,if(partial)s("Cakupan terbatas","Partial coverage")else null)
         BookBalanceAmount(flow.net, 32, Modifier.testTag("cash-flow-net"))
         ValuePair(s.grossMoney(flow.incoming), ink = s.green, size = 15) {
             Label(s("Uang masuk", "Cash in"), 14)
@@ -755,16 +755,24 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
         when {
             session.expired -> Label(s("Sesi berakhir.", "Session expired."), 15)
             editor.error != null -> {
-                Label(when (editor.error) {
-                    ServerProblem.Unconfirmed -> s("Hasil belum pasti. Cek saldo dan jurnal sebelum mencatat lagi.",
-                        "Result unknown. Check the balance and journal before entering anything again.")
-                    ServerProblem.Conflict -> s("Data berubah. Tinjau saldo terbaru.", "Data changed. Check the balance.")
-                    ServerProblem.Forbidden -> s("Akses ditolak.", "Access denied.")
-                    ServerProblem.Invalid -> s("Isian ditolak server.", "Server rejected the input.")
-                    else -> s("Tidak dapat memuat data.", "Could not load data.")
-                }, 14, color = s.red, modifier = Modifier.testTag("cash-error")
-                    .semantics { liveRegion = LiveRegionMode.Polite })
-                Action(if (editor.pending != null) s("Periksa bukti transfer", "Check transfer receipt") else s("Baca ulang", "Reload"), full.testTag("cash-retry"), enabled = !editor.busy) { editor.reload() }
+                Card {
+                    PanelHeading(if(editor.pending!=null)LajurGlyph.Shield else LajurGlyph.Link,
+                        when {
+                            editor.pending!=null -> s("Periksa status transfer","Check transfer status")
+                            editor.error==ServerProblem.Unconfirmed -> s("Hasil belum terkonfirmasi","Unconfirmed result")
+                            else -> s("Periksa koneksi dan akses","Check connection and access")
+                        })
+                    Label(when (editor.error) {
+                        ServerProblem.Unconfirmed -> s("Hasil belum pasti. Cek saldo dan jurnal sebelum mencatat lagi.",
+                            "Result unknown. Check the balance and journal before entering anything again.")
+                        ServerProblem.Conflict -> s("Data berubah. Tinjau saldo terbaru.", "Data changed. Check the balance.")
+                        ServerProblem.Forbidden -> s("Akses ditolak.", "Access denied.")
+                        ServerProblem.Invalid -> s("Isian ditolak server.", "Server rejected the input.")
+                        else -> s("Tidak dapat memuat data.", "Could not load data.")
+                    }, 14, color = s.red, modifier = Modifier.testTag("cash-error")
+                        .semantics { liveRegion = LiveRegionMode.Polite })
+                    Action(if (editor.pending != null) s("Periksa bukti transfer", "Check transfer receipt") else s("Baca ulang", "Reload"), full.testTag("cash-retry"), enabled = !editor.busy) { editor.reload() }
+                }
                 editor.pending?.let { order ->
                     Action("Lihat saldo dan jurnal", full.testTag("cash-inspect"), enabled = !editor.busy) { editor.inspect() }
                     if (editor.busy) Label("Memuat…", 14)
@@ -824,7 +832,8 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                             }
                             return@Card
                         }
-                        Label(selected?.name ?: s("Rekening IDR aktif milikmu", "Your active IDR accounts"), 14)
+                        PanelHeading(LajurGlyph.Wallet,selected?.name ?: s("Rekening IDR aktif milikmu", "Your active IDR accounts"),
+                            if(selected==null)accounts.size.toString()+s(" rekening"," accounts") else null)
                         if (accounts.isEmpty()) {
                             Label(s("Belum ada rekening yang sesuai.", "No eligible accounts."), 16, true)
                         } else if (selected == null || selected in accounts) {
@@ -859,7 +868,7 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                                 CatalogGroup {
                                     for (plan in plans) CatalogRow(plan.note.ifBlank { accounts.single { it.id == plan.account }.name },
                                         s.day(plan.time.atZone(zone).toLocalDate()), plan.signed,
-                                        modifier = Modifier.testTag("cash-plan-" + plan.id)) {
+                                        modifier = Modifier.testTag("cash-plan-" + plan.id), expanded=detail==plan) {
                                         detail = if (detail == plan) null else plan
                                     }
                                 }
@@ -934,6 +943,8 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                     }
                 }
                 if (tab == Tab.Journal) {
+                    if(editor.trash) PanelHeading(LajurGlyph.Trash,s("Catatan terhapus","Deleted entries"),
+                        s("Tinjau pilihan sebelum memulihkan atau menghapus permanen.","Review the selection before restoring or permanently deleting."))
                     Action(if (editor.trash) s("Kembali ke jurnal", "Return to journal") else s("Buka sampah", "Open trash"),
                         full.testTag("cash-trash")) { editor.trash = !editor.trash }
                 }

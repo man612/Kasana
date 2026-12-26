@@ -284,6 +284,7 @@ internal fun FirstSteps(account: Account, model: LabModel) {
 @Composable
 internal fun ClockReview(ledger: Ledger, model: LabModel) {
     val s = style
+    val calendar by model.bookCalendar.collectAsState()
     var history by remember { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(history) { history = false }
     val frame = Modifier.safeDrawingPadding().widthIn(max = 460.dp).fillMaxWidth()
@@ -293,10 +294,18 @@ internal fun ClockReview(ledger: Ledger, model: LabModel) {
                 s("Ada catatan setelah tanggal HP. Periksa tanggal dan zona waktu sebelum mencatat lagi.",
                     "A record is later than your device date. Check the date and time zone before recording more."),
                 Modifier.testTag("clock-conflict").semantics { liveRegion = LiveRegionMode.Polite }) {
+                Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    ValuePair(s.day(calendar.today)+" "+calendar.today.year,Modifier.testTag("clock-device")){
+                        Label(s("Tanggal HP","Device date"),14,true)
+                    }
+                    ValuePair(s.day(ledger.asOf)+" "+ledger.asOf.year,Modifier.testTag("clock-book")){
+                        Label(s("Tanggal buku","Book date"),14,true)
+                    }
+                    Label(calendar.zone.id+" · "+s("Riwayat hanya bisa dibaca.","History is read-only."),13,color=s.muted)
+                }
                 Action(s("Periksa ulang", "Check again"), Modifier.fillMaxWidth().testTag("clock-recheck"), true) {
                     model.refreshClock()
                 }
-                Spacer(Modifier.height(12.dp))
                 Action(s("Lihat riwayat", "View history"), Modifier.fillMaxWidth().testTag("clock-review")) { history = true }
             }
         }
