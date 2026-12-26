@@ -92,15 +92,13 @@ internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
                     Label(s("Setoran per bulan","Monthly contribution"),13,true,s.muted)
                     Field(contribution,s("Setoran","Contribution"),"projection-contribution",true){contribution=it;seedPeriod=0}
                     Label(s("Rata-rata arus kas bersih","Average net cash flow"),12,color=s.muted)
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                        listOf(3,6,12,-1).forEach { n ->
-                            Box(Modifier.weight(1f).heightIn(min=48.dp).background(if(seedPeriod==n)s.text else s.field,RoundedCornerShape(14.dp))
-                                .testTag("projection-seed-"+n).motionSelect(seedPeriod==n) {
-                                    seedPeriod=n;contribution=ledger.averageContribution(if(n<0)ledger.months.size else n).toString()
-                                }.padding(4.dp),contentAlignment=Alignment.Center) {
-                                Label(if(n<0)s("Semua","All") else n.toString()+s(" bln"," mo"),12,true,if(seedPeriod==n)s.actionText else s.text,align=TextAlign.Center)
-                            }
-                        }
+                    val presets = listOf(3, 6, 12, -1)
+                    ChoiceSegments(presets.map { if (it < 0) s("Semua","All") else it.toString()+s(" bln"," mo") },
+                        presets.indexOf(seedPeriod), { "projection-seed-${presets[it]}" },
+                        inverse=true, font=12, separated=true) { index ->
+                        val n = presets[index]
+                        seedPeriod = n
+                        contribution = ledger.averageContribution(if (n < 0) ledger.months.size else n).toString()
                     }
                     Label(s("Jangka waktu (tahun)","Time horizon (years)"),13,true,s.muted)
                     Field(years,s("0–100 tahun","0–100 years"),"projection-years"){years=it.filter(Char::isDigit).take(3)}

@@ -136,12 +136,13 @@ private fun RefundAmount(purchase: Entry, credit: Entry, ledger: Ledger, old: Re
     if (old==null) Action(if(fromCredit) s("Ganti pengeluaran","Change expense") else s("Ganti dana masuk","Change credit"),Modifier.fillMaxWidth(),enabled=enabled,onClick=changeCredit)
     if (purchase.splits.isNotEmpty()) {
         Label(s("Bagian pembelian","Purchase allocation"),14,true)
-        for (id in options) {
-            val name=if(id==null) purchase.category.name+s(" (utama)"," (primary)")
+        val labels = options.map { id ->
+            val name = if (id == null) purchase.category.name+s(" (utama)"," (primary)")
                 else purchase.splits.single { it.category.id==id }.category.name
-            Action(name+" · "+s.money(room(id)),Modifier.fillMaxWidth().testTag("refund-part-"+id)
-                .semantics { selected = target==id },primary=target==id,enabled=enabled){ target=id }
+            name+" · "+s.money(room(id))
         }
+        ChoiceSegments(labels, options.indexOf(target), { "refund-part-${options[it]}" },
+            enabled = { enabled }, inverse=true, separated=true, vertical=true) { target=options[it] }
     }
     Label(s("Maksimal ","Maximum ")+s.money(cap),13,color=s.muted)
     Field(digits,s("Nominal pengembalian","Refund amount"),"refund-amount",numeric=true){ if(enabled) digits=it }

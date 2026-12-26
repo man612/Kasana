@@ -212,7 +212,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                             Label(balances.size.toString()+s(" akun"," accounts"),12,true,s.blue)
                         }
                         BookBalanceAmount(total, 34)
-                    } else AccountPortfolio(ledger,scroll) { account ->
+                    } else AccountPortfolio(ledger,scroll,session.corners) { account ->
                         model.update { openJournal(JournalFilter(accountId=account.id)).copy(groupReturnId=null) }
                     }
                 } }
@@ -441,10 +441,10 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
 }
 
 internal data class WorkspaceState(val tab: Tab, val offset: Int, val filter: String, val saved: Boolean,
-    val filters: JournalFilter, val widgets: List<WidgetPlacement>, val canUndo: Boolean, val accountSort: AccountSort,val showUpcoming:Boolean, val walletMode:Boolean = false,val walletHidden:Boolean=false,val startedEmpty:Boolean=false)
+    val filters: JournalFilter, val widgets: List<WidgetPlacement>, val canUndo: Boolean, val accountSort: AccountSort,val showUpcoming:Boolean, val walletMode:Boolean = false,val walletHidden:Boolean=false,val startedEmpty:Boolean=false, val corners:SheetCorners=SheetCorners.Soft)
 
 internal fun Session.workspace(): WorkspaceState =
-    WorkspaceState(tab, offset, filter, tab == Tab.Journal && saved, filters, widgets, undoLedger != null, accountSort,general.showUpcoming,walletMode,walletHidden,startedEmpty)
+    WorkspaceState(tab, offset, filter, tab == Tab.Journal && saved, filters, widgets, undoLedger != null, accountSort,general.showUpcoming,walletMode,walletHidden,startedEmpty,general.sheetCorners)
 
 @Composable
 private fun Section(value: String, modifier: Modifier = Modifier) {

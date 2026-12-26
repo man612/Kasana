@@ -7,7 +7,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
@@ -62,7 +61,7 @@ internal fun IdentityFlow.sampleRequest(op: IdentityOperation, address: String?,
 @Composable internal fun IdentityPasswordField(value:String,hint:String,tag:String,change:(String)->Unit){
     val s=style
     var focused by remember{mutableStateOf(false)}
-    BasicTextField(value,{change(it.take(128))},Modifier.fillMaxWidth().testTag(tag)
+    LedgerTextInput(value,{change(it.take(128))},Modifier.fillMaxWidth().testTag(tag)
         .semantics{contentDescription=hint}.onFocusChanged{focused=it.isFocused}
         .heightIn(min=52.dp).background(s.field,RoundedCornerShape(17.dp))
         .border(1.dp,if(focused)s.text.copy(.40f)else Color.Transparent,RoundedCornerShape(17.dp)).padding(14.dp),
@@ -104,7 +103,7 @@ private fun AccessInput(value:String, hint:String, tag:String, secret:Boolean, l
     val shape=RoundedCornerShape(18.dp)
     val accent=when { issue!=null -> s.red; active -> s.green; else -> Color.Transparent }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-        BasicTextField(value,{ change(it.take(if(secret)128 else 254)) },
+        LedgerTextInput(value,{ change(it.take(if(secret)128 else 254)) },
             Modifier.fillMaxWidth().testTag(tag).semantics{
                 contentDescription=hint
                 if(secret)password()

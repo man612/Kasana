@@ -213,7 +213,7 @@ internal fun CategoryPanel(session:Session,ledger:Ledger,model:LabModel) {
                             ledger.catalog.tags.forEach{tag->
                                 SheetRule()
                                 Row(Modifier.fillMaxWidth().heightIn(min=50.dp).testTag("category-tag-"+tag.id)
-                                    .motionSelect(tag.id in tags,!busy){tags=if(tag.id in tags)tags-tag.id else if(tags.size<20)tags+tag.id else tags}
+                                    .motionCheckbox(tag.id in tags,!busy && (tag.id in tags || tags.size < 20)){tags=if(tag.id in tags)tags-tag.id else if(tags.size<20)tags+tag.id else tags}
                                     .padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
                                     Label(tag.name,14,modifier=Modifier.weight(1f))
                                     if(tag.id in tags)Label("✓",16,true,s.green)

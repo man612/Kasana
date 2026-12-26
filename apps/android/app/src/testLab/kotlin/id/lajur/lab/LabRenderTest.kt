@@ -22,6 +22,10 @@ import android.provider.Settings
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.performClick as dispatchClick
+import androidx.compose.ui.test.performScrollTo as dispatchScroll
+import androidx.compose.ui.test.performTextReplacement as dispatchReplacement
+import androidx.compose.ui.test.performTouchInput as dispatchTouch
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -980,10 +984,10 @@ class LabRenderTest {
         ui.waitForIdle()
         ui.onNodeWithTag("journal-net-"+credit.id, useUnmergedTree=true).assertExists()
         ui.onNodeWithTag("journal-net-"+purchase.id, useUnmergedTree=true).assertExists()
-        ui.onNodeWithTag("journal-refunds").assertIsSelected()
+        ui.onNodeWithTag("journal-refunds").assertIsOn()
         capture("refund-journal-id-390")
         ui.onNodeWithTag("journal-refunds").performClick()
-        ui.onNodeWithTag("journal-refunds").assertIsNotSelected()
+        ui.onNodeWithTag("journal-refunds").assertIsOff()
         assertSame(current,model.state.value.ledger)
     }
     @Test fun linkRefundReopenChangeFromCreditAndConfirmRemoval(){
@@ -1110,6 +1114,50 @@ class LabRenderTest {
     }
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
     @get:Rule val scenarioName = org.junit.rules.TestName()
+    // Synthetic tests only. Never store text, values, coordinates or screenshots
+    // of an external session. Passing XML is joined to these events by audit.py.
+    private val auditFile by lazy {
+        System.getenv("LAJUR_AUDIT_DIR")?.let { File(it, "interaction.tsv") }
+    }
+    private fun trace(kind: String, tag: String, state: Session, role: String = "-", flags: String = "-") {
+        val file = auditFile ?: return
+        val scope = state.panel?.name ?: "tab-" + state.tab.name
+        val phase = if (ui.mainClock.autoAdvance) "auto" else "manual"
+        val conditions = listOfNotNull(
+            "saving".takeIf { state.saving }, "error".takeIf { state.failed || state.saveFailed },
+            "masked".takeIf { state.walletHidden }, "lightweight".takeIf { state.general.lightweight },
+            "empty".takeIf { state.ledger?.entries?.isEmpty() == true },
+            "populated".takeIf { state.ledger?.entries?.isNotEmpty() == true }
+        ).joinToString(",").ifEmpty { "-" }
+        file.appendText(listOf("LabRenderTest." + scenarioName.methodName, scope, kind, tag, role,
+            flags, conditions, phase, ui.mainClock.currentTime).joinToString("\t") + "\n")
+    }
+
+    private fun SemanticsNodeInteraction.audited(kind: String, dispatch: () -> SemanticsNodeInteraction): SemanticsNodeInteraction {
+        if (auditFile == null) return dispatch()
+        val before = fetchSemanticsNode().config
+        val origin = ui.activity.model.state.value
+        val result = dispatch()
+        val tag = before.getOrNull(SemanticsProperties.TestTag)?.takeIf {
+            it.matches(Regex("[A-Za-z0-9_-]{1,96}"))
+        } ?: "-"
+        val flags = when {
+            before.contains(SemanticsProperties.Disabled) -> "disabled"
+            before.contains(SemanticsProperties.ToggleableState) -> before[SemanticsProperties.ToggleableState].toString()
+            before.contains(SemanticsProperties.Selected) -> "selected=" + before[SemanticsProperties.Selected]
+            else -> "-"
+        }
+        trace(kind, tag, origin, before.getOrNull(SemanticsProperties.Role)?.toString() ?: "-", flags)
+        return result
+    }
+
+    private fun SemanticsNodeInteraction.performClick() = audited("click") { dispatchClick() }
+    private fun SemanticsNodeInteraction.performScrollTo() = audited("scroll-to") { dispatchScroll() }
+    private fun SemanticsNodeInteraction.performTextReplacement(text: String) =
+        audited("replace") { dispatchReplacement(text) }
+    private fun SemanticsNodeInteraction.performTouchInput(block: TouchInjectionScope.() -> Unit) =
+        audited("touch") { dispatchTouch(block) }
+
     @org.junit.Before fun trackSamplePanels() {
         if (System.getenv("LAJUR_AUDIT_DIR") != null)
             ui.runOnUiThread { ui.activity.recordPanelVisits(javaClass.simpleName+"."+scenarioName.methodName) }
@@ -1923,6 +1971,7 @@ class LabRenderTest {
         val target = File(requireNotNull(System.getProperty("lajur.previews")), "$name.png")
         target.parentFile?.mkdirs()
         bitmap.writeCapture(target)
+        if (auditFile != null) trace("render", name, ui.activity.model.state.value)
         if(name.startsWith("motion-")) retainFrame(target)
         bitmap.recycle()
     }
@@ -2276,7 +2325,7 @@ class LabRenderTest {
         ui.runOnIdle{model.update{openInternalPath("/planned/trackers/"+t.id)}}
         ui.onNodeWithTag("tracker-stats").performScrollTo().performClick()
         ui.onNodeWithTag("tracker-pace").performScrollTo().assertIsDisplayed()
-        ui.onNodeWithTag("tracker-category-"+category.id).performScrollTo().performClick()
+        ui.onNodeWithTag("tracker-category-"+category.id).performScrollTo().assertIsOff().performClick().assertIsOn()
         ui.waitForIdle()
         assertEquals(Tab.Journal,model.state.value.tab)
         assertEquals(JournalSource.Tracker(t.id),model.state.value.filters.source)
@@ -3736,7 +3785,8 @@ class LabRenderTest {
         ui.onNodeWithTag("budget-line-save").assertIsNotEnabled()
         val cancelled=requireNotNull(model.state.value.selectedBudgetLineId)
         ui.onNodeWithTag("budget-category-food").performScrollTo().performClick()
-        ui.onNodeWithTag("budget-category-food").assertIsSelected()
+        ui.onNodeWithTag("budget-category-food").assertIsOn().assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Checkbox))
         ui.onNodeWithTag("budget-line-save").assertIsDisplayed().assertIsEnabled()
         ui.runOnIdle { model.update { back() } }
         ui.onNodeWithTag("budget-create").assertIsDisplayed()
@@ -3752,8 +3802,9 @@ class LabRenderTest {
             assertSame(original,model.state.value.ledger)
         }
         ui.onNodeWithTag("budget-first-amount").performScrollTo().performTextReplacement("200000")
-        ui.onNodeWithTag("budget-category-food").performScrollTo().assertIsNotSelected().performClick()
-        ui.onNodeWithTag("budget-category-food").assertIsSelected()
+        ui.onNodeWithTag("budget-category-food").performScrollTo().assertIsOff().performClick()
+        ui.onNodeWithTag("budget-category-food").assertIsOn().assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Checkbox))
         ui.onNodeWithTag("budget-line-save").assertIsEnabled().assertIsDisplayed()
         capture("monthly-category-id-390",dialog=true)
         ui.onNodeWithTag("budget-line-save").performClick()
@@ -5218,7 +5269,7 @@ class LabRenderTest {
         assertEquals(2,rows.size)
         ui.onNodeWithTag("group-create").performClick()
         ui.onNodeWithTag("group-name").performTextInput("Grup uji")
-        rows.forEach{ui.onNodeWithTag("group-pick-"+it.id).performScrollTo().performClick()}
+        rows.forEach{ui.onNodeWithTag("group-pick-"+it.id).performScrollTo().assertIsOff().performClick().assertIsOn()}
         ui.onNodeWithTag("group-count").assertTextEquals("2/50 anggota")
         capture("group-create-id-390",dialog=true)
         ui.onNodeWithTag("group-save").assertIsDisplayed().performClick()
@@ -7422,6 +7473,27 @@ class LabRenderTest {
             node.performClick()
             node.assertIsSelected()
             checkSheetActions("section-"+link.target.name)
+        }
+    }
+
+    @Test fun cloudDirectoryAnchorsKeepReceiptAndSleeveIndependent() {
+        start()
+        val model = ui.activity.model
+        val ledger = model.state.value.ledger!!
+        val entry = ledger.entries.first { it.refundable() && it.signed < 0 }
+        for (corner in SheetCorners.entries) {
+            ui.runOnIdle {
+                model.update { copy(english=false, dark=true, panel=null, tab=Tab.Accounts,
+                    walletMode=false, general=general.copy(sheetCorners=corner)) }
+            }
+            capture("sleeve-" + corner.name)
+            ui.runOnIdle { model.update { copy(panel=Panel.Receipt, receipt=entry) } }
+            capture("paper-" + corner.name)
+            val sheet = bounds("sheet")
+            assertEquals(bounds("backdrop").bottom, sheet.bottom, 1f)
+            ui.onNodeWithTag("close").performClick()
+            ui.onNodeWithTag("sheet").assertDoesNotExist()
+            assertSame(ledger, model.state.value.ledger)
         }
     }
 

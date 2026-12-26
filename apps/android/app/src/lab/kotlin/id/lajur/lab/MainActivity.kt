@@ -21,6 +21,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
@@ -227,7 +228,7 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
         remember(density) { AddCurrent(density) } else null
     val dragScope = rememberCoroutineScope()
     // Keep incoming amounts inside the same inset while the new page settles.
-    val pageInset = 16.dp
+    val pageInset = LajurSpacing.inset
     val pageTravel = with(androidx.compose.ui.platform.LocalDensity.current) { pageInset.roundToPx() }
     val displacement = remember(active, reduced) { DragOffset(dragScope) }
     val previewDrag by rememberUpdatedState(if (reduced) null else displacement)
@@ -289,8 +290,25 @@ internal fun WorkspaceBackdrop(glass: GlassSource?, viewport: androidx.compose.f
     val s = style
     val density = androidx.compose.ui.platform.LocalDensity.current
     val edge = remember(density) { androidx.compose.ui.graphics.drawscope.Stroke(with(density) { 2.dp.toPx() }) }
-    Spacer(Modifier.fillMaxSize().captureGlass(glass).drawBehind {
-        drawRect(s.canvas.copy(.25f))
+    // Extend only the recorded sibling into the gutters. The dock and menu
+    // project outside the list. Never expand the hit region of financial rows.
+    LaunchedEffect(glass, viewport) {
+        snapshotFlow { viewport.firstVisibleItemScrollOffset / 12 }
+            .collect { glass.incidence = ((it % 16) - 8).let { step -> kotlin.math.abs(step) - 4 } }
+    }
+    Spacer(Modifier.fillMaxSize().layout { child, constraints ->
+        val pad = LajurSpacing.inset.roundToPx()
+        val box = child.measure(constraints.copy(minWidth = constraints.maxWidth + 2*pad,
+            maxWidth = constraints.maxWidth + 2*pad))
+        layout(constraints.maxWidth,box.height) { box.place(-pad,0) }
+    }.captureGlass(glass).drawBehind {
+        val gutter = LajurSpacing.inset.toPx()
+        // Soft, non-financial studio reflections give an empty header a real
+        // light/dark boundary for the lens to bend. No idle animation.
+        val light = s.text.copy(if (s.dark) .125f else .085f)
+        drawCircle(light, size.width*.48f, Offset(size.width*.76f, -size.width*.39f))
+        drawCircle(s.blue.copy(.14f), size.width*.34f,
+            Offset(size.width*.91f, size.height + size.width*.23f))
         val info = viewport.layoutInfo
         val radius = CornerRadius(LajurSpacing.cardRadius.toPx())
         val gap = LajurSpacing.caption.toPx()
@@ -298,9 +316,9 @@ internal fun WorkspaceBackdrop(glass: GlassSource?, viewport: androidx.compose.f
             val top = (item.offset - info.viewportStartOffset).toFloat()
             if (item.size > gap) {
                 // Coarse planes follow the list. No label, bar length, row ID or value.
-                val bounds = Size(size.width, item.size - gap)
-                drawRoundRect(s.field.copy(.40f), Offset(0f, top), bounds, radius)
-                drawRoundRect(s.text.copy(.085f), Offset(0f, top), bounds, radius,
+                val bounds = Size(size.width - 2*gutter, item.size - gap)
+                drawRoundRect(s.field.copy(.64f), Offset(gutter, top), bounds, radius)
+                drawRoundRect(s.text.copy(.14f), Offset(gutter, top), bounds, radius,
                     style = edge)
             }
         }

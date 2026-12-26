@@ -381,7 +381,7 @@ private fun budgetAmount(digits:String):Long? =
                         val conflict=ledger.budgetConflict(budget,c.id,id)
                         val enabled=!session.saving&&!inherited&&(conflict==null||selected)
                         RevealItem(i+3){Row(Modifier.fillMaxWidth().heightIn(min=52.dp)
-                            .testTag("budget-category-"+c.id).motionSelect(selected||inherited,enabled){
+                            .testTag("budget-category-"+c.id).motionCheckbox(selected||inherited,enabled){
                                 categories=if(selected)categories-c.id else ledger.collapseBudgetCategories(categories+c.id)
                                 if(name.isBlank())name=c.name.take(100)
                             }.padding(start=(12+ledger.categoryAncestors(c.id).size*10).dp,end=12.dp,top=6.dp,bottom=6.dp),

@@ -2,6 +2,8 @@ package id.lajur.lab
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
@@ -37,6 +39,8 @@ import id.lajur.mobile.BalanceTrial
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
+internal val popupShade = Color.Black
+
 @Composable
 internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing: Boolean = false, onClosed: () -> Unit = {}) {
     val original=style
@@ -57,7 +61,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val panel = requireNotNull(session.panel)
     // Keep the lab slider and its portable JSON range independent of the book preference.
     val settings = SheetStyle(session.tuning, if (session.panel == Panel.Lab) session.tuning.radius.dp
-        else session.general.sheetCorners.radius.dp)
+        else session.general.sheetCorners.radius.dp, floating = panel == Panel.Directory)
     var exercise by remember(panel){mutableStateOf<TransferExercise?>(null)}
     val activeExercise=exercise
     val exit: () -> Unit = {
@@ -142,6 +146,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val paneMotion = changePhase(family, Motion.PickerDuration, Motion.EnterEase)
     val chrome = if (reduced) null else rememberReveal(Unit, Motion.SheetEnter, closing)
     val dim = remember { Animatable(if (reduced) 1f else 0f) }
+    val shade = animateFloatAsState(popupDim(alert), if (reduced) snap() else
+        tween(Motion.PickerDuration), label = "Popup depth")
     LaunchedEffect(closing, reduced) {
         val target = if (closing) 0f else 1f
         if (reduced) dim.snapTo(target) else dim.animateTo(target, tween(if(closing) Motion.exitTime(reveal.value) else Motion.SheetEnter,easing=FastOutSlowInEasing))
@@ -215,12 +221,19 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
             val scrim = if (concealed) Modifier.background(s.canvas) else
                 Modifier.graphicsLayer {
                     compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
-                    alpha = .25f * dim.value.coerceIn(0f, 1f)
-                }.background(Color.Black)
+                    alpha = shade.value * dim.value.coerceIn(0f, 1f)
+                }.background(popupShade)
             Box(Modifier.matchParentSize().then(scrim)
                 .clickable(remember { MutableInteractionSource() }, indication = null, onClick = exit)
                 .clearAndSetSemantics { })
-            Box(Modifier.safeDrawingPadding().imePadding().padding(if (alert) 22.dp else 10.dp)
+            // The surface reaches the navigation edge. Only interactive content
+            // avoids the bottom inset. A floating menu or alert has four free sides.
+            val anchored = !alert && !directory
+            val safe = if (anchored) WindowInsets.safeDrawing.only(
+                WindowInsetsSides.Top + WindowInsetsSides.Horizontal) else WindowInsets.safeDrawing
+            val margin = if (alert) 22.dp else 10.dp
+            Box(Modifier.windowInsetsPadding(safe).imePadding()
+                .padding(start=margin, top=margin, end=margin, bottom=if (anchored) 0.dp else margin)
                 .widthIn(max = if (alert) 340.dp else if (split) 1040.dp else if (directory) 370.dp else 560.dp).fillMaxWidth()
                 .then(if (directory || split) Modifier.fillMaxHeight() else Modifier)
                 .graphicsLayer {
@@ -255,6 +268,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     Box(Modifier.matchParentSize()) { SheetGlassBand(settings, source) }
                 }
                 Column(Modifier.fillMaxWidth().then(heightMotion)
+                .then(if (anchored) Modifier.windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)) else Modifier)
                 .onSizeChanged { contentHeight = it.height }
                 .padding(horizontal = if (panel==Panel.DatePicker) 12.dp else LajurSpacing.inset).padding(bottom = LajurSpacing.inset)
             ) {

@@ -124,11 +124,11 @@ internal fun SectionTabs(session: Session, model: LabModel, choice:ChoiceMotion 
                         val selected = link.target == origin
                         val tag = if (link.target == Panel.PayeeSettings) "payee-settings" else "section-" + link.target.name
                         val index = links.indexOf(link)
-                        val ink = animateColorAsState(if(selected) s.blue else s.text,
+                        val ink = animateColorAsState(if(choice.covered(tag, selected)) s.blue else s.text,
                             if(LocalReducedMotion.current) snap() else tween(Motion.FilterChipDuration),
                             label="Section ink")
                         Box(Modifier.weight(1f).heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(13.dp)).then(choice.slot(selected))
+                            .clip(RoundedCornerShape(13.dp)).then(choice.field(tag, selected))
                             .testTag(tag).semantics {
                                 collectionItemInfo = CollectionItemInfo(index / columns, 1, index % columns, 1)
                                 if (warning && link.target == Panel.AiModels) stateDescription = caution

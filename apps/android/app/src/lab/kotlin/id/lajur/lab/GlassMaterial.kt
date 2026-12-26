@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -46,6 +47,7 @@ import kotlin.math.roundToInt
 // No bitmap readback, screenshot, network or refraction
 // on financial content. Older/software rendering keeps the existing solid face.
 internal class GlassSource(val backdrop: LayerBackdrop) {
+    var incidence by mutableIntStateOf(0)
     val layer get() = backdrop.graphicsLayer
     var origin by mutableStateOf(Offset.Zero)
     val reflections = mutableStateListOf<Reflection>()
@@ -98,12 +100,16 @@ internal fun rememberGlassSource(enabled: Boolean, sharedBackdrop: Boolean = fal
     return remember(backdrop) { GlassSource(backdrop) }
 }
 
-internal fun Modifier.captureGlass(source: GlassSource?): Modifier {
+internal fun Modifier.captureGlass(source: GlassSource?, visible: Boolean = false): Modifier {
     if (source == null) return this
     // Only the empty workspace Spacer and synthetic navigation swatch use this.
     return onGloballyPositioned { source.origin = it.positionInRoot() }
         .drawWithContent {
-            if (drawContext.canvas.nativeCanvas.isHardwareAccelerated) drawContent()
+            if (drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
+                // layerBackdrop draws once on the parent canvas before recording.
+                // Suppress only that pass. The recording owns a different canvas.
+                if (visible) drawContent() else clipRect(0f, 0f, 0f, 0f) { this@drawWithContent.drawContent() }
+            }
         }
         .layerBackdrop(source.backdrop)
 }
@@ -124,8 +130,8 @@ private class LensStatus {
 // A small range of incident angles. The press clock drives the reflection
 // without changing any blur/lens uniform or allocating a style per frame.
 private val glints = Array(25) { step ->
-    Highlight(width = .8.dp, blurRadius = 0.dp, style = HighlightStyle.Default(
-        intensity = .48f, angle = 24f + step * 1.75f, falloff = 1.6f))
+    Highlight(width = 1.dp, blurRadius = 0.dp, style = HighlightStyle.Default(
+        intensity = .68f, angle = 24f + step * 1.75f, falloff = 1.6f))
 }
 
 @Composable
@@ -136,8 +142,9 @@ internal fun Modifier.lensedGlass(
 ): Modifier {
     val status = remember(source, target) { LensStatus() }
     val reduced = LocalReducedMotion.current
+    val backing = style.canvas
     // Keep the modifier node and its shader cache through drag recompositions.
-    val filter = remember(source, target, shape, base, tint, frost, pressure, location, reduced) {
+    val filter = remember(source, target, shape, base, tint, frost, pressure, location, reduced, backing) {
         // A hardware View can still be replayed into a software canvas. Check
         // *outside* Kyant's highlight layer, before it creates a RuntimeShader.
         Modifier.drawWithContent {
@@ -147,6 +154,9 @@ internal fun Modifier.lensedGlass(
             backdrop = source.backdrop,
             shape = { shape },
             shadow = null,
+            // The layer can have a size before both coordinate callbacks run.
+            // Keep an opaque safe floor even if Kyant has no sample this frame.
+            onDrawBehind = { drawRect(backing) },
             effects = {
                 // Backdrop also invokes effects on attach, before first measure.
                 status.ready = false
@@ -156,16 +166,20 @@ internal fun Modifier.lensedGlass(
                         lens(minOf(target.shoulder.toPx(), size.minDimension * .44f),
                             target.depth.toPx(), depthEffect = true)
                         status.ready = renderEffect != null
-                    } catch (_: RuntimeException) {
+                    } catch (failure: RuntimeException) {
+                        if (BuildConfig.DEBUG) android.util.Log.w("LajurOptics", "Fallback $target: ${failure.javaClass.simpleName}")
                         renderEffect = null
                     }
                 }
             },
             highlight = {
-                if (!status.hardware || !status.ready) null else {
+                // Kyant resolves this BEFORE the inner node computes its first
+                // non-zero size. Read touch state immediately, even on frame one.
+                if (!status.hardware) null else {
                     val press = if (reduced) 0f else pressure?.value ?: 0f
                     val x = if (reduced) 1.5f else location?.value ?: 1.5f
-                    glints[(6f + 4f * x + 6f * press).roundToInt().coerceIn(glints.indices)]
+                    val incident = if (reduced) 0 else source.incidence
+                    glints[(5f + 4f * x + 7f * press + incident).roundToInt().coerceIn(glints.indices)]
                 }
             },
             onDrawBackdrop = { sample ->
@@ -285,7 +299,7 @@ internal fun Modifier.alertPerimeter(source: GlassSource, radius: Dp, blur: Dp, 
 @Composable
 internal fun NavigationSwatch(modifier:Modifier, source:GlassSource) {
     val s=style
-    androidx.compose.foundation.Canvas(modifier.captureGlass(source)) {
+    androidx.compose.foundation.Canvas(modifier.captureGlass(source, visible = true)) {
         drawRect(s.sheetCard)
         drawCircle(s.blue.copy(.42f),size.height*.54f,Offset(size.width*.27f,0f))
         drawCircle(s.symbolPurple.copy(.36f),size.height*.66f,Offset(size.width*.87f,size.height))
@@ -329,14 +343,17 @@ internal fun Modifier.glassFace(
 }
 
 // Fade to the fully opaque body before the lower edge of the 84 dp strip.
-internal fun Modifier.sheetMaterial(base: Color, opacity: Int): Modifier = drawWithCache {
-    val tint = (opacity / 100f - .50f).coerceIn(.36f,.58f)
+internal fun Modifier.sheetMaterial(base: Color, settings: SheetStyle): Modifier = drawWithCache {
+    val tint = (settings.tuning.opacity / 100f - .57f).coerceIn(.29f,.50f)
     val wash = androidx.compose.ui.graphics.Brush.verticalGradient(
         0f to base.copy(alpha = tint), .62f to base.copy(alpha = tint + .14f),
         1f to base, endY = 72.dp.toPx())
+    val edge = if (settings.floating) 5.dp.toPx().coerceAtMost(size.minDimension/2f) else 0f
+    val corner = CornerRadius((settings.radius.toPx()-edge).coerceAtLeast(0f))
     onDrawWithContent {
         drawContent()
-        drawRect(wash)
+        if (edge == 0f) drawRect(wash)
+        else drawRoundRect(wash, Offset(edge,edge), Size(size.width-2*edge,size.height-2*edge),corner)
     }
 }
 
@@ -347,7 +364,7 @@ internal fun WorkspaceGlassLayout(header:@Composable ()->Unit,viewport: androidx
     Box(Modifier.fillMaxSize()) {
         val density=LocalDensity.current
         var bar by remember(density) { mutableStateOf(56.dp) }
-        WorkspaceBackdrop(backdrop,viewport)
+        key(backdrop) { WorkspaceBackdrop(backdrop,viewport) }
         Box(Modifier.fillMaxSize().background(s.canvas)) {
             CompositionLocalProvider(LocalReflections provides backdrop?.reflections) { body(bar) }
         }

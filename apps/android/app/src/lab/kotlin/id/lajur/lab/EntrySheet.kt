@@ -358,35 +358,28 @@ internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean
     val reduced = LocalReducedMotion.current
     val flat = LocalFlatControls.current
     val slots = Kind.entries.size + if (includeAll) 1 else 0
-    val target = (kind?.ordinal?.plus(if (includeAll) 1 else 0) ?: 0).toFloat()
-    val phase = if (reduced) rememberUpdatedState(target) else animateFloatAsState(
-        target, Motion.choiceSpec(), label = "Transaction kind")
+    val choice = remember { ChoiceMotion() }
+    val tone = when (kind) {
+        Kind.Expense -> s.red
+        Kind.Income -> s.green
+        else -> s.blue
+    }
     val scale = LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val kindSize = if (inlineJournal && maxWidth < 216.dp) 11 else if (includeAll || scale > 1.25f) 12 else 13
         val vertical = !includeAll && !fitsEntryRow(Kind.entries.map(s::kind), kindSize, (maxWidth.value - 6f) / slots - 26f)
         val radius = if (vertical) 18.dp else 28.dp
-        val tones=remember(s,includeAll) {
-            (if(includeAll) listOf(s.blue) else emptyList()) + Kind.entries.map {
-                when(it){Kind.Expense->s.red;Kind.Income->s.green;Kind.Transfer->s.blue}
-            }
-        }
-        val track = Modifier.selectableGroup().clip(RoundedCornerShape(radius))
-            .background(s.field).padding(3.dp).drawBehind {
-                val raw = phase.value.coerceIn(0f, (slots - 1).toFloat())
-                val width = if (vertical) size.width else size.width / slots
-                val height = if (vertical) size.height / slots else size.height
-                val progress = if (layoutDirection == LayoutDirection.Rtl && !vertical) slots - 1 - raw else raw
-                val left=raw.toInt()
-                val ink=androidx.compose.ui.graphics.lerp(tones[left],tones[minOf(tones.lastIndex,left+1)],raw-left)
-                drawChoice(s, flat, if (vertical) Offset(0f, progress * height) else Offset(progress * width, 0f),
-                    Size(width, height), CornerRadius(if (vertical) 15.dp.toPx() else height / 2f),ink)
-            }
+        val grid = includeAll && !inlineJournal && maxWidth < (68 * slots * scale + 6).dp
+        val curve = if (grid) 21.dp else radius
+        val track = Modifier.selectableGroup().clip(RoundedCornerShape(curve))
+            .background(s.field).padding(3.dp)
+            .then(choice.track(s.choiceSurface(if (flat || grid) null else tone), curve - 3.dp))
         @Composable fun Option(item: Kind?, modifier: Modifier) {
             val selected = kind == item
             val available = !saving && !(planned && item == Kind.Transfer)
             val tag = if (includeAll) "quick-" + (item?.name ?: "all") else requireNotNull(item).name
-            Box(modifier.componentEntrance((item?.ordinal ?: 0) + 1).heightIn(min = 48.dp).testTag(tag)
+            val lit = choice.covered(tag, selected)
+            Box(modifier.then(choice.field(tag,selected)).componentEntrance((item?.ordinal ?: 0) + 1).heightIn(min = 48.dp).testTag(tag)
                 .motionSelect(selected, enabled = available) { select(item) }
                 .padding(horizontal = 2.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
                 val tone = when(item) {
@@ -427,7 +420,7 @@ internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean
                         }
                     }
                     val textColor = androidx.compose.animation.animateColorAsState(
-                        if (selected && includeAll) tone else if (selected) s.text
+                        if (lit && includeAll) tone else if (lit) s.text
                         else if (!available) s.muted.copy(.55f) else s.muted,
                         if(reduced) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(Motion.FilterChipDuration),
                         label="Kind label")
@@ -440,33 +433,12 @@ internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean
             val width=maxOf(maxWidth,(maxOf(48f,48f*scale)*slots).dp)
             Row(Modifier.horizontalScroll(rememberScrollState()).width(width)
                 .selectableGroup()
-                .drawBehind {
-                    val cell=size.width/slots
-                    val raw=phase.value.coerceIn(0f,(slots-1).toFloat())
-                    val p=if(layoutDirection==LayoutDirection.Rtl)slots-1-raw else raw
-                    val tone=when(kind){Kind.Income->s.green;Kind.Expense->s.red;else->s.blue}
-                    val extension=Motion.indicatorStretch(p)*.16f
-                    drawRoundRect(if(flat)s.text else tone,Offset((p+.25f-extension)*cell,size.height-4.dp.toPx()),
-                        Size(cell*(.5f+extension*2f),2.dp.toPx()),CornerRadius(1.dp.toPx()))
-                },verticalAlignment=Alignment.CenterVertically) {
+                .then(choice.track(if (flat) s.text else tone, underline=true)),verticalAlignment=Alignment.CenterVertically) {
                 Option(null, Modifier.weight(1f))
                 Kind.entries.forEach { Option(it, Modifier.weight(1f)) }
             }
-        } else if (includeAll && maxWidth < (68 * slots * scale + 6).dp) {
-            // Keep every type visible with enlarged fonts. Animate the two axes
-            // independently so a diagonal move never stops in a third segment.
-            val x = animateFloatAsState(target % 2f, if (reduced) androidx.compose.animation.core.snap()
-                else Motion.choiceSpec(), label="Journal type column")
-            val y = animateFloatAsState((target.toInt()/2).toFloat(), if (reduced) androidx.compose.animation.core.snap()
-                else Motion.choiceSpec(), label="Journal type row")
-            Column(Modifier.selectableGroup().fillMaxWidth().height(IntrinsicSize.Min)
-                .clip(RoundedCornerShape(21.dp)).background(s.field).padding(3.dp).drawBehind {
-                    val left = x.value.coerceIn(0f,1f)
-                    val top = y.value.coerceIn(0f,1f)
-                    val column = if (layoutDirection == LayoutDirection.Rtl) 1f-left else left
-                    drawChoice(s, flat, Offset(column*size.width/2f,top*size.height/2f),
-                        Size(size.width/2f,size.height/2f),CornerRadius(18.dp.toPx()))
-                }) {
+        } else if (grid) {
+            Column(Modifier.fillMaxWidth().height(IntrinsicSize.Min).then(track)) {
                 (listOf<Kind?>(null)+Kind.entries).chunked(2).forEach { pair ->
                     Row(Modifier.fillMaxWidth().weight(1f)) {
                         pair.forEach { Option(it,Modifier.weight(1f).fillMaxHeight()) }

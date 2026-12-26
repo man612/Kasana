@@ -25,28 +25,9 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun ComparisonGap(tag: String, selected: Int, available: Int, choose: (Int) -> Unit) {
     val s=style
-    val flat = LocalFlatControls.current
-    val values=listOf(1,3,6)
-    val target=values.indexOf(selected).coerceAtLeast(0).toFloat()
-    val phase=if (LocalReducedMotion.current) rememberUpdatedState(target)
-        else animateFloatAsState(target,Motion.choiceSpec(),label="Compare months")
-    Row(Modifier.fillMaxWidth().selectableGroup().background(s.field,RoundedCornerShape(24.dp))
-        .padding(3.dp).drawBehind {
-            val cell=size.width/values.size
-            val position=phase.value.coerceIn(0f,values.lastIndex.toFloat())
-            val index=if(layoutDirection==LayoutDirection.Rtl) values.lastIndex-position else position
-            drawChoice(s, flat,Offset(index*cell,0f),Size(cell,size.height),CornerRadius(21.dp.toPx()))
-        }.height(IntrinsicSize.Min)) {
-        values.forEach { distance ->
-            val enabled=distance<=available
-            Box(Modifier.weight(1f).fillMaxHeight().heightIn(min=48.dp).testTag("$tag-gap-$distance")
-                .motionSelect(selected==distance,enabled) { choose(distance) }
-                .padding(horizontal=3.dp,vertical=5.dp),contentAlignment=Alignment.Center) {
-                Label(distance.toString()+s(" bln"," mo"),13,selected==distance,
-                    if(!enabled)s.muted.copy(.5f) else if(selected==distance)s.text else s.muted,align=TextAlign.Center)
-            }
-        }
-    }
+    val values = listOf(1,3,6)
+    ChoiceSegments(values.map { it.toString()+s(" bln"," mo") }, values.indexOf(selected),
+        { "$tag-gap-${values[it]}" }, enabled = { values[it] <= available }) { choose(values[it]) }
 }
 
 @Composable
@@ -130,9 +111,9 @@ internal fun PivotPanel(ledger:Ledger,month:MonthView,model:LabModel) {
                         PivotAxis.Payment -> s("Metode","Method") to LajurGlyph.Cards
                     }
                     val active=axis==item
-                    val ink=if(active)s.blue else s.muted
+                    val ink=if(track.covered(item, active))s.blue else s.muted
                     Column(Modifier.weight(1f).heightIn(min=54.dp).testTag("pivot-"+item.name)
-                        .then(track.slot(active))
+                        .then(track.field(item, active))
                         .motionSelect(active,true){axis=item}.padding(vertical=6.dp),
                         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)) {
                         LajurIcon(icon,ink,Modifier.size(19.dp))

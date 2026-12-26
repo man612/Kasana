@@ -142,7 +142,7 @@ internal fun JournalSearch(query:String, filterCount:Int, model:LabModel, edit:(
         val allocation=if(count==0) 112.dp else (if(selecting) 216.dp else 170.dp)
         Column {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                androidx.compose.foundation.text.BasicTextField(query, { input -> model.update { copy(filter=input.take(100)) } },
+                LedgerTextInput(query, { input -> model.update { copy(filter=input.take(100)) } },
                     Modifier.weight(1f).heightIn(min=48.dp).testTag("search")
                         .semantics { contentDescription=search }.onFocusChanged { focused=it.isFocused }
                         .clip(RoundedCornerShape(24.dp)).background(s.field)

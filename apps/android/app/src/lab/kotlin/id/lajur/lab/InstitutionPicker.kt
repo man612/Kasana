@@ -264,17 +264,8 @@ internal fun InstitutionPicker(preview: Account, enabled: Boolean, expanded: Boo
             }
             SearchEntry(query, s("Cari bank atau dompet", "Find bank or wallet"), "logo-search") { query = it }
             if (query.isBlank()) {
-                val choice = remember { ChoiceMotion() }
-                @Composable fun Tab(title: String, id: Int, modifier: Modifier) {
-                    Box(modifier.heightIn(min = 48.dp).testTag("logo-group-$id")
-                        .then(choice.slot(group == id))
-                        .motionSelect(group == id, enabled) { group = id }.padding(6.dp),
-                        contentAlignment = Alignment.Center) { Label(title, 13, group == id) }
-                }
-                val tabs = listOf(s("Semua", "All"), "Bank", s("Dompet","Wallet"))
-                if (LocalDensity.current.fontScale > 1.3f) {
-                    Column(choice.track(s.field,14.dp)) { tabs.forEachIndexed { i, title -> Tab(title, i, Modifier.fillMaxWidth()) } }
-                } else Row(Modifier.fillMaxWidth().then(choice.track(s.field,14.dp))) { tabs.forEachIndexed { i, title -> Tab(title, i, Modifier.weight(1f)) } }
+                ChoiceSegments(listOf(s("Semua", "All"), "Bank", s("Dompet","Wallet")),
+                    group, { "logo-group-$it" }, enabled = { enabled }) { group = it }
             }
             val pages = (rows.size + 5) / 6
             if (rows.isEmpty()) Label(s("Logo tidak ditemukan. Coba nama lain atau gunakan inisial.",

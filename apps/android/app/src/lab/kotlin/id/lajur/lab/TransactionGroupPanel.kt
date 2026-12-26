@@ -9,7 +9,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -138,7 +137,7 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
                     val active=ids.all{it in selected}
                     val enabled=available&&(active || (ids.none{it in alreadyGrouped} && members+ids.count{it !in selected}<=50))
                     Row(Modifier.fillMaxWidth().heightIn(min=58.dp).testTag("group-pick-"+row.id)
-                        .motionSelect(active,enabled,Role.Checkbox){selected=if(active) selected-ids else selected+ids}
+                        .motionCheckbox(active,enabled){selected=if(active) selected-ids else selected+ids}
                         .clip(RoundedCornerShape(16.dp)).choiceFill(if(active)s.text.copy(.12f) else s.field).padding(10.dp),
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                         Label(if(active)"✓" else "○",18,true,if(active)s.text else s.muted)

@@ -268,9 +268,9 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
             Box(Modifier.padding(horizontal=10.dp)) { JournalPeriods(JournalQuery(query,f,month),book,result,model) }
         }
     }
-    if(book.refunds.isNotEmpty() || f.refundsOnly) BareAction(
+    if(book.refunds.isNotEmpty() || f.refundsOnly) ChoiceCheck(
         if(f.refundsOnly)s("Lepas filter pengembalian","Clear refund filter") else s("Hanya pengembalian","Refunds only"),
-        Modifier.testTag("journal-refunds").semantics { selected=f.refundsOnly }) {
+        f.refundsOnly, Modifier.testTag("journal-refunds")) {
         model.update { copy(filters=filters.copy(refundsOnly=!filters.refundsOnly)) }
     }
 }

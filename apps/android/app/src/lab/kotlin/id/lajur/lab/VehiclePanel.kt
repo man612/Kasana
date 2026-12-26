@@ -353,27 +353,8 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
 
 @Composable private fun VehicleTabs(tab:Int,select:(Int)->Unit){
     val s=style
-    val reduced=LocalReducedMotion.current
-    val flat = LocalFlatControls.current
-    val phase=animateFloatAsState(tab.toFloat(),if(reduced)snap()else Motion.choiceSpec(),label="Vehicle tab pill")
-    val vertical=LocalDensity.current.fontScale>1.25f
-    val track=Modifier.fillMaxWidth().selectableGroup().clip(RoundedCornerShape(if(vertical)18.dp else 26.dp))
-        .background(s.field).padding(3.dp).drawBehind{
-            val raw=phase.value.coerceIn(0f,2f)
-            val w=if(vertical)size.width else size.width/3
-            val h=if(vertical)size.height/3 else size.height
-            val slide=if(layoutDirection==LayoutDirection.Rtl&&!vertical)2f-raw else raw
-            drawChoice(s, flat,if(vertical)Offset(0f,slide*h)else Offset(slide*w,0f),
-                Size(w,h),CornerRadius(if(vertical)15.dp.toPx()else h/2))
-        }
-    val labels=listOf(s("Ringkasan","Summary"),s("Aktivitas","Activity"),s("Informasi","Information"))
-    @Composable fun Option(i:Int,modifier:Modifier){
-        Box(modifier.heightIn(min=46.dp).testTag("vehicle-tab-"+i).motionSelect(tab==i){select(i)}.padding(4.dp),contentAlignment=Alignment.Center){
-            Label(labels[i],13,tab==i,if(tab==i)s.text else s.muted,align=TextAlign.Center)
-        }
-    }
-    if(vertical)Column(track){labels.indices.forEach{Option(it,Modifier.fillMaxWidth())}}
-    else Row(track){labels.indices.forEach{Option(it,Modifier.weight(1f))}}
+    ChoiceSegments(listOf(s("Ringkasan","Summary"), s("Aktivitas","Activity"), s("Informasi","Information")),
+        tab, { "vehicle-tab-$it" }, role = androidx.compose.ui.semantics.Role.Tab, select = select)
 }
 
 

@@ -163,7 +163,8 @@ internal fun MonthlyBars(ledger: Ledger, month: MonthView, model: LabModel, show
     val ceiling=periods.maxOf { maxOf(it.income,it.expense) }.coerceAtLeast(1L)
     val reveal=rememberReveal(periods,Motion.ChartDuration)
     val target=(periods.lastIndex-(active-start)).toFloat()
-    val highlight=animateFloatAsState(target,if(reduced)snap() else spring(Motion.TravelDamping,Motion.TravelStiffness),label="Selected bar pair")
+    val choice = remember(periods) { ChoiceMotion() }
+    val highlight=if (!showTrend) rememberUpdatedState(target) else animateFloatAsState(target,if(reduced)snap() else spring(Motion.TravelDamping,Motion.TravelStiffness),label="Selected bar pair")
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val scroll=rememberScrollState()
         val scale=LocalDensity.current.fontScale
@@ -175,19 +176,12 @@ internal fun MonthlyBars(ledger: Ledger, month: MonthView, model: LabModel, show
                 if(reduced) scroll.scrollTo(x) else scroll.animateScrollTo(x)
             }
         }
-        Row(Modifier.horizontalScroll(scroll).width(width).selectableGroup().drawBehind {
+        Row(Modifier.horizontalScroll(scroll).width(width).selectableGroup()
+            .then(if (showTrend) Modifier else choice.track(s.field,14.dp,marker=s.blue)).drawBehind {
+            if (!showTrend) return@drawBehind
             val cell=size.width/periods.size
             val position=highlight.value.coerceIn(0f,periods.lastIndex.toFloat())
             val x=if(layoutDirection==androidx.compose.ui.unit.LayoutDirection.Rtl) periods.lastIndex-position else position
-            if(!showTrend) {
-                val centerX=(x+.5f)*cell
-                drawRoundRect(s.field,Offset(x*cell+2.dp.toPx(),0f),Size(cell-4.dp.toPx(),size.height),
-                    CornerRadius(14.dp.toPx()))
-                // The underline and pill travel on the same clock, including on reversal.
-                drawRoundRect(s.blue, Offset(centerX-8.dp.toPx(),size.height-7.dp.toPx()),
-                    Size(16.dp.toPx(),2.dp.toPx()),CornerRadius(1.dp.toPx()))
-                return@drawBehind
-            }
             val height=124.dp.toPx()
             val bottom=height-4.dp.toPx()
             val step=if(layoutDirection==androidx.compose.ui.unit.LayoutDirection.Rtl) -cell else cell
@@ -224,7 +218,8 @@ internal fun MonthlyBars(ledger: Ledger, month: MonthView, model: LabModel, show
                 val income=s.money(view.income)
                 val expense=s.money(view.expense)
                 val description=title+s(", masuk ",", income ")+income+s(", keluar ",", expenses ")+expense
-                Column(Modifier.weight(1f).heightIn(min=48.dp).testTag("bar-"+view.month).semantics { contentDescription=description }
+                Column(Modifier.weight(1f).heightIn(min=48.dp).testTag("bar-"+view.month)
+                    .then(if (showTrend) Modifier else choice.field(view.month, selected)).semantics { contentDescription=description }
                     .motionSelect(selected) {
                         model.update {
                             val index=this.ledger?.months?.indexOfFirst { it.month==view.month } ?: -1
@@ -235,7 +230,7 @@ internal fun MonthlyBars(ledger: Ledger, month: MonthView, model: LabModel, show
                     if(showTrend) Spacer(Modifier.height(118.dp))
                     Box(Modifier.then(if(selected && showTrend) Modifier.background(s.field,RoundedCornerShape(12.dp)) else Modifier)
                         .padding(horizontal=7.dp,vertical=4.dp)) {
-                        Label(title.substringBefore(' '),12,selected,if(selected)s.text else s.muted)
+                        Label(title.substringBefore(' '),12,selected,if(if (showTrend) selected else choice.covered(view.month,selected)) s.text else s.muted)
                     }
                 }
             }

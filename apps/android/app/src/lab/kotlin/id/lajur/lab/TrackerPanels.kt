@@ -209,7 +209,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
                             MotionVisibility(catOpen,follow=true){Column{
                                 ledger.orderedCategories().filter{!it.protected}.forEach{c->SheetRule()
                                     Row(Modifier.fillMaxWidth().heightIn(min=52.dp).testTag("tracker-category-"+c.id)
-                                        .motionSelect(c.id in categories){categories=if(c.id in categories)categories-c.id else categories+c.id}
+                                        .motionCheckbox(c.id in categories){categories=if(c.id in categories)categories-c.id else categories+c.id}
                                         .padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                                         Entity(c);Label(ledger.categoryPath(c.id),14,modifier=Modifier.weight(1f))
                                         if(c.id in categories)Label("✓",16,true,s.green)
@@ -321,7 +321,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
                 RevealItem(0){Field(query,s("Cari transaksi","Find records"),"tracker-link-search"){query=it.take(100)}}
                 CatalogGroup{candidates.take(shown).forEachIndexed{i,e->
                     if(i>0)SheetRule()
-                    Row(Modifier.fillMaxWidth().heightIn(min=55.dp).motionSelect(e.id in selected){
+                    Row(Modifier.fillMaxWidth().heightIn(min=55.dp).motionCheckbox(e.id in selected){
                         selected=if(e.id in selected)selected-e.id else selected+e.id
                     }.testTag("tracker-link-row-"+e.id).padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,
                         horizontalArrangement=Arrangement.spacedBy(8.dp)){

@@ -47,7 +47,7 @@ internal class AccountMix(balances: Map<Account,Long>) {
 }
 
 // The weave belongs to the sleeve, independent of the cards' animated layers.
-internal fun Modifier.portfolioWeave(s:Style) = drawWithCache {
+internal fun Modifier.portfolioWeave(s:Style, radius:androidx.compose.ui.unit.Dp = 20.dp) = drawWithCache {
     val pitch=5.dp.toPx()
     // Batch independent diagonals. A single intersecting path still has to
     // be tessellated when Android replays it during the tab transition.
@@ -71,14 +71,19 @@ internal fun Modifier.portfolioWeave(s:Style) = drawWithCache {
         strokeWidth = .65.dp.toPx()
     }
     val rim = Stroke(1.5.dp.toPx())
+    val half = rim.width / 2
+    val edge = androidx.compose.ui.geometry.Offset(half, half)
+    val bounds = androidx.compose.ui.geometry.Size((size.width-rim.width).coerceAtLeast(0f),
+        (size.height-rim.width).coerceAtLeast(0f))
+    val curve = androidx.compose.ui.geometry.CornerRadius((radius.toPx()-half).coerceAtLeast(0f))
     onDrawBehind {
         drawContext.canvas.drawRawPoints(PointMode.Lines, lines, stitch)
-        drawRoundRect(s.text.copy(.14f),cornerRadius=androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()),style=rim)
+        drawRoundRect(s.text.copy(.14f),edge,bounds,curve,style=rim)
     }
 }
 
 @Composable
-internal fun AccountPortfolio(ledger:Ledger, scroll:androidx.compose.foundation.lazy.LazyListState? = null, journal:(Account)->Unit) {
+internal fun AccountPortfolio(ledger:Ledger, scroll:androidx.compose.foundation.lazy.LazyListState? = null, corners:SheetCorners = SheetCorners.Soft, journal:(Account)->Unit) {
     val s=style
     val mix=remember(ledger) { AccountMix(ledger.activeBalances()) }
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -110,7 +115,9 @@ internal fun AccountPortfolio(ledger:Ledger, scroll:androidx.compose.foundation.
             .apply { maximumFractionDigits=1 }
     }
     val count=ledger.balances.size-ledger.catalog.accounts.values.count{it.archived}
-    Column(Modifier.fillMaxWidth().ledgerCard().portfolioWeave(s)
+    // Preserve the original Soft sleeve. Card art and the pocket have their own geometry.
+    val radius = LajurSpacing.cardRadius + (corners.radius - SheetCorners.Soft.radius).dp
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(radius)).background(s.card).portfolioWeave(s,radius)
         .resizeForContent().padding(horizontal=14.dp)) {
         Column(Modifier.fillMaxWidth().testTag("portfolio-summary")
             // Claim the first vertical swipe on a folded summary before the list

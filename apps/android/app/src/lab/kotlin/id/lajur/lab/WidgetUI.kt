@@ -166,12 +166,9 @@ internal fun ColumnScope.WidgetLayoutEditor(session: Session, ledger: Ledger, mo
         search=""
         scope.launch { state.scrollToItem(0) }
     }
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        Action(s("Aktif","Active")+" · "+draft.size,Modifier.weight(1f).testTag("layout-active")
-            .semantics { selected=!browse },primary=!browse) { switch(false) }
-        Action(s("Tambah","Add")+" · "+available.size,Modifier.weight(1f).testTag("layout-browse")
-            .semantics { selected=browse },primary=browse) { switch(true) }
-    }
+    ChoiceSegments(listOf(s("Aktif","Active")+" · "+draft.size, s("Tambah","Add")+" · "+available.size),
+        if (browse) 1 else 0, { if (it == 0) "layout-active" else "layout-browse" },
+        inverse = true, role = Role.Tab) { switch(it == 1) }
     if (browse) SearchEntry(search,s("Cari widget","Find widget"),"layout-search") { search=it }
     LazyColumn(Modifier.softEdges(state,s.popup).weight(1f,fill=false).fillMaxWidth().testTag("layout-list"),state=state,
         verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=LajurSpacing.related)) {
@@ -267,32 +264,31 @@ internal fun ColumnScope.WidgetLayoutEditor(session: Session, ledger: Ledger, mo
                     }
                     if(isOpen) Column(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                         Label(s("Ukuran", "Size"), 12, color = s.muted)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            placement.id.widths.sorted().forEach { width ->
-                                Action(width.toString() + " × 1", primary = width == placement.width && placement.rows == 1) {
-                                    update(placement.id) { it.copy(width = width, rows = 1) }
-                                }
-                            }
-                            if (placement.id.tall) Action("1 × 2", primary = placement.rows == 2) {
-                                update(placement.id) { it.copy(width = 1, rows = 2) }
-                            }
+                        val sizes = placement.id.widths.sorted().map { it to 1 } +
+                            (if (placement.id.tall) listOf(1 to 2) else emptyList())
+                        ChoiceSegments(sizes.map { (w,h) -> "$w × $h" },
+                            sizes.indexOf(placement.width to placement.rows), { "widget-size-${id.key}-$it" },
+                            inverse=true, separated=true) { index ->
+                            val (width, rows) = sizes[index]
+                            update(placement.id) { it.copy(width=width, rows=rows) }
                         }
                         if (placement.id == WidgetId.CategoryTracker || placement.id == WidgetId.Taxes) {
                             Label(s("Kategori", "Categories"), 12, true, s.muted)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 ledger.categories.filterNot { it.icon.startsWith("arrow-swap") }.forEach { category ->
-                                    Action(category.name, primary = category.id in placement.categoryIds) {
+                                    ChoiceCheck(category.name, category.id in placement.categoryIds) {
                                         update(placement.id) { row -> row.copy(categoryIds = if (category.id in row.categoryIds)
                                             row.categoryIds - category.id else row.categoryIds + category.id) }
                                     }
                                 }
                             }
                         }
-                        if (placement.id == WidgetId.Taxes) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(3,6,12).forEach { months ->
-                                Action(months.toString() + s(" bln", " mo"), primary = placement.months == months) {
-                                    update(placement.id) { it.copy(months = months) }
-                                }
+                        if (placement.id == WidgetId.Taxes) {
+                            val periods = listOf(3,6,12)
+                            ChoiceSegments(periods.map { it.toString()+s(" bln"," mo") },
+                                periods.indexOf(placement.months), { "widget-months-${periods[it]}" },
+                                inverse=true, separated=true) { index ->
+                                update(placement.id) { it.copy(months = periods[index]) }
                             }
                         }
                         IntentAction(s("Lepas dari dasbor","Remove from home"),Modifier.fillMaxWidth().testTag("remove-widget-"+id.key),

@@ -3,6 +3,7 @@ package id.lajur.lab
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -93,7 +94,7 @@ internal fun Modifier.iconControlFace(base: Color, radius: Dp = 21.dp, pressure:
     val effect = surfaceEffect(ControlRole.InlineIcon, LocalFlatControls.current, source != null)
     if (source!=null && effect == SurfaceEffect.Backdrop) {
         return lensedGlass(source, LensTarget.Toolbar, RoundedCornerShape(radius),
-            base, if (style.dark) .32f else .50f, 2.dp, pressure)
+            base, if (style.dark) .26f else .36f, 1.5.dp, pressure)
     }
     val fill = if (style.dark && base.alpha == 1f && effect == SurfaceEffect.Rim) androidx.compose.ui.graphics.lerp(base,style.text,.024f) else base
     val face = controlFace(fill, radius)
@@ -127,9 +128,9 @@ internal fun Modifier.floatingControl(role: ControlRole, source: GlassSource?, o
         else -> LensTarget.Rail
     }
     val water = navigationStyle == NavigationStyle.Water
-    val tint = if (s.dark) { if (water) .22f else .34f } else if (water) .42f else .51f
+    val tint = if (s.dark) { if (water) .17f else .26f } else if (water) .29f else .38f
     return lensedGlass(source, target, CircleShape, if (water) base else s.field,
-        tint, if (water) 1.dp else 3.dp, pressure, location)
+        tint, if (water) 1.dp else 2.dp, pressure, location)
 }
 
 // A static shoulder and reflected lower edge also read over a plain canvas.
@@ -153,21 +154,31 @@ internal fun Modifier.dockSelection(source: GlassSource?, flow: DockWater?,
     if (source == null) return clip(CircleShape).background(s.text)
     val ink = lerp(s.field, s.blue, if (s.dark) .32f else .25f)
     val lens = lensedGlass(source, LensTarget.Selection, CircleShape, ink,
-        if (flow == null) .58f else .32f, 1.dp, pulse, position)
+        if (flow == null) .50f else .30f, 1.dp, pulse, position)
     return if (flow == null) lens else lens.liquidSelection(s, flow)
 }
 
-internal data class SheetStyle(val tuning: Tuning, val radius: Dp)
+internal fun popupDim(alert: Boolean, inspector: Boolean = false): Float = when {
+    inspector -> .86f
+    alert -> .60f
+    else -> .48f
+}
+
+internal data class SheetStyle(val tuning: Tuning, val radius: Dp, val floating: Boolean) {
+    val shape get() = if (floating) RoundedCornerShape(radius)
+        else RoundedCornerShape(topStart = radius, topEnd = radius)
+}
 
 @Composable
 internal fun Modifier.sheetFace(settings: SheetStyle, source: GlassSource?, opaque: Boolean): Modifier {
     val s = style
     val radius = settings.radius
-    val shape = RoundedCornerShape(radius)
+    val shape = settings.shape
     val flat = opaque || LocalFlatControls.current
     val effect = surfaceEffect(ControlRole.SheetHeader, flat, source != null)
     if (effect != SurfaceEffect.Backdrop)
         return clip(shape).background(s.popup)
+    if (settings.floating) return clip(shape)
     return clip(shape).drawWithCache {
         val top = 72.dp.toPx().coerceAtMost(size.height)
         val body = androidx.compose.ui.geometry.Size(size.width, size.height - top)
@@ -175,31 +186,18 @@ internal fun Modifier.sheetFace(settings: SheetStyle, source: GlassSource?, opaq
     }
 }
 
-// A sibling strip inside the animated outline. Never allocate a sheet-sized
-// filter or include a field, title, close button or nested panel in its input.
+// The bounded directory is the sole four-sided menu. Its opaque reading
+// surface covers the lens except for the header and an inset perimeter.
+// Anchored forms only allocate the short strip. All inputs are siblings.
 @Composable
 internal fun SheetGlassBand(settings: SheetStyle, source: GlassSource) {
-    val shape = RoundedCornerShape(topStart = settings.radius, topEnd = settings.radius)
-    Spacer(Modifier.fillMaxWidth().height(84.dp)
-        .sheetMaterial(style.popup, settings.tuning.opacity)
-        .lensedGlass(source, LensTarget.Header, shape, style.popup, 0f,
-            (settings.tuning.blur * .65f).dp))
-}
-
-internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawChoice(
-    theme: Style, flat: Boolean, origin: Offset, bounds: androidx.compose.ui.geometry.Size, corner: CornerRadius, tone:Color?=null
-) {
-    val selected = if (theme.dark) androidx.compose.ui.graphics.lerp(theme.field, theme.text, .13f) else theme.card
-    val x = if (bounds.width > 0f) Motion.indicatorStretch(origin.x/bounds.width) else 0f
-    val y = if (bounds.height > 0f) Motion.indicatorStretch(origin.y/bounds.height) else 0f
-    val dx = minOf(bounds.width*.094f,10.dp.toPx())*x
-    val dy = minOf(bounds.height*.085f,6.dp.toPx())*y
-    val squeeze = 1.4.dp.toPx()*x
-    val start=origin-Offset(dx,dy-squeeze)
-    val face=androidx.compose.ui.geometry.Size(bounds.width+2f*dx,(bounds.height+2f*(dy-squeeze)).coerceAtLeast(0f))
-    val tint=if(tone==null || flat)selected else lerp(if(theme.dark)theme.field else theme.card,tone,if(theme.dark).17f else .10f)
-    drawRoundRect(tint,start,face,corner)
-
+    val menu = settings.floating
+    val area = if (menu) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(84.dp)
+    val lens = Modifier.lensedGlass(source, LensTarget.Header, settings.shape, style.popup,
+        if (menu) .24f else 0f, (settings.tuning.blur * .65f).dp)
+    // Cover the lower rim of an anchored strip before it reaches the body.
+    val material = Modifier.sheetMaterial(style.popup, settings)
+    Spacer(area.then(if (menu) lens.then(material) else material.then(lens)))
 }
 
 // The captured lens stays shared. All moving reflections are drawn underneath

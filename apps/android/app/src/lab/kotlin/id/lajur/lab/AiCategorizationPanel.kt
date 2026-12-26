@@ -33,13 +33,12 @@ internal fun Ledger.categorizationFacts():List<CategorizationFacts> =
     val resolution=session.aiConfiguration.resolve(AiFeature.Categorization)
     val selectedCount=selected.size
     FormWithPinnedAction({
-        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            Action(s("Kategorikan","Categorize"),Modifier.weight(1f).testTag("ai-cat-candidates"),primary=!history){
-                history=false;review=null
-            }
-            Action(s("Riwayat","History"),Modifier.weight(1f).testTag("ai-cat-history"),primary=history){
-                history=true;review=null;selected=emptySet()
-            }
+        ChoiceSegments(listOf(s("Kategorikan","Categorize"),s("Riwayat","History")),
+            if (history) 1 else 0, { if(it == 0) "ai-cat-candidates" else "ai-cat-history" },
+            inverse=true, role=androidx.compose.ui.semantics.Role.Tab) {
+            history = it == 1
+            review = null
+            if (history) selected = emptySet()
         }
         if(history){
             Card{

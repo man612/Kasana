@@ -70,7 +70,7 @@ internal fun TextEntry(value: String, hint: String, tag: String, lines: Int = 1,
     change: (String) -> Unit) {
     val s = style
     val size = 15
-    BasicTextField(value, change, Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = fieldDescription }
+    LedgerTextInput(value, change, Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = fieldDescription }
         .componentEntrance(3).heightIn(min = 52.dp).fieldFace(s),
         textStyle = lajurType(size, color = s.text),
         cursorBrush = SolidColor(s.text), singleLine = lines == 1, maxLines = lines,
@@ -89,7 +89,7 @@ internal fun TextEntry(value: String, hint: String, tag: String, lines: Int = 1,
 @Composable
 internal fun MultilineField(value:String,hint:String,tag:String,change:(String)->Unit){
     val s=style
-    BasicTextField(value,change,Modifier.fillMaxWidth().testTag(tag).semantics{contentDescription=hint}
+    LedgerTextInput(value,change,Modifier.fillMaxWidth().testTag(tag).semantics{contentDescription=hint}
         .componentEntrance(3).heightIn(min=110.dp,max=180.dp).fieldFace(s).padding(14.dp),
         textStyle=lajurType(13, color=s.text),
         cursorBrush=SolidColor(s.text),singleLine=false,minLines=4,maxLines=8,
@@ -119,4 +119,23 @@ internal fun ScrollableFormWithPinnedAction(scroll:ScrollState,body:@Composable 
         Column(Modifier.fillMaxWidth().offset { IntOffset(0,delta().coerceAtLeast(-bodyHeight)) },
             verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) { footer() }
     }
+}
+
+// Single input boundary for the book, inline search and identity. Each variant
+// supplies its own keyboard and decoration. Values never leave the caller.
+@Composable
+internal fun LedgerTextInput(
+    value: String, change: (String) -> Unit, modifier: Modifier,
+    textStyle: androidx.compose.ui.text.TextStyle, cursorBrush: Brush,
+    enabled: Boolean = true, singleLine: Boolean = true, minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: androidx.compose.foundation.text.KeyboardActions = androidx.compose.foundation.text.KeyboardActions.Default,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    decorationBox: @Composable (@Composable () -> Unit) -> Unit
+) {
+    BasicTextField(value, change, modifier, enabled = enabled, textStyle = textStyle,
+        cursorBrush = cursorBrush, singleLine = singleLine, minLines = minLines, maxLines = maxLines,
+        keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
+        visualTransformation = visualTransformation, decorationBox = decorationBox)
 }

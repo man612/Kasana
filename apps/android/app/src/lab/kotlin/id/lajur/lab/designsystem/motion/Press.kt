@@ -135,3 +135,10 @@ internal fun Modifier.cardPress(label: String, inspect: () -> Unit, click: () ->
     combinedClickable(interactionSource=source, indication=null, role=Role.Button,
         onLongClickLabel=label, onLongClick=inspect, onClick=click).pressLight(source,true)
 }
+
+// Dynamic selectors (for example, template fields) share the same semantic
+// distinction as fixed radio groups and independently toggleable checks.
+internal fun Modifier.motionOption(
+    checked: Boolean, multiple: Boolean, enabled: Boolean = true, onClick: () -> Unit
+): Modifier = if (multiple) motionCheckbox(checked, enabled, onClick)
+    else motionSelect(checked, enabled, onClick = onClick)

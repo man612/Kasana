@@ -38,7 +38,7 @@ internal fun CardInspector(book: Ledger, accounts: List<Account>, initial: Accou
         securePolicy=SecureFlagPolicy.SecureOn)) {
         val show=rememberReveal(Unit,Motion.WalletDuration)
         CompositionLocalProvider(LocalReveal provides show) {
-            Box(Modifier.fillMaxSize().background(s.canvas.copy(.86f)),contentAlignment=Alignment.Center) {
+            Box(Modifier.fillMaxSize().background(popupShade.copy(popupDim(alert = true, inspector = true))),contentAlignment=Alignment.Center) {
                 Column(Modifier.widthIn(max=454.dp).fillMaxWidth().verticalScroll(rememberScrollState())
                     .padding(22.dp),horizontalAlignment=Alignment.CenterHorizontally,
                     verticalArrangement=Arrangement.spacedBy(16.dp)) {

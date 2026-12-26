@@ -4,6 +4,23 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DesignContractTest {
+    @Test fun modalDepthAndIndependentLowerCorners() {
+        assertTrue(popupDim(false) > .25f)
+        assertTrue(popupDim(true) > popupDim(false))
+        assertTrue(popupDim(true, inspector=true) >= popupDim(true))
+        val size = androidx.compose.ui.geometry.Size(320f, 520f)
+        val density = androidx.compose.ui.unit.Density(1f)
+        for (choice in SheetCorners.entries) {
+            val radius = androidx.compose.ui.unit.Dp(choice.radius.toFloat())
+            val sheet = SheetStyle(Tuning(), radius, false)
+            for (corner in listOf(sheet.shape.bottomStart, sheet.shape.bottomEnd))
+                assertEquals(0f, corner.toPx(size, density), .01f)
+            val menu = sheet.copy(floating=true)
+            for (corner in listOf(sheet.shape.topStart, sheet.shape.topEnd, menu.shape.bottomStart, menu.shape.bottomEnd))
+                assertEquals(radius.value, corner.toPx(size,density), .01f)
+        }
+    }
+
     @Test fun directoryMarksKeepTheirMeaning() {
         assertEquals(LajurGlyph.Loan,FeatureRoute.Loans.glyph())
         assertEquals(LajurGlyph.Gear,FeatureRoute.Appearance.glyph())

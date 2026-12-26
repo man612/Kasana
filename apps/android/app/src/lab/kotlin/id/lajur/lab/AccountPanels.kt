@@ -32,38 +32,8 @@ import id.lajur.mobile.checkedSum
 
 @Composable
 private fun AccountTwoChoice(left: String, right: String, selected: Boolean, tag: String, enabled: Boolean=true, choose: (Boolean)->Unit) {
-    val s=style
-    val reduced=LocalReducedMotion.current
-    val phase=animateFloatAsState(if(selected) 1f else 0f,
-        if(reduced) snap() else Motion.choiceSpec(),label="Account mode")
-    BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.field).padding(4.dp)) {
-        if(!fitsEntryRow(listOf(left,right),13,maxWidth.value/2f-14f)) {
-            val choice = remember { ChoiceMotion() }
-            Column(Modifier.fillMaxWidth().selectableGroup().then(choice.track(s.text)),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                listOf(left,right).forEachIndexed { index,label ->
-                    val active=selected==(index==1)
-                    Box(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("$tag-$index")
-                        .clip(RoundedCornerShape(16.dp)).then(choice.slot(active))
-                        .motionSelect(active,enabled){choose(index==1)}.padding(10.dp),contentAlignment=Alignment.Center) {
-                        Label(label,13,true,if(active)s.actionText else s.muted,align=TextAlign.Center)
-                    }
-                }
-            }
-            return@BoxWithConstraints
-        }
-        val half=maxWidth/2
-        Box(Modifier.offset { IntOffset((half.toPx()*phase.value).roundToInt(),0) }
-            .width(half).height(48.dp).clip(RoundedCornerShape(16.dp)).background(s.text))
-        Row(Modifier.selectableGroup()) {
-            listOf(left,right).forEachIndexed { index,label ->
-                val active=selected==(index==1)
-                Box(Modifier.weight(1f).height(48.dp).testTag("$tag-$index")
-                    .motionSelect(active,enabled) { choose(index==1) },contentAlignment=Alignment.Center) {
-                    Label(label,13,true,if(active) s.actionText else s.muted,align=TextAlign.Center)
-                }
-            }
-        }
-    }
+    ChoiceSegments(listOf(left, right), if (selected) 1 else 0, { "$tag-$it" },
+        enabled = { enabled }, inverse = true) { choose(it == 1) }
 }
 
 @Composable

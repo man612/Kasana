@@ -169,9 +169,11 @@ private fun Style.billingStatus(status:BillingPresentation)=when(status){
     }
     if(!sampleAdmin)return
     Label(s("Proyeksi uji, bukan pemberian hak admin","Test projection, not an admin grant"),12,color=s.muted)
-    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-        Action(s("Investasi","Investments"),Modifier.weight(1f).testTag("admin-invest"),primary=!notifications){notifications=false;review=false}
-        Action(s("Notifikasi","Notifications"),Modifier.weight(1f).testTag("admin-notifications"),primary=notifications){notifications=true;review=false}
+    ChoiceSegments(listOf(s("Investasi","Investments"), s("Notifikasi","Notifications")),
+        if (notifications) 1 else 0, { if(it == 0) "admin-invest" else "admin-notifications" },
+        inverse=true, role=androidx.compose.ui.semantics.Role.Tab) {
+        notifications = it == 1
+        review = false
     }
     if(!notifications){
         Card{

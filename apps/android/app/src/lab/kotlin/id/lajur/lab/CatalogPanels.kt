@@ -25,8 +25,7 @@ internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? =
         .then(if(selected==null) Modifier else Modifier.choiceFill(
             s.blue.copy(alpha=if(selected) .14f else 0f), RoundedCornerShape(LajurSpacing.fieldRadius)))
         .then(when {
-            selected != null && multiple -> Modifier.motionCheckbox(selected, enabled = open != null, onClick = { open?.invoke() })
-            selected != null -> Modifier.motionSelect(selected, enabled = open != null, onClick = { open?.invoke() })
+            selected != null -> Modifier.motionOption(selected, multiple, enabled = open != null) { open?.invoke() }
             open != null -> Modifier.motionClick(onClick = open)
             else -> Modifier
         })

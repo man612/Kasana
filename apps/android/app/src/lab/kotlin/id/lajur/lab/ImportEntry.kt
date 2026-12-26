@@ -125,31 +125,9 @@ import androidx.compose.ui.unit.dp
 @Composable internal fun ImportSelection(labels:List<String>,tags:List<String>,active:Int,enabled:Boolean,
     spoken:List<String> = labels,source:Boolean=false,select:(Int)->Unit) {
     val s=style
-    @Composable fun Option(i:Int,modifier:Modifier){
-        val checked=active==i
-        Box(modifier.heightIn(min=48.dp).clip(RoundedCornerShape(12.dp))
-            .background(when{
-                !checked->androidx.compose.ui.graphics.Color.Transparent
-                source->if(s.dark)androidx.compose.ui.graphics.Color(0xff404044) else s.card
-                else->s.text
-            })
-            .testTag(tags[i]).motionSelect(checked,enabled,Role.RadioButton){select(i)}
-            .semantics{if(spoken[i]!=labels[i])contentDescription=spoken[i]}
-            .padding(horizontal=8.dp,vertical=8.dp),contentAlignment=Alignment.Center){
-            Label(labels[i],13,checked || !source,if(checked && !source)s.actionText else s.text)
-        }
-    }
-    BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup().background(s.field,RoundedCornerShape(16.dp)).padding(4.dp)){
-        if(fitsEntryRow(labels,13,(maxWidth.value-4)/2-16)){
-            Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                Option(0,Modifier.weight(1f))
-                Option(1,Modifier.weight(1f))
-            }
-        }else Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
-            Option(0,Modifier.fillMaxWidth())
-            Option(1,Modifier.fillMaxWidth())
-        }
-    }
+    val tone = if (!source) null else if (s.dark) androidx.compose.ui.graphics.Color(0xff404044) else s.card
+    ChoiceSegments(labels, active, { tags[it] }, enabled = { enabled }, spoken = spoken,
+        inverse = !source, surface = tone, select = select)
 }
 
 // Dates stay comparable in a single list. Display the component order in
