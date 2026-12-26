@@ -444,12 +444,14 @@ internal fun Session.workspace(): WorkspaceState =
 private fun ReportDirectory(model: LabModel) {
     val s = style
     val paired = usePairedWidgets()
-    val boundary = ReportKind.Contributions.ordinal
-    val reports = ReportKind.entries
+    val groups = remember {
+        val boundary = ReportKind.Contributions.ordinal
+        listOf(ReportKind.entries.take(boundary), ReportKind.entries.drop(boundary))
+    }
     fun open(report: ReportKind) {
         model.update { copy(panel = Panel.Report, report = report) }
     }
-    for (group in listOf(reports.take(boundary), reports.drop(boundary))) {
+    for (group in groups) {
         val investing = group.first() == ReportKind.Contributions
         Section(if (investing) s("Investasi dan target","Investing and goals")
             else s("Laporan keuangan", "Financial reports"),

@@ -171,6 +171,7 @@ internal fun AccountPortfolio(ledger:Ledger, scroll:androidx.compose.foundation.
                     mix.negative.isEmpty() -> s("Komposisi saldo","Balance breakdown")
                     else -> s("Porsi saldo positif","Positive balance shares")
                 }
+                LajurIcon(LajurGlyph.Dial, s.blue, Modifier.size(19.dp))
                 Label(caption,14,true,modifier=Modifier.weight(1f))
                 if (androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.15f) {
                     Label(if (expanded) s("Ringkas", "Less") else s("Rincian", "Details"), 12, true, s.blue)

@@ -59,6 +59,7 @@ internal fun BalanceFolio(month: MonthView, ledger: Ledger, order: AccountSort, 
                 val thread=lerp(leatherInk.muted,leatherInk.text,.52f)
                 val delta = Math.subtractExact(month.closing, month.opening)
                 val ink = when {
+                    leatherInk.masked -> leatherInk.muted
                     delta < 0 -> leatherInk.red
                     delta > 0 -> leatherInk.green
                     else -> leatherInk.muted

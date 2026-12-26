@@ -507,6 +507,26 @@ class LabRenderTest {
         assertEquals(java.time.LocalTime.MIDNIGHT,parseClockDigits("0000"))
     }
 
+    @Test fun reportTilesAndCatalogRowsReturnToTheSameBook() {
+        start()
+        val model = ui.activity.model
+        val book = model.state.value.ledger
+        ui.onNodeWithTag("Analysis").performClick()
+        for (report in ReportKind.entries) {
+            val tag = "report-" + report.name
+            ui.onNodeWithTag("workspace").performScrollToNode(hasTestTag(tag))
+            ui.onNodeWithTag(tag).assertIsDisplayed().performClick()
+            ui.waitForIdle()
+            assertEquals(Panel.Report, model.state.value.panel)
+            assertEquals(report, model.state.value.report)
+            ui.onNodeWithTag("close").performClick()
+            ui.waitForIdle()
+            assertNull(model.state.value.panel)
+            assertEquals(Tab.Analysis, model.state.value.tab)
+            assertSame(book, model.state.value.ledger)
+        }
+    }
+
     @Test fun localizedWorkspacesKeepToolsAndEditorInReach() {
         start()
         val model = ui.activity.model
