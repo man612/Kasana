@@ -111,7 +111,7 @@ internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
                         val picked=scenarios.firstOrNull{it.id==preset}
                         CatalogRow(picked?.let{s(it.labelId,it.labelEn)} ?: s("Kustom","Custom"),rate+"%",glyph=LajurGlyph.Chart,
                             modifier=Modifier.testTag("projection-return-preset"),expanded=showPresets,open={showPresets=!showPresets})
-                        if(showPresets) {
+                        if(showPresets) CatalogGroup(picker=true){
                             scenarios.forEach { option->SheetRule();CatalogRow(s(option.labelId,option.labelEn),option.rate.toString()+"%",
                                 selected=option.id==preset,modifier=Modifier.testTag("projection-preset-"+option.id),open={preset=option.id;rate=option.rate.toString();showPresets=false})}
                             SheetRule();CatalogRow(s("Kustom","Custom"),selected=preset=="custom",open={preset="custom";showPresets=false})

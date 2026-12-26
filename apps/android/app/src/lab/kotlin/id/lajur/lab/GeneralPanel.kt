@@ -55,6 +55,7 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
     val prefs=session.general
     var accountsOpen by remember{mutableStateOf(false)}
     var paymentsOpen by remember{mutableStateOf(false)}
+    androidx.activity.compose.BackHandler(accountsOpen || paymentsOpen){accountsOpen=false;paymentsOpen=false}
     val source=ledger.activeManual().firstOrNull{it.id==prefs.defaultAccountId}
     // The new wallet links straight here. Keep storage above the fold,
     // including at 150% text, without changing the sample settings order.
@@ -67,7 +68,7 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
             CatalogRow(s("Rekening bawaan","Default account"),source?.name?:s("Otomatis","Automatic"),account=source,glyph=LajurGlyph.Wallet,
                 modifier=Modifier.testTag("general-account"),expanded=accountsOpen,open={accountsOpen=!accountsOpen;paymentsOpen=false})
             MotionVisibility(accountsOpen,follow=true) {
-                Column(Modifier.padding(horizontal=4.dp)){
+                CatalogGroup(picker=true){
                     SheetRule()
                     CatalogRow(s("Otomatis","Automatic"),selected=source==null,modifier=Modifier.testTag("general-account-auto"),open={
                         model.update{copy(general=general.copy(defaultAccountId=null))};accountsOpen=false
@@ -82,7 +83,7 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
             CatalogRow(s("Metode pembayaran","Default payment"),prefs.defaultPayment?.let{s.payment(it)}?:s("Otomatis","Automatic"),
                 glyph=LajurGlyph.Transfer,modifier=Modifier.testTag("general-payment"),expanded=paymentsOpen,open={paymentsOpen=!paymentsOpen;accountsOpen=false})
             MotionVisibility(paymentsOpen,follow=true) {
-                Column(Modifier.padding(horizontal=4.dp)){
+                CatalogGroup(picker=true){
                     SheetRule();CatalogRow(s("Otomatis","Automatic"),selected=prefs.defaultPayment==null,modifier=Modifier.testTag("general-payment-auto"),open={
                         model.update{copy(general=general.copy(defaultPayment=null))};paymentsOpen=false
                     })

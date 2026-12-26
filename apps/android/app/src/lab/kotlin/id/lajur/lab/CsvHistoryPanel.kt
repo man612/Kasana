@@ -3,6 +3,7 @@ package id.lajur.lab
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,7 +21,9 @@ import androidx.compose.ui.unit.dp
                 s("Pilih berkas CSV lalu periksa transaksi sebelum memasukkannya ke buku.",
                     "Choose a CSV file and review the entries before importing.")){
                 Action(s("Impor CSV","Import CSV"),Modifier.fillMaxWidth().testTag("csv-history-import"),true){model.update{copy(panel=Panel.CsvImport,csv=CsvWizard())}}
-            }}else RevealItem(0){CatalogGroup{
+            }}else RevealItem(0){Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                PanelHeading(LajurGlyph.Clock,batches.size.toString()+s(" batch impor"," import batches"),s("Terbaru di atas","Newest first"))
+                CatalogGroup{
                 batches.forEachIndexed{i,batch->
                     if(i>0)SheetRule()
                     CatalogRow(batch.format.title+" · "+s.day(batch.date)+" "+batch.date.year,
@@ -28,19 +31,24 @@ import androidx.compose.ui.unit.dp
                         glyph=LajurGlyph.List,modifier=Modifier.testTag("csv-batch-"+batch.id),
                         open={model.update{copy(panel=Panel.CsvBatchDetail,selectedCsvBatchId=batch.id,csvHistoryError=false)}})
                 }
-            }}
+            }}}
         }
         Panel.CsvBatchDetail->{
             if(b==null)return
             RevealItem(0){Card{
-                Label(b.format.title+" · "+s.day(b.date)+" "+b.date.year,16,true)
+                PanelHeading(LajurGlyph.List,b.format.title+" · "+s.day(b.date)+" "+b.date.year,ledger.accounts.firstOrNull{it.id==b.accountId}?.name)
                 Label(b.imported.toString()+s(" transaksi diimpor"," imported transactions"),13,color=s.muted)
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(10.dp)){
                     Column(Modifier.weight(1f)){Label(s("Saldo sebelum","Before"),12,color=s.muted);FittedRollingMoney(b.before,20)}
                     Column(Modifier.weight(1f)){Label(s("Saldo setelah","After"),12,color=s.muted);FittedRollingMoney(b.after,20)}
                 }
             }}
-            val rows=ledger.entries.filter{it.id in b.rowIds}
+            val rows=remember(ledger,b){val ids=b.rowIds.toSet();ledger.entries.filter{it.id in ids}}
+            if(rows.isNotEmpty())Card{
+                val totals=remember(rows){rows.groupBy{it.signed>=0}.mapValues{(_,items)->items.fold(java.math.BigInteger.ZERO){sum,e->sum+e.signed.toBigInteger()}}}
+                ValuePair(s.grossMoney(totals[true]?:java.math.BigInteger.ZERO)){Label(s("Masuk","Inflow"),13,true)}
+                ValuePair(s.grossMoney(totals[false]?:java.math.BigInteger.ZERO)){Label(s("Keluar","Outflow"),13,true)}
+            }
             if (rows.isNotEmpty()) Action(s("Buka di jurnal","Open in journal"), Modifier.fillMaxWidth().testTag("import-journal")) {
                 model.update { openJournal(JournalFilter(source=JournalSource.Import(b.id))) }
             }
@@ -61,7 +69,8 @@ import androidx.compose.ui.unit.dp
             Confirmation(s("Hapus batch impor?","Delete import batch?"),
                 s("Hapus ","Remove ")+b.rowIds.size+s(" transaksi dan batalkan penyesuaian saldo awal batch ini. Transaksi lain tidak diubah."," transactions and reverse this batch's opening-balance adjustment. Other transactions remain unchanged."),
                 s("Batal","Cancel"),s("Hapus batch","Delete batch"),"csv-batch-confirm",!session.saving&&ledger.canRemoveCsvBatch(b.id),
-                session.csvHistoryError,{model.update{back()}}){model.deleteCsvBatch()}
+                session.csvHistoryError,{model.update{back()}},
+                subject=listOfNotNull(b.format.title,s.day(b.date)+" "+b.date.year,ledger.accounts.firstOrNull{it.id==b.accountId}?.name).joinToString(" · ")){model.deleteCsvBatch()}
         }
         else->Unit
     }

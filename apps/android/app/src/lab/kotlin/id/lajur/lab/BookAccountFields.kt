@@ -25,14 +25,14 @@ internal data class AccountSettings(val kind: String, val payment: String?, val 
 
 @Composable
 internal fun BookChoice(title: String, key: String, choices: Map<String, String>, value: String,
-    choose: (String) -> Unit) {
-    var open by remember(key) { mutableStateOf(false) }
-    Action(title + " · " + choices[value].orEmpty(), Modifier.fillMaxWidth().testTag(key)) { open = !open }
-    MotionVisibility(open,follow=true) { CatalogGroup {
+    picker: MutableState<String?> = rememberFormPicker(), choose: (String) -> Unit) {
+    val open = picker.value == key
+    DetailChoice(title, choices[value].orEmpty(), Modifier.fillMaxWidth().testTag(key), expanded=open) { picker.value = if(open)null else key }
+    MotionVisibility(open,follow=true) { CatalogGroup(picker=true) {
         for ((id, name) in choices) CatalogRow(name, selected = id == value,
             modifier = Modifier.testTag(key + "-" + id)) {
             choose(id)
-            open = false
+            picker.value = null
         }
     } }
 }
@@ -48,8 +48,9 @@ internal fun AccountFields(editor: CashEditor, account: CashAccount, initial: Lo
     var limit by remember(account) { mutableStateOf(account.credit.toString()) }
     var kind by remember(account) { mutableStateOf(account.kind) }
     var method by remember(account) { mutableStateOf(account.payment.orEmpty()) }
-    BookChoice("Jenis", "account-kind", manualKinds, kind) { kind = it }
-    BookChoice("Metode bawaan", "account-method", mapOf("" to "Tidak diatur") + paymentKinds, method) { method = it }
+    val picker = rememberFormPicker()
+    BookChoice("Jenis", "account-kind", manualKinds, kind, picker) { kind = it }
+    BookChoice("Metode bawaan", "account-method", mapOf("" to "Tidak diatur") + paymentKinds, method, picker) { method = it }
     Label("Saldo awal (Rp)", 14)
     Field(opening, "0", "account-opening", numeric = true) { opening = it }
     Action(if (negative) "Saldo negatif" else "Saldo positif", full.testTag("account-sign")) { negative = !negative }

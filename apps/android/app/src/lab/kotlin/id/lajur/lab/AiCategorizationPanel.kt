@@ -61,7 +61,7 @@ internal fun Ledger.categorizationFacts():List<CategorizationFacts> =
             }
             if(review!=null){
                 Card{
-                    Label(s("Tinjau cakupan","Review scope"),16,true)
+                    PanelHeading(LajurGlyph.Checklist,s("Tinjau cakupan","Review scope"))
                     if(plan==null)Label(s("Pilihan sudah tidak valid. Tidak ada permintaan yang dapat dikirim.","Selection is no longer valid. No request can be submitted."),13,color=s.red)
                     else{
                         ValuePair("${plan.count} / ${plan.available}",size=17) {
@@ -74,7 +74,7 @@ internal fun Ledger.categorizationFacts():List<CategorizationFacts> =
                     Action(s("Batal","Cancel"),Modifier.fillMaxWidth().testTag("ai-cat-cancel")){review=null}
                 }
             }else{
-                Label(s("${candidates.size} kandidat · $selectedCount dipilih","${candidates.size} candidates · $selectedCount selected"),15,true)
+                PanelHeading(LajurGlyph.Checklist,s("${candidates.size} kandidat · $selectedCount dipilih","${candidates.size} candidates · $selectedCount selected"),s("Tinjau sebelum melanjutkan","Review before continuing"))
                 if(candidates.isEmpty())Card{Label(s("Tidak ada kandidat lokal","No local candidates"),16,true)}
                 else{
                     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){

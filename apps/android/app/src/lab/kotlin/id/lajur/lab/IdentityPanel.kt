@@ -161,15 +161,18 @@ private fun AccessInput(value:String, hint:String, tag:String, secret:Boolean, l
             "Simulation complete. No account access was granted or book changed.")
         IdentityPage.NotFound -> BookScene.Key to s("Tautan ini tidak dikenali.","This link is unknown.")
     }
-    val steps=listOf(IdentityPage.SignUp,IdentityPage.Verify,IdentityPage.Welcome)
+    val steps=when(page){
+        IdentityPage.Forgot, IdentityPage.Reset -> listOf(IdentityPage.Forgot,IdentityPage.Reset)
+        else -> listOf(IdentityPage.SignUp,IdentityPage.Verify,IdentityPage.Welcome)
+    }
     val step=steps.indexOf(page)
     val reveal=rememberReveal(page,Motion.IdentityStepDuration)
     Column(Modifier.fillMaxWidth().revealAt(reveal,0,8f),horizontalAlignment=Alignment.CenterHorizontally) {
         BookArt(scene,Modifier.fillMaxWidth().height(if(tight)90.dp else if(step==0)120.dp else 146.dp))
         if(step>=0) {
-            val progress=s("Langkah ${step+1} dari 3","Step ${step+1} of 3")
+            val progress=s("Langkah ${step+1} dari ${steps.size}","Step ${step+1} of ${steps.size}")
             Row(Modifier.padding(vertical=12.dp).semantics{contentDescription=progress},horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                repeat(3){i->Box(Modifier.size(if(i==step)26.dp else 12.dp,5.dp)
+                repeat(steps.size){i->Box(Modifier.size(if(i==step)26.dp else 12.dp,5.dp)
                     .background(if(i<=step)s.green else s.muted.copy(.35f),RoundedCornerShape(3.dp)))}
             }
         } else Spacer(Modifier.height(14.dp))

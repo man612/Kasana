@@ -33,33 +33,33 @@ private fun Style.actionName(a:AutoActionKind)=when(a){
 private fun Style.noteMode(a:AutoNoteMode)=when(a){
     AutoNoteMode.Replace->invoke("Ganti","Replace");AutoNoteMode.Append->invoke("Tambahkan di akhir","Append");AutoNoteMode.Prepend->invoke("Tambahkan di awal","Prepend")
 }
-@Composable private fun <T> AutoChoice(title:String,value:T,options:List<T>,name:(T)->String,tag:String,change:(T)->Unit){
-    var expanded by remember{mutableStateOf(false)}
-    DetailChoice(title,name(value),Modifier.testTag(tag),expanded=expanded){expanded=!expanded}
+@Composable private fun <T> AutoChoice(picker:MutableState<String?>,title:String,value:T,options:List<T>,name:(T)->String,tag:String,change:(T)->Unit){
+    val expanded=picker.value==tag
+    DetailChoice(title,name(value),Modifier.testTag(tag),expanded=expanded){picker.value=if(expanded)null else tag}
     MotionVisibility(expanded,follow=true){
-        CatalogGroup{
+        CatalogGroup(picker=true){
             options.forEachIndexed{i,item->
                 if(i>0)SheetRule()
                 CatalogRow(name(item),modifier=Modifier.testTag("$tag-$i"),selected=item==value,
-                    open={change(item);expanded=false})
+                    open={change(item);picker.value=null})
             }
         }
     }
 }
-@Composable private fun AutoRefs(title:String,ids:Set<String>,options:List<Pair<String,String>>,multiple:Boolean,tag:String,change:(Set<String>)->Unit){
+@Composable private fun AutoRefs(picker:MutableState<String?>,title:String,ids:Set<String>,options:List<Pair<String,String>>,multiple:Boolean,tag:String,change:(Set<String>)->Unit){
     val s=style
-    var expanded by remember{mutableStateOf(false)}
+    val expanded=picker.value==tag
     var search by remember{mutableStateOf("")}
-    DetailChoice(title,options.filter{it.first in ids}.joinToString(", "){it.second}.ifBlank{s("Pilih","Choose")},Modifier.testTag(tag)){expanded=!expanded}
+    DetailChoice(title,options.filter{it.first in ids}.joinToString(", "){it.second}.ifBlank{s("Pilih","Choose")},Modifier.testTag(tag),expanded=expanded){picker.value=if(expanded)null else tag}
     MotionVisibility(expanded,follow=true){
         Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
             Field(search,s("Cari","Search"),"$tag-search"){search=it.take(100)}
-            CatalogGroup{
+            CatalogGroup(picker=true){
                 PanelList(Modifier.fillMaxWidth().heightIn(max=240.dp)){
                     itemsIndexed(options.filter{it.second.contains(search,true)},key={_,item->item.first}){i,item->
                         if(i>0)SheetRule()
                         CatalogRow(item.second,selected=item.first in ids,multiple=multiple,modifier=Modifier.testTag("$tag-"+item.first),
-                            open={if(!multiple){change(setOf(item.first));expanded=false}else if(item.first in ids)change(ids-item.first)
+                            open={if(!multiple){change(setOf(item.first));picker.value=null}else if(item.first in ids)change(ids-item.first)
                             else if(ids.size<20)change(ids+item.first)})
                     }
                 }
@@ -67,10 +67,10 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
         }
     }
 }
-@Composable private fun ConditionForm(c:AutoCondition,index:Int,ledger:Ledger,change:(AutoCondition)->Unit){
+@Composable private fun ConditionForm(picker:MutableState<String?>,c:AutoCondition,index:Int,ledger:Ledger,change:(AutoCondition)->Unit){
     val s=style;val tag="auto-c-$index"
-    AutoChoice(s("Bidang","Field"),c.field,AutoField.entries,s::fieldName,"$tag-field"){change(conditionFor(it))}
-    AutoChoice(s("Operator","Operator"),c.op,c.field.operators(),s::opName,"$tag-op"){change(c.copy(op=it))}
+    AutoChoice(picker,s("Bidang","Field"),c.field,AutoField.entries,s::fieldName,"$tag-field"){change(conditionFor(it))}
+    AutoChoice(picker,s("Operator","Operator"),c.op,c.field.operators(),s::opName,"$tag-op"){change(c.copy(op=it))}
     when(c.field){
         AutoField.Note,AutoField.Merchant->if(c.op!=AutoOp.Empty)Field(c.text,s("Kata kunci, pisahkan koma","Keywords, comma separated"),"$tag-text"){change(c.copy(text=it.take(1300)))}
         AutoField.Payee,AutoField.Account,AutoField.AccountGroup->{
@@ -79,22 +79,22 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
                 AutoField.Account->ledger.accounts.map{it.id to it.name}
                 else->ledger.catalog.accountGroups.map{it.id to it.name}
             }
-            AutoRefs(s("Pilihan","Choices"),c.ids,refs,true,"$tag-refs"){change(c.copy(ids=it))}
+            AutoRefs(picker,s("Pilihan","Choices"),c.ids,refs,true,"$tag-refs"){change(c.copy(ids=it))}
         }
         AutoField.Amount,AutoField.Day->{
             if(c.field==AutoField.Amount)Label("IDR",12,color=s.muted)
             if(c.op!=AutoOp.AtMost)Field(c.lower,if(c.op==AutoOp.Equals)s("Nilai","Value")else s("Minimum","Minimum"),"$tag-low",c.field==AutoField.Amount,17){change(c.copy(lower=it))}
             if(c.op in listOf(AutoOp.AtMost,AutoOp.Between))Field(c.upper,s("Maksimum","Maximum"),"$tag-high",c.field==AutoField.Amount,17){change(c.copy(upper=it))}
         }
-        AutoField.Direction->AutoChoice(s("Jenis","Direction"),c.direction,listOf(Kind.Expense,Kind.Income),
+        AutoField.Direction->AutoChoice(picker,s("Jenis","Direction"),c.direction,listOf(Kind.Expense,Kind.Income),
             {if(it==Kind.Income)s("Pemasukan","Income")else s("Pengeluaran","Expense")},"$tag-direction"){change(c.copy(direction=it))}
     }
 }
-@Composable private fun ActionForm(a:AutoAction,index:Int,ledger:Ledger,options:List<AutoActionKind>,change:(AutoAction)->Unit){
+@Composable private fun ActionForm(picker:MutableState<String?>,a:AutoAction,index:Int,ledger:Ledger,options:List<AutoActionKind>,change:(AutoAction)->Unit){
     val s=style;val tag="auto-a-$index"
-    AutoChoice(s("Aksi","Action"),a.kind,options,s::actionName,"$tag-kind"){change(AutoAction(it))}
+    AutoChoice(picker,s("Aksi","Action"),a.kind,options,s::actionName,"$tag-kind"){change(AutoAction(it))}
     if(a.kind==AutoActionKind.Note){
-        AutoChoice(s("Cara mengubah","Mode"),a.mode,AutoNoteMode.entries,s::noteMode,"$tag-mode"){change(a.copy(mode=it))}
+        AutoChoice(picker,s("Cara mengubah","Mode"),a.mode,AutoNoteMode.entries,s::noteMode,"$tag-mode"){change(a.copy(mode=it))}
         Field(a.note,s("Catatan baru","New note"),"$tag-note"){change(a.copy(note=it.take(200)))}
     }else{
         val refs=when(a.kind){
@@ -103,7 +103,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
             AutoActionKind.Payee->ledger.catalog.payees.map{it.id to it.name}
             else->emptyList()
         }
-        AutoRefs(s("Pilihan","Choices"),a.ids,refs,a.kind==AutoActionKind.Tags,"$tag-refs"){change(a.copy(ids=it))}
+        AutoRefs(picker,s("Pilihan","Choices"),a.ids,refs,a.kind==AutoActionKind.Tags,"$tag-refs"){change(a.copy(ids=it))}
     }
 }
 @Composable internal fun AutomationPanel(session:Session,ledger:Ledger,model:LabModel){
@@ -189,6 +189,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
         }
         Panel.AutomationEditor->{
             val r=session.autoDraft?:return
+            val picker=rememberFormPicker()
             FormWithPinnedAction({
                 Card{
                     Field(r.name,s("Nama aturan","Rule name"),"auto-name"){edit{copy(name=it.take(120))}}
@@ -204,14 +205,14 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
                     Action(s("Salah satu","Any condition"),Modifier.weight(1f).testTag("auto-any"),!r.all){edit{copy(all=false)}}
                 }
                 r.conditions.forEachIndexed{i,c->key(i,c.field){Card{
-                    ConditionForm(c,i,ledger){next->edit{copy(conditions=conditions.mapIndexed{j,old->if(i==j)next else old})}}
-                    if(r.conditions.size>1)Action(s("Hapus kondisi","Remove condition"),Modifier.fillMaxWidth()){edit{copy(conditions=conditions.filterIndexed{j,_->j!=i})}}
+                    ConditionForm(picker,c,i,ledger){next->edit{copy(conditions=conditions.mapIndexed{j,old->if(i==j)next else old})}}
+                    if(r.conditions.size>1)Action(s("Hapus kondisi","Remove condition"),Modifier.fillMaxWidth()){picker.value=null;edit{copy(conditions=conditions.filterIndexed{j,_->j!=i})}}
                 }}}
                 Action(s("Tambah kondisi","Add condition"),Modifier.fillMaxWidth().testTag("auto-add-condition"),enabled=r.conditions.size<10){edit{copy(conditions=conditions+AutoCondition())}}
                 PanelHeading(LajurGlyph.Repeat,s("Lakukan","Then")+" · "+r.actions.size+"/4")
                 r.actions.forEachIndexed{i,a->key(i,a.kind){Card{
-                    ActionForm(a,i,ledger,AutoActionKind.entries.filter{it==a.kind||r.actions.none{other->other.kind==it}}){next->edit{copy(actions=actions.mapIndexed{j,old->if(i==j)next else old})}}
-                    if(r.actions.size>1)Action(s("Hapus aksi","Remove action"),Modifier.fillMaxWidth()){edit{copy(actions=actions.filterIndexed{j,_->j!=i})}}
+                    ActionForm(picker,a,i,ledger,AutoActionKind.entries.filter{it==a.kind||r.actions.none{other->other.kind==it}}){next->edit{copy(actions=actions.mapIndexed{j,old->if(i==j)next else old})}}
+                    if(r.actions.size>1)Action(s("Hapus aksi","Remove action"),Modifier.fillMaxWidth()){picker.value=null;edit{copy(actions=actions.filterIndexed{j,_->j!=i})}}
                 }}}
                 Action(s("Tambah aksi","Add action"),Modifier.fillMaxWidth().testTag("auto-add-action"),enabled=r.actions.size<4){
                     edit{copy(actions=actions+AutoAction(AutoActionKind.entries.first{kind->actions.none{it.kind==kind}}))}

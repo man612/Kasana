@@ -169,8 +169,8 @@ private fun Style.sourceKind(kind:PreflightKind)=when(kind){
         ImportDocument(if(money)"Microsoft Money" else s("Berkas mutasi","Statement files"),
             if(money)"MNY · 50 MiB" else s("PDF, CSV, TXT, JPEG, PNG, WebP","PDF, CSV, TXT, JPEG, PNG, WebP"))
         if(!busy){
-            Label(if(money)s("Hanya nama dan ukuran file yang diperiksa.","Only the file name and size are checked.")
-                else s("Pemeriksaan awal · 10 MiB per file · ","Preflight · 10 MiB per file · ")+session.sourceFiles.size+" / "+cap,13,color=s.muted)
+            Label(if(money)s("Pemeriksaan nama dan ukuran saja. Transaksi MNY belum dapat dibaca.","Only the name and size are checked. MNY transactions cannot be read.")
+                else s("Pemeriksaan file saja · 10 MiB per file · ","File check only · 10 MiB per file · ")+session.sourceFiles.size+" / "+cap,13,color=s.muted)
             Label(s("Gunakan data contoh. File tetap di perangkat.","Sample data only. Files stay on this device."),12,color=s.muted)
         }
         if(session.sourceFiles.size<cap || busy)DocumentAction(session,model,s("Pilih file contoh","Choose sample file"),"source-pick",true)

@@ -85,7 +85,7 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                 CsvStage.Map->{
                     val t=wizard.table?:return@CompositionLocalProvider
                     val map=wizard.mapping?:return@CompositionLocalProvider
-                    var open by remember{mutableStateOf<String?>(null)}
+                    var open by rememberFormPicker()
                     fun update(next:CsvMap)=model.update{if(csv.stage==CsvStage.Map&&!saving)copy(csv=csv.copy(mapping=next,issue=null))else this}
                     ImportChoiceForm(body={
                         RevealItem(0){Card{
@@ -106,9 +106,9 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                             Label(s("Kolom file","File columns"),15,true)
                             @Composable fun choice(key:String,label:String,value:String?,optional:Boolean,select:(String?)->Unit){
                                 CatalogGroup{
-                                    CatalogRow(label,value?:s("Tidak dipetakan","Not mapped"),modifier=Modifier.testTag("csv-map-"+key),
+                                    CatalogRow(label,value?:s("Tidak dipetakan","Not mapped"),modifier=Modifier.testTag("csv-map-"+key),expanded=open==key,
                                         open={if(!session.saving)open=if(open==key)null else key})
-                                    MotionVisibility(open==key,follow=true){Column{
+                                    MotionVisibility(open==key,follow=true){CatalogGroup(picker=true){
                                         if(optional){SheetRule();CatalogRow(s("Tidak dipetakan","Not mapped"),selected=value==null,open={select(null);open=null})}
                                         t.headers.take(200).forEach{h->SheetRule();CatalogRow(h,selected=h==value,
                                             modifier=Modifier.testTag("csv-map-"+key+"-"+h),open={select(h);open=null})}
@@ -156,13 +156,13 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                             CatalogGroup{
                                 val target = ledger.accounts.firstOrNull { it.id == map.accountId }
                                 CatalogRow(s("Rekening tujuan","Target account"),target?.name ?: s("Pilih","Choose"),account=target,
-                                    modifier=Modifier.testTag("csv-account"),open={open=if(open=="account")null else "account"})
-                                MotionVisibility(open=="account",follow=true){Column{ledger.manualAccounts().forEach{a->
+                                    modifier=Modifier.testTag("csv-account"),expanded=open=="account",open={open=if(open=="account")null else "account"})
+                                MotionVisibility(open=="account",follow=true){CatalogGroup(picker=true){ledger.manualAccounts().forEach{a->
                                     SheetRule();CatalogRow(a.name,selected=a.id==map.accountId,account=a,modifier=Modifier.testTag("csv-account-"+a.id),open={update(map.copy(accountId=a.id));open=null})
                                 }}}
                                 SheetRule()
-                                CatalogRow(s("Kategori","Category"),ledger.categoryPath(map.categoryId),modifier=Modifier.testTag("csv-category"),open={open=if(open=="category")null else "category"})
-                                MotionVisibility(open=="category",follow=true){Column{ledger.orderedCategories().filterNot{it.protected}.forEach{c->
+                                CatalogRow(s("Kategori","Category"),ledger.categoryPath(map.categoryId),modifier=Modifier.testTag("csv-category"),expanded=open=="category",open={open=if(open=="category")null else "category"})
+                                MotionVisibility(open=="category",follow=true){CatalogGroup(picker=true){ledger.orderedCategories().filterNot{it.protected}.forEach{c->
                                     SheetRule();CatalogRow(ledger.categoryPath(c.id),selected=c.id==map.categoryId,modifier=Modifier.testTag("csv-category-"+c.id),open={update(map.copy(categoryId=c.id));open=null})
                                 }}}
                             }

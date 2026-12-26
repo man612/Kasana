@@ -37,15 +37,16 @@ internal fun Modifier.disclosureState(expanded: Boolean?, s: Style): Modifier =
 internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? = null,
     tint: Color? = null, modifier: Modifier = Modifier, glyph: LajurGlyph? = null, selected: Boolean? = null, multiple: Boolean = false, account: Account? = null, captionColor:Color=style.muted, expanded:Boolean?=null, open: (() -> Unit)? = null) {
     val s = style
-    Row(modifier.disclosureState(expanded,s).fillMaxWidth().heightIn(min = LajurSpacing.rowHeight).componentEntrance(1, byRow = true)
+    val option = LocalPickerRows.current
+    Row(modifier.disclosureState(expanded,s).fillMaxWidth().heightIn(min = if (option) 52.dp else LajurSpacing.rowHeight).componentEntrance(1, byRow = true)
         .then(if(selected==null) Modifier else Modifier.choiceFill(
-            s.blue.copy(alpha=if(selected) .14f else 0f), RoundedCornerShape(LajurSpacing.fieldRadius)))
+            s.blue.copy(alpha=if(selected) (if(option) .20f else .14f) else 0f), RoundedCornerShape(LajurSpacing.fieldRadius)))
         .then(when {
             selected != null -> Modifier.motionOption(selected, multiple, enabled = open != null) { open?.invoke() }
             open != null -> Modifier.motionClick(onClick = open)
             else -> Modifier
         })
-        .padding(horizontal = LajurSpacing.inset, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+        .padding(horizontal = if(option) 10.dp else LajurSpacing.inset, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
         if (selected != null) SelectionGlyph(selected)
         if (account != null) AccountMark(account, 30.dp)
@@ -53,7 +54,7 @@ internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? =
         else if (selected == null && tint != null) Box(Modifier.size(10.dp).background(tint, CircleShape))
         @Composable fun Details(mod: Modifier) {
             Column(mod, verticalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
-                Label(title, 15, true)
+                Label(title, if(option) 14 else 15, !option || selected==true, color=if(expanded==true)s.blue else s.text)
                 subtitle?.let { Label(it, 13, color = captionColor) }
             }
         }
@@ -66,8 +67,28 @@ internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? =
 }
 
 @Composable
-internal fun CatalogGroup(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().ledgerCard(), content = content)
+internal fun CatalogGroup(picker: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    if (!picker) {
+        Column(Modifier.fillMaxWidth().ledgerCard(), content = content)
+        return
+    }
+    CompositionLocalProvider(LocalPickerRows provides true) {
+        Column(Modifier.pickerSurface(), content = content)
+    }
+}
+
+private val LocalPickerRows = compositionLocalOf { false }
+
+// Keep options on the form's scroll axis. One frame per open group, never
+// one lens per option. Use an inset and outline even with effects disabled.
+@Composable
+internal fun Modifier.pickerSurface(): Modifier {
+    val s = style
+    val shape = RoundedCornerShape(LajurSpacing.fieldRadius)
+    return fillMaxWidth().padding(start=8.dp, end=8.dp, bottom=10.dp, top=2.dp)
+        .clip(shape).background(s.popup)
+        .border(1.dp, s.muted.copy(alpha=.38f), shape)
+        .padding(4.dp)
 }
 
 @Composable

@@ -30,10 +30,10 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
     when(session.panel){
         Panel.DataManagement->{
             RevealItem(0){CatalogGroup{
-                CatalogRow(s("Impor data","Import data"),s("Peta dan periksa file sebelum menyimpan","Map and review before saving"),glyph=LajurGlyph.List,
+                CatalogRow(s("Impor data","Import data"),if(session.freeBeta)"CSV" else s("CSV, OFX, mutasi dan migrasi","CSV, OFX, statements and migration"),glyph=LajurGlyph.List,
                     modifier=Modifier.testTag("manage-data-import"),open={model.update{copy(panel=Panel.DataImport,csv=CsvWizard())}})
                 SheetRule()
-                CatalogRow(s("Ekspor data","Export data"),s("Simpan salinan data simulasi","Save simulation data"),glyph=LajurGlyph.Transfer,
+                CatalogRow(s("Ekspor data","Export data"),ExportFormat.entries.joinToString(" · "){it.title.substringBefore(" ")},glyph=LajurGlyph.Export,
                     modifier=Modifier.testTag("manage-data-export"),open={model.update{copy(panel=Panel.DataExport,exportStatus=null)}})
             }}
         }
@@ -43,7 +43,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
             }
             Section(s("Transaksi rekening","Account transactions"))
             RevealItem(0){CatalogGroup{
-                CatalogRow("CSV",s("Atur kolom dan cek duplikat","Column mapping and duplicate review"),glyph=LajurGlyph.List,
+                CatalogRow("CSV",s("Untuk rekening yang sudah ada · periksa duplikat","Existing account · check duplicates"),glyph=LajurGlyph.List,
                     modifier=Modifier.testTag("import-csv"),open={model.update{copy(panel=Panel.CsvImport,csv=CsvWizard(),csvFromStatement=false)}})
                 if (!session.freeBeta) {
                     SheetRule()
@@ -74,7 +74,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
         }
         Panel.DataExport->{
             RevealItem(0){Card{
-                Label(s("Ekspor data simulasi","Export simulation data"),17,true)
+                PanelHeading(LajurGlyph.Transfer,s("Ekspor data simulasi","Export simulation data"),ExportFormat.entries.joinToString(" · "){it.title.substringBefore(" ")})
                 Label(s("Pilih format, periode, rekening dan kelompok data. Simpan melalui pemilih file Android.","Choose format, period, accounts and data groups. Save through Android's file picker."),13,color=s.muted)
                 Action(s("Atur ekspor","Configure export"),Modifier.fillMaxWidth().testTag("configure-export"),true){model.update{copy(panel=Panel.DataExportConfigure,exportStatus=null)}}
             }}
@@ -92,6 +92,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
             val groups = choices.intersect(available)
             var accountQuery by remember { mutableStateOf("") }
             var accountOpen by remember{mutableStateOf(false)}
+            androidx.activity.compose.BackHandler(accountOpen){accountOpen=false}
             val dateShape=remember { Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}") }
             fun parseBound(raw:String):LocalDate? {
                 if(!dateShape.matches(raw))return null
@@ -135,7 +136,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
             }}
             FormWithPinnedAction(body={
                 RevealItem(0){Card{
-                    Label(s("Format file","File format"),16,true)
+                    PanelHeading(LajurGlyph.Export,s("Format file","File format"),format.title)
                     BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
                         val options=ExportFormat.entries
                         val compact=fitsEntryRow(listOf("JSON","CSV","Excel"),13,(maxWidth.value-16f)/3f-12f)
@@ -228,9 +229,8 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                     Label(s("Rekening","Accounts"),15,true)
                     CatalogGroup{
                         CatalogRow(s("Filter rekening","Account filter"),if(!restricted)s("Semua rekening","All accounts")else accounts.size.toString()+s(" dipilih"," selected"),
-                            modifier=Modifier.testTag("export-accounts"),open={if(!session.saving)accountOpen=!accountOpen})
-                        Column(Modifier.resizeForContent()) { if (accountOpen) {
-                            SheetRule()
+                            modifier=Modifier.testTag("export-accounts"),expanded=accountOpen,open={if(!session.saving)accountOpen=!accountOpen})
+                        Column(Modifier.resizeForContent()) { if (accountOpen) CatalogGroup(picker=true){
                             SearchEntry(accountQuery, s("Cari rekening", "Find account"), "export-search") { accountQuery = it }
                             CatalogRow(s("Semua rekening","All accounts"),selected=!restricted,modifier=Modifier.testTag("export-account-all"),
                                 open={if(!session.saving) { restricted=false; selected=arrayListOf(); accountQuery="" }})

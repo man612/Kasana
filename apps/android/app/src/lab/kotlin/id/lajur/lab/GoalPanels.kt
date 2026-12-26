@@ -120,7 +120,7 @@ private fun Style.goalIssue(issue:GoalIssue)=when(issue){
             modifier=Modifier.testTag(tag),glyph=LajurGlyph.Calendar,expanded=expanded,
             open={picker.value=if(expanded)null else tag})
         MotionVisibility(expanded,follow=true){
-            Column(Modifier.padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+            Column(Modifier.pickerSurface(),verticalArrangement=Arrangement.spacedBy(4.dp)){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                     PeriodStep(false,s("Bulan sebelumnya","Previous month"),enabled=earliest==null||month.atDay(1)>earliest){month=month.minusMonths(1)}
                     Label(s.month(month),14,true,modifier=Modifier.weight(1f),align=TextAlign.Center)
@@ -224,7 +224,7 @@ private fun ShareEdit.asShare(account:String):GoalShare?{
             CatalogRow(s("Alokasi akun","Account allocations"),links.size.toString()+" "+s("akun","accounts"),
                 modifier=Modifier.testTag("goal-allocations"),expanded=allocationsOpen,open={picker.value=if(allocationsOpen)null else "allocations"})
             MotionVisibility(allocationsOpen,follow=true){
-                Column(Modifier.padding(horizontal=10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Column(Modifier.pickerSurface(),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     eligible.forEach{account->
                         val linked=links[account.id]
                         val free=ledger.goalFreeBasisPoints(account.id,id)

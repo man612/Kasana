@@ -66,7 +66,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
         DetailChoice(s("Filter","Filter"),caption(mode)+if(attention)s(" · risiko"," · risk")else if(archived)s(" + arsip"," + archived")else "",
             Modifier.testTag("tracker-filters"),icon=LajurGlyph.Sliders,expanded=expanded){expanded=!expanded}
         androidx.activity.compose.BackHandler(expanded){expanded=false}
-        if(expanded)CatalogGroup{
+        if(expanded)CatalogGroup(picker=true){
             for(option in TrackerMode.entries){
                 val n=if(option==TrackerMode.All)live.size else live.count{it.rulesEnabled==(option==TrackerMode.Automatic)}
                 CatalogRow(caption(option)+" · "+n,selected=mode==option,modifier=Modifier.testTag("tracker-mode-"+option.name),
@@ -189,8 +189,8 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
                 }}
                 RevealItem(1){CatalogGroup{
                     CatalogRow(s("Jenis batas","Limit type"),s.kind(kind),modifier=Modifier.testTag("tracker-kind"),expanded=kindOpen,open={picker.value=if(kindOpen)null else "kind"})
-                    MotionVisibility(kindOpen,follow=true){Column{
-                        TrackerKind.entries.forEach{k->SheetRule();CatalogRow(s.kind(k),selected=k==kind,
+                    MotionVisibility(kindOpen,follow=true){CatalogGroup(picker=true){
+                        TrackerKind.entries.forEachIndexed{index,k->if(index>0)SheetRule();CatalogRow(s.kind(k),selected=k==kind,
                             modifier=Modifier.testTag("tracker-kind-"+k.key),open={kind=k;picker.value=null})}
                     }}
                 }}
@@ -209,21 +209,22 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
                     MotionVisibility(enabled){Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
                         CatalogGroup{
                             CatalogRow(s("Kategori","Categories"),categories.size.toString(),modifier=Modifier.testTag("tracker-categories"),expanded=catOpen,open={picker.value=if(catOpen)null else "categories"})
-                            MotionVisibility(catOpen,follow=true){Column{
-                                ledger.orderedCategories().filter{!it.protected}.forEach{c->SheetRule()
+                            MotionVisibility(catOpen,follow=true){CatalogGroup(picker=true){
+                                ledger.orderedCategories().filter{!it.protected}.forEachIndexed{index,c->if(index>0)SheetRule()
                                     Row(Modifier.fillMaxWidth().heightIn(min=52.dp).testTag("tracker-rule-category-"+c.id)
+                                        .choiceFill(s.blue.copy(if(c.id in categories).20f else 0f),RoundedCornerShape(LajurSpacing.fieldRadius))
                                         .motionCheckbox(c.id in categories){categories=if(c.id in categories)categories-c.id else categories+c.id}
                                         .padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                                        Entity(c);Label(ledger.categoryPath(c.id),14,modifier=Modifier.weight(1f))
                                         SelectionGlyph(c.id in categories)
+                                        Entity(c);Label(ledger.categoryPath(c.id),14,c.id in categories,modifier=Modifier.weight(1f))
                                     }
                                 }
                             }}
                             SheetRule()
                             CatalogRow(s("Tag","Tags"),tags.size.toString(),modifier=Modifier.testTag("tracker-tags"),expanded=tagsOpen,open={picker.value=if(tagsOpen)null else "tags"})
-                            MotionVisibility(tagsOpen,follow=true){Column{
+                            MotionVisibility(tagsOpen,follow=true){CatalogGroup(picker=true){
                                 if(ledger.catalog.tags.isEmpty()) Label(s("Belum ada tag","No tags yet"),13,color=s.muted,modifier=Modifier.padding(12.dp))
-                                ledger.catalog.tags.forEach{tag->SheetRule();CatalogRow(tag.name,selected=tag.id in tags,multiple=true,
+                                ledger.catalog.tags.forEachIndexed{index,tag->if(index>0)SheetRule();CatalogRow(tag.name,selected=tag.id in tags,multiple=true,
                                     modifier=Modifier.testTag("tracker-tag-"+tag.id),open={tags=if(tag.id in tags)tags-tag.id else tags+tag.id})}
                             }}
                         }

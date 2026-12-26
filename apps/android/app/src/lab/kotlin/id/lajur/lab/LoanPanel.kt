@@ -265,8 +265,8 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                 RevealItem(1){CatalogGroup{
                     CatalogRow(s("Rekening sumber","Source account"),source?.name?:s("Pilih rekening","Choose account"),
                         account=source,modifier=Modifier.testTag("loan-source"),expanded=options,open={options=!options})
-                    MotionVisibility(options){Column{sources.forEach{a->
-                        SheetRule();CatalogRow(a.name,s.money(ledger.balances.getValue(a)),account=a,modifier=Modifier.testTag("loan-source-"+a.id),
+                    MotionVisibility(options){CatalogGroup(picker=true){sources.forEachIndexed{index,a->
+                        if(index>0)SheetRule();CatalogRow(a.name,s.money(ledger.balances.getValue(a)),account=a,modifier=Modifier.testTag("loan-source-"+a.id),
                             selected=selected==a.id,open={selected=a.id;options=false})
                     }}}
                     SheetRule();CatalogRow(s("Ke pinjaman","To loan"),account.name,glyph=LajurGlyph.Loan)
@@ -452,7 +452,7 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                 loan?.let{s("Sisa pokok · ","Outstanding · ")+s.money(ledger.outstanding(it.id))})
             Field(name,s("Nama","Name"),"loan-name"){name=it.take(200)}
             CatalogRow(s("Jenis","Type"),s.loanType(type),modifier=Modifier.testTag("loan-type"),expanded=if(creating)typesOpen else null,open=if(creating)({picker.value=if(typesOpen)null else "type"})else null)
-            MotionVisibility(typesOpen,follow=true){CatalogGroup{LoanKind.entries.forEachIndexed{i,k->
+            MotionVisibility(typesOpen,follow=true){CatalogGroup(picker=true){LoanKind.entries.forEachIndexed{i,k->
                 if(i>0)SheetRule()
                 CatalogRow(s.loanType(k),selected=k==type,modifier=Modifier.testTag("loan-type-"+k.key),open={type=k;picker.value=null})
             }}}

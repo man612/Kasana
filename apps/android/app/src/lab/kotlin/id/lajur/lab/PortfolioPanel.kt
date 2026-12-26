@@ -254,7 +254,7 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
             FormWithPinnedAction({
                 PanelHeading(LajurGlyph.Wallet,p.name,s("Kas saat ini · ","Current cash · ")+s.money(remember(p,ledger.asOf){p.balance(ledger.asOf).cash}))
                 DetailChoice(s("Jenis transaksi","Record type"),s.eventKind(kind),Modifier.testTag("portfolio-event-kind"),icon=LajurGlyph.Activity,expanded=expanded){expanded=!expanded}
-                if(expanded)CatalogGroup{PortfolioEventKind.entries.forEachIndexed{i,k->
+                if(expanded)CatalogGroup(picker=true){PortfolioEventKind.entries.forEachIndexed{i,k->
                     if(i>0)SheetRule()
                     CatalogRow(s.eventKind(k),selected=k==kind,modifier=Modifier.testTag("portfolio-kind-"+k.name),open={kind=k;expanded=false})
                 }}

@@ -384,28 +384,29 @@ internal fun DirectoryServerPanel(session: DirectorySession, kind: ServerDirecto
         else Field(editor.name, s("Nama", "Name"), "server-name") { editor.rename(it) }
         Label("${editor.name.length} / ${kind.maxLength}", 12,
             color = if (editor.name.length > kind.maxLength) s.red else s.muted)
+        val picker = rememberFormPicker()
         if (kind == ServerDirectory.Category) {
             val categories = editor.rows.orEmpty()
             val parent = categories.find { it.id == editor.parentId }
-            var picking by remember(editor, item) { mutableStateOf(false) }
-            Action(s("Induk", "Parent") + " · " + (parent?.name ?: s("Tingkat atas", "Top level")),
-                full.testTag("server-parent")) { picking = !picking }
+            val picking = picker.value == "parent"
+            DetailChoice(s("Induk", "Parent"), parent?.name ?: s("Tingkat atas", "Top level"),
+                full.testTag("server-parent"), expanded=picking) { picker.value = if(picking)null else "parent" }
             if (picking) {
                 var search by remember { mutableStateOf("") }
                 Field(search, s("Cari induk", "Find parent"), "parent-search") { search = it }
                 Action(s("Tanpa induk", "No parent"), full.testTag("parent-root")) {
                     editor.moveUnder(null)
-                    picking = false
+                    picker.value = null
                 }
                 val choices = remember(categories, item, search) {
                     categories.filter { it.name.contains(search.trim(), true) && allowedParent(categories, item?.id, it.id) }
                 }
                 var limit by remember(search) { mutableIntStateOf(10) }
-                CatalogGroup {
+                CatalogGroup(picker=true) {
                     for (option in choices.take(limit)) CatalogRow(option.name, selected = option.id == editor.parentId,
                         modifier = Modifier.testTag("parent-" + option.id)) {
                         editor.moveUnder(option.id)
-                        picking = false
+                        picker.value = null
                     }
                 }
                 if (choices.size > limit) Action(s("Lainnya", "More"), full) { limit += 10 }
@@ -416,12 +417,12 @@ internal fun DirectoryServerPanel(session: DirectorySession, kind: ServerDirecto
         DirectoryOptions(session, editor)
         if (kind != ServerDirectory.Payee) Palette(editor.color, true) { editor.choose(it) }
         if (kind != ServerDirectory.Tag) {
-            var expanded by remember(editor) { mutableStateOf(false) }
+            val expanded = picker.value == "tags"
             val choices = session[ServerDirectory.Tag]
-            Action(s("Tag otomatis", "Default tags") + " · " + editor.defaults.size,
-                full.testTag("server-defaults")) {
-                expanded = !expanded
-                if (expanded && !choices.editing) choices.refresh()
+            DetailChoice(s("Tag otomatis", "Default tags"), editor.defaults.size.toString(),
+                full.testTag("server-defaults"), expanded=expanded) {
+                picker.value = if(expanded)null else "tags"
+                if (!expanded && !choices.editing) choices.refresh()
             }
             if (expanded) {
                 val options = choices.rows.orEmpty()
@@ -437,7 +438,7 @@ internal fun DirectoryServerPanel(session: DirectorySession, kind: ServerDirecto
                         Field(filter, s("Cari tag", "Find tag"), "server-find-tag") { filter = it }
                         var count by remember(filter) { mutableIntStateOf(12) }
                         val matches = options.filter { it.name.contains(filter.trim(), true) }
-                        CatalogGroup {
+                        CatalogGroup(picker=true) {
                             for (tag in matches.take(count)) CatalogRow(tag.name,
                                 modifier = Modifier.testTag("server-default-" + tag.id),
                                 selected = tag.id in editor.defaults, multiple = true,

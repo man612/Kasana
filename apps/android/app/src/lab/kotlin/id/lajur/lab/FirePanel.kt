@@ -163,7 +163,7 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
                     Modifier.testTag("fire-source-choice"),icon=LajurGlyph.Wallet,expanded=sourceOpen){sourceOpen=!sourceOpen}
                 MotionVisibility(sourceOpen,follow=true){
                     Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-                        CatalogGroup{
+                        CatalogGroup(picker=true){
                             CatalogRow(s("Akun lokal","Local accounts"),s("Aset dan kewajiban","Assets and liabilities"),local.cashAssets-local.cashDebt)
                             FireSource.entries.forEach{source->
                                 val value=local.value(source)

@@ -196,7 +196,7 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
                     PanelHeading(LajurGlyph.Layers,s("Informasi usaha","Deal details"))
                     Field(name,s("Nama usaha","Deal name"),"venture-name"){name=it.take(100)}
                     DetailChoice(s("Platform","Platform"),ledger.venturePlatform(platformId)?.name?:s("Tanpa platform","Independent"),Modifier.testTag("venture-platform-choice"),expanded=choosePlatform){choosePlatform=!choosePlatform}
-                    if(choosePlatform)CatalogGroup{
+                    if(choosePlatform)CatalogGroup(picker=true){
                         CatalogRow(s("Tanpa platform","No platform"),selected=platformId==null,open={platformId=null;choosePlatform=false})
                         ledger.catalog.venturePlatforms.forEach{p->SheetRule();CatalogRow(p.name,selected=platformId==p.id,open={
                             if(deal==null && platformId!=p.id)terms=VentureTermsText(p.terms)
@@ -332,7 +332,7 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
                 PanelHeading(LajurGlyph.Layers,d.name,s.day(parsedDate?:d.investmentDate))
                 if(initial)Label(s("Aktivitas pertama mencatat modal awal.","The first event records initial capital."),13,color=s.muted)
                 else DetailChoice(s("Jenis aktivitas","Activity type"),s.ventureKind(kind),Modifier.testTag("venture-event-kind"),expanded=expanded){expanded=!expanded}
-                if(expanded)CatalogGroup{
+                if(expanded)CatalogGroup(picker=true){
                     VentureEventKind.entries.filter{it!=VentureEventKind.Initial}.forEachIndexed{i,k->if(i>0)SheetRule();CatalogRow(s.ventureKind(k),selected=kind==k,modifier=Modifier.testTag("venture-kind-"+k.name),open={if(kind!=k){kind=k;gross="";carry="";nav=""};expanded=false})}
                 }
                 if(initial){

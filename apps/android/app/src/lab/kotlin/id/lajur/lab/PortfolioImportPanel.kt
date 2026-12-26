@@ -60,7 +60,7 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
                     CatalogGroup{
                         CatalogRow(label,value?:s("Tidak dipetakan","Not mapped"),
                             captionColor=if(value in duplicates)s.red else s.muted,modifier=Modifier.testTag("portfolio-map-"+key),expanded=open==key,open={open=if(open==key)null else key})
-                        if(open==key){
+                        if(open==key)CatalogGroup(picker=true){
                             SheetRule();CatalogRow(s("Tidak dipetakan","Not mapped"),selected=value==null,open={change(null);open=null})
                             t.headers.forEach{h->SheetRule();CatalogRow(h,selected=value==h,modifier=Modifier.testTag("portfolio-map-"+key+"-"+h),open={change(h);open=null})}
                         }

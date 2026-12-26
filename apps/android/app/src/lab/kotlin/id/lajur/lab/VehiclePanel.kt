@@ -276,7 +276,7 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
                     Field(query,s("Cari jenis kendaraan","Search vehicle type"),"vehicle-type-search"){query=it}
                     val matches=VehicleType.entries.filter{query.isBlank()||s.vehicleType(it).contains(query,true)||it.key.contains(query,true)}
                     if(matches.isEmpty())Label(s("Jenis tidak ditemukan","No matching vehicle type"),13,color=s.muted)
-                    else CatalogGroup{
+                    else CatalogGroup(picker=true){
                         PanelList(Modifier.fillMaxWidth().heightIn(max=260.dp).testTag("vehicle-type-list")){
                             itemsIndexed(matches,key={_,t->t.key}){i,t->
                                 if(i>0)SheetRule()
@@ -312,7 +312,7 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
             Label(s("Penilaian","Valuation"),15,true)
             CatalogRow(s("Metode depresiasi","Depreciation method"),approvedPreset?.let{s.vehiclePreset(it)}?:s("Pilih jenis kendaraan dahulu","Choose vehicle type first"),
                 modifier=Modifier.testTag("vehicle-preset"),expanded=if(approvedType!=null)presetOpen else null,open=if(approvedType!=null)({picker.value=if(presetOpen)null else "preset"})else null)
-            MotionVisibility(presetOpen&&approvedType!=null){CatalogGroup{
+            MotionVisibility(presetOpen&&approvedType!=null){CatalogGroup(picker=true){
                 approvedType?.presets()?.forEachIndexed{i,v->
                     if(i>0)SheetRule()
                     CatalogRow(s.vehiclePreset(v),modifier=Modifier.testTag("vehicle-preset-"+v.key),selected=v==preset,open={preset=v;picker.value=null})

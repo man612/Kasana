@@ -25,6 +25,7 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
             var query by rememberReading("TransactionGroupPanel.query"){mutableStateOf("")}
             var order by rememberReading("TransactionGroupPanel.order"){mutableIntStateOf(0)}
             var ordering by rememberReading("TransactionGroupPanel.ordering"){mutableStateOf(false)}
+            androidx.activity.compose.BackHandler(ordering){ordering=false}
             val sortOptions=listOf(s("Terbaru","Newest"),s("Terlama","Oldest"),s("Nama A–Z","Name A–Z"),
                 s("Nama Z–A","Name Z–A"),s("Nominal terbesar","Highest amount"),s("Nominal terkecil","Lowest amount"))
             val sorted=remember(ledger,query,order) {
@@ -36,7 +37,7 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
             } }
             RevealItem(1) { CatalogGroup {
                 CatalogRow(s("Urutkan","Sort"),sortOptions[order],glyph=LajurGlyph.Sliders,modifier=Modifier.testTag("group-sort"),expanded=ordering,open={ordering=!ordering})
-                MotionVisibility(ordering,follow=true){Column{sortOptions.forEachIndexed{i,label->
+                MotionVisibility(ordering,follow=true){CatalogGroup(picker=true){sortOptions.forEachIndexed{i,label->
                     SheetRule();CatalogRow(label,selected=i==order,open={order=i;ordering=false})
                 }}}
             } }

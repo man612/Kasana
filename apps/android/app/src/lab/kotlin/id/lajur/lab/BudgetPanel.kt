@@ -342,7 +342,7 @@ private fun budgetAmount(digits:String):Long? =
                 if(budget.groups.isNotEmpty() || groupId!=null) RevealItem(1){CatalogGroup{
                     CatalogRow(s("Grup","Group"),budget.groups.firstOrNull{it.id==groupId}?.name?:s("Tanpa grup","Ungrouped"),
                         modifier=Modifier.testTag("budget-line-group"),expanded=groupsOpen,open={groupsOpen=!groupsOpen})
-                    MotionVisibility(groupsOpen,follow=true){Column{
+                    MotionVisibility(groupsOpen,follow=true){CatalogGroup(picker=true){
                         SheetRule();CatalogRow(s("Tanpa grup","Ungrouped"),selected=groupId==null,open={groupId=null;groupsOpen=false})
                         budget.groups.forEach{group->SheetRule();CatalogRow(group.name,modifier=Modifier.testTag("budget-group-"+group.id),selected=groupId==group.id,open={groupId=group.id;groupsOpen=false})}
                     }}
