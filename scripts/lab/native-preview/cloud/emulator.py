@@ -14,12 +14,23 @@ SERIAL = "emulator-5554"
 
 
 def adb(*args):
-    return subprocess.check_output(["adb", "-s", SERIAL, *args], timeout=35)
+    return subprocess.check_output(["adb", "-s", SERIAL, *args], timeout=60, stderr=subprocess.STDOUT)
 
 
 def tree():
-    adb("shell", "uiautomator", "dump", "/data/local/tmp/sample.xml")
-    root = ET.fromstring(adb("exec-out", "cat", "/data/local/tmp/sample.xml"))
+    # On a cold boot Android can briefly expose no active window while the
+    # sample replaces the welcome screen. Never read a stale dump on error.
+    path = "/data/local/tmp/sample.xml"
+    adb("shell", "rm", "-f", path)
+    try:
+        report = adb("shell", "uiautomator", "dump", path)
+    except subprocess.CalledProcessError as error:
+        report = error.output
+        if b"null root node" not in report and b"could not get idle state" not in report:
+            raise
+    if b"null root node" in report or b"could not get idle state" in report:
+        return []
+    root = ET.fromstring(adb("exec-out", "cat", path))
     return [n for n in root.iter("node") if n.get("package") == PACKAGE]
 
 
@@ -36,12 +47,14 @@ def target(nodes, tag):
 
 
 def wait(tag, selected=False):
-    for _ in range(5):
-        result = target(tree(), tag)
+    for attempt in range(6):
+        nodes = tree()
+        result = target(nodes, tag)
+        print(tag, "attempt", attempt + 1, "nodes", len(nodes), "match", result, flush=True)
         if result and (not selected or result[2]):
             return result
-        if tag == "sample":
-            adb("shell", "input", "swipe", "500", "1450", "500", "440", "300")
+        if nodes and tag == "sample":
+            adb("shell", "input", "swipe", "360", "1210", "360", "400", "300")
         time.sleep(.4)
     raise RuntimeError(f"Missing {tag}, selected={selected}")
 
@@ -53,10 +66,15 @@ def main():
     if adb("shell", "getprop", "ro.kernel.qemu").strip() != b"1":
         raise SystemExit("Android emulator required")
     apk = Path("apps/android/app/build/outputs/apk/lab/debug/app-lab-debug.apk")
+    # Keep the same 390 dp viewport as the host while reducing SwiftShader
+    # work on a CPU-only runner. Do not disable the app's motion.
+    adb("shell", "wm", "size", "780x1688")
+    adb("shell", "wm", "density", "320")
     adb("install", str(apk))
     adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.MainActivity")
     x, y, _ = wait("sample")
     adb("shell", "input", "tap", str(x), str(y))
+    time.sleep(4)
     previous = None
     for tab in ("Dashboard", "Accounts", "Journal", "Analysis", "Dashboard"):
         x, y, selected = wait(tab)
@@ -75,7 +93,7 @@ def main():
             if sum(diff.histogram()[8:]) < 62:
                 raise RuntimeError(f"{tab}: body did not change")
         previous = sample
-        print(tab, "selected, rendered and distinct")
+        print(tab, "selected, rendered and distinct", flush=True)
 
 
 if __name__ == "__main__":

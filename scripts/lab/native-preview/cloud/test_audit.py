@@ -1,3 +1,4 @@
+import subprocess
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -34,6 +35,16 @@ class CloudAuditTest(unittest.TestCase):
         self.assertEqual((60, 70, True), emulator.target(nodes, "Journal"))
         self.assertEqual((10, 5, False), emulator.target(nodes, "sample"))
         self.assertIsNone(emulator.target(nodes, "Accounts"))
+
+    @patch("emulator.time.sleep")
+    @patch("emulator.adb")
+    def test_wait_for_new_window_without_reusing_old_dump(self, adb, sleep):
+        empty = subprocess.CalledProcessError(255, ["dump"], b"ERROR: null root node")
+        current = b'<hierarchy><node package="id.lajur.lab" resource-id="Dashboard" selected="true" bounds="[0,0][90,60]"/></hierarchy>'
+        adb.side_effect = [b"", empty, b"", b"dumped", current]
+        self.assertEqual((45, 30, True), emulator.wait("Dashboard", selected=True))
+        sleep.assert_called_once()
+        self.assertEqual(5, adb.call_count)
 
     @patch.dict("os.environ", {}, clear=True)
     @patch("emulator.adb")
