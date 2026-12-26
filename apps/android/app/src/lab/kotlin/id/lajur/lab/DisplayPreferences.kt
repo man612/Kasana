@@ -37,20 +37,19 @@ private fun PreferenceOption(label: String, tag: String, selected: Boolean, swat
     val s = style
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag(tag)
         .motionSelect(selected, role = Role.RadioButton, onClick = choose)
+        .choiceFill(s.blue.copy(if(selected).11f else 0f))
         .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (swatch != null) Box(Modifier.size(20.dp).background(swatch, CircleShape))
         Label(label, 15, selected, modifier = Modifier.weight(1f))
-        Box(Modifier.size(20.dp).border(2.dp, if (selected) s.blue else s.muted, CircleShape), Alignment.Center) {
-            if (selected) Box(Modifier.size(10.dp).background(s.blue, CircleShape))
-        }
+        SelectionGlyph(selected)
     }
 }
 
 @Composable
 private fun ChoiceGroup(title: String, body: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Label(title, 14, true, style.muted, Modifier.semantics { heading() })
+        Label(title, 16, true, style.text, Modifier.semantics { heading() })
         CatalogGroup { body() }
     }
 }

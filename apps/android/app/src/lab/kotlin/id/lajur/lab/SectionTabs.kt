@@ -116,7 +116,8 @@ internal fun SectionTabs(session: Session, model: LabModel, choice:ChoiceMotion 
             paneTitle = groupTitle
             collectionInfo = CollectionInfo((links.size + columns - 1) / columns, columns)
         }.clip(RoundedCornerShape(17.dp))
-            .background(s.field).padding(4.dp).then(choice.track(if (s.dark) androidx.compose.ui.graphics.lerp(s.field,s.text,.13f) else s.card,13.dp))) {
+            .background(s.field).padding(4.dp).then(choice.track(
+                androidx.compose.ui.graphics.lerp(if(s.dark)s.field else s.card,s.blue,if(s.dark).16f else .085f),13.dp))) {
             for (line in links.chunked(columns)) {
                 Row(Modifier.fillMaxWidth()) {
                     for (link in line) {

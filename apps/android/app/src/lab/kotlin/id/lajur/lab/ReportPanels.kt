@@ -102,8 +102,11 @@ internal fun ReportPeriod(ledger: Ledger, month: MonthView, model: LabModel) {
         PeriodStep(false,s("Bulan sebelumnya","Previous month"),Modifier.testTag("report-prev"),enabled=index<ledger.months.lastIndex) {
             model.update { copy(offset=(offset+1).coerceAtMost(ledger.months.lastIndex)) }
         }
-        Label(s.month(month.month),15,true,modifier=Modifier.weight(1f),
-            align=androidx.compose.ui.text.style.TextAlign.Center)
+        Row(Modifier.weight(1f).reform(changePhase(month.month),0),
+            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp,Alignment.CenterHorizontally)) {
+            LajurIcon(LajurGlyph.Calendar,s.blue,Modifier.size(18.dp))
+            Label(s.month(month.month),16,true,align=TextAlign.Center)
+        }
         PeriodStep(true,s("Bulan berikutnya","Next month"),Modifier.testTag("report-next"),enabled=index>0) { model.update { copy(offset=(offset-1).coerceAtLeast(0)) } }
     }
 }

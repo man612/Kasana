@@ -163,19 +163,19 @@ internal fun SearchEntry(value: String, hint: String, tag: String, change: (Stri
 }
 
 @Composable
-private fun DestinationTile(item: Destination, tone: Color, mod: Modifier) {
+private fun DestinationTile(item: Destination, tone: Color, mod: Modifier, paired:Boolean=false) {
     val s=style
-    Row(mod.heightIn(min=56.dp).testTag(item.tag).motionClick(onClick=item.open)
-        .clip(RoundedCornerShape(14.dp))
-        .padding(horizontal=LajurSpacing.item,vertical=10.dp), verticalAlignment=Alignment.CenterVertically,
-        horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-        Box(Modifier.size(32.dp).background(tone.copy(alpha=.11f),RoundedCornerShape(10.dp)),
-            contentAlignment=Alignment.Center) { LajurIcon(item.glyph,tone,Modifier.size(19.dp)) }
+    Row(mod.heightIn(min=60.dp).testTag(item.tag).motionClick(onClick=item.open)
+        .clip(RoundedCornerShape(18.dp)).background(s.sheetCard)
+        .then(if(paired)Modifier.ledgerEdge(s.text.copy(.085f),18.dp) else Modifier)
+        .padding(horizontal=if(paired)10.dp else LajurSpacing.item,vertical=10.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+        Badge(item.glyph,tone)
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-            Label(item.title, 15, true)
+            Label(item.title, if(paired)14 else 15, true)
             item.scope?.let { Label(it, 12, color = s.muted) }
         }
-        ChoiceChevron()
+        if(!paired) ChoiceChevron()
     }
 }
 
@@ -232,7 +232,8 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
         change(it)
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = if (maxWidth >= 550.dp && LocalDensity.current.fontScale <= 1.12f) 2 else 1
+        // Keep long results, permission labels and large type in reading order.
+        val grid = query.isBlank() && maxWidth >= 320.dp && LocalDensity.current.fontScale <= 1.08f
         val reveal = LocalReveal.current
         LazyColumn(Modifier.fillMaxSize().softEdges(list,style.popup).testTag("menu-list"),state=list,
             contentPadding=PaddingValues(bottom=LajurSpacing.inset)) {
@@ -259,8 +260,7 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                     Destination("guide-open",s("Panduan","Guide"),LajurGlyph.List,"") { guide=true }
                 ) + catalog.first().second
                 val across = if (maxWidth >= 310.dp * LocalDensity.current.fontScale) 4 else 2
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(s.sheetCard)
-                    .padding(vertical=6.dp)) {
+                Column(Modifier.fillMaxWidth().ledgerCard().padding(vertical=4.dp)) {
                     actions.chunked(across).forEachIndexed { line,row ->
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                             row.forEachIndexed { column,action ->
@@ -270,8 +270,7 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                                     horizontalAlignment=Alignment.CenterHorizontally,
                                     verticalArrangement=Arrangement.spacedBy(5.dp)) {
                                     val tone=symbolColor(action.glyph)
-                                    Box(Modifier.size(40.dp).background(tone.copy(.13f),RoundedCornerShape(14.dp)),
-                                        contentAlignment=Alignment.Center) { LajurIcon(action.glyph,tone) }
+                                    Badge(action.glyph,tone)
                                     val label = when (action.tag) {
                                         "theme" -> s("Tema","Theme")
                                         "customize-dashboard" -> s("Widget","Widgets")
@@ -287,17 +286,26 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
             groups.forEachIndexed { index, (title,items) ->
                 if (query.isBlank() && title.isEmpty()) return@forEachIndexed
                 if (title.isNotEmpty()) item("section-$title","heading") {
-                    Label(title,18,true,modifier=Modifier.reform(reveal,index*2).padding(start=4.dp,top=20.dp,bottom=9.dp).semantics { heading() })
+                    Row(Modifier.fillMaxWidth().reform(reveal,index*2)
+                        .padding(start=4.dp,top=18.dp,bottom=9.dp,end=4.dp),
+                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                        Label(title,18,true,modifier=Modifier.weight(1f,fill=false).semantics { heading() })
+                        if(query.isBlank()) Label(items.size.toString(),12,true,s.muted,
+                            Modifier.background(s.sheetCard,RoundedCornerShape(9.dp))
+                                .padding(horizontal=7.dp,vertical=3.dp).clearAndSetSemantics {})
+                    }
                 }
-                val pairs=items.chunked(columns)
+                val paired=grid && items.none { it.scope!=null }
+                val pairs=items.chunked(if(paired) 2 else 1)
                 pairs.forEachIndexed { line,pair ->
                     item(pair.joinToString { it.tag },"pair") {
                         val top=if(line==0) 22.dp else 0.dp
                         val bottom=if(line==pairs.lastIndex) 22.dp else 0.dp
                         Column(Modifier.fillMaxWidth()
                             .then(if (reveal!=null) Modifier.revealAt(reveal,index,7f,.78f,12f) else Modifier)
-                            .clip(RoundedCornerShape(top,top,bottom,bottom)).background(s.sheetCard)) {
-                            if (line>0) Box(Modifier.padding(start=56.dp,end=12.dp)) { Hairline() }
+                            .then(if(paired) Modifier.padding(top=if(line>0)8.dp else 0.dp)
+                                else Modifier.clip(RoundedCornerShape(top,top,bottom,bottom)).background(s.sheetCard))) {
+                            if (!paired && line>0) Box(Modifier.padding(start=56.dp,end=12.dp)) { Hairline() }
                             // Only siblings need a shared height. Avoid an intrinsic text
                             // measurement for every single-column destination.
                             if (pair.size == 1) {
@@ -305,10 +313,11 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                                 CompositionLocalProvider(LocalBeat provides (index*2+line).coerceAtMost(10)) {
                                     DestinationTile(item,symbolColor(item.glyph),Modifier.fillMaxWidth())
                                 }
-                            } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                            } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                                horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                 pair.forEachIndexed { slot,item ->
                                     CompositionLocalProvider(LocalBeat provides (index*2+line+slot).coerceAtMost(10)) {
-                                        DestinationTile(item,symbolColor(item.glyph),Modifier.weight(1f).fillMaxHeight())
+                                        DestinationTile(item,symbolColor(item.glyph),Modifier.weight(1f).fillMaxHeight(),paired=true)
                                     }
                                 }
                             }
