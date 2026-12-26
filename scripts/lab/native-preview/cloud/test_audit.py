@@ -11,7 +11,7 @@ from audit import compare, panel_checklist, signature
 import emulator
 import optics
 from coverage_matrix import generate, table
-from snapshot import summarize
+from snapshot import literal_tags, summarize
 from compare_views import review
 
 
@@ -69,6 +69,15 @@ class CloudAuditTest(unittest.TestCase):
         self.assertNotIn("private-value", str(cases))
         self.assertEqual([("S.test", "motion-editor", "Editor", "32")], offsets)
         self.assertEqual((0, 0, 0, 1, 2), cases[0][2:7])
+
+    def test_static_tag_matches_never_guess_dynamic_callers(self):
+        calls = [("test-tag", "testTag", "Here.kt:1", "Chooser", args)
+                 for args in ('("save")', '("save")', '("row-"+id)', '("status")')]
+        events = [("S.test", "Editor", kind, tag) for kind, tag in (
+            ("click", "save"), ("render", "status"), ("touch", "row-private"))]
+        rows = literal_tags(calls, events)
+        self.assertEqual([("save", 2, 1), ("status", 1, 0)], [(r[0], r[1], r[3]) for r in rows])
+        self.assertNotIn("private", str(rows))
 
     def test_visual_drift(self):
         with tempfile.TemporaryDirectory() as directory:

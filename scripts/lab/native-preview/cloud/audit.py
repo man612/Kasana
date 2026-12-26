@@ -15,6 +15,17 @@ ROOT = HERE.parents[3]
 ANDROID = ROOT / "apps/android"
 TESTS = """
 LabRenderTest.cloudDirectory*
+LabRenderTest.switchBillProjectionAccountTermAndIncomeWithoutPosting
+LabRenderTest.trackerBreakdownOpensOnlyMatchingTransactions
+LabRenderTest.trackerRulesAllowIndependentSelectionWithoutPosting
+LabRenderTest.budgetDetailAssignmentAndCreationPreserveCash
+LabRenderTest.actualDockRetargetsBeforeFirstTravelSettles
+LabRenderTest.dockTouchPressDoesNotChangeSelectionUntilRelease
+LabRenderTest.sheetRetargetsHeightAndCaptureIncludesUnderlyingApp
+LabRenderTest.systemBackCancelsTheReviewBeforeClosingItsParent
+LabRenderTest.keyboardTabsWrapRestoreFocusAndCloseDoesNotReplayHistory
+LabRenderTest.periodReportsSwitchAxesAndNavigateHistoryWithoutPosting
+LabRenderTest.pocketDoesNotMoveTheListWithReducedMotion
 LabRenderTest.navigationPreviewSwitchesWithoutLeavingTheSheetOrChangingTheBook
 LabRenderTest.walletKeepsClosingAndSignedChangeForEmptyAndNegativeMonths
 LabRenderTest.cloudDependentPanelLayouts
@@ -102,6 +113,8 @@ def verify(folder, panels=False):
     if panels:
         passed = {name for name, case in zip(names, cases) if not len(case)}
         failures += ["unvisited " + name for name in panel_checklist(folder, routes, passed)]
+    from surfaces import surface_checks
+    surface_checks(folder / "renders")
     reference = json.loads((HERE / "visual.json").read_text())
     if not reference:
         raise ValueError("Empty visual reference")
