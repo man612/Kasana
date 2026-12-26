@@ -5480,6 +5480,30 @@ class LabRenderTest {
         show(initial.copy(feature=FeatureRoute.AccountList),Panel.Feature)
     }
 
+    @Test fun cloudDirectoryPairsDestinationsAndKeepsSearchOnOneTrack() {
+        start()
+        ui.onNodeWithTag("directory").performClick()
+        val account=ui.onNodeWithTag("feature-AccountList").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val loans=ui.onNodeWithTag("feature-Loans").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue(account.right<=loans.left && account.top==loans.top)
+        capture("directory-paired-390")
+        ui.onNodeWithTag("menu-search").performTextReplacement("loans")
+        val result=ui.onNodeWithTag("feature-Loans").assertIsDisplayed()
+        assertTrue(result.fetchSemanticsNode().boundsInRoot.width>loans.width)
+        result.performClick()
+        assertEquals(Panel.Loans,ui.activity.model.state.value.panel)
+    }
+
+    @Test @Config(qualifiers="in-rID-w320dp-h740dp-port-night-mdpi")
+    fun cloudDirectoryStacksDestinationsOnNarrowScreens() {
+        start()
+        ui.onNodeWithTag("directory").performClick()
+        val a=ui.onNodeWithTag("feature-AccountList").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val b=ui.onNodeWithTag("feature-Loans").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue(a.left==b.left && a.bottom<=b.top)
+        capture("directory-stack-320")
+    }
+
     @Test fun cloudDirectoryVisitsEveryFeatureAndReport() {
         start()
         val model=ui.activity.model

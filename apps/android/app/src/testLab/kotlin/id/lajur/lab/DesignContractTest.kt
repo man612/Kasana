@@ -4,6 +4,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DesignContractTest {
+    @Test fun directoryAndSheetKeepTheSameMark() {
+        for(route in FeatureRoute.entries) route.target?.let {
+            assertEquals(route.name,route.glyph(),it.headerGlyph(ReportKind.Spending,route))
+        }
+        for(report in ReportKind.entries)
+            assertEquals(report.name,report.glyph(),Panel.Report.headerGlyph(report,null))
+    }
+
     @Test fun opticsStayIndependentOfBalanceMasking() {
         val shell = Session().shell()
         assertTrue(shell.allowLocalOptics(false))
