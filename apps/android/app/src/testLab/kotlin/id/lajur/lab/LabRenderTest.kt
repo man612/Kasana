@@ -4912,6 +4912,158 @@ class LabRenderTest {
         ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.Planned}
     }
 
+    private fun chooseInsideSheet(tag:String){
+        ui.onNodeWithTag(tag).performScrollTo().performClick()
+        ui.waitForIdle()
+    }
+
+    private fun backToForm(panel:Panel){
+        ui.runOnIdle{ui.activity.onBackPressedDispatcher.onBackPressed()}
+        ui.waitForIdle()
+        assertEquals(panel,ui.activity.model.state.value.panel)
+    }
+
+    @Test fun billPickersShareOneDisclosureAndCheckDatesBeforeSaving(){
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        ui.runOnIdle{model.update{copy(english=false,panel=Panel.BillCreate,selectedBillId=null)}}
+        ui.onNodeWithTag("bill-name").performTextInput("Internet rumah")
+        chooseInsideSheet("bill-type")
+        ui.onNodeWithTag("bill-type-Bill").assertIsSelected()
+        chooseInsideSheet("bill-frequency")
+        ui.onNodeWithTag("bill-type-Bill").assertDoesNotExist()
+        ui.onNodeWithTag("bill-frequency-Monthly").performScrollTo().assertIsSelected()
+        capture("cp27-frequency",dialog=true)
+        chooseInsideSheet("bill-frequency-Weekly")
+        val account="bill-account-"+book.manualAccounts().first().id
+        chooseInsideSheet("bill-account")
+        chooseInsideSheet(account)
+        chooseInsideSheet("bill-account")
+        ui.onNodeWithTag(account).performScrollTo().assertIsSelected()
+        capture("cp27-account",dialog=true)
+        backToForm(Panel.BillCreate)
+        ui.onNodeWithTag(account).assertDoesNotExist()
+        chooseInsideSheet("bill-start")
+        chooseInsideSheet("bill-due")
+        ui.onNodeWithTag("bill-start-"+book.asOf).assertDoesNotExist()
+        ui.onNodeWithTag("bill-due-"+book.asOf.plusDays(2)).performScrollTo()
+        capture("cp27-calendar",dialog=true)
+        chooseInsideSheet("bill-due-"+book.asOf.plusDays(2))
+        chooseInsideSheet("bill-end")
+        chooseInsideSheet("bill-end-"+book.asOf.plusDays(1))
+        ui.onNodeWithTag("bill-date-order").assertIsDisplayed()
+        ui.onNodeWithTag("bill-save").assertIsNotEnabled()
+        capture("cp27-order",dialog=true)
+        chooseInsideSheet("bill-end")
+        chooseInsideSheet("bill-end-"+book.asOf.plusDays(4))
+        ui.onNodeWithTag("bill-date-order").assertDoesNotExist()
+        ui.onNodeWithTag("bill-save").assertIsEnabled()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun trackerPickersKeepSelectionsAcrossSwitchAndBack(){
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        ui.runOnIdle{model.update{copy(english=false,panel=Panel.TrackerCreate)}}
+        chooseInsideSheet("tracker-rules")
+        chooseInsideSheet("tracker-categories")
+        val category="tracker-rule-category-"+book.orderedCategories().first{!it.protected}.id
+        chooseInsideSheet(category)
+        chooseInsideSheet("tracker-tags")
+        ui.onNodeWithTag(category).assertDoesNotExist()
+        val tag="tracker-tag-"+book.catalog.tags.first().id
+        chooseInsideSheet(tag)
+        ui.onNodeWithTag(tag).assertIsOn()
+        capture("cp27-tags",dialog=true)
+        chooseInsideSheet("tracker-categories")
+        ui.onNodeWithTag(tag).assertDoesNotExist()
+        ui.onNodeWithTag(category).performScrollTo().assertIsOn()
+        capture("cp27-categories",dialog=true)
+        backToForm(Panel.TrackerCreate)
+        ui.onNodeWithTag(category).assertDoesNotExist()
+        chooseInsideSheet("tracker-tags")
+        ui.onNodeWithTag(tag).assertIsOn()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun selectingSameVehicleTypePreservesCustomDepreciation(){
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        ui.runOnIdle{model.update{copy(english=false,panel=Panel.VehicleCreate)}}
+        fun scooter(){
+            chooseInsideSheet("vehicle-type")
+            ui.onNodeWithTag("vehicle-type-search").performScrollTo().performTextInput("scooter")
+            chooseInsideSheet("vehicle-type-scooter")
+        }
+        scooter()
+        chooseInsideSheet("vehicle-preset")
+        chooseInsideSheet("vehicle-preset-custom")
+        ui.onNodeWithTag("vehicle-rate").performScrollTo().performTextReplacement("20")
+        scooter()
+        ui.onNodeWithTag("vehicle-rate").performScrollTo().assertTextContains("20")
+        chooseInsideSheet("vehicle-preset")
+        ui.onNodeWithTag("vehicle-preset-custom").performScrollTo().assertIsSelected()
+        capture("cp27-preset",dialog=true)
+        chooseInsideSheet("vehicle-date")
+        ui.onNodeWithTag("vehicle-preset-custom").assertDoesNotExist()
+        backToForm(Panel.VehicleCreate)
+        ui.onNodeWithTag("vehicle-date-"+book.asOf).assertDoesNotExist()
+        ui.onNodeWithTag("vehicle-rate").performScrollTo().assertTextContains("20")
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun portfolioMapBlocksDuplicateAndRecoversBeforeReview(){
+        start()
+        val model=ui.activity.model
+        val original=requireNotNull(model.state.value.ledger)
+        val book=original.savePortfolio(Portfolio("import-p","Uji impor"))
+        ui.runOnIdle{model.update{copy(english=false,ledger=book,panel=Panel.PortfolioDetail,portfolioId="import-p")}}
+        chooseInsideSheet("portfolio-import")
+        capture("cp27-upload",dialog=true)
+        assertEquals(Panel.PortfolioImport,model.state.value.panel)
+        ui.runOnIdle{model.pastePortfolioCsv("date,symbol,side,quantity,price,fee,currency\n"+book.asOf+",TEST,buy,10,5000,100,IDR")}
+        ui.waitUntil(20000){ui.activity.model.state.value.portfolioImport.stage==CsvStage.Map}
+        chooseInsideSheet("portfolio-map-price")
+        ui.onNodeWithTag("portfolio-map-price-price").performScrollTo().assertIsSelected()
+        capture("cp27-map",dialog=true)
+        backToForm(Panel.PortfolioImport)
+        ui.onNodeWithTag("portfolio-map-price-price").assertDoesNotExist()
+        chooseInsideSheet("portfolio-map-price")
+        chooseInsideSheet("portfolio-map-price-quantity")
+        ui.onNodeWithTag("portfolio-map-warning").assertIsDisplayed()
+        ui.onNodeWithTag("portfolio-import-review").assertIsNotEnabled()
+        capture("cp27-duplicate",dialog=true)
+        chooseInsideSheet("portfolio-map-price")
+        chooseInsideSheet("portfolio-map-price-price")
+        ui.onNodeWithTag("portfolio-map-warning").assertDoesNotExist()
+        ui.onNodeWithTag("portfolio-import-review").assertIsEnabled()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun loanSourceReturnsToDraftWithoutPosting(){
+        start()
+        val model=ui.activity.model
+        val initial=requireNotNull(model.state.value.ledger)
+        val book=initial.changeLoan(LoanChange.Save("loan","Pinjaman uji",LoanKind.Personal,12_000_000,10_000_000,12.0,24,
+            initial.asOf.minusMonths(2),900_000,1_000_000,31,"Pemberi uji","123",true))
+        ui.runOnIdle{model.update{copy(ledger=book,english=false,panel=Panel.LoanPay,selectedLoanId="loan")}}
+        ui.onNodeWithTag("loan-amount").performTextReplacement("1000000")
+        val source="loan-source-"+book.manualAccounts()[1].id
+        chooseInsideSheet("loan-source")
+        chooseInsideSheet(source)
+        chooseInsideSheet("loan-source")
+        ui.onNodeWithTag(source).performScrollTo().assertIsSelected()
+        capture("cp27-loan",dialog=true)
+        backToForm(Panel.LoanPay)
+        ui.onNodeWithTag(source).assertDoesNotExist()
+        ui.onNodeWithTag("loan-after").assertExists()
+        ui.onNodeWithTag("loan-pay-save").assertIsEnabled()
+        assertSame(book,model.state.value.ledger)
+    }
+
     @Test fun vehicleInventoryAndValuationUseNativeLedger(){
         start()
         val initial=ui.activity.model.state.value.ledger!!
