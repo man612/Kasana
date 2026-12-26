@@ -64,11 +64,12 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
     var opening by remember{mutableStateOf("0")}
     var negative by remember{mutableStateOf(false)}
     var limit by remember{mutableStateOf((info?.creditLimit ?: 0L).toString())}
-    var designOpen by remember { mutableStateOf(false) }
-    var logoOpen by remember { mutableStateOf(false) }
+    val picker=rememberFormPicker()
+    val logoOpen=picker.value=="logo"
+    val designOpen=picker.value=="design"
+    val chooseKind=picker.value=="kind"
+    val choosePayment=picker.value=="payment"
     var kindChosen by remember { mutableStateOf(false) }
-    var chooseKind by remember { mutableStateOf(false) }
-    var choosePayment by remember { mutableStateOf(false) }
     val summary = remember { BringIntoViewRequester() }
     var previewRevision by remember { mutableIntStateOf(0) }
     LaunchedEffect(previewRevision) {
@@ -94,12 +95,12 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
             }
             Label(s("Nama akun","Account name"),13,true,s.muted)
             Field(name,s("Nama akun","Account name"),"account-name"){if(enabled) name=it.take(120)}
-            InstitutionPicker(preview, enabled, logoOpen, { logoOpen=it; designOpen=false }) {
+            InstitutionPicker(preview, enabled, logoOpen, { picker.value=if(it)"logo" else null }) {
                 logo = it
                 previewRevision++
             }
         }
-        CardStylePicker(preview, enabled, designOpen, { designOpen=it; logoOpen=false }) {
+        CardStylePicker(preview, enabled, designOpen, { picker.value=if(it)"design" else null }) {
             cardStyle=it
             previewRevision++
         }
@@ -118,24 +119,23 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
     }
     RevealItem(2) { CatalogGroup {
         CatalogRow(s("Jenis akun","Account type"),s.accountKind(kind.key),glyph=LajurGlyph.Wallet,
-            modifier=Modifier.testTag("account-kind"),expanded=chooseKind,open=if(enabled) ({chooseKind=!chooseKind}) else null)
+            modifier=Modifier.testTag("account-kind"),expanded=chooseKind,open=if(enabled) ({picker.value=if(chooseKind)null else "kind"}) else null)
         MotionVisibility(chooseKind,follow=true) {
-            Column {
+            CatalogGroup(picker=true) {
                 ManualAccountKind.entries.forEach{type->
-                    SheetRule();CatalogRow(s(type.id,type.en),if(type==kind)s("Dipilih","Selected") else null,
-                        modifier=Modifier.testTag("account-kind-"+type.key),open={kind=type;kindChosen=true;chooseKind=false})
+                    CatalogRow(s(type.id,type.en),selected=type==kind,
+                        modifier=Modifier.testTag("account-kind-"+type.key),open={kind=type;kindChosen=true;picker.value=null})
                 }
             }
         }
         SheetRule()
         CatalogRow(s("Metode pembayaran bawaan","Default payment"),payment?.let{s.payment(it)} ?: s("Tidak ada","None"),
-            glyph=LajurGlyph.Transfer,modifier=Modifier.testTag("account-payment"),expanded=choosePayment,open={choosePayment=!choosePayment})
+            glyph=LajurGlyph.Transfer,modifier=Modifier.testTag("account-payment"),expanded=choosePayment,open=if(enabled)({picker.value=if(choosePayment)null else "payment"})else null)
         MotionVisibility(choosePayment,follow=true) {
-            Column {
+            CatalogGroup(picker=true) {
                 (listOf<String?>(null)+payments).forEach{value->
-                    SheetRule();CatalogRow(value?.let{s.payment(it)} ?: s("Tidak ada","None"),
-                        if(value==payment)s("Dipilih","Selected") else null,
-                        modifier=Modifier.testTag("account-payment-"+(value ?: "none")),open={payment=value;choosePayment=false})
+                    CatalogRow(value?.let{s.payment(it)} ?: s("Tidak ada","None"),selected=value==payment,
+                        modifier=Modifier.testTag("account-payment-"+(value ?: "none")),open={payment=value;picker.value=null})
                 }
             }
         }

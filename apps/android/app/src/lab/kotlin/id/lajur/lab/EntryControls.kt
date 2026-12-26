@@ -90,7 +90,7 @@ internal fun EntryFooter(session: Session, ledger: Ledger, model: LabModel, clos
     @Composable fun Again() {
         val active=session.createMore
         Row(Modifier.heightIn(min=LajurSpacing.touchTarget).testTag("create-more")
-            .semantics { contentDescription = s("Buka formulir baru setelah menyimpan","Open a new form after saving") }
+            .semantics { contentDescription = s("Buat lagi","Create another") }
             .motionCheckbox(active,ready) {
                 model.update {
                     if(panel==Panel.Editor && this.draft?.key==draft.key)copy(createMore=!createMore) else this

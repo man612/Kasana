@@ -245,6 +245,9 @@ internal fun InstitutionPicker(preview: Account, enabled: Boolean, expanded: Boo
     val display = preview.institution()?.title ?: if (preview.markKey() == CASH_MARK) cash else fallback
     val state = if (expanded) s("Terbuka","Expanded") else s("Tertutup","Collapsed")
     CatalogRow(s("Logo rekening", "Account logo"), if (preview.logoKey == null) "$auto · $display" else display,
+        // When the card shows artwork, keep the selected institution legible
+        // on the actual field as well. The open list supplies its own marks.
+        account=preview.takeIf{!expanded && it.artwork()!=null},
         expanded=expanded, modifier = Modifier.testTag("logo-picker").semantics { stateDescription = state },
         open = if (enabled) ({ focus.clearFocus(); expand(!expanded) }) else null)
     MotionVisibility(expanded,follow=true) {
