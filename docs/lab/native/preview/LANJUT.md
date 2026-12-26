@@ -1,5 +1,9 @@
 # Lajur. di Moto G45 5G · gerak antarkomponen
 
+## Motion 23 CP26 · Pencatatan dan peninjauan uang
+
+Baca [perubahan, hasil dan batas CP26](MOTION23.md#motion-23-cp26--pencatatan-dan-peninjauan-uang). Sumber Android ada di `63772ee88` pada cabang lokal `lajur/motion-g45-cp26`. Basis CP25 adalah `52cf68c87`. Untuk giliran 3, periksa versi lokal serta remote sebelum melanjutkan ke 67 panel perencanaan, analisis, aset dan pinjaman dalam audit CP24. Pertahankan interaksi editor, konfirmasi, pengelompokan transfer dan privasi saat menguji fitur terkait.
+
 ## Motion 23 CP25 · Navigasi dan material bersama
 
 Mulai dari [perubahan dan batas CP25](MOTION23.md#motion-23-cp25--navigasi-dan-material-bersama). Kode Android lokal `fb93ab608` dan tes `13e3e8e68` pada `lajur/motion-g45-cp25`. Periksa branch lokal serta GitHub sebelum melanjutkan. Giliran 2 berfokus pada pencatatan dan peninjauan uang.

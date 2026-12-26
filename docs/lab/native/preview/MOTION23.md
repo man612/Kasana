@@ -1,5 +1,31 @@
 # Motion 23 · Navigasi, lembar dan kaca Lajur.
 
+## Motion 23 CP26 · Pencatatan dan peninjauan uang
+
+Giliran 2 dari 4 mengikuti daftar CP24. Cakupan berisi 62 panel, 19 pintu masuk menuju panel yang sama dan 10 rincian lintas layar. Tiga panel dipertahankan sesuai audit, yaitu Pembayaran, Simulasi saldo dan Ubah grup. Kode Android beserta tes ada di `63772ee88`. Cabang `lajur/motion-g45-cp26` masih lokal.
+
+### Cara memeriksa CP26
+
+- Pilih Jelajahi data contoh. Buka tambah transaksi dan masukkan nominal. Warna area nominal mengikuti jenis. Perkiraan saldo memakai rekening asal dan hanya muncul pada transaksi baru yang valid. Rencana terpisah dari saldo aktual. Saat mengedit transaksi lama, perkiraan tersebut tidak ditampilkan.
+- Ganti ke Transfer. Periksa identitas rekening pasangan di pemilih tujuan dan asal. Tukar arah, sembunyikan saldo dan batalkan dialog buang draf. Rekening tujuan harus tetap sama dan angka pada konfirmasi tetap tersamar.
+- Periksa template, pencarian penerima lewat alias, pilihan tag yang terfilter serta sisa pembagian. Filter jurnal merangkum kriteria. Pencarian dalam penyuntingan massal mengingatkan bila sebagian pilihan tidak terlihat.
+- Buka Jadwal pembayaran. Daftar muncul sebelum kalender dan saran. Ringkasan tagihan tetap menyeluruh. Pada Jadwal transaksi, jadwal terdekat mengikuti hasil pencarian. Buat atau ubah rekening untuk melihat kartu. Penyesuaian saldo membedakan selisih dari hasil akhir.
+- Periksa asal dan tujuan saat menggabungkan penerima. Buka grup dan lepaskan satu anggota. Perhatikan nama grup dan akibat bila anggota tersisa kurang dari dua. Periksa juga penghapusan aturan dan riwayat otomasi.
+- Di Sampah, periksa satu transfer. Satu item mencakup dua baris. Pemulihan massal di atas daftar, pengosongan di bawahnya. Tanggal yang tersimpan adalah tanggal transaksi. Model data tidak mencatat waktu pembuangan.
+- Buka Optimasi, pilih Deteksi transfer, atur kedua rekening dan lipat cakupan. Pastikan arah masih terbaca. Saat rekonsiliasi, periksa transaksi yang bertahan dan rekening yang dipulihkan.
+
+### Pemeriksaan CP26
+
+Pemeriksa desain, interaksi, referensi G45 dan 61 keluarga komponen lulus. Pada host, 35 tes pembanding mencatat interaksi langsung di 62 panel. Audit baku meluluskan 74 tes dan suite tambahan meluluskan 204 tes. Tambahan 28 skenario memeriksa antara lain pilihan tersembunyi, pembagian, pemulihan, privasi dan teks besar. Jumlahnya 327 tes unik setelah menghapus hitungan ganda. Seluruh pengujian menggunakan data sintetis.
+
+Skenario terkait meliputi `ds.editor/entry-sequence`, `ds.editor/draft`, `ds.picker/return-focus`, `ds.value-pair/long-amount`, `ds.value-pair/privacy`, `ds.fitted-rolling-money/negative`, `ds.selection-glyph/selected`, `ds.motion-checkbox/multi-select`, `ds.confirmation/large-type`, `ds.intent-action/cancel` dan `ds.sheet-face/body-solid`. Untuk pemeriksaan di Moto G45, buka setiap titik masuk, gulir sampai tindakan terakhir, kembali ke pemilih atau layar asal dan periksa ulang draf serta saldo. Kontrak dan hasil host belum menyatakan persetujuan pemilik.
+
+Pemeriksaan visual masih menandai 25 dari 28 acuan. Sebanyak 21 sama dengan CP25. Empat tambahan adalah `editor-filled-id-390`, `editor-long-id-320`, `editor-transfer-id-390` dan `schedule-planning-id-390`. Periksa posisi tombol simpan, saldo negatif panjang, arah transfer dan jadwal terdekat. Ambang dan acuan lama tetap utuh. Pemeriksaan tipe web masih gagal dengan enam diagnostik yang sama pada dua komponen Vue di luar Android.
+
+Material mengikuti CP25. Lensa Kyant memakai sumber geometri aman saat tersedia. Data sensitif, isi dialog dan tindakan permanen tetap opak. Dialog kartu memakai jendela aman tersendiri. Tidak ada perubahan dependensi, palet, aturan penyimpanan atau rumus transaksi. Belum ada pengukuran perangkat, pemeriksaan GPU maupun validasi 120 Hz.
+
+Sampel lokal memakai paket `id.lajur.lab.profile.g45.m23u.cp26`, terpisah dari CP25. Tidak ada instalasi, pengiriman atau publikasi.
+
 ## Motion 23 CP25 · Navigasi dan material bersama
 
 Giliran 1 dari 4 berdasarkan audit CP24. Kode Android lokal ada di `fb93ab608`, tes sentuh diperbarui di `13e3e8e68`. Titik kembali CP24 adalah `e23d6d64c`. Tidak ada perubahan ke data, palet, dependensi, rute, ambang atau gambar acuan. Cabang kerja `lajur/motion-g45-cp25` belum dipublikasikan.
