@@ -42,12 +42,13 @@ internal fun Confirmation(title: String, description: String, cancel: String, co
         verticalArrangement = Arrangement.spacedBy(17.dp)) {
         RevealItem(0) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                Box(Modifier.size(44.dp).graphicsLayer {
+                Box(Modifier.size(56.dp).graphicsLayer {
                     val rest = 1f - Motion.revealGeometry(appear.value,1)
                     rotationZ = -8f * rest
                     scaleX = 1f - rest * .35f
                     scaleY = scaleX
-                },contentAlignment=Alignment.Center) {
+                }.background(tone.copy(.115f),androidx.compose.foundation.shape.RoundedCornerShape(19.dp))
+                    .ledgerEdge(tone.copy(.28f),19.dp),contentAlignment=Alignment.Center) {
                     if(icon!=LajurGlyph.Trash) LajurIcon(icon,tone,Modifier.size(36.dp))
                     else Canvas(Modifier.size(40.dp)) {
                         val d=size.width/40

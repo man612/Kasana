@@ -22,7 +22,7 @@ internal fun EmptyPanel(icon: LajurGlyph, title: String, detail: String, modifie
     val journal=icon==LajurGlyph.List && !LocalSheetContent.current
     val reveal = rememberReveal(icon, Motion.ContextChangeDuration)
     val compact=androidx.compose.ui.platform.LocalDensity.current.fontScale>1.2f
-    val background=if(journal)Modifier else Modifier.background(if(LocalSheetContent.current)s.sheetCard else s.card,RoundedCornerShape(24.dp))
+    val background=if(journal)Modifier else Modifier.ledgerCard()
     Column(modifier.fillMaxWidth().then(background)
         .padding(horizontal=if(journal)16.dp else 20.dp, vertical=if(journal && !compact)44.dp else 22.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
