@@ -9,10 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,23 +61,11 @@ internal fun ValuePair(amount: String, modifier: Modifier = Modifier, ink: Color
 internal fun Modifier.resizeForContent(): Modifier =
     if (LocalReducedMotion.current) this else animateContentSize(spring(Motion.TravelDamping, Motion.LayoutStiffness))
 
-// Shared graphite edge. Solid backing, no backdrop, blur or extra layer.
-// Draw inside the existing clip so adjacent cells keep their full hit areas.
-internal fun Modifier.ledgerEdge(ink:Color, radius:androidx.compose.ui.unit.Dp) = drawWithContent {
-    drawContent()
-    val stroke = .8.dp.toPx()
-    if (size.minDimension > stroke) {
-        drawRoundRect(ink,Offset(stroke/2,stroke/2),Size(size.width-stroke,size.height-stroke),
-            CornerRadius((radius.toPx()-stroke/2).coerceAtLeast(0f)),style=Stroke(stroke))
-    }
-}
-
 @Composable
 internal fun Modifier.ledgerCard():Modifier {
     val s=style
     return clip(RoundedCornerShape(LajurSpacing.cardRadius))
         .background(if(LocalSheetContent.current)s.sheetCard else s.card)
-        .ledgerEdge(s.text.copy(if(s.dark).084f else .095f),LajurSpacing.cardRadius)
 }
 
 @Composable

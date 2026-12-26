@@ -2,7 +2,7 @@ package id.lajur.lab
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -188,13 +188,13 @@ internal fun CategoryPanel(session:Session,ledger:Ledger,model:LabModel) {
                                         icons.forEach { value ->
                                             val code = "$value-20-filled"
                                             val title = s.iconName(code)
-                                            val border = if (icon == code) Modifier.border(2.dp, s.blue, RoundedCornerShape(14.dp))
+                                            val selection = if (icon == code) Modifier.background(s.blue.copy(.22f), RoundedCornerShape(14.dp))
                                                 else Modifier
                                             Box(Modifier.weight(1f).height(52.dp).testTag("category-icon-"+value)
                                                 .semantics { contentDescription = title }
                                                 .motionSelect(icon==code,!busy){icon=code;iconsOpen=false},
                                                 contentAlignment=Alignment.Center) {
-                                                Box(Modifier.size(46.dp).then(border), contentAlignment=Alignment.Center) {
+                                                Box(Modifier.size(46.dp).then(selection), contentAlignment=Alignment.Center) {
                                                     Entity(Category(id,name,color,code))
                                                 }
                                             }

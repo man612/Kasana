@@ -54,17 +54,17 @@ internal fun CardInspector(book: Ledger, accounts: List<Account>, initial: Accou
                         val kind=s.accountKind(book.catalog.accounts[account.id]?.kind)
                         TurnableCard(account,kind,balance,Modifier.fillMaxWidth().revealAt(appear,0,20f))
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                            if(accounts.size>1) LajurIconButton(s("Kartu sebelumnya","Previous card"),
-                                { index=(index+accounts.lastIndex)%accounts.size },Modifier.testTag("inspect-prev")) {
-                                Box(Modifier.graphicsLayer { rotationZ=180f }) { ChoiceChevron() }
+                            if(accounts.size>1) PeriodStep(false,s("Kartu sebelumnya","Previous card"),Modifier.testTag("inspect-prev")) {
+                                index=(index+accounts.lastIndex)%accounts.size
                             }
                             Column(Modifier.weight(1f).padding(horizontal=10.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                                 Label(account.name,17,true)
                                 FittedRollingMoney(balance,26,align=androidx.compose.ui.text.style.TextAlign.Center)
                                 Label("${index+1} / ${accounts.size}",13,color=s.muted)
                             }
-                            if(accounts.size>1) LajurIconButton(s("Kartu berikutnya","Next card"),
-                                { index=(index+1)%accounts.size },Modifier.testTag("inspect-next")) { ChoiceChevron() }
+                            if(accounts.size>1) PeriodStep(true,s("Kartu berikutnya","Next card"),Modifier.testTag("inspect-next")) {
+                                index=(index+1)%accounts.size
+                            }
                         }
                         Action(s("Detail rekening","Account details"),Modifier.fillMaxWidth().testTag("inspect-details"),
                             primary=true) { details(account) }

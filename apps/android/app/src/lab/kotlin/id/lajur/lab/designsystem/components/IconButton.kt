@@ -39,7 +39,7 @@ internal fun LajurIconButton(
         .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
         val face = Modifier.size(faceSize).componentEntrance(beat, emblem = true)
         Box(if (selected) face.controlFace(style.text, faceSize / 2f)
-            else face.iconControlFace(base, faceSize / 2f, energy.asState()), contentAlignment = Alignment.Center) {
+            else face.iconControlFace(base, faceSize / 2f), contentAlignment = Alignment.Center) {
             androidx.compose.runtime.CompositionLocalProvider(LocalIconPressure provides energy.asState()) { glyph() }
         }
     }
@@ -49,7 +49,8 @@ internal fun LajurIconButton(
 @Composable
 internal fun PeriodStep(next:Boolean, label:String, modifier:Modifier=Modifier,
     enabled:Boolean=true, onClick:()->Unit) {
-    LajurIconButton(label,onClick,modifier,base=style.field,enabled=enabled) {
+    Box(modifier.size(LajurSpacing.touchTarget).motionClick(enabled=enabled,onClick=onClick)
+        .semantics { contentDescription=label }, contentAlignment=Alignment.Center) {
         Box(Modifier.graphicsLayer {
             scaleX=if(next) 1f else -1f
             alpha=if(enabled) 1f else .48f
@@ -64,7 +65,7 @@ internal fun LajurIconAction(title:String,glyph:LajurGlyph,modifier:Modifier=Mod
     val energy=androidx.compose.runtime.remember(LocalReducedMotion.current) { androidx.compose.animation.core.Animatable(0f) }
     Box(modifier.heightIn(min=LajurSpacing.touchTarget).motionIconClick(energy,true,onClick),
         contentAlignment=Alignment.Center) {
-        Row(Modifier.iconControlFace(s.field,19.dp,energy.asState()).heightIn(min=38.dp)
+        Row(Modifier.iconControlFace(s.field,19.dp).heightIn(min=38.dp)
             .padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             androidx.compose.runtime.CompositionLocalProvider(LocalIconPressure provides energy.asState()) {

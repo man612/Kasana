@@ -47,8 +47,8 @@ internal fun Confirmation(title: String, description: String, cancel: String, co
                     rotationZ = -8f * rest
                     scaleX = 1f - rest * .35f
                     scaleY = scaleX
-                }.background(tone.copy(.115f),androidx.compose.foundation.shape.RoundedCornerShape(19.dp))
-                    .ledgerEdge(tone.copy(.28f),19.dp),contentAlignment=Alignment.Center) {
+                }.background(tone.copy(.115f),androidx.compose.foundation.shape.RoundedCornerShape(19.dp)),
+                    contentAlignment=Alignment.Center) {
                     if(icon!=LajurGlyph.Trash) LajurIcon(icon,tone,Modifier.size(36.dp))
                     else Canvas(Modifier.size(40.dp)) {
                         val d=size.width/40

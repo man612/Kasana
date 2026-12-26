@@ -219,18 +219,14 @@ internal fun Modifier.sheetMaterial(source: GlassSource?, base: Color, opaque: B
         }
     }
 
-// Only the toolbar samples the scrolling list. The outer dock still samples
-// the finished workspace. No child can reinsert a layer into its own display list.
+// The toolbar is solid. Preserve the list slot and its scroll anchor.
 @Composable
 internal fun WorkspaceGlassLayout(header:@Composable ()->Unit,viewport: androidx.compose.foundation.lazy.LazyListState,body:@Composable (Dp)->Unit) {
     val s=style
-    val backdrop=rememberGlassSource(!LocalFlatControls.current && s.dark)
-    // Keep the same composition slot when privacy removes the layer.
-    // The deck's selection and the scroll anchor belong to the list.
     Box(Modifier.fillMaxSize()) {
         val density=LocalDensity.current
         var bar by remember(density) { mutableStateOf(56.dp) }
-        Box(Modifier.fillMaxSize().captureGlass(backdrop).background(s.canvas)) {
+        Box(Modifier.fillMaxSize().background(s.canvas)) {
             body(bar)
         }
         // Fade the scrolling surface into the theme behind the fixed heading.
@@ -245,9 +241,7 @@ internal fun WorkspaceGlassLayout(header:@Composable ()->Unit,viewport: androidx
                 if (progress > 0f) drawRect(wash,alpha=progress)
             }
         })
-        CompositionLocalProvider(LocalToolbarSource provides backdrop) {
-            Box(Modifier.fillMaxWidth().onSizeChanged { bar=with(density){it.height.toDp()} }
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) { header() }
-        }
+        Box(Modifier.fillMaxWidth().onSizeChanged { bar=with(density){it.height.toDp()} }
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) { header() }
     }
 }

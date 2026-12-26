@@ -4,12 +4,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DesignContractTest {
-    @Test fun directoryAndSheetKeepTheSameMark() {
-        for(route in FeatureRoute.entries) route.target?.let {
-            assertEquals(route.name,route.glyph(),it.headerGlyph(ReportKind.Spending,route))
-        }
-        for(report in ReportKind.entries)
-            assertEquals(report.name,report.glyph(),Panel.Report.headerGlyph(report,null))
+    @Test fun directoryMarksKeepTheirMeaning() {
+        assertEquals(LajurGlyph.Loan,FeatureRoute.Loans.glyph())
+        assertEquals(LajurGlyph.Gear,FeatureRoute.Appearance.glyph())
+        assertEquals(LajurGlyph.Transfer,ReportKind.CashFlow.glyph())
+        assertEquals(LajurGlyph.Dial,ReportKind.Spending.glyph())
     }
 
     @Test fun opticsStayIndependentOfBalanceMasking() {
@@ -36,9 +35,8 @@ class DesignContractTest {
         for (role in ControlRole.entries) for (ready in listOf(false, true)) {
             assertEquals(SurfaceEffect.Solid, surfaceEffect(role, true, ready))
             val expected = when (role) {
-                ControlRole.Text, ControlRole.Choice -> SurfaceEffect.Solid
-                ControlRole.InlineIcon -> SurfaceEffect.Rim
-                ControlRole.Dock, ControlRole.Add, ControlRole.Close, ControlRole.SheetHeader ->
+                ControlRole.Text, ControlRole.Choice, ControlRole.InlineIcon, ControlRole.Close -> SurfaceEffect.Solid
+                ControlRole.Dock, ControlRole.Add, ControlRole.SheetHeader ->
                     if (ready) SurfaceEffect.Backdrop else SurfaceEffect.Solid
             }
             assertEquals(expected, surfaceEffect(role, false, ready))

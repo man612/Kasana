@@ -260,21 +260,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                         Spacer(Modifier.height(8.dp))
                         Box(Modifier.size(36.dp, 4.dp).background(s.muted.copy(.48f), CircleShape))
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            // Reserve the editor's second action, long headings and large type first.
-                            val width=androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
-                            val room=width-96-(if(panel==Panel.Editor)48 else 0)
-                            if(room >= (title.length*11+48)*LocalDensity.current.fontScale) {
-                                val mark=when {
-                                    directory && session.settingsIndex -> LajurGlyph.Gear
-                                    limit!=null -> LajurGlyph.Cards
-                                    review!=null -> LajurGlyph.Layers
-                                    else -> panel.headerGlyph(session.report,session.feature)
-                                }
-                                Box(Modifier.reform(changePhase(mark),0).padding(end=10.dp)) {
-                                    Badge(mark,symbolColor(mark))
-                                }
-                            }
-                            Label(title, 22, true, modifier = Modifier.weight(1f).reform(changePhase(title),0).semantics { heading() })
+                            Label(title, 22, true, modifier = Modifier.weight(1f).testTag("sheet-title").reform(changePhase(title),0).semantics { heading() })
                             if (panel == Panel.Editor && review == null) {
                                 val showTemplate = session.draft?.templateVisible() == true
                                 androidx.compose.animation.AnimatedVisibility(

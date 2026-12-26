@@ -5483,6 +5483,10 @@ class LabRenderTest {
     @Test fun cloudDirectoryPairsDestinationsAndKeepsSearchOnOneTrack() {
         start()
         ui.onNodeWithTag("directory").performClick()
+        val title=ui.onNodeWithTag("sheet-title",true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val sheet=ui.onNodeWithTag("sheet").fetchSemanticsNode().boundsInRoot
+        assertEquals(sheet.left+with(ui.density){ LajurSpacing.inset.toPx() },title.left,1f)
+        assertTrue(title.right <= ui.onNodeWithTag("close").fetchSemanticsNode().boundsInRoot.left)
         val account=ui.onNodeWithTag("feature-AccountList").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         val loans=ui.onNodeWithTag("feature-Loans").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         assertTrue(account.right<=loans.left && account.top==loans.top)

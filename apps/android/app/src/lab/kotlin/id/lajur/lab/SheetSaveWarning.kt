@@ -32,7 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
     Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("sheet-save-warning")
         .semantics{liveRegion=LiveRegionMode.Polite}
         .background(s.red.copy(.085f),RoundedCornerShape(16.dp))
-        .ledgerEdge(s.red.copy(.23f),16.dp).padding(horizontal=9.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically,
+        .padding(horizontal=9.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(8.dp)){
         Label(text,13,true,s.red,Modifier.weight(1f))
         if(status==DiskStatus.WriteFailed){

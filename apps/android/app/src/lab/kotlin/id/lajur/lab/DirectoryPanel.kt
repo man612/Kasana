@@ -167,7 +167,6 @@ private fun DestinationTile(item: Destination, tone: Color, mod: Modifier, paire
     val s=style
     Row(mod.heightIn(min=60.dp).testTag(item.tag).motionClick(onClick=item.open)
         .clip(RoundedCornerShape(18.dp)).background(s.sheetCard)
-        .then(if(paired)Modifier.ledgerEdge(s.text.copy(.085f),18.dp) else Modifier)
         .padding(horizontal=if(paired)10.dp else LajurSpacing.item,vertical=10.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
         Box(Modifier.componentEntrance(1,emblem=true)) { Badge(item.glyph,tone) }

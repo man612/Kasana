@@ -37,7 +37,7 @@ internal fun DetailChoice(title: String, value: String, modifier: Modifier = Mod
     enabled: Boolean = true, icon: LajurGlyph? = null, expanded:Boolean?=null, open: () -> Unit) {
     val s = style
     Row(modifier.fillMaxWidth().heightIn(min = 56.dp).motionClick(enabled, onClick = open)
-        .clip(RoundedCornerShape(LajurSpacing.fieldRadius)).background(s.field).ledgerEdge(s.text.copy(.11f),LajurSpacing.fieldRadius).padding(horizontal = 14.dp, vertical = 10.dp),
+        .clip(RoundedCornerShape(LajurSpacing.fieldRadius)).background(s.field).padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) LajurIcon(icon,symbolColor(icon),Modifier.size(20.dp))
         if (LocalDensity.current.fontScale > 1.15f || (icon!=null && title.length>17)) {

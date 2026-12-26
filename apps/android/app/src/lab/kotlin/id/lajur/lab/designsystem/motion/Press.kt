@@ -11,8 +11,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
@@ -22,17 +20,13 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
 
 // Observe the existing click path. No new pointer handler or delay to a write.
-// A tap can emit Press + Release in one frame; retain its glint, never a cancelled drag.
+// A tap can emit Press + Release in one frame; retain its compression, never a cancelled drag.
 @Composable
 private fun Modifier.pressLight(source: MutableInteractionSource, enabled: Boolean, icon: Boolean = false,
     pressure: Animatable<Float,AnimationVector1D>? = null): Modifier {
     if (!enabled || LocalReducedMotion.current) return this
     val energy = pressure ?: remember(source) { Animatable(0f) }
-    val optical = icon && !LocalFlatControls.current
     val touch = remember(source) { mutableStateOf(Offset.Zero) }
-    val ink = style.text
-    // A privacy toggle changes the finish while the release spring is still running.
-    // The collector owns the press, independently of the optical treatment.
     LaunchedEffect(source, energy) {
         // The icon may outlive a disabled or reduced-motion interval.
         // Never resume a stale compression after missing its release.
@@ -52,7 +46,7 @@ private fun Modifier.pressLight(source: MutableInteractionSource, enabled: Boole
             }
         }
     }
-    val response = graphicsLayer {
+    return graphicsLayer {
         val depth = if (size.width > 140.dp.toPx()) .022f else .046f
         scaleX = 1f - depth * energy.value
         scaleY = scaleX
@@ -70,15 +64,7 @@ private fun Modifier.pressLight(source: MutableInteractionSource, enabled: Boole
             translationY = (touch.value.y - size.height / 2f).coerceIn(-size.height/2f, size.height/2f) * .085f * energy.value
         }
     }
-    // Plain controls need tactile response, not an optical draw pass.
-    return if (!optical) response else response.drawWithContent {
-        drawContent()
-        val p = energy.value
-        if (p > 0f && size.minDimension > 0f) {
-            drawRoundRect(ink.copy(alpha = .10f * p),
-                cornerRadius = CornerRadius(size.minDimension / 2f))
-        }
-    }
+
 }
 
 internal fun Modifier.motionClick(
@@ -97,7 +83,7 @@ internal fun Modifier.motionIconClick(energy: Animatable<Float, AnimationVector1
         .pressLight(source, enabled, icon = true, pressure=energy)
 }
 
-// Only explicit icon controls get the optical press treatment.
+// Only explicit icon controls get the directional press treatment.
 internal fun Modifier.motionIconClick(
     enabled: Boolean = true, onClick: () -> Unit
 ): Modifier = composed {

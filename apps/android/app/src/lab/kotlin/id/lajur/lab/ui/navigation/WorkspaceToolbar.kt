@@ -116,19 +116,11 @@ internal fun PeriodRail(month: MonthView, offset: Int, last: Int, open: () -> Un
 internal fun BookPeriodRail(identity: Any, title: String, tag: String,
     backLabel: String, nextLabel: String, canBack: Boolean, canNext: Boolean,
     open: () -> Unit, previous: () -> Unit, next: () -> Unit, wide: Boolean = false) {
-    val s = style
     @Composable fun Step(back: Boolean, enabled: Boolean, click: () -> Unit) {
-        Box(Modifier.size(LajurSpacing.touchTarget).testTag(tag + if (back) "-back" else "-next")
-            .semantics { contentDescription = if (back) backLabel else nextLabel }
-            .motionClick(enabled = enabled, onClick = click), contentAlignment = Alignment.Center) {
-            Box(Modifier.graphicsLayer {
-                rotationZ = if (back) 180f else 0f
-                alpha = if (enabled) 1f else .42f
-            }) { ChoiceChevron() }
-        }
+        PeriodStep(!back, if(back) backLabel else nextLabel,
+            Modifier.testTag(tag + if (back) "-back" else "-next"), enabled, click)
     }
     Box {
-        Spacer(Modifier.matchParentSize().padding(vertical = (LajurSpacing.touchTarget - LajurSpacing.iconFace) / 2).toolbarGlass())
         Row(verticalAlignment = Alignment.CenterVertically) {
             Step(true, canBack, previous)
             val center = if (wide) Modifier.weight(1f) else Modifier

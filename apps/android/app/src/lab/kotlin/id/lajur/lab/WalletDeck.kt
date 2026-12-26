@@ -568,8 +568,7 @@ internal fun CardStylePicker(preview: Account, enabled: Boolean, expanded: Boole
                                 choose(option.key)
                                 expand(false)
                             }.padding(vertical=4.dp)) {
-                                val shape=RoundedCornerShape(12.dp)
-                                ArtSample(option,if(active) Modifier.border(2.dp,s.blue,shape) else Modifier)
+                                ArtSample(option,Modifier)
                                 Row(Modifier.padding(top=4.dp),verticalAlignment=Alignment.CenterVertically) {
                                     Label(option.title,12,true,modifier=Modifier.weight(1f))
                                     SelectionGlyph(active,Modifier.size(19.dp))
@@ -591,7 +590,6 @@ internal fun CardStylePicker(preview: Account, enabled: Boolean, expanded: Boole
                         }.padding(vertical=4.dp)) {
                             val shape = RoundedCornerShape(12.dp)
                             Box(Modifier.fillMaxWidth().aspectRatio(1.586f).clip(shape).engrave(option,light)
-                                .border(if (active) 2.dp else 1.dp, if (active) s.blue else Color.White.copy(.16f),shape)
                                 .padding(9.dp)) {
                                 AccountMark(preview,24.dp,captioned=true)
                             }

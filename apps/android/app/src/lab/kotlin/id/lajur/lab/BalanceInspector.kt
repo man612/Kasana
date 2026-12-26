@@ -33,13 +33,9 @@ internal fun BalanceInspector(month: MonthView, selected: Int, model: LabModel, 
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             @Composable fun Step(back:Boolean) {
                 val enabled=if(back)selected>0 else selected<last
-                LajurIconButton(if(back)s("Hari sebelumnya","Previous day") else s("Hari berikutnya","Next day"),
-                    { change((selected+if(back)-1 else 1).coerceIn(0,last)) },
-                    Modifier.testTag(if(back)"day-prev" else "day-next"),base=s.field,enabled=enabled,faceSize=34.dp) {
-                    Box(Modifier.graphicsLayer {
-                        rotationZ=if(back)180f else 0f
-                        alpha=if(enabled)1f else .36f
-                    }) { ChoiceChevron() }
+                PeriodStep(!back,if(back)s("Hari sebelumnya","Previous day") else s("Hari berikutnya","Next day"),
+                    Modifier.testTag(if(back)"day-prev" else "day-next"),enabled) {
+                    change((selected+if(back)-1 else 1).coerceIn(0,last))
                 }
             }
             Step(true)

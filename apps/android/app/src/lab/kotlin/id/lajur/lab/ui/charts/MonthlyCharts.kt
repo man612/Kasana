@@ -158,7 +158,7 @@ internal fun CashFlow(month: MonthView, ledger: Ledger, model: LabModel) {
             val kind=if(income)Kind.Income else Kind.Expense
             val tone=if(income)s.green else s.red
             Column(mod.heightIn(min=54.dp).background(tone.copy(if(s.dark).095f else .068f),RoundedCornerShape(16.dp))
-                .ledgerEdge(tone.copy(.21f),16.dp).testTag("flow-"+kind.name).motionClick {
+                .testTag("flow-"+kind.name).motionClick {
                 model.update { openJournal(JournalFilter(monthOnly=true,kind=kind,cashOnly=true)) }
             }.padding(horizontal=10.dp,vertical=9.dp),
                 verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {

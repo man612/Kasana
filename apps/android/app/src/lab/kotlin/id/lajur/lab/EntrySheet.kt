@@ -105,7 +105,6 @@ internal fun Editor(
         Row(Modifier.componentEntrance(3).heightIn(min = 48.dp).testTag("entry-date").focusRequester(dateFocus)
             .motionClick(enabled = !saving) { open(Panel.DatePicker) }
             .padding(vertical=5.dp).background(s.sheetCard,RoundedCornerShape(18.dp))
-            .ledgerEdge(if(dateIssue==null)s.text.copy(.11f) else s.red.copy(.52f),18.dp)
             .padding(horizontal=13.dp,vertical=6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             LajurIcon(LajurGlyph.Calendar, if (draft.isPlanned) s.symbolGold else s.blue, Modifier.size(18.dp))
@@ -508,7 +507,6 @@ private fun ChoiceTile(
     }
     Column(modifier.heightIn(min = 80.dp).motionClick(enabled = enabled, onClick = open)
         .clip(RoundedCornerShape(LajurSpacing.fieldRadius)).background(s.field)
-        .ledgerEdge(if(missing)s.blue else s.text.copy(.115f),LajurSpacing.fieldRadius)
         .padding(horizontal=choiceInset(narrow),vertical=10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
