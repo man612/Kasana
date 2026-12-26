@@ -1,5 +1,7 @@
 # Lajur. Android · Serah terima Motion 20
 
+> Untuk pekerjaan baru baca [perubahan arahan pasca-Motion 20](MOTION21.md) terlebih dahulu. Isi berikut mencatat riwayat dan kondisi build Motion 20.
+
 ## Mulai dari sini di akun atau mesin lain
 
 Repo [man612/Kasana](https://github.com/man612/Kasana/tree/lajur/motion-g45), branch `lajur/motion-g45`. Nama produk **Lajur.**. Fokus pekerjaan ini Android native Compose dalam `apps/android/app/src/lab/kotlin/id/lajur/lab/`. Bahasa komunikasi Indonesia. Snapshot ini bisa dipahami tanpa riwayat chat, komputer Windows atau akses HP.

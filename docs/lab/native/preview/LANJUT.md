@@ -1,5 +1,9 @@
 # Lajur. di Moto G45 5G · gerak antarkomponen
 
+## Baca lebih dulu untuk pekerjaan setelah Motion 20
+
+[Arah terbaru, riset, audit dan urutan implementasi](MOTION21.md) · [Konsep interaktif](MOTION21.html) · [Inventaris sumber](AUDIT-M21.tsv). Pemilik memilih Pekat dan navigasi Kaca sebagai default berikutnya, dengan Air tetap tersedia. Arahan ini menggantikan preferensi visual lama yang bertentangan. Belum diterapkan di aplikasi. Kode, build dan hasil uji terakhir tetap Motion 20.
+
 ## Melanjutkan dari GitHub
 
 Gunakan [man612/Kasana di branch lajur/motion-g45](https://github.com/man612/Kasana/tree/lajur/motion-g45). Mulai dari [konteks lintas akun dan panduan Motion 20](MOTION20.md). Revisi `331f4da98` memuat kode Motion 20. Branch ini meneruskan `lab/lajur-design-system-20261222` dari `51eab03f4`. Bundle dan instruksi pemulihan lama di bawah adalah arsip.
