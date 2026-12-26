@@ -1,5 +1,32 @@
 # Motion 23 · Navigasi, lembar dan kaca Lajur.
 
+## Motion 23 CP24
+
+Sumber Android dan tes ada di commit `620caf6c4594f2ee66a6909791d6d9eda6f686f2`. Basisnya `3bc47b4b93437e35caef2c7db452fa95a7b78e1f` (CP23). Untuk memastikan versi yang tersedia di GitHub, cocokkan riwayat branch dan kepala PR sebelum melanjutkan.
+
+### Yang terlihat saat dipakai
+
+- Buka Optimasi → Deteksi transfer → Rekening dan tanggal. Pilih sumber, tujuan dan tanggal, lalu pindai. Lewati satu transaksi keluar, periksa pasangan lain dan batalkan. Filter tetap berlaku dan tombol Tampilkan yang dilewati tetap ada. Pemindaian baru menghapus daftar yang dilewati.
+- Periksa tanggal, identitas rekening dan kedua nominal sebelum menautkan. Jika ruang sempit, nominal mendapat lebar penuh di bawah nama rekening. Tombol Batal dan Tautkan tersusun vertikal pada teks besar.
+- Jika salah satu transaksi berubah setelah ditinjau, konfirmasi ditolak. Pembaca layar dapat mengumumkan pesan gagal lewat live region. Kembali ke pemindaian untuk memeriksa data lagi. Saat berhasil, saldo tetap dan hanya dua catatan yang ditinjau menjadi transfer.
+
+### Cakupan dan batas
+
+Hasil pemindaian dimiliki sesi di memori. Pilihan untuk konfirmasi dilepas saat batal. Filter dan hasil pemindaian tidak masuk ke berkas buku atau saved instance state Android. Komponen terkait mencakup `ds.value-pair/narrow`, `ds.value-pair/long-amount`, `ds.confirmation/large-type`, `ds.overlay/dirty-guard` dan `ds.motion-select/semantics`. Acuan palet, ambang visual dan identitas komponen tetap.
+
+Tes Compose memakai sampel sintetis. Perbandingan input hanya menghitung klik, sentuhan dan penggantian teks. Sebuah ketukan belum membuktikan semua aksi pada panel tersebut. Lihat [cara membandingkan dua audit](../../../../scripts/lab/native-preview/cloud/README.md#ringkasan-perbandingan-audit-panel). Untuk memeriksa hasil per kasus, buka XML tes dan tindakan di `actions.tsv`.
+
+### Hasil CP24 pada host
+
+- 363 tes audit dan 204 tes tambahan lulus tanpa gagal atau dilewati. Seluruh 551 nama tes CP23 tetap ada. Empat tes Compose baru dan 12 tes yang sudah tersedia dari OptimizationNativeTest dan EntryDecisionsTest melengkapi pemeriksaan ini.
+- Dari 178 panel, 153 muncul lewat skenario dan 25 melalui penyiapan keadaan secara langsung. Input selain tutup tercatat pada 157 dari 182 area termasuk empat tab. Enam tambahan dibanding CP23 adalah Delete, Discard, TemplateField, TransferConfirm, TransferScan dan TrashPurge.
+- Semua 28 acuan visual sesuai ambang. Perbandingan terpisah atas gambar di luar urutan animasi menghasilkan 577 berkas identik, lima dalam ambang, tiga baru dan satu perubahan yang ditinjau pada dependent-TransferConfirm.png. Perubahan itu menunjukkan tanggal, identitas rekening dan susunan baru. Pada lebar 320 dp dan teks 200%, tes memeriksa agar kedua nominal Rp123,456,789 dalam bahasa Inggris tetap satu baris tanpa luapan. Toleransi tidak diubah.
+- Lint lulus dengan peringatan. Backend lulus pemeriksaan tipe. Enam galat Vue lama masih muncul di immediate-section-transition.vue dan subscriptions-overview.vue. Pemeriksaan emulator CP23 tidak berlaku sebagai bukti CP24. APK Profile, uji perangkat Moto G45, performa 120 Hz, penerimaan visual dan rilis belum diverifikasi untuk perubahan ini.
+
+Langkah berikutnya adalah memeriksa interaksi di luar aksi tutup pada 25 panel tersisa, dimulai dari edit dan lewati tagihan, koreksi pinjaman dan perubahan otomatisasi. Pertahankan pemeriksaan batal serta saldo. Untuk pengukuran fisik, cocokkan paket dan sidik kandidat dengan alat G45. M23 lama dan M23U menggunakan identitas berbeda.
+
+## Riwayat CP15
+
 Serah terima `checkpoint/m23-cp15` di branch `lajur/motion-g45`, [draft PR 168](https://github.com/man612/Kasana/pull/168). Basis penerusan `3128d4d6b91fedc0454c94c44a6467edd94ed071` di `checkpoint/m23-cp6`. Untuk membandingkan dua revisi gunakan worktree terpisah. Jangan memasang ulang paket lama, menghapus data atau mengganti acuan.
 
 ## Jalur aktual dan titik pemeriksaan

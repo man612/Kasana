@@ -1,6 +1,10 @@
 # Lajur. di Moto G45 5G · gerak antarkomponen
 
-## Motion 23 · Navigasi dan Kyant Backdrop
+## Motion 23 CP24 · Konfirmasi transfer
+
+Mulai dari [perubahan, tes dan batas CP24](MOTION23.md#motion-23-cp24). Sumber yang diuji ada di `620caf6c4`, turunan CP23 `3bc47b4b9`. Periksa apakah commit tersedia di branch remote sebelum menyamakan versi. Catatan CP15 di bawah berlaku untuk kandidat terdahulu.
+
+## Riwayat Motion 23 · Navigasi dan Kyant Backdrop
 
 Mulai dari [implementasi, bukti dan batas Motion 23](MOTION23.md). Gunakan branch `lajur/motion-g45` dan PR draf 168. Kode aplikasi dari `checkpoint/m23-cp11`. Audit penuh CP12 lulus. [Pengujian API 30 dan 35 di CP14](https://github.com/man612/Kasana/actions/runs/51908418183) lulus. Serah terima dan sidik kandidat ada di `checkpoint/m23-cp15`. Untuk validasi berikutnya, gunakan sampel Profile M23 terpisah sesudah izin pemasangan. Pertahankan instalasi lama. Pengukuran Moto G45 dan persetujuan optik pemilik masih terbuka.
 
