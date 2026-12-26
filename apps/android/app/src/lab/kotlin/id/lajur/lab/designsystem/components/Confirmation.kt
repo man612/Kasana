@@ -50,7 +50,7 @@ internal fun Confirmation(title: String, description: String, cancel: String, co
                     rotationZ = -8f * rest
                     scaleX = 1f - rest * .35f
                     scaleY = scaleX
-                }.background(tone.copy(.115f),androidx.compose.foundation.shape.RoundedCornerShape(19.dp)),
+                }.background(tone.copy(.14f),androidx.compose.foundation.shape.RoundedCornerShape(19.dp)),
                     contentAlignment=Alignment.Center) {
                     if(icon!=LajurGlyph.Trash) LajurIcon(icon,tone,Modifier.size(36.dp))
                     else Canvas(Modifier.size(40.dp)) {
@@ -70,12 +70,17 @@ internal fun Confirmation(title: String, description: String, cancel: String, co
                 Label(title, 20, true, modifier = Modifier.semantics { heading() }, align = TextAlign.Center)
                 Spacer(Modifier.height(LajurSpacing.related))
                 if (!subject.isNullOrBlank()) {
-                    Label(subject, 14, true, modifier = Modifier.fillMaxWidth().testTag("$tag-subject")
-                        .background(s.field, androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
-                        .padding(horizontal = 12.dp, vertical = 10.dp), align = TextAlign.Center)
-                    Spacer(Modifier.height(10.dp))
-                }
-                Label(description, 14, color = s.text.copy(.86f), align = TextAlign.Center)
+                    Column(Modifier.fillMaxWidth().background(s.popup,
+                        androidx.compose.foundation.shape.RoundedCornerShape(LajurSpacing.fieldRadius))
+                        .padding(horizontal = LajurSpacing.inset, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Label(subject, 14, true, modifier = Modifier.fillMaxWidth().testTag("$tag-subject"),
+                                align = TextAlign.Center)
+                        Hairline()
+                        Label(description, 14, color = s.text.copy(.86f), align = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth())
+                    }
+                } else Label(description, 14, color = s.text.copy(.86f), align = TextAlign.Center)
                 if (failed) Label(failureMessage ?: s("Tindakan gagal.", "Action failed."), color = s.red,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }

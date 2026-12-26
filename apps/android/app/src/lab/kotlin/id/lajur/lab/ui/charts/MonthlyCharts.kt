@@ -21,13 +21,99 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
+// Keep the journal scope identical to the grouping used for the visible amount.
 @Composable
-internal fun SpendingDonut(month: MonthView, modifier: Modifier) {
-    val s = style
+internal fun SpendingReport(book:Ledger,month:MonthView,model:LabModel) {
+    val s=style
+    val total=month.expense
+    val days=month.points.size.coerceAtLeast(1)
+    val fmt=remember(s.english) {
+        java.text.NumberFormat.getPercentInstance(if(s.english) java.util.Locale.US
+            else java.util.Locale.forLanguageTag("id-ID")).apply { maximumFractionDigits=1 }
+    }
+    fun share(amount:Long)=if(s.masked || total<=0L)null else fmt.format(amount.toDouble()/total)
+    fun journal(filter:JournalFilter) {
+        model.update {
+            if(ledger!==book || panel!=Panel.Report || report!=ReportKind.Spending) this
+            else openJournal(filter.copy(kind=Kind.Expense,cashOnly=true))
+        }
+    }
+    val largest=month.spending.firstOrNull()
+    Card {
+        Label(s("Total pengeluaran","Total spending")+" · "+s.day(month.points.last().date),14,true,s.muted)
+        FittedRollingMoney(total,29)
+        if(total>0L) {
+            ValuePair(s.money(total/days),Modifier.fillMaxWidth(),size=15) {
+                Label(s("Rata-rata per hari","Daily average"),13,color=s.muted)
+            }
+        }
+    }
+    if(largest==null || total<=0L){
+        Label(s("Belum ada pengeluaran pada bulan ini.","No spending this month."),14,color=s.muted)
+        return
+    }
+    var weekly by rememberReading("SpendingReport.weekly"){mutableStateOf(false)}
+    ChoiceSegments(listOf(s("Kategori","Categories"),s("Per pekan","Weekly")),if(weekly)1 else 0,
+        tag={if(it==0)"spending-categories" else "spending-weeks"}){weekly=it==1}
+    @Composable fun Part(title:String,amount:Long,ink:Color,tag:String,click:()->Unit){
+        Column(Modifier.fillMaxWidth()){
+            CatalogRow(title,share(amount),amount,tint=ink,modifier=Modifier.testTag(tag),
+                open=if(amount>0L)click else null)
+            if(!s.masked) Box(Modifier.padding(horizontal=LajurSpacing.inset).padding(bottom=10.dp)
+                .fillMaxWidth().height(5.dp).clip(CircleShape).background(s.field)){
+                val fraction=(amount.toDouble()/total).toFloat().coerceIn(0f,1f)
+                Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(ink))
+            }
+        }
+    }
+    if(!weekly){
+        if(!s.masked) Card {
+            @Composable fun Focus(m:Modifier){
+                Column(m,verticalArrangement=Arrangement.spacedBy(4.dp)){
+                    Label(s("Kategori terbesar","Largest category"),13,color=s.muted)
+                    Label(largest.first.name,16,true)
+                    FittedRollingMoney(largest.second,18)
+                }
+            }
+            if(LocalDensity.current.fontScale>1.18f){
+                Focus(Modifier.fillMaxWidth())
+                Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
+                    SpendingDonut(month,Modifier.size(138.dp),share(largest.second).orEmpty())
+                }
+            }else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
+                SpendingDonut(month,Modifier.size(118.dp),share(largest.second).orEmpty())
+                Focus(Modifier.weight(1f))
+            }
+        }
+        Label(s("Rincian kategori","Category breakdown")+" · "+month.spending.size,14,true)
+        CatalogGroup {
+            month.spending.forEachIndexed { i,(category,amount) ->
+                if(i>0)SheetRule()
+                Part(category.name,amount,pigment(category.color),"spending-category-$i"){
+                    journal(JournalFilter(categoryId=category.id,monthOnly=true))
+                }
+            }
+        }
+    }else{
+        val weeks=remember(book,month){book.flowIntervals(month,7)}
+        Label(s("Bagian dari total bulan ini","Share of monthly total"),14,true)
+        CatalogGroup {
+            weeks.forEachIndexed { i,week ->
+                if(i>0)SheetRule()
+                val title=if(week.from==week.through)s.day(week.from) else s.day(week.from)+" – "+s.day(week.through)
+                Part(title,week.expense,s.blue,"spending-week-$i"){journal(week.criteria)}
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpendingDonut(month: MonthView, modifier: Modifier, largestShare:String) {
     val progress = rememberReveal(month.month, Motion.SpendingChartDuration)
+    val s = style
     Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize().padding(4.dp)) {
-            val stroke = 8.dp.toPx()
+            val stroke = 11.dp.toPx()
             val diameter = size.minDimension - stroke
             val top = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
             val arc = Size(diameter, diameter)
@@ -35,17 +121,14 @@ internal fun SpendingDonut(month: MonthView, modifier: Modifier) {
             var start = -90f
             month.spending.forEach { (category, amount) ->
                 val sweep = (amount.toDouble() / month.expense.coerceAtLeast(1) * 360).toFloat()
-                val gap = minOf(3f, sweep * .19f)
+                val gap = if(month.spending.size==1)0f else minOf(4f, sweep * .26f)
                 drawArc(pigment(category.color), start + gap / 2f, (sweep - gap).coerceAtLeast(0f) *
                     Motion.smooth(progress.value), false, top, arc,
-                    style = Stroke(stroke, cap = StrokeCap.Round))
+                    style = Stroke(stroke, cap = StrokeCap.Butt))
                 start += sweep
             }
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Label(month.spending.size.toString(), 16, true)
-            Label(s("kategori", "categories"), 8, color = s.muted)
-        }
+        Label(largestShare,16,true,align=TextAlign.Center)
     }
 }
 

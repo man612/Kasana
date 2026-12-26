@@ -294,28 +294,17 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
                 ReportKind.CashFlow,ReportKind.Spending)) ReportPeriod(ledger,month,model)
             when (report) {
                 ReportKind.Pivot -> PivotPanel(ledger,month,model)
-                ReportKind.Spending -> {
-                    Card {
-                        PanelHeading(LajurGlyph.Chart,s("Total pengeluaran","Total spending"),s.month(month.month))
-                        FittedRollingMoney(month.expense, 29)
-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SpendingDonut(month, Modifier.size(145.dp)) }
-                    }
-                    CatalogGroup { month.spending.forEachIndexed { i, (category, amount) ->
-                        if (i > 0) SheetRule()
-                        val share=if(s.masked || month.expense<=0L)null else java.text.NumberFormat.getPercentInstance(
-                            if(s.english)java.util.Locale.US else java.util.Locale.forLanguageTag("id-ID")
-                        ).apply{maximumFractionDigits=1}.format(amount.toDouble()/month.expense)
-                        CatalogRow(category.name, share, amount = amount, tint = pigment(category.color),
-                            open = { model.update { copy(tab = Tab.Journal, panel = null,
-                                filters = JournalFilter(categoryId = category.id, monthOnly = true, kind=Kind.Expense, cashOnly=true), filter = "") } })
-                    } }
-                }
+                ReportKind.Spending -> SpendingReport(ledger,month,model)
                 ReportKind.CashFlow -> {
-                    PanelHeading(LajurGlyph.Activity,s("Arus kas bersih","Net cash flow"),s.month(month.month))
                     CashSummary(month)
-                    MonthlyBars(ledger,month,model)
+                    Card {
+                        Label(s("Pemasukan dan pengeluaran","Income and expenses"),15,true)
+                        Label(s("Pilih bulan pada grafik untuk melihat rinciannya.","Choose a month on the chart to see its details."),13,color=s.muted)
+                        MonthlyBars(ledger,month,model)
+                    }
                     FlowDetails(ledger,month,model)
-                    Action(s("Lihat transaksi arus kas","View cash flow entries"),Modifier.fillMaxWidth().testTag("flow-journal")) {
+                    CatalogRow(s("Lihat transaksi arus kas","View cash flow entries"),s.month(month.month),
+                        glyph=LajurGlyph.List,modifier=Modifier.testTag("flow-journal")) {
                         model.update { openJournal(JournalFilter(monthOnly=true,cashOnly=true)) }
                     }
                 }

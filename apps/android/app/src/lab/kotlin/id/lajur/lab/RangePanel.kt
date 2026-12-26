@@ -2,6 +2,9 @@ package id.lajur.lab
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -26,7 +29,7 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
 
 @Composable internal fun RangePanel(book:Ledger,month:MonthView,kind:ReportKind,model:LabModel){
     val s=style
-    InsightFold("range-open",s("Analisis rentang tanggal","Custom date report")){
+    InsightFold("range-open",s("Laporan periode lain","Report for another period")){
         var from by rememberReading("RangePanel.from",month){mutableStateOf(month.month.atDay(1).toString())}
         var to by rememberReading("RangePanel.to",month){mutableStateOf(month.points.last().date.toString())}
         var account by rememberReading("RangePanel.account",book){mutableStateOf<String?>(null)}
@@ -35,8 +38,34 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
         val span=parseReportSpan(from,to,account,book)
         var cursor by rememberReading("RangePanel.cursor",book,month,kind,prefs.payday){mutableStateOf<ReportWindow?>(null)}
         val current=cursor ?: span?.window(prefs.payday)
-        fun choose(value:ReportWindow){
+        val picker=rememberFormPicker()
+        var chosen by rememberReading("RangePanel.choice",book,month,kind,prefs.payday){
+            mutableStateOf<ReportPreset?>(ReportPreset.Current.takeIf{
+                it.select(book,prefs,account)?.observed(book.asOf,account)==span
+            })
+        }
+        var manual by rememberReading("RangePanel.manual",book,month,kind){mutableStateOf(false)}
+        var yearToDate by rememberReading("RangePanel.ytd",book,month,kind){mutableStateOf(false)}
+        fun name(preset:ReportPreset)=when(preset){
+            ReportPreset.PreviousYear->s("Tahun lalu","Previous year")
+            ReportPreset.All->s("Sejak transaksi pertama","From first transaction")
+            ReportPreset.Current->if(prefs.payday==1)s("Bulan ini","This month")else s("Sejak gajian","Since payday")
+            else->preset.periods.toString()+if(prefs.payday==1)s(" bulan terakhir"," recent months")else s(" siklus gaji terakhir"," recent pay cycles")
+        }
+        val ytd=s("Sejak awal tahun","Year to date")
+        val custom=s("Tanggal khusus","Custom dates")
+        val periodTitle=when {
+            manual->custom
+            yearToDate->ytd
+            chosen!=null->name(requireNotNull(chosen))
+            else->s("Rentang terpilih","Selected dates")
+        }
+        fun choose(value:ReportWindow,preset:ReportPreset?=null,year:Boolean=false){
             val visible=value.observed(book.asOf,account) ?:return
+            picker.value=null
+            chosen=preset
+            yearToDate=year
+            manual=false
             cursor=value
             from=visible.from.toString()
             to=visible.through.toString()
@@ -46,6 +75,10 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
         var grid by rememberReading("RangePanel.grid",kind){mutableStateOf(GridOptions())}
         if(kind==ReportKind.Pivot)GridSettings(grid){grid=it}
         if(kind==ReportKind.Pivot)PivotBookmarks(model,book,span,axis,grid){window,dimension,saved->
+            picker.value=null
+            manual=false
+            yearToDate=false
+            chosen=null
             grid=saved
             cursor=null
             from=window.from.toString()
@@ -55,45 +88,83 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
             lastRun=window
         }
         Card{
-            Label(s("Dari · TTTT-BB-HH","From · YYYY-MM-DD"),13,true)
-            Field(from,"2026-01-01","range-from"){cursor=null;from=it}
-            Label(s("Sampai dengan","Through"),13,true)
-            Field(to,"2026-12-31","range-to"){cursor=null;to=it}
-            Action(s("Sejak awal tahun","Year to date"),Modifier.fillMaxWidth().testTag("range-ytd")){
-                choose(ReportSpan(book.asOf.withDayOfYear(1),book.asOf).window(prefs.payday))
+            fun changeAccount(id:String?){
+                account=id
+                // The first posting can differ by account. Never silently retain an
+                // "all history" label for a span that belonged to another account.
+                if(chosen==ReportPreset.All){
+                    val all=ReportPreset.All.select(book,prefs,id)
+                    if(all==null) chosen=null else choose(all,ReportPreset.All)
+                }
+                picker.value=null
             }
-            InsightFold("range-periods",s("Pilih atau geser periode","Select or move period")){
-                if(prefs.payday!=1)Label(s("Siklus mulai tanggal ","Cycles start on day ")+prefs.payday,13,true)
-                Label(s("Data tercatat sampai ","Records through ")+book.asOf,13,color=s.muted)
-                for(preset in ReportPreset.entries){
-                    val option=remember(book,prefs.payday,account,preset){preset.select(book,prefs,account)}
-                    val visible=option?.observed(book.asOf,account) ?: continue
-                    val label=when(preset){
-                        ReportPreset.PreviousYear->s("Tahun lalu","Previous year")
-                        ReportPreset.All->s("Sejak transaksi pertama","From first transaction")
-                        ReportPreset.Current->if(prefs.payday==1)s("Bulan ini","This month")else s("Sejak gajian","Since payday")
-                        else->preset.periods.toString()+if(prefs.payday==1)s(" bulan terakhir"," recent months")else s(" siklus gaji terakhir"," recent pay cycles")
+            val periods=picker.value=="period"
+            val accounts=picker.value=="account"
+            CatalogRow(s("Periode","Period"),periodTitle,glyph=LajurGlyph.Calendar,
+                modifier=Modifier.testTag("range-periods"),expanded=periods,
+                open={picker.value=if(periods)null else "period"})
+            MotionVisibility(periods,follow=true){
+                CatalogGroup(picker=true){
+                    Column(Modifier.selectableGroup()){
+                        for(preset in ReportPreset.entries){
+                            val option=remember(book,prefs.payday,account,preset){preset.select(book,prefs,account)} ?: continue
+                            val visible=option.observed(book.asOf,account) ?: continue
+                            val dates=s.day(visible.from)+" "+visible.from.year+" – "+s.day(visible.through)+" "+visible.through.year
+                            CatalogRow(name(preset),dates,selected=chosen==preset,
+                                modifier=Modifier.testTag("period-choice-"+preset.name),open={choose(option,preset)})
+                        }
+                        CatalogRow(ytd,selected=yearToDate,modifier=Modifier.testTag("range-ytd"),open={
+                            choose(ReportSpan(book.asOf.withDayOfYear(1),book.asOf).window(prefs.payday),year=true)
+                        })
+                        CatalogRow(custom,selected=manual,modifier=Modifier.testTag("range-custom"),open={
+                            chosen=null
+                            yearToDate=false
+                            manual=true
+                            cursor=null
+                            picker.value=null
+                        })
                     }
-                    CatalogRow(label,visible.from.toString()+" – "+visible.through,
-                        selected=span==visible,modifier=Modifier.testTag("period-choice-"+preset.name),open={choose(requireNotNull(option))})
                 }
-                for(forward in listOf(false,true)){
-                    val target=current?.shift(forward,book.asOf)
-                    val label=if(forward)s("Periode berikutnya","Next period")else s("Periode sebelumnya","Previous period")
-                    val tag=if(forward)"range-forward" else "range-backward"
-                    Action(label,Modifier.fillMaxWidth().testTag(tag),enabled=target!=null){target?.let{choose(it)}}
-                }
-                if(span!=null)Label(span.from.toString()+" – "+span.through,14,true,
-                    modifier=Modifier.testTag("range-active-period").semantics{liveRegion=LiveRegionMode.Polite})
             }
-            InsightFold("range-accounts",book.accounts.firstOrNull{it.id==account}?.name?:s("Semua rekening","All accounts")){
-                CatalogRow(s("Semua rekening","All accounts"),selected=account==null,modifier=Modifier.testTag("range-all"),open={account=null})
-                for(a in book.accounts)CatalogRow(a.name,selected=account==a.id,
-                    modifier=Modifier.testTag("range-account-"+a.id),open={account=a.id})
+            if(manual){
+                Label(s("Dari · TTTT-BB-HH","From · YYYY-MM-DD"),13,true)
+                Field(from,"2026-01-01","range-from"){from=it}
+                Label(s("Sampai dengan","Through"),13,true)
+                Field(to,"2026-12-31","range-to"){to=it}
+            }else if(span!=null){
+                Row(Modifier.fillMaxWidth().toolbarGlass(),verticalAlignment=Alignment.CenterVertically){
+                    @Composable fun Shift(next:Boolean){
+                        val target=current?.shift(next,book.asOf)
+                        PeriodStep(next,if(next)s("Periode berikutnya","Next period")else s("Periode sebelumnya","Previous period"),
+                            Modifier.testTag(if(next)"range-forward" else "range-backward"),enabled=target!=null,grouped=true){
+                            target?.let { choose(it) }
+                        }
+                    }
+                    Shift(false)
+                    val dates=s.day(span.from)+(if(span.from.year!=span.through.year)" "+span.from.year else "")+
+                        " – "+s.day(span.through)+" "+span.through.year
+                    Label(dates,13,true,align=TextAlign.Center,
+                        modifier=Modifier.weight(1f).testTag("range-active-period").semantics{liveRegion=LiveRegionMode.Polite})
+                    Shift(true)
+                }
+            }
+            if(prefs.payday!=1)Label(s("Siklus mulai tanggal ","Cycles start on day ")+prefs.payday,13,color=s.muted)
+            SheetRule()
+            CatalogRow(s("Rekening","Account"),book.accounts.firstOrNull{it.id==account}?.name?:s("Semua rekening","All accounts"),
+                glyph=LajurGlyph.Wallet,modifier=Modifier.testTag("range-accounts"),expanded=accounts,
+                open={picker.value=if(accounts)null else "account"})
+            MotionVisibility(accounts,follow=true){
+                CatalogGroup(picker=true){
+                    Column(Modifier.selectableGroup()){
+                        CatalogRow(s("Semua rekening","All accounts"),selected=account==null,modifier=Modifier.testTag("range-all"),open={changeAccount(null)})
+                        for(a in book.accounts)CatalogRow(a.name,selected=account==a.id,
+                            modifier=Modifier.testTag("range-account-"+a.id),open={changeAccount(a.id)})
+                    }
+                }
             }
             if(span==null)Label(s("Periksa urutan tanggal. Batas akhir ","Check the dates. Latest allowed ")+book.asOf,
                 13,color=s.red,modifier=Modifier.testTag("range-error").semantics{liveRegion=LiveRegionMode.Polite})
-            Action(s("Hitung laporan","Calculate report"),Modifier.fillMaxWidth().testTag("range-run"),true,span!=null){lastRun=span}
+            Action(s("Hitung laporan","Calculate report"),Modifier.fillMaxWidth().testTag("range-run"),true,span!=null){picker.value=null;lastRun=span}
         }
         val request=applied ?: return@InsightFold
         key(book,request,axis,kind){

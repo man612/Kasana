@@ -96,8 +96,8 @@ internal fun EntryFooter(session: Session, ledger: Ledger, model: LabModel, clos
                 (s.english && LocalConfiguration.current.screenWidthDp < 365)
             val ink = if (active) s.blue else s.text
             Row(Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).testTag("create-more")
-                .semantics { contentDescription = label }
-                .motionToggle(active, ready) {
+                .semantics { contentDescription = s("Buka formulir baru setelah menyimpan","Open a new form after saving") }
+                .motionCheckbox(active, ready) {
                     model.update {
                         if (panel == Panel.Editor && this.draft?.key == draft.key)
                             copy(createMore = !createMore) else this
@@ -105,11 +105,7 @@ internal fun EntryFooter(session: Session, ledger: Ledger, model: LabModel, clos
                 }.choiceFill(if(active) s.blue.copy(.12f) else s.field, RoundedCornerShape(24.dp))
                 .padding(horizontal = if (compact) 6.dp else 12.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center) {
-                val switch = changePhase(active,Motion.FilterChipDuration)
-                Box(Modifier.size(20.dp).reform(switch,0,if(active) 1f else -1f)) {
-                    if (active) SelectionGlyph(true, Modifier.size(20.dp))
-                    else LajurIcon(LajurGlyph.Repeat, ink, Modifier.size(20.dp))
-                }
+                SelectionGlyph(active,Modifier.size(26.dp),multiple=true)
                 if (!compact) Label(label, 12, true, ink, Modifier.padding(start = 6.dp).clearAndSetSemantics { })
             }
         }

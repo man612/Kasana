@@ -200,10 +200,8 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
                 }
                 RuleTools(ledger,r){next->edit{if(this==AutoRule(id) && next.id==id)next else this}}
                 PanelHeading(LajurGlyph.Sliders,s("Jika","If")+" · "+r.conditions.size+"/10")
-                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    Action(s("Semua kondisi","All conditions"),Modifier.weight(1f).testTag("auto-all"),r.all){edit{copy(all=true)}}
-                    Action(s("Salah satu","Any condition"),Modifier.weight(1f).testTag("auto-any"),!r.all){edit{copy(all=false)}}
-                }
+                ChoiceSegments(listOf(s("Semua kondisi","All conditions"),s("Salah satu","Any condition")),
+                    if(r.all)0 else 1,tag={if(it==0)"auto-all" else "auto-any"}){i->edit{copy(all=i==0)}}
                 r.conditions.forEachIndexed{i,c->key(i,c.field){Card{
                     ConditionForm(picker,c,i,ledger){next->edit{copy(conditions=conditions.mapIndexed{j,old->if(i==j)next else old})}}
                     if(r.conditions.size>1)Action(s("Hapus kondisi","Remove condition"),Modifier.fillMaxWidth()){picker.value=null;edit{copy(conditions=conditions.filterIndexed{j,_->j!=i})}}

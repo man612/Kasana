@@ -204,9 +204,9 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
                         })}
                     }
                     Label(s("Jenis SPV","SPV subtype"),14,true)
-                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        Action(s("Satu perusahaan","Single company"),Modifier.weight(1f),subtype==VentureSubtype.SingleCompany){subtype=VentureSubtype.SingleCompany}
-                        Action(s("Multi perusahaan","Multi company"),Modifier.weight(1f),subtype==VentureSubtype.MultiCompany){subtype=VentureSubtype.MultiCompany}
+                    ChoiceSegments(listOf(s("Satu perusahaan","Single company"),s("Multi perusahaan","Multi company")),
+                        if(subtype==VentureSubtype.SingleCompany)0 else 1,tag={"venture-subtype-$it"}){
+                        subtype=if(it==0)VentureSubtype.SingleCompany else VentureSubtype.MultiCompany
                     }
                     Field(company,s("Perusahaan target (opsional)","Target company (optional)"),"venture-company"){company=it.take(100)}
                 }

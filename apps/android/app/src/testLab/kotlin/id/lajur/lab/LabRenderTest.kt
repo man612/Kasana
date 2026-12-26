@@ -883,7 +883,7 @@ class LabRenderTest {
         tap("batch-Category")
         capture("journal-batch-category-id-390")
         ui.runOnIdle { ui.activity.onBackPressedDispatcher.onBackPressed() }
-        tap("batch-edit-selection")
+        ui.onNodeWithTag("batch-edit-selection").assertIsDisplayed().performClick()
         ui.onNodeWithTag("batch-row-0").assertIsOn()
         ui.onNodeWithTag("batch-none").assertIsDisplayed().performClick()
         ui.onNodeWithTag("batch-next").assertIsNotEnabled()
@@ -1037,6 +1037,9 @@ class LabRenderTest {
         show(purchase)
         capture("receipt-detail-id-390")
         tap("refund-preview")
+        ui.onNodeWithTag("receipt-delete").assertDoesNotExist()
+        ui.onNodeWithTag("outside-review").assertDoesNotExist()
+        capture("cp29-refund")
         ui.onNodeWithTag("refund-search").performScrollTo().performTextReplacement("no_match_123456")
         ui.onNodeWithTag("refund-row-"+credit.id).assertDoesNotExist()
         ui.onNodeWithTag("refund-search").performTextReplacement(credit.signed.toString())
@@ -2433,7 +2436,9 @@ class LabRenderTest {
         ui.onNodeWithTag("plan-reset").performScrollTo().performClick()
         ui.onNodeWithTag("plan-filtered").assertDoesNotExist()
         ui.runOnIdle{model.update{copy(panel=Panel.Bills)}}
-        ui.onNodeWithTag("bill-calendar").performScrollTo().performClick()
+        ui.onNodeWithTag("bill-calendar").performScrollTo().performClick().assertIsSelected()
+        ui.onNodeWithTag("bill-search").assertDoesNotExist()
+        capture("cp29-agenda")
         ui.onNodeWithTag("due-item-0").performScrollTo().performClick()
         assertEquals(book.billWindow().first().bill.id,model.state.value.selectedBillId)
         ui.onNodeWithTag("bill-future").performScrollTo().performClick()
@@ -9445,15 +9450,105 @@ class LabRenderTest {
         assertSame(book,model.state.value.ledger)
     }
 
+    @Test fun cp29CashFlowKeepsOneRuleWhenDatesCoincide(){
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        ui.runOnIdle { model.update { copy(english=false,dark=true,panel=Panel.Report,report=ReportKind.CashFlow) } }
+        fun tap(tag:String){ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick();ui.waitForIdle()}
+        capture("cp29-cash")
+        tap("report-period")
+        tap("report-month-1")
+        assertEquals(1,model.state.value.offset)
+        tap("report-next")
+        assertEquals(0,model.state.value.offset)
+        tap("range-open")
+        tap("range-periods")
+        tap("period-choice-Twelve")
+        val current=ui.onNodeWithTag("range-active-period").fetchSemanticsNode().config[SemanticsProperties.Text]
+        tap("range-periods")
+        ui.onNodeWithTag("period-choice-Twelve").assertIsSelected()
+        ui.onNodeWithTag("period-choice-All").assertIsNotSelected()
+        ui.onNodeWithTag("period-choice-All").performScrollTo()
+        capture("cp29-period")
+        tap("period-choice-All")
+        assertEquals(current,ui.onNodeWithTag("range-active-period").fetchSemanticsNode().config[SemanticsProperties.Text])
+        tap("range-periods")
+        ui.onNodeWithTag("period-choice-Twelve").assertIsNotSelected()
+        ui.onNodeWithTag("period-choice-All").assertIsSelected()
+        tap("range-accounts")
+        ui.onNodeWithTag("period-choice-All").assertDoesNotExist()
+        ui.runOnIdle { ui.activity.onBackPressedDispatcher.onBackPressed() }
+        ui.onNodeWithTag("range-all").assertDoesNotExist()
+        tap("range-periods")
+        tap("range-custom")
+        ui.onNodeWithTag("range-from").performScrollTo().performTextReplacement("2027-01-01")
+        ui.onNodeWithTag("range-run").assertIsNotEnabled()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test @Config(qualifiers="in-rID-w320dp-h740dp-port-mdpi")
+    fun cp29SpendingWeeksOpenExpenseOnlyAtLargeType(){
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        ui.runOnIdle {
+            model.update { copy(english=false,dark=false,panel=Panel.Report,report=ReportKind.Spending) }
+            ui.activity.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)) { LabApp(model) }
+            }
+        }
+        val month=book.months[model.state.value.offset]
+        val weeks=book.flowIntervals(month,7)
+        assertEquals(month.expense,weeks.sumOf{it.expense})
+        val i=weeks.indexOfFirst{it.expense>0}
+        ui.onNodeWithTag("spending-weeks").performScrollTo().performClick().assertIsSelected()
+        ui.onNodeWithTag("spending-week-$i").performScrollTo().assertIsDisplayed()
+        capture("cp29-spending-week-320")
+        ui.onNodeWithTag("spending-week-$i").performClick()
+        ui.waitForIdle()
+        assertEquals(Tab.Journal,model.state.value.tab)
+        assertEquals(weeks[i].criteria.copy(kind=Kind.Expense),model.state.value.filters)
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun cp29BatchBackAlwaysVisibleAndKeepsSelectedRows(){
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        ui.runOnIdle{model.update{copy(english=false,dark=true,tab=Tab.Journal,panel=Panel.Batch)}}
+        fun tap(tag:String){ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick();ui.waitForIdle()}
+        fun previous(){ui.onNodeWithTag("batch-edit-selection").assertIsDisplayed().performClick();ui.waitForIdle()}
+        repeat(3){tap("batch-row-$it")}
+        ui.onNodeWithTag("batch-next").performClick()
+        tap("batch-totals")
+        capture("cp29-batch-totals")
+        tap("batch-AddTag")
+        capture("cp29-batch-tag")
+        tap("batch-target-0")
+        ui.onNodeWithTag("batch-confirm").performScrollTo().assertIsDisplayed()
+        previous()
+        ui.onNodeWithTag("batch-target-0").assertExists()
+        previous()
+        previous()
+        repeat(3){ui.onNodeWithTag("batch-row-$it").assertIsOn()}
+        assertSame(book,model.state.value.ledger)
+    }
+
     @Test fun outsideWalletReviewCanBeCancelledAndUndone(){
         start()
         val model=ui.activity.model
         val book=model.state.value.ledger!!
         val row=book.entries.first{book.optimizationEligible(it)}
-        ui.runOnIdle{model.update{copy(panel=Panel.Receipt,receipt=row,tab=Tab.Journal)}}
+        ui.runOnIdle{model.update{copy(panel=Panel.Receipt,receipt=row,tab=Tab.Journal,english=false)}}
         fun hit(name:String){ui.onNodeWithTag(name).performScrollTo().performClick();ui.waitForIdle()}
         hit("outside-review")
+        ui.onNodeWithTag("receipt-edit").assertDoesNotExist()
+        ui.onNodeWithTag("receipt-delete").assertDoesNotExist()
+        ui.onNodeWithTag("refund-preview").assertDoesNotExist()
+        capture("cp29-outside")
         hit("outside-cancel")
+        ui.onNodeWithTag("receipt-delete").assertExists()
         assertSame(book,model.state.value.ledger)
         hit("outside-review")
         hit("outside-apply")
@@ -9496,7 +9591,9 @@ class LabRenderTest {
         ui.runOnIdle{model.update{copy(panel=Panel.Report,report=ReportKind.CashFlow,general=prefs)}}
         fun tap(tag:String){ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick();ui.waitForIdle()}
         fun period(expected:ReportSpan){
-            ui.onNodeWithTag("range-active-period").assertTextEquals(expected.from.toString()+" – "+expected.through)
+            val s=Style(true,true)
+            val year=if(expected.from.year!=expected.through.year)" "+expected.from.year else ""
+            ui.onNodeWithTag("range-active-period").assertTextEquals(s.day(expected.from)+year+" – "+s.day(expected.through)+" "+expected.through.year)
         }
         tap("range-open")
         tap("range-periods")
@@ -9715,9 +9812,12 @@ class LabRenderTest {
         ui.onNodeWithTag("pivot-name").performScrollTo().performTextReplacement("Report X")
         tap("pivot-save")
         assertEquals(a.id,model.state.value.pivotBookmarks.single().account)
+        ui.onNodeWithTag("range-all").assertDoesNotExist()
+        tap("range-accounts")
         tap("range-all")
         tap("pivot-view-0")
         ui.waitUntil(15000){ui.onAllNodesWithTag("range-net").fetchSemanticsNodes().isNotEmpty()}
+        tap("range-accounts")
         ui.onNodeWithTag("range-account-"+a.id).assertIsSelected()
         tap("pivot-delete-0")
         tap("pivot-confirm-0")

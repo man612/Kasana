@@ -10,15 +10,23 @@ import id.lajur.mobile.parseLabAmount
 import kotlin.math.abs
 
 @Composable
-internal fun RefundPreview(entry: Entry, ledger: Ledger, session: Session, model: LabModel) {
+internal fun RefundPreview(entry: Entry, ledger: Ledger, session: Session, model: LabModel, task:ReceiptTask) {
     val s = style
     val index = ledger.refundIndex
     val links = remember(ledger, entry) { ledger.refunds.filter { it.original == entry.id || it.refund == entry.id } }
-    var open by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<RefundShare?>(null) }
-    var removing by remember { mutableStateOf<RefundShare?>(null) }
+    var open by task::open
+    var editing by task::editing
+    var removing by task::removing
     val enabled = !session.saving
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    fun cancel(){
+        if(!enabled)return
+        open=false
+        editing=null
+        removing=null
+    }
+    androidx.activity.compose.BackHandler(task.refund){cancel()}
+    val inset=if(task.refund || links.isNotEmpty())Modifier.padding(LajurSpacing.inset) else Modifier
+    Column(Modifier.fillMaxWidth().then(inset), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (links.isNotEmpty()) {
             Label(s("Pengembalian","Refunds"), 15, true,
                 modifier = Modifier.testTag("refund-saved"))
@@ -58,14 +66,16 @@ internal fun RefundPreview(entry: Entry, ledger: Ledger, session: Session, model
             }
         }
         if (open) {
-            Action(s("Tutup simulasi","Close preview"),Modifier.fillMaxWidth().testTag("refund-close"),enabled=enabled){
-                open=false
-                editing=null
+            Label(if(editing==null)s("Tautkan pengembalian","Link refund") else s("Ubah pengembalian","Edit refund"),16,true)
+            ValuePair(s.money(entry.signed,true),Modifier.fillMaxWidth(),size=14){
+                Label(entry.note.ifBlank{entry.category.name},14,true)
             }
+            SheetRule()
             val old = editing
             val fromCredit = entry.signed > 0
             var other by remember { mutableStateOf(old?.let { index.counterpart(it,entry.id) }) }
             val selected = other
+            androidx.activity.compose.BackHandler(selected!=null && old==null){if(enabled)other=null}
             if (selected == null) {
                 RefundPicker(entry,ledger) { other=it }
             } else {
@@ -74,9 +84,10 @@ internal fun RefundPreview(entry: Entry, ledger: Ledger, session: Session, model
                 RefundAmount(purchase,credit,ledger,old,enabled,fromCredit,
                     changeCredit={other=null},save={model.saveRefund(ledger,entry.id,old,it)})
             }
+            Action(s("Batal","Cancel"),Modifier.fillMaxWidth().testTag("refund-close"),enabled=enabled){cancel()}
         } else if (removing == null && index.remainingRoom(entry)>0) {
             CatalogRow(if (links.isEmpty()) s("Tautkan pengembalian","Link refund") else s("Tambah pengembalian","Add refund"),
-                glyph=LajurGlyph.Link, modifier=Modifier.testTag("refund-preview"),open=if(enabled) ({ open=true }) else null)
+                glyph=LajurGlyph.Link, expanded=false,modifier=Modifier.testTag("refund-preview"),open=if(enabled) ({ open=true }) else null)
         }
         if (session.saveFailed) Label(s("Tautan gagal diperbarui. Periksa nominal dan coba lagi.",
             "Could not update link. Check the amount and retry."),14,color=s.red)
@@ -91,6 +102,11 @@ private fun RefundPicker(anchor: Entry, ledger: Ledger, select: (Entry)->Unit) {
     val candidates=remember(ledger,anchor) { ledger.refundCandidates(anchor) }
     Label(if (anchor.signed>0) s("Pilih pengeluaran asal","Choose original expense")
         else s("Pilih dana masuk","Choose a credit"),14,true)
+    if(candidates.isEmpty()){
+        Label(if(anchor.signed>0)s("Belum ada pengeluaran yang bisa ditautkan.","No eligible expense yet.")
+            else s("Belum ada dana masuk yang bisa ditautkan.","No eligible credit yet."),14,color=s.muted)
+        return
+    }
     val rows=remember(candidates,query) {
         val q=query.trim()
         if (q.isEmpty()) candidates else candidates.filter {
@@ -101,10 +117,12 @@ private fun RefundPicker(anchor: Entry, ledger: Ledger, select: (Entry)->Unit) {
         query=it.take(100)
         page=0
     }
-    if (rows.isEmpty()) Label(s("Tidak ada transaksi yang cocok.",
-        "No matching transactions."),14)
-    rows.drop(page*4).take(4).forEach { row ->
-        CatalogGroup {
+    if (rows.isEmpty()) {
+        Label(s("Tidak ada hasil pencarian.","No search results."),14)
+        BareAction(s("Hapus pencarian","Clear search"),Modifier.testTag("refund-clear")){query="";page=0}
+    } else CatalogGroup(picker=true) {
+        rows.drop(page*4).take(4).forEachIndexed { i,row ->
+            if(i>0) SheetRule()
             CatalogRow(row.note.ifBlank { row.account.name },s.day(row.date)+" · "+row.account.name,
                 amount=ledger.refundIndex.remainingRoom(row),modifier=Modifier.testTag("refund-row-"+row.id),
                 open={ select(row) })

@@ -9,6 +9,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 
+internal class ReceiptTask {
+    var outside by mutableStateOf(false)
+    var open by mutableStateOf(false)
+    var editing by mutableStateOf<RefundShare?>(null)
+    var removing by mutableStateOf<RefundShare?>(null)
+    val refund get()=open || removing!=null
+    val active get()=outside || refund
+}
+
 @Composable
 internal fun Receipt(entry: Entry, ledger: Ledger, model: LabModel, session: Session) {
     val s = style
@@ -41,17 +50,29 @@ internal fun Receipt(entry: Entry, ledger: Ledger, model: LabModel, session: Ses
             entry.categoryAllocations().forEach { (category, value) -> ReceiptField(category.name, s.money(value, true)) }
         }
     }
-    ReceiptLinks(entry, ledger, model)
+    // A review replaces the other commands, including the destructive footer.
+    val task=remember(entry,ledger.refunds){ReceiptTask()}
     val refund=entry.refundable() && (entry.signed < 0 || entry.splits.isEmpty())
     val duplicate=ledger.canDuplicateReceipt(entry)
-    if(refund || duplicate || ledger.canClassifyOutside(entry)) RevealItem(3) {
+    val outside=remember(ledger,entry){ledger.canClassifyOutside(entry)}
+    if(!task.active) ReceiptLinks(entry, ledger, model)
+    if(refund || duplicate || outside) RevealItem(3) {
         CatalogGroup {
-            if(refund) key(entry.id, ledger.refunds) { RefundPreview(entry, ledger, session, model) }
-            if(duplicate) CatalogRow(s("Duplikat transaksi", "Duplicate transaction"),glyph=LajurGlyph.Layers,
-                modifier=Modifier.testTag("receipt-duplicate"),open=model::duplicateReceipt)
-            OutsideWallet(entry,ledger,model)
+            if(refund && !task.outside) key(entry.id, ledger.refunds) {
+                RefundPreview(entry, ledger, session, model, task)
+            }
+            if(!task.active && duplicate) {
+                if(refund) SheetRule()
+                CatalogRow(s("Duplikat transaksi", "Duplicate transaction"),glyph=LajurGlyph.Layers,
+                    modifier=Modifier.testTag("receipt-duplicate"),open=model::duplicateReceipt)
+            }
+            if(outside && !task.refund) {
+                if(!task.outside && (refund || duplicate)) SheetRule()
+                OutsideWallet(entry,ledger,model,task,session.saving)
+            }
         }
     }
+    if(task.active) return
     if(ledger.isLinkedLoanPayment(entry)) RevealItem(3) {
         Action(s("Kelola pembayaran","Manage payment"),Modifier.fillMaxWidth().testTag("receipt-loan")) {
             val profile=ledger.paymentLoan(entry)

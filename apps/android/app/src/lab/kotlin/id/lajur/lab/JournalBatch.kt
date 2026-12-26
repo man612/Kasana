@@ -116,9 +116,13 @@ private fun BatchKind.glyph()=when(this) {
 @Composable
 private fun BatchPages(page: Int, size: Int, update: (Int) -> Unit) {
     val s = style
-    if (size > 8) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Action(s("Sebelumnya","Previous"), Modifier.weight(1f), enabled = page > 0) { update(page-1) }
-        Action(s("Berikutnya","Next"), Modifier.weight(1f).testTag("batch-page-next"), enabled = (page+1)*8 < size) { update(page+1) }
+    if (size > 8) Row(Modifier.fillMaxWidth().toolbarGlass(),verticalAlignment=Alignment.CenterVertically) {
+        PeriodStep(false,s("Halaman sebelumnya","Previous page"),Modifier.testTag("batch-page-back"),
+            enabled=page>0,grouped=true){update(page-1)}
+        Label(s("Halaman ","Page ")+(page+1)+" / "+((size+7)/8),14,true,modifier=Modifier.weight(1f),
+            align=androidx.compose.ui.text.style.TextAlign.Center)
+        PeriodStep(true,s("Halaman berikutnya","Next page"),Modifier.testTag("batch-page-next"),
+            enabled=(page+1)*8<size,grouped=true){update(page+1)}
     }
 }
 
@@ -144,12 +148,21 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
     val selected = remember(ids,eligible) { eligible.filter { it.id in ids } }
     val action = kind
     val locked = matching.size - eligible.size
+    val totals=remember(ledger,selected){ledger.selectionTotals(selected)}
+    val net=totals.values.sumOf{it.first-it.second}
     @Composable fun Totals() {
-        if(selected.isNotEmpty())InsightFold("batch-totals",s("Total pilihan per rekening","Selection by account")){
-            val totals=remember(ledger,selected){ledger.selectionTotals(selected)}
+        if(selected.isNotEmpty())InsightFold("batch-totals",s("Rincian per rekening","By account")){
             Label(s("Nilai bersih setelah pengembalian","Net after refunds"),13,color=s.muted)
-            for((a,n) in totals)CatalogRow(a.name,s("Masuk ","In ")+s.grossMoney(n.first)+" · "+s("Keluar ","Out ")+s.grossMoney(n.second))
-            Label(s.grossMoney(totals.values.sumOf{it.first-it.second}),17,true)
+            for((a,n) in totals) {
+                ValuePair(s.grossMoney(n.first-n.second),Modifier.fillMaxWidth(),size=15) {
+                    Label(a.name,14,true)
+                }
+                Label(s("Masuk ","In ")+s.grossMoney(n.first)+" · "+s("Keluar ","Out ")+s.grossMoney(n.second),13,color=s.muted)
+                Hairline()
+            }
+            if(!editing)ValuePair(s.grossMoney(net),Modifier.fillMaxWidth()){
+                Label(s("Bersih","Net"),14,true)
+            }
         }
     }
     if (!editing) {
@@ -265,27 +278,19 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
     BackHandler(enabled=!session.saving) { previous() }
     val step=action to target
     val reviewScroll=remember(step) { ScrollState(0) }
-    Column(Modifier.fillMaxWidth().fadedScroll(reviewScroll),
-        verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
+    // Keep the way back outside the moving list, including empty tag lists and review.
+    ScrollableFormWithPinnedAction(reviewScroll,body={
         JournalSlip {
-            SlipStamp(if(action==null)s("Pilih tindakan","Choose an action") else s.batchLabel(action),
-                ids.size.toString()+s(" transaksi dipilih"," entries selected"),action?.glyph() ?: LajurGlyph.Checklist,"batch-count")
+            SlipStamp(ids.size.toString()+s(" transaksi dipilih"," entries selected"),
+                if(action==null)s("Pilih tindakan","Choose an action") else s.batchLabel(action),
+                action?.glyph() ?: LajurGlyph.Checklist,"batch-count")
             SlipSeam()
-            @Composable fun EditSelection() {
-                BareAction(if(action==null)s("Ubah pilihan","Edit selection") else s("Kembali","Back"),
-                    Modifier.testTag("batch-edit-selection"),enabled=!session.saving) { previous() }
-            }
-            BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=LajurSpacing.item)) {
-                if(maxWidth<292.dp || LocalDensity.current.fontScale>1.15f) {
-                    Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.End) {
-                        Totals()
-                        EditSelection()
-                    }
-                } else Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-                    horizontalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
-                    Box(Modifier.weight(1f)) { Totals() }
-                    EditSelection()
+            Column(Modifier.fillMaxWidth().padding(horizontal=LajurSpacing.item),
+                verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
+                ValuePair(s.grossMoney(net),Modifier.fillMaxWidth(),size=16) {
+                    Label(s("Bersih","Net"),14,true)
                 }
+                key(step){Totals()}
             }
         }
         val stage=changePhase(step,Motion.ContextChangeDuration)
@@ -373,12 +378,18 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
             }
             if (!trash && !action.clearOnly && choice == null) {
                 if (options.isEmpty()) Label(s("Tidak ada perubahan yang tersedia.","No changes available."),13,color=s.muted)
-                if (options.size>8) SearchEntry(search,s("Cari","Search"),"batch-search") { search=it }
+                if (options.size>8) SearchEntry(search,when(action){
+                    BatchKind.Category->s("Cari kategori","Find category")
+                    BatchKind.Payee->s("Cari mitra","Find payee")
+                    BatchKind.JoinGroup->s("Cari grup","Find group")
+                    BatchKind.Payment->s("Cari pembayaran","Find payment")
+                    else->s("Cari tag","Find tag")
+                },"batch-search") { search=it }
                 val found = options.filter { it.second.contains(search.trim(),true) }
                 val matches=found.drop(optionPage*8).take(8)
                 val update=changePhase(matches,Motion.FilterChipDuration)
                 if(found.isEmpty() && options.isNotEmpty()) Label(s("Tidak ada hasil","No matches"),13,true,s.muted)
-                CatalogGroup {
+                CatalogGroup(picker=true) {
                     matches.forEachIndexed { index, option ->
                         if(index>0) SheetRule()
                         val field=when(action) {
@@ -450,5 +461,11 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
                 Modifier.fillMaxWidth().testTag("batch-confirm"),if(trash || action==BatchKind.ReplaceTag || action==BatchKind.ReplaceNote || action.clearOnly) ActionIntent.Destructive else ActionIntent.Primary,
                 !session.saving && changed.isNotEmpty()) { model.commitJournalBatch(ledger,JournalChange(ids,action,target,includeTags)) }
         }
-    }
+    },footer={
+        BareAction(when {
+            action==null -> s("Ubah pilihan","Edit selection")
+            target==null -> s("Kembali ke tindakan","Back to actions")
+            else -> s("Kembali ke pilihan","Back to options")
+        },Modifier.fillMaxWidth().testTag("batch-edit-selection"),enabled=!session.saving){previous()}
+    })
 }

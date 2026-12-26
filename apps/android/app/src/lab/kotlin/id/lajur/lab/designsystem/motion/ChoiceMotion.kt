@@ -200,9 +200,11 @@ internal fun Style.choiceSurface(tone: Color? = null): Color = when {
 @Composable
 internal fun ChoiceCheck(title: String, checked: Boolean, modifier: Modifier = Modifier, toggle: () -> Unit) {
     val s = style
-    Box(modifier.heightIn(min=LajurSpacing.touchTarget).clip(RoundedCornerShape(LajurSpacing.buttonRadius))
-        .choiceFill(if (checked) s.text else s.field).motionCheckbox(checked, onClick=toggle)
-        .padding(horizontal=LajurSpacing.item, vertical=8.dp), contentAlignment=Alignment.Center) {
-        Label(title,14,true,if (checked) s.actionText else s.text,align=TextAlign.Center)
+    Row(modifier.heightIn(min=LajurSpacing.touchTarget).clip(RoundedCornerShape(LajurSpacing.fieldRadius))
+        .choiceFill(if (checked) s.blue.copy(.14f) else s.field).motionCheckbox(checked, onClick=toggle)
+        .padding(horizontal=6.dp, vertical=6.dp), verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+        SelectionGlyph(checked,multiple=true)
+        Label(title,14,true,s.text,modifier=Modifier.padding(end=6.dp))
     }
 }

@@ -172,7 +172,7 @@ internal enum class LajurGlyph { Loan, Layers, Dial, Clock, Gauge, Cards, Activi
 }
 // Stable selection geometry: the icon slot never appears/disappears on tap.
 // A single retargetable spring drives the fill and two-stroke checkmark.
-@Composable internal fun SelectionGlyph(selected:Boolean,modifier:Modifier=Modifier){
+@Composable internal fun SelectionGlyph(selected:Boolean,modifier:Modifier=Modifier,multiple:Boolean=false){
     val s=style
     val reduced=LocalReducedMotion.current
     val phase=animateFloatAsState(if(selected)1f else 0f,
@@ -182,9 +182,19 @@ internal enum class LajurGlyph { Loan, Layers, Dial, Clock, Gauge, Cards, Activi
         val r=minOf(size.width,size.height)*.31f*(1f+.15f*Motion.indicatorStretch(p))
         val c=center
         val fill=s.blue
-        drawCircle(s.muted.copy(alpha=.52f*(1f-p)),r,c,style=Stroke(1.5.dp.toPx()))
+        val outline=s.muted.copy(alpha=.52f*(1f-p))
+        val edge=Stroke(1.5.dp.toPx())
+        if(multiple) {
+            val corner=androidx.compose.ui.geometry.CornerRadius(r*.32f)
+            val origin=c-Offset(r,r)
+            val box=androidx.compose.ui.geometry.Size(r*2,r*2)
+            drawRoundRect(outline,origin,box,corner,style=edge)
+            drawRoundRect(fill,origin,box,corner,alpha=p)
+        } else {
+            drawCircle(outline,r,c,style=edge)
+            if(p>0f) drawCircle(fill,r*(.82f+.18f*p),c,alpha=p)
+        }
         if(p>0f){
-            drawCircle(fill,r*(.82f+.18f*p),c,alpha=p)
             val a=Offset(c.x-r*.48f,c.y)
             val b=Offset(c.x-r*.12f,c.y+r*.35f)
             val end=Offset(c.x+r*.54f,c.y-r*.40f)

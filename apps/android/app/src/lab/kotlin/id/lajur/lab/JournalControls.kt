@@ -389,7 +389,7 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
                         if(key=="views")subtitle+s(" tersimpan"," saved") else subtitle,
                         12,color=if(applied)tone else s.muted,modifier=Modifier.reform(changePhase(subtitle),0))
                 }
-                Box(Modifier.graphicsLayer { rotationZ=angle.value }) { ChoiceChevron() }
+                DisclosureArrow(expanded)
             }
             if(applied) LajurIconButton(s("Lepas filter ","Clear filter ")+title,{
                 draft=when(key) {
@@ -472,29 +472,23 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
         }
         CatalogGroup {
             SectionRow("dates",s("Periode","Period"),period) {
-                Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    Action(all,Modifier.weight(1f).testTag("filter-all-dates"),
-                        draft.window==null && !draft.monthOnly && draft.from==null && draft.until==null) {
-                        draft=draft.copy(window=null,monthOnly=false,from=null,until=null)
-                    }
-                    Action(s.month(month),Modifier.weight(1f).testTag("filter-month"),draft.monthOnly) {
-                        draft=draft.copy(window=null,monthOnly=true,from=null,until=null)
-                    }
-                }
-                JournalWindow.entries.chunked(2).forEach { pair ->
-                    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                        pair.forEach { w ->
-                            Action(s.windowTitle(w),Modifier.weight(1f).testTag("filter-window-"+w.name),draft.window==w) {
-                                draft=draft.copy(window=w,from=null,until=null,monthOnly=false)
-                            }
-                        }
-                    }
-                }
                 val since=session.general.cycle(ledger.asOf).start
-                Action(s("Sejak gajian · ","Since payday · ")+s.day(since),Modifier.fillMaxWidth().testTag("filter-payday"),
-                    draft.from==since && draft.until==ledger.asOf && !draft.monthOnly && draft.window==null) {
-                    draft=draft.sincePayday(session.general,ledger.asOf)
+                val windows=JournalWindow.entries
+                val labels=listOf(s("Semua tanggal","All dates"),s.month(month))+
+                    windows.map{s.windowTitle(it)}+(s("Sejak gajian · ","Since payday · ")+s.day(since))
+                val tags=listOf("filter-all-dates","filter-month")+windows.map{"filter-window-"+it.name}+"filter-payday"
+                val active=when{
+                    draft.monthOnly->1
+                    draft.window!=null->windows.indexOf(draft.window)+2
+                    draft.from==since && draft.until==ledger.asOf->labels.lastIndex
+                    draft.from==null && draft.until==null->0
+                    else->-1
                 }
+                ChoiceSegments(labels,active,tag={tags[it]},separated=true){i->
+                    draft=if(i==labels.lastIndex)draft.sincePayday(session.general,ledger.asOf)
+                        else draft.copy(window=windows.getOrNull(i-2),monthOnly=i==1,from=null,until=null)
+                }
+                Label(s("Tanggal khusus","Custom dates"),13,true,s.muted)
                 PlanningDate(draft.from,null,"filter-from",s("Mulai","From"),month.atDay(1)) {
                     draft=draft.copy(window=null,from=it,monthOnly=false)
                 }

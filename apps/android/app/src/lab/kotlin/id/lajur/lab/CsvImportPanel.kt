@@ -121,15 +121,10 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                                 if(it!=null && it!=map.date)update(map.copy(date=it,dateOrder=null))
                             }
                             if(t.headers.size>=3) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                                    Action(s("Satu kolom","One amount"),Modifier.weight(1f).testTag("csv-single"),map.credit==null,!session.saving) {
-                                        open=null
-                                        if(map.credit!=null) update(map.copy(amount="",credit=null))
-                                    }
-                                    Action(s("Debit / kredit","Debit / credit"),Modifier.weight(1f).testTag("csv-dual"),map.credit!=null,!session.saving) {
-                                        open=null
-                                        if(map.credit==null) update(map.copy(amount="",credit=""))
-                                    }
+                                ChoiceSegments(listOf(s("Satu kolom","One amount"),s("Debit / kredit","Debit / credit")),
+                                    if(map.credit==null)0 else 1,tag={if(it==0)"csv-single" else "csv-dual"},enabled={!session.saving}){i->
+                                    open=null
+                                    if((i==0)!=(map.credit==null))update(map.copy(amount="",credit=if(i==0)null else ""))
                                 }
                             }
                             choice("amount",when(map.direction){

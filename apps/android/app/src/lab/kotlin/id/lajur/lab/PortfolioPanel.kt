@@ -132,11 +132,8 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                 }
                 if(size<history.size)Action(s("Lainnya","More"),Modifier.fillMaxWidth()){size+=12}
             }
-            Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                listOf(s("Ringkasan","Summary"),s("Posisi","Holdings"),s("Aktivitas","Activity")).forEachIndexed{i,label->
-                    Action(label,Modifier.weight(1f).testTag("portfolio-tab-"+i),tab==i){tab=i}
-                }
-            }
+            ChoiceSegments(listOf(s("Ringkasan","Summary"),s("Posisi","Holdings"),s("Aktivitas","Activity")),
+                tab,tag={"portfolio-tab-$it"}){tab=it}
             if(tab==0)ReturnReview(ledger,listOf(p),"returns-detail")
             when(tab){
                 0->CatalogGroup{
@@ -319,7 +316,9 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
         PanelHeading(LajurGlyph.Transfer,s("Setoran bersih","Net contributions"),s.month(series.first().first)+" – "+s.month(report.periods.last().through))
         FittedRollingMoney(report.net,28)
         if(report.net==0L)Label(s("Setoran dan penarikan bersih nol untuk periode ini.","Net deposits and withdrawals are zero for this period."),12,color=s.muted)
-        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf(3,6,12).forEach{n->Action(n.toString()+s(" bln"," mo"),Modifier.weight(1f).testTag("capital-span-"+n),months==n){months=n}}}
+        val periods=listOf(3,6,12)
+        ChoiceSegments(periods.map{it.toString()+s(" bln"," mo")},periods.indexOf(months),
+            tag={"capital-span-"+periods[it]}){ months=periods[it] }
         InsightFold("capital-period",s("Pilih jumlah bulan","Set months")){
             Action(s("Sejak awal tahun","Year to date"),Modifier.fillMaxWidth().testTag("capital-ytd")){months=ledger.asOf.monthValue}
             for(n in 1..12)CatalogRow(n.toString()+s(" bulan"," months"),selected=months==n,modifier=Modifier.testTag("capital-window-"+n),open={months=n})

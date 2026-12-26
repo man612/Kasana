@@ -78,17 +78,33 @@ internal fun ComparisonHeader(current:java.time.YearMonth, previous:java.time.Ye
 internal fun ReportPeriod(ledger: Ledger, month: MonthView, model: LabModel) {
     val s=style
     val index=ledger.months.indexOfFirst { it.month==month.month }
+    var selecting by remember(month.month){mutableStateOf(false)}
+    androidx.activity.compose.BackHandler(selecting){selecting=false}
     Row(Modifier.fillMaxWidth().toolbarGlass(),verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         PeriodStep(false,s("Bulan sebelumnya","Previous month"),Modifier.testTag("report-prev"),grouped=true,enabled=index<ledger.months.lastIndex) {
             model.update { copy(offset=(offset+1).coerceAtMost(ledger.months.lastIndex)) }
         }
-        Row(Modifier.weight(1f).reform(changePhase(month.month),0),
+        Row(Modifier.weight(1f).heightIn(min=LajurSpacing.touchTarget).testTag("report-period")
+            .disclosureState(selecting,s).motionClick{selecting=!selecting}.reform(changePhase(month.month),0),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp,Alignment.CenterHorizontally)) {
             LajurIcon(LajurGlyph.Calendar,s.blue,Modifier.size(18.dp))
-            Label(s.month(month.month),16,true,align=TextAlign.Center)
+            Label(s.month(month.month),15,true,align=TextAlign.Center,modifier=Modifier.weight(1f,fill=false))
+            DisclosureArrow(selecting)
         }
         PeriodStep(true,s("Bulan berikutnya","Next month"),Modifier.testTag("report-next"),grouped=true,enabled=index>0) { model.update { copy(offset=(offset-1).coerceAtLeast(0)) } }
+    }
+    MotionVisibility(selecting,follow=true){
+        var limit by remember(index){mutableIntStateOf(12)}
+        CatalogGroup(picker=true){
+            ledger.months.take(limit).forEachIndexed{i,item->
+                CatalogRow(s.month(item.month),selected=i==index,modifier=Modifier.testTag("report-month-$i"),open={
+                    selecting=false
+                    model.update{if(panel==Panel.Report && this.ledger===ledger)copy(offset=i)else this}
+                })
+            }
+            if(limit<ledger.months.size)BareAction(s("Bulan lainnya","More months"),Modifier.fillMaxWidth()){limit+=12}
+        }
     }
 }
 
@@ -178,9 +194,7 @@ internal fun PivotPanel(ledger:Ledger,month:MonthView,model:LabModel) {
                             Label(line.count.toString()+s(" transaksi"," transactions"),12,color=s.muted)
                         }
                     }
-                    val turn=animateFloatAsState(if(expanded==i)90f else 0f,
-                        if(LocalReducedMotion.current) androidx.compose.animation.core.snap() else spring(Motion.TravelDamping,Motion.LayoutStiffness),label="Expand group")
-                    Box(Modifier.graphicsLayer { rotationZ=turn.value }) { ChoiceChevron() }
+                    DisclosureArrow(expanded==i)
                 }
                 if (line.income>0 && line.expense>0) {
                     Label(s("Masuk  ","In  ")+s.money(line.income),13,color=s.green)

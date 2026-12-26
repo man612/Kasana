@@ -16,16 +16,18 @@ import id.lajur.mobile.parseLabAmount
             .semantics{stateDescription=if(expanded)s("Terbuka","Expanded")else s("Tertutup","Collapsed")}
         if (glyph == null) {
             Row(target.heightIn(min=LajurSpacing.touchTarget)
-                .controlFace(s.field,LajurSpacing.fieldRadius).motionClick { expanded = !expanded }
+                .controlFace(if(expanded)s.blue.copy(.12f) else s.field,LajurSpacing.fieldRadius)
+                .motionClick { expanded = !expanded }
                 .padding(horizontal=LajurSpacing.inset,vertical=LajurSpacing.related),
                 verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,
                 horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
-                Label(title,14,true,modifier=Modifier.weight(1f))
+                Label(title,14,true,if(expanded)s.blue else s.text,modifier=Modifier.weight(1f))
                 DisclosureArrow(expanded)
             }
         } else CatalogRow(title,glyph=glyph,modifier=target,expanded=expanded,open={expanded=!expanded})
         MotionVisibility(expanded,follow=true) {
-            Column(if(glyph!=null)Modifier.padding(horizontal=12.dp,vertical=8.dp) else Modifier,
+            Column(Modifier.fillMaxWidth().padding(start=6.dp)
+                .padding(end=2.dp,bottom=6.dp),
                 verticalArrangement=Arrangement.spacedBy(8.dp)) { content() }
         }
     }

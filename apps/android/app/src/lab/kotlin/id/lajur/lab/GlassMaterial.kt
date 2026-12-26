@@ -135,6 +135,24 @@ private val glints = Array(25) { step ->
         intensity = .68f, angle = 24f + step * 1.75f, falloff = 1.6f))
 }
 
+// Local rails and backdrop controls share the light stops. Local rails never
+// read the recorded layer, even when they sit next to a live toolbar icon.
+@Composable
+internal fun controlReflection(add:Boolean=false):Brush {
+    val dark=style.dark
+    val accent=style.blue
+    val white=if(dark)style.text else style.canvas
+    return remember(add,dark,accent,white){
+        Brush.verticalGradient(
+            0f to white.copy(if(dark) .18f else .44f),
+            .27f to white.copy(.025f),
+            .55f to white.copy(0f),
+            .84f to accent.copy(if(add) .11f else .045f),
+            1f to white.copy(if(dark) .10f else .32f)
+        )
+    }
+}
+
 @Composable
 internal fun Modifier.lensedGlass(
     source: GlassSource, target: LensTarget, shape: CornerBasedShape,
@@ -144,21 +162,7 @@ internal fun Modifier.lensedGlass(
     val status = remember(source, target) { LensStatus() }
     val reduced = LocalReducedMotion.current
     val backing = style.canvas
-    // The toolbar, rail and close button face the same light. Keep the centre
-    // clear and let Kyant supply the moving highlight. A flat or failed lens
-    // never draws this optical finish. The header has its own readable wash.
-    val dark = style.dark
-    val accent = style.blue
-    val white = if (dark) style.text else style.canvas
-    val reflection = remember(target, dark, accent, white) {
-        if (target == LensTarget.Header) null else Brush.verticalGradient(
-            0f to white.copy(if (dark) .18f else .44f),
-            .27f to white.copy(.025f),
-            .55f to white.copy(0f),
-            .84f to accent.copy(if (target == LensTarget.Add) .11f else .045f),
-            1f to white.copy(if (dark) .10f else .32f)
-        )
-    }
+    val reflection = if(target==LensTarget.Header)null else controlReflection(target==LensTarget.Add)
     // Keep the modifier node and its shader cache through drag recompositions.
     val filter = remember(source, target, shape, base, tint, frost, pressure, location, reduced, backing, reflection) {
         // A hardware View can still be replayed into a software canvas. Check

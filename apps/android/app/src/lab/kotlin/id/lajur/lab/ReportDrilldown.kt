@@ -83,10 +83,8 @@ internal fun Ledger.billWindow():List<DueItem>{
     key(month.month){InsightFold("flow-details",s("Rincian hari dan pekan","Daily and weekly detail")){
         var daily by rememberReading("ReportDrilldown.daily"){mutableStateOf(false)}
         val parts=remember(book,month,daily){book.flowIntervals(month,if(daily)1 else 7)}
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            Action(s("7 hari","7 days"),Modifier.weight(1f).testTag("flow-week"),!daily){daily=false}
-            Action(s("Harian","Daily"),Modifier.weight(1f).testTag("flow-day"),daily){daily=true}
-        }
+        ChoiceSegments(listOf(s("7 hari","7 days"),s("Harian","Daily")),if(daily)1 else 0,
+            tag={if(it==0)"flow-week" else "flow-day"}){ daily=it==1 }
         Label(s("Arus bersih berdasarkan transaksi setelah pengembalian.","Net cash flow after refunds."),12,color=s.muted)
         CatalogGroup{
             parts.forEachIndexed{i,part->
@@ -155,38 +153,37 @@ internal fun Ledger.billWindow():List<DueItem>{
 
 @Composable internal fun UpcomingBills(book:Ledger,model:LabModel){
     val s=style
-    InsightFold("bill-calendar",s("Kalender 30 hari","30-day calendar")){
-        BillBalances(book)
-        val items=remember(book){book.billWindow()}
-        val due=items.filter{it.date>=book.asOf}
-        val missing=due.count{it.signed==null}
-        val outflow=due.mapNotNull{it.signed}.filter{it<0}.fold(java.math.BigInteger.ZERO){a,b->a-b.toBigInteger()}
-        val inflow=due.mapNotNull{it.signed}.filter{it>0}.fold(java.math.BigInteger.ZERO){a,b->a+b.toBigInteger()}
-        Card{
-            Label(s.day(book.asOf)+" – "+s.day(book.asOf.plusDays(29)),14,true)
-            ValuePair(s.grossMoney(outflow)){Label(s("Harus dibayar","Due to pay"),13)}
-            ValuePair(s.grossMoney(inflow)){Label(s("Akan diterima","Expected income"),13)}
-            if(missing>0)Label(missing.toString()+s(" tanpa nominal belum dihitung."," without amounts excluded."),12,color=s.muted)
-            if(items.size>due.size)Label(s("Jadwal tertunda ditampilkan sekali di luar total. Selesaikan untuk melihat periode berikutnya.",
-                "Overdue schedules are shown once outside totals. Resolve to see following dates."),12,color=s.muted)
-            if(book.activeBills().any{it.due==null})Label(s("Jadwal tanpa tanggal tidak masuk kalender.","Undated schedules excluded."),12,color=s.muted)
-        }
-        var count by remember(book){mutableIntStateOf(8)}
-        CatalogGroup{
-            items.take(count).forEachIndexed{i,item->
-                if(i>0)SheetRule()
-                val past=item.date<book.asOf
-                val sub=when{
-                    past->s("Tertunda · ","Overdue · ")
-                    item.date!=item.bill.due->s("Perkiraan · ","Expected · ")
-                    else->""
-                }+s.day(item.date)+" "+item.date.year+if(item.signed==null)s(" · Nominal belum ada"," · No amount")else ""
-                CatalogRow(item.bill.name,sub,item.signed,captionColor=if(past)s.red else s.muted,
-                    modifier=Modifier.testTag("due-item-"+i),open={
-                        model.update{if(panel!=Panel.Bills||ledger!==book)this else copy(panel=Panel.BillDetail,selectedBillId=item.bill.id,billIssue=null)}
-                    })
-            }
-        }
-        if(items.size>count)Action(s("Lihat lainnya","Show more"),Modifier.fillMaxWidth()){count+=8}
+    val items=remember(book){book.billWindow()}
+    val due=items.filter{it.date>=book.asOf}
+    val missing=due.count{it.signed==null}
+    val outflow=due.mapNotNull{it.signed}.filter{it<0}.fold(java.math.BigInteger.ZERO){a,b->a-b.toBigInteger()}
+    val inflow=due.mapNotNull{it.signed}.filter{it>0}.fold(java.math.BigInteger.ZERO){a,b->a+b.toBigInteger()}
+    Card{
+        val last=book.asOf.plusDays(29)
+        Label(s.day(book.asOf)+" "+book.asOf.year+" – "+s.day(last)+" "+last.year,14,true)
+        ValuePair(s.grossMoney(outflow)){Label(s("Harus dibayar","Due to pay"),13)}
+        ValuePair(s.grossMoney(inflow)){Label(s("Akan diterima","Expected income"),13)}
+        if(missing>0)Label(missing.toString()+s(" tanpa nominal belum dihitung."," without amounts excluded."),12,color=s.muted)
+        if(items.size>due.size)Label(s("Jadwal tertunda ditampilkan sekali di luar total. Selesaikan untuk melihat periode berikutnya.",
+            "Overdue schedules are shown once outside totals. Resolve to see following dates."),12,color=s.muted)
+        if(book.activeBills().any{it.due==null})Label(s("Jadwal tanpa tanggal tidak masuk kalender.","Undated schedules excluded."),12,color=s.muted)
     }
+    BillBalances(book)
+    var count by remember(book){mutableIntStateOf(8)}
+    CatalogGroup{
+        items.take(count).forEachIndexed{i,item->
+            if(i>0)SheetRule()
+            val past=item.date<book.asOf
+            val sub=when{
+                past->s("Tertunda · ","Overdue · ")
+                item.date!=item.bill.due->s("Perkiraan · ","Expected · ")
+                else->""
+            }+s.day(item.date)+" "+item.date.year+if(item.signed==null)s(" · Nominal belum ada"," · No amount")else ""
+            CatalogRow(item.bill.name,sub,item.signed,captionColor=if(past)s.red else s.muted,
+                modifier=Modifier.testTag("due-item-"+i),open={
+                    model.update{if(panel!=Panel.Bills||ledger!==book)this else copy(panel=Panel.BillDetail,selectedBillId=item.bill.id,billIssue=null)}
+                })
+        }
+    }
+    if(items.size>count)Action(s("Lihat lainnya","Show more"),Modifier.fillMaxWidth()){count+=8}
 }

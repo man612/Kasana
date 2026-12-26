@@ -234,14 +234,13 @@ private fun ShareEdit.asShare(account:String):GoalShare?{
                                     if(free>0)java.math.BigDecimal.valueOf(free.toLong(),2).stripTrailingZeros().toPlainString()else "","1")
                             })
                         if(linked!=null){
-                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                                Action(s("Persentase","Share"),Modifier.weight(1f),!linked.fixed,free>0){
-                                    links[account.id]=linked.copy(fixed=false,amount=java.math.BigDecimal.valueOf(free.toLong(),2).stripTrailingZeros().toPlainString())
-                                }
-                                Action(s("Nominal tetap","Fixed amount"),Modifier.weight(1f),linked.fixed){
-                                    links[account.id]=linked.copy(fixed=true,amount="",position=(1+ledger.catalog.goals.filter{it.id!=id&&it.status!=GoalStatus.Archived}.count{
+                            ChoiceSegments(listOf(s("Persentase","Share"),s("Nominal tetap","Fixed amount")),
+                                if(linked.fixed)1 else 0,tag={"goal-mode-"+account.id+"-"+it},enabled={it==1 || free>0}){i->
+                                if(i==0 && linked.fixed)links[account.id]=linked.copy(fixed=false,
+                                    amount=java.math.BigDecimal.valueOf(free.toLong(),2).stripTrailingZeros().toPlainString())
+                                if(i==1 && !linked.fixed)links[account.id]=linked.copy(fixed=true,amount="",
+                                    position=(1+ledger.catalog.goals.filter{it.id!=id&&it.status!=GoalStatus.Archived}.count{
                                         g->g.shares.any{it.accountId==account.id&&it.fixedAmount!=null}}).toString())
-                                }
                             }
                             Field(linked.amount,if(linked.fixed)s("Nominal","Amount")else s("Persentase (%)","Share (%)"),
                                 "goal-share-"+account.id,numeric=linked.fixed){links[account.id]=linked.copy(amount=it.take(15))}

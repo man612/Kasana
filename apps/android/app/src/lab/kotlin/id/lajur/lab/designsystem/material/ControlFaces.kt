@@ -96,17 +96,19 @@ internal fun Modifier.iconControlFace(base: Color, radius: Dp = 21.dp, pressure:
         return lensedGlass(source, LensTarget.Toolbar, RoundedCornerShape(radius),
             base, if (style.dark) .26f else .36f, 1.5.dp, pressure)
     }
-    val fill = if (style.dark && base.alpha == 1f && effect == SurfaceEffect.Rim) androidx.compose.ui.graphics.lerp(base,style.text,.024f) else base
-    val face = controlFace(fill, radius)
-    return if (effect == SurfaceEffect.Rim)
-        face.drawWithCache(GlassRimDrawCache(style.dark, radius, true)).iconDew(style,pressure) else face
+    if(effect!=SurfaceEffect.Rim) return controlFace(base,radius)
+    val s=style
+    // Approximate the toolbar tint on the local opaque floor. Never lighten
+    // a selection tint or read a backdrop containing account amounts.
+    val fill=if(base.alpha==1f)lerp(s.canvas,base,if(s.dark).52f else .84f) else base
+    val face=controlFace(fill,radius)
+    return (if(base.alpha==1f)face.background(controlReflection()) else face)
+        .glassRim(s.dark,false,radius).iconDew(s,pressure)
 }
 
 @Composable
 internal fun Modifier.toolbarGlass(): Modifier {
     // Period and filter pills contain text. Only their local finish is allowed.
-    // Match the inline controls beside the rail. Do not stack a second
-    // gradient over the rim or introduce a lens underneath a text label.
     return iconControlFace(style.field, LajurSpacing.iconFace / 2, optical = false)
 }
 
@@ -246,8 +248,19 @@ private fun Modifier.iconDew(s:Style, pressure:State<Float>?) = drawWithCache {
     val inset=size.minDimension*.095f
     val bounds=androidx.compose.ui.geometry.Size(size.width-2*inset,size.height-2*inset)
     onDrawBehind {
-        if (size.width>size.height*1.12f || bounds.minDimension<=0f) return@onDrawBehind
+        if (bounds.minDimension<=0f) return@onDrawBehind
         val p=(pressure?.value ?: 0f).coerceIn(0f,1f)
+        // The same two opposing highlights follow the end caps of a rail.
+        // A stretched oval would cross the label. Keep the centre opaque.
+        if (size.width > size.height * 1.12f) {
+            val cap = androidx.compose.ui.geometry.Size(bounds.height, bounds.height)
+            drawArc(light.copy(.32f), 197f, 66f, false, Offset(inset,inset),cap,style=hair)
+            drawArc(tint.copy(.39f), 15f, 60f, false, Offset(size.width-inset-cap.width,inset),cap,style=hair)
+            translate(size.width-size.height*.55f,size.height*.94f) {
+                scale(1.4f,.42f,Offset.Zero) { drawCircle(pool,radius,Offset.Zero) }
+            }
+            return@onDrawBehind
+        }
         translate(size.width*(.58f-.14f*p),size.height*(.86f-.04f*p)) {
             scale(.85f+.12f*p,.33f,Offset.Zero) { drawCircle(pool,radius,Offset.Zero) }
         }
@@ -478,7 +491,8 @@ internal fun Modifier.liquidSelection(s: Style, water: DockWater) = drawWithCach
 
 @Composable
 internal fun Modifier.alertFace(settings: SheetStyle): Modifier =
-    clip(RoundedCornerShape(settings.radius)).background(style.popup)
+    clip(RoundedCornerShape(settings.radius)).background(style.sheetCard)
+        .glassRim(style.dark,LocalFlatControls.current || settings.tuning.solid,settings.radius)
 
 // Same safe geometry and Kyant path as the directory. The opaque centre is
 // drawn over the sample before the independent content column is painted.

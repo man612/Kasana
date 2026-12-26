@@ -3,8 +3,6 @@ package id.lajur.lab
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import id.lajur.mobile.checkedSum
 
 // A receipt can be split across several allocations. Resolve only its own
@@ -37,11 +35,10 @@ internal fun ReceiptLinks(row: Entry, book: Ledger, model: LabModel) {
         if (saving || panel != Panel.Receipt || receipt != row || ledger !== book || draft != null) this
         else openJournal(JournalFilter(source = source)).copy(receipt = null, receiptOrigin = null, directoryReturn = null)
     }
-    val state = if (open) s("Terbuka","Expanded") else s("Tertutup","Collapsed")
+    androidx.activity.compose.BackHandler(open){open=false}
     CatalogGroup {
         CatalogRow(s("Kaitan transaksi","Related records") + " · " + count,
-            if (open) s("Tutup rincian","Hide details") else null,
-            modifier = Modifier.testTag("receipt-links").semantics { stateDescription = state },
+            glyph=LajurGlyph.Link,expanded=open,modifier=Modifier.testTag("receipt-links"),
             open = { open = !open })
         if (open) {
             plans.forEach { line ->

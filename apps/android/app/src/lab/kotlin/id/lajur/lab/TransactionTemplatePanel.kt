@@ -79,7 +79,7 @@ private fun TemplatesList(session:Session,ledger:Ledger,model:LabModel){
                                         .joinToString(" · "),12,color=s.muted)
                                 }
                             }
-                            Box(Modifier.graphicsLayer { rotationZ=if(opened)90f else 0f }) { ChoiceChevron() }
+                            DisclosureArrow(opened)
                         }
                         if(opened) {
                             Hairline()

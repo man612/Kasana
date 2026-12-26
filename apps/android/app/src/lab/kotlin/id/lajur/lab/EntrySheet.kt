@@ -84,14 +84,7 @@ internal fun Editor(
         askTransfer(needsConfirmation)
         if (!needsConfirmation && next != null) edit { changeKind(next, ledger) }
     } }
-    val amountTone = when (draft.kind) {
-        Kind.Expense -> s.red
-        Kind.Income -> s.green
-        Kind.Transfer -> s.blue
-    }
     RevealItem(1) { Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()
-        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(
-            amountTone.copy(if(s.dark) .15f else .10f), amountTone.copy(.035f))), RoundedCornerShape(22.dp))
         .padding(vertical = 4.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             // Budget a whole grouped run including the currency and caret. Keep the same
@@ -271,9 +264,7 @@ internal fun Editor(
                     if (!expanded || locked || summary.isNotEmpty())
                         Label(hint, 12, color = if (locked) s.red else s.muted, lines = 2)
                 }
-                val turn = if (reduced) rememberUpdatedState(if (expanded) 90f else 0f)
-                    else animateFloatAsState(if (expanded) 90f else 0f, spring(Motion.TravelDamping,Motion.LayoutStiffness),label="Details arrow")
-                Box(Modifier.graphicsLayer { rotationZ=turn.value }) { ChoiceChevron() }
+                DisclosureArrow(expanded)
             }
             MotionVisibility(expanded, follow=true) {
                 Column(Modifier.resizeForContent(),verticalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
@@ -648,7 +639,7 @@ internal fun DisclosureArrow(expanded:Boolean) {
         label="Disclosure")
     Box(Modifier.graphicsLayer {
         val t=progress.value
-        rotationZ=if(rtl) -90f*t else 90f*t
+        rotationZ=(if(rtl) -90f else 90f)*(1f-2f*t)
         scaleY=1f-.21f*Motion.indicatorStretch(t)
     }) { ChoiceChevron() }
 }

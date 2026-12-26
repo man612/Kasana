@@ -48,7 +48,7 @@ internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? =
         })
         .padding(horizontal = if(option) 10.dp else LajurSpacing.inset, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
-        if (selected != null) SelectionGlyph(selected)
+        if (selected != null) SelectionGlyph(selected, multiple = multiple)
         if (account != null) AccountMark(account, 30.dp)
         else if (selected == null && glyph != null) Badge(glyph,tint ?: symbolColor(glyph))
         else if (selected == null && tint != null) Box(Modifier.size(10.dp).background(tint, CircleShape))

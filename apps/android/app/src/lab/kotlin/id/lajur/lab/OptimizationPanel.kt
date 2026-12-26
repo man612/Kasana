@@ -100,11 +100,10 @@ import androidx.compose.ui.unit.dp
             val duplicates=if(session.optimizeTab==0) remember(eligible){duplicateGroups(eligible)} else emptyList()
             val shown=remember(eligible,session.optimizeQuery){eligible.filter{e->e.note.contains(session.optimizeQuery,true)||e.account.name.contains(session.optimizeQuery,true)||e.category.name.contains(session.optimizeQuery,true)}}
             FormWithPinnedAction({
-                Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                    listOf(s("Duplikat","Duplicates"),s("Transaksi","Records"),s("Riwayat","History")).forEachIndexed{i,title->
-                        Action(title,Modifier.weight(1f).testTag("reconcile-tab-"+i),session.optimizeTab==i){
-                            model.update{copy(optimizeTab=i,optimizeSelection=emptySet(),optimizeKeep=null,optimizeQuery="",optimizeError=false)}
-                        }
+                ChoiceSegments(listOf(s("Duplikat","Duplicates"),s("Transaksi","Records"),s("Riwayat","History")),
+                    session.optimizeTab,tag={"reconcile-tab-$it"}){i->
+                    if(i!=session.optimizeTab)model.update{
+                        copy(optimizeTab=i,optimizeSelection=emptySet(),optimizeKeep=null,optimizeQuery="",optimizeError=false)
                     }
                 }
                 when(session.optimizeTab){
