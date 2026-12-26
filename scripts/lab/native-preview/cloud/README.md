@@ -36,3 +36,7 @@ Tambahkan `--panels` untuk menjalankan ketiga kelas render lengkap beserta tes k
 - Satu kunjungan tidak membuktikan seluruh interaksi pada suatu panel. Untuk perubahan spesifik, uji juga jalur masuk, batal, simpan, data kosong, ukuran sempit dan pengurangan gerak yang relevan. File render tetap di direktori lokal pengujian.
 
 Tinjauan visual Motion 19 mengubah satu acuan saja, `schedule-planning-id-390`, setelah membandingkan versi lama dan baru. Baris keterangan rentang setinggi 48 dp kini disembunyikan saat pilihan rentang sudah terlihat dan hasil tersedia tanpa kata kunci. Tombol cari sekunder dan tombol jadwalkan tetap terpisah. Posisi nota pertama dan tautan perencanaan tetap sama saat kembali dari Tujuan. Untuk 25 tampilan lainnya dan ambang perbandingan, acuan Motion 18 tetap berlaku.
+
+### Tinjauan Motion 20
+
+Perbandingan berpasangan terhadap Motion 19 memakai 15 tampilan yang ditandai pada host `43c058b92`. Empat tampilan Akun memperlihatkan bibir kantong dan jumlah rekening, tiga Analisis memisahkan dua aksi arus kas dan lima Dasbor menandai pengeluaran dan tagihan. Tiga tampilan lain mencakup editor, filter dan jadwal. Teks besar, mode privat, lebar 320 dp, serta mode terang dan gelap termasuk dalam tinjauan. Angka tersembunyi tetap disamarkan dan daftar rekening tetap ada. Sebelas acuan lain tetap dari versi sebelumnya. Toleransi dan dimensi tidak berubah. Ini acuan regresi teknis untuk data sintetis. Persetujuan visual pemilik dan pengukuran perangkat dilacak terpisah.
