@@ -1,5 +1,9 @@
 # Motion 23 · Navigasi, lembar dan kaca Lajur.
 
+## Motion 23 CP29 · kontrol dan keputusan di dalam lembar
+
+[Catatan CP29](CP29.md) memuat perubahan setelah masukan pemilik, keluarga komponen, tes, perbandingan dengan CP28 dan pekerjaan perangkat yang tersisa.
+
 ## Motion 23 CP28 · Pengaturan dan pemilih di dalam lembar
 
 Giliran 4 dari 4 mengikuti daftar CP24 dan mencakup 103 entri. Kode dan tes Android ada di `e4df3f3e6`, cabang lokal `lajur/motion-g45-cp28` dengan basis CP27 `578254c4e`. Sebelum pengiriman CP24–CP28, cabang GitHub `lajur/motion-g45` berada di CP23 `3bc47b4b9`. Perubahan menyentuh 37 berkas aplikasi dan dua berkas tes. Cakupan audit tahap ini berisi 41 panel, 12 menu, delapan pintasan, 11 rute pengaturan, delapan halaman identitas dan 23 rincian lintas layar. Sejumlah entri mengarah ke panel yang sama. Status per entri tersedia di CSV.

@@ -1,5 +1,9 @@
 # Lajur. di Moto G45 5G · gerak antarkomponen
 
+## CP29 lokal · koreksi dari pemilik
+
+Baca [hasil CP29 dan batas pengujian](CP29.md) sebelum petunjuk CP28 di bawah. Cabang lokal `lajur/motion-g45` memakai kode Android `712ecbad8` dan tes `d44c3dc78`. GitHub masih di CP28 saat diperiksa. Pertahankan isi Dasbor dan kartu utama Akun. Di kedua layar itu fokus pada kontrol header. Periksa jalur edit massal, arus kas, rincian pengeluaran, detail transaksi dan konfirmasi di Moto G45.
+
 ## Mulai di akun lain · Motion 23 CP28
 
 Gunakan [man612/Kasana di `lajur/motion-g45`](https://github.com/man612/Kasana/tree/lajur/motion-g45). Titik pemulihan adalah `checkpoint/m23-cp28`. Kode dan tes Android yang diuji ada di `e4df3f3e60789db6c1ca4ee127429c19e502a301`. Sesudahnya hanya dokumentasi dan bukti. Nama cabang lokal CP24 sampai CP28 di bawah mencatat riwayat kerja. Di GitHub gunakan cabang bersama dan tag `checkpoint/m23-cp24` sampai `checkpoint/m23-cp28`. Panduan [membuka checkout](#melanjutkan-dari-github) berlaku juga jika akun baru mulai di `main`.
