@@ -1,0 +1,18 @@
+Sumber e4df3f3e60789db6c1ca4ee127429c19e502a301
+Cloud audit e4df3f3e60789db6c1ca4ee127429c19e502a301
+Android design contract OK (209 Kotlin files, shared editor, 61 locked families)
+Interaction checks OK (shared selectors, multi-select, input, surfaces and timing)
+G45 references OK. New routes requiring evidence: []
+Offline checks only. No new device measurement.
+BUILD SUCCESSFUL in 1m 15s
+74 tests, 0 missing, skipped or failed
+Sheet floor, receipt and four portfolio corners OK: [[27, 27, 27, 27], [34, 34, 34, 34], [40, 40, 41, 41]]
+28 synthetic views, 25 require review
+{'audit': 74, 'final': 48, 'drop': 4, 'supplement': 622}
+743 unique Android tests passed. 1 skipped.
+src/components/common/immediate-section-transition.vue(24,53): error TS2304: Cannot find name 'ranslateY'.
+src/components/common/immediate-section-transition.vue(24,63): error TS2304: Cannot find name 'px'.
+src/components/widgets/subscriptions-overview.vue(414,207): error TS2532: Object is possibly 'undefined'.
+src/components/widgets/subscriptions-overview.vue(414,227): error TS2532: Object is possibly 'undefined'.
+src/components/widgets/subscriptions-overview.vue(414,289): error TS2532: Object is possibly 'undefined'.
+src/components/widgets/subscriptions-overview.vue(414,362): error TS2532: Object is possibly 'undefined'.

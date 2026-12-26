@@ -2,6 +2,8 @@
 
 **Android U0 di Moto G45** · [Branch pengembangan di Kasana](https://github.com/man612/Kasana/tree/lajur/motion-g45) · [Kode, hasil uji dan cara melanjutkan](preview/LANJUT.md). Periksa revisi yang dipakai sebelum membandingkan dengan catatan pengujian lama di bawah.
 
+**Motion 23 CP24–CP28 · U0** · [Serah terima CP28 dan audit 369 entri](preview/LANJUT.md#mulai-di-akun-lain--motion-23-cp28). Kode Android `e4df3f3e6` lulus 743 tes unik di host, satu tes integrasi dilewati. Peninjauan visual, pengukuran perangkat dan keputusan pemilik tetap terbuka.
+
 [Arsip preview Android](preview/README.md) · Enam iterasi desain, alat verifikasi APK, hasil pemasangan dan audit frame di HP.
 
 ## Target Android 31 Desember 2026 · U0 aktif

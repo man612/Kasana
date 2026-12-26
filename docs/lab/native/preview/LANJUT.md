@@ -1,5 +1,21 @@
 # Lajur. di Moto G45 5G · gerak antarkomponen
 
+## Mulai di akun lain · Motion 23 CP28
+
+Gunakan [man612/Kasana di `lajur/motion-g45`](https://github.com/man612/Kasana/tree/lajur/motion-g45). Titik pemulihan adalah `checkpoint/m23-cp28`. Kode dan tes Android yang diuji ada di `e4df3f3e60789db6c1ca4ee127429c19e502a301`. Sesudahnya hanya dokumentasi dan bukti. Nama cabang lokal CP24 sampai CP28 di bawah mencatat riwayat kerja. Di GitHub gunakan cabang bersama dan tag `checkpoint/m23-cp24` sampai `checkpoint/m23-cp28`. Panduan [membuka checkout](#melanjutkan-dari-github) berlaku juga jika akun baru mulai di `main`.
+
+**Pesan untuk sesi berikutnya**
+
+> Lanjutkan Lajur. Android native Compose untuk Moto G45 dari man612/Kasana, branch lajur/motion-g45. Cocokkan HEAD dengan GitHub dan tag checkpoint/m23-cp28. Baca AGENTS.md, apps/android/AGENTS.md, docs/lab/native/preview/LANJUT.md dan bagian CP28 di MOTION23.md. Gunakan bahasa Indonesia. Empat tahap audit sudah dikerjakan. Prioritaskan umpan balik terbaru pemilik, lalu tinjau perbedaan visual yang tersisa. Pertahankan draf, perilaku Kembali dan pemisahan dropdown dari modal. Tunjukkan perubahan dengan perbandingan sebelum dan sesudah. Bedakan tes host, perangkat dan persetujuan pemilik.
+
+### Peta pekerjaan dan bukti
+
+- [CP24, daftar awal 369 entri](performance/g45/motion/cp28/cp24.csv) memuat prioritas, giliran, tujuan dan lokasi sumber saat audit. Gunakan ID untuk pencarian. Beberapa pintu masuk menuju panel yang sama.
+- [CP25, tahap 1](MOTION23.md#motion-23-cp25--navigasi-dan-material-bersama) mencakup 80 entri giliran 1 di daftar awal. [CP26, tahap 2](performance/g45/motion/cp28/cp26.csv) mencakup 91 entri, [CP27, tahap 3](performance/g45/motion/cp28/cp27.csv) 95 entri dan [CP28, tahap 4](performance/g45/motion/cp28/cp28.csv) 103 entri. Nama gambar dan sidik berkas dalam CSV merujuk ke keluaran pengujian lokal.
+- [Ringkasan host](performance/g45/motion/cp28/host.txt) mencatat [743 tes unik lulus](performance/g45/motion/cp28/tes-lulus.txt), [satu tes dilewati](performance/g45/motion/cp28/tes-dilewati.txt) dan enam galat tipe web yang sudah ada. [25 acuan untuk ditinjau](performance/g45/motion/cp28/review.txt) sama dengan CP27. Pertahankan acuan sampai selisihnya diperiksa.
+- Untuk memeriksa ulang, gunakan [panduan audit cloud dan brief.py](../../../../scripts/lab/native-preview/cloud/README.md) dari checkout bersih. Pilih tes terkait dari CSV. Render sintetis mulai dengan `cp28-` di `LabRenderTest.kt` mencakup rekening, metode pembayaran, induk, tag, pemetaan tanggal, paket, model AI dan tautan identitas. Periksa lebar 320 dp dengan teks 150%, mode terang dan gelap. Bandingkan juga Frekuensi dan Kategori dengan CP27.
+- APK evaluasi lokal `id.lajur.lab.profile.g45.m23u.cp28` memiliki SHA-256 `4c50f1f23520287ac05ebfc42be205721e88951c8d0f448bbabb0e4dae75c126`. APK, galeri, kunci dan lingkungan lokal tidak ikut Git. Build ulang dengan kunci sementara menghasilkan sidik berbeda. [Alat ukur G45](../../../../scripts/lab/native-preview/g45/README.md) memeriksa paket dan sidik secara ketat. Jangan gunakan hasil M23 lama sebagai bukti CP28. Efek kaca, TalkBack dan kelancaran gerak masih menunggu pemeriksaan fisik dengan izin pemilik.
+
 ## Motion 23 CP28 · Pengaturan dan pemilih di dalam lembar
 
 Baca [perubahan dan batas CP28](MOTION23.md#motion-23-cp28--pengaturan-dan-pemilih-di-dalam-lembar). Tahap 4 dari 4 memakai kode dan tes Android `e4df3f3e6` pada cabang lokal `lajur/motion-g45-cp28` dengan basis CP27 `578254c4e`. Periksa daftar perbedaan visual dan galeri pemilih sebelum peninjauan pemilik. Pengujian fisik Moto G45 membutuhkan perangkat dan izin yang sesuai. Efek kaca, TalkBack serta kelancaran gerak di perangkat masih perlu diperiksa.
@@ -42,7 +58,9 @@ Untuk membuka salinan baru di folder terpisah, jalankan dari luar checkout lain.
 git clone --branch lajur/motion-g45 https://github.com/man612/Kasana.git Kasana-G45
 cd Kasana-G45
 git status -sb
-git merge-base --is-ancestor checkpoint/m23-cp15 HEAD
+git rev-parse HEAD
+git ls-remote origin refs/heads/lajur/motion-g45 refs/tags/checkpoint/m23-cp28
+git merge-base --is-ancestor checkpoint/m23-cp28 HEAD
 ```
 
 Pada checkout bersih yang sudah berada di `lajur/motion-g45`, gunakan `git pull --ff-only origin lajur/motion-g45`. Jika riwayat bercabang, tinjau kedua sisi dan pertahankan perubahan lokal. Untuk serah terima, catat hasil `git rev-parse HEAD` dan cocokkan dengan `git ls-remote origin refs/heads/lajur/motion-g45` setelah push. Laporkan terpisah apakah perubahan sudah masuk ke `main`.
