@@ -5,7 +5,7 @@ import csv
 from pathlib import Path
 import re
 
-from coverage_matrix import table
+from coverage_matrix import table, passing_cases
 
 
 def write(folder, name, columns, rows):
@@ -59,7 +59,22 @@ def literal_tags(calls, events):
              ",".join(sorted(scopes[tag])) or "-") for tag, sources in sorted(sites.items())]
 
 
-def snapshot(run, index, out):
+def verified_returns(folder, scope):
+    passed = passing_cases(folder)
+    visits = set(map(tuple, table(folder / "visits.tsv")))
+    clicks = {(r[0], r[1]) for r in table(folder / "interaction.tsv") if r[2:4] == ["click", "close"]}
+    result = {}
+    for case, panel, parent in table(folder / "returns.tsv"):
+        if (case not in passed or (panel, case) not in visits or (case, panel) not in clicks
+                or panel not in scope or parent not in scope or panel == parent or panel in result):
+            raise ValueError(f"Unverified cancellation from {panel}")
+        result[panel] = (parent, case)
+    if len(result) != 31 or "Discard" not in result:
+        raise ValueError("Expected 30 dependent panels and Discard")
+    return [(panel, *values) for panel, values in sorted(result.items())]
+
+
+def snapshot(run, index, out, returns=None):
     if (run / "review.txt").read_text().strip():
         raise ValueError("Review failed checks and regenerate the audit")
     panels = list(table(run / "panels.tsv"))[1:]
@@ -69,6 +84,7 @@ def snapshot(run, index, out):
             or {p[0] for p in panels} != {r[0] for r in coverage[1:] if not r[0].startswith("tab-")}
             or any(r[1] == "missing" for r in coverage[1:])):
         raise ValueError("Expected all Living Ledger families, panels and tabs")
+    cancellations = verified_returns(returns or run, {r[0] for r in coverage[1:]})
     events = list(table(run / "actions.tsv"))[1:]
     cases, timings = summarize(events)
     tags = literal_tags(list(table(index / "calls.tsv"))[1:], events)
@@ -79,6 +95,7 @@ def snapshot(run, index, out):
           [(*row[:-1], ",".join(sorted({x.rsplit(":", 1)[0] for x in row[-1].split(",") if x})) or "-")
            for row in components])
     write(out, "tags.tsv", "literal sites callers click touch scroll_to replace scopes", tags)
+    write(out, "returns.tsv", "scope after_cancel test", cancellations)
     write(out, "cases.tsv", "scope test click touch scroll_to replace render roles control_before session", cases)
     write(out, "motion.tsv", "test series scope captured_offsets_ms", timings)
     for source in (index / "composables.tsv", run / "coverage.tsv", run / "panels.tsv", run / "routes.tsv",
@@ -90,5 +107,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("run", "index", "out"):
         parser.add_argument(key, type=Path)
+    parser.add_argument("--returns", type=Path, help="A separate passing cancel audit on the same app source")
     options = parser.parse_args()
-    snapshot(options.run, options.index, options.out)
+    snapshot(options.run, options.index, options.out, options.returns)

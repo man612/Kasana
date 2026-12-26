@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw
 from audit import compare, panel_checklist, signature
 import emulator
 import optics
-from coverage_matrix import generate, table
+from coverage_matrix import generate, table, held_samples
 from snapshot import literal_tags, summarize
 from compare_views import review
 
@@ -79,6 +79,17 @@ class CloudAuditTest(unittest.TestCase):
         self.assertEqual([("save", 2, 1), ("status", 1, 0)], [(r[0], r[1], r[3]) for r in rows])
         self.assertNotIn("private", str(rows))
 
+    def test_holds_preserve_only_the_recorded_offsets(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "renders").mkdir()
+            (root / "renders/motion-wallet-448-hold-512.png").touch()
+            self.assertEqual({"motion-wallet-448", "motion-wallet-480", "motion-wallet-512"},
+                             held_samples(root))
+            (root / "renders/motion-wallet-512-hold-513.png").touch()
+            with self.assertRaises(ValueError):
+                held_samples(root)
+
     def test_visual_drift(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "view.png"
@@ -105,6 +116,17 @@ class CloudAuditTest(unittest.TestCase):
             report = (out / "panels.tsv").read_text()
             self.assertIn("Receipt\tscenario\tT.open\t1", report)
             self.assertIn("Editor\tfixture", report)
+
+    @patch("optics.time.sleep")
+    @patch("optics.adb")
+    @patch("optics.tree")
+    def test_close_requires_unique_enabled_sample_target(self, tree, adb, sleep):
+        node = {"resource-id": "close", "clickable": "true", "enabled": "true",
+                "bounds": "[480,80][552,152]"}
+        tree.side_effect = [[node, node], [dict(node, enabled="false")], [node]]
+        optics.menu_action({"Close", "Tutup"}, resource="close")
+        self.assertEqual(2, sleep.call_count)
+        adb.assert_called_once_with("shell", "input", "tap", "516", "116")
 
     def test_only_visible_dock_ids(self):
         nodes = ET.fromstring('<hierarchy><node text="Journal" bounds="[1,2][3,4]"/>'

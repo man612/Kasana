@@ -29,10 +29,16 @@ def dock(y):
     return frame.crop((42, y - 26, frame.width - 137, y + 26))
 
 
-def menu_action(labels):
-    for _ in range(5):
-        buttons = [node for node in tree() if node.get("content-desc") in labels
-                   and node.get("enabled") == "true" and node.get("clickable") == "true"]
+def menu_action(labels, resource=None):
+    for attempt in range(5):
+        nodes = tree()
+        # The localized description can appear on a child of the clickable
+        # semantics node. Target only the static ID exported by the sample.
+        candidates = [n for n in nodes if (n.get("resource-id") == resource if resource else
+                      n.get("content-desc") in labels)]
+        buttons = [n for n in candidates if n.get("enabled") == "true" and n.get("clickable") == "true"]
+        print("Menu selector", resource or "open", attempt+1, "nodes", len(nodes),
+              "matches", len(candidates), "clickable", len(buttons), flush=True)
         if len(buttons) == 1:
             left, top, right, bottom = map(int, re.findall(r"-?\d+", buttons[0].get("bounds")))
             if right > left and bottom > top:
@@ -105,8 +111,12 @@ def check_sample():
     time.sleep(4)
     frame = Image.open(io.BytesIO(adb("exec-out", "screencap", "-p"))).convert("RGB")
     print("Menu side rows distinct from body (left, right):", perimeter(frame), flush=True)
-    menu_action({"Close", "Tutup"})
+    menu_action({"Close", "Tutup"}, resource="close")
+    time.sleep(3)
     wait("Dashboard", selected=True)
+    wait("add")
+    if any(node.get("resource-id") == "close" for node in tree()):
+        raise RuntimeError("Menu still covering Dashboard")
     if adb("shell", "pidof", PACKAGE).decode().strip() != pid:
         raise RuntimeError("Sample process did not survive the sheet")
 

@@ -3,6 +3,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 import argparse
 import csv
+import re
 import xml.etree.ElementTree as ET
 
 
@@ -11,7 +12,7 @@ def table(path):
         yield from csv.reader(file, delimiter="\t")
 
 
-def generate(folder):
+def passing_cases(folder):
     successful = set()
     unsuccessful = set()
     for report in sorted((folder / "tests").glob("TEST-*.xml")):
@@ -21,6 +22,25 @@ def generate(folder):
     successful -= unsuccessful
     if not successful:
         raise ValueError("No passing XML")
+    return successful
+
+
+def held_samples(folder):
+    held = set()
+    for image in (folder / "renders").glob("motion-*-hold-*.png"):
+        match = re.fullmatch(r"(motion-.+)-(\d{3})-hold-(\d{3})", image.stem)
+        if not match:
+            raise ValueError(f"Unexpected retained frame {image.name}")
+        first, last = map(int, match.groups()[1:])
+        if last <= first or (last-first) % 32:
+            raise ValueError(f"Unexpected hold duration {image.name}")
+        held.update(f"{match[1]}-{ms:03d}" for ms in range(first, last+1, 32))
+    return held
+
+
+def generate(folder):
+    successful = passing_cases(folder)
+    held = held_samples(folder)
     scope = {row[1] if row[0] == "panel" else "tab-" + row[1]
              for row in table(folder / "routes.tsv") if row[0] in {"panel", "tab"}}
     observed = defaultdict(set)
@@ -53,10 +73,8 @@ def generate(folder):
                 continue
             if area not in scope or kind not in {"click", "touch", "scroll-to", "replace", "render"}:
                 raise ValueError(f"Unknown interaction scope or event {area}/{kind}")
-            if kind == "render" and not (folder / "renders" / (tag + ".png")).is_file():
-                # Consecutive identical motion frames may have been compacted.
-                counts[area]["compacted"] += 1
-                continue
+            if kind == "render" and tag not in held and not (folder / "renders" / (tag + ".png")).is_file():
+                raise ValueError(f"Missing Compose capture {tag}")
             out.writerow(row)
             counts[area][kind] += 1
             flags[area].update(states.split(","))

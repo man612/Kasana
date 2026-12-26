@@ -7572,6 +7572,68 @@ class LabRenderTest {
         }
     }
 
+    @Test fun cloudDirectoryConnectedBookLoadsRetriesAndReturnsWithoutWriting() {
+        start()
+        val model = ui.activity.model
+        val local = model.state.value.ledger!!
+        val gate = java.util.concurrent.CountDownLatch(1)
+        val attempts = java.util.concurrent.atomic.AtomicInteger()
+        val writes = java.util.concurrent.atomic.AtomicInteger()
+        val account = """{"id":"a","name":"Tunai","type":"system","currencyCode":"IDR","accountCategory":"cash","status":"active","currentBalance":50000}"""
+        val fake = BookTransport { method, path, _ ->
+            if (method != "GET") {
+                writes.incrementAndGet()
+                throw BookRequestFailure(ServerProblem.Forbidden)
+            }
+            if (path != "/accounts") """{"response":[]}"""
+            else when (attempts.incrementAndGet()) {
+                1 -> {
+                    check(gate.await(45, java.util.concurrent.TimeUnit.SECONDS))
+                    throw BookRequestFailure(ServerProblem.Unavailable)
+                }
+                2 -> """{"response":[]}"""
+                else -> """{"response":[$account]}"""
+            }
+        }
+        try {
+            ui.runOnIdle {
+                model.update { copy(tab=Tab.Dashboard,english=false,dark=true) }
+                model.connectDirectory(fake)
+            }
+            val session = requireNotNull(model.directorySession.value)
+            ui.onNodeWithText("Memuat data…").assertIsDisplayed()
+            ui.onNodeWithTag("cash-balance").assertDoesNotExist()
+            capture("connected-loading-390")
+            gate.countDown()
+            ui.waitUntil(20_000) { session.cash.error != null && !session.cash.busy }
+            ui.onNodeWithTag("cash-error").assertIsDisplayed()
+            ui.onNodeWithTag("cash-balance").assertDoesNotExist()
+            capture("connected-error-390")
+            ui.onNodeWithTag("cash-retry").assertIsEnabled().performClick()
+            ui.waitUntil(20_000) { session.cash.data != null && !session.cash.busy }
+            ui.onNodeWithText("Belum ada rekening yang sesuai.").assertIsDisplayed()
+            ui.onNodeWithTag("cash-error").assertDoesNotExist()
+            capture("connected-empty-390")
+            ui.onNodeWithTag("cash-refresh").performScrollTo().performClick()
+            ui.waitUntil(20_000) { session.cash.data?.accounts?.size == 1 && !session.cash.busy }
+            ui.onNodeWithTag("cash-balance").performScrollTo().assertIsDisplayed()
+            ui.onNodeWithTag("Accounts").performClick().assertIsSelected()
+            ui.onNodeWithTag("cash-account-a").performScrollTo().assertIsDisplayed()
+            capture("connected-accounts-390")
+            ui.onNodeWithTag("cash-account-a").performClick()
+            ui.onNodeWithTag("cash-accounts").performScrollTo().performClick()
+            ui.onNodeWithTag("cash-account-a").assertExists()
+            assertEquals(0, writes.get())
+            assertSame(local, model.state.value.ledger)
+        } finally {
+            gate.countDown()
+            ui.runOnIdle { model.connectDirectory(null) }
+        }
+        ui.onNodeWithTag("cash-account-a").assertDoesNotExist()
+        ui.onNodeWithTag("Accounts").assertIsSelected()
+        assertSame(local, model.state.value.ledger)
+    }
+
     @Test fun cloudDirectoryAnchorsKeepReceiptAndSleeveIndependent() {
         start()
         val model = ui.activity.model

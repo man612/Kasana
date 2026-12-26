@@ -55,6 +55,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     }
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable private fun OverlayBody(session:Session,ledger:Ledger,model:LabModel,closing:Boolean,
     onClosed:()->Unit,switchable:Boolean,changeLanguage:()->Unit){
     val s = style
@@ -307,7 +308,11 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             val closePressure = remember(panel, reduced) { Animatable(0f) }
                             Box(Modifier.testTag("close").size(LajurSpacing.touchTarget).clip(CircleShape)
                                 .motionIconClick(closePressure, enabled = !session.saving && !closing, onClick = exit)
-                                .semantics { contentDescription = close }, contentAlignment = Alignment.Center) {
+                                .semantics {
+                                    contentDescription = close
+                                    // Scope this to the static close button only. Form tags can carry IDs.
+                                    testTagsAsResourceId = BuildConfig.LAB_CAPTURE_ALLOWED
+                                }, contentAlignment = Alignment.Center) {
                                 Canvas(Modifier.size(LajurSpacing.iconFace).graphicsLayer {
                                     val p = chrome?.let { Motion.revealGeometry(it.value, 2) } ?: 1f
                                     rotationZ = -32f * (1f - p)
