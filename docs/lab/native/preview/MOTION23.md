@@ -1,8 +1,8 @@
 # Motion 23 · Navigasi, lembar dan kaca Lajur.
 
-## CP40 lokal · tahap 3
+## CP40 · tahap 3 selesai di host, lanjut tahap 4
 
-Baca [hasil Jurnal dan transaksi](CP40.md) dan [tujuh tahap](TAHAP-DESAIN.md). Sumber APK CP40 di `9e80e9ddd` pada `lajur/motion-g45`. Berikutnya tahap 4, jadwal, anggaran dan rencana. Pertahankan susunan empat halaman depan dan Tambah transaksi. Utamakan 360 dan 390 dp dengan ukuran teks 100%. GitHub masih CP28 saat diperiksa. Uji gerak, suhu, keyboard dan TalkBack pada G45 masih terbuka.
+Mulai dari [panduan lintas akun](MULAI.md), [hasil Jurnal dan transaksi](CP40.md) dan [tujuh tahap](TAHAP-DESAIN.md). Sumber APK CP40 di `9e80e9ddd`, tes di `d9c7c8222`, catatan dan pengukuran di `88050670e` pada `lajur/motion-g45`. Berikutnya jadwal, anggaran dan rencana. Utamakan teks sistem 100% pada 360 dan 390 dp. Uji gerak, suhu, keyboard dan TalkBack pada Moto G45 masih terbuka. Keterangan remote CP28 di riwayat bawah adalah kondisi sebelum sinkronisasi.
 
 ## CP39 lokal · tahap 2
 
