@@ -2567,6 +2567,297 @@ class LabRenderTest {
         assertSame(book,model.state.value.ledger)
     }
 
+    @Test @Config(qualifiers="in-rID-w360dp-h800dp-port-night-mdpi")
+    fun cp39AccountAppearanceStaysInDraftAndCanBeCancelled(){
+        animationScale(1f)
+        val book=startExampleBook()
+        val model=ui.activity.model
+        val account=book.manualAccounts().first{it.markKey()=="bca"}
+        fun hit(tag:String)=ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+        ui.runOnIdle{model.update{copy(tab=Tab.Accounts,panel=Panel.AccountDetail,selectedAccountId=account.id)}}
+        capture("cp39-detail")
+        hit("account-edit")
+        capture("cp39-form")
+        recordTransition("cp39-open","card-style")
+        ui.onNodeWithTag("finish-paspor-blue").assertExists()
+        capture("cp39-bank")
+        hit("finish-paspor-platinum")
+        hit("logo-picker")
+        ui.onNodeWithTag("logo-search").performTextReplacement("dana")
+        hit("logo-choice-dana")
+        ui.onNodeWithTag("account-design-reset").performScrollTo().assertIsDisplayed()
+        capture("cp39-reset")
+        hit("card-style")
+        ui.onNodeWithTag("finish-auto").assertIsSelected()
+        ui.onNodeWithTag("finish-lagoon").assertDoesNotExist()
+        capture("cp39-single")
+        ui.onNodeWithTag("finish-sun").performScrollTo().assertIsDisplayed()
+        recordTransition("cp39-choose","finish-sun")
+        ui.onNodeWithTag("account-name").assertIsDisplayed()
+        capture("cp39-selected")
+        hit("card-style")
+        ui.onNodeWithTag("finish-sun").performScrollTo().assertIsSelected()
+        capture("cp39-motif")
+        androidBack()
+        ui.onNodeWithTag("account-name").assertTextContains(account.name)
+        ui.onNodeWithTag("close").performClick()
+        ui.waitForIdle()
+        assertSame(book,model.state.value.ledger)
+        assertEquals(Panel.AccountDetail,model.state.value.panel)
+        hit("account-edit")
+        hit("card-style")
+        hit("finish-paspor-platinum")
+        hit("logo-picker")
+        ui.onNodeWithTag("logo-search").performTextReplacement("dana")
+        hit("logo-choice-dana")
+        ui.onNodeWithTag("account-save").assertIsEnabled().performClick()
+        awaitReviewCompletion(model)
+        assertFalse(model.state.value.saveFailed)
+        assertEquals(Panel.AccountDetail,model.state.value.panel)
+        val after=requireNotNull(model.state.value.ledger)
+        val saved=after.accounts.single{it.id==account.id}
+        assertEquals("dana",saved.markKey())
+        assertNull(saved.cardStyle)
+        assertEquals(WalletArt.Lagoon,saved.artwork())
+        assertEquals(book.balances[account],after.balances[saved])
+        assertEquals(book.entries.map{it.signed},after.entries.map{it.signed})
+    }
+
+    @Test @Config(qualifiers="in-rID-w360dp-h800dp-port-night-mdpi")
+    fun cp39OpeningReviewBackAndHistoryRespectTheActiveAccount(){
+        val book=startExampleBook()
+        val model=ui.activity.model
+        val a=book.manualAccounts().first{it.markKey()=="bca"}
+        fun hit(tag:String)=ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+        ui.runOnIdle{model.update{copy(panel=Panel.AccountDetail,tab=Tab.Accounts,selectedAccountId=a.id)}}
+        hit("account-more")
+        val row=book.entries.filter{it.account.id==a.id}[3]
+        ui.onNodeWithTag("account-row-"+row.id).assertExists()
+        hit("account-more")
+        ui.onNodeWithTag("account-row-"+row.id).assertDoesNotExist()
+        hit("account-manage")
+        hit("opening-edit")
+        ui.onNodeWithTag("opening-revise").performTextReplacement("1234567")
+        hit("opening-review")
+        capture("cp39-review")
+        ui.onNodeWithTag("account-detail-back").performClick()
+        ui.onNodeWithTag("opening-revise").assertTextContains("1234567")
+        ui.onNodeWithTag("account-detail-back").performClick()
+        hit("account-archive")
+        capture("cp39-archive")
+        hit("account-revision-cancel")
+        ui.onNodeWithTag("account-detail-back").performClick()
+        ui.onNodeWithTag("account-manage").assertIsDisplayed()
+        capture("cp39-settings")
+        hit("account-journal")
+        ui.runOnIdle{
+            assertEquals(Tab.Journal,model.state.value.tab)
+            assertEquals(a.id,model.state.value.filters.accountId)
+            assertSame(book,model.state.value.ledger)
+        }
+    }
+
+    @Test fun cp39CancelDiagonalOrReverseGestureDoesNotRevealBalances(){
+        animationScale(1f)
+        start()
+        ui.onNodeWithTag("Accounts").performClick()
+        val a=AccountMix(ui.activity.model.state.value.ledger!!.activeBalances()).positive.first().key
+        val share=ui.onNodeWithTag("share-"+a.id)
+        val summary=ui.onNodeWithTag("portfolio-summary")
+        summary.performTouchInput { down(center);moveBy(Offset(0f,32f));cancel() }
+        share.assertDoesNotExist()
+        summary.performTouchInput { down(center);moveBy(Offset(0f,32f));moveTo(center);up() }
+        share.assertDoesNotExist()
+        summary.performTouchInput { down(center);moveBy(Offset(34f,37f));up() }
+        share.assertDoesNotExist()
+        summary.performClick()
+        share.assertIsDisplayed()
+        summary.performClick()
+        share.assertDoesNotExist()
+    }
+
+    @Test fun cp39RenameRevertsToOriginalCardAndKeepsSelectionOnBack(){
+        val book=startExampleBook()
+        val model=ui.activity.model
+        val a=book.manualAccounts().first{it.markKey()=="bca"}
+        fun hit(tag:String)=ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+        ui.runOnIdle{model.update{copy(english=true,dark=false,panel=Panel.AccountEdit,selectedAccountId=a.id)}}
+        hit("logo-picker")
+        hit("logo-mode-auto")
+        hit("card-style")
+        hit("finish-paspor-platinum")
+        ui.onNodeWithTag("account-name").performTextReplacement("DANA")
+        ui.onNodeWithTag("account-design-reset").assertExists()
+        ui.onNodeWithTag("account-name").performTextReplacement(a.name)
+        ui.onNodeWithTag("account-design-reset").assertDoesNotExist()
+        capture("cp39-light")
+        hit("card-style")
+        ui.onNodeWithTag("finish-paspor-platinum").assertIsSelected()
+        ui.onNodeWithTag("account-return").performClick()
+        hit("account-kind")
+        capture("cp39-kind")
+        ui.onNodeWithTag("account-save").assertDoesNotExist()
+        androidBack()
+        hit("account-payment")
+        capture("cp39-payment")
+        ui.onNodeWithTag("account-return").performClick()
+        ui.onNodeWithTag("account-payment").assertIsDisplayed()
+        hit("logo-picker")
+        ui.onNodeWithTag("logo-search").performTextReplacement("unknown-wallet")
+        ui.onNodeWithTag("logo-empty").assertIsDisplayed()
+        capture("cp39-empty")
+        androidBack()
+        ui.onNodeWithTag("account-name").assertTextContains(a.name)
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test @Config(qualifiers="in-rID-w360dp-h800dp-port-night-mdpi")
+    fun cp39ForecastAndCardChoiceRestAtTheSameValues(){
+        animationScale(1f)
+        val book=startExampleBook()
+        val model=ui.activity.model
+        val account=book.manualAccounts().first{it.markKey()=="bca"}
+        fun hit(tag:String)=ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+        ui.runOnIdle{model.update{copy(tab=Tab.Accounts,panel=Panel.AccountDetail,selectedAccountId=account.id)}}
+        hit("account-forecast")
+        hit("forecast-window-7")
+        capture("cp39-week")
+        hit("forecast-window-90")
+        val last=book.forwardBalances(90)[account].orEmpty().lastOrNull()?.closing ?: book.balances.getValue(account).toBigInteger()
+        ui.onNodeWithTag("account-forecast-closing").assertIsDisplayed()
+        ui.onAllNodesWithText(Style(true,false).grossMoney(last),useUnmergedTree=true)
+            .fetchSemanticsNodes().let{assertTrue(it.isNotEmpty())}
+        capture("cp39-quarter")
+        androidBack()
+        hit("account-edit")
+        hit("account-add-limit")
+        ui.onNodeWithTag("account-credit-limit").performScrollTo().assertIsDisplayed()
+        hit("account-hide-limit")
+        hit("card-style")
+        ui.waitForIdle()
+        capture("cp39-idle")
+        ui.mainClock.advanceTimeBy(1000)
+        capture("cp39-still")
+        val files=File(requireNotNull(System.getProperty("lajur.previews")))
+        assertArrayEquals(File(files,"cp39-idle.png").readBytes(),File(files,"cp39-still.png").readBytes())
+        ui.onNodeWithTag("account-return").performClick()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun cp39FixedLogoAndCardPickerSurviveQuickBackWithoutSaving(){
+        animationScale(0f)
+        val book=startExampleBook()
+        val model=ui.activity.model
+        val a=book.manualAccounts().first{it.markKey()=="mandiri"}
+        fun hit(tag:String)=ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+        ui.runOnIdle{model.update{copy(tab=Tab.Accounts,panel=Panel.AccountEdit,selectedAccountId=a.id)}}
+        hit("card-style")
+        capture("cp39-mandiri")
+        hit("finish-visa-business")
+        hit("logo-picker")
+        ui.onNodeWithTag("logo-search").performTextReplacement("DANA")
+        androidBack()
+        hit("card-style")
+        ui.onNodeWithTag("finish-visa-business").performScrollTo().assertIsSelected()
+        androidBack()
+        ui.onNodeWithTag("account-name").assertTextContains(a.name)
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test @Config(qualifiers="in-rID-w360dp-h800dp-port-night-mdpi")
+    fun cp39GroupMemberReturnsToTheSameGroupAndCancelLeavesLinksIntact(){
+        val book=startExampleBook()
+        val model=ui.activity.model
+        val group=book.catalog.accountGroups.first{it.accountIds.isNotEmpty()}
+        val id=group.accountIds.first()
+        fun hit(tag:String)=ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+        ui.runOnIdle{model.update{copy(tab=Tab.Accounts,panel=Panel.AccountGroupDetail,selectedAccountGroupId=group.id)}}
+        hit("ag-edit")
+        ui.onNodeWithTag("ag-name").performTextReplacement("Perubahan sementara")
+        capture("cp39-group-edit")
+        androidBack()
+        assertEquals(Panel.AccountGroupDetail,model.state.value.panel)
+        hit("ag-unlink-"+id)
+        capture("cp39-group-unlink")
+        androidBack()
+        hit("ag-detail-account-"+id)
+        assertEquals(Panel.AccountDetail,model.state.value.panel)
+        assertEquals(id,model.state.value.selectedAccountId)
+        hit("account-manage")
+        ui.onNodeWithTag("account-remove-unused").assertDoesNotExist()
+        androidBack()
+        androidBack()
+        assertEquals(Panel.AccountGroupDetail,model.state.value.panel)
+        assertEquals(group.id,model.state.value.selectedAccountGroupId)
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun cp39EmptyAccountIsRemovedOnlyAfterExplicitConfirmation(){
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        fun hit(tag:String)=ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+        ui.runOnIdle{model.update{copy(english=false,tab=Tab.Accounts,panel=Panel.AccountCreate)}}
+        ui.onNodeWithTag("account-name").performTextReplacement("Dompet percobaan")
+        ui.onNodeWithTag("account-save").performClick()
+        awaitReviewCompletion(model)
+        val saved=requireNotNull(model.state.value.ledger)
+        val id=requireNotNull(model.state.value.selectedAccountId)
+        assertTrue(saved.unusedAccount(id))
+        hit("account-manage")
+        hit("account-remove-unused")
+        capture("cp39-empty-delete")
+        hit("account-revision-cancel")
+        assertSame(saved,model.state.value.ledger)
+        hit("account-remove-unused")
+        hit("account-revision-confirm")
+        awaitReviewCompletion(model)
+        val result=requireNotNull(model.state.value.ledger)
+        assertFalse(result.accounts.any{it.id==id})
+        assertEquals(book.balances,result.balances)
+        assertEquals(book.entries,result.entries)
+    }
+
+    @Test @Config(qualifiers="in-rID-w360dp-h800dp-port-night-mdpi")
+    fun cp39AllVisibleEdgesCanScrollClearOfThePinnedAction(){
+        val book=startExampleBook()
+        val model=ui.activity.model
+        fun reveal(tag:String,footer:String){
+            val node=ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
+            ui.waitForIdle()
+            val rect=node.fetchSemanticsNode().boundsInRoot
+            assertTrue("$tag visible $rect",rect.width>=48f && rect.height>=48f)
+            assertTrue("$tag under footer",rect.bottom<=bounds(footer).top)
+        }
+        fun hit(tag:String)=ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+        for(issuer in listOf("bca","mandiri","dana")){
+            val a=book.manualAccounts().first{it.markKey()==issuer}
+            ui.runOnIdle{model.update{copy(panel=Panel.AccountEdit,tab=Tab.Accounts,selectedAccountId=a.id)}}
+            if(issuer=="bca"){
+                reveal("account-add-limit","account-save")
+                hit("account-kind")
+                ManualAccountKind.entries.forEach{reveal("account-kind-"+it.key,"account-return")}
+                capture("cp39-kind-end")
+                androidBack()
+            }
+            hit("card-style")
+            if(issuer!="dana"){
+                WalletArt.entries.filter{it.owner==issuer}.forEach{reveal("finish-"+it.key,"account-return")}
+            }
+            for(motif in listOf("tide","sky","pine","halo","silk","sun","frost","ink")){
+                reveal("finish-"+motif,"account-return")
+            }
+            capture("cp39-end-"+issuer)
+            hit("finish-ink")
+            hit("card-style")
+            ui.onNodeWithTag("finish-ink").performScrollTo().assertIsSelected()
+            ui.onNodeWithTag("account-return").performClick()
+            ui.onNodeWithTag("close").performClick()
+            ui.waitForIdle()
+            assertSame(book,model.state.value.ledger)
+        }
+    }
+
     @Test fun cp32SeparateAccountPickersKeepUnsavedName(){
         start()
         val model=ui.activity.model
@@ -10111,7 +10402,9 @@ class LabRenderTest {
         assertEquals("credit-card",updated.catalog.accounts.getValue(account.id).kind)
         assertEquals(1000000L,updated.catalog.accounts.getValue(account.id).creditLimit)
         ui.onNodeWithTag("credit-usage").performScrollTo().performClick()
+        capture("cp39-credit")
         ui.onNodeWithTag("credit-basis-"+account.id).performScrollTo().assertIsOff().performClick().assertIsOn()
+        capture("cp39-available")
         ui.onNodeWithTag("credit-used-"+account.id).performScrollTo().assertIsDisplayed()
         assertSame(updated,model.state.value.ledger)
         assertEquals(book.balances.mapKeys{it.key.id},updated.balances.mapKeys{it.key.id})
