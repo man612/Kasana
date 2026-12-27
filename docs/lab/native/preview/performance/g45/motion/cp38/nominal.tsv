@@ -1,0 +1,54 @@
+Tampilan	Tahap lanjutan	Teks diukur akhir	Peringatan Rp awal	Peringatan Rp akhir	Petunjuk teks lain akhir	Catatan tinjauan dan hal yang perlu diuji
+large-Investments	6	29	0	0	1	Total, aset, kas dan setoran tersaji bersama. Cek apakah pengguna bisa membedakan nilai saat ini dari dana yang disetor.
+large-PortfolioDetail	6	32	2	0	5	Kas dan nilai aset sekarang utuh. Periksa kejelasan beda laba yang sudah diterima dan yang masih berupa perubahan harga.
+large-portfolio-tab-1	6	27	2	0	4	Tab Aset aktif, isi aset di bawah lipatan. Coba arahkan fokus ke daftar setelah memilih tab.
+large-asset-BBCA	6	20	0	0	1	Tanggal titik grafik dan tanggal catatan terakhir muncul bersama. Cek bahwa mengganti tanggal tidak terbaca sebagai mengubah harga.
+large-asset-chart-prev	6	20	0	0	1	Saat mundur, dua tanggal berbeda. Uji hubungan titik harga Rp9.540 dengan label waktu dan pembaca layar.
+large-Venture	6	19	1	0	0	Modal dan biaya Rp13.500.000 sudah utuh. Beda nilai tercatat dan hasil diterima perlu jelas.
+large-VentureDealDetail	6	50	0	0	3	Cek apakah rumus untung Rp1.900.000 dapat ditelusuri dari nilai, modal dan hasil yang tercantum.
+large-VenturePlatforms	6	10	0	0	3	Dua pembuka rincian dalam satu platform. Tinjau jika ringkasan bisa langsung terbaca tanpa membuka keduanya.
+large-Loans	4	12	0	0	1	Bedakan total pokok tersisa dan kebutuhan pembayaran bulan ini tanpa membuka dua rincian.
+large-LoanDetail	4	57	0	0	4	Jadwal berikutnya muncul di atas Catat cicilan. Uji tanggal pembayaran yang berbeda dari tanggal jatuh tempo.
+large-Inventory	7	9	0	0	1	Tinjau kepadatan Perubahan sejak beli dan apakah Tambah kendaraan jelas terpisah dari keterangan.
+large-VehicleDetail	7	23	0	0	5	Bedakan Sesuaikan nilai dan Ubah. Uji kembali tanpa menyimpan dari kedua jalur.
+large-vehicle-change	7	23	0	0	5	Tab Aktivitas di bawah dua tombol. Cek apakah riwayat terlihat setelah berpindah tab.
+large-AccountGroups	2	9	0	0	1	Pencarian ada di bawah ringkasan. Cek grup tanpa anggota, grup bertingkat, dan kembali dari sunting nama.
+large-Automations	7	16	0	0	1	Istilah Aktif · 0 / 1 dekat aturan impor dapat disalahpahami. Bedakan jumlah aturan aktif dan penerapan.
+large-Budget	4	46	0	0	3	Periksa apakah warna dan angka menjelaskan kaitan alokasi, aktivitas bersih dan sisa.
+large-Goals	4	21	0	0	3	Saring dan urutkan digabung. Uji menghapus penyaring sambil mempertahankan urutan.
+large-GoalDetail	4	21	0	0	3	Lima angka mendahului tab Akun. Cek apakah sumber dana mudah ditemukan pada layar pendek.
+large-goal-scenario	4	46	0	0	4	Simulasi dipilih tetapi rincian ada di bawah lipatan. Uji fokus dan cara kembali ke sumber dana.
+large-goal-tab-2	4	21	0	0	7	Kelola dipilih, tindakannya berada di bawah lipatan. Cek visibilitas aksi pertama.
+large-Trackers	4	21	0	0	3	Tab Tagihan di dalam Pelacak. Bedakan berpindah fitur dan menyaring daftar aktif.
+large-TrackerDetail	4	49	0	0	5	Cek arti Tertaut dan Tautkan bagi pengguna yang hanya ingin membuka transaksi.
+large-tracker-tab-1	4	17	0	0	3	Analisis aktif, pembuka rincian di bawah ringkasan panjang. Cek jarak ke hasil pertama.
+large-tracker-stats	4	30	0	0	3	Laju harian dan kategori dalam satu pembuka. Periksa pembanding hari berjalan dan jumlah catatan.
+large-tracker-tab-2	4	19	0	0	7	Bedakan Bagikan · simulasi, Duplikat dan perubahan nyata. Uji pembatalan arsip.
+large-Bills	4	30	0	0	3	Agenda dan Tambah jadwal muncul sebelum daftar jatuh tempo. Uji berapa langkah untuk membayar tagihan terdekat.
+large-bill-window	4	43	0	0	6	Perlu dibayar dalam 30 hari dan Buka agenda 30 hari. Cek apakah konteks tanggal dipertahankan saat kembali.
+large-bill-type-filter	4	37	0	0	4	Saring terlihat terbuka, opsi belum terlihat pada posisi ini. Uji gulir dan fokus setelah ketuk.
+large-BillDetail	4	23	0	0	5	Cek bahwa pembayaran hanya mencatat transaksi setelah uang berpindah. Bedakan lewati sekali dan jeda jadwal.
+large-bill-tab-1	4	49	0	0	3	Total pembayaran dan daftar tanggal. Pastikan periode lunas dapat ditelusuri ke transaksi.
+large-bill-tab-2	4	15	0	0	5	Pisahkan Jeda dan Hapus jadwal dari perubahan satu periode. Cek pembatalan penghapusan.
+large-Planned	4	40	1	0	0	Nominal masuk kini utuh. Cek apakah selisih terencana dipahami belum mengubah saldo saat ini.
+large-Groups	3	12	0	0	1	Keterangan kelompok simulasi berulang di tiap baris. Tinjau ruang nama, jumlah transaksi dan total.
+large-Trend	5	22	0	0	1	Saldo dan Perubahan adalah ukuran, Harian adalah frekuensi. Uji pemahaman untuk masuk ke daftar per hari.
+large-PayeeDirectory	7	49	0	0	3	Penerima dan Pengaturan sejajar. Cek penemuan Atur kategori beberapa penerima dan jalan batal.
+large-PayeeDetail	7	95	0	0	2	Buka jurnal dan Catat transaksi bersebelahan. Uji apakah konteks penerima tetap jelas setelah berpindah.
+large-payee-manage	7	14	0	0	2	Uji alur Gabungkan penerima dan peninjauan dampak sebelum menghapus.
+large-TagDirectory	7	20	0	0	1	Jadwal pengingat muncul sebelum daftar. Periksa akses cepat ke tag dengan nama panjang.
+large-TagDetail	7	85	0	0	2	Uji apakah transaksi baru menerima tag yang benar dan pencarian jurnal dapat direset.
+large-tag-manage	7	9	0	0	2	Periksa apakah Hapus tag menjelaskan akibatnya terhadap transaksi terkait.
+large-report-Spending	5	39	0	0	4	Kategori terbesar dan proporsi terlihat. Uji jalur dari potongan diagram menuju rincian nominal.
+large-report-Trends	5	46	0	0	5	Bandingkan versi dari direktori dan panel Tren saldo. Uji apakah tanggal dan periode tetap sama saat kembali.
+large-report-CashFlow	5	21	0	0	1	Garis masuk dan keluar berkode warna. Periksa periode dan angka per titik tanpa mengandalkan warna.
+large-report-NetWorth	5	41	0	0	1	Investasi terpisah perlu menjelaskan risiko menghitung aset yang sama dua kali. Uji pilihan dan batalkan.
+large-report-Pivot	5	46	0	0	1	Empat jenis pengelompokan. Apakah pengguna paham perubahan pengelompokan tidak mengubah arus kas bersih?
+large-report-Drivers	5	22	0	0	1	Ada perubahan saldo dan pemasukan bersih. Uji penelusuran beda keduanya lewat rekening baru dan koreksi.
+large-report-Contributions	6	63	0	0	5	Pilihan 3, 6, 12 bulan dan Pilih jumlah bulan. Periksa tumpang tindih fungsi dua kontrol ini.
+large-report-InvestmentCalculator	6	23	0	0	0	Hasil di luar modal terlihat. Tinjau makna nilai per bulan dan kaitan dengan inflasi.
+large-projection-configure	6	22	0	0	9	Setoran dan modal awal. Uji beda Pakai saldo rekening dengan penyetoran sungguhan.
+large-projection-step-1	6	22	0	0	8	Jangka waktu berada di Asumsi. Cek akses ke tahun dan tingkat imbal hasil ketika papan ketik tampil.
+large-projection-step-2	6	13	0	0	4	Bantuan memuat tindakan menghitung dan mengambil data. Uji apakah pengguna menemukannya tanpa petunjuk.
+large-target-solver	6	16	0	0	4	Hitung setoran untuk target tersembunyi di Bantuan. Tinjau sebagai pilihan tujuan sejak awal simulasi.
+large-report-Fire	6	43	0	0	1	Bedakan biaya hidup per bulan, dana saat ini dan target. Uji kejelasan asumsi waktu dan bahwa hasil tidak dijamin.

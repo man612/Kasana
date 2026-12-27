@@ -1,5 +1,9 @@
 # Lajur. di Moto G45 5G · gerak antarkomponen
 
+## CP38 lokal · tahap 1
+
+Baca [CP36–38](CP38.md) serta [tujuh tahap](TAHAP-DESAIN.md). APK CP38 dibuat dari `0feb84123`. Berikutnya tahap 2, Akun dan dompet. Pertahankan komposisi empat halaman depan dan Tambah transaksi. Kaca, gerak 120 Hz, suhu, keyboard dan TalkBack di Moto G45 menunggu perangkat. GitHub masih CP28 saat diperiksa.
+
 ## CP35 lokal · tahap 1 dari 7
 
 Baca [rencana tujuh tahap](TAHAP-DESAIN.md) dan [CP35](CP35.md). Sumber APK `089b90eae`, tes lanjutan `3cccc4e20`. Coba enam kelompok di direktori → Desain. Peta sumber mencakup 2.879 lokasi dan terpisah dari 369 entri audit rute. Lanjut CP36 dengan pemeriksaan kaca pasif, keterbacaan dan jarak. Pertahankan empat halaman depan dan Tambah transaksi. Moto G45 belum terhubung.
