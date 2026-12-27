@@ -2750,6 +2750,8 @@ class LabRenderTest {
                 }
                 Panel.VehicleDetail->{
                     assertTrue(bounds("vehicle-override").bottom<=bounds("vehicle-edit").top)
+                    ui.onNodeWithText("−Rp6.750.000").performScrollTo().assertIsDisplayed()
+                    inspect("vehicle-change")
                 }
                 Panel.GoalDetail->{press("goal-scenario");press("goal-tab-2")}
                 Panel.TrackerDetail->{press("tracker-tab-1");press("tracker-stats");press("tracker-tab-2")}
