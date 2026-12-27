@@ -45,6 +45,10 @@ internal val popupShade = Color.Black
 internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing: Boolean = false, onClosed: () -> Unit = {}) {
     val original=style
     val panel=requireNotNull(session.panel)
+    if(panel==Panel.Lab){
+        DesignLabEnvironment { OverlayBody(session,ledger,model,closing,onClosed,false){} }
+        return
+    }
     val switchable=panel==Panel.OAuthCallbackLab || (panel==Panel.OAuthConsent && !session.freeBeta)
     var language by remember(panel){mutableStateOf<Boolean?>(null)}
     val local=remember(original,language,switchable){
@@ -65,9 +69,12 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
         else session.general.sheetCorners.radius.dp, floating = panel == Panel.Directory)
     var exercise by remember(panel){mutableStateOf<TransferExercise?>(null)}
     val activeExercise=exercise
+    val lab=LocalDesignLab.current
+    val labPage=lab?.page
     val exit: () -> Unit = {
         if (!closing) {
             if(exercise!=null) exercise=null
+            else if(lab!=null && lab.page!=null)lab.back()
             else model.update { if (this.panel == panel) back() else this }
         }
     }
@@ -352,6 +359,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                         // Keep a separate scroll position for each page and the parent list.
                         limit==null && (panel==Panel.AccountDetail ||
                             (panel==Panel.Report && (session.report.hasRangePage() || session.report==ReportKind.Fire || session.report==ReportKind.InvestmentCalculator))) -> Modifier
+                        panel==Panel.Lab -> Modifier.fadedScroll(key(labPage,lab?.nested?.value){rememberScrollState()})
                         panel==Panel.Planned -> Modifier.fadedScroll(scheduleState.scroll)
                         else -> Modifier.fadedScroll(rememberScrollState())
                     }
@@ -463,9 +471,11 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             Panel.Lab -> if(activeExercise!=null)TransferExerciseContent(activeExercise,exit)
                             else {
                                 DesignLab(settings.tuning, session.opticalPreview, model)
-                                SheetRule()
-                                ExerciseMenu { choice ->
-                                    if(exercise==null) exercise=TransferExercise(choice)
+                                if(labPage==null){
+                                    SheetRule()
+                                    ExerciseMenu { choice ->
+                                        if(exercise==null) exercise=TransferExercise(choice)
+                                    }
                                 }
                             }
                             Panel.DatePicker -> CalendarPanel(requireNotNull(session.draft), ledger, model)

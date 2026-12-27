@@ -13,6 +13,14 @@ import kotlin.math.roundToInt
 @Composable
 internal fun DesignLab(tuning: Tuning, opticalPreview: Boolean, model: LabModel) {
     val s = style
+    val lab=requireNotNull(LocalDesignLab.current)
+    val page=lab.page
+    if(page!=null)DetailHeading(s(page.idTitle,page.enTitle),"lab-back"){lab.back()}
+    if(page!=LabPage.Calibration){
+        ComponentCatalog(tuning,opticalPreview)
+        return
+    }
+    Label(s("Perubahan di sini berlaku selama sesi aplikasi.","Changes here apply to this app session."),13,color=s.muted)
     var paste by remember { mutableStateOf("") }
     var invalid by remember { mutableStateOf(false) }
     fun apply(next: Tuning) { model.update { copy(tuning = next) }; invalid = false }
@@ -21,8 +29,6 @@ internal fun DesignLab(tuning: Tuning, opticalPreview: Boolean, model: LabModel)
         Slider(value.toFloat(), { change(it.roundToInt()) }, valueRange = range.first.toFloat()..range.last.toFloat(),
             steps = range.last - range.first - 1, modifier = Modifier.semantics { contentDescription = name })
     }
-    ComponentCatalog(tuning, opticalPreview)
-    SheetRule()
     Label(s("Pengaturan sesi · skema 1", "Session settings · schema 1"), color = s.muted)
     Adjust(s("Opasitas (%)", "Opacity (%)"), tuning.opacity, 86..100) { apply(tuning.copy(opacity = it)) }
     Adjust(s("Sudut (dp)", "Radius (dp)"), tuning.radius, 20..32) { apply(tuning.copy(radius = it)) }
