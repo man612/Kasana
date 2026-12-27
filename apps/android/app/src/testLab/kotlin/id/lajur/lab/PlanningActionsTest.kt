@@ -183,7 +183,8 @@ class PlanningActionsTest{
         val restored=paid.changeBill(BillChange.Reverse(b.id,paid.bills.single().periods.single()))
         assertEquals(original.entries,restored.entries)
         assertEquals(original.deleted,restored.deleted)
-        val auto=original.changeBill(BillChange.Pay(b.id,day,true,"generated"))
+        reject{original.changeBill(BillChange.Pay(b.id,day,true,"generated"))}
+        val auto=original.changeBill(BillChange.Pay(b.id,day,true,"generated",reviewedDuplicate=true))
         val changed=auto.copy(entries=auto.entries.map{if(it.id=="generated")it.copy(signed=-42)else it})
         reject{changed.changeBill(BillChange.Reverse(b.id,auto.bills.single().periods.single()))}
     }
@@ -246,5 +247,112 @@ class PlanningActionsTest{
         assertEquals(day,after.bills.single().due)
         val purged=trashed.changeTrash(TrashChange(TrashAction.Purge,"autopay"))
         assertEquals(BillPeriod(day,BillPeriodStatus.Paid),purged.bills.single().periods.single())
+    }
+
+    @Test fun cp41PostponingOnceKeepsTheSeriesAndSurvivesReopening(){
+        val jan=java.time.LocalDate.of(2028,1,31)
+        val feb=java.time.LocalDate.of(2028,2,29)
+        val original=schedule().copy(due=jan,anchorDay=31)
+        val l=book.copy(bills=listOf(original))
+        val shifted=jan.plusDays(4)
+        val change=BillChange.Postpone(original.id,jan,shifted)
+        val delayed=restart(l.changeBill(change))
+        assertEquals(listOf(shifted,feb,jan.plusMonths(2)),delayed.bills.single().upcomingDates(3))
+        assertEquals(l.bills,delayed.changeBill(BillChange.Postpone(original.id,shifted,jan)).bills)
+        reject{delayed.changeBill(change)}
+        reject{l.changeBill(change.copy(until=feb))}
+        reject{delayed.changeBill(BillChange.Skip(original.id,jan))}
+        val skipped=delayed.changeBill(BillChange.Skip(original.id,shifted))
+        val next=skipped.bills.single()
+        assertEquals(feb,next.due)
+        assertEquals(jan,next.periods.single().originalDue)
+        val open=restart(skipped.changeBill(BillChange.Reopen(original.id,next.periods.single())))
+        assertEquals(delayed.bills,open.bills)
+        assertEquals(l.balances,open.balances)
+        val leap=original.copy(frequency=BillFrequency.Annual,due=feb,anchorDay=29)
+        assertEquals(feb.plusYears(4),leap.upcomingDates(5).last())
+        assertEquals(28,leap.upcomingDates(2).last().dayOfMonth)
+    }
+
+    @Test fun cp41CalendarDailyAndDelayedWeekAgreeWithAllBalanceWindows(){
+        val daily=schedule().copy(frequency=BillFrequency.Daily)
+        val l=book.copy(bills=listOf(daily))
+        assertEquals(30,l.billWindow().size)
+        for(n in listOf(7,30,90)){
+            val days=l.projectBills(a,n,true).days
+            assertEquals(daily.upcomingDates(n),days.map{it.causes.single().date})
+            assertEquals((l.balances.getValue(a)-daily.amount*n).toBigInteger(),days.last().closing)
+        }
+        assertEquals(listOf("today"),l.copy(entries=listOf(entry("today"),entry("old").copy(date=day.minusDays(1))))
+            .billMatches(daily).map{it.id})
+        reject{l.changeBill(BillChange.Postpone(daily.id,day,day.plusDays(1)))}
+        val weekly=daily.copy(frequency=BillFrequency.Weekly,due=day.minusDays(6))
+        val moved=book.copy(bills=listOf(weekly)).changeBill(BillChange.Postpone(weekly.id,day.minusDays(6),day))
+        assertEquals(6,moved.billWindow().size)
+        assertEquals(moved.billWindow(),moved.projectBills(a,30,true).days.flatMap{it.causes})
+        assertEquals(14,moved.projectBills(a,90,true).days.sumOf{it.causes.size})
+    }
+
+    @Test fun cp41StoppedAndCompletedSeriesRetainHistoryWithoutFurtherDebits(){
+        val bill=schedule().copy(end=day)
+        val base=book.copy(bills=listOf(bill))
+        val done=restart(base.changeBill(BillChange.Pay(bill.id,day,false,"done")))
+        assertTrue(done.bills.single().completed)
+        assertNull(done.bills.single().due)
+        reject{done.changeBill(BillChange.Toggle(bill.id))}
+        val reopened=done.changeBill(BillChange.Reopen(bill.id,done.bills.single().periods.single()))
+        assertEquals(base.bills,reopened.bills)
+        val paid=book.copy(bills=listOf(schedule())).changeBill(BillChange.Pay(bill.id,day,true,"last"))
+        val stopped=restart(paid.changeBill(BillChange.Stop(bill.id)))
+        assertTrue(stopped.billWindow().isEmpty())
+        assertEquals(paid.entries,stopped.entries)
+        assertEquals(paid.bills.single().periods,stopped.bills.single().periods)
+        reject{stopped.changeBill(BillChange.Toggle(bill.id))}
+        reject{stopped.changeBill(BillChange.Pay(bill.id,day.plusMonths(1),true,"again"))}
+        assertEquals(stopped.entries,stopped.changeBill(BillChange.Delete(bill.id)).entries)
+    }
+
+    @Test fun cp41OneTrialMovesBothTransferLegsAndRecomputesFirstShortfall(){
+        val target=book.activeManual().last()
+        val n=book.balances.getValue(a)+400
+        val out=entry("out",-n).copy(isPlanned=true,transfer="pair",date=day.plusDays(1))
+        val incoming=out.copy(id="in",account=target,signed=n)
+        val wage=entry("wage",500).copy(isPlanned=true,date=day.plusDays(2))
+        val base=book.copy(planned=listOf(out,incoming,wage))
+        val before=base.forwardBalances(7)
+        assertEquals((-400).toBigInteger(),before.shortfalls().single().second.closing)
+        val trial=PlanTrial(out.id,day.plusDays(3),n)
+        val after=base.trialBalances(7,trial)
+        assertTrue(after.shortfalls().isEmpty())
+        assertEquals(trial.on,after.getValue(target).single().date)
+        assertEquals(before.getValue(a).last().closing,after.getValue(a).last().closing)
+        val smaller=base.trialBalances(7,trial.copy(id="in",on=out.date,amount=100))
+        assertEquals(100.toBigInteger(),smaller.getValue(a).first().expense)
+        assertEquals(100.toBigInteger(),smaller.getValue(target).first().income)
+        reject{base.trialBalances(7,trial.copy(amount=0))}
+        reject{base.trialBalances(7,trial.copy(on=day.plusDays(8)))}
+        reject{base.copy(planned=listOf(out)).trialBalances(7,trial)}
+        assertEquals(before,base.forwardBalances(7))
+        assertEquals(book.balances,base.balances)
+    }
+
+    @Test fun cp41SwitchingAccountDoesNotRewriteAnEarlierReceiptOrTracker(){
+        val original=schedule()
+        val tracker=Tracker("food","Food",null,null,40000,setOf(food.id),"#112233",
+            rulesEnabled=true)
+        val start=book.copy(bills=listOf(original),catalog=book.catalog.copy(trackers=listOf(tracker)))
+        val paid=start.changeBill(BillChange.Pay(original.id,day,true,"meal"))
+        val b=paid.bills.single()
+        val target=book.activeManual().last()
+        val edit=BillChange.Save(b.id,b.name,99L,b.type,b.frequency,b.direction,b.start,b.end,b.due,
+            target.id,b.categoryId,b.notes,b.color,null,false)
+        val changed=restart(paid.changeBill(edit))
+        val next=changed.bills.single()
+        assertEquals(target.id,next.accountId)
+        assertEquals(original.expectedAmount,next.periods.single().expected)
+        assertEquals(a,changed.paymentTimeline(next).single().entry!!.account)
+        assertEquals(1,changed.trackerRows(changed.catalog.trackers.single()).count{it.id=="meal"})
+        assertEquals(paid.balances,changed.balances)
+        assertEquals(paid.entries,changed.entries)
     }
 }

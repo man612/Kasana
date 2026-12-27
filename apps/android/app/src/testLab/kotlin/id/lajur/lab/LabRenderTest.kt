@@ -11686,6 +11686,251 @@ class LabRenderTest {
         assertSame(book,model.state.value.ledger)
     }
 
+    private fun cp41Tap(tag:String){
+        ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
+        ui.waitForIdle()
+        ui.waitUntil(20_000){!ui.activity.model.state.value.saving}
+        ui.waitForIdle()
+    }
+
+    private fun cp41Still(name:String){
+        val files=File(requireNotNull(System.getProperty("lajur.previews")))
+        ui.mainClock.advanceTimeBy(1200)
+        capture("cp41-idle-$name")
+        ui.mainClock.advanceTimeBy(1000)
+        capture("cp41-still-$name")
+        assertArrayEquals(name,File(files,"cp41-idle-$name.png").readBytes(),File(files,"cp41-still-$name.png").readBytes())
+    }
+
+    @Test @Config(qualifiers="in-rID-w360dp-h800dp-port-night-mdpi")
+    fun cp41PostponeCancelRestoreSkipPauseAndStop(){
+        animationScale(1f)
+        val source=startExampleBook()
+        val model=ui.activity.model
+        val bill=source.bills.first{it.name=="Internet rumah"}
+        val due=requireNotNull(bill.due)
+        val newDate=due.plusDays(2)
+        fun current()=model.state.value.ledger!!.bills.single{it.id==bill.id}
+        ui.runOnIdle{model.update{copy(panel=Panel.Bills)}}
+        cp41Tap("bill-calendar")
+        capture("cp41-agenda")
+        cp41Tap("due-item-0")
+        assertEquals(bill.id,model.state.value.selectedBillId)
+        capture("cp41-open")
+        ui.onNodeWithTag("bill-postpone").performScrollTo().assertIsDisplayed()
+        ui.mainClock.autoAdvance=false
+        try{
+            ui.onNodeWithTag("bill-postpone").performClick()
+            for(i in 0..16){
+                if(i>0)ui.mainClock.advanceTimeBy(32)
+                capture("motion-cp41-postpone-"+(32*i).toString().padStart(3,'0'))
+            }
+        }finally{ui.mainClock.autoAdvance=true}
+        ui.waitForIdle()
+        cp41Tap("postpone-date")
+        ui.onNodeWithTag("postpone-date-"+due).assertIsNotEnabled()
+        ui.onNodeWithTag("postpone-date-"+due.withDayOfMonth(due.lengthOfMonth())).performScrollTo()
+        capture("cp41-calendar")
+        cp41Tap("postpone-date-"+newDate)
+        ui.onNodeWithTag("postpone-save").performScrollTo().assertIsDisplayed()
+        assertTrue(bounds("postpone-save").height>=48f)
+        cp41Still("postpone")
+        ui.onNodeWithTag("postpone-save").performTouchInput{down(center);cancel()}
+        assertSame(source,model.state.value.ledger)
+        androidBack()
+        assertSame(source,model.state.value.ledger)
+        cp41Tap("bill-postpone")
+        cp41Tap("postpone-date")
+        cp41Tap("postpone-date-"+newDate)
+        cp41Tap("postpone-save")
+        assertEquals(newDate,current().due)
+        assertEquals(due,current().originalDue)
+        assertEquals(bill.upcomingDates(2).last(),current().upcomingDates(2).last())
+        ui.onNodeWithText("Ditunda ke").performScrollTo().assertIsDisplayed()
+        capture("cp41-delayed")
+        cp41Tap("bill-postpone")
+        cp41Tap("postpone-restore")
+        assertEquals(bill,current())
+        cp41Tap("bill-skip")
+        capture("cp41-skip")
+        androidBack()
+        assertEquals(bill,current())
+        cp41Tap("bill-skip")
+        cp41Tap("bill-confirm")
+        assertEquals(BillPeriodStatus.Skipped,current().periods.last().status)
+        cp41Tap("bill-tab-1")
+        capture("cp41-history")
+        val lastPayment=bill.periods.firstNotNullOf{it.transactionId}
+        ui.onNodeWithTag("bill-paid-"+lastPayment).performScrollTo().assertIsDisplayed()
+        capture("cp41-receipts")
+        cp41Tap("bill-tab-2")
+        cp41Tap("bill-toggle")
+        assertFalse(current().active)
+        cp41Tap("bill-toggle")
+        assertTrue(current().active)
+        cp41Tap("bill-stop")
+        cp41Tap("bill-stop-cancel")
+        assertTrue(current().active)
+        cp41Tap("bill-stop")
+        ui.onNodeWithTag("bill-stop-confirm").performScrollTo()
+        capture("cp41-stop")
+        cp41Tap("bill-stop-confirm")
+        assertTrue(current().stopped)
+        assertEquals(source.entries,model.state.value.ledger!!.entries)
+        assertEquals(source.balances,model.state.value.ledger!!.balances)
+    }
+
+    @Test fun cp41DuplicateRequiresReviewAndMatchKeepsCash(){
+        val source=startExampleBook()
+        val model=ui.activity.model
+        val row=source.entries.first{it.signed<0 && source.optimizationEligible(it)}
+        val b=Bill("match","Belanja",row.date,-row.signed,BillType.Bill,BillFrequency.Monthly,
+            Kind.Expense,true,row.date,null,row.date.dayOfMonth,row.account.id,row.category.id)
+        val before=source.copy(bills=listOf(b))
+        ui.runOnIdle{model.update{copy(ledger=before,panel=Panel.BillDetail,selectedBillId=b.id,dark=false)}}
+        cp41Tap("bill-pay")
+        cp41Tap("bill-pay-record")
+        ui.onNodeWithTag("bill-pay-confirm").assertIsNotEnabled()
+        ui.onNodeWithTag("bill-not-duplicate").performScrollTo().assertIsOff()
+        capture("cp41-duplicate")
+        cp41Tap("bill-not-duplicate")
+        ui.onNodeWithTag("bill-pay-confirm").assertIsEnabled()
+        androidBack()
+        assertSame(before,model.state.value.ledger)
+        cp41Tap("bill-match")
+        cp41Tap("bill-candidate-0")
+        ui.onNodeWithTag("bill-match-confirm").performScrollTo()
+        capture("cp41-match")
+        ui.onNodeWithTag("bill-match-confirm").assertIsEnabled().performTouchInput { doubleClick() }
+        ui.waitUntil(20_000){ui.runOnIdle{!model.state.value.saving}}
+        ui.waitForIdle()
+        val after=requireNotNull(model.state.value.ledger)
+        assertEquals(before.entries,after.entries)
+        assertEquals(before.balances,after.balances)
+        assertEquals(before.billMatches(b).first().id,after.bills.single().periods.single().transactionId)
+        cp41Tap("bill-tab-1")
+        capture("cp41-matched")
+    }
+
+    @Test @Config(qualifiers="in-rID-w360dp-h800dp-port-night-mdpi")
+    fun cp41RiskAndTrialOnlyAffectProjectedBalances(){
+        val source=startExampleBook()
+        val model=ui.activity.model
+        val a=source.activeManual().first()
+        val expense=Entry("cp41",source.asOf.plusDays(1),a,source.defaultCategory,"Perbaikan atap",
+            -source.balances.getValue(a)-350000,"cash",null,isPlanned=true)
+        val income=expense.copy(id="wage",signed=700000,note="Upah proyek",date=source.asOf.plusDays(2))
+        val book=source.copy(planned=listOf(expense,income))
+        ui.runOnIdle{model.update{copy(ledger=book,tab=Tab.Accounts)}}
+        ui.onNodeWithTag("workspace").performScrollToNode(hasTestTag("account-risk"))
+        ui.onNodeWithTag("account-risk").performScrollTo()
+        capture("cp41-risk")
+        cp41Tap("account-risk")
+        ui.onNodeWithTag("risk-trial-"+a.id).performScrollTo()
+        // Bring the action above the bottom navigation before tapping.
+        val list=ui.onNodeWithTag("workspace")
+        list.performSemanticsAction(SemanticsActions.ScrollBy){it(0f,175f)}
+        ui.waitForIdle()
+        assertTrue(bounds("risk-trial-"+a.id).bottom<710f)
+        capture("cp41-causes")
+        cp41Tap("risk-trial-"+a.id)
+        ui.onNodeWithTag("trial-result").performScrollTo().assertIsDisplayed()
+        list.performSemanticsAction(SemanticsActions.ScrollBy){it(0f,125f)}
+        ui.waitForIdle()
+        capture("cp41-inline")
+        cp41Tap("risk-trial-"+a.id)
+        ui.runOnIdle{model.update{copy(panel=Panel.AccountDetail,selectedAccountId=a.id)}}
+        cp41Tap("account-forecast")
+        cp41Tap("trial-"+a.id)
+        ui.onNodeWithTag("trial-result").performScrollTo()
+        capture("cp41-short")
+        cp41Tap("trial-date")
+        cp41Tap("trial-date-"+income.date)
+        ui.onNodeWithTag("trial-result").performScrollTo()
+        ui.onNodeWithText("Saldo cukup pada semua tanggal rencana.").assertExists()
+        cp41Still("covered")
+        cp41Tap("trial-reset")
+        ui.onNodeWithTag("trial-amount").performScrollTo().performTextReplacement("100000")
+        ui.onNodeWithText("Saldo cukup pada semua tanggal rencana.").assertExists()
+        assertSame(book,model.state.value.ledger)
+        ui.runOnIdle{model.update{copy(walletHidden=true)}}
+        ui.onNodeWithTag("trial-result").performScrollTo()
+        capture("cp41-masked")
+        ui.onAllNodes(hasText("Rp",substring=true),useUnmergedTree=true).assertCountEquals(0)
+        androidBack()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun cp41DailyEnglishReducedMotionAndEmpty(){
+        animationScale(0f)
+        val book=startExampleBook().copy(bills=emptyList())
+        val model=ui.activity.model
+        ui.runOnIdle{model.update{copy(ledger=book,english=true,dark=false,panel=Panel.Bills)}}
+        capture("cp41-empty")
+        cp41Tap("bill-create")
+        ui.onNodeWithTag("bill-name").performTextInput("Lunch")
+        cp41Tap("bill-frequency")
+        cp41Tap("bill-frequency-Daily")
+        cp41Tap("bill-due")
+        cp41Tap("bill-due-"+book.asOf)
+        ui.activityRule.scenario.recreate()
+        ui.waitForIdle()
+        ui.onNodeWithText("Lunch").assertExists()
+        ui.onNodeWithTag("bill-save").assertIsEnabled()
+        capture("cp41-daily")
+        ui.onNodeWithTag("bill-category").performScrollTo().assertIsDisplayed()
+        capture("cp41-category")
+        ui.onNodeWithTag("bill-save").assertIsDisplayed().performClick()
+        ui.waitUntil(20_000){ui.runOnIdle{!model.state.value.saving}}
+        ui.waitForIdle()
+        assertNull(model.state.value.billIssue)
+        assertEquals(Panel.BillDetail,model.state.value.panel)
+        assertEquals(BillFrequency.Daily,model.state.value.ledger!!.bills.single().frequency)
+        cp41Tap("bill-pay")
+        ui.onNodeWithTag("bill-pay-record").assertIsNotEnabled()
+        capture("cp41-unknown")
+        androidBack()
+        androidBack()
+        cp41Tap("bill-calendar")
+        capture("cp41-daily-agenda")
+        ui.onNodeWithTag("due-item-5").performScrollTo().assertIsDisplayed()
+        capture("cp41-day-six")
+        assertEquals(book.balances,model.state.value.ledger!!.balances)
+    }
+
+    @Test fun cp41BudgetAndRecurringShortfallsNeverPost(){
+        val source=startExampleBook()
+        val model=ui.activity.model
+        val account=source.activeManual().first()
+        val row=source.planned.first{it.signed<0 && it.isCashFlow}
+        val plan=initialBudget(java.time.YearMonth.from(source.asOf)).copy(lines=listOf(
+            BudgetLine("test","Transportasi",setOf(row.category.id),200000)))
+        val due=source.asOf.plusDays(1)
+        val b=Bill("rental","Sewa tempat",due,source.balances.getValue(account)+200000,BillType.Bill,
+            BillFrequency.Monthly,Kind.Expense,true,source.asOf,null,due.dayOfMonth,account.id,row.category.id)
+        val book=source.copy(bills=listOf(b),planned=listOf(row.copy(signed=-700000)),
+            catalog=source.catalog.copy(budget=plan))
+        ui.runOnIdle{model.update{copy(ledger=book,panel=Panel.Budget)}}
+        cp41Tap("budget-pace")
+        ui.onNodeWithTag("budget-outlook").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Kurang setelah rencana").assertIsDisplayed()
+        capture("cp41-budget")
+        ui.onNodeWithTag("budget-create").performScrollTo().assertIsDisplayed()
+        capture("cp41-actions")
+        androidBack()
+        assertEquals(Panel.Budget,model.state.value.panel)
+        ui.onNodeWithTag("budget-outlook").assertDoesNotExist()
+        ui.runOnIdle{model.update{copy(panel=Panel.Bills)}}
+        cp41Tap("bill-calendar")
+        cp41Tap("bill-simulation")
+        cp41Tap("simulate-"+account.id)
+        capture("cp41-accounts")
+        ui.onNodeWithText("Siapkan dana",substring=true).performScrollTo().assertIsDisplayed()
+        capture("cp41-bill-short")
+        assertEquals((-200000).toBigInteger(),book.projectBills(account,30,true).shortfall!!.closing)
+        assertSame(book,model.state.value.ledger)
+    }
+
     @Test fun cp29BatchBackAlwaysVisibleAndKeepsSelectedRows(){
         start()
         val model=ui.activity.model
