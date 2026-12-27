@@ -2709,6 +2709,9 @@ class LabRenderTest {
                         val cut=layout.getLineEnd(last)<text.trimEnd().length
                         val excess=lines.maxOf{maxOf(layout.getLineRight(it)-layout.size.width,-layout.getLineLeft(it))}
                         if(ellipsis || cut || excess>1f){
+                            // A missing digit changes the amount. Check actual layout, not just semantics.
+                            val numeric=text.trimStart('+','−','-').startsWith("Rp")
+                            assertFalse("Clipped amount on $name: $text (overflow $excess px)",numeric)
                             val sample=text.replace(Regex("\\s+")," ").take(65)
                             val reason=when{
                                 ellipsis->"ellipsis"
@@ -3143,6 +3146,43 @@ class LabRenderTest {
         ui.onNodeWithTag("tracker-save").assertIsDisplayed()
         ui.runOnIdle{assertSame(book,model.state.value.ledger)}
     }
+
+    private fun checkTrackerTargets(large:Boolean){
+        val book=startExampleBook()
+        val model=ui.activity.model
+        ui.runOnIdle{
+            if(large)ui.activity.setContent{
+                CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)){LabApp(model)}
+            }
+            model.update{copy(panel=Panel.TrackerCreate)}
+        }
+        fun reveal(tag:String){
+            val node=ui.onNodeWithTag(tag)
+            node.performScrollTo()
+            ui.waitForIdle()
+            val visible=node.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            with(ui.density){
+                assertTrue("$tag clipped after scrolling: $visible",visible.width>=48.dp.toPx() && visible.height>=48.dp.toPx())
+            }
+        }
+        chooseInsideSheet("tracker-rules")
+        reveal("tracker-cleanup")
+        reveal("tracker-kind-spending")
+        chooseInsideSheet("tracker-categories")
+        book.orderedCategories().filterNot{it.protected}.forEach{
+            reveal("tracker-rule-category-"+it.id)
+        }
+        chooseInsideSheet("tracker-tags")
+        book.catalog.tags.forEach{reveal("tracker-tag-"+it.id)}
+        ui.onNodeWithTag("tracker-rule-cancel").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("tracker-save").assertIsNotEnabled()
+        ui.runOnIdle{assertSame(book,model.state.value.ledger)}
+    }
+
+    @Test fun cp38EveryRuleTargetIsReachableAfterScrolling()=checkTrackerTargets(false)
+
+    @Test @Config(qualifiers="in-rID-w320dp-h740dp-port-night-mdpi")
+    fun cp38EveryRuleTargetIsReachableInLargeType()=checkTrackerTargets(true)
 
     @Test fun cp34InspectAndCancelSecondaryActions(){
         val book=startExampleBook()
