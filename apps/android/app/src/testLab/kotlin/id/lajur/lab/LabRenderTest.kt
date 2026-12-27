@@ -11907,6 +11907,15 @@ class LabRenderTest {
         androidBack()
         assertEquals(selected,model.state.value.fireDraft)
         cp42Tap("fire-configure")
+        cp42Show("fire-direction-1")
+        // The invalid-rate screenshot only catches the top edge of these controls.
+        for(i in 0..1){
+            val bounds=ui.onNodeWithTag("fire-direction-$i").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            with(ui.density){
+                assertTrue("Monthly flow option $i: $bounds",bounds.width>=48.dp.toPx() && bounds.height>=48.dp.toPx())
+            }
+        }
+        capture("cp43-flow")
         cp42Tap("fire-direction-1")
         ui.onNodeWithTag("fire-results").assertIsEnabled().performClick()
         cp42Show("fire-eta")
