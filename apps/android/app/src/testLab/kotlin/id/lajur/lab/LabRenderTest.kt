@@ -2680,6 +2680,90 @@ class LabRenderTest {
         return book
     }
 
+    @Test fun cp33GoalAndScheduleFiltersOnlyChangeWhatIsShown(){
+        val book=startExampleBook()
+        val model=ui.activity.model
+        fun hit(tag:String)=ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+        ui.runOnIdle{model.update{copy(panel=Panel.Goals)}}
+        hit("goal-order")
+        hit("goal-status")
+        hit("goal-status-1")
+        ui.onNodeWithTag("goal-status-1").assertIsSelected()
+        capture("cp33-goal-filter")
+        hit("goal-status")
+        hit("goal-archived")
+        ui.onNodeWithTag("goal-archived").assertIsSelected()
+        hit("goal-current")
+        ui.onNodeWithTag("goal-current").assertIsSelected()
+        ui.runOnIdle{model.update{copy(panel=Panel.Bills)}}
+        hit("bill-type-filter")
+        hit("bill-filter-done")
+        hit("bill-window")
+        hit("bill-next-30")
+        capture("cp33-bill-window")
+        hit("bill-any")
+        hit("bill-window-done")
+        hit("bill-earliest")
+        assertEquals(Panel.BillDetail,model.state.value.panel)
+        capture("cp33-bill-detail")
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun cp33ReviewInstallmentsAndPaymentWithoutPosting(){
+        val book=startExampleBook()
+        val model=ui.activity.model
+        fun hit(tag:String)=ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+        ui.runOnIdle{model.update{copy(panel=Panel.Loans)}}
+        hit("loan-calendar")
+        val first="instalment-"+book.loanCalendar().months.keys.first()
+        hit(first)
+        capture("cp33-instalment")
+        hit("instalment-back")
+        hit("loan-row-demo-loan")
+        hit("loan-pay")
+        hit("loan-fill")
+        capture("cp33-loan-fill")
+        androidBack()
+        assertEquals(Panel.LoanDetail,model.state.value.panel)
+        hit("loan-payment-"+book.loanPayments("demo-loan").single().id)
+        hit("loan-payment-edit")
+        capture("cp33-edit-payment")
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun cp33SavedInvestmentRecordsAndQuarterlyReports(){
+        val book=startExampleBook()
+        val model=ui.activity.model
+        fun hit(tag:String)=ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+        ui.runOnIdle{model.update{copy(panel=Panel.Investments)}}
+        hit("portfolio-demo-equity")
+        hit("portfolio-income")
+        capture("cp33-earnings")
+        hit("portfolio-income")
+        hit("portfolio-tab-2")
+        hit("portfolio-event-fee")
+        hit("portfolio-event-back")
+        hit("portfolio-event-fee")
+        hit("portfolio-event-edit-fee")
+        capture("cp33-edit-fee")
+        ui.runOnIdle{model.update{copy(panel=Panel.Report,report=ReportKind.Contributions)}}
+        hit("capital-quarterly")
+        ui.onNodeWithTag("capital-quarterly").assertIsSelected()
+        capture("cp33-quarterly")
+        hit("capital-monthly")
+        ui.onNodeWithTag("capital-monthly").assertIsSelected()
+        ui.runOnIdle{model.update{copy(panel=Panel.Venture)}}
+        hit("venture-exits")
+        hit("venture-date-demo-coffee")
+        hit("venture-add-event")
+        hit("venture-event-kind")
+        hit("venture-kind-NavUpdate")
+        hit("venture-event-date")
+        hit("venture-event-date-"+book.asOf)
+        capture("cp33-valuation")
+        assertSame(book,model.state.value.ledger)
+    }
+
     @Test fun cp33ExampleInvestmentActionsKeepTheirOrigin(){
         val book=startExampleBook()
         val model=ui.activity.model
