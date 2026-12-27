@@ -311,7 +311,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                     item("credit-usage") { Column(Modifier.padding(top=12.dp)) { CreditOverview(ledger,model) } }
                 }
                 if(ledger.planned.isNotEmpty())item("account-risk"){
-                    Column(Modifier.edgeResponse(scroll,"account-risk").padding(top=LajurSpacing.item)) { AccountRisk(ledger,model) }
+                    Column(Modifier.edgeResponse(scroll,"account-risk").padding(top=LajurSpacing.item)) { AccountRisk(ledger,model,source.value.panel==null) }
                 }
                 item("account-navigation") {
                     Column(Modifier.tabItem(reveal, 2)) {

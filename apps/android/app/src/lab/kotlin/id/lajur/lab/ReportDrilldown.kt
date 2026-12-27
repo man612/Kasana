@@ -57,7 +57,7 @@ internal data class DueItem(val bill:Bill,val date:LocalDate){
 // Replay only unconsumed periods. Overdue dates remain visible, but are
 // never posted or advanced implicitly. An unknown amount stays unknown.
 internal fun Bill.upcomingDates(count:Int):List<LocalDate>{
-    require(count in 1..13)
+    require(count in 1..90)
     if(!active || completed || due==null || !canSchedule(due,maxOccurrences))return emptyList()
     val used=historicalPaid.toLong()+periods.size
     var day:LocalDate=due
@@ -65,15 +65,24 @@ internal fun Bill.upcomingDates(count:Int):List<LocalDate>{
         for(i in 0 until count){
             if(end!=null && day>end || maxOccurrences!=null && used+i>=maxOccurrences)break
             add(day)
-            if(i+1<count)day=runCatching{frequency.after(day,anchorDay)}.getOrNull()?:break
+            if(i+1<count)day=runCatching{if(i==0)nextRegularDate() else frequency.after(day,anchorDay)}.getOrNull()?:break
         }
     }
+}
+// Allow one extra occurrence when a postponed date sits next to the next regular one.
+internal fun Bill.windowLimit(days:Int):Int{
+    val spacing=when{
+        frequency==BillFrequency.Daily->1
+        frequency.weeks>0->frequency.weeks.toInt()*7
+        else->frequency.months.toInt()*28
+    }
+    return minOf(days,1+(days-1)/spacing+if(originalDue==null)0 else 1)
 }
 internal fun Ledger.billWindow():List<DueItem>{
     val last=asOf.plusDays(29)
     return activeBills().flatMap{b->
         // Show the first overdue item only until the user resolves it.
-        val n=if(b.due!=null && b.due<asOf)1 else 5
+        val n=if(b.due!=null && b.due<asOf)1 else b.windowLimit(30)
         b.upcomingDates(n).takeWhile{it<=last}.map{DueItem(b,it)}
     }.sortedWith(compareBy<DueItem>{it.date}.thenBy{it.bill.id})
 }
@@ -187,10 +196,13 @@ internal fun Ledger.billWindow():List<DueItem>{
             if(i>0)SheetRule()
             val past=item.date<book.asOf
             val sub=when{
-                past->s("Tertunda · ","Overdue · ")
+                past->s("Lewat tempo · ","Overdue · ")
+                item.date==item.bill.due && item.bill.originalDue!=null->s("Ditunda · ","Postponed · ")
                 item.date!=item.bill.due->s("Perkiraan · ","Expected · ")
                 else->""
-            }+s.day(item.date)+" "+item.date.year+if(item.signed==null)s(" · Nominal belum ada"," · No amount")else ""
+            }+s.day(item.date)+" "+item.date.year+" · "+
+                (book.accounts.firstOrNull{it.id==item.bill.accountId}?.name ?: s("Tanpa rekening","No account"))+
+                if(item.signed==null)s(" · Nominal belum ada"," · No amount")else ""
             CatalogRow(item.bill.name,sub,item.signed,captionColor=if(past)s.red else s.muted,
                 modifier=Modifier.testTag("due-item-"+i),open={
                     model.update{if(panel!=Panel.Bills||ledger!==book)this else copy(panel=Panel.BillDetail,selectedBillId=item.bill.id,billIssue=null)}

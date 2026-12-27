@@ -11,8 +11,9 @@ import java.time.YearMonth
 internal enum class BillType(val key:String){ Subscription("subscription"),Bill("bill"),Installment("installment") }
 internal enum class BillFrequency(val key:String,val weeks:Long,val months:Long,val annualCount:Int){
     Weekly("weekly",1,0,52),Biweekly("biweekly",2,0,26),Monthly("monthly",0,1,12),
-    Quarterly("quarterly",0,3,4),SemiAnnual("semi_annual",0,6,2),Annual("annual",0,12,1);
+    Quarterly("quarterly",0,3,4),SemiAnnual("semi_annual",0,6,2),Annual("annual",0,12,1),Daily("daily",0,0,365);
     fun after(date:LocalDate,anchor:Int?):LocalDate {
+        if(this==Daily)return date.plusDays(1)
         if(weeks>0)return date.plusWeeks(weeks)
         val month=YearMonth.from(date).plusMonths(months)
         return month.atDay((anchor?:date.dayOfMonth).coerceAtMost(month.lengthOfMonth()))
@@ -23,7 +24,13 @@ internal enum class BillPeriodStatus{Paid,Skipped}
 internal data class BillPeriod(val due:LocalDate,val status:BillPeriodStatus,val transactionId:String?=null,
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val generated:GeneratedPayment?=null)
+    val generated:GeneratedPayment?=null,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val originalDue:LocalDate?=null,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val expected:Long?=null)
 
 @kotlinx.serialization.Serializable
 internal data class GeneratedPayment(val account:String,val date:LocalDate,val signed:Long)
@@ -34,8 +41,10 @@ internal sealed interface BillChange{
     data class Save(override val id:String,val name:String,val expected:Long?,val type:BillType,val frequency:BillFrequency,
         val direction:Kind,val start:LocalDate,val end:LocalDate?,val due:LocalDate?,val accountId:String?,val categoryId:String?,
         val notes:String,val color:String,val maxOccurrences:Int?,val create:Boolean):BillChange
+    data class Postpone(override val id:String,val due:LocalDate,val until:LocalDate):BillChange
+    data class Stop(override val id:String):BillChange
     data class Toggle(override val id:String):BillChange
-    data class Pay(override val id:String,val due:LocalDate,val createTransaction:Boolean,val key:String):BillChange
+    data class Pay(override val id:String,val due:LocalDate,val createTransaction:Boolean,val key:String,val reviewedDuplicate:Boolean=false):BillChange
     data class Match(override val id:String,val due:LocalDate,val row:String):BillChange
     data class Unlink(override val id:String,val period:BillPeriod):BillChange
     data class Reverse(override val id:String,val period:BillPeriod):BillChange
@@ -57,6 +66,15 @@ internal fun Bill.canSchedule(next: LocalDate?, limit: Int?): Boolean {
     return limit == null || historicalPaid.toLong() + periods.size < limit.toLong()
 }
 
+// An exception moves just the open occurrence. All later dates keep the original cadence.
+internal fun Bill.nextRegularDate()=frequency.after(requireNotNull(originalDue ?: due),anchorDay)
+
+internal fun Bill.postponeThrough():LocalDate? {
+    if(!active || completed || due==null)return null
+    val next=upcomingDates(2).getOrNull(1)
+    return listOfNotNull(next?.minusDays(1),end).minOrNull() ?: LocalDate.MAX
+}
+
 internal fun Ledger.changeBill(change:BillChange):Ledger{
     val old=bills.firstOrNull{it.id==change.id}
     var next=this
@@ -64,6 +82,7 @@ internal fun Ledger.changeBill(change:BillChange):Ledger{
     when(change){
         is BillChange.Save->{
             checkBill((old==null)==change.create,BillIssue.Missing)
+            checkBill(old==null || !old.stopped && !old.completed,BillIssue.Schedule)
             checkBill(change.id.isNotBlank()&&change.name.trim().length in 1..100&&change.direction!=Kind.Transfer&&
                 (change.expected==null||change.expected in 1..999_999_999_999L)&&change.notes.length<=1000&&
                 Regex("^#[0-9a-fA-F]{6}$").matches(change.color))
@@ -78,11 +97,27 @@ internal fun Ledger.changeBill(change:BillChange):Ledger{
                 change.direction,old?.active?:true,change.start,change.end,
                 if(old?.due==change.due)old?.anchorDay?:change.due?.dayOfMonth else change.due?.dayOfMonth,change.accountId,change.categoryId,
                 old?.payeeId,old?.tagIds.orEmpty(),change.notes.trim(),change.color,change.maxOccurrences,
-                old?.historicalPaid?:0,old?.historicalLinks?:0,old?.periods.orEmpty(),old?.completed?:false)
+                old?.historicalPaid?:0,old?.historicalLinks?:0,old?.periods.orEmpty(),originalDue=old?.originalDue?.takeIf{
+                    change.due==old.due && change.frequency==old.frequency && change.start<=it
+                })
+        }
+        is BillChange.Postpone->{
+            val b=old?:throw BillFailure(BillIssue.Missing)
+            val through=b.postponeThrough()?:throw BillFailure(BillIssue.Schedule)
+            val original=b.originalDue ?: change.due
+            checkBill(change.due==b.due && change.until!=change.due && change.until>=original &&
+                change.until<=through && (change.until>=asOf || change.until==original) &&
+                b.canSchedule(change.until,b.maxOccurrences),BillIssue.Schedule)
+            updated=b.copy(due=change.until,originalDue=original.takeUnless{it==change.until})
+        }
+        is BillChange.Stop->{
+            val b=old?:throw BillFailure(BillIssue.Missing)
+            checkBill(!b.completed && !b.stopped,BillIssue.Schedule)
+            updated=b.copy(active=false,stopped=true)
         }
         is BillChange.Toggle->{
             val b=old?:throw BillFailure(BillIssue.Missing)
-            checkBill(!b.completed,BillIssue.Schedule)
+            checkBill(!b.completed && !b.stopped,BillIssue.Schedule)
             updated=b.copy(active=!b.active)
         }
         is BillChange.Unlink->{
@@ -90,7 +125,7 @@ internal fun Ledger.changeBill(change:BillChange):Ledger{
             val p=change.period
             checkBill(p.transactionId!=null && p.status==BillPeriodStatus.Paid &&
                 b.periods.singleOrNull{it.due==p.due}==p,BillIssue.Record)
-            updated=b.copy(periods=b.periods.map{if(it==p)p.copy(transactionId=null,generated=null)else it})
+            updated=b.copy(periods=b.periods.map{if(it==p)p.copy(transactionId=null,generated=null,expected=null)else it})
         }
         is BillChange.Reverse->{
             val p=change.period
@@ -113,7 +148,8 @@ internal fun Ledger.changeBill(change:BillChange):Ledger{
             val b=old?:throw BillFailure(BillIssue.Missing)
             checkBill(b.periods.lastOrNull()==change.period && change.period.due>=b.start &&
                 (b.end==null || change.period.due<=b.end),BillIssue.Schedule)
-            val prior=b.copy(periods=b.periods.dropLast(1),due=change.period.due,completed=false,active=b.active || b.completed || b.due==null)
+            val prior=b.copy(periods=b.periods.dropLast(1),due=change.period.due,
+                originalDue=change.period.originalDue,completed=false,active=b.active || b.completed)
             checkBill(prior.canSchedule(change.period.due,prior.maxOccurrences),BillIssue.Schedule)
             updated=prior
         }
@@ -127,7 +163,8 @@ internal fun Ledger.changeBill(change:BillChange):Ledger{
                 linked=change.row
             }
             if(change is BillChange.Pay&&change.createTransaction){
-                val account=manualAccounts().firstOrNull{it.id==b.accountId}?:throw BillFailure(BillIssue.Record)
+                checkBill(change.reviewedDuplicate || billMatches(b).isEmpty(),BillIssue.Record)
+                val account=activeManual().firstOrNull{it.id==b.accountId}?:throw BillFailure(BillIssue.Record)
                 val category=categories.firstOrNull{it.id==b.categoryId&&!it.protected}?:defaultCategory
                 val amount=b.expectedAmount?:throw BillFailure(BillIssue.Record)
                 val draft=begin(account).copy(key=change.key,kind=b.direction,digits=amount.toString(),note=b.name,
@@ -142,12 +179,13 @@ internal fun Ledger.changeBill(change:BillChange):Ledger{
                 val e=next.entries.single{it.id==linked}
                 GeneratedPayment(e.account.id,e.date,e.signed)
             }else null
-            val period=BillPeriod(due,if(change is BillChange.Skip)BillPeriodStatus.Skipped else BillPeriodStatus.Paid,linked,origin)
-            val advanced=b.frequency.after(due,b.anchorDay)
+            val period=BillPeriod(due,if(change is BillChange.Skip)BillPeriodStatus.Skipped else BillPeriodStatus.Paid,
+                linked,origin,b.originalDue,b.expectedAmount.takeIf{linked!=null})
+            val advanced=b.nextRegularDate()
             val consumed=b.historicalPaid.toLong()+b.periods.size+1
             val finishedInstallment=b.type==BillType.Installment&&b.maxOccurrences?.let{consumed>=it}==true
             val done=finishedInstallment||(b.end?.let{advanced>it}==true)
-            updated=b.copy(due=advanced.takeUnless{done},active=b.active&&!done,completed=done&&b.type==BillType.Installment,periods=b.periods+period)
+            updated=b.copy(due=advanced.takeUnless{done},originalDue=null,active=b.active&&!done,completed=done,periods=b.periods+period)
         }
         is BillChange.Delete->{checkBill(old!=null,BillIssue.Missing)}
     }

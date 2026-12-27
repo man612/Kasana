@@ -109,7 +109,10 @@ private fun Style.debtPercent(n:Double)=String.format(if(english)Locale.US else 
                 if(amount!=p.plannedPayment && amount>=(p.minPayment?:0L)){
                     if(!review)Action(s("Tinjau perubahan","Review plan"),Modifier.fillMaxWidth().testTag("debt-review")){review=true}
                     else Card{
+                        androidx.activity.compose.BackHandler{if(!busy)review=false}
                         Label(book.loanAccount(p.id).name,16,true)
+                        Label(s("Hanya rencana bulanan yang berubah. Pembayaran dan sisa utang tetap.",
+                            "Only the monthly plan changes. Payments and outstanding debt stay unchanged."),13,color=s.muted)
                         Label((p.plannedPayment?.let{s.money(it)}?:"—")+" → "+s.money(amount),16,true)
                         Action(s("Simpan rencana","Save plan"),Modifier.fillMaxWidth().testTag("debt-save"),true,!busy){
                             model.applyLoan(LoanChange.Plan(p.id,amount),book)

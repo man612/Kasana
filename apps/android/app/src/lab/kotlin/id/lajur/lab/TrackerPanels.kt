@@ -275,6 +275,8 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
                     }
                 }
                 Label(s.trackerStatus(t)+" · "+s.range(t),12,color=s.muted)
+                val pending=rows.count{it.isPlanned}
+                if(pending>0)Label(pending.toString()+s(" rencana belum masuk total."," planned entries excluded from the total."),13,color=s.muted)
             }}
             var page by rememberReading("TrackerPanels.page",t.id){mutableIntStateOf(0)}
             ChoiceSegments(listOf(s("Transaksi","Entries"),s("Analisis","Analysis"),s("Kelola","Manage")),page,

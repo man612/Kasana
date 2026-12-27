@@ -106,6 +106,7 @@ internal val LocalAnalysisSection = staticCompositionLocalOf<MutableState<String
         val pace=if(digits.isBlank())history.pace else parseLabAmount(digits)
         val eta=monthsToSave(need.remaining,pace)
         Card{
+            ValuePair(s.money(need.remaining)){Label(s("Sisa target","Still needed"),14,true)}
             Label(s("Tabungan per bulan","Monthly saving"),14,true)
             Field(digits,s("Nominal simulasi","Trial amount"),"scenario-amount",numeric=true){digits=it}
             Label(s("Hanya simulasi. Saldo dan target tetap.","Preview only. Balances and goals stay unchanged."),12,color=s.muted)

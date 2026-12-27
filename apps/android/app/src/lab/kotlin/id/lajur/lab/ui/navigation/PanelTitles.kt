@@ -21,7 +21,7 @@ internal fun Style.title(panel: Panel): String = when (panel) {
     Panel.BillDetail -> invoke("Detail jadwal","Schedule details")
     Panel.BillCreate -> invoke("Tambah jadwal","Add recurring schedule")
     Panel.BillEdit -> invoke("Ubah jadwal","Edit recurring schedule")
-    Panel.BillPay -> invoke("Perbarui jadwal","Update schedule")
+    Panel.BillPay -> invoke("Catat satu periode","Record one period")
     Panel.BillSkip -> invoke("Lewati periode?","Skip period?")
     Panel.BillDelete -> invoke("Hapus jadwal?","Delete schedule?")
     Panel.Receipt -> invoke("Detail transaksi", "Transaction details")

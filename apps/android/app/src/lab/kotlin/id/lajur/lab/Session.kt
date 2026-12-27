@@ -1254,15 +1254,15 @@ internal class LabModel(application: Application, device: BookStore,
         }
     }
 
-    fun applyBill(change:BillChange,expectedBook:Ledger?=null) {
+    fun applyBill(change:BillChange,expectedBook:Ledger) {
         val current=mutable.value
-        if((change is BillChange.Match || change is BillChange.Reopen || change is BillChange.Unlink || change is BillChange.Reverse) && (current.ledger!==expectedBook || !current.sectionReady()))return
+        if(current.ledger!==expectedBook || !current.sectionReady())return
         val ledger=current.ledger?:return
         if(current.saving||current.draft!=null)return
         val expected=when(change){
             is BillChange.Match, is BillChange.Reopen, is BillChange.Unlink, is BillChange.Reverse->Panel.BillDetail
             is BillChange.Save->if(change.create)Panel.BillCreate else Panel.BillEdit
-            is BillChange.Toggle->Panel.BillDetail
+            is BillChange.Toggle,is BillChange.Postpone,is BillChange.Stop->Panel.BillDetail
             is BillChange.Pay->Panel.BillPay
             is BillChange.Skip->Panel.BillSkip
             is BillChange.Delete->Panel.BillDelete

@@ -7,39 +7,39 @@ import androidx.compose.ui.platform.testTag
 import java.math.BigInteger
 import java.time.LocalDate
 
-internal data class BillDay(val date:LocalDate,val change:BigInteger,val closing:BigInteger)
+internal data class BillDay(val date:LocalDate,val change:BigInteger,val closing:BigInteger,val causes:List<DueItem>)
 internal data class BillProjection(val opening:Long,val days:List<BillDay>,val ignored:List<Bill>){
     val lowest=days.minBy{it.closing}
     val shortfall=days.firstOrNull{it.closing.signum()<0}
 }
 
 // Start with posted balances. Include only unconsumed bill dates, never a
-// second copy of a plan. A weekly schedule has at most 13 dates in 90 days.
+// second copy of a plan. Daily schedules can fill the entire window.
 internal fun Ledger.projectBills(account:Account,length:Int,includeIncome:Boolean):BillProjection{
     require(length in setOf(7,30,90) && account in manualAccounts())
     val opening=balances.getValue(account)
     val through=asOf.plusDays(length-1L)
     val ignored=mutableListOf<Bill>()
-    val changes=mutableMapOf<LocalDate,BigInteger>()
+    val changes=mutableMapOf<LocalDate,MutableList<DueItem>>()
     for(b in activeBills()){
         if(b.accountId!=account.id || (!includeIncome && b.direction==Kind.Income))continue
         if(b.due!=null && b.due>through)continue
-        val dates=b.upcomingDates(13)
+        val dates=b.upcomingDates(b.windowLimit(length))
         if(b.expectedAmount==null || dates.isEmpty() || dates.first()<asOf){
             ignored.add(b)
             continue
         }
         for(day in dates.takeWhile{it<=through}){
-            val delta=requireNotNull(DueItem(b,day).signed).toBigInteger()
-            changes[day]=(changes[day]?:BigInteger.ZERO)+delta
+            changes.getOrPut(day){mutableListOf()}.add(DueItem(b,day))
         }
     }
     var balance=opening.toBigInteger()
     val days=List(length){i->
         val date=asOf.plusDays(i.toLong())
-        val change=changes[date]?:BigInteger.ZERO
+        val causes=changes[date].orEmpty()
+        val change=causes.sumOf{requireNotNull(it.signed).toBigInteger()}
         balance+=change
-        BillDay(date,change,balance)
+        BillDay(date,change,balance,causes)
     }
     return BillProjection(opening,days,ignored)
 }
@@ -75,7 +75,13 @@ internal fun Ledger.projectBills(account:Account,length:Int,includeIncome:Boolea
             projection.ignored.forEach{Label(it.name+s(" belum dihitung. Periksa tanggal, nominal dan tunggakan.",
                 " excluded. Check dates, amount and overdue payments."),13,color=s.muted)}
             if(!daily)CatalogRow(s("Saldo terkini","Current balance"),s.money(projection.opening))
-            projection.shortfall?.let{Label(s("Pertama minus pada ","First negative close on ")+it.date+" · "+s.grossMoney(it.closing),14,true,color=s.red)}
+            projection.shortfall?.let{day->
+                Label(s("Kurang pada ","Short on ")+s.day(day.date)+" "+day.date.year+" · "+s.grossMoney(day.closing.abs()),14,true,color=s.red)
+                ValuePair(s.grossMoney(day.closing-day.change)){Label(s("Saldo awal hari","Opening balance"),13)}
+                for(item in day.causes)ValuePair(s.money(requireNotNull(item.signed),true)){Label(item.bill.name,13)}
+                Label(s("Siapkan dana sebelum jatuh tempo. Buka jadwal di agenda jika perlu menunda.",
+                    "Add funds before the due date. Open the schedule in the agenda to postpone."),13,color=s.muted)
+            }
             if(!daily)CatalogRow(s("Terendah · ","Lowest · ")+projection.lowest.date,s.grossMoney(projection.lowest.closing))
             val last=projection.days.last()
             CatalogRow(s("Saldo akhir · ","Closing · ")+last.date,s.grossMoney(last.closing))

@@ -29,7 +29,13 @@ internal data class Bill(
     val start:LocalDate,val end:LocalDate?,val anchorDay:Int?,val accountId:String?,val categoryId:String?,
     val payeeId:String?=null,val tagIds:Set<String> = emptySet(),val notes:String="",val color:String="#467fe0",
     val maxOccurrences:Int?=null,val historicalPaid:Int=0,val historicalLinks:Int=0,val periods:List<BillPeriod> = emptyList(),
-    val completed:Boolean=false
+    val completed:Boolean=false,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val originalDue:LocalDate?=null,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val stopped:Boolean=false
 ) {
     val amount get()=expectedAmount ?: 0L
 }

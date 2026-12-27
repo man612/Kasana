@@ -17,6 +17,7 @@ internal fun Ledger.billMatches(b:Bill):List<Entry>{
     if(b.accountId==null || b.expectedAmount==null || b.direction==Kind.Transfer ||
         b.upcomingDates(1).isEmpty() || manualAccounts().none{it.id==b.accountId})return emptyList()
     val days=when(b.frequency){
+        BillFrequency.Daily->0L
         BillFrequency.Weekly->3L
         BillFrequency.Biweekly->7L
         BillFrequency.Monthly->15L
@@ -34,12 +35,11 @@ internal fun Ledger.billMatches(b:Bill):List<Entry>{
     }.sortedWith(compareBy<Entry>({distance(it)},{it.date},{it.id})).toList()
 }
 
-@Composable internal fun BillSettlement(book:Ledger,b:Bill,model:LabModel,busy:Boolean){
+@Composable internal fun BillSettlement(book:Ledger,b:Bill,model:LabModel,busy:Boolean,choices:List<Entry>){
     val s=style
     key(b){
         if(b.active && !b.completed && b.due!=null && b.accountId!=null && b.expectedAmount!=null){
-            InsightFold("bill-match",s("Cocokkan pembayaran","Match existing entry")){
-                val choices=remember(book,b){book.billMatches(b)}
+            InsightFold("bill-match",s("Cocokkan transaksi lama","Match existing entry")){
                 var chosen by remember(book){mutableStateOf<Entry?>(null)}
                 var shown by remember{mutableIntStateOf(8)}
                 Label(s("Hanya nominal dan rekening yang sama di sekitar jatuh tempo. Periksa catatan sebelum memilih. Saldo tidak berubah.",
@@ -54,12 +54,18 @@ internal fun Ledger.billMatches(b:Bill):List<Entry>{
                 if(row!=null)Card{
                     Label(b.name+" · "+b.due,15,true)
                     Label(row.date.toString()+" · "+s.money(row.signed),15,true)
-                    Action(s("Tautkan dan tandai lunas","Link and mark paid"),Modifier.fillMaxWidth().testTag("bill-match-confirm"),true,!busy){
+                    Action(if(b.direction==Kind.Income)s("Tautkan dan tandai diterima","Link and mark received")else s("Tautkan dan tandai lunas","Link and mark paid"),Modifier.fillMaxWidth().testTag("bill-match-confirm"),true,!busy){
                         model.applyBill(BillChange.Match(b.id,b.due,row.id),book)
                     }
                 }
             }
         }
+    }
+}
+
+@Composable internal fun ReopenPeriod(book:Ledger,b:Bill,model:LabModel,busy:Boolean){
+    val s=style
+    key(b){
         b.periods.lastOrNull()?.let{period->
             InsightFold("bill-reopen",s("Buka kembali periode terakhir","Reopen latest period")){
                 Card{

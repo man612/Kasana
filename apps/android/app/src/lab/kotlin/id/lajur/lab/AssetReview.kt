@@ -18,10 +18,10 @@ import java.time.YearMonth
 import kotlin.math.roundToLong
 
 internal data class ScheduledDay(val date:LocalDate,val income:BigInteger,val expense:BigInteger,val closing:BigInteger)
-internal fun Ledger.forwardBalances(days:Int):Map<Account,List<ScheduledDay>>{
+internal fun Ledger.forwardBalances(days:Int,plans:List<Entry> = planned):Map<Account,List<ScheduledDay>>{
     require(days in 1..366)
     val end=asOf.plusDays(days.toLong())
-    val events=planned.filter{it.date in asOf..end}.groupBy{it.account}
+    val events=plans.filter{it.date in asOf..end}.groupBy{it.account}
     return activeManual().associateWith{a->
         var amount=balances.getValue(a).toBigInteger()
         events[a].orEmpty().groupBy{it.date}.toSortedMap().map{(date,rows)->
@@ -88,11 +88,12 @@ internal fun Map<Account,List<ScheduledDay>>.shortfalls()=mapNotNull{(a,days)->
     }
 }
 
-@Composable internal fun AccountRisk(book:Ledger,model:LabModel){
+@Composable internal fun AccountRisk(book:Ledger,model:LabModel,visible:Boolean){
     val s=style
     var horizon by rememberReading("AssetReview.horizon"){mutableIntStateOf(30)}
     var details by rememberReading("AssetReview.details"){mutableStateOf(false)}
     val rows=remember(book,horizon){book.forwardBalances(horizon).shortfalls()}
+    androidx.activity.compose.BackHandler(details && visible){details=false}
     val days=listOf(7,30,90)
     Card {
         Label(s("Apakah saldo cukup?","Will balances cover plans?"),17,true)
@@ -101,7 +102,7 @@ internal fun Map<Account,List<ScheduledDay>>.shortfalls()=mapNotNull{(a,days)->
         ChoiceSegments(days.map{it.toString()+s(" hari"," days")},days.indexOf(horizon),
             tag={"risk-window-"+days[it]}){horizon=days[it]}
         val until=book.asOf.plusDays(horizon.toLong())
-        Label(s("Sampai ","Through ")+s.day(until)+" "+until.year,13,color=s.muted)
+        Label(s.day(book.asOf)+" "+book.asOf.year+" – "+s.day(until)+" "+until.year,13,color=s.muted)
         val first=rows.firstOrNull()
         if(first==null){
             Label(s("Tidak ada saldo minus pada tanggal rencana.","No negative balances on planned dates."),14,true)
@@ -109,17 +110,35 @@ internal fun Map<Account,List<ScheduledDay>>.shortfalls()=mapNotNull{(a,days)->
             val (account,day)=first
             Label(rows.size.toString()+s(" akun berisiko minus"," accounts at risk"),15,true,s.red)
             Label(account.name+" · "+s.day(day.date)+" "+day.date.year,14)
+            val cause=remember(book,account,day){
+                book.planned.filter{it.account==account && it.date==day.date && it.signed<0}.minByOrNull{it.signed}
+            }
+            Label(cause?.let{s("Keluar terbesar · ","Largest outflow · ")+it.note.ifBlank{it.category.name}+" · "+s.money(it.signed)}
+                ?:s("Saldo sebelumnya sudah minus.","The previous balance was already negative."),13,color=s.muted)
             ValuePair(s.grossMoney(day.closing.abs())){Label(s("Kekurangan pertama","First shortfall"),13,color=s.muted)}
         }
         Action(if(details)s("Ringkas","Show less") else if(first==null)s("Cara menghitung","How it works")
-            else s("Periksa per akun","Review accounts"),Modifier.fillMaxWidth().testTag("account-risk")){details=!details}
+            else s("Lihat penyebab dan simulasi","See causes and try changes"),Modifier.fillMaxWidth().testTag("account-risk")){details=!details}
         if(details){
             Label(s("Saldo tercatat ditambah pemasukan dan dikurangi pengeluaran di setiap akhir hari. Saldo asli tidak berubah.",
                 "Each day adds planned income and subtracts expenses. Recorded balances stay unchanged."),13,color=s.muted)
-            for((a,d) in rows)CatalogRow(a.name,s.day(d.date)+" "+d.date.year+" · "+s.grossMoney(d.closing),
-                account=a,captionColor=s.red,modifier=Modifier.testTag("risk-account-"+a.id),open={
+            val events=remember(book,rows){book.planned.groupBy{it.account to it.date}}
+            for((a,d) in rows)key(a.id){
+                SheetRule()
+                Label(a.name+" · "+s.day(d.date)+" "+d.date.year,15,true)
+                ValuePair(s.grossMoney(d.closing+d.expense-d.income)){Label(s("Saldo awal hari","Opening balance"),13,color=s.muted)}
+                for(e in events[a to d.date].orEmpty()){
+                    ValuePair(s.money(e.signed,true)){Label(e.note.ifBlank{e.category.name},13)}
+                }
+                ValuePair(s.grossMoney(d.closing),ink=s.red){Label(s("Saldo akhir hari","Closing balance"),14,true)}
+                Label(s("Tambahkan setidaknya ","Add at least ")+s.grossMoney(d.closing.abs())+
+                    s(" sebelum akhir hari atau ubah rencana."," before day end or adjust your plan."),13,true)
+                PlanSimulator(book,a,horizon,d,"risk-trial-"+a.id)
+                CatalogRow(s("Buka rekening","Open account"),a.name,
+                    account=a,modifier=Modifier.testTag("risk-account-"+a.id),open={
                     model.update{if(ledger!==book || panel!=null || !sectionReady())this else copy(panel=Panel.AccountDetail,selectedAccountId=a.id)}
                 })
+            }
         }
     }
 }
@@ -153,6 +172,7 @@ internal fun Map<Account,List<ScheduledDay>>.shortfalls()=mapNotNull{(a,days)->
             else s("Perkiraan mengikuti jadwal. Saldo saat ini belum berubah.","This estimate uses scheduled entries. Your current balance is unchanged."),
             13,color=s.muted)
     }
+    PlanSimulator(book,account,horizon,rows.firstOrNull{it.closing.signum()<0})
     if(rows.isNotEmpty())Label(s("Rincian per tanggal","Daily breakdown"),13,true,s.muted)
     for(d in rows)CatalogGroup{
         Column(Modifier.padding(horizontal=14.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -255,4 +275,84 @@ internal fun Ledger.platformReview(id:String):PlatformReview{
 internal fun VentureDeal.historyAt(date:LocalDate):VentureMetrics?{
     if(date<investmentDate)return null
     return copy(events=events.filter{it.date<=date}).metrics(date)
+}
+
+// Change only the projected cash flow. Never put a hypothetical amount into a
+// ledger, a split allocation, or an editor draft. Transfers travel as a pair.
+internal data class PlanTrial(val id:String,val on:LocalDate,val amount:Long)
+
+internal fun Ledger.trialBalances(days:Int,trial:PlanTrial):Map<Account,List<ScheduledDay>> {
+    val row=planned.single{it.id==trial.id}
+    require(trial.amount in 1..999_999_999_999L && trial.on in asOf..asOf.plusDays(days.toLong()))
+    val pair=row.transfer
+    if(pair!=null){
+        val legs=planned.filter{it.transfer==pair}
+        require(legs.size==2 && legs.all{it.date==row.date} &&
+            legs.sumOf{it.signed.toBigInteger()}==BigInteger.ZERO)
+    }
+    val shifted=planned.map {
+        if(it.id!=row.id && (pair==null || it.transfer!=pair))it
+        else it.copy(date=trial.on,signed=if(it.signed<0)-trial.amount else trial.amount)
+    }
+    return forwardBalances(days,shifted)
+}
+
+@Composable private fun PlanSimulator(book:Ledger,account:Account,horizon:Int,first:ScheduledDay?,key:String="trial-"+account.id) {
+    val s=style
+    val end=book.asOf.plusDays(horizon.toLong())
+    val choices=remember(book,account,end,first){
+        book.planned.filter{it.account==account && it.date in book.asOf..end}
+            .sortedWith(compareBy<Entry>{it.date!=first?.date}.thenBy{it.signed>=0}.thenBy{it.date})
+    }
+    if(choices.isEmpty())return
+    InsightFold(key,s("Coba tanggal atau nominal","Try a date or amount")){
+        Label(s("Simulasi saja. Tidak mengubah jadwal.","Preview only. No schedule changes."),13,color=s.muted)
+        var row by rememberReading(key+".row",book,choices){mutableStateOf(choices.first())}
+        val picker=rememberFormPicker()
+        val picking=picker.value=="row"
+        CatalogGroup {
+            CatalogRow(s("Rencana","Plan"),row.note.ifBlank{row.category.name},row.signed,
+                modifier=Modifier.testTag("trial-select"),expanded=picking,open={picker.value=if(picking)null else "row"})
+            if(picking)CatalogGroup(picker=true){
+                for(item in choices)CatalogRow(item.note.ifBlank{item.category.name},s.day(item.date),item.signed,
+                    selected=item==row,modifier=Modifier.testTag("trial-item-"+item.id),open={row=item;picker.value=null})
+            }
+        }
+        var date by rememberReading(key+".date",row,horizon){mutableStateOf(row.date)}
+        val original=kotlin.math.abs(row.signed).toString()
+        var digits by rememberReading(key+".digits",row,horizon){mutableStateOf(original)}
+        if(row.isTransfer)Label(s("Kedua rekening mengikuti tanggal dan nominal yang sama.",
+            "Both accounts use the same date and amount."),13,color=s.muted)
+        PlanningDate(date,book.asOf,"trial-date",s("Tanggal percobaan","Trial date"),book.asOf,picker,end,true){
+            if(it!=null)date=it
+        }
+        Label(s("Nominal percobaan","Trial amount"),13,true,s.muted)
+        if(s.masked)Label(s("Tampilkan nominal untuk mengubahnya.","Reveal amounts to edit."),13,color=s.muted)
+        else Field(digits,s("Nominal","Amount"),"trial-amount",true){digits=it}
+        val amount=id.lajur.mobile.parseLabAmount(digits)
+        val preview=remember(book,horizon,row,date,amount){
+            amount?.let{runCatching{book.trialBalances(horizon,PlanTrial(row.id,date,it))}.getOrNull()}
+        }
+        if(preview==null)Label(s("Periksa nominal dan pasangan transfer.","Check amount and transfer details."),13,color=s.red)
+        else Card(Modifier.testTag("trial-result")){
+            Label(s("Simulasi sampai ","Trial through ")+s.day(end)+" "+end.year,15,true)
+            val affected=remember(book,row,account){
+                if(row.transfer==null)listOf(account) else book.planned.filter{it.transfer==row.transfer}.map{it.account}
+            }
+            for(a in affected){
+                val days=preview[a]?:continue
+                val gap=days.firstOrNull{it.closing.signum()<0}
+                Label(a.name,14,true)
+                if(gap==null)Label(s("Saldo cukup pada semua tanggal rencana.","All scheduled dates covered."),13,true,s.green)
+                else ValuePair(s.grossMoney(gap.closing.abs()),ink=s.red){
+                    Label(s("Kurang pada ","Short on ")+s.day(gap.date)+" "+gap.date.year,13,true)
+                }
+                ValuePair(s.grossMoney(days.last().closing)){Label(s("Saldo akhir","Closing balance"),13,color=s.muted)}
+            }
+            Label(s("Hanya perkiraan. Saldo, anggaran dan rencana tetap.","Estimate only. Balances, budget and plans are unchanged."),13,color=s.muted)
+        }
+        Action(s("Kembali ke nilai awal","Reset trial"),Modifier.fillMaxWidth().testTag("trial-reset")){
+            date=row.date;digits=original;picker.value=null
+        }
+    }
 }

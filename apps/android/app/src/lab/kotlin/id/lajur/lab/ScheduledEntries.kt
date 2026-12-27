@@ -109,6 +109,8 @@ internal fun ScheduledEntries(ledger:Ledger,model:LabModel,state:ScheduleState) 
                         Label(s("Terdekat · ","Next · ")+next.note.ifBlank{next.category.name},13,true)
                     }
                 }
+                val span=when(period){PlanPeriod.Week->7L;PlanPeriod.Month->30L;else->null}
+                if(span!=null)Label(s.day(ledger.asOf.plusDays(1))+" – "+s.day(ledger.asOf.plusDays(span))+" "+ledger.asOf.plusDays(span).year,13,true)
                 Label(s("Belum dihitung dalam saldo.","Excluded from actual balances."),12,color=s.muted)
             }
             SlipSeam()
@@ -185,7 +187,7 @@ private fun SchedulePlanning(ledger:Ledger,model:LabModel) {
                 horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 Badge(LajurGlyph.Dial,s.symbolGold)
                 Column(Modifier.weight(1f)) {
-                    Label(if(budget==null)s("Atur anggaran","Set a budget") else s("Sisa anggaran","Budget remaining"),13,true,s.muted)
+                    Label(if(budget==null)s("Atur anggaran","Set a budget") else s("Sisa sebelum rencana","Remaining before plans"),13,true,s.muted)
                     if(budget!=null) {
                         val remaining=remember(ledger,budget) {
                             val assigned=budget.lines.fold(0L){sum,line->checkedSum(sum,line.assigned)}
