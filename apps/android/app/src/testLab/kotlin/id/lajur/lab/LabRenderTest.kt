@@ -2999,6 +2999,151 @@ class LabRenderTest {
         ui.runOnIdle{assertEquals(book,ui.activity.model.state.value.ledger)}
     }
 
+    @Test fun cp38WaterWaitsForARealChangeAndStopsAfterIt(){
+        animationScale(1f)
+        start()
+        val current=AddCurrent(1f)
+        val selected=androidx.compose.runtime.mutableStateOf(Tab.Dashboard)
+        val mounted=androidx.compose.runtime.mutableStateOf(true)
+        ui.mainClock.autoAdvance=false
+        try{
+            ui.runOnIdle{
+                ui.activity.setContent{
+                    val destination=androidx.compose.runtime.rememberUpdatedState(selected.value)
+                    if(mounted.value) androidx.compose.runtime.LaunchedEffect(current){current.settle(destination)}
+                }
+            }
+            fun advance(ms:Long){ui.mainClock.advanceTimeBy(ms);ui.waitForIdle()}
+            advance(100)
+            advance(560)
+            assertEquals(0f,current.turns,.0001f)
+            ui.runOnIdle{selected.value=Tab.Journal}
+            advance(48)
+            advance(250)
+            assertTrue(current.turns>0f)
+            advance(5200)
+            val settled=current.turns
+            assertEquals(1f,settled,.001f)
+            ui.runOnIdle{mounted.value=false}
+            advance(90)
+            ui.runOnIdle{mounted.value=true}
+            advance(220)
+            ui.runOnIdle{selected.value=Tab.Journal}
+            advance(360)
+            assertEquals(settled,current.turns,.0001f)
+        }finally{ui.mainClock.autoAdvance=true}
+    }
+
+    @Test fun cp38HeaderControlsShareHeightAndKeepTheSameMonthOnCancel(){
+        val book=startExampleBook()
+        val model=ui.activity.model
+        val names=listOf("period-picker-back","period-picker","period-picker-next","balance-config","directory")
+        val targets=names.map{bounds(it)}
+        targets.forEach{
+            assertTrue(it.width>=48f && it.height>=48f)
+            assertEquals(targets.first().center.y,it.center.y,1f)
+        }
+        targets.zipWithNext().forEach{(l,r)->assertTrue(l.right<=r.left)}
+        val index=model.state.value.offset
+        capture("cp38-home")
+        ui.onNodeWithTag("period-picker-back").performTouchInput{down(center);cancel()}
+        ui.waitForIdle()
+        assertEquals(index,model.state.value.offset)
+        ui.onNodeWithTag("period-picker-back").assertIsEnabled().performClick()
+        assertEquals(index+1,model.state.value.offset)
+        ui.onNodeWithTag("period-picker").performClick()
+        ui.onNodeWithTag("period-"+book.months[index+1].month).assertIsSelected()
+        capture("cp38-period")
+        androidBack()
+        assertEquals(index+1,model.state.value.offset)
+        ui.onNodeWithTag("period-picker-next").performClick()
+        assertEquals(index,model.state.value.offset)
+        ui.onNodeWithTag("Accounts").performClick()
+        ui.waitForIdle()
+        val switch=bounds("wallet-toggle")
+        val sort=bounds("account-sort")
+        assertTrue(switch.right<=sort.left && switch.height>=48f && sort.height>=48f)
+        assertEquals(switch.center.y,sort.center.y,1f)
+        capture("cp38-accounts")
+        val mode=model.state.value.walletMode
+        ui.onNodeWithTag("wallet-toggle").performClick()
+        assertEquals(!mode,model.state.value.walletMode)
+        ui.onNodeWithTag("account-sort").performClick()
+        ui.onNodeWithTag("account-sort-Name").performClick()
+        ui.onNodeWithTag("account-sort").performClick()
+        ui.onNodeWithTag("account-sort-Name").assertIsSelected()
+        capture("cp38-sort")
+        androidBack()
+        ui.runOnIdle{assertSame(book,model.state.value.ledger)}
+    }
+
+    @Test fun cp38TrackerCancelRestoresBothSetsAndDoneOnlyEditsTheDraft(){
+        val book=startExampleBook()
+        val model=ui.activity.model
+        ui.runOnIdle{model.update{copy(panel=Panel.TrackerCreate)}}
+        val cat="tracker-rule-category-"+book.orderedCategories().first{!it.protected}.id
+        val tag="tracker-tag-"+book.catalog.tags.first().id
+        fun hit(name:String)=chooseInsideSheet("tracker-"+name)
+        ui.onNodeWithTag("tracker-name").performTextReplacement("Rumah")
+        hit("kind-income_target")
+        ui.onNodeWithTag("tracker-kind-income_target").assertIsSelected()
+        hit("rules")
+        ui.onNodeWithTag("tracker-rules").assertIsOn().assertContentDescriptionEquals("Aturan otomatis")
+        hit("categories")
+        ui.onNodeWithTag("tracker-save").assertDoesNotExist()
+        chooseInsideSheet(cat)
+        hit("tags")
+        chooseInsideSheet(tag)
+        ui.onNodeWithTag("tracker-rule-count").assertTextContains("1 kategori · 1 tag")
+        ui.onNodeWithTag("tracker-rule-cancel").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("tracker-save").assertIsNotEnabled()
+        hit("tags")
+        ui.onNodeWithTag(tag).assertIsOff()
+        hit("categories")
+        ui.onNodeWithTag(cat).assertIsOff()
+        ui.onNodeWithTag("tracker-rule-search").performTextReplacement("zzz-tidak-ada")
+        ui.onNodeWithTag("tracker-rule-empty").assertIsDisplayed()
+        capture("cp38-rule-empty")
+        hit("rule-search-clear")
+        chooseInsideSheet(cat)
+        ui.onNodeWithTag("tracker-rule-done").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("tracker-save").assertIsEnabled()
+        capture("cp38-rule-review")
+        hit("tags")
+        chooseInsideSheet(tag)
+        androidBack()
+        hit("categories")
+        ui.onNodeWithTag(cat).assertIsOn()
+        hit("tags")
+        ui.onNodeWithTag(tag).assertIsOn()
+        hit("rule-back")
+        ui.onNodeWithTag("tracker-name").performScrollTo().assertTextContains("Rumah")
+        ui.onNodeWithTag("tracker-kind-income_target").assertIsSelected()
+        ui.runOnIdle{assertSame(book,model.state.value.ledger)}
+    }
+
+    @Test @Config(qualifiers="in-rID-w320dp-h740dp-port-night-mdpi")
+    fun cp38TrackerNarrowTextLeavesRoomForCancelAndDone(){
+        val book=startExampleBook()
+        val model=ui.activity.model
+        ui.runOnIdle{
+            ui.activity.setContent{CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)){LabApp(model)}}
+            model.update{copy(panel=Panel.TrackerCreate)}
+        }
+        chooseInsideSheet("tracker-rules")
+        chooseInsideSheet("tracker-categories")
+        val a=bounds("tracker-rule-cancel")
+        val b=bounds("tracker-rule-done")
+        assertTrue(a.right<=b.left && a.height>=48f && b.height>=48f)
+        capture("cp38-rule-large")
+        chooseInsideSheet("tracker-rule-category-"+book.orderedCategories().last{!it.protected}.id)
+        ui.onNodeWithTag("tracker-rule-count").assertTextContains("1 kategori · 0 tag")
+        capture("cp38-rule-last")
+        ui.onNodeWithTag("tracker-rule-done").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("tracker-save").assertIsDisplayed()
+        ui.runOnIdle{assertSame(book,model.state.value.ledger)}
+    }
+
     @Test fun cp34InspectAndCancelSecondaryActions(){
         val book=startExampleBook()
         val model=ui.activity.model
