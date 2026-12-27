@@ -2702,9 +2702,20 @@ class LabRenderTest {
                     if(!action(layouts))continue
                     for(layout in layouts){
                         count++
-                        if((0 until layout.lineCount).any{layout.isLineEllipsized(it) || layout.getLineRight(it)>layout.size.width+1f || layout.getLineLeft(it)< -1f}){
-                            val sample=layout.layoutInput.text.text.replace(Regex("\\s+")," ").take(65)
-                            hints.add(sample)
+                        val lines=0 until layout.lineCount
+                        val last=lines.lastOrNull()?:continue
+                        val ellipsis=lines.any{layout.isLineEllipsized(it)}
+                        val text=layout.layoutInput.text.text
+                        val cut=layout.getLineEnd(last)<text.trimEnd().length
+                        val excess=lines.maxOf{maxOf(layout.getLineRight(it)-layout.size.width,-layout.getLineLeft(it))}
+                        if(ellipsis || cut || excess>1f){
+                            val sample=text.replace(Regex("\\s+")," ").take(65)
+                            val reason=when{
+                                ellipsis->"ellipsis"
+                                cut->"end"
+                                else->"bounds"
+                            }
+                            hints.add("$reason($excess px, ${layout.size.width} px) $sample")
                         }
                     }
                 }
