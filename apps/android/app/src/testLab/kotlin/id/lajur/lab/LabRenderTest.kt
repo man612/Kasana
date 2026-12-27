@@ -2745,6 +2745,12 @@ class LabRenderTest {
                 ventureDealId=book.catalog.ventureDeals.first().id)}}
             inspect(screen.name)
             when(screen){
+                Panel.AccountGroups->{
+                    assertTrue(bounds("ag-create").bottom<=bounds("ag-search").top)
+                }
+                Panel.VehicleDetail->{
+                    assertTrue(bounds("vehicle-override").bottom<=bounds("vehicle-edit").top)
+                }
                 Panel.GoalDetail->{press("goal-scenario");press("goal-tab-2")}
                 Panel.TrackerDetail->{press("tracker-tab-1");press("tracker-stats");press("tracker-tab-2")}
                 Panel.PayeeDetail->press("payee-manage")

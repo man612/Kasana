@@ -44,12 +44,23 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
                     groups.filter{g->g.name.contains(term,true) || g.accountIds.any{it in matching}}
                 }
             }
+            val large=androidx.compose.ui.platform.LocalDensity.current.fontScale>1.15f
             RevealItem(0){Card{
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                @Composable fun Summary(modifier:Modifier){
                     PanelHeading(LajurGlyph.Group,groups.size.toString()+s(" grup"," groups"),
-                        groups.sumOf{it.accountIds.size}.toString()+s(" akun tergabung"," grouped accounts"),
-                        modifier=Modifier.weight(1f).padding(end=LajurSpacing.related))
-                    Action(s("Tambah","Add"),Modifier.testTag("ag-create"),true){model.update{copy(panel=Panel.AccountGroupCreate,selectedAccountGroupId=null,accountGroupParentId=null,accountGroupIssue=null)}}
+                        groups.sumOf{it.accountIds.size}.toString()+s(" akun tergabung"," grouped accounts"),modifier=modifier)
+                }
+                @Composable fun Create(modifier:Modifier){
+                    Action(if(large)s("Tambah grup","Add group")else s("Tambah","Add"),modifier.testTag("ag-create"),true){
+                        model.update{copy(panel=Panel.AccountGroupCreate,selectedAccountGroupId=null,accountGroupParentId=null,accountGroupIssue=null)}
+                    }
+                }
+                if(large){
+                    Summary(Modifier.fillMaxWidth())
+                    Create(Modifier.fillMaxWidth())
+                }else Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                    Summary(Modifier.weight(1f).padding(end=LajurSpacing.related))
+                    Create(Modifier)
                 }
             }}
             if(groups.isEmpty()) RevealItem(1) {
@@ -57,7 +68,7 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
                     s("Pisahkan rekening pribadi dan usaha tanpa memindahkan uang.",
                         "Organize personal and business accounts without moving money."))
             } else {
-                SearchEntry(search,s("Cari grup atau rekening","Find group or account"),"ag-search"){search=it.take(100)}
+                SearchEntry(search,if(large)s("Cari","Search")else s("Cari grup atau rekening","Find group or account"),"ag-search"){search=it.take(100)}
                 if(rows.isEmpty()) Label(s("Grup tidak ditemukan.","No matching groups."),14,color=s.muted)
                 else RevealItem(1){CatalogGroup{
                     rows.forEachIndexed{i,g->

@@ -110,9 +110,18 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
                 }
                 Label(s("Nilai tercatat · ","Recorded value · ")+s.vehicleDate(ledger.asOf),13,color=s.muted)
                 FittedRollingMoney(current,32)
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    Action(s("Sesuaikan nilai","Adjust value"),Modifier.weight(1f).testTag("vehicle-override"),true){open(Panel.VehicleOverride)}
-                    Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("vehicle-edit")){open(Panel.VehicleEdit)}
+                @Composable fun Adjust(modifier:Modifier){
+                    Action(s("Sesuaikan nilai","Adjust value"),modifier.testTag("vehicle-override"),true){open(Panel.VehicleOverride)}
+                }
+                @Composable fun Edit(modifier:Modifier){
+                    Action(s("Ubah","Edit"),modifier.testTag("vehicle-edit")){open(Panel.VehicleEdit)}
+                }
+                if(androidx.compose.ui.platform.LocalDensity.current.fontScale>1.15f){
+                    Adjust(Modifier.fillMaxWidth())
+                    Edit(Modifier.fillMaxWidth())
+                }else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    Adjust(Modifier.weight(1.4f).fillMaxHeight())
+                    Edit(Modifier.weight(1f).fillMaxHeight())
                 }
             }}
             RevealItem(1){VehicleTabs(tab){tab=it}}
@@ -121,17 +130,16 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
                 Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
                     when(selected){
                         0->{
-                            Row(Modifier.fillMaxWidth().revealAt(reveal,0).height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                                Card(Modifier.weight(1f).fillMaxHeight()){
-                                    Label(s("Harga perolehan","Acquisition cost"),12,color=s.muted)
-                                    FittedRollingMoney(p.purchasePrice,20)
-                                    Label(s.vehicleDate(p.purchaseDate),11,color=s.muted)
+                            Card(Modifier.revealAt(reveal,0)){
+                                ValuePair(s.money(p.purchasePrice)){
+                                    Label(s("Harga perolehan","Acquisition cost"),13,true)
                                 }
-                                Card(Modifier.weight(1f).fillMaxHeight()){
-                                    Label(s("Perubahan nilai","Value change"),12,color=s.muted)
-                                    FittedRollingMoney(current-p.purchasePrice,20,if(current>=p.purchasePrice)s.green else s.text)
-                                    Label(s.vehiclePreset(p.method.preset),11,color=s.muted)
+                                Label(s.vehicleDate(p.purchaseDate),12,color=s.muted)
+                                SheetRule()
+                                ValuePair(s.money(current-p.purchasePrice,true),ink=if(current>=p.purchasePrice)s.green else s.text){
+                                    Label(s("Perubahan nilai","Value change"),13,true)
                                 }
+                                Label(s.vehiclePreset(p.method.preset),12,color=s.muted)
                             }
                             Card(Modifier.revealAt(reveal,1)){
                                 Label(s("Estimasi nilai","Estimated value"),16,true)
