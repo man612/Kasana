@@ -69,12 +69,10 @@ internal fun Receipt(entry: Entry, ledger: Ledger, model: LabModel, session: Ses
                 RefundPreview(entry, ledger, session, model, task)
             }
             if(duplicate) {
-                if(refund)SheetRule()
                 CatalogRow(s("Duplikat transaksi", "Duplicate transaction"),glyph=LajurGlyph.Layers,
                     modifier=Modifier.testTag("receipt-duplicate"),open=model::duplicateReceipt)
             }
             if(outside) {
-                if(refund || duplicate)SheetRule()
                 OutsideWallet(entry,ledger,model,task,session.saving)
             }
         }

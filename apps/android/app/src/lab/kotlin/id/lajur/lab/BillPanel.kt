@@ -1,6 +1,7 @@
 package id.lajur.lab
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.runtime.*
@@ -75,57 +76,37 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
             val active=remember(ledger){ledger.activeBills()}
             var agenda by rememberReading("BillPanel.agenda",ledger){mutableStateOf(false)}
             if(active.isNotEmpty()){
-                ChoiceSegments(listOf(s("Daftar jadwal","Schedules"),s("Agenda 30 hari","30-day agenda")),
-                    if(agenda)1 else 0,tag={if(it==0)"bill-list" else "bill-calendar"}){
-                    section.value=null
-                    agenda=it==1
-                }
+                val title=s("Agenda 30 hari","30-day agenda")
                 if(agenda){
                     androidx.activity.compose.BackHandler{agenda=false}
+                    Box(Modifier.testTag("bill-calendar").semantics{selected=true}){
+                        DetailHeading(title,"bill-list"){agenda=false}
+                    }
                     UpcomingBills(ledger,model)
                     return
                 }
+                CatalogRow(title,s("Lihat tanggal dan perkiraan saldo","Review dates and estimated balances"),
+                    modifier=Modifier.testTag("bill-calendar"),glyph=LajurGlyph.Calendar,open={section.value=null;agenda=true})
             }
             val expenses=remember(active){active.filter{it.direction==Kind.Expense}}
-            val soonest=remember(expenses){expenses.filter{it.due!=null}.minByOrNull{requireNotNull(it.due)}}
-            RevealItem(0){Card{
-                if(soonest?.due!=null) {
-                    val late=soonest.due.isBefore(ledger.asOf)
-                    Label((if(late)s("Terlambat","Overdue") else s("Jatuh tempo terdekat","Next due"))+
-                        " · "+s.fullDate(soonest.due),13,true,if(late)s.red else s.muted)
-                    ValuePair(soonest.expectedAmount?.let{s.money(it)}?:s("Belum diisi","Not set"),
-                        Modifier.fillMaxWidth().testTag("bill-earliest"),size=17) {
-                        Label(soonest.name,16,true)
-                    }
+            val soonest=remember(active){active.filter{it.due!=null}.minByOrNull{requireNotNull(it.due)}}
+            val overdue=remember(active,ledger.asOf){active.count{it.due?.isBefore(ledger.asOf)==true}}
+            if(soonest?.due!=null)Card{
+                val income=soonest.direction==Kind.Income
+                val late=overdue>0
+                val status=when{
+                    late->overdue.toString()+s(" tertunda"," overdue")
+                    soonest.due==ledger.asOf->s("Hari ini","Today")
+                    else->s("Berikutnya","Up next")
                 }
-                Create()
-            }}
-            RevealItem(1){SearchEntry(query,s("Cari jadwal","Search schedules"),"bill-search"){query=it.take(100)}}
-            RevealItem(2){
-                @Composable fun Active(m:Modifier) {
-                    ChoiceCheck(s("Hanya aktif","Active only"),activeOnly,m.testTag("bill-active-filter")){activeOnly=!activeOnly}
-                }
-                @Composable fun Type(m:Modifier) {
-                    CatalogRow(type?.let{s.billType(it)}?:s("Semua jenis","All types"),
-                        modifier=m.testTag("bill-type-filter").controlFace(s.field,LajurSpacing.fieldRadius),
-                        expanded=typesOpen,open={section.value=if(typesOpen)null else "type"})
-                }
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    if(maxWidth<320.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.15f) {
-                        Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                            Active(Modifier.fillMaxWidth())
-                            Type(Modifier.fillMaxWidth())
-                        }
-                    } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        Active(Modifier.weight(1f).fillMaxHeight())
-                        Type(Modifier.weight(1f).fillMaxHeight())
-                    }
-                }
+                Label(status+" · "+s.fullDate(soonest.due),13,true,if(late)s.red else s.muted)
+                CatalogRow(soonest.name,if(income)s("Pemasukan","Income")else s("Pengeluaran","Expense"),
+                    soonest.expectedAmount?.let{if(income)it else -it},modifier=Modifier.testTag("bill-earliest"),open={
+                        model.update{copy(panel=Panel.BillDetail,selectedBillId=soonest.id,billIssue=null)}
+                    })
             }
-            MotionVisibility(typesOpen,follow=true){CatalogGroup(picker=true){
-                CatalogRow(s("Semua jenis","All types"),selected=type==null,open={type=null;section.value=null})
-                BillType.entries.forEach{t->SheetRule();CatalogRow(s.billType(t),selected=type==t,open={type=t;section.value=null})}
-            }}
+            Create()
+            SearchEntry(query,s("Cari jadwal","Search schedules"),"bill-search"){query=it.take(100)}
             var from by rememberReading("BillPanel.from"){mutableStateOf("")}
             var through by rememberReading("BillPanel.through"){mutableStateOf("")}
             var sort by rememberReading("BillPanel.sort"){mutableStateOf(ScheduleSort.Due)}
@@ -134,9 +115,32 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
             val valid=(from.isEmpty() || start!=null) && (through.isEmpty() || last!=null) &&
                 (start==null || last==null || start<=last)
             val restricted=from.isNotBlank() || through.isNotBlank()
-            InsightFold("bill-window",s("Urutan dan tanggal · ","Sort and dates · ")+s(sort.idText,sort.enText),group=section){
-                CatalogGroup(picker=true){for(item in ScheduleSort.entries)CatalogRow(s(item.idText,item.enText),selected=item==sort,
-                    modifier=Modifier.testTag("bill-sort-"+item.name),open={sort=item})}
+            val window=section.value=="bill-window"
+            CatalogGroup{
+                CatalogRow(s("Saring jadwal","Filter schedules"),listOf(
+                    if(activeOnly)s("Aktif","Active")else s("Semua status","All statuses"),
+                    type?.let{s.billType(it)}?:s("Semua jenis","All types")).joinToString(" · "),
+                    modifier=Modifier.testTag("bill-type-filter"),expanded=typesOpen,open={section.value=if(typesOpen)null else "type"})
+            }
+            if(typesOpen)Card{
+                ChoiceCheck(s("Hanya jadwal aktif","Active schedules only"),activeOnly,Modifier.fillMaxWidth().testTag("bill-active-filter")){activeOnly=!activeOnly}
+                Label(s("Jenis jadwal","Schedule type"),13,true,s.muted)
+                val types=listOf(null)+BillType.entries
+                ChoiceSegments(types.map{it?.let{s.billType(it)}?:s("Semua","All")},types.indexOf(type),
+                    tag={"bill-filter-"+(types[it]?.name?:"all")},vertical=true){type=types[it]}
+                Action(s("Lihat daftar","Show list"),Modifier.fillMaxWidth().testTag("bill-filter-done")){section.value=null}
+            }
+            CatalogGroup{
+                CatalogRow(s("Urutan dan tanggal","Order and dates"),s(sort.idText,sort.enText)+
+                    if(restricted)" · "+from.ifEmpty{"…"}+" – "+through.ifEmpty{"…"} else "",
+                    modifier=Modifier.testTag("bill-window"),expanded=window,open={section.value=if(window)null else "bill-window"})
+            }
+            if(window)Card{
+                Label(s("Urutkan berdasarkan","Sort by"),13,true,s.muted)
+                ChoiceSegments(listOf(s("Tempo","Due"),s("Nominal","Amount"),s("Nama","Name")),sort.ordinal,
+                    spoken=ScheduleSort.entries.map{s(it.idText,it.enText)},tag={"bill-sort-"+ScheduleSort.entries[it].name}){
+                    sort=ScheduleSort.entries[it]
+                }
                 Label(s("Jatuh tempo mulai","Due from"),14,true)
                 Field(from,s("HH/BB/TTTT","YYYY-MM-DD"),"bill-from"){from=it.trim().take(10)}
                 Label(s("Sampai dengan","Through"),14,true)
@@ -147,10 +151,10 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                     through=date(ledger.asOf.plusDays(29))
                 }
                 Action(s("Semua tanggal","Any date"),Modifier.fillMaxWidth().testTag("bill-any")){from="";through=""}
+                if(valid)Action(s("Lihat daftar","Show list"),Modifier.fillMaxWidth().testTag("bill-window-done")){section.value=null}
             }
             if(!valid)Label(s("Periksa tanggal jatuh tempo.","Check the due date range."),14,color=s.red)
-            else if(restricted)Label(from.ifEmpty{"…"}+" – "+through.ifEmpty{"…"},14,true)
-            val rows=if(!valid)emptyList()else ledger.bills.filter{(!activeOnly||it.active)&&(type==null||it.type==type)&&it.name.contains(query.trim(),true)}
+            val rows=if(!valid)emptyList()else ledger.bills.filter{(!activeOnly||it.active && !it.completed)&&(type==null||it.type==type)&&it.name.contains(query.trim(),true)}
                 .visibleSchedules(start,last,sort)
             if(restricted && valid){
                 val known=rows.filter{it.active && !it.completed && it.expectedAmount!=null}
@@ -159,15 +163,32 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                 if(rows.any{it.active && !it.completed && it.expectedAmount==null})
                     Label(s("Nominal kosong tidak dihitung.","Unspecified amounts excluded."),13,color=s.muted)
             }
-            if(rows.isNotEmpty()) Label(s("Daftar jadwal · ","Schedules · ")+rows.size,13,true,s.muted)
-            rows.forEachIndexed{i,row->RevealItem(i+3){CatalogGroup{
-                CatalogRow(row.name,s.billType(row.type)+" · "+s.frequency(row.frequency)+" · "+s.fullDate(row.due),
-                    row.expectedAmount?.let{if(row.direction==Kind.Expense)-it else it},pigment(row.color),
-                    glyph=if(row.direction==Kind.Expense)LajurGlyph.Repeat else LajurGlyph.Calendar,
-                    captionColor=if(row.active && !row.completed && row.due?.isBefore(ledger.asOf)==true)s.red else s.muted,
-                    modifier=Modifier.testTag("bill-row-"+row.id),open={model.update{copy(panel=Panel.BillDetail,selectedBillId=row.id,billIssue=null)}})
-            }}}
-            if(rows.isEmpty())RevealItem(3){Card{Label(s("Tidak ada jadwal","No schedules"),14,color=s.muted)}}
+            if(rows.isNotEmpty()){
+                Label(s("Daftar jadwal · ","Schedules · ")+rows.size,13,true,s.muted)
+                CatalogGroup{
+                    rows.forEachIndexed{i,row->
+                        if(i>0)SheetRule()
+                        val late=row.active && !row.completed && row.due?.isBefore(ledger.asOf)==true
+                        val status=when{
+                            row.completed->s("Selesai","Completed")
+                            !row.active->s("Dijeda","Paused")
+                            row.due==null->s("Tanpa tanggal","No date")
+                            late->s("Tertunda · ","Overdue · ")+s.fullDate(row.due)
+                            else->s.fullDate(row.due)
+                        }
+                        CatalogRow(row.name,status+" · "+s.frequency(row.frequency),
+                            row.expectedAmount?.let{if(row.direction==Kind.Expense)-it else it},pigment(row.color),
+                            glyph=if(row.direction==Kind.Expense)LajurGlyph.Repeat else LajurGlyph.Calendar,
+                            captionColor=if(late)s.red else s.muted,modifier=Modifier.testTag("bill-row-"+row.id),
+                            open={model.update{copy(panel=Panel.BillDetail,selectedBillId=row.id,billIssue=null)}})
+                    }
+                }
+            }else if(valid)Card{
+                Label(s("Tidak ada jadwal yang cocok","No matching schedules"),14,true)
+                Action(s("Tampilkan semua","Show all"),Modifier.fillMaxWidth().testTag("bill-reset")){
+                    query="";activeOnly=false;type=null;from="";through="";section.value=null
+                }
+            }
             if(!restricted && query.isBlank() && type==null && active.isNotEmpty()){
                 InsightFold("bill-estimate",s("Perkiraan semua jadwal aktif","Estimates for all active schedules"),group=section){
                     Card {
@@ -189,28 +210,39 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
         }
         Panel.BillDetail->{
             if(b==null)return
-            RevealItem(0){Card{
-                PanelHeading(LajurGlyph.Repeat,b.name,s.billType(b.type)+" · "+s.frequency(b.frequency))
+            val income=b.direction==Kind.Income
+            val payer=ledger.accounts.firstOrNull{it.id==b.accountId}
+            val live=b.active && !b.completed
+            val status=when{
+                b.completed->s("Selesai","Completed")
+                !b.active->s("Dijeda","Paused")
+                b.due==null->s("Tanggal belum diatur","Date not set")
+                b.due<ledger.asOf->s("Tertunda","Overdue")
+                b.due==ledger.asOf->s("Hari ini","Today")
+                else->s("Berikutnya","Up next")
+            }
+            Card{
+                PanelHeading(LajurGlyph.Repeat,b.name,(if(income)s("Pemasukan","Income")else s.billType(b.type))+" · "+s.frequency(b.frequency))
                 if(b.expectedAmount==null)Label(s("Nominal belum ditentukan","Amount not set"),18,true)
-                else FittedRollingMoney(b.amount,30,if(b.direction==Kind.Income)s.green else s.text)
-                ValuePair(s.fullDate(b.due)){
-                    Label(if(b.completed)s("Selesai","Completed")else if(b.active)s("Jatuh tempo","Due")else s("Dijeda","Paused"),13,color=s.muted)
+                else FittedRollingMoney(b.amount,30,if(income)s.green else s.text)
+                if(b.due!=null)ValuePair(s.fullDate(b.due)){Label(status,14,true,if(live && b.due<ledger.asOf)s.red else s.muted)}
+                else Label(status,14,true,s.muted)
+                if(payer!=null)ValuePair(payer.name){Label(s("Rekening","Account"),13,color=s.muted)}
+                if(live && b.due!=null){
+                    Label(s("Tidak ada transfer otomatis. Pilih cara mencatat periode ini.",
+                        "No automatic transfer. Choose how to record this period."),13,color=s.muted)
+                    Action(if(income)s("Catat penerimaan","Review income")else s("Catat pembayaran","Review payment"),
+                        Modifier.fillMaxWidth().testTag("bill-pay"),true){navigate(Panel.BillPay)}
+                    Action(s("Lewati periode ini","Skip this period"),Modifier.fillMaxWidth().testTag("bill-skip")){navigate(Panel.BillSkip)}
                 }
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("bill-edit"),true){navigate(Panel.BillEdit)}
-                    Action(if(b.active)s("Jeda","Pause")else s("Aktifkan","Activate"),Modifier.weight(1f).testTag("bill-toggle"),enabled=!b.completed&&!session.saving){
-                        model.applyBill(BillChange.Toggle(b.id))
-                    }
+            }
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                Action(s("Ubah jadwal","Edit schedule"),Modifier.weight(1f).testTag("bill-edit")){navigate(Panel.BillEdit)}
+                if(!b.completed)Action(if(b.active)s("Jeda","Pause")else s("Aktifkan","Resume"),Modifier.weight(1f).testTag("bill-toggle"),enabled=!session.saving){
+                    model.applyBill(BillChange.Toggle(b.id))
                 }
-            }}
-            RevealItem(1){Card{
-                PanelHeading(LajurGlyph.Calendar,s.fullDate(b.due),s("Periode pembayaran","Payment period"))
-                if(b.active&&b.due!=null&&!b.completed)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    Action(s("Tandai lunas","Mark paid"),Modifier.weight(1f).testTag("bill-pay"),true){navigate(Panel.BillPay)}
-                    Action(s("Lewati","Skip"),Modifier.weight(1f).testTag("bill-skip")){navigate(Panel.BillSkip)}
-                }
-            }}
-            if(b.active && !b.completed && b.due!=null)InsightFold("bill-future",s("Lihat 6 jadwal berikutnya","Preview next 6 dates")){
+            }
+            if(b.active && !b.completed && b.due!=null)InsightFold("bill-future",s("Tanggal berikutnya","Upcoming dates")){
                 Card{
                     Label(s("Termasuk periode yang sedang berjalan. Tidak ada pembayaran otomatis.",
                         "Includes the current period. Nothing is paid automatically."),12,color=s.muted)
@@ -220,9 +252,8 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                 }
             }
             RevealItem(2){CatalogGroup{
-                val payer=ledger.accounts.firstOrNull{it.id==b.accountId}
-                CatalogRow(s("Rekening","Account"),payer?.name?:s("Tidak ditentukan","Not set"),account=payer,glyph=LajurGlyph.Wallet)
-                SheetRule();CatalogRow(s("Kategori","Category"),ledger.categories.firstOrNull{it.id==b.categoryId}?.name?:s("Tidak ditentukan","Not set"),glyph=LajurGlyph.Tag)
+                if(payer==null){CatalogRow(s("Rekening","Account"),s("Belum dipilih","Not selected"),glyph=LajurGlyph.Wallet);SheetRule()}
+                CatalogRow(s("Kategori","Category"),ledger.categories.firstOrNull{it.id==b.categoryId}?.name?:s("Tidak ditentukan","Not set"),glyph=LajurGlyph.Tag)
                 SheetRule();CatalogRow(s("Mulai","Start"),s.fullDate(b.start),glyph=LajurGlyph.Calendar)
                 SheetRule();CatalogRow(s("Berakhir","End"),s.fullDate(b.end),glyph=LajurGlyph.Clock)
                 if(b.notes.isNotBlank()){SheetRule();CatalogRow(s("Catatan","Notes"),b.notes)}
@@ -300,9 +331,8 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
             fun expand(value:String){open=if(open==value)null else value}
             FormWithPinnedAction(body={
                 RevealItem(0){Card{
-                    PanelHeading(LajurGlyph.Repeat,s("Nama jadwal","Schedule name"),s.billType(type)+" · "+s.frequency(frequency),pigment(color))
-                    Field(name,s("Nama","Name"),"bill-name"){name=it.take(100)}
-                    Palette(color,!session.saving){color=it}
+                    Label(s("1. Apa yang berulang?","1. What repeats?"),16,true)
+                    Field(name,s("Nama jadwal","Schedule name"),"bill-name"){name=it.take(100)}
                     ChoiceSegments(listOf(s("Pengeluaran","Expense"),s("Pemasukan","Income")),
                         if(kind==Kind.Expense)0 else 1,tag={"bill-direction-$it"}){
                         kind=if(it==0)Kind.Expense else Kind.Income
@@ -310,6 +340,7 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                     Label(s("Nominal yang diperkirakan","Expected amount"),12,true,s.muted)
                     Field(amount,s("Opsional","Optional"),"bill-amount",true,24){amount=it}
                 }}
+                Label(s("2. Kapan berulang?","2. When does it repeat?"),16,true)
                 RevealItem(1){CatalogGroup{
                     CatalogRow(s("Jenis","Type"),s.billType(type),modifier=Modifier.testTag("bill-type"),expanded=open=="type",open={expand("type")})
                     MotionVisibility(open=="type",follow=true){CatalogGroup(picker=true){BillType.entries.forEachIndexed{index,t->if(index>0)SheetRule();CatalogRow(s.billType(t),selected=type==t,modifier=Modifier.testTag("bill-type-"+t.name),open={type=t;open=null})}}}
@@ -317,12 +348,13 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                     CatalogRow(s("Frekuensi","Frequency"),s.frequency(frequency),modifier=Modifier.testTag("bill-frequency"),expanded=open=="frequency",open={expand("frequency")})
                     MotionVisibility(open=="frequency",follow=true){CatalogGroup(picker=true){BillFrequency.entries.forEachIndexed{index,f->if(index>0)SheetRule();CatalogRow(s.frequency(f),selected=frequency==f,modifier=Modifier.testTag("bill-frequency-"+f.name),open={frequency=f;open=null})}}}
                 }}
-                Label(s("Periode jadwal","Schedule dates"),13,true,s.muted)
+                Label(s("Tanpa tanggal jatuh tempo, jadwal tidak muncul di agenda.","Schedules without a due date stay off the agenda."),13,color=s.muted)
                 RevealItem(2){PlanningDate(start,null,"bill-start",s("Tanggal mulai","Start date"),ledger.asOf,picker,required=true){start=it?:ledger.asOf}}
                 RevealItem(3){PlanningDate(due,start,"bill-due",s("Jatuh tempo berikutnya","Next due date"),ledger.asOf,picker){due=it}}
                 RevealItem(4){PlanningDate(end,start,"bill-end",s("Tanggal akhir","End date"),ledger.asOf,picker){end=it}}
                 if(type==BillType.Installment)RevealItem(5){Card{Label(s("Jumlah periode","Number of periods"),12,true,s.muted)
                     Field(occurrences,s("Opsional","Optional"),"bill-occurrences"){occurrences=it.filter(Char::isDigit).take(4)}}}
+                Label(s("3. Rincian tambahan","3. Optional details"),16,true)
                 RevealItem(6){CatalogGroup{
                     CatalogRow(s("Rekening","Account"),ledger.accounts.firstOrNull{it.id==account}?.name?:s("Tidak ditentukan","Not set"),
                         modifier=Modifier.testTag("bill-account"),expanded=open=="account",open={expand("account")})
@@ -339,7 +371,10 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                             selected=category==c.id,modifier=Modifier.testTag("bill-category-"+c.id),open={category=c.id;open=null})}
                     }}
                 }}
-                RevealItem(7){Card{Label(s("Catatan","Notes"),12,true,s.muted);Field(notes,s("Opsional","Optional"),"bill-notes"){notes=it.take(1000)}}}
+                RevealItem(7){Card{
+                    Label(s("Warna penanda","Marker color"),13,true,s.muted)
+                    Palette(color,!session.saving){color=it}
+                    Label(s("Catatan","Notes"),12,true,s.muted);Field(notes,s("Opsional","Optional"),"bill-notes"){notes=it.take(1000)}}}
                 Error()
             },footer={
                 val parsed=parseLabAmount(amount)
@@ -378,10 +413,11 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                     if(account!=null)ValuePair(account.name){Label(s("Rekening","Account"),13,color=s.muted)}
                     if(b.expectedAmount==null) Label(s("Nominal belum ditentukan","Amount not set"),16,true) else FittedRollingMoney(b.amount,26)}}
                 RevealItem(1){CatalogGroup{
-                    BillPayChoice(s("Tandai saja","Mark only"),s("Tidak membuat transaksi atau mengubah saldo.","No record or balance change."),
+                    BillPayChoice(s("Ubah status saja","Mark only"),s("Tidak membuat transaksi atau mengubah saldo.","No record or balance change."),
                         !record,true,"bill-pay-mark"){record=false}
                     SheetRule()
-                    BillPayChoice(s("Catat transaksi","Record transaction"),if(canRecord)s("Catat di ","Post to ") + account?.name.orEmpty()else s("Atur rekening dan nominal terlebih dahulu.","Set account and amount first."),
+                    BillPayChoice(s("Catat transaksi","Record transaction"),if(canRecord)
+                        (if(b.direction==Kind.Income)s("Tambah saldo ","Increase balance of ")else s("Kurangi saldo ","Decrease balance of "))+account?.name.orEmpty()else s("Atur rekening dan nominal terlebih dahulu.","Set account and amount first."),
                         record,canRecord,"bill-pay-record"){record=true}
                 }}
                 RevealItem(2) {
@@ -393,13 +429,13 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                         Hairline()
                         Label(s("Saldo setelah dicatat", "Balance after posting"), 13, color=s.muted)
                         Label(s.grossMoney(after), 19, true, modifier=Modifier.testTag("bill-next-balance"))
-                    } else Label(s("Sudah mencatat pembayarannya? Pilih Tandai saja agar saldo tidak berubah dua kali.",
+                    } else Label(s("Sudah mencatat pembayarannya? Pilih Ubah status saja agar saldo tidak berubah dua kali.",
                         "Already recorded this payment? Choose Mark only to avoid counting it twice."),13,color=s.muted,
                         modifier=Modifier.padding(horizontal=6.dp, vertical=4.dp))
                 }
             }, footer = {
                 Error()
-                Action(if(record)s("Catat dan tandai lunas","Record and mark paid")else s("Tandai lunas","Mark paid"),Modifier.fillMaxWidth().testTag("bill-pay-confirm"),true,!session.saving){
+                Action(if(record)s("Simpan transaksi","Save transaction")else if(b.direction==Kind.Income)s("Tandai diterima","Mark received")else s("Tandai lunas","Mark paid"),Modifier.fillMaxWidth().testTag("bill-pay-confirm"),true,!session.saving){
                     model.applyBill(BillChange.Pay(b.id,b.due,record,key))
                 }
             })

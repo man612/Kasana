@@ -135,7 +135,8 @@ internal fun Modifier.floatingControl(role: ControlRole, source: GlassSource?, o
     val neutral = if (water) base else s.field
     val glassTint = if (role == ControlRole.Add) lerp(neutral, s.blue, .32f) else neutral
     return lensedGlass(source, target, CircleShape, glassTint,
-        tint, if (water) 1.dp else 2.dp, pressure, location)
+        if(role==ControlRole.Dock) (if(s.dark) .085f else .20f) else tint,
+        if (water) 1.dp else 2.dp, pressure, location)
 }
 
 // Read the same sibling geometry as the rail, never the rail or its labels.

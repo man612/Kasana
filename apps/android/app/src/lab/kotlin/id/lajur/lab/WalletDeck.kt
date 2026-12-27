@@ -542,61 +542,74 @@ internal fun CardStylePicker(preview: Account, enabled: Boolean, expanded: Boole
     val finish = preview.finish()
     val providerArt=preview.artwork()
     val auto = s("Otomatis","Automatic")
-    val state = if (expanded) s("Terbuka","Expanded") else s("Tertutup","Collapsed")
-    val heading = if (expanded) s("Pilih desain kartu","Choose card design") else s("Desain kartu","Card design")
-    val subtitle = if (expanded) preview.name.ifBlank { s("Akun baru","New account") }
-        else (if (preview.cardStyle == null) "$auto · " else "") + (providerArt?.title ?: s(finish.id,finish.en))
-    CatalogRow(heading,subtitle,expanded=expanded,
-        modifier=Modifier.testTag("card-style").semantics { stateDescription=state },glyph=LajurGlyph.Cards,
-        open=if (enabled) ({ focus.clearFocus(); expand(!expanded) }) else null)
-    MotionVisibility(expanded,follow=true) {
-        Column(Modifier.fillMaxWidth()) {
-            val light = rememberUpdatedState(1f)
-            val reveal = rememberReveal(Unit,Motion.SeriesDuration)
-            val original=preview.copy(cardStyle=null)
-            val default = original.finish()
-            CatalogRow("$auto · "+(original.artwork()?.title ?: s(default.id,default.en)),selected=preview.cardStyle==null,modifier=Modifier.testTag("finish-auto"),
+    if(!expanded){
+        CatalogRow(s("Desain kartu","Card design"),(if(preview.cardStyle==null)"$auto · " else "")+
+            (providerArt?.title ?: s(finish.id,finish.en)),modifier=Modifier.testTag("card-style"),glyph=LajurGlyph.Cards,
+            open=if(enabled) ({focus.clearFocus();expand(true)}) else null)
+        return
+    }
+    PanelHeading(LajurGlyph.Cards,s("Pilih desain kartu","Choose a card design"),preview.name.ifBlank{s("Akun baru","New account")})
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+        val light = rememberUpdatedState(1f)
+        val original=preview.copy(cardStyle=null)
+        val default = original.finish()
+        CatalogGroup {
+            CatalogRow("$auto · "+(original.artwork()?.title ?: s(default.id,default.en)),
+                s("Mengikuti logo rekening","Follows the account logo"),selected=preview.cardStyle==null,modifier=Modifier.testTag("finish-auto"),
                 open=if(enabled) ({ choose(null); expand(false) }) else null)
-            val columns = if (LocalDensity.current.fontScale > 1.35f) 1 else 2
-            val variants=WalletArt.entries.filter { it.owner==preview.markKey() }
-            if (variants.isNotEmpty()) {
-                variants.chunked(columns).forEachIndexed { row,group ->
-                    Row(Modifier.fillMaxWidth().revealAt(reveal,row),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                        for (option in group) {
-                            val active=option.key==preview.cardStyle
-                            Column(Modifier.weight(1f).testTag("finish-"+option.key).motionSelect(active,enabled) {
-                                choose(option.key)
-                                expand(false)
-                            }.padding(vertical=4.dp)) {
-                                ArtSample(option,Modifier)
-                                Row(Modifier.padding(top=4.dp),verticalAlignment=Alignment.CenterVertically) {
-                                    Label(option.title,12,true,modifier=Modifier.weight(1f))
-                                    SelectionGlyph(active,Modifier.size(19.dp))
-                                }
-                            }
-                        }
-                        if(group.size<columns) Spacer(Modifier.weight(1f))
+        }
+        val columns = if (LocalDensity.current.fontScale > 1.35f) 1 else 2
+        val variants=WalletArt.entries.filter { it.owner==preview.markKey() }
+        if (variants.isNotEmpty()) {
+            if(variants.size==1) {
+                val art=variants.single()
+                val active=art.key==preview.cardStyle
+                Row(Modifier.fillMaxWidth().ledgerCard().choiceFill(s.blue.copy(if(active).14f else 0f)).testTag("finish-"+art.key)
+                    .motionSelect(active,enabled){choose(art.key);expand(false)}.padding(12.dp),
+                    horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
+                    ArtSample(art,Modifier.width(98.dp))
+                    Column(Modifier.weight(1f)){
+                        Label(art.title,14,true)
+                        Label(s("Desain tetap","Fixed design"),12,color=s.muted)
                     }
+                    SelectionGlyph(active,Modifier.size(28.dp))
                 }
-                Label(s("Motif Lajur","Lajur designs"),13,true,s.muted,Modifier.padding(top=8.dp))
-            }
-            Finish.entries.chunked(columns).forEachIndexed { index, pair ->
-                Row(Modifier.fillMaxWidth().revealAt(reveal,index), horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                    for (option in pair) {
-                        val active = option.key == preview.cardStyle
-                        Column(Modifier.weight(1f).testTag("finish-"+option.key).motionSelect(active, enabled) {
+            } else variants.chunked(columns).forEach { group ->
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    for (option in group) {
+                        val active=option.key==preview.cardStyle
+                        Column(Modifier.weight(1f).testTag("finish-"+option.key).motionSelect(active,enabled) {
                             choose(option.key)
                             expand(false)
                         }.padding(vertical=4.dp)) {
-                            val shape = RoundedCornerShape(12.dp)
-                            Box(Modifier.fillMaxWidth().aspectRatio(1.586f).clip(shape).engrave(option,light)
-                                .padding(9.dp)) {
-                                AccountMark(preview,24.dp,captioned=true)
-                            }
+                            ArtSample(option,Modifier)
                             Row(Modifier.padding(top=4.dp),verticalAlignment=Alignment.CenterVertically) {
-                                Label(s(option.id,option.en),12,true,modifier=Modifier.weight(1f))
+                                Label(option.title,12,true,modifier=Modifier.weight(1f))
                                 SelectionGlyph(active,Modifier.size(19.dp))
                             }
+                        }
+                    }
+                    if(group.size<columns) Spacer(Modifier.weight(1f))
+                }
+            }
+            Label(s("Motif Lajur","Lajur designs"),13,true,s.muted,Modifier.padding(top=8.dp))
+        }
+        Finish.entries.chunked(columns).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                for (option in pair) {
+                    val active = option.key == preview.cardStyle
+                    Column(Modifier.weight(1f).testTag("finish-"+option.key).motionSelect(active, enabled) {
+                        choose(option.key)
+                        expand(false)
+                    }.padding(vertical=4.dp)) {
+                        val shape = RoundedCornerShape(12.dp)
+                        Box(Modifier.fillMaxWidth().aspectRatio(1.586f).clip(shape).engrave(option,light)
+                            .padding(9.dp)) {
+                            AccountMark(preview,24.dp,captioned=true)
+                        }
+                        Row(Modifier.padding(top=4.dp),verticalAlignment=Alignment.CenterVertically) {
+                            Label(s(option.id,option.en),12,true,modifier=Modifier.weight(1f))
+                            SelectionGlyph(active,Modifier.size(19.dp))
                         }
                     }
                 }

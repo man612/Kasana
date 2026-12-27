@@ -151,7 +151,7 @@ internal fun CashSummary(month: MonthView) {
 }
 
 @Composable
-internal fun MonthlyBars(ledger: Ledger, month: MonthView, model: LabModel, showTrend:Boolean=true) {
+internal fun MonthlyBars(ledger: Ledger, month: MonthView, model: LabModel, showTrend:Boolean=true,columns:Boolean=false) {
     val s=style
     val months=ledger.months
     val active=months.indexOfFirst { it.month==month.month }.coerceAtLeast(0)
@@ -161,9 +161,10 @@ internal fun MonthlyBars(ledger: Ledger, month: MonthView, model: LabModel, show
     val start=(active/6)*6
     val periods=remember(ledger,start) { months.drop(start).take(6).reversed() }
     val ceiling=periods.maxOf { maxOf(it.income,it.expense) }.coerceAtLeast(1L)
-    val reveal=rememberReveal(periods,Motion.ChartDuration)
+    val series=remember(periods){periods.map{Triple(it.month,it.income,it.expense)}}
+    val reveal=rememberReveal(series,Motion.ChartDuration)
     val target=(periods.lastIndex-(active-start)).toFloat()
-    val choice = remember(periods) { ChoiceMotion() }
+    val choice = remember(series) { ChoiceMotion() }
     val highlight=if (!showTrend) rememberUpdatedState(target) else animateFloatAsState(target,if(reduced)snap() else spring(Motion.TravelDamping,Motion.TravelStiffness),label="Selected bar pair")
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val scroll=rememberScrollState()
@@ -178,7 +179,7 @@ internal fun MonthlyBars(ledger: Ledger, month: MonthView, model: LabModel, show
         }
         Row(Modifier.horizontalScroll(scroll).width(width).selectableGroup()
             .then(if (showTrend) Modifier else choice.track(s.field,14.dp,marker=s.blue)).drawBehind {
-            if (!showTrend) return@drawBehind
+            if (!showTrend && !columns) return@drawBehind
             val cell=size.width/periods.size
             val position=highlight.value.coerceIn(0f,periods.lastIndex.toFloat())
             val x=if(layoutDirection==androidx.compose.ui.unit.LayoutDirection.Rtl) periods.lastIndex-position else position
@@ -194,6 +195,20 @@ internal fun MonthlyBars(ledger: Ledger, month: MonthView, model: LabModel, show
             }
             drawLine(s.muted.copy(.58f),Offset(cx,7.dp.toPx()),Offset(cx,bottom),1.dp.toPx())
             val phase=Motion.smooth(reveal.value)
+            if(columns){
+                val w=minOf(11.dp.toPx(),cell*.24f)
+                periods.forEachIndexed { i,view ->
+                    val x0=first+i*step
+                    for(j in 0..1){
+                        val value=if(j==0)view.income else view.expense
+                        val h=(value.toDouble()/ceiling*(height-20.dp.toPx())*phase).toFloat()
+                        if(h>0) drawRoundRect((if(j==0)s.green else s.red).copy(if(i==target.toInt())1f else .68f),
+                            Offset(x0+if(j==0)-w-1.dp.toPx() else 1.dp.toPx(),bottom-h),
+                            androidx.compose.ui.geometry.Size(w,h),androidx.compose.ui.geometry.CornerRadius(w*.35f))
+                    }
+                }
+                return@drawBehind
+            }
             // Both series share a zero origin. Straight segments avoid inventing
             // peaks between actual month-end observations.
             for(incoming in listOf(true,false)) {
@@ -223,11 +238,11 @@ internal fun MonthlyBars(ledger: Ledger, month: MonthView, model: LabModel, show
                     .motionSelect(selected) {
                         model.update {
                             val index=this.ledger?.months?.indexOfFirst { it.month==view.month } ?: -1
-                            if(index>=0) copy(offset=index) else this
+                            if(index>=0 && index!=offset) copy(offset=index) else this
                         }
                     }.padding(vertical=7.dp),horizontalAlignment=Alignment.CenterHorizontally,
                     verticalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterVertically)) {
-                    if(showTrend) Spacer(Modifier.height(118.dp))
+                    if(showTrend || columns) Spacer(Modifier.height(118.dp))
                     Box(Modifier.then(if(selected && showTrend) Modifier.background(s.field,RoundedCornerShape(12.dp)) else Modifier)
                         .padding(horizontal=7.dp,vertical=4.dp)) {
                         Label(title.substringBefore(' '),12,selected,if(if (showTrend) selected else choice.covered(view.month,selected)) s.text else s.muted)

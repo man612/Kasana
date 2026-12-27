@@ -6,6 +6,24 @@ import org.junit.Test
 
 class GeneralPrefsTest{
     private val ledger by lazy{parseLedger(File(requireNotNull(System.getProperty("lajur.fixture"))).readText())}
+    @Test fun displaySettingsRoundTripIndependentlyOfThemeAndLedger(){
+        val json=kotlinx.serialization.json.Json
+        val defaults=json.decodeFromString(GeneralPrefs.serializer(),"{}")
+        assertTrue(defaults.insightTint)
+        assertEquals(SurfaceTone.Classic,defaults.leather)
+        assertEquals(FlowView.Summary,defaults.analysisView)
+        for(tone in SurfaceTone.entries)for(view in FlowView.entries){
+            val prefs=defaults.copy(insightTint=false,leather=tone,analysisView=view)
+            val restored=json.decodeFromString(GeneralPrefs.serializer(),json.encodeToString(GeneralPrefs.serializer(),prefs))
+            assertEquals(prefs,restored)
+            val session=Session(ledger=ledger,general=restored)
+            assertEquals(defaults.surfaceTone,session.shell().surfaceTone)
+            assertEquals(tone,session.workspace().leather)
+            assertFalse(session.workspace().insightTint)
+            assertEquals(view,session.workspace().analysisView)
+            assertSame(ledger,session.ledger)
+        }
+    }
     @Test fun defaultsAffectNewDraftsOnly(){
         val account=ledger.manualAccounts().last()
         val prefs=GeneralPrefs(account.id,"cash",false)

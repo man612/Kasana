@@ -216,11 +216,13 @@ private fun FlowSplit(month:MonthView) {
     }
 }
 
+internal enum class FlowView { Summary, Bars, Distribution }
+
 @Composable
-internal fun CashFlow(month: MonthView, ledger: Ledger, model: LabModel) {
+internal fun CashFlow(month: MonthView, ledger: Ledger, model: LabModel, view:FlowView=FlowView.Summary) {
     val s=style
     val net=Math.subtractExact(month.income,month.expense)
-    Column(Modifier.fillMaxWidth().ledgerCard().padding(LajurSpacing.inset),
+    Column(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=8.dp),
         verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
         Row(Modifier.fillMaxWidth().testTag("analysis-net")
             .motionClick { model.update { copy(panel=Panel.Report,report=ReportKind.CashFlow) } },
@@ -238,7 +240,19 @@ internal fun CashFlow(month: MonthView, ledger: Ledger, model: LabModel) {
             }
 
         }
-        FlowSplit(month)
+        val base=maxOf(month.income,month.expense)
+        if(base>0 && !s.masked && view!=FlowView.Distribution){
+            val share=(kotlin.math.abs(net).toDouble()/base).coerceIn(0.0,1.0)
+            val ink=if(net<0)s.red else s.green
+            val percent=spendingShare(kotlin.math.abs(net),base)
+            val description=when{
+                net==0L -> s("Pemasukan dan pengeluaran seimbang","Income matched spending")
+                net<0 -> s("$percent pengeluaran belum tertutup pemasukan","$percent of expenses exceeded income")
+                else -> s("$percent pemasukan tersisa","$percent of income left")
+            }
+            RatioRail(listOf((1.0-share) to s.field,share to ink))
+            Label(description,13,true,if(net==0L)s.muted else ink)
+        }
         @Composable fun Metric(income:Boolean,mod:Modifier) {
             val kind=if(income)Kind.Income else Kind.Expense
             val tone=if(income)s.green else s.red
@@ -263,8 +277,17 @@ internal fun CashFlow(month: MonthView, ledger: Ledger, model: LabModel) {
             Metric(true,Modifier.weight(1f).fillMaxHeight())
             Metric(false,Modifier.weight(1f).fillMaxHeight())
         }
-        Box(Modifier.fillMaxWidth().background(s.canvas.copy(.46f),RoundedCornerShape(16.dp))) {
-            MonthlyBars(ledger,month,model,showTrend=false)
+        ChoiceSegments(listOf(s("Tren","Trend"),s("Batang","Bars"),s("Aliran","Flow")),view.ordinal,
+            {"analysis-view-"+FlowView.entries[it].name},role=Role.Tab){i->
+            if(i!=view.ordinal)model.update{
+                if(tab==Tab.Analysis && panel==null && this.ledger===ledger)
+                    copy(general=general.copy(analysisView=FlowView.entries[i])) else this
+            }
+        }
+        if(view==FlowView.Distribution) FlowSplit(month)
+        else {
+            MonthlyBars(ledger,month,model,showTrend=view==FlowView.Summary,columns=view==FlowView.Bars)
+            Label(s("Ketuk bulan untuk melihat angkanya.","Tap a month to see its totals."),12,color=s.muted)
         }
     }
 }
@@ -312,7 +335,7 @@ internal fun Trend(month: MonthView, modifier: Modifier, selected: Int = month.p
     showGuide: Boolean = false, tracking: Boolean = false, foil: Boolean = false) {
     val points = month.points
     val s = style
-    val strokeInk=if (foil) lerp(s.blue,s.text,.55f) else s.blue
+    val strokeInk=if (foil) lerp(s.blue,s.text,.18f) else s.blue
     val description = s.day(points[selected].date) + ": " + s.money(points[selected].value)
     val reduced = LocalReducedMotion.current
     val chartReveal = rememberReveal(month.month, Motion.ChartDuration)
@@ -320,10 +343,10 @@ internal fun Trend(month: MonthView, modifier: Modifier, selected: Int = month.p
         if (reduced || tracking) snap() else Motion.trendSpring(), label = "Trend marker")
     Spacer(modifier.semantics { contentDescription = description }.padding(6.dp).drawWithCache {
         val low = points.minOf { it.value }
-        val range = points.maxOf { it.value } - low
+        val range = points.maxOf { it.value }.toDouble() - low.toDouble()
         val coords = points.mapIndexed { index, point ->
-            val x = size.width * index / maxOf(1, points.lastIndex)
-            val y = if (range == 0L) size.height / 2 else size.height * (1f - (point.value - low).toFloat() / range)
+            val x = if(points.size==1)size.width/2 else size.width * index / points.lastIndex
+            val y = if (range == 0.0) size.height / 2 else size.height * (1f - ((point.value.toDouble() - low)/range).toFloat())
             Offset(x, y)
         }
         // Ordinates equal the observations; no invented extrema between dates.
@@ -351,9 +374,13 @@ internal fun Trend(month: MonthView, modifier: Modifier, selected: Int = month.p
             lineTo(coords.first().x, size.height)
             close()
         }
-        val wash = Brush.verticalGradient(listOf(strokeInk.copy(if(foil).10f else .28f), strokeInk.copy(.00f)))
+        val wash = Brush.verticalGradient(listOf(strokeInk.copy(if(foil).32f else .28f), strokeInk.copy(.00f)))
         val edge=Brush.horizontalGradient(0f to strokeInk.copy(.24f),.09f to strokeInk,.91f to strokeInk,1f to strokeInk.copy(.55f))
         onDrawBehind {
+            if(showGuide) for(i in 0..4){
+                val y=size.height*i/4
+                drawLine(s.muted.copy(.17f),Offset(0f,y),Offset(size.width,y),1.dp.toPx())
+            }
             // Reveal the observed path rather than synthesizing intermediate financial data.
             val visible = Motion.smooth(chartReveal.value)
             clipRect(right = size.width * visible + outer) {
@@ -362,6 +389,7 @@ internal fun Trend(month: MonthView, modifier: Modifier, selected: Int = month.p
                     drawPath(path,s.canvas.copy(.52f),style=Stroke(3.5.dp.toPx(),cap=StrokeCap.Round))
                 }
                 drawPath(path, edge, style = line)
+                if(showGuide)coords.forEach{drawCircle(strokeInk,1.9.dp.toPx(),it)}
             }
             val v = visualSelection.value.coerceIn(0f, coords.lastIndex.toFloat())
             val index = v.toInt()

@@ -147,7 +147,7 @@ private fun Insight(id:String,modifier:Modifier,title:String,amount:Long,period:
         else -> 44.dp
     }
     Column(modifier.testTag("insight-$id").ledgerCard()
-        .background(Brush.verticalGradient(listOf(tone.copy(if(s.dark).12f else .085f),tone.copy(0f))))
+        .then(if(LocalInsightTint.current) Modifier.background(Brush.verticalGradient(listOf(tone.copy(if(s.dark).12f else .085f),tone.copy(0f)))) else Modifier)
         .motionClick(onClick=open).padding(if(compact)12.dp else 14.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(6.dp)) {

@@ -162,7 +162,8 @@ internal fun Modifier.lensedGlass(
     val status = remember(source, target) { LensStatus() }
     val reduced = LocalReducedMotion.current
     val backing = style.canvas
-    val reflection = if(target==LensTarget.Header)null else controlReflection(target==LensTarget.Add)
+    // Keep Kyant's narrow specular rim, without painting white bands across the clear rail.
+    val reflection = if(target==LensTarget.Header || target==LensTarget.Rail)null else controlReflection(target==LensTarget.Add)
     val floor = if(target==LensTarget.Toolbar)
         androidx.compose.ui.graphics.lerp(backing,base,if(style.dark).52f else .84f)
     else base

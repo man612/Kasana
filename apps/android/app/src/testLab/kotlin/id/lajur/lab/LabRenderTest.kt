@@ -2541,6 +2541,115 @@ class LabRenderTest {
         assertSame(book,model.state.value.ledger)
     }
 
+    @Test fun cp32DisplayControlsAndAnalysisViewsKeepTheLedger(){
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        fun hit(tag:String)=ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+        ui.runOnIdle{model.update{copy(panel=Panel.Appearance,english=false,dark=true)}}
+        hit("display-insight-tint")
+        hit("leather-Slate")
+        ui.onNodeWithTag("leather-Slate").assertIsSelected()
+        ui.onNodeWithTag("leather-Slate").performScrollTo()
+        capture("cp32-preferences")
+        ui.runOnIdle{model.update{copy(panel=null,tab=Tab.Dashboard)}}
+        assertFalse(model.state.value.general.insightTint)
+        assertEquals(SurfaceTone.Slate,model.state.value.general.leather)
+        capture("cp32-dashboard")
+        ui.runOnIdle{model.update{copy(tab=Tab.Analysis)}}
+        for(view in listOf(FlowView.Bars,FlowView.Distribution,FlowView.Summary)){
+            ui.onNodeWithTag("analysis-view-"+view.name).assertIsDisplayed().performClick().assertIsSelected()
+            assertEquals(view,model.state.value.general.analysisView)
+            capture("cp32-analysis-"+view.name)
+        }
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun cp32SeparateAccountPickersKeepUnsavedName(){
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        fun hit(tag:String)=ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+        val base=book.manualAccounts().first()
+        ui.runOnIdle{model.update{copy(panel=Panel.AccountEdit,selectedAccountId=base.id,english=false)}}
+        ui.onNodeWithTag("account-name").performTextReplacement("DANA")
+        hit("logo-picker")
+        hit("logo-mode-auto")
+        hit("logo-picker")
+        ui.onNodeWithTag("logo-mode-auto").assertIsSelected()
+        capture("cp32-dana-logo")
+        ui.onNodeWithTag("account-return").performClick()
+        hit("card-style")
+        ui.onNodeWithTag("account-save").assertDoesNotExist()
+        capture("cp32-dana-art")
+        androidBack()
+        ui.onNodeWithTag("account-name").assertTextContains("DANA")
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun cp32DailyChangesRiskAndChartCursors(){
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        fun hit(tag:String)=ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+        ui.runOnIdle{model.update{copy(panel=Panel.Trend,english=false)}}
+        hit("trend-mode-1")
+        hit("trend-low")
+        ui.onNodeWithTag("trend-mode-1").assertIsSelected()
+        capture("cp32-deltas")
+        hit("daily-history")
+        hit("balance-day-0")
+        ui.onNodeWithTag("balance-day-0").assertIsSelected()
+        ui.runOnIdle{model.update{copy(panel=Panel.Report,report=ReportKind.InvestmentCalculator)}}
+        hit("projection-metric-2")
+        ui.onNodeWithTag("projection-chart").performScrollTo().performTouchInput{click(Offset(6f,center.y))}
+        ui.onNodeWithTag("projection-chart").performSemanticsAction(SemanticsActions.SetProgress){it(12f)}
+        ui.onNodeWithText("1 th").assertExists()
+        capture("cp32-capital")
+        ui.runOnIdle{model.update{copy(report=ReportKind.Fire)}}
+        ui.onNodeWithTag("fire-chart").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress){it(24f)}
+        ui.onNodeWithText("2 th").assertExists()
+        capture("cp32-fire-year")
+        assertSame(book,model.state.value.ledger)
+        val account=book.activeManual().first()
+        val amount=book.balances.getValue(account).coerceAtLeast(0L)
+        val plan=Entry("risk",book.asOf.plusDays(2),account,book.defaultCategory,"Cicilan",-amount-300000,"cash",null,isPlanned=true)
+        ui.runOnIdle{model.update{copy(ledger=book.copy(planned=listOf(plan)),panel=null,tab=Tab.Accounts)}}
+        val list=ui.onNodeWithTag("workspace")
+        list.performScrollToNode(hasTestTag("account-risk"))
+        ui.onNodeWithTag("account-risk").performClick()
+        list.performScrollToNode(hasTestTag("risk-account-"+account.id))
+        list.performSemanticsAction(SemanticsActions.ScrollBy){it(0f,106f)}
+        capture("cp32-risk")
+    }
+
+    @Test @Config(qualifiers="in-rID-w320dp-h740dp-port-mdpi")
+    fun cp32LargeTextFitsSmallScreen(){
+        start()
+        val model=ui.activity.model
+        ui.runOnIdle{
+            model.update{copy(english=false,dark=false,panel=Panel.Trend)}
+            ui.activity.setContent{CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)){LabApp(model)}}
+        }
+        fun show(tag:String)=ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
+        show("daily-chart")
+        capture("cp32-trend-320")
+        show("day-journal")
+        ui.runOnIdle{model.update{copy(panel=Panel.Bills)}}
+        show("bill-calendar")
+        capture("cp32-schedules-320")
+        show("bill-create")
+        ui.runOnIdle{model.update{copy(panel=Panel.Report,report=ReportKind.Fire)}}
+        show("fire-target-Regular")
+        capture("cp32-fire-320")
+        show("fire-configure")
+        ui.runOnIdle{model.update{copy(report=ReportKind.InvestmentCalculator)}}
+        show("projection-real")
+        capture("cp32-investment-320")
+        show("projection-configure").performClick()
+        show("projection-results")
+    }
+
     private fun start() {
         ui.waitUntil(20_000) { ui.activity.model.state.value.let{it.firstRun || it.failed} }
         assertTrue("Host book discovery failed before sample selection",ui.activity.model.state.value.firstRun)
@@ -7701,7 +7810,7 @@ class LabRenderTest {
         ui.onNodeWithTag("finish-paspor-platinum").performScrollTo()
         capture("wallet-bank-design-id-390")
         ui.onNodeWithTag("finish-ink").performScrollTo()
-        assertTrue(bounds("finish-ink").bottom <= bounds("account-save").top)
+        assertTrue(bounds("finish-ink").bottom <= bounds("account-return").top)
         capture("wallet-picker-id-390")
         click("finish-sun")
         ui.onNodeWithTag("account-save").assertIsEnabled().performClick()
@@ -7806,7 +7915,7 @@ class LabRenderTest {
             ui.onNodeWithTag("account-edit").performScrollTo().performClick()
             ui.onNodeWithTag("card-style").performScrollTo().performClick()
             ui.onNodeWithTag("finish-halo").performScrollTo()
-            assertTrue(bounds("finish-halo").bottom <= bounds("account-save").top)
+            assertTrue(bounds("finish-halo").bottom <= bounds("account-return").top)
             capture("wallet-design-large-id-320")
             ui.runOnIdle { model.update { copy(tab=Tab.Journal,panel=null) } }
             assertTrue(bounds("search").right < bounds("journal-filters").left)

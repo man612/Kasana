@@ -99,6 +99,8 @@ internal fun rememberReveal(identity: Any?, duration: Int = Motion.RevealDuratio
     val reduced = LocalReducedMotion.current
     val progress = remember(identity) { Animatable(if (reduced || closing) 1f else 0f) }
     LaunchedEffect(identity, reduced, duration, closing) {
+        val destination=if(closing && !reduced)0f else 1f
+        if(progress.value==destination)return@LaunchedEffect
         if (reduced) progress.snapTo(1f)
         else if (closing) progress.animateTo(0f, tween(Motion.exitTime(progress.value), easing = Motion.ExitEase))
         else progress.animateTo(1f, tween(duration, easing = LinearEasing))

@@ -7,7 +7,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
@@ -18,18 +17,31 @@ import kotlin.math.roundToInt
 internal fun BalanceInspector(month: MonthView, selected: Int, model: LabModel, change: (Int) -> Unit) {
     val s=style
     val days=month.points
+    if(days.isEmpty())return
     val point=days[selected]
+    var changes by rememberReading("trend.changes",month.month){mutableStateOf(false)}
+    val deltas=remember(month){days.mapIndexed{i,p->Math.subtractExact(p.value,days.getOrNull(i-1)?.value ?: month.opening)}}
+    val peak=remember(month,changes){days.indices.maxByOrNull{if(changes)deltas[it] else days[it].value} ?: 0}
+    val low=remember(month,changes){days.indices.minByOrNull{if(changes)deltas[it] else days[it].value} ?: 0}
+    val active by rememberUpdatedState(selected)
     val last=days.lastIndex
     var tracking by remember(month) { mutableStateOf(false) }
     val current by rememberUpdatedState(change)
     fun pick(x:Float,width:Int,inset:Float) {
         val fraction=((x-inset)/(width-2*inset).coerceAtLeast(1f)).coerceIn(0f,1f)
-        current((fraction*last).roundToInt())
+        if(changes){
+            val bar=(fraction*days.size).toInt().coerceIn(0,last)
+            if(bar!=active)current(bar)
+            return
+        }
+        val index=(fraction*last).roundToInt()
+        if(index!=active)current(index)
     }
     val counts=remember(month) { month.entries.groupingBy { it.date }.eachCount() }
     val count=counts[point.date] ?: 0
     Card {
-        val movement=Math.subtractExact(point.value,days.getOrNull(selected-1)?.value ?: month.opening)
+        val movement=deltas[selected]
+        ChoiceSegments(listOf(s("Saldo","Balance"),s("Perubahan","Change")),if(changes)1 else 0,{"trend-mode-$it"}){changes=it==1}
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             @Composable fun Step(back:Boolean) {
                 val enabled=if(back)selected>0 else selected<last
@@ -45,12 +57,14 @@ internal fun BalanceInspector(month: MonthView, selected: Int, model: LabModel, 
         }
         val reduced=LocalReducedMotion.current
         CompositionLocalProvider(LocalReducedMotion provides (tracking || reduced)) {
-            FittedRollingMoney(point.value,34,modifier=Modifier.testTag("day-balance"),align=TextAlign.Center)
+            FittedRollingMoney(if(changes)movement else point.value,32,
+                if(!changes||movement==0L)s.text else if(movement>0)s.green else s.red,
+                signed=changes,modifier=Modifier.testTag("day-balance"),align=TextAlign.Center)
         }
-        Label(if(movement==0L)s("Tidak berubah","No change") else s.money(movement,true)+s(" dari hari sebelumnya"," vs. previous day"),
-            13,true,if(movement>0)s.green else if(movement<0)s.red else s.muted,
+        Label(if(changes)s("Saldo akhir hari · ","Closing balance · ")+s.money(point.value) else if(movement==0L)s("Tidak berubah","No change") else s.money(movement,true)+s(" dari hari sebelumnya"," vs. previous day"),
+            13,true,if(changes)s.muted else if(movement>0)s.green else if(movement<0)s.red else s.muted,
             modifier=Modifier.fillMaxWidth(),align=TextAlign.Center)
-        Trend(month,Modifier.fillMaxWidth().height(118.dp).testTag("daily-chart")
+        val graph=Modifier.fillMaxWidth().height(146.dp).testTag("daily-chart")
             .semantics {
                 if (last>0) {
                     progressBarRangeInfo=ProgressBarRangeInfo(selected.toFloat(),0f..last.toFloat(),last-1)
@@ -60,17 +74,50 @@ internal fun BalanceInspector(month: MonthView, selected: Int, model: LabModel, 
                     }
                 }
             }
-            .pointerInput(month) {
+            .pointerInput(month,changes) {
                 detectTapGestures { pick(it.x,size.width,6.dp.toPx()) }
-            }.pointerInput(month) {
+            }.pointerInput(month,changes) {
                 detectHorizontalDragGestures(
                     onDragStart={tracking=true;pick(it.x,size.width,6.dp.toPx())},
                     onDragEnd={tracking=false},onDragCancel={tracking=false}
                 ) { event,_ -> event.consume();pick(event.position.x,size.width,6.dp.toPx()) }
-            },selected,showGuide=true,tracking=tracking,foil=true)
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+            }
+        if(!changes) Trend(month,graph,selected,showGuide=true,tracking=tracking,foil=true)
+        else {
+            val limit=remember(deltas){deltas.maxOf{kotlin.math.abs(it.toDouble())}.coerceAtLeast(1.0)}
+            androidx.compose.foundation.Canvas(graph.semantics{contentDescription=s.day(point.date)+" · "+s.money(movement,true)}.padding(6.dp)){
+                val w=minOf(18.dp.toPx(),size.width/days.size*.66f)
+                val mid=size.height/2
+                drawLine(s.muted,androidx.compose.ui.geometry.Offset(0f,mid),androidx.compose.ui.geometry.Offset(size.width,mid),1.dp.toPx())
+                deltas.forEachIndexed{i,v->
+                    val x=size.width*(i+.5f)/days.size
+                    val h=(v/limit*mid).toFloat()
+                    if(i==selected)drawLine(s.blue.copy(.20f),androidx.compose.ui.geometry.Offset(x,0f),androidx.compose.ui.geometry.Offset(x,size.height),w+5.dp.toPx())
+                    val color=if(v==0L)s.muted else if(v>0)s.green else s.red
+                    drawRoundRect(color.copy(if(i==selected)1f else .72f),androidx.compose.ui.geometry.Offset(x-w/2,minOf(mid,mid-h)),
+                        androidx.compose.ui.geometry.Size(w,kotlin.math.abs(h).coerceAtLeast(2.dp.toPx())),androidx.compose.ui.geometry.CornerRadius(w*.25f))
+                }
+            }
+        }
+        if(last>0)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
             Label(s.day(days.first().date),11,color=s.muted)
             Label(s.day(days.last().date),11,color=s.muted)
+        }
+        if(last>0)Label(s("Geser grafik atau pilih titik terendah dan tertinggi.","Drag the chart or select a low or high."),12,color=s.muted)
+        @Composable fun Jump(index:Int,high:Boolean,mod:Modifier){
+            val text=if(high)s("Tertinggi","High")else s("Terendah","Low")
+            Column(mod.heightIn(min=56.dp).controlFace(s.field,LajurSpacing.fieldRadius)
+                .testTag(if(high)"trend-high"else "trend-low").motionClick{if(selected!=index)change(index)}
+                .padding(horizontal=10.dp,vertical=8.dp)){
+                Label(text+" · "+s.day(days[index].date),12,true,if(selected==index)s.blue else s.muted)
+                FittedRollingMoney(if(changes)deltas[index] else days[index].value,15,signed=changes)
+            }
+        }
+        if(peak!=low)if(androidx.compose.ui.platform.LocalDensity.current.fontScale>1.18f){
+            Jump(low,false,Modifier.fillMaxWidth())
+            Jump(peak,true,Modifier.fillMaxWidth())
+        } else Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            Jump(low,false,Modifier.weight(1f));Jump(peak,true,Modifier.weight(1f))
         }
         Action(if (count==0) s("Tidak ada transaksi","No transactions") else
             s("Lihat $count transaksi","View $count transactions"),Modifier.fillMaxWidth().testTag("day-journal"),primary=true,enabled=count>0) {

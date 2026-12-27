@@ -36,14 +36,25 @@ internal fun Explorer(ledger: Ledger, offset: Int, model: LabModel) {
         }
     }
     RevealItem(2) {
-        PanelHeading(LajurGlyph.Calendar,s("Saldo harian","Daily balances"),s.day(month.points[selected].date)+" "+month.month.year)
-        CatalogGroup {
+        var all by rememberReading("Explorer.history",month.month){mutableStateOf(false)}
+        CatalogRow(s("Saldo harian","Daily balances"),s.day(month.points[selected].date)+" · "+s.money(month.points[selected].value),
+            glyph=LajurGlyph.Calendar,modifier=Modifier.testTag("daily-history"),expanded=all,open={all=!all})
+        if(all) CatalogGroup {
             month.points.forEachIndexed { index, point ->
                 if(index>0) SheetRule()
                 val previous=month.points.getOrNull(index-1)?.value ?: month.opening
                 val change=Math.subtractExact(point.value,previous)
                 CatalogRow(s.day(point.date),if(change==0L) s("Tetap","Unchanged") else s.money(change,true),amount=point.value,selected=selected==index,
                     modifier=Modifier.testTag("balance-day-$index"),open={selected=index})
+                if(index==selected){
+                    val count=month.entries.count{it.date==point.date}
+                    if(count==0)Label(s("Tidak ada transaksi","No transactions"),13,color=s.muted)
+                    else Action(s("Lihat $count transaksi","View $count transactions"),
+                        Modifier.fillMaxWidth().testTag("history-journal"),true){
+                        model.update{if(this.ledger!==ledger || panel!=Panel.Trend)this
+                            else openJournal(JournalFilter(from=point.date,until=point.date))}
+                    }
+                }
             }
         }
     }

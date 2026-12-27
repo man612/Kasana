@@ -45,6 +45,7 @@ internal fun BalancePocket(accounts: List<Account>, open: (Account) -> Unit, bal
     val motion = LocalListMotion.current
     val reduced = LocalReducedMotion.current
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    val liningFilter = leatherFilter(LocalLeather.current)
     var raised by rememberSaveable { mutableStateOf(false) }
     val index = remember(accounts, selected) {
         accounts.indexOfFirst { it.id == selected }.takeIf { it >= 0 } ?: accounts.lastIndex
@@ -111,7 +112,7 @@ internal fun BalancePocket(accounts: List<Account>, open: (Account) -> Unit, bal
             val next = accounts[(index + 1) % accounts.size]
             Box(Modifier.fillMaxWidth().height(slot + travel + 110.dp), contentAlignment = Alignment.TopCenter) {
                 Image(walletTexture(R.drawable.folio_lining), null, Modifier.fillMaxWidth()
-                    .then(opening).padding(top = (slot - 26.dp).coerceAtLeast(0.dp)).height(80.dp), contentScale = ContentScale.FillBounds)
+                    .then(opening).padding(top = (slot - 26.dp).coerceAtLeast(0.dp)).height(80.dp), contentScale = ContentScale.FillBounds, colorFilter = liningFilter)
                 val positions = remember(accounts.size) {
                     when (accounts.size) {
                         1 -> listOf(0)
@@ -285,7 +286,8 @@ private fun PocketCard(account: Account, position: Int, width: Dp, lift: State<F
 // Stretch only the middle field. Keep the cut edge and bottom stitching
 // outside the text area when labels wrap or the wallet is open.
 @Composable
-private fun PocketLeather(modifier: Modifier) {
+internal fun PocketLeather(modifier: Modifier, tone:SurfaceTone=LocalLeather.current) {
+    val filter=leatherFilter(tone)
     val leather = walletTexture(R.drawable.folio_pocket)
     Spacer(modifier.drawBehind {
         val width = size.width.roundToInt()
@@ -293,7 +295,7 @@ private fun PocketLeather(modifier: Modifier) {
         val top = 52.dp.roundToPx()
         val bottom = 20.dp.roundToPx()
         fun strip(start: Int, end: Int, y: Int, targetHeight: Int) {
-            drawImage(leather, srcOffset = IntOffset(0, start), srcSize = IntSize(leather.width, end - start),
+            drawImage(leather, colorFilter=filter, srcOffset = IntOffset(0, start), srcSize = IntSize(leather.width, end - start),
                 dstOffset = IntOffset(0, y), dstSize = IntSize(width, targetHeight))
         }
         // The source is a 3x nodpi texture.

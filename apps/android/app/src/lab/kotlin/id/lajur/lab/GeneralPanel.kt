@@ -36,7 +36,16 @@ internal data class GeneralPrefs(val defaultAccountId:String?=null,val defaultPa
     val navigationStyle:NavigationStyle=NavigationStyle.Clear,
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val sheetCorners:SheetCorners=SheetCorners.Soft){
+    val sheetCorners:SheetCorners=SheetCorners.Soft,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val insightTint:Boolean=true,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val leather:SurfaceTone=SurfaceTone.Classic,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val analysisView:FlowView=FlowView.Summary){
     init{require(payday in 1..28);require(defaultPayment==null||defaultPayment in payments)}
     fun source(ledger:Ledger):Account =
         ledger.activeManual().firstOrNull{it.id==defaultAccountId}?:ledger.activeManual().first()

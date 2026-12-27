@@ -44,6 +44,11 @@ internal class ChoiceMotion {
         val container = parent?.takeIf { it.isAttached } ?: return
         val child = selected?.takeIf { it.isAttached } ?: return
         val box = container.localBoundingBoxOf(child, clipBounds=false)
+        // Scrolling the whole container can introduce subpixel differences
+        // in root coordinates. They are not a change of selection or size.
+        val old=target
+        if(old!=null && abs(box.left-old.left)<.5f && abs(box.top-old.top)<.5f &&
+            abs(box.right-old.right)<.5f && abs(box.bottom-old.bottom)<.5f)return
         if (box.width > 0 && box.height > 0) target = box
     }
 
@@ -54,7 +59,7 @@ internal class ChoiceMotion {
         val ink = animateColorAsState(color, if (reduced) snap() else
             tween(Motion.FilterChipDuration, easing = Motion.EnterEase), label = "Selection ink")
         LaunchedEffect(dest,reduced) {
-            if (dest == null) return@LaunchedEffect
+            if (dest == null || springBox.value == dest) return@LaunchedEffect
             if (reduced || springBox.value == Rect.Zero) springBox.snapTo(dest)
             else springBox.animateTo(dest,spring(Motion.ChoiceDamping,Motion.ChoiceStiffness))
         }
@@ -158,7 +163,7 @@ internal fun ChoiceSegments(
         val columns = when {
             vertical -> 1
             fitsEntryRow(labels, font, fits(count)) -> count
-            count > 2 && fitsEntryRow(labels, font, fits(2)) -> 2
+            count > 2 && count % 2 == 0 && fitsEntryRow(labels, font, fits(2)) -> 2
             else -> 1
         }
         val radius = if (separated) 14.dp else 18.dp

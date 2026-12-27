@@ -28,7 +28,7 @@ internal val LocalAnalysisSection = staticCompositionLocalOf<MutableState<String
             .semantics{stateDescription=if(expanded)s("Terbuka","Expanded")else s("Tertutup","Collapsed")}
         if (glyph == null) {
             Row(target.heightIn(min=LajurSpacing.touchTarget)
-                .controlFace(if(expanded)s.blue.copy(.12f) else s.field,LajurSpacing.fieldRadius)
+                .controlFace(s.field,LajurSpacing.fieldRadius)
                 .motionClick { toggle() }
                 .padding(horizontal=LajurSpacing.inset,vertical=LajurSpacing.related),
                 verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,

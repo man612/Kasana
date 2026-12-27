@@ -31,6 +31,27 @@ internal enum class InterfaceAccent {
     }
 }
 
+internal val LocalInsightTint=androidx.compose.runtime.compositionLocalOf { true }
+internal val LocalLeather=androidx.compose.runtime.compositionLocalOf { SurfaceTone.Classic }
+
+// Scale the original grain and seam contrast rather than covering it with a solid tint.
+@Composable
+internal fun leatherFilter(tone:SurfaceTone):androidx.compose.ui.graphics.ColorFilter? = remember(tone) {
+    val (gain,red,blue)=when(tone) {
+        SurfaceTone.Classic -> return@remember null
+        SurfaceTone.Ink -> Triple(.58f,0f,1f)
+        SurfaceTone.Carbon -> Triple(.77f,1f,1f)
+        SurfaceTone.Graphite -> Triple(.94f,4f,6f)
+        SurfaceTone.Slate -> Triple(.82f,0f,11f)
+    }
+    val matrix=androidx.compose.ui.graphics.ColorMatrix(floatArrayOf(
+        gain,0f,0f,0f,red,
+        0f,gain,0f,0f,(red+blue)*.46f,
+        0f,0f,gain,0f,blue,
+        0f,0f,0f,1f,0f))
+    androidx.compose.ui.graphics.ColorFilter.colorMatrix(matrix)
+}
+
 @Composable
 private fun PreferenceOption(label: String, tag: String, selected: Boolean, swatch: Color? = null, choose: () -> Unit) {
     val s = style
@@ -182,6 +203,30 @@ internal fun DisplayPreferences(session: Session, book: Ledger, model: LabModel)
     }
     SurfacePicker { tone ->
         change { copy(general=general.copy(surfaceTone=tone)) }
+    }
+    Card {
+        Label(s("Dasbor","Dashboard"),16,true)
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.spacedBy(12.dp)){
+            Column(Modifier.weight(1f)){
+                Label(s("Latar berwarna","Tinted backgrounds"),15,true)
+                Label(s("Pengeluaran dan Tagihan rutin","Spending and recurring bills"),13,color=s.muted)
+            }
+            SmallToggle(session.general.insightTint,true,"display-insight-tint",s("Latar berwarna","Tinted backgrounds")){
+                change{copy(general=general.copy(insightTint=!general.insightTint))}
+            }
+        }
+        Hairline()
+        val tone=session.general.leather
+        Label(s("Warna dompet","Wallet color")+" · "+s.toneName(tone),15,true)
+        Box(Modifier.fillMaxWidth().height(92.dp).testTag("leather-preview"),contentAlignment=Alignment.Center){
+            PocketLeather(Modifier.matchParentSize(),tone)
+            Label(s("Saldo rekening","Account balance"),15,true,Color.White)
+        }
+        val colors=listOf(SurfaceTone.Classic,SurfaceTone.Ink,SurfaceTone.Carbon,SurfaceTone.Graphite,SurfaceTone.Slate)
+        ChoiceSegments(colors.map{s.toneName(it)},colors.indexOf(tone),{"leather-"+colors[it].name}){ i->
+            if(colors[i]!=tone)change{copy(general=general.copy(leather=colors[i]))}
+        }
     }
     val corners = session.general.sheetCorners
     Column(Modifier.fillMaxWidth(), verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {

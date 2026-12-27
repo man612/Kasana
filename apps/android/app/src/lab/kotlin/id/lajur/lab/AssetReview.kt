@@ -90,17 +90,37 @@ internal fun Map<Account,List<ScheduledDay>>.shortfalls()=mapNotNull{(a,days)->
 
 @Composable internal fun AccountRisk(book:Ledger,model:LabModel){
     val s=style
-    InsightFold("account-risk",s("Saldo negatif setelah rencana","Negative balances after plans")){
-        var horizon by rememberReading("AssetReview.horizon"){mutableIntStateOf(30)}
-        for(n in listOf(7,30,90))CatalogRow(n.toString()+s(" hari ke depan"," days ahead"),
-            modifier=Modifier.testTag("risk-window-"+n),selected=horizon==n,open={horizon=n})
-        val rows=remember(book,horizon){book.forwardBalances(horizon).shortfalls()}
-        Label(s("Saldo penutupan pertama di bawah nol dalam rentang ini, termasuk transfer terencana.",
-            "First negative daily close in this window, including planned transfers."),13,color=s.muted)
-        if(rows.isEmpty())Label(s("Tidak ada rencana yang berakhir negatif.","No negative planned closes."),14)
-        for((a,d) in rows)CatalogRow(a.name,d.date.toString()+" · "+s.grossMoney(d.closing),modifier=Modifier.testTag("risk-account-"+a.id),open={
-            model.update{if(ledger!==book || panel!=null || !sectionReady())this else copy(panel=Panel.AccountDetail,selectedAccountId=a.id)}
-        })
+    var horizon by rememberReading("AssetReview.horizon"){mutableIntStateOf(30)}
+    var details by rememberReading("AssetReview.details"){mutableStateOf(false)}
+    val rows=remember(book,horizon){book.forwardBalances(horizon).shortfalls()}
+    val days=listOf(7,30,90)
+    Card {
+        Label(s("Apakah saldo cukup?","Will balances cover plans?"),17,true)
+        Label(s("Perkiraan setelah transaksi terencana dan transfer. Jadwal berulang dihitung terpisah.",
+            "Includes planned transactions and transfers. Recurring schedules are separate."),13,color=s.muted)
+        ChoiceSegments(days.map{it.toString()+s(" hari"," days")},days.indexOf(horizon),
+            tag={"risk-window-"+days[it]}){horizon=days[it]}
+        val until=book.asOf.plusDays(horizon.toLong())
+        Label(s("Sampai ","Through ")+s.day(until)+" "+until.year,13,color=s.muted)
+        val first=rows.firstOrNull()
+        if(first==null){
+            Label(s("Tidak ada saldo minus pada tanggal rencana.","No negative balances on planned dates."),14,true)
+        }else{
+            val (account,day)=first
+            Label(rows.size.toString()+s(" akun berisiko minus"," accounts at risk"),15,true,s.red)
+            Label(account.name+" · "+s.day(day.date)+" "+day.date.year,14)
+            ValuePair(s.grossMoney(day.closing.abs())){Label(s("Kekurangan pertama","First shortfall"),13,color=s.muted)}
+        }
+        Action(if(details)s("Ringkas","Show less") else if(first==null)s("Cara menghitung","How it works")
+            else s("Periksa per akun","Review accounts"),Modifier.fillMaxWidth().testTag("account-risk")){details=!details}
+        if(details){
+            Label(s("Saldo tercatat ditambah pemasukan dan dikurangi pengeluaran di setiap akhir hari. Saldo asli tidak berubah.",
+                "Each day adds planned income and subtracts expenses. Recorded balances stay unchanged."),13,color=s.muted)
+            for((a,d) in rows)CatalogRow(a.name,s.day(d.date)+" "+d.date.year+" · "+s.grossMoney(d.closing),
+                account=a,captionColor=s.red,modifier=Modifier.testTag("risk-account-"+a.id),open={
+                    model.update{if(ledger!==book || panel!=null || !sectionReady())this else copy(panel=Panel.AccountDetail,selectedAccountId=a.id)}
+                })
+        }
     }
 }
 

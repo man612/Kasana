@@ -83,33 +83,40 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
     val openAmount=parseAccountAmount(opening)?.takeIf{it>=0}?.let{if(negative)-it else it}
     val credit=parseAccountAmount(limit)?.takeIf{it>=0}
     val enabled=!session.saving
+    if(logoOpen || designOpen){
+        FormWithPinnedAction(body={
+            if(logoOpen)InstitutionPicker(preview,enabled,true,{picker.value=null}){logo=it;previewRevision++}
+            else CardStylePicker(preview,enabled,true,{picker.value=null}){cardStyle=it;previewRevision++}
+        },footer={
+            Action(s("Kembali ke akun","Back to account"),Modifier.fillMaxWidth().testTag("account-return")){
+                picker.value=null
+            }
+        })
+        return
+    }
     FormWithPinnedAction(body={
     RevealItem(0) { Card {
-        if (!designOpen) {
-            Row(Modifier.bringIntoViewRequester(summary), verticalAlignment=Alignment.CenterVertically,
-                horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                FolioCard(preview, Modifier.width(84.dp).aspectRatio(1.586f).testTag("account-preview"))
-                Column(Modifier.weight(1f)) {
-                    Label(name.ifBlank{s("Akun baru","New account")},18,true)
-                    Label(preview.withProvider(s.accountKind(kind.key)+" · IDR"),12,color=s.muted)
-                }
+        Row(Modifier.bringIntoViewRequester(summary), verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            FolioCard(preview, Modifier.width(84.dp).aspectRatio(1.586f).testTag("account-preview"))
+            Column(Modifier.weight(1f)) {
+                Label(name.ifBlank{s("Akun baru","New account")},18,true)
+                Label(preview.withProvider(s.accountKind(kind.key)+" · IDR"),12,color=s.muted)
             }
-            Label(s("Nama akun","Account name"),13,true,s.muted)
-            Field(name,s("Nama akun","Account name"),"account-name"){if(enabled) name=it.take(120)}
-            InstitutionPicker(preview, enabled, logoOpen, { picker.value=if(it)"logo" else null }) {
-                logo = it
-                previewRevision++
-            }
+        }
+        Label(s("Nama akun","Account name"),13,true,s.muted)
+        Field(name,s("Nama akun","Account name"),"account-name"){if(enabled) name=it.take(120)}
+        InstitutionPicker(preview, enabled, logoOpen, { picker.value=if(it)"logo" else null }) {
+            logo = it
+            previewRevision++
         }
         CardStylePicker(preview, enabled, designOpen, { picker.value=if(it)"design" else null }) {
             cardStyle=it
             previewRevision++
         }
-        if (!designOpen) {
-            Label(s("Inisial cadangan","Fallback initials"),13,true,s.muted)
-            Field(initials,s("Otomatis","Automatic"),"account-initials"){if(enabled) initials=it.take(8)}
-            Palette(color,enabled){color=it}
-        }
+        Label(s("Inisial cadangan","Fallback initials"),13,true,s.muted)
+        Field(initials,s("Otomatis","Automatic"),"account-initials"){if(enabled) initials=it.take(8)}
+        Palette(color,enabled){color=it}
     } }
     if(!editing) RevealItem(1) {
         Card {

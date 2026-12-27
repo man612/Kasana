@@ -87,7 +87,7 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, model: LabModel, 
         }
     }
     CompositionLocalProvider(LocalIconProgress provides reveal,LocalInspectCard provides inspect,
-        LocalListMotion provides impulse) {
+        LocalListMotion provides impulse, LocalLeather provides session.leather, LocalInsightTint provides session.insightTint) {
         val header=@Composable {
             // Common toolbar controls keep their pose across page transitions.
             CompositionLocalProvider(LocalIconProgress provides null) {
@@ -428,7 +428,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                                     "Record transactions to compare your income and spending here.")) {
                                 Action(s("Catat transaksi","Record a transaction"),Modifier.fillMaxWidth().testTag("analysis-first-entry"),true,onClick=model::openEditor)
                             }
-                        else CashFlow(month,ledger,model)
+                        else CashFlow(month,ledger,model,session.analysisView)
                     }
                 }
                 item("analysis-reports") {
@@ -442,10 +442,11 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
 }
 
 internal data class WorkspaceState(val tab: Tab, val offset: Int, val filter: String, val saved: Boolean,
-    val filters: JournalFilter, val widgets: List<WidgetPlacement>, val canUndo: Boolean, val accountSort: AccountSort,val showUpcoming:Boolean, val walletMode:Boolean = false,val walletHidden:Boolean=false,val startedEmpty:Boolean=false, val corners:SheetCorners=SheetCorners.Soft)
+    val filters: JournalFilter, val widgets: List<WidgetPlacement>, val canUndo: Boolean, val accountSort: AccountSort,val showUpcoming:Boolean, val walletMode:Boolean = false,val walletHidden:Boolean=false,val startedEmpty:Boolean=false, val corners:SheetCorners=SheetCorners.Soft,
+    val insightTint:Boolean=true,val leather:SurfaceTone=SurfaceTone.Classic,val analysisView:FlowView=FlowView.Summary)
 
 internal fun Session.workspace(): WorkspaceState =
-    WorkspaceState(tab, offset, filter, tab == Tab.Journal && saved, filters, widgets, undoLedger != null, accountSort,general.showUpcoming,walletMode,walletHidden,startedEmpty,general.sheetCorners)
+    WorkspaceState(tab, offset, filter, tab == Tab.Journal && saved, filters, widgets, undoLedger != null, accountSort,general.showUpcoming,walletMode,walletHidden,startedEmpty,general.sheetCorners,general.insightTint,general.leather,general.analysisView)
 
 // Financial comparisons stay together. Long captions and large type use
 // the same single-column catalog as narrow windows.
