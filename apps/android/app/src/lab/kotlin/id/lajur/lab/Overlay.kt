@@ -206,7 +206,16 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     // Same-window presentation permits a real sampled backdrop and inherits the
     // activity capture policy. The scrim consumes input; Back always uses the draft guard.
     BackHandler(!closing) {
-        if (activeExercise == null && sectionLinks(panel).isNotEmpty()) {
+        // System Back from a filtered menu result keeps the search in this sheet.
+        // An explicit close still exits the sheet. Preserve nested and editing guards.
+        if (activeExercise == null && !session.settingsIndex && session.directoryReturn == null &&
+            session.feature?.target == panel && (directoryQuery.isNotBlank() || directoryScope.value != MenuScope.All)) {
+            model.update {
+                if (this.panel != panel || ledger !== session.ledger || !sectionReady()) return@update this
+                val previous = if (sectionLinks(panel).isEmpty()) back() else sectionSystemBack(session.ledger)
+                if (previous.panel == null) previous.copy(panel=Panel.Directory,feature=null) else previous
+            }
+        } else if (activeExercise == null && sectionLinks(panel).isNotEmpty()) {
             model.update { if (this.panel == panel) sectionSystemBack(session.ledger) else this }
         } else exit()
     }
