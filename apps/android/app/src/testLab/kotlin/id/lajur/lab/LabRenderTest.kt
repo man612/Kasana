@@ -2854,7 +2854,7 @@ class LabRenderTest {
         ui.onNodeWithTag("lab-search").performTextReplacement("xyz")
         ui.onNodeWithTag("lab-none").assertIsDisplayed()
         capture("cp35-empty")
-        labHit("clear")
+        labHit("search-clear")
         labHit("option-2")
         labHit("account")
         ui.onNodeWithTag("lab-option-2").assertIsSelected()

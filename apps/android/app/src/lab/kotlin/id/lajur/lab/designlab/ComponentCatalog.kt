@@ -71,7 +71,8 @@ internal fun ComponentCatalog(tuning:Tuning,opticalPreview:Boolean) {
             ChoiceSegments(listOf(s("Terang","Light"),s("Gelap","Dark")),if(lab.dark)1 else 0,
                 tag={"lab-theme-"+it}){lab.dark=it==1}
             LabSwitch(s("Teks besar","Large text"),lab.large,"lab-large"){lab.large=!lab.large}
-            LabSwitch(s("Kurangi gerakan","Reduce motion"),lab.quiet,"lab-quiet"){lab.quiet=!lab.quiet}
+            val forced=LocalReducedMotion.current && !lab.quiet
+            LabSwitch(s("Kurangi gerakan","Reduce motion"),LocalReducedMotion.current,"lab-quiet",!forced){lab.quiet=!lab.quiet}
         }
         CatalogGroup{
             LabPage.entries.filterNot{it==LabPage.Calibration}.forEachIndexed{i,p->
@@ -168,10 +169,10 @@ internal fun ComponentCatalog(tuning:Tuning,opticalPreview:Boolean) {
                 LabSwitch(s("Pengingat contoh","Example reminder"),alerts,"lab-switch"){alerts=!alerts}
                 Label(s("Pilih transaksi","Select entry"),13,true,s.muted)
                 var row by rememberSaveable{mutableStateOf(false)}
-                val signed=if(kind==Kind.Expense)-35000L else 35000L
-                BookJournalRow(JournalItem(s("Makan siang","Lunch"),signed,kind!=Kind.Transfer),
+                val signed=if(kind==null || kind==Kind.Expense)-35000L else 35000L
+                BookJournalRow(JournalItem(s("Catatan contoh","Example entry"),signed,kind!=Kind.Transfer),
                     "lab-row",{SelectionGlyph(row,multiple=true)},{row=!row},selected=row){
-                    Label(kind?.let{s.kind(it)}?:s("Semua","All"),color=s.muted)
+                    Label(kind?.let{s.kind(it)}?:s.kind(Kind.Expense),color=s.muted)
                 }
             }
         }
@@ -256,7 +257,7 @@ private fun LabPicker(){
         val visible=options.indices.filter{options[it].contains(query.trim(),true)}
         if(visible.isEmpty())Card{
             Label(s("Rekening tidak ditemukan","No matches"),15,true,modifier=Modifier.testTag("lab-none"))
-            Action(s("Hapus pencarian","Clear search"),Modifier.fillMaxWidth().testTag("lab-clear")){query=""}
+            Label(s("Coba nama lain atau kosongkan pencarian.","Try another name or clear the search."),13,color=s.muted)
         }else CatalogGroup{
             visible.forEachIndexed{i,index->
                 if(i>0)SheetRule()
