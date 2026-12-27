@@ -50,8 +50,12 @@ internal fun LajurIconButton(
 // Preserve a full touch target and the previous/next semantics at any font scale.
 @Composable
 internal fun PeriodStep(next:Boolean, label:String, modifier:Modifier=Modifier,
-    enabled:Boolean=true, grouped:Boolean=false, onClick:()->Unit) {
-    Box(modifier.size(LajurSpacing.touchTarget).motionClick(enabled=enabled,onClick=onClick)
+    enabled:Boolean=true, grouped:Boolean=false,
+    pressure:androidx.compose.animation.core.Animatable<Float,androidx.compose.animation.core.AnimationVector1D>?=null,
+    onClick:()->Unit) {
+    val target=modifier.size(LajurSpacing.touchTarget)
+    Box((if(pressure==null) target.motionClick(enabled=enabled,onClick=onClick)
+        else target.motionIconClick(pressure,enabled,onClick))
         .semantics { contentDescription=label }, contentAlignment=Alignment.Center) {
         Box(Modifier.graphicsLayer {
             scaleX=if(next) 1f else -1f

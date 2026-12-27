@@ -116,7 +116,7 @@ internal fun Modifier.captureGlass(source: GlassSource?, visible: Boolean = fals
 }
 
 internal enum class LensTarget(val shoulder: Dp, val depth: Dp) {
-    Rail(13.dp, 18.dp), Selection(10.dp, 16.dp), Add(12.dp, 17.dp),
+    Rail(6.dp, 7.dp), Selection(10.dp, 16.dp), Add(12.dp, 17.dp),
     Toolbar(8.dp, 11.dp), Close(8.dp, 11.dp), Header(14.dp, 17.dp)
 }
 
@@ -162,7 +162,8 @@ internal fun Modifier.lensedGlass(
     val status = remember(source, target) { LensStatus() }
     val reduced = LocalReducedMotion.current
     val backing = style.canvas
-    // Keep Kyant's narrow specular rim, without painting white bands across the clear rail.
+    // A passive rail needs one hairline. Its safe backdrop supplies all interior light.
+    val rail = target == LensTarget.Rail
     val reflection = if(target==LensTarget.Header || target==LensTarget.Rail)null else controlReflection(target==LensTarget.Add)
     val floor = if(target==LensTarget.Toolbar)
         androidx.compose.ui.graphics.lerp(backing,base,if(style.dark).52f else .84f)
@@ -188,7 +189,7 @@ internal fun Modifier.lensedGlass(
                     try {
                         blur(frost.toPx())
                         lens(minOf(target.shoulder.toPx(), size.minDimension * .44f),
-                            target.depth.toPx(), depthEffect = true)
+                            target.depth.toPx(), depthEffect = !rail)
                         status.ready = renderEffect != null
                     } catch (failure: RuntimeException) {
                         if (BuildConfig.DEBUG) android.util.Log.w("LajurOptics", "Fallback $target: ${failure.javaClass.simpleName}")
@@ -199,7 +200,7 @@ internal fun Modifier.lensedGlass(
             highlight = {
                 // Kyant resolves this BEFORE the inner node computes its first
                 // non-zero size. Read touch state immediately, even on frame one.
-                if (!status.hardware) null else {
+                if (!status.hardware) null else if (rail) null else {
                     val press = if (reduced) 0f else pressure?.value ?: 0f
                     val x = if (reduced) 1.5f else location?.value ?: 1.5f
                     val incident = if (reduced) 0 else source.incidence
@@ -223,7 +224,7 @@ internal fun Modifier.lensedGlass(
             }
         )
     }
-    return then(filter)
+    return if (rail) then(filter).glassRim(style.dark,false,subtle=true) else then(filter)
 }
 
 // Downsampled CP24 reference for the dark Design Lab comparison only.

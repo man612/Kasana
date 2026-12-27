@@ -228,12 +228,13 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                                 19,true,modifier=Modifier.weight(1f).semantics { heading() })
                             DeckToggle(session.walletMode) { model.update { copy(walletMode = !walletMode) } }
                             Spacer(Modifier.width(LajurSpacing.related))
+                            val sortPress=remember { androidx.compose.animation.core.Animatable(0f) }
                             Box(Modifier.testTag("account-sort").heightIn(min=LajurSpacing.touchTarget)
                                 .semantics { contentDescription = s("Urutkan akun", "Sort accounts") }
-                                .motionIconClick { model.update { copy(panel=Panel.AccountSort) } },
+                                .motionIconClick(sortPress,true) { model.update { copy(panel=Panel.AccountSort) } },
                                 contentAlignment=Alignment.Center) {
                                 Spacer(Modifier.matchParentSize()
-                                    .padding(vertical=(LajurSpacing.touchTarget-LajurSpacing.iconFace)/2).toolbarGlass())
+                                    .padding(vertical=(LajurSpacing.touchTarget-LajurSpacing.iconFace)/2).toolbarGlass(sortPress.asState()))
                                 Row(Modifier.heightIn(min=LajurSpacing.touchTarget)
                                     .padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,
                                     horizontalArrangement=Arrangement.spacedBy(6.dp)) {

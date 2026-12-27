@@ -196,7 +196,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
     val scope = rememberCoroutineScope()
     Row(modifier.widthIn(max = 490.dp).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        BoxWithConstraints(Modifier.weight(1f).shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false)
+        BoxWithConstraints(Modifier.weight(1f).shadow(if (glass || opaque) 0.dp else 5.dp, CircleShape, clip = false)
             .floatingControl(ControlRole.Dock, source, opaque, navigationStyle, pulse, position)
             .then(if (flow != null) Modifier.waterSurface(s,flow) else Modifier)
             // Observe the real impact point, even on a short tap. Never claim

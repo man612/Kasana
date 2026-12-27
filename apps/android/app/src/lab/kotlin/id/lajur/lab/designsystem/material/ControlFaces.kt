@@ -33,8 +33,8 @@ import androidx.compose.ui.semantics.text
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-internal fun Modifier.glassRim(dark: Boolean, opaque: Boolean, radius: Dp? = null): Modifier =
-    if (opaque) this else this.then(Modifier.drawWithCache(GlassRimDrawCache(dark, radius, false)))
+internal fun Modifier.glassRim(dark: Boolean, opaque: Boolean, radius: Dp? = null, subtle:Boolean=false): Modifier =
+    if (opaque) this else this.then(Modifier.drawWithCache(GlassRimDrawCache(dark, radius, subtle)))
 
 // Keep the draw-cache callback as a named class. The #249 minified Profile
 // produced invalid DEX in an optimizer-merged callback used by Dock;
@@ -49,7 +49,7 @@ private class GlassRimDrawCache(
         val rimWidth = if (subtle) .65.dp.toPx() else .85.dp.toPx()
         val inset = rimWidth / 2f
         val shapeRadius = (radius?.toPx() ?: (size.height / 2)).coerceAtMost(size.height / 2)
-        val top = Color.White.copy(alpha = if (!dark) .95f else if (subtle) .26f else .39f)
+        val top = Color.White.copy(alpha = if (!dark) (if(subtle) .60f else .95f) else if (subtle) .26f else .39f)
         val low = if (dark) Color.White.copy(.08f) else Color.Black.copy(.09f)
         val brush = Brush.linearGradient(
             0f to top, .28f to Color.White.copy(if (dark) .13f else .36f),
@@ -107,9 +107,9 @@ internal fun Modifier.iconControlFace(base: Color, radius: Dp = 21.dp, pressure:
 }
 
 @Composable
-internal fun Modifier.toolbarGlass(): Modifier {
+internal fun Modifier.toolbarGlass(pressure:State<Float>? = null): Modifier {
     // The empty backplate is a sibling of its labels. Never lens the content itself.
-    return iconControlFace(style.card, LajurSpacing.iconFace / 2)
+    return iconControlFace(style.card, LajurSpacing.iconFace / 2, pressure)
 }
 
 @Composable
@@ -134,8 +134,10 @@ internal fun Modifier.floatingControl(role: ControlRole, source: GlassSource?, o
     val tint = if (s.dark) { if (water) .17f else .26f } else if (water) .29f else .38f
     val neutral = if (water) base else s.field
     val glassTint = if (role == ControlRole.Add) lerp(neutral, s.blue, .32f) else neutral
-    return lensedGlass(source, target, CircleShape, glassTint,
-        if(role==ControlRole.Dock) (if(s.dark) .085f else .20f) else tint,
+    // Keep the same opaque fallback. The live rail samples only the safe sibling geometry.
+    if (role == ControlRole.Dock) return lensedGlass(source,target,CircleShape,glassTint,
+        if(s.dark) .035f else .12f, .75.dp)
+    return lensedGlass(source, target, CircleShape, glassTint, tint,
         if (water) 1.dp else 2.dp, pressure, location)
 }
 

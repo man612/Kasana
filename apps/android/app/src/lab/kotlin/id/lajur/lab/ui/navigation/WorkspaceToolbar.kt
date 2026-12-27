@@ -117,21 +117,25 @@ internal fun BookPeriodRail(identity: Any, title: String, tag: String,
     backLabel: String, nextLabel: String, canBack: Boolean, canNext: Boolean,
     open: () -> Unit, previous: () -> Unit, next: () -> Unit, wide: Boolean = false,
     toolbar: Boolean = false) {
+    // Each hit target owns its press. The shared face follows the strongest active contact.
+    val reduced=LocalReducedMotion.current
+    val contacts=if(toolbar && !reduced) remember { List(3){ androidx.compose.animation.core.Animatable(0f) } } else null
+    val light=contacts?.let { states -> remember(states){derivedStateOf{states.maxOf{it.value}}} }
     @Composable fun Step(back: Boolean, enabled: Boolean, click: () -> Unit) {
         PeriodStep(!back, if(back) backLabel else nextLabel,
-            Modifier.testTag(tag + if (back) "-back" else "-next"), enabled, grouped=toolbar, onClick=click)
+            Modifier.testTag(tag + if (back) "-back" else "-next"), enabled, grouped=toolbar, pressure=contacts?.get(if(back)0 else 2), onClick=click)
     }
     Box {
         // One polished surface for the entire rail. The three hit regions stay independent.
         if (toolbar) Spacer(Modifier.matchParentSize()
             .padding(vertical = (LajurSpacing.touchTarget - LajurSpacing.iconFace) / 2)
-            .toolbarGlass())
+            .toolbarGlass(light))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Step(true, canBack, previous)
             // Measure both step targets before the month at large font scales.
             val center = Modifier.weight(1f, fill = wide)
             Box(center.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                .motionClick(onClick = open).testTag(tag), contentAlignment = Alignment.Center) {
+                .then(if(contacts==null) Modifier.motionClick(onClick=open) else Modifier.motionIconClick(contacts[1],true,open)).testTag(tag), contentAlignment = Alignment.Center) {
                 val reveal = rememberReveal(identity, Motion.ChoiceDuration)
                 Row(verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)) {
