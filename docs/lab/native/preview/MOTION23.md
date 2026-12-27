@@ -1,5 +1,9 @@
 # Motion 23 · Navigasi, lembar dan kaca Lajur.
 
+## CP45 · pantulan tepi navigasi
+
+Setelah tahap 7, pemilik meminta garis kaca yang kembali terlihat di keliling bilah bawah. Pertahankan bagian tengah yang jernih. Baca [CP45](CP45.md) dan [galeri pembanding](galeri/CP45.pdf). Sumber APK `061099d84`. Tampilan langsung saat menggulir di Moto G45 masih perlu diperiksa.
+
 ## CP44 · tahap 7 dari 7, pemeriksaan di komputer
 
 Mulai dari [panduan](MULAI.md), [hasil CP44](CP44.md) dan [inventaris](performance/g45/motion/cp44/inventaris.csv). Dasar CP43 `c9698f670`, aplikasi `ac6c143b5`, tes `d332ea190`. CP41–43 sudah dipulihkan ke GitHub. Arahan terbaru pemilik adalah menyimpan setiap checkpoint langsung di `lajur/motion-g45` dan memeriksa SHA remote. Catatan lokal di bawah ini merupakan riwayat. Uji Moto G45 dan persetujuan visual pemilik tetap terbuka.

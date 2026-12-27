@@ -1,6 +1,6 @@
 # Lajur. Android · Rencana tujuh tahap
 
-**Implementasi tahap 1–7 mencapai [CP44](CP44.md). Verifikasi di Moto G45 dan penerimaan pemilik masih terbuka.** Dasar kerja adalah CP34 lokal pada cabang `lajur/motion-g45`. Penomoran tahap menyatakan urutan kerja. CP menandai versi kecil yang bisa diperiksa. Target satu turn per tahap. Beberapa CP dalam satu tahap merupakan urutan kerja internal. Lihat [catatan CP35](CP35.md) dan [hasil CP36–38](CP38.md).
+**Implementasi tahap 1–7 mencapai [CP44](CP44.md). [CP45](CP45.md) menindaklanjuti koreksi garis kaca navigasi. Verifikasi di Moto G45 dan penerimaan pemilik masih terbuka.** Dasar kerja adalah CP34 lokal pada cabang `lajur/motion-g45`. Penomoran tahap menyatakan urutan kerja. CP menandai versi kecil yang bisa diperiksa. Target satu turn per tahap. Beberapa CP dalam satu tahap merupakan urutan kerja internal. Lihat [catatan CP35](CP35.md) dan [hasil CP36–38](CP38.md).
 
 ## Yang dipertahankan
 
