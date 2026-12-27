@@ -1,0 +1,1406 @@
+Berkas,Baris,Fungsi,Komponen,Petunjuk,ID di kode,Bukti input,Area rekaman
+AccessBookScreen.kt,38,AccessForm,Field,Email uji,access-email,Belum tercocokkan,
+AccessBookScreen.kt,43,AccessForm,Action,Buat akun dan buku IDR,access-go,Belum tercocokkan,
+AccessBookScreen.kt,48,AccessForm,Action,Sudah punya akun,access-switch,Belum tercocokkan,
+AccessBookScreen.kt,84,AccessDevices,DetailChoice,Metode masuk,device-methods,Belum tercocokkan,
+AccessBookScreen.kt,110,AccessDevices,Field,Ketik HAPUS,delete-ack,Belum tercocokkan,
+AccessBookScreen.kt,111,AccessDevices,IntentAction,Hapus permanen,delete-confirm,Belum tercocokkan,
+AccessBookScreen.kt,122,AccessDevices,Action,Ganti dan keluar,device-change,Belum tercocokkan,
+AccessBookScreen.kt,131,AccessDevices,IntentAction,Cabut sesi lain,device-confirm,Belum tercocokkan,
+AccessBookScreen.kt,139,AccessDevices,Action,Periksa sesi,device-refresh,Belum tercocokkan,
+AccessBookScreen.kt,140,AccessDevices,Action,Keluar dari perangkat lain,device-revoke,Belum tercocokkan,
+AccessBookScreen.kt,144,AccessDevices,Action,Ganti kata sandi,device-password,Belum tercocokkan,
+AccessBookScreen.kt,145,AccessDevices,Action,Keluar dari akun,device-exit,Belum tercocokkan,
+AccessBookScreen.kt,150,AccessDevices,IntentAction,Hapus akun uji,device-delete,Belum tercocokkan,
+AccessBookScreen.kt,153,AccessDevices,Action,Batal,device-cancel,Belum tercocokkan,
+AccessBookScreen.kt,154,AccessDevices,Action,Kembali ke buku,device-back,Belum tercocokkan,
+AccessBookScreen.kt,187,AccessBookScreen,Action,Kembali,directory-back,Belum tercocokkan,
+AccessBookScreen.kt,211,AccessBookScreen,Action,Sesi,book-devices,Belum tercocokkan,
+AccessReview.kt,71,AccessReviewPanel,Action,Tahan hasil,access-hold,ID tercatat,RouteCheck
+AccessReview.kt,73,AccessReviewPanel,Action,Terapkan hasil,access-apply,ID tercatat,RouteCheck
+AccessReview.kt,79,AccessReviewPanel,Action,Batal,access-cancel,ID tercatat,RouteCheck
+AccountGroupPanel.kt,52,AccountGroupPanel,Action,Tambah,ag-create,ID tercatat,AccountGroups
+AccountGroupPanel.kt,69,AccountGroupPanel,CatalogRow, subgrup · ,ag-row-…,Awalan tercatat,AccountGroups
+AccountGroupPanel.kt,82,AccountGroupPanel,DetailHeading,ag-parent,ag-parent,ID tercatat,AccountGroupDetail
+AccountGroupPanel.kt,97,AccountGroupPanel,Action,Pilih rekening,ag-link,ID tercatat,AccountGroupDetail
+AccountGroupPanel.kt,98,AccountGroupPanel,Action,Buat subgrup,ag-subgroup,ID tercatat,AccountGroupDetail
+AccountGroupPanel.kt,103,AccountGroupPanel,CatalogRow,Ubah nama & ikon,ag-edit,ID tercatat,AccountGroupDetail
+AccountGroupPanel.kt,104,AccountGroupPanel,CatalogRow,Pindahkan grup,ag-move,ID tercatat,AccountGroupDetail
+AccountGroupPanel.kt,110,AccountGroupPanel,CatalogRow, akun langsung,ag-child-…,Awalan tercatat,AccountGroupDetail
+AccountGroupPanel.kt,120,AccountGroupPanel,CatalogRow,ag-detail-account-,ag-detail-account-…,Awalan tercatat,AccountGroupDetail
+AccountGroupPanel.kt,121,AccountGroupPanel,Action,Lepas,ag-unlink-…,Awalan tercatat,AccountGroupDetail
+AccountGroupPanel.kt,125,AccountGroupPanel,IntentAction,Hapus grup,ag-delete,ID tercatat,AccountGroupDetail
+AccountGroupPanel.kt,147,AccountGroupPanel,Field,Nama,ag-name,Belum tercocokkan,
+AccountGroupPanel.kt,149,AccountGroupPanel,Field,Inisial,ag-initials,Belum tercocokkan,
+AccountGroupPanel.kt,154,AccountGroupPanel,Action,Simpan grup,ag-save,ID tercatat,AccountGroupCreate
+AccountGroupPanel.kt,170,AccountGroupPanel,CatalogRow,Tingkat utama,ag-move-root,ID tercatat,AccountGroupMove
+AccountGroupPanel.kt,172,AccountGroupPanel,CatalogRow,ag-move-,ag-move-…,Awalan tercatat,AccountGroupMove
+AccountGroupPanel.kt,178,AccountGroupPanel,Action,Pindahkan,ag-move-save,ID tercatat,AccountGroupMove
+AccountGroupPanel.kt,197,Rows,CatalogRow,Sudah di grup,ag-account-…,Awalan tercatat,AccountGroupLink
+AccountGroupPanel.kt,221,AccountGroupPanel,Action,Masukkan ke grup,ag-link-save,ID tercatat,AccountGroupLink
+AccountGroupPanel.kt,231,AccountGroupPanel,Confirmation,Hapus grup?,ag-confirm,ID tercatat,AccountGroupDelete
+AccountLifecycle.kt,128,AccountLifecycle,IntentAction,Simpan saldo awal,account-revision-confirm,ID tercatat,AccountDetail
+AccountLifecycle.kt,137,AccountLifecycle,Action,Batal,account-revision-cancel,ID tercatat,AccountDetail
+AccountLifecycle.kt,142,AccountLifecycle,Action,Tinjau saldo,opening-review,ID tercatat,AccountDetail
+AccountLifecycle.kt,146,AccountLifecycle,Action,Kembali,opening-back,Belum tercocokkan,
+AccountLifecycle.kt,148,AccountLifecycle,Action,opening-edit,opening-edit,ID tercatat,AccountDetail
+AccountLifecycle.kt,150,AccountLifecycle,Action,account-archive,account-archive,ID tercatat,AccountDetail
+AccountLifecycle.kt,154,AccountLifecycle,IntentAction,account-remove-unused,account-remove-unused,Belum tercocokkan,
+AccountPanels.kt,36,AccountTwoChoice,ChoiceSegments,$tag-$it,,Periksa manual,
+AccountPanels.kt,46,SignedAccountAmount,Field,—,,Periksa manual,
+AccountPanels.kt,91,AccountEditor,Action,Kembali ke akun,account-return,ID tercatat,AccountEdit
+AccountPanels.kt,108,AccountEditor,Field,Nama akun,account-name,ID tercatat,AccountEdit
+AccountPanels.kt,118,AccountEditor,Field,Otomatis,account-initials,Belum tercocokkan,
+AccountPanels.kt,129,AccountEditor,CatalogRow,Jenis akun,account-kind,ID tercatat,AccountCreate · AccountEdit
+AccountPanels.kt,134,AccountEditor,CatalogRow,account-kind-,account-kind-…,Awalan tercatat,AccountCreate · AccountEdit
+AccountPanels.kt,140,AccountEditor,CatalogRow,Metode pembayaran bawaan,account-payment,ID tercatat,AccountCreate
+AccountPanels.kt,145,AccountEditor,CatalogRow,Tidak ada,account-payment-…,Awalan tercatat,AccountCreate
+AccountPanels.kt,165,AccountEditor,Action,Simpan akun,account-save,ID tercatat,AccountCreate · AccountEdit
+AccountPanels.kt,205,AccountDetails,DetailHeading,account-detail-back,account-detail-back,ID tercatat,AccountDetail
+AccountPanels.kt,221,destination,CatalogRow,—,,Periksa manual,
+AccountPanels.kt,235,AccountDetails,BareAction,Ubah,account-edit,ID tercatat,AccountDetail
+AccountPanels.kt,243,AccountDetails,Action,Catat,account-record,ID tercatat,AccountDetail
+AccountPanels.kt,247,AccountDetails,Action,Transfer,account-transfer,Belum tercocokkan,
+AccountPanels.kt,259,AccountDetails,Action,Urungkan perubahan saldo,account-undo-adjustment,ID tercatat,AccountDetail
+AccountPanels.kt,268,AccountDetails,CatalogRow,Semua transaksi rekening,account-journal,Belum tercocokkan,
+AccountPanels.kt,285,AccountDetails,CatalogRow,Sesuaikan saldo,account-adjust,ID tercatat,AccountDetail
+AccountPanels.kt,307,AccountDetails,CatalogRow,Penyesuaian saldo,account-row-…,Belum tercocokkan,
+AccountPanels.kt,356,AccountAdjustment,Field,Nominal perubahan,adjust-amount,ID tercatat,AccountAdjust
+AccountPanels.kt,374,AccountAdjustment,CatalogRow,Tanggal efektif,adjust-date,ID tercatat,AccountAdjust
+AccountPanels.kt,379,AccountAdjustment,PeriodStep,Bulan sebelumnya,,Periksa manual,
+AccountPanels.kt,381,AccountAdjustment,PeriodStep,Bulan berikutnya,,Periksa manual,
+AccountPanels.kt,404,AccountAdjustment,PeriodStep,Tanggal sebelumnya,adjust-earlier,Belum tercocokkan,
+AccountPanels.kt,407,AccountAdjustment,PeriodStep,Tanggal berikutnya,adjust-later,Belum tercocokkan,
+AccountPanels.kt,412,AccountAdjustment,CatalogRow,adjust-day-,adjust-day-…,Awalan tercatat,AccountAdjust
+AccountPanels.kt,444,AccountAdjustment,Field,Jam,adjust-clock,ID tercatat,AccountAdjust
+AccountPanels.kt,446,AccountAdjustment,Field,Opsional,adjust-note,Belum tercocokkan,
+AccountPanels.kt,459,AccountAdjustment,Action,Simpan koreksi,adjust-save,ID tercatat,AccountAdjust · tab-Dashboard
+AccountPanels.kt,473,AccountSortPanel,CatalogRow,account-sort-,account-sort-…,Awalan tercatat,AccountSort
+ActivityMap.kt,82,Arrow,PeriodStep,activity-,activity-…,Awalan tercatat,tab-Journal
+ActivityMap.kt,197,ActivityMap,Action,Buka di Jurnal,activity-open,ID tercatat,tab-Journal
+AdaptiveSections.kt,159,SectionMenu,Action,×,end-preview,ID tercatat,Directory
+AdaptiveSections.kt,203,SectionMenu,CatalogRow,Panduan singkat,rail-help,ID tercatat,Directory · Report
+AiCategorizationPanel.kt,39,AiCategorizationPanel,ChoiceSegments,Kategorikan,,Periksa manual,
+AiCategorizationPanel.kt,60,AiCategorizationPanel,Action,Atur model AI,ai-cat-configure,Belum tercocokkan,
+AiCategorizationPanel.kt,76,AiCategorizationPanel,Action,Kembali ke pilihan,ai-cat-cancel,ID tercatat,AiCategorization
+AiCategorizationPanel.kt,85,AiCategorizationPanel,Action,Kosongkan pilihan,ai-cat-clear,Belum tercocokkan,
+AiCategorizationPanel.kt,86,AiCategorizationPanel,Action,Tinjau semua,ai-cat-all,ID tercatat,AiCategorization
+AiCategorizationPanel.kt,92,AiCategorizationPanel,CatalogRow, · ,ai-cat-row-…,Awalan tercatat,AiCategorization
+AiCategorizationPanel.kt,104,AiCategorizationPanel,Action,Tinjau pilihan,ai-cat-review,ID tercatat,AiCategorization
+AiCategorizationPanel.kt,107,AiCategorizationPanel,Action,Layanan AI belum terhubung,ai-cat-run,Belum tercocokkan,
+AiConfigurationPanels.kt,56,AiModelsPanel,Action,Tambah profil uji,ai-profile-add,ID tercatat,AiModels
+AiConfigurationPanels.kt,61,AiModelsPanel,Field,Nama contoh (maks. 50),ai-profile-name,Belum tercocokkan,
+AiConfigurationPanels.kt,67,AiModelsPanel,CatalogRow,ai-provider-,ai-provider-…,Belum tercocokkan,
+AiConfigurationPanels.kt,70,AiModelsPanel,Field,Nama model contoh (maks. 200),ai-profile-model,Belum tercocokkan,
+AiConfigurationPanels.kt,72,AiModelsPanel,Action,Simpan profil uji,ai-profile-save,ID tercatat,AiModels
+AiConfigurationPanels.kt,77,AiModelsPanel,Action,Batal,,Periksa manual,
+AiConfigurationPanels.kt,88,AiModelsPanel,IntentAction,Hapus profil,ai-profile-delete-confirm,ID tercatat,AiModels
+AiConfigurationPanels.kt,91,AiModelsPanel,Action,Batal,,Periksa manual,
+AiConfigurationPanels.kt,94,AiModelsPanel,Action,Ubah,ai-profile-edit-…,Belum tercocokkan,
+AiConfigurationPanels.kt,95,AiModelsPanel,Action,Duplikat,ai-profile-duplicate-…,Belum tercocokkan,
+AiConfigurationPanels.kt,97,AiModelsPanel,Action,Jadikan prioritas pertama,ai-profile-default-…,Belum tercocokkan,
+AiConfigurationPanels.kt,98,AiModelsPanel,Action,Uji skenario gagal,ai-profile-health-…,Awalan tercatat,AiModels
+AiConfigurationPanels.kt,101,AiModelsPanel,IntentAction,Hapus profil uji,ai-profile-delete-…,Awalan tercatat,AiModels
+AiConfigurationPanels.kt,125,AiFeaturesPanel,CatalogRow,ai-feature-,ai-feature-…,Awalan tercatat,AiFeatures
+AiConfigurationPanels.kt,131,AiFeaturesPanel,CatalogRow,Otomatis,ai-pick-auto,Belum tercocokkan,
+AiConfigurationPanels.kt,133,AiFeaturesPanel,CatalogRow, · ,ai-pick-…,Awalan tercatat,AiFeatures
+AiConfigurationPanels.kt,147,AiFeaturesPanel,Action,Simpan instruksi uji,ai-instructions-save,Belum tercocokkan,
+AiConfigurationPanels.kt,150,AiFeaturesPanel,Action,Atur profil model,ai-manage-models,Belum tercocokkan,
+AssetReview.kt,78,WeekAhead,CatalogRow, · ,week-item-…,Belum tercocokkan,
+AssetReview.kt,84,WeekAhead,BareAction,Semua jadwal,week-show,Belum tercocokkan,
+AssetReview.kt,101,AccountRisk,ChoiceSegments, hari,,Periksa manual,
+AssetReview.kt,114,AccountRisk,Action,Ringkas,account-risk,ID tercatat,tab-Accounts
+AssetReview.kt,119,AccountRisk,CatalogRow, ,risk-account-…,Belum tercocokkan,
+AssetReview.kt,132,PlannedBalance,ChoiceSegments, hari,,Periksa manual,
+AssetReview.kt,141,PlannedBalance,CatalogRow,forecast-plan-,forecast-plan-…,Belum tercocokkan,
+AssetReview.kt,189,ExtraPrincipal,InsightFold,extra-principal,extra-principal,Belum tercocokkan,
+AssetReview.kt,191,ExtraPrincipal,Field,Bayar tambahan,loan-extra,Belum tercocokkan,
+AssetReview.kt,198,ExtraPrincipal,Action,Tinjau pembayaran pokok,extra-review,Belum tercocokkan,
+AutomationPanel.kt,37,AutoChoice,DetailChoice,—,,Periksa manual,
+AutomationPanel.kt,42,AutoChoice,CatalogRow,$tag-$i,$tag-$i,Belum tercocokkan,
+AutomationPanel.kt,52,AutoRefs,DetailChoice,", ",,Periksa manual,
+AutomationPanel.kt,55,AutoRefs,Field,Cari,$tag-search,Belum tercocokkan,
+AutomationPanel.kt,64,AutoRefs,CatalogRow,$tag-,$tag-…,Belum tercocokkan,
+AutomationPanel.kt,70,AutoRefs,Action,Tampilkan lagi,$tag-more,Belum tercocokkan,
+AutomationPanel.kt,72,AutoRefs,Action,Selesai · ,$tag-done,Belum tercocokkan,
+AutomationPanel.kt,83,ConditionForm,Field,"Kata kunci, pisahkan koma",$tag-text,Belum tercocokkan,
+AutomationPanel.kt,94,ConditionForm,Field,Nilai,$tag-low,Belum tercocokkan,
+AutomationPanel.kt,95,ConditionForm,Field,Maksimum,$tag-high,Belum tercocokkan,
+AutomationPanel.kt,106,ActionForm,Field,Catatan baru,$tag-note,Belum tercocokkan,
+AutomationPanel.kt,137,AutomationPanel,Action,Buat aturan,auto-create,ID tercatat,Automations
+AutomationPanel.kt,145,AutomationPanel,Action,Urungkan,auto-undo,ID tercatat,Automations
+AutomationPanel.kt,154,AutomationPanel,InsightFold,auto-filter,auto-filter,Belum tercocokkan,
+AutomationPanel.kt,155,AutomationPanel,Field,Nama aturan,auto-query,Belum tercocokkan,
+AutomationPanel.kt,157,AutomationPanel,CatalogRow,auto-filter-,auto-filter-…,Belum tercocokkan,
+AutomationPanel.kt,167,AutomationPanel,CatalogRow,Perlu diperbaiki,auto-rule-…,Belum tercocokkan,
+AutomationPanel.kt,192,AutomationPanel,SmallToggle,auto-toggle-,,Periksa manual,
+AutomationPanel.kt,196,AutomationPanel,Action,Cek transaksi lama,auto-history-…,Awalan tercatat,AutomationHistory · Automations
+AutomationPanel.kt,199,AutomationPanel,IntentAction,Hapus,auto-delete-…,Awalan tercatat,Automations
+AutomationPanel.kt,210,AutomationPanel,Field,Nama aturan,auto-name,Belum tercocokkan,
+AutomationPanel.kt,213,AutomationPanel,SmallToggle,auto-enabled,auto-enabled,Belum tercocokkan,
+AutomationPanel.kt,218,AutomationPanel,ChoiceSegments,Semua kondisi,,Periksa manual,
+AutomationPanel.kt,222,AutomationPanel,Action,Hapus kondisi,,Periksa manual,
+AutomationPanel.kt,224,AutomationPanel,Action,Tambah kondisi,auto-add-condition,Belum tercocokkan,
+AutomationPanel.kt,228,AutomationPanel,Action,Hapus aksi,,Periksa manual,
+AutomationPanel.kt,230,AutomationPanel,Action,Tambah aksi,auto-add-action,Belum tercocokkan,
+AutomationPanel.kt,233,AutomationPanel,Action,Pratinjau kecocokan,auto-preview,ID tercatat,AutomationEditor
+AutomationPanel.kt,243,AutomationPanel,Action,Memproses…,auto-save,ID tercatat,AutomationEditor
+AutomationPanel.kt,261,AutomationPanel,Action,Pilih semua,history-all,Belum tercocokkan,
+AutomationPanel.kt,262,AutomationPanel,Action,Kosongkan,history-clear,ID tercatat,AutomationHistory
+AutomationPanel.kt,269,AutomationPanel,CatalogRow, · ,auto-history-row-…,Awalan tercatat,AutomationHistory
+AutomationPanel.kt,277,AutomationPanel,Action,Periksa ulang,history-retry,Belum tercocokkan,
+AutomationPanel.kt,280,AutomationPanel,Action,Terapkan ,auto-history-apply,ID tercatat,AutomationHistory
+AutomationPanel.kt,283,AutomationPanel,Confirmation,Hapus aturan?,auto-confirm,Belum tercocokkan,
+AutomationPanel.kt,295,AutomationPanel,Confirmation,Buang perubahan?,auto-discard,Belum tercocokkan,
+BalanceInspector.kt,43,BalanceInspector,ChoiceSegments,Saldo,,Periksa manual,
+BalanceInspector.kt,64,BalanceInspector,CatalogRow,balance-day-$i,balance-day-$i,Awalan tercatat,Trend
+BalanceInspector.kt,75,Step,PeriodStep,Hari sebelumnya,,Periksa manual,
+BalanceInspector.kt,149,BalanceInspector,Action,Tidak ada transaksi,day-journal,ID tercatat,Trend
+BillBalances.kt,49,BillBalances,InsightFold,bill-simulation,bill-simulation,ID tercatat,Bills
+BillBalances.kt,62,BillBalances,CatalogRow,simulate-,simulate-…,Awalan tercatat,Bills
+BillBalances.kt,66,BillBalances,ChoiceSegments, hari,,Periksa manual,
+BillBalances.kt,72,BillBalances,ChoiceSegments,simulated-summary,,Periksa manual,
+BillPanel.kt,65,Create,Action,Tambah jadwal,bill-create,ID tercatat,Bills
+BillPanel.kt,83,BillPanel,DetailHeading,bill-list,bill-list,Belum tercocokkan,
+BillPanel.kt,88,BillPanel,CatalogRow,Lihat tanggal dan perkiraan saldo,bill-calendar,ID tercatat,Bills
+BillPanel.kt,103,BillPanel,CatalogRow,Pemasukan,bill-earliest,ID tercatat,Bills
+BillPanel.kt,120,BillPanel,CatalogRow,Saring jadwal,bill-type-filter,ID tercatat,Bills
+BillPanel.kt,129,BillPanel,ChoiceSegments,Semua,,Periksa manual,
+BillPanel.kt,131,BillPanel,Action,Lihat daftar,bill-filter-done,ID tercatat,Bills
+BillPanel.kt,134,BillPanel,CatalogRow,Urutan dan tanggal,bill-window,ID tercatat,Bills
+BillPanel.kt,140,BillPanel,ChoiceSegments,Tempo,,Periksa manual,
+BillPanel.kt,145,BillPanel,Field,HH/BB/TTTT,bill-from,ID tercatat,Bills
+BillPanel.kt,147,BillPanel,Field,HH/BB/TTTT,bill-through,ID tercatat,Bills
+BillPanel.kt,148,BillPanel,Action,30 hari ke depan,bill-next-30,ID tercatat,Bills
+BillPanel.kt,153,BillPanel,Action,Semua tanggal,bill-any,ID tercatat,Bills
+BillPanel.kt,154,BillPanel,Action,Lihat daftar,bill-window-done,ID tercatat,Bills
+BillPanel.kt,179,BillPanel,CatalogRow, · ,bill-row-…,Awalan tercatat,Bills
+BillPanel.kt,188,BillPanel,Action,Tampilkan semua,bill-reset,Belum tercocokkan,
+BillPanel.kt,193,BillPanel,InsightFold,bill-estimate,bill-estimate,Belum tercocokkan,
+BillPanel.kt,234,BillPanel,Action,Catat penerimaan,bill-pay,ID tercatat,BillDetail
+BillPanel.kt,236,BillPanel,Action,Lewati periode ini,bill-skip,ID tercatat,BillDetail
+BillPanel.kt,240,BillPanel,Action,Ubah jadwal,bill-edit,ID tercatat,BillDetail
+BillPanel.kt,241,BillPanel,Action,Jeda,bill-toggle,Belum tercocokkan,
+BillPanel.kt,245,BillPanel,InsightFold,bill-future,bill-future,ID tercatat,BillDetail
+BillPanel.kt,262,BillPanel,InsightFold,bill-timing,bill-timing,Belum tercocokkan,
+BillPanel.kt,266,BillPanel,CatalogRow,Terlambat,,Periksa manual,
+BillPanel.kt,280,BillPanel,InsightFold,bill-posted,bill-posted,Belum tercocokkan,
+BillPanel.kt,288,BillPanel,CatalogRow,Selisih dari nominal saat ini ,bill-paid-…,Belum tercocokkan,
+BillPanel.kt,301,BillPanel,CatalogRow,Lunas,,Periksa manual,
+BillPanel.kt,307,BillPanel,IntentAction,Hapus jadwal,bill-delete,ID tercatat,BillDetail
+BillPanel.kt,335,BillPanel,Field,Nama jadwal,bill-name,Belum tercocokkan,
+BillPanel.kt,336,BillPanel,ChoiceSegments,Pengeluaran,,Periksa manual,
+BillPanel.kt,341,BillPanel,Field,Opsional,bill-amount,Belum tercocokkan,
+BillPanel.kt,345,BillPanel,CatalogRow,Jenis,bill-type,ID tercatat,BillCreate
+BillPanel.kt,346,BillPanel,CatalogRow,bill-type-,bill-type-…,Awalan tercatat,Bills
+BillPanel.kt,348,BillPanel,CatalogRow,Frekuensi,bill-frequency,ID tercatat,BillCreate
+BillPanel.kt,349,BillPanel,CatalogRow,bill-frequency-,bill-frequency-…,Awalan tercatat,BillCreate
+BillPanel.kt,352,BillPanel,PlanningDate,bill-start,bill-start,ID tercatat,BillCreate
+BillPanel.kt,353,BillPanel,PlanningDate,bill-due,bill-due,ID tercatat,BillCreate
+BillPanel.kt,354,BillPanel,PlanningDate,bill-end,bill-end,ID tercatat,BillCreate
+BillPanel.kt,356,BillPanel,Field,Opsional,bill-occurrences,Belum tercocokkan,
+BillPanel.kt,359,BillPanel,CatalogRow,Rekening,bill-account,ID tercatat,BillCreate
+BillPanel.kt,362,BillPanel,CatalogRow,Tidak ditentukan,,Periksa manual,
+BillPanel.kt,363,BillPanel,CatalogRow,bill-account-,bill-account-…,Awalan tercatat,BillCreate
+BillPanel.kt,366,BillPanel,CatalogRow,Kategori,bill-category,Belum tercocokkan,
+BillPanel.kt,369,BillPanel,CatalogRow,Tidak ditentukan,,Periksa manual,
+BillPanel.kt,370,BillPanel,CatalogRow,bill-category-,bill-category-…,Belum tercocokkan,
+BookAccountFields.kt,30,BookChoice,DetailChoice,—,,Periksa manual,
+BookAccountFields.kt,49,AccountFields,CatalogRow,Rincian rekening,account-options,Belum tercocokkan,
+BookAccountFields.kt,57,AccountFields,Field,0,account-opening,ID tercatat,AccountCreate
+BookAccountFields.kt,60,AccountFields,Field,0,account-credit,Belum tercocokkan,
+BookAccountFields.kt,69,AccountFields,Action,Tinjau perubahan,account-review,Belum tercocokkan,
+BookAccountFields.kt,86,BalanceAdjustmentFields,CatalogRow,Sesuaikan saldo,adjust-open,Belum tercocokkan,
+BookAccountFields.kt,98,BalanceAdjustmentFields,Action,Lainnya,,Periksa manual,
+BookAccountFields.kt,109,BalanceAdjustmentFields,Field,0,adjust-amount,ID tercatat,AccountAdjust
+BookAccountFields.kt,111,BalanceAdjustmentFields,Field,Alasan penyesuaian,adjust-note,Belum tercocokkan,
+BookAccountFields.kt,112,BalanceAdjustmentFields,Field,Tanggal opsional · TTTT-BB-HH,adjust-date,ID tercatat,AccountAdjust
+BookAccountFields.kt,120,BalanceAdjustmentFields,Action,Tinjau penyesuaian,adjust-review,Belum tercocokkan,
+BookFilterFields.kt,45,BookFilterFields,CatalogRow,Filter transaksi,period-toggle,ID tercatat,tab-Journal
+BookFilterFields.kt,48,BookFilterFields,BareAction,Hapus filter,period-clear,ID tercatat,tab-Journal
+BookFilterFields.kt,65,BookFilterFields,Field,Contoh 01/02/2026,period-from,ID tercatat,tab-Journal
+BookFilterFields.kt,67,BookFilterFields,Field,Contoh 28/02/2026,period-to,Belum tercocokkan,
+BookFilterFields.kt,88,PickMetadata,DetailChoice,Semua,,Periksa manual,
+BookFilterFields.kt,91,PickMetadata,Field,Cari,,Periksa manual,
+BookFilterFields.kt,100,PickMetadata,Action,Lainnya,,Periksa manual,
+BookFilterFields.kt,118,AccountPlanSummary,Action, · Perkiraan negatif ,negative-…,Belum tercocokkan,
+BookFilterFields.kt,148,AccountPlanSummary,Action,Hari lainnya,,Periksa manual,
+BookGroups.kt,122,AccountGroupsPanel,CatalogRow,Grup rekening,groups,Belum tercocokkan,
+BookGroups.kt,145,AccountGroupsPanel,Action,Buat grup,group-create,ID tercatat,Groups
+BookGroups.kt,152,AccountGroupsPanel,CatalogRow, rekening aktif IDR · ,group-…,Awalan tercatat,GroupCreate · GroupDetail · GroupEdit · GroupRemove · Groups
+BookGroups.kt,161,AccountGroupsPanel,Field,Nama grup,group-name,ID tercatat,GroupEdit
+BookGroups.kt,168,AccountGroupsPanel,Action,Tinjau grup,group-review,Belum tercocokkan,
+BookGroups.kt,174,AccountGroupsPanel,Action,Masukkan · ,group-member-…,Belum tercocokkan,
+BookGroups.kt,180,AccountGroupsPanel,Action,Hapus grup kosong,group-delete,ID tercatat,GroupDetail
+BookGroups.kt,183,AccountGroupsPanel,Action,Kembali ke grup,,Periksa manual,
+BookPanels.kt,58,BookUnavailable,Action,Coba lagi,book-retry,ID tercatat,tab-Dashboard
+BookPanels.kt,59,BookUnavailable,Action,Buka contoh sementara,book-example,ID tercatat,tab-Dashboard
+BookPanels.kt,104,BalanceCheckPanel,Action,Tutup hasil,check-hide,ID tercatat,General
+BookPanels.kt,111,BalanceCheckPanel,Action,Memeriksa…,check-start,ID tercatat,General
+BookPanels.kt,156,StartBook,Action,Masuk,start-identity,ID tercatat,tab-Dashboard
+BookPanels.kt,188,StartBook,Field,Saldo awal tunai,start-opening,ID tercatat,tab-Dashboard
+BookPanels.kt,200,StartBook,Action,Simpan di HP ini,start-save,ID tercatat,tab-Dashboard
+BookPanels.kt,201,StartBook,Action,Gunakan sementara,start-once,ID tercatat,tab-Dashboard
+BookPanels.kt,208,StartBook,Action,Buat buku kosong,start-empty,ID tercatat,tab-Dashboard
+BookPanels.kt,209,StartBook,Action,Jelajahi data contoh,start-demo,ID tercatat,tab-Dashboard
+BookPanels.kt,226,CreationInterrupted,Action,Periksa ulang,create-check,ID tercatat,tab-Dashboard
+BookPanels.kt,253,FirstSteps,Action,Catat transaksi,first-entry,ID tercatat,tab-Dashboard
+BookPanels.kt,256,FirstSteps,Action,Atur saldo tunai,first-balance,ID tercatat,tab-Dashboard
+BookPanels.kt,268,FirstSteps,CatalogRow,Sesi sementara,first-storage,ID tercatat,tab-Dashboard
+BookPanels.kt,274,FirstSteps,CatalogRow,Tambah rekening,first-account,Belum tercocokkan,
+BookPanels.kt,306,ClockReview,Action,Periksa ulang,clock-recheck,ID tercatat,tab-Journal
+BookPanels.kt,309,ClockReview,Action,Lihat riwayat,clock-review,ID tercatat,tab-Journal
+BookPanels.kt,334,ClockReview,Action,Kembali,clock-return,ID tercatat,tab-Journal
+BookPresentation.kt,196,ServerJournalRecord,Action,Tutup rincian,cash-detail-close,Belum tercocokkan,
+BookPresentation.kt,228,HomePreferences,Action,Tutup pengaturan,home-settings,Belum tercocokkan,
+BudgetLayout.kt,87,LayoutEditor,Action,Atur grup dan pindah alokasi,layout-open,ID tercatat,Budget
+BudgetLayout.kt,103,LayoutEditor,Action,Simpan perubahan,layout-save,ID tercatat,Budget
+BudgetLayout.kt,106,LayoutEditor,Action,Perbaiki,layout-edit,Belum tercocokkan,
+BudgetLayout.kt,110,LayoutEditor,CatalogRow,layout-group-,layout-group-…,Belum tercocokkan,
+BudgetLayout.kt,118,LayoutEditor,Action,"Lepas grup, pertahankan alokasi",layout-drop,Belum tercocokkan,
+BudgetLayout.kt,123,LayoutEditor,Action,Buat grup lain,,Periksa manual,
+BudgetLayout.kt,124,LayoutEditor,Field,Nama grup,layout-name,ID tercatat,Budget
+BudgetLayout.kt,126,LayoutEditor,Action,Tambah grup,layout-name-apply,ID tercatat,Budget
+BudgetLayout.kt,137,LayoutEditor,CatalogRow,layout-line-,layout-line-…,Awalan tercatat,Budget
+BudgetLayout.kt,147,LayoutEditor,Action,Pindah ke ,layout-place-…,Belum tercocokkan,
+BudgetLayout.kt,158,LayoutEditor,CatalogRow,Sisa ,layout-target-…,Awalan tercatat,Budget
+BudgetLayout.kt,160,LayoutEditor,Action,Tutup kekurangan,layout-cover,Belum tercocokkan,
+BudgetLayout.kt,165,LayoutEditor,Field,Nominal,layout-amount,ID tercatat,Budget
+BudgetLayout.kt,170,LayoutEditor,Action,Pindahkan alokasi,layout-move,ID tercatat,Budget
+BudgetLayout.kt,176,LayoutEditor,Action,Tinjau perubahan,layout-review,ID tercatat,Budget
+BudgetLayout.kt,178,LayoutEditor,Action,Batalkan semua perubahan,layout-cancel,ID tercatat,Budget
+BudgetLayout.kt,186,OrderButtons,Action,Naik,,Periksa manual,
+BudgetLayout.kt,187,OrderButtons,Action,Turun,,Periksa manual,
+BudgetLayout.kt,240,ShortfallReview,InsightFold,budget-cover,budget-cover,Belum tercocokkan,
+BudgetLayout.kt,255,ShortfallReview,Action,Tinjau perubahan,cover-review,Belum tercocokkan,
+BudgetLayout.kt,258,ShortfallReview,Action,Batal,cover-cancel,Belum tercocokkan,
+BudgetLayout.kt,259,ShortfallReview,Action,Pindahkan ,cover-apply,Belum tercocokkan,
+BudgetOutlook.kt,47,BudgetPace,Action,Laju belanja dan rencana,budget-pace,ID tercatat,Budget · BudgetLineDetail
+BudgetOutlook.kt,84,BudgetPace,Action,Tampilkan lainnya,,Periksa manual,
+BudgetPanel.kt,116,BudgetPanel,Action,Coba simpan lagi,budget-disk-retry,ID tercatat,tab-Dashboard
+BudgetPanel.kt,134,BudgetPanel,Action,Anggaran saat ini,budget-current,Belum tercocokkan,
+BudgetPanel.kt,150,BudgetPanel,Action,Tambah alokasi,budget-create,ID tercatat,Budget
+BudgetPanel.kt,183,BudgetPanel,Action,Mulai ,budget-next-confirm,ID tercatat,Budget · tab-Dashboard
+BudgetPanel.kt,186,BudgetPanel,Action,Batal,budget-next-cancel,ID tercatat,Budget · tab-Dashboard
+BudgetPanel.kt,194,BudgetPanel,Action,Tinjau anggaran,budget-next,ID tercatat,Budget · tab-Dashboard
+BudgetPanel.kt,207,BudgetPanel,Action,Ubah nama,budget-rename,ID tercatat,Budget
+BudgetPanel.kt,227,Add,Action,Tambah alokasi,budget-create,ID tercatat,Budget
+BudgetPanel.kt,232,Compare,Action,Tutup,budget-compare,ID tercatat,Budget
+BudgetPanel.kt,254,BudgetPanel,CatalogRow,Alokasi ,budget-…,Awalan tercatat,Budget · BudgetAssign · BudgetLineCreate · BudgetLineDelete · BudgetLineDetail · tab-Dashboard
+BudgetPanel.kt,287,BudgetPanel,Action,Atur nominal,budget-assign,ID tercatat,BudgetLineDetail
+BudgetPanel.kt,288,BudgetPanel,Action,Ubah,budget-edit,ID tercatat,BudgetLineDetail
+BudgetPanel.kt,301,BudgetPanel,Action,Buka di jurnal,budget-journal,Belum tercocokkan,
+BudgetPanel.kt,312,BudgetPanel,CatalogRow, · ,budget-tx-…,Belum tercocokkan,
+BudgetPanel.kt,317,BudgetPanel,IntentAction,Hapus alokasi,budget-delete,ID tercatat,BudgetLineDetail
+BudgetPanel.kt,336,BudgetPanel,Field,Nama,budget-line-name,Belum tercocokkan,
+BudgetPanel.kt,339,BudgetPanel,Field,Rp0,budget-first-amount,ID tercatat,BudgetLineCreate
+BudgetPanel.kt,344,BudgetPanel,CatalogRow,Grup,budget-line-group,Belum tercocokkan,
+BudgetPanel.kt,347,BudgetPanel,CatalogRow,Tanpa grup,,Periksa manual,
+BudgetPanel.kt,348,BudgetPanel,CatalogRow,budget-group-,budget-group-…,Belum tercocokkan,
+BudgetPanel.kt,352,BudgetPanel,InsightFold,suggest-allocation,suggest-allocation,Belum tercocokkan,
+BudgetPanel.kt,359,BudgetPanel,CatalogRow,Termasuk kategori induk,suggest-…,Belum tercocokkan,
+BudgetPanel.kt,366,BudgetPanel,Action,Kembali ke semua kategori,suggest-done,Belum tercocokkan,
+BudgetPanel.kt,404,BudgetPanel,Action,Simpan alokasi,budget-line-save,ID tercatat,BudgetLineCreate
+BudgetPanel.kt,418,BudgetPanel,Field,Nominal,budget-assign-amount,ID tercatat,BudgetAssign
+BudgetPanel.kt,422,BudgetPanel,Action,Simpan nominal,budget-assign-save,ID tercatat,BudgetAssign
+BudgetPanel.kt,428,BudgetPanel,Field,Nama anggaran,budget-rename-name,Belum tercocokkan,
+BudgetPanel.kt,430,BudgetPanel,Action,Simpan nama,budget-rename-save,Belum tercocokkan,
+BudgetPanel.kt,437,BudgetPanel,Confirmation,Hapus alokasi?,budget-confirm,ID tercatat,BudgetLineDelete
+BudgetPanel.kt,477,BudgetHistory,CatalogRow,Total alokasi,history-…,Awalan tercatat,AutomationHistory · Budget
+CategoryPanel.kt,71,CategoryPanel,Action,Tambah,category-add,ID tercatat,Categories
+CategoryPanel.kt,73,CategoryPanel,Field,Cari kategori,category-search,Belum tercocokkan,
+CategoryPanel.kt,76,CategoryPanel,InsightFold,category-move,category-move,Belum tercocokkan,
+CategoryPanel.kt,79,CategoryPanel,CatalogRow,move-select-,move-select-…,Belum tercocokkan,
+CategoryPanel.kt,82,CategoryPanel,Action,Naik,move-category-…,Belum tercocokkan,
+CategoryPanel.kt,116,CategoryPanel,Action,Ubah,category-edit,ID tercatat,CategoryDetail
+CategoryPanel.kt,117,CategoryPanel,Action,Subkategori,category-child,ID tercatat,CategoryDetail
+CategoryPanel.kt,123,CategoryPanel,CatalogRow,Catat transaksi,category-record,Belum tercocokkan,
+CategoryPanel.kt,127,CategoryPanel,CatalogRow,Lihat transaksi,,Periksa manual,
+CategoryPanel.kt,142,CategoryPanel,IntentAction,Hapus kategori,category-delete,ID tercatat,CategoryDetail
+CategoryPanel.kt,164,CategoryPanel,Field,Nama,category-name,ID tercatat,CategoryEdit
+CategoryPanel.kt,169,CategoryPanel,CatalogRow,Kategori induk,category-parent,ID tercatat,CategoryCreate
+CategoryPanel.kt,173,CategoryPanel,CatalogRow,Tidak ada,category-parent-root,Belum tercocokkan,
+CategoryPanel.kt,182,CategoryPanel,CatalogRow,Ikon,category-icons,ID tercatat,CategoryCreate
+CategoryPanel.kt,211,CategoryPanel,CatalogRow,Tag bawaan,category-tags,ID tercatat,CategoryCreate
+CategoryPanel.kt,238,CategoryPanel,SmallToggle,category-ai,category-ai,Belum tercocokkan,
+CategoryPanel.kt,243,CategoryPanel,Action,Menyimpan…,category-save,ID tercatat,CategoryCreate · CategoryEdit
+CategoryPanel.kt,264,CategoryPanel,CatalogRow,Kategori pengganti (opsional),category-replacement-options,Belum tercocokkan,
+CategoryPanel.kt,269,CategoryPanel,Field,Cari pengganti,category-replacement-search,Belum tercocokkan,
+CategoryPanel.kt,271,CategoryPanel,CatalogRow,Tanpa pengganti,category-no-replacement,Belum tercocokkan,
+CategoryPanel.kt,285,CategoryPanel,Action,Batal,,Periksa manual,
+CategoryPanel.kt,286,CategoryPanel,IntentAction,Hapus kategori,category-confirm,ID tercatat,CategoryDelete
+ConsentPanels.kt,46,AiSettingsPanel,CatalogRow,Model AI,ai-models,Belum tercocokkan,
+ConsentPanels.kt,48,AiSettingsPanel,CatalogRow,Fitur AI,ai-features,Belum tercocokkan,
+ConsentPanels.kt,51,AiSettingsPanel,CatalogRow,Aplikasi terhubung,ai-connected-apps,ID tercatat,AiSettings
+ConsentPanels.kt,87,ConnectedAppsPanel,Action,Uji pemberian izin,consent-open,ID tercatat,AiConnectedApps
+ConsentPanels.kt,98,ConnectedAppsPanel,IntentAction,Cabut izin,consent-revoke-confirm,ID tercatat,AiConnectedApps
+ConsentPanels.kt,101,ConnectedAppsPanel,Action,Batal,,Periksa manual,
+ConsentPanels.kt,102,ConnectedAppsPanel,IntentAction,Cabut akses uji,consent-revoke-…,Awalan tercatat,AiConnectedApps
+ConsentPanels.kt,133,ConsentPanel,CatalogRow,finance:delete,consent-scope-…,Belum tercocokkan,
+ConsentPanels.kt,140,ConsentPanel,Action,Pilih fitur,consent-next,ID tercatat,OAuthConsent
+ConsentPanels.kt,154,ConsentPanel,Action,Fitur inti,consent-core,ID tercatat,OAuthConsent
+ConsentPanels.kt,155,ConsentPanel,Action,Pilih semua,consent-all,ID tercatat,OAuthConsent
+ConsentPanels.kt,161,ConsentPanel,CatalogRow,Fitur inti,consent-tool-…,Awalan tercatat,OAuthConsent
+ConsentPanels.kt,168,ConsentPanel,Action,Kembali,,Periksa manual,
+ConsentPanels.kt,169,ConsentPanel,Action,Tinjau izin,consent-review,ID tercatat,OAuthConsent
+ConsentPanels.kt,180,ConsentPanel,Action,Setujui simulasi,consent-approve,ID tercatat,OAuthConsent
+ConsentPanels.kt,184,ConsentPanel,Action,Kembali,,Periksa manual,
+ConsentPanels.kt,187,ConsentPanel,Action,Tolak permintaan,consent-deny,Belum tercocokkan,
+ConsentPanels.kt,205,OAuthCallbackPanel,CatalogRow,Asal masuk,callback-origin-…,Awalan tercatat,OAuthCallbackLab
+ConsentPanels.kt,221,OAuthCallbackPanel,Action,callback-,callback-…,Awalan tercatat,OAuthCallbackLab · Security
+ConsentPanels.kt,236,OAuthCallbackPanel,Action,Ulangi simulasi,callback-restart,ID tercatat,OAuthCallbackLab
+ContributionReport.kt,90,CapitalBreakdown,CatalogRow,Dari periode lalu · ,capital-…,Awalan tercatat,Report
+CreditOverview.kt,39,CreditOverview,CatalogRow,Pemakaian kredit,credit-usage,ID tercatat,AccountDetail
+CreditOverview.kt,47,CreditOverview,CatalogRow,Saldo adalah sisa limit,credit-basis-…,Awalan tercatat,AccountDetail
+CsvHistoryPanel.kt,23,CsvHistoryPanel,Action,Impor CSV,csv-history-import,Belum tercocokkan,
+CsvHistoryPanel.kt,29,CsvHistoryPanel,CatalogRow, · ,csv-batch-…,Awalan tercatat,CsvBatchDelete · CsvBatchDetail · CsvHistory
+CsvHistoryPanel.kt,58,CsvHistoryPanel,Action,Buka di jurnal,import-journal,Belum tercocokkan,
+CsvHistoryPanel.kt,69,CsvHistoryPanel,IntentAction,Batalkan impor,csv-batch-delete,ID tercatat,CsvBatchDetail
+CsvHistoryPanel.kt,75,CsvHistoryPanel,Confirmation,Batalkan impor?,csv-batch-confirm,ID tercatat,CsvBatchDelete
+CsvImportPanel.kt,109,choice,CatalogRow,Tidak dipetakan,csv-map-…,Awalan tercatat,CsvImport
+CsvImportPanel.kt,112,choice,CatalogRow,Tidak dipetakan,,Periksa manual,
+CsvImportPanel.kt,113,choice,CatalogRow,csv-map-,csv-map-…,Awalan tercatat,CsvImport
+CsvImportPanel.kt,124,StepContent,ChoiceSegments,Satu kolom,,Periksa manual,
+CsvImportPanel.kt,153,StepContent,CatalogRow,Rekening tujuan,csv-account,Belum tercocokkan,
+CsvImportPanel.kt,156,StepContent,CatalogRow,csv-account-,csv-account-…,Belum tercocokkan,
+CsvImportPanel.kt,159,StepContent,CatalogRow,Kategori,csv-category,Belum tercocokkan,
+CsvImportPanel.kt,161,StepContent,CatalogRow,csv-category-,csv-category-…,Belum tercocokkan,
+CsvImportPanel.kt,171,,SmallToggle,csv-recalculate,csv-recalculate,Belum tercocokkan,
+CsvImportPanel.kt,180,,SmallToggle,csv-auto-category,csv-auto-category,Belum tercocokkan,
+CurrencyPanel.kt,25,CurrencyPanel,CatalogRow, rekening,currency-usage,ID tercatat,Currencies
+CurrencyPanel.kt,41,CurrencyPanel,Action,Tambah mata uang,currency-add,Belum tercocokkan,
+CurrencyPanel.kt,42,CurrencyPanel,Action,Cara kerja mata uang,currency-help,ID tercatat,Currencies
+CurrencyPanel.kt,49,CurrencyPanel,Action,Tutup panduan,currency-more,ID tercatat,Currencies
+DataExportPanel.kt,33,DataExportPanel,CatalogRow,Impor data,manage-data-import,ID tercatat,DataManagement
+DataExportPanel.kt,36,DataExportPanel,CatalogRow,Ekspor data,manage-data-export,ID tercatat,DataManagement
+DataExportPanel.kt,46,DataExportPanel,CatalogRow,CSV,import-csv,ID tercatat,DataImport
+DataExportPanel.kt,50,DataExportPanel,CatalogRow,OFX,import-ofx,ID tercatat,DataImport
+DataExportPanel.kt,53,DataExportPanel,CatalogRow,Berkas mutasi,import-statement,ID tercatat,DataImport
+DataExportPanel.kt,60,DataExportPanel,CatalogRow,YNAB,import-ynab,ID tercatat,DataImport
+DataExportPanel.kt,62,DataExportPanel,CatalogRow,Wallet,import-wallet,Belum tercocokkan,
+DataExportPanel.kt,64,DataExportPanel,CatalogRow,Microsoft Money,import-money,Belum tercocokkan,
+DataExportPanel.kt,71,DataExportPanel,CatalogRow,Riwayat impor,import-history,ID tercatat,DataImport
+DataExportPanel.kt,79,DataExportPanel,Action,Atur ekspor,configure-export,ID tercatat,DataExport
+DataExportPanel.kt,158,DataExportPanel,CatalogRow,export-format-,export-format-…,Awalan tercatat,DataExportConfigure
+DataExportPanel.kt,231,DataExportPanel,CatalogRow,Filter rekening,export-accounts,ID tercatat,DataExportConfigure
+DataExportPanel.kt,234,DataExportPanel,ChoiceSegments,Semua rekening,,Periksa manual,
+DataExportPanel.kt,255,DataExportPanel,CatalogRow, - ,export-account-…,Awalan tercatat,DataExportConfigure
+DataExportPanel.kt,273,ToggleGroups,Action,Kosongkan,export-groups-all,ID tercatat,DataExportConfigure
+DataExportPanel.kt,289,DataExportPanel,CatalogRow,export-group-,export-group-…,Awalan tercatat,DataExportConfigure
+DataExportPanel.kt,342,DataExportPanel,Action,Menyimpan…,export-save,Belum tercocokkan,
+DebtPanels.kt,15,DebtSummary,InsightFold,debt-summary,debt-summary,ID tercatat,Loans
+DebtPanels.kt,29,DebtSummary,Action,Urutkan menurut jadwal,debt-order,ID tercatat,Loans
+DebtPanels.kt,33,DebtSummary,CatalogRow,Tanpa tanggal,debt-open-…,Awalan tercatat,Loans
+DebtPanels.kt,47,PrincipalHistory,InsightFold,principal-history,principal-history,Belum tercocokkan,
+DebtPanels.kt,64,PrincipalHistory,Action,Lebih lama,,Periksa manual,
+DebtPanels.kt,72,LoanSimulator,InsightFold,debt-sim,debt-sim,ID tercatat,LoanDetail
+DebtPanels.kt,81,LoanSimulator,Field,Target bulan dari sekarang,debt-months,ID tercatat,LoanDetail
+DebtPanels.kt,85,LoanSimulator,Action,Gunakan ,debt-suggest,ID tercatat,LoanDetail
+DebtPanels.kt,88,LoanSimulator,Field,Cicilan bulanan,debt-payment,Belum tercocokkan,
+DebtPanels.kt,110,LoanSimulator,Action,Tinjau perubahan,debt-review,ID tercatat,LoanDetail
+DebtPanels.kt,114,LoanSimulator,Action,Simpan rencana,debt-save,ID tercatat,LoanDetail
+DebtPanels.kt,117,LoanSimulator,Action,Batal,debt-cancel,ID tercatat,LoanDetail
+DebtPanels.kt,128,LoanSimulator,Action,Sebelumnya,,Periksa manual,
+DebtPanels.kt,129,LoanSimulator,Action,Berikutnya,debt-next,Belum tercocokkan,
+DetailFields.kt,185,CalendarPanel,PeriodStep,Bulan sebelumnya,calendar-prev,Belum tercocokkan,
+DetailFields.kt,187,CalendarPanel,PeriodStep,Bulan berikutnya,calendar-next,Belum tercocokkan,
+DetailFields.kt,235,CalendarPanel,Action,Rencana · ,date-apply,ID tercatat,DatePicker
+DetailFields.kt,260,PayeePicker,Action,Tambah penerima baru,picker-add-payee,ID tercatat,Payee
+DetailFields.kt,264,PayeePicker,CatalogRow,Tanpa penerima,,Periksa manual,
+DetailFields.kt,298,TagPicker,Action,Tambah tag baru,picker-add-tag,ID tercatat,Tags
+DetailFields.kt,325,TagPicker,Action,Selesai,tags-done,ID tercatat,Tags
+DirectoryActions.kt,48,PayeeModes,InsightFold,payee-batch,payee-batch,ID tercatat,PayeeDirectory
+DirectoryActions.kt,57,PayeeModes,Action,Terapkan,payee-batch-apply,ID tercatat,PayeeDirectory
+DirectoryActions.kt,63,PayeeModes,Action,Kembali,,Periksa manual,
+DirectoryActions.kt,65,PayeeModes,CatalogRow,payee-batch-mode-,payee-batch-mode-…,Awalan tercatat,PayeeDirectory
+DirectoryActions.kt,67,PayeeModes,CatalogRow,batch-payee-,batch-payee-…,Awalan tercatat,PayeeDirectory
+DirectoryActions.kt,71,PayeeModes,Action,Lainnya,,Periksa manual,
+DirectoryActions.kt,72,PayeeModes,Action,Tinjau,payee-batch-review,ID tercatat,PayeeDirectory
+DirectoryActions.kt,81,TagCalendar,InsightFold,tag-calendar,tag-calendar,Belum tercocokkan,
+DirectoryActions.kt,86,TagCalendar,CatalogRow, · perlu ditinjau,reminder-…,Belum tercocokkan,
+DirectoryPanel.kt,196,SearchEntry,LajurIconButton,Hapus pencarian,$tag-clear,Belum tercocokkan,
+DirectoryPanel.kt,306,DirectoryPanel,Action,Hapus pencarian,menu-clear-empty,ID tercatat,Directory
+DirectoryServerPanel.kt,323,DirectoryServerPanel,Action,Muat ulang daftar,server-reload,Belum tercocokkan,
+DirectoryServerPanel.kt,365,DirectoryServerPanel,IntentAction,Hapus permanen,server-confirm,Belum tercocokkan,
+DirectoryServerPanel.kt,371,DirectoryServerPanel,Action,Batalkan penghapusan,server-keep,Belum tercocokkan,
+DirectoryServerPanel.kt,384,DirectoryServerPanel,Field,Nama,server-name,Belum tercocokkan,
+DirectoryServerPanel.kt,392,DirectoryServerPanel,DetailChoice,Induk,server-parent,Belum tercocokkan,
+DirectoryServerPanel.kt,396,DirectoryServerPanel,Field,Cari induk,parent-search,Belum tercocokkan,
+DirectoryServerPanel.kt,397,DirectoryServerPanel,Action,Tanpa induk,parent-root,Belum tercocokkan,
+DirectoryServerPanel.kt,412,DirectoryServerPanel,Action,Lainnya,,Periksa manual,
+DirectoryServerPanel.kt,422,DirectoryServerPanel,DetailChoice,Tag otomatis,server-defaults,Belum tercocokkan,
+DirectoryServerPanel.kt,432,DirectoryServerPanel,Action,Muat ulang tag,,Periksa manual,
+DirectoryServerPanel.kt,438,DirectoryServerPanel,Field,Cari tag,server-find-tag,Belum tercocokkan,
+DirectoryServerPanel.kt,442,DirectoryServerPanel,CatalogRow,server-default-,server-default-…,Belum tercocokkan,
+DirectoryServerPanel.kt,448,DirectoryServerPanel,Action,Lainnya,,Periksa manual,
+DirectoryServerPanel.kt,455,DirectoryServerPanel,Action,Simpan,server-save,Belum tercocokkan,
+DirectoryServerPanel.kt,456,DirectoryServerPanel,Action,Batal,server-cancel,Belum tercocokkan,
+DirectoryServerPanel.kt,457,DirectoryServerPanel,IntentAction,Hapus,server-delete,Belum tercocokkan,
+DirectoryServerPanel.kt,463,DirectoryServerPanel,Action,Tambah,server-add,Belum tercocokkan,
+DirectoryServerPanel.kt,464,DirectoryServerPanel,Action,Muat ulang,server-reload,Belum tercocokkan,
+DirectoryServerPanel.kt,467,DirectoryServerPanel,Field,Cari nama,server-query,Belum tercocokkan,
+DirectoryServerPanel.kt,473,DirectoryServerPanel,Action,Selesai mengurutkan,arrange-categories,Belum tercocokkan,
+DirectoryServerPanel.kt,504,DirectoryServerPanel,CatalogRow,server-item-,server-item-…,Belum tercocokkan,
+DirectoryServerPanel.kt,518,DirectoryServerPanel,Action, · ,,Periksa manual,
+DirectoryServerPanel.kt,526,DirectoryServerPanel,Action,Tampilkan lagi,,Periksa manual,
+DirectoryServerPanel.kt,536,DirectoryCashHistory,Action,Tutup riwayat,server-history,Belum tercocokkan,
+DirectoryServerPanel.kt,621,DirectoryCashHistory,Action,Lainnya,,Periksa manual,
+DirectoryServerPanel.kt,630,DirectoryTarget,Field,Cari tujuan,,Periksa manual,
+DirectoryServerPanel.kt,641,DirectoryTarget,Action,Lainnya,,Periksa manual,
+DirectoryServerPanel.kt,653,PayeeTools,Action,"Alias, label dan penggabungan",payee-tools,Belum tercocokkan,
+DirectoryServerPanel.kt,678,PayeeTools,IntentAction,payee-confirm,payee-confirm,Belum tercocokkan,
+DirectoryServerPanel.kt,686,PayeeTools,Action,Batal,payee-cancel,Belum tercocokkan,
+DirectoryServerPanel.kt,689,PayeeTools,Action,Lepas ,alias-drop-…,Belum tercocokkan,
+DirectoryServerPanel.kt,692,PayeeTools,Field,Nama lain,alias-name,Belum tercocokkan,
+DirectoryServerPanel.kt,694,PayeeTools,Action,Tambah alias,alias-add,Belum tercocokkan,
+DirectoryServerPanel.kt,698,PayeeTools,Action,Terapkan label ke riwayat,payee-apply,Belum tercocokkan,
+DirectoryServerPanel.kt,714,DirectoryOptions,Action,Kategori bawaan,directory-options,Belum tercocokkan,
+DirectoryServerPanel.kt,726,DirectoryOptions,Field,Satu atau dua karakter,payee-initials,Belum tercocokkan,
+DirectoryServerPanel.kt,734,DirectoryOptions,Action,Hapus inisial,payee-clear-logo,Belum tercocokkan,
+DirectoryServerPanel.kt,739,DirectoryOptions,Field,Lintang −90 hingga 90,payee-lat,Belum tercocokkan,
+DirectoryServerPanel.kt,740,DirectoryOptions,Field,Bujur −180 hingga 180,payee-lon,Belum tercocokkan,
+DirectoryServerPanel.kt,743,DirectoryOptions,Action,Kosongkan lokasi,payee-place-clear,Belum tercocokkan,
+DirectoryServerPanel.kt,750,DirectoryOptions,Action,Muat ulang kategori,,Periksa manual,
+DirectoryServerPanel.kt,756,DirectoryOptions,Field,Cari kategori,directory-find,Belum tercocokkan,
+DirectoryServerPanel.kt,768,DirectoryOptions,Action,Lainnya,,Periksa manual,
+DirectoryServerPanel.kt,772,DirectoryOptions,Field,"Nama ikon, misalnya star",directory-icon,Belum tercocokkan,
+DirectoryServerPanel.kt,775,DirectoryOptions,Field,Deskripsi,directory-description,Belum tercocokkan,
+DisplayPreferences.kt,215,DisplayPreferences,SmallToggle,display-insight-tint,display-insight-tint,ID tercatat,Appearance
+DisplayPreferences.kt,227,DisplayPreferences,ChoiceSegments,leather-,,Periksa manual,
+DisplayPreferences.kt,276,DisplayPreferences,SmallToggle,appearance-swipe,appearance-swipe,ID tercatat,Appearance
+EntityDetails.kt,44,EntityDetails,CatalogRow, · ,goal-account-…,Awalan tercatat,GoalDetail
+EntityDetails.kt,71,EntityDetails,CatalogRow,Catat transaksi,payee-record,Belum tercocokkan,
+EntityDetails.kt,74,EntityDetails,CatalogRow,Ubah penerima,edit-payee,ID tercatat,PayeeDetail
+EntityDetails.kt,77,EntityDetails,CatalogRow,Kelola alias,payee-aliases,ID tercatat,PayeeDetail
+EntityDetails.kt,80,EntityDetails,CatalogRow,Gabungkan penerima,merge-payee,ID tercatat,PayeeDetail
+EntityDetails.kt,84,EntityDetails,CatalogRow,Hapus penerima,delete-payee,ID tercatat,PayeeDetail
+EntityDetails.kt,87,EntityDetails,Action,Buka di jurnal,,Periksa manual,
+EntityDetails.kt,106,EntityDetails,CatalogRow,Catat transaksi,tag-record,Belum tercocokkan,
+EntityDetails.kt,109,EntityDetails,CatalogRow,Ubah tag,edit-tag,Belum tercocokkan,
+EntityDetails.kt,114,EntityDetails,CatalogRow,Hapus tag,delete-tag,Belum tercocokkan,
+EntityDetails.kt,119,EntityDetails,Action,Buka di jurnal,,Periksa manual,
+EntityDetails.kt,143,EntityHistory,Action,Sebelumnya,history-prev,Belum tercocokkan,
+EntityDetails.kt,145,EntityHistory,Action,Berikutnya,history-next,Belum tercocokkan,
+EntryControls.kt,106,Save,Action,save,save,ID tercatat,Editor · tab-Dashboard
+EntryDecisions.kt,91,,InsightFold,rule-priority,rule-priority,Belum tercocokkan,
+EntryReview.kt,114,SimilarEntryActions,Action,Tetap jadwalkan,review-continue,ID tercatat,Editor
+EntryReview.kt,116,SimilarEntryActions,Action,Kembali ke draf,review-back,ID tercatat,Editor
+EntryReview.kt,157,JournalChange,Action,Urungkan,undo,ID tercatat,tab-Journal
+FirePanel.kt,79,FirePanel,DetailHeading,fire-return-overview,fire-return-overview,ID tercatat,Report
+FirePanel.kt,89,FirePanel,Field,Aset,fire-assets,Belum tercocokkan,
+FirePanel.kt,91,FirePanel,Field,Kewajiban,fire-debt,Belum tercocokkan,
+FirePanel.kt,92,FirePanel,DetailChoice,Sumber saldo,fire-source-choice,ID tercatat,Report
+FirePanel.kt,102,FirePanel,CatalogRow,Valuasi belum lengkap,fire-source-…,Awalan tercatat,Report
+FirePanel.kt,117,FirePanel,Action,Gunakan saldo akun lokal,fire-use-balance,ID tercatat,Report
+FirePanel.kt,124,FirePanel,Field,Pengeluaran,fire-annual,Belum tercocokkan,
+FirePanel.kt,127,FirePanel,ChoiceSegments,Setoran,,Periksa manual,
+FirePanel.kt,131,FirePanel,Field,-,fire-contribution,Belum tercocokkan,
+FirePanel.kt,134,FirePanel,InsightFold,fire-history,fire-history,ID tercatat,Report
+FirePanel.kt,136,FirePanel,ChoiceSegments, bln,,Periksa manual,
+FirePanel.kt,141,FirePanel,InsightFold,fire-history-details,fire-history-details,Belum tercocokkan,
+FirePanel.kt,143,FirePanel,CatalogRow,Masuk ,fire-month-…,Belum tercocokkan,
+FirePanel.kt,151,FirePanel,Action,Gunakan arus kas ,fire-use-cashflow,ID tercatat,Report
+FirePanel.kt,158,FirePanel,Field,-10 – 30,fire-return,Belum tercocokkan,
+FirePanel.kt,160,FirePanel,Field,0 – 15,fire-inflation,Belum tercocokkan,
+FirePanel.kt,162,FirePanel,Field,1 – 10,fire-withdrawal,Belum tercocokkan,
+FirePanel.kt,164,FirePanel,Field,0.25 – 1,fire-lean,Belum tercocokkan,
+FirePanel.kt,166,FirePanel,Field,1 – 3,fire-fat,Belum tercocokkan,
+FirePanel.kt,168,FirePanel,Field,IDR,fire-barista,Belum tercocokkan,
+FirePanel.kt,170,FirePanel,Field,1 – 50,fire-coast,Belum tercocokkan,
+FirePanel.kt,173,FirePanel,Action,Lihat hasil,fire-results,Belum tercocokkan,
+FirePanel.kt,184,FirePanel,ChoiceSegments,fire-target-,,Periksa manual,
+FirePanel.kt,212,FirePanel,Action,fire-configure,fire-configure,ID tercatat,Report
+FreeBeta.kt,59,BetaNotice,Action,Kembali,beta-back,ID tercatat,Billing
+GeneralPanel.kt,77,GeneralPanel,CatalogRow,Rekening bawaan,general-account,ID tercatat,General
+GeneralPanel.kt,82,GeneralPanel,CatalogRow,Otomatis,general-account-auto,Belum tercocokkan,
+GeneralPanel.kt,86,GeneralPanel,CatalogRow,general-account-,general-account-…,Awalan tercatat,General
+GeneralPanel.kt,92,GeneralPanel,CatalogRow,Metode pembayaran,general-payment,ID tercatat,General
+GeneralPanel.kt,96,GeneralPanel,CatalogRow,Otomatis,general-payment-auto,Belum tercocokkan,
+GeneralPanel.kt,100,GeneralPanel,CatalogRow,general-payment-,general-payment-…,Awalan tercatat,General
+GeneralPanel.kt,118,GeneralPanel,SmallToggle,general-upcoming,general-upcoming,ID tercatat,General
+GeneralPanel.kt,131,GeneralPanel,SmallToggle,general-lightweight,general-lightweight,ID tercatat,General
+GeneralPanel.kt,147,GeneralPanel,Action,Tetap di contoh,demo-stay,ID tercatat,General
+GeneralPanel.kt,150,GeneralPanel,IntentAction,Akhiri sesi contoh,demo-end,ID tercatat,General
+GeneralPanel.kt,154,GeneralPanel,Action,Kembali ke awal,demo-leave,ID tercatat,General
+GeneralPanel.kt,208,LocalStoragePanel,Action,Coba simpan lagi,,Periksa manual,
+GeneralPanel.kt,211,LocalStoragePanel,Action,Simpan di HP ini,storage-choice,ID tercatat,General · Security
+GeneralPanel.kt,231,LocalStoragePanel,Action,Batal,storage-cancel,ID tercatat,General · Security
+GeneralPanel.kt,232,LocalStoragePanel,IntentAction,Aktifkan,storage-confirm,Belum tercocokkan,
+GoalPanels.kt,41,GoalDirectory,Field,Cari tujuan,goal-search,Belum tercocokkan,
+GoalPanels.kt,42,GoalDirectory,Action,Tambah,goal-create,ID tercatat,Goals
+GoalPanels.kt,45,GoalDirectory,ChoiceSegments,Aktif & jeda,,Periksa manual,
+GoalPanels.kt,50,GoalDirectory,CatalogRow,Dahulukan target terdekat,goal-order,ID tercatat,Goals
+GoalPanels.kt,53,GoalDirectory,InsightFold,goal-status,goal-status,ID tercatat,Goals
+GoalPanels.kt,56,GoalDirectory,CatalogRow,goal-status-,goal-status-…,Awalan tercatat,Goals
+GoalPanels.kt,70,GoalDirectory,CatalogRow,Target ,goal-…,Awalan tercatat,GoalCreate · GoalDelete · GoalDetail · GoalEdit · Goals
+GoalPanels.kt,85,GoalActions,Action,Ubah tujuan,goal-edit,ID tercatat,GoalDetail
+GoalPanels.kt,90,GoalActions,Action,Lanjutkan,goal-pause,Belum tercocokkan,
+GoalPanels.kt,95,GoalActions,Action,Pulihkan,goal-archive,ID tercatat,GoalDetail
+GoalPanels.kt,100,GoalActions,IntentAction,Hapus tujuan,goal-delete,ID tercatat,GoalDetail
+GoalPanels.kt,117,PlanningDate,CatalogRow,Tanggal target,,Periksa manual,
+GoalPanels.kt,138,PlanningCalendar,PeriodStep,Bulan sebelumnya,,Periksa manual,
+GoalPanels.kt,140,PlanningCalendar,PeriodStep,Bulan berikutnya,,Periksa manual,
+GoalPanels.kt,167,PlanningCalendar,Action,−1 ,,Periksa manual,
+GoalPanels.kt,168,PlanningCalendar,Action,+1 ,,Periksa manual,
+GoalPanels.kt,169,PlanningCalendar,Action,Kosongkan,,Periksa manual,
+GoalPanels.kt,170,PlanningCalendar,Action,Tutup,,Periksa manual,
+GoalPanels.kt,192,GoalEditorPanel,Confirmation,Hapus tujuan?,goal-confirm,ID tercatat,GoalDelete
+GoalPanels.kt,221,GoalEditorPanel,Field,Nama,goal-name,ID tercatat,GoalEdit
+GoalPanels.kt,223,GoalEditorPanel,Field,Rp 0,goal-target,Belum tercocokkan,
+GoalPanels.kt,226,GoalEditorPanel,PlanningDate,goal-date,goal-date,Belum tercocokkan,
+GoalPanels.kt,229,GoalEditorPanel,Field,Opsional,goal-monthly,Belum tercocokkan,
+GoalPanels.kt,231,GoalEditorPanel,Field,30,goal-hold,Belum tercocokkan,
+GoalPanels.kt,234,GoalEditorPanel,CatalogRow,Alokasi akun,goal-allocations,Belum tercocokkan,
+GoalPanels.kt,241,GoalEditorPanel,CatalogRow,Tersedia ,goal-link-…,Belum tercocokkan,
+GoalPanels.kt,247,GoalEditorPanel,ChoiceSegments,Persentase,,Periksa manual,
+GoalPanels.kt,255,GoalEditorPanel,Field,Nominal,,Periksa manual,
+GoalPanels.kt,257,GoalEditorPanel,Field,Urutan prioritas (1 teratas),,Periksa manual,
+GoalPanels.kt,286,GoalEditorPanel,Action,Menyimpan…,goal-save,ID tercatat,GoalCreate · GoalEdit
+IdentityPanel.kt,262,IdentityScreen,Action,EN,identity-language,ID tercatat,tab-Dashboard
+IdentityPanel.kt,268,IdentityScreen,Action,Keluar uji,identity-exit,ID tercatat,Security · tab-Dashboard
+IdentityPanel.kt,285,IdentityScreen,Action,Minta tautan baru,identity-new-link,ID tercatat,tab-Dashboard
+IdentityPanel.kt,310,IdentityScreen,Action,Buka tautan uji,identity-open-reset,ID tercatat,Security
+IdentityPanel.kt,322,IdentityScreen,Action,—,,Periksa manual,
+IdentityPanel.kt,326,IdentityScreen,Action,Buat akun,identity-sign-up,ID tercatat,Security · tab-Dashboard
+IdentityPanel.kt,333,IdentityScreen,Action,Simulasikan verifikasi,identity-check,ID tercatat,Security
+IdentityPanel.kt,334,IdentityScreen,Action,Kirim ulang · ${cooldown} dtk,identity-resend,Belum tercocokkan,
+IdentityPanel.kt,340,IdentityScreen,Action,Gunakan rupiah,identity-currency,ID tercatat,Security · tab-Journal
+IdentityPanel.kt,344,IdentityScreen,Action,Selesai,identity-complete,ID tercatat,Security · tab-Dashboard · tab-Journal
+InsightPanels.kt,39,InsightFold,CatalogRow,—,,Periksa manual,
+InsightPanels.kt,54,SavingCapacity,InsightFold,saving-capacity,saving-capacity,ID tercatat,Goals
+InsightPanels.kt,89,SavingCapacity,CatalogRow,saving-item-,saving-item-…,Awalan tercatat,Goals
+InsightPanels.kt,102,GoalScenario,InsightFold,goal-scenario,goal-scenario,ID tercatat,GoalDetail
+InsightPanels.kt,110,GoalScenario,Field,Nominal simulasi,scenario-amount,ID tercatat,GoalDetail
+InsightPanels.kt,115,GoalScenario,Action,Pakai nominal ini,scenario-use,ID tercatat,GoalDetail
+InsightPanels.kt,155,TrackerBreakdown,InsightFold,tracker-stats,tracker-stats,ID tercatat,TrackerDetail
+InsightPanels.kt,185,TrackerBreakdown,CatalogRow,tracker-category-,tracker-category-…,Awalan tercatat,TrackerDetail
+InsightPanels.kt,190,TrackerBreakdown,Action,Lihat lainnya,,Periksa manual,
+InsightPanels.kt,197,TrackerBreakdown,Action,Bulan sebelumnya,,Periksa manual,
+InstitutionPicker.kt,247,InstitutionPicker,CatalogRow,Logo rekening,logo-picker,ID tercatat,AccountCreate · AccountEdit
+InstitutionPicker.kt,271,InstitutionPicker,CatalogRow,$auto · $autoName,logo-mode-auto,ID tercatat,AccountEdit
+InstitutionPicker.kt,274,InstitutionPicker,CatalogRow,logo-mode-,logo-mode-…,Awalan tercatat,AccountEdit
+InstitutionPicker.kt,276,InstitutionPicker,CatalogRow,logo-mode-,logo-mode-…,Awalan tercatat,AccountEdit
+InstitutionPicker.kt,278,InstitutionPicker,ChoiceSegments,Semua,,Periksa manual,
+InstitutionPicker.kt,299,InstitutionPicker,Action,Tampilkan logo lainnya,logo-next,ID tercatat,AccountCreate
+InternalRoutePanel.kt,192,RouteCheckPanel,Field,/settings/ai/keys,route-check-value,ID tercatat,RouteCheck
+InternalRoutePanel.kt,193,RouteCheckPanel,Action,Buka rute uji,route-check-open,ID tercatat,RouteCheck
+InternalRoutePanel.kt,194,RouteCheckPanel,Action,Uji perubahan akses,route-review,ID tercatat,RouteCheck
+InternalRoutePanel.kt,206,RouteCheckPanel,CatalogRow,route-example-,route-example-…,Belum tercocokkan,
+InternalRoutePanel.kt,263,NotFoundPanel,Action,Buka daftar,route-notfound-list,ID tercatat,NotFound
+InternalRoutePanel.kt,265,NotFoundPanel,Action,Kembali ke pengujian,route-notfound-back,ID tercatat,NotFound
+InternalRoutePanel.kt,267,NotFoundPanel,Action,Ke dasbor,route-notfound-home,ID tercatat,NotFound
+InvestmentCalculator.kt,58,InvestmentCalculator,DetailHeading,Contoh imbal hasil,projection-return-back,Belum tercocokkan,
+InvestmentCalculator.kt,65,InvestmentCalculator,CatalogRow,%,projection-preset-…,Belum tercocokkan,
+InvestmentCalculator.kt,74,InvestmentCalculator,DetailHeading,Atur simulasi,projection-configure,ID tercatat,Report
+InvestmentCalculator.kt,82,InvestmentCalculator,Field,Modal awal,projection-initial,ID tercatat,Report
+InvestmentCalculator.kt,83,InvestmentCalculator,BareAction,Pakai saldo rekening,projection-use-current,Belum tercocokkan,
+InvestmentCalculator.kt,85,InvestmentCalculator,Field,Setoran,projection-contribution,Belum tercocokkan,
+InvestmentCalculator.kt,88,InvestmentCalculator,ChoiceSegments,Semua,,Periksa manual,
+InvestmentCalculator.kt,99,InvestmentCalculator,Field,0–100 tahun,projection-years,ID tercatat,Report
+InvestmentCalculator.kt,101,InvestmentCalculator,ChoiceSegments, th,,Periksa manual,
+InvestmentCalculator.kt,104,InvestmentCalculator,Field,Persentase tahunan,projection-rate,Belum tercocokkan,
+InvestmentCalculator.kt,105,InvestmentCalculator,CatalogRow,Lihat contoh imbal hasil,projection-return-preset,ID tercatat,Report
+InvestmentCalculator.kt,126,InvestmentCalculator,InsightFold,projection-to-plan,projection-to-plan,Belum tercocokkan,
+InvestmentCalculator.kt,134,InvestmentCalculator,Action,Gunakan angka ini,projection-send,Belum tercocokkan,
+InvestmentCalculator.kt,156,InvestmentCalculator,Action,Lihat hasil,projection-results,ID tercatat,Report
+InvestmentCalculator.kt,166,InvestmentCalculator,Action,Perbaiki angka,projection-configure,ID tercatat,Report
+InvestmentCalculator.kt,184,InvestmentCalculator,Action,Ubah angka simulasi,projection-configure,ID tercatat,Report
+InvestmentCalculator.kt,194,InvestmentCalculator,CatalogRow,Bebas finansial,calculator-fire,ID tercatat,Report
+InvestmentCalculator.kt,213,ProjectionChart,ChoiceSegments,projection-metric-$it,,Periksa manual,
+InvestmentHistory.kt,97,InvestmentChoices,CatalogRow, · ,worth-…,Belum tercocokkan,
+InvestmentHistory.kt,103,InvestmentChoices,Action,Sebelumnya,,Periksa manual,
+InvestmentHistory.kt,104,InvestmentChoices,Action,Berikutnya,,Periksa manual,
+JournalBatch.kt,120,BatchPages,PeriodStep,Halaman sebelumnya,batch-page-back,Belum tercocokkan,
+JournalBatch.kt,124,BatchPages,PeriodStep,Halaman berikutnya,batch-page-next,ID tercatat,Batch
+JournalBatch.kt,154,Totals,InsightFold,batch-totals,batch-totals,ID tercatat,Batch
+JournalBatch.kt,225,BatchPanel,LajurIconAction,Lepas ,,Periksa manual,
+JournalBatch.kt,229,BatchPanel,BareAction,—,,Periksa manual,
+JournalBatch.kt,233,BatchPanel,BareAction,Pilih semua hasil,batch-all,Belum tercocokkan,
+JournalBatch.kt,264,BatchPanel,BareAction,Bersihkan,batch-none,ID tercatat,Batch
+JournalBatch.kt,325,BatchPanel,InsightFold,batch-more,batch-more,Belum tercocokkan,
+JournalBatch.kt,332,BatchPanel,CatalogRow,batch-,batch-…,Awalan tercatat,Batch · PayeeDirectory
+JournalBatch.kt,339,BatchPanel,CatalogRow,Tinjau sebelum memindahkan,batch-Trash,ID tercatat,Batch
+JournalBatch.kt,363,BatchPanel,Field,Nama grup,batch-group-name,Belum tercocokkan,
+JournalBatch.kt,364,BatchPanel,Action,Periksa grup,batch-group-review,ID tercatat,Batch
+JournalBatch.kt,374,BatchPanel,Field,Catatan,batch-note,Belum tercocokkan,
+JournalBatch.kt,377,BatchPanel,Action,Tinjau catatan,batch-note-review,ID tercatat,Batch
+JournalBatch.kt,430,BatchPanel,CatalogRow,Tambahkan tag penerima,batch-payee-tags,Belum tercocokkan,
+JournalBatch.kt,461,BatchPanel,IntentAction,Pindahkan ,batch-confirm,ID tercatat,Batch
+JournalBatch.kt,466,BatchPanel,BareAction,Ubah pilihan,batch-edit-selection,ID tercatat,Batch
+JournalControls.kt,331,FilterPanel,DetailHeading,Tanggal mulai,filter-calendar-back,Belum tercocokkan,
+JournalControls.kt,413,SectionRow,LajurIconButton,Lepas filter ,filter-clear-…,Awalan tercatat,Filters
+JournalControls.kt,457,Choices,Action,Sebelumnya,,Periksa manual,
+JournalControls.kt,458,Choices,Action,Berikutnya,,Periksa manual,
+JournalControls.kt,481,FilterPanel,Action,Lepas · ,,Periksa manual,
+JournalControls.kt,507,FilterPanel,ChoiceSegments,—,,Periksa manual,
+JournalControls.kt,514,DateLink,CatalogRow, ,,Periksa manual,
+JournalControls.kt,527,FilterPanel,Field,0,filter-min,Belum tercocokkan,
+JournalControls.kt,531,FilterPanel,Field,Tanpa batas,filter-max,ID tercatat,Filters
+JournalControls.kt,572,FilterPanel,SmallToggle,filter-cash,filter-cash,Belum tercocokkan,
+JournalControls.kt,576,FilterPanel,SmallToggle,filter-refunds,filter-refunds,Belum tercocokkan,
+JournalControls.kt,593,FilterPanel,BareAction,Reset,filter-reset,ID tercatat,Filters
+JournalSlip.kt,136,Tools,LajurIconButton,Pilih,journal-select,ID tercatat,tab-Journal
+JournalViews.kt,57,JournalViewList,Action,Kembali ke daftar filter,view-back,Belum tercocokkan,
+JournalViews.kt,65,JournalViewList,Field,Nama filter,view-name,ID tercatat,Filters
+JournalViews.kt,69,JournalViewList,Action,Simpan filter,view-save,ID tercatat,Filters
+JournalViews.kt,81,JournalViewList,Action,Batal,,Periksa manual,
+JournalViews.kt,82,JournalViewList,IntentAction,Hapus,view-confirm,ID tercatat,Filters
+JournalViews.kt,89,JournalViewList,CatalogRow,Gunakan,view-load-…,Awalan tercatat,Filters
+JournalViews.kt,92,JournalViewList,Action,Hapus,view-remove-…,Awalan tercatat,Filters
+JournalViews.kt,94,JournalViewList,CatalogRow,Kelola ,view-options-…,Awalan tercatat,Filters
+JournalViews.kt,122,ViewOptions,Field,Nama baru,,Periksa manual,
+JournalViews.kt,126,ViewOptions,Action,Ganti nama,view-rename-…,Awalan tercatat,Filters
+JournalViews.kt,130,ViewOptions,Action,Pindah ke urutan pertama,view-first-…,Belum tercocokkan,
+JournalViews.kt,136,ViewOptions,Action,Gunakan pengaturan saat ini,view-replace-…,Belum tercocokkan,
+JournalViews.kt,144,ViewOptions,Action,Batalkan,,Periksa manual,
+JournalViews.kt,145,ViewOptions,Action,Simpan perubahan,view-replace-confirm-…,Belum tercocokkan,
+LabelRules.kt,90,LabelReminders,CatalogRow,Pengingat tag,rules-open,Belum tercocokkan,
+LabelRules.kt,116,LabelReminders,Action, · ,rule-…,Belum tercocokkan,
+LabelRules.kt,127,LabelReminders,Action,Tambah pengingat,rule-add,Belum tercocokkan,
+LabelRules.kt,139,LabelReminders,IntentAction,Hapus pengingat,rule-confirm,Belum tercocokkan,
+LabelRules.kt,142,LabelReminders,Action,Kembali,rule-keep,Belum tercocokkan,
+LabelRules.kt,146,LabelReminders,Field,Batas (Rp),rule-threshold,Belum tercocokkan,
+LabelRules.kt,149,LabelReminders,Field,"Tanggal 1–31, bawaan 1",rule-day,Belum tercocokkan,
+LabelRules.kt,156,LabelReminders,Action,Simpan pengingat,rule-save,Belum tercocokkan,
+LabelRules.kt,159,LabelReminders,Action,Hapus pengingat,rule-delete,Belum tercocokkan,
+LabelRules.kt,160,LabelReminders,Action,Batal,rule-cancel,Belum tercocokkan,
+LoanPanel.kt,60,Create,Action,Tambah pinjaman,loan-create,ID tercatat,Loans
+LoanPanel.kt,83,Rows,CatalogRow, · ,loan-row-…,Awalan tercatat,Loans
+LoanPanel.kt,92,LoanPanel,InsightFold,loan-calendar,loan-calendar,ID tercatat,Loans
+LoanPanel.kt,99,LoanPanel,CatalogRow,instalment-,instalment-…,Awalan tercatat,Loans
+LoanPanel.kt,102,LoanPanel,DetailHeading,instalment-back,instalment-back,ID tercatat,Loans
+LoanPanel.kt,104,LoanPanel,CatalogRow, · ,instalment-loan-…,Belum tercocokkan,
+LoanPanel.kt,116,LoanPanel,CatalogRow,Diarsipkan,loan-archived,Belum tercocokkan,
+LoanPanel.kt,145,LoanPanel,Action,Catat cicilan,loan-pay,ID tercatat,LoanDetail
+LoanPanel.kt,146,LoanPanel,Action,Ubah,loan-edit,ID tercatat,LoanDetail
+LoanPanel.kt,195,LoanPanel,Action,Tautkan,loan-link,ID tercatat,LoanDetail
+LoanPanel.kt,201,LoanPanel,CatalogRow, · Tertaut,loan-payment-…,Awalan tercatat,LoanDetail · LoanPaymentDetail
+LoanPanel.kt,207,LoanPanel,Action,Catatan,loan-note,ID tercatat,LoanDetail
+LoanPanel.kt,229,LoanPanel,CatalogRow,Koreksi saldo tercatat,loan-correct,ID tercatat,LoanDetail
+LoanPanel.kt,232,LoanPanel,CatalogRow,Aktifkan kembali,loan-archive,Belum tercocokkan,
+LoanPanel.kt,235,LoanPanel,IntentAction,Hapus pinjaman,loan-delete,ID tercatat,LoanDetail
+LoanPanel.kt,258,LoanPanel,Field,Nominal pembayaran,loan-amount,ID tercatat,LoanPay
+LoanPanel.kt,259,LoanPanel,Action,Isi sisa pokok,loan-fill,ID tercatat,LoanPay
+LoanPanel.kt,269,LoanPanel,CatalogRow,Rekening sumber,loan-source,ID tercatat,LoanPay
+LoanPanel.kt,272,LoanPanel,CatalogRow,loan-source-,loan-source-…,Awalan tercatat,LoanPay
+LoanPanel.kt,291,LoanPanel,Action,Simpan cicilan,loan-pay-save,ID tercatat,LoanPay
+LoanPanel.kt,311,LoanPanel,IntentAction,Lepas tautan,loan-unlink,ID tercatat,LoanPaymentDetail
+LoanPanel.kt,314,LoanPanel,Action,Ubah,loan-payment-edit,ID tercatat,LoanPaymentDetail
+LoanPanel.kt,315,LoanPanel,IntentAction,Hapus,loan-payment-delete,ID tercatat,LoanPaymentDetail
+LoanPanel.kt,333,LoanPanel,Field,Cari pengeluaran,loan-link-query,Belum tercocokkan,
+LoanPanel.kt,339,LoanPanel,CatalogRow, · ,loan-link-…,Awalan tercatat,LoanLink
+LoanPanel.kt,348,LoanPanel,Action,Tautkan pembayaran,loan-link-save,ID tercatat,LoanLink
+LoanPanel.kt,357,LoanPanel,Confirmation,Lepas tautan pembayaran?,loan-unlink-confirm,ID tercatat,LoanUnlink
+LoanPanel.kt,376,LoanPanel,Field,Nominal,loan-correct-amount,Belum tercocokkan,
+LoanPanel.kt,383,LoanPanel,Action,Simpan koreksi,loan-correct-save,Belum tercocokkan,
+LoanPanel.kt,391,LoanPanel,Field,Catatan,loan-note-input,Belum tercocokkan,
+LoanPanel.kt,393,LoanPanel,Action,Simpan catatan,loan-note-save,Belum tercocokkan,
+LoanPanel.kt,402,LoanPanel,Action,Kembali,,Periksa manual,
+LoanPanel.kt,405,LoanPanel,Confirmation,Hapus pembayaran?,loan-confirm,ID tercatat,LoanPaymentDelete
+LoanPanel.kt,456,LoanForm,Field,Nama,loan-name,Belum tercocokkan,
+LoanPanel.kt,457,LoanForm,CatalogRow,Jenis,loan-type,Belum tercocokkan,
+LoanPanel.kt,460,LoanForm,CatalogRow,loan-type-,loan-type-…,Belum tercocokkan,
+LoanPanel.kt,464,LoanForm,Field,Nominal,loan-original,ID tercatat,LoanCreate
+LoanPanel.kt,466,LoanForm,Field,Nominal,loan-outstanding,Belum tercocokkan,
+LoanPanel.kt,467,LoanForm,Action,Sama dengan pokok awal,loan-same,ID tercatat,LoanCreate
+LoanPanel.kt,477,LoanForm,Field,0,loan-rate,ID tercatat,LoanCreate
+LoanPanel.kt,479,LoanForm,Field,Opsional,loan-term,Belum tercocokkan,
+LoanPanel.kt,480,LoanForm,PlanningDate,loan-start,loan-start,Belum tercocokkan,
+LoanPanel.kt,485,LoanForm,Field,Opsional,loan-minimum,Belum tercocokkan,
+LoanPanel.kt,486,LoanForm,Action,Gunakan estimasi ,loan-estimate,Belum tercocokkan,
+LoanPanel.kt,488,LoanForm,Field,Opsional,loan-planned,ID tercatat,LoanCreate
+LoanPanel.kt,490,LoanForm,Field,Opsional,loan-day,Belum tercocokkan,
+LoanPanel.kt,494,LoanForm,Field,Opsional,loan-lender,Belum tercocokkan,
+LoanPanel.kt,496,LoanForm,Field,Opsional,loan-number,Belum tercocokkan,
+LoanPanel.kt,502,LoanForm,Action,Simpan pinjaman,loan-save,ID tercatat,LoanCreate
+MetadataPanels.kt,99,MetadataPanel,Field,Nama,metadata-name,ID tercatat,MetadataEditor
+MetadataPanels.kt,102,MetadataPanel,Field,Otomatis,metadata-initials,Belum tercocokkan,
+MetadataPanels.kt,109,MetadataPanel,InsightFold,payee-local-mode,payee-local-mode,Belum tercocokkan,
+MetadataPanels.kt,110,MetadataPanel,CatalogRow,payee-local-,payee-local-…,Belum tercocokkan,
+MetadataPanels.kt,115,MetadataPanel,CatalogRow,Kategori bawaan,metadata-category,Belum tercocokkan,
+MetadataPanels.kt,121,MetadataPanel,CatalogRow,Tidak ada,,Periksa manual,
+MetadataPanels.kt,124,MetadataPanel,CatalogRow,metadata-category-,metadata-category-…,Belum tercocokkan,
+MetadataPanels.kt,129,MetadataPanel,CatalogRow,Tag bawaan,metadata-payee-tags,Belum tercocokkan,
+MetadataPanels.kt,134,MetadataPanel,CatalogRow,metadata-payee-tag-,metadata-payee-tag-…,Belum tercocokkan,
+MetadataPanels.kt,157,MetadataPanel,Field,Opsional,metadata-description,Belum tercocokkan,
+MetadataPanels.kt,162,MetadataPanel,Action,Menyimpan…,metadata-save,ID tercatat,MetadataEditor
+MetadataPanels.kt,176,MetadataPanel,Confirmation,Hapus penerima?,metadata-confirm-delete,ID tercatat,MetadataDelete
+MetadataPanels.kt,195,MetadataPanel,Field,Cari penerima tujuan,metadata-merge-search,Belum tercocokkan,
+MetadataPanels.kt,202,MetadataPanel,CatalogRow,merge-target-,merge-target-…,Belum tercocokkan,
+MetadataPanels.kt,208,MetadataPanel,IntentAction,Pilih tujuan,metadata-confirm-merge,Belum tercocokkan,
+MetadataPanels.kt,220,MetadataPanel,Field,Nama alias,metadata-alias,Belum tercocokkan,
+MetadataPanels.kt,221,MetadataPanel,Action,Tambah alias,metadata-add-alias,Belum tercocokkan,
+MetadataPanels.kt,230,MetadataPanel,IntentAction,Hapus,metadata-delete-alias-$i,Belum tercocokkan,
+Navigation.kt,122,MenuGroup,CatalogRow,feature-,feature-…,Awalan tercatat,Directory
+Navigation.kt,267,PeriodGrid,PeriodStep,Tahun sebelumnya,year-prev,Belum tercocokkan,
+Navigation.kt,269,PeriodGrid,PeriodStep,Tahun berikutnya,year-next,Belum tercocokkan,
+Navigation.kt,345,ExtendedPanel,DetailHeading,Laporan periode lain,range-return,ID tercatat,Report
+NoticePanel.kt,29,NoticePanel,Action,Kembali ke menu,notice-back,Belum tercocokkan,
+NoticePanel.kt,36,NoticePanel,CatalogRow,Semua aktif,notice-filter-…,Awalan tercatat,Directory
+NoticePanel.kt,43,NoticePanel,Action,Tandai semua dibaca,notice-read-all,ID tercatat,Directory
+NoticePanel.kt,66,NoticePanel,Action,Tampilkan lagi,notice-restore-…,Awalan tercatat,Directory
+NoticePanel.kt,72,NoticePanel,Action,Lihat transaksi,notice-open-…,Awalan tercatat,Directory
+NoticePanel.kt,76,NoticePanel,Action,Tandai dibaca,notice-toggle-…,Belum tercocokkan,
+NoticePanel.kt,80,NoticePanel,Action,Sembunyikan,notice-hide-…,Awalan tercatat,Directory
+OptimizationPanel.kt,31,OptimizationPanel,Field,Cari aturan,opt-rule-search,ID tercatat,Optimizations
+OptimizationPanel.kt,43,OptimizationPanel,Action,Periksa perubahan,opt-rule-…,Awalan tercatat,Optimizations
+OptimizationPanel.kt,52,OptimizationPanel,Action,Kelola aturan,opt-manage,Belum tercocokkan,
+OptimizationPanel.kt,58,OptimizationPanel,Action,Kembali ke pemeriksaan,opt-return,Belum tercocokkan,
+OptimizationPanel.kt,70,OptimizationPanel,CatalogRow,Deteksi transfer,opt-transfers,ID tercatat,Optimizations
+OptimizationPanel.kt,73,OptimizationPanel,CatalogRow,Cek transaksi ganda,opt-reconcile,ID tercatat,Optimizations
+OptimizationPanel.kt,79,OptimizationPanel,CatalogRow,Kategorisasi AI,opt-ai-cat,ID tercatat,Optimizations
+OptimizationPanel.kt,83,OptimizationPanel,CatalogRow,Terapkan aturan,opt-auto,ID tercatat,Optimizations
+OptimizationPanel.kt,88,OptimizationPanel,InsightFold,opt-help,opt-help,ID tercatat,Optimizations
+OptimizationPanel.kt,103,OptimizationPanel,ChoiceSegments,Duplikat,,Periksa manual,
+OptimizationPanel.kt,118,OptimizationPanel,Action,Bandingkan dan pilih,reconcile-group-…,Awalan tercatat,Reconciliation
+OptimizationPanel.kt,124,OptimizationPanel,Field,Cari transaksi,reconcile-search,Belum tercocokkan,
+OptimizationPanel.kt,129,OptimizationPanel,CatalogRow, · ,reconcile-row-…,Belum tercocokkan,
+OptimizationPanel.kt,142,OptimizationPanel,Action,Pulihkan ,reconcile-restore-…,Awalan tercatat,ReconcileRestore · Reconciliation
+OptimizationPanel.kt,150,OptimizationPanel,Action,Periksa ,reconcile-review,Belum tercocokkan,
+OptimizationPanel.kt,163,OptimizationPanel,CatalogRow, · ,reconcile-keep-…,Awalan tercatat,ReconcileConfirm
+OptimizationPanel.kt,185,OptimizationPanel,IntentAction,Hapus ,reconcile-confirm,ID tercatat,ReconcileConfirm
+OptimizationPanel.kt,190,OptimizationPanel,Confirmation,Pulihkan transaksi?,reconcile-restore-confirm,ID tercatat,ReconcileRestore
+OptimizationPanel.kt,211,OptimizationPanel,InsightFold,transfer-scope,transfer-scope,ID tercatat,TransferScan
+OptimizationPanel.kt,219,OptimizationPanel,CatalogRow,Semua rekening,,Periksa manual,
+OptimizationPanel.kt,221,OptimizationPanel,CatalogRow,scan-,scan-…,Awalan tercatat,TransferScan
+OptimizationPanel.kt,225,OptimizationPanel,Field,Dari,scan-since,ID tercatat,TransferScan
+OptimizationPanel.kt,226,OptimizationPanel,Field,Sampai,scan-until,Belum tercocokkan,
+OptimizationPanel.kt,232,OptimizationPanel,Action,Memeriksa…,transfer-scan,ID tercatat,TransferScan
+OptimizationPanel.kt,244,OptimizationPanel,Action,Tampilkan yang dilewati,scan-reset-skipped,Belum tercocokkan,
+OptimizationPanel.kt,248,matchRow,CatalogRow, → ,transfer-pair-…,Awalan tercatat,TransferScan
+OptimizationPanel.kt,257,matchRow,Action,Lewati transaksi keluar ini,scan-skip-…,Awalan tercatat,TransferScan
+OptimizationPanel.kt,298,OptimizationPanel,Confirmation,Tautkan sebagai transfer?,transfer-confirm,ID tercatat,TransferConfirm
+OutsideWallet.kt,28,OutsideWallet,CatalogRow,Hanya mengubah laporan,outside-review,ID tercatat,Receipt
+OutsideWallet.kt,32,OutsideWallet,DetailHeading,Transfer luar buku,outside-cancel,ID tercatat,Receipt
+OutsideWallet.kt,50,OutsideWallet,Action,outside-apply,outside-apply,ID tercatat,Receipt
+Overlay.kt,369,OverlayBody,Action,English,identity-panel-language,ID tercatat,OAuthCallbackLab · OAuthConsent
+Overlay.kt,377,OverlayBody,Confirmation,",
+                                    ",duplicate-confirm,ID tercatat,Duplicate
+Overlay.kt,391,OverlayBody,Confirmation,Hapus isi ,optional-remove-confirm,ID tercatat,OptionalDraftRemove
+Overlay.kt,436,OverlayBody,Field,Jumlah,trial-amount,Belum tercocokkan,
+Overlay.kt,441,OverlayBody,Action,Catat pengeluaran,trial-apply,ID tercatat,Trial
+Overlay.kt,476,OverlayBody,Confirmation,",
+                                    ",confirm-delete,ID tercatat,Delete · tab-Dashboard
+Overlay.kt,520,OverlayBody,Confirmation,Batal,group-confirm,ID tercatat,GroupRemove
+PayCycle.kt,36,PayCycleSettings,CatalogRow,Tanggal gajian,payday-choice,ID tercatat,General
+PayCycle.kt,64,PayCycleSettings,Action,Jurnal sejak gajian,payday-journal,ID tercatat,General
+PayeeManagement.kt,101,PayeeManagementPanel,CatalogRow,Kelola penerima,manage-payees,Belum tercocokkan,
+PayeeManagement.kt,127,PayeeManagementPanel,IntentAction,manage-confirm,manage-confirm,Belum tercocokkan,
+PayeeManagement.kt,131,PayeeManagementPanel,Action,Batal,manage-cancel,Belum tercocokkan,
+PayeeManagement.kt,134,PayeeManagementPanel,Action,Nama yang diabaikan,manage-ignored,Belum tercocokkan,
+PayeeManagement.kt,137,PayeeManagementPanel,Field,Nama untuk diabaikan,ignored-name,Belum tercocokkan,
+PayeeManagement.kt,138,PayeeManagementPanel,Action,Abaikan saat impor,ignored-add,Belum tercocokkan,
+PayeeManagement.kt,144,PayeeManagementPanel,Action,Izinkan · ,ignored-allow-…,Belum tercocokkan,
+PayeeManagement.kt,147,PayeeManagementPanel,Action,Nama lainnya,,Periksa manual,
+PayeeManagement.kt,152,PayeeManagementPanel,CatalogRow,Pilih penerima untuk dihapus,manage-delete,Belum tercocokkan,
+PayeeManagement.kt,159,PayeeManagementPanel,Field,Cari penerima,manage-query,Belum tercocokkan,
+PayeeManagement.kt,169,PayeeManagementPanel,Action,Lainnya,,Periksa manual,
+PayeeManagement.kt,171,PayeeManagementPanel,Action,Tinjau ,manage-review,Belum tercocokkan,
+PayeeSettingsPanel.kt,19,PayeeSettingsPanel,Confirmation,Terapkan ke semua penerima?,payee-bulk-confirm,Belum tercocokkan,
+PayeeSettingsPanel.kt,33,PayeeSettingsPanel,SmallToggle,payee-description-toggle,payee-description-toggle,ID tercatat,PayeeSettings
+PayeeSettingsPanel.kt,40,PayeeSettingsPanel,CatalogRow,payee-mode-,payee-mode-…,Belum tercocokkan,
+PayeeSettingsPanel.kt,47,PayeeSettingsPanel,Action,Terapkan ke semua,payee-bulk,ID tercatat,PayeeSettings
+PayeeSettingsPanel.kt,56,PayeeSettingsPanel,Field,Nama / alias,payee-ignore-name,Belum tercocokkan,
+PayeeSettingsPanel.kt,57,PayeeSettingsPanel,Action,Tambah,payee-ignore-add,ID tercatat,PayeeSettings
+PayeeSettingsPanel.kt,65,PayeeSettingsPanel,IntentAction,Hapus,payee-ignore-remove-…,Belum tercocokkan,
+PeriodGrid.kt,109,PeriodPicker,CatalogRow,-,,Periksa manual,
+PeriodGrid.kt,115,GridSettings,InsightFold,grid-settings,grid-settings,Belum tercocokkan,
+PeriodGrid.kt,116,GridSettings,CatalogRow,grid-by-,grid-by-…,Belum tercocokkan,
+PeriodGrid.kt,121,GridSettings,CatalogRow,Pemasukan,grid-income-…,Belum tercocokkan,
+PeriodGrid.kt,123,GridSettings,CatalogRow,Sorot nilai besar,,Periksa manual,
+PeriodGrid.kt,124,GridSettings,CatalogRow,Selisih dengan periode sebelumnya,,Periksa manual,
+PeriodGrid.kt,125,GridSettings,CatalogRow,Urut terkecil dahulu,,Periksa manual,
+PeriodGrid.kt,126,GridSettings,Action,Atur ulang tabel,grid-reset,Belum tercocokkan,
+PeriodGrid.kt,132,GridReview,InsightFold,grid-open,grid-open,Belum tercocokkan,
+PeriodGrid.kt,156,GridReview,Action,Sebelum,grid-prev,Belum tercocokkan,
+PeriodGrid.kt,157,GridReview,Action,Berikut,grid-next,Belum tercocokkan,
+PeriodGrid.kt,159,GridReview,CatalogRow,Urutkan dari total,,Periksa manual,
+PeriodGrid.kt,166,GridReview,CatalogRow,\n,grid-row-…,Belum tercocokkan,
+PeriodGrid.kt,171,GridReview,Action,Lainnya,,Periksa manual,
+PlanReview.kt,58,BudgetReview,InsightFold,budget-unassigned,budget-unassigned,Belum tercocokkan,
+PlanReview.kt,62,BudgetReview,CatalogRow,outside-row-,outside-row-…,Belum tercocokkan,
+PlanReview.kt,67,BudgetReview,InsightFold,budget-account,budget-account,Belum tercocokkan,
+PlanReview.kt,74,BudgetReview,CatalogRow,alloc-account-,alloc-account-…,Belum tercocokkan,
+PlanReview.kt,77,BudgetReview,DetailHeading,alloc-back,alloc-back,Belum tercocokkan,
+PlanReview.kt,79,BudgetReview,CatalogRow,alloc-line-,alloc-line-…,Belum tercocokkan,
+PlanReview.kt,118,ScheduleReview,InsightFold,match-review,match-review,Belum tercocokkan,
+PlanReview.kt,133,ScheduleReview,CatalogRow, · ,suggested-bill-…,Belum tercocokkan,
+PlanReview.kt,138,ScheduleReview,CatalogRow,Buka jadwal,,Periksa manual,
+PlanReview.kt,145,ScheduleReview,Action,Tinjau pilihan,suggestions-review,Belum tercocokkan,
+PlanReview.kt,150,ScheduleReview,Action,Batal,suggestions-cancel,Belum tercocokkan,
+PlanReview.kt,151,ScheduleReview,Action,Tautkan pilihan,suggestions-apply,Belum tercocokkan,
+PlanReview.kt,208,HoldingReview,InsightFold,goal-hold,goal-hold,Belum tercocokkan,
+PlanningActions.kt,41,BillSettlement,InsightFold,bill-match,bill-match,ID tercatat,BillDetail
+PlanningActions.kt,49,BillSettlement,CatalogRow, · ,bill-candidate-…,Awalan tercatat,BillDetail
+PlanningActions.kt,52,BillSettlement,Action,Lainnya,,Periksa manual,
+PlanningActions.kt,57,BillSettlement,Action,Tautkan dan tandai lunas,bill-match-confirm,ID tercatat,BillDetail
+PlanningActions.kt,64,BillSettlement,InsightFold,bill-reopen,bill-reopen,ID tercatat,BillDetail
+PlanningActions.kt,69,BillSettlement,Action,Buka kembali tanpa menghapus,bill-reopen-confirm,ID tercatat,BillDetail
+PlanningActions.kt,83,MonthlyProposal,InsightFold,goal-adopt,goal-adopt,ID tercatat,GoalDetail
+PlanningActions.kt,91,MonthlyProposal,Action,Simpan rencana,goal-adopt-save,ID tercatat,GoalDetail
+PlanningActions.kt,115,FundingPreview,InsightFold,goals-funding,goals-funding,ID tercatat,Goals
+PlanningActions.kt,120,FundingPreview,Field,Dana yang tersedia,funding-amount,ID tercatat,Goals
+PlanningActions.kt,126,FundingPreview,CatalogRow,Kurang ,funding-line-…,Awalan tercatat,Goals
+PlanningActions.kt,142,PaymentHistoryActions,InsightFold,payment-history-actions,payment-history-actions,Belum tercocokkan,
+PlanningActions.kt,150,PaymentHistoryActions,Action,Batalkan pembayaran terakhir,payment-reverse,Belum tercocokkan,
+PlanningActions.kt,159,PaymentHistoryActions,CatalogRow, · ,payment-unlink-…,Belum tercocokkan,
+PlanningActions.kt,163,PaymentHistoryActions,Action,Lainnya,,Periksa manual,
+PlanningActions.kt,182,PaymentHistoryActions,Action,Batal,payment-cancel,Belum tercocokkan,
+PlanningActions.kt,183,PaymentHistoryActions,IntentAction,Batalkan dan hapus permanen,payment-commit,Belum tercocokkan,
+PortfolioImportPanel.kt,61,,CatalogRow,Tidak dipetakan,portfolio-map-…,Awalan tercatat,PortfolioImport
+PortfolioPanel.kt,62,CreatePortfolio,Action,Buat portofolio,portfolio-create,ID tercatat,Investments
+PortfolioPanel.kt,97,PortfolioPanel,CatalogRow, · ,portfolio-…,Awalan tercatat,Investments · PortfolioDetail · PortfolioEditor · PortfolioEventEditor · PortfolioImport · tab-Accounts
+PortfolioPanel.kt,102,PortfolioPanel,BareAction,Lihat portofolio lainnya,,Periksa manual,
+PortfolioPanel.kt,109,PortfolioPanel,CatalogRow,portfolio-contrib,,Periksa manual,
+PortfolioPanel.kt,118,PortfolioPanel,InsightFold,investments-exposure,investments-exposure,Belum tercocokkan,
+PortfolioPanel.kt,123,PortfolioPanel,Action,Lainnya,,Periksa manual,
+PortfolioPanel.kt,141,PortfolioPanel,DetailHeading,Rincian aktivitas,portfolio-event-back,ID tercatat,PortfolioDetail
+PortfolioPanel.kt,153,PortfolioPanel,Action,Ubah aktivitas,portfolio-event-edit-…,Awalan tercatat,PortfolioDetail
+PortfolioPanel.kt,156,PortfolioPanel,IntentAction,Hapus aktivitas,portfolio-event-delete-…,Awalan tercatat,PortfolioDetail
+PortfolioPanel.kt,163,PortfolioPanel,Action,Catat aktivitas,portfolio-add-event,ID tercatat,PortfolioDetail
+PortfolioPanel.kt,166,PortfolioPanel,ChoiceSegments,Ringkasan,,Periksa manual,
+PortfolioPanel.kt,177,PortfolioPanel,Field,Cari simbol,portfolio-search,Belum tercocokkan,
+PortfolioPanel.kt,186,PortfolioPanel,Action,Tampilkan semua posisi,portfolio-clear,ID tercatat,PortfolioDetail
+PortfolioPanel.kt,204,PortfolioPanel,BareAction,Isi harga,portfolio-mark-…,Awalan tercatat,PortfolioDetail
+PortfolioPanel.kt,209,PortfolioPanel,BareAction,Lihat aset lainnya,,Periksa manual,
+PortfolioPanel.kt,227,PortfolioPanel,CatalogRow, · ,portfolio-event-…,Awalan tercatat,PortfolioDetail · PortfolioEventEditor
+PortfolioPanel.kt,235,PortfolioPanel,BareAction,Lihat aktivitas lainnya,,Periksa manual,
+PortfolioPanel.kt,243,PortfolioPanel,InsightFold,portfolio-income,portfolio-income,ID tercatat,PortfolioDetail
+PortfolioPanel.kt,254,PortfolioPanel,Action,Lainnya,,Periksa manual,
+PortfolioPanel.kt,260,PortfolioPanel,CatalogRow,Ubah portofolio,portfolio-edit,Belum tercocokkan,
+PortfolioPanel.kt,264,PortfolioPanel,CatalogRow,Impor transaksi CSV,portfolio-import,ID tercatat,PortfolioDetail
+PortfolioPanel.kt,269,PortfolioPanel,IntentAction,Hapus portofolio,portfolio-delete,ID tercatat,PortfolioDetail
+PortfolioPanel.kt,278,PortfolioPanel,Field,Nama portofolio,portfolio-name,Belum tercocokkan,
+PortfolioPanel.kt,282,PortfolioPanel,CatalogRow,portfolio-type-,portfolio-type-…,Belum tercocokkan,
+PortfolioPanel.kt,284,PortfolioPanel,Field,Deskripsi (opsional),portfolio-description,Belum tercocokkan,
+PortfolioPanel.kt,287,PortfolioPanel,SmallToggle,portfolio-enabled,portfolio-enabled,Belum tercocokkan,
+PortfolioPanel.kt,290,PortfolioPanel,Action,Simpan portofolio,portfolio-save,ID tercatat,PortfolioEditor
+PortfolioPanel.kt,297,PortfolioPanel,Confirmation,Hapus portofolio?,portfolio-delete-confirm,Belum tercocokkan,
+PortfolioPanel.kt,330,PortfolioPanel,DetailChoice,Jenis transaksi,portfolio-event-kind,ID tercatat,PortfolioEventEditor
+PortfolioPanel.kt,333,PortfolioPanel,CatalogRow,portfolio-kind-,portfolio-kind-…,Awalan tercatat,PortfolioEventEditor
+PortfolioPanel.kt,335,PortfolioPanel,PlanningDate,portfolio-event-date,portfolio-event-date,ID tercatat,PortfolioEventEditor
+PortfolioPanel.kt,339,PortfolioPanel,Field,BBCA,portfolio-event-symbol,Belum tercocokkan,
+PortfolioPanel.kt,342,PortfolioPanel,Field,Unit,portfolio-event-units,Belum tercocokkan,
+PortfolioPanel.kt,345,PortfolioPanel,Field,IDR,portfolio-event-price,Belum tercocokkan,
+PortfolioPanel.kt,348,PortfolioPanel,Field,IDR,portfolio-event-fee,ID tercatat,PortfolioDetail
+PortfolioPanel.kt,352,PortfolioPanel,Field,IDR,portfolio-event-amount,Belum tercocokkan,
+PortfolioPanel.kt,360,PortfolioPanel,Field,Catatan,portfolio-event-note,Belum tercocokkan,
+PortfolioPanel.kt,364,PortfolioPanel,Action,Simpan aktivitas,portfolio-event-save,ID tercatat,PortfolioEventEditor
+PortfolioPanel.kt,372,PortfolioPanel,Confirmation,Hapus catatan investasi?,portfolio-event-delete-confirm,Belum tercocokkan,
+PortfolioPanel.kt,391,ContributionsPanel,Action,Buka investasi,contrib-investments,Belum tercocokkan,
+PortfolioPanel.kt,402,ContributionsPanel,ChoiceSegments, bln,,Periksa manual,
+PortfolioPanel.kt,404,ContributionsPanel,InsightFold,capital-period,capital-period,ID tercatat,Report
+PortfolioPanel.kt,405,ContributionsPanel,Action,Sejak awal tahun,capital-ytd,ID tercatat,Report
+PortfolioPanel.kt,406,ContributionsPanel,CatalogRow, bulan,capital-window-…,Awalan tercatat,Report
+PortfolioPanel.kt,411,ContributionsPanel,CatalogRow,—,,Periksa manual,
+PortfolioPanel.kt,420,ContributionsPanel,ChoiceSegments,Bulanan,,Periksa manual,
+RangePanel.kt,50,RangePanel,CatalogRow,Laporan periode lain,range-open,ID tercatat,Report
+RangePanel.kt,111,RangePanel,CatalogRow,Periode,range-periods,ID tercatat,Report
+RangePanel.kt,121,RangePanel,CatalogRow,period-choice-,period-choice-…,Awalan tercatat,Report
+RangePanel.kt,124,RangePanel,CatalogRow,range-ytd,range-ytd,Belum tercocokkan,
+RangePanel.kt,127,RangePanel,CatalogRow,range-custom,range-custom,ID tercatat,Report
+RangePanel.kt,144,RangePanel,Field,Contoh 01/02/2026,range-from,ID tercatat,Report
+RangePanel.kt,146,RangePanel,Field,Contoh 28/02/2026,range-to,ID tercatat,Report
+RangePanel.kt,151,Shift,PeriodStep,Periode berikutnya,,Periksa manual,
+RangePanel.kt,166,RangePanel,CatalogRow,Rekening,range-accounts,ID tercatat,Report
+RangePanel.kt,172,RangePanel,CatalogRow,Semua rekening,range-all,ID tercatat,Report
+RangePanel.kt,173,RangePanel,CatalogRow,range-account-,range-account-…,Awalan tercatat,Report
+RangePanel.kt,187,RangePanel,Action,Hitung laporan,range-run,ID tercatat,Report
+RangePanel.kt,232,RangeDetails,Action,Rincian sebelumnya,range-prior,Belum tercocokkan,
+RangePanel.kt,236,RangeDetails,Action,Lihat jurnal,range-journal,ID tercatat,Report
+RangePanel.kt,237,RangeDetails,Action,Ekspor arus kas,range-export,ID tercatat,Report
+RangePanel.kt,242,RangeDetails,InsightFold,range-balance,range-balance,ID tercatat,Report
+RangePanel.kt,252,RangeDetails,Action,Lihat catatan transfer,range-transfers,Belum tercocokkan,
+RangePanel.kt,259,RangeDetails,Action,Hanya transfer luar buku,range-outside,ID tercatat,Report
+RangePanel.kt,262,RangeDetails,Action,Lihat koreksi,range-corrections,Belum tercocokkan,
+RangePanel.kt,268,RangeDetails,InsightFold,trend-granularity,trend-granularity,ID tercatat,Report
+RangePanel.kt,271,RangeDetails,CatalogRow,trend-width-,trend-width-…,Awalan tercatat,Report
+RangePanel.kt,277,RangeDetails,CatalogRow, – ,trend-group-…,Awalan tercatat,Report
+RangePanel.kt,284,RangeDetails,Action,Lainnya,,Periksa manual,
+RangePanel.kt,286,RangeDetails,InsightFold,cash-distribution,cash-distribution,ID tercatat,Report
+RangePanel.kt,295,RangeDetails,CatalogRow,%,cash-side-…,Awalan tercatat,Report
+RangePanel.kt,301,RangeDetails,Action,Lainnya,,Periksa manual,
+RangePanel.kt,306,RangeDetails,InsightFold,balance-path,,Periksa manual,
+RangePanel.kt,315,RangeDetails,CatalogRow,balance-close-,balance-close-…,Awalan tercatat,Report
+RangePanel.kt,317,RangeDetails,Action,Lainnya,,Periksa manual,
+RangePanel.kt,321,RangeDetails,CatalogRow,driver-account-,driver-account-…,Awalan tercatat,Report
+RangePanel.kt,322,RangeDetails,Action,Lainnya,,Periksa manual,
+RangePanel.kt,329,RangeDetails,InsightFold,range-axes,range-axes,ID tercatat,Report
+RangePanel.kt,330,RangeDetails,CatalogRow,range-axis-,range-axis-…,Awalan tercatat,Report
+RangePanel.kt,334,RangeDetails,InsightFold,range-months,range-months,Belum tercocokkan,
+RangePanel.kt,337,RangeDetails,CatalogRow, – ,range-month-…,Belum tercocokkan,
+RangePanel.kt,340,RangeDetails,Action,Lainnya,,Periksa manual,
+RangePanel.kt,345,RangeDetails,CatalogRow,Masuk ,range-row-…,Belum tercocokkan,
+RangePanel.kt,348,RangeDetails,Action,Lainnya,,Periksa manual,
+RangePanel.kt,353,RangeComparison,InsightFold,range-compare,range-compare,ID tercatat,Report
+RangePanel.kt,361,RangeComparison,CatalogRow,range-metric-,range-metric-…,Awalan tercatat,Report
+RangePanel.kt,378,RangeComparison,CatalogRow, – ,range-change-…,Awalan tercatat,Report
+RangePanel.kt,384,RangeComparison,Action,Lainnya,,Periksa manual,
+RecordReview.kt,50,JournalPeriods,LajurIconAction,Ekspor,journal-export,ID tercatat,tab-Journal
+RecordReview.kt,71,JournalPeriods,CatalogRow, catatan · ,journal-bucket-row-…,Belum tercocokkan,
+RecordReview.kt,78,JournalPeriods,Action,Lainnya,,Periksa manual,
+RecordReview.kt,101,ExistingPayeeTags,InsightFold,existing-payee-tags,existing-payee-tags,Belum tercocokkan,
+RecordReview.kt,111,ExistingPayeeTags,Action,Tinjau ,existing-review,Belum tercocokkan,
+RecordReview.kt,115,ExistingPayeeTags,Action,Lainnya,,Periksa manual,
+RecordReview.kt,116,ExistingPayeeTags,Action,Tambahkan tag ke ,existing-confirm,Belum tercocokkan,
+RecordReview.kt,118,ExistingPayeeTags,Action,Batal,existing-cancel,Belum tercocokkan,
+RegisterImportPanel.kt,52,RegisterImportPanel,Action,Urungkan impor,register-undo,ID tercatat,RegisterImport · tab-Dashboard
+RegisterImportPanel.kt,56,RegisterImportPanel,Action,Lihat rekening,register-done,ID tercatat,RegisterImport
+RegisterImportPanel.kt,108,RegisterImportPanel,Action,register-switch-date,register-switch-date,ID tercatat,RegisterImport
+RegisterImportPanel.kt,150,RegisterImportPanel,Action,Edit teks,register-retry,ID tercatat,RegisterImport
+RegisterImportPanel.kt,178,RegisterImportPanel,SmallToggle,register-confirm,register-confirm,ID tercatat,RegisterImport · tab-Dashboard
+RegisterImportPanel.kt,182,RegisterImportPanel,Action,Konfirmasi impor,register-commit,ID tercatat,RegisterImport · tab-Dashboard
+ReportDrilldown.kt,85,FlowDetails,InsightFold,flow-details,flow-details,ID tercatat,Report
+ReportDrilldown.kt,87,FlowDetails,ChoiceSegments,Per pekan,,Periksa manual,
+ReportDrilldown.kt,98,FlowDetails,CatalogRow, · ,flow-range-…,Awalan tercatat,Report
+ReportDrilldown.kt,107,MovementByAccount,InsightFold,account-movements,account-movements,ID tercatat,AccountDetail · Report
+ReportDrilldown.kt,123,AccountMovements,CatalogRow,change-,change-…,Awalan tercatat,Report
+ReportDrilldown.kt,135,AccountMovements,Action,Periksa jurnal,change-journal-…,Awalan tercatat,Report
+ReportDrilldown.kt,142,,Action,Lihat lainnya,,Periksa manual,
+ReportPanels.kt,29,ComparisonGap,ChoiceSegments, bln,,Periksa manual,
+ReportPanels.kt,84,ReportPeriod,PeriodStep,Bulan sebelumnya,report-prev,ID tercatat,Report
+ReportPanels.kt,94,ReportPeriod,PeriodStep,Bulan berikutnya,report-next,ID tercatat,Report
+ReportPanels.kt,100,ReportPeriod,CatalogRow,report-month-$i,report-month-$i,Awalan tercatat,Report
+ReportPanels.kt,105,ReportPeriod,BareAction,Bulan lainnya,,Periksa manual,
+ReportPanels.kt,220,PivotPanel,Action,Buka di jurnal,pivot-journal,ID tercatat,Report
+ReportPanels.kt,224,PivotPanel,Action,Muat lagi,,Periksa manual,
+ReportPanels.kt,230,PivotPanel,Action,Lihat lainnya,,Periksa manual,
+ReportPanels.kt,263,TrendsReport,CatalogRow,Periksa tanggal 1–,trend-journal-…,Awalan tercatat,Report
+ReportTools.kt,90,ProjectionTarget,InsightFold,target-solver,target-solver,ID tercatat,Report
+ReportTools.kt,93,ProjectionTarget,Field,Target rupiah,target-value,ID tercatat,Report
+ReportTools.kt,94,ProjectionTarget,CatalogRow,Daya beli hari ini,,Periksa manual,
+ReportTools.kt,96,ProjectionTarget,Action,Pakai ,target-use,ID tercatat,Report
+ReportTools.kt,106,PivotBookmarks,InsightFold,pivot-bookmarks,pivot-bookmarks,ID tercatat,Report
+ReportTools.kt,109,PivotBookmarks,Field,Nama tampilan,pivot-name,ID tercatat,Report
+ReportTools.kt,113,PivotBookmarks,Action,Simpan rentang dan dimensi,pivot-save,ID tercatat,Report
+ReportTools.kt,120,PivotBookmarks,CatalogRow, – ,pivot-view-…,Awalan tercatat,Report
+ReportTools.kt,124,PivotBookmarks,Action,Konfirmasi hapus,pivot-confirm-…,Awalan tercatat,Report
+ReportTools.kt,128,PivotBookmarks,Action,Batal,,Periksa manual,
+ReportTools.kt,129,PivotBookmarks,Action,Hapus tampilan,pivot-delete-…,Awalan tercatat,Report
+ResourceSharing.kt,78,Form,Field,name@example.invalid,resource-email,ID tercatat,AccountDetail
+ResourceSharing.kt,79,Form,CatalogRow,resource-permission-,resource-permission-…,Awalan tercatat,AccountDetail
+ResourceSharing.kt,82,Form,CatalogRow,Transaksi sendiri,resource-scope-…,Awalan tercatat,AccountDetail
+ResourceSharing.kt,90,Form,Action,Tinjau undangan,resource-review,ID tercatat,AccountDetail
+ResourceSharing.kt,102,Form,Action,Buat undangan uji,resource-confirm,ID tercatat,AccountDetail
+ResourceSharing.kt,110,Form,Action,Batal,resource-back,ID tercatat,AccountDetail
+ResourceSharing.kt,120,Form,Action,Batalkan undangan ini,resource-stop-…,Awalan tercatat,AccountDetail
+ResourceSharing.kt,124,Form,Action,Pertahankan,,Periksa manual,
+ResourceSharing.kt,126,Form,Action,Ulangi undangan uji,resource-repeat-…,Belum tercocokkan,
+ResourceSharing.kt,134,Form,Action,Batalkan undangan,resource-cancel-…,Awalan tercatat,AccountDetail
+ResourceSharing.kt,142,ResourceSharing,InsightFold,resource-share,resource-share,ID tercatat,AccountDetail
+ReturnsPanel.kt,23,ReturnReview,InsightFold,Kinerja dari harga manual,,Periksa manual,
+ReturnsPanel.kt,28,ReturnReview,CatalogRow,—,,Periksa manual,
+ReturnsPanel.kt,33,ReturnReview,Field,YYYY-MM-DD,,Periksa manual,
+ReturnsPanel.kt,59,ReturnReview,Action,Pakai tingkat tahunan dan saldo,,Periksa manual,
+ReturnsPanel.kt,73,VentureYieldPanel,InsightFold,Hasil tahunan dan arus modal,,Periksa manual,
+ReturnsPanel.kt,94,VentureYieldPanel,Action,Lainnya,,Periksa manual,
+ReturnsPanel.kt,102,CapitalWindow,InsightFold,fund-window,fund-window,ID tercatat,Report
+ReturnsPanel.kt,106,CapitalWindow,Field,YYYY-MM-DD,fund-start,Belum tercocokkan,
+ReturnsPanel.kt,108,CapitalWindow,Field,YYYY-MM-DD,fund-end,Belum tercocokkan,
+ReturnsPanel.kt,126,CapitalWindow,Action,Lainnya,,Periksa manual,
+ScheduledEntries.kt,71,ScheduleEntry,Action,Jadwalkan transaksi,plan-record,ID tercatat,Planned
+ScheduledEntries.kt,122,ScheduledEntries,LajurIconButton,—,,Periksa manual,
+ScheduledEntries.kt,125,ScheduledEntries,LajurIconAction,Tutup,,Periksa manual,
+ScheduledEntries.kt,155,ScheduledEntries,BareAction,Reset,plan-reset,ID tercatat,Planned
+ScheduledEntries.kt,199,SchedulePlanning,CatalogRow,Tagihan rutin,planning-bills,ID tercatat,Planned
+ScheduledEntries.kt,202,SchedulePlanning,CatalogRow,Pelacak,planning-trackers,ID tercatat,Planned
+ScheduledEntries.kt,204,SchedulePlanning,CatalogRow,Tujuan,planning-goals,ID tercatat,Planned
+SecurityPanels.kt,37,SecurityPanel,Action,Uji alur autentikasi,identity-open,ID tercatat,Security
+SecurityPanels.kt,40,SecurityPanel,Action,Uji callback OAuth,callback-open,ID tercatat,Security
+SecurityPanels.kt,44,SecurityPanel,CatalogRow,Metode masuk,security-methods,ID tercatat,Security
+SecurityPanels.kt,46,SecurityPanel,CatalogRow,Sesi aktif,security-sessions,ID tercatat,Security
+SecurityPanels.kt,48,SecurityPanel,CatalogRow,Kata sandi,security-password,ID tercatat,Security
+SecurityPanels.kt,51,SecurityPanel,CatalogRow,Zona berbahaya,security-danger,ID tercatat,Security
+SecurityPanels.kt,61,SecurityPanel,Action,Akun dengan kata sandi,security-fixture-password,Belum tercocokkan,
+SecurityPanels.kt,62,SecurityPanel,Action,Akun OAuth saja,security-fixture-oauth,ID tercatat,Security
+SecurityPanels.kt,83,SecurityMethodsPanel,Action,Ubah nama uji,security-rename-…,Belum tercocokkan,
+SecurityPanels.kt,87,SecurityMethodsPanel,Field,Nama passkey uji,security-key-name,Belum tercocokkan,
+SecurityPanels.kt,89,SecurityMethodsPanel,Action,Simpan nama,security-save-name,Belum tercocokkan,
+SecurityPanels.kt,93,SecurityMethodsPanel,Action,Batal,,Periksa manual,
+SecurityPanels.kt,96,SecurityMethodsPanel,Action,Lepaskan metode uji,security-remove-…,Awalan tercatat,SecurityMethods
+SecurityPanels.kt,103,SecurityMethodsPanel,IntentAction,Lepaskan,security-remove-confirm,ID tercatat,SecurityMethods
+SecurityPanels.kt,106,SecurityMethodsPanel,Action,Batal,,Periksa manual,
+SecurityPanels.kt,113,SecurityMethodsPanel,Action,Atur kata sandi uji,,Periksa manual,
+SecurityPanels.kt,129,SecuritySessionsPanel,Action,Cabut sesi uji,security-revoke-…,Awalan tercatat,SecuritySessions
+SecurityPanels.kt,134,SecuritySessionsPanel,Action,Cabut semua sesi lain,security-revoke-all,ID tercatat,SecuritySessions
+SecurityPanels.kt,141,SecuritySessionsPanel,IntentAction,Cabut sesi,security-revoke-confirm,ID tercatat,SecuritySessions
+SecurityPanels.kt,145,SecuritySessionsPanel,Action,Batal,,Periksa manual,
+SecurityPanels.kt,168,SecurityPasswordPanel,Action,Isi data uji,security-password-fill,ID tercatat,SecurityPassword
+SecurityPanels.kt,171,SecurityPasswordPanel,Action,Uji pengaturan kata sandi,security-password-submit,ID tercatat,SecurityPassword
+SecurityPanels.kt,195,SecurityDangerPanel,IntentAction,Uji hapus semua data,security-wipe,ID tercatat,SecurityDanger
+SecurityPanels.kt,200,SecurityDangerPanel,IntentAction,Uji hapus akun,security-delete,Belum tercocokkan,
+SecurityPanels.kt,206,SecurityDangerPanel,Field,Konfirmasi uji,security-danger-confirm,Belum tercocokkan,
+SecurityPanels.kt,210,SecurityDangerPanel,CatalogRow,Saya memahami dampaknya,security-sharing-ack,ID tercatat,SecurityDanger
+SecurityPanels.kt,212,SecurityDangerPanel,CatalogRow,Saya memahami dampaknya,security-sharing-ack,ID tercatat,SecurityDanger
+SecurityPanels.kt,214,SecurityDangerPanel,IntentAction,Konfirmasi simulasi,security-danger-review,ID tercatat,SecurityDanger
+SecurityPanels.kt,221,SecurityDangerPanel,Action,Tutup,security-danger-close,Belum tercocokkan,
+ServerCashPanel.kt,414,CashReview,Action,Simpan nomor bukti sementara · Ya,save-proof,Belum tercocokkan,
+ServerCashPanel.kt,484,CashReview,Action,Kode pemulihan akan disimpan,save-command,Belum tercocokkan,
+ServerCashPanel.kt,492,CashReview,Field,Ketik HAPUS,trash-ack,Belum tercocokkan,
+ServerCashPanel.kt,494,CashReview,IntentAction,cash-confirm,cash-confirm,Belum tercocokkan,
+ServerCashPanel.kt,497,CashReview,Action,Kembali,cash-back,Belum tercocokkan,
+ServerCashPanel.kt,506,CashForm,Field,Contoh Kas harian,cash-name,Belum tercocokkan,
+ServerCashPanel.kt,520,CashForm,Action,Batal transfer,cash-transfer,Belum tercocokkan,
+ServerCashPanel.kt,549,CashForm,Field,Catatan,cash-note,Belum tercocokkan,
+ServerCashPanel.kt,554,CashForm,Field,0,cash-amount,Belum tercocokkan,
+ServerCashPanel.kt,557,CashForm,Field,0,cash-edit-second,Belum tercocokkan,
+ServerCashPanel.kt,564,CashForm,Action,Jadwalkan sebagai rencana,entry-plan,Belum tercocokkan,
+ServerCashPanel.kt,570,CashForm,Field,TTTT-BB-HH,entry-plan-date,Belum tercocokkan,
+ServerCashPanel.kt,579,CashForm,Field,Cari penerima (opsional),cash-payee-search,Belum tercocokkan,
+ServerCashPanel.kt,581,CashForm,Action, ×,cash-clear-payee,Belum tercocokkan,
+ServerCashPanel.kt,601,CashForm,Field,Cari kategori,cash-category-search,Belum tercocokkan,
+ServerCashPanel.kt,610,CashForm,Action,Lainnya,,Periksa manual,
+ServerCashPanel.kt,613,CashForm,Action,Hapus pembagian,cash-split,Belum tercocokkan,
+ServerCashPanel.kt,617,CashForm,Field,0,cash-part-amount,Belum tercocokkan,
+ServerCashPanel.kt,619,CashForm,Field,Kategori kedua,cash-part-query,Belum tercocokkan,
+ServerCashPanel.kt,631,CashForm,Action,Tinjau,cash-review,Belum tercocokkan,
+ServerCashPanel.kt,634,CashForm,Action,Batal,cash-cancel,ID tercatat,tab-Accounts
+ServerCashPanel.kt,641,EntryActions,Action,Koreksi kedua rekening,cash-edit-payment,Belum tercocokkan,
+ServerCashPanel.kt,655,edit,Action,Koreksi,cash-edit-…,Belum tercocokkan,
+ServerCashPanel.kt,660,refund,Action,Pengembalian,cash-refund-…,Belum tercocokkan,
+ServerCashPanel.kt,675,EntryActions,IntentAction,Pulihkan,cash-move-…,Belum tercocokkan,
+ServerCashPanel.kt,680,EntryActions,IntentAction,Hapus permanen,trash-purge-…,Awalan tercatat,Trash
+ServerCashPanel.kt,775,ServerCashPanel,Action,Periksa bukti transfer,cash-retry,ID tercatat,tab-Dashboard
+ServerCashPanel.kt,778,ServerCashPanel,Action,Lihat saldo dan jurnal,cash-inspect,Belum tercocokkan,
+ServerCashPanel.kt,792,ServerCashPanel,Action,Lainnya,,Periksa manual,
+ServerCashPanel.kt,801,ServerCashPanel,Action,Lanjut mengisi,cash-keep,Belum tercocokkan,
+ServerCashPanel.kt,802,ServerCashPanel,IntentAction,Buang perubahan,cash-discard,Belum tercocokkan,
+ServerCashPanel.kt,831,ServerCashPanel,Action,Tampilkan semua rekening,home-clear,Belum tercocokkan,
+ServerCashPanel.kt,904,ServerCashPanel,Action,Buat rekening,cash-create,ID tercatat,tab-Accounts
+ServerCashPanel.kt,921,ServerCashPanel,Action, · ,cash-activate-…,Belum tercocokkan,
+ServerCashPanel.kt,935,ServerCashPanel,Field,Nama akun,cash-rename,Belum tercocokkan,
+ServerCashPanel.kt,936,ServerCashPanel,Action,Ubah nama,cash-change,Belum tercocokkan,
+ServerCashPanel.kt,940,ServerCashPanel,Action,Arsipkan,cash-archive,Belum tercocokkan,
+ServerCashPanel.kt,943,ServerCashPanel,Action,Semua akun,cash-accounts,ID tercatat,tab-Accounts
+ServerCashPanel.kt,949,ServerCashPanel,BareAction,Kembali ke jurnal,cash-trash,ID tercatat,tab-Journal
+ServerCashPanel.kt,950,ServerCashPanel,CatalogRow,Sampah,cash-trash,ID tercatat,tab-Journal
+ServerCashPanel.kt,1009,ServerCashPanel,Action,Muat riwayat sebelumnya,history-next,Belum tercocokkan,
+ServerCashPanel.kt,1028,ServerCashPanel,Action,Pulihkan hasil filter,trash-restore-results,Belum tercocokkan,
+ServerCashPanel.kt,1032,ServerCashPanel,Action,Hapus permanen hasil filter,trash-purge-results,Belum tercocokkan,
+ServerCashPanel.kt,1042,ServerCashPanel,Action,Batal memilih,cash-select,Belum tercocokkan,
+ServerCashPanel.kt,1046,ServerCashPanel,Action,Tinjau pilihan,cash-batch,Belum tercocokkan,
+ServerCashPanel.kt,1053,ServerCashPanel,Field,Cari label,batch-tag-find,Belum tercocokkan,
+ServerCashPanel.kt,1055,ServerCashPanel,Action,Tambahkan ,batch-add-…,Belum tercocokkan,
+ServerCashPanel.kt,1060,ServerCashPanel,Action,Lepas ,batch-remove-…,Belum tercocokkan,
+ServerCashPanel.kt,1106,ServerCashPanel,Action,Lainnya,cash-more,Belum tercocokkan,
+ServerCashPanel.kt,1108,ServerCashPanel,Action,Muat ulang,cash-refresh,ID tercatat,tab-Dashboard
+ServiceBoundaryPanels.kt,24,BankConnectionsPanel,Action,Buat ulang contoh lokal,bank-reset,Belum tercocokkan,
+ServiceBoundaryPanels.kt,28,BankConnectionsPanel,CatalogRow, · ,bank-open-…,Awalan tercatat,BankConnections
+ServiceBoundaryPanels.kt,38,BankConnectionDetailPanel,Action,Kembali ke koneksi,bank-notfound-back,Belum tercocokkan,
+ServiceBoundaryPanels.kt,62,BankConnectionDetailPanel,Field,Nama koneksi contoh,bank-name,Belum tercocokkan,
+ServiceBoundaryPanels.kt,63,BankConnectionDetailPanel,Action,Simpan nama uji,bank-save-name,ID tercatat,BankConnectionDetail
+ServiceBoundaryPanels.kt,67,BankConnectionDetailPanel,Action,Batal,,Periksa manual,
+ServiceBoundaryPanels.kt,68,BankConnectionDetailPanel,Action,Ubah nama,bank-rename,ID tercatat,BankConnectionDetail
+ServiceBoundaryPanels.kt,79,BankConnectionDetailPanel,Action,Sinkronisasi belum terhubung,bank-sync,Belum tercocokkan,
+ServiceBoundaryPanels.kt,80,BankConnectionDetailPanel,Action,Simulasikan izin berakhir,bank-consent-scenario,ID tercatat,BankConnectionDetail
+ServiceBoundaryPanels.kt,88,BankConnectionDetailPanel,IntentAction,Putus koneksi contoh,bank-disconnect-confirm,ID tercatat,BankConnectionDetail
+ServiceBoundaryPanels.kt,91,BankConnectionDetailPanel,Action,Batal,,Periksa manual,
+ServiceBoundaryPanels.kt,92,BankConnectionDetailPanel,IntentAction,Putus koneksi contoh,bank-disconnect,ID tercatat,BankConnectionDetail
+ServiceBoundaryPanels.kt,145,BillingPanel,Action,Kelola langganan tidak tersedia,billing-manage,Belum tercocokkan,
+ServiceBoundaryPanels.kt,148,BillingPanel,CatalogRow,Uji status paket,billing-scenario,ID tercatat,Billing
+ServiceBoundaryPanels.kt,152,BillingPanel,CatalogRow,Kembali ke status tidak diketahui,,Periksa manual,
+ServiceBoundaryPanels.kt,153,BillingPanel,CatalogRow,App Store,billing-scenario-…,Awalan tercatat,Billing
+ServiceBoundaryPanels.kt,174,AdministrationPanel,Action,Tinjau contoh antarmuka admin,admin-sample,ID tercatat,Administration
+ServiceBoundaryPanels.kt,175,AdministrationPanel,Action,Tutup contoh,admin-close-sample,Belum tercocokkan,
+ServiceBoundaryPanels.kt,179,AdministrationPanel,ChoiceSegments,Investasi,,Periksa manual,
+ServiceBoundaryPanels.kt,189,AdministrationPanel,Action,Sinkronisasi tidak tersedia,admin-price-sync,Belum tercocokkan,
+ServiceBoundaryPanels.kt,194,AdministrationPanel,Action,Unggah tidak tersedia,admin-price-upload,Belum tercocokkan,
+ServiceBoundaryPanels.kt,198,AdministrationPanel,Field,Judul contoh,admin-title,Belum tercocokkan,
+ServiceBoundaryPanels.kt,200,AdministrationPanel,Field,Penerima @example.invalid,admin-recipients,Belum tercocokkan,
+ServiceBoundaryPanels.kt,203,AdministrationPanel,CatalogRow,Informasi,admin-icon-…,Belum tercocokkan,
+ServiceBoundaryPanels.kt,211,AdministrationPanel,Action,Tinjau draf,admin-review,ID tercatat,Administration
+ServiceBoundaryPanels.kt,216,AdministrationPanel,Action,Pengiriman tidak tersedia,admin-send,Belum tercocokkan,
+SharingPanels.kt,62,SharedWithMePanel,Action,Lihat rumah tangga uji,sharing-household,ID tercatat,SharedWithMe
+SharingPanels.kt,82,SharedWithMePanel,Action,Terima undangan uji,share-accept-…,Awalan tercatat,SharedWithMe
+SharingPanels.kt,86,SharedWithMePanel,Action,Tolak undangan,share-decline-…,Belum tercocokkan,
+SharingPanels.kt,89,SharedWithMePanel,Action,Batal,,Periksa manual,
+SharingPanels.kt,90,SharedWithMePanel,Action,Tinjau undangan,share-review-…,Awalan tercatat,SharedWithMe
+SharingPanels.kt,103,SharedWithMePanel,IntentAction,Keluar dari akses,share-leave-confirm,ID tercatat,SharedWithMe
+SharingPanels.kt,106,SharedWithMePanel,Action,Batal,,Periksa manual,
+SharingPanels.kt,107,SharedWithMePanel,Action,Keluar dari akses uji,share-leave-…,Awalan tercatat,SharedWithMe
+SharingPanels.kt,154,HouseholdPanel,Action,Simpan izin uji,house-member-save,ID tercatat,Household
+SharingPanels.kt,157,HouseholdPanel,Action,Batal,,Periksa manual,
+SharingPanels.kt,160,HouseholdPanel,IntentAction,Cabut akses,house-member-revoke-confirm,Belum tercocokkan,
+SharingPanels.kt,161,HouseholdPanel,Action,Batal,,Periksa manual,
+SharingPanels.kt,163,HouseholdPanel,Action,Ubah izin,house-member-edit-…,Awalan tercatat,Household
+SharingPanels.kt,166,HouseholdPanel,Action,Cabut,house-member-revoke-…,Belum tercocokkan,
+SharingPanels.kt,171,HouseholdPanel,Field,Email @example.invalid,house-invite-email,Belum tercocokkan,
+SharingPanels.kt,173,HouseholdPanel,Action,Buat undangan lokal,house-invite-create,ID tercatat,Household
+SharingPanels.kt,186,HouseholdPanel,IntentAction,Batalkan undangan,house-invite-cancel-confirm,ID tercatat,Household
+SharingPanels.kt,187,HouseholdPanel,Action,Kembali,,Periksa manual,
+SharingPanels.kt,189,HouseholdPanel,Action,Kirim ulang uji,house-invite-resend-…,Belum tercocokkan,
+SharingPanels.kt,190,HouseholdPanel,Action,Batalkan,house-invite-cancel-…,Awalan tercatat,Household
+SharingPanels.kt,195,HouseholdPanel,Action,Lihat akses dan undangan masuk,house-shared-inbox,Belum tercocokkan,
+SharingPanels.kt,203,SharePolicyPicker,CatalogRow,Baca saja,,Periksa manual,
+SharingPanels.kt,212,SharePolicyPicker,CatalogRow,Transaksi sendiri,,Periksa manual,
+SheetSaveWarning.kt,39,SheetSaveWarning,Action,Coba lagi,sheet-save-retry,ID tercatat,tab-Dashboard
+SourceImportPanel.kt,184,SourceImportPanel,Action,Keluarkan,source-remove-…,Awalan tercatat,MoneyImport
+SourceImportPanel.kt,191,SourceImportPanel,Action,Pembaca MNY belum tersedia,money-parse,Belum tercocokkan,
+SourceImportPanel.kt,197,SourceImportPanel,Action,Memetakan…,statement-map,ID tercatat,StatementImport
+SourceImportPanel.kt,203,SourceImportPanel,Action,Impor CSV,statement-csv-file,Belum tercocokkan,
+SplitPanel.kt,86,SplitPanel,Action,Kembali,split-category-back,Belum tercocokkan,
+SplitPanel.kt,136,SplitPanel,Action,Bagi rata ke $count kategori,split-even,ID tercatat,Split
+SplitPanel.kt,172,SplitPanel,Field,Nominal,split-amount-$index,Awalan tercatat,Split
+SplitPanel.kt,176,SplitPanel,Action,Isi sisa ,split-fill-$index,Awalan tercatat,Split
+SplitPanel.kt,181,SplitPanel,Field,Catatan opsional,split-note-$index,Belum tercocokkan,
+SplitPanel.kt,192,SplitPanel,Action,+  Tambah kategori,add-split,ID tercatat,Split
+SplitPanel.kt,205,SplitPanel,Action,Selesai,split-done,ID tercatat,Split
+StartGuide.kt,129,StartGuide,Action,Kembali ke menu,guide-back,Belum tercocokkan,
+StartGuide.kt,149,StartGuide,CatalogRow,guide-,guide-…,Awalan tercatat,Directory
+TagAlertPanel.kt,21,TagAlertPanel,InsightFold,tag-alerts,tag-alerts,ID tercatat,TagDetail
+TagAlertPanel.kt,28,TagAlertPanel,Action,Tambah pengingat,tag-alert-add,ID tercatat,TagDetail
+TagAlertPanel.kt,40,TagAlertPanel,Action,Lihat transaksi,tag-alert-journal-…,Belum tercocokkan,
+TagAlertPanel.kt,44,TagAlertPanel,Action,Tandai diperiksa,tag-alert-read-…,Belum tercocokkan,
+TagAlertPanel.kt,49,TagAlertPanel,IntentAction,Hapus,tag-alert-confirm,ID tercatat,TagDetail
+TagAlertPanel.kt,52,TagAlertPanel,Action,Batal,,Periksa manual,
+TagAlertPanel.kt,54,TagAlertPanel,Action,Jeda,tag-alert-toggle-…,Awalan tercatat,TagDetail
+TagAlertPanel.kt,57,TagAlertPanel,Action,Ubah,tag-alert-edit-…,Awalan tercatat,TagDetail
+TagAlertPanel.kt,58,TagAlertPanel,Action,Hapus pengingat,tag-alert-delete-…,Awalan tercatat,TagDetail
+TagAlertPanel.kt,69,TagAlertPanel,CatalogRow,tag-period-,tag-period-…,Awalan tercatat,TagDetail
+TagAlertPanel.kt,71,TagAlertPanel,Field,Tanggal 1–31,tag-alert-day,ID tercatat,TagDetail
+TagAlertPanel.kt,72,TagAlertPanel,CatalogRow,Transaksi baru,,Periksa manual,
+TagAlertPanel.kt,73,TagAlertPanel,CatalogRow,Total melebihi batas,tag-alert-amount,ID tercatat,TagDetail
+TagAlertPanel.kt,75,TagAlertPanel,Field,Batas rupiah,tag-alert-limit,ID tercatat,TagDetail
+TagAlertPanel.kt,82,TagAlertPanel,Action,Simpan pengingat,tag-alert-save,ID tercatat,TagDetail
+TagAlertPanel.kt,86,TagAlertPanel,Action,Batal,,Periksa manual,
+TrackerLines.kt,59,TrackerLinesPanel,InsightFold,tracker-lines,tracker-lines,ID tercatat,TrackerDetail
+TrackerLines.kt,84,TrackerLinesPanel,Action,Lihat transaksi pos,tracker-view-…,Belum tercocokkan,
+TrackerLines.kt,86,TrackerLinesPanel,Action,Ubah pos,tracker-line-edit-…,Awalan tercatat,TrackerDetail
+TrackerLines.kt,87,TrackerLinesPanel,Action,Naik,tracker-line-up-…,Belum tercocokkan,
+TrackerLines.kt,92,TrackerLinesPanel,Action,Hapus pos,tracker-line-drop-…,Awalan tercatat,TrackerDetail
+TrackerLines.kt,96,TrackerLinesPanel,CatalogRow,Belum dibagi,tracker-unallocated,Belum tercocokkan,
+TrackerLines.kt,101,TrackerLinesPanel,Action,Batalkan,,Periksa manual,
+TrackerLines.kt,102,TrackerLinesPanel,Action,Hapus pos ini,tracker-line-confirm,ID tercatat,TrackerDetail
+TrackerLines.kt,105,TrackerLinesPanel,Action,Tambah pos,tracker-line-new,ID tercatat,TrackerDetail
+TrackerLines.kt,117,TrackerLinesPanel,Field,Nama pos,tracker-line-name,ID tercatat,TrackerDetail
+TrackerLines.kt,118,TrackerLinesPanel,Field,Nominal opsional,tracker-line-amount,ID tercatat,TrackerDetail
+TrackerLines.kt,121,TrackerLinesPanel,Field,Cari kategori,tracker-line-search,Belum tercocokkan,
+TrackerLines.kt,124,TrackerLinesPanel,CatalogRow,tracker-line-category-,tracker-line-category-…,Awalan tercatat,TrackerDetail
+TrackerLines.kt,128,TrackerLinesPanel,Action,Lainnya,,Periksa manual,
+TrackerLines.kt,129,TrackerLinesPanel,Action,Simpan pos,tracker-line-save,ID tercatat,TrackerDetail
+TrackerLines.kt,131,TrackerLinesPanel,Action,Batal,tracker-line-cancel,Belum tercocokkan,
+TrackerPanels.kt,44,TrackerDirectory,Field,Cari pelacak,tracker-search,Belum tercocokkan,
+TrackerPanels.kt,45,TrackerDirectory,Action,Tambah,tracker-create,ID tercatat,Trackers
+TrackerPanels.kt,66,TrackerDirectory,DetailChoice,Filter,tracker-filters,ID tercatat,Trackers
+TrackerPanels.kt,72,TrackerDirectory,CatalogRow, · ,tracker-mode-…,Awalan tercatat,Trackers
+TrackerPanels.kt,75,TrackerDirectory,CatalogRow,Berisiko atau melewati batas,tracker-risk,Belum tercocokkan,
+TrackerPanels.kt,77,TrackerDirectory,CatalogRow,Sertakan arsip,tracker-archives,ID tercatat,Trackers
+TrackerPanels.kt,94,TrackerDirectory,CatalogRow, · ,tracker-…,Awalan tercatat,TrackerCreate · TrackerDelete · TrackerDetail · TrackerLink · TrackerUnlink · Trackers
+TrackerPanels.kt,118,TrackerDirectory,Action,Tampilkan tiga terbaru,tracker-expand-ended,Belum tercocokkan,
+TrackerPanels.kt,122,TrackerDirectory,Action,Sertakan arsip,tracker-include-archive,Belum tercocokkan,
+TrackerPanels.kt,135,TrackerExceptions,Action,Jangan ingatkan lagi,tracker-dismiss,Belum tercocokkan,
+TrackerPanels.kt,144,TrackerExceptions,CatalogRow,Transaksi yang dikecualikan,tracker-exclusions,ID tercatat,TrackerDetail
+TrackerPanels.kt,155,TrackerExceptions,Action,Izinkan lagi,tracker-allow-…,Awalan tercatat,TrackerDetail
+TrackerPanels.kt,159,TrackerExceptions,Action,Tampilkan lagi,,Periksa manual,
+TrackerPanels.kt,189,TrackerPanel,Field,Nama,tracker-name,Belum tercocokkan,
+TrackerPanels.kt,193,TrackerPanel,CatalogRow,Jenis batas,tracker-kind,Belum tercocokkan,
+TrackerPanels.kt,195,TrackerPanel,CatalogRow,tracker-kind-,tracker-kind-…,Belum tercocokkan,
+TrackerPanels.kt,201,TrackerPanel,Field,Opsional,tracker-limit,Belum tercocokkan,
+TrackerPanels.kt,204,TrackerPanel,PlanningDate,tracker-start,tracker-start,Belum tercocokkan,
+TrackerPanels.kt,205,TrackerPanel,PlanningDate,tracker-end,tracker-end,Belum tercocokkan,
+TrackerPanels.kt,209,TrackerPanel,SmallToggle,tracker-rules,tracker-rules,ID tercatat,TrackerCreate
+TrackerPanels.kt,213,TrackerPanel,CatalogRow,Kategori,tracker-categories,ID tercatat,TrackerCreate
+TrackerPanels.kt,226,TrackerPanel,CatalogRow,Tag,tracker-tags,ID tercatat,TrackerCreate
+TrackerPanels.kt,229,TrackerPanel,CatalogRow,tracker-tag-,tracker-tag-…,Awalan tercatat,TrackerCreate
+TrackerPanels.kt,235,TrackerPanel,SmallToggle,tracker-cleanup,tracker-cleanup,Belum tercocokkan,
+TrackerPanels.kt,246,TrackerPanel,Action,Simpan pelacak,tracker-save,ID tercatat,TrackerCreate
+TrackerPanels.kt,269,TrackerPanel,Action,Ubah,tracker-edit,ID tercatat,TrackerDetail
+TrackerPanels.kt,270,TrackerPanel,Action,Pulihkan,tracker-archive,Belum tercocokkan,
+TrackerPanels.kt,279,TrackerPanel,InsightFold,tracker-timeline,tracker-timeline,Belum tercocokkan,
+TrackerPanels.kt,287,TrackerPanel,CatalogRow,Hari ini ,tracker-day-…,Belum tercocokkan,
+TrackerPanels.kt,293,TrackerPanel,Action,Lainnya,,Periksa manual,
+TrackerPanels.kt,299,TrackerPanel,Action,Tautkan,tracker-link,ID tercatat,TrackerDetail
+TrackerPanels.kt,301,TrackerPanel,Action,Buka di jurnal,tracker-journal,Belum tercocokkan,
+TrackerPanels.kt,310,TrackerPanel,CatalogRow, · ,tracker-row-…,Belum tercocokkan,
+TrackerPanels.kt,319,TrackerPanel,Action,Tampilkan lagi,,Periksa manual,
+TrackerPanels.kt,322,TrackerPanel,Action,Duplikat pelacak,tracker-duplicate,Belum tercocokkan,
+TrackerPanels.kt,325,TrackerPanel,IntentAction,Hapus pelacak,tracker-delete,ID tercatat,TrackerDetail
+TrackerPanels.kt,340,TrackerPanel,Field,Cari transaksi,tracker-link-search,Belum tercocokkan,
+TrackerPanels.kt,356,TrackerPanel,Action,Tampilkan lagi,,Periksa manual,
+TrackerPanels.kt,365,TrackerPanel,Action,Tautkan,tracker-link-save,ID tercatat,TrackerLink
+TrackerPanels.kt,373,TrackerPanel,Confirmation,Lepas transaksi?,tracker-confirm,ID tercatat,TrackerDelete · TrackerUnlink
+TransactionGroupPanel.kt,35,TransactionGroupPanel,Field,Cari grup,group-search,Belum tercocokkan,
+TransactionGroupPanel.kt,36,TransactionGroupPanel,Action,Buat,group-create,ID tercatat,Groups
+TransactionGroupPanel.kt,39,TransactionGroupPanel,CatalogRow,Urutkan,group-sort,Belum tercocokkan,
+TransactionGroupPanel.kt,41,TransactionGroupPanel,CatalogRow,—,,Periksa manual,
+TransactionGroupPanel.kt,50,TransactionGroupPanel,CatalogRow, ,group-row-…,Belum tercocokkan,
+TransactionGroupPanel.kt,70,TransactionGroupPanel,Action,Pilih transaksi,group-add,ID tercatat,GroupDetail
+TransactionGroupPanel.kt,71,TransactionGroupPanel,Action,Ubah grup,group-edit,ID tercatat,GroupDetail
+TransactionGroupPanel.kt,79,TransactionGroupPanel,CatalogRow, · ,group-member-…,Belum tercocokkan,
+TransactionGroupPanel.kt,96,TransactionGroupPanel,IntentAction,Hapus grup,group-delete,ID tercatat,GroupDetail
+TransactionGroupPanel.kt,121,TransactionGroupPanel,Field,Nama grup,group-name,ID tercatat,GroupEdit
+TransactionGroupPanel.kt,123,TransactionGroupPanel,Field,Opsional,group-note,Belum tercocokkan,
+TransactionGroupPanel.kt,125,TransactionGroupPanel,InsightFold,group-symbol,group-symbol,Belum tercocokkan,
+TransactionGroupPanel.kt,126,TransactionGroupPanel,CatalogRow,group-symbol-,group-symbol-…,Belum tercocokkan,
+TransactionGroupPanel.kt,134,TransactionGroupPanel,Field,Cari transaksi,group-member-search,Belum tercocokkan,
+TransactionGroupPanel.kt,155,TransactionGroupPanel,Action,Tampilkan lainnya,group-more,Belum tercocokkan,
+TransactionGroupPanel.kt,168,TransactionGroupPanel,Action,Masukkan ke grup,group-save,ID tercatat,GroupCreate · GroupEdit
+TransactionTemplatePanel.kt,22,TransactionTemplatePanel,Confirmation,Perubahan template dibuang. Draf transaksi tetap ada.,template-discard-confirm,ID tercatat,TemplateDiscard
+TransactionTemplatePanel.kt,28,TransactionTemplatePanel,Confirmation,Template dihapus. Transaksi dan nilai draf tidak berubah.,template-delete-confirm,ID tercatat,TemplateDelete
+TransactionTemplatePanel.kt,32,TransactionTemplatePanel,Confirmation,",
+                ",template-apply-confirm,ID tercatat,TemplateApply
+TransactionTemplatePanel.kt,109,TemplatesList,Action,Ubah,template-edit-${template.id},Awalan tercatat,Templates
+TransactionTemplatePanel.kt,112,TemplatesList,Action,Gunakan,template-use-${template.id},Awalan tercatat,Templates
+TransactionTemplatePanel.kt,124,TemplatesList,Action,Perbarui template aktif,template-update-current,Belum tercocokkan,
+TransactionTemplatePanel.kt,128,TemplatesList,Action,Simpan dari draf,template-save-current,ID tercatat,Templates
+TransactionTemplatePanel.kt,150,TemplateEditor,Field,Nama template,template-name,ID tercatat,TemplateEditor
+TransactionTemplatePanel.kt,152,TemplateEditor,ChoiceSegments,template-kind-${kinds[it].name},,Periksa manual,
+TransactionTemplatePanel.kt,156,TemplateEditor,DetailChoice,Rekening,template-field-account,ID tercatat,TemplateEditor
+TransactionTemplatePanel.kt,161,TemplateEditor,SmallToggle,template-amount-toggle,template-amount-toggle,Belum tercocokkan,
+TransactionTemplatePanel.kt,165,TemplateEditor,Field,Nominal rupiah,template-amount,Belum tercocokkan,
+TransactionTemplatePanel.kt,171,TemplateEditor,DetailChoice,Kategori,template-field-category,Belum tercocokkan,
+TransactionTemplatePanel.kt,173,TemplateEditor,DetailChoice,Mitra transaksi,template-field-payee,Belum tercocokkan,
+TransactionTemplatePanel.kt,175,TemplateEditor,DetailChoice,Tag,template-field-tags,ID tercatat,TemplateEditor
+TransactionTemplatePanel.kt,177,TemplateEditor,DetailChoice,Pembayaran,template-field-payment,Belum tercocokkan,
+TransactionTemplatePanel.kt,183,TemplateEditor,IntentAction,Hapus template,template-delete,ID tercatat,TemplateEditor
+TransactionTemplatePanel.kt,199,TemplateEditor,Action,Simpan template,template-save,ID tercatat,TemplateEditor
+TransactionTemplatePanel.kt,240,TemplateFieldPicker,CatalogRow,template-option-${opt.id?:,template-option-${opt.id?:,Awalan tercatat,TemplateField
+TransactionTemplatePanel.kt,261,TemplateFieldPicker,Action,Muat lagi,,Periksa manual,
+TransactionTemplatePanel.kt,265,TemplateFieldPicker,Action,Lepas tag yang tidak tersedia,template-remove-stale-tags,Belum tercocokkan,
+TransactionTemplatePanel.kt,269,TemplateFieldPicker,Action,Selesai,template-tags-done,ID tercatat,TemplateField
+TransferReview.kt,104,MultipleTransferMatches,Action,Sebelumnya,match-prev,ID tercatat,Editor
+TransferReview.kt,105,MultipleTransferMatches,Action,Berikutnya,match-next,ID tercatat,Editor
+TransferReview.kt,196,TransferMatchActions,Action,review-continue,review-continue,ID tercatat,Editor
+TransferReview.kt,198,TransferMatchActions,Action,Kembali ke draf,review-back,ID tercatat,Editor
+TransferReview.kt,262,ExerciseMenu,Action,Simulasi transfer,lab-transfer-proof,ID tercatat,Lab
+TransferReview.kt,266,ExerciseMenu,CatalogRow,Uji kendala transfer,proof-options,ID tercatat,Lab
+TransferReview.kt,282,ExerciseMenu,CatalogRow,scenario-,scenario-…,Awalan tercatat,GoalDetail · Lab
+TransferReview.kt,338,TransferExerciseContent,Action,Periksa bukti,proof-check,ID tercatat,Lab
+TransferReview.kt,340,TransferExerciseContent,Action,Selesai,proof-close,ID tercatat,Lab
+TrashPanel.kt,33,,Action,Pulihkan semua,trash-restore-all,ID tercatat,Trash
+TrashPanel.kt,37,,Action,Cari dan pilih transaksi,bin-start,ID tercatat,Trash
+TrashPanel.kt,41,,CatalogRow, · ,trash-row-…,Awalan tercatat,Trash · tab-Dashboard
+TrashPanel.kt,49,,IntentAction,Kosongkan sampah,trash-purge-all,ID tercatat,Trash
+TrashPanel.kt,78,,InsightFold,trash-impact,trash-impact,Belum tercocokkan,
+TrashSelection.kt,61,TrashSelection,Field,"Catatan, rekening, tanggal, nominal",bin-search,Belum tercocokkan,
+TrashSelection.kt,62,TrashSelection,InsightFold,bin-filter,bin-filter,ID tercatat,Trash
+TrashSelection.kt,63,TrashSelection,CatalogRow,bin-kind-,bin-kind-…,Awalan tercatat,Trash
+TrashSelection.kt,66,TrashSelection,Action,Urutan penghapusan terbaru,bin-sort,Belum tercocokkan,
+TrashSelection.kt,70,TrashSelection,Action,Pilih semua hasil,bin-all,ID tercatat,Trash
+TrashSelection.kt,73,TrashSelection,Action,Lepas semua,,Periksa manual,
+TrashSelection.kt,74,TrashSelection,Action,Tutup pencarian,bin-close,Belum tercocokkan,
+TrashSelection.kt,80,TrashSelection,Action,Lainnya,,Periksa manual,
+TrashSelection.kt,82,TrashSelection,Action,Tinjau pemulihan,bin-restore,ID tercatat,Trash
+TrashSelection.kt,83,TrashSelection,IntentAction,Tinjau penghapusan,bin-purge,ID tercatat,Trash
+TrashSelection.kt,101,TrashSelection,Action,Batal,bin-cancel,ID tercatat,Trash
+TrashSelection.kt,102,TrashSelection,IntentAction,Pulihkan pilihan,bin-confirm,ID tercatat,Trash
+TrashSelection.kt,119,BinRow,CatalogRow, · ,bin-item-…,Belum tercocokkan,
+VehiclePanel.kt,61,Create,Action,Tambah kendaraan,vehicle-create,ID tercatat,Inventory
+VehiclePanel.kt,77,,InsightFold,vehicle-cost,vehicle-cost,Belum tercocokkan,
+VehiclePanel.kt,80,,CatalogRow,vehicle-cost-,vehicle-cost-…,Belum tercocokkan,
+VehiclePanel.kt,93,,CatalogRow, ,vehicle-row-…,Belum tercocokkan,
+VehiclePanel.kt,114,,Action,Sesuaikan nilai,vehicle-override,ID tercatat,VehicleDetail
+VehiclePanel.kt,115,,Action,Ubah,vehicle-edit,ID tercatat,VehicleDetail
+VenturePanel.kt,48,VentureTermFields,Field,0,venture-entry-percent,Belum tercocokkan,
+VenturePanel.kt,49,VentureTermFields,Field,0,venture-management-percent,Belum tercocokkan,
+VenturePanel.kt,52,VentureTermFields,Field,20,venture-carry-percent,Belum tercocokkan,
+VenturePanel.kt,53,VentureTermFields,Field,0,venture-hurdle-percent,Belum tercocokkan,
+VenturePanel.kt,81,VenturePanel,Action,Tambah investasi usaha,venture-create,ID tercatat,Venture
+VenturePanel.kt,86,VenturePanel,Field,Cari usaha,venture-search,Belum tercocokkan,
+VenturePanel.kt,95,VenturePanel,CatalogRow, · ,venture-…,Awalan tercatat,Venture · VentureDealDetail · VentureDealEditor · VentureEventEditor · VenturePlatformEditor · VenturePlatforms
+VenturePanel.kt,100,VenturePanel,BareAction,Lihat usaha lainnya,,Periksa manual,
+VenturePanel.kt,103,VenturePanel,CatalogRow,Kelola platform,venture-platforms,ID tercatat,Venture
+VenturePanel.kt,106,VenturePanel,InsightFold,venture-exits,venture-exits,ID tercatat,Venture
+VenturePanel.kt,111,VenturePanel,CatalogRow, · lewat,venture-date-…,Awalan tercatat,Venture
+VenturePanel.kt,120,VenturePanel,Action,Tambah platform,venture-platform-create,ID tercatat,VenturePlatforms
+VenturePanel.kt,128,VenturePanel,InsightFold,platform-review-,,Periksa manual,
+VenturePanel.kt,137,VenturePanel,CatalogRow,platform-deal-,platform-deal-…,Belum tercocokkan,
+VenturePanel.kt,148,VenturePanel,Action,Ubah,venture-platform-edit-…,Belum tercocokkan,
+VenturePanel.kt,149,VenturePanel,IntentAction,Hapus,venture-platform-delete-…,Awalan tercatat,VenturePlatforms
+VenturePanel.kt,163,VenturePanel,Field,Nama platform,venture-platform-name,Belum tercocokkan,
+VenturePanel.kt,164,VenturePanel,Field,"Situs (opsional, https://)",venture-platform-website,Belum tercocokkan,
+VenturePanel.kt,165,VenturePanel,Field,Deskripsi,venture-platform-description,Belum tercocokkan,
+VenturePanel.kt,170,VenturePanel,Action,Simpan platform,venture-platform-save,ID tercatat,VenturePlatformEditor
+VenturePanel.kt,178,VenturePanel,Confirmation,Hapus platform?,venture-platform-confirm,Belum tercocokkan,
+VenturePanel.kt,205,VenturePanel,Field,Nama usaha,venture-name,Belum tercocokkan,
+VenturePanel.kt,206,VenturePanel,DetailChoice,Platform,venture-platform-choice,Belum tercocokkan,
+VenturePanel.kt,208,VenturePanel,CatalogRow,Tanpa platform,,Periksa manual,
+VenturePanel.kt,209,VenturePanel,CatalogRow,—,,Periksa manual,
+VenturePanel.kt,215,VenturePanel,ChoiceSegments,Satu,,Periksa manual,
+VenturePanel.kt,219,VenturePanel,Field,Perusahaan target (opsional),venture-company,Belum tercocokkan,
+VenturePanel.kt,227,VenturePanel,Field,IDR,venture-principal,Belum tercocokkan,
+VenturePanel.kt,229,VenturePanel,Field,IDR,venture-entry-fee,Belum tercocokkan,
+VenturePanel.kt,230,VenturePanel,PlanningDate,venture-investment-date,venture-investment-date,Belum tercocokkan,
+VenturePanel.kt,237,VenturePanel,PlanningDate,venture-expected-exit,venture-expected-exit,Belum tercocokkan,
+VenturePanel.kt,239,VenturePanel,Field,Catatan,venture-notes,Belum tercocokkan,
+VenturePanel.kt,242,VenturePanel,Action,Simpan pendanaan,venture-save,ID tercatat,VentureDealEditor
+VenturePanel.kt,255,VenturePanel,DetailHeading,Rincian aktivitas,venture-event-back,Belum tercocokkan,
+VenturePanel.kt,264,VenturePanel,IntentAction,Hapus aktivitas,venture-event-delete-…,Awalan tercatat,VentureDealDetail
+VenturePanel.kt,280,VenturePanel,Action,Catat modal awal,venture-add-event,ID tercatat,VentureDealDetail
+VenturePanel.kt,290,VenturePanel,CatalogRow, ,venture-event-…,Awalan tercatat,VentureDealDetail · VentureEventEditor
+VenturePanel.kt,295,VenturePanel,BareAction,Lihat aktivitas lainnya,venture-events-more,Belum tercocokkan,
+VenturePanel.kt,298,VenturePanel,InsightFold,venture-cutoff,venture-cutoff,Belum tercocokkan,
+VenturePanel.kt,300,VenturePanel,Field,YYYY-MM-DD,venture-date-review,Belum tercocokkan,
+VenturePanel.kt,334,VenturePanel,Action,Ubah pendanaan,venture-edit,Belum tercocokkan,
+VenturePanel.kt,335,VenturePanel,IntentAction,Hapus pendanaan,venture-delete,ID tercatat,VentureDealDetail
+VenturePanel.kt,339,VenturePanel,Confirmation,Hapus pendanaan?,venture-delete-confirm,Belum tercocokkan,
+VenturePanel.kt,366,VenturePanel,DetailChoice,Jenis aktivitas,venture-event-kind,ID tercatat,VentureEventEditor
+VenturePanel.kt,368,VenturePanel,CatalogRow,venture-kind-,venture-kind-…,Awalan tercatat,VentureEventEditor
+VenturePanel.kt,373,VenturePanel,PlanningDate,venture-event-date,venture-event-date,ID tercatat,VentureEventEditor
+VenturePanel.kt,376,VenturePanel,Field,IDR,venture-event-gross,Belum tercocokkan,
+VenturePanel.kt,379,VenturePanel,Field,IDR,venture-event-carry,Belum tercocokkan,
+VenturePanel.kt,382,VenturePanel,Field,IDR,venture-event-nav,Belum tercocokkan,
+VenturePanel.kt,383,VenturePanel,Field,Catatan,venture-event-note,Belum tercocokkan,
+VenturePanel.kt,387,VenturePanel,Action,Simpan aktivitas,venture-event-save,ID tercatat,VentureEventEditor
+VenturePanel.kt,395,VenturePanel,Confirmation,Hapus aktivitas?,venture-event-delete-confirm,Belum tercocokkan,
+WalletDeck.kt,121,DeckToggle,LajurIconButton,wallet-toggle,wallet-toggle,ID tercatat,tab-Accounts
+WalletDeck.kt,454,WalletVisibility,LajurIconButton,wallet-visibility,wallet-visibility,ID tercatat,tab-Accounts
+WalletDeck.kt,546,CardStylePicker,CatalogRow,Desain kartu,card-style,ID tercatat,AccountEdit
+WalletDeck.kt,557,CardStylePicker,CatalogRow,$auto · ,finish-auto,Belum tercocokkan,
+WidgetUI.kt,124,WidgetDetail,CatalogRow,—,,Periksa manual,
+WidgetUI.kt,130,WidgetDetail,Action,Atur widget,,Periksa manual,
+WidgetUI.kt,169,WidgetLayoutEditor,ChoiceSegments,Aktif,,Periksa manual,
+WidgetUI.kt,182,WidgetLayoutEditor,CatalogRow,add-widget-,add-widget-…,Awalan tercatat,WidgetLayout
+WidgetUI.kt,259,WidgetLayoutEditor,Action,↑,,Periksa manual,
+WidgetUI.kt,269,WidgetLayoutEditor,ChoiceSegments,$w × $h,,Periksa manual,
+WidgetUI.kt,288,WidgetLayoutEditor,ChoiceSegments, bln,,Periksa manual,
+WidgetUI.kt,294,WidgetLayoutEditor,IntentAction,Lepas dari dasbor,remove-widget-…,Belum tercocokkan,
+WidgetUI.kt,305,WidgetLayoutEditor,Action,Reset,layout-reset,ID tercatat,WidgetLayout
+WidgetUI.kt,310,WidgetLayoutEditor,Action,Simpan susunan,save-layout,ID tercatat,WidgetLayout
+Workspace.kt,158,WorkspaceList,CatalogRow, · ,first-budget,ID tercatat,tab-Dashboard
+Workspace.kt,171,WorkspaceList,Action,Tambahkan widget,,Periksa manual,
+Workspace.kt,260,GroupRows,CatalogRow,Grup akun,accounts-group-…,Awalan tercatat,tab-Accounts
+Workspace.kt,287,WorkspaceList,InsightFold,accounts-archived,accounts-archived,Belum tercocokkan,
+Workspace.kt,291,WorkspaceList,CatalogRow,archive-,archive-…,Belum tercocokkan,
+Workspace.kt,305,WorkspaceList,CatalogRow,Grup akun,account-groups,Belum tercocokkan,
+Workspace.kt,338,WorkspaceList,Action,Buka sampah,journal-trash,ID tercatat,tab-Dashboard
+Workspace.kt,363,WorkspaceList,Action,Catat transaksi,empty-add,ID tercatat,tab-Journal
+Workspace.kt,365,WorkspaceList,Action,Lihat rencana,journal-planned,ID tercatat,tab-Journal
+Workspace.kt,369,WorkspaceList,Action,Hapus pencarian,clear-query,ID tercatat,tab-Journal
+Workspace.kt,372,WorkspaceList,Action,Lihat semua transaksi,empty-reset,ID tercatat,tab-Journal
+Workspace.kt,376,WorkspaceList,Action,Ubah filter,empty-filters,Belum tercocokkan,
+Workspace.kt,429,WorkspaceList,Action,Catat transaksi,analysis-first-entry,ID tercatat,tab-Analysis
+Workspace.kt,498,ReportDirectory,CatalogRow,report-,report-…,Awalan tercatat,Report · tab-Analysis
+designlab/ComponentCatalog.kt,23,ComponentCatalog,Action,Tutup contoh,lab-catalog,Belum tercocokkan,
+designlab/ComponentCatalog.kt,38,ComponentCatalog,LajurIconButton,Ulangi gerak,lab-replay,Belum tercocokkan,
+designlab/ComponentCatalog.kt,40,ComponentCatalog,Action,Nonaktif,,Periksa manual,
+designlab/ComponentCatalog.kt,47,ComponentCatalog,SmallToggle,lab-switch,lab-switch,Belum tercocokkan,
+designlab/ComponentCatalog.kt,54,ComponentCatalog,Action,Ubah nominal,,Periksa manual,
+designlab/ComponentCatalog.kt,58,ComponentCatalog,Field,Nominal contoh,lab-amount,Belum tercocokkan,
+designlab/ComponentCatalog.kt,66,ComponentCatalog,IntentAction,Atur ulang contoh,,Periksa manual,
+designlab/DesignLab.kt,30,DesignLab,Action,A · Bawaan,,Periksa manual,
+designlab/DesignLab.kt,33,DesignLab,Action,B · Solid,,Periksa manual,
+designlab/DesignLab.kt,37,DesignLab,Action,Matikan kaca,optical-preview,Belum tercocokkan,
+designlab/DesignLab.kt,44,DesignLab,Action,Tutup perbandingan,compare-edges,Belum tercocokkan,
+designlab/DesignLab.kt,65,DesignLab,Action,Berhenti dan lihat hasil,,Periksa manual,
+designlab/DesignLab.kt,73,DesignLab,Field,Tempel JSON,preset,Belum tercocokkan,
+designlab/DesignLab.kt,74,DesignLab,Action,Terapkan,,Periksa manual,
+designsystem/components/Actions.kt,21,Action,IntentAction,—,,Periksa manual,
+designsystem/components/Confirmation.kt,22,Discard,Confirmation,"Jika dibuang, isian yang belum disimpan akan hilang.",discard,ID tercatat,Discard
+designsystem/components/Confirmation.kt,85,Cancel,Action,close,close,ID tercatat,AccountDetail · AccountGroupEdit · AccountGroupUnlink · AccountGroups · Administration · AiSettings · Appearance · AutomationDelete · AutomationDiscard · AutomationEditor · Automations · BankConnections · BillDetail · BillEdit · BillSkip · Billing · Bills · Budget · BudgetLineEdit · BudgetRename · Categories · Category · CsvHistory · Currencies · DataExportConfigure · DataManagement · Delete · Directory · Discard · Duplicate · Editor · Feature · Filters · General · GoalDetail · Goals · GroupAdd · GroupDelete · Groups · Household · Inventory · Investments · Lab · Language · LoanCorrect · LoanDelete · LoanEdit · LoanNote · Loans · MetadataAlias · MetadataMerge · Optimizations · OptionalDraftRemove · PayeeBulkConfirm · PayeeDetail · PayeeDirectory · Planned · PortfolioDelete · PortfolioEventDelete · Receipt · Report · Security · SecurityMethods · SharedWithMe · Source · Split · TagDirectory · Tags · TemplateEditor · TemplateField · Templates · TrackerDetail · TrackerEdit · Trackers · TransferConfirm · TransferScan · Trash · TrashPurge · TrashRestoreAll · Trend · Trial · Venture · VentureDealDelete · VentureEventDelete · VenturePlatformDelete · WidgetDetail · WidgetLayout
+designsystem/components/Confirmation.kt,86,Confirm,IntentAction,—,,Periksa manual,
+ui/CardInspector.kt,49,CardInspector,LajurIconButton,Tutup,inspect-close,Belum tercocokkan,
+ui/CardInspector.kt,60,CardInspector,PeriodStep,Kartu sebelumnya,inspect-prev,Belum tercocokkan,
+ui/CardInspector.kt,68,CardInspector,PeriodStep,Kartu berikutnya,inspect-next,Belum tercocokkan,
+ui/CardInspector.kt,72,CardInspector,Action,Detail rekening,inspect-details,Belum tercocokkan,
+ui/CardInspector.kt,182,TurnableCard,BareAction,Rapatkan uang,cash-fan,Belum tercocokkan,
+ui/charts/MonthlyCharts.kt,56,SpendingReport,ChoiceSegments,Kategori,,Periksa manual,
+ui/charts/MonthlyCharts.kt,60,Part,CatalogRow,—,,Periksa manual,
+ui/charts/MonthlyCharts.kt,280,CashFlow,ChoiceSegments,Tren,,Periksa manual,
+ui/dashboard/BalancePocket.kt,197,BalancePocket,BareAction,Perbesar,folio-enlarge,Belum tercocokkan,
+ui/financial/Receipt.kt,72,Receipt,CatalogRow,Duplikat transaksi,receipt-duplicate,ID tercatat,Receipt
+ui/financial/Receipt.kt,81,Receipt,Action,Kelola pembayaran,receipt-loan,ID tercatat,Receipt
+ui/financial/Receipt.kt,89,Receipt,Action,Ubah,receipt-edit,ID tercatat,Receipt
+ui/financial/Receipt.kt,90,Receipt,IntentAction,Hapus,receipt-delete,ID tercatat,Receipt · tab-Dashboard
+ui/navigation/WorkspaceToolbar.kt,90,ToolbarAction,LajurIconButton,—,,Periksa manual,
+ui/navigation/WorkspaceToolbar.kt,121,Step,PeriodStep,-back,,Periksa manual,

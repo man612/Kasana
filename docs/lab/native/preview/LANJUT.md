@@ -1,5 +1,9 @@
 # Lajur. di Moto G45 5G · gerak antarkomponen
 
+## CP33 lokal · layar detail dan buku contoh
+
+Baca [CP33](CP33.md) untuk keputusan, cakupan pengujian bertahap dan tindak lanjut perangkat. Sumber aplikasi APK `2904267b5`. Pilih Jelajahi data contoh untuk investasi, pendanaan, cicilan, kendaraan dan impor. Data pembanding alat ukur tetap enam rekening dan 572 entri. Periksa berkas bukti sebelum meneruskan.
+
 ## CP32 lokal · jadwal, grafik dan warna
 
 Mulai dari [CP32](CP32.md). Kode APK ada di `3dd2d4ea9`, tes Aliran di `bf4c900cd`. GitHub masih CP28 saat diperiksa. Baca bukti gabungan dan batas pengujian sebelum melanjutkan. Periksa kaca navigasi, penanda grafik dan keterbacaan dompet langsung di Moto G45. Pertahankan referensi visual sampai ada keputusan pemilik.

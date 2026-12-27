@@ -1,5 +1,9 @@
 # Motion 23 · Navigasi, lembar dan kaca Lajur.
 
+## Motion 23 CP33 · pilihan, kalender dan grafik
+
+Baca [CP33](CP33.md) untuk keputusan, cakupan pengujian bertahap dan tindak lanjut perangkat. Sumber aplikasi APK `2904267b5`. Pilih Jelajahi data contoh untuk investasi, pendanaan, cicilan, kendaraan dan impor. Data pembanding alat ukur tetap enam rekening dan 572 entri. Periksa berkas bukti sebelum meneruskan.
+
 ## Motion 23 CP32 · bilah pasif dan gerak grafik
 
 [Catatan CP32](CP32.md) memuat perubahan Rail, geometri pilihan, gestur grafik dan bukti uji. Jangan simpulkan performa GPU dari render komputer. Periksa ulang sentuhan tanpa perubahan, gulir vertikal di atas grafik dan mode gerakan dikurangi.
