@@ -105,9 +105,7 @@ internal fun Session.reviseView(expected:Ledger,index:Int,previous:JournalView,t
                 model.update { if(panel==Panel.Filters && journalViews.getOrNull(index)==view) copy(journalViews=journalViews-view) else this }
             }
             BareAction(s("Batal","Cancel"),Modifier.fillMaxWidth()){removing=false}
-            return@key
-        }
-        if(!review){
+        } else if(!review){
             Label(view.name,16,true)
             var title by remember{mutableStateOf(view.name)}
             val unique=session.journalViews.withIndex().none{it.index!=index && it.value.name.equals(title.trim(),true)}
