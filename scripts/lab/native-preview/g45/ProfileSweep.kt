@@ -13,7 +13,7 @@ internal fun MainActivity.Sweep() {
         val marks = StringBuilder()
         val initial = withTimeoutOrNull(8000) { model.state.first { it.firstRun || it.ledger != null || it.failed } }
         if (initial?.firstRun != true || model.storage.state.value != DiskStatus.Off) return@LaunchedEffect
-        model.exploreSample()
+        model.exploreSample(includeExamples=false)
         val demo = withTimeoutOrNull(12000) { model.state.first { it.ledger != null } } ?: return@LaunchedEffect
         if (demo.startedEmpty || demo.ledger?.entries?.size != 572 || demo.ledger?.accounts?.size != 6) return@LaunchedEffect
         delay(2600)
