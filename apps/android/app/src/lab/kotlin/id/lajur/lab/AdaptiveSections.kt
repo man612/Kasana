@@ -120,7 +120,7 @@ internal fun twoPaneSize(width:Int,height:Int,scale:Float)=width>=840 && height>
     }
 }
 
-@Composable internal fun SectionMenu(session:Session,model:LabModel,rail:Boolean){
+@Composable internal fun SectionMenu(session:Session,model:LabModel,rail:Boolean,scroll:ScrollState){
     val origin=session.panel ?: return
     val report=origin==Panel.Report
     val s=style
@@ -133,7 +133,6 @@ internal fun twoPaneSize(width:Int,height:Int,scale:Float)=width>=840 && height>
     val count=if(report)reports.size else settings.size
     val focus=remember(report,count){List(count){FocusRequester()}}
     var help by remember { mutableStateOf(false) }
-    val scroll=rememberScrollState()
     Column((if(rail) Modifier.width(if(collapsed)64.dp else 232.dp) else Modifier.fillMaxWidth())
         .fillMaxHeight().testTag(if(rail)"section-rail" else "settings-index")
         .verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(5.dp)){

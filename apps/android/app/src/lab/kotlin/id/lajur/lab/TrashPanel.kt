@@ -28,8 +28,8 @@ import androidx.compose.ui.unit.dp
                 RevealItem(0){Card{
                     PanelHeading(LajurGlyph.Trash,ledger.deleted.size.toString()+" "+s("item di sampah","items in trash"),
                         ledger.deleted.count{it.entries.size>1}.toString()+s(" transfer berpasangan"," paired transfers"))
-                    Label(s("Pilih satu item untuk melihat dampak pemulihan pada saldo.",
-                        "Select an item to review the effect of restoring it."),13,color=s.muted)
+                    Label(s("Buka satu item untuk memeriksa saldo. Kedua sisi transfer dipulihkan atau dihapus bersama.",
+                        "Open an item to check balances. Both sides of a transfer are restored or deleted together."),13,color=s.muted)
                     Action(s("Pulihkan semua","Restore all"),Modifier.fillMaxWidth().testTag("trash-restore-all"),true){
                         model.update{copy(panel=Panel.TrashRestoreAll,trashFailed=false)}
                     }
@@ -46,6 +46,9 @@ import androidx.compose.ui.unit.dp
                             })
                     }}
                 }
+                Hairline()
+                Label(s("Mengosongkan sampah menghapus semua item secara permanen. Saldo tetap.",
+                    "Emptying trash permanently removes every item. Balances stay the same."),13,color=s.muted)
                 IntentAction(s("Kosongkan sampah","Empty trash"),Modifier.fillMaxWidth().testTag("trash-purge-all"),
                     ActionIntent.Destructive,true){
                     model.update{copy(panel=Panel.TrashPurgeAll,trashFailed=false)}
@@ -75,14 +78,16 @@ import androidx.compose.ui.unit.dp
                     e.splits.forEach{split->CatalogRow(split.category.name,split.note.ifBlank{null},split.amount)}
                 }
             }}
+            val allowed=remember(ledger,selected){ledger.canRestoreRows(selected.entries)}
+            if(!allowed)RestoreBlocked()
             InsightFold("trash-impact",s("Saldo jika dipulihkan","Balances after restore")){
                 val impact=remember(ledger,selected){ledger.restoreImpact(selected)}
                 if(impact==null)Label(s("Pemulihan tidak tersedia.","Cannot restore this item."),14,color=s.red)
                 else if(impact.isEmpty())Label(s("Saldo tetap.","Balances unchanged."),14)
                 else for((a,n) in impact)CatalogRow(a.name,s.money(n.first)+" → "+s.money(n.second))
             }
-            RevealItem(2){Action(s("Pulihkan transaksi","Restore transaction"),Modifier.fillMaxWidth().testTag("trash-restore"),true,!session.saving){
-                model.applyTrash(TrashChange(TrashAction.Restore,selected.key))
+            RevealItem(2){Action(s("Pulihkan transaksi","Restore transaction"),Modifier.fillMaxWidth().testTag("trash-restore"),true,!session.saving && allowed){
+                model.applyTrash(TrashChange(TrashAction.Restore,selected.key),ledger)
             }}
             RevealItem(3){IntentAction(s("Hapus permanen","Delete permanently"),Modifier.fillMaxWidth().testTag("trash-purge"),ActionIntent.Destructive,!session.saving){
                 model.update{copy(panel=Panel.TrashPurge,trashFailed=false)}
@@ -95,11 +100,28 @@ import androidx.compose.ui.unit.dp
             val count=if(all)ledger.deleted.size else 1
             val action=if(restore)TrashAction.RestoreAll else if(all)TrashAction.PurgeAll else TrashAction.Purge
             val headline=if(restore)s("Pulihkan semua?","Restore all?")else if(all)s("Kosongkan sampah?","Empty trash?")else s("Hapus permanen?","Delete permanently?")
-            val entries=if(all)ledger.deleted.flatMap{it.entries} else selected?.entries.orEmpty()
-            val planned=entries.count{it.isPlanned}
-            val subject=if(all) s("${entries.size-planned} baris aktual · $planned terencana",
-                "${entries.size-planned} posted rows · $planned planned")
-                else entries.joinToString("\n"){s.entrySubject(it)}
+            val entries=remember(ledger,selected,all){
+                if(all)ledger.deleted.flatMap{it.entries} else selected?.entries.orEmpty()
+            }
+            if(restore && !remember(ledger){ledger.canRestoreRows(entries)}){
+                RestoreBlocked()
+                Action(s("Kembali ke sampah","Back to trash"),Modifier.fillMaxWidth().testTag("close")){
+                    model.update{back()}
+                }
+                return
+            }
+            val subject=remember(ledger,selected,action,s){
+                if(!all)entries.joinToString("\n"){s.entrySubject(it)}
+                else {
+                    val planned=entries.count{it.isPlanned}
+                    val pairs=ledger.deleted.count{it.entries.size>1}
+                    val summary=s("${entries.size-planned} baris aktual · $planned terencana",
+                        "${entries.size-planned} posted rows · $planned planned")
+                    val transfers=if(pairs==0)"" else s("\n$pairs transfer berpasangan","\n$pairs paired transfers")
+                    val impact=if(restore)ledger.restoreSummary(ledger.deleted,s) else ""
+                    summary+transfers+impact
+                }
+            }
             val description=if(restore)s("$count item dipulihkan ke status awal; saldo aktual dihitung kembali.",
                 "$count items return to their original state; actual balances are recalculated.")
                 else s("$count item dihapus permanen. Tindakan ini tidak dapat dibatalkan dan tidak mengubah saldo aktual.",
@@ -109,9 +131,32 @@ import androidx.compose.ui.unit.dp
                 "trash-confirm",!session.saving&&count>0&&(all||selected!=null),session.trashFailed,{model.update{back()}},
                 intent=if(restore)ActionIntent.Primary else ActionIntent.Destructive,subject=subject,
                 symbol=if(restore)LajurGlyph.Clock else null) {
-                model.applyTrash(TrashChange(action,if(all)null else selected?.key))
+                model.applyTrash(TrashChange(action,if(all)null else selected?.key),ledger)
             }
         }
         else->Unit
+    }
+}
+
+internal fun Ledger.canRestoreRows(rows:List<Entry>) =
+    rows.isNotEmpty() && runCatching { loanRestoreAllowed(rows) }.getOrDefault(false)
+
+@Composable internal fun RestoreBlocked(){
+    val s=style
+    Label(s("Ada transaksi kendaraan atau cicilan yang tidak bisa dipulihkan. Periksa rinciannya atau pilih item lain. Saldo tetap.",
+        "A vehicle or loan entry cannot be restored. Check its details or choose other items. Balances stay the same."),
+        14,color=s.red,modifier=Modifier.testTag("restore-blocked"))
+}
+
+internal fun Ledger.restoreSummary(batches:List<DeletedBatch>,s:Style):String{
+    val changes=batches.restoreDeltas().filterValues{it.signum()!=0}
+    if(changes.isEmpty())return s("\nSaldo tetap.","\nBalances unchanged.")
+    return buildString{
+        append(s("\nSaldo setelah dipulihkan","\nBalances after restore"))
+        for((account,delta) in changes.entries.take(3)){
+            append("\n").append(account.name).append(" · ")
+            append(s.grossMoney(balances.getValue(account).toBigInteger()+delta))
+        }
+        if(changes.size>3)append(s("\nDan ${changes.size-3} rekening lain","\nAnd ${changes.size-3} other accounts"))
     }
 }

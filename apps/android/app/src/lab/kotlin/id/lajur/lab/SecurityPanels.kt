@@ -120,8 +120,8 @@ private fun Style.methodKind(method:LoginMethod)=when(method.kind){
     var selected by remember{mutableStateOf<String?>(null)}
     var all by remember{mutableStateOf(false)}
     androidx.activity.compose.BackHandler(selected!=null || all){selected=null;all=false}
-    PanelHeading(LajurGlyph.Clock,s("Sesi perangkat sintetis","Synthetic device sessions"),snapshot.otherSessions.size.toString()+s(" sesi lain"," other sessions"))
-    CatalogGroup{
+    PanelHeading(LajurGlyph.Clock,s("Perangkat contoh","Sample devices"),snapshot.otherSessions.size.toString()+s(" sesi lain"," other sessions"))
+    if(selected==null && !all)CatalogGroup{
         snapshot.sessions.sortedByDescending{it.id==snapshot.currentId}.forEachIndexed{i,device->
             if(i>0)SheetRule()
             CatalogRow(device.device,if(device.id==snapshot.currentId)s("Perangkat saat ini","Current device")else s("Sesi uji","Test session"),
@@ -131,18 +131,22 @@ private fun Style.methodKind(method:LoginMethod)=when(method.kind){
             }
         }
     }
-    if(snapshot.otherSessions.isNotEmpty())Action(s("Cabut semua sesi lain","Revoke all other sessions"),Modifier.fillMaxWidth().testTag("security-revoke-all"),enabled=snapshot.currentKnown){
+    if(selected==null && !all && snapshot.otherSessions.isNotEmpty())IntentAction(s("Cabut semua sesi lain","Revoke all other sessions"),Modifier.fillMaxWidth().testTag("security-revoke-all"),ActionIntent.Destructive,enabled=snapshot.currentKnown){
         all=true;selected=null
     }
     if(selected!=null||all)Card{
         Label(if(all)snapshot.otherSessions.size.toString()+s(" perangkat lain"," other devices") else snapshot.sessions.firstOrNull{it.id==selected}?.device.orEmpty(),14,true,s.muted)
         Label(if(all)s("Cabut semua sesi uji lainnya?","Revoke all other test sessions?")else s("Cabut sesi uji ini?","Revoke this test session?"),15,true)
-        Label(s("Sesi saat ini tidak diubah. Ini hanya mengubah daftar sintetis.","The current session is untouched. This modifies only the synthetic list."),12,color=s.muted)
+        Label(s("Hanya daftar perangkat contoh yang berubah. Perangkat ini tetap masuk.","Only the sample device list changes. You stay signed in here."),12,color=s.muted)
         IntentAction(s("Cabut sesi","Revoke session"),Modifier.fillMaxWidth().testTag("security-revoke-confirm"),ActionIntent.Destructive,snapshot.currentKnown){
-            model.update{val next=if(all)securityLab.revokeOthers()else selected?.let(securityLab::revoke);if(next==null)this else copy(securityLab=next)}
+            model.update{
+                if(panel!=Panel.SecuritySessions || securityLab!==snapshot || ledger!==session.ledger || !sectionReady())return@update this
+                val next=if(all)securityLab.revokeOthers() else selected?.let(securityLab::revoke)
+                if(next==null)this else copy(securityLab=next)
+            }
             selected=null;all=false
         }
-        Action(s("Batal","Cancel"),Modifier.fillMaxWidth()){selected=null;all=false}
+        Action(s("Batal","Cancel"),Modifier.fillMaxWidth().testTag("security-revoke-cancel")){selected=null;all=false}
     }
     if(!snapshot.currentKnown)Label(s("Identitas sesi saat ini tidak diketahui; tindakan diblokir.","Current session is unknown; actions are blocked."),13,color=s.red)
     else if(snapshot.otherSessions.isEmpty())Label(s("Tidak ada sesi lain.","No other sessions."),13,color=s.muted)
@@ -189,35 +193,68 @@ private fun Style.methodKind(method:LoginMethod)=when(method.kind){
     val demoEmail="demo@example.invalid"
     fun choose(op:DangerOperation?){operation=op;input="";reviewed=false;acknowledge=false;done=false}
     androidx.activity.compose.BackHandler(operation!=null){choose(null)}
-    Card{
-        Label(s("Penghapusan data","Data deletion"),17,true,color=s.red)
-        Label(s("Simulasi ini memeriksa konfirmasi penghapusan catatan keuangan dan dampaknya pada akses bersama. Data tetap utuh.","Check the confirmation for wiping financial records and the impact on shared access. Data stays intact."),13,color=s.muted)
-        IntentAction(s("Uji hapus semua data","Test wipe data"),Modifier.fillMaxWidth().testTag("security-wipe"),ActionIntent.Destructive,true){choose(DangerOperation.WipeData)}
+    if(operation==null){
+        Card{
+            Label(s("Penghapusan data","Data deletion"),17,true,color=s.red)
+            Label(s("Simulasi ini memeriksa konfirmasi penghapusan catatan keuangan dan dampaknya pada akses bersama. Data tetap utuh.","Check the confirmation for wiping financial records and the impact on shared access. Data stays intact."),13,color=s.muted)
+            IntentAction(s("Uji hapus semua data","Test wipe data"),Modifier.fillMaxWidth().testTag("security-wipe"),ActionIntent.Destructive,true){choose(DangerOperation.WipeData)}
+        }
+        Card{
+            Label(s("Penghapusan akun","Account deletion"),17,true,color=s.red)
+            Label(s("Simulasi ini memeriksa alamat akun uji. Tidak ada akun yang dihapus.","This simulation checks the test account address. No account is deleted."),13,color=s.muted)
+            IntentAction(s("Uji hapus akun","Test delete account"),Modifier.fillMaxWidth().testTag("security-delete"),ActionIntent.Destructive,true){choose(DangerOperation.DeleteAccount)}
+        }
+        return
+    }
+    val op=operation ?: return
+    val wipe=op==DangerOperation.WipeData
+    val title=if(wipe)s("Uji hapus data","Test data wipe") else s("Uji hapus akun","Test account deletion")
+    if(done){
+        Card{
+            PanelHeading(LajurGlyph.Shield,title,s("Simulasi selesai","Simulation complete"))
+            Label(s("Konfirmasi uji lolos. Tidak ada akun, transaksi, sesi atau data yang dihapus.",
+                "Test confirmation passed. No account, transaction, session or data was deleted."),14,color=s.green)
+            Action(s("Selesai","Done"),Modifier.fillMaxWidth().testTag("security-danger-close")){choose(null)}
+        }
+        return
     }
     Card{
-        Label(s("Penghapusan akun","Account deletion"),17,true,color=s.red)
-        Label(s("Simulasi ini memeriksa alamat akun uji. Tidak ada akun yang dihapus.","This simulation checks the test account address. No account is deleted."),13,color=s.muted)
-        IntentAction(s("Uji hapus akun","Test delete account"),Modifier.fillMaxWidth().testTag("security-delete"),ActionIntent.Destructive,true){choose(DangerOperation.DeleteAccount)}
-    }
-    operation?.let{op->Card{
-        val phrase=if(op==DangerOperation.WipeData)"WIPE MY DATA"else demoEmail
-        PanelHeading(LajurGlyph.Shield,if(op==DangerOperation.WipeData)s("Uji hapus data","Test data wipe") else s("Uji hapus akun","Test account deletion"),s("Ketik persis untuk melanjutkan","Type exactly to continue"))
+        val phrase=if(wipe)"WIPE MY DATA" else demoEmail
+        PanelHeading(LajurGlyph.Shield,title,if(reviewed)s("2 dari 2 · Tinjau dampak","2 of 2 · Review the impact")
+            else s("1 dari 2 · Ketik persis seperti di bawah","1 of 2 · Type the text below exactly"))
         Label(phrase,15,true)
-        Field(input,s("Konfirmasi uji","Test confirmation"),"security-danger-confirm"){input=it.take(254);reviewed=false;acknowledge=false;done=false}
-        val decision=dangerDecision(op,input,demoEmail,op==DangerOperation.WipeData,acknowledge)
-        if(reviewed&&decision==DangerDecision.NeedSharingAcknowledgement){
-            Label(s("Skenario uji: terdapat sumber daya bersama. Penghapusan production memerlukan persetujuan tambahan.","Test scenario: shared resources exist. Production deletion needs additional acknowledgement."),13,color=s.red)
-            CatalogRow(s("Saya memahami dampaknya","I understand the impact"),selected=acknowledge,multiple=true,modifier=Modifier.testTag("security-sharing-ack"),open={acknowledge=!acknowledge})
-        }else if(reviewed&&op==DangerOperation.WipeData&&acknowledge){
-            CatalogRow(s("Saya memahami dampaknya","I understand the impact"),selected=true,multiple=true,modifier=Modifier.testTag("security-sharing-ack"),open={acknowledge=false})
+        Field(input,s("Konfirmasi uji","Test confirmation"),"security-danger-confirm"){
+            input=it.take(254)
+            reviewed=false
+            acknowledge=false
         }
-        if(!done)IntentAction(if(reviewed)s("Konfirmasi simulasi","Confirm simulation")else s("Periksa konfirmasi","Review confirmation"),
-            Modifier.fillMaxWidth().testTag("security-danger-review"),ActionIntent.Destructive,
-            decision!=DangerDecision.InvalidConfirmation&&(!reviewed||decision==DangerDecision.ReadyForRequest)){
-            if(decision==DangerDecision.NeedSharingAcknowledgement)reviewed=true
-            else if(decision==DangerDecision.ReadyForRequest)done=true
+        val decision=dangerDecision(op,input,demoEmail,wipe,acknowledge)
+        when{
+            reviewed && wipe->{
+                Label(s("Buku contoh ini dipakai bersama. Menghapus catatan akan memengaruhi pengguna lain. Simulasi ini tidak menghapus data.",
+                    "Other people use this sample book. Removing records would affect them too. This simulation keeps all data."),14,color=s.red)
+                CatalogRow(s("Saya memahami dampaknya","I understand the impact"),selected=acknowledge,multiple=true,
+                    modifier=Modifier.testTag("security-sharing-ack"),open={acknowledge=!acknowledge})
+            }
+            reviewed->Label(s("Akun uji $demoEmail tetap utuh. Konfirmasi hanya menyelesaikan simulasi.",
+                "The test account $demoEmail stays intact. Confirming only finishes this simulation."),14,color=s.muted)
+            input.isNotEmpty() && decision==DangerDecision.InvalidConfirmation->
+                Label(s("Teks belum cocok. Periksa huruf dan spasi.","Text does not match. Check capitalization and spaces."),13,color=s.red)
+            else->Label(s("Hanya simulasi. Data tetap utuh.","Simulation only. Your data stays intact."),13,color=s.muted)
         }
-        if(done)Label(s("Konfirmasi uji lolos. Tidak ada akun, transaksi, sesi atau data yang dihapus.","Test confirmation passed. No account, transaction, session or data was deleted."),13,color=s.green)
-        Action(s("Tutup","Close"),Modifier.fillMaxWidth().testTag("security-danger-close")){choose(null)}
-    }}
+        if(reviewed){
+            IntentAction(s("Konfirmasi simulasi","Confirm simulation"),Modifier.fillMaxWidth().testTag("security-danger-review"),
+                ActionIntent.Destructive,decision==DangerDecision.ReadyForRequest){
+                if(dangerDecision(op,input,demoEmail,wipe,acknowledge)==DangerDecision.ReadyForRequest){
+                    input=""
+                    acknowledge=false
+                    done=true
+                }
+            }
+        }else{
+            Action(s("Periksa konfirmasi","Review confirmation"),Modifier.fillMaxWidth().testTag("security-danger-review"),
+                enabled=decision!=DangerDecision.InvalidConfirmation){reviewed=true}
+        }
+        Action(s("Batal","Cancel"),Modifier.fillMaxWidth().testTag("security-danger-close")){choose(null)}
+    }
 }

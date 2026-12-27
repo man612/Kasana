@@ -85,13 +85,17 @@ private fun Style.binName(kind:BinFilter)=when(kind){
             }
         }else{
             val restore=action==TrashAction.RestoreSelected
+            val allowed=remember(book,selected,restore){
+                !restore || book.canRestoreRows(selected.flatMap{it.entries})
+            }
             Card{
                 Label(if(restore)s("Pulihkan pilihan?","Restore selection?")else s("Hapus permanen?","Delete permanently?"),18,true)
                 Label(ids.size.toString()+s(" item · "," items · ")+selected.count{it.planned}+s(" terencana"," planned"),14)
-                if(restore){
+                if(!allowed)RestoreBlocked()
+                else if(restore){
                     Label(s("Perkiraan saldo setelah dipulihkan. Rencana tidak memengaruhi saldo.",
                         "Expected balances after restore. Plans do not affect balances."),13,color=s.muted)
-                    for((account,delta) in selected.restoreDeltas())CatalogRow(account.name,
+                    for((account,delta) in remember(selected){ selected.restoreDeltas() })CatalogRow(account.name,
                         s.grossMoney(book.balances.getValue(account).toBigInteger()+delta))
                 }else Label(s("Tidak dapat dibatalkan. Saldo tetap. Tautan terkait akan dilepas.",
                     "Permanent. Balances stay the same. Related links will be removed."),14,true,s.red)
@@ -101,7 +105,7 @@ private fun Style.binName(kind:BinFilter)=when(kind){
             Action(s("Batal","Cancel"),Modifier.fillMaxWidth().testTag("bin-cancel"),enabled=!session.saving){review=null}
             IntentAction(if(restore)s("Pulihkan pilihan","Restore selection")else s("Hapus permanen","Delete permanently"),
                 Modifier.fillMaxWidth().testTag("bin-confirm"),if(restore)ActionIntent.Primary else ActionIntent.Destructive,
-                !session.saving && selected.size==ids.size && ids.isNotEmpty()){
+                !session.saving && allowed && selected.size==ids.size && ids.isNotEmpty()){
                 model.applyTrash(TrashChange(action,keys=ids.toSet()),book)
             }
         }

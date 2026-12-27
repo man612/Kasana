@@ -1301,15 +1301,13 @@ internal class LabModel(application: Application, device: BookStore,
         }
     }
 
-    fun applyTrash(change:TrashChange,expectedBook:Ledger?=null) {
+    fun applyTrash(change:TrashChange,expectedBook:Ledger) {
         val current=mutable.value
         val ledger=current.ledger?:return
-        if(current.saving||current.draft!=null)return
+        // A delayed confirmation must never affect another revision of the book.
+        if(expectedBook!==ledger || !current.sectionReady())return
         val expected=when(change.action){
-            TrashAction.RestoreSelected,TrashAction.PurgeSelected->{
-                if(expectedBook!==ledger || !current.sectionReady())return
-                Panel.Trash
-            }
+            TrashAction.RestoreSelected,TrashAction.PurgeSelected->Panel.Trash
             TrashAction.Restore->Panel.TrashDetail
             TrashAction.Purge->Panel.TrashPurge
             TrashAction.RestoreAll->Panel.TrashRestoreAll
@@ -1320,7 +1318,7 @@ internal class LabModel(application: Application, device: BookStore,
         mutable.value=current.copy(saving=true,trashFailed=false)
         viewModelScope.launch {
             val result=withContext(Dispatchers.Default){runCatching{ledger.changeTrash(change)}}
-            if(generation!=ticket||mutable.value.panel!=current.panel)return@launch
+            if(generation!=ticket||mutable.value.panel!=current.panel||mutable.value.ledger!==ledger)return@launch
             mutable.value=result.fold(onSuccess={next->
                 current.copy(ledger=next,panel=Panel.Trash,selectedTrashId=null,saving=false,trashFailed=false,
                     saved=false,undoLedger=null,correctionUndoAccountId=null)

@@ -31,7 +31,7 @@ private fun FeatureRoute.keywords(): String = when (this) {
     FeatureRoute.ImportExport -> "csv xlsx ofx json mutasi"
     FeatureRoute.Trash -> "hapus pulihkan deleted restore"
     FeatureRoute.Planned -> "mendatang terencana jadwal upcoming"
-    FeatureRoute.Security -> "autentikasi masuk sandi sesi passkey oauth login password sessions authentication"
+    FeatureRoute.Security -> "autentikasi masuk sandi sesi perangkat passkey oauth login password sessions authentication devices"
     FeatureRoute.Sharing -> "izin undangan akses permissions invite"
     FeatureRoute.Household -> "keluarga anggota family members"
     FeatureRoute.Connected -> "sinkronisasi bank status integrasi offline sync consent bank"
@@ -43,9 +43,9 @@ private fun FeatureRoute.keywords(): String = when (this) {
     FeatureRoute.Venture -> "usaha pendanaan modal bisnis deal"
     FeatureRoute.Trackers -> "pemantau batas pengeluaran spending limit"
     FeatureRoute.Goals -> "tabungan target menabung saving"
-    FeatureRoute.General -> "pengaturan penyimpanan lokal settings storage"
+    FeatureRoute.General -> "pengaturan penyimpanan lokal settings storage mode ringan aksesibilitas lightweight accessibility"
     FeatureRoute.Loans -> "utang hutang pinjam piutang cicilan debt"
-    FeatureRoute.Appearance -> "tema gelap terang warna kartu modal aksen dark light card color sheet grafit pekat arang baja klasik"
+    FeatureRoute.Appearance -> "tema gelap terang warna kartu modal aksen dark light card color sheet grafit pekat arang baja klasik kulit dompet tekstur latar berwarna pengeluaran tagihan rutin dasbor wallet leather texture spending recurring bills tinted backgrounds"
     else -> ""
 }
 
@@ -61,7 +61,7 @@ internal fun ReportKind.glyph(): LajurGlyph = when(this) {
     ReportKind.Fire -> LajurGlyph.Target
 }
 
-private enum class MenuScope { All, Book, Reports, Settings }
+internal enum class MenuScope { All, Book, Reports, Settings }
 
 // Navigation ink has one accent per role. Account and category pigments are independent.
 @Composable
@@ -219,7 +219,7 @@ private fun DestinationTile(item: Destination, tone: Color, mod: Modifier, paire
 
 @Composable
 internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
-    list: androidx.compose.foundation.lazy.LazyListState, change: (String) -> Unit) {
+    list: androidx.compose.foundation.lazy.LazyListState, scopeState: MutableState<MenuScope>, change: (String) -> Unit) {
     val s = style
     var guide by remember(book){mutableStateOf(false)}
     if(guide){
@@ -249,7 +249,7 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
         if (term.length < 2) emptyList() else index.filter { it.matches(tokens) }
             .sortedBy { if (it.title.startsWith(term, true)) 0 else 1 }
     }
-    var scope by remember { mutableStateOf(MenuScope.All) }
+    var scope by scopeState
     // Search must still find every authorized destination across all groups.
     val visibleScope = if (query.isBlank()) scope else MenuScope.All
     val catalog = remember(s,model,session.freeBeta,visibleScope) {

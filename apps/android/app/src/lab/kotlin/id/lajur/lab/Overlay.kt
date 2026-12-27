@@ -125,7 +125,10 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val sectionChoice = remember(sectionLinks(panel)) { ChoiceMotion() }
     val draftKey = session.draft?.key
     var directoryQuery by remember { mutableStateOf("") }
-    val directoryList = remember(panel,session.settingsIndex) { androidx.compose.foundation.lazy.LazyListState() }
+    // The pane subtree is keyed by panel. Keep the parent position above that key.
+    val directoryList = remember { androidx.compose.foundation.lazy.LazyListState() }
+    val directoryScope = remember { mutableStateOf(MenuScope.All) }
+    val settingsScroll = remember(session.settingsIndex,session.settingsPreview) { ScrollState(0) }
     val scheduleState=remember { ScheduleState() }
     val editorScroll = remember(panel,draftKey,review != null) { ScrollState(0) }
     val templateFocus = remember(draftKey) { FocusRequester() }
@@ -380,8 +383,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             SectionTabs(session, model,sectionChoice)
                         }
                         if (limit != null) BetaNotice(limit, exit) else when (panel) {
-                            Panel.Directory -> if(session.settingsIndex) SectionMenu(session,model,false)
-                                else DirectoryPanel(model, ledger, directoryQuery, directoryList) { directoryQuery = it }
+                            Panel.Directory -> if(session.settingsIndex) SectionMenu(session,model,false,settingsScroll)
+                                else DirectoryPanel(model, ledger, directoryQuery, directoryList, directoryScope) { directoryQuery = it }
                             Panel.Duplicate -> Confirmation(title,
                                 s("Salinan dibuka sebagai draf dengan tanggal sesi ini. Transaksi asli tetap sama.",
                                     "Create a new draft from the current details. The original stays unchanged. The date is reset to this session."),
@@ -559,7 +562,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 }
                 if(split) {
                     Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(14.dp)){
-                        SectionMenu(session,model,true)
+                        SectionMenu(session,model,true,if(panel==Panel.Report) rememberScrollState() else settingsScroll)
                         Box(Modifier.fillMaxHeight().width(1.dp).background(s.field))
                         Column(Modifier.weight(1f).fillMaxHeight().testTag("section-content"),content=content)
                     }

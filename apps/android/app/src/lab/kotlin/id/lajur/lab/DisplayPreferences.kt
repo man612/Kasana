@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
@@ -137,6 +138,20 @@ private fun SurfacePicker(select:(SurfaceTone)->Unit) {
     }
 }
 
+// Only values controlled by Appearance. Never roll back account or payment defaults.
+internal data class DisplayChoices(
+    val dark:Boolean?, val accent:InterfaceAccent, val surface:SurfaceTone,
+    val navigation:NavigationStyle, val corners:SheetCorners, val swipe:Boolean,
+    val tint:Boolean, val leather:SurfaceTone
+) {
+    fun applyTo(session:Session)=session.copy(dark=dark,general=session.general.copy(
+        accent=accent,surfaceTone=surface,navigationStyle=navigation,sheetCorners=corners,
+        swipeTabs=swipe,insightTint=tint,leather=leather))
+}
+internal fun Session.displayChoices()=with(general){
+    DisplayChoices(dark,accent,surfaceTone,navigationStyle,sheetCorners,swipeTabs,insightTint,leather)
+}
+
 @Composable
 internal fun DisplayPreferences(session: Session, book: Ledger, model: LabModel) {
     val s = style
@@ -170,6 +185,14 @@ internal fun DisplayPreferences(session: Session, book: Ledger, model: LabModel)
         Label(s("Format angka dan tanggal mengikuti bahasa. Mata uang tetap rupiah.",
             "Numbers and dates follow the language. Amounts stay in rupiah."), 13, color = s.muted)
         return
+    }
+    val current=session.displayChoices()
+    val initial=rememberReading("appearance.initial",book){ mutableStateOf(current) }.value
+    Label(s("Pilihan langsung berlaku. Untuk membatalkan, kembalikan tampilan sebelum keluar.",
+        "Changes apply immediately. Restore your previous look before leaving to undo them."),13,color=s.muted)
+    Action(s("Kembalikan tampilan sebelumnya","Undo appearance changes"),
+        Modifier.fillMaxWidth().testTag("appearance-undo"),enabled=current!=initial){
+        change { initial.applyTo(this) }
     }
     ChoiceGroup(s("Tema", "Theme")) {
         PreferenceOption(s("Ikuti sistem", "System"), "theme-system", session.dark == null) { change { copy(dark = null) } }
@@ -212,13 +235,14 @@ internal fun DisplayPreferences(session: Session, book: Ledger, model: LabModel)
                 Label(s("Latar berwarna","Tinted backgrounds"),15,true)
                 Label(s("Pengeluaran dan Tagihan rutin","Spending and recurring bills"),13,color=s.muted)
             }
-            SmallToggle(session.general.insightTint,true,"display-insight-tint",s("Latar berwarna","Tinted backgrounds")){
+            SmallToggle(session.general.insightTint,true,"display-insight-tint",s("Latar berwarna untuk Pengeluaran dan Tagihan rutin","Tint spending and recurring bill cards")){
                 change{copy(general=general.copy(insightTint=!general.insightTint))}
             }
         }
         Hairline()
         val tone=session.general.leather
         Label(s("Warna dompet","Wallet color")+" · "+s.toneName(tone),15,true)
+        Label(s("Warna kulit berubah. Tekstur dompet tetap sama.","Only the color changes. The leather texture stays the same."),13,color=s.muted)
         Box(Modifier.fillMaxWidth().height(92.dp).testTag("leather-preview"),contentAlignment=Alignment.Center){
             PocketLeather(Modifier.matchParentSize(),tone)
             Label(s("Saldo rekening","Account balance"),15,true,Color.White)
