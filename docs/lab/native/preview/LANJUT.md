@@ -1,5 +1,9 @@
 # Lajur. di Moto G45 5G · gerak antarkomponen
 
+## CP40 lokal · tahap 3
+
+Baca [hasil Jurnal dan transaksi](CP40.md) dan [tujuh tahap](TAHAP-DESAIN.md). Sumber APK CP40 di `9e80e9ddd` pada `lajur/motion-g45`. Berikutnya tahap 4, jadwal, anggaran dan rencana. Pertahankan susunan empat halaman depan dan Tambah transaksi. Utamakan 360 dan 390 dp dengan ukuran teks 100%. GitHub masih CP28 saat diperiksa. Uji gerak, suhu, keyboard dan TalkBack pada G45 masih terbuka.
+
 ## CP39 lokal · tahap 2
 
 Baca [hasil Akun dan dompet](CP39.md) dan [rencana tujuh tahap](TAHAP-DESAIN.md). Sumber APK CP39 di `a071b7d7d`. Berikutnya tahap 3, Jurnal dan transaksi. Pakai teks normal 100% pada 360 dan 390 dp untuk menilai tampilan. Batasi tes 150% pada risiko khusus. Pertahankan komposisi empat halaman utama dan Tambah transaksi. Penilaian fisik G45, TalkBack, keyboard dan performa masih terbuka. Saat diperiksa GitHub masih di CP28.

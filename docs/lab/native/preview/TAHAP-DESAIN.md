@@ -1,6 +1,6 @@
 # Lajur. Android · Rencana tujuh tahap
 
-**Tahap 1 dan 2 sudah diimplementasikan hingga [CP39](CP39.md). Berikutnya tahap 3, Jurnal dan transaksi.** Dasar kerja adalah CP34 lokal pada cabang `lajur/motion-g45`. Penomoran tahap menyatakan urutan kerja. CP menandai versi kecil yang bisa diperiksa. Target satu turn per tahap. Beberapa CP dalam satu tahap merupakan urutan kerja internal. Lihat [catatan CP35](CP35.md) dan [hasil CP36–38](CP38.md).
+**Tahap 1–3 sudah diimplementasikan hingga [CP40](CP40.md). Berikutnya tahap 4, jadwal, anggaran dan rencana.** Dasar kerja adalah CP34 lokal pada cabang `lajur/motion-g45`. Penomoran tahap menyatakan urutan kerja. CP menandai versi kecil yang bisa diperiksa. Target satu turn per tahap. Beberapa CP dalam satu tahap merupakan urutan kerja internal. Lihat [catatan CP35](CP35.md) dan [hasil CP36–38](CP38.md).
 
 ## Yang dipertahankan
 
@@ -28,7 +28,7 @@
 
 **Selesai bila** pilihan lama tak berubah saat batal, DANA otomatis tidak terlihat seperti dua pilihan aktif, dan pengguna dapat membuka riwayat serta mengubah akun tanpa tersesat.
 
-## 3 · Jurnal dan transaksi — berikutnya
+## 3 · Jurnal dan transaksi — implementasi [CP40](CP40.md), menunggu verifikasi perangkat
 
 1. Periksa ringkasan periode, indikator bulat, area sentuh, filter, cari, pilihan tersimpan, ekspor dan mode Pilih. Tunjukkan periode, cakupan hasil dan cara kembali ke semua transaksi.
 2. Telusuri setiap tindakan detail pemasukan, pengeluaran, transfer, pengembalian, pecahan, grup, lampiran dan tautan. Pisahkan membaca bukti, mencatat, mengubah dan menghapus. Jelaskan konsekuensi terhadap pasangan transfer.
@@ -36,7 +36,7 @@
 
 **Selesai bila** total terfilter sesuai rincian, pilihan jamak tetap ada saat mundur, dan satu persetujuan menghasilkan satu perubahan yang diharapkan.
 
-## 4 · Jadwal, anggaran dan rencana — antre
+## 4 · Jadwal, anggaran dan rencana — berikutnya
 
 1. Mulai dari apa yang jatuh tempo, tanggal, sumber uang dan jumlah. Bedakan rencana, sudah dibayar, dicocokkan, dilewati, ditunda dan dihentikan. Pisahkan tindakan kejadian ini dari perubahan seluruh jadwal.
 2. Telusuri pengulangan harian sampai tahunan, akhir bulan pendek, tanggal lewat, nilai belum pasti, tagihan rutin, utang dan cicilan. Coba cocokkan catatan yang sudah ada tanpa mencatat dua kali.
