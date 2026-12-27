@@ -199,12 +199,21 @@ private fun budgetAmount(digits:String):Long? =
                 return
             }
             RevealItem(0){Card{
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                    Column(Modifier.weight(1f)){
+                @Composable fun Title(modifier:Modifier){
+                    Column(modifier){
                         Label(budget.name,18,true)
                         Label(s.day(budget.start)+" – "+s.day(budget.end.minusDays(1))+" "+budget.start.year,12,color=s.muted)
                     }
-                    Action(s("Ubah nama","Rename"),Modifier.testTag("budget-rename")){navigate(Panel.BudgetRename)}
+                }
+                @Composable fun Rename(modifier:Modifier){
+                    Action(s("Ubah nama","Rename"),modifier.testTag("budget-rename")){navigate(Panel.BudgetRename)}
+                }
+                if(androidx.compose.ui.platform.LocalDensity.current.fontScale>1.15f || budget.name.length>24){
+                    Title(Modifier.fillMaxWidth())
+                    Rename(Modifier.fillMaxWidth())
+                }else Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                    Title(Modifier.weight(1f))
+                    Rename(Modifier)
                 }
                 Spacer(Modifier.height(3.dp))
                 Label(s("Sisa anggaran","Budget remaining"),13,color=s.muted)

@@ -141,9 +141,9 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                 if(outstanding>0&&!loan.archived)ValuePair(s.loanDate(nextLoanPayment(loan.paymentDay,loan.start,ledger.asOf))){
                     Label(s("Jadwal berikutnya","Next scheduled"),13,color=s.muted)
                 }
-                if(!loan.archived)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    Action(s("Catat cicilan","Record payment"),Modifier.weight(1.5f).testTag("loan-pay"),true,outstanding>0){model.update{copy(panel=Panel.LoanPay,selectedLoanPaymentId=null,loanIssue=null,principalDraft=null)}}
-                    Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("loan-edit")){go(Panel.LoanEdit)}
+                if(!loan.archived)Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    Action(s("Catat cicilan","Record payment"),Modifier.weight(1.5f).fillMaxHeight().testTag("loan-pay"),true,outstanding>0){model.update{copy(panel=Panel.LoanPay,selectedLoanPaymentId=null,loanIssue=null,principalDraft=null)}}
+                    Action(s("Ubah","Edit"),Modifier.weight(1f).fillMaxHeight().testTag("loan-edit")){go(Panel.LoanEdit)}
                 }
                 else Label(s("Kewajiban tercatat tetap dihitung pada kekayaan bersih.","Recorded debt remains included in net worth."),12,color=s.muted)
             }}

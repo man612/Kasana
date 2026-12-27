@@ -109,11 +109,11 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
                         open={model.openMetadata(MetadataKind.Payee,Panel.MetadataDelete,payee.id)})
                 }
             }else{
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    Action(s("Catat transaksi","Record entry"),Modifier.weight(1f).testTag("payee-record"),true){
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    Action(s("Catat transaksi","Record entry"),Modifier.weight(1f).fillMaxHeight().testTag("payee-record"),true){
                         model.update{contextEntry(ledger,Panel.PayeeDetail)}
                     }
-                    if(entries.isNotEmpty())Action(s("Buka jurnal","Open journal"),Modifier.weight(1f).testTag("payee-journal")){
+                    if(entries.isNotEmpty())Action(s("Buka jurnal","Open journal"),Modifier.weight(1f).fillMaxHeight().testTag("payee-journal")){
                         model.update{openJournal(JournalFilter(payeeId=payee.id))}
                     }
                 }
@@ -147,11 +147,11 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
                         modifier=Modifier.padding(12.dp))
                 }
             }else{
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    Action(s("Catat transaksi","Record entry"),Modifier.weight(1f).testTag("tag-record"),true){
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    Action(s("Catat transaksi","Record entry"),Modifier.weight(1f).fillMaxHeight().testTag("tag-record"),true){
                         model.update{contextEntry(ledger,Panel.TagDetail)}
                     }
-                    if(entries.isNotEmpty())Action(s("Buka jurnal","Open journal"),Modifier.weight(1f).testTag("tag-journal")){
+                    if(entries.isNotEmpty())Action(s("Buka jurnal","Open journal"),Modifier.weight(1f).fillMaxHeight().testTag("tag-journal")){
                         model.update{openJournal(JournalFilter(tagId=tag.id))}
                     }
                 }

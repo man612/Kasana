@@ -2680,6 +2680,87 @@ class LabRenderTest {
         return book
     }
 
+    @Test @Config(qualifiers="in-rID-w320dp-h740dp-port-night-mdpi")
+    fun cp34NarrowReportAndDetailSweep(){
+        val book=startExampleBook()
+        val model=ui.activity.model
+        ui.runOnIdle{
+            ui.activity.setContent{CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)){LabApp(model)}}
+        }
+        fun inspect(name:String){
+            ui.waitForIdle()
+            ui.onNodeWithTag("sheet").assertIsDisplayed()
+            capture("large-"+name)
+            val nodes=ui.onAllNodes(hasAnyAncestor(hasTestTag("sheet")),useUnmergedTree=true)
+                .fetchSemanticsNodes()
+            val stats=ui.runOnIdle{
+                val hints=mutableListOf<String>()
+                var count=0
+                for(node in nodes){
+                    val action=node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?:continue
+                    val layouts=mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                    if(!action(layouts))continue
+                    for(layout in layouts){
+                        count++
+                        if((0 until layout.lineCount).any{layout.isLineEllipsized(it) || layout.getLineRight(it)>layout.size.width+1f || layout.getLineLeft(it)< -1f}){
+                            val sample=layout.layoutInput.text.text.replace(Regex("\\s+")," ").take(65)
+                            hints.add(sample)
+                        }
+                    }
+                }
+                listOf(name,count,hints.size,hints.joinToString(" | ")).joinToString("\t")
+            }
+            auditFile?.let{File(it.parentFile,"wrap.tsv").appendText(stats+"\n")}
+        }
+        fun press(key:String){
+            ui.onNodeWithTag(key).performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
+            inspect(key)
+        }
+        val tracker=book.catalog.trackers.maxBy{book.trackerRows(it).size}
+        val goal=book.catalog.goals.first{it.status==GoalStatus.Active}
+        for(screen in listOf(Panel.Investments,Panel.PortfolioDetail,Panel.Venture,Panel.VentureDealDetail,Panel.VenturePlatforms,
+            Panel.Loans,Panel.LoanDetail,Panel.Inventory,Panel.VehicleDetail,Panel.AccountGroups,Panel.Automations,
+            Panel.Budget,Panel.Goals,Panel.GoalDetail,Panel.Trackers,Panel.TrackerDetail,Panel.Bills,Panel.BillDetail,
+            Panel.Planned,Panel.Groups,Panel.Trend,Panel.PayeeDirectory,Panel.PayeeDetail,Panel.TagDirectory,Panel.TagDetail)){
+            val id=when(screen){
+                Panel.GoalDetail->goal.id
+                Panel.TrackerDetail->tracker.id
+                Panel.TagDetail->book.catalog.tags.first().id
+                Panel.PayeeDetail->book.catalog.payees.first().id
+                else->null
+            }
+            ui.runOnIdle{model.update{copy(panel=screen,selectedEntityId=id,selectedBillId=book.activeBills().first().id,
+                selectedVehicleId=book.catalog.vehicles.first().id,portfolioId="demo-equity",selectedLoanId=book.catalog.loans.first().id,
+                ventureDealId=book.catalog.ventureDeals.first().id)}}
+            inspect(screen.name)
+            when(screen){
+                Panel.GoalDetail->{press("goal-scenario");press("goal-tab-2")}
+                Panel.TrackerDetail->{press("tracker-tab-1");press("tracker-stats");press("tracker-tab-2")}
+                Panel.PayeeDetail->press("payee-manage")
+                Panel.TagDetail->press("tag-manage")
+                Panel.BillDetail->{press("bill-tab-1");press("bill-tab-2")}
+                Panel.PortfolioDetail->{press("portfolio-tab-1");press("asset-BBCA");press("asset-chart-prev")}
+                Panel.Bills->{
+                    press("bill-window")
+                    assertTrue(bounds("bill-type-filter").bottom<=bounds("bill-window").top)
+                    press("bill-type-filter")
+                }
+                else->Unit
+            }
+        }
+        for(kind in ReportKind.entries){
+            ui.runOnIdle{model.update{copy(panel=Panel.Report,report=kind)}}
+            inspect("report-"+kind.name)
+            if(kind==ReportKind.InvestmentCalculator){
+                press("projection-configure")
+                press("projection-step-1")
+                press("projection-step-2")
+                press("target-solver")
+            }
+        }
+        assertSame(book,model.state.value.ledger)
+    }
+
     @Test fun cp34ReadingAndManagementStaySeparate(){
         val book=startExampleBook()
         val model=ui.activity.model

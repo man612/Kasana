@@ -99,7 +99,7 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                     if(overdue>0)Label(overdue.toString()+s(" jadwal lewat tempo di luar total"," overdue schedules excluded"),13,true,s.red)
                     if(upcoming.any{it.signed==null})Label(s("Nominal kosong belum dihitung.","Unspecified amounts excluded."),13,color=s.muted)
                     SheetRule()
-                    CatalogRow(title,s("Lihat tanggal dan perkiraan saldo","Review dates and estimated balances"),
+                    CatalogRow(s("Buka agenda 30 hari","Open 30-day agenda"),
                         modifier=Modifier.testTag("bill-calendar"),glyph=LajurGlyph.Calendar,open={section.value=null;agenda=true})
                 }
             }
@@ -116,13 +116,22 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
             val restricted=from.isNotBlank() || through.isNotBlank()
             val window=section.value=="bill-window"
             Card{
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                @Composable fun Filter(modifier:Modifier){
                     DetailChoice(s("Saring","Filter"),listOfNotNull(
                         if(activeOnly)s("Aktif","Active")else s("Semua","All"),
                         type?.let{s.billType(it)}).joinToString(" · "),
-                        Modifier.weight(1f).testTag("bill-type-filter"),expanded=typesOpen,stacked=true){section.value=if(typesOpen)null else "type"}
+                        modifier.testTag("bill-type-filter"),expanded=typesOpen,stacked=true){section.value=if(typesOpen)null else "type"}
+                }
+                @Composable fun Sort(modifier:Modifier){
                     DetailChoice(s("Urutkan","Sort"),s(sort.idText,sort.enText),
-                        Modifier.weight(1f).testTag("bill-window"),expanded=window,stacked=true){section.value=if(window)null else "bill-window"}
+                        modifier.testTag("bill-window"),expanded=window,stacked=true){section.value=if(window)null else "bill-window"}
+                }
+                if(androidx.compose.ui.platform.LocalDensity.current.fontScale>1.15f || type!=null){
+                    Filter(Modifier.fillMaxWidth())
+                    Sort(Modifier.fillMaxWidth())
+                }else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                    Filter(Modifier.weight(1f).fillMaxHeight())
+                    Sort(Modifier.weight(1f).fillMaxHeight())
                 }
                 if(restricted)Label(s("Tanggal jatuh tempo ","Due dates ")+from.ifEmpty{"…"}+" – "+through.ifEmpty{"…"},13,true)
             }
@@ -297,9 +306,9 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                 }
                 else->{
                     Label(s("Perubahan jadwal tidak memindahkan uang.","Schedule changes never move money."),14,color=s.muted)
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        Action(s("Ubah jadwal","Edit schedule"),Modifier.weight(1f).testTag("bill-edit")){navigate(Panel.BillEdit)}
-                        if(!b.completed)Action(if(b.active)s("Jeda","Pause")else s("Aktifkan","Resume"),Modifier.weight(1f).testTag("bill-toggle"),enabled=!session.saving){
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        Action(s("Ubah jadwal","Edit schedule"),Modifier.weight(1f).fillMaxHeight().testTag("bill-edit")){navigate(Panel.BillEdit)}
+                        if(!b.completed)Action(if(b.active)s("Jeda","Pause")else s("Aktifkan","Resume"),Modifier.weight(1f).fillMaxHeight().testTag("bill-toggle"),enabled=!session.saving){
                             model.applyBill(BillChange.Toggle(b.id))
                         }
                     }

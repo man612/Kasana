@@ -41,7 +41,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
     var query by rememberReading("TrackerPanels.query"){mutableStateOf("")}
     var archived by rememberReading("TrackerPanels.archived"){mutableStateOf(false)}
     RevealItem(0){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
-        Box(Modifier.weight(1f)){Field(query,s("Cari pelacak","Find trackers"),"tracker-search"){query=it.take(100)}}
+        Box(Modifier.weight(1f)){Field(query,if(androidx.compose.ui.platform.LocalDensity.current.fontScale>1.15f)s("Cari","Search")else s("Cari pelacak","Find trackers"),"tracker-search"){query=it.take(100)}}
         Action(s("Tambah","Add"),Modifier.testTag("tracker-create"),true){model.update{copy(panel=Panel.TrackerCreate,selectedEntityId=null,trackerIssue=null)}}
     }}
     var mode by rememberReading("TrackerPanels.mode"){mutableStateOf(TrackerMode.All)}
@@ -336,10 +336,10 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
                     }
                 }
                 else->{
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("tracker-edit"),true){navigate(Panel.TrackerEdit)}
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        Action(s("Ubah","Edit"),Modifier.weight(1f).fillMaxHeight().testTag("tracker-edit"),true){navigate(Panel.TrackerEdit)}
                         Action(if(t.status==TrackerStatus.Archived)s("Pulihkan","Restore")else s("Arsipkan","Archive"),
-                            Modifier.weight(1f).testTag("tracker-archive"),enabled=!session.saving){
+                            Modifier.weight(1f).fillMaxHeight().testTag("tracker-archive"),enabled=!session.saving){
                             model.applyTracker(TrackerChange.Status(t.id,if(t.status==TrackerStatus.Archived)TrackerStatus.Active else TrackerStatus.Archived))
                         }
                     }

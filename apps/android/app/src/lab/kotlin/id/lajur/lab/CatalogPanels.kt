@@ -134,7 +134,7 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel, schedu
             var query by rememberReading("CatalogPanels.query"){ mutableStateOf("") }
             RevealItem(0) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { Field(query,s("Cari penerima", "Find payee"),"directory-payee-search"){query=it.take(200)} }
+                    Box(Modifier.weight(1f)) { Field(query,if(androidx.compose.ui.platform.LocalDensity.current.fontScale>1.15f)s("Cari","Search")else s("Cari penerima", "Find payee"),"directory-payee-search"){query=it.take(200)} }
                     Action(s("Tambah", "Add"),Modifier.testTag("add-payee-directory"),true) { model.openMetadata(MetadataKind.Payee,seed=query) }
                 }
             }

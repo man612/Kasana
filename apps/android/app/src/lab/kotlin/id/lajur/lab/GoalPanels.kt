@@ -38,7 +38,7 @@ private fun Style.goalIssue(issue:GoalIssue)=when(issue){
     var query by rememberReading("GoalPanels.query"){mutableStateOf("")}
     var archived by rememberReading("GoalPanels.archived"){mutableStateOf(false)}
     RevealItem(0){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
-        Box(Modifier.weight(1f)){Field(query,s("Cari tujuan","Find goals"),"goal-search"){query=it.take(100)}}
+        Box(Modifier.weight(1f)){Field(query,if(androidx.compose.ui.platform.LocalDensity.current.fontScale>1.15f)s("Cari","Search")else s("Cari tujuan","Find goals"),"goal-search"){query=it.take(100)}}
         Action(s("Tambah","Add"),Modifier.testTag("goal-create"),true){model.update{copy(panel=Panel.GoalCreate,selectedEntityId=null,goalIssue=null)}}
     }}
     RevealItem(1){
