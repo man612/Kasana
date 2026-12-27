@@ -120,15 +120,17 @@ internal fun JournalSearch(query:String, filterCount:Int, model:LabModel, edit:(
                         contentDescription=s("Ringkasan periode","Period summary")+", "+total
                         stateDescription=if(periodsOpen)s("Terbuka","Expanded") else s("Tertutup","Collapsed")
                     }.motionClick { focus.clearFocus(); togglePeriods() },contentAlignment=Alignment.Center) {
-                    Row(Modifier.sizeIn(minWidth=84.dp,minHeight=LajurSpacing.iconFace)
+                    Row(Modifier.sizeIn(minWidth=84.dp,minHeight=LajurSpacing.touchTarget)
                         .clip(androidx.compose.foundation.shape.CircleShape)
                         .drawWithCache {
-                            val active=s.green.copy(.16f).compositeOver(s.field)
+                            val active=s.blue.copy(.16f).compositeOver(s.field)
                             onDrawBehind { drawRect(lerp(s.field,active,period.value.coerceIn(0f,1f))) }
                         }.padding(horizontal=10.dp,vertical=4.dp),
                         verticalAlignment=Alignment.CenterVertically,
                         horizontalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterHorizontally)) {
-                        LajurIcon(LajurGlyph.Chart,s.green,Modifier.size(19.dp))
+                        Box(Modifier.size(22.dp).testTag("journal-period-icon"),contentAlignment=Alignment.Center) {
+                            LajurIcon(LajurGlyph.Calendar,lerp(s.text,s.blue,period.value.coerceIn(0f,1f)),Modifier.size(19.dp))
+                        }
                         Label(count.toString(),13,true,modifier=Modifier.testTag("journal-count"),rollCount=true)
                         DisclosureArrow(periodsOpen)
                     }

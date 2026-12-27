@@ -78,6 +78,9 @@ private fun Style.criteria(f: JournalFilter, book: Ledger): List<Criterion> = bu
     f.maximum?.let { add(Criterion("max","≤ "+money(it)) { copy(maximum=null) }) }
     if (f.from!=null && f.from==f.until) {
         add(Criterion("day",day(f.from)+" "+f.from.year) { copy(from=null,until=null) })
+    } else if(f.from!=null && f.until!=null) {
+        val start=day(f.from)+(if(f.from.year!=f.until.year)" "+f.from.year else "")
+        add(Criterion("range",start+" – "+day(f.until)+" "+f.until.year){copy(from=null,until=null)})
     } else {
         f.from?.let { add(Criterion("from",invoke("Dari ","From ")+day(it)+" "+it.year) { copy(from=null) }) }
         f.until?.let { add(Criterion("until",invoke("Sampai ","To ")+day(it)+" "+it.year) { copy(until=null) }) }
@@ -109,7 +112,7 @@ private fun AppliedFilters(items: List<Criterion>, model: LabModel) {
         }
         Box(Modifier.sizeIn(minWidth=48.dp,minHeight=48.dp).testTag("journal-reset")
             .motionClick { model.update { copy(filters=JournalFilter()) } },contentAlignment=Alignment.Center) {
-            Label(s("Reset","Reset"),12,true)
+            Label(s("Reset filter","Reset filters"),12,true)
         }
     }
 }
@@ -124,6 +127,8 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
     val summary=remember(f,book,s,month) {
         s.criteria(f,book) + if (f.monthOnly) listOf(Criterion("month",s.month(month)){copy(monthOnly=false)}) else emptyList()
     }
+    var returnTo by remember(book,month,query) { mutableStateOf<Pair<JournalFilter,JournalFilter>?>(null) }
+    LaunchedEffect(f) { if(returnTo?.second!=f) returnTo=null }
     val upcoming = remember(book,showUpcoming,query,f) { upcomingRows(book,showUpcoming,query,f) }
     var showTotals by remember { mutableStateOf(false) }
     val selectedKind=f.kind
@@ -158,7 +163,7 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
                         Label(s("Hasil jurnal","Journal results"),12,color=s.muted)
                         Label(s("0 catatan","0 entries"),20,true)
                     } else {
-                        Label(s("Antarrekening","Between accounts"),12,color=s.muted)
+                        Label(s("Perpindahan dana","Money moved"),12,color=s.muted)
                         Label(s("Transfer","Transfers"),20,true)
                     }
                 }
@@ -268,8 +273,21 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
             }
         }
         if (summary.isNotEmpty()) Box(Modifier.padding(horizontal=10.dp)) { AppliedFilters(summary,model) }
+        returnTo?.takeIf { it.second==f }?.let { (prior,_) ->
+            BareAction(s("Kembali ke hasil sebelumnya","Back to previous results"),
+                Modifier.fillMaxWidth().testTag("journal-return")) {
+                model.update { if(filters==f && filter==query) copy(filters=prior) else this }
+                returnTo=null
+                fold.value=JournalFold.Closed
+            }
+        }
         MotionVisibility(periods && result.count>0,follow=true) {
-            Box(Modifier.padding(horizontal=10.dp)) { JournalPeriods(JournalQuery(query,f,month),book,result,model) }
+            Box(Modifier.padding(horizontal=10.dp)) {
+                JournalPeriods(JournalQuery(query,f,month),book,result,model) { scope ->
+                    if(scope!=f) returnTo=(returnTo?.first ?: f) to scope
+                    fold.value=JournalFold.Closed
+                }
+            }
         }
     }
     if(book.refunds.isNotEmpty() || f.refundsOnly) ChoiceCheck(
@@ -316,13 +334,17 @@ internal fun JournalOption(book:Ledger,field:String,id:String?,title:String,sele
     }
 }
 
+private class FilterPage(val key:String,val title:String,val subtitle:String,val body:@Composable ()->Unit)
+
 @Composable
 internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
     val s=style
     val month=ledger.months[session.offset].month
     var draft by remember { mutableStateOf(session.filters) }
     var panel by remember { mutableStateOf("") }
-    androidx.activity.compose.BackHandler(panel.isNotEmpty()) { panel="" }
+    var managed by remember(panel,session.journalViews){mutableStateOf<Int?>(null)}
+    fun goBack() { if(managed!=null) managed=null else panel="" }
+    androidx.activity.compose.BackHandler(panel.isNotEmpty()) { goBack() }
     val formScroll=rememberScrollState()
     val dates=rememberFormPicker()
     val calendar=dates.value
@@ -344,11 +366,10 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
     val count=remember(draft,session.filter,month,ledger) {
         if(!draft.valid) null else ledger.journalResult(JournalQuery(session.filter,draft,month)).count
     }
-    @Composable fun SectionRow(key:String,title:String,subtitle:String,body:@Composable ()->Unit) {
-        val expanded=panel==key
-        val target=if(expanded) 90f else 0f
-        val angle=if(LocalReducedMotion.current) rememberUpdatedState(target)
-            else animateFloatAsState(target,spring(Motion.TravelDamping,Motion.LayoutStiffness),label="Filter disclosure")
+    @Composable fun SectionRow(page:FilterPage) {
+        val key=page.key
+        val title=page.title
+        val subtitle=page.subtitle
         val glyph=when(key) {
             "views" -> LajurGlyph.Bookmark
             "dates" -> LajurGlyph.Calendar
@@ -385,31 +406,13 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
             "views" -> s.symbolGold
             else -> symbolColor(glyph)
         }
-        val focus=animateFloatAsState(if(applied || expanded)1f else 0f,
-            if(LocalReducedMotion.current) androidx.compose.animation.core.snap() else Motion.choiceSpec(),label="Filter stamp")
-        Row(Modifier.fillMaxWidth().resizeForContent().padding(end=5.dp),verticalAlignment=Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).heightIn(min=58.dp).testTag("filter-"+key)
-                .semantics { stateDescription=if(expanded) s("Terbuka","Expanded") else s("Tertutup","Collapsed") }
-                .motionClick { panel=if(expanded) "" else key }.padding(horizontal=12.dp,vertical=8.dp),
-                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(11.dp)) {
-                Box(Modifier.size(33.dp).drawWithCache {
-                    onDrawBehind {
-                        val t=focus.value.coerceIn(0f,1f)
-                        drawRoundRect(tone.copy(.12f+.10f*t),
-                            cornerRadius=androidx.compose.ui.geometry.CornerRadius((10f+6f*t)*density))
-                    }
-                },contentAlignment=Alignment.Center) {
-                    LajurIcon(glyph,tone,Modifier.size(20.dp)
-                        .graphicsLayer { rotationZ=-10f*angle.value/90f })
-                }
-                Column(Modifier.weight(1f)) {
-                    Label(title,14,true)
-                    if(applied || key=="views" || key=="dates") Label(
-                        if(key=="views")subtitle+s(" tersimpan"," saved") else subtitle,
-                        12,color=if(applied)tone else s.muted,modifier=Modifier.reform(changePhase(subtitle),0))
-                }
-                DisclosureArrow(expanded)
-            }
+        Row(Modifier.fillMaxWidth().padding(end=5.dp),verticalAlignment=Alignment.CenterVertically) {
+            CatalogRow(title,when {
+                key=="views" -> subtitle+s(" tersimpan"," saved")
+                applied || key=="dates" -> subtitle
+                else -> null
+            },modifier=Modifier.weight(1f).testTag("filter-"+key),glyph=glyph,tint=tone,
+                captionColor=if(applied)tone else s.muted,open={panel=key})
             if(applied) LajurIconButton(s("Lepas filter ","Clear filter ")+title,{
                 draft=when(key) {
                     "dates" -> draft.copy(window=null,monthOnly=false,from=null,until=null)
@@ -425,17 +428,11 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
             },Modifier.testTag("filter-clear-"+key).revealAt(rememberReveal(key,Motion.FilterChipDuration),0,5f),
                 base=s.field, faceSize=34.dp) { LajurIcon(LajurGlyph.Clear,s.text,Modifier.size(17.dp)) }
         }
-        MotionVisibility(expanded,follow=true) {
-            Column(Modifier.fillMaxWidth().padding(horizontal=9.dp,vertical=6.dp)
-                .clip(RoundedCornerShape(16.dp)).background(lerp(s.popup,tone,if(s.dark).07f else .04f))
-                .padding(9.dp),
-                verticalArrangement=Arrangement.spacedBy(6.dp)) { body() }
-        }
     }
     val all=s("Semua","All")
-    @Composable fun Choices(key:String,title:String,items:List<Pair<String,String>>,selected:String?,
-        change:(String?)->Unit) {
-        SectionRow(key,title,items.find { it.first==selected }?.second ?: all) {
+    fun choices(key:String,title:String,items:List<Pair<String,String>>,selected:String?,
+        change:(String?)->Unit):FilterPage =
+        FilterPage(key,title,items.find { it.first==selected }?.second ?: all) {
             var search by remember(key) { mutableStateOf("") }
             var page by remember(key,search) { mutableIntStateOf(0) }
             val accountMap = remember(ledger, key) { if (key == "account") ledger.accounts.associateBy { it.id } else emptyMap() }
@@ -458,8 +455,97 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
                 Action(s("Berikutnya","Next"),Modifier.weight(1f),enabled=(page+1)*6<matches.size) { page++ }
             }
         }
+    val saved=FilterPage("views",s("Filter tersimpan","Saved filters"),session.journalViews.size.toString()) {
+        JournalViewList(session,ledger,model,draft,managed,{managed=it}) { draft=it; panel="" }
     }
-    ScrollableFormWithPinnedAction(formScroll,body={
+
+    val period=when {
+        draft.window!=null -> s.windowTitle(requireNotNull(draft.window))
+        draft.monthOnly -> s.month(month)
+        draft.from!=null || draft.until!=null -> (draft.from?.let{s.day(it)+" "+it.year} ?: "…")+" – "+
+            (draft.until?.let{s.day(it)+" "+it.year} ?: "…")
+        else -> s("Semua tanggal","All dates")
+    }
+    val general=listOf(
+        FilterPage("dates",s("Periode","Period"),period) {
+            val since=session.general.cycle(ledger.asOf).start
+            val windows=JournalWindow.entries
+            val labels=listOf(s("Semua tanggal","All dates"),s("Bulan dasbor · ","Dashboard month · ")+s.month(month))+
+                windows.map{s.windowTitle(it)}+(s("Sejak gajian · ","Since payday · ")+s.day(since))
+            val tags=listOf("filter-all-dates","filter-month")+windows.map{"filter-window-"+it.name}+"filter-payday"
+            val active=when{
+                draft.monthOnly->1
+                draft.window!=null->windows.indexOf(draft.window)+2
+                draft.from==since && draft.until==ledger.asOf->labels.lastIndex
+                draft.from==null && draft.until==null->0
+                else->-1
+            }
+            ChoiceSegments(labels,active,tag={tags[it]},separated=true){i->
+                draft=if(i==labels.lastIndex)draft.sincePayday(session.general,ledger.asOf)
+                    else draft.copy(window=windows.getOrNull(i-2),monthOnly=i==1,from=null,until=null)
+            }
+            Label(s("Atau tentukan tanggal","Or set dates"),13,true,s.muted)
+            CatalogGroup {
+                @Composable fun DateLink(tag:String,title:String,value:java.time.LocalDate?) {
+                    CatalogRow(title,value?.let { s.day(it)+" "+it.year } ?: s("Belum dipilih","Not set"),
+                        modifier=Modifier.testTag(tag),glyph=LajurGlyph.Calendar,open={dates.value=tag})
+                }
+                DateLink("filter-from",s("Mulai","From"),draft.from)
+                        DateLink("filter-until",s("Sampai","Through"),draft.until)
+            }
+        },
+        FilterPage("amount",s("Nominal","Amount"),
+            if(draft.minimum==null && draft.maximum==null) all else
+                (draft.minimum?.let { s.money(it) } ?: "…")+" – "+(draft.maximum?.let { s.money(it) } ?: "…")) {
+            Label(s("Minimum · Rp","Minimum · IDR"),12,color=s.muted)
+            Field(draft.minimum?.toString().orEmpty(),"0","filter-min",true,16) {
+                if(it.length<=15 && it.all { c -> c in '0'..'9' }) draft=draft.copy(minimum=it.toLongOrNull())
+            }
+            Label(s("Maksimum · Rp","Maximum · IDR"),12,color=s.muted)
+            Field(draft.maximum?.toString().orEmpty(),s("Tanpa batas","No limit"),"filter-max",true,16) {
+                if(it.length<=15 && it.all { c -> c in '0'..'9' }) draft=draft.copy(maximum=it.toLongOrNull())
+            }
+        },
+        choices("kind",s("Jenis","Type"),Kind.entries.map { it.name to s.kind(it) },draft.kind?.name) { id ->
+            draft=draft.copy(kind=id?.let { Kind.valueOf(it) },cashOnly=draft.cashOnly && id!=Kind.Transfer.name)
+        }
+    )
+    val details=listOfNotNull(
+        choices("account",s("Rekening","Account"),ledger.accounts.map { it.id to it.name },draft.accountId) {
+            draft=draft.copy(accountId=it)
+        },
+        if(draft.source !is JournalSource.Allocation && draft.source !is JournalSource.Line) {
+            choices("category",s("Kategori","Category"),ledger.orderedCategories().map { it.id to ledger.categoryPath(it.id) },draft.categoryId) {
+                draft=draft.copy(categoryId=it)
+            }
+        } else null,
+        choices("payee",s("Mitra transaksi","Payee"),listOf("" to s("Tanpa mitra","No payee"))+
+            ledger.catalog.payees.map { it.id to it.name },if(draft.noPayee) "" else draft.payeeId) { id ->
+            draft=draft.copy(payeeId=id?.takeIf { it.isNotEmpty() },noPayee=id=="")
+        },
+        choices("tag",s("Tag","Tag"),ledger.catalog.tags.map { it.id to it.name },draft.tagId) {
+            draft=draft.copy(tagId=it)
+        },
+        choices("payment",s("Pembayaran","Payment"),payments.map { it to s.payment(it) },draft.payment) {
+            draft=draft.copy(payment=it)
+        },
+        choices("detail",s("Rincian transaksi","Record details"),RecordDetail.entries.map{it.name to s.detailName(it)},draft.detail?.name){key->
+            draft=draft.copy(detail=key?.let{RecordDetail.valueOf(it)})
+        }
+    )
+    val page=(general+details+saved).firstOrNull { it.key==panel }
+    val pageScroll=remember(panel,managed){androidx.compose.foundation.ScrollState(0)}
+    if(page!=null) DetailHeading(if(managed==null)page.title else s("Kelola filter","Manage filter"),
+        if(managed==null)"filter-back" else "view-back") { goBack() }
+    ScrollableFormWithPinnedAction(if(page==null) formScroll else pageScroll,body={
+        if(page!=null) {
+            val reveal=rememberReveal(panel to managed,Motion.PickerDuration)
+            Column(Modifier.fillMaxWidth().revealAt(reveal,0,travel=0f,initialAlpha=.7f,lateral=12f)){
+                if(panel in setOf("views","dates","amount")) Card { page.body() }
+                else CatalogGroup { Column(Modifier.padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) { page.body() } }
+            }
+            return@ScrollableFormWithPinnedAction
+        }
         JournalSlip {
             val summary=s.criteria(draft,ledger).map{it.label}+listOfNotNull(
                 draft.kind?.let{s.kind(it)},s.month(month).takeIf{draft.monthOnly},
@@ -473,9 +559,7 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
             if(session.filter.isNotBlank()) Label(s("Pencarian · ","Search · ")+session.filter,12,color=s.muted,
                 modifier=Modifier.padding(horizontal=14.dp,vertical=4.dp))
             SlipSeam()
-            SectionRow("views",s("Filter tersimpan","Saved filters"),session.journalViews.size.toString()) {
-                JournalViewList(session,ledger,model,draft) { draft=it; panel="" }
-            }
+            SectionRow(saved)
         }
         draft.source?.let { ref ->
             Action(s("Lepas · ","Remove · ")+s.scopeName(ref,ledger),Modifier.fillMaxWidth()) {
@@ -483,93 +567,17 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
             }
         }
         Label(s("Waktu dan nominal","Date and amount"),13,true,s.muted,Modifier.padding(start=6.dp))
-        val period=when {
-            draft.window!=null -> s.windowTitle(requireNotNull(draft.window))
-            draft.monthOnly -> s.month(month)
-            draft.from!=null || draft.until!=null -> (draft.from?.let{s.day(it)+" "+it.year} ?: "…")+" – "+
-                (draft.until?.let{s.day(it)+" "+it.year} ?: "…")
-            else -> s("Semua tanggal","All dates")
-        }
         CatalogGroup {
-            SectionRow("dates",s("Periode","Period"),period) {
-                val since=session.general.cycle(ledger.asOf).start
-                val windows=JournalWindow.entries
-                val labels=listOf(s("Semua tanggal","All dates"),s.month(month))+
-                    windows.map{s.windowTitle(it)}+(s("Sejak gajian · ","Since payday · ")+s.day(since))
-                val tags=listOf("filter-all-dates","filter-month")+windows.map{"filter-window-"+it.name}+"filter-payday"
-                val active=when{
-                    draft.monthOnly->1
-                    draft.window!=null->windows.indexOf(draft.window)+2
-                    draft.from==since && draft.until==ledger.asOf->labels.lastIndex
-                    draft.from==null && draft.until==null->0
-                    else->-1
-                }
-                ChoiceSegments(labels,active,tag={tags[it]},separated=true){i->
-                    draft=if(i==labels.lastIndex)draft.sincePayday(session.general,ledger.asOf)
-                        else draft.copy(window=windows.getOrNull(i-2),monthOnly=i==1,from=null,until=null)
-                }
-                Label(s("Atau tentukan tanggal","Or set dates"),13,true,s.muted)
-                CatalogGroup {
-                    @Composable fun DateLink(tag:String,title:String,value:java.time.LocalDate?) {
-                        CatalogRow(title,value?.let { s.day(it)+" "+it.year } ?: s("Belum dipilih","Not set"),
-                            modifier=Modifier.testTag(tag),glyph=LajurGlyph.Calendar,open={dates.value=tag})
-                    }
-                    DateLink("filter-from",s("Mulai","From"),draft.from)
-                    SheetRule()
-                    DateLink("filter-until",s("Sampai","Through"),draft.until)
-                }
-            }
-            SheetRule()
-            SectionRow("amount",s("Nominal","Amount"),
-                if(draft.minimum==null && draft.maximum==null) all else
-                    (draft.minimum?.let { s.money(it) } ?: "…")+" – "+(draft.maximum?.let { s.money(it) } ?: "…")) {
-                Label(s("Minimum · Rp","Minimum · IDR"),12,color=s.muted)
-                Field(draft.minimum?.toString().orEmpty(),"0","filter-min",true,16) {
-                    if(it.length<=15 && it.all { c -> c in '0'..'9' }) draft=draft.copy(minimum=it.toLongOrNull())
-                }
-                Label(s("Maksimum · Rp","Maximum · IDR"),12,color=s.muted)
-                Field(draft.maximum?.toString().orEmpty(),s("Tanpa batas","No limit"),"filter-max",true,16) {
-                    if(it.length<=15 && it.all { c -> c in '0'..'9' }) draft=draft.copy(maximum=it.toLongOrNull())
-                }
-            }
-            SheetRule()
-            Choices("kind",s("Jenis","Type"),Kind.entries.map { it.name to s.kind(it) },draft.kind?.name) { id ->
-                draft=draft.copy(kind=id?.let { Kind.valueOf(it) },cashOnly=draft.cashOnly && id!=Kind.Transfer.name)
-            }
+            general.forEachIndexed { i,item -> if(i>0) SheetRule(); SectionRow(item) }
         }
         Label(s("Rekening dan rincian","Accounts and details"),13,true,s.muted,Modifier.padding(start=6.dp))
         CatalogGroup {
-            Choices("account",s("Rekening","Account"),ledger.accounts.map { it.id to it.name },draft.accountId) {
-                draft=draft.copy(accountId=it)
-            }
-            if(draft.source !is JournalSource.Allocation && draft.source !is JournalSource.Line) {
-                SheetRule()
-                Choices("category",s("Kategori","Category"),ledger.orderedCategories().map { it.id to ledger.categoryPath(it.id) },draft.categoryId) {
-                    draft=draft.copy(categoryId=it)
-                }
-            }
-            SheetRule()
-            Choices("payee",s("Mitra transaksi","Payee"),listOf("" to s("Tanpa mitra","No payee"))+
-                ledger.catalog.payees.map { it.id to it.name },if(draft.noPayee) "" else draft.payeeId) { id ->
-                draft=draft.copy(payeeId=id?.takeIf { it.isNotEmpty() },noPayee=id=="")
-            }
-            SheetRule()
-            Choices("tag",s("Tag","Tag"),ledger.catalog.tags.map { it.id to it.name },draft.tagId) {
-                draft=draft.copy(tagId=it)
-            }
-            SheetRule()
-            Choices("payment",s("Pembayaran","Payment"),payments.map { it to s.payment(it) },draft.payment) {
-                draft=draft.copy(payment=it)
-            }
-            SheetRule()
-            Choices("detail",s("Rincian transaksi","Record details"),RecordDetail.entries.map{it.name to s.detailName(it)},draft.detail?.name){key->
-                draft=draft.copy(detail=key?.let{RecordDetail.valueOf(it)})
-            }
+            details.forEachIndexed { i,item -> if(i>0) SheetRule(); SectionRow(item) }
         }
         CatalogGroup {
             Row(Modifier.fillMaxWidth().padding(horizontal=14.dp).heightIn(min=54.dp),verticalAlignment=Alignment.CenterVertically) {
-                Label(s("Hanya arus kas bersih","Only nonzero cash flow"),13,true,modifier=Modifier.weight(1f))
-                SmallToggle(draft.cashOnly,draft.kind!=Kind.Transfer,"filter-cash",s("Hanya arus kas bersih","Only nonzero cash flow")) { draft=draft.copy(cashOnly=!draft.cashOnly) }
+                Label(s("Hanya transaksi yang memengaruhi arus kas","Only entries affecting cash flow"),13,true,modifier=Modifier.weight(1f))
+                SmallToggle(draft.cashOnly,draft.kind!=Kind.Transfer,"filter-cash",s("Hanya transaksi yang memengaruhi arus kas","Only entries affecting cash flow")) { draft=draft.copy(cashOnly=!draft.cashOnly) }
             }
             if(ledger.refunds.isNotEmpty() || draft.refundsOnly) Row(Modifier.fillMaxWidth().padding(horizontal=14.dp).heightIn(min=54.dp),verticalAlignment=Alignment.CenterVertically) {
                 Label(s("Terkait pengembalian","Linked to refunds"),13,true,modifier=Modifier.weight(1f))
@@ -577,7 +585,7 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
             }
         }
     },footer={
-        Column(Modifier.resizeForContent()) {
+        if(managed==null) Column(Modifier.resizeForContent()) {
             if(count==null) {
                 val error = when {
                     (draft.minimum ?: 0L) > (draft.maximum ?: Long.MAX_VALUE) ->
@@ -590,7 +598,7 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
                     .testTag("filter-error").semantics { liveRegion=LiveRegionMode.Polite })
             }
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                BareAction(s("Reset","Reset"),Modifier.testTag("filter-reset")) { draft=JournalFilter(); panel="" }
+                BareAction(s("Atur ulang","Reset"),Modifier.testTag("filter-reset")) { draft=JournalFilter(); panel="" }
                 CountAction(if(count==null)s("Terapkan","Apply") else s("Lihat $count catatan","Show $count entries"),
                     Modifier.weight(1f).testTag("filter-apply"),count!=null) {
                     val chosen=draft

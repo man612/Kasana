@@ -483,8 +483,10 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             Panel.Tags -> TagPicker(requireNotNull(session.draft), ledger, model)
                             Panel.Split -> SplitPanel(requireNotNull(session.draft), ledger, model)
                             Panel.Delete -> {
-                                Confirmation(title, s("Transaksi bisa dipulihkan dari Sampah. Kedua sisi transfer akan dipindahkan bersama.",
-                                    "You can restore this entry from Trash. Both sides of a transfer move together."),
+                                Confirmation(title, if(session.receipt?.transfer!=null)
+                                    s("Catatan keluar dan masuk dipindahkan bersama. Keduanya bisa dipulihkan dari Sampah.",
+                                        "The outgoing and incoming entries move together. Restore both from Trash.")
+                                else s("Transaksi ini bisa dipulihkan dari Sampah.","You can restore this entry from Trash."),
                                     s("Batal", "Cancel"), s("Pindah ke sampah", "Move to trash"), "confirm-delete",
                                     !session.saving && !closing, session.saveFailed, exit, subject = session.receipt?.let { s.entrySubject(it) },
                                     proceed = model::deleteReceipt)

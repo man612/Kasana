@@ -131,10 +131,10 @@ private fun Style.goalIssue(issue:GoalIssue)=when(issue){
 
 @Composable internal fun PlanningCalendar(
     value:LocalDate?, earliest:LocalDate?, latest:LocalDate?, tag:String, anchor:LocalDate?,
-    required:Boolean, picker:MutableState<String?>, change:(LocalDate?)->Unit
+    required:Boolean, picker:MutableState<String?>?, change:(LocalDate?)->Unit
 ) {
     val s=style
-    val expanded=picker.value==tag
+    val expanded=picker==null || picker.value==tag
     val initial = value ?: anchor ?: earliest ?: LocalDate.now()
     val first = initial.coerceAtLeast(earliest ?: LocalDate.MIN).coerceAtMost(latest ?: LocalDate.MAX)
     var month by remember(first,expanded){mutableStateOf(YearMonth.from(first))}
@@ -159,7 +159,7 @@ private fun Style.goalIssue(issue:GoalIssue)=when(issue){
                     val enabled=(earliest==null||d>=earliest)&&(latest==null||d<=latest)
                     Box(Modifier.weight(1f).height(LajurSpacing.touchTarget).testTag(tag+"-"+d)
                         .semantics { contentDescription=s.day(d)+" "+d.year }
-                        .motionSelect(d==value,enabled && expanded){change(d);picker.value=null}
+                        .motionSelect(d==value,enabled && expanded){change(d);picker?.value=null}
                         .padding(3.dp).clip(CircleShape).background(if(d==value)s.text else Color.Transparent),contentAlignment=Alignment.Center){
                         Label(n.toString(),14,d==value,if(d==value)s.actionText else if(enabled)s.text else s.muted.copy(.5f))
                     }
@@ -170,8 +170,8 @@ private fun Style.goalIssue(issue:GoalIssue)=when(issue){
     Row(Modifier.fillMaxWidth().padding(6.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
         Action("−1 "+s("tahun","year"),Modifier.weight(1f),enabled=earliest==null||month.minusYears(1).atEndOfMonth()>=earliest){month=month.minusYears(1)}
         Action("+1 "+s("tahun","year"),Modifier.weight(1f),enabled=latest==null||month.plusYears(1).atDay(1)<=latest){month=month.plusYears(1)}
-        if(!required) Action(s("Kosongkan","Clear"),Modifier.weight(1f)){change(null);picker.value=null}
-        else Action(s("Tutup","Close"),Modifier.weight(1f)){picker.value=null}
+        if(!required) Action(s("Kosongkan","Clear"),Modifier.weight(1f)){change(null);picker?.value=null}
+        else if(picker!=null) Action(s("Tutup","Close"),Modifier.weight(1f)){picker.value=null}
     }
 }
 private data class ShareEdit(val fixed:Boolean,val amount:String,val position:String)

@@ -37,7 +37,7 @@ internal fun JournalQuery.restrict(day:LocalDate,row:RecordPeriod):JournalFilter
     return filters.copy(monthOnly=false,window=null,from=lower,until=upper)
 }
 
-@Composable internal fun JournalPeriods(query:JournalQuery,book:Ledger,summary:JournalResult,model:LabModel){
+@Composable internal fun JournalPeriods(query:JournalQuery,book:Ledger,summary:JournalResult,model:LabModel,onScope:(JournalFilter)->Unit){
     val s=style
     var period by rememberReading("RecordReview.period"){mutableStateOf(GridPeriod.Month)}
     Column(Modifier.fillMaxWidth().resizeForContent().padding(bottom=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -45,7 +45,8 @@ internal fun JournalQuery.restrict(day:LocalDate,row:RecordPeriod):JournalFilter
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Label(s("Ringkasan periode","Period summary"),15,true)
-                Label(summary.count.toString()+s(" catatan"," entries"),12,color=s.muted,rollCount=true)
+                val scope=if(query.filters.active || query.text.isNotBlank())s(" hasil filter"," matches") else s(" catatan"," entries")
+                Label(summary.count.toString()+scope,12,color=s.muted,rollCount=true)
             }
             LajurIconAction(s("Ekspor","Export"),LajurGlyph.Export,Modifier.testTag("journal-export")) {
                 model.update { copy(panel=Panel.DataExportConfigure,journalExport=true,exportStatus=null) }
@@ -60,6 +61,14 @@ internal fun JournalQuery.restrict(day:LocalDate,row:RecordPeriod):JournalFilter
         var count by remember(period,query){mutableIntStateOf(6)}
         val groups=remember(summary,period){summary.periods(period)}
         val phase=changePhase(groups,Motion.FilterChipDuration)
+        val transfers=query.filters.kind==Kind.Transfer || query.filters.detail==RecordDetail.OutsideWallet
+        val measure=when {
+            transfers -> s("Transfer","Transfers")
+            query.filters.kind==Kind.Income -> s("Pemasukan","Income")
+            query.filters.kind==Kind.Expense -> s("Pengeluaran","Spending")
+            else -> s("Arus kas bersih","Net cash flow")
+        }
+        Label(measure+s(" · pilih periode untuk rincian"," · select a period for details"),12,color=s.muted)
         CatalogGroup {
         for((index,row) in groups.take(count).withIndex()){
             val scope=query.restrict(book.asOf,row)?:continue
@@ -68,10 +77,18 @@ internal fun JournalQuery.restrict(day:LocalDate,row:RecordPeriod):JournalFilter
             val end=requireNotNull(scope.until)
             val range=if(start==end)s.day(start)+" "+start.year else
                 s.day(start)+(if(start.year==end.year)"" else " "+start.year)+" – "+s.day(end)+" "+end.year
-            CatalogRow(range,row.count.toString()+s(" catatan · "," records · ")+s.grossMoney(row.total),
-                glyph=LajurGlyph.Calendar,modifier=Modifier.testTag("journal-bucket-row-"+index).reform(phase,index),open={
+            val title=when {
+                period==GridPeriod.Month && start==row.day && end==row.last -> s.month(java.time.YearMonth.from(start))
+                period==GridPeriod.Year && start==row.day && end==row.last -> start.year.toString()
+                else -> range
+            }
+            val records=row.count.toString()+s(" catatan"," entries")
+            val amount=if(transfers || row.total.bitLength()>63) null else row.total.toLong()
+            CatalogRow(title,if(!transfers && amount==null) records+" · "+s.grossMoney(row.total) else records,
+                amount=amount,glyph=LajurGlyph.Calendar,modifier=Modifier.testTag("journal-bucket-row-"+index).reform(phase,index),open={
                     model.update{if(ledger!==book || panel!=null || tab!=Tab.Journal || journalQuery(book)!=query || !sectionReady())this
                         else copy(filters=scope)}
+                    if(model.state.value.filters==scope) onScope(scope)
                 })
         }
         }

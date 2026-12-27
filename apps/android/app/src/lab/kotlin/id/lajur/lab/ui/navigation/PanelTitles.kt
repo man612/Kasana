@@ -45,7 +45,7 @@ internal fun Style.title(panel: Panel): String = when (panel) {
     Panel.Payee -> invoke("Penerima / pengirim", "Payee / payer")
     Panel.Tags -> invoke("Pilih tag", "Select tags")
     Panel.Split -> invoke("Pecah kategori", "Split categories")
-    Panel.Delete -> invoke("Hapus transaksi?", "Delete transaction?")
+    Panel.Delete -> invoke("Pindahkan ke sampah?", "Move to trash?")
     Panel.Batch -> invoke("Edit beberapa transaksi","Edit transactions")
     Panel.Filters -> invoke("Filter jurnal", "Journal filters")
     Panel.Planned -> invoke("Jadwal transaksi", "Scheduled entries")
