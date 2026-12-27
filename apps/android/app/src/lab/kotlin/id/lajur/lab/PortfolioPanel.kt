@@ -417,10 +417,8 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
         Label(s("Setoran dikurangi penarikan. Transaksi aset, dividen dan biaya tidak dihitung.","Deposits less withdrawals; trades, dividends and fees are not external contributions."),12,color=s.muted)
     }}
     RevealItem(2){Card{
-        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            Action(s("Bulanan","Monthly"),Modifier.weight(1f).testTag("capital-monthly"),!quarters){quarters=false}
-            Action(s("Triwulan","Quarterly"),Modifier.weight(1f).testTag("capital-quarterly"),quarters){quarters=true}
-        }
+        ChoiceSegments(listOf(s("Bulanan","Monthly"),s("Triwulan","Quarterly")),
+            if(quarters)1 else 0,tag={if(it==0)"capital-monthly" else "capital-quarterly"}){quarters=it==1}
         val max=series.maxOfOrNull{abs(it.second)}?.coerceAtLeast(1L)?:1L
         val reveal=rememberReveal(series,Motion.SeriesDuration)
         Canvas(Modifier.fillMaxWidth().height(112.dp).testTag("contrib-chart")){

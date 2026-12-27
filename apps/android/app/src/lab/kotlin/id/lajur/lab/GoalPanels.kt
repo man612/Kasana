@@ -41,10 +41,11 @@ private fun Style.goalIssue(issue:GoalIssue)=when(issue){
         Box(Modifier.weight(1f)){Field(query,s("Cari tujuan","Find goals"),"goal-search"){query=it.take(100)}}
         Action(s("Tambah","Add"),Modifier.testTag("goal-create"),true){model.update{copy(panel=Panel.GoalCreate,selectedEntityId=null,goalIssue=null)}}
     }}
-    RevealItem(1){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        Action(s("Aktif & jeda","Active & paused"),Modifier.weight(1f),!archived){archived=false}
-        Action(s("Arsip","Archived"),Modifier.weight(1f).testTag("goal-archived"),archived){archived=true}
-    }}
+    RevealItem(1){
+        ChoiceSegments(listOf(s("Aktif & jeda","Active & paused"),s("Arsip","Archived")),
+            if(archived)1 else 0,tag={if(it==0)"goal-current" else "goal-archived"},
+            role=androidx.compose.ui.semantics.Role.Tab){archived=it==1}
+    }
     var urgent by rememberReading("GoalPanels.urgent"){mutableStateOf(false)}
     if(!archived && ledger.catalog.goals.size>1)CatalogRow(s("Dahulukan target terdekat","Prioritize upcoming deadlines"),
         selected=urgent,multiple=true,modifier=Modifier.testTag("goal-order"),open={urgent=!urgent})
