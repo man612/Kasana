@@ -1,6 +1,6 @@
 # Lajur. Android · Rencana tujuh tahap
 
-**Tahap 1–3 sudah diimplementasikan hingga [CP40](CP40.md). Berikutnya tahap 4, jadwal, anggaran dan rencana.** Dasar kerja adalah CP34 lokal pada cabang `lajur/motion-g45`. Penomoran tahap menyatakan urutan kerja. CP menandai versi kecil yang bisa diperiksa. Target satu turn per tahap. Beberapa CP dalam satu tahap merupakan urutan kerja internal. Lihat [catatan CP35](CP35.md) dan [hasil CP36–38](CP38.md).
+**Tahap 1–4 sudah diimplementasikan hingga [CP41](CP41.md). Berikutnya tahap 5, analisis dan laporan.** Dasar kerja adalah CP34 lokal pada cabang `lajur/motion-g45`. Penomoran tahap menyatakan urutan kerja. CP menandai versi kecil yang bisa diperiksa. Target satu turn per tahap. Beberapa CP dalam satu tahap merupakan urutan kerja internal. Lihat [catatan CP35](CP35.md) dan [hasil CP36–38](CP38.md).
 
 ## Yang dipertahankan
 
@@ -36,7 +36,7 @@
 
 **Selesai bila** total terfilter sesuai rincian, pilihan jamak tetap ada saat mundur, dan satu persetujuan menghasilkan satu perubahan yang diharapkan.
 
-## 4 · Jadwal, anggaran dan rencana — berikutnya
+## 4 · Jadwal, anggaran dan rencana — implementasi [CP41](CP41.md), menunggu verifikasi perangkat
 
 1. Mulai dari apa yang jatuh tempo, tanggal, sumber uang dan jumlah. Bedakan rencana, sudah dibayar, dicocokkan, dilewati, ditunda dan dihentikan. Pisahkan tindakan kejadian ini dari perubahan seluruh jadwal.
 2. Telusuri pengulangan harian sampai tahunan, akhir bulan pendek, tanggal lewat, nilai belum pasti, tagihan rutin, utang dan cicilan. Coba cocokkan catatan yang sudah ada tanpa mencatat dua kali.
@@ -44,7 +44,7 @@
 
 **Selesai bila** prediksi terpisah dari uang yang sudah berpindah, tanggal konsisten dengan agenda dan pengguna tahu cara menutup kekurangan.
 
-## 5 · Analisis dan laporan — antre
+## 5 · Analisis dan laporan — berikutnya
 
 1. Pertahankan halaman depan. Uji perpindahan tampilan ringkasan, periode, arti indikator, keadaan tanpa data dan riwayat pilihan. Periksa jalur Pengeluaran dari proporsi ke nominal kategori, perubahan dibanding periode lalu dan transaksi.
 2. Di Arus kas, mulai dengan masuk, keluar dan selisih bersih. Pisahkan periode, ukuran, pengelompokan dan filter. Tampilkan pilihan aktif, reset dan angka dasar. Periksa pengembalian dan transfer agar pembaca tidak menghitung dua kali.

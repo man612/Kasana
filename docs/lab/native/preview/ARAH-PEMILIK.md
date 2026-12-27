@@ -20,7 +20,7 @@ Gunakan bahasa Indonesia yang sederhana. Pemilik ingin hasil nyata dan bisa dico
 - Bebas finansial, kalkulator investasi beserta Atur, aset dan saham memerlukan perhatian khusus saat tahap 6. Jelaskan nilai kini, target, kekurangan, setoran, hasil simulasi, waktu dan apa yang benar-benar mengubah uang. Periksa menu sekunder, daftar, detail, konfirmasi dan langkah pulang.
 - Cakupan mencakup juga layar di luar contoh awal. Ikuti inventaris seluruh menu hingga aksi sehari-hari. Jika satu tahap terlalu luas, kelompokkan alurnya di dalam satu sesi dan uji per kelompok agar mutu tidak turun.
 
-## Titik mulai Tahap 4 · target berikutnya CP41 jika nomor belum terpakai
+## Titik mulai Tahap 4 · arahan awal, lihat [hasil CP41](CP41.md)
 
 Baca bagian 4 TAHAP-DESAIN.md. Periksa CP34 yang sudah menyelaraskan agenda 30 hari termasuk hari ini, status lewat jatuh tempo, jumlah belum diketahui dan bagian Jadwal, Riwayat serta Kelola. Bandingkan CP40 sebelum mengubahnya. Jangan mulai ulang dari CP28.
 

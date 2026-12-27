@@ -1,5 +1,9 @@
 # Lajur. di Moto G45 5G · gerak antarkomponen
 
+## CP41 lokal · tahap 4 selesai di host, lanjut tahap 5
+
+Mulai dari [MULAI](MULAI.md), [jadwal, anggaran dan rencana](CP41.md) dan [tujuh tahap](TAHAP-DESAIN.md). Sumber APK `aba8d545b`, tes `d950d8ca8`, dasar GitHub saat dikerjakan `7a401f471`. Belum ada push. Pertahankan komposisi empat halaman depan dan Tambah transaksi. Berikutnya analisis dan laporan. Periksa di G45 pada teks 100%, termasuk kalender penundaan, gulir di atas navigasi, gerak, suhu, keyboard dan TalkBack.
+
 ## CP40 · tahap 3 selesai di host, lanjut tahap 4
 
 Mulai dari [panduan lintas akun](MULAI.md), [hasil Jurnal dan transaksi](CP40.md) dan [tujuh tahap](TAHAP-DESAIN.md). Sumber APK CP40 di `9e80e9ddd`, tes di `d9c7c8222`, catatan dan pengukuran di `88050670e` pada `lajur/motion-g45`. Berikutnya jadwal, anggaran dan rencana. Utamakan teks sistem 100% pada 360 dan 390 dp. Uji gerak, suhu, keyboard dan TalkBack pada Moto G45 masih terbuka. Keterangan remote CP28 di riwayat bawah adalah kondisi sebelum sinkronisasi.
