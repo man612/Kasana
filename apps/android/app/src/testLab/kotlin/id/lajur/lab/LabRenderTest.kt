@@ -576,6 +576,7 @@ class LabRenderTest {
         tap("filter-dates")
         tap("filter-window-Quarter")
         capture("journal-dates-id-390")
+        ui.onNodeWithTag("filter-back").assertIsDisplayed().performClick()
         tap("filter-views")
         ui.onNodeWithTag("view-name").performScrollTo().performTextInput("Tiga bulan")
         tap("view-save")
@@ -589,7 +590,10 @@ class LabRenderTest {
         assertEquals(JournalWindow.Quarter,model.state.value.filters.window)
         tap("journal-filters")
         tap("filter-views")
+        tap("view-options-0")
+        capture("cp40-view-options")
         tap("view-remove-0")
+        capture("cp40-view-delete")
         assertEquals(1,model.state.value.journalViews.size)
         tap("view-confirm")
         ui.waitForIdle()
@@ -843,6 +847,7 @@ class LabRenderTest {
         press("filter-kind-Income")
         press("filter-account")
         capture("journal-filter-account-id-390")
+        ui.onNodeWithTag("filter-back").assertIsDisplayed().performClick()
         press("filter-category")
         capture("journal-filter-category-id-390")
         ui.onNodeWithTag("filter-apply").assertIsDisplayed().performClick()
@@ -931,7 +936,7 @@ class LabRenderTest {
         tap("batch-Trash")
         capture("batch-review-id-390")
         assertSame(ledger,model.state.value.ledger)
-        tap("batch-confirm")
+        ui.onNodeWithTag("batch-confirm").assertIsDisplayed().performClick()
         ui.waitUntil(20_000) { ui.activity.model.state.value.saved }
         assertEquals(ledger.entries.size-2,model.state.value.ledger!!.entries.size)
         tap("undo")
@@ -10321,12 +10326,13 @@ class LabRenderTest {
         fun tap(tag:String){ui.onNodeWithTag(tag).performScrollTo().performClick()}
         for(tag in listOf("journal-select","batch-row-0","batch-row-1"))tap(tag)
         ui.onNodeWithTag("batch-next").assertIsDisplayed().performClick()
+        tap("batch-more")
         tap("batch-CreateGroup")
         ui.onNodeWithTag("batch-group-name").performScrollTo().performTextInput("Perjalanan")
         tap("batch-group-review")
         assertSame(book,model.state.value.ledger)
         ui.onNodeWithText("Perjalanan").assertExists()
-        val confirm=ui.onNodeWithTag("batch-confirm").performScrollTo().assertIsDisplayed().assertIsEnabled()
+        val confirm=ui.onNodeWithTag("batch-confirm").assertIsDisplayed().assertIsEnabled()
         if(accessibility)confirm.performSemanticsAction(SemanticsActions.OnClick) else confirm.performClick()
         awaitReviewCompletion(model)
         assertFalse(model.state.value.saveFailed)
@@ -11163,7 +11169,7 @@ class LabRenderTest {
         ui.onNodeWithTag("batch-note").performScrollTo().performTextInput("Trip2026")
         tap("batch-note-review")
         assertSame(book,model.state.value.ledger)
-        tap("batch-confirm")
+        ui.onNodeWithTag("batch-confirm").assertIsDisplayed().performClick()
         ui.waitUntil(20000){ui.runOnIdle{model.state.value.saved}}
         assertEquals(2,model.state.value.ledger!!.entries.count{it.note.endsWith("Trip2026")})
         tap("undo")
@@ -11410,6 +11416,276 @@ class LabRenderTest {
         assertSame(book,model.state.value.ledger)
     }
 
+    @Test @Config(qualifiers="in-rID-w360dp-h800dp-port-night-mdpi")
+    fun cp40DateAccountAndTagReviewPreservePicksAndUndo() {
+        animationScale(1f)
+        val book=startExampleBook()
+        val model=ui.activity.model
+        ui.runOnIdle{model.update{copy(tab=Tab.Journal,panel=Panel.Batch)}}
+        fun hit(tag:String){ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick();ui.waitForIdle()}
+        fun footer(tag:String){ui.onNodeWithTag(tag).assertIsDisplayed().performClick();ui.waitForIdle()}
+        val rows=book.allJournalRows.groups.values.flatten().filter{book.optimizationEligible(it)}.take(3)
+        val ids=rows.map{it.id}.toSet()
+        repeat(3){hit("batch-row-$it")}
+        capture("cp40-selection")
+        recordTransition("cp40-actions","batch-next")
+        capture("cp40-actions")
+        hit("batch-totals")
+        capture("cp40-totals")
+        ui.onNodeWithTag("batch-AddTag").assertDoesNotExist()
+        androidBack()
+        hit("batch-AddTag")
+        hit("batch-target-0")
+        capture("cp40-tag")
+        footer("batch-edit-selection")
+        androidBack()
+        hit("batch-more")
+        capture("cp40-more")
+        androidBack()
+        hit("batch-Account")
+        capture("cp40-accounts")
+        hit("batch-target-0")
+        capture("cp40-account-review")
+        ui.onNodeWithTag("batch-confirm").assertIsDisplayed().assertIsEnabled()
+        androidBack()
+        androidBack()
+        hit("batch-Date")
+        capture("cp40-date")
+        val day=book.asOf.minusDays(2)
+        hit("batch-date-$day")
+        capture("cp40-date-review")
+        assertSame(book,model.state.value.ledger)
+        androidBack()
+        ui.onNodeWithTag("batch-date-$day").assertIsDisplayed()
+        androidBack()
+        footer("batch-edit-selection")
+        repeat(3){ui.onNodeWithTag("batch-row-$it").assertIsOn()}
+        footer("batch-next")
+        hit("batch-Date")
+        hit("batch-date-$day")
+        footer("batch-confirm")
+        ui.waitUntil(20_000){ui.runOnIdle{model.state.value.saved}}
+        assertEquals(book.applyJournalChange(JournalChange(ids,BatchKind.Date,day.toString())),model.state.value.ledger)
+        hit("undo")
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun cp40LightFilterPagesKeepDraftUntilConfirmation() {
+        animationScale(1f)
+        val book=startExampleBook()
+        val model=ui.activity.model
+        ui.runOnIdle{model.update{copy(tab=Tab.Journal,dark=false,panel=Panel.Filters)}}
+        fun hit(tag:String){ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick();ui.waitForIdle()}
+        capture("cp40-light")
+        for(field in listOf("account","category","tag","payee","payment","kind","detail")){
+            hit("filter-$field")
+            ui.onNodeWithTag("filter-back").assertIsDisplayed()
+            ui.onNodeWithTag("filter-$field-all").assertIsSelected()
+            capture("cp40-light-$field")
+            hit("filter-$field-all")
+            assertFalse(model.state.value.filters.active)
+        }
+        hit("filter-dates")
+        hit("filter-from")
+        hit("filter-from-"+book.months.first().month.atDay(1))
+        ui.onNodeWithTag("filter-back").performClick()
+        hit("filter-account")
+        val account=book.entries.first{it.date>=book.months.first().month.atDay(1)}.account
+        hit("filter-account-"+account.id)
+        hit("filter-kind")
+        hit("filter-kind-Expense")
+        assertFalse(model.state.value.filters.active)
+        capture("cp40-light-draft")
+        ui.onNodeWithTag("filter-apply").assertIsDisplayed().performClick()
+        ui.waitForIdle()
+        assertEquals(JournalFilter(accountId=account.id,kind=Kind.Expense,from=book.months.first().month.atDay(1)),
+            model.state.value.filters)
+        hit("journal-reset")
+        assertFalse(model.state.value.filters.active)
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun cp40OtherBatchOptionsReturnToTheRightMenu() {
+        animationScale(0f)
+        val book=startExampleBook()
+        val model=ui.activity.model
+        ui.runOnIdle{model.update{copy(tab=Tab.Journal,panel=Panel.Batch,dark=false)}}
+        fun hit(tag:String){ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick();ui.waitForIdle()}
+        hit("batch-row-0")
+        hit("batch-row-1")
+        ui.onNodeWithTag("batch-next").performClick()
+        for(field in listOf("Category","Payment","Payee")){
+            hit("batch-$field")
+            hit("batch-target-0")
+            ui.onNodeWithTag("batch-confirm").assertIsDisplayed()
+            capture("cp40-check-$field")
+            androidBack()
+            ui.onNodeWithTag("batch-target-0").assertExists()
+            androidBack()
+        }
+        hit("batch-more")
+        for(field in listOf("ClearTags","ClearPayee","ClearReference")){
+            hit("batch-$field")
+            ui.onNodeWithTag("batch-confirm").assertIsDisplayed()
+            capture("cp40-check-$field")
+            androidBack()
+            ui.onNodeWithTag("batch-ReplaceTag").assertExists()
+        }
+        hit("batch-ReplaceTag")
+        hit("batch-target-0")
+        ui.onNodeWithTag("batch-confirm").assertIsDisplayed()
+        capture("cp40-replace")
+        androidBack()
+        androidBack()
+        androidBack()
+        androidBack()
+        repeat(2){ui.onNodeWithTag("batch-row-$it").assertIsOn()}
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun cp40AccountCommitChecksOnlyChangedRowsAndUndo() {
+        animationScale(0f)
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        ui.runOnIdle{model.update{copy(english=false,tab=Tab.Journal,panel=Panel.Batch)}}
+        fun hit(tag:String){ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick();ui.waitForIdle()}
+        val rows=book.allJournalRows.groups.values.flatten().filter{book.optimizationEligible(it)}.take(3)
+        repeat(3){hit("batch-row-$it")}
+        ui.onNodeWithTag("batch-next").performClick()
+        hit("batch-Account")
+        val dest=book.activeManual().first { a->rows.any{it.account!=a} && (a.openingDate==null || a.openingDate<=rows.minOf{it.date}) }
+        hit("batch-target-0")
+        val same=rows.count{it.account==dest}
+        ui.onNodeWithTag("batch-impact").assertTextEquals("${3-same} berubah · $same tetap")
+        ui.onNodeWithTag("batch-confirm").assertIsDisplayed().performClick()
+        ui.waitUntil(20_000){ui.runOnIdle{model.state.value.saved}}
+        val expected=book.applyJournalChange(JournalChange(rows.map{it.id}.toSet(),BatchKind.Account,dest.id))
+        assertEquals(expected,model.state.value.ledger)
+        hit("undo")
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test @Config(qualifiers="in-rID-w360dp-h800dp-port-night-mdpi")
+    fun cp40RangeReturnsToOriginalResultsAndFilterPagesNeverOverlap() {
+        animationScale(1f)
+        val book=startExampleBook()
+        val model=ui.activity.model
+        val original=JournalFilter(kind=Kind.Expense)
+        ui.runOnIdle { model.update { copy(tab=Tab.Journal,filters=original) } }
+        fun hit(tag:String){ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick();ui.waitForIdle()}
+        val icon=ui.onNodeWithTag("journal-period-icon",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+        assertEquals(icon.width,icon.height,.1f)
+        recordTransition("cp40-summary","journal-periods")
+        capture("cp40-summary")
+        val first=book.journalResult(model.state.value.journalQuery(book)).periods(GridPeriod.Month).first()
+        hit("journal-bucket-row-0")
+        ui.onNodeWithTag("journal-export").assertDoesNotExist()
+        assertEquals(first.total,book.journalResult(model.state.value.journalQuery(book)).net.toBigInteger())
+        capture("cp40-scope")
+        hit("journal-return")
+        assertEquals(original,model.state.value.filters)
+        hit("journal-filters")
+        hit("filter-account")
+        ui.onNodeWithTag("filter-category").assertDoesNotExist()
+        capture("cp40-account-filter")
+        androidBack()
+        hit("filter-category")
+        capture("cp40-category")
+        ui.onNodeWithTag("filter-back").performClick()
+        hit("filter-dates")
+        hit("filter-window-Quarter")
+        capture("cp40-filter-period")
+        ui.onNodeWithTag("filter-back").performClick()
+        assertEquals(original,model.state.value.filters)
+        ui.onNodeWithTag("filter-apply").assertIsDisplayed().performClick()
+        ui.waitForIdle()
+        assertEquals(original.copy(window=JournalWindow.Quarter),model.state.value.filters)
+    }
+
+    @Test fun cp40ReceiptsIdentifyBothTransferLegsAndIsolateOtherActions() {
+        val book=startExampleBook()
+        val model=ui.activity.model
+        val pair=book.entries.first{it.transfer!=null && !book.isLinkedLoanPayment(it)}.transfer
+        fun show(row:Entry){
+            ui.runOnIdle{model.update{copy(tab=Tab.Journal,panel=Panel.Receipt,receipt=row)}}
+            ui.waitForIdle()
+        }
+        fun hit(tag:String){ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick();ui.waitForIdle()}
+        for(row in book.entries.filter{it.transfer==pair}){
+            show(row)
+            ui.onNodeWithTag("receipt-pair").assertIsDisplayed()
+            capture(if(row.signed<0)"cp40-transfer-out" else "cp40-transfer-in")
+            hit("receipt-delete")
+            capture("cp40-confirm-transfer")
+            androidBack()
+            assertEquals(Panel.Receipt,model.state.value.panel)
+            assertSame(book,model.state.value.ledger)
+        }
+        val normal=book.entries.filter{book.optimizationEligible(it)}
+        show(normal.first{it.signed>0})
+        capture("cp40-income")
+        show(normal.first{it.signed<0})
+        capture("cp40-expense")
+        hit("outside-review")
+        ui.onNodeWithTag("receipt-delete").assertDoesNotExist()
+        capture("cp40-outside")
+        androidBack()
+        ui.onNodeWithTag("receipt-edit").assertExists()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test @Config(qualifiers="in-rID-w360dp-h800dp-port-night-mdpi")
+    fun cp40RestingScreensPrivacyAndScrollTargets(){
+        animationScale(1f)
+        val book=startExampleBook()
+        val model=ui.activity.model
+        val files=File(requireNotNull(System.getProperty("lajur.previews")))
+        fun hit(tag:String){ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick();ui.waitForIdle()}
+        fun checkControl(tag:String) {
+            ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
+            ui.waitForIdle()
+            val area=bounds(tag)
+            assertTrue("$tag $area",area.height>=48f && area.width>=48f)
+            capture("cp40-shown-$tag")
+        }
+        fun still(key:String) {
+            ui.waitForIdle()
+            ui.mainClock.advanceTimeBy(1200)
+            capture("cp40-idle-$key")
+            ui.mainClock.advanceTimeBy(1000)
+            capture("cp40-still-$key")
+            assertArrayEquals(key,File(files,"cp40-idle-$key.png").readBytes(),File(files,"cp40-still-$key.png").readBytes())
+        }
+        ui.runOnIdle{model.update{copy(tab=Tab.Journal,panel=Panel.Filters)}}
+        for(field in listOf("detail","payment","views"))checkControl("filter-$field")
+        ui.runOnIdle{model.update{copy(panel=null,walletHidden=true)}}
+        hit("journal-periods")
+        still("periods")
+        ui.onAllNodes(hasText("Rp",substring=true),useUnmergedTree=true).assertCountEquals(0)
+        androidBack()
+        hit("journal-select")
+        checkControl("batch-find")
+        ui.onNodeWithTag("batch-row-0").performTouchInput { down(center);cancel() }
+        ui.onNodeWithTag("batch-row-0").assertIsOff()
+        ui.onNodeWithTag("batch-next").assertIsNotEnabled()
+        hit("batch-row-0")
+        hit("batch-row-1")
+        ui.onNodeWithTag("batch-next").assertIsDisplayed().performClick()
+        still("actions")
+        hit("batch-Account")
+        hit("batch-target-0")
+        still("review")
+        ui.onNodeWithTag("batch-confirm").performTouchInput { down(center);cancel() }
+        ui.runOnIdle { assertSame(book,model.state.value.ledger);assertFalse(model.state.value.saving) }
+        ui.onAllNodes(hasText("Rp",substring=true),useUnmergedTree=true).assertCountEquals(0)
+        androidBack()
+        androidBack()
+        androidBack()
+        repeat(2){ui.onNodeWithTag("batch-row-$it").assertIsOn()}
+        assertSame(book,model.state.value.ledger)
+    }
+
     @Test fun cp29BatchBackAlwaysVisibleAndKeepsSelectedRows(){
         start()
         val model=ui.activity.model
@@ -11421,10 +11697,11 @@ class LabRenderTest {
         ui.onNodeWithTag("batch-next").performClick()
         tap("batch-totals")
         capture("cp29-batch-totals")
+        ui.onNodeWithTag("batch-close-totals").assertIsDisplayed().performClick()
         tap("batch-AddTag")
         capture("cp29-batch-tag")
         tap("batch-target-0")
-        ui.onNodeWithTag("batch-confirm").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("batch-confirm").assertIsDisplayed()
         previous()
         ui.onNodeWithTag("batch-target-0").assertExists()
         previous()
