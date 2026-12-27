@@ -4,7 +4,7 @@ set -euo pipefail
 umask 077
 root=$(git rev-parse --show-toplevel)
 cd "$root"
-revision=$(git rev-parse --verify "${1:-9c7d45f33}^{commit}")
+revision=$(git rev-parse --verify "${1:-ac6c143b5}^{commit}")
 out=$(mktemp -d "${TMPDIR:-/tmp}/g45-lab44.XXXXXXXX")
 echo "Profile source $revision in $out"
 git archive "$revision" apps/android scripts/lab/worthful scripts/lab/native-preview/g45 packages/shared packages/backend/src/tests/fixtures/lajur-transfer.json | tar -x -C "$out"

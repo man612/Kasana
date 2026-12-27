@@ -1,6 +1,6 @@
 # Lajur. Android · Rencana tujuh tahap
 
-**Tahap 1–6 sudah diimplementasikan hingga [CP43](CP43.md). Berikutnya tahap 7, pengaturan, menu lain dan pemeriksaan akhir.** Dasar kerja adalah CP34 lokal pada cabang `lajur/motion-g45`. Penomoran tahap menyatakan urutan kerja. CP menandai versi kecil yang bisa diperiksa. Target satu turn per tahap. Beberapa CP dalam satu tahap merupakan urutan kerja internal. Lihat [catatan CP35](CP35.md) dan [hasil CP36–38](CP38.md).
+**Implementasi tahap 1–7 mencapai [CP44](CP44.md). Verifikasi di Moto G45 dan penerimaan pemilik masih terbuka.** Dasar kerja adalah CP34 lokal pada cabang `lajur/motion-g45`. Penomoran tahap menyatakan urutan kerja. CP menandai versi kecil yang bisa diperiksa. Target satu turn per tahap. Beberapa CP dalam satu tahap merupakan urutan kerja internal. Lihat [catatan CP35](CP35.md) dan [hasil CP36–38](CP38.md).
 
 ## Yang dipertahankan
 
@@ -62,7 +62,7 @@
 
 **Selesai bila** pengguna bisa menjawab berapa modalnya, berapa hasil perkiraan, apa asumsi terbesar dan apakah ada uang sungguhan yang berpindah.
 
-## 7 · Pengaturan, menu lain dan pemeriksaan akhir — berikutnya
+## 7 · Pengaturan, menu lain dan pemeriksaan akhir — [hasil CP44](CP44.md)
 
 1. Ikuti seluruh direktori hingga detail terakhir. Termasuk tampilan, bahasa, aksesibilitas, privasi, keamanan, perangkat, akses buku, data, impor, ekspor, sampah, pemulihan transaksi, kendaraan, kategori, tag, penerima, templat, bantuan dan fitur terbatas yang masih aktif.
 2. Periksa perubahan tema, warna aksen Pengeluaran dan Tagihan rutin, warna kulit dompet beserta tekstur, persistensi pilihan, dan pembatalan. Pisahkan tindakan berisiko serta jelaskan dampak dan langkah pemulihan yang tersedia.

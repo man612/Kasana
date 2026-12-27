@@ -1,5 +1,9 @@
 # Lajur. di Moto G45 5G · gerak antarkomponen
 
+## CP44 · tahap 7 dari 7, pemeriksaan di komputer
+
+Mulai dari [panduan](MULAI.md), [hasil CP44](CP44.md) dan [inventaris](performance/g45/motion/cp44/inventaris.csv). Dasar CP43 `c9698f670`, aplikasi `ac6c143b5`, tes `d332ea190`. CP41–43 sudah dipulihkan ke GitHub. Arahan terbaru pemilik adalah menyimpan setiap checkpoint langsung di `lajur/motion-g45` dan memeriksa SHA remote. Catatan lokal di bawah ini merupakan riwayat. Uji Moto G45 dan persetujuan visual pemilik tetap terbuka.
+
 ## CP43 lokal · tahap 6 selesai di host, lanjut tahap 7
 
 Lihat [MULAI](MULAI.md), [investasi dan bebas finansial](CP43.md) dan [tujuh tahap](TAHAP-DESAIN.md). Sumber APK `73f4fdb8c`, tes `8c40e8035`, dasar CP42 `94e89e76e`. Saat pemeriksaan, GitHub masih di `7a401f471`. Bundle CP43 mencakup CP41–43. Berikutnya pengaturan, menu lain dan pemeriksaan akhir. Telusuri kembali semua rute dan tindakan. Pertahankan empat halaman depan serta Tambah transaksi. Uji fisik G45 termasuk 120 Hz, suhu, keyboard, TalkBack dan persetujuan pemilik masih terbuka.

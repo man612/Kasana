@@ -1,5 +1,7 @@
 # Arahan pemilik · ringkasan keputusan dan keluhan
 
+**Pembaruan setelah CP43.** Pemilik meminta agar hasil langsung masuk GitHub karena unduhan dari sesi Cloud sempat tidak bisa diakses. Push setiap checkpoint yang siap ke `lajur/motion-g45` lalu periksa SHA remote. Simpan pula arsip unduhan. Batas merge, rilis, installer server dan instalasi perangkat tetap berlaku.
+
 Gunakan bahasa Indonesia yang sederhana. Pemilik ingin hasil nyata dan bisa dicoba di Moto G45. Teliti riwayat, cek kode dan lihat tampilan nyata sebelum menyimpulkan. Setelah paham, lanjutkan implementasi tahap aktif sampai bukti dan APK. Jangan berhenti hanya untuk meminta “lanjut” di tengah langkah rutin. Pisahkan temuan, perubahan dan yang belum terbukti. Jangan mengaku semua layar bagus atau selesai hanya karena tes lulus.
 
 ## Prioritas desain
@@ -29,4 +31,4 @@ Baca bagian 4 TAHAP-DESAIN.md. Periksa CP34 yang sudah menyelaraskan agenda 30 h
 - Untuk saldo negatif setelah rencana, tampilkan rekening, tanggal pertama, besar kekurangan dan penyebab. Satu langkah membuka rincian. Pengguna harus bisa mencoba tanggal atau nominal lain tanpa menyimpan. Periksa keterkaitan dengan anggaran, pelacak, tujuan, utang dan aturan kategori atau tag.
 - Cari akar masalah di apps/android/app/src/lab/kotlin/id/lajur/lab. Mulai dari BillPanel.kt, BillsNative.kt, BillBalances.kt, ScheduledEntries.kt, PlanReview.kt, PlanningActions.kt, PlanningInsights.kt, AssetReview.kt, BudgetPanel.kt, BudgetOutlook.kt, TrackerPanels.kt, TrackerSchedule.kt, GoalPanels.kt, DebtPanels.kt dan LoanPanel.kt. Gunakan pencarian simbol untuk memilih berkas relevan. Telusuri Overlay.kt, Session.kt dan ui/navigation/PanelTitles.kt untuk alur pulang.
 - Tes di apps/android/app/src/testLab/kotlin/id/lajur/lab. Cari BillNativeTest, PlanReviewTest, PlanningActionsTest, PlanningInsightsTest, BudgetNativeTest, TrackerNativeTest, GoalNativeTest, DebtPlanningTest, LoanNativeTest, LabRenderTest dan RouteInteractionTest. Buka dulu bukti yang terkait dengan ID CP34. Jangan menganggap suatu aksi diuji hanya karena nama layar masuk inventaris.
-- Dokumentasikan perbandingan, risiko tersisa, sumber APK, SHA, hash, hasil dan pemeriksaan perangkat yang belum dilakukan. Perbarui LANJUT, MOTION23, TAHAP-DESAIN dan catatan checkpoint. Buat commit lokal dan arsip yang bisa dibawa. Jangan push, memicu installer server, merilis, memasang di perangkat, atau mengirim data tanpa arahan.
+- Dokumentasikan perbandingan, risiko tersisa, sumber APK, SHA, hash, hasil dan pemeriksaan perangkat yang belum dilakukan. Perbarui LANJUT, MOTION23, TAHAP-DESAIN dan catatan checkpoint. Buat commit lokal dan arsip yang bisa dibawa. Jangan memicu installer server, merilis, memasang di perangkat, atau mengirim data tanpa arahan.
