@@ -1,6 +1,6 @@
 # Lajur. Android · Rencana tujuh tahap
 
-**Tahap 1 sampai CP38 sudah diimplementasikan. Berikutnya tahap 2, Akun dan dompet.** Dasar kerja adalah CP34 lokal pada cabang `lajur/motion-g45`. Penomoran tahap menyatakan urutan kerja. CP menandai versi kecil yang bisa diperiksa. Target satu turn per tahap. Beberapa CP dalam satu tahap merupakan urutan kerja internal. Lihat [catatan CP35](CP35.md) dan [hasil CP36–38](CP38.md).
+**Tahap 1 dan 2 sudah diimplementasikan hingga [CP39](CP39.md). Berikutnya tahap 3, Jurnal dan transaksi.** Dasar kerja adalah CP34 lokal pada cabang `lajur/motion-g45`. Penomoran tahap menyatakan urutan kerja. CP menandai versi kecil yang bisa diperiksa. Target satu turn per tahap. Beberapa CP dalam satu tahap merupakan urutan kerja internal. Lihat [catatan CP35](CP35.md) dan [hasil CP36–38](CP38.md).
 
 ## Yang dipertahankan
 
@@ -20,7 +20,7 @@
 
 **Cara memilih pola.** Bila hasil langsung berubah, tampilkan filter dan jumlah hasil. Saat memilih satu nilai dari beberapa nilai pendek, gunakan pilihan tunggal. Untuk banyak nilai independen, pakai centang dan sebut jumlah pilihan. Sakelar mengubah kondisi langsung. Panah ke bawah membuka informasi singkat. Panah ke kanan membawa ke langkah dengan judul dan Kembali. Untuk daftar panjang, pencarian atau penyuntingan, ganti isi panel dengan langkah tersendiri. Kembali dan Batal mengembalikan draf. Label tombol akhir menyebut objek atau dampak.
 
-## 2 · Akun dan dompet — berikutnya
+## 2 · Akun dan dompet — implementasi CP39, menunggu verifikasi perangkat
 
 1. Dari daftar atau kartu, buka detail akun. Tampilkan saldo, periode, tindakan transaksi, riwayat dan Kelola menurut prioritas. Pastikan gulir vertikal tidak mengembangkan komposisi saldo. Uji tekan, geser sengaja, gerak diagonal dan batal.
 2. Di Ubah akun, periksa nama, jenis, saldo awal, logo, warna, motif, grup, arsip dan hapus. Pisahkan pencarian bank atau dompet dari pemilihan desain. Perlihatkan beda Otomatis dan pilihan manual, misalnya DANA. Periksa satu motif, jumlah ganjil dan banyak hasil.
@@ -28,7 +28,7 @@
 
 **Selesai bila** pilihan lama tak berubah saat batal, DANA otomatis tidak terlihat seperti dua pilihan aktif, dan pengguna dapat membuka riwayat serta mengubah akun tanpa tersesat.
 
-## 3 · Jurnal dan transaksi — antre
+## 3 · Jurnal dan transaksi — berikutnya
 
 1. Periksa ringkasan periode, indikator bulat, area sentuh, filter, cari, pilihan tersimpan, ekspor dan mode Pilih. Tunjukkan periode, cakupan hasil dan cara kembali ke semua transaksi.
 2. Telusuri setiap tindakan detail pemasukan, pengeluaran, transfer, pengembalian, pecahan, grup, lampiran dan tautan. Pisahkan membaca bukti, mencatat, mengubah dan menghapus. Jelaskan konsekuensi terhadap pasangan transfer.
@@ -74,6 +74,6 @@
 ## Cara menutup setiap pekerjaan kecil
 
 - Catat versi sumber, rute dan masalah konkret. Periksa kondisi berisi, kosong, memuat, gagal, belum valid, nonaktif, menyimpan, berhasil, batal, tersembunyi dan dibuka kembali sesuai relevansi.
-- Periksa 320 dp dengan huruf besar, lebar normal, Indonesia dan Inggris, gelap dan terang. Uji ketukan, fokus, gulir, papan ketik, Kembali Android, pembaca layar dan gerak minimal. Sasaran sentuh minimal 48 dp. Periksa interaksi bertumpuk secara visual dan melalui batas elemen.
+- Utamakan ukuran teks 100% pada 360 dan 390 dp, Indonesia dan Inggris, gelap dan terang. Periksa 320 dp atau huruf 150% seperlunya untuk risiko keterbacaan, nominal dan kontrol tertutup. Uji ketukan, fokus, gulir, papan ketik, Kembali Android, pembaca layar dan gerak minimal. Sasaran sentuh minimal 48 dp. Periksa interaksi bertumpuk secara visual dan melalui batas elemen.
 - Periksa bahwa data dan filter sesudah tindakan sesuai maksud. Catat lokasi komponen, perubahan bersama dan halaman yang perlu diuji ulang. Simpan hasil gagal yang belum terselesaikan.
 - Serahkan APK uji terpisah, bukti layar, hasil tes, batas verifikasi, sumber dan langkah berikutnya. Hasil komputer, hasil Moto G45 dan persetujuan pemilik dicatat terpisah. Jangan menganggap satu angka cakupan menjamin mutu visual.

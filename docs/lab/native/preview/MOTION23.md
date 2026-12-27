@@ -1,5 +1,9 @@
 # Motion 23 · Navigasi, lembar dan kaca Lajur.
 
+## CP39 lokal · tahap 2
+
+Baca [hasil Akun dan dompet](CP39.md) dan [rencana tujuh tahap](TAHAP-DESAIN.md). Sumber APK CP39 di `a071b7d7d`. Berikutnya tahap 3, Jurnal dan transaksi. Pakai teks normal 100% pada 360 dan 390 dp untuk menilai tampilan. Batasi tes 150% pada risiko khusus. Pertahankan komposisi empat halaman utama dan Tambah transaksi. Penilaian fisik G45, TalkBack, keyboard dan performa masih terbuka. Saat diperiksa GitHub masih di CP28.
+
 ## Motion 23 CP38 · kaca, pilihan dan gerak diam
 
 Baca [CP36–38](CP38.md) serta [tujuh tahap](TAHAP-DESAIN.md). APK CP38 dibuat dari `0feb84123`. Berikutnya tahap 2, Akun dan dompet. Pertahankan komposisi empat halaman depan dan Tambah transaksi. Kaca, gerak 120 Hz, suhu, keyboard dan TalkBack di Moto G45 menunggu perangkat. GitHub masih CP28 saat diperiksa.
