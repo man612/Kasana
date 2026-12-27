@@ -224,7 +224,7 @@ internal fun Modifier.lensedGlass(
             }
         )
     }
-    return if (rail) then(filter).glassRim(style.dark,false,subtle=true) else then(filter)
+    return if (rail) then(filter).glassRim(style.dark, false, railInk = style.text) else then(filter)
 }
 
 // Downsampled CP24 reference for the dark Design Lab comparison only.

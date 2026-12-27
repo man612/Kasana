@@ -33,8 +33,25 @@ import androidx.compose.ui.semantics.text
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-internal fun Modifier.glassRim(dark: Boolean, opaque: Boolean, radius: Dp? = null, subtle:Boolean=false): Modifier =
-    if (opaque) this else this.then(Modifier.drawWithCache(GlassRimDrawCache(dark, radius, subtle)))
+internal fun Modifier.glassRim(dark: Boolean, opaque: Boolean, radius: Dp? = null, railInk: Color? = null): Modifier =
+    if (opaque) this else this.then(Modifier.drawWithCache(GlassRimDrawCache(dark, radius, railInk)))
+
+// Give both axes equal weight on a wide capsule. Highlights sit on
+// opposite curves and fade to a visible hairline along the straight edges.
+// This brush is only used for the outline, never for the lens interior.
+private fun CacheDrawScope.railRim(dark: Boolean, ink: Color, light: Color): Brush {
+    val width = size.width.coerceAtLeast(1f)
+    val height = size.height.coerceAtLeast(1f)
+    val scale = 2f * width * height / (width * width + height * height)
+    val glint = light.copy(alpha = if (dark) .72f else 1f)
+    val edge = ink.copy(alpha = if (dark) .34f else .29f)
+    val shade = ink.copy(alpha = if (dark) .21f else .39f)
+    return Brush.linearGradient(
+        0f to edge, .07f to glint, .22f to edge, .5f to shade,
+        .78f to edge, .93f to glint, 1f to edge,
+        start = Offset.Zero, end = Offset(height * scale, width * scale)
+    )
+}
 
 // Keep the draw-cache callback as a named class. The #249 minified Profile
 // produced invalid DEX in an optimizer-merged callback used by Dock;
@@ -43,15 +60,15 @@ internal fun Modifier.glassRim(dark: Boolean, opaque: Boolean, radius: Dp? = nul
 private class GlassRimDrawCache(
     private val dark: Boolean,
     private val radius: Dp?,
-    private val subtle: Boolean
+    private val railInk: Color?
 ) : (CacheDrawScope) -> DrawResult {
     override fun invoke(scope: CacheDrawScope): DrawResult = with(scope) {
-        val rimWidth = if (subtle) .65.dp.toPx() else .85.dp.toPx()
+        val rimWidth = if (railInk != null) .9.dp.toPx().coerceAtLeast(1f) else .85.dp.toPx()
         val inset = rimWidth / 2f
         val shapeRadius = (radius?.toPx() ?: (size.height / 2)).coerceAtMost(size.height / 2)
-        val top = Color.White.copy(alpha = if (!dark) (if(subtle) .60f else .95f) else if (subtle) .26f else .39f)
+        val top = Color.White.copy(alpha = if (dark) .39f else .95f)
         val low = if (dark) Color.White.copy(.08f) else Color.Black.copy(.09f)
-        val brush = Brush.linearGradient(
+        val brush = if (railInk != null) railRim(dark, railInk, top) else Brush.linearGradient(
             0f to top, .28f to Color.White.copy(if (dark) .13f else .36f),
             .72f to low, 1f to Color.White.copy(if (dark) .31f else .70f),
             start = Offset.Zero, end = Offset(size.width, size.height)
