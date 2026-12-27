@@ -42,6 +42,12 @@ import androidx.compose.ui.unit.dp
                     Column(Modifier.weight(1f)){Label(s("Saldo sebelum","Before"),12,color=s.muted);FittedRollingMoney(b.before,20)}
                     Column(Modifier.weight(1f)){Label(s("Saldo setelah","After"),12,color=s.muted);FittedRollingMoney(b.after,20)}
                 }
+                if(b.openingOffset!=0L){
+                    SheetRule()
+                    ValuePair(s.money(b.openingOffset,true)){Label(s("Penyesuaian saldo awal","Opening adjustment"),13,color=s.muted)}
+                    if(b.before==b.after)Label(s("Saldo saat impor tetap sama karena transaksi lama sudah diperhitungkan dalam saldo awal.",
+                        "The balance was kept unchanged by adjusting the opening balance for imported entries."),13,color=s.muted)
+                }
             }}
             val rows=remember(ledger,b){val ids=b.rowIds.toSet();ledger.entries.filter{it.id in ids}}
             if(rows.isNotEmpty())Card{

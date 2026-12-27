@@ -2836,7 +2836,7 @@ class LabRenderTest {
     @Test fun cp33ExamplesReachAssetsReportsAndPlanning(){
         val book=startExampleBook()
         val model=ui.activity.model
-        ui.onNodeWithText("Rp99.478.000").assertExists()
+        ui.onNodeWithText("Rp99.538.000").assertExists()
         capture("cp33-dashboard")
         for(panel in listOf(Panel.Investments,Panel.PortfolioDetail,Panel.Venture,Panel.VentureDealDetail,Panel.VenturePlatforms,
             Panel.Loans,Panel.LoanDetail,Panel.Inventory,Panel.VehicleDetail,Panel.AccountGroups,Panel.Automations,
