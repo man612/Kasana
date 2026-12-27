@@ -1,5 +1,9 @@
 # Motion 23 · Navigasi, lembar dan kaca Lajur.
 
+## CP43 lokal · tahap 6 selesai di host, lanjut tahap 7
+
+Lihat [MULAI](MULAI.md), [investasi dan bebas finansial](CP43.md) dan [tujuh tahap](TAHAP-DESAIN.md). Sumber APK `73f4fdb8c`, tes `8c40e8035`, dasar CP42 `94e89e76e`. Saat pemeriksaan, GitHub masih di `7a401f471`. Bundle CP43 mencakup CP41–43. Berikutnya pengaturan, menu lain dan pemeriksaan akhir. Telusuri kembali semua rute dan tindakan. Pertahankan empat halaman depan serta Tambah transaksi. Uji fisik G45 termasuk 120 Hz, suhu, keyboard, TalkBack dan persetujuan pemilik masih terbuka.
+
 ## CP42 lokal · tahap 5 selesai di host, lanjut tahap 6
 
 Lihat [MULAI](MULAI.md), [analisis dan laporan](CP42.md) dan [tujuh tahap](TAHAP-DESAIN.md). Sumber APK `f3c826358`, tes `487ffd584`, dasar CP41 `8c2adb849`. Saat pemeriksaan, GitHub masih di `7a401f471`. Bundle CP42 mencakup CP41. Berikutnya investasi dan bebas finansial. Pertahankan empat halaman depan, Tambah transaksi dan jalur kembali dari Jurnal. Uji fisik G45 pada teks 100%, termasuk geser grafik, ketukan tepi, 120 Hz, suhu, keyboard dan TalkBack masih terbuka.

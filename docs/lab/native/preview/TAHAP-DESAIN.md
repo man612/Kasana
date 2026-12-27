@@ -1,6 +1,6 @@
 # Lajur. Android · Rencana tujuh tahap
 
-**Tahap 1–5 sudah diimplementasikan hingga [CP42](CP42.md). Berikutnya tahap 6, investasi dan bebas finansial.** Dasar kerja adalah CP34 lokal pada cabang `lajur/motion-g45`. Penomoran tahap menyatakan urutan kerja. CP menandai versi kecil yang bisa diperiksa. Target satu turn per tahap. Beberapa CP dalam satu tahap merupakan urutan kerja internal. Lihat [catatan CP35](CP35.md) dan [hasil CP36–38](CP38.md).
+**Tahap 1–6 sudah diimplementasikan hingga [CP43](CP43.md). Berikutnya tahap 7, pengaturan, menu lain dan pemeriksaan akhir.** Dasar kerja adalah CP34 lokal pada cabang `lajur/motion-g45`. Penomoran tahap menyatakan urutan kerja. CP menandai versi kecil yang bisa diperiksa. Target satu turn per tahap. Beberapa CP dalam satu tahap merupakan urutan kerja internal. Lihat [catatan CP35](CP35.md) dan [hasil CP36–38](CP38.md).
 
 ## Yang dipertahankan
 
@@ -53,7 +53,7 @@
 
 **Selesai bila** setiap grafik memiliki arti, satuan, waktu, angka yang bisa dibaca tanpa menyeret jari dan jalur ke asal data bila tersedia.
 
-## 6 · Investasi dan bebas finansial — berikutnya
+## 6 · Investasi dan bebas finansial — implementasi [CP43](CP43.md), menunggu verifikasi perangkat
 
 1. Ikuti aset dari ringkasan portofolio ke rincian saham, jumlah unit, modal, nilai terkini, perubahan, harga terakhir, pembelian dan penjualan. Tandai sumber harga dan tanggal. Uji impor kosong, duplikat dan harga hilang.
 2. Di kalkulator, pisahkan modal awal, setoran, jangka waktu, imbal hasil dan asumsi tambahan. Jelaskan isi Atur dengan satuan. Bandingkan total disetor dengan estimasi pertumbuhan di tahun yang dipilih. Coba nol, rugi, nominal besar, reset dan batal.
@@ -62,7 +62,7 @@
 
 **Selesai bila** pengguna bisa menjawab berapa modalnya, berapa hasil perkiraan, apa asumsi terbesar dan apakah ada uang sungguhan yang berpindah.
 
-## 7 · Pengaturan, menu lain dan pemeriksaan akhir — antre
+## 7 · Pengaturan, menu lain dan pemeriksaan akhir — berikutnya
 
 1. Ikuti seluruh direktori hingga detail terakhir. Termasuk tampilan, bahasa, aksesibilitas, privasi, keamanan, perangkat, akses buku, data, impor, ekspor, sampah, pemulihan transaksi, kendaraan, kategori, tag, penerima, templat, bantuan dan fitur terbatas yang masih aktif.
 2. Periksa perubahan tema, warna aksen Pengeluaran dan Tagihan rutin, warna kulit dompet beserta tekstur, persistensi pilihan, dan pembatalan. Pisahkan tindakan berisiko serta jelaskan dampak dan langkah pemulihan yang tersedia.

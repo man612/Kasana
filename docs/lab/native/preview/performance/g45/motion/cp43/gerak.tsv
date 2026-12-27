@@ -1,0 +1,20 @@
+Adegan	Waktu simulasi (ms)	Lebar	Tinggi	Piksel RGB berubah dari sebelumnya
+cp43-lean	0	360	800	—
+cp43-lean	32	360	800	7383
+cp43-lean	64	360	800	803
+cp43-lean	96	360	800	2149
+cp43-lean	128	360	800	2642
+cp43-lean	160	360	800	2493
+cp43-lean	192	360	800	2184
+cp43-lean	224	360	800	1733
+cp43-lean	256	360	800	1578
+cp43-lean	288	360	800	1268
+cp43-lean	320	360	800	604
+cp43-lean	352	360	800	567
+cp43-lean	384	360	800	545
+cp43-lean	416	360	800	473
+cp43-lean	448	360	800	448
+cp43-lean	480	360	800	188
+cp43-lean	512	360	800	197
+cp43-idle-lean	1000	360	800	0
+cp43-idle-loss	1000	390	844	0
