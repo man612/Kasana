@@ -5,6 +5,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 @Composable internal fun TrashPanel(session:Session,ledger:Ledger,model:LabModel){
@@ -104,7 +107,12 @@ import androidx.compose.ui.unit.dp
                 if(all)ledger.deleted.flatMap{it.entries} else selected?.entries.orEmpty()
             }
             if(restore && !remember(ledger){ledger.canRestoreRows(entries)}){
-                RestoreBlocked()
+                Column(Modifier.fillMaxWidth().padding(top=16.dp),horizontalAlignment=Alignment.CenterHorizontally,
+                    verticalArrangement=Arrangement.spacedBy(12.dp)){
+                    Label(s("Pemulihan diblokir","Restore unavailable"),20,true,
+                        modifier=Modifier.semantics { heading() },align=TextAlign.Center)
+                    RestoreBlocked()
+                }
                 Action(s("Kembali ke sampah","Back to trash"),Modifier.fillMaxWidth().testTag("close")){
                     model.update{back()}
                 }
@@ -145,7 +153,7 @@ internal fun Ledger.canRestoreRows(rows:List<Entry>) =
     val s=style
     Label(s("Ada transaksi kendaraan atau cicilan yang tidak bisa dipulihkan. Periksa rinciannya atau pilih item lain. Saldo tetap.",
         "A vehicle or loan entry cannot be restored. Check its details or choose other items. Balances stay the same."),
-        14,color=s.red,modifier=Modifier.testTag("restore-blocked"))
+        14,color=s.text,modifier=Modifier.testTag("restore-blocked"))
 }
 
 internal fun Ledger.restoreSummary(batches:List<DeletedBatch>,s:Style):String{
