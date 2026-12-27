@@ -85,4 +85,89 @@ class PortfolioNativeTest{
         assertEquals((-17).toBigInteger(),percent(-1,6))
         assertEquals(Long.MAX_VALUE.toBigInteger()*100.toBigInteger(),percent(Long.MAX_VALUE,1))
     }
+
+    @Test fun cp43SellingEverythingDiscardsQuotesBeforeSameDayReentry(){
+        val mark=PortfolioEvent("quote",PortfolioEventKind.Price,date,symbol="TEST",price=6500)
+        val old=p.copy(events=listOf(deposit(),buy(),mark,sell(10)))
+        val reopened=old.withEvent(buy("again",2))
+        assertEquals(listOf("again"),reopened.positionHistory("TEST",date).map{it.id})
+        val unpriced=reopened.balance(date)
+        assertNull(unpriced.total)
+        assertNull(unpriced.holdings.single().priceDate)
+        val book=ledger.savePortfolio(reopened)
+        val key="p:"+p.id
+        val first=book.investmentMarks(date).single{it.key==key}
+        assertNull(first.value)
+        assertNull(first.markDate)
+        assertEquals(listOf("TEST"),first.missing)
+        assertNull(book.fireSources().assumptions(setOf(FireSource.Portfolio)))
+        val newer=mark.copy(id="latest",price=5500)
+        val priced=book.savePortfolioEvent(p.id,newer)
+        val simulated=reopened.withEvent(newer).balance(date)
+        assertEquals(simulated,priced.portfolio(p.id)!!.balance(date))
+        assertEquals(11000L,simulated.holdings.single().market)
+        assertEquals(date,simulated.holdings.single().priceDate)
+        assertEquals(simulated.cash+11000L,priced.investmentMarks(date).single{it.key==key}.value)
+        assertEquals(ledger.entries,priced.entries)
+        assertEquals(ledger.balances,priced.balances)
+    }
+
+    @Test fun cp43CashAndUnitsMatchPreviewForPartialSaleEditAndWrongOrder(){
+        val base=p.copy(events=listOf(deposit(),buy(),sell()))
+        val book=ledger.savePortfolio(base)
+        for(q in 1L..10L){
+            val sale=sell(q)
+            val preview=base.withEvent(sale).balance(date)
+            val actual=book.savePortfolioEvent(p.id,sale).portfolio(p.id)!!
+            assertEquals(3,actual.events.size)
+            assertEquals(preview,actual.balance(date))
+            assertEquals(49000L+q*6000-500,preview.cash)
+            assertEquals(10L-q,preview.holdings.sumOf{it.units})
+            assertEquals(5100L*(10L-q),preview.basis)
+            assertEquals(q*900L-500L,preview.realized)
+        }
+        val early=sell(3).copy(date=date.minusDays(1))
+        for(e in listOf(early,sell(11),sell(1).copy(fee=6001),buy("excess",100))){
+            assertTrue(runCatching{base.withEvent(e).balance(date)}.isFailure)
+            assertTrue(runCatching{book.savePortfolioEvent(p.id,e)}.isFailure)
+            assertEquals(base,book.portfolio(p.id))
+        }
+    }
+
+    @Test fun cp43ImportNeverSilentlyAddsEmptyUnpricedOrRepeatedTrades(){
+        val book=ledger.savePortfolio(p.copy(events=listOf(deposit(),buy())))
+        val header="date,symbol,side,quantity,price,fee"
+        for(raw in listOf("",header,header+"\n"))assertTrue(runCatching{parseCsv(raw)}.isFailure)
+        val table=parseCsv(header+"\n$date,TEST,buy,10,5000,1000\n$date,TEST,buy,10,,0")
+        val map=defaultPortfolioImportMap(table)
+        val staged=book.previewPortfolioImport(p.id,table,map)
+        assertEquals(listOf(PortfolioImportIssue.Duplicate,PortfolioImportIssue.Price),staged.rows.map{it.issue})
+        assertTrue(staged.recommended.isEmpty())
+        for(rows in listOf(emptySet(),setOf(1),setOf(2))){
+            assertTrue(runCatching{book.importPortfolioTrades(p.id,table,map,rows,"reject")}.isFailure)
+        }
+        assertEquals(ledger.balances,book.balances)
+    }
+
+    @Test fun cp43LivingCostsUseSelectedFactorsAndRespectAllBoundaries(){
+        val draft=FireDraft("120000000","0","48000000","5000000","3","3")
+        fun estimate(d:FireDraft)=d.params()?.let{id.lajur.mobile.estimateFire(it)}
+        val plan=estimate(draft)!!
+        for(level in id.lajur.mobile.FireTarget.entries){
+            val selected=estimate(draft.copy(target=level))!!
+            assertEquals(selected.eta,plan.targetMonths[level])
+            assertEquals(selected.target,plan.targets.getValue(level),0.0)
+            assertEquals(selected.target,plan.monthlyCost(level)*300.0,0.01)
+        }
+        assertEquals(listOf(3000000L,4000000L,6000000L),id.lajur.mobile.FireTarget.entries.map(plan::monthlyCost))
+        assertEquals(listOf(156,216,336),id.lajur.mobile.FireTarget.entries.map{plan.targetMonths[it]})
+        assertEquals(0,estimate(draft.copy(assets="1200000000"))!!.eta)
+        assertNull(estimate(draft.copy(contribution="0"))!!.eta)
+        assertEquals(25,estimate(draft.copy(contribution="-5000000"))!!.series.size)
+        assertEquals(1000000L,estimate(draft.copy(lean="0,25"))!!.monthlyCost(id.lajur.mobile.FireTarget.Lean))
+        assertNull(estimate(draft.copy(annual="0")))
+        assertNull(estimate(draft.copy(withdrawal="0")))
+        assertNull(estimate(draft.copy(assets="1000000000000")))
+        assertNotNull(estimate(draft.copy(annual="999999999999",returnPct="-10",inflation="15")))
+    }
 }

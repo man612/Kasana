@@ -11687,6 +11687,323 @@ class LabRenderTest {
         assertSame(book,model.state.value.ledger)
     }
 
+    private fun cp43Pinned(tag:String){
+        ui.waitUntil(15_000){ui.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()}
+        ui.onNodeWithTag(tag).assertIsDisplayed()
+        ui.waitForIdle()
+    }
+
+    private fun cp43Input(tag:String,value:String){
+        cp42Show(tag)
+        ui.onNodeWithTag(tag).performTextReplacement(value)
+        ui.waitForIdle()
+    }
+    private fun cp43Still(name:String){
+        val dir=File(requireNotNull(System.getProperty("lajur.previews")))
+        ui.mainClock.advanceTimeBy(1500)
+        capture("cp43-idle-$name")
+        ui.mainClock.advanceTimeBy(1000)
+        capture("cp43-still-$name")
+        assertArrayEquals(name,File(dir,"cp43-idle-$name.png").readBytes(),File(dir,"cp43-still-$name.png").readBytes())
+    }
+    private fun cp43Amount(tag:String,amount:String){
+        ui.onNode(hasText(amount) and hasAnyAncestor(hasTestTag(tag)),useUnmergedTree=true).assertExists()
+    }
+
+    @Test @Config(qualifiers="in-rID-w360dp-h800dp-port-night-mdpi")
+    fun cp43HoldingTradePreviewRejectsOversellAndPreservesAccountCash(){
+        animationScale(1f)
+        val book=startExampleBook()
+        val model=ui.activity.model
+        val id="demo-equity"
+        val s=Style(true,false)
+        fun position(l:Ledger)=l.portfolio(id)!!.balance(book.asOf)
+        val before=position(book)
+        ui.runOnIdle{model.update{copy(panel=Panel.Investments)}}
+        cp42Tap("portfolio-"+id)
+        cp42Tap("portfolio-tab-1")
+        cp42Tap("asset-BBCA")
+        ui.onNodeWithTag("holding-price-date").assertTextContains("8 Des 2026",substring=true)
+        capture("cp43-stock")
+        cp42Show("holding-trade-buy-b")
+        capture("cp43-trades")
+        cp42Tap("holding-trade-sale")
+        capture("cp43-sale-detail")
+        androidBack()
+        cp42Show("holding-Sell")
+        ui.onNodeWithTag("holding-Sell").performTouchInput{down(center);cancel()}
+        ui.waitForIdle()
+        assertEquals(Panel.PortfolioDetail,model.state.value.panel)
+        cp42Tap("holding-Sell")
+        ui.onNodeWithTag("portfolio-event-symbol").assertTextContains("BBCA")
+        cp43Input("portfolio-event-units","701")
+        cp43Input("portfolio-event-price","10000")
+        cp43Pinned("trade-warning")
+        ui.onNodeWithTag("portfolio-event-save").assertIsNotEnabled()
+        capture("cp43-oversell")
+        assertSame(book,model.state.value.ledger)
+        cp43Input("portfolio-event-units","100")
+        cp43Input("portfolio-event-fee","2500")
+        cp43Pinned("trade-cash-after")
+        cp43Amount("trade-cash-after",s.money(before.cash+997500L))
+        ui.onNodeWithTag("trade-units-after").assertTextContains("600 unit",substring=true)
+        ui.activityRule.scenario.recreate()
+        cp43Pinned("trade-cash-after")
+        cp43Amount("trade-cash-after",s.money(before.cash+997500L))
+        cp42Show("portfolio-event-note")
+        capture("cp43-sell")
+        androidBack()
+        cp42Show("holding-Buy")
+        assertSame(book,model.state.value.ledger)
+        fun save():Ledger{
+            assertSame(model,ui.activity.model)
+            ui.onNodeWithTag("portfolio-event-save").assertIsDisplayed().assertIsEnabled().performClick()
+            ui.waitForIdle()
+            awaitReviewCompletion(model)
+            val status=model.state.value
+            assertFalse("Portfolio event was rejected",status.portfolioError)
+            assertEquals(Panel.PortfolioDetail,status.panel)
+            ui.waitForIdle()
+            val result=requireNotNull(model.state.value.ledger)
+            assertEquals(book.balances,result.balances)
+            assertEquals(book.entries,result.entries)
+            return result
+        }
+        cp42Tap("holding-Buy")
+        cp43Input("portfolio-event-units","100")
+        cp43Input("portfolio-event-price","10000")
+        cp43Input("portfolio-event-fee","2500")
+        cp43Pinned("trade-cash-after")
+        cp43Amount("trade-cash-after",s.money(before.cash-1002500L))
+        cp42Show("portfolio-event-note")
+        capture("cp43-buy")
+        val bought=save()
+        assertEquals(before.cash-1002500L,position(bought).cash)
+        assertEquals(800L,position(bought).holdings.first{it.symbol=="BBCA"}.units)
+        cp42Tap("holding-Sell")
+        cp43Input("portfolio-event-units","100")
+        cp43Input("portfolio-event-price","10000")
+        cp43Input("portfolio-event-fee","2500")
+        cp43Pinned("trade-cash-after")
+        cp43Amount("trade-cash-after",s.money(before.cash-5000L))
+        val sold=save()
+        assertEquals(before.cash-5000L,position(sold).cash)
+        assertEquals(700L,position(sold).holdings.first{it.symbol=="BBCA"}.units)
+        assertEquals(book.portfolio(id)!!.events.size+2,sold.portfolio(id)!!.events.size)
+        cp42Tap("portfolio-mark-BBCA")
+        cp43Input("portfolio-event-price","10100")
+        cp43Pinned("trade-cash-after")
+        val marked=position(save())
+        assertEquals(position(sold).cash,marked.cash)
+        assertEquals(7070000L,marked.holdings.first{it.symbol=="BBCA"}.market)
+        cp42Show("holding-price-date")
+        ui.onNodeWithTag("holding-price-date").assertTextContains("15 Des 2026",substring=true)
+        capture("cp43-marked")
+    }
+
+    @Test fun cp43ProjectionGoalBreakdownLossAndCancellation(){
+        animationScale(1f)
+        val book=startExampleBook()
+        val model=ui.activity.model
+        val s=Style(false,false)
+        ui.runOnIdle{model.update{copy(tab=Tab.Analysis,panel=Panel.Report,report=ReportKind.InvestmentCalculator,dark=false)}}
+        capture("cp43-calc")
+        cp42Tap("projection-goal")
+        cp43Input("target-value","2000000000")
+        cp42Show("target-use")
+        capture("cp43-target")
+        cp42Tap("target-use")
+        ui.onNodeWithTag("projection-seed-6").assertIsNotSelected()
+        cp42Tap("projection-cancel")
+        cp42Tap("projection-configure")
+        ui.onNodeWithTag("projection-seed-6").assertIsSelected()
+        cp43Input("projection-initial","10000000")
+        cp43Input("projection-contribution","500000")
+        cp42Tap("projection-step-1")
+        cp42Tap("projection-term-5")
+        cp43Input("projection-rate","-10")
+        capture("cp43-rates")
+        ui.onNodeWithTag("projection-results").assertIsEnabled().performClick()
+        cp42Show("projection-chart-prev")
+        ui.onNodeWithTag("projection-chart-next").assertIsNotEnabled()
+        cp42Tap("projection-chart-prev")
+        ui.onNodeWithTag("projection-chart-time").assertTextEquals("4 th")
+        cp42Tap("projection-chart-next")
+        ui.onNodeWithTag("projection-chart-time").assertTextEquals("5 th")
+        cp42Show("projection-chart")
+        ui.onNodeWithTag("projection-chart").performSemanticsAction(SemanticsActions.SetProgress){it(24f)}
+        cp42Tap("projection-metric-0")
+        ui.onNodeWithTag("projection-chart-time").assertTextEquals("2 th")
+        cp42Show("projection-gain")
+        val params=id.lajur.mobile.InvestmentProjectionParams(10000000.0,500000.0,5,-10.0,3.0)
+        val point=id.lajur.mobile.projectInvestment(params)!!.points[24]
+        cp43Amount("projection-paid",s.money(12000000L))
+        cp43Amount("projection-gain",s.money(Math.round(point.nominal)-22000000L,true))
+        cp42Show("projection-real")
+        cp43Still("loss")
+        cp42Tap("projection-configure")
+        cp42Tap("projection-step-1")
+        cp43Input("projection-rate","101")
+        ui.onNodeWithTag("projection-results").assertIsNotEnabled()
+        capture("cp43-rate-error")
+        cp42Tap("projection-reset")
+        ui.onNodeWithTag("projection-seed-6").assertIsSelected()
+        androidBack()
+        cp42Tap("projection-configure")
+        cp42Tap("projection-step-1")
+        ui.onNodeWithTag("projection-rate").assertTextContains("-10")
+        cp42Tap("projection-reset")
+        ui.onNodeWithTag("projection-results").performClick()
+        cp42Show("projection-chart-time")
+        ui.onNodeWithTag("projection-chart-time").assertTextEquals("10 th")
+        ui.runOnIdle{model.update{copy(walletHidden=true)}}
+        ui.onNodeWithTag("projection-chart").assertDoesNotExist()
+        ui.onNodeWithTag("projection-goal").assertDoesNotExist()
+        ui.onAllNodes(hasText("Rp",substring=true),useUnmergedTree=true).assertCountEquals(0)
+        capture("cp43-private")
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test @Config(qualifiers="in-rID-w360dp-h800dp-port-night-mdpi")
+    fun cp43LivingCostsChangeWithScenarioAndSavingsNeverPost(){
+        animationScale(1f)
+        val book=startExampleBook()
+        val model=ui.activity.model
+        val s=Style(true,false)
+        val initial=FireDraft("120000000","0","48000000","5000000",returnPct="3",inflation="3")
+        ui.runOnIdle{model.update{copy(tab=Tab.Analysis,panel=Panel.Report,report=ReportKind.Fire,fireDraft=initial)}}
+        ui.onNodeWithTag("fire-eta").assertTextEquals("18 th")
+        ui.onNodeWithTag("fire-monthly").assertTextEquals(s.money(4000000))
+        capture("cp43-regular")
+        cp42Show("fire-target-Lean")
+        ui.mainClock.autoAdvance=false
+        try{
+            ui.onNodeWithTag("fire-target-Lean").performClick()
+            for(i in 0..16){
+                if(i>0)ui.mainClock.advanceTimeBy(32)
+                capture("motion-cp43-lean-"+(32*i).toString().padStart(3,'0'))
+            }
+        }finally{ui.mainClock.autoAdvance=true}
+        ui.waitForIdle()
+        ui.onNodeWithTag("fire-monthly").assertTextEquals(s.money(3000000))
+        ui.onNodeWithTag("fire-eta").assertTextEquals("13 th")
+        cp43Still("lean")
+        cp42Tap("fire-target-Fat")
+        ui.onNodeWithTag("fire-eta").assertTextEquals("28 th")
+        ui.onNodeWithTag("fire-monthly").assertTextEquals(s.money(6000000))
+        cp42Show("fire-compare-Fat")
+        capture("cp43-fat")
+        cp42Tap("fire-configure")
+        cp43Input("fire-withdrawal","0")
+        ui.onNodeWithTag("fire-results").assertIsNotEnabled()
+        cp43Pinned("fire-error")
+        capture("cp43-invalid")
+        cp42Tap("fire-cancel")
+        val selected=initial.copy(target=id.lajur.mobile.FireTarget.Fat)
+        assertEquals(selected,model.state.value.fireDraft)
+        cp42Tap("fire-configure")
+        cp42Tap("fire-reset")
+        assertEquals(book.fireDraft(),model.state.value.fireDraft)
+        androidBack()
+        assertEquals(selected,model.state.value.fireDraft)
+        cp42Tap("fire-configure")
+        cp42Tap("fire-direction-1")
+        ui.onNodeWithTag("fire-results").assertIsEnabled().performClick()
+        cp42Show("fire-eta")
+        ui.onNodeWithTag("fire-eta").assertTextEquals("Belum tercapai dalam 50 tahun")
+        capture("cp43-depleted")
+        cp42Show("fire-chart")
+        cp42Tap("fire-chart-prev")
+        ui.onNodeWithTag("fire-chart-time").assertTextEquals("1 th")
+        cp42Tap("fire-configure")
+        cp42Tap("fire-history-details")
+        cp42Tap("fire-month-"+book.months[1].month)
+        assertEquals(Tab.Journal,model.state.value.tab)
+        androidBack()
+        cp42Show("fire-month-"+book.months[1].month)
+        androidBack()
+        cp42Tap("fire-cancel")
+        ui.runOnIdle{model.update{copy(walletHidden=true)}}
+        ui.onNodeWithTag("fire-chart").assertDoesNotExist()
+        ui.onNodeWithTag("fire-configure").assertDoesNotExist()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun cp43EmptyAndDuplicateImportCannotChangeThePosition(){
+        animationScale(0f)
+        start()
+        val model=ui.activity.model
+        val original=model.state.value.ledger!!
+        val id="example-prices"
+        val day=original.asOf
+        val book=original.savePortfolio(Portfolio(id,"Portofolio uji",events=listOf(
+            PortfolioEvent("fund",PortfolioEventKind.Deposit,day.minusDays(1),100000L),
+            PortfolioEvent("lot",PortfolioEventKind.Buy,day,symbol="TEST",units=10,price=5000))))
+        ui.runOnIdle{model.update{copy(panel=Panel.PortfolioDetail,portfolioId=id,ledger=book,english=false,dark=false)}}
+        cp42Tap("portfolio-tab-1")
+        cp42Tap("asset-TEST")
+        ui.onNodeWithTag("holding-unpriced").assertIsDisplayed()
+        ui.onNodeWithTag("holding-price-date").assertDoesNotExist()
+        ui.onNodeWithTag("asset-chart").assertDoesNotExist()
+        capture("cp43-unpriced")
+        androidBack()
+        cp42Tap("portfolio-tab-0")
+        cp42Tap("portfolio-import")
+        val header="date,symbol,side,quantity,price\n"
+        assertEquals(Panel.PortfolioImport,model.state.value.panel)
+        ui.onNodeWithTag("import-use-text").assertIsDisplayed().performClick()
+        fun read(text:String){
+            ui.onNodeWithTag("portfolio-csv-paste").performScrollTo().performTextReplacement(text)
+            ui.onNodeWithTag("portfolio-csv-read").assertIsDisplayed().assertIsEnabled().performClick()
+            ui.waitForIdle()
+            awaitReviewCompletion(model)
+        }
+        read(header)
+        assertEquals(CsvIssue.Format,model.state.value.portfolioImport.issue)
+        assertEquals(CsvStage.Upload,model.state.value.portfolioImport.stage)
+        ui.onNodeWithText("CSV tidak valid",substring=true).performScrollTo().assertIsDisplayed()
+        capture("cp43-empty")
+        read(header+"$day,TEST,buy,10,5000")
+        assertEquals(CsvStage.Map,model.state.value.portfolioImport.stage)
+        ui.onNodeWithTag("portfolio-import-review").assertIsDisplayed().performClick()
+        ui.waitForIdle()
+        awaitReviewCompletion(model)
+        assertEquals(CsvStage.Review,model.state.value.portfolioImport.stage)
+        ui.onNodeWithTag("trade-feedback").assertTextContains("Semua transaksi sudah tercatat",substring=true)
+        ui.onNodeWithTag("portfolio-import-commit").assertIsNotEnabled()
+        assertTrue(model.state.value.portfolioImport.selected.isEmpty())
+        capture("cp43-duplicate")
+        androidBack()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun cp43ReachedAndZeroYearsHaveNoFalsePeriodSteps(){
+        animationScale(0f)
+        val book=startExampleBook()
+        val model=ui.activity.model
+        val draft=FireDraft("1200000000","0","48000000","0")
+        ui.runOnIdle{model.update{copy(tab=Tab.Analysis,panel=Panel.Report,report=ReportKind.Fire,fireDraft=draft,english=true,dark=false)}}
+        ui.onNodeWithTag("fire-eta").assertTextEquals("Reached")
+        ui.onNodeWithTag("fire-chart-prev").assertDoesNotExist()
+        ui.onNodeWithTag("fire-chart-next").assertDoesNotExist()
+        capture("cp43-reached")
+        ui.runOnIdle{model.update{copy(report=ReportKind.InvestmentCalculator)}}
+        cp42Tap("projection-configure")
+        cp43Input("projection-initial","999999999999")
+        cp42Tap("projection-step-1")
+        cp43Input("projection-years","100")
+        cp43Input("projection-rate","100")
+        ui.onNodeWithTag("projection-results").assertIsNotEnabled()
+        cp43Input("projection-years","0")
+        ui.onNodeWithTag("projection-results").assertIsEnabled().performClick()
+        ui.onNodeWithTag("projection-chart-prev").assertDoesNotExist()
+        ui.onNodeWithTag("projection-chart-next").assertDoesNotExist()
+        cp43Amount("projection-paid",Style(false,true).money(0))
+        cp43Amount("projection-gain",Style(false,true).money(0,true))
+        capture("cp43-zero")
+        assertSame(book,model.state.value.ledger)
+    }
+
     private fun cp42Show(tag:String){
         ui.waitUntil(15_000){ui.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()}
         ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
