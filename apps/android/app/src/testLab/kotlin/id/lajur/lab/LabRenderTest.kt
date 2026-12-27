@@ -11760,8 +11760,12 @@ class LabRenderTest {
         assertEquals(BillPeriodStatus.Skipped,current().periods.last().status)
         cp41Tap("bill-tab-1")
         capture("cp41-history")
-        val lastPayment=bill.periods.firstNotNullOf{it.transactionId}
-        ui.onNodeWithTag("bill-paid-"+lastPayment).performScrollTo().assertIsDisplayed()
+        val linked=source.paymentTimeline(bill).mapNotNull{it.entry?.id}
+        val middle="bill-paid-"+linked[3]
+        ui.onNodeWithTag(middle).performScrollTo().assertIsDisplayed()
+        assertTrue(bounds(middle).height>=48f)
+        capture("cp41-history-middle")
+        ui.onNodeWithTag("bill-paid-"+linked.last()).performScrollTo().assertIsDisplayed()
         capture("cp41-receipts")
         cp41Tap("bill-tab-2")
         cp41Tap("bill-toggle")

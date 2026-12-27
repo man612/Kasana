@@ -59,7 +59,11 @@ class PlanningActionsTest{
     }
 
     @Test fun matchingWindowsHaveInclusiveEdgesAndStableTieBreaks(){
-        for((frequency,tolerance) in BillFrequency.entries.zip(listOf(3L,7L,15L,45L,90L,182L))){
+        val tolerances=mapOf(BillFrequency.Daily to 0L,BillFrequency.Weekly to 3L,
+            BillFrequency.Biweekly to 7L,BillFrequency.Monthly to 15L,BillFrequency.Quarterly to 45L,
+            BillFrequency.SemiAnnual to 90L,BillFrequency.Annual to 182L)
+        assertEquals(BillFrequency.entries.toSet(),tolerances.keys)
+        for((frequency,tolerance) in tolerances){
             val b=schedule().copy(frequency=frequency,start=day.minusYears(2))
             val l=book.copy(entries=listOf(entry("b"),entry("a"),entry("edge").copy(date=day.minusDays(tolerance)),
                 entry("outside").copy(date=day.minusDays(tolerance+1))))
@@ -269,6 +273,16 @@ class PlanningActionsTest{
         val open=restart(skipped.changeBill(BillChange.Reopen(original.id,next.periods.single())))
         assertEquals(delayed.bills,open.bills)
         assertEquals(l.balances,open.balances)
+        for((cadence,expected) in listOf(BillFrequency.Weekly to jan.plusDays(7),
+            BillFrequency.Biweekly to jan.plusDays(14),BillFrequency.Monthly to feb,
+            BillFrequency.Quarterly to jan.plusMonths(3),BillFrequency.SemiAnnual to jan.plusMonths(6),
+            BillFrequency.Annual to jan.plusYears(1))){
+            val one=l.copy(bills=listOf(original.copy(frequency=cadence))).changeBill(change)
+            assertEquals(listOf(shifted,expected),one.bills.single().upcomingDates(2))
+            val paid=one.changeBill(BillChange.Pay(original.id,shifted,false,"unused"))
+            assertEquals(expected,paid.bills.single().due)
+            assertEquals(one.entries,paid.entries)
+        }
         val leap=original.copy(frequency=BillFrequency.Annual,due=feb,anchorDay=29)
         assertEquals(feb.plusYears(4),leap.upcomingDates(5).last())
         assertEquals(28,leap.upcomingDates(2).last().dayOfMonth)
