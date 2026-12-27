@@ -1,5 +1,9 @@
 # Lajur. di Moto G45 5G · gerak antarkomponen
 
+## CP35 lokal · tahap 1 dari 7
+
+Baca [rencana tujuh tahap](TAHAP-DESAIN.md) dan [CP35](CP35.md). Sumber APK `089b90eae`, tes lanjutan `3cccc4e20`. Coba enam kelompok di direktori → Desain. Peta sumber mencakup 2.879 lokasi dan terpisah dari 369 entri audit rute. Lanjut CP36 dengan pemeriksaan kaca pasif, keterbacaan dan jarak. Pertahankan empat halaman depan dan Tambah transaksi. Moto G45 belum terhubung.
+
 ## CP34 lokal · detail, tindakan dan tampilan sempit
 
 Baca [CP34](CP34.md) untuk bukti pengujian, perubahan pada jadwal, pelacak, kendaraan dan investasi, serta batas pemeriksaan. Sumber APK `261267986`. Pertahankan halaman depan dan Tambah transaksi. Kaca, gestur dan waktu bingkai masih perlu diperiksa pada Moto G45.
