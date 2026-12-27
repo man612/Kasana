@@ -11687,6 +11687,213 @@ class LabRenderTest {
         assertSame(book,model.state.value.ledger)
     }
 
+    @Test @Config(qualifiers="in-rID-w360dp-h800dp-port-night-mdpi")
+    fun cp44AppearanceUndoSurvivesRecreationAndReopeningKeepsSelection(){
+        animationScale(1f)
+        val book=startExampleBook()
+        val model=ui.activity.model
+        val initial=model.state.value.displayChoices()
+        ui.runOnIdle{model.update{copy(panel=Panel.Appearance)}}
+        cp42Show("appearance-undo")
+        ui.onNodeWithTag("appearance-undo").assertIsNotEnabled()
+        capture("cp44-appearance")
+        cp42Tap("theme-light")
+        cp42Show("navigation-Water")
+        ui.mainClock.autoAdvance=false
+        try {
+            ui.onNodeWithTag("navigation-Water").performClick()
+            for(i in 0..16){
+                if(i>0)ui.mainClock.advanceTimeBy(32)
+                capture("motion-cp44-navigation-"+(32*i).toString().padStart(3,'0'))
+            }
+        } finally { ui.mainClock.autoAdvance=true }
+        ui.waitForIdle()
+        cp42Tap("display-insight-tint")
+        cp42Tap("leather-Slate")
+        val changed=initial.copy(dark=false,navigation=NavigationStyle.Water,tint=false,leather=SurfaceTone.Slate)
+        assertEquals(changed,model.state.value.displayChoices())
+        ui.mainClock.advanceTimeBy(1500)
+        capture("cp44-idle-wallet")
+        ui.mainClock.advanceTimeBy(1000)
+        capture("cp44-still-wallet")
+        val dir=File(requireNotNull(System.getProperty("lajur.previews")))
+        assertArrayEquals(File(dir,"cp44-idle-wallet.png").readBytes(),File(dir,"cp44-still-wallet.png").readBytes())
+        ui.activityRule.scenario.recreate()
+        ui.waitForIdle()
+        assertEquals(changed,ui.activity.model.state.value.displayChoices())
+        cp42Tap("appearance-undo")
+        assertEquals(initial,ui.activity.model.state.value.displayChoices())
+        cp42Tap("leather-Slate")
+        androidBack()
+        ui.runOnIdle{ui.activity.model.update{copy(panel=Panel.Appearance)}}
+        cp42Show("appearance-undo")
+        ui.onNodeWithTag("appearance-undo").assertIsNotEnabled()
+        assertEquals(initial.copy(leather=SurfaceTone.Slate),ui.activity.model.state.value.displayChoices())
+        assertEquals(book,ui.activity.model.state.value.ledger)
+    }
+
+    @Test @Config(qualifiers="in-rID-w360dp-h800dp-port-night-mdpi")
+    fun cp44DirectoryReturnsToSettingsPositionAndSearch(){
+        animationScale(0f)
+        start()
+        val model=ui.activity.model
+        ui.runOnIdle{model.update{copy(english=false)}}
+        ui.onNodeWithTag("directory").performClick()
+        ui.onNodeWithTag("menu-scope-Settings").performClick()
+        ui.onNodeWithTag("menu-list").performScrollToNode(hasTestTag("settings-index-open"))
+        ui.onNodeWithTag("settings-index-open").performClick()
+        cp42Show("setting-household")
+        fun top()=ui.onNodeWithTag("setting-household").assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top
+        val before=top()
+        ui.onNodeWithTag("setting-household").performClick()
+        ui.waitForIdle()
+        assertEquals(Panel.Household,model.state.value.panel)
+        androidBack()
+        assertEquals(before,top(),1f)
+        capture("cp44-settings-return")
+        androidBack()
+        assertNull(model.state.value.panel)
+        ui.onNodeWithTag("directory").performClick()
+        ui.onNodeWithTag("menu-scope-Settings").performClick()
+        ui.onNodeWithTag("menu-scope-Settings").assertIsSelected()
+        ui.onNodeWithTag("menu-search").performTextReplacement("warna kulit dompet")
+        ui.onNodeWithTag("feature-Appearance").assertIsDisplayed().performClick()
+        ui.waitForIdle()
+        assertEquals(Panel.Appearance,model.state.value.panel)
+        androidBack()
+        ui.onNodeWithTag("feature-Appearance").assertIsDisplayed()
+        ui.onNodeWithTag("menu-search").assertTextContains("warna kulit dompet")
+        capture("cp44-search-return")
+        androidBack()
+        ui.onNodeWithTag("menu-scope-Settings").assertIsSelected()
+    }
+
+    @Test @Config(qualifiers="in-rID-w360dp-h800dp-port-night-mdpi")
+    fun cp44DangerEditsResetConsentAndCancelClearsInput(){
+        animationScale(0f)
+        start()
+        val model=ui.activity.model
+        val original=model.state.value
+        ui.runOnIdle{model.update{copy(english=false,panel=Panel.Security)}}
+        cp42Tap("security-danger")
+        cp42Tap("security-wipe")
+        ui.onNodeWithTag("security-delete").assertDoesNotExist()
+        val field="security-danger-confirm"
+        val review="security-danger-review"
+        cp43Input(field,"WIPE MY DATA")
+        cp42Tap(review)
+        cp42Tap("security-sharing-ack")
+        cp43Input(field,"WIPE MY DATA ")
+        ui.onNodeWithTag(review).assertIsNotEnabled()
+        ui.onNodeWithTag("security-sharing-ack").assertDoesNotExist()
+        cp43Input(field,"WIPE MY DATA")
+        cp42Tap(review)
+        ui.onNodeWithTag(review).assertIsNotEnabled()
+        capture("cp44-wipe-reset")
+        androidBack()
+        cp42Tap("security-delete")
+        ui.onNodeWithTag(review).assertIsNotEnabled()
+        cp43Input(field,"demo@example.invalid")
+        cp42Tap(review)
+        ui.onNodeWithText("Konfirmasi simulasi").assertExists()
+        capture("cp44-delete-review")
+        cp42Tap("security-danger-close")
+        cp42Tap("security-delete")
+        ui.onNodeWithTag(review).assertIsNotEnabled()
+        cp43Input(field,"demo@example.invalid")
+        cp42Tap(review)
+        cp42Tap(review)
+        ui.onNodeWithTag(field).assertDoesNotExist()
+        ui.onNodeWithText("Konfirmasi uji lolos",substring=true).assertExists()
+        capture("cp44-delete-done")
+        assertSame(original.ledger,model.state.value.ledger)
+        assertEquals(original.securityLab,model.state.value.securityLab)
+    }
+
+    @Test @Config(qualifiers="en-rUS-w320dp-h700dp-port-mdpi")
+    fun cp44RevokeCancelAndBackLeaveAllSessionsIntact(){
+        animationScale(0f)
+        start()
+        val model=ui.activity.model
+        val original=model.state.value
+        ui.runOnIdle{model.update{copy(panel=Panel.SecuritySessions,dark=false)}}
+        ui.onNodeWithTag("security-revoke-"+original.securityLab.currentId).assertDoesNotExist()
+        cp42Tap("security-revoke-all")
+        cp42Show("security-revoke-cancel")
+        capture("cp44-devices-320")
+        androidBack()
+        ui.onNodeWithTag("security-revoke-confirm").assertDoesNotExist()
+        cp42Tap("security-revoke-all")
+        cp42Tap("security-revoke-cancel")
+        ui.onNodeWithTag("security-revoke-confirm").assertDoesNotExist()
+        assertSame(original.ledger,model.state.value.ledger)
+        assertEquals(original.securityLab,model.state.value.securityLab)
+    }
+
+    @Test @Config(qualifiers="in-rID-w360dp-h800dp-port-night-mdpi")
+    fun cp44RestoreSummaryAndCancelledPurgeRespectReviewedBook(){
+        animationScale(0f)
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        val deleted=book.trash(book.entries.first{it.transfer!=null}.id)
+            .trash(book.planned.first().id).trash(book.entries.first{it.isCashFlow}.id)
+        ui.runOnIdle{model.update{copy(panel=Panel.Trash,ledger=deleted,english=false)}}
+        cp42Tap("trash-restore-all")
+        ui.onNodeWithText("Saldo setelah dipulihkan",substring=true).assertExists()
+        ui.onNodeWithText("3 baris aktual · 1 terencana",substring=true).assertExists()
+        val visible=Style(dark=true,english=false)
+        val impact=deleted.restoreSummary(deleted.deleted,visible)
+        for((account,delta) in deleted.deleted.restoreDeltas())if(delta.signum()!=0){
+            assertTrue(impact.contains(account.name+" · "+visible.money(book.balances.getValue(account))))
+        }
+        val hidden=deleted.restoreSummary(deleted.deleted,Style(dark=true,english=false,masked=true))
+        assertTrue(hidden.contains(MASKED_AMOUNT))
+        assertFalse(hidden.contains("Rp"))
+        capture("cp44-restore")
+        ui.runOnIdle{model.applyTrash(TrashChange(TrashAction.RestoreAll),book)}
+        assertSame(deleted,model.state.value.ledger)
+        ui.onNodeWithText("Batal").performClick()
+        cp42Tap("trash-purge-all")
+        ui.onNodeWithTag("trash-confirm").assertIsDisplayed().performTouchInput{down(center);cancel()}
+        ui.waitForIdle()
+        assertSame(deleted,model.state.value.ledger)
+        capture("cp44-purge")
+        androidBack()
+        cp42Tap("trash-restore-all")
+        ui.onNodeWithTag("trash-confirm").performClick()
+        awaitReviewCompletion(model)
+        assertEquals(Panel.Trash,model.state.value.panel)
+        assertTrue(model.state.value.ledger!!.deleted.isEmpty())
+        assertEquals(book.balances,model.state.value.ledger!!.balances)
+        assertEquals(book.planned.toSet(),model.state.value.ledger!!.planned.toSet())
+    }
+
+    @Test @Config(qualifiers="in-rID-w360dp-h800dp-port-night-mdpi")
+    fun cp44PaidOffLoanCannotBeRestoredTwice(){
+        animationScale(0f)
+        start()
+        val model=ui.activity.model
+        val original=requireNotNull(model.state.value.ledger)
+        val account=original.manualAccounts().first().id
+        val paid=original.changeLoan(LoanChange.Save("loan","Pinjaman uji",LoanKind.Personal,12_000_000,10_000_000,12.0,24,
+            original.asOf.minusMonths(2),900_000,1_000_000,31,"Pemberi uji","123",true))
+            .changeLoan(LoanChange.Pay("loan",account,1_000_000,"pay",null))
+            .changeLoan(LoanChange.DeletePayment("loan","pay"))
+            .changeLoan(LoanChange.Pay("loan",account,10_000_000,"full",null))
+        ui.runOnIdle{model.update{copy(panel=Panel.Trash,ledger=paid,english=false)}}
+        cp42Tap("trash-restore-all")
+        ui.onNodeWithTag("restore-blocked").assertIsDisplayed()
+        ui.onNodeWithTag("trash-confirm").assertDoesNotExist()
+        capture("cp44-blocked")
+        androidBack()
+        cp42Tap("trash-row-"+paid.deleted.single().key)
+        cp42Show("restore-blocked")
+        ui.onNodeWithTag("trash-restore").assertIsNotEnabled()
+        assertSame(paid,model.state.value.ledger)
+        assertEquals(0L,paid.outstanding("loan"))
+    }
+
     private fun cp43Pinned(tag:String){
         ui.waitUntil(15_000){ui.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()}
         ui.onNodeWithTag(tag).assertIsDisplayed()

@@ -6,6 +6,17 @@ import org.junit.Test
 
 class GeneralPrefsTest{
     private val ledger by lazy{parseLedger(File(requireNotNull(System.getProperty("lajur.fixture"))).readText())}
+    @Test fun undoOnlyChangesTheEightDisplayOptions(){
+        val base=Session(ledger=ledger,dark=null)
+        val changed=base.copy(dark=true,english=true,general=base.general.copy(
+            insightTint=false,swipeTabs=false,surfaceTone=SurfaceTone.Slate,accent=InterfaceAccent.Green,
+            navigationStyle=NavigationStyle.Water,leather=SurfaceTone.Slate,
+            sheetCorners=SheetCorners.entries.first{it!=base.general.sheetCorners},
+            lightweight=true,payday=17,defaultPayment="cash"))
+        assertEquals(base.copy(english=true,general=base.general.copy(lightweight=true,payday=17,defaultPayment="cash")),
+            base.displayChoices().applyTo(changed))
+    }
+
     @Test fun displaySettingsRoundTripIndependentlyOfThemeAndLedger(){
         val json=kotlinx.serialization.json.Json
         val defaults=json.decodeFromString(GeneralPrefs.serializer(),"{}")
