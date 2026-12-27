@@ -32,7 +32,7 @@ internal fun Style.elapsedMonths(month:Int):String = when {
     if(points.isEmpty())return
     val s=style
     val last=points.lastIndex
-    var cursor by remember(tag,points){mutableIntStateOf(last)}
+    var cursor by remember(tag,last){mutableIntStateOf(last)}
     val low=remember(points){minOf(0.0,points.min())}
     val high=remember(points,reference){maxOf(1.0,points.max(),reference?:0.0)}
     val value=s.money(points[cursor].roundToLong())

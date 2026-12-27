@@ -430,13 +430,13 @@ internal class LabModel(application: Application, device: BookStore,
         }
     }
 
-    fun exploreSample() {
+    fun exploreSample(includeExamples:Boolean=true) {
         if (!mutable.value.firstRun || mutable.value.identityLab != null || storage.state.value != DiskStatus.Off) return
         openingDraft.value = null
         connectDirectory(null)
         val ticket = ++generation
         mutable.value = Session()
-        viewModelScope.launch { loadSample(ticket) }
+        viewModelScope.launch { loadSample(ticket,includeExamples) }
     }
 
     fun leaveTemporarySample(expected: Ledger) {
@@ -457,18 +457,19 @@ internal class LabModel(application: Application, device: BookStore,
         viewModelScope.launch { loadSample(ticket) }
     }
 
-    private suspend fun loadSample(ticket: Int) {
-        val ledger = withContext(Dispatchers.IO) {
+    private suspend fun loadSample(ticket: Int,includeExamples:Boolean=true) {
+        val sample = withContext(Dispatchers.IO) {
             runCatching {
                 getApplication<Application>().assets.open("ledger.json").bufferedReader().use { parseLedger(it.readText()) }
-                    .also { book ->
-                        // Prepare the first unfiltered views before publishing this sample.
+                    .let { if(includeExamples)it.exampleSession() else Session(ledger=it) }
+                    .also { session ->
+                        val book=requireNotNull(session.ledger)
                         book.activeAccountsByName
                         book.allJournalRows
                     }
             }.getOrNull()
         }
-        if (ticket == generation) mutable.value = Session(ledger, failed = ledger == null)
+        if (ticket == generation) mutable.value = sample ?: Session(failed=true)
     }
     fun update(block: Session.() -> Session) {
         val current = mutable.value

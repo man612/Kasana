@@ -206,7 +206,7 @@ internal fun StartBook(model: LabModel) {
                         }
                     } else {
                         Action(s("Buat buku kosong","Create empty book"),Modifier.fillMaxWidth().testTag("start-empty"),true){model.editCashSetup("")}
-                        Action(s("Jelajahi data contoh","Explore sample data"),Modifier.fillMaxWidth().testTag("start-demo"),onClick=model::exploreSample)
+                        Action(s("Jelajahi data contoh","Explore sample data"),Modifier.fillMaxWidth().testTag("start-demo"),onClick={model.exploreSample()})
                         Label(s("Versi uji · Gunakan data rekaan saja","Test version · Use sample data only"),12,color=s.muted,align=TextAlign.Center)
                     }
                 }

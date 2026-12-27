@@ -32,7 +32,7 @@ class U0RenderTest {
     private fun start() {
         ui.waitUntil(20_000) { ui.activity.model.state.value.firstRun || ui.activity.model.state.value.failed }
         assertTrue(ui.activity.model.state.value.firstRun)
-        ui.runOnIdle { ui.activity.model.exploreSample() }
+        ui.runOnIdle { ui.activity.model.exploreSample(includeExamples=false) }
         ui.waitUntil(20_000) { ui.activity.model.state.value.ledger != null }
         ui.runOnIdle { ui.activity.model.update { copy(english=false,dark=true) } }
         ui.onNodeWithTag("balance").assertIsDisplayed()

@@ -2191,6 +2191,8 @@ class LabRenderTest {
             ui.waitForIdle()
         }
         if(first!=null)tap(first)
+        if(tag=="venture-event-delete-first")tap("venture-event-first")
+        if(tag=="portfolio-event-delete-dep")tap("portfolio-event-dep")
         if(tag=="close")ui.onNodeWithTag(tag).assertIsDisplayed().performClick() else tap(tag)
         ui.waitForIdle()
         assertEquals(tag,target,model.state.value.panel)
@@ -2598,8 +2600,14 @@ class LabRenderTest {
         ui.onNodeWithTag("trend-mode-1").assertIsSelected()
         capture("cp32-deltas")
         hit("daily-history")
+        ui.onNodeWithTag("day-journal").assertDoesNotExist()
+        ui.onNodeWithTag("history-journal").assertDoesNotExist()
+        ui.onNodeWithTag("daily-history").assertIsSelected()
+        capture("cp33-daily")
         hit("balance-day-0")
-        ui.onNodeWithTag("balance-day-0").assertIsSelected()
+        assertEquals(Tab.Journal,model.state.value.tab)
+        assertEquals(book.months.first().points.first().date,model.state.value.filters.from)
+        assertEquals(model.state.value.filters.from,model.state.value.filters.until)
         ui.runOnIdle{model.update{copy(panel=Panel.Report,report=ReportKind.InvestmentCalculator)}}
         hit("projection-metric-2")
         ui.onNodeWithTag("projection-chart").performScrollTo().performTouchInput{click(Offset(6f,center.y))}
@@ -2647,13 +2655,117 @@ class LabRenderTest {
         show("projection-real")
         capture("cp32-investment-320")
         show("projection-configure").performClick()
-        show("projection-results")
+        ui.onNodeWithTag("projection-results").assertIsDisplayed()
+    }
+
+    private fun startExampleBook():Ledger{
+        ui.waitUntil(20_000){ui.activity.model.state.value.firstRun}
+        val model=ui.activity.model
+        ui.waitForIdle()
+        ui.onNodeWithTag("start-demo").performScrollTo().assertIsDisplayed().performClick()
+        ui.runOnIdle { assertFalse(model.state.value.firstRun) }
+        ui.waitUntil(20_000){ui.activity.model.state.value.let{it.ledger!=null || it.failed}}
+        ui.runOnIdle{model.update{copy(english=false,dark=true)}}
+        val session=model.state.value
+        val book=requireNotNull(session.ledger)
+        assertEquals(DiskStatus.Off,model.storage.state.value)
+        assertTrue(book.catalog.portfolios.size>=2)
+        assertTrue(book.catalog.portfolios.all{it.balance(book.asOf).total!=null && it.balance(book.asOf).holdings.isNotEmpty()})
+        assertTrue(book.catalog.ventureDeals.all{it.metrics(book.asOf).nav!=null})
+        assertTrue(book.catalog.venturePlatforms.isNotEmpty() && book.catalog.ventureDeals.isNotEmpty())
+        assertTrue(book.catalog.vehicles.isNotEmpty() && book.catalog.loans.isNotEmpty())
+        assertTrue(book.catalog.automations.isNotEmpty() && book.catalog.accountGroups.isNotEmpty())
+        assertTrue(session.templates.isNotEmpty() && session.templates.all{it.issue(book,session.templates)==null})
+        assertTrue(session.journalViews.all{it.available(book)})
+        return book
+    }
+
+    @Test fun cp33ExampleInvestmentActionsKeepTheirOrigin(){
+        val book=startExampleBook()
+        val model=ui.activity.model
+        fun hit(tag:String)=ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+        ui.runOnIdle{model.update{copy(panel=Panel.Investments)}}
+        hit("portfolio-demo-equity")
+        hit("portfolio-tab-1")
+        ui.onNodeWithTag("portfolio-mark-BBCA").assertExists()
+        capture("cp33-holdings")
+        hit("portfolio-tab-2")
+        hit("portfolio-event-fee")
+        ui.onNodeWithTag("portfolio-event-delete-fee").assertExists()
+        capture("cp33-fee")
+        androidBack()
+        ui.onNodeWithTag("portfolio-tab-2").assertIsSelected()
+        hit("portfolio-add-event")
+        hit("portfolio-event-kind")
+        hit("portfolio-kind-Buy")
+        hit("portfolio-event-date")
+        hit("portfolio-event-date-"+book.asOf.minusDays(1))
+        ui.onNodeWithTag("portfolio-event-date-"+book.asOf).assertDoesNotExist()
+        capture("cp33-buy")
+        ui.runOnIdle{model.update{copy(panel=Panel.Venture)}}
+        hit("venture-demo-coffee")
+        hit("venture-event-yield")
+        capture("cp33-yield")
+        androidBack()
+        ui.onNodeWithTag("venture-event-yield").assertExists()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test @Config(qualifiers="in-rID-w320dp-h740dp-port-night-mdpi")
+    fun cp33SmallScreenCalculatorAndHoldings(){
+        val book=startExampleBook()
+        val model=ui.activity.model
+        ui.runOnIdle{
+            model.update{copy(panel=Panel.PortfolioDetail,portfolioId="demo-equity")}
+            ui.activity.setContent{CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)){LabApp(model)}}
+        }
+        fun hit(tag:String)=ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+        hit("portfolio-tab-1")
+        ui.onNodeWithTag("holding-symbol-BBCA").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("holding-units-BBCA").performScrollTo().assertIsDisplayed()
+        assertTrue(bounds("holding-symbol-BBCA").bottom<=bounds("holding-units-BBCA").top)
+        ui.onNodeWithTag("portfolio-mark-BBCA").performScrollTo().assertIsDisplayed()
+        capture("cp33-holdings-320")
+        ui.runOnIdle{model.update{copy(panel=Panel.Report,report=ReportKind.Fire)}}
+        ui.onNodeWithTag("milestone-value-0").performScrollTo().assertIsDisplayed()
+        assertTrue(bounds("milestone-percent-0").bottom<=bounds("milestone-value-0").top)
+        capture("cp33-milestones-320")
+        ui.runOnIdle{model.update{copy(panel=Panel.Report,report=ReportKind.InvestmentCalculator)}}
+        capture("cp33-calculator-320")
+        hit("projection-configure")
+        capture("cp33-settings-320")
+        hit("projection-return-preset")
+        capture("cp33-preset-320")
+        androidBack()
+        ui.onNodeWithTag("projection-results").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("projection-configure").assertExists()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun cp33ExamplesReachAssetsReportsAndPlanning(){
+        val book=startExampleBook()
+        val model=ui.activity.model
+        for(panel in listOf(Panel.Investments,Panel.PortfolioDetail,Panel.Venture,Panel.VentureDealDetail,Panel.VenturePlatforms,
+            Panel.Loans,Panel.LoanDetail,Panel.Inventory,Panel.VehicleDetail,Panel.AccountGroups,Panel.Automations,
+            Panel.Budget,Panel.Goals,Panel.Trackers,Panel.Bills,Panel.Planned,Panel.Groups,Panel.Trend)){
+            ui.runOnIdle{model.update{copy(panel=panel,selectedVehicleId=book.catalog.vehicles.first().id,
+                portfolioId=book.catalog.portfolios.first().id,selectedLoanId=book.catalog.loans.first().id,
+                ventureDealId=book.catalog.ventureDeals.first().id)}}
+            ui.onNodeWithTag("sheet").assertIsDisplayed()
+            capture("cp33-"+panel.name)
+        }
+        for(report in ReportKind.entries){
+            ui.runOnIdle{model.update{copy(panel=Panel.Report,report=report)}}
+            ui.onNodeWithTag("sheet").assertIsDisplayed()
+            capture("cp33-report-"+report.name)
+        }
+        assertSame(book,model.state.value.ledger)
     }
 
     private fun start() {
         ui.waitUntil(20_000) { ui.activity.model.state.value.let{it.firstRun || it.failed} }
         assertTrue("Host book discovery failed before sample selection",ui.activity.model.state.value.firstRun)
-        ui.runOnIdle { ui.activity.model.exploreSample() }
+        ui.runOnIdle { ui.activity.model.exploreSample(includeExamples=false) }
         ui.waitUntil(20_000) { ui.activity.model.state.value.ledger != null }
         ui.runOnIdle { ui.activity.model.update { copy(english = true) } }
         ui.onNodeWithTag("balance").assertIsDisplayed()
@@ -6402,7 +6514,7 @@ class LabRenderTest {
         ui.onNodeWithTag("projection-seed-3").assertIsSelected()
         ui.onNodeWithTag("projection-years").performScrollTo().performTextReplacement("0")
         ui.onNodeWithTag("projection-years").assertTextContains("0")
-        ui.onNodeWithTag("projection-configure").performScrollTo().performClick()
+        ui.onNodeWithTag("projection-results").assertIsDisplayed().performClick()
         ui.onNodeWithTag("projection-chart").performScrollTo().assertIsDisplayed()
             .performTouchInput { click(center) }
         ui.onNodeWithText("Bulan 0").assertExists()

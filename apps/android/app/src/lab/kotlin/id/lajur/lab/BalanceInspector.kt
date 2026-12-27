@@ -18,6 +18,7 @@ internal fun BalanceInspector(month: MonthView, selected: Int, model: LabModel, 
     val s=style
     val days=month.points
     if(days.isEmpty())return
+    var history by rememberReading("Explorer.history",month.month){mutableStateOf(false)}
     val point=days[selected]
     var changes by rememberReading("trend.changes",month.month){mutableStateOf(false)}
     val deltas=remember(month){days.mapIndexed{i,p->Math.subtractExact(p.value,days.getOrNull(i-1)?.value ?: month.opening)}}
@@ -39,9 +40,35 @@ internal fun BalanceInspector(month: MonthView, selected: Int, model: LabModel, 
     }
     val counts=remember(month) { month.entries.groupingBy { it.date }.eachCount() }
     val count=counts[point.date] ?: 0
+    ChoiceSegments(listOf(s("Saldo","Balance"),s("Perubahan","Change"),s("Harian","Daily")),
+        if(history)2 else if(changes)1 else 0,tag={if(it==2)"daily-history" else "trend-mode-$it"}){
+        history=it==2
+        if(!history)changes=it==1
+    }
+    fun openDay(index:Int){
+        val date=days[index].date
+        model.update{
+            if(panel!=Panel.Trend && !(panel==Panel.Report && report==ReportKind.Trends))this
+            else openJournal(JournalFilter(from=date,until=date))
+        }
+    }
+    if(history){
+        androidx.activity.compose.BackHandler{history=false}
+        Label(s("Ketuk tanggal untuk membuka transaksi hari itu.","Tap a date to see its transactions."),13,color=s.muted)
+        CatalogGroup{
+            days.forEachIndexed{i,p->
+                val n=counts[p.date]?:0
+                if(i>0)SheetRule()
+                val subtitle=if(n==0)s("Tanpa transaksi","No transactions") else
+                    n.toString()+s(" transaksi"," transactions")+" · "+if(deltas[i]==0L)s("Tetap","Unchanged")else s.money(deltas[i],true)
+                CatalogRow(s.day(p.date),subtitle,p.value,modifier=Modifier.testTag("balance-day-$i"),
+                    open=if(n>0)({openDay(i)})else null)
+            }
+        }
+        return
+    }
     Card {
         val movement=deltas[selected]
-        ChoiceSegments(listOf(s("Saldo","Balance"),s("Perubahan","Change")),if(changes)1 else 0,{"trend-mode-$it"}){changes=it==1}
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             @Composable fun Step(back:Boolean) {
                 val enabled=if(back)selected>0 else selected<last
@@ -121,7 +148,7 @@ internal fun BalanceInspector(month: MonthView, selected: Int, model: LabModel, 
         }
         Action(if (count==0) s("Tidak ada transaksi","No transactions") else
             s("Lihat $count transaksi","View $count transactions"),Modifier.fillMaxWidth().testTag("day-journal"),primary=true,enabled=count>0) {
-            model.update { openJournal(JournalFilter(from=point.date,until=point.date)) }
+            openDay(selected)
         }
     }
 }

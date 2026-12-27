@@ -228,10 +228,13 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
             }
             Card{
                 Label(s("Tahapan menuju target","Milestones"),16,true)
-                plan.milestones.forEach{m->
+                plan.milestones.forEachIndexed{i,m->
+                    if(i>0)SheetRule()
                     ValuePair(s.eta(m.hitMonth)){
-                        Label(m.percent.toString()+"%",14,true)
-                        Label(s.money(safeMoney(m.amount)),13,color=s.muted)
+                        Column {
+                            Label(m.percent.toString()+s("% dari target","% of target"),14,true,modifier=Modifier.testTag("milestone-percent-$i"))
+                            Label(s.money(safeMoney(m.amount)),13,color=s.muted,modifier=Modifier.testTag("milestone-value-$i"))
+                        }
                     }
                 }
             }

@@ -43,7 +43,7 @@ class PreviewNarrowTest {
 
     private fun openSample() {
         ui.waitUntil(20_000) { ui.activity.model.state.value.firstRun }
-        ui.runOnIdle { ui.activity.model.exploreSample() }
+        ui.runOnIdle { ui.activity.model.exploreSample(includeExamples=false) }
         ui.waitUntil(20_000) { ui.activity.model.state.value.ledger != null }
     }
 

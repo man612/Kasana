@@ -37,7 +37,7 @@ class RouteInteractionTest {
     private val book get()=requireNotNull(state.ledger)
     private fun start(){
         ui.waitUntil(20000){state.firstRun || state.failed}
-        ui.runOnIdle{model.exploreSample()}
+        ui.runOnIdle{model.exploreSample(includeExamples=false)}
         ui.waitUntil(20000){state.ledger!=null}
         ui.runOnIdle{model.update{copy(english=false)}}
         ui.waitForIdle()
