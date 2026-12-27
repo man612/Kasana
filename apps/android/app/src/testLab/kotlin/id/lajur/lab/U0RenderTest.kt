@@ -244,6 +244,8 @@ class U0RenderTest {
             ui.waitForIdle()
         }
         month(1000,300)
+        ui.onNodeWithTag("analysis-view-Summary").assertIsSelected()
+        ui.onNodeWithTag("analysis-view-Distribution").assertIsDisplayed().performClick().assertIsSelected()
         ui.onNodeWithContentDescription("Pemasukan. Terpakai 30%. Tersisa 70%").assertIsDisplayed()
         month(300,1000)
         ui.onNodeWithContentDescription("Pengeluaran. Terbayar dari pemasukan 30%. Defisit 70%").assertIsDisplayed()
