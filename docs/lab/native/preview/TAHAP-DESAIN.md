@@ -1,6 +1,6 @@
 # Lajur. Android · Rencana tujuh tahap
 
-**Tahap 1–4 sudah diimplementasikan hingga [CP41](CP41.md). Berikutnya tahap 5, analisis dan laporan.** Dasar kerja adalah CP34 lokal pada cabang `lajur/motion-g45`. Penomoran tahap menyatakan urutan kerja. CP menandai versi kecil yang bisa diperiksa. Target satu turn per tahap. Beberapa CP dalam satu tahap merupakan urutan kerja internal. Lihat [catatan CP35](CP35.md) dan [hasil CP36–38](CP38.md).
+**Tahap 1–5 sudah diimplementasikan hingga [CP42](CP42.md). Berikutnya tahap 6, investasi dan bebas finansial.** Dasar kerja adalah CP34 lokal pada cabang `lajur/motion-g45`. Penomoran tahap menyatakan urutan kerja. CP menandai versi kecil yang bisa diperiksa. Target satu turn per tahap. Beberapa CP dalam satu tahap merupakan urutan kerja internal. Lihat [catatan CP35](CP35.md) dan [hasil CP36–38](CP38.md).
 
 ## Yang dipertahankan
 
@@ -44,7 +44,7 @@
 
 **Selesai bila** prediksi terpisah dari uang yang sudah berpindah, tanggal konsisten dengan agenda dan pengguna tahu cara menutup kekurangan.
 
-## 5 · Analisis dan laporan — berikutnya
+## 5 · Analisis dan laporan — implementasi [CP42](CP42.md), menunggu verifikasi perangkat
 
 1. Pertahankan halaman depan. Uji perpindahan tampilan ringkasan, periode, arti indikator, keadaan tanpa data dan riwayat pilihan. Periksa jalur Pengeluaran dari proporsi ke nominal kategori, perubahan dibanding periode lalu dan transaksi.
 2. Di Arus kas, mulai dengan masuk, keluar dan selisih bersih. Pisahkan periode, ukuran, pengelompokan dan filter. Tampilkan pilihan aktif, reset dan angka dasar. Periksa pengembalian dan transfer agar pembaca tidak menghitung dua kali.
@@ -53,7 +53,7 @@
 
 **Selesai bila** setiap grafik memiliki arti, satuan, waktu, angka yang bisa dibaca tanpa menyeret jari dan jalur ke asal data bila tersedia.
 
-## 6 · Investasi dan bebas finansial — antre
+## 6 · Investasi dan bebas finansial — berikutnya
 
 1. Ikuti aset dari ringkasan portofolio ke rincian saham, jumlah unit, modal, nilai terkini, perubahan, harga terakhir, pembelian dan penjualan. Tandai sumber harga dan tanggal. Uji impor kosong, duplikat dan harga hilang.
 2. Di kalkulator, pisahkan modal awal, setoran, jangka waktu, imbal hasil dan asumsi tambahan. Jelaskan isi Atur dengan satuan. Bandingkan total disetor dengan estimasi pertumbuhan di tahun yang dipilih. Coba nol, rugi, nominal besar, reset dan batal.
