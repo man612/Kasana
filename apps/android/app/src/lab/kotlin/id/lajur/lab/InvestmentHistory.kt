@@ -25,10 +25,8 @@ internal fun Ledger.investmentMarks(day: LocalDate): List<InvestmentMark> {
             val events = portfolio.events.filter { it.date <= day }
             if (events.isEmpty()) continue
             val balance = portfolio.copy(events=events).balance(day)
-            val lastQuotes = events.filter { it.kind == PortfolioEventKind.Price }
-                .groupBy { it.symbol }.mapValues { (_, quotes) -> quotes.maxOf { it.date } }
             val missing = balance.holdings.filter { it.price == null }.map { it.symbol }
-            val oldest = balance.holdings.mapNotNull { lastQuotes[it.symbol] }.minOrNull()
+            val oldest = balance.holdings.mapNotNull { it.priceDate }.minOrNull()
             val total = balance.total
             add(InvestmentMark("p:"+portfolio.id, portfolio.name, FireSource.Portfolio, total,
                 total?.let { checkedSum(it,-balance.contributions) }, oldest, missing))

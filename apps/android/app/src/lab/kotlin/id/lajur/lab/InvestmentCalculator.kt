@@ -30,6 +30,9 @@ internal fun Ledger.averageContribution(monthCount: Int): Long {
     return (history.sumOf { it.income-it.expense }.toDouble()/history.size).coerceAtLeast(0.0).roundToLong()
 }
 
+private data class CalculatorInputs(val initial:String,val contribution:String,val years:String,
+    val rate:String,val inflation:Float,val seedPeriod:Int,val preset:String)
+
 @Composable
 internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
     val s = style
@@ -43,7 +46,17 @@ internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
     var preset by rememberReading("InvestmentCalculator.preset"){ mutableStateOf("sp500") }
     var expanded by rememberReading("InvestmentCalculator.expanded"){ mutableStateOf(false) }
     var showPresets by rememberReading("InvestmentCalculator.showPresets"){ mutableStateOf(false) }
-    androidx.activity.compose.BackHandler(expanded){if(showPresets)showPresets=false else expanded=false}
+    val defaults=remember(ledger){CalculatorInputs(currentBalance.toString(),ledger.averageContribution(6).toString(),"10","10",3f,6,"sp500")}
+    var original by rememberReading("InvestmentCalculator.original",ledger){mutableStateOf(defaults)}
+    fun restore(inputs:CalculatorInputs){
+        initial=inputs.initial
+        contribution=inputs.contribution
+        years=inputs.years
+        rate=inputs.rate
+        inflation=inputs.inflation
+        seedPeriod=inputs.seedPeriod
+        preset=inputs.preset
+    }
     val params=remember(initial,contribution,years,rate,inflation) {
         InvestmentProjectionParams(initial.ifEmpty{"0"}.takeIf { it.wholeInput(16) }?.toDoubleOrNull() ?: Double.NaN,
             contribution.ifEmpty{"0"}.takeIf { it.wholeInput(16) }?.toDoubleOrNull() ?: Double.NaN,
@@ -53,6 +66,29 @@ internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
     val projection=remember(params){projectInvestment(params)}
     val section=rememberFormPicker("investment.tools")
     var step by rememberReading("InvestmentCalculator.step"){mutableIntStateOf(0)}
+    fun begin(target:Boolean=false){
+        original=CalculatorInputs(initial,contribution,years,rate,inflation,seedPeriod,preset)
+        step=if(target)2 else 0
+        section.value=if(target)"target-solver" else null
+        expanded=true
+    }
+    fun cancel(){
+        restore(original)
+        section.value=null
+        expanded=false
+    }
+    androidx.activity.compose.BackHandler(expanded){
+        when{
+            showPresets->showPresets=false
+            section.value!=null->section.value=null
+            else->cancel()
+        }
+    }
+    if(s.masked && expanded){
+        Label(s("Tampilkan nominal untuk mengubah simulasi.","Show amounts to edit the estimate."),14)
+        BareAction(s("Batal","Cancel"),Modifier.fillMaxWidth()){cancel()}
+        return
+    }
     val settingsScroll=key(step){rememberScrollState()}
     val resultScroll=rememberScrollState()
     if(showPresets && expanded){
@@ -72,12 +108,9 @@ internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
         return
     }
     if(expanded){
-        DetailHeading(s("Atur simulasi","Edit projection"),"projection-configure"){
-            expanded=false
-            section.value=null
-        }
+        DetailHeading(s("Atur simulasi","Edit projection"),"projection-configure"){cancel()}
         ScrollableFormWithPinnedAction(settingsScroll,body={
-            ChoiceSegments(listOf(s("Setoran","Deposits"),s("Asumsi","Rates"),s("Bantuan","Tools")),step,
+            ChoiceSegments(listOf(s("Setoran","Deposits"),s("Asumsi","Rates"),s("Target","Goal")),step,
                 tag={"projection-step-"+it},role=androidx.compose.ui.semantics.Role.Tab){
                 section.value=null
                 step=it
@@ -85,12 +118,12 @@ internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
             when(step){
                 0->Card{
                     Label(s("Modal dan setoran","Capital and savings"),16,true)
-                    Label(s("Modal awal","Initial balance"),13,true,s.muted)
+                    Label(s("Modal awal (Rp)","Initial balance (IDR)"),13,true,s.muted)
                     Field(initial,s("Modal awal","Initial balance"),"projection-initial",true){initial=it}
                     BareAction(s("Pakai saldo rekening","Use account balances"),Modifier.fillMaxWidth().testTag("projection-use-current")){initial=currentBalance.toString()}
-                    Label(s("Setoran per bulan","Monthly contribution"),13,true,s.muted)
+                    Label(s("Setoran per bulan (Rp)","Monthly contribution (IDR)"),13,true,s.muted)
                     Field(contribution,s("Setoran","Contribution"),"projection-contribution",true){contribution=it;seedPeriod=0}
-                    Label(s("Isi dari rata-rata sisa uang per bulan","Average net cash flow"),12,color=s.muted)
+                    Label(s("Rata-rata sisa uang, termasuk bulan berjalan","Average net cash flow including this month"),12,color=s.muted)
                     val presets = listOf(3, 6, 12, -1)
                     ChoiceSegments(presets.map { if (it < 0) s("Semua","All") else it.toString()+s(" bln"," mo") },
                         presets.indexOf(seedPeriod), { "projection-seed-${presets[it]}" },
@@ -121,9 +154,10 @@ internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
                         colors=SliderDefaults.colors(thumbColor=s.text,activeTrackColor=s.blue,inactiveTrackColor=s.field))
                 }
                 else->{
-                    Label(s("Bantuan perhitungan","Calculation tools"),14,color=s.muted)
+                    Label(s("Target dan alat perhitungan","Goal and calculation tools"),14,color=s.muted)
                     if(projection==null)Label(s("Perbaiki angka untuk membuka semua alat.","Correct invalid values to access all tools."),13,color=s.muted)
                     CompositionLocalProvider(LocalAnalysisSection provides section){
+                        if(projection!=null)ProjectionTarget(params){contribution=it;seedPeriod=0;section.value=null;step=0}
                         ReturnReview(ledger,ledger.catalog.portfolios.filter{it.enabled},"returns-projection"){value,total->
                             preset="custom"
                             rate=value
@@ -131,7 +165,6 @@ internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
                             section.value=null;step=0
                         }
                         if(projection!=null){
-                            ProjectionTarget(params){contribution=it;seedPeriod=0;section.value=null;step=0}
                             InsightFold("projection-to-plan",s("Gunakan untuk target bebas finansial","Use these assumptions in FIRE")){
                                 val amount=contribution.ifBlank{"0"}
                                 val nominal=rate.replace(',','.')
@@ -153,6 +186,13 @@ internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
                     }
                 }
             }
+            CatalogGroup{
+                CatalogRow(s("Atur ulang simulasi","Reset estimate"),
+                    s("Saldo rekening, rata-rata 6 bulan, 10 tahun, hasil 10%, inflasi 3%",
+                        "Account balance, 6-month average, 10 years, 10% return, 3% inflation"),
+                    modifier=Modifier.testTag("projection-reset"),open={restore(defaults);section.value=null;step=0})
+            }
+            BareAction(s("Batalkan perubahan","Cancel changes"),Modifier.fillMaxWidth().testTag("projection-cancel")){cancel()}
         },footer={
             if(projection==null){
                 Label(when{
@@ -177,7 +217,7 @@ internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
     Column(Modifier.fillMaxWidth().fadedScroll(resultScroll),verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
         if(projection==null){
             Label(s("Periksa angka simulasi","Check your inputs"),17,true)
-            Action(s("Perbaiki angka","Edit values"),Modifier.fillMaxWidth().testTag("projection-configure"),true){expanded=true}
+            Action(s("Perbaiki angka","Edit values"),Modifier.fillMaxWidth().testTag("projection-configure"),true,!s.masked){begin()}
             return@Column
         }
         val end=projection.final
@@ -185,17 +225,24 @@ internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
         Card{
             Label(s("Perkiraan nilai investasi","Estimated investment value")+" · "+yearsLabel,14,true,s.muted)
             FittedRollingMoney(end.nominal.roundToLong(),26,modifier=Modifier.testTag("projection-amount-"+s("Nilai nominal","Nominal value")))
+            Label(s("Simulasi saja. Saldo rekening tetap.","Estimate only. Account balances stay unchanged."),12,color=s.muted)
             if(projection.nominalGrowth>0 && !s.masked)RatioRail(listOf(end.totalInvested to s.blue,projection.nominalGrowth to s.green))
             ValuePair(s.money(end.totalInvested.roundToLong())){Label(s("Total modal","Total capital"),13,true,s.blue)}
-            val resultInk=if(projection.nominalGrowth<0)s.red else s.green
+            val resultInk=if(s.masked || projection.nominalGrowth==0.0)s.muted else if(projection.nominalGrowth<0)s.red else s.green
             ValuePair(s.money(projection.nominalGrowth.roundToLong(),true),ink=resultInk){
                 Label(s("Hasil di luar modal","Gain on your capital"),13,true,resultInk)
             }
-            Label(s.money(params.monthlyContribution.roundToLong())+s(" per bulan · "," per month · ")+
+            if(params.years>0)Label(s.money(params.monthlyContribution.roundToLong())+s(" per bulan · "," per month · ")+
                 rate+s("% per tahun","% annual return"),13,color=s.muted)
-            Action(s("Ubah angka simulasi","Edit projection"),Modifier.fillMaxWidth().testTag("projection-configure"),true){step=0;expanded=true}
+            else Label(s("Durasi nol. Hanya modal awal yang dihitung.","Zero duration. Only starting funds are included."),13,color=s.muted)
+            if(s.masked)Label(s("Tampilkan nominal untuk mengubah simulasi.","Show amounts to edit the estimate."),13,color=s.muted)
+            else{
+                Action(s("Ubah angka simulasi","Edit projection"),Modifier.fillMaxWidth().testTag("projection-configure"),true){begin()}
+                BareAction(s("Hitung setoran untuk target","Find required monthly contribution"),
+                    Modifier.fillMaxWidth().testTag("projection-goal")){begin(true)}
+            }
         }
-        ProjectionChart(projection)
+        if(!s.masked)ProjectionChart(projection)
         Card{
             Label(s("Berapa daya belinya?","What will it buy?"),16,true)
             FittedRollingMoney(end.real.roundToLong(),21,s.blue,modifier=Modifier.testTag("projection-real"))
@@ -221,13 +268,29 @@ internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
         else->p.totalInvested
     }}}
     Card{
-        Label(s("Geser untuk melihat tiap bulan","Slide to explore months"),15,true)
+        Label(s("Perkiraan per bulan (Rp)","Monthly estimate (IDR)"),15,true)
         ChoiceSegments(labels,metric,{"projection-metric-$it"}){metric=it}
+        if(projection.points.size>1)Label(s("Geser per bulan atau gunakan panah per tahun.","Slide by month or step by year."),12,color=s.muted)
         Label(when(metric){
             0->s("Nilai dalam uang hari ini.","Value in today’s money.")
             1->s("Perkiraan saldo sebelum penyesuaian inflasi.","Estimated balance before inflation adjustment.")
             else->s("Modal awal ditambah semua setoran.","Initial funds plus all deposits.")
         },13,color=s.muted)
-        ProjectionTrace("projection-chart",points,labels[metric])
+        ProjectionTrace("projection-chart",points,labels[metric]){month->
+            val point=projection.points[month]
+            val paid=point.totalInvested.roundToLong()
+            val gain=point.nominal.roundToLong()-paid
+            Hairline()
+            Label(s("Rincian nominal · ","Nominal amounts · ")+s.elapsedMonths(month),14,true)
+            ValuePair(s.money(projection.params.initialBalance.roundToLong())){Label(s("Modal awal","Initial balance"),13)}
+            ValuePair(s.money(paid-projection.params.initialBalance.roundToLong()),Modifier.testTag("projection-paid")){
+                Label(s("Setoran terkumpul","Deposits to date"),13)
+            }
+            ValuePair(s.money(paid)){Label(s("Total modal","Total capital"),13,true)}
+            ValuePair(s.money(gain,true),Modifier.testTag("projection-gain"),ink=if(gain<0)s.red else if(gain>0)s.green else s.muted){
+                Label(s("Hasil di luar modal","Gain on your capital"),13)
+            }
+            if(metric!=1)ValuePair(s.money(point.nominal.roundToLong())){Label(s("Nilai nominal","Nominal value"),13,true)}
+        }
     }
 }

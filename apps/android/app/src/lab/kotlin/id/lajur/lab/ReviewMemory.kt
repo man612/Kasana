@@ -25,7 +25,7 @@ internal class ReviewMemory {
     // Keep calculated rows, the ledger and editor state out of this snapshot.
     fun reportChoices()=active.filterKeys { key ->
         key.startsWith("report.") || key.startsWith("RangePanel.") ||
-            key.startsWith("WindowSeries.") || key.startsWith("SpendingReport.") ||
+            key.startsWith("FirePanel.") || key.startsWith("WindowSeries.") || key.startsWith("SpendingReport.") ||
             key=="ReportDrilldown.daily" || key=="Explorer.history" || key=="trend.changes" ||
             key=="fold.account-movements" || key=="fold.pivot-months"
     }.mapValues{it.value.value}

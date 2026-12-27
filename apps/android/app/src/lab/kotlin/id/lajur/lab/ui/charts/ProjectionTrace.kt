@@ -27,9 +27,9 @@ internal fun Style.elapsedMonths(month:Int):String = when {
 // The path only changes when the series, reference or size changes. Scrubbing
 // reads the cursor at draw time, leaving vertical drags to the parent sheet.
 @Composable internal fun ProjectionTrace(
-    tag:String, points:List<Double>, title:String, reference:Double?=null
+    tag:String, points:List<Double>, title:String, reference:Double?=null, breakdown:(@Composable (Int)->Unit)?=null
 ){
-    if(points.isEmpty())return
+    if(points.isEmpty() || style.masked)return
     val s=style
     val last=points.lastIndex
     var cursor by remember(tag,last){mutableIntStateOf(last)}
@@ -37,13 +37,22 @@ internal fun Style.elapsedMonths(month:Int):String = when {
     val high=remember(points,reference){maxOf(1.0,points.max(),reference?:0.0)}
     val value=s.money(points[cursor].roundToLong())
     val time=if(last==0)s("Bulan 0","Month 0")else s.elapsedMonths(cursor)
-    ValuePair(value,Modifier.fillMaxWidth().testTag(tag+"-readout"),size=16){Label(time,14,true)}
     fun select(raw:Float):Boolean{
         val i=raw.roundToInt().coerceIn(0,last)
         if(i==cursor)return false
         cursor=i
         return true
     }
+    if(last>0)Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+        PeriodStep(false,s("Tahun sebelumnya","Previous year"),Modifier.testTag(tag+"-prev"),cursor>0){
+            select(((cursor-1)/12*12).toFloat())
+        }
+        Label(time,15,true,modifier=Modifier.weight(1f).testTag(tag+"-time"),align=androidx.compose.ui.text.style.TextAlign.Center)
+        PeriodStep(true,s("Tahun berikutnya","Next year"),Modifier.testTag(tag+"-next"),cursor<last){
+            select(((cursor/12+1)*12).toFloat())
+        }
+    }
+    ValuePair(value,Modifier.fillMaxWidth().testTag(tag+"-readout"),size=16){Label(if(last==0)time else title,13,true)}
     Box(Modifier.fillMaxWidth().height(146.dp).testTag(tag)
         .semantics{
             contentDescription=title
@@ -93,4 +102,5 @@ internal fun Style.elapsedMonths(month:Int):String = when {
         Label(s.elapsedMonths(0),12,color=s.muted)
         Label(s.elapsedMonths(last),12,color=s.muted)
     }
+    breakdown?.invoke(cursor)
 }

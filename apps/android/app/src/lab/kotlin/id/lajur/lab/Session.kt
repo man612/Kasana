@@ -73,6 +73,7 @@ internal data class Session(
     val autoPreview:AutoPreview?=null,val autoSelected:Set<String> = emptySet(),val autoResult:Pair<Int,Int>?=null,val autoError:Boolean=false, val fireDraft:FireDraft?=null,
     val optimizeSelection:Set<String> = emptySet(),val optimizeKeep:String?=null,val optimizeMerge:Boolean=false,val optimizeEvent:String?=null,
     val optimizeTab:Int=0,val optimizeQuery:String="",val optimizeError:Boolean=false,val optimizeScan:TransferScanResult?=null,
+    val holdingAction:HoldingAction?=null,
     val portfolioId:String?=null,val portfolioEventId:String?=null,val portfolioError:Boolean=false, val portfolioImport:PortfolioImportWizard=PortfolioImportWizard(),
     val ventureDealId:String?=null,val venturePlatformId:String?=null,val ventureEventId:String?=null,val ventureError:Boolean=false,
     val identityLab:id.lajur.mobile.IdentityFlow?=null,
@@ -486,7 +487,10 @@ internal class LabModel(application: Application, device: BookStore,
                 next.copy(directoryReturn = null, accountGoalId = null,fromSchedule=false) else next
             val cleared=if(clean.principalDraft!=null && (clean.panel!=Panel.LoanPay ||
                 clean.selectedLoanId!=clean.principalDraft.first || clean.selectedLoanPaymentId!=null))clean.copy(principalDraft=null)else clean
-            val trimmed = cleared.trimSectionHistory()
+            val scoped=if(cleared.holdingAction!=null && (cleared.holdingAction.portfolioId!=cleared.portfolioId ||
+                cleared.panel !in setOf(Panel.PortfolioDetail,Panel.PortfolioEventEditor) || cleared.ledger!==current.ledger))
+                cleared.copy(holdingAction=null) else cleared
+            val trimmed = scoped.trimSectionHistory()
             val link=trimmed.reportReturn
             val origin=current.reportReturn
             val result=when {

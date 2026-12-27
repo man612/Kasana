@@ -15,7 +15,7 @@ internal data class PortfolioEvent(val id:String,val kind:PortfolioEventKind,val
 @kotlinx.serialization.Serializable
 internal data class Portfolio(val id:String,val name:String,val kind:PortfolioKind=PortfolioKind.Investment,
     val description:String="",val enabled:Boolean=true,val events:List<PortfolioEvent> = emptyList())
-internal data class HoldingPosition(val symbol:String,val units:Long,val basis:Long,val price:Long?=null){
+internal data class HoldingPosition(val symbol:String,val units:Long,val basis:Long,val price:Long?=null,val priceDate:LocalDate?=null){
     val market get()=price?.let{portfolioExact(units,it)}
 }
 internal data class PortfolioBalance(val cash:Long,val holdings:List<HoldingPosition>,val contributions:Long,val realized:Long,
@@ -71,7 +71,7 @@ internal fun Portfolio.replayPrices(asOf:LocalDate, close:((LocalDate,Long?)->Un
                 cash=portfolioSum(cash,net);fees=portfolioSum(fees,e.fee);realized=portfolioSum(realized,portfolioSum(net,-basis))
                 if(e.units==old.units)positions.remove(e.symbol)else positions[e.symbol]=old.copy(units=old.units-e.units,basis=old.basis-basis)
             }
-            PortfolioEventKind.Price->{if(old.units<=0)throw TradeRejected(TradeProblem.PriceHistory,e.id);positions[e.symbol]=old.copy(price=e.price)}
+            PortfolioEventKind.Price->{if(old.units<=0)throw TradeRejected(TradeProblem.PriceHistory,e.id);positions[e.symbol]=old.copy(price=e.price,priceDate=e.date)}
         }
         if(cash<0)throw TradeRejected(TradeProblem.Cash,e.id,-cash)
         if(close!=null && ordered.getOrNull(index+1)?.date!=e.date){
@@ -86,6 +86,25 @@ internal fun Portfolio.replayPrices(asOf:LocalDate, close:((LocalDate,Long?)->Un
     balance.knownMarket;balance.basis;balance.total;balance.unrealized
     return balance
 }
+internal data class HoldingAction(val portfolioId:String,val symbol:String,val kind:PortfolioEventKind)
+
+// A complete sale closes the position. Do not carry an old quote into a
+// later repurchase, even when both trades happened on the same date.
+internal fun Portfolio.positionHistory(symbol:String,asOf:LocalDate):List<PortfolioEvent>{
+    val active=mutableListOf<PortfolioEvent>()
+    var units=0L
+    for(e in events.filter{it.symbol==symbol && it.date<=asOf}.sortedBy{it.date}){
+        when(e.kind){
+            PortfolioEventKind.Buy->units+=e.units
+            PortfolioEventKind.Sell->units-=e.units
+            PortfolioEventKind.Price->Unit
+            else->continue
+        }
+        if(units==0L)active.clear() else active.add(e)
+    }
+    return active
+}
+
 internal fun Ledger.portfolio(id:String?)=catalog.portfolios.firstOrNull{it.id==id}
 internal fun Ledger.savePortfolio(p:Portfolio):Ledger{
     require(p.id.isNotBlank()&&p.name.trim().length in 1..100&&p.description.length<=500&&
@@ -100,11 +119,14 @@ internal fun Ledger.deletePortfolio(id:String):Ledger{
     require(portfolio(id)!=null)
     return copy(catalog=catalog.copy(portfolios=catalog.portfolios.filterNot{it.id==id}))
 }
-internal fun Ledger.savePortfolioEvent(id:String,e:PortfolioEvent):Ledger{
-    val p=requireNotNull(portfolio(id));require(p.enabled)
-    val old=p.events.find{it.id==e.id}
+internal fun Portfolio.withEvent(e:PortfolioEvent):Portfolio{
+    require(enabled)
+    val old=events.find{it.id==e.id}
     val saved=e.copy(sourceRef=old?.sourceRef)
-    return savePortfolio(p.copy(events=if(old==null)p.events+saved else p.events.map{if(it.id==e.id)saved else it}))
+    return copy(events=if(old==null)events+saved else events.map{if(it.id==e.id)saved else it})
+}
+internal fun Ledger.savePortfolioEvent(id:String,e:PortfolioEvent):Ledger{
+    return savePortfolio(requireNotNull(portfolio(id)).withEvent(e))
 }
 internal fun Ledger.removePortfolioEvent(id:String,eventId:String):Ledger{
     val p=requireNotNull(portfolio(id));require(p.enabled&&p.events.any{it.id==eventId})

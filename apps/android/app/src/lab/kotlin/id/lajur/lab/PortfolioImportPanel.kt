@@ -99,6 +99,10 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
             val density=LocalDensity.current
             val warning=when {
                 w.issue!=null || (w.review!=null && review==null) -> s("Periksa ulang file dan pilihan.","Review the file and selection again.")
+                valid.isEmpty() && preview.rows.isNotEmpty() && preview.rows.all{it.issue==PortfolioImportIssue.Duplicate}->
+                    s("Semua transaksi sudah tercatat. Tidak ada yang perlu diimpor.","All trades were already recorded. Nothing to import.")
+                valid.isEmpty()->s("Tidak ada transaksi yang bisa diimpor. Periksa tanggal, unit dan harga.",
+                    "No trades to import. Check dates, units and prices.")
                 w.selected.isEmpty() -> s("Pilih transaksi untuk diimpor.","Select trades to import.")
                 review==null -> s("Menghitung kas…","Calculating cash…")
                 problem==null -> null
@@ -219,6 +223,8 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
                 }
                 Card{
                     ValuePair(r.count.toString(),ink=s.green){Label(s("Diimpor","Imported"),14)}
+                    Label(s("Harga beli dan jual menentukan kas portofolio. Isi harga manual di Aset untuk melihat nilai terkini. Saldo rekening tetap.",
+                        "Trade prices change portfolio cash. Add a manual price in Holdings for the latest value. Account balances stay unchanged."),13,color=s.muted)
                     ValuePair(r.skipped.toString()){Label(s("Dilewati","Skipped"),14)}
                 }
             },{

@@ -33,7 +33,7 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
         val total=b.total
         if(total!=null) {
             FittedRollingMoney(total,28)
-            if(total>0L) RatioRail(listOf(b.cash.toDouble() to s.blue,b.knownMarket.toDouble() to s.green))
+            if(total>0L && !s.masked) RatioRail(listOf(b.cash.toDouble() to s.blue,b.knownMarket.toDouble() to s.green))
         } else Label(b.missingPrices.toString()+s(" posisi belum memiliki harga"," positions need prices"),13,color=s.red)
         AdaptiveMoneyPair(s("Kas","Cash"),s.money(b.cash),s("Nilai aset","Holdings value"),
             if(total==null)"—" else s.money(b.knownMarket)){
@@ -47,11 +47,13 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
         }
         Hairline()
         @Composable fun Result(title:String,value:Long?) {
-            val ink=when { value==null || value==0L -> s.muted; value<0L -> s.red; else -> s.green }
+            val ink=when { s.masked || value==null || value==0L -> s.muted; value<0L -> s.red; else -> s.green }
             ValuePair(value?.let{s.money(it,true)}?:"—",ink=ink){Label(title,12,color=s.muted)}
         }
         Result(s("Laba rugi penjualan","Realized gain"),b.realized)
         Result(s("Selisih aset saat ini","Unrealized gain"),b.unrealized)
+        val oldest=b.holdings.mapNotNull{it.priceDate}.minOrNull()
+        if(oldest!=null)Label(s("Harga manual tertua · ","Oldest manual price · ")+s.day(oldest)+" "+oldest.year,12,color=s.muted)
     }
 }
 @Composable internal fun PortfolioPanel(session:Session,ledger:Ledger,model:LabModel){
@@ -135,37 +137,58 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
         Panel.PortfolioDetail->{
             val p=portfolio?:return
             val balance=remember(p,ledger.asOf){p.balance(ledger.asOf)}
-            var tab by rememberReading("PortfolioPanel.tab",p.id){mutableIntStateOf(0)}
+            val origin=session.holdingAction?.takeIf{it.portfolioId==p.id}
+            var tab by rememberReading("PortfolioPanel.tab",p.id){mutableIntStateOf(if(origin==null)0 else 1)}
             var search by rememberReading("PortfolioPanel.search",p.id){mutableStateOf("")}
             var detail by rememberReading("PortfolioPanel.event",p.id){mutableStateOf<String?>(null)}
-            var symbol by rememberReading("PortfolioPanel.symbol",p.id){mutableStateOf<String?>(null)}
+            var symbol by rememberReading("PortfolioPanel.symbol",p.id){mutableStateOf(origin?.symbol)}
+            if(origin!=null)LaunchedEffect(origin){
+                model.update{if(holdingAction==origin && panel==Panel.PortfolioDetail)copy(holdingAction=null)else this}
+            }
             val asset=balance.holdings.firstOrNull{it.symbol==symbol}
-            if(asset!=null && tab==1){
+            val event=p.events.firstOrNull{it.id==detail}
+            if(asset!=null && tab==1 && event==null){
                 androidx.activity.compose.BackHandler{symbol=null}
                 DetailHeading(s("Rincian aset","Holding details"),"asset-back"){symbol=null}
-                val history=remember(p,asset.symbol,ledger.asOf){
-                    p.events.filter{it.kind==PortfolioEventKind.Price && it.symbol==asset.symbol && it.date<=ledger.asOf}
-                        .associateBy{it.date}.values.sortedBy{it.date}
+                val activity=remember(p,asset.symbol,ledger.asOf){p.positionHistory(asset.symbol,ledger.asOf)}
+                val history=remember(activity){activity.filter{it.kind==PortfolioEventKind.Price}.associateBy{it.date}.values.toList()}
+                val trades=remember(activity){activity.filter{it.kind!=PortfolioEventKind.Price}.asReversed()}
+                fun record(kind:PortfolioEventKind){
+                    model.update{if(this.ledger!==ledger || panel!=Panel.PortfolioDetail || portfolioId!=p.id || saving)this
+                        else copy(panel=Panel.PortfolioEventEditor,portfolioEventId=null,portfolioError=false,
+                            holdingAction=HoldingAction(p.id,asset.symbol,kind))}
                 }
                 Card{
                     Label(asset.symbol,20,true,modifier=Modifier.testTag("holding-symbol-"+asset.symbol))
                     Label(asset.units.toString()+s(" unit"," units")+" · "+p.name,13,color=s.muted,
                         modifier=Modifier.testTag("holding-units-"+asset.symbol))
-                    if(asset.market==null)Label(s("Isi harga untuk melihat nilai aset.","Add a price to see the current value."),14)
+                    if(asset.market==null)Label(s("Belum ada harga untuk posisi ini. Harga beli hanya dipakai untuk modal.",
+                        "No price for this position. Purchase prices only determine cost."),14,modifier=Modifier.testTag("holding-unpriced"))
                     else FittedRollingMoney(requireNotNull(asset.market),28)
                     SheetRule()
+                    asset.priceDate?.let{day->
+                        Label(s("Harga manual · ","Manual price · ")+s.day(day)+" "+day.year,13,true,s.muted,
+                            modifier=Modifier.testTag("holding-price-date"))
+                    }
                     asset.price?.let{ValuePair(s.money(it)){Label(s("Harga per unit","Unit price"),13,color=s.muted)}}
-                    ValuePair(s.money(asset.basis)){Label(s("Modal pembelian","Cost basis"),13,color=s.muted)}
+                    ValuePair(s.money(asset.basis)){Label(s("Modal tersisa termasuk biaya","Remaining cost incl. fees"),13,color=s.muted)}
                     asset.market?.let{v->
-                        ValuePair(s.money(v-asset.basis,true),ink=if(v>=asset.basis)s.green else s.red){
+                        ValuePair(s.money(v-asset.basis,true),ink=if(s.masked || v==asset.basis)s.muted else if(v>asset.basis)s.green else s.red){
                             Label(s("Untung atau rugi saat ini","Unrealized gain or loss"),13)
                         }
                     }
                 }
-                if(p.enabled)Action(if(asset.price==null)s("Isi harga","Add price")else s("Perbarui harga","Update price"),
-                    Modifier.fillMaxWidth().testTag("portfolio-mark-"+asset.symbol),true){
-                    model.update{copy(panel=Panel.PortfolioEventEditor,portfolioEventId="mark:"+asset.symbol,portfolioError=false)}
+                if(p.enabled && !s.masked){
+                    Action(if(asset.price==null)s("Isi harga","Add price")else s("Perbarui harga","Update price"),
+                        Modifier.fillMaxWidth().testTag("portfolio-mark-"+asset.symbol),true){record(PortfolioEventKind.Price)}
+                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        for(kind in listOf(PortfolioEventKind.Buy,PortfolioEventKind.Sell)){
+                            Action(s.eventKind(kind),Modifier.weight(1f).testTag("holding-"+kind.name)){record(kind)}
+                        }
+                    }
                 }
+                Label(s("Hanya catatan portofolio. Tidak ada pesanan ke bursa atau perubahan rekening.",
+                    "Portfolio records only. No market orders or account changes."),13,color=s.muted)
                 if(history.isNotEmpty())Card{
                     Label(s("Riwayat harga per unit","Price per unit history"),16,true)
                     if(history.size>1 && !s.masked){
@@ -176,13 +199,24 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                         }
                         ProjectionChart(samples,samples.lastIndex,"asset-chart",fitRange=true)
                     }
-                    val last=history.last().date
-                    Label(s("Harga manual terakhir · ","Last manual price · ")+s.day(last)+" "+last.year,13,color=s.muted)
+                    if(s.masked)Label(s("Nominal disembunyikan","Amounts hidden"),13,color=s.muted)
+                    else if(history.size==1)Label(s("Baru satu harga tercatat.","One price recorded so far."),13,color=s.muted)
                 }
+                Label(s("Pembelian dan penjualan posisi ini","Trades for this position"),15,true)
+                var shown by remember(asset.symbol){mutableIntStateOf(6)}
+                CatalogGroup{
+                    trades.take(shown).forEachIndexed{i,e->
+                        if(i>0)SheetRule()
+                        val paid=if(e.kind==PortfolioEventKind.Buy)-(e.units*e.price+e.fee) else e.units*e.price-e.fee
+                        CatalogRow(s.eventKind(e.kind)+" · "+e.units+s(" unit"," units"),
+                            s.day(e.date)+" "+e.date.year+" · "+(if(e.sourceRef==null)s("Manual","Manual")else s("Impor CSV","CSV import")),
+                            paid,modifier=Modifier.testTag("holding-trade-"+e.id),open={detail=e.id})
+                    }
+                }
+                if(shown<trades.size)BareAction(s("Lihat lainnya","Show more"),Modifier.fillMaxWidth()){shown+=6}
                 return
             }
-            val event=p.events.firstOrNull{it.id==detail}
-            if(event!=null && tab==2){
+            if(event!=null && (tab==2 || tab==1)){
                 androidx.activity.compose.BackHandler{detail=null}
                 DetailHeading(s("Rincian aktivitas","Activity details"),"portfolio-event-back"){detail=null}
                 Card{
@@ -192,6 +226,12 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                     if(event.price>0)ValuePair(s.money(event.price)){Label(s("Harga per unit","Price per unit"),14)}
                     if(event.units>0)ValuePair(s.money(event.units*event.price)){Label(s("Nilai sebelum biaya","Value before fees"),14)}
                     if(event.fee>0)ValuePair(s.money(event.fee)){Label(s("Biaya","Fee"),14)}
+                    if(event.units>0){
+                        val buy=event.kind==PortfolioEventKind.Buy
+                        val delta=if(buy)-(event.units*event.price+event.fee)else event.units*event.price-event.fee
+                        ValuePair(s.money(delta,true)){Label(s("Perubahan kas portofolio","Portfolio cash change"),14,true)}
+                        Label(if(event.sourceRef==null)s("Dicatat manual","Manually recorded")else s("Berasal dari impor CSV","From CSV import"),13,color=s.muted)
+                    }
                     if(event.amount>0)ValuePair(s.money(event.amount)){Label(s("Nominal","Amount"),14)}
                     if(event.note.isNotBlank())Label(event.note,14,color=s.muted)
                 }
@@ -237,7 +277,7 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                         positions.take(count).forEachIndexed{i,h->
                             if(i>0)SheetRule()
                             CatalogRow(h.symbol,h.units.toString()+s(" unit"," units")+
-                                if(h.price==null)s(" · Harga belum diisi"," · Price missing")else "",
+                                (h.priceDate?.let{s(" · Manual "," · Manual ")+s.day(it)+" "+it.year}?:s(" · Harga belum diisi"," · Price missing")),
                                 h.market,modifier=Modifier.testTag("asset-"+h.symbol),glyph=LajurGlyph.Chart,open={symbol=h.symbol})
                         }
                     }
@@ -336,17 +376,22 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
         }
         Panel.PortfolioEventEditor->{
             val p=portfolio?:return
+            if(s.masked){
+                Label(s("Tampilkan nominal untuk mencatat aktivitas investasi.","Show amounts to record portfolio activity."),14)
+                BareAction(s("Kembali","Back"),Modifier.fillMaxWidth()){model.update{back()}}
+                return
+            }
             val old=p.events.firstOrNull{it.id==session.portfolioEventId}
-            val mark=session.portfolioEventId?.takeIf{it.startsWith("mark:")}?.removePrefix("mark:")
-            val id=remember(p.id,old?.id,mark){old?.id?:UUID.randomUUID().toString()}
-            var kind by remember(id){mutableStateOf(old?.kind?:if(mark!=null)PortfolioEventKind.Price else PortfolioEventKind.Deposit)}
-            var date by remember(id){mutableStateOf((old?.date?:ledger.asOf).toString())}
-            var amount by remember(id){mutableStateOf(old?.amount?.takeIf{it>0}?.toString().orEmpty())}
-            var symbol by remember(id){mutableStateOf(old?.symbol?:mark.orEmpty())}
-            var units by remember(id){mutableStateOf(old?.units?.takeIf{it>0}?.toString().orEmpty())}
-            var price by remember(id){mutableStateOf(old?.price?.takeIf{it>0}?.toString().orEmpty())}
-            var fee by remember(id){mutableStateOf(old?.fee?.toString()?:"0")}
-            var note by remember(id){mutableStateOf(old?.note.orEmpty())}
+            val origin=session.holdingAction?.takeIf{it.portfolioId==p.id && old==null}
+            val id=rememberReading("trade.id",p.id,old?.id,origin){mutableStateOf(old?.id?:UUID.randomUUID().toString())}.value
+            var kind by rememberReading("trade.kind",id){mutableStateOf(old?.kind?:origin?.kind?:PortfolioEventKind.Deposit)}
+            var date by rememberReading("trade.date",id){mutableStateOf((old?.date?:ledger.asOf).toString())}
+            var amount by rememberReading("trade.amount",id){mutableStateOf(old?.amount?.takeIf{it>0}?.toString().orEmpty())}
+            var symbol by rememberReading("trade.symbol",id){mutableStateOf(old?.symbol?:origin?.symbol.orEmpty())}
+            var units by rememberReading("trade.units",id){mutableStateOf(old?.units?.takeIf{it>0}?.toString().orEmpty())}
+            var price by rememberReading("trade.price",id){mutableStateOf(old?.price?.takeIf{it>0}?.toString().orEmpty())}
+            var fee by rememberReading("trade.fee",id){mutableStateOf(old?.fee?.toString()?:"0")}
+            var note by rememberReading("trade.note",id){mutableStateOf(old?.note.orEmpty())}
             val picker=rememberFormPicker()
             val expanded=picker.value=="kind"
             val trade=kind in setOf(PortfolioEventKind.Buy,PortfolioEventKind.Sell)
@@ -360,6 +405,16 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                     price.wholeInput() && price.toLong() > 0L && (fee.isEmpty() || fee.wholeInput())
                 marked -> symbol.isNotBlank() && price.wholeInput() && price.toLong() > 0L
                 else -> amount.wholeInput() && amount.toLong() > 0L
+            }
+            // Reuse the same ordered replay as saving. A new input gets a
+            // fresh pending result so an earlier amount can never enable Save.
+            val check=event?.takeIf{valid && (trade || marked)}?.copy(note="")
+            val preview=if(check==null)null else key(p,ledger.asOf,check){
+                produceState<Result<PortfolioBalance>?>(null){
+                    value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default){
+                        runCatching{p.withEvent(check).balance(ledger.asOf)}
+                    }
+                }.value
             }
             FormWithPinnedAction({
                 PanelHeading(LajurGlyph.Wallet,p.name,s("Kas saat ini · ","Current cash · ")+s.money(remember(p,ledger.asOf){p.balance(ledger.asOf).cash}))
@@ -387,17 +442,40 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                     Label(s("Nominal (IDR)","Amount (IDR)"),13,true)
                     Field(amount,"IDR","portfolio-event-amount",true,18){amount=it}
                 }
-                if(trade && valid){
+                if(trade && valid && preview?.isSuccess==true){
                     val total=event.units.toBigInteger()*event.price.toBigInteger()
                     val buy=kind==PortfolioEventKind.Buy
                     val net=if(buy)total+event.fee.toBigInteger() else total-event.fee.toBigInteger()
                     ValuePair(s.grossMoney(net)){Label(if(buy)s("Kas yang dipakai","Cash used")else s("Kas yang diterima","Cash received"),14,true)}
                 }
+                if(marked)Label(s("Harga manual mengubah penilaian aset saja. Kas portofolio tetap.",
+                    "A manual price only updates the valuation. Portfolio cash stays unchanged."),13,color=s.muted)
                 Field(note,s("Catatan","Note"),"portfolio-event-note"){note=it.take(500)}
                 Label(s("Saldo kas dan unit diperiksa ulang pada seluruh urutan transaksi sebelum disimpan.","Cash and units are rechecked across the entire transaction timeline before saving."),12,color=s.muted)
             },{
+                if(check!=null){
+                    val after=preview?.getOrNull()
+                    if(after!=null){
+                        val remaining=after.holdings.firstOrNull{it.symbol==check.symbol}?.units?:0L
+                        ValuePair(s.money(after.cash),Modifier.testTag("trade-cash-after")){
+                            Label(s("Kas setelah disimpan","Cash after save"),13,true)
+                        }
+                        Label(check.symbol+" · "+remaining+s(" unit tersisa. Saldo rekening tetap."," units left. Account balances stay unchanged."),
+                            12,color=s.muted,modifier=Modifier.testTag("trade-units-after"))
+                    }else if(preview==null)Label(s("Memeriksa riwayat…","Checking history…"),13,color=s.muted)
+                    else{
+                        val error=preview.exceptionOrNull() as? TradeRejected
+                        Label(when(error?.problem){
+                            TradeProblem.Units->s("Jumlah unit kurang ","Not enough units. Short by ")+error.shortage+s(" unit."," units.")
+                            TradeProblem.Cash->s("Kas portofolio kurang ","Portfolio cash short by ")+s.money(error.shortage)
+                            TradeProblem.PriceHistory->s("Ada harga tanpa kepemilikan. Periksa urutan tanggal.","A price has no holding. Check the dates.")
+                            TradeProblem.Fee->s("Biaya melebihi hasil penjualan.","Fees exceed sale proceeds.")
+                            else->s("Periksa kode aset, nominal dan tanggal.","Check the symbol, amount and date.")
+                        },13,color=s.red,modifier=Modifier.testTag("trade-warning"))
+                    }
+                }
                 if(session.portfolioError)Label(s("Saldo atau unit tidak cukup, tanggal/nominal tidak valid, atau urutan transaksi tidak konsisten.","Insufficient cash or holdings, invalid date/amount, or inconsistent timeline."),13,color=s.red)
-                Action(s("Simpan aktivitas","Save activity"),Modifier.fillMaxWidth().testTag("portfolio-event-save"),true,valid&&!session.saving){
+                Action(s("Simpan aktivitas","Save activity"),Modifier.fillMaxWidth().testTag("portfolio-event-save"),true,valid&&!session.saving && (check==null || preview?.isSuccess==true)){
                     event?.let{e->model.changePortfolio({savePortfolioEvent(p.id,e)},Panel.PortfolioDetail,p.id)}
                 }
             })
