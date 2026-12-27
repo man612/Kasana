@@ -87,6 +87,7 @@ class MainActivity : ComponentActivity() {
         if (synthetic != null && model.isolatedAccess.value == null) {
             model.installIsolatedAccess(synthetic::open)
         }
+        model.reportMemory=java.lang.ref.WeakReference(readings)
         readings.restore(model.reviewSnapshot,model.state.value)
         model.reviewSnapshot=null
         enableEdgeToEdge()

@@ -82,3 +82,35 @@ internal fun Ledger.monthEndProjection(view: MonthView): MonthProjection? {
     }
     return MonthProjection(pending.size,if(exact.bitLength()<=63) exact.toLong() else null)
 }
+
+// Compare the same observed days, including categories present on only one
+// side. Attribute a split or refund exactly as in the expense-only journal.
+internal data class SpendingChange(val category:Category,val current:Long,val previous:Long){
+    val delta get()=current-previous
+}
+internal data class SpendingComparison(val now:ReportSpan,val before:ReportSpan,val rows:List<SpendingChange>){
+    fun criteria(category:Category,current:Boolean)=(if(current)now else before).filter()
+        .copy(kind=Kind.Expense,categoryId=category.id)
+}
+internal fun Ledger.compareSpending(view:MonthView):SpendingComparison?{
+    val prior=months.firstOrNull{it.month==view.month.minusMonths(1)} ?:return null
+    val n=minOf(view.points.size,prior.points.size)
+    fun span(v:MonthView)=ReportSpan(v.month.atDay(1),v.month.atDay(n))
+    fun totals(v:MonthView):Map<Category,Long>{
+        if(v.points.size==n)return v.spending.toMap()
+        val sums=linkedMapOf<Category,Long>()
+        for(raw in v.entries){
+            if(raw.date.dayOfMonth>n || !raw.isCashFlow) continue
+            val row=refundIndex.net(raw)
+            if(row.signed>=0)continue
+            for((c,value) in row.categoryAllocations())
+                sums[c]=checkedSum(sums[c]?:0L,Math.negateExact(value))
+        }
+        return sums
+    }
+    val now=totals(view)
+    val before=totals(prior)
+    val rows=(now.keys+before.keys).map{SpendingChange(it,now[it]?:0L,before[it]?:0L)}
+        .sortedByDescending{kotlin.math.abs(it.delta)}
+    return SpendingComparison(span(view),span(prior),rows)
+}

@@ -133,7 +133,7 @@ internal fun CashSummary(month: MonthView) {
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Label(s("Arus kas bersih", "Net cash flow"), 12, color = s.muted)
         FittedRollingMoney(month.income - month.expense, 26, signed = true)
-        RatioRail(listOf(month.income.toDouble() to s.green,month.expense.toDouble() to s.red))
+        if(!s.masked)RatioRail(listOf(month.income.toDouble() to s.green,month.expense.toDouble() to s.red))
         @Composable fun Item(title: String, amount: Long, ink: androidx.compose.ui.graphics.Color, mod: Modifier) {
             Column(mod) {
                 Label(title,11,color=s.muted)
@@ -160,12 +160,17 @@ internal fun MonthlyBars(ledger: Ledger, month: MonthView, model: LabModel, show
     // Earlier periods are reached using the same previous/next month toolbar.
     val start=(active/6)*6
     val periods=remember(ledger,start) { months.drop(start).take(6).reversed() }
-    val ceiling=periods.maxOf { maxOf(it.income,it.expense) }.coerceAtLeast(1L)
+    val maximum=periods.maxOf { maxOf(it.income,it.expense) }
+    val showSeries=maximum>0L && showTrend
+    val showColumns=maximum>0L && columns
+    if(maximum==0L && (showTrend || columns))
+        Label(s("Tidak ada arus kas pada rentang ini.","No cash flow in this range."),13,color=s.muted)
+    val ceiling=maximum.coerceAtLeast(1L)
     val series=remember(periods){periods.map{Triple(it.month,it.income,it.expense)}}
     val reveal=rememberReveal(series,Motion.ChartDuration)
     val target=(periods.lastIndex-(active-start)).toFloat()
     val choice = remember(series) { ChoiceMotion() }
-    val highlight=if (!showTrend) rememberUpdatedState(target) else animateFloatAsState(target,if(reduced)snap() else spring(Motion.TravelDamping,Motion.TravelStiffness),label="Selected bar pair")
+    val highlight=if (!showSeries) rememberUpdatedState(target) else animateFloatAsState(target,if(reduced)snap() else spring(Motion.TravelDamping,Motion.TravelStiffness),label="Selected bar pair")
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val scroll=rememberScrollState()
         val scale=LocalDensity.current.fontScale
@@ -178,8 +183,8 @@ internal fun MonthlyBars(ledger: Ledger, month: MonthView, model: LabModel, show
             }
         }
         Row(Modifier.horizontalScroll(scroll).width(width).selectableGroup()
-            .then(if (showTrend) Modifier else choice.track(s.field,14.dp,marker=s.blue)).drawBehind {
-            if (!showTrend && !columns) return@drawBehind
+            .then(if (showSeries) Modifier else choice.track(s.field,14.dp,marker=s.blue)).drawBehind {
+            if (!showSeries && !showColumns) return@drawBehind
             val cell=size.width/periods.size
             val position=highlight.value.coerceIn(0f,periods.lastIndex.toFloat())
             val x=if(layoutDirection==androidx.compose.ui.unit.LayoutDirection.Rtl) periods.lastIndex-position else position
@@ -195,7 +200,7 @@ internal fun MonthlyBars(ledger: Ledger, month: MonthView, model: LabModel, show
             }
             drawLine(s.muted.copy(.58f),Offset(cx,7.dp.toPx()),Offset(cx,bottom),1.dp.toPx())
             val phase=Motion.smooth(reveal.value)
-            if(columns){
+            if(showColumns){
                 val w=minOf(11.dp.toPx(),cell*.24f)
                 periods.forEachIndexed { i,view ->
                     val x0=first+i*step
@@ -234,7 +239,7 @@ internal fun MonthlyBars(ledger: Ledger, month: MonthView, model: LabModel, show
                 val expense=s.money(view.expense)
                 val description=title+s(", masuk ",", income ")+income+s(", keluar ",", expenses ")+expense
                 Column(Modifier.weight(1f).heightIn(min=48.dp).testTag("bar-"+view.month)
-                    .then(if (showTrend) Modifier else choice.field(view.month, selected)).semantics { contentDescription=description }
+                    .then(if (showSeries) Modifier else choice.field(view.month, selected)).semantics { contentDescription=description }
                     .motionSelect(selected) {
                         model.update {
                             val index=this.ledger?.months?.indexOfFirst { it.month==view.month } ?: -1
@@ -242,10 +247,10 @@ internal fun MonthlyBars(ledger: Ledger, month: MonthView, model: LabModel, show
                         }
                     }.padding(vertical=7.dp),horizontalAlignment=Alignment.CenterHorizontally,
                     verticalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterVertically)) {
-                    if(showTrend || columns) Spacer(Modifier.height(118.dp))
-                    Box(Modifier.then(if(selected && showTrend) Modifier.background(s.field,RoundedCornerShape(12.dp)) else Modifier)
+                    if(showSeries || showColumns) Spacer(Modifier.height(118.dp))
+                    Box(Modifier.then(if(selected && showSeries) Modifier.background(s.field,RoundedCornerShape(12.dp)) else Modifier)
                         .padding(horizontal=7.dp,vertical=4.dp)) {
-                        Label(title.substringBefore(' '),12,selected,if(if (showTrend) selected else choice.covered(view.month,selected)) s.text else s.muted)
+                        Label(title.substringBefore(' '),12,selected,if(if (showSeries) selected else choice.covered(view.month,selected)) s.text else s.muted)
                     }
                 }
             }
@@ -325,16 +330,13 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
                     ReportKind.Pivot -> PivotPanel(ledger,month,model)
                     ReportKind.Spending -> SpendingReport(ledger,month,model)
                     ReportKind.CashFlow -> {
-                        CashSummary(month)
-                        Card {
-                            Label(s("Pemasukan dan pengeluaran","Income and expenses"),15,true)
-                            Label(s("Pilih bulan pada grafik untuk melihat rinciannya.","Choose a month on the chart to see its details."),13,color=s.muted)
-                            MonthlyBars(ledger,month,model)
-                        }
+                        CashOverview(ledger,month,model)
                         FlowDetails(ledger,month,model,section,interval)
-                        CatalogRow(s("Lihat transaksi arus kas","View cash flow entries"),s.month(month.month),
+                        if(month.income!=0L || month.expense!=0L)CatalogRow(
+                            s("Semua transaksi arus kas","All cash flow entries"),s.month(month.month),
                             glyph=LajurGlyph.List,modifier=Modifier.testTag("flow-journal")) {
-                            model.update { openJournal(JournalFilter(monthOnly=true,cashOnly=true)) }
+                            model.update { if(this.ledger===ledger && panel==Panel.Report && this.report==report)
+                                openJournal(JournalFilter(monthOnly=true,cashOnly=true)) else this }
                         }
                     }
                     ReportKind.Trends -> TrendsReport(ledger,month,model)

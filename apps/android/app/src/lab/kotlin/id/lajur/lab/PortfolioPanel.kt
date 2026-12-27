@@ -457,7 +457,9 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
             if(quarters)1 else 0,tag={if(it==0)"capital-monthly" else "capital-quarterly"}){quarters=it==1}
         val max=series.maxOfOrNull{abs(it.second)}?.coerceAtLeast(1L)?:1L
         val reveal=rememberReveal(series,Motion.SeriesDuration)
-        Canvas(Modifier.fillMaxWidth().height(112.dp).testTag("contrib-chart")){
+        if(!s.masked)Label(s("Setoran bersih (Rp) · Rincian tiap periode di bawah.",
+            "Net deposits (Rp) · Period details below."),13,color=s.muted)
+        if(!s.masked)Canvas(Modifier.fillMaxWidth().height(112.dp).testTag("contrib-chart")){
             val step=size.width/series.size
             val mid=when {
                 series.all{it.second>=0} -> size.height*.95f

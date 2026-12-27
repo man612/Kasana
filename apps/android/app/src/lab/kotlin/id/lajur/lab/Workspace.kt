@@ -332,6 +332,17 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                     }
                 } else item("journal-filters") {
                     Column(Modifier.zIndex(1f).edgeResponse(scroll,"journal-filters").tabItem(reveal, 0)) {
+                    val origin=source.value.reportReturn
+                    if(origin!=null && origin.valid(source.value)){
+                        DetailHeading(s.reportName(if(origin.panel==Panel.Trend)ReportKind.Trends else origin.report),
+                            "journal-report-back",subtitle=when{
+                                filters.monthOnly->s.month(month.month)
+                                filters.from!=null && filters.until!=null->s.reportDates(ReportSpan(filters.from,filters.until))
+                                else->null
+                            }){
+                            model.update{if(reportReturn===origin)origin.returnTo(this)else this}
+                        }
+                    }
                     if (records.isNotEmpty() || filters.active || filter.isNotBlank())
                         JournalHeader(filter,filters,ledger,summary,model,session.showUpcoming,month.month,requireNotNull(journalFold))
                     if (session.saved || session.canUndo) JournalChange(model, session.saved, session.canUndo)

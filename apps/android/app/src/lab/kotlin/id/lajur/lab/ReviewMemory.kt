@@ -21,6 +21,14 @@ internal class ReviewMemory {
         pending.clear()
         snapshot?.forSession(session)?.let { pending.putAll(it) }
     }
+    // Only non-destructive report controls may travel to the journal and back.
+    // Keep calculated rows, the ledger and editor state out of this snapshot.
+    fun reportChoices()=active.filterKeys { key ->
+        key.startsWith("report.") || key.startsWith("RangePanel.") ||
+            key.startsWith("WindowSeries.") || key.startsWith("SpendingReport.") ||
+            key=="ReportDrilldown.daily" || key=="Explorer.history" || key=="trend.changes" ||
+            key=="fold.account-movements" || key=="fold.pivot-months"
+    }.mapValues{it.value.value}
     fun snapshot(session:Session)=ReviewSnapshot(session,active.mapValues{it.value.value})
     fun bind(key:String,state:MutableState<*>){
         pending.remove(key)

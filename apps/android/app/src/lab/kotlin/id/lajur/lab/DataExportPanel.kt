@@ -170,8 +170,26 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                 if(result!=null) {
                     Card {
                         Label(s("Hanya hasil jurnal","Journal results only"),15,true)
-                        Label(result.count.toString()+s(" catatan · arus bersih"," entries · net flow"),13,color=s.muted)
-                        FittedRollingMoney(result.net,23)
+                        val filter=requireNotNull(scope).filters
+                        val dates=when{
+                            filter.monthOnly->s.month(scope.month)
+                            filter.from!=null && filter.until!=null->s.reportDates(ReportSpan(filter.from,filter.until))
+                            else->null
+                        }
+                        dates?.let{Label(it,13,true,modifier=Modifier.testTag("export-journal-dates"))}
+                        filter.accountId?.let{id->ledger.accounts.find{it.id==id}?.let{Label(it.name,14,true)}}
+                        filter.categoryId?.let{id->ledger.categories.find{it.id==id}?.let{Label(it.name,14,true)}}
+                        filter.payment?.let{Label(s.payment(it),14,true)}
+                        filter.payeeId?.let{id->ledger.catalog.payee(id)?.let{Label(it.name,14,true)}}
+                        if(filter.noPayee)Label(s("Tanpa mitra","No payee"),14,true)
+                        val measure=when(filter.kind){
+                            Kind.Expense->s("pengeluaran","expenses")
+                            Kind.Income->s("pemasukan","income")
+                            Kind.Transfer->s("transfer","transfers")
+                            else->s("arus bersih","net flow")
+                        }
+                        Label(result.count.toString()+s(" catatan · "," entries · ")+measure,13,color=s.muted)
+                        if(filter.kind!=Kind.Transfer)FittedRollingMoney(if(filter.kind==Kind.Expense)result.expense else result.net,23)
                         Label(s("Nominal asli dan kontribusi ke ringkasan disimpan terpisah. Saldo rekening dan transaksi lain tidak disertakan.",
                             "Original amounts and summary contributions are separate. Account balances and other entries are omitted."),13,color=s.muted)
                     }

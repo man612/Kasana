@@ -64,6 +64,11 @@ internal enum class ReportPreset(val periods:Int=0) {
 
 internal enum class FlowMetric {
     Expense,Income,Net;
+    fun scope(base:JournalFilter)=when(this){
+        Expense->base.copy(kind=Kind.Expense)
+        Income->base.copy(kind=Kind.Income)
+        Net->base
+    }
     fun value(line:PivotLine?):Long=when(this){
         Expense->line?.expense
         Income->line?.income
@@ -77,12 +82,7 @@ internal data class ReportDelta(val key:String?,val current:PivotLine?,val earli
         if(report.axis==PivotAxis.Payment && key !in payments)return null
         val line=report.rows.firstOrNull{it.key==key} ?:return null
         if(metric!=FlowMetric.Net && metric.value(line)==0L)return null
-        val base=report.span.filterBy(report.axis,key)
-        return when(metric){
-            FlowMetric.Expense->base.copy(kind=Kind.Expense)
-            FlowMetric.Income->base.copy(kind=Kind.Income)
-            FlowMetric.Net->base
-        }
+        return metric.scope(report.span.filterBy(report.axis,key))
     }
 }
 

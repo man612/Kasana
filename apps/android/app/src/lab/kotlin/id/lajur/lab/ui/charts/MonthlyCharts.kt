@@ -40,7 +40,7 @@ internal fun SpendingReport(book:Ledger,month:MonthView,model:LabModel) {
     }
     val largest=month.spending.firstOrNull()
     Card {
-        Label(s("Total pengeluaran","Total spending")+" · "+s.day(month.points.last().date),14,true,s.muted)
+        Label(s("Pengeluaran bersih","Net spending")+" · "+s.day(month.points.first().date)+" – "+s.day(month.points.last().date),14,true,s.muted)
         FittedRollingMoney(total,29)
         if(total>0L) {
             ValuePair(s.money(total/days),Modifier.fillMaxWidth(),size=15) {
@@ -48,13 +48,57 @@ internal fun SpendingReport(book:Ledger,month:MonthView,model:LabModel) {
             }
         }
     }
-    if(largest==null || total<=0L){
-        Label(s("Belum ada pengeluaran pada bulan ini.","No spending this month."),14,color=s.muted)
+    val earlier=remember(book,month.month){book.months.any{it.month==month.month.minusMonths(1)}}
+    var page by rememberReading("SpendingReport.page",month.month){mutableStateOf(0)}
+    val tabs=listOf(s("Kategori","Categories"),s("Pekan","Weekly"),s("Bandingkan","Compare"))
+    ChoiceSegments(tabs,page,tag={listOf("spending-categories","spending-weeks","spending-compare")[it]},
+        enabled={it!=2 || earlier}){page=it}
+    if(page==2){
+        val data=remember(book,month){book.compareSpending(month)} ?:return
+        val days=data.now.days
+        val delta=data.rows.sumOf{it.delta}
+        Card {
+            ValuePair(s.money(delta,true),size=17){
+                Label(s("Selisih pengeluaran","Spending change"),15,true)
+            }
+            Label(s("Tanggal 1–","Days 1–")+days+s(" di kedua bulan, setelah pengembalian."," in both months, net of refunds."),13,color=s.muted)
+            ValuePair(s.money(data.rows.sumOf{it.current})){Label(s.month(month.month),14,true)}
+            ValuePair(s.money(data.rows.sumOf{it.previous})){Label(s.month(month.month.minusMonths(1)),14,color=s.muted)}
+        }
+        if(data.rows.isEmpty())Label(s("Tidak ada pengeluaran di kedua periode.","No spending in either period."),14,color=s.muted)
+        else Label(s("Pilih kategori untuk memeriksa kedua bulan.","Choose a category to inspect both months."),13,color=s.muted)
+        var open by rememberReading("SpendingReport.open",month.month){mutableStateOf<String?>(null)}
+        androidx.activity.compose.BackHandler(open!=null){open=null}
+        if(data.rows.isNotEmpty())CatalogGroup{
+            data.rows.forEachIndexed{i,row->
+                val selected=open==row.category.id
+                if(i>0)SheetRule()
+                val direction=when{
+                    s.masked->null
+                    row.delta>0->s("Naik","Up")
+                    row.delta<0->s("Turun","Down")
+                    else->s("Tetap","Unchanged")
+                }
+                CatalogRow(row.category.name,direction,row.delta,expanded=selected,
+                    modifier=Modifier.testTag("spending-change-$i"),open={open=if(selected)null else row.category.id})
+                if(selected)Column(Modifier.padding(start=12.dp)){
+                    for(now in listOf(true,false)){
+                        val span=if(now)data.now else data.before
+                        val value=if(now)row.current else row.previous
+                        CatalogRow(s.month(java.time.YearMonth.from(span.from)),s.day(span.from)+" – "+s.day(span.through),
+                            value,modifier=Modifier.testTag(if(now)"spending-now" else "spending-before"),
+                            open=if(value==0L)null else ({journal(data.criteria(row.category,now))}))
+                    }
+                }
+            }
+        }
         return
     }
-    var weekly by rememberReading("SpendingReport.weekly"){mutableStateOf(false)}
-    ChoiceSegments(listOf(s("Kategori","Categories"),s("Per pekan","Weekly")),if(weekly)1 else 0,
-        tag={if(it==0)"spending-categories" else "spending-weeks"}){weekly=it==1}
+    if(largest==null || total<=0L){
+        EmptyPanel(LajurGlyph.Chart,s("Belum ada pengeluaran","No expenses yet"),
+            s("Coba pilih bulan lain atau periksa perbandingan.","Choose another month or check the comparison."))
+        return
+    }
     @Composable fun Part(title:String,amount:Long,ink:Color,tag:String,click:()->Unit){
         Column(Modifier.fillMaxWidth()){
             CatalogRow(title,share(amount),amount,tint=ink,modifier=Modifier.testTag(tag),
@@ -66,7 +110,7 @@ internal fun SpendingReport(book:Ledger,month:MonthView,model:LabModel) {
             }
         }
     }
-    if(!weekly){
+    if(page==0){
         if(!s.masked) Card {
             @Composable fun Focus(m:Modifier){
                 Column(m,verticalArrangement=Arrangement.spacedBy(4.dp)){
@@ -235,7 +279,7 @@ internal fun CashFlow(month: MonthView, ledger: Ledger, model: LabModel, view:Fl
                         Label(s("Rincian", "Details"), 12, true, s.blue)
                     ChoiceChevron()
                 }
-                FittedRollingMoney(net,34,if(net<0)s.red else s.text,signed=true)
+                FittedRollingMoney(net,34,if(!s.masked && net<0)s.red else s.text,signed=true)
 
             }
 
@@ -284,10 +328,12 @@ internal fun CashFlow(month: MonthView, ledger: Ledger, model: LabModel, view:Fl
                     copy(general=general.copy(analysisView=FlowView.entries[i])) else this
             }
         }
-        if(view==FlowView.Distribution) FlowSplit(month)
+        if(s.masked)Label(s("Tampilkan nominal untuk melihat grafik.","Reveal amounts to see the chart."),13,color=s.muted)
+        else if(view==FlowView.Distribution) FlowSplit(month)
         else {
             MonthlyBars(ledger,month,model,showTrend=view==FlowView.Summary,columns=view==FlowView.Bars)
-            Label(s("Ketuk bulan untuk melihat angkanya.","Tap a month to see its totals."),12,color=s.muted)
+            Label(if(base==0L)s("Belum ada arus kas bulan ini. Pilih bulan lain.","No cash flow this month. Choose another month.")
+                else s("Ketuk bulan untuk melihat angkanya.","Tap a month to see its totals."),12,color=s.muted)
         }
     }
 }
@@ -336,7 +382,11 @@ internal fun Trend(month: MonthView, modifier: Modifier, selected: Int = month.p
     val points = month.points
     val s = style
     val strokeInk=if (foil) lerp(s.blue,s.text,.18f) else s.blue
-    val description = s.day(points[selected].date) + ": " + s.money(points[selected].value)
+    val description = s("Saldo akhir hari · ","Closing balance · ")+s.day(points[selected].date)+" "+points[selected].date.year+" · "+s.money(points[selected].value)
+    if(s.masked){
+        Spacer(modifier.semantics{contentDescription=description})
+        return
+    }
     val reduced = LocalReducedMotion.current
     val chartReveal = rememberReveal(month.month, Motion.ChartDuration)
     val visualSelection = animateFloatAsState(selected.toFloat(),

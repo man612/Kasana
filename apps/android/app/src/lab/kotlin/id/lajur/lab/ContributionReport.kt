@@ -69,12 +69,12 @@ internal fun Ledger.capitalReport(ids: Set<String>, span: Int, quarters: Boolean
         Label(s.day(report.previousStart)+" "+report.previousStart.year+" – "+
             s.day(report.previousEnd)+" "+report.previousEnd.year,13,color=s.muted)
         FittedRollingMoney(report.previous,21)
-        Label(report.change?.let { s("Perubahan · ","Change · ")+it+"%" }
+        if(!s.masked)Label(report.change?.let { s("Perubahan · ","Change · ")+it+"%" }
             ?: s("Nilai awal nol, persentase tidak tersedia.","Zero baseline. No percentage available."),13,color=s.muted)
         Hairline()
         Label(s("Sisa arus kas jurnal","Journal cash surplus"),14,true)
         Label(s.grossMoney(report.savings),17,true)
-        Label(report.share?.let { s("Setoran bersih terhadap surplus · ","Net contributions vs surplus · ")+it+"%" }
+        if(!s.masked)Label(report.share?.let { s("Setoran bersih terhadap surplus · ","Net contributions vs surplus · ")+it+"%" }
             ?: s("Tanpa surplus, rasio tidak dihitung.","No surplus to compare against."),13,color=s.muted)
         Label(s("Perbandingan saja. Dana portofolio dicatat terpisah dari jurnal.",
             "For comparison only. Portfolio funding is recorded separately from the journal."),12,color=s.muted)
@@ -84,7 +84,7 @@ internal fun Ledger.capitalReport(ids: Set<String>, span: Int, quarters: Boolean
             if(i>0)SheetRule()
             val title=if(p.from==p.through)s.month(p.from) else s.month(p.from)+" – "+s.month(p.through)
             val previous=report.periods.getOrNull(report.periods.lastIndex-i-1)?.net
-            val delta=if(previous!=null && previous>0 && p.net>0)
+            val delta=if(!s.masked && previous!=null && previous>0 && p.net>0)
                 contributionPercent((p.net-previous).toBigInteger(),previous.toBigInteger()) else null
             val open=expanded==p.from
             CatalogRow(title,delta?.let { s("Dari periode lalu · ","From previous · ")+it+"%" },p.net,

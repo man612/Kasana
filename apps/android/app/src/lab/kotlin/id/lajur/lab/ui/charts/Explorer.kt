@@ -11,7 +11,7 @@ import androidx.compose.ui.semantics.*
 internal fun Explorer(ledger: Ledger, offset: Int, model: LabModel) {
     val s=style
     val month=ledger.months[offset]
-    var selected by remember(month) { mutableIntStateOf(month.points.lastIndex) }
+    var selected by rememberReading("report.explorer.day",month) { mutableStateOf(month.points.lastIndex) }
     val projection=remember(ledger,month) { ledger.monthEndProjection(month) }
     RevealItem(0) { BalanceInspector(month,selected,model) { selected=it } }
     RevealItem(1) {
@@ -29,7 +29,7 @@ internal fun Explorer(ledger: Ledger, offset: Int, model: LabModel) {
                     Modifier.fillMaxWidth(),size=15) {
                     Column {
                         Label(s("Perkiraan akhir bulan","Projected month end"),14,true)
-                        Label(projection.count.toString()+s(" terjadwal"," scheduled"),12,color=s.muted)
+                        Label(projection.count.toString()+s(" rencana setelah hari ini"," plans after today"),12,color=s.muted)
                     }
                 }
             }

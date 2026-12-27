@@ -162,7 +162,7 @@ internal fun Ledger.windowSeries(span:ReportSpan,period:GridPeriod,portfolios:Li
                     val cap=row.capital
                     fun amount(n:BigInteger?)=n?.let{s.grossMoney(it)}?:s("Harga belum lengkap","Missing prices")
                     Card{
-                        Label(window.from.toString()+" – "+window.through,14,true)
+                        Label(s.reportDates(window),14,true)
                         when{
                             wealth->{
                                 Label(s("Aset ","Assets ")+amount(cap.close?.plus(row.assets)),14)
@@ -182,7 +182,7 @@ internal fun Ledger.windowSeries(span:ReportSpan,period:GridPeriod,portfolios:Li
                                 Label(s("Keluar ","Out ")+amount(row.outgoing),14)
                                 Label(s("Bersih ","Net ")+amount(row.net),15,true)
                                 val n=row.net.abs().toDouble()
-                                RatioRail(listOf(n to if(row.net.signum()<0)s.red else s.green,(peak-n) to s.field))
+                                if(!s.masked)RatioRail(listOf(n to if(row.net.signum()<0)s.red else s.green,(peak-n) to s.field))
                                 if(kind==ReportKind.CashFlow)Label(s("Rata-rata hingga 3 periode ","Mean of up to 3 periods ")+amount(row.average),13)
                             }
                         }

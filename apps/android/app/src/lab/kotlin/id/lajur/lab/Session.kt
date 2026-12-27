@@ -46,6 +46,7 @@ internal data class Session(
     val createMore: Boolean = false, val undoLedger: Ledger? = null, val receiptOrigin: Panel? = null,
     val pivotBookmarks:List<PivotBookmark> = emptyList(),
     val journalViews:List<JournalView> = emptyList(),
+    val reportReturn:ReportOrigin? = null,
     val filters: JournalFilter = JournalFilter(), val widgets: List<WidgetPlacement> = defaultWidgets,
     val widgetDraft: List<WidgetPlacement>? = null, val widgetDetail: WidgetId? = null,
     val principalDraft:Pair<String,Long>?=null,
@@ -241,7 +242,8 @@ internal data class Session(
         panel == Panel.TagDetail -> copy(panel = Panel.TagDirectory, selectedEntityId = null)
         panel == Panel.WidgetLayout -> copy(panel = null, widgetDraft = null)
         panel != null -> copy(panel = null, receipt = null, receiptOrigin = null,groupReturnId=null)
-        tab != Tab.Dashboard -> copy(tab = Tab.Dashboard)
+        reportReturn!=null && reportReturn.valid(this) -> reportReturn.returnTo(this)
+        tab != Tab.Dashboard -> copy(tab = Tab.Dashboard,reportReturn=null)
         else -> this
     }
     fun historyStillCurrent(): Boolean {
@@ -345,6 +347,7 @@ internal class LabModel(application: Application, device: BookStore,
     val bookCalendar = observedCalendar.asStateFlow()
     val storage = BookPersistence(device)
     internal var reviewSnapshot:ReviewSnapshot?=null
+    internal var reportMemory:java.lang.ref.WeakReference<ReviewMemory>?=null
 
     init {
         storage.start(viewModelScope, state)
@@ -483,7 +486,20 @@ internal class LabModel(application: Application, device: BookStore,
                 next.copy(directoryReturn = null, accountGoalId = null,fromSchedule=false) else next
             val cleared=if(clean.principalDraft!=null && (clean.panel!=Panel.LoanPay ||
                 clean.selectedLoanId!=clean.principalDraft.first || clean.selectedLoanPaymentId!=null))clean.copy(principalDraft=null)else clean
-            val result = cleared.trimSectionHistory()
+            val trimmed = cleared.trimSectionHistory()
+            val link=trimmed.reportReturn
+            val origin=current.reportReturn
+            val result=when {
+                link==null -> trimmed
+                !link.valid(trimmed) || trimmed.panel==Panel.Directory || trimmed.panel==Panel.Report ||
+                    trimmed.panel==Panel.Trend || trimmed.draft!=null -> trimmed.copy(reportReturn=null)
+                link!==origin -> trimmed.copy(reportReturn=link.copy(choices=reportMemory?.get()?.reportChoices().orEmpty()))
+                else -> trimmed
+            }
+            if(origin!=null && current.panel==null && origin.valid(current) && changed.reportReturn==null &&
+                result.panel==origin.panel && result==origin.returnTo(current)){
+                reportMemory?.get()?.restore(ReviewSnapshot(result,origin.choices),result)
+            }
             mutable.value = when {
                 result.settingsIndex && result.panel==null -> result.copy(settingsIndex=false,settingsPreview=null)
                 result.settingsPreview!=null && !result.settingsIndex -> result.copy(settingsPreview=null)

@@ -73,8 +73,27 @@ internal data class JournalQuery(val text:String, val filters:JournalFilter, val
 internal fun Session.journalQuery(book:Ledger) =
     JournalQuery(filter,filters,book.months[offset.coerceIn(book.months.indices)].month)
 
-internal fun Session.openJournal(criteria: JournalFilter) =
-    copy(tab=Tab.Journal, panel=null, filter="", filters=criteria, saved=false)
+// One read-only return, scoped to this exact book. Do not retain a Session or
+// restore old balances, permissions, confirmation flags or pending writes.
+internal data class ReportOrigin(val owner:java.lang.ref.WeakReference<Ledger>,val tab:Tab,
+    val panel:Panel,val report:ReportKind,val offset:Int,val directory:Panel?,
+    val text:String,val filters:JournalFilter,val choices:Map<String,Any?> = emptyMap()){
+    fun valid(s:Session)=s.ledger!=null && owner.get()===s.ledger && s.tab==Tab.Journal
+    fun returnTo(s:Session):Session{
+        if(!valid(s) || !s.sectionReady() || s.panel!=null)return s
+        return s.copy(tab=tab,panel=panel,offset=offset,report=report,directoryReturn=directory,
+            filter=text,filters=filters,reportReturn=null)
+    }
+}
+
+internal fun Session.openJournal(criteria: JournalFilter):Session {
+    val source=if(ledger!=null && (panel==Panel.Report || panel==Panel.Trend))
+        ReportOrigin(java.lang.ref.WeakReference(ledger),tab,requireNotNull(panel),report,offset,
+            directoryReturn,filter,filters)
+    else null
+    return copy(tab=Tab.Journal,panel=null,filter="",filters=criteria,saved=false,
+        directoryReturn=null,reportReturn=source)
+}
 
 internal fun pivotFilter(axis: PivotAxis, key: String?): JournalFilter {
     val base = JournalFilter(monthOnly=true, cashOnly=true)

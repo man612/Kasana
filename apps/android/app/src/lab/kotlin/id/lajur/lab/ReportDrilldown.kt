@@ -87,6 +87,42 @@ internal fun Ledger.billWindow():List<DueItem>{
     }.sortedWith(compareBy<DueItem>{it.date}.thenBy{it.bill.id})
 }
 
+@Composable internal fun CashOverview(book:Ledger,month:MonthView,model:LabModel){
+    val s=style
+    val any=month.income!=0L || month.expense!=0L
+    val first=month.points.first().date
+    val last=month.points.last().date
+    Card{
+        Label(s.day(first)+" – "+s.day(last)+" "+last.year,13,true,s.muted)
+        for(incoming in listOf(true,false)){
+            val amount=if(incoming)month.income else month.expense
+            val kind=if(incoming)Kind.Income else Kind.Expense
+            val label=if(incoming)s("Masuk","Income") else s("Keluar","Expenses")
+            val active=amount>0L
+            Row(Modifier.fillMaxWidth().heightIn(min=LajurSpacing.touchTarget)
+                .testTag("cash-"+kind.name).motionClick(enabled=active){
+                    model.update{if(ledger===book && panel==Panel.Report && report==ReportKind.CashFlow &&
+                        book.months.getOrNull(offset)===month)openJournal(JournalFilter(monthOnly=true,cashOnly=true,kind=kind))else this}
+                },verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                ValuePair(s.money(amount),Modifier.weight(1f),if(incoming)s.green else s.red,17){Label(label,15,true)}
+                if(active)ChoiceChevron()
+            }
+        }
+        Hairline()
+        ValuePair(s.money(month.income-month.expense,true),size=19){Label(s("Arus bersih","Net flow"),15,true)}
+        Label(if(!any)s("Belum ada arus kas bulan ini. Coba bulan lain.","No cash flow this month. Try another month.")
+            else s("Pengembalian mengurangi belanja pada tanggal pembelian. Transfer dan koreksi tidak dihitung.",
+                "Refunds reduce spending on the purchase date. Transfers and adjustments are excluded."),13,color=s.muted)
+    }
+    if(!s.masked)Card{
+        Label(s("Masuk dan keluar per bulan (Rp)","Monthly income and expenses (Rp)"),15,true)
+        Label(s("Masuk di kiri, keluar di kanan. Ketuk bulan untuk melihat angkanya.",
+            "Income on the left, expenses on the right. Tap a month to see totals."),13,color=s.muted)
+        MonthlyBars(book,month,model,columns=true)
+    }
+}
+
 @Composable internal fun FlowDetails(book:Ledger,month:MonthView,model:LabModel,section:MutableState<String?>,
                                      interval:MutableState<Boolean>){
     val s=style
@@ -104,7 +140,7 @@ internal fun Ledger.billWindow():List<DueItem>{
                 val click: (() -> Unit)?=if(!active)null else ({
                     model.update{if(ledger===book && panel==Panel.Report && report==ReportKind.CashFlow)openJournal(part.criteria)else this}
                 })
-                CatalogRow(title,if(active)s.money(part.income,true)+" · "+s.money(-part.expense)else s("Tanpa arus kas","No cash flow"),
+                CatalogRow(title,if(active)s("Masuk ","In ")+s.money(part.income)+" · "+s("Keluar ","Out ")+s.money(part.expense)else s("Tanpa arus kas","No cash flow"),
                     part.net,modifier=Modifier.testTag("flow-range-"+i),open=click)
             }
         }
@@ -122,8 +158,8 @@ internal fun Ledger.billWindow():List<DueItem>{
 @Composable internal fun AccountMovements(book:Ledger,month:MonthView,model:LabModel,only:Account?) {
     val s=style
     val items=remember(book,month,only){book.periodAccounts(month).filter{only==null||it.account==only}}
-    var limit by remember{mutableIntStateOf(6)}
-    var open by remember{mutableStateOf(only?.id)}
+    var limit by rememberReading("report.movement.limit",month.month){mutableStateOf(6)}
+    var open by rememberReading("report.movement",month.month,only){mutableStateOf(only?.id)}
     if(items.isEmpty())Label(s("Rekening belum dibuka.","Account not open yet."),13)
     for(item in items.take(limit)){
         val a=item.account

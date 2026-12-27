@@ -32,9 +32,19 @@ internal fun parseReportSpan(from:String,to:String,account:String?,book:Ledger):
 internal data class RangeReport(val span:ReportSpan,val axis:PivotAxis,val opening:BigInteger,
     val opened:BigInteger,val corrections:BigInteger,val transfers:BigInteger,val timing:BigInteger,
     val closing:BigInteger,val income:Long,val expense:Long,val rows:List<PivotLine>,
-    val months:List<Pair<ReportSpan,PivotLine>>,val count:Int,
+    val months:List<Pair<ReportSpan,PivotLine>>,val count:Int,val incomingCount:Int,
     val transferCount:Int,val correctionCount:Int,val outsideCount:Int,
     val outsideIn:BigInteger,val outsideOut:BigInteger){
+    fun countFor(metric:FlowMetric)=when(metric){
+        FlowMetric.Net->count
+        FlowMetric.Income->incomingCount
+        FlowMetric.Expense->count-incomingCount
+    }
+    fun amountFor(metric:FlowMetric)=when(metric){
+        FlowMetric.Net->net
+        FlowMetric.Income->income
+        FlowMetric.Expense->expense
+    }
     val net get()=Math.subtractExact(income,expense)
     val change get()=closing-opening
     init{
@@ -74,6 +84,7 @@ internal fun Ledger.rangeReport(span:ReportSpan,axis:PivotAxis):RangeReport {
     var outsideIn=BigInteger.ZERO
     var outsideOut=BigInteger.ZERO
     var posted=BigInteger.ZERO
+    var incomingCount=0
     for(a in selected){
         val date=a.openingDate
         if(date==null || date<span.from)opening+=a.opening.toBigInteger()
@@ -104,6 +115,7 @@ internal fun Ledger.rangeReport(span:ReportSpan,axis:PivotAxis):RangeReport {
                 val row=refundIndex.net(raw)
                 if(row.signed==0L)continue
                 total.add(row.signed)
+                if(row.signed>0L)incomingCount++
                 calendar.getOrPut(YearMonth.from(raw.date)){ActivityTotal()}.add(row.signed)
                 fun put(key:String?,value:Long){
                     if(value!=0L)groups.getOrPut(key){ActivityTotal()}.add(value)
@@ -126,6 +138,6 @@ internal fun Ledger.rangeReport(span:ReportSpan,axis:PivotAxis):RangeReport {
         span.copy(from=maxOf(month.atDay(1),span.from),through=minOf(month.atEndOfMonth(),span.through)) to item.line(month.toString())
     }
     return RangeReport(span,axis,opening,opened,adjustments,transfers,posted-result.net.toBigInteger(),
-        opening+opened+posted+adjustments+transfers,result.income,result.expense,rows,months,result.count,
+        opening+opened+posted+adjustments+transfers,result.income,result.expense,rows,months,result.count,incomingCount,
         transferCount,correctionCount,outsideCount,outsideIn,outsideOut)
 }
