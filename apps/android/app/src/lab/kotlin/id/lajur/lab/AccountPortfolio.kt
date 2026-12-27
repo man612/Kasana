@@ -123,20 +123,30 @@ internal fun AccountPortfolio(ledger:Ledger, corners:SheetCorners = SheetCorners
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
                         if (down.isConsumed) return@awaitEachGesture
+                        val slop=viewConfiguration.touchSlop
+                        val threshold=maxOf(2f*slop,20.dp.toPx())
                         var swiping=false
                         while (true) {
                             val change=awaitPointerEvent(PointerEventPass.Initial).changes.singleOrNull() ?: break
                             if (change.id!=down.id || change.isConsumed) break
-                            if (!swiping) {
-                                val delta=change.position-down.position
-                                if (abs(delta.x)>viewConfiguration.touchSlop && abs(delta.x)>=abs(delta.y)) break
-                                if (abs(delta.y)>viewConfiguration.touchSlop && abs(delta.y)>abs(delta.x)) {
-                                    swiping=true
-                                    expanded=!expanded
+                            val delta=change.position-down.position
+                            val x=abs(delta.x)
+                            val y=abs(delta.y)
+                            if(!swiping){
+                                if(delta.getDistance()<=slop){
+                                    if(!change.pressed)break
+                                    continue
                                 }
+                                // Leave diagonal motion to the list. A tap is handled by motionClick.
+                                if(y<=x*1.4f)break
+                                swiping=true
                             }
-                            if (swiping) change.consume()
-                            if (!change.pressed) break
+                            change.consume()
+                            if(!change.pressed){
+                                // A cancelled drag or a return to the starting point never toggles it.
+                                if(y>=threshold && y>x*1.4f)expanded=!expanded
+                                break
+                            }
                         }
                     }
                 }.semantics {

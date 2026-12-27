@@ -244,7 +244,7 @@ internal fun InstitutionPicker(preview: Account, enabled: Boolean, expanded: Boo
     val cash = s("Tunai","Cash")
     val display = preview.institution()?.title ?: if (preview.markKey() == CASH_MARK) cash else fallback
     if(!expanded) {
-        CatalogRow(s("Logo rekening", "Account logo"), if(preview.logoKey==null) "$auto · $display" else display,
+        CatalogRow(s("Logo rekening", "Account logo"), if(preview.logoKey==null) "$auto · $display" else "$display · "+s("Tetap","Fixed"),
             account=preview,modifier=Modifier.testTag("logo-picker"),
             open=if(enabled) ({focus.clearFocus();expand(true)}) else null)
         return
@@ -254,28 +254,47 @@ internal fun InstitutionPicker(preview: Account, enabled: Boolean, expanded: Boo
         var query by remember { mutableStateOf("") }
         var group by remember { mutableIntStateOf(0) }
         var page by remember(query, group) { mutableIntStateOf(0) }
-        val rows = remember(query, group) {
+        val rows = remember(query, group, preview.logoKey) {
             val words = query.trim().lowercase().split(' ').filter { it.isNotEmpty() }
             Institution.entries.filter { brand ->
                 val matches = words.all { brand.terms.contains(it, ignoreCase = true) }
                 matches && (words.isNotEmpty() || group == 0 || (group == 2) == brand.wallet)
-            }
+            }.sortedByDescending { it.key == preview.logoKey }
         }
         fun select(value: String?) {
             if (enabled) { focus.clearFocus(); choose(value); expand(false) }
         }
+        val detected=remember(preview){preview.copy(logoKey=null)}
+        val autoName=detected.institution()?.title ?: if(detected.markKey()==CASH_MARK) cash else fallback
+        if(query.isBlank()){
+            CatalogGroup {
+                CatalogRow("$auto · $autoName",s("Mengikuti nama akun","Follows the account name"),
+                    account=detected,selected=preview.logoKey==null,modifier=Modifier.testTag("logo-mode-auto"),open={select(null)})
+            }
+            Label(s("Logo tetap","Fixed logo"),14,true)
+        }
         SearchEntry(query, s("Cari bank atau dompet", "Find bank or wallet"), "logo-search") { query = it }
         if(query.isBlank()) {
-            val autoName=preview.copy(logoKey=null).let{it.institution()?.title ?: if(it.markKey()==CASH_MARK) cash else fallback}
-            CatalogGroup {
-                CatalogRow("$auto · $autoName",s("Mengikuti nama rekening","Follows the account name"),
-                    selected=preview.logoKey==null,modifier=Modifier.testTag("logo-mode-auto"),open={select(null)})
-                SheetRule()
-                CatalogRow(fallback,selected=preview.logoKey==INITIALS,modifier=Modifier.testTag("logo-mode-"+INITIALS),open={select(INITIALS)})
-                SheetRule()
-                CatalogRow(cash,selected=preview.logoKey==CASH_MARK,modifier=Modifier.testTag("logo-mode-"+CASH_MARK),open={select(CASH_MARK)})
-            }
             ChoiceSegments(listOf(s("Semua","All"),"Bank",s("Dompet","Wallet")),group,{"logo-group-$it"},enabled={enabled}){group=it}
+        }else{
+            Label(s("Semua bank dan dompet","All banks and wallets"),12,true,s.muted)
+        }
+        if(query.isBlank() && group==0) {
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
+                for(value in listOf(INITIALS,CASH_MARK)){
+                    val active=preview.logoKey==value
+                    Row(Modifier.weight(1f).ledgerCard().testTag("logo-mode-"+value)
+                        .choiceFill(s.blue.copy(if(active).14f else 0f))
+                        .motionSelect(active,enabled){select(value)}
+                        .heightIn(min=56.dp).padding(10.dp),
+                        horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
+                        if(androidx.compose.ui.platform.LocalDensity.current.fontScale<=1.1f)
+                            AccountMark(preview.copy(logoKey=value),26.dp,captioned=true)
+                        Label(if(value==INITIALS)fallback else cash,13,true,modifier=Modifier.weight(1f))
+                        SelectionGlyph(active,Modifier.size(20.dp))
+                    }
+                }
+            }
         }
         if(rows.isEmpty())Label(s("Logo tidak ditemukan. Coba nama lain.","No logo found. Try another name."),13,color=s.muted,
             modifier=Modifier.testTag("logo-empty").semantics { liveRegion = LiveRegionMode.Polite })
@@ -290,7 +309,11 @@ internal fun InstitutionPicker(preview: Account, enabled: Boolean, expanded: Boo
                         .padding(horizontal=14.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,
                         horizontalArrangement=Arrangement.spacedBy(10.dp)){
                         CompactMark(brand,36.dp,brand.title)
-                        Label(brand.title,14,true,modifier=Modifier.weight(1f))
+                        Column(Modifier.weight(1f)){
+                            Label(brand.title,14,true)
+                            if(brand.key==detected.markKey() || active)
+                                Label(s("Tetap meski nama berubah","Kept if you rename the account"),12,color=s.muted)
+                        }
                         SelectionGlyph(active,Modifier.size(28.dp))
                     }
                 }

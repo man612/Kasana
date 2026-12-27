@@ -119,7 +119,12 @@ internal fun Ledger.billWindow():List<DueItem>{
     for(item in items.take(limit)){
         val a=item.account
         CatalogGroup{
-            if (only!=null) CatalogRow(s.month(month.month),s("Perubahan bersih","Net change"),item.change)
+            if (only!=null) Column(Modifier.padding(start=14.dp,end=14.dp,top=14.dp),
+                verticalArrangement=Arrangement.spacedBy(6.dp)){
+                Label(s("Perubahan bersih","Net change")+" · "+s.month(month.month),13,true,s.muted)
+                FittedRollingMoney(item.change,30,signed=true,modifier=Modifier.testTag("account-change-total"))
+                SheetRule()
+            }
             else CatalogRow(a.name,s.month(month.month),item.change,account=a,modifier=Modifier.testTag("change-"+a.id),
                 expanded=open==a.id,open={open=if(open==a.id)null else a.id})
             if(open==a.id){

@@ -17,6 +17,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.IntOffset
@@ -47,6 +49,22 @@ internal fun SignedAccountAmount(label:String, raw:String, negative:Boolean, tag
     if(raw.isNotEmpty() && parseAccountAmount(raw)==null) Label(s("Masukkan maksimal 12 digit.","Enter up to 12 digits."),12,color=s.red)
 }
 
+// Only returning from an actual child page moves the parent. The first
+// opening is owned by the sheet. Keep its pinned action and form together.
+@Composable
+private fun accountReturnMotion(inChild:Boolean):Modifier {
+    val visited=remember{booleanArrayOf(false)}
+    if(inChild){
+        SideEffect{visited[0]=true}
+        return Modifier
+    }
+    if(!visited[0] || LocalReducedMotion.current)return Modifier
+    val phase=rememberReveal(Unit,Motion.PickerDuration)
+    return Modifier.graphicsLayer{
+        translationX=-12.dp.toPx()*(1f-Motion.revealGeometry(phase.value,0))
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
@@ -70,89 +88,133 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
     val designOpen=picker.value=="design"
     val chooseKind=picker.value=="kind"
     val choosePayment=picker.value=="payment"
+    var showLimit by remember { mutableStateOf(false) }
     var kindChosen by remember { mutableStateOf(false) }
-    val summary = remember { BringIntoViewRequester() }
+    val mainScroll=rememberScrollState()
+    val focus=LocalFocusManager.current
+    // Keep the original design in the draft while typing. A different issuer
+    // cannot display that artwork. Preview and save use the same resolution.
+    val draft=Account(id,name.trim(),color,initials.trim().ifBlank{name.trim().take(2).uppercase()}.ifBlank{"?"},
+        0,logoKey=logo,cardStyle=cardStyle)
+    val incompatible=WalletArt.entries.any{it.key==cardStyle && it.owner!=draft.markKey()}
+    val preview=if(incompatible)draft.copy(cardStyle=null) else draft
     var previewRevision by remember { mutableIntStateOf(0) }
-    LaunchedEffect(previewRevision) {
-        if (previewRevision > 0) {
-            withFrameNanos { }
-            summary.bringIntoView()
-        }
+    val previewPhase=if(previewRevision>0)rememberReveal(previewRevision,Motion.PickerDuration)else null
+    fun open(step:String?){
+        focus.clearFocus()
+        picker.value=step
     }
-    val preview = Account(id, name, color, initials.ifBlank { name.take(2).uppercase() }.ifBlank { "?" }, 0, logoKey = logo, cardStyle = cardStyle)
+    fun chooseLogo(value:String?){
+        if(logo!=value){logo=value;previewRevision++}
+    }
+    fun chooseStyle(value:String?){
+        if(cardStyle!=value){cardStyle=value;previewRevision++}
+    }
     val openAmount=parseAccountAmount(opening)?.takeIf{it>=0}?.let{if(negative)-it else it}
     val credit=parseAccountAmount(limit)?.takeIf{it>=0}
     val enabled=!session.saving
-    if(logoOpen || designOpen){
-        FormWithPinnedAction(body={
-            if(logoOpen)InstitutionPicker(preview,enabled,true,{picker.value=null}){logo=it;previewRevision++}
-            else CardStylePicker(preview,enabled,true,{picker.value=null}){cardStyle=it;previewRevision++}
-        },footer={
-            Action(s("Kembali ke akun","Back to account"),Modifier.fillMaxWidth().testTag("account-return")){
-                picker.value=null
-            }
-        })
+    val returning=accountReturnMotion(picker.value!=null)
+    if(picker.value!=null){
+        val phase=rememberReveal(picker.value,Motion.PickerDuration)
+        key(picker.value){
+            FormWithPinnedAction(body={
+                Column(Modifier.fillMaxWidth().revealAt(phase,0,travel=0f,initialAlpha=.65f,lateral=14f),
+                    verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
+                    when {
+                        logoOpen -> InstitutionPicker(preview,enabled,true,{open(null)},::chooseLogo)
+                        designOpen -> CardStylePicker(preview,enabled,true,{open(null)},::chooseStyle)
+                        chooseKind -> {
+                            PanelHeading(LajurGlyph.Wallet,s("Jenis akun","Account type"),preview.name.ifBlank{s("Akun baru","New account")})
+                            CatalogGroup {
+                                ManualAccountKind.entries.forEachIndexed{i,type->
+                                    if(i>0)SheetRule()
+                                    CatalogRow(s(type.id,type.en),selected=type==kind,
+                                        modifier=Modifier.testTag("account-kind-"+type.key),
+                                        open={kind=type;kindChosen=true;open(null)})
+                                }
+                            }
+                        }
+                        choosePayment -> {
+                            PanelHeading(LajurGlyph.Transfer,s("Metode pembayaran","Payment method"),
+                                s("Dipilih saat mencatat transaksi baru","Preselected for new entries"))
+                            CatalogGroup {
+                                (listOf<String?>(null)+payments).forEachIndexed{i,value->
+                                    if(i>0)SheetRule()
+                                    CatalogRow(value?.let{s.payment(it)} ?: s("Tidak ada","None"),selected=value==payment,
+                                        modifier=Modifier.testTag("account-payment-"+(value ?: "none")),
+                                        open={payment=value;open(null)})
+                                }
+                            }
+                        }
+                    }
+                }
+            },footer={
+                Action(s("Kembali ke akun","Back to account"),Modifier.fillMaxWidth().testTag("account-return")){open(null)}
+            })
+        }
         return
     }
-    FormWithPinnedAction(body={
+    Box(Modifier.fillMaxWidth().then(returning)){
+    ScrollableFormWithPinnedAction(mainScroll,body={
     RevealItem(0) { Card {
-        Row(Modifier.bringIntoViewRequester(summary), verticalAlignment=Alignment.CenterVertically,
-            horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            FolioCard(preview, Modifier.width(84.dp).aspectRatio(1.586f).testTag("account-preview"))
-            Column(Modifier.weight(1f)) {
-                Label(name.ifBlank{s("Akun baru","New account")},18,true)
-                Label(preview.withProvider(s.accountKind(kind.key)+" · IDR"),12,color=s.muted)
+        Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+            FolioCard(preview,Modifier.fillMaxWidth(.37f).aspectRatio(1.586f).testTag("account-preview")
+                .graphicsLayer{
+                    val p=previewPhase?.let{Motion.reveal(it.value,0)} ?: 1f
+                    scaleX=.94f+.06f*p
+                    scaleY=scaleX
+                    rotationZ=-3f*(1f-p)
+                })
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                Label(name.trim().ifBlank{s("Akun baru","New account")},18,true)
+                Label(s.accountKind(kind.key)+" · IDR",13,color=s.muted)
             }
         }
-        Label(s("Nama akun","Account name"),13,true,s.muted)
+        Label(s("Nama akun","Account name"),13,true,s.muted,modifier=Modifier.padding(top=4.dp))
         Field(name,s("Nama akun","Account name"),"account-name"){if(enabled) name=it.take(120)}
-        InstitutionPicker(preview, enabled, logoOpen, { picker.value=if(it)"logo" else null }) {
-            logo = it
-            previewRevision++
+    } }
+    RevealItem(1) { CatalogGroup {
+        CatalogRow(s("Jenis akun","Account type"),s.accountKind(kind.key),glyph=LajurGlyph.Wallet,
+            modifier=Modifier.testTag("account-kind"),open=if(enabled) ({open("kind")}) else null)
+        SheetRule()
+        InstitutionPicker(preview,enabled,false,{open("logo")},::chooseLogo)
+        SheetRule()
+        CardStylePicker(preview,enabled,false,{open("design")},::chooseStyle)
+        if(incompatible)Label(s("Desain lama tidak cocok dengan logo baru. Kartu akan mengikuti logo.",
+            "The previous design does not match this logo. The card will follow the logo."),
+            12,color=s.muted,modifier=Modifier.padding(horizontal=14.dp,vertical=8.dp).testTag("account-design-reset"))
+    } }
+    RevealItem(2) { Card {
+        if(preview.markKey()==INITIALS || preview.markKey()==null){
+            Label(s("Inisial di logo","Logo initials"),13,true,s.muted)
+            Field(initials,s("Otomatis","Automatic"),"account-initials"){if(enabled) initials=it.take(8)}
         }
-        CardStylePicker(preview, enabled, designOpen, { picker.value=if(it)"design" else null }) {
-            cardStyle=it
-            previewRevision++
-        }
-        Label(s("Inisial cadangan","Fallback initials"),13,true,s.muted)
-        Field(initials,s("Otomatis","Automatic"),"account-initials"){if(enabled) initials=it.take(8)}
         Palette(color,enabled){color=it}
     } }
-    if(!editing) RevealItem(1) {
+    if(!editing) RevealItem(2) {
         Card {
             SignedAccountAmount(s("Saldo awal (IDR)","Opening balance (IDR)"),opening,negative,"account-opening",enabled,
                 update={opening=it},sign={negative=it})
             Label(s("Saldo awal berlaku sejak tanggal pembuatan akun pada simulasi.","Opening balance starts on the account creation date in this simulation."),12,color=s.muted)
         }
     }
-    RevealItem(2) { CatalogGroup {
-        CatalogRow(s("Jenis akun","Account type"),s.accountKind(kind.key),glyph=LajurGlyph.Wallet,
-            modifier=Modifier.testTag("account-kind"),expanded=chooseKind,open=if(enabled) ({picker.value=if(chooseKind)null else "kind"}) else null)
-        MotionVisibility(chooseKind,follow=true) {
-            CatalogGroup(picker=true) {
-                ManualAccountKind.entries.forEach{type->
-                    CatalogRow(s(type.id,type.en),selected=type==kind,
-                        modifier=Modifier.testTag("account-kind-"+type.key),open={kind=type;kindChosen=true;picker.value=null})
-                }
-            }
-        }
-        SheetRule()
-        CatalogRow(s("Metode pembayaran bawaan","Default payment"),payment?.let{s.payment(it)} ?: s("Tidak ada","None"),
-            glyph=LajurGlyph.Transfer,modifier=Modifier.testTag("account-payment"),expanded=choosePayment,open=if(enabled)({picker.value=if(choosePayment)null else "payment"})else null)
-        MotionVisibility(choosePayment,follow=true) {
-            CatalogGroup(picker=true) {
-                (listOf<String?>(null)+payments).forEach{value->
-                    CatalogRow(value?.let{s.payment(it)} ?: s("Tidak ada","None"),selected=value==payment,
-                        modifier=Modifier.testTag("account-payment-"+(value ?: "none")),open={payment=value;picker.value=null})
-                }
-            }
-        }
-    } }
-    RevealItem(3) { Card {
+    CatalogGroup {
+        CatalogRow(s("Pembayaran bawaan","Default payment"),payment?.let{s.payment(it)} ?: s("Tidak ada","None"),
+            glyph=LajurGlyph.Transfer,modifier=Modifier.testTag("account-payment"),open=if(enabled)({open("payment")})else null)
+    }
+    val limitRequired=kind==ManualAccountKind.CreditCard || kind==ManualAccountKind.Overdraft ||
+        (info?.creditLimit ?: 0L)>0L || credit!=0L
+    if(!limitRequired && !showLimit)CatalogGroup {
+        CatalogRow(s("Tambahkan limit kredit","Add credit limit"),s("Opsional","Optional"),glyph=LajurGlyph.Cards,
+            modifier=Modifier.testTag("account-add-limit"),expanded=false,open={showLimit=true})
+    }
+    MotionVisibility(limitRequired || showLimit,follow=true) { Card {
         SignedAccountAmount(s("Limit kredit (IDR)","Credit limit (IDR)"),limit,false,"account-credit-limit",enabled,false,
             update={limit=it},sign={})
         Label(s("Limit disimpan terpisah. Mengubahnya tidak mengubah saldo atau riwayat.",
             "The limit is separate. Changes leave your balance and history intact."),12,color=s.muted)
+        if(!limitRequired)BareAction(s("Tutup","Close"),Modifier.testTag("account-hide-limit")){showLimit=false}
         if(account!=null && credit!=null && credit!=info?.creditLimit &&
             ledger.catalog.goals.any{goal->goal.shares.any{it.accountId==id}}) {
             Label(s("Limit mengurangi saldo yang dihitung untuk target tabungan.",
@@ -164,13 +226,14 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
     RevealItem(4) {
         Action(s("Simpan akun","Save account"),Modifier.fillMaxWidth().testTag("account-save"),true,
             enabled=enabled&&name.isNotBlank()&&credit!=null&&(editing || openAmount!=null)) {
-            val change=if(editing) AccountChange.Edit(id,name,color,initials,payment,logo,cardStyle,
+            val change=if(editing) AccountChange.Edit(id,name,color,initials,payment,logo,preview.cardStyle,
                 kind.takeIf{kindChosen},requireNotNull(credit))
-            else AccountChange.Create(id,name,color,initials,kind,payment,requireNotNull(openAmount),requireNotNull(credit),logo,cardStyle)
+            else AccountChange.Create(id,name,color,initials,kind,payment,requireNotNull(openAmount),requireNotNull(credit),logo,preview.cardStyle)
             model.applyAccount(change)
         }
     }
     })
+    }
 }
 
 private enum class AccountPage(val tag:String,val glyph:LajurGlyph) {
@@ -199,18 +262,30 @@ internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
     // Keep the list position while visiting a page. A different book or a committed edit starts at details.
     var page by rememberReading("AccountDetail.page",ledger,account.id){mutableStateOf<AccountPage?>(null)}
     val mainScroll=rememberScrollState()
+    var showMore by remember(account.id){mutableStateOf(false)}
     val current=page
+    val archived=ledger.isArchived(account.id)
+    val active=manual && !archived
+    val period=remember(ledger,month,account){ledger.periodAccounts(month).firstOrNull{it.account.id==account.id}}
+    val recent=remember(ledger,account.id){ledger.entries.asSequence().filter{it.account.id==account.id}.take(12).toList()}
     androidx.activity.compose.BackHandler(current!=null) { if(!session.saving) page=null }
+    val returning=accountReturnMotion(current!=null)
     if(current!=null) {
+        if(current==AccountPage.Manage){
+            AccountLifecycle(session,ledger,account,model){page=null}
+            return
+        }
         DetailHeading(s.pageTitle(current),"account-detail-back",account.name,!session.saving){page=null}
         key(current) {
-            Column(Modifier.fillMaxWidth().fadedScroll(rememberScrollState()),
+            val phase=rememberReveal(current,Motion.PickerDuration)
+            Column(Modifier.fillMaxWidth().revealAt(phase,0,travel=0f,initialAlpha=.65f,lateral=14f)
+                .fadedScroll(rememberScrollState()),
                 verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
                 when(current) {
                     AccountPage.Changes -> AccountMovements(ledger,month,model,account)
                     AccountPage.Forecast -> PlannedBalance(ledger,account,model)
                     AccountPage.Credit -> CreditOverview(ledger,model,account)
-                    AccountPage.Manage -> AccountLifecycle(session,ledger,account,model)
+                    AccountPage.Manage -> Unit
                     AccountPage.Share -> ResourceSharing(session,ledger,model)
                 }
             }
@@ -221,29 +296,29 @@ internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
         CatalogRow(s.pageTitle(target),detail,glyph=target.glyph,
             modifier=Modifier.testTag(target.tag),open={page=target})
     }
-    Column(Modifier.fillMaxWidth().fadedScroll(mainScroll),verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
+    Column(Modifier.fillMaxWidth().then(returning).fadedScroll(mainScroll),verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
         val balance=ledger.balances.getValue(account)
         RevealItem(0) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.sheetCard)
                 .portfolioWeave(s).padding(LajurSpacing.inset), verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                FolioCard(account,Modifier.width(68.dp).aspectRatio(1.586f))
+                FolioCard(account,Modifier.width(80.dp).aspectRatio(1.586f))
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     Label(account.name,17,true)
                     Label(account.withProvider(s.accountCaption(ledger,account.id)+" · IDR"),12,color=s.muted)
                 }
-                BareAction(s("Ubah","Edit"),Modifier.testTag("account-edit")) {model.update{copy(panel=Panel.AccountEdit, saveFailed=false)}}
+                if(manual && info!=null)BareAction(s("Ubah","Edit"),Modifier.testTag("account-edit")) {model.update{copy(panel=Panel.AccountEdit, saveFailed=false)}}
             }
             Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                Label(s("Saldo aktual","Current balance"),12,color=s.muted)
+                Label(s("Saldo saat ini","Current balance"),13,color=s.muted)
                 FittedRollingMoney(balance,36,modifier=Modifier.testTag("account-balance"))
                 if((info?.creditLimit ?: 0)>0) Label(s("Limit kredit ","Credit limit ")+s.money(info!!.creditLimit),12,color=s.muted)
             }
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                Action(s("Catat","Record"),Modifier.weight(1f).testTag("account-record"),true) {
+            if(active) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Action(s("Catat transaksi","Record entry"),Modifier.weight(1f).testTag("account-record"),true) {
                     model.update {contextEntry(ledger, Panel.AccountDetail)}
                 }
-                if(ledger.activeManual().any { it.id==account.id } && ledger.activeManual().size>1) {
+                if(ledger.activeManual().size>1) {
                     Action(s("Transfer","Transfer"),Modifier.weight(1f).testTag("account-transfer")) {
                         model.update {
                             val next=contextEntry(ledger,Panel.AccountDetail)
@@ -260,55 +335,69 @@ internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
                     onClick=model::undoAccountCorrection)
             }
         } }
+        if(archived) CatalogGroup {
+            CatalogRow(s("Akun diarsipkan","Archived account"),s("Aktifkan kembali untuk mencatat transaksi","Reactivate to record entries"),
+                glyph=LajurGlyph.Wallet,modifier=Modifier.testTag("account-manage"),open={page=AccountPage.Manage})
+        }
         RevealItem(1) { CatalogGroup {
-            Column(Modifier.padding(horizontal=14.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                ReceiptField(s("Saldo awal","Opening balance"),s.money(account.opening))
-                ReceiptField(s("Pembayaran","Payment method"),info?.defaultPayment?.let{s.payment(it)} ?: s("Tidak ada","None"))
-            }
-            SheetRule();CatalogRow(s("Semua transaksi rekening","All account transactions"),glyph=LajurGlyph.List,
-                modifier=Modifier.testTag("account-journal"),open={model.update{copy(tab=Tab.Journal,panel=null,filter="",filters=JournalFilter(accountId=account.id),groupReturnId=null)}})
-        } }
-        Label(s("Saldo","Balance"),13,true,s.muted)
-        CatalogGroup {
-            destination(AccountPage.Changes,s.month(month.month))
-            if (!ledger.isArchived(account.id)) {
+            CatalogRow(s("Perubahan saldo","Balance changes"),if(period!=null)s.month(month.month)
+                else s("Belum dibuka pada periode ini","Not open in this period"),period?.change,
+                glyph=AccountPage.Changes.glyph,modifier=Modifier.testTag("account-movements"),open={page=AccountPage.Changes})
+            if (active) {
                 SheetRule()
-                destination(AccountPage.Forecast,s("Berdasarkan transaksi terjadwal","Based on scheduled entries"))
+                destination(AccountPage.Forecast,s("Setelah transaksi terjadwal","After scheduled entries"))
             }
             if (manual && (info?.creditLimit ?: 0)>0) {
                 SheetRule()
                 destination(AccountPage.Credit,s("Limit dan sisa kredit","Limit and available credit"))
             }
-        }
-        Label(s("Pengaturan rekening","Account settings"),13,true,s.muted)
-        CatalogGroup {
-            CatalogRow(s("Sesuaikan saldo","Adjust balance"),s("Cocokkan dengan saldo saat ini","Match the current balance"),glyph=LajurGlyph.Sliders,
-                modifier=Modifier.testTag("account-adjust"),open={ model.update{copy(panel=Panel.AccountAdjust,saveFailed=false)} })
-            if(manual && info!=null) {
+        } }
+        RevealItem(2) { CatalogGroup {
+            CatalogRow(s("Semua transaksi","All transactions"),s("Buka jurnal akun ini","Open this account’s journal"),
+                glyph=LajurGlyph.List,modifier=Modifier.testTag("account-journal"),open={
+                    model.update{copy(tab=Tab.Journal,panel=null,filter="",filters=JournalFilter(accountId=account.id),groupReturnId=null)}
+                })
+            if(recent.isNotEmpty()){
                 SheetRule()
-                destination(AccountPage.Manage,if(ledger.isArchived(account.id))s("Aktifkan kembali","Reactivate")
-                    else s("Saldo awal dan arsip","Opening balance and archive"))
+                Label(s("Terbaru","Latest"),12,true,s.muted,modifier=Modifier.padding(start=14.dp,top=10.dp))
+                @Composable fun entry(e:Entry){
+                    CatalogRow(if(e.balanceAdjustment)s("Penyesuaian saldo","Balance adjustment")else e.note.ifBlank{e.category.name},
+                        s.day(e.date),e.signed,modifier=Modifier.testTag("account-row-"+e.id),
+                        open={model.update{copy(panel=Panel.Receipt,receipt=e,receiptOrigin=Panel.AccountDetail)}})
+                }
+                recent.take(3).forEachIndexed{i,e->if(i>0)SheetRule();entry(e)}
+                if(recent.size>3){
+                    MotionVisibility(showMore){Column{recent.drop(3).forEach{e->SheetRule();entry(e)}}}
+                    SheetRule()
+                    CatalogRow(if(showMore)s("Ringkas","Show less")else s("Tampilkan ${recent.size-3} lagi","Show ${recent.size-3} more"),
+                        expanded=showMore,modifier=Modifier.testTag("account-more"),open={showMore=!showMore})
+                }
+            }else{
+                SheetRule()
+                Label(s("Belum ada transaksi di akun ini.","No transactions in this account yet."),13,color=s.muted,
+                    modifier=Modifier.padding(14.dp))
+            }
+        } }
+        Label(s("Pengaturan akun","Account settings"),13,true,s.muted)
+        CatalogGroup {
+            if(active && info!=null) {
+                CatalogRow(s("Sesuaikan saldo","Adjust balance"),s("Cocokkan dengan saldo hari ini","Match today’s balance"),
+                    glyph=LajurGlyph.Sliders,modifier=Modifier.testTag("account-adjust"),
+                    open={model.update{copy(panel=Panel.AccountAdjust,saveFailed=false)}})
+                SheetRule()
+                destination(AccountPage.Manage,s("Saldo awal dan arsip","Opening balance and archive"))
+                SheetRule()
+            }
+            Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                ReceiptField(s("Saldo awal","Opening balance"),s.money(account.opening))
+                ReceiptField(s("Pembayaran bawaan","Default payment"),info?.defaultPayment?.let{s.payment(it)} ?: s("Tidak ada","None"))
+                ledger.groupForAccount(account.id)?.let{ReceiptField(s("Grup akun","Account group"),it.name)}
             }
             if(session.currentItem(ledger)!=null) {
                 SheetRule()
                 destination(AccountPage.Share,s("Tanpa mengirim undangan","No invitation is sent"))
             }
         }
-        RevealItem(2) { Label(s("Transaksi terbaru","Recent transactions"),13,true,s.muted) }
-        val rows=ledger.entries.filter{it.account.id==account.id}.take(12)
-        if(rows.isEmpty()) RevealItem(3) {
-            EmptyPanel(LajurGlyph.Wallet,s("Belum ada transaksi","No transactions yet"),
-                s("Pilih Catat untuk menambahkan transaksi di rekening ini.",
-                    "Choose Record to add an entry to this account."))
-        }
-        else RevealItem(3) { CatalogGroup {
-            rows.forEachIndexed{i,e->
-                if(i>0) SheetRule()
-                CatalogRow(if(e.balanceAdjustment) s("Penyesuaian saldo","Balance adjustment") else e.note.ifBlank{e.category.name},
-                    s.day(e.date),e.signed,modifier=Modifier.testTag("account-row-"+e.id),
-                    open={model.update{copy(panel=Panel.Receipt,receipt=e,receiptOrigin=Panel.AccountDetail)}})
-            }
-        } }
     }
 }
 

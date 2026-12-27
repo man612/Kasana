@@ -132,12 +132,36 @@ internal fun Map<Account,List<ScheduledDay>>.shortfalls()=mapNotNull{(a,days)->
     ChoiceSegments(days.map { it.toString()+s(" hari"," days") },days.indexOf(horizon),
         tag={"forecast-window-"+days[it]}) { horizon=days[it] }
     val rows=remember(book,account,horizon){book.forwardBalances(horizon)[account].orEmpty()}
-    Label(s("Hanya transaksi terencana. Saldo tercatat tetap.","Planned entries only. Posted balance stays unchanged."),13,color=s.muted)
-    if(rows.isEmpty())Label(s("Tidak ada rencana.","No planned entries."),14)
+    val start=book.balances.getValue(account).toBigInteger()
+    val end=rows.lastOrNull()?.closing ?: start
+    val through=book.asOf.plusDays(horizon.toLong())
     val events=remember(book,account){book.planned.filter{it.account==account}.groupBy{it.date}}
-    for(d in rows)Card{
-        Label(s.day(d.date)+" "+d.date.year+" · "+s.grossMoney(d.closing),15,true,if(d.closing.signum()<0)s.red else s.text)
-        Label(s("Masuk ","In ")+s.grossMoney(d.income)+" · "+s("Keluar ","Out ")+s.grossMoney(d.expense),13)
+    Card{
+        Label(s("Perkiraan pada ","Estimate for ")+s.day(through)+" "+through.year,13,true,s.muted)
+        BookBalanceAmount(end,31,Modifier.testTag("account-forecast-closing"))
+        ReceiptField(s("Saldo saat ini","Current balance"),s.grossMoney(start))
+        if(rows.isNotEmpty()){
+            ReceiptField(s("Total masuk","Total in"),s.grossMoney(rows.sumOf{it.income}))
+            ReceiptField(s("Total keluar","Total out"),s.grossMoney(rows.sumOf{it.expense}))
+        }
+        SheetRule()
+        val risk=rows.firstOrNull{it.closing.signum()<0}
+        if(risk!=null && !s.masked){
+            Label(s("Saldo diperkirakan negatif pada ","Balance projected below zero on ")+s.day(risk.date)+" "+risk.date.year,13,true,s.red)
+        }
+        Label(if(rows.isEmpty())s("Belum ada transaksi terjadwal dalam rentang ini.","No scheduled entries in this range.")
+            else s("Perkiraan mengikuti jadwal. Saldo saat ini belum berubah.","This estimate uses scheduled entries. Your current balance is unchanged."),
+            13,color=s.muted)
+    }
+    if(rows.isNotEmpty())Label(s("Rincian per tanggal","Daily breakdown"),13,true,s.muted)
+    for(d in rows)CatalogGroup{
+        Column(Modifier.padding(horizontal=14.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            Label(s.day(d.date)+" "+d.date.year,14,true)
+            ValuePair(s.grossMoney(d.closing),ink=if(d.closing.signum()<0&&!s.masked)s.red else s.text){
+                Label(s("Saldo akhir hari","End of day"),13,color=s.muted)
+            }
+        }
+        SheetRule()
         for(e in events[d.date].orEmpty())CatalogRow(e.note.ifBlank{e.category.name},amount=e.signed,
             modifier=Modifier.testTag("forecast-plan-"+e.id),open={
                 model.update{if(ledger!==book || panel!=Panel.AccountDetail || selectedAccountId!=account.id || !sectionReady())this
