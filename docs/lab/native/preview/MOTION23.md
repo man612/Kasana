@@ -1,5 +1,9 @@
 # Motion 23 · Navigasi, lembar dan kaca Lajur.
 
+## Motion 23 CP32 · bilah pasif dan gerak grafik
+
+[Catatan CP32](CP32.md) memuat perubahan Rail, geometri pilihan, gestur grafik dan bukti uji. Jangan simpulkan performa GPU dari render komputer. Periksa ulang sentuhan tanpa perubahan, gulir vertikal di atas grafik dan mode gerakan dikurangi.
+
 ## Motion 23 CP31 · kendali dan navigasi
 
 [Catatan CP31](CP31.md) mencakup pengalih Akun, pemilih bulan, ringkasan Jurnal, detail rekening, pilihan di menu lain, pemulihan setelah rotasi serta batas bukti komputer.

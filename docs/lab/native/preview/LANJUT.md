@@ -1,5 +1,9 @@
 # Lajur. di Moto G45 5G · gerak antarkomponen
 
+## CP32 lokal · jadwal, grafik dan warna
+
+Mulai dari [CP32](CP32.md). Kode APK ada di `3dd2d4ea9`, tes Aliran di `bf4c900cd`. GitHub masih CP28 saat diperiksa. Baca bukti gabungan dan batas pengujian sebelum melanjutkan. Periksa kaca navigasi, penanda grafik dan keterbacaan dompet langsung di Moto G45. Pertahankan referensi visual sampai ada keputusan pemilik.
+
 ## CP31 lokal · pemilihan, gestur dan detail
 
 Baca [CP31](CP31.md) lebih dahulu. Kode Android yang diuji adalah `886134c81` setelah [CP30](CP30.md). Saat diperiksa, GitHub masih memuat CP28. Pertahankan isi Dasbor dan kartu utama Akun. Bedakan kaca di toolbar dari kendali di dalam lembar, serta pilihan tunggal dari pilihan gabungan. Uji gulir Komposisi saldo, rotasi dan Kembali di Moto G45.
