@@ -94,7 +94,7 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
                 Label(s("Saldo aktif grup dan subgrup","Active group and subgroup balance"),13,color=s.muted)
                 FittedRollingMoney(ledger.accountGroupBalance(group.id),29,s.text)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    Action(s("Tambah rekening","Add accounts"),Modifier.weight(1f).testTag("ag-link"),true){go(Panel.AccountGroupLink)}
+                    Action(s("Pilih rekening","Choose accounts"),Modifier.weight(1f).testTag("ag-link"),true){go(Panel.AccountGroupLink)}
                     Action(s("Buat subgrup","Create subgroup"),Modifier.weight(1f).testTag("ag-subgroup")){model.update{copy(panel=Panel.AccountGroupCreate,accountGroupParentId=group.id,accountGroupIssue=null)}}
                 }
             }}
@@ -200,7 +200,7 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
                 }}
             }
             FormWithPinnedAction(body={
-                PanelHeading(LajurGlyph.Group,group.name,s("Pilih akun untuk ditambahkan","Select accounts to add"))
+                PanelHeading(LajurGlyph.Group,group.name,s("Pilih rekening yang sudah ada. Saldo tetap sama.","Choose existing accounts. Balances stay the same."))
                 RevealItem(0){SearchEntry(query,s("Cari akun","Find accounts"),"ag-search"){query=it}}
                 RevealItem(1){Column(verticalArrangement=Arrangement.spacedBy(7.dp)){
                     Rows(accounts.filter{ledger.groupForAccount(it.id)==null},s("Belum dikelompokkan","Ungrouped"))
@@ -218,7 +218,7 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
                 }
                 if(moved>0) Label(moved.toString()+s(" akun akan berpindah grup."," accounts will change groups."),12,
                     color=symbolColor(LajurGlyph.Clock),modifier=Modifier.padding(bottom=6.dp))
-                Action(s("Tambahkan akun","Add accounts")+(if(selected.isEmpty())"" else " · "+selected.size),Modifier.fillMaxWidth().testTag("ag-link-save"),true,!session.saving&&selected.isNotEmpty()){
+                Action(s("Masukkan ke grup","Add to group")+(if(selected.isEmpty())"" else " · "+selected.size),Modifier.fillMaxWidth().testTag("ag-link-save"),true,!session.saving&&selected.isNotEmpty()){
                     model.applyAccountGroup(AccountGroupChange.Link(group.id,selected))
                 }
             })

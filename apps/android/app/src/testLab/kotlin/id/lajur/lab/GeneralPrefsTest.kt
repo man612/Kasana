@@ -29,7 +29,10 @@ class GeneralPrefsTest{
         val demo=ledger.exampleSession()
         val book=requireNotNull(demo.ledger)
         assertEquals(before,ledger.entries)
-        assertEquals(before,book.entries.filterNot{it.id.startsWith("demo-")})
+        assertEquals(before,book.entries.filterNot{it.id.startsWith("demo-")||it.id.startsWith("csv-demo-")})
+        assertEquals(2,book.catalog.csvBatches.single().rowIds.size)
+        assertTrue(book.canRemoveCsvBatch("demo-meals"))
+        assertEquals(1,book.previewRule(book.catalog.automations.single(),history=true).matches.size)
         assertEquals(1,book.loanPayments("demo-loan").size)
         assertEquals(18_000_000L,book.outstanding("demo-loan"))
         assertEquals(17_250_000L,book.vehicleBalance("demo-bike"))
@@ -37,7 +40,7 @@ class GeneralPrefsTest{
         assertEquals(2,book.catalog.portfolios.size)
         assertTrue(book.catalog.portfolios.first().balance(book.asOf).unrealized!=null)
         assertEquals(14750000L,book.catalog.ventureDeals.single().metrics(book.asOf).nav)
-        assertEquals(ledger.activeManual().sumOf{ledger.balances.getValue(it)}-1_000_000L,
+        assertEquals(ledger.activeManual().sumOf{ledger.balances.getValue(it)}-1_060_000L,
             book.activeManual().sumOf{book.balances.getValue(it)})
     }
     @Test fun defaultsAffectNewDraftsOnly(){

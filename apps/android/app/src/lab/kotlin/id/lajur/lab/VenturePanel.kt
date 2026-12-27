@@ -175,7 +175,8 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
         Panel.VenturePlatformDelete->{
             val p=platform?:return
             val uses=ledger.catalog.ventureDeals.count{it.platformId==p.id}
-            Confirmation(s("Hapus platform?","Delete platform?"),s("Platform masih dipakai untuk pendanaan. Lepaskan kaitannya dahulu.","A platform in use by a deal cannot be deleted."),s("Batal","Cancel"),s("Hapus","Delete"),"venture-platform-confirm",uses==0&&!session.saving,session.ventureError,{model.update{back()}},
+            Confirmation(s("Hapus platform?","Delete platform?"),if(uses>0)s("Platform masih dipakai untuk pendanaan. Lepaskan kaitannya dahulu.","Unlink the ventures that use this platform first.")
+                else s("Platform akan dihapus dari daftar. Saldo rekening tetap sama.","This platform will be removed. Account balances stay the same."),s("Batal","Cancel"),s("Hapus","Delete"),"venture-platform-confirm",uses==0&&!session.saving,session.ventureError,{model.update{back()}},
                 subject=p.name+" · "+uses+s(" usaha"," deals")){
                 model.changeVenture({deleteVenturePlatform(p.id)},Panel.VenturePlatforms)
             }

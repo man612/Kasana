@@ -296,7 +296,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
             ResourceSharing(session,ledger,model)
             RevealItem(1){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 Column(Modifier.weight(1f)){Label(s("Transaksi terkait","Related records"),17,true);Label(rows.size.toString()+" "+s("transaksi","records"),12,color=s.muted)}
-                Action(s("Tambah","Add"),Modifier.testTag("tracker-link"),true){navigate(Panel.TrackerLink)}
+                Action(s("Tautkan","Link"),Modifier.testTag("tracker-link"),true){navigate(Panel.TrackerLink)}
             }}
             if (rows.any { !it.isPlanned }) Action(s("Buka di jurnal","Open in journal"), Modifier.fillMaxWidth().testTag("tracker-journal")) {
                 model.update { openJournal(JournalFilter(source=JournalSource.Tracker(t.id))) }
@@ -336,6 +336,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
                 listOf(it.note,it.category.name,it.account.name).any{label->label.contains(query.trim(),true)}}}
             FormWithPinnedAction(body={
                 PanelHeading(LajurGlyph.Link,t.name,s.range(t))
+                Label(s("Pilih transaksi yang sudah ada. Saldo tetap sama.","Choose existing transactions. Your balance stays the same."),13,color=s.muted)
                 RevealItem(0){Field(query,s("Cari transaksi","Find records"),"tracker-link-search"){query=it.take(100)}}
                 if(candidates.isEmpty())Label(s("Tidak ada transaksi yang cocok.","No matching transactions."),13,color=s.muted)
                 CatalogGroup{candidates.take(shown).forEachIndexed{i,e->
@@ -361,7 +362,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
                         Label(s("Bersih pilihan termasuk rencana","Selection net including plans"),12,true)
                     }
                 }
-                Action(s("Tambahkan","Attach")+" ("+selected.size+")",Modifier.fillMaxWidth().testTag("tracker-link-save"),true,!session.saving&&selected.isNotEmpty()){
+                Action(s("Tautkan","Link")+" ("+selected.size+")",Modifier.fillMaxWidth().testTag("tracker-link-save"),true,!session.saving&&selected.isNotEmpty()){
                     model.applyTracker(TrackerChange.Link(t.id,selected))
                 }
             })

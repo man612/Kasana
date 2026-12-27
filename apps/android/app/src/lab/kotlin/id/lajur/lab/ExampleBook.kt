@@ -68,7 +68,11 @@ internal fun Ledger.exampleSession():Session {
             lines=b.lines.map{it.copy(id="last-"+it.id)})
     }
     val removed=Entry("demo-discard",today.minusDays(4),accounts.last(),category,"Contoh struk ganda",-15000,"cash",null)
-    return Session(ledger=book.copy(catalog=book.catalog.copy(budgetHistory=listOfNotNull(old)),
+    val csv=parseCsv("date,amount,note\n${today.minusDays(3)},-25000,Kopi pagi contoh\n${today.minusDays(2)},-35000,Makan siang contoh")
+    val meal=categories.firstOrNull{it.name=="Makan & minum"}?:category
+    val mapping=defaultCsvMap(csv,book,GeneralPrefs(accounts.last().id)).copy(categoryId=meal.id)
+    val imported=book.importCsv(csv,mapping,setOf(1,2),"demo-meals").first
+    return Session(ledger=imported.copy(catalog=imported.catalog.copy(budgetHistory=listOfNotNull(old)),
         deleted=listOf(DeletedBatch(listOf(removed),false))),templates=templates,
         journalViews=listOf(JournalView("Uang masuk",JournalFilter(kind=Kind.Income)),
             JournalView("Uang keluar",JournalFilter(kind=Kind.Expense))),

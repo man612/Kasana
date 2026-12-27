@@ -168,12 +168,19 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
                     glyph=LajurGlyph.Repeat,tint=when { r.paused -> s.red; r.enabled -> s.green; else -> s.muted },
                     modifier=Modifier.testTag("auto-rule-"+r.id),open={model.update{editAutomation(r)}})
                 Hairline()
-                ValuePair(r.conditions.joinToString(if(r.all)" + " else " / "){s.fieldName(it.field)},size=13) {
-                    Label(s("Jika","If"),13,color=s.muted)
-                }
-                ValuePair(r.actions.joinToString(", "){s.actionName(it.kind)},size=13) {
-                    Label(s("Lakukan","Then"),13,color=s.muted)
-                }
+                val condition=r.conditions.singleOrNull()
+                val action=r.actions.singleOrNull()
+                val ruleText=if(condition!=null && condition.field==AutoField.Note && condition.text.isNotBlank() && !s.masked)
+                    s.fieldName(condition.field)+" "+s.opName(condition.op).lowercase()+" “"+condition.text+"”"
+                else if(r.conditions.size==1)s.fieldName(r.conditions.first().field)
+                else if(r.all)s("Semua syarat terpenuhi","All conditions match")else s("Salah satu syarat terpenuhi","Any condition matches")
+                val result=if(action?.kind==AutoActionKind.Tags && !s.masked)
+                    ledger.catalog.tags.filter{it.id in action.ids}.joinToString(", "){it.name}
+                else ""
+                Label(s("Jika","If"),12,true,s.muted)
+                Label(ruleText,14)
+                Label(s("Lakukan","Then"),12,true,s.muted)
+                Label(r.actions.joinToString(", "){s.actionName(it.kind)}+if(result.isBlank())"" else " · "+result,14)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
                     if(ledger.catalog.automations.size>1 && visible.size==ledger.catalog.automations.size) {
                         RuleStep(false,i>0,"auto-up-"+r.id){mutate({moveRule(r.id,-1)})}
@@ -186,7 +193,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
                         s("Aktifkan ","Enable ")+r.name) { mutate({saveRule(r.copy(enabled=!r.enabled))}) }
                 }
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                    Action(s("Riwayat","History"),Modifier.weight(1f).testTag("auto-history-"+r.id),enabled=ledger.validRule(r)){
+                    Action(s("Cek transaksi lama","Review past entries"),Modifier.weight(1.7f).testTag("auto-history-"+r.id),enabled=ledger.validRule(r)){
                         model.reviewHistory(ledger,Panel.Automations,r.id)
                     }
                     IntentAction(s("Hapus","Delete"),Modifier.weight(1f).testTag("auto-delete-"+r.id),ActionIntent.Destructive,true){

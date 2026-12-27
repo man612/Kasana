@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
                     "Choose a CSV file and review the entries before importing.")){
                 Action(s("Impor CSV","Import CSV"),Modifier.fillMaxWidth().testTag("csv-history-import"),true){model.update{copy(panel=Panel.CsvImport,csv=CsvWizard())}}
             }}else RevealItem(0){Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-                PanelHeading(LajurGlyph.Clock,batches.size.toString()+s(" batch impor"," import batches"),s("Terbaru di atas","Newest first"))
+                PanelHeading(LajurGlyph.Clock,batches.size.toString()+s(" kali impor"," import batches"),s("Terbaru di atas","Newest first"))
                 CatalogGroup{
                 batches.forEachIndexed{i,batch->
                     if(i>0)SheetRule()
@@ -60,15 +60,15 @@ import androidx.compose.ui.unit.dp
                     }
                 }
             }}
-            if(ledger.canRemoveCsvBatch(b.id))RevealItem(2){IntentAction(s("Hapus batch impor","Delete import batch"),
+            if(ledger.canRemoveCsvBatch(b.id))RevealItem(2){IntentAction(s("Batalkan impor","Delete import batch"),
                 Modifier.fillMaxWidth().testTag("csv-batch-delete"),ActionIntent.Destructive,!session.saving){model.update{copy(panel=Panel.CsvBatchDelete,csvHistoryError=false)}}}
-            else RevealItem(2){Card{Label(s("Batch memiliki transaksi yang telah dipindah, ditautkan, atau dihapus. Penghapusan massal diblokir agar saldo dan referensi tetap aman.","This batch contains moved, linked or removed transactions. Batch deletion is blocked to preserve balances and references."),13,color=s.muted)}}
+            else RevealItem(2){Card{Label(s("Impor ini tidak bisa dibatalkan karena ada transaksi yang sudah dipindah, ditautkan, atau dihapus.","This batch contains moved, linked or removed transactions. Batch deletion is blocked to preserve balances and references."),13,color=s.muted)}}
         }
         Panel.CsvBatchDelete->{
             if(b==null)return
-            Confirmation(s("Hapus batch impor?","Delete import batch?"),
-                s("Hapus ","Remove ")+b.rowIds.size+s(" transaksi dan batalkan penyesuaian saldo awal batch ini. Transaksi lain tidak diubah."," transactions and reverse this batch's opening-balance adjustment. Other transactions remain unchanged."),
-                s("Batal","Cancel"),s("Hapus batch","Delete batch"),"csv-batch-confirm",!session.saving&&ledger.canRemoveCsvBatch(b.id),
+            Confirmation(s("Batalkan impor?","Delete import batch?"),
+                s("Sebanyak ","Remove ")+b.rowIds.size+s(" transaksi dari impor ini akan dihapus. Penyesuaian saldo awal akan dibatalkan. Transaksi lain tetap ada."," transactions and reverse this batch's opening-balance adjustment. Other transactions remain unchanged."),
+                s("Pertahankan","Keep"),s("Hapus ","Delete ")+b.rowIds.size+s(" transaksi"," records"),"csv-batch-confirm",!session.saving&&ledger.canRemoveCsvBatch(b.id),
                 session.csvHistoryError,{model.update{back()}},
                 subject=listOfNotNull(b.format.title,s.day(b.date)+" "+b.date.year,ledger.accounts.firstOrNull{it.id==b.accountId}?.name).joinToString(" · ")){model.deleteCsvBatch()}
         }

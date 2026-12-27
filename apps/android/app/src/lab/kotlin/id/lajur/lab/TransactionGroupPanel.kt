@@ -67,8 +67,8 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
                     Column(Modifier.weight(1f)){Label(s("Keluar","Expense"),12,color=s.muted);FittedRollingMoney(-rows.filter{it.signed<0}.groupTotal(),18,s.red)}
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    Action(s("Tambah","Add"),Modifier.weight(1f).testTag("group-add"),true){navigate(Panel.GroupAdd)}
-                    Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("group-edit")){navigate(Panel.GroupEdit)}
+                    Action(s("Pilih transaksi","Select records"),Modifier.weight(1.4f).testTag("group-add"),true){navigate(Panel.GroupAdd)}
+                    Action(s("Ubah grup","Edit group"),Modifier.weight(1f).testTag("group-edit")){navigate(Panel.GroupEdit)}
                 }
             }}
             RevealItem(1){Label(rows.size.toString()+" "+s("transaksi","transactions"),13,true,s.muted)}
@@ -165,7 +165,7 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 if(!editing) Label("$members/50 "+s("anggota","members"),12,true,s.muted,
                     modifier=Modifier.weight(1f).testTag("group-count"))
-                Action(s("Simpan","Save"),Modifier.weight(if(editing)1f else 1.5f).testTag("group-save"),true,
+                Action(if(adding)s("Masukkan ke grup","Add to group")else s("Simpan grup","Save group"),Modifier.weight(if(editing)1f else 1.5f).testTag("group-save"),true,
                     available&&(adding&&selected.isNotEmpty()||editing&&name.isNotBlank()||creating&&name.isNotBlank()&&selected.size>=2)){
                 when {
                     creating->model.applyGroup(GroupChange.Create(id,name,note,color,selected,symbol))

@@ -2708,6 +2708,13 @@ class LabRenderTest {
         capture("cp33-yield")
         androidBack()
         ui.onNodeWithTag("venture-event-yield").assertExists()
+        ui.runOnIdle{model.update{copy(panel=Panel.CsvHistory)}}
+        hit("csv-batch-demo-meals")
+        capture("cp33-import")
+        hit("csv-batch-delete")
+        capture("cp33-import-cancel")
+        androidBack()
+        assertEquals(Panel.CsvBatchDetail,model.state.value.panel)
         assertSame(book,model.state.value.ledger)
     }
 

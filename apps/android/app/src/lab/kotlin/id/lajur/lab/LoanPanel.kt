@@ -254,6 +254,7 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                     PanelHeading(LajurGlyph.Loan,account.name,s("Sisa pokok sebelum pembayaran","Principal before payment"))
                     if(previous!=null)ValuePair(s.money(-previous.signed)){Label(s("Nilai lama","Previous amount"),13,color=s.muted)}
                     FittedRollingMoney(maximum,28)
+                    Label(s("Pokok yang dibayar","Principal payment"),14,true)
                     Field(amount,s("Nominal pembayaran","Payment amount"),"loan-amount",true,28){amount=it}
                     Action(s("Isi sisa pokok","Fill outstanding"),Modifier.fillMaxWidth().testTag("loan-fill"),enabled=maximum>0){amount=maximum.toString()}
                     if(parsed!=null && parsed<=maximum) {
@@ -284,10 +285,10 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                             s("Saldo setelah pengembalian · ","After reversal · ")+s.grossMoney(ledger.balances.getValue(previous.account).toBigInteger()-previous.signed.toBigInteger()))
                     }
                 }
-                RevealItem(3){Label(s("Transfer ini mengurangi pokok pinjaman. Bunga perlu dicatat terpisah.","Recorded as a principal transfer, not a new expense. Actual interest is not auto-billed."),13,color=s.muted)}
+                RevealItem(3){Label(s("Ini hanya mencatat cicilan. Lajur tidak mengirim uang. Catat bunga secara terpisah.","Recorded as a principal transfer, not a new expense. Actual interest is not auto-billed."),13,color=s.muted)}
                 Error()
             },footer={
-                Action(s("Simpan pembayaran","Save payment"),Modifier.fillMaxWidth().testTag("loan-pay-save"),true,
+                Action(s("Simpan cicilan","Save payment"),Modifier.fillMaxWidth().testTag("loan-pay-save"),true,
                     !session.saving&&!loan.archived&&source!=null&&parsed!=null&&parsed<=maximum){
                     model.applyLoan(LoanChange.Pay(loan.id,requireNotNull(source).id,requireNotNull(parsed),key,previous?.id))
                 }
@@ -404,7 +405,7 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
             Confirmation(if(payment)s("Hapus pembayaran?","Delete payment?")else s("Hapus pinjaman?","Delete loan?"),
                 if(payment)s("Dua kaki transfer dipindahkan ke sampah. Saldo sumber dan pokok tercatat dihitung ulang.","Both transfer legs move to trash. Source and outstanding balances recalculate.")
                 else s("Catatan utang ini akan dihapus dari perhitungan kekayaan bersih. Tidak ada uang yang dibayarkan.","Remove the liability account. Net worth changes, but no cash moves."),
-                s("Batal","Cancel"),s("Hapus","Delete"),"loan-confirm",!session.saving&&(payment||!protected),false,{model.update{back()}},
+                s("Batal","Cancel"),if(payment)s("Hapus pembayaran","Delete payment")else s("Hapus pinjaman","Delete loan"),"loan-confirm",!session.saving&&(payment||!protected),false,{model.update{back()}},
                 subject=if(payment) ledger.loanPayments(loan.id).firstOrNull{it.id==session.selectedLoanPaymentId}?.let{
                     account?.name.orEmpty()+"\n"+s.entrySubject(it)
                 } else account?.name.orEmpty()+" · "+s.money(ledger.outstanding(loan.id))){
