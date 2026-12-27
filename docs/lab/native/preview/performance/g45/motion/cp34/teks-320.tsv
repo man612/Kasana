@@ -1,0 +1,53 @@
+Investments	29	1	bounds(44.0 px, 156 px) Buat portofolio
+PortfolioDetail	32	7	bounds(10.0 px, 113 px) Rp12.424.000 | bounds(10.0 px, 113 px) Rp17.707.000 | bounds(48.0 px, 148 px) Catat aktivitas | bounds(73.0 px, 102 px) Ringkasan | bounds(102.0 px, 44 px) Aset | bounds(83.0 px, 83 px) Aktivitas | bounds(38.0 px, 168 px) Hapus portofolio
+portfolio-tab-1	27	6	bounds(10.0 px, 113 px) Rp12.424.000 | bounds(10.0 px, 113 px) Rp17.707.000 | bounds(48.0 px, 148 px) Catat aktivitas | bounds(74.0 px, 101 px) Ringkasan | bounds(102.0 px, 45 px) Aset | bounds(83.0 px, 83 px) Aktivitas
+asset-BBCA	20	1	bounds(47.0 px, 151 px) Perbarui harga
+asset-chart-prev	20	1	bounds(47.0 px, 151 px) Perbarui harga
+Venture	19	1	bounds(11.0 px, 112 px) Rp13.500.000
+VentureDealDetail	50	3	bounds(32.0 px, 148 px) Catat aktivitas | bounds(41.0 px, 163 px) Ubah pendanaan | bounds(34.0 px, 176 px) Hapus pendanaan
+VenturePlatforms	10	3	bounds(34.0 px, 177 px) Tambah platform | bounds(20.0 px, 50 px) Ubah | bounds(14.0 px, 63 px) Hapus
+Loans	12	1	bounds(14.0 px, 184 px) Tambah pinjaman
+LoanDetail	57	4	bounds(9.0 px, 50 px) Ubah | bounds(83.0 px, 78 px) Tautkan | bounds(68.0 px, 76 px) Catatan | bounds(43.0 px, 159 px) Hapus pinjaman
+Inventory	9	1	bounds(9.0 px, 195 px) Tambah kendaraan
+VehicleDetail	23	5	bounds(29.0 px, 155 px) Sesuaikan nilai | bounds(81.0 px, 50 px) Ubah | bounds(73.0 px, 102 px) Ringkasan | bounds(83.0 px, 83 px) Aktivitas | bounds(78.0 px, 93 px) Informasi
+vehicle-change	23	5	bounds(29.0 px, 155 px) Sesuaikan nilai | bounds(81.0 px, 50 px) Ubah | bounds(73.0 px, 102 px) Ringkasan | bounds(83.0 px, 83 px) Aktivitas | bounds(78.0 px, 93 px) Informasi
+AccountGroups	9	1	bounds(38.0 px, 136 px) Tambah grup
+Automations	16	1	bounds(46.0 px, 120 px) Buat aturan
+Budget	46	3	bounds(51.0 px, 110 px) Ubah nama | bounds(41.0 px, 162 px) Tambah alokasi | bounds(65.0 px, 115 px) Bandingkan
+Goals	21	3	bounds(81.0 px, 83 px) Tambah | bounds(3.0 px, 113 px) Aktif & jeda | bounds(35.0 px, 49 px) Arsip
+GoalDetail	21	3	bounds(99.0 px, 50 px) Akun | bounds(83.0 px, 82 px) Simulasi | bounds(94.0 px, 61 px) Kelola
+goal-scenario	46	4	bounds(100.0 px, 49 px) Akun | bounds(82.0 px, 85 px) Simulasi | bounds(94.0 px, 61 px) Kelola | bounds(22.0 px, 169 px) Pakai nominal ini
+goal-tab-2	21	7	bounds(100.0 px, 49 px) Akun | bounds(83.0 px, 82 px) Simulasi | bounds(93.0 px, 63 px) Kelola | bounds(60.0 px, 124 px) Ubah tujuan | bounds(29.0 px, 48 px) Jeda | bounds(10.0 px, 87 px) Arsipkan | bounds(58.0 px, 129 px) Hapus tujuan
+Trackers	21	3	bounds(21.0 px, 77 px) Tagihan | bounds(20.0 px, 79 px) Pelacak | bounds(81.0 px, 83 px) Tambah
+TrackerDetail	49	5	bounds(77.0 px, 95 px) Transaksi | bounds(87.0 px, 75 px) Analisis | bounds(94.0 px, 61 px) Kelola | bounds(81.0 px, 83 px) Tautkan | bounds(2.0 px, 110 px) Buka jurnal
+tracker-tab-1	17	3	bounds(78.0 px, 93 px) Transaksi | bounds(85.0 px, 79 px) Analisis | bounds(94.0 px, 61 px) Kelola
+tracker-stats	30	3	bounds(78.0 px, 93 px) Transaksi | bounds(85.0 px, 79 px) Analisis | bounds(94.0 px, 61 px) Kelola
+tracker-tab-2	19	7	bounds(78.0 px, 93 px) Transaksi | bounds(87.0 px, 75 px) Analisis | bounds(93.0 px, 63 px) Kelola | bounds(27.0 px, 53 px) Ubah | bounds(10.0 px, 87 px) Arsipkan | bounds(41.0 px, 162 px) Duplikat pelacak | bounds(50.0 px, 145 px) Hapus pelacak
+Bills	30	3	bounds(20.0 px, 78 px) Tagihan | bounds(20.0 px, 78 px) Pelacak | bounds(45.0 px, 155 px) Tambah jadwal
+bill-window	43	9	bounds(20.0 px, 78 px) Tagihan | bounds(20.0 px, 78 px) Pelacak | bounds(45.0 px, 155 px) Tambah jadwal | bounds(74.0 px, 69 px) Tempo | bounds(67.0 px, 82 px) Nominal | bounds(79.0 px, 59 px) Nama | bounds(25.0 px, 162 px) 30 hari ke depan | bounds(33.0 px, 146 px) Semua tanggal | bounds(50.0 px, 113 px) Lihat daftar
+bill-type-filter	37	8	bounds(20.0 px, 78 px) Tagihan | bounds(20.0 px, 78 px) Pelacak | bounds(45.0 px, 155 px) Tambah jadwal | bounds(74.0 px, 68 px) Semua | bounds(54.0 px, 108 px) Langganan | bounds(70.0 px, 77 px) Tagihan | bounds(76.0 px, 65 px) Cicilan | bounds(50.0 px, 113 px) Lihat daftar
+BillDetail	23	5	bounds(89.0 px, 70 px) Jadwal | bounds(86.0 px, 77 px) Riwayat | bounds(94.0 px, 61 px) Kelola | bounds(29.0 px, 187 px) Catat pembayaran | bounds(39.0 px, 174 px) Lewati periode ini
+bill-tab-1	49	3	bounds(89.0 px, 70 px) Jadwal | bounds(85.0 px, 78 px) Riwayat | bounds(94.0 px, 61 px) Kelola
+bill-tab-2	15	5	bounds(89.0 px, 70 px) Jadwal | bounds(86.0 px, 77 px) Riwayat | bounds(93.0 px, 63 px) Kelola | bounds(29.0 px, 48 px) Jeda | bounds(56.0 px, 132 px) Hapus jadwal
+Planned	40	1	bounds(17.0 px, 95 px) Rp2.250.000
+Groups	12	1	bounds(98.0 px, 48 px) Buat
+Trend	22	4	bounds(96.0 px, 56 px) Saldo | bounds(72.0 px, 105 px) Perubahan | bounds(92.0 px, 64 px) Harian | bounds(21.0 px, 171 px) Lihat 4 transaksi
+PayeeDirectory	49	3	bounds(12.0 px, 95 px) Penerima | bounds(3.0 px, 112 px) Pengaturan | bounds(81.0 px, 83 px) Tambah
+PayeeDetail	95	2	bounds(12.0 px, 95 px) Transaksi | bounds(29.0 px, 61 px) Kelola
+payee-manage	14	2	bounds(13.0 px, 93 px) Transaksi | bounds(28.0 px, 63 px) Kelola
+TagDirectory	20	1	bounds(81.0 px, 83 px) Tambah
+TagDetail	85	2	bounds(12.0 px, 95 px) Transaksi | bounds(29.0 px, 61 px) Kelola
+tag-manage	9	2	bounds(13.0 px, 93 px) Transaksi | bounds(28.0 px, 63 px) Kelola
+report-Spending	39	4	bounds(6.0 px, 97 px) Des 2026 | bounds(17.0 px, 84 px) Kategori | bounds(11.0 px, 97 px) Per pekan | bounds(39.0 px, 61 px) 58,2%
+report-Trends	46	8	bounds(6.0 px, 97 px) Des 2026 | bounds(96.0 px, 56 px) Saldo | bounds(72.0 px, 105 px) Perubahan | bounds(92.0 px, 64 px) Harian | bounds(21.0 px, 171 px) Lihat 4 transaksi | bounds(13.0 px, 48 px) 1 bln | bounds(15.0 px, 46 px) 3 bln | bounds(15.0 px, 46 px) 6 bln
+report-CashFlow	21	1	bounds(6.0 px, 97 px) Des 2026
+report-NetWorth	41	1	bounds(6.0 px, 97 px) Des 2026
+report-Pivot	46	1	bounds(6.0 px, 97 px) Des 2026
+report-Drivers	22	1	bounds(6.0 px, 97 px) Des 2026
+report-Contributions	63	5	bounds(9.0 px, 46 px) 3 bln | bounds(9.0 px, 46 px) 6 bln | bounds(2.0 px, 61 px) 12 bln | bounds(11.0 px, 80 px) Bulanan | bounds(10.0 px, 83 px) Triwulan
+report-InvestmentCalculator	23	3	bounds(65.0 px, 87 px) Daya beli | bounds(66.0 px, 84 px) Nominal | bounds(78.0 px, 61 px) Modal
+projection-configure	22	9	bounds(86.0 px, 77 px) Setoran | bounds(88.0 px, 72 px) Asumsi | bounds(84.0 px, 81 px) Bantuan | bounds(8.0 px, 204 px) Pakai saldo rekening | bounds(30.0 px, 43 px) 3 bln | bounds(30.0 px, 43 px) 6 bln | bounds(24.0 px, 54 px) 12 bln | bounds(20.0 px, 63 px) Semua | bounds(69.0 px, 106 px) Lihat hasil
+projection-step-1	22	8	bounds(86.0 px, 76 px) Setoran | bounds(87.0 px, 74 px) Asumsi | bounds(84.0 px, 81 px) Bantuan | bounds(33.0 px, 36 px) 1 th | bounds(33.0 px, 36 px) 5 th | bounds(26.0 px, 50 px) 10 th | bounds(27.0 px, 48 px) 20 th | bounds(69.0 px, 106 px) Lihat hasil
+projection-step-2	13	4	bounds(86.0 px, 76 px) Setoran | bounds(88.0 px, 72 px) Asumsi | bounds(84.0 px, 81 px) Bantuan | bounds(69.0 px, 106 px) Lihat hasil
+target-solver	16	4	bounds(86.0 px, 76 px) Setoran | bounds(88.0 px, 72 px) Asumsi | bounds(84.0 px, 81 px) Bantuan | bounds(69.0 px, 106 px) Lihat hasil
+report-Fire	43	4	bounds(91.0 px, 66 px) Hemat | bounds(86.0 px, 76 px) Reguler | bounds(86.0 px, 76 px) Leluasa | bounds(9.0 px, 194 px) Atur angka simulasi

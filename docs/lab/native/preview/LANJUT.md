@@ -1,5 +1,9 @@
 # Lajur. di Moto G45 5G · gerak antarkomponen
 
+## CP34 lokal · detail, tindakan dan tampilan sempit
+
+Baca [CP34](CP34.md) untuk bukti pengujian, perubahan pada jadwal, pelacak, kendaraan dan investasi, serta batas pemeriksaan. Sumber APK `261267986`. Pertahankan halaman depan dan Tambah transaksi. Kaca, gestur dan waktu bingkai masih perlu diperiksa pada Moto G45.
+
 ## CP33 lokal · layar detail dan buku contoh
 
 Baca [CP33](CP33.md) untuk keputusan, cakupan pengujian bertahap dan tindak lanjut perangkat. Sumber aplikasi APK `2904267b5`. Pilih Jelajahi data contoh untuk investasi, pendanaan, cicilan, kendaraan dan impor. Data pembanding alat ukur tetap enam rekening dan 572 entri. Periksa berkas bukti sebelum meneruskan.
