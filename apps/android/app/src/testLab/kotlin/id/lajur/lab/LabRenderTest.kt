@@ -8157,6 +8157,55 @@ class LabRenderTest {
         }
     }
 
+    @Test @Config(qualifiers="in-rID-w360dp-h800dp-port-night-mdpi")
+    fun cp45DockRimIsVisibleWithoutFillingTheLens(){
+        animationScale(0f)
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger
+        val original=bounds("dock-tabs")
+        val add=bounds("add")
+        // The 5 dp inset around the hit targets belongs to the capsule.
+        // On the mdpi software canvas, only its outermost row should reflect light.
+        fun sample(dark:Boolean, navigation:NavigationStyle){
+            ui.runOnIdle{model.update{copy(dark=dark,english=false,general=general.copy(navigationStyle=navigation))}}
+            ui.waitForIdle()
+            ui.mainClock.advanceTimeBy(2000)
+            val tabs=bounds("dock-tabs")
+            assertEquals(original,tabs)
+            assertEquals(add,bounds("add"))
+            assertDisjointDockTouchTargets()
+            val label="cp45-"+navigation.name+if(dark)"-dark" else "-light"
+            capture(label)
+            val frame=ui.runOnIdle{
+                val root=ui.activity.window.decorView
+                Bitmap.createBitmap(root.width,root.height,Bitmap.Config.ARGB_8888).also{root.draw(Canvas(it))}
+            }
+            try{
+                val x=tabs.center.x.toInt()
+                val top=tabs.top.toInt()-5
+                val bottom=tabs.bottom.toInt()+4
+                fun green(x:Int,y:Int)=android.graphics.Color.green(frame.getPixel(x,y))
+                for((y,step) in listOf(top to 1,bottom to -1)){
+                    val inside=green(x,y+step*3)
+                    val edge=green(x,y)
+                    assertTrue("$label y=$y edge=$edge inside=$inside",
+                        (if(dark)edge-inside else inside-edge)>=40)
+                    for(i in 1..2)assertTrue("$label band at $y",
+                        kotlin.math.abs(green(x,y+i*step)-inside)<=3)
+                }
+                // The catchlights on the two curves should face opposite ways.
+                val shift=(tabs.width*.35f).toInt()
+                assertTrue("$label top",green(x-shift,top)>green(x+shift,top)+24)
+                assertTrue("$label bottom",green(x+shift,bottom)>green(x-shift,bottom)+24)
+            }finally{frame.recycle()}
+        }
+        try{
+            for(navigation in NavigationStyle.entries)for(dark in listOf(true,false))sample(dark,navigation)
+            assertSame(book,model.state.value.ledger)
+        }finally{animationScale(1f)}
+    }
+
     @Test fun actualDockRetargetsBeforeFirstTravelSettles() {
         animationScale(1f)
         start()
