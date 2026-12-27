@@ -10978,7 +10978,8 @@ class LabRenderTest {
                 assertTrue(model.state.value.journalExport)
                 androidBack()
             }else tap("range-journal")
-            assertEquals(span.filter(),model.state.value.filters)
+            val expectedScope=if(kind==ReportKind.Spending)span.filter().copy(kind=Kind.Expense) else span.filter()
+            assertEquals(expectedScope,model.state.value.filters)
             assertEquals(Tab.Journal,model.state.value.tab)
             assertSame(book,model.state.value.ledger)
         }
@@ -11683,6 +11684,291 @@ class LabRenderTest {
         androidBack()
         androidBack()
         repeat(2){ui.onNodeWithTag("batch-row-$it").assertIsOn()}
+        assertSame(book,model.state.value.ledger)
+    }
+
+    private fun cp42Show(tag:String){
+        ui.waitUntil(15_000){ui.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()}
+        ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
+        ui.waitForIdle()
+    }
+    private fun cp42Tap(tag:String){
+        cp42Show(tag)
+        ui.onNodeWithTag(tag).assertIsEnabled().performClick()
+        ui.waitForIdle()
+    }
+    private fun cp42Still(scene:String){
+        val folder=File(requireNotNull(System.getProperty("lajur.previews")))
+        ui.mainClock.advanceTimeBy(1500)
+        capture("cp42-idle-$scene")
+        ui.mainClock.advanceTimeBy(1000)
+        capture("cp42-still-$scene")
+        assertArrayEquals(scene,File(folder,"cp42-idle-$scene.png").readBytes(),File(folder,"cp42-still-$scene.png").readBytes())
+    }
+
+    @Test @Config(qualifiers="in-rID-w360dp-h800dp-port-night-mdpi")
+    fun cp42SpendingComparesMatchedDaysAndReturnsFromBothMonths(){
+        animationScale(1f)
+        val book=startExampleBook()
+        val model=ui.activity.model
+        val month=book.months.first()
+        val pairs=requireNotNull(book.compareSpending(month))
+        val index=pairs.rows.indexOfFirst{it.current>0 && it.previous>0}
+        val row=pairs.rows[index]
+        ui.runOnIdle{model.update{copy(tab=Tab.Analysis,panel=Panel.Report,report=ReportKind.Spending)}}
+        capture("cp42-spending")
+        cp42Tap("spending-compare")
+        capture("cp42-compare")
+        cp42Tap("spending-change-$index")
+        cp42Show("spending-before")
+        cp42Still("category")
+        for(now in listOf(false,true)){
+            cp42Tap(if(now)"spending-now" else "spending-before")
+            val state=model.state.value
+            assertEquals(Tab.Journal,state.tab)
+            assertEquals(pairs.criteria(row.category,now),state.filters)
+            val journal=book.journalResult(state.journalQuery(book))
+            assertEquals(if(now)row.current else row.previous,journal.expense)
+            assertEquals(0L,journal.income)
+            if(!now){
+                capture("cp42-category-source")
+                cp42Tap("journal-report-back")
+            }else androidBack()
+            assertEquals(Panel.Report,model.state.value.panel)
+            assertEquals(Tab.Analysis,model.state.value.tab)
+            ui.onNodeWithTag("spending-compare").assertIsSelected()
+            cp42Show("spending-now")
+        }
+        androidBack()
+        ui.onNodeWithTag("spending-now").assertDoesNotExist()
+        cp42Tap("spending-weeks")
+        cp42Tap("spending-week-0")
+        assertEquals(book.flowIntervals(month,7).first().criteria.copy(kind=Kind.Expense),model.state.value.filters)
+        androidBack()
+        ui.onNodeWithTag("spending-weeks").assertIsSelected()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun cp42CashFlowScopeMatchesJournalAndExportThenResets(){
+        animationScale(0f)
+        val book=startExampleBook()
+        val model=ui.activity.model
+        val month=book.months.first()
+        val a=month.entries.first{it.isCashFlow && book.refundIndex.net(it).signed<0}.account
+        ui.runOnIdle{model.update{copy(tab=Tab.Analysis,panel=Panel.Report,report=ReportKind.CashFlow,dark=false)}}
+        capture("cp42-cash")
+        for(kind in listOf(Kind.Income,Kind.Expense)){
+            cp42Tap("cash-"+kind.name)
+            val state=model.state.value
+            assertEquals(JournalFilter(kind=kind,cashOnly=true,monthOnly=true),state.filters)
+            val rows=book.journalResult(state.journalQuery(book))
+            assertEquals(if(kind==Kind.Income)month.income else -month.expense,rows.net)
+            androidBack()
+        }
+        cp42Tap("range-open")
+        cp42Tap("range-backward")
+        val prior=month.month.minusMonths(1)
+        ui.onNodeWithTag("range-active-period").assertTextContains("1 Nov – 30 Nov 2026")
+        cp42Tap("range-forward")
+        cp42Tap("range-accounts")
+        cp42Tap("range-account-"+a.id)
+        cp42Tap("range-metric-Expense")
+        capture("cp42-choices")
+        cp42Tap("range-run")
+        cp42Show("range-export")
+        capture("cp42-filtered")
+        cp42Tap("range-axes")
+        cp42Tap("range-axis-Payment")
+        cp42Show("range-row-0")
+        capture("cp42-groups")
+        val span=ReportSpan(prior.plusMonths(1).atDay(1),book.asOf,a.id)
+        val r=book.rangeReport(span,PivotAxis.Payment)
+        val line=r.rows.first{it.expense>0}
+        cp42Tap("range-row-0")
+        val session=model.state.value
+        assertEquals(span.filterBy(PivotAxis.Payment,line.key).copy(kind=Kind.Expense),session.filters)
+        assertEquals(line.expense,book.journalResult(session.journalQuery(book)).expense)
+        androidBack()
+        ui.onNodeWithTag("range-metric-Expense").assertIsSelected()
+        cp42Tap("range-export")
+        ui.onNodeWithTag("export-save").assertIsEnabled()
+        val exporting=model.state.value
+        assertTrue(exporting.journalExport)
+        assertEquals(span.filter().copy(kind=Kind.Expense),exporting.filters)
+        val selection=book.journalResult(exporting.journalQuery(book))
+        assertEquals(r.expense,selection.expense)
+        assertEquals(r.countFor(FlowMetric.Expense),selection.count)
+        cp42Show("export-journal-dates")
+        capture("cp42-export")
+        androidBack()
+        assertEquals(Tab.Journal,model.state.value.tab)
+        assertNull(model.state.value.panel)
+        capture("cp42-journal")
+        androidBack()
+        cp42Tap("range-axes")
+        ui.onNodeWithTag("range-axis-Payment").assertIsSelected()
+        cp42Tap("range-reset")
+        ui.onNodeWithTag("range-net").assertDoesNotExist()
+        ui.onNodeWithTag("range-metric-Net").assertIsSelected()
+        cp42Tap("range-accounts")
+        ui.onNodeWithTag("range-all").assertIsSelected()
+        androidBack()
+        capture("cp42-reset")
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test @Config(qualifiers="in-rID-w360dp-h800dp-port-night-mdpi")
+    fun cp42ScrubStepExtremaDailyJournalAndPrivacy(){
+        animationScale(1f)
+        val book=startExampleBook()
+        val model=ui.activity.model
+        val days=book.months.first().points
+        ui.runOnIdle{model.update{copy(tab=Tab.Analysis,panel=Panel.Report,report=ReportKind.Trends)}}
+        val chart=ui.onNodeWithTag("daily-chart")
+        cp42Show("daily-chart")
+        val s=Style(true,false)
+        fun point(i:Int){
+            val p=days[i]
+            ui.onNodeWithTag("day-label").assertTextEquals(s.day(p.date)+" "+p.date.year)
+            ui.onNodeWithTag("day-balance").assertTextEquals(s.money(p.value))
+        }
+        chart.performTouchInput{swipe(Offset(width-12f,center.y),Offset(5f,center.y),durationMillis=460)}
+        point(0)
+        ui.onNodeWithTag("day-prev").assertIsNotEnabled()
+        cp42Tap("day-next")
+        point(1)
+        cp42Tap("day-prev")
+        point(0)
+        cp42Tap("trend-low")
+        point(days.indices.minByOrNull{days[it].value}!!)
+        cp42Tap("trend-high")
+        point(days.indices.maxByOrNull{days[it].value}!!)
+        chart.performSemanticsAction(SemanticsActions.SetProgress){it(5f)}
+        point(5)
+        cp42Still("trend")
+        cp42Show("trend-mode-1")
+        ui.mainClock.autoAdvance=false
+        try{
+            ui.onNodeWithTag("trend-mode-1").performClick()
+            for(i in 0..16){
+                if(i>0)ui.mainClock.advanceTimeBy(32)
+                capture("motion-cp42-change-"+(32*i).toString().padStart(3,'0'))
+            }
+        }finally{ui.mainClock.autoAdvance=true}
+        ui.waitForIdle()
+        cp42Tap("trend-low")
+        cp42Show("day-journal")
+        capture("cp42-movement")
+        val date=days.indices.minByOrNull{days[it].value-(days.getOrNull(it-1)?.value?:book.months.first().opening)}!!
+        cp42Tap("day-journal")
+        assertEquals(days[date].date,model.state.value.filters.from)
+        assertEquals(days[date].date,model.state.value.filters.until)
+        androidBack()
+        ui.onNodeWithTag("trend-mode-1").assertIsSelected()
+        cp42Tap("daily-history")
+        ui.onNodeWithTag("day-journal").assertDoesNotExist()
+        capture("cp42-history")
+        cp42Tap("balance-day-0")
+        androidBack()
+        ui.onNodeWithTag("daily-history").assertIsSelected()
+        androidBack()
+        cp42Tap("trend-mode-0")
+        point(0)
+        ui.runOnIdle{model.update{copy(walletHidden=true)}}
+        ui.onNodeWithTag("daily-chart").assertDoesNotExist()
+        ui.onAllNodes(hasText("Rp",substring=true),useUnmergedTree=true).assertCountEquals(0)
+        capture("cp42-hidden")
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun cp42SinglePointFlatEmptyAndNegativeMonthInEnglish(){
+        animationScale(0f)
+        val source=startExampleBook()
+        val model=ui.activity.model
+        val a=source.activeManual().first().copy(opening=-890123456789L,openingDate=null)
+        val single=source.copy(asOf=source.asOf.withDayOfMonth(1),accounts=listOf(a),entries=emptyList(),refunds=emptyList(),planned=emptyList())
+        ui.runOnIdle{model.update{copy(ledger=single,tab=Tab.Analysis,panel=Panel.Trend,dark=false,english=true)}}
+        ui.onNodeWithTag("day-prev").assertIsNotEnabled()
+        ui.onNodeWithTag("day-next").assertIsNotEnabled()
+        ui.onNodeWithTag("day-journal").assertIsNotEnabled()
+        ui.onNodeWithTag("trend-high").assertDoesNotExist()
+        capture("cp42-one")
+        val flat=single.copy(asOf=source.asOf)
+        ui.runOnIdle{model.update{copy(ledger=flat)}}
+        ui.onNodeWithTag("trend-caption").assertTextEquals("Same closing balance each day.")
+        ui.onNodeWithTag("trend-low").assertDoesNotExist()
+        capture("cp42-flat")
+        ui.runOnIdle{model.update{copy(panel=Panel.Report,report=ReportKind.Spending)}}
+        capture("cp42-spend-empty")
+        cp42Tap("spending-compare")
+        ui.onNodeWithText("No spending in either period.").assertExists()
+        ui.runOnIdle{model.update{copy(report=ReportKind.CashFlow)}}
+        ui.onNodeWithTag("flow-journal").assertDoesNotExist()
+        ui.onNodeWithTag("cash-Income").assertIsNotEnabled()
+        capture("cp42-empty")
+        ui.runOnIdle{model.update{copy(panel=null)}}
+        capture("cp42-analysis-empty")
+    }
+
+    @Test fun cp42GroupedAndAccountReportsKeepSourceWhenGoingBack(){
+        animationScale(1f)
+        val book=startExampleBook()
+        val model=ui.activity.model
+        val month=book.months.first()
+        ui.runOnIdle{model.update{copy(tab=Tab.Analysis,panel=Panel.Report,report=ReportKind.Pivot)}}
+        cp42Tap("pivot-Account")
+        cp42Tap("pivot-row-0")
+        cp42Show("pivot-journal")
+        capture("cp42-pivot")
+        ui.onNodeWithTag("pivot-journal").performTouchInput{down(center);cancel()}
+        ui.waitForIdle()
+        assertEquals(Panel.Report,model.state.value.panel)
+        assertNull(model.state.value.reportReturn)
+        cp42Tap("pivot-journal")
+        val row=book.pivot(month,PivotAxis.Account).first()
+        assertEquals(pivotFilter(PivotAxis.Account,row.key),model.state.value.filters)
+        androidBack()
+        ui.onNodeWithTag("pivot-Account").assertIsSelected()
+        cp42Show("pivot-journal")
+        ui.runOnIdle{model.update{copy(report=ReportKind.NetWorth)}}
+        val a=month.entries.first().account
+        cp42Show("worth-account-"+a.id)
+        capture("cp42-worth")
+        cp42Tap("worth-account-"+a.id)
+        assertEquals(JournalFilter(accountId=a.id,from=month.month.atDay(1),until=book.asOf),model.state.value.filters)
+        androidBack()
+        assertEquals(ReportKind.NetWorth,model.state.value.report)
+        ui.runOnIdle{model.update{copy(report=ReportKind.Contributions)}}
+        cp42Tap("capital-quarterly")
+        cp42Show("contrib-chart")
+        capture("cp42-quarters")
+        ui.runOnIdle{model.update{copy(walletHidden=true)}}
+        ui.onNodeWithTag("contrib-chart").assertDoesNotExist()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test @Config(qualifiers="in-rID-w360dp-h800dp-port-night-mdpi")
+    fun cp42JournalRecreationKeepsReportAndDailyRowsScrollClear(){
+        animationScale(1f)
+        val book=startExampleBook()
+        val model=ui.activity.model
+        ui.runOnIdle{model.update{copy(tab=Tab.Analysis,panel=Panel.Report,report=ReportKind.Trends)}}
+        cp42Tap("daily-history")
+        cp42Show("balance-day-10")
+        val day=ui.onNodeWithTag("balance-day-6").assertIsDisplayed()
+        day.assertHeightIsAtLeast(48.dp)
+        capture("cp42-scrolled")
+        cp42Tap("balance-day-0")
+        val original=ui.activity
+        ui.activityRule.scenario.recreate()
+        ui.waitForIdle()
+        assertNotSame(original,ui.activity)
+        assertSame(model,ui.activity.model)
+        assertEquals(Tab.Journal,model.state.value.tab)
+        cp42Tap("journal-report-back")
+        assertEquals(ReportKind.Trends,model.state.value.report)
+        ui.onNodeWithTag("daily-history").assertIsSelected()
+        cp42Show("balance-day-0")
         assertSame(book,model.state.value.ledger)
     }
 
