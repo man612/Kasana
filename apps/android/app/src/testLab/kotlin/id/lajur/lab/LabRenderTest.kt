@@ -2921,6 +2921,84 @@ class LabRenderTest {
         }
     }
 
+    @Test fun cp35LabHonorsPrivacyAndResetsAfterExit(){
+        val book=openDesignLab()
+        val model=ui.activity.model
+        ui.runOnIdle{model.update{copy(english=true,walletHidden=true)}}
+        labHit("theme-0")
+        labHit("large")
+        labHit("quiet")
+        labHit("open-Form")
+        ui.onNodeWithTag("lab-hide").assertIsOn().assertIsNotEnabled()
+        ui.onNodeWithTag("lab-amount").assertDoesNotExist()
+        capture("cp35-private")
+        androidBack()
+        labHit("open-Motion")
+        ui.onNodeWithTag("lab-chart").assertDoesNotExist()
+        labHit("change")
+        ui.onNodeWithTag("lab-chart").assertDoesNotExist()
+        androidBack()
+        androidBack()
+        ui.onNodeWithTag("lab-catalog").assertDoesNotExist()
+        ui.runOnIdle{
+            assertTrue(model.state.value.walletHidden)
+            assertTrue(model.state.value.english==true)
+            assertEquals(book,model.state.value.ledger)
+            model.update{copy(panel=Panel.Lab)}
+        }
+        ui.onNodeWithTag("lab-large").assertIsOff()
+        ui.onNodeWithTag("lab-quiet").assertIsOff()
+        ui.onNodeWithTag("lab-theme-1").assertIsSelected()
+        ui.onNodeWithText("Component examples").assertExists()
+    }
+
+    @Test @Config(qualifiers="in-rID-w320dp-h740dp-port-night-mdpi")
+    fun cp35LabNarrowPickerAndConfirmation(){
+        val book=openDesignLab()
+        labHit("large")
+        labHit("open-Actions")
+        labHit("delete")
+        ui.onNodeWithTag("lab-confirm").performScrollTo().assertIsDisplayed()
+        capture("cp35-narrow-confirm")
+        androidBack()
+        androidBack()
+        labHit("open-Picker")
+        labHit("account")
+        ui.onNodeWithTag("lab-search").performTextReplacement("utama")
+        ui.onNodeWithTag("lab-option-2").assertDoesNotExist()
+        ui.onNodeWithTag("lab-option-1").performScrollTo().assertIsDisplayed()
+        capture("cp35-narrow-picker")
+        labHit("option-1")
+        labHit("expand")
+        ui.onNodeWithTag("lab-picked").assertTextContains("Rekening utama")
+        androidBack()
+        androidBack()
+        labHit("open-Glass")
+        labHit("material-2")
+        capture("cp35-narrow-glass")
+        androidBack()
+        labHit("open-Motion")
+        labHit("chart-prev")
+        capture("cp35-narrow-chart")
+        ui.runOnIdle{assertEquals(book,ui.activity.model.state.value.ledger)}
+    }
+
+    @Test fun cp35LabTestingToolsAreReachableBelowTheFold(){
+        val book=openDesignLab()
+        val item=ui.onNodeWithTag("lab-open-Calibration")
+        item.performScrollTo()
+        ui.waitForIdle()
+        val bounds=item.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        with(ui.density){
+            assertTrue(bounds.height>=48.dp.toPx() && bounds.width>=48.dp.toPx())
+        }
+        checkSheetActions("cp35-after-scroll")
+        item.performClick()
+        ui.onNodeWithTag("lab-back").assertIsDisplayed()
+        androidBack()
+        ui.runOnIdle{assertEquals(book,ui.activity.model.state.value.ledger)}
+    }
+
     @Test fun cp34InspectAndCancelSecondaryActions(){
         val book=startExampleBook()
         val model=ui.activity.model
