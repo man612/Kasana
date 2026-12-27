@@ -66,34 +66,30 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
                     Column(Modifier.weight(1f)){Label(s("Masuk","Income"),12,color=s.muted);FittedRollingMoney(rows.filter{it.signed>0}.groupTotal(),18,s.green)}
                     Column(Modifier.weight(1f)){Label(s("Keluar","Expense"),12,color=s.muted);FittedRollingMoney(-rows.filter{it.signed<0}.groupTotal(),18,s.red)}
                 }
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    Action(s("Pilih transaksi","Select records"),Modifier.weight(1.4f).testTag("group-add"),true){navigate(Panel.GroupAdd)}
-                    Action(s("Ubah grup","Edit group"),Modifier.weight(1f).testTag("group-edit")){navigate(Panel.GroupEdit)}
-                }
             }}
-            RevealItem(1){Label(rows.size.toString()+" "+s("transaksi","transactions"),13,true,s.muted)}
-            rows.forEachIndexed{i,row->RevealItem(i+2){
-                CatalogGroup {
-                    Row(verticalAlignment=Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) {
-                            CatalogRow(row.note.ifBlank{row.category.name},s.day(row.date)+" · "+row.account.name+
-                                if(row.isPlanned) " · "+s("Terencana","Planned") else "",row.signed,
-                                modifier=Modifier.testTag("group-member-"+row.id),open={
-                                    model.update{copy(panel=Panel.Receipt,receipt=row,receiptOrigin=Panel.GroupDetail)}
-                                })
-                        }
-                        Box(Modifier.size(48.dp).testTag("group-remove-"+row.id)
-                            .semantics { contentDescription=s("Keluarkan dari grup","Remove from group") }
-                            .motionClick { model.update{copy(panel=Panel.GroupRemove,selectedGroupMemberId=row.id,groupIssue=null)} },
-                            contentAlignment=Alignment.Center) {
-                            Box(Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(s.red.copy(.10f)),contentAlignment=Alignment.Center) {
-                                Label("−",20,true,s.red)
-                            }
-                        }
-                    }
+            var manage by rememberReading("TransactionGroupPanel.manage",group.id){mutableStateOf(false)}
+            ChoiceSegments(listOf(s("Transaksi","Entries"),s("Kelola","Manage")),if(manage)1 else 0,
+                tag={if(it==0)"group-entries" else "group-manage"},role=androidx.compose.ui.semantics.Role.Tab){manage=it==1}
+            if(manage){
+                Action(s("Ubah grup","Edit group"),Modifier.fillMaxWidth().testTag("group-edit"),true){navigate(Panel.GroupEdit)}
+                Label(s("Pilih transaksi untuk dikeluarkan. Catatan asli tetap tersimpan.",
+                    "Choose an entry to remove. Original records are kept."),14,color=s.muted)
+            }else if(group.transactionIds.size<50){
+                Action(s("Tambah transaksi ke grup","Add entries to group"),Modifier.fillMaxWidth().testTag("group-add"),true){navigate(Panel.GroupAdd)}
+            }
+            CatalogGroup{
+                rows.forEachIndexed{i,row->
+                    if(i>0)SheetRule()
+                    CatalogRow(row.note.ifBlank{row.category.name},s.day(row.date)+" · "+row.account.name+
+                        if(row.isPlanned) " · "+s("Terencana","Planned") else "",row.signed,
+                        modifier=Modifier.testTag((if(manage)"group-remove-"else "group-member-")+row.id),open={
+                            if(manage)model.update{copy(panel=Panel.GroupRemove,selectedGroupMemberId=row.id,groupIssue=null)}
+                            else model.update{copy(panel=Panel.Receipt,receipt=row,receiptOrigin=Panel.GroupDetail)}
+                        })
                 }
-            }}
-            RevealItem(rows.size+2){IntentAction(s("Hapus grup","Delete group"),Modifier.fillMaxWidth().testTag("group-delete"),ActionIntent.Destructive,true){navigate(Panel.GroupDelete)}}
+            }
+            if(manage)IntentAction(s("Bubarkan grup","Dissolve group"),Modifier.fillMaxWidth().testTag("group-delete"),
+                ActionIntent.Destructive,true){navigate(Panel.GroupDelete)}
         }
         Panel.GroupCreate,Panel.GroupEdit,Panel.GroupAdd -> {
             val creating=session.panel==Panel.GroupCreate

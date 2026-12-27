@@ -99,7 +99,7 @@ internal val LocalAnalysisSection = staticCompositionLocalOf<MutableState<String
 @Composable internal fun GoalScenario(book:Ledger,g:Goal,model:LabModel){
     val s=style
     if(g.status==GoalStatus.Archived)return
-    key(g.id){InsightFold("goal-scenario",s("Simulasi tabungan","Savings simulation")){
+    key(g.id){Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
         val need=remember(book,g){book.goalNeed(g)}
         val history=remember(book,g){book.goalHistory(g)}
         var digits by rememberReading("InsightPanels.digits",g){mutableStateOf(g.plannedMonthly?.toString().orEmpty())}

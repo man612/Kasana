@@ -85,26 +85,25 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                     UpcomingBills(ledger,model)
                     return
                 }
-                CatalogRow(title,s("Lihat tanggal dan perkiraan saldo","Review dates and estimated balances"),
-                    modifier=Modifier.testTag("bill-calendar"),glyph=LajurGlyph.Calendar,open={section.value=null;agenda=true})
+                val upcoming=remember(ledger){ledger.billWindow().filter{it.date>=ledger.asOf}}
+                val overdue=active.count{it.due?.isBefore(ledger.asOf)==true}
+                val totals=remember(upcoming){
+                    val known=upcoming.mapNotNull{it.signed}
+                    known.filter{it<0}.sumOf{-it.toBigInteger()} to known.filter{it>0}.sumOf{it.toBigInteger()}
+                }
+                Card{
+                    Label(s("Perlu dibayar dalam 30 hari","Due in the next 30 days"),14,true,s.muted)
+                    if(totals.first.bitLength()<64)FittedRollingMoney(totals.first.toLong(),30)
+                    else Label(s.grossMoney(totals.first),24,true)
+                    ValuePair(s.grossMoney(totals.second)){Label(s("Perkiraan pemasukan","Expected income"),13,color=s.muted)}
+                    if(overdue>0)Label(overdue.toString()+s(" jadwal lewat tempo di luar total"," overdue schedules excluded"),13,true,s.red)
+                    if(upcoming.any{it.signed==null})Label(s("Nominal kosong belum dihitung.","Unspecified amounts excluded."),13,color=s.muted)
+                    SheetRule()
+                    CatalogRow(title,s("Lihat tanggal dan perkiraan saldo","Review dates and estimated balances"),
+                        modifier=Modifier.testTag("bill-calendar"),glyph=LajurGlyph.Calendar,open={section.value=null;agenda=true})
+                }
             }
             val expenses=remember(active){active.filter{it.direction==Kind.Expense}}
-            val soonest=remember(active){active.filter{it.due!=null}.minByOrNull{requireNotNull(it.due)}}
-            val overdue=remember(active,ledger.asOf){active.count{it.due?.isBefore(ledger.asOf)==true}}
-            if(soonest?.due!=null)Card{
-                val income=soonest.direction==Kind.Income
-                val late=overdue>0
-                val status=when{
-                    late->overdue.toString()+s(" tertunda"," overdue")
-                    soonest.due==ledger.asOf->s("Hari ini","Today")
-                    else->s("Berikutnya","Up next")
-                }
-                Label(status+" · "+s.fullDate(soonest.due),13,true,if(late)s.red else s.muted)
-                CatalogRow(soonest.name,if(income)s("Pemasukan","Income")else s("Pengeluaran","Expense"),
-                    soonest.expectedAmount?.let{if(income)it else -it},modifier=Modifier.testTag("bill-earliest"),open={
-                        model.update{copy(panel=Panel.BillDetail,selectedBillId=soonest.id,billIssue=null)}
-                    })
-            }
             Create()
             SearchEntry(query,s("Cari jadwal","Search schedules"),"bill-search"){query=it.take(100)}
             var from by rememberReading("BillPanel.from"){mutableStateOf("")}
@@ -116,11 +115,16 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                 (start==null || last==null || start<=last)
             val restricted=from.isNotBlank() || through.isNotBlank()
             val window=section.value=="bill-window"
-            CatalogGroup{
-                CatalogRow(s("Saring jadwal","Filter schedules"),listOf(
-                    if(activeOnly)s("Aktif","Active")else s("Semua status","All statuses"),
-                    type?.let{s.billType(it)}?:s("Semua jenis","All types")).joinToString(" · "),
-                    modifier=Modifier.testTag("bill-type-filter"),expanded=typesOpen,open={section.value=if(typesOpen)null else "type"})
+            Card{
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                    DetailChoice(s("Saring","Filter"),listOfNotNull(
+                        if(activeOnly)s("Aktif","Active")else s("Semua","All"),
+                        type?.let{s.billType(it)}).joinToString(" · "),
+                        Modifier.weight(1f).testTag("bill-type-filter"),expanded=typesOpen,stacked=true){section.value=if(typesOpen)null else "type"}
+                    DetailChoice(s("Urutkan","Sort"),s(sort.idText,sort.enText),
+                        Modifier.weight(1f).testTag("bill-window"),expanded=window,stacked=true){section.value=if(window)null else "bill-window"}
+                }
+                if(restricted)Label(s("Tanggal jatuh tempo ","Due dates ")+from.ifEmpty{"…"}+" – "+through.ifEmpty{"…"},13,true)
             }
             if(typesOpen)Card{
                 ChoiceCheck(s("Hanya jadwal aktif","Active schedules only"),activeOnly,Modifier.fillMaxWidth().testTag("bill-active-filter")){activeOnly=!activeOnly}
@@ -129,11 +133,6 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                 ChoiceSegments(types.map{it?.let{s.billType(it)}?:s("Semua","All")},types.indexOf(type),
                     tag={"bill-filter-"+(types[it]?.name?:"all")},vertical=true){type=types[it]}
                 Action(s("Lihat daftar","Show list"),Modifier.fillMaxWidth().testTag("bill-filter-done")){section.value=null}
-            }
-            CatalogGroup{
-                CatalogRow(s("Urutan dan tanggal","Order and dates"),s(sort.idText,sort.enText)+
-                    if(restricted)" · "+from.ifEmpty{"…"}+" – "+through.ifEmpty{"…"} else "",
-                    modifier=Modifier.testTag("bill-window"),expanded=window,open={section.value=if(window)null else "bill-window"})
             }
             if(window)Card{
                 Label(s("Urutkan berdasarkan","Sort by"),13,true,s.muted)
@@ -228,85 +227,87 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                 if(b.due!=null)ValuePair(s.fullDate(b.due)){Label(status,14,true,if(live && b.due<ledger.asOf)s.red else s.muted)}
                 else Label(status,14,true,s.muted)
                 if(payer!=null)ValuePair(payer.name){Label(s("Rekening","Account"),13,color=s.muted)}
-                if(live && b.due!=null){
-                    Label(s("Tidak ada transfer otomatis. Pilih cara mencatat periode ini.",
-                        "No automatic transfer. Choose how to record this period."),13,color=s.muted)
-                    Action(if(income)s("Catat penerimaan","Review income")else s("Catat pembayaran","Review payment"),
-                        Modifier.fillMaxWidth().testTag("bill-pay"),true){navigate(Panel.BillPay)}
-                    Action(s("Lewati periode ini","Skip this period"),Modifier.fillMaxWidth().testTag("bill-skip")){navigate(Panel.BillSkip)}
-                }
             }
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                Action(s("Ubah jadwal","Edit schedule"),Modifier.weight(1f).testTag("bill-edit")){navigate(Panel.BillEdit)}
-                if(!b.completed)Action(if(b.active)s("Jeda","Pause")else s("Aktifkan","Resume"),Modifier.weight(1f).testTag("bill-toggle"),enabled=!session.saving){
-                    model.applyBill(BillChange.Toggle(b.id))
-                }
-            }
-            if(b.active && !b.completed && b.due!=null)InsightFold("bill-future",s("Tanggal berikutnya","Upcoming dates")){
-                Card{
-                    Label(s("Termasuk periode yang sedang berjalan. Tidak ada pembayaran otomatis.",
-                        "Includes the current period. Nothing is paid automatically."),12,color=s.muted)
-                    b.upcomingDates(6).forEachIndexed{i,date->
-                        ValuePair(s.fullDate(date),Modifier.testTag("bill-date-"+i)){Label(s("Periode ","Period ")+(i+1),13)}
+            var page by rememberReading("BillPanel.page",b.id){mutableIntStateOf(0)}
+            ChoiceSegments(listOf(s("Jadwal","Schedule"),s("Riwayat","History"),s("Kelola","Manage")),page,
+                tag={"bill-tab-"+it},role=androidx.compose.ui.semantics.Role.Tab){page=it}
+            when(page){
+                0->{
+                    if(live && b.due!=null){
+                        Label(s("Catat setelah uang berpindah. Tidak ada transfer otomatis.","Record after funds move. No automatic transfers."),13,color=s.muted)
+                        Action(if(income)s("Catat penerimaan","Record income")else s("Catat pembayaran","Record payment"),
+                            Modifier.fillMaxWidth().testTag("bill-pay"),true){navigate(Panel.BillPay)}
+                        BareAction(s("Lewati periode ini","Skip this period"),Modifier.fillMaxWidth().testTag("bill-skip")){navigate(Panel.BillSkip)}
                     }
-                }
-            }
-            RevealItem(2){CatalogGroup{
-                if(payer==null){CatalogRow(s("Rekening","Account"),s("Belum dipilih","Not selected"),glyph=LajurGlyph.Wallet);SheetRule()}
-                CatalogRow(s("Kategori","Category"),ledger.categories.firstOrNull{it.id==b.categoryId}?.name?:s("Tidak ditentukan","Not set"),glyph=LajurGlyph.Tag)
-                SheetRule();CatalogRow(s("Mulai","Start"),s.fullDate(b.start),glyph=LajurGlyph.Calendar)
-                SheetRule();CatalogRow(s("Berakhir","End"),s.fullDate(b.end),glyph=LajurGlyph.Clock)
-                if(b.notes.isNotBlank()){SheetRule();CatalogRow(s("Catatan","Notes"),b.notes)}
-                b.maxOccurrences?.let{SheetRule();CatalogRow(s("Jumlah periode","Periods"),it.toString())}
-            }}
-            if(b.periods.isNotEmpty())InsightFold("bill-timing",s("Ketepatan pembayaran","Payment timing")){
-                val records=remember(ledger,b){ledger.paymentTimeline(b)}
-                var late by rememberReading("BillPanel.late"){mutableStateOf(false)}
-                val overdue=records.count{(it.offset?:0)>0}
-                CatalogRow(s("Terlambat","Late")+" · "+overdue,selected=late,multiple=true,open={late=!late})
-                for(item in records){
-                    val days=item.offset
-                    if(late && (days==null || days<=0L))continue
-                    val note=when{
-                        item.period.status==BillPeriodStatus.Skipped->s("Dilewati","Skipped")
-                        days==null->s("Tanpa catatan tertaut","No linked record")
-                        days==0L->s("Tepat waktu","On time")
-                        days<0L->(-days).toString()+s(" hari lebih awal"," days early")
-                        else->days.toString()+s(" hari terlambat"," days late")
+                    BillSettlement(ledger,b,model,session.saving)
+                    if(b.active && !b.completed && b.due!=null)InsightFold("bill-future",s("Tanggal berikutnya","Upcoming dates")){
+                        Card{
+                            Label(s("Termasuk periode yang sedang berjalan. Tidak ada pembayaran otomatis.",
+                                "Includes the current period. Nothing is paid automatically."),12,color=s.muted)
+                            b.upcomingDates(6).forEachIndexed{i,date->
+                                ValuePair(s.fullDate(date),Modifier.testTag("bill-date-"+i)){Label(s("Periode ","Period ")+(i+1),13)}
+                            }
+                        }
                     }
-                    CatalogRow(s.fullDate(item.period.due),note,item.entry?.signed)
+                    RevealItem(2){CatalogGroup{
+                        if(payer==null){CatalogRow(s("Rekening","Account"),s("Belum dipilih","Not selected"),glyph=LajurGlyph.Wallet);SheetRule()}
+                        CatalogRow(s("Kategori","Category"),ledger.categories.firstOrNull{it.id==b.categoryId}?.name?:s("Tidak ditentukan","Not set"),glyph=LajurGlyph.Tag)
+                        SheetRule();CatalogRow(s("Mulai","Start"),s.fullDate(b.start),glyph=LajurGlyph.Calendar)
+                        SheetRule();CatalogRow(s("Berakhir","End"),s.fullDate(b.end),glyph=LajurGlyph.Clock)
+                        if(b.notes.isNotBlank()){SheetRule();CatalogRow(s("Catatan","Notes"),b.notes)}
+                        b.maxOccurrences?.let{SheetRule();CatalogRow(s("Jumlah periode","Periods"),it.toString())}
+                    }}
+                }
+                1->{
+                    val records=remember(ledger,b){ledger.paymentTimeline(b)}
+                    val paid=records.filter{it.period.status==BillPeriodStatus.Paid}
+                    val amounts=paid.mapNotNull{it.entry?.signed?.toBigInteger()?.abs()}
+                    val overdue=records.count{(it.offset?:0)>0}
+                    var late by rememberReading("BillPanel.late",b.id,overdue){mutableStateOf(false)}
+                    Card{
+                        ValuePair((paid.size+b.historicalPaid).toString()){Label(s("Periode lunas","Paid periods"),14,true)}
+                        ValuePair(s.grossMoney(amounts.sumOf{it})){Label(s("Total transaksi tertaut","Linked total"),14,true)}
+                        if(amounts.size<paid.size+b.historicalPaid)Label(s("Periode tanpa transaksi tidak masuk total.","Unlinked periods excluded."),13,color=s.muted)
+                        if(records.isEmpty() && b.historicalPaid==0)Label(s("Riwayat muncul setelah periode dicatat atau dilewati.","Record or skip a period to see it here."),13,color=s.muted)
+                        if(overdue>0)ChoiceCheck(s("Hanya yang terlambat","Late only")+" · "+overdue,late,
+                            Modifier.fillMaxWidth().testTag("bill-timing")){late=!late}
+                    }
+                    if(records.isNotEmpty())CatalogGroup{
+                        for(item in records){
+                            val days=item.offset
+                            if(late && (days==null || days<=0L))continue
+                            val note=when{
+                                item.period.status==BillPeriodStatus.Skipped->s("Dilewati","Skipped")
+                                days==null->s("Tanpa catatan tertaut","No linked record")
+                                days==0L->s("Tepat waktu","On time")
+                                days<0L->(-days).toString()+s(" hari lebih awal"," days early")
+                                else->days.toString()+s(" hari terlambat"," days late")
+                            }
+                            val entry=item.entry
+                            val delta=entry?.let{e->b.expectedAmount?.let{e.signed.toBigInteger().abs()-it.toBigInteger()}}
+                            val detail=if(delta==null || delta.signum()==0)note else note+" · "+
+                                (if(delta.signum()>0)s("lebih ","over by ")else s("kurang ","under by "))+s.grossMoney(delta.abs())
+                            CatalogRow(s.fullDate(item.period.due),detail,entry?.signed,
+                                modifier=if(entry!=null)Modifier.testTag("bill-paid-"+entry.id)else Modifier,
+                                open=entry?.let{e->{model.update{if(panel!=Panel.BillDetail || selectedBillId!=b.id || this.ledger!==session.ledger)this else
+                                    copy(panel=Panel.Receipt,receipt=e,receiptOrigin=Panel.BillDetail)}}})
+                        }
+                    }
+                    PaymentHistoryActions(ledger,b,model,session.saving)
+                }
+                else->{
+                    Label(s("Perubahan jadwal tidak memindahkan uang.","Schedule changes never move money."),14,color=s.muted)
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        Action(s("Ubah jadwal","Edit schedule"),Modifier.weight(1f).testTag("bill-edit")){navigate(Panel.BillEdit)}
+                        if(!b.completed)Action(if(b.active)s("Jeda","Pause")else s("Aktifkan","Resume"),Modifier.weight(1f).testTag("bill-toggle"),enabled=!session.saving){
+                            model.applyBill(BillChange.Toggle(b.id))
+                        }
+                    }
+                    RevealItem(4){IntentAction(s("Hapus jadwal","Delete schedule"),Modifier.fillMaxWidth().testTag("bill-delete"),ActionIntent.Destructive,!session.saving){
+                        navigate(Panel.BillDelete)
+                    }}
                 }
             }
-            if(b.periods.isNotEmpty())InsightFold("bill-posted",s("Bandingkan pembayaran","Compare payments")){
-                val paid=remember(ledger,b){ledger.paymentTimeline(b).filter{it.period.status==BillPeriodStatus.Paid}}
-                val amounts=paid.mapNotNull{it.entry?.signed?.toBigInteger()?.abs()}
-                Label(s("Terhubung ","Linked ")+amounts.size+" / "+(paid.size+b.historicalPaid),14,true)
-                Label(s("Total tercatat ","Recorded total ")+s.grossMoney(amounts.sumOf{it}),15,true)
-                for(row in paid){
-                    val e=row.entry?:continue
-                    val delta=b.expectedAmount?.let{e.signed.toBigInteger().abs()-it.toBigInteger()}
-                    CatalogRow(row.period.due.toString(),delta?.let{s("Selisih dari nominal saat ini ","Difference from current amount ")+s.grossMoney(it)},e.signed,
-                        modifier=Modifier.testTag("bill-paid-"+e.id),open={
-                            model.update{if(panel!=Panel.BillDetail || selectedBillId!=b.id || this.ledger!==session.ledger)this else
-                                copy(panel=Panel.Receipt,receipt=e,receiptOrigin=Panel.BillDetail)}
-                        })
-                }
-            }
-            RevealItem(3){Card{
-                Label(s("Riwayat pembayaran","Payment history"),16,true)
-                Label((b.historicalPaid+b.periods.count{it.status==BillPeriodStatus.Paid}).toString()+" "+s("periode lunas","paid periods"),13,color=s.muted)
-                if(b.historicalPaid>0)Label(s("Rincian periode lama belum dimuat di sesi offline.","Older period details are not loaded offline."),12,color=s.muted)
-                b.periods.asReversed().forEach{period->
-                    val row=ledger.entries.firstOrNull{it.id==period.transactionId}
-                    CatalogRow(s.fullDate(period.due),if(period.status==BillPeriodStatus.Paid)s("Lunas","Paid")else s("Dilewati","Skipped"),
-                        row?.signed,open=row?.let{e->{model.update{copy(panel=Panel.Receipt,receipt=e,receiptOrigin=Panel.BillDetail)}}})
-                }
-            }}
-            PaymentHistoryActions(ledger,b,model,session.saving)
-            BillSettlement(ledger,b,model,session.saving)
-            RevealItem(4){IntentAction(s("Hapus jadwal","Delete schedule"),Modifier.fillMaxWidth().testTag("bill-delete"),ActionIntent.Destructive,!session.saving){
-                navigate(Panel.BillDelete)
-            }}
             Error()
         }
         Panel.BillCreate,Panel.BillEdit->{

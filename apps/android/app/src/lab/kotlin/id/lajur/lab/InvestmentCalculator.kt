@@ -52,7 +52,8 @@ internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
     }
     val projection=remember(params){projectInvestment(params)}
     val section=rememberFormPicker("investment.tools")
-    val settingsScroll=rememberScrollState()
+    var step by rememberReading("InvestmentCalculator.step"){mutableIntStateOf(0)}
+    val settingsScroll=key(step){rememberScrollState()}
     val resultScroll=rememberScrollState()
     if(showPresets && expanded){
         DetailHeading(s("Contoh imbal hasil","Example rates"),"projection-return-back"){showPresets=false}
@@ -76,67 +77,77 @@ internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
             section.value=null
         }
         ScrollableFormWithPinnedAction(settingsScroll,body={
-            Card{
-                Label(s("Modal dan setoran","Capital and savings"),16,true)
-                Label(s("Modal awal","Initial balance"),13,true,s.muted)
-                Field(initial,s("Modal awal","Initial balance"),"projection-initial",true){initial=it}
-                BareAction(s("Pakai saldo rekening","Use account balances"),Modifier.fillMaxWidth().testTag("projection-use-current")){initial=currentBalance.toString()}
-                Label(s("Setoran per bulan","Monthly contribution"),13,true,s.muted)
-                Field(contribution,s("Setoran","Contribution"),"projection-contribution",true){contribution=it;seedPeriod=0}
-                Label(s("Isi dari rata-rata sisa uang per bulan","Average net cash flow"),12,color=s.muted)
-                val presets = listOf(3, 6, 12, -1)
-                ChoiceSegments(presets.map { if (it < 0) s("Semua","All") else it.toString()+s(" bln"," mo") },
-                    presets.indexOf(seedPeriod), { "projection-seed-${presets[it]}" },
-                    font=12) { index ->
-                    val n = presets[index]
-                    seedPeriod = n
-                    contribution = ledger.averageContribution(if (n < 0) ledger.months.size else n).toString()
-                }
+            ChoiceSegments(listOf(s("Setoran","Deposits"),s("Asumsi","Rates"),s("Bantuan","Tools")),step,
+                tag={"projection-step-"+it},role=androidx.compose.ui.semantics.Role.Tab){
+                section.value=null
+                step=it
             }
-            Card{
-                Label(s("Waktu dan pertumbuhan","Time and growth"),16,true)
-                Label(s("Jangka waktu (tahun)","Time horizon (years)"),13,true,s.muted)
-                Field(years,s("0–100 tahun","0–100 years"),"projection-years"){years=it.filter(Char::isDigit).take(3)}
-                val terms=listOf(1,5,10,20)
-                ChoiceSegments(terms.map{it.toString()+s(" th"," yr")},terms.indexOf(years.toIntOrNull()?:-1),
-                    tag={"projection-term-"+terms[it]}){years=terms[it].toString()}
-                Label(s("Imbal hasil per tahun (%)","Annual return (%)"),13,true,s.muted)
-                Field(rate,s("Persentase tahunan","Annual %"),"projection-rate"){rate=it.take(9);preset="custom"}
-                CatalogRow(s("Lihat contoh imbal hasil","See example rates"),
-                    scenarios.firstOrNull{it.id==preset}?.let{s(it.labelId,it.labelEn)},
-                    modifier=Modifier.testTag("projection-return-preset"),open={showPresets=true})
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                    Label(s("Inflasi tahunan","Annual inflation"),13,true,s.muted,Modifier.weight(1f))
-                    Label(inflation.toString()+"%",14,true)
+            when(step){
+                0->Card{
+                    Label(s("Modal dan setoran","Capital and savings"),16,true)
+                    Label(s("Modal awal","Initial balance"),13,true,s.muted)
+                    Field(initial,s("Modal awal","Initial balance"),"projection-initial",true){initial=it}
+                    BareAction(s("Pakai saldo rekening","Use account balances"),Modifier.fillMaxWidth().testTag("projection-use-current")){initial=currentBalance.toString()}
+                    Label(s("Setoran per bulan","Monthly contribution"),13,true,s.muted)
+                    Field(contribution,s("Setoran","Contribution"),"projection-contribution",true){contribution=it;seedPeriod=0}
+                    Label(s("Isi dari rata-rata sisa uang per bulan","Average net cash flow"),12,color=s.muted)
+                    val presets = listOf(3, 6, 12, -1)
+                    ChoiceSegments(presets.map { if (it < 0) s("Semua","All") else it.toString()+s(" bln"," mo") },
+                        presets.indexOf(seedPeriod), { "projection-seed-${presets[it]}" },
+                        font=12) { index ->
+                        val n = presets[index]
+                        seedPeriod = n
+                        contribution = ledger.averageContribution(if (n < 0) ledger.months.size else n).toString()
+                    }
                 }
-                Slider(value=inflation,onValueChange={inflation=(it*2).roundToInt()/2f},valueRange=0f..15f,steps=29,
-                    modifier=Modifier.testTag("projection-inflation"),
-                    colors=SliderDefaults.colors(thumbColor=s.text,activeTrackColor=s.blue,inactiveTrackColor=s.field))
-            }
-            Label(s("Alat bantu","Tools"),14,true,s.muted)
-            CompositionLocalProvider(LocalAnalysisSection provides section){
-                ReturnReview(ledger,ledger.catalog.portfolios.filter{it.enabled},"returns-projection"){value,total->
-                    preset="custom"
-                    rate=value
-                    if(total!=null)initial=total.toString()
-                    section.value=null
+                1->Card{
+                    Label(s("Waktu dan pertumbuhan","Time and growth"),16,true)
+                    Label(s("Jangka waktu (tahun)","Time horizon (years)"),13,true,s.muted)
+                    Field(years,s("0–100 tahun","0–100 years"),"projection-years"){years=it.filter(Char::isDigit).take(3)}
+                    val terms=listOf(1,5,10,20)
+                    ChoiceSegments(terms.map{it.toString()+s(" th"," yr")},terms.indexOf(years.toIntOrNull()?:-1),
+                        tag={"projection-term-"+terms[it]}){years=terms[it].toString()}
+                    Label(s("Imbal hasil per tahun (%)","Annual return (%)"),13,true,s.muted)
+                    Field(rate,s("Persentase tahunan","Annual %"),"projection-rate"){rate=it.take(9);preset="custom"}
+                    CatalogRow(s("Lihat contoh imbal hasil","See example rates"),
+                        scenarios.firstOrNull{it.id==preset}?.let{s(it.labelId,it.labelEn)},
+                        modifier=Modifier.testTag("projection-return-preset"),open={showPresets=true})
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                        Label(s("Inflasi tahunan","Annual inflation"),13,true,s.muted,Modifier.weight(1f))
+                        Label(inflation.toString()+"%",14,true)
+                    }
+                    Slider(value=inflation,onValueChange={inflation=(it*2).roundToInt()/2f},valueRange=0f..15f,steps=29,
+                        modifier=Modifier.testTag("projection-inflation"),
+                        colors=SliderDefaults.colors(thumbColor=s.text,activeTrackColor=s.blue,inactiveTrackColor=s.field))
                 }
-                if(projection!=null){
-                    ProjectionTarget(params){contribution=it;seedPeriod=0;section.value=null}
-                    InsightFold("projection-to-plan",s("Gunakan untuk target bebas finansial","Use these assumptions in FIRE")){
-                        val amount=contribution.ifBlank{"0"}
-                        val nominal=rate.replace(',','.')
-                        val possible=nominal.toDoubleOrNull()?.let{it in -10.0..30.0}==true && amount.wholeInput(16)
-                        Label(s("Setoran, imbal hasil, dan inflasi akan menggantikan angka di simulasi bebas finansial. Saldo dan pengeluaran tetap.",
-                            "Replace the FIRE contribution, return and inflation assumptions. Keep current balances and spending."),14)
-                        Label(s.money(amount.toLongOrNull()?:0L)+s(" per bulan"," per month")+" · "+nominal+"% · "+inflation+"%",14,true)
-                        if(!possible)Label(s("Periksa setoran dan imbal hasil antara −10% dan 30%.","Check contribution and return between −10% and 30%."),13,color=s.red)
-                        Action(s("Gunakan angka ini","Use in FIRE"),Modifier.fillMaxWidth().testTag("projection-send"),enabled=possible){
-                            val base=ledger
-                            model.update{
-                                if(this.ledger!==base || panel!=Panel.Report || report!=ReportKind.InvestmentCalculator || !sectionReady())this
-                                else copy(report=ReportKind.Fire,fireDraft=(fireDraft?:base.fireDraft()).copy(
-                                    contribution=amount,returnPct=nominal,inflation=inflation.toString()))
+                else->{
+                    Label(s("Bantuan perhitungan","Calculation tools"),14,color=s.muted)
+                    if(projection==null)Label(s("Perbaiki angka untuk membuka semua alat.","Correct invalid values to access all tools."),13,color=s.muted)
+                    CompositionLocalProvider(LocalAnalysisSection provides section){
+                        ReturnReview(ledger,ledger.catalog.portfolios.filter{it.enabled},"returns-projection"){value,total->
+                            preset="custom"
+                            rate=value
+                            if(total!=null)initial=total.toString()
+                            section.value=null;step=0
+                        }
+                        if(projection!=null){
+                            ProjectionTarget(params){contribution=it;seedPeriod=0;section.value=null;step=0}
+                            InsightFold("projection-to-plan",s("Gunakan untuk target bebas finansial","Use these assumptions in FIRE")){
+                                val amount=contribution.ifBlank{"0"}
+                                val nominal=rate.replace(',','.')
+                                val possible=nominal.toDoubleOrNull()?.let{it in -10.0..30.0}==true && amount.wholeInput(16)
+                                Label(s("Setoran, imbal hasil, dan inflasi akan menggantikan angka di simulasi bebas finansial. Saldo dan pengeluaran tetap.",
+                                    "Replace the FIRE contribution, return and inflation assumptions. Keep current balances and spending."),14)
+                                Label(s.money(amount.toLongOrNull()?:0L)+s(" per bulan"," per month")+" · "+nominal+"% · "+inflation+"%",14,true)
+                                if(!possible)Label(s("Periksa setoran dan imbal hasil antara −10% dan 30%.","Check contribution and return between −10% and 30%."),13,color=s.red)
+                                Action(s("Gunakan angka ini","Use in FIRE"),Modifier.fillMaxWidth().testTag("projection-send"),enabled=possible){
+                                    val base=ledger
+                                    model.update{
+                                        if(this.ledger!==base || panel!=Panel.Report || report!=ReportKind.InvestmentCalculator || !sectionReady())this
+                                        else copy(report=ReportKind.Fire,fireDraft=(fireDraft?:base.fireDraft()).copy(
+                                            contribution=amount,returnPct=nominal,inflation=inflation.toString()))
+                                    }
+                                }
                             }
                         }
                     }
@@ -152,6 +163,9 @@ internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
                     params.annualReturn !in -99.99..100.0 -> s("Gunakan hasil tahunan antara −99,99% dan 100%.","Use an annual return from −99.99% to 100%.")
                     else -> s("Hasil terlalu besar. Kurangi durasi atau nominal.","Result too large. Reduce the duration or amount.")
                 },13,color=s.red)
+            }
+            if(projection!=null)ValuePair(s.money(projection.final.nominal.roundToLong())){
+                Label(s("Perkiraan ","Estimate · ")+params.years+s(" tahun"," years"),13,true)
             }
             Action(s("Lihat hasil","View result"),Modifier.fillMaxWidth().testTag("projection-results"),true,projection!=null){
                 section.value=null
@@ -177,11 +191,9 @@ internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
             ValuePair(s.money(projection.nominalGrowth.roundToLong(),true),ink=resultInk){
                 Label(s("Hasil di luar modal","Gain on your capital"),13,true,resultInk)
             }
-            Hairline()
-            ValuePair(s.money(params.initialBalance.roundToLong())){Label(s("Modal awal","Initial balance"),13,color=s.muted)}
-            ValuePair(s.money(params.monthlyContribution.roundToLong())){Label(s("Setoran per bulan","Monthly deposit"),13,color=s.muted)}
-            ValuePair(rate+"%"){Label(s("Imbal hasil per tahun","Annual return"),13,color=s.muted)}
-            Action(s("Ubah angka simulasi","Edit projection"),Modifier.fillMaxWidth().testTag("projection-configure"),true){expanded=true}
+            Label(s.money(params.monthlyContribution.roundToLong())+s(" per bulan · "," per month · ")+
+                rate+s("% per tahun","% annual return"),13,color=s.muted)
+            Action(s("Ubah angka simulasi","Edit projection"),Modifier.fillMaxWidth().testTag("projection-configure"),true){step=0;expanded=true}
         }
         ProjectionChart(projection)
         Card{

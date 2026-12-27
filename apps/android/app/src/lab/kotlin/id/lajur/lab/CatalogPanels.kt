@@ -138,6 +138,9 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel, schedu
                     Action(s("Tambah", "Add"),Modifier.testTag("add-payee-directory"),true) { model.openMetadata(MetadataKind.Payee,seed=query) }
                 }
             }
+            val totals=remember(ledger){
+                ledger.entries.groupBy{it.payeeId}.mapValues{(_,rows)->rows.size to ledger.entityNet(rows)}
+            }
             PayeeModes(ledger,model,query)
             RevealItem(1) {
                 CatalogGroup {
@@ -145,9 +148,9 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel, schedu
                     if(matches.isEmpty()) Label(s("Penerima tidak ditemukan","No matching payees"),13,color=s.muted,modifier=Modifier.padding(16.dp))
                     matches.forEachIndexed { index, payee ->
                         if (index > 0) SheetRule()
-                        val rows = ledger.entries.filter { it.payeeId == payee.id }
+                        val (count,total)=totals[payee.id]?: (0 to 0L)
                         val alias=if(payee.name.contains(query,true))null else payee.aliases.firstOrNull{it.contains(query,true)}
-                        CatalogRow(payee.name, listOfNotNull(alias,rows.size.toString() + s(" transaksi", " entries")).joinToString(" · "), rows.sumOf { it.signed },
+                        CatalogRow(payee.name, listOfNotNull(alias,count.toString() + s(" transaksi", " entries")).joinToString(" · "), total,
                             pigment(payee.color), modifier = Modifier.testTag("payee-"+payee.id),
                             open = { model.update { copy(panel = Panel.PayeeDetail, selectedEntityId = payee.id) } })
                     }
@@ -162,6 +165,11 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel, schedu
                     Action(s("Tambah", "Add"),Modifier.testTag("add-tag-directory"),true) { model.openMetadata(MetadataKind.Tag,seed=query) }
                 }
             }
+            val totals=remember(ledger){
+                val grouped=mutableMapOf<String,MutableList<Entry>>()
+                for(row in ledger.entries)for(id in row.tagIds)grouped.getOrPut(id){mutableListOf()}.add(row)
+                grouped.mapValues{(_,rows)->rows.size to ledger.entityNet(rows)}
+            }
             TagCalendar(ledger,model,query)
             RevealItem(1) {
                 CatalogGroup {
@@ -169,8 +177,8 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel, schedu
                     if(matches.isEmpty()) Label(s("Tag tidak ditemukan","No matching tags"),13,color=s.muted,modifier=Modifier.padding(16.dp))
                     matches.forEachIndexed { index, tag ->
                         if (index > 0) SheetRule()
-                        val rows = ledger.entries.filter { tag.id in it.tagIds }
-                        CatalogRow(tag.name, listOfNotNull(tag.description.takeIf{it.isNotBlank()},rows.size.toString() + s(" transaksi", " entries")).joinToString(" · "), rows.sumOf { it.signed },
+                        val (count,total)=totals[tag.id]?: (0 to 0L)
+                        CatalogRow(tag.name, listOfNotNull(tag.description.takeIf{it.isNotBlank()},count.toString() + s(" transaksi", " entries")).joinToString(" · "), total,
                             pigment(tag.color), modifier=Modifier.testTag("tag-directory-"+tag.id),
                             open = { model.update { copy(panel = Panel.TagDetail, selectedEntityId = tag.id) } })
                     }

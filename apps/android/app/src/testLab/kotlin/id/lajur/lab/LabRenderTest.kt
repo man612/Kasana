@@ -2213,13 +2213,13 @@ class LabRenderTest {
             fromParent(base.copy(ledger=loan,selectedLoanId="audit"),Panel.LoanDetail,"loan-"+key,target)
         }
         val bill=base.copy(selectedBillId=book.bills.first().id)
-        fromParent(bill,Panel.BillDetail,"bill-edit",Panel.BillEdit)
+        fromParent(bill,Panel.BillDetail,"bill-edit",Panel.BillEdit,"bill-tab-2")
         fromParent(bill,Panel.BillDetail,"bill-skip",Panel.BillSkip)
         fromParent(base.copy(selectedBudgetLineId=requireNotNull(book.catalog.budget).lines.first().id),
             Panel.BudgetLineDetail,"budget-edit",Panel.BudgetLineEdit)
         fromParent(base,Panel.Budget,"budget-rename",Panel.BudgetRename)
         fromParent(base.copy(selectedEntityId=book.catalog.trackers.first().id),
-            Panel.TrackerDetail,"tracker-edit",Panel.TrackerEdit)
+            Panel.TrackerDetail,"tracker-edit",Panel.TrackerEdit,"tracker-tab-2")
     }
 
     @Test fun cp30PayeeGroupsAndRuleControlsReturnToTheirParents(){
@@ -2228,8 +2228,8 @@ class LabRenderTest {
         val base=ui.activity.model.state.value
         val book=requireNotNull(base.ledger)
         val payee=base.copy(selectedEntityId=book.catalog.payees.first().id)
-        fromParent(payee,Panel.PayeeDetail,"payee-aliases",Panel.MetadataAlias)
-        fromParent(payee,Panel.PayeeDetail,"merge-payee",Panel.MetadataMerge)
+        fromParent(payee,Panel.PayeeDetail,"payee-aliases",Panel.MetadataAlias,"payee-manage")
+        fromParent(payee,Panel.PayeeDetail,"merge-payee",Panel.MetadataMerge,"payee-manage")
         fromParent(base,Panel.PayeeSettings,"payee-bulk",Panel.PayeeBulkConfirm)
         val member=book.accounts.first()
         val accounts=base.copy(selectedAccountGroupId="audit",ledger=book
@@ -2239,7 +2239,7 @@ class LabRenderTest {
         fromParent(accounts,Panel.AccountGroupDetail,"ag-unlink-"+member.id,Panel.AccountGroupUnlink)
         val group=base.copy(selectedGroupId=book.catalog.groups.first().id)
         fromParent(group,Panel.GroupDetail,"group-add",Panel.GroupAdd)
-        fromParent(group,Panel.GroupDetail,"group-delete",Panel.GroupDelete)
+        fromParent(group,Panel.GroupDetail,"group-delete",Panel.GroupDelete,"group-manage")
         val rule=AutoRule("audit","Contoh",conditions=listOf(AutoCondition(text="teh")),
             actions=listOf(AutoAction(AutoActionKind.Note,note="Minum")))
         val saved=base.copy(ledger=book.saveRule(rule))
@@ -2680,13 +2680,65 @@ class LabRenderTest {
         return book
     }
 
+    @Test fun cp34ReadingAndManagementStaySeparate(){
+        val book=startExampleBook()
+        val model=ui.activity.model
+        fun hit(tag:String)=ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+        fun show(panel:Panel,id:String){
+            ui.runOnIdle{model.update{copy(panel=panel,selectedEntityId=id,selectedBillId=if(panel==Panel.BillDetail)id else null)}}
+            ui.waitForIdle()
+        }
+        fun absent(tag:String)=ui.onNodeWithTag(tag).assertDoesNotExist()
+        val tracker=book.catalog.trackers.maxBy{book.trackerRows(it).size}
+        show(Panel.TrackerDetail,tracker.id)
+        absent("tracker-delete")
+        capture("cp34-tracker")
+        hit("tracker-tab-1")
+        capture("cp34-analysis")
+        hit("tracker-tab-2")
+        ui.onNodeWithTag("tracker-delete").assertExists()
+        capture("cp34-tracker-manage")
+        show(Panel.GoalDetail,book.catalog.goals.first{it.status==GoalStatus.Active}.id)
+        absent("goal-delete")
+        capture("cp34-goal")
+        hit("goal-scenario")
+        capture("cp34-simulation")
+        hit("goal-tab-2")
+        ui.onNodeWithTag("goal-delete").assertExists()
+        capture("cp34-goal-manage")
+        show(Panel.BillDetail,book.activeBills().maxBy{it.periods.size}.id)
+        absent("bill-delete")
+        hit("bill-tab-1")
+        capture("cp34-bill-history")
+        hit("bill-tab-2")
+        ui.onNodeWithTag("bill-delete").assertExists()
+        capture("cp34-bill-manage")
+        show(Panel.TagDetail,book.catalog.tags.maxBy{tag->book.entries.count{tag.id in it.tagIds}}.id)
+        absent("delete-tag")
+        capture("cp34-tag")
+        hit("tag-manage")
+        capture("cp34-tag-manage")
+        val payee=book.catalog.payees.maxBy{p->book.entries.count{it.payeeId==p.id}}
+        show(Panel.PayeeDetail,payee.id)
+        absent("delete-payee")
+        capture("cp34-payee")
+        hit("payee-manage")
+        ui.onNodeWithTag("delete-payee").assertExists()
+        capture("cp34-payee-manage")
+        hit("payee-entries")
+        hit("payee-journal")
+        assertEquals(Tab.Journal,model.state.value.tab)
+        assertEquals(payee.id,model.state.value.filters.payeeId)
+        assertSame(book,model.state.value.ledger)
+    }
+
     @Test fun cp33GoalAndScheduleFiltersOnlyChangeWhatIsShown(){
         val book=startExampleBook()
         val model=ui.activity.model
         fun hit(tag:String)=ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
         ui.runOnIdle{model.update{copy(panel=Panel.Goals)}}
-        hit("goal-order")
         hit("goal-status")
+        hit("goal-order")
         hit("goal-status-1")
         ui.onNodeWithTag("goal-status-1").assertIsSelected()
         capture("cp33-goal-filter")
@@ -2703,7 +2755,7 @@ class LabRenderTest {
         capture("cp33-bill-window")
         hit("bill-any")
         hit("bill-window-done")
-        hit("bill-earliest")
+        hit("bill-row-"+book.activeBills().first().id)
         assertEquals(Panel.BillDetail,model.state.value.panel)
         capture("cp33-bill-detail")
         assertSame(book,model.state.value.ledger)
@@ -2771,8 +2823,16 @@ class LabRenderTest {
         ui.runOnIdle{model.update{copy(panel=Panel.Investments)}}
         hit("portfolio-demo-equity")
         hit("portfolio-tab-1")
-        ui.onNodeWithTag("portfolio-mark-BBCA").assertExists()
+        ui.onNodeWithTag("asset-BBCA").assertExists()
         capture("cp33-holdings")
+        hit("asset-BBCA")
+        ui.onNodeWithTag("portfolio-mark-BBCA").assertExists()
+        capture("cp34-stock")
+        hit("asset-chart-prev")
+        capture("cp34-price")
+        hit("asset-chart-next")
+        androidBack()
+        ui.onNodeWithTag("portfolio-tab-1").assertIsSelected()
         hit("portfolio-tab-2")
         hit("portfolio-event-fee")
         ui.onNodeWithTag("portfolio-event-delete-fee").assertExists()
@@ -2812,6 +2872,7 @@ class LabRenderTest {
         }
         fun hit(tag:String)=ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
         hit("portfolio-tab-1")
+        hit("asset-BBCA")
         ui.onNodeWithTag("holding-symbol-BBCA").performScrollTo().assertIsDisplayed()
         ui.onNodeWithTag("holding-units-BBCA").performScrollTo().assertIsDisplayed()
         assertTrue(bounds("holding-symbol-BBCA").bottom<=bounds("holding-units-BBCA").top)
@@ -2825,6 +2886,8 @@ class LabRenderTest {
         capture("cp33-calculator-320")
         hit("projection-configure")
         capture("cp33-settings-320")
+        hit("projection-step-1")
+        capture("cp34-rates-320")
         hit("projection-return-preset")
         capture("cp33-preset-320")
         androidBack()
@@ -2871,6 +2934,15 @@ class LabRenderTest {
     private fun checkSheetActions(name: String) {
         val actions = ui.onAllNodes(hasClickAction() and hasAnyAncestor(hasTestTag("sheet")))
             .fetchSemanticsNodes().filterNot { it.boundsInRoot.isEmpty }
+        auditFile?.let { audit ->
+            val rows=actions.joinToString("") { action ->
+                val bounds=action.boundsInRoot
+                listOf(scenarioName.methodName,name,action.id,action.parent?.id,action.config.getOrNull(SemanticsProperties.TestTag),
+                    action.config.getOrNull(SemanticsProperties.Role),bounds.left,bounds.top,bounds.right,bounds.bottom)
+                    .joinToString("\t",postfix="\n")
+            }
+            File(audit.parentFile,"geometry.tsv").appendText(rows)
+        }
         for ((index, first) in actions.withIndex()) for (j in 0 until index) {
             val second = actions[j]
             if (first.parent?.id != second.parent?.id) continue
@@ -3296,6 +3368,7 @@ class LabRenderTest {
         val t=book.catalog.trackers.first{book.trackerStats(it).categories.isNotEmpty()}
         val category=book.trackerStats(t).categories.first().first
         ui.runOnIdle{model.update{openInternalPath("/planned/trackers/"+t.id)}}
+        ui.onNodeWithTag("tracker-tab-1").performScrollTo().performClick()
         ui.onNodeWithTag("tracker-stats").performScrollTo().performClick()
         ui.onNodeWithTag("tracker-pace").performScrollTo().assertIsDisplayed()
         ui.onNodeWithTag("tracker-category-"+category.id).performScrollTo().assertHasClickAction().performClick()
@@ -3404,6 +3477,7 @@ class LabRenderTest {
         ui.onNodeWithTag("bill-create").performScrollTo().assertIsDisplayed()
         val billId=book.bills.first().id
         open("/planned/subscriptions/"+billId)
+        ui.onNodeWithTag("bill-tab-2").performScrollTo().performClick()
         ui.onNodeWithTag("bill-edit").performScrollTo().assertIsDisplayed()
         assertEquals(billId,model.state.value.selectedBillId)
         ui.runOnIdle{model.update{back()}}
@@ -5066,18 +5140,23 @@ class LabRenderTest {
         assertNull(lot.portfolio(id)!!.balance(day).total)
         ui.runOnIdle { model.update { copy(english=false,dark=true,ledger=lot,panel=Panel.PortfolioDetail,portfolioId=id) } }
         ui.onNodeWithTag("portfolio-tab-1").performScrollTo().performClick()
+        ui.onNodeWithTag("asset-TEST").performScrollTo().performClick()
         ui.onNodeWithTag("portfolio-mark-TEST").performScrollTo().assertIsDisplayed()
         capture("portfolio-unpriced-id-390")
+        androidBack()
         ui.onNodeWithTag("portfolio-search").performScrollTo().performTextInput("NONE")
         ui.onNodeWithTag("portfolio-clear").performScrollTo().assertIsDisplayed()
         capture("holding-filter-id-390",dialog=true)
         ui.onNodeWithTag("portfolio-clear").performClick()
+        ui.onNodeWithTag("asset-TEST").performScrollTo().performClick()
         ui.onNodeWithTag("portfolio-mark-TEST").performScrollTo().assertIsDisplayed()
         assertSame(lot,model.state.value.ledger)
+        androidBack()
         val valued=lot.savePortfolioEvent(id,PortfolioEvent("price",PortfolioEventKind.Price,day,symbol="TEST",price=16000))
         assertEquals(2597500L,valued.portfolio(id)!!.balance(day).total!!)
         ui.runOnIdle { model.update{copy(ledger=valued)} }
         ui.onNodeWithTag("portfolio-tab-1").performScrollTo().performClick()
+        ui.onNodeWithTag("asset-TEST").performScrollTo().performClick()
         ui.onNodeWithTag("portfolio-mark-TEST").performScrollTo().assertIsDisplayed()
         capture("portfolio-valued-id-390")
         ui.onNodeWithTag("portfolio-mark-TEST").performClick()
@@ -6332,6 +6411,7 @@ class LabRenderTest {
         val created=ui.activity.model.state.value.ledger!!
         val id=ui.activity.model.state.value.selectedBillId!!
         assertEquals(120000L,created.bills.single{it.id==id}.amount)
+        ui.onNodeWithTag("bill-tab-2").performScrollTo().performClick()
         ui.onNodeWithTag("bill-delete").performScrollTo().performClick()
         capture("bill-delete-id-390",dialog=true)
         ui.onNodeWithTag("bill-confirm").performClick()
@@ -6410,10 +6490,12 @@ class LabRenderTest {
         ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.TrackerDetail}
         assertTrue(row.id in ui.activity.model.state.value.ledger!!.catalog.trackers.single{it.id==id}.manualLinks)
         capture("tracker-managed-id-390",dialog=true)
+        ui.onNodeWithTag("tracker-unlink-mode").performScrollTo().performClick()
         ui.onNodeWithTag("tracker-unlink-"+row.id).performScrollTo().performClick()
         ui.onNodeWithTag("tracker-confirm").performClick()
         ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.TrackerDetail}
         assertTrue(row.id in ui.activity.model.state.value.ledger!!.catalog.trackers.single{it.id==id}.rejected)
+        ui.onNodeWithTag("tracker-tab-2").performScrollTo().performClick()
         ui.onNodeWithTag("tracker-delete").performScrollTo().performClick()
         capture("tracker-delete-id-390",dialog=true)
         ui.onNodeWithTag("tracker-confirm").performClick()
@@ -6434,12 +6516,14 @@ class LabRenderTest {
         ui.onNodeWithTag("goal-save").assertIsDisplayed().performClick()
         ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.GoalDetail}
         val id=ui.activity.model.state.value.selectedEntityId!!
+        ui.onNodeWithTag("goal-tab-2").performScrollTo().performClick()
         ui.onNodeWithTag("goal-edit").performScrollTo().performClick()
         ui.onNodeWithTag("goal-name").performTextReplacement("Dana uji baru")
         ui.onNodeWithTag("goal-save").assertIsDisplayed().performClick()
         ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.GoalDetail}
         assertEquals("Dana uji baru",ui.activity.model.state.value.ledger!!.catalog.goals.single{it.id==id}.name)
         capture("goal-managed-id-390",dialog=true)
+        ui.onNodeWithTag("goal-tab-2").performScrollTo().performClick()
         ui.onNodeWithTag("goal-archive").performScrollTo().performClick()
         ui.waitUntil(20000){ui.activity.model.state.value.ledger!!.catalog.goals.single{it.id==id}.status==GoalStatus.Archived}
         ui.onNodeWithTag("goal-archive").performScrollTo().performClick()
@@ -6576,11 +6660,14 @@ class LabRenderTest {
         val id=ui.activity.model.state.value.selectedGroupId!!
         assertEquals(rows.map{it.id}.toSet(),ui.activity.model.state.value.ledger!!.catalog.groups.single{it.id==id}.transactionIds)
         capture("group-detail-id-390",dialog=true)
-        ui.onNodeWithTag("group-edit").performClick()
+        ui.onNodeWithTag("group-manage").performScrollTo().performClick()
+        capture("cp34-group-manage")
+        ui.onNodeWithTag("group-edit").performScrollTo().performClick()
         ui.onNodeWithTag("group-name").performTextReplacement("Grup nama baru")
         ui.onNodeWithTag("group-save").assertIsDisplayed().performClick()
         ui.waitUntil(20_000){ui.activity.model.state.value.panel==Panel.GroupDetail}
         ui.onNodeWithText("Grup nama baru").assertIsDisplayed()
+        ui.onNodeWithTag("group-manage").performScrollTo().performClick()
         ui.onNodeWithTag("group-remove-"+rows[0].id).performScrollTo().performClick()
         ui.onNodeWithText("Bubarkan").assertIsDisplayed()
         capture("group-dissolve-id-390",dialog=true)
@@ -6605,6 +6692,7 @@ class LabRenderTest {
         capture("investment-config-id-390", dialog=true)
         ui.onNodeWithTag("projection-seed-3").performScrollTo().performClick()
         ui.onNodeWithTag("projection-seed-3").assertIsSelected()
+        ui.onNodeWithTag("projection-step-1").performScrollTo().performClick()
         ui.onNodeWithTag("projection-years").performScrollTo().performTextReplacement("0")
         ui.onNodeWithTag("projection-years").assertTextContains("0")
         ui.onNodeWithTag("projection-results").assertIsDisplayed().performClick()
@@ -6746,6 +6834,7 @@ class LabRenderTest {
         ui.onNodeWithTag("metadata-name").performTextInput("Penerima Uji")
         ui.onNodeWithTag("metadata-save").assertIsDisplayed().performClick()
         ui.waitUntil(20_000) { ui.activity.model.state.value.panel==Panel.PayeeDetail }
+        ui.onNodeWithTag("payee-manage").performScrollTo().performClick()
         ui.onNodeWithTag("edit-payee").performScrollTo().performClick()
         ui.onNodeWithTag("metadata-name").performTextReplacement("Penerima Uji Baru")
         ui.onNodeWithTag("metadata-save").assertIsDisplayed().performClick()
@@ -6754,6 +6843,7 @@ class LabRenderTest {
         val created=after.ledger!!.catalog.payee(after.selectedEntityId)!!
         assertEquals("Penerima Uji Baru",created.name)
         assertTrue("Penerima Uji" in created.aliases)
+        ui.onNodeWithTag("payee-manage").performScrollTo().performClick()
         ui.onNodeWithTag("delete-payee").performScrollTo().performClick()
         capture("metadata-delete-id-390")
         ui.onNodeWithTag("metadata-confirm-delete").performClick()
@@ -10095,6 +10185,7 @@ class LabRenderTest {
             ui.waitUntil(15000){ui.runOnIdle{!model.state.value.saving}}
             ui.waitForIdle()
         }
+        tap("tracker-tab-1")
         tap("tracker-lines")
         tap("tracker-line-new")
         ui.onNodeWithTag("tracker-line-name").performScrollTo().performTextReplacement("Test")
@@ -10726,6 +10817,7 @@ class LabRenderTest {
         ui.onNodeWithTag("tracker-manual").assertDoesNotExist()
         ui.onNodeWithTag("tracker-old").assertDoesNotExist()
         hit("tracker-focus")
+        hit("tracker-tab-2")
         hit("tracker-exclusions")
         hit("tracker-allow-"+row.id)
         awaitReviewCompletion(model)
@@ -10840,9 +10932,10 @@ class LabRenderTest {
         ui.runOnIdle{model.update{copy(panel=Panel.Report,report=ReportKind.InvestmentCalculator)}}
         useReportControl("projection-configure")
         ui.onNodeWithTag("projection-initial").performScrollTo().performTextReplacement("0")
+        ui.onNodeWithTag("projection-seed-6").assertIsSelected()
+        useReportControl("projection-step-2")
         useReportControl("target-solver")
         ui.onNodeWithTag("target-value").performScrollTo().performTextReplacement("12000000")
-        ui.onNodeWithTag("projection-seed-6").assertIsSelected()
         useReportControl("target-use")
         val params=id.lajur.mobile.InvestmentProjectionParams(0.0,0.0,10,10.0,3.0)
         val amount=requireNotNull(params.requiredMonthly(12000000,false))

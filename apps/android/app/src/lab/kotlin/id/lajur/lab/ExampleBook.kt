@@ -72,7 +72,34 @@ internal fun Ledger.exampleSession():Session {
     val meal=categories.firstOrNull{it.name=="Makan & minum"}?:category
     val mapping=defaultCsvMap(csv,book,GeneralPrefs(accounts.last().id)).copy(categoryId=meal.id)
     val imported=book.importCsv(csv,mapping,setOf(1,2),"demo-meals").first
-    return Session(ledger=imported.copy(catalog=imported.catalog.copy(budgetHistory=listOfNotNull(old)),
+    // Replace aggregate counts only for verified, consecutive sample transactions.
+    // These links never post, generate, or change the underlying journal entries.
+    val schedules=imported.bills.map{bill->
+        val next=bill.due?:return@map bill
+        val note=when(bill.name){
+            "Internet rumah"->bill.name
+            "Musik premium"->"Langganan musik"
+            "Streaming film"->"Langganan streaming"
+            "Paket internet"->"Paket internet seluler"
+            else->return@map bill
+        }
+        val periods=mutableListOf<BillPeriod>()
+        for(i in 1..minOf(12,bill.historicalPaid,bill.historicalLinks)){
+            val date=next.minusMonths(i.toLong())
+            val row=imported.entries.singleOrNull{it.note==note && it.date==date &&
+                it.account.id==bill.accountId && it.signed<0 && -it.signed==bill.expectedAmount}?:break
+            periods.add(BillPeriod(date,BillPeriodStatus.Paid,row.id))
+        }
+        if(periods.isEmpty() || bill.periods.isNotEmpty())bill else bill.copy(
+            start=minOf(bill.start,periods.last().due),periods=periods.reversed(),
+            historicalPaid=bill.historicalPaid-periods.size,historicalLinks=bill.historicalLinks-periods.size)
+    }
+    val trackers=imported.catalog.trackers.map{tracker->
+        val categoriesForLine=imported.trackerRows(tracker).map{it.category}.filterNot{it.protected}.distinctBy{it.id}
+        if(tracker.lines.isNotEmpty() || categoriesForLine.isEmpty())tracker else tracker.copy(
+            lines=categoriesForLine.take(4).mapIndexed{i,c->TrackerLine("demo-line-"+tracker.id+"-"+i,c.name,null,setOf(c.id))})
+    }
+    return Session(ledger=imported.copy(bills=schedules,catalog=imported.catalog.copy(trackers=trackers,budgetHistory=listOfNotNull(old)),
         deleted=listOf(DeletedBatch(listOf(removed),false))),templates=templates,
         journalViews=listOf(JournalView("Uang masuk",JournalFilter(kind=Kind.Income)),
             JournalView("Uang keluar",JournalFilter(kind=Kind.Expense))),

@@ -34,13 +34,13 @@ import java.util.Locale
 
 @Composable
 internal fun DetailChoice(title: String, value: String, modifier: Modifier = Modifier,
-    enabled: Boolean = true, icon: LajurGlyph? = null, expanded:Boolean?=null, open: () -> Unit) {
+    enabled: Boolean = true, icon: LajurGlyph? = null, expanded:Boolean?=null, stacked:Boolean=false, open: () -> Unit) {
     val s = style
     Row(modifier.disclosureState(expanded,s).fillMaxWidth().heightIn(min = 56.dp).motionClick(enabled, onClick = open)
         .clip(RoundedCornerShape(LajurSpacing.fieldRadius)).background(if(expanded==true)s.blue.copy(.12f) else s.field).padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) LajurIcon(icon,symbolColor(icon),Modifier.size(20.dp))
-        if (LocalDensity.current.fontScale > 1.15f || (icon!=null && title.length>17)) {
+        if (stacked || LocalDensity.current.fontScale > 1.15f || (icon!=null && title.length>17)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
                 Label(title, 12, color = s.muted)
                 Label(value, 13, true)

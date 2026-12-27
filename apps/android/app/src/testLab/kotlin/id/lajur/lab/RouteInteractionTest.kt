@@ -50,17 +50,25 @@ class RouteInteractionTest {
         ui.waitUntil(15000){ui.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()}
         return ui.onNodeWithTag(tag)
     }
+    private fun traceAction(tag:String){
+        System.getenv("LAJUR_AUDIT_DIR")?.let { path ->
+            java.io.File(path,"supplement.tsv").appendText(tag+"\n")
+        }
+    }
     private fun hit(tag:String){
         node(tag).performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
         ui.waitForIdle()
+        traceAction(tag)
     }
     private fun fixedButton(tag:String){
         node(tag).assertIsDisplayed().assertIsEnabled().performClick()
         ui.waitForIdle()
+        traceAction(tag)
     }
     private fun enter(tag:String,text:String){
         node(tag).performScrollTo().performTextReplacement(text)
         ui.waitForIdle()
+        traceAction(tag)
     }
     private fun report(kind:ReportKind){
         change{copy(panel=Panel.Report,report=kind,offset=0)}
@@ -207,7 +215,7 @@ class RouteInteractionTest {
         val row=original.entries.first{it.isCashFlow && it.signed<0}
         val bill=scheduled(original).copy(periods=listOf(BillPeriod(row.date,BillPeriodStatus.Paid,row.id)))
         change{copy(panel=Panel.BillDetail,ledger=original.copy(bills=listOf(bill)),selectedBillId=bill.id)}
-        hit("bill-posted")
+        hit("bill-tab-1")
         recreateScreen()
         hit("bill-paid-"+row.id)
         assertEquals(Panel.Receipt,state.panel)
@@ -238,6 +246,7 @@ class RouteInteractionTest {
         val tracker=l.catalog.trackers.first()
         val row=l.trackerRows(tracker).single()
         change{copy(ledger=l,panel=Panel.TrackerDetail,selectedEntityId=tracker.id)}
+        hit("tracker-tab-1")
         hit("tracker-timeline")
         recreateScreen()
         hit("tracker-day-"+row.date)
@@ -460,6 +469,7 @@ class RouteInteractionTest {
         change{copy(panel=Panel.Report,report=ReportKind.InvestmentCalculator,fireDraft=prior)}
         hit("projection-configure")
         enter("projection-contribution","60000")
+        hit("projection-step-2")
         hit("projection-to-plan")
         recreateScreen()
         assertEquals(prior,state.fireDraft)
@@ -517,6 +527,7 @@ class RouteInteractionTest {
         val l=simple(book).changeGroup(GroupChange.Create("duo","Duo","",null,setOf("out","in")))
         change{copy(ledger=l,panel=Panel.Groups)}
         hit("group-row-duo")
+        hit("group-manage")
         hit("group-edit")
         hit("group-symbol")
         hit("group-symbol-Trip")
@@ -694,6 +705,7 @@ class RouteInteractionTest {
         val original=book.copy(bills=listOf(bill))
         val paid=original.changeBill(BillChange.Pay(bill.id,original.asOf,true,"from-bill"))
         change{copy(panel=Panel.BillDetail,ledger=paid,selectedBillId=bill.id)}
+        hit("bill-tab-1")
         hit("payment-history-actions")
         hit("payment-reverse")
         node("payment-balance").assertExists()

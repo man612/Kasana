@@ -47,13 +47,17 @@ private fun Style.goalIssue(issue:GoalIssue)=when(issue){
             role=androidx.compose.ui.semantics.Role.Tab){archived=it==1}
     }
     var urgent by rememberReading("GoalPanels.urgent"){mutableStateOf(false)}
-    if(!archived && ledger.catalog.goals.size>1)CatalogRow(s("Dahulukan target terdekat","Prioritize upcoming deadlines"),
-        selected=urgent,multiple=true,modifier=Modifier.testTag("goal-order"),open={urgent=!urgent})
     var filter by rememberReading("GoalPanels.filter",archived){mutableStateOf(0)}
-    if(!archived && ledger.catalog.goals.isNotEmpty())InsightFold("goal-status",s("Filter progres","Filter progress")){
-        for((i,label) in listOf(s("Semua","All"),s("Belum tercapai","In progress"),s("Saldo mencapai target","At target"),
-            s("Lewat tenggat","Overdue"),s("Dijeda","Paused")).withIndex())
-            CatalogRow(label,selected=filter==i,modifier=Modifier.testTag("goal-status-"+i),open={filter=i})
+    val labels=listOf(s("Semua","All"),s("Belum tercapai","In progress"),s("Saldo mencapai target","At target"),
+        s("Lewat tenggat","Overdue"),s("Dijeda","Paused"))
+    if(!archived && ledger.catalog.goals.isNotEmpty())InsightFold("goal-status",
+        s("Saring dan urutkan","Filter and sort")+" · "+labels[filter]+if(urgent)s(" · Terdekat"," · Due first")else ""){
+        Card{
+            if(ledger.catalog.goals.size>1)ChoiceCheck(s("Dahulukan target terdekat","Prioritize upcoming deadlines"),
+                urgent,Modifier.fillMaxWidth().testTag("goal-order")){urgent=!urgent}
+            Label(s("Progres","Progress"),13,true,s.muted)
+            ChoiceSegments(labels,filter,tag={"goal-status-"+it},vertical=true){filter=it}
+        }
     }
     val list=remember(ledger,query,archived,urgent,filter){
         ledger.goalOrder(query,archived,urgent && !archived).filter{g->when(filter){

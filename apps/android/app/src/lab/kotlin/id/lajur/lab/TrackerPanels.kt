@@ -256,75 +256,104 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
             val value=remember(ledger,t){ledger.trackerValue(t)}
             RevealItem(0){Card{
                 PanelHeading(LajurGlyph.Gauge,t.name,s.kind(t.kind),pigment(t.color))
-                FittedRollingMoney(value,30)
-                t.limit?.let{limit->
-                    Meter(value,limit,if(t.kind!=TrackerKind.IncomeTarget&&value>limit)s.red else pigment(t.color))
-                    ValuePair(s.money(limit)){Label(if(t.kind==TrackerKind.IncomeTarget)s("Target","Target")else s("Batas","Limit"),13)}
-                    ValuePair(s.grossMoney(limit.toBigInteger()-value.toBigInteger())) {
-                        Label(s("Selisih terhadap batas","Gap to limit"),13,color=s.muted)
+                val target=t.kind==TrackerKind.IncomeTarget
+                val limit=t.limit
+                val over=limit!=null && value>limit
+                ProgressAmount(if(target)s("Terkumpul","Received")else if(t.kind==TrackerKind.Spending)s("Terpakai","Spent")
+                    else s("Pemasukan","Income"),value,limit,if(!target && over)s.red else pigment(t.color))
+                if(limit!=null){
+                    ValuePair(s.money(limit)){Label(if(target)s("Target","Target")else s("Batas","Limit"),13,color=s.muted)}
+                    val gap=limit.toBigInteger()-value.toBigInteger()
+                    ValuePair(s.grossMoney(gap.abs())){
+                        Label(when{
+                            target && over->s("Di atas target","Above target")
+                            target->s("Kurang dari target","Left to reach target")
+                            over->s("Melebihi batas","Over limit")
+                            else->s("Sisa batas","Remaining allowance")
+                        },14,true,if(!target && over)s.red else s.text)
                     }
                 }
                 Label(s.trackerStatus(t)+" · "+s.range(t),12,color=s.muted)
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("tracker-edit"),true){navigate(Panel.TrackerEdit)}
-                    Action(if(t.status==TrackerStatus.Archived)s("Pulihkan","Restore")else s("Arsipkan","Archive"),
-                        Modifier.weight(1f).testTag("tracker-archive"),enabled=!session.saving){
-                        model.applyTracker(TrackerChange.Status(t.id,if(t.status==TrackerStatus.Archived)TrackerStatus.Active else TrackerStatus.Archived))
+            }}
+            var page by rememberReading("TrackerPanels.page",t.id){mutableIntStateOf(0)}
+            ChoiceSegments(listOf(s("Transaksi","Entries"),s("Analisis","Analysis"),s("Kelola","Manage")),page,
+                tag={"tracker-tab-"+it},role=androidx.compose.ui.semantics.Role.Tab){page=it}
+            when(page){
+                0->{
+                    RevealItem(1){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        Column(Modifier.weight(1f)){Label(s("Tertaut","Linked"),17,true);Label(rows.size.toString()+" "+s("transaksi","records"),12,color=s.muted)}
+                        Action(s("Tautkan","Link"),Modifier.testTag("tracker-link"),true){navigate(Panel.TrackerLink)}
+                    }}
+                    var shown by rememberReading("TrackerPanels.shown",t.id){mutableIntStateOf(12)}
+                    var unlinking by remember(t.id,rows){mutableStateOf(false)}
+                    androidx.activity.compose.BackHandler(unlinking){unlinking=false}
+                    if(rows.isNotEmpty()){
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        if (rows.any { !it.isPlanned }) BareAction(s("Buka jurnal","Open in journal"), Modifier.weight(1f).testTag("tracker-journal")) {
+                            model.update { openJournal(JournalFilter(source=JournalSource.Tracker(t.id))) }
+                        }
+                            BareAction(if(unlinking)s("Batal melepas","Cancel unlink")else s("Lepas tautan","Unlink"),
+                                Modifier.weight(1f).testTag("tracker-unlink-mode")){unlinking=!unlinking}
+                        }
+                        if(unlinking)Label(s("Pilih satu transaksi. Catatan asli tetap ada di jurnal.",
+                            "Choose one entry. The original stays in your journal."),13,color=s.muted)
+                        CatalogGroup{
+                            rows.take(shown).forEachIndexed{i,e->
+                                if(i>0)SheetRule()
+                                CatalogRow(e.note.ifBlank{e.category.name},s.day(e.date)+" · "+e.account.name+
+                                    if(e.isPlanned)" · "+s("terencana","planned")else "",e.signed,
+                                    modifier=Modifier.testTag((if(unlinking)"tracker-unlink-"else "tracker-row-")+e.id),open={
+                                        if(unlinking)model.update{copy(panel=Panel.TrackerUnlink,selectedTrackerRow=e.id,trackerIssue=null)}
+                                        else model.update{copy(panel=Panel.Receipt,receipt=e,receiptOrigin=Panel.TrackerDetail)}
+                                    })
+                            }
+                        }
+                    }
+                    if(rows.size>shown)Action(s("Tampilkan lagi","Show more"),Modifier.fillMaxWidth()){shown+=12}
+                    if(rows.isEmpty())RevealItem(2){Label(s("Belum ada transaksi terkait","No linked records"),14,color=s.muted)}
+                }
+                1->{
+                    CompositionLocalProvider(LocalAnalysisSection provides rememberFormPicker("TrackerPanels.analysis")){
+                        TrackerBreakdown(ledger,t,model)
+                        val timelineBook=ledger
+                        if(rows.isNotEmpty())InsightFold("tracker-timeline",s("Akumulasi per hari","Daily running total")){
+                            val days=remember(ledger,t){ledger.trackerTimeline(t)}
+                            val changes=remember(days){days.mapIndexed{i,row->row.first to
+                                (row.second-(days.getOrNull(i-1)?.second?:java.math.BigInteger.ZERO))}.toMap()}
+                            var size by remember{mutableIntStateOf(14)}
+                            Label(s("Transaksi terbukukan, setelah pengembalian.","Posted records after refunds."),13,color=s.muted)
+                            for((date,value) in days.asReversed().take(size)){
+                                val daily=changes.getValue(date)
+                                CatalogRow(s.day(date)+" "+date.year,s("Hari itu ","Daily ")+s.grossMoney(daily)+s(" · terkumpul "," · running ")+s.grossMoney(value),
+                                    modifier=Modifier.testTag("tracker-day-"+date),open={
+                                    model.update{if(this.ledger!==timelineBook || !sectionReady())this else openJournal(
+                                        JournalFilter(source=JournalSource.Tracker(t.id),from=date,until=date,cashOnly=true))}
+                                })
+                            }
+                            if(size<days.size)Action(s("Lainnya","More"),Modifier.fillMaxWidth()){size+=14}
+                        }
+                        TrackerLinesPanel(ledger,t,model,session.saving)
                     }
                 }
-            }}
-            TrackerExceptions(ledger,t,model,session.saving)
-            TrackerBreakdown(ledger,t,model)
-            val timelineBook=ledger
-            if(rows.isNotEmpty())InsightFold("tracker-timeline",s("Akumulasi per hari","Daily running total")){
-                val days=remember(ledger,t){ledger.trackerTimeline(t)}
-                val changes=remember(days){days.mapIndexed{i,row->row.first to
-                    (row.second-(days.getOrNull(i-1)?.second?:java.math.BigInteger.ZERO))}.toMap()}
-                var size by remember{mutableIntStateOf(14)}
-                Label(s("Transaksi terbukukan, setelah pengembalian.","Posted records after refunds."),13,color=s.muted)
-                for((date,value) in days.asReversed().take(size)){
-                    val daily=changes.getValue(date)
-                    CatalogRow(date.toString(),s("Hari ini ","Day ")+s.grossMoney(daily)+s(" · terkumpul "," · running ")+s.grossMoney(value),
-                        modifier=Modifier.testTag("tracker-day-"+date),open={
-                        model.update{if(this.ledger!==timelineBook || !sectionReady())this else openJournal(
-                            JournalFilter(source=JournalSource.Tracker(t.id),from=date,until=date,cashOnly=true))}
-                    })
-                }
-                if(size<days.size)Action(s("Lainnya","More"),Modifier.fillMaxWidth()){size+=14}
-            }
-            TrackerLinesPanel(ledger,t,model,session.saving)
-            ResourceSharing(session,ledger,model)
-            RevealItem(1){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                Column(Modifier.weight(1f)){Label(s("Transaksi terkait","Related records"),17,true);Label(rows.size.toString()+" "+s("transaksi","records"),12,color=s.muted)}
-                Action(s("Tautkan","Link"),Modifier.testTag("tracker-link"),true){navigate(Panel.TrackerLink)}
-            }}
-            if (rows.any { !it.isPlanned }) Action(s("Buka di jurnal","Open in journal"), Modifier.fillMaxWidth().testTag("tracker-journal")) {
-                model.update { openJournal(JournalFilter(source=JournalSource.Tracker(t.id))) }
-            }
-            // Keep long lists bounded; the user can reveal all records without
-            // abandoning the detail modal or the current scroll position.
-            var shown by remember{mutableIntStateOf(12)}
-            rows.take(shown).forEachIndexed{i,e->RevealItem(i+2){CatalogGroup{
-                Row(verticalAlignment=Alignment.CenterVertically){
-                    Box(Modifier.weight(1f)){
-                        CatalogRow(e.note.ifBlank{e.category.name},s.day(e.date)+" · "+e.account.name+
-                            if(e.isPlanned)" · "+s("terencana","planned")else "",e.signed,
-                            modifier=Modifier.testTag("tracker-row-"+e.id),open={model.update{copy(panel=Panel.Receipt,receipt=e,receiptOrigin=Panel.TrackerDetail)}})
+                else->{
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("tracker-edit"),true){navigate(Panel.TrackerEdit)}
+                        Action(if(t.status==TrackerStatus.Archived)s("Pulihkan","Restore")else s("Arsipkan","Archive"),
+                            Modifier.weight(1f).testTag("tracker-archive"),enabled=!session.saving){
+                            model.applyTracker(TrackerChange.Status(t.id,if(t.status==TrackerStatus.Archived)TrackerStatus.Active else TrackerStatus.Archived))
+                        }
                     }
-                    Box(Modifier.size(48.dp).testTag("tracker-unlink-"+e.id).motionClick{
-                        model.update{copy(panel=Panel.TrackerUnlink,selectedTrackerRow=e.id,trackerIssue=null)}
-                    },contentAlignment=Alignment.Center){Label("−",20,true,s.red)}
+                    TrackerExceptions(ledger,t,model,session.saving)
+                    ResourceSharing(session,ledger,model)
+                    RevealItem(2){Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                        Action(s("Duplikat pelacak","Duplicate tracker"),Modifier.fillMaxWidth().testTag("tracker-duplicate"),enabled=!session.saving){
+                            model.applyTracker(TrackerChange.Duplicate(t.id,UUID.randomUUID().toString()))
+                        }
+                        IntentAction(s("Hapus pelacak","Delete tracker"),Modifier.fillMaxWidth().testTag("tracker-delete"),ActionIntent.Destructive,!session.saving){navigate(Panel.TrackerDelete)}
+                    }}
                 }
-            }}}
-            if(rows.size>shown)Action(s("Tampilkan lagi","Show more"),Modifier.fillMaxWidth()){shown+=12}
-            if(rows.isEmpty())RevealItem(2){Label(s("Belum ada transaksi terkait","No linked records"),14,color=s.muted)}
-            RevealItem(rows.take(shown).size+3){Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-                Action(s("Duplikat pelacak","Duplicate tracker"),Modifier.fillMaxWidth().testTag("tracker-duplicate"),enabled=!session.saving){
-                    model.applyTracker(TrackerChange.Duplicate(t.id,UUID.randomUUID().toString()))
-                }
-                IntentAction(s("Hapus pelacak","Delete tracker"),Modifier.fillMaxWidth().testTag("tracker-delete"),ActionIntent.Destructive,!session.saving){navigate(Panel.TrackerDelete)}
-                TrackerError(session)
-            }}
+            }
+            TrackerError(session)
         }
         Panel.TrackerLink->{
             if(t==null)return

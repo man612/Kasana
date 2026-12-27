@@ -29,6 +29,15 @@ class GeneralPrefsTest{
         val demo=ledger.exampleSession()
         val book=requireNotNull(demo.ledger)
         assertEquals(before,ledger.entries)
+        assertTrue(book.bills.any{it.periods.isNotEmpty()})
+        for(bill in book.bills){
+            val original=ledger.bills.single{it.id==bill.id}
+            assertEquals(original.historicalPaid,bill.historicalPaid+bill.periods.size)
+            assertEquals(original.due,bill.due)
+            assertTrue(book.paymentTimeline(bill).all{it.entry!=null && it.offset==0L})
+        }
+        assertTrue(book.catalog.trackers.any{it.lines.isNotEmpty()})
+        assertTrue(book.catalog.trackers.all{validTrackerLines(it.lines,book.categories)})
         val batch=book.catalog.csvBatches.single()
         assertEquals(2,batch.rowIds.size)
         assertEquals(60_000L,batch.openingOffset)

@@ -40,7 +40,7 @@ internal fun spendingShare(part:Long,total:Long):String {
 }
 
 @Composable
-private fun ShareRing(amount:Long,total:Long,modifier:Modifier,tone:Color) {
+internal fun ShareRing(amount:Long,total:Long,modifier:Modifier,tone:Color) {
     val ratio=if(total>0) (amount.toDouble()/total).toFloat().coerceIn(0f,1f) else 0f
     val arc=animateFloatAsState(ratio,if(LocalReducedMotion.current) snap() else Motion.shareSpring(),
         label="Largest expense share")

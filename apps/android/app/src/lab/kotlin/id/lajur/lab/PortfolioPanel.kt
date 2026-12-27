@@ -135,6 +135,49 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
             var tab by rememberReading("PortfolioPanel.tab",p.id){mutableIntStateOf(0)}
             var search by rememberReading("PortfolioPanel.search",p.id){mutableStateOf("")}
             var detail by rememberReading("PortfolioPanel.event",p.id){mutableStateOf<String?>(null)}
+            var symbol by rememberReading("PortfolioPanel.symbol",p.id){mutableStateOf<String?>(null)}
+            val asset=balance.holdings.firstOrNull{it.symbol==symbol}
+            if(asset!=null && tab==1){
+                androidx.activity.compose.BackHandler{symbol=null}
+                DetailHeading(s("Rincian aset","Holding details"),"asset-back"){symbol=null}
+                val history=remember(p,asset.symbol,ledger.asOf){
+                    p.events.filter{it.kind==PortfolioEventKind.Price && it.symbol==asset.symbol && it.date<=ledger.asOf}
+                        .associateBy{it.date}.values.sortedBy{it.date}
+                }
+                Card{
+                    Label(asset.symbol,20,true,modifier=Modifier.testTag("holding-symbol-"+asset.symbol))
+                    Label(asset.units.toString()+s(" unit"," units")+" · "+p.name,13,color=s.muted,
+                        modifier=Modifier.testTag("holding-units-"+asset.symbol))
+                    if(asset.market==null)Label(s("Isi harga untuk melihat nilai aset.","Add a price to see the current value."),14)
+                    else FittedRollingMoney(requireNotNull(asset.market),28)
+                    SheetRule()
+                    asset.price?.let{ValuePair(s.money(it)){Label(s("Harga per unit","Unit price"),13,color=s.muted)}}
+                    ValuePair(s.money(asset.basis)){Label(s("Modal pembelian","Cost basis"),13,color=s.muted)}
+                    asset.market?.let{v->
+                        ValuePair(s.money(v-asset.basis,true),ink=if(v>=asset.basis)s.green else s.red){
+                            Label(s("Untung atau rugi saat ini","Unrealized gain or loss"),13)
+                        }
+                    }
+                }
+                if(p.enabled)Action(if(asset.price==null)s("Isi harga","Add price")else s("Perbarui harga","Update price"),
+                    Modifier.fillMaxWidth().testTag("portfolio-mark-"+asset.symbol),true){
+                    model.update{copy(panel=Panel.PortfolioEventEditor,portfolioEventId="mark:"+asset.symbol,portfolioError=false)}
+                }
+                if(history.isNotEmpty())Card{
+                    Label(s("Riwayat harga per unit","Price per unit history"),16,true)
+                    if(history.size>1 && !s.masked){
+                        val samples=remember(history,s.english){
+                            val first=history.first().date.toEpochDay()
+                            val span=(history.last().date.toEpochDay()-first).toFloat()
+                            history.map{ProjectionSample((it.date.toEpochDay()-first)/span,it.price,s.day(it.date)+" "+it.date.year)}
+                        }
+                        ProjectionChart(samples,samples.lastIndex,"asset-chart",fitRange=true)
+                    }
+                    val last=history.last().date
+                    Label(s("Harga manual terakhir · ","Last manual price · ")+s.day(last)+" "+last.year,13,color=s.muted)
+                }
+                return
+            }
             val event=p.events.firstOrNull{it.id==detail}
             if(event!=null && tab==2){
                 androidx.activity.compose.BackHandler{detail=null}
@@ -164,7 +207,7 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                 model.update{copy(panel=Panel.PortfolioEventEditor,portfolioEventId=null,portfolioError=false)}
             }
             ChoiceSegments(listOf(s("Ringkasan","Summary"),s("Aset","Holdings"),s("Aktivitas","Activity")),
-                tab,tag={"portfolio-tab-$it"}){tab=it}
+                tab,tag={"portfolio-tab-$it"},role=androidx.compose.ui.semantics.Role.Tab){tab=it}
             when(tab){
                 0->CatalogGroup{
                     CatalogRow(s("Modal pembelian","Position cost"),amount=balance.basis,glyph=LajurGlyph.Layers);SheetRule()
@@ -187,25 +230,14 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                         }
                     }
                     var count by remember(search){mutableIntStateOf(8)}
-                    positions.take(count).forEach{h->key(h.symbol){Card{
-                        ValuePair(h.market?.let{s.money(it)}?:"—",size=16) {
-                            Column {
-                                Label(h.symbol,16,true,modifier=Modifier.testTag("holding-symbol-"+h.symbol))
-                                Label(h.units.toString()+s(" unit"," units"),13,color=s.muted,modifier=Modifier.testTag("holding-units-"+h.symbol))
-                            }
+                    if(positions.isNotEmpty())CatalogGroup{
+                        positions.take(count).forEachIndexed{i,h->
+                            if(i>0)SheetRule()
+                            CatalogRow(h.symbol,h.units.toString()+s(" unit"," units")+
+                                if(h.price==null)s(" · Harga belum diisi"," · Price missing")else "",
+                                h.market,modifier=Modifier.testTag("asset-"+h.symbol),glyph=LajurGlyph.Chart,open={symbol=h.symbol})
                         }
-                        if(h.price!=null)ValuePair(s.money(h.price)){Label(s("Harga per unit","Unit price"),13,color=s.muted)}
-                        ValuePair(s.money(h.basis)){Label(s("Modal pembelian","Cost basis"),13,color=s.muted)}
-                        h.market?.let{v->
-                            ValuePair(s.money(v-h.basis,true),ink=if(v>=h.basis)s.green else s.red){
-                                Label(s("Selisih nilai","Value change"),13)
-                            }
-                        }
-                        if(p.enabled)BareAction(if(h.price==null)s("Isi harga","Add price")else s("Perbarui harga","Update price"),
-                            Modifier.fillMaxWidth().testTag("portfolio-mark-"+h.symbol)){
-                            model.update{copy(panel=Panel.PortfolioEventEditor,portfolioEventId="mark:"+h.symbol,portfolioError=false)}
-                        }
-                    }}}
+                    }
                     if(count<positions.size)BareAction(s("Lihat aset lainnya","Show more assets"),Modifier.fillMaxWidth()){count+=8}
                 }
                 else->{
@@ -255,6 +287,7 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                     }
                 }
             }
+            if(tab!=0)return
             Label(s("Kelola portofolio","Manage portfolio"),15,true)
             CatalogGroup{
                 CatalogRow(s("Ubah portofolio","Edit portfolio"),modifier=Modifier.testTag("portfolio-edit"),
