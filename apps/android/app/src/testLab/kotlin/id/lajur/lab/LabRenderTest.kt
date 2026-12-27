@@ -2836,6 +2836,8 @@ class LabRenderTest {
     @Test fun cp33ExamplesReachAssetsReportsAndPlanning(){
         val book=startExampleBook()
         val model=ui.activity.model
+        ui.onNodeWithText("Rp99.478.000").assertExists()
+        capture("cp33-dashboard")
         for(panel in listOf(Panel.Investments,Panel.PortfolioDetail,Panel.Venture,Panel.VentureDealDetail,Panel.VenturePlatforms,
             Panel.Loans,Panel.LoanDetail,Panel.Inventory,Panel.VehicleDetail,Panel.AccountGroups,Panel.Automations,
             Panel.Budget,Panel.Goals,Panel.Trackers,Panel.Bills,Panel.Planned,Panel.Groups,Panel.Trend)){
@@ -6615,7 +6617,8 @@ class LabRenderTest {
 
     @Test fun defaultIndonesianAndCapturePolicy() {
         ui.waitUntil(20_000) { ui.activity.model.state.value.firstRun }
-        ui.runOnIdle { ui.activity.model.exploreSample() }
+        // This capture uses the six-account comparison fixture. The start-demo journey tests the extended book.
+        ui.runOnIdle { ui.activity.model.exploreSample(includeExamples=false) }
         ui.waitUntil(20_000) { ui.activity.model.state.value.ledger != null }
         assertEquals(false, ui.activity.model.state.value.english)
         assertEquals(0, ui.activity.window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE)
