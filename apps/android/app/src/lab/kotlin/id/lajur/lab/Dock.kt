@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -130,8 +131,10 @@ internal class AddCurrent(private val density:Float) : NestedScrollConnection {
         return Velocity.Zero
     }
 
-    suspend fun settle() {
-        snapshotFlow { release }.collectLatest {
+    suspend fun settle(destination:State<Tab>) {
+        // The first snapshot is just a baseline, including after resume or a sheet.
+        // Only an actual tab change or a completed scroll can start a new tail.
+        snapshotFlow { destination.value to release }.drop(1).collectLatest {
             // Retarget in place, including after a quick reversal. The cycle
             // has a finite tail and schedules no frames once the water settles.
             drift.animateTo(drift.value+1f,tween(Motion.RevealDuration*6,easing=LinearOutSlowInEasing))
@@ -345,8 +348,9 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
         val add = s("Tambah transaksi", "Add transaction")
         if(current!=null && !covered && liquid && !reduce && canAdd) {
             val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-            LaunchedEffect(current,active,lifecycle) {
-                lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { current.settle() }
+            val destination=rememberUpdatedState(active)
+            LaunchedEffect(current,lifecycle) {
+                lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { current.settle(destination) }
             }
         }
         val addPressure = remember(canAdd,reduce) { androidx.compose.animation.core.Animatable(0f) }

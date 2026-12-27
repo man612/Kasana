@@ -136,13 +136,13 @@ internal fun BookPeriodRail(identity: Any, title: String, tag: String,
             val center = Modifier.weight(1f, fill = wide)
             Box(center.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                 .then(if(contacts==null) Modifier.motionClick(onClick=open) else Modifier.motionIconClick(contacts[1],true,open)).testTag(tag), contentAlignment = Alignment.Center) {
-                val reveal = rememberReveal(identity, Motion.ChoiceDuration)
+                val reveal = changePhase(identity, Motion.ChoiceDuration)
                 Row(verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     val roomy = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 390 &&
                         LocalDensity.current.fontScale <= 1f
                     if (roomy && !wide) LajurIcon(LajurGlyph.Calendar, style.blue, Modifier.size(15.dp))
-                    Label(title, 13, true, modifier = Modifier.graphicsLayer {
+                    Label(title, 13, true, modifier = if(reveal==null) Modifier else Modifier.graphicsLayer {
                         val p = reveal.value
                         translationY = (1f - p) * 4.dp.toPx()
                         alpha = .68f + .32f * p

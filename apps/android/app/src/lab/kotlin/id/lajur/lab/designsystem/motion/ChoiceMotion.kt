@@ -40,15 +40,18 @@ internal class ChoiceMotion {
     private var target by mutableStateOf<Rect?>(null)
     private var selected: LayoutCoordinates? = null
 
+    // Coordinates can jitter by a fraction of a pixel during parent scrolling.
+    private fun stable(old:Rect?,box:Rect):Boolean =
+        old!=null && abs(box.left-old.left)<.5f && abs(box.top-old.top)<.5f &&
+            abs(box.right-old.right)<.5f && abs(box.bottom-old.bottom)<.5f
+
     private fun locate() {
         val container = parent?.takeIf { it.isAttached } ?: return
         val child = selected?.takeIf { it.isAttached } ?: return
         val box = container.localBoundingBoxOf(child, clipBounds=false)
         // Scrolling the whole container can introduce subpixel differences
         // in root coordinates. They are not a change of selection or size.
-        val old=target
-        if(old!=null && abs(box.left-old.left)<.5f && abs(box.top-old.top)<.5f &&
-            abs(box.right-old.right)<.5f && abs(box.bottom-old.bottom)<.5f)return
+        if(stable(target,box))return
         if (box.width > 0 && box.height > 0) target = box
     }
 
@@ -102,7 +105,8 @@ internal class ChoiceMotion {
         return slot(active).onGloballyPositioned { child ->
             val container = parent?.takeIf { it.isAttached }
             if (container != null && child.isAttached) {
-                fields[id] = container.localBoundingBoxOf(child,clipBounds=false)
+                val next=container.localBoundingBoxOf(child,clipBounds=false)
+                if(!stable(fields[id],next)) fields[id]=next
             }
         }
     }
