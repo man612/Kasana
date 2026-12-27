@@ -73,9 +73,14 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
                 } else {
                 PanelHeading(LajurGlyph.Chart,s("Pendanaan saya","My ventures"),deals.size.toString()+s(" usaha"," deals"))
                 VentureMoney(s("Nilai tercatat","Recorded NAV"),if(metrics.all{it.nav!=null||it.status==VentureStatus.Unfunded})metrics.sumOf{it.nav?:0L}else null,27)
-                Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                    Column(Modifier.weight(1f)){VentureMoney(s("Modal dan biaya","Net capital & fees"),metrics.sumOf{it.paidNet})}
-                    Column(Modifier.weight(1f)){VentureMoney(s("Hasil diterima","Net distributions"),metrics.sumOf{it.distributions})}
+                val netCapital=metrics.sumOf{it.paidNet}
+                val distributions=metrics.sumOf{it.distributions}
+                AdaptiveMoneyPair(s("Modal dan biaya","Net capital & fees"),s.money(netCapital),
+                    s("Hasil diterima","Net distributions"),s.money(distributions)){
+                    Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                        Column(Modifier.weight(1f)){VentureMoney(s("Modal dan biaya","Net capital & fees"),netCapital)}
+                        Column(Modifier.weight(1f)){VentureMoney(s("Hasil diterima","Net distributions"),distributions)}
+                    }
                 }
                 }
                 Action(s("Tambah investasi usaha","Add venture deal"),Modifier.fillMaxWidth().testTag("venture-create"),true,deals.size<100){model.update{copy(panel=Panel.VentureDealEditor,ventureDealId=null,ventureError=false)}}

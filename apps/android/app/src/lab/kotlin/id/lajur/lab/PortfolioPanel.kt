@@ -35,11 +35,14 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
             FittedRollingMoney(total,28)
             if(total>0L) RatioRail(listOf(b.cash.toDouble() to s.blue,b.knownMarket.toDouble() to s.green))
         } else Label(b.missingPrices.toString()+s(" posisi belum memiliki harga"," positions need prices"),13,color=s.red)
-        Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
-            Column(Modifier.weight(1f)){Label(s("Kas","Cash"),12,color=s.blue);FittedRollingMoney(b.cash,17)}
-            Column(Modifier.weight(1f)){
-                Label(s("Nilai aset","Holdings value"),12,color=s.green)
-                if(total==null)Label("—",17,true) else FittedRollingMoney(b.knownMarket,17)
+        AdaptiveMoneyPair(s("Kas","Cash"),s.money(b.cash),s("Nilai aset","Holdings value"),
+            if(total==null)"—" else s.money(b.knownMarket)){
+            Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                Column(Modifier.weight(1f)){Label(s("Kas","Cash"),12,color=s.blue);FittedRollingMoney(b.cash,17)}
+                Column(Modifier.weight(1f)){
+                    Label(s("Nilai aset","Holdings value"),12,color=s.green)
+                    if(total==null)Label("—",17,true) else FittedRollingMoney(b.knownMarket,17)
+                }
             }
         }
         Hairline()

@@ -57,6 +57,22 @@ internal fun ValuePair(amount: String, modifier: Modifier = Modifier, ink: Color
     }
 }
 
+// Measure the actual formatted values at a readable size before allocating half a row.
+// When space runs out, ValuePair can use the full line and wrap without losing digits.
+@Composable
+internal fun AdaptiveMoneyPair(firstLabel:String,firstAmount:String,secondLabel:String,secondAmount:String,
+    firstInk:Color=style.text,secondInk:Color=style.text,cellPadding:Int=0,inline:@Composable ()->Unit){
+    val s=style
+    BoxWithConstraints(Modifier.fillMaxWidth()){
+        val available=(maxWidth.value-12f)/2f-2*cellPadding
+        if(fitsEntryRow(listOf(firstAmount,secondAmount),14,available))inline()
+        else Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
+            ValuePair(firstAmount,ink=firstInk,size=14){Label(firstLabel,12,color=s.muted)}
+            ValuePair(secondAmount,ink=secondInk,size=14){Label(secondLabel,12,color=s.muted)}
+        }
+    }
+}
+
 @Composable
 internal fun Modifier.resizeForContent(): Modifier =
     if (LocalReducedMotion.current) this else animateContentSize(spring(Motion.TravelDamping, Motion.LayoutStiffness))

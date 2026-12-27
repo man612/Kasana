@@ -62,9 +62,13 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
                 Spacer(Modifier.height(4.dp))
                 Label(s("Total bersih","Net total"),12,color=s.muted)
                 FittedRollingMoney(rows.groupTotal(),30)
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                    Column(Modifier.weight(1f)){Label(s("Masuk","Income"),12,color=s.muted);FittedRollingMoney(rows.filter{it.signed>0}.groupTotal(),18,s.green)}
-                    Column(Modifier.weight(1f)){Label(s("Keluar","Expense"),12,color=s.muted);FittedRollingMoney(-rows.filter{it.signed<0}.groupTotal(),18,s.red)}
+                val incoming=rows.filter{it.signed>0}.groupTotal()
+                val outgoing=-rows.filter{it.signed<0}.groupTotal()
+                AdaptiveMoneyPair(s("Masuk","Income"),s.money(incoming),s("Keluar","Expense"),s.money(outgoing),s.green,s.red){
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                        Column(Modifier.weight(1f)){Label(s("Masuk","Income"),12,color=s.muted);FittedRollingMoney(incoming,18,s.green)}
+                        Column(Modifier.weight(1f)){Label(s("Keluar","Expense"),12,color=s.muted);FittedRollingMoney(outgoing,18,s.red)}
+                    }
                 }
             }}
             var manage by rememberReading("TransactionGroupPanel.manage",group.id){mutableStateOf(false)}

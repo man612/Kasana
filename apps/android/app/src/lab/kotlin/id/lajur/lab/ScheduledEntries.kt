@@ -91,14 +91,17 @@ internal fun ScheduledEntries(ledger:Ledger,model:LabModel,state:ScheduleState) 
                 }
                 Money(totals.net,30,s.text,true)
                 RatioRail(listOf(totals.income.toDouble() to s.green,totals.expense.toDouble() to s.red))
-                Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                    Column(Modifier.weight(1f).background(s.green.copy(.085f),RoundedCornerShape(13.dp)).padding(9.dp)) {
-                        Label(s("Masuk","In"),12,color=s.muted)
-                        Money(totals.income,16,s.green)
-                    }
-                    Column(Modifier.weight(1f).background(s.red.copy(.085f),RoundedCornerShape(13.dp)).padding(9.dp)) {
-                        Label(s("Keluar","Out"),12,color=s.muted)
-                        Money(totals.expense,16,s.red)
+                AdaptiveMoneyPair(s("Masuk","In"),s.grossMoney(totals.income),s("Keluar","Out"),
+                    s.grossMoney(totals.expense),s.green,s.red,cellPadding=9){
+                    Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.weight(1f).background(s.green.copy(.085f),RoundedCornerShape(13.dp)).padding(9.dp)) {
+                            Label(s("Masuk","In"),12,color=s.muted)
+                            Money(totals.income,16,s.green)
+                        }
+                        Column(Modifier.weight(1f).background(s.red.copy(.085f),RoundedCornerShape(13.dp)).padding(9.dp)) {
+                            Label(s("Keluar","Out"),12,color=s.muted)
+                            Money(totals.expense,16,s.red)
+                        }
                     }
                 }
                 matching.minByOrNull{it.date}?.let{next->

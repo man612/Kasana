@@ -38,9 +38,11 @@ import androidx.compose.ui.unit.dp
             RevealItem(0){Card{
                 PanelHeading(LajurGlyph.List,b.format.title+" · "+s.day(b.date)+" "+b.date.year,ledger.accounts.firstOrNull{it.id==b.accountId}?.name)
                 Label(b.imported.toString()+s(" transaksi diimpor"," imported transactions"),13,color=s.muted)
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                    Column(Modifier.weight(1f)){Label(s("Saldo sebelum","Before"),12,color=s.muted);FittedRollingMoney(b.before,20)}
-                    Column(Modifier.weight(1f)){Label(s("Saldo setelah","After"),12,color=s.muted);FittedRollingMoney(b.after,20)}
+                AdaptiveMoneyPair(s("Saldo sebelum","Before"),s.money(b.before),s("Saldo setelah","After"),s.money(b.after)){
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                        Column(Modifier.weight(1f)){Label(s("Saldo sebelum","Before"),12,color=s.muted);FittedRollingMoney(b.before,20)}
+                        Column(Modifier.weight(1f)){Label(s("Saldo setelah","After"),12,color=s.muted);FittedRollingMoney(b.after,20)}
+                    }
                 }
                 if(b.openingOffset!=0L){
                     SheetRule()
