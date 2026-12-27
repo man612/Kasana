@@ -168,7 +168,7 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                                     Label(s("Hitung ulang saldo","Recalculate balance"),15,true)
                                     Label(s("Jika nonaktif, saldo terkini tetap. Jika aktif, hanya transaksi baru sejak tanggal transaksi terakhir yang memindahkan saldo.","If off, current balance stays unchanged. If on, only new rows since the last transaction day move it."),12,color=s.muted)
                                 }
-                                SmallToggle(map.recalculate,!session.saving,"csv-recalculate"){update(map.copy(recalculate=!map.recalculate))}
+                                SmallToggle(map.recalculate,!session.saving,"csv-recalculate",s("Hitung ulang saldo","Recalculate balance")){update(map.copy(recalculate=!map.recalculate))}
                             }
                         }}
                         RevealItem(4){Card{
@@ -177,7 +177,7 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                                     Label(s("Izinkan kategori otomatis","Allow automatic category"),15,true)
                                     Label(s("Izinkan aturan otomatis mengganti kategori saat impor. Matikan untuk mempertahankan pilihanmu.","Rules may replace the mapped category. Off protects your category choice."),12,color=s.muted)
                                 }
-                                SmallToggle(map.allowAutoCategory,!session.saving,"csv-auto-category"){update(map.copy(allowAutoCategory=!map.allowAutoCategory))}
+                                SmallToggle(map.allowAutoCategory,!session.saving,"csv-auto-category",s("Izinkan kategori otomatis","Allow automatic category")){update(map.copy(allowAutoCategory=!map.allowAutoCategory))}
                             }
                         }}
                         Error()

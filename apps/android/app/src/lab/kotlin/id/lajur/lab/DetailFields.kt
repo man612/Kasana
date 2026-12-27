@@ -54,14 +54,14 @@ internal fun DetailChoice(title: String, value: String, modifier: Modifier = Mod
 }
 
 @Composable
-internal fun SmallToggle(value: Boolean, enabled: Boolean, tag: String, label: String? = null, toggle: () -> Unit) {
+internal fun SmallToggle(value: Boolean, enabled: Boolean, tag: String, label: String, toggle: () -> Unit) {
     val s = style
     val reduced = LocalReducedMotion.current
     val flat = LocalFlatControls.current
     val position = animateFloatAsState(if (value) 1f else 0f,
         if (reduced) snap() else spring(Motion.TravelDamping, Motion.TravelStiffness), label = "Switch thumb")
     Box(Modifier.size(60.dp, 48.dp).testTag(tag)
-        .then(if (label == null) Modifier else Modifier.semantics { contentDescription=label })
+        .semantics { contentDescription=label }
         .motionToggle(value, enabled, onClick = toggle),
         contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(50.dp, 30.dp)) {

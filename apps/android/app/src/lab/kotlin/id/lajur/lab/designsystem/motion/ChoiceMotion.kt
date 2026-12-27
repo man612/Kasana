@@ -153,7 +153,7 @@ internal fun ChoiceSegments(
     if (labels.isEmpty()) return
     val s = style
     val choice = remember(active in labels.indices) { ChoiceMotion() }
-    val selected = surface ?: if (inverse) s.text else s.choiceSurface()
+    val selected = surface ?: if (inverse) s.text else s.choiceSurface(s.blue)
     val base = if (separated) Modifier else
         Modifier.clip(RoundedCornerShape(22.dp)).background(s.field).padding(4.dp)
     BoxWithConstraints(Modifier.fillMaxWidth().then(base)) {
@@ -166,6 +166,27 @@ internal fun ChoiceSegments(
             count > 2 && count % 2 == 0 && fitsEntryRow(labels, font, fits(2)) -> 2
             else -> 1
         }
+        // A one-column set is a list of alternatives, not a stack of submit buttons.
+        if (columns == 1 && count > 1 && role == Role.RadioButton && !inverse && surface == null) {
+            Column(Modifier.fillMaxWidth().selectableGroup()) {
+                labels.forEachIndexed { i,label ->
+                    val chosen = i == active
+                    val available = enabled(i)
+                    if(i>0) SheetRule()
+                    Row(Modifier.fillMaxWidth().heightIn(min=LajurSpacing.touchTarget).testTag(tag(i))
+                        .choiceFill(s.blue.copy(if(chosen) .14f else 0f),RoundedCornerShape(14.dp))
+                        .motionSelect(chosen,available,role){select(i)}
+                        .semantics{if(spoken[i]!=label)contentDescription=spoken[i]}
+                        .padding(horizontal=10.dp,vertical=7.dp),
+                        horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related),
+                        verticalAlignment=Alignment.CenterVertically){
+                        Label(label,font,chosen,if(!available)s.muted else s.text,modifier=Modifier.weight(1f))
+                        SelectionGlyph(chosen)
+                    }
+                }
+            }
+            return@BoxWithConstraints
+        }
         val radius = if (separated) 14.dp else 18.dp
         Column(Modifier.fillMaxWidth().selectableGroup()
             .then(choice.track(selected, radius, if (separated) s.field else null)),
@@ -174,7 +195,7 @@ internal fun ChoiceSegments(
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
                     for (i in line) {
                         val chosen = i == active
-                        val lit = choice.covered(i, chosen)
+                        val lit = if (inverse) choice.covered(i, chosen) else chosen
                         val available = enabled(i)
                         val ink = when {
                             lit && inverse -> s.actionText

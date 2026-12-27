@@ -158,7 +158,7 @@ private fun TemplateEditor(session:Session,ledger:Ledger,model:LabModel){
             if(value.accountId!=null){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                     Label(s("Simpan nominal","Pin amount"),14,true,modifier=Modifier.weight(1f))
-                    SmallToggle(value.amountDigits!=null,true,"template-amount-toggle"){
+                    SmallToggle(value.amountDigits!=null,true,"template-amount-toggle",s("Simpan nominal","Pin amount")){
                         change{copy(amountDigits=if(amountDigits==null)"" else null)}
                     }
                 }

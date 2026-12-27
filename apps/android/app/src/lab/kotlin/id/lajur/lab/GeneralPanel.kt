@@ -115,7 +115,7 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
                     Label(s("Transaksi mendatang","Upcoming transactions"),14,true)
                     Label(s("Tampilkan rencana di Jurnal.","Show the planned summary in the journal."),12,color=s.muted)
                 }
-                SmallToggle(prefs.showUpcoming,true,"general-upcoming"){model.update{copy(general=general.copy(showUpcoming=!general.showUpcoming))}}
+                SmallToggle(prefs.showUpcoming,true,"general-upcoming",s("Transaksi mendatang","Upcoming transactions")){model.update{copy(general=general.copy(showUpcoming=!general.showUpcoming))}}
             }
         }
     }}
@@ -128,7 +128,7 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
                 Label(s("Kurangi gerakan dan efek kaca.",
                     "Reduce motion and use solid panels without glass effects."),12,color=s.muted)
             }
-            SmallToggle(prefs.lightweight,true,"general-lightweight") {
+            SmallToggle(prefs.lightweight,true,"general-lightweight",s("Mode ringan","Lightweight mode")) {
                 model.update { copy(general=general.copy(lightweight=!general.lightweight)) }
             }
         }

@@ -210,7 +210,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
                     Field(r.name,s("Nama aturan","Rule name"),"auto-name"){edit{copy(name=it.take(120))}}
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                         Label(s("Aktif","Enabled"),14,true,modifier=Modifier.weight(1f))
-                        SmallToggle(r.enabled,!session.saving,"auto-enabled"){edit{copy(enabled=!enabled)}}
+                        SmallToggle(r.enabled,!session.saving,"auto-enabled",s("Aturan aktif","Rule enabled")){edit{copy(enabled=!enabled)}}
                     }
                 }
                 RuleTools(ledger,r){next->edit{if(this==AutoRule(id) && next.id==id)next else this}}

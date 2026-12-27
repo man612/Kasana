@@ -25,17 +25,28 @@ import androidx.compose.ui.graphics.graphicsLayer
 @Composable
 internal fun DetailHeading(title:String,tag:String,subtitle:String?=null,enabled:Boolean=true,back:()->Unit) {
     val s=style
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-        horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
-        Row(Modifier.heightIn(min=LajurSpacing.touchTarget).testTag(tag)
+    @Composable fun Back(){
+        Row(Modifier.sizeIn(minHeight=LajurSpacing.touchTarget,minWidth=LajurSpacing.touchTarget).testTag(tag)
             .motionClick(enabled=enabled,onClick=back).padding(end=4.dp),
             verticalAlignment=Alignment.CenterVertically) {
             Box(Modifier.graphicsLayer { rotationZ=180f }) { ChoiceChevron() }
             Label(s("Kembali","Back"),14,true,if(enabled)s.blue else s.muted)
         }
-        Column(Modifier.weight(1f)) {
+    }
+    @Composable fun Heading(modifier:Modifier){
+        Column(modifier,verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)){
             Label(title,16,true,modifier=Modifier.semantics{heading()})
-            if(subtitle!=null)Label(subtitle,13,color=s.muted)
+            if(subtitle!=null) Label(subtitle,13,color=s.muted)
+        }
+    }
+    val scale=androidx.compose.ui.platform.LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxWidth()){
+        if(maxWidth < (232f*scale).dp){
+            Column { Back(); Heading(Modifier.fillMaxWidth()) }
+        }else Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
+            Back()
+            Heading(Modifier.weight(1f))
         }
     }
 }
@@ -63,7 +74,7 @@ internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? =
     val option = LocalPickerRows.current
     Row(modifier.disclosureState(expanded,s).fillMaxWidth().heightIn(min = if (option) 52.dp else LajurSpacing.rowHeight).componentEntrance(1, byRow = true)
         .then(if(selected==null) Modifier else Modifier.choiceFill(
-            s.blue.copy(alpha=if(selected) (if(option) .20f else .14f) else 0f), RoundedCornerShape(LajurSpacing.fieldRadius)))
+            s.blue.copy(alpha=if(selected) .14f else 0f), RoundedCornerShape(LajurSpacing.fieldRadius)))
         .then(when {
             selected != null -> Modifier.motionOption(selected, multiple, enabled = open != null) { open?.invoke() }
             open != null -> Modifier.motionClick(onClick = open)
@@ -112,7 +123,7 @@ internal fun Modifier.pickerSurface(): Modifier {
     val shape = RoundedCornerShape(LajurSpacing.fieldRadius)
     return fillMaxWidth().padding(start=8.dp, end=8.dp, bottom=10.dp, top=2.dp)
         .clip(shape).background(s.popup)
-        .border(1.dp, s.muted.copy(alpha=.38f), shape)
+        .border(1.dp, s.muted.copy(alpha=.22f), shape)
         .padding(4.dp)
 }
 

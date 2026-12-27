@@ -30,7 +30,7 @@ internal fun Style.payeeMode(mode:PayeeCategoryMode)=when(mode){
                 Label(s("Deteksi dari deskripsi","Detect from description"),15,true)
                 Label(s("Impor CSV/OFX mencocokkan seluruh deskripsi dengan nama atau alias penerima yang sudah ada.","CSV/OFX imports match the entire description to an existing payee name or alias."),12,color=s.muted)
             }
-            SmallToggle(prefs.description,!session.saving,"payee-description-toggle"){model.changePayeeSettings({setPayeeDescription(!prefs.description)})}
+            SmallToggle(prefs.description,!session.saving,"payee-description-toggle",s("Deteksi dari deskripsi","Detect from description")){model.changePayeeSettings({setPayeeDescription(!prefs.description)})}
         }
         Label(s("Tidak membuat penerima baru secara otomatis atau mengirim data ke AI.","Does not create payees automatically or send data to AI."),12,color=s.muted)
     }}

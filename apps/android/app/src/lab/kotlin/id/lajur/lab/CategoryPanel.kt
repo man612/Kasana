@@ -235,7 +235,7 @@ internal fun CategoryPanel(session:Session,ledger:Ledger,model:LabModel) {
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)){Label(s("Tag bawaan untuk AI","Default tags for AI"),14,true)
                             Label(s("Aturan disimpan; AI tidak dijalankan pada sesi offline.","Preference saved; AI is not run offline."),12,color=s.muted)}
-                        SmallToggle(ai,!busy,"category-ai"){ai=!ai}
+                        SmallToggle(ai,!busy,"category-ai",s("Tag bawaan untuk AI","Default tags for AI")){ai=!ai}
                     }
                 }}
                 Error()

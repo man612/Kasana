@@ -286,10 +286,16 @@ private fun PeriodGrid(session: Session, ledger: Ledger, model: LabModel) {
                                     filters=filters.copy(monthOnly=true,window=null,from=null,until=null))
                                 else copy(offset=position,panel=null)
                             }
-                        }.choiceFill(if(selected)s.text else s.field,RoundedCornerShape(17.dp)),
+                        }.choiceFill(if(selected)s.choiceSurface(s.blue) else s.field,RoundedCornerShape(17.dp)),
                         contentAlignment=Alignment.Center) {
-                        Label(name.substringBefore(' '),14,selected,
-                            if(selected)s.actionText else if(position==null)s.muted.copy(.5f) else s.text)
+                        Column(horizontalAlignment=Alignment.CenterHorizontally,
+                            verticalArrangement=Arrangement.spacedBy(4.dp)){
+                            Label(name.substringBefore(' '),14,selected,
+                                if(position==null)s.muted.copy(.5f) else s.text)
+                            // Distinct mark, including in monochrome. Keep all labels on the same baseline.
+                            Box(Modifier.width(18.dp).height(2.dp).background(s.blue.copy(alpha=if(selected)1f else 0f),
+                                RoundedCornerShape(1.dp)))
+                        }
                     }
                 }
             }

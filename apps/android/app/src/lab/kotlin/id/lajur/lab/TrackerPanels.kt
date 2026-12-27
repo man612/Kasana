@@ -182,20 +182,33 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
             val picker=rememberFormPicker()
             val catOpen=picker.value=="categories"
             val tagsOpen=picker.value=="tags"
-            val kindOpen=picker.value=="kind"
-            FormWithPinnedAction(body={
+            val formScroll=androidx.compose.foundation.rememberScrollState()
+            if(catOpen || tagsOpen){
+                // One draft for both tabs. Back returns to the editor, Cancel restores both sets.
+                val originalCategories=remember{categories}
+                val originalTags=remember{tags}
+                TrackerRulePicker(ledger,catOpen,categories,tags,
+                    tab={picker.value=if(it==0)"categories" else "tags"},
+                    onCategory={categories=if(it in categories)categories-it else categories+it},
+                    onTag={tags=if(it in tags)tags-it else tags+it},
+                    cancel={categories=originalCategories;tags=originalTags;picker.value=null},
+                    done={picker.value=null})
+                return
+            }
+            ScrollableFormWithPinnedAction(formScroll,body={
                 RevealItem(0){Card{
                     PanelHeading(LajurGlyph.Gauge,s("Nama pelacak","Tracker name"),s.kind(kind),pigment(color))
                     Field(name,s("Nama","Name"),"tracker-name"){name=it.take(100)}
                     Palette(color,!session.saving){color=it}
                 }}
-                RevealItem(1){CatalogGroup{
-                    CatalogRow(s("Jenis batas","Limit type"),s.kind(kind),modifier=Modifier.testTag("tracker-kind"),expanded=kindOpen,open={picker.value=if(kindOpen)null else "kind"})
-                    MotionVisibility(kindOpen,follow=true){CatalogGroup(picker=true){
-                        TrackerKind.entries.forEachIndexed{index,k->if(index>0)SheetRule();CatalogRow(s.kind(k),selected=k==kind,
-                            modifier=Modifier.testTag("tracker-kind-"+k.key),open={kind=k;picker.value=null})}
-                    }}
-                }}
+                RevealItem(1){
+                    Column(Modifier.fillMaxWidth().testTag("tracker-kind"),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                        Label(s("Apa yang ingin dipantau?","What do you want to track?"),14,true)
+                        val kinds=TrackerKind.entries
+                        ChoiceSegments(kinds.map{s.kind(it)},kinds.indexOf(kind),
+                            tag={"tracker-kind-"+kinds[it].key}){kind=kinds[it]}
+                    }
+                }
                 RevealItem(2){Card{
                     Label(s.kind(kind),13,true)
                     Field(limit,s("Opsional","Optional"),"tracker-limit",numeric=true,amountSize=24){limit=it}
@@ -206,33 +219,21 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
                 RevealItem(5){Card{
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                         Column(Modifier.weight(1f)){Label(s("Aturan otomatis","Automatic rules"),14,true);Label(s("Hubungkan transaksi yang cocok dengan kategori atau tag","Link records matching categories or tags"),12,color=s.muted)}
-                        SmallToggle(enabled,!session.saving,"tracker-rules"){enabled=!enabled;if(!enabled&&(catOpen||tagsOpen))picker.value=null}
+                        SmallToggle(enabled,!session.saving,"tracker-rules",s("Aturan otomatis","Automatic rules")){enabled=!enabled;if(!enabled&&(catOpen||tagsOpen))picker.value=null}
                     }
                     MotionVisibility(enabled){Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
                         CatalogGroup{
-                            CatalogRow(s("Kategori","Categories"),categories.size.toString(),modifier=Modifier.testTag("tracker-categories"),expanded=catOpen,open={picker.value=if(catOpen)null else "categories"})
-                            MotionVisibility(catOpen,follow=true){CatalogGroup(picker=true){
-                                ledger.orderedCategories().filter{!it.protected}.forEachIndexed{index,c->if(index>0)SheetRule()
-                                    Row(Modifier.fillMaxWidth().heightIn(min=52.dp).testTag("tracker-rule-category-"+c.id)
-                                        .choiceFill(s.blue.copy(if(c.id in categories).20f else 0f),RoundedCornerShape(LajurSpacing.fieldRadius))
-                                        .motionCheckbox(c.id in categories){categories=if(c.id in categories)categories-c.id else categories+c.id}
-                                        .padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                                        SelectionGlyph(c.id in categories,multiple=true)
-                                        Entity(c);Label(ledger.categoryPath(c.id),14,c.id in categories,modifier=Modifier.weight(1f))
-                                    }
-                                }
-                            }}
+                            CatalogRow(s("Kategori","Categories"),if(categories.isEmpty())s("Pilih kategori","Choose categories")
+                                else categories.size.toString()+s(" dipilih"," selected"),
+                                modifier=Modifier.testTag("tracker-categories"),open={picker.value="categories"})
                             SheetRule()
-                            CatalogRow(s("Tag","Tags"),tags.size.toString(),modifier=Modifier.testTag("tracker-tags"),expanded=tagsOpen,open={picker.value=if(tagsOpen)null else "tags"})
-                            MotionVisibility(tagsOpen,follow=true){CatalogGroup(picker=true){
-                                if(ledger.catalog.tags.isEmpty()) Label(s("Belum ada tag","No tags yet"),13,color=s.muted,modifier=Modifier.padding(12.dp))
-                                ledger.catalog.tags.forEachIndexed{index,tag->if(index>0)SheetRule();CatalogRow(tag.name,selected=tag.id in tags,multiple=true,
-                                    modifier=Modifier.testTag("tracker-tag-"+tag.id),open={tags=if(tag.id in tags)tags-tag.id else tags+tag.id})}
-                            }}
+                            CatalogRow(s("Tag","Tags"),if(tags.isEmpty())s("Pilih tag","Choose tags")
+                                else tags.size.toString()+s(" dipilih"," selected"),
+                                modifier=Modifier.testTag("tracker-tags"),open={picker.value="tags"})
                         }
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                             Column(Modifier.weight(1f)){Label(s("Lepas otomatis","Automatic cleanup"),14,true);Label(s("Lepas transaksi aturan yang tidak cocok lagi","Unlink rule records that no longer match"),12,color=s.muted)}
-                            SmallToggle(cleanup,!session.saving,"tracker-cleanup"){cleanup=!cleanup}
+                            SmallToggle(cleanup,!session.saving,"tracker-cleanup",s("Lepas otomatis","Automatic cleanup")){cleanup=!cleanup}
                         }
                     }}
                 }}
@@ -414,4 +415,65 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
         }
         else->Unit
     }
+}
+
+@Composable
+private fun TrackerRulePicker(ledger:Ledger,categoryTab:Boolean,categories:Set<String>,tags:Set<String>,
+    tab:(Int)->Unit,onCategory:(String)->Unit,onTag:(String)->Unit,cancel:()->Unit,done:()->Unit){
+    val s=style
+    val choices=remember(ledger){
+        ledger.orderedCategories().filterNot{it.protected}.map{it to ledger.categoryPath(it.id)}
+    }
+    var query by remember(categoryTab){mutableStateOf("")}
+    val term=query.trim()
+    val matches=remember(categoryTab,term,choices){
+        if(categoryTab) choices.filter{it.second.contains(term,true)} else emptyList()
+    }
+    val matchingTags=remember(categoryTab,term,ledger){
+        if(categoryTab) emptyList() else ledger.catalog.tags.filter{it.name.contains(term,true)}
+    }
+    val scroll=key(categoryTab){androidx.compose.foundation.rememberScrollState()}
+    ScrollableFormWithPinnedAction(scroll,body={
+        DetailHeading(s("Aturan otomatis","Automatic rules"),"tracker-rule-back",back=done)
+        ChoiceSegments(listOf(s("Kategori","Categories"),s("Tag","Tags")),if(categoryTab)0 else 1,
+            tag={if(it==0)"tracker-categories" else "tracker-tags"},role=androidx.compose.ui.semantics.Role.Tab,select=tab)
+        SearchEntry(query,if(categoryTab)s("Cari kategori","Find category")else s("Cari tag","Find tag"),
+            "tracker-rule-search"){query=it}
+        if(matches.isEmpty() && matchingTags.isEmpty()){
+            Label(when{
+                term.isNotEmpty()->s("Tidak ada hasil. Coba kata lain.","No matches. Try another word.")
+                categoryTab->s("Belum ada kategori yang tersedia.","No available categories.")
+                else->s("Belum ada tag. Tambahkan tag di menu Tag.","Create a tag in Tags first.")
+            },14,color=s.muted,modifier=Modifier.testTag("tracker-rule-empty"))
+        }else CatalogGroup{
+            matches.forEachIndexed{index,(c,path)->
+                key(c.id){
+                    if(index>0)SheetRule()
+                    Row(Modifier.fillMaxWidth().heightIn(min=52.dp).testTag("tracker-rule-category-"+c.id)
+                        .choiceFill(s.blue.copy(if(c.id in categories).14f else 0f),RoundedCornerShape(LajurSpacing.fieldRadius))
+                        .motionCheckbox(c.id in categories){onCategory(c.id)}
+                        .padding(horizontal=LajurSpacing.inset,vertical=10.dp),
+                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
+                        SelectionGlyph(c.id in categories,multiple=true)
+                        Entity(c)
+                        Label(path,14,c.id in categories,modifier=Modifier.weight(1f))
+                    }
+                }
+            }
+            matchingTags.forEachIndexed{index,tag->
+                key(tag.id){
+                    if(index>0)SheetRule()
+                    CatalogRow(tag.name,selected=tag.id in tags,multiple=true,
+                        modifier=Modifier.testTag("tracker-tag-"+tag.id),open={onTag(tag.id)})
+                }
+            }
+        }
+    },footer={
+        Label(categories.size.toString()+s(" kategori · "," categories · ")+tags.size+s(" tag"," tags"),
+            13,true,s.muted,modifier=Modifier.testTag("tracker-rule-count"))
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
+            Action(s("Batal","Cancel"),Modifier.weight(1f).testTag("tracker-rule-cancel")){cancel()}
+            Action(s("Selesai","Done"),Modifier.weight(1f).testTag("tracker-rule-done"),true){done()}
+        }
+    })
 }

@@ -317,7 +317,7 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                 Field(draft.description,s("Deskripsi (opsional)","Description (optional)"),"portfolio-description"){draft=draft.copy(description=it.take(500))}
                 Label(s("Portofolio nonaktif tidak masuk total aktif dan tidak menerima catatan baru.",
                     "Inactive portfolios are excluded from active totals and cannot accept new records."),12,color=s.muted)
-                Row(verticalAlignment=Alignment.CenterVertically){Label(s("Aktif","Active"),14,true,modifier=Modifier.weight(1f));SmallToggle(draft.enabled,!session.saving,"portfolio-enabled"){draft=draft.copy(enabled=!draft.enabled)}}
+                Row(verticalAlignment=Alignment.CenterVertically){Label(s("Aktif","Active"),14,true,modifier=Modifier.weight(1f));SmallToggle(draft.enabled,!session.saving,"portfolio-enabled",s("Aset aktif","Asset enabled")){draft=draft.copy(enabled=!draft.enabled)}}
             },{
                 if(session.portfolioError)Label(s("Nama sudah ada atau masukan tidak valid.","Name already exists or input is invalid."),13,color=s.red)
                 Action(s("Simpan portofolio","Save portfolio"),Modifier.fillMaxWidth().testTag("portfolio-save"),true,!session.saving&&draft.name.isNotBlank()){
