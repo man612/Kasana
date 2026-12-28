@@ -5,7 +5,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -101,7 +100,7 @@ internal fun Style.percentGarage(value:Double) =
         if(s.masked) GarageLabel(s("Nilai disembunyikan","Amounts hidden"),12f,color=ink)
         else {
             val tint=if(day)ink else accent
-            Row(Modifier.background(if(day)snow.copy(.44f) else if(start)pigment("#4F97EF").copy(.13f) else tint.copy(.12f),CircleShape)
+            Row(Modifier.background(if(day)snow.copy(.44f) else if(start)pigment("#4F97EF").copy(.13f) else tint.copy(.12f),GarageCapsule)
                 .padding(horizontal=7.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
                 if(d!=0L) GarageIcon(if(d<0) R.drawable.garage_arrow_down_right else R.drawable.garage_arrow_up_right,tint,if(start)15 else 13)
                 GarageLabel(if(base==0L)"—" else s.percentGarage(abs(d)*100.0/base),if(start)12f else 11.5f,color=tint,weight=600,numeric=true)
@@ -196,7 +195,6 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
             .any{it.contains(visit.search.trim(),true)} }
     }
     val first=if(visit.search.isNotBlank())list.firstOrNull()?.id else visit.selected
-    val reduced=LocalReducedMotion.current
     var help by remember{mutableStateOf(false)}
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
@@ -247,32 +245,20 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
                         GarageLabel(s("Belum ada kendaraan","No vehicles yet"),18f,color=studioInk,weight=650)
                     }
                 }
-                val rim=RoundedCornerShape(topStart=32.dp,topEnd=32.dp)
+                // Fade into the graphite list before row one. A shadow on this overlay cuts across the vehicle name.
+                val rim=SoftCorner(48.dp,topOnly=true)
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(90.dp).offset(y=58.dp)
-                    .shadow(6.dp,rim,clip=false).clip(rim).background(graphite)
-                    .background(Brush.verticalGradient(listOf(snow.copy(.035f),Color.Transparent))).weave(90.dp,.027f)
-                    .drawBehind { drawRoundRect(snow.copy(.19f),size=Size(size.width,size.height*2),cornerRadius=CornerRadius(32.dp.toPx()),style=androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx())) })
+                    .clip(rim).background(graphite)
+                    .background(Brush.verticalGradient(0f to snow.copy(.035f),.76f to Color.Transparent)).weave(68.dp,.027f)
+                    .border(1.dp,Brush.verticalGradient(0f to snow.copy(.19f),.54f to Color.Transparent),rim))
             }
             Row(Modifier.fillMaxWidth().padding(horizontal=edge).heightIn(min=53.dp),verticalAlignment=Alignment.CenterVertically) {
                 GarageLabel("${list.size} "+s("kendaraan","vehicles"),16f,Modifier.weight(1f),weight=730,lines=2)
-                if(!empty) Box(Modifier.height(48.dp),Alignment.Center) {
-                    val shift by animateFloatAsState(if(visit.difference)1f else 0f,
-                        if(reduced)snap() else tween(Motion.ChoiceDuration,easing=garageEase), label="Valuation basis")
-                    val cell=(w*.186f).coerceIn(70f,98f).dp
-                    Box(Modifier.height(37.dp).background(night.copy(.55f),CircleShape).padding(3.dp)) {
-                        Box(Modifier.offset{IntOffset((cell.toPx()*shift).roundToInt(),0)}.size(cell,31.dp)
-                            .shadow(2.dp,CircleShape).garageFace(pigment("#393D44"),.13f))
-                        Row {
-                            listOf(s("Nilai kini","Current"),s("Sejak beli","Change")).forEachIndexed{i,label->
-                                val on=visit.difference==(i==1)
-                                Box(Modifier.width(cell).fillMaxHeight().testTag(if(i==1)"vehicle-cost" else "garage-now")
-                                    .semantics{selected=on}.motionClick{visit.difference=i==1},Alignment.Center) {
-                                    GarageLabel(label,if(large)10f else 11.5f,color=if(on)snow else mist,weight=650)
-                                }
-                            }
-                        }
-                    }
-                }
+                if(!empty) GaragePillTabs(
+                    listOf(s("Nilai kini","Current"),s("Sejak beli","Change")),
+                    if(visit.difference)1 else 0,"basis",(w*.186f).coerceIn(70f,98f).dp,
+                    small=large,tags=listOf("garage-now","vehicle-cost")
+                ){visit.difference=it==1}
             }
             if(!media.ready && vehicles.any{it.studioModel()!=null}) {
                 GarageLabel(when {
@@ -284,7 +270,7 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
                     .padding(vertical=16.dp),pigment("#A3D4FF"),650,lines=3)
             }
             if(vehicles.size>=6) BasicTextField(visit.search,{visit.search=it},Modifier.fillMaxWidth().padding(horizontal=edge)
-                .background(night.copy(.5f),CircleShape).padding(13.dp).testTag("garage-search"),singleLine=true,
+                .background(night.copy(.5f),GarageCapsule).padding(13.dp).testTag("garage-search"),singleLine=true,
                 textStyle=TextStyle(color=snow,fontSize=15.sp),cursorBrush=SolidColor(snow),
                 decorationBox={ field->Box{if(visit.search.isEmpty())GarageLabel(s("Cari nama, model, atau tahun","Find a name, model or year"),14f,color=mist);field()} })
             if(list.isEmpty())GarageLabel(if(empty)s("Tambahkan kendaraan untuk mencatat nilainya.","Add your first vehicle.")
@@ -329,7 +315,7 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
         item("actions",contentType="actions") {
             Row(Modifier.padding(horizontal=edge).padding(top=max(11f,h-top-stage-61-rowH*vehicles.size-67).dp,bottom=16.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.weight(1f).heightIn(min=51.dp).background(enamel,CircleShape).testTag("vehicle-create").motionClick{create()},
+                Row(Modifier.weight(1f).heightIn(min=51.dp).background(enamel,GarageCapsule).testTag("vehicle-create").motionClick{create()},
                     horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) {
                     GarageIcon(R.drawable.garage_plus,carbon);Spacer(Modifier.width(8.dp))
                     GarageLabel(s("Tambah kendaraan","Add vehicle"),14f,color=carbon,weight=730,lines=2,spacing=-.014f)

@@ -1,0 +1,178 @@
+{
+  "base": "7a6eaff37711d7382637db3c1a24692c55070ce5",
+  "stage": "review-only",
+  "platform": "Jetpack Compose",
+  "source": "src/GarageReviewComponents.kt",
+  "sample": "src/ReviewTest.kt",
+  "examples": [
+    {
+      "symbol": "SoftCorner",
+      "board": "01-Sudut",
+      "compare": {
+        "radiusDp": 66,
+        "exponents": [
+          2,
+          3.5
+        ]
+      },
+      "source": "apps/android/app/src/lab/kotlin/id/lajur/lab/GarageSurface.kt"
+    },
+    {
+      "symbol": "GarageAssetCard",
+      "board": "05-Material",
+      "data": "Yamaha Fazzio",
+      "layers": [
+        "graphite",
+        "weave",
+        "light",
+        "rim",
+        "halo"
+      ]
+    },
+    {
+      "symbol": "GarageHistoryPreview",
+      "board": "02-Modal",
+      "data": "Honda Vario 125",
+      "durationMs": 320
+    },
+    {
+      "symbol": "GarageRound",
+      "board": "03-Kontrol",
+      "uses": "ds.motion-icon-click",
+      "states": [
+        "enabled",
+        "disabled"
+      ]
+    },
+    {
+      "symbol": "SmallToggle",
+      "board": "22-Sakelar",
+      "family": "ds.small-toggle",
+      "states": [
+        "off",
+        "on",
+        "disabled"
+      ],
+      "source": "DetailFields.kt"
+    },
+    {
+      "symbol": "garageKey",
+      "board": "04-Nominal",
+      "states": [
+        "idle",
+        "pressed"
+      ]
+    },
+    {
+      "symbol": "GaragePillTabs",
+      "source": "apps/android/app/src/lab/kotlin/id/lajur/lab/GarageSurface.kt",
+      "board": "16-Pill"
+    },
+    {
+      "symbol": "GarageCheck",
+      "source": "src/GarageSelection.kt",
+      "board": "17-Selected"
+    },
+    {
+      "symbol": "PaintOptions",
+      "source": "src/GarageSelection.kt",
+      "board": "03-Kontrol"
+    },
+    {
+      "symbol": "GarageCategories",
+      "source": "src/DarkLibrary.kt",
+      "board": "17-Selected"
+    },
+    {
+      "symbol": "GarageMethodMenu",
+      "source": "src/DarkLibrary.kt",
+      "board": "08-Pemilih"
+    },
+    {
+      "symbol": "GarageLine",
+      "source": "src/DarkLibrary.kt",
+      "board": "14-Kolom"
+    },
+    {
+      "symbol": "VehicleListExample",
+      "source": "src/DarkLibrary.kt",
+      "board": "06-Daftar"
+    },
+    {
+      "symbol": "SettingsExample",
+      "source": "src/DarkLibrary.kt",
+      "board": "09-Konfirmasi"
+    },
+    {
+      "symbol": "GarageDecision",
+      "source": "src/GarageActions.kt",
+      "board": "19-Popup",
+      "states": [
+        "Save",
+        "Delete",
+        "Discard"
+      ]
+    },
+    {
+      "symbol": "Primary",
+      "source": "src/GarageActions.kt",
+      "board": "20-Tindakan",
+      "material": "solid"
+    },
+    {
+      "symbol": "GarageActionIcon",
+      "source": "src/GarageActions.kt",
+      "board": "20-Tindakan",
+      "uses": "GarageRound",
+      "states": [
+        "enabled",
+        "disabled"
+      ]
+    },
+    {
+      "symbol": "IdentitySheet",
+      "source": "src/Identity.kt",
+      "board": "21-Identitas"
+    }
+  ],
+  "theme": "dark",
+  "tokens": {
+    "dp": {
+      "icon": 19,
+      "face": 42,
+      "touch": 48,
+      "pill": 37,
+      "active": 31,
+      "inset": 3,
+      "listRow": 77,
+      "photo": [
+        56,
+        48
+      ],
+      "field": 54,
+      "option": 50,
+      "formEdge": 20,
+      "action": 56,
+      "decisionAction": 52,
+      "decisionGap": 10,
+      "closeFace": 35,
+      "stepFace": 38,
+      "stepIcon": 17,
+      "identityField": 56,
+      "searchCorner": 23,
+      "groupCorner": 35,
+      "iconCorner": 17,
+      "checkCorner": 10,
+      "keyCorner": 22
+    },
+    "selected": "#393D44",
+    "modal": "#141517",
+    "choiceMs": 420,
+    "action": "#FFFFFF",
+    "danger": "#FF6C70",
+    "cancel": "#303237",
+    "pillBase": "#090C10",
+    "pillBaseAlpha": 0.55,
+    "extraPillEffects": false
+  }
+}

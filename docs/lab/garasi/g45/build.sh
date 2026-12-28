@@ -5,10 +5,10 @@ umask 077
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../../../../apps/android" && pwd)"
 out="$(mktemp -d "${TMPDIR:-/tmp}/lajur-garasi.XXXXXXXX")"
-apk="$out/Lajur-Garasi-G45.apk"
+apk="$out/Lajur-Garasi-49.apk"
 cd "$root"
 unset LAJUR_APPROVED_SYNTHETIC_ORIGIN
-./gradlew --max-workers=2 -I "$here/garage.init.gradle" -PlabVersionCode=48 -PlabProfileTrack=sample \
+./gradlew --max-workers=2 -I "$here/garage.init.gradle" -PlabVersionCode=49 -PlabProfileTrack=sample \
   -Dorg.gradle.jvmargs="-Xmx5g -XX:ActiveProcessorCount=4" :app:assembleLabProfile
 bt="${ANDROID_HOME:?}/build-tools/35.0.0"
 unsigned="$root/app/build/outputs/apk/lab/profile/app-lab-profile-unsigned.apk"
@@ -22,7 +22,7 @@ keytool -genkeypair -storetype PKCS12 -keystore "$keydir/sample.p12" -storepass:
 "$bt/apksigner" verify --verbose --print-certs "$apk"
 "$bt/zipalign" -c -P 16 4 "$apk"
 "$bt/aapt" dump badging "$apk" > "$out/package.txt"
-grep "^package: name='id.lajur.lab.profile.g45.garasi48'" "$out/package.txt"
+grep "^package: name='id.lajur.lab.profile.g45.garasi49'" "$out/package.txt"
 grep "^application-label:" "$out/package.txt"
 if grep -E 'application-debuggable|android.permission.INTERNET' "$out/package.txt"; then exit 1; fi
 sha256sum "$apk"

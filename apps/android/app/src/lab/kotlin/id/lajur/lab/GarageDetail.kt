@@ -5,7 +5,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -128,7 +127,7 @@ private val paints=listOf(
                 val rim=Path().apply {
                     if(curved) {
                         addOval(Rect(Offset(top.x,radius),radius))
-                    }else addRoundRect(RoundRect(Rect(Offset.Zero,Size(size.width,size.height+80.dp.toPx())),CornerRadius(28.dp.toPx())))
+                    }else addPath((SoftCorner(41.dp,topOnly=true).createOutline(Size(size.width,size.height+80.dp.toPx()),layoutDirection,this@drawWithCache) as Outline.Generic).path)
                 }
                 val light=Brush.radialGradient(0f to lerp(pigment("#1C1D20"),material,.35f),
                     .7f to pigment("#0D0E10"),1f to pigment("#0B0B0C"),center=top,radius=size.width*.93f)
@@ -194,7 +193,7 @@ private val paints=listOf(
                     if(manual)s("Detail","Details") else if(visit.chart)s("Putar","Dial") else s("Grafik","Graph"),"garage-chart"){
                     if(manual)modal=GarageModal.Profile else {visit.chart=!visit.chart;pin=null}
                 }
-                Row(Modifier.width((w*.5f).dp).heightIn(min=57.dp).background(enamel,CircleShape)
+                Row(Modifier.width((w*.5f).dp).heightIn(min=57.dp).background(enamel,GarageCapsule)
                     .testTag(if(month==0)"vehicle-override" else "garage-today").motionClick{
                         when {
                             month!=0->{month=0;pin=null}
@@ -226,7 +225,7 @@ private val paints=listOf(
                                 scaleX=if(active)1.09f else 1f;scaleY=scaleX
                                 translationY=if(active)(-2).dp.toPx() else 0f
                             })
-                            if(active)Box(Modifier.align(Alignment.BottomCenter).size(29.dp,3.dp).background(blue,CircleShape))
+                            if(active)Box(Modifier.align(Alignment.BottomCenter).size(29.dp,3.dp).background(blue,GarageCapsule))
                         }
                     }
                 }
@@ -293,7 +292,7 @@ private val paints=listOf(
             }
         }
         if(saved)Row(Modifier.align(Alignment.BottomCenter).padding(12.dp)
-            .background(graphite,CircleShape).padding(horizontal=14.dp),verticalAlignment=Alignment.CenterVertically) {
+            .background(graphite,GarageCapsule).padding(horizontal=14.dp),verticalAlignment=Alignment.CenterVertically) {
             GarageLabel(s("Nilai diperbarui. Kas tetap.","Updated. Cash unchanged."),13f,Modifier.weight(1f),lines=2)
             GarageLabel(s("Urungkan","Undo"),14f,Modifier.testTag("garage-undo").motionClick{
                 model.update{
@@ -388,7 +387,7 @@ private val paints=listOf(
                     scaleX=.95f+.05f*t;scaleY=scaleX;alpha=.05f+.95f*t
                 }) {
                 if(image!=null && art!=null)GarageReflection(image)
-                else if(image!=null)Image(image,name,filterQuality=FilterQuality.Medium,modifier=Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)))
+                else if(image!=null)Image(image,name,filterQuality=FilterQuality.Medium,modifier=Modifier.fillMaxSize().clip(SoftCorner(29.dp)))
             }
         }else Box(Modifier.align(Alignment.Center).offset(y=25.dp).size((height*.62f).dp),Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
@@ -420,7 +419,7 @@ private val paints=listOf(
                 .testTag("garage-spin").motionClick{
                     spin?.cancel()
                     if(reduced)frame=(frame+3)%36 else spin=scope.launch{repeat(36){delay(48);frame=(frame+1)%36}}
-                }.background(night.copy(.56f),CircleShape).border(.6.dp,snow.copy(.12f),CircleShape).padding(horizontal=9.dp,vertical=7.dp),verticalAlignment=Alignment.CenterVertically){
+                }.background(night.copy(.56f),GarageCapsule).border(.6.dp,snow.copy(.12f),GarageCapsule).padding(horizontal=9.dp,vertical=7.dp),verticalAlignment=Alignment.CenterVertically){
                 GarageIcon(R.drawable.garage_refresh_ccw,snow,14);GarageLabel(" 360°",12f,numeric=true)
             }
         }

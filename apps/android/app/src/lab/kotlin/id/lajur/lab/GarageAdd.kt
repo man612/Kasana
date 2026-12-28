@@ -163,7 +163,7 @@ internal data class GarageDraft(
                 GarageLabel(s("Form lengkap","Full form"),12f,Modifier.testTag("quick-full").motionClick(!busy&&!session.saving){full(draft)}
                     .padding(vertical=16.dp),blues[0],650)
             }
-            Box(Modifier.fillMaxWidth().heightIn(min=54.dp).background(enamel,CircleShape)
+            Box(Modifier.fillMaxWidth().heightIn(min=54.dp).background(enamel,GarageCapsule)
                 .testTag("quick-save").motionClick(!busy&&!session.saving&&invalidMoney.isEmpty()) {
                     val cost=price.toLongOrNull()
                     val y=year.toIntOrNull()

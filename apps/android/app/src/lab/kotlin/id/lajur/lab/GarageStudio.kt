@@ -5,7 +5,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -64,7 +63,7 @@ internal fun garageScenes(list:List<VehicleProfile>, media:GarageMedia):List<Lis
     val image=garageImage(media,p)
     Box(mod,Alignment.Center) {
         if(image!=null && media.art(p)!=null)GarageReflection(image,small=true,bright=media.art(p)==GarageModel.Urbano)
-        else if(image!=null) Image(image,null,if(p.id in media.photos)Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp)) else Modifier.fillMaxSize(),
+        else if(image!=null) Image(image,null,if(p.id in media.photos)Modifier.fillMaxSize().clip(SoftCorner(16.dp)) else Modifier.fillMaxSize(),
             filterQuality=FilterQuality.Medium,contentScale=if(p.id in media.photos)ContentScale.Crop else ContentScale.Fit)
         else GarageIcon(when(p.method.type.family) {
             "motorcycles"->R.drawable.garage_motorbike
@@ -207,11 +206,11 @@ internal fun garageScenes(list:List<VehicleProfile>, media:GarageMedia):List<Lis
                                             rotate(if(i==1)12f else 0f,center);scale(if(i==1).71f else if(duo)1f else .84f,.082f,center)
                                         }) {drawCircle(Brush.radialGradient(listOf(studioInk.copy(.42f),studioInk.copy(.37f),studioInk.copy(.28f),Color.Transparent),center,size.width*.55f),size.width*.55f,center)}
                                     }
-                                    Image(image,null,Modifier.fillMaxSize().then(if(art==null)Modifier.clip(RoundedCornerShape(23.dp))else Modifier),alignment=if(art==null)Alignment.Center else Alignment.BottomCenter,filterQuality=FilterQuality.Medium)
+                                    Image(image,null,Modifier.fillMaxSize().then(if(art==null)Modifier.clip(SoftCorner(33.dp))else Modifier),alignment=if(art==null)Alignment.Center else Alignment.BottomCenter,filterQuality=FilterQuality.Medium)
                                 } else Column(Modifier.fillMaxSize().graphicsLayer{rotationX=-7f;cameraDistance=420*density}
-                                    .shadow(12.dp,RoundedCornerShape(15.dp)).background(pigment("#343C48")).padding(4.dp)
-                                    .clip(RoundedCornerShape(11.dp)).background(Brush.linearGradient(listOf(pigment("#353C47"),pigment("#1D2129"))))
-                                    .weave(300.dp).border(1.5.dp,mist,RoundedCornerShape(11.dp)).padding(8.dp),
+                                    .shadow(12.dp,SoftCorner(22.dp)).background(pigment("#343C48")).padding(4.dp)
+                                    .clip(SoftCorner(16.dp)).background(Brush.linearGradient(listOf(pigment("#353C47"),pigment("#1D2129"))))
+                                    .weave(300.dp).border(1.5.dp,mist,SoftCorner(16.dp)).padding(8.dp),
                                     verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
                                     GarageThumb(media,p,Modifier.size(40.dp,32.dp))
                                     GarageLabel((p.make+" "+p.model+" "+p.trim).trim(),width*.057f,weight=650,lines=2)

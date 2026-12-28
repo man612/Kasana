@@ -1,6 +1,6 @@
 # Uji Garasi di Moto G45
 
-Build lokal Kotlin Compose ini menggunakan basis Android CP47 `lajur/motion-g45` di `6834ac59b` dan acuan `design/garasi-motion` di `ede4fe1f1`. Paket uji bernama `id.lajur.lab.profile.g45.garasi48` dengan kode versi 48. Sertifikat uji sekali pakai hanya untuk pemasangan lokal. Aplikasi ini memiliki penyimpanan sendiri. Gunakan data rekaan.
+Build lokal Kotlin Compose ini menggunakan basis Android CP47 `lajur/motion-g45` di `6834ac59b` dan acuan `design/garasi-motion` di `ede4fe1f1`. Paket uji bernama `id.lajur.lab.profile.g45.garasi49` dengan kode versi 49. Sertifikat uji sekali pakai hanya untuk pemasangan lokal. Aplikasi ini memiliki penyimpanan sendiri. Gunakan data rekaan.
 
 ## Mencoba di perangkat
 

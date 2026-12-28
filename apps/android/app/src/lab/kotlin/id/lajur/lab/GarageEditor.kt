@@ -5,7 +5,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -202,7 +201,7 @@ internal fun garageDigits(text:String,english:Boolean):String? {
             Box(Modifier.heightIn(min=if(compact)32.dp else 48.dp).offset(y=(-2).dp),Alignment.Center){
                 GarageLabel(s("Kas tetap","Cash unchanged")+"    ·    "+forecast,11.5f,color=mist,lines=2)
             }
-            Column(Modifier.fillMaxWidth().background(pigment("#0D0E10"),RoundedCornerShape(24.dp)).padding(7.dp),
+            Column(Modifier.fillMaxWidth().background(pigment("#0D0E10"),SoftCorner(35.dp)).padding(7.dp),
                 verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 listOf("1","2","3","4","5","6","7","8","9","000","0","del").chunked(3).forEach{keys->
                     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -223,7 +222,7 @@ internal fun garageDigits(text:String,english:Boolean):String? {
             }
             session.vehicleIssue?.let{GarageLabel(s.vehicleError(it),13f,color=s.red,lines=3)}
             Spacer(Modifier.height(if(compact)10.dp else 17.dp))
-            Box(Modifier.fillMaxWidth().heightIn(min=54.dp).background(enamel.copy(if(valid)1f else .42f),CircleShape)
+            Box(Modifier.fillMaxWidth().heightIn(min=54.dp).background(enamel.copy(if(valid)1f else .42f),GarageCapsule)
                 .testTag("vehicle-override-save").motionClick(valid){
                     model.applyVehicle(VehicleChange.Override(p.id,n,key)){visit.undo=it}
                 },Alignment.Center){

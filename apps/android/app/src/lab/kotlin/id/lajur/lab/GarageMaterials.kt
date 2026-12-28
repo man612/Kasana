@@ -3,7 +3,6 @@ package id.lajur.lab
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -47,7 +46,7 @@ internal fun Modifier.garageBackdrop():Modifier =
 
 // CSS --wash on the inset card has a constant weave, unlike the fading weave of the sheet.
 internal fun Modifier.garageInset():Modifier {
-    val shape=RoundedCornerShape(19.dp)
+    val shape=SoftCorner(28.dp)
     return clip(shape).background(pigment("#161618")).drawWithCache {
         val a=23f*PI.toFloat()/180f
         val axis=Offset(cos(a),sin(a))
@@ -60,7 +59,7 @@ internal fun Modifier.garageInset():Modifier {
 
 internal fun Modifier.garageSheet(mat:Color,editor:Boolean,palette:Boolean=false):Modifier {
     val radius=if(palette)26.dp else 30.dp
-    val shape=RoundedCornerShape(topStart=radius,topEnd=radius)
+    val shape=SoftCorner(radius*1.48f,topOnly=true)
     return shadow(13.dp,shape,clip=false).clip(shape).drawWithCache {
         val base=if(editor)Brush.verticalGradient(0f to pigment("#191A1D"),.47f to pigment("#141517"),1f to pigment("#0F1012"))
             else SolidColor(pigment("#141517"))
@@ -72,12 +71,12 @@ internal fun Modifier.garageSheet(mat:Color,editor:Boolean,palette:Boolean=false
         val t=if(editor).39f else .42f
         val tint=Color(low.red+(mat.red-low.red)*t,low.green+(mat.green-low.green)*t,low.blue+(mat.blue-low.blue)*t)
         val light=Brush.radialGradient(listOf(tint,tint.copy(0f)),origin,r)
-        val edge=radius.toPx()
+        val outline=shape.createOutline(Size(size.width,size.height+1.dp.toPx()),layoutDirection,this)
         val rim=Stroke(2.dp.toPx())
         onDrawBehind {
             drawRect(base)
             withTransform({scale(1f,falloff,origin)}) {drawCircle(light,r,origin)}
-            drawRoundRect(enamel.copy(if(editor).267f else .196f),size=Size(size.width,size.height+edge),cornerRadius=CornerRadius(edge),style=rim)
+            drawOutline(outline,enamel.copy(if(editor).267f else .196f),style=rim)
         }
     }.weave(270.dp,step=3.5f)
 }
@@ -114,17 +113,16 @@ internal fun Modifier.garageKey(mat:Color,minor:Boolean,pressed:Boolean,depth:Fl
             val face=Brush.verticalGradient(normal.map{lerp(it,mat,depth)})
             val edge=Brush.verticalGradient(0f to enamel.copy(.125f*(1-depth)),.4f to Color.Transparent,.65f to Color.Transparent,1f to night.copy(.27f))
             val inner=Brush.verticalGradient(listOf(night.copy(.44f*depth),Color.Transparent),endY=5.dp.toPx())
-            val corner=CornerRadius(15.dp.toPx())
+            val outline=SoftCorner(22.dp).createOutline(size,layoutDirection,this)
             val shade=pigment("#000000")
             onDrawBehind {
                 if(!pressed){
-                    drawRoundRect(shade.copy(.26f),Offset(0f,2.5.dp.toPx()),size,corner)
-                    drawRoundRect(shade.copy(.53f),Offset(0f,1.8.dp.toPx()),size,corner)
+                    translate(top=2.5.dp.toPx()){drawOutline(outline,shade.copy(.26f))}
+                    translate(top=1.8.dp.toPx()){drawOutline(outline,shade.copy(.53f))}
                 }
-                drawRoundRect(face,cornerRadius=corner)
-                drawRoundRect(inner,cornerRadius=corner)
-                val inset=.5.dp.toPx()
-                drawRoundRect(edge,Offset(inset,inset),Size(size.width-2*inset,size.height-2*inset),corner,style=Stroke(1.dp.toPx()))
+                drawOutline(outline,face)
+                drawOutline(outline,inner)
+                drawOutline(outline,edge,style=Stroke(1.dp.toPx()))
             }
         }
 

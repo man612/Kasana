@@ -4,7 +4,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -48,7 +47,7 @@ internal enum class GarageModal { History, Profile, Method, Photo }
                 alpha=.35f+.65f*t
             }.garageSheet(mat,false).pointerInput(Unit){detectTapGestures{}}
             .verticalScroll(scroll).padding(horizontal=23.4.dp).padding(top=9.dp,bottom=24.dp)) {
-            Box(Modifier.align(Alignment.CenterHorizontally).size(36.dp,4.dp).background(snow.copy(.21f),CircleShape))
+            Box(Modifier.align(Alignment.CenterHorizontally).size(36.dp,4.dp).background(snow.copy(.21f),GarageCapsule))
             Row(Modifier.fillMaxWidth().pointerInput(kind) {
                 var down=0f
                 detectVerticalDragGestures(onDragStart={down=0f},onDragEnd={if(down>52.dp.toPx())show(null)}){_,dy->down+=dy}
@@ -87,7 +86,7 @@ internal enum class GarageModal { History, Profile, Method, Photo }
                 Row(Modifier.fillMaxWidth().heightIn(min=65.dp).drawBehind {
                     if(divider)drawLine(enamel.copy(.078f),Offset.Zero,Offset(size.width,0f),1.dp.toPx())
                 }.testTag(tag).motionClick{act()},verticalAlignment=Alignment.CenterVertically){
-                    Box(Modifier.size(39.dp).background(pigment("#4F97EF").copy(.098f),RoundedCornerShape(14.dp)),Alignment.Center){
+                    Box(Modifier.size(39.dp).background(pigment("#4F97EF").copy(.098f),SoftCorner(20.dp)),Alignment.Center){
                         GarageIcon(icon,blues[media.tones[p.id] ?: p.studioModel()?.tone ?: 0],19)
                     }
                     GarageLabel(text,14f,Modifier.padding(horizontal=12.dp).weight(1f),weight=650,lines=2,spacing=-.014f)
@@ -96,7 +95,7 @@ internal enum class GarageModal { History, Profile, Method, Photo }
             }
             @Composable fun primary(text:String,act:()->Unit) {
                 Spacer(Modifier.height(if(kind==GarageModal.Photo)18.dp else 8.dp))
-                Row(Modifier.fillMaxWidth().heightIn(min=54.dp).background(enamel,CircleShape).testTag("garage-modal-action")
+                Row(Modifier.fillMaxWidth().heightIn(min=54.dp).background(enamel,GarageCapsule).testTag("garage-modal-action")
                     .motionClick{act()}.padding(horizontal=14.dp),verticalAlignment=Alignment.CenterVertically,
                     horizontalArrangement=Arrangement.Center) {
                     if(kind==GarageModal.Photo){
