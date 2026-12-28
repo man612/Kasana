@@ -29,7 +29,6 @@ import androidx.compose.ui.test.performTouchInput as dispatchTouch
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import java.io.File
 import org.junit.Assert.*
 import org.junit.Rule
@@ -41,7 +40,8 @@ import org.robolectric.annotation.GraphicsMode
 
 // Host-only AES. Keep real AtomicFile, codec, gate and missing-key checks.
 // The device implementation never falls back when its keystore is unavailable.
-internal class RenderBookApplication:android.app.Application(),LocalBookKeys {
+internal class RenderBookApplication:android.app.Application(),LocalBookKeys, MotionClockHost {
+    override val motionClock = MotionClock()
     private var secret:javax.crypto.SecretKey?=null
     override fun present()=secret!=null
     override fun removeKey(){secret=null}
@@ -1587,7 +1587,7 @@ class LabRenderTest {
         ui.onNodeWithTag("refund-result").assertDoesNotExist()
         assertSame(ledger,ui.activity.model.state.value.ledger)
     }
-    @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+    @get:Rule val ui = motionComposeRule()
     @get:Rule val scenarioName = org.junit.rules.TestName()
     // Synthetic tests only. Never store text, values, coordinates or screenshots
     // of an external session. Passing XML is joined to these events by audit.py.

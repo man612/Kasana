@@ -27,19 +27,6 @@ import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
 import kotlin.math.*
 
-// Semi-implicit integration in dp, using the study's 240 Hz maximum substep.
-internal class StudioSpring(var x:Float, var v:Float) {
-    fun advance(seconds:Float):Boolean {
-        var left=seconds.coerceIn(0f,.048f)
-        while(left>0) {
-            val step=min(left,1f/240)
-            v+=(-420f*x-39f*v)*step
-            x+=v*step
-            left-=step
-        }
-        return abs(x)<.35f && abs(v)<8
-    }
-}
 internal fun studioDirection(x:Float,velocity:Float,width:Float):Int {
     val pass=if(abs(velocity)>540)velocity*x>0 else abs(x)>width*.23f
     return if(abs(x)>12 && pass)if(x<0)1 else -1 else 0
@@ -76,30 +63,6 @@ internal fun garageScenes(list:List<VehicleProfile>, media:GarageMedia):List<Lis
     }
 }
 
-@Composable internal fun GarageTransfer(source:Rect?,modifier:Modifier,content:@Composable ()->Unit) {
-    val reduced=LocalReducedMotion.current
-    val origin=remember{source}
-    var destination by remember { mutableStateOf<Rect?>(null) }
-    val phase=remember{Animatable(if(origin==null || reduced)1f else 0f)}
-    LaunchedEffect(destination!=null,reduced) {
-        if(reduced)phase.snapTo(1f)
-        else if(destination!=null && origin!=null)phase.animateTo(1f,tween(Motion.ExpansionDuration,easing=garageEase))
-    }
-    Box(modifier.onGloballyPositioned { if(destination==null)destination=it.boundsInRoot() }) {
-        Box(Modifier.fillMaxSize().graphicsLayer {
-            val end=destination
-            if(origin!=null && end!=null && end.width>0 && origin.width>0) {
-                val t=1-phase.value
-                transformOrigin=TransformOrigin(.5f,1f)
-                translationX=(origin.center.x-end.center.x)*t
-                translationY=(origin.bottom-end.bottom)*t
-                scaleX=1+((origin.width/end.width).coerceIn(.22f,3f)-1)*t
-                scaleY=scaleX
-            }
-        },Alignment.Center){content()}
-    }
-}
-
 @Composable internal fun GarageStudio(book:Ledger,vehicles:List<VehicleProfile>,media:GarageMedia,
     selectedId:String?,visit:GarageVisit,height:Float,pick:(VehicleProfile,Rect?)->Unit) {
     val reduced=LocalReducedMotion.current
@@ -127,7 +90,8 @@ internal fun garageScenes(list:List<VehicleProfile>, media:GarageMedia):List<Lis
                 var previous=withFrameNanos{it}
                 while(isActive) {
                     val now=withFrameNanos{it}
-                    if(spring.advance((now-previous)/1e9f)) break
+                    val dt = coroutineContext.motionDeltaMillis(now - previous)
+                    if (!dt.isFinite() || spring.advance(dt / 1000f)) break
                     previous=now
                     displacement=spring.x.coerceIn(-width,width)
                 }
@@ -152,8 +116,7 @@ internal fun garageScenes(list:List<VehicleProfile>, media:GarageMedia):List<Lis
                     arriveDir=0
                     val start=displacement
                     var dragging=false
-                    var last=down
-                    var velocity=0f
+                    val velocity = MotionVelocity().apply { track(down) }
                     while(true) {
                         val e=awaitPointerEvent()
                         val c=e.changes.firstOrNull{it.id==down.id}
@@ -163,18 +126,16 @@ internal fun garageScenes(list:List<VehicleProfile>, media:GarageMedia):List<Lis
                         if(abs(delta.x)>7)dragging=true
                         val x=(start+delta.x).coerceIn(-width,width)
                         if(!c.pressed) {
-                            if(c.uptimeMillis-last.uptimeMillis>55)velocity=0f
-                            val dir=if(dragging && !c.isConsumed)studioDirection(x,velocity,width) else 0
-                            if(dir!=0)move(current+dir,dir,velocity) else settle(if(dragging)velocity else 0f)
+                            val speed = velocity.horizontal(density, c.uptimeMillis)
+                            val dir=if(dragging && !c.isConsumed)studioDirection(x,speed,width) else 0
+                            if(dir!=0)move(current+dir,dir,speed) else settle(if(dragging)speed else 0f)
                             break
                         }
                         if(dragging) {
                             c.consume()
                             if(!reduced) displacement=x
-                            val ms=c.uptimeMillis-last.uptimeMillis
-                            if(ms>0)velocity=(c.position.x-last.position.x)*1000f/(density*ms)
+                            velocity.track(c)
                         }
-                        last=c
                     }
                 }
             }) {
@@ -197,7 +158,7 @@ internal fun garageScenes(list:List<VehicleProfile>, media:GarageMedia):List<Lis
                             val action=if(slot==0)Modifier.testTag("studio-"+p.id)
                                 .semantics{contentDescription=book.vehicleAccount(p.id).name}
                                 .motionClick{pick(p,bounds)} else Modifier.clearAndSetSemantics{}
-                            GarageTransfer(if(p.id==visit.selected)returning else null,
+                            SharedArtwork(if(p.id==visit.selected)returning else null,
                                 Modifier.offset(x.dp,(height-bottom-tall).dp).size(span.dp,tall.dp)
                                     .onGloballyPositioned{bounds=it.boundsInRoot()}.then(action)) {
                                 if(image!=null) {

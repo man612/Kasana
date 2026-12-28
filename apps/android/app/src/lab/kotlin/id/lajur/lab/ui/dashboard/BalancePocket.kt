@@ -22,7 +22,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.offset
@@ -59,22 +58,22 @@ internal fun BalancePocket(accounts: List<Account>, open: (Account) -> Unit, bal
     val touch=remember(accounts,reduced) { DeckTouch(scope) }
     val fanned by remember(touch) { derivedStateOf { touch.fan>.015f } }
     val swipe = if (accounts.size < 2) Modifier else Modifier.pointerInput(accounts, index, reduced) {
-        val tracker = VelocityTracker()
+        val tracker = MotionVelocity()
         var distance = 0f
         fun settle() {
             drag.track(null)
             distance = 0f
         }
         detectHorizontalDragGestures(
-            onDragStart = { tracker.resetTracking(); drag.track(0f) },
+            onDragStart = { tracker.reset(); drag.track(0f) },
             onDragCancel = { settle() },
             onDragEnd = {
-                val next = deckSwipeIndex(index, accounts.size, distance, tracker.calculateVelocity().x / density)
+                val next = deckSwipeIndex(index, accounts.size, distance, tracker.horizontal(density))
                 settle()
                 if (next != null) selected = accounts[next].id
             }
         ) { change, dx ->
-            tracker.addPosition(change.uptimeMillis, change.position)
+            tracker.track(change)
             distance = (distance + dx / density).coerceIn(-112f, 112f)
             if (!reduced) drag.track(distance)
             change.consume()

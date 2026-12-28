@@ -38,7 +38,7 @@ internal val studioInk = pigment("#152031")
 internal val night = pigment("#090C10")
 internal val mist = pigment("#C0C5CF")
 internal val snow = pigment("#FAFAFA")
-internal val garageEase = CubicBezierEasing(.18f,.8f,.25f,1f)
+
 internal val garageNumbers = FontFamily(Font(R.font.garage_inter500,FontWeight.Medium),
     Font(R.font.garage_inter575,FontWeight(575)),Font(R.font.garage_inter600,FontWeight.SemiBold))
 internal val garageSans = FontFamily(Font(R.font.garage_jakarta500,FontWeight.Medium),
@@ -277,7 +277,7 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
     val initialBasis=remember{visit.difference}
     var changed by remember{mutableStateOf(false)}
     LaunchedEffect(visit.difference){if(initialBasis!=visit.difference)changed=true}
-    val basisTime=garageTime(220,visit.difference)
+    val basisTime=garageTime(Motion.Scrim,visit.difference)
     LazyColumn(Modifier.fillMaxSize().testTag("garage-list"),state=state) {
         item("studio",contentType="stage") {
             Box(Modifier.fillMaxWidth().layout{measurable,constraints->
@@ -363,7 +363,7 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
                     }
                     @Composable fun price() {
                         Column(Modifier.graphicsLayer{
-                            val t=if(changed || visit.difference!=initialBasis)basisTime.value.garagePhase(145,min(i*12,70).toFloat()) else 1f
+                            val t=if(changed || visit.difference!=initialBasis)basisTime.value.garagePhase(Motion.BasisRow,min(i*12,70).toFloat()) else 1f
                             translationY=4.dp.toPx()*(1-t)
                             alpha=.05f+.95f*t
                         },horizontalAlignment=Alignment.End) {

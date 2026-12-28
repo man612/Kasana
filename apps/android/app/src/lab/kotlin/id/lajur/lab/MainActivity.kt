@@ -7,6 +7,7 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.*
@@ -39,6 +40,9 @@ internal fun interface SyntheticSessionFactory {
 
 class MainActivity : ComponentActivity() {
     internal val model: LabModel by viewModels()
+    private val motionPreferences: MotionPreferences by viewModels()
+    internal lateinit var motionClock: MotionClock
+        private set
     private val readings=ReviewMemory()
     private var frames: FrameProbe? = null
 
@@ -93,7 +97,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (!BuildConfig.LAB_CAPTURE_ALLOWED) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         if (Build.VERSION.SDK_INT >= 31) frames = FrameProbe(window)
-        setContent {
+        val host = application as? MotionClockHost
+        motionClock = host?.motionClock ?: MotionClock(motionPreferences)
+        motionClock.read(contentResolver)
+        val parent = if (host == null) window.decorView.createLifecycleAwareWindowRecomposer(motionClock, lifecycle) else null
+        setContent(parent = parent) {
             val storage by model.storage.state.collectAsStateWithLifecycle()
             // A capture-enabled demo build must not keep that allowance after
             // a saved book is opened. Keep it secure for this activity lifetime.
@@ -117,12 +125,18 @@ class MainActivity : ComponentActivity() {
 @Composable
 internal fun LabApp(model: LabModel) {
     val session = model.state.collectAsStateWithLifecycle()
+    val lightweight by remember(session) { derivedStateOf { session.value.general.lightweight } }
+    MotionEnvironment(lightweight) { MotionContent(model, session) }
+}
+
+@Composable
+private fun MotionContent(model: LabModel, session: State<Session>) {
     // Privacy is a presentation boundary, not a change to the book or its values.
     val privateMoney by remember(session) { derivedStateOf { session.value.walletHidden } }
     val isolated by model.isolatedAccess.collectAsStateWithLifecycle()
     isolated?.let { access ->
         val theme = Style(isSystemInDarkTheme(), false, session.value.general.accent, privateMoney, session.value.general.surfaceTone)
-        CompositionLocalProvider(LocalStyle provides theme, LocalReducedMotion provides animationsDisabled()) {
+        CompositionLocalProvider(LocalStyle provides theme) {
             PreferFastFrames(!LocalReducedMotion.current)
             Box(Modifier.fillMaxSize().background(theme.canvas).safeDrawingPadding().imePadding()) {
                 AccessBookScreen(access, model)
@@ -147,15 +161,15 @@ internal fun LabApp(model: LabModel) {
     val ledger = shell.ledger
     val identity by remember(session){derivedStateOf(structuralEqualityPolicy()){session.value.identityLab}}
     BackHandler(identity==null && !shell.hasPanel && shell.tab != Tab.Dashboard) { model.update { back() } }
-    val reduced = animationsDisabled() || shell.lightweight
+    val reduced = LocalReducedMotion.current
     val privacyPhase = androidx.compose.animation.core.animateFloatAsState(if(privateMoney) 1f else 0f,
         if(reduced) androidx.compose.animation.core.snap() else Motion.flowSpring(), label="Balance veil")
     val textures = rememberWalletTextures(ledger, !shell.lightweight && shell.tab == Tab.Dashboard)
-    CompositionLocalProvider(LocalStyle provides theme, LocalReducedMotion provides reduced,
+    val powerSaving = PreferFastFrames(!reduced)
+    val effects = allowMotionEffects(powerSaving)
+    CompositionLocalProvider(LocalStyle provides theme, LocalMotionEffects provides effects,
         LocalWalletTextures provides textures, LocalPrivacyPhase provides privacyPhase,
-        id.lajur.mobile.LocalAmountMotion provides !reduced,
         LocalFlatControls provides shell.opaqueDock) {
-        val powerSaving = PreferFastFrames(!reduced)
         Box(Modifier.fillMaxSize().background(theme.canvas), contentAlignment = Alignment.Center) {
             val activeIdentity=identity
             if(activeIdentity!=null) IdentityScreen(activeIdentity,model)
@@ -185,7 +199,7 @@ internal fun LabApp(model: LabModel) {
                 remote?.let { BindServerBook(it, model, shell.hasPanel) }
                 BookWorkspace(model, shell.tab, shell.opaqueDock, shell.hasPanel, shell.swipeTabs,
                     pageOpen = shell.pageOpen,
-                    opticalPreview = shell.allowLocalOptics(remote != null) && !powerSaving, navigationStyle = shell.navigationStyle,
+                    opticalPreview = shell.allowLocalOptics(remote != null) && effects, navigationStyle = shell.navigationStyle,
                     edgeToEdgeList = remote == null,
                     header = { if (remote == null) StorageNotice(model) },
                     overlay = { ActivePanel(session, ledger, model) }) { shownTab, backdrop ->

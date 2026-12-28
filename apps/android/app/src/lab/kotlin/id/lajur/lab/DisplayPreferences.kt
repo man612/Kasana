@@ -201,6 +201,7 @@ internal fun DisplayPreferences(session: Session, book: Ledger, model: LabModel)
         SheetRule()
         PreferenceOption(s("Gelap", "Dark"), "theme-dark", session.dark == true) { change { copy(dark = true) } }
     }
+    MotionProfilePicker()
     val navigation=session.general.navigationStyle
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
         Label(s("Bilah navigasi","Navigation bar"),16,true,modifier=Modifier.semantics { heading() })

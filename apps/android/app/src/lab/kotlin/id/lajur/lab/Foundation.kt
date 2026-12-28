@@ -1,7 +1,6 @@
 package id.lajur.lab
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -75,7 +74,7 @@ internal fun AdaptiveMoneyPair(firstLabel:String,firstAmount:String,secondLabel:
 
 @Composable
 internal fun Modifier.resizeForContent(): Modifier =
-    if (LocalReducedMotion.current) this else animateContentSize(spring(Motion.TravelDamping, Motion.LayoutStiffness))
+    if (LocalReducedMotion.current) this else animateContentSize(Motion.layoutSpring())
 
 // Sheet content follows the outer curve minus the regular 16 dp inset.
 internal val LocalSheetCardRadius = staticCompositionLocalOf { LajurSpacing.cardRadius }

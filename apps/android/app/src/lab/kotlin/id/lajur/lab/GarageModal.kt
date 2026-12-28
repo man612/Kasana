@@ -30,7 +30,7 @@ internal enum class GarageModal { History, Profile, Method, Photo }
             s("Penyusutan standar","Standard depreciation") else s.vehiclePreset(p.method.preset)
         GarageModal.Photo -> s("Foto kendaraan","Vehicle photo")
     }
-    val entry=garageTime(300,kind)
+    val entry=garageTime(Motion.FilterChipDuration,kind)
     val pull=rememberGaragePull(kind)
     val price=book.vehicleBalance(p.id)
     val name=book.vehicleAccount(p.id).name
@@ -38,12 +38,12 @@ internal enum class GarageModal { History, Profile, Method, Photo }
     val scroll=rememberScrollState()
     LaunchedEffect(kind){scroll.scrollTo(0)}
     Box(Modifier.fillMaxSize(),Alignment.BottomCenter){
-        Box(Modifier.fillMaxSize().graphicsLayer{alpha=entry.value.garagePhase(220)*(1f-pull.pixels/size.height.coerceAtLeast(1f)).coerceIn(.15f,1f)}
+        Box(Modifier.fillMaxSize().graphicsLayer{alpha=entry.value.garagePhase(Motion.Scrim)*(1f-pull.pixels/size.height.coerceAtLeast(1f)).coerceIn(.15f,1f)}
             .background(pigment("#030406").copy(.53f)).pointerInput(kind){ detectTapGestures {show(null)} })
         Column(Modifier.fillMaxWidth().fillMaxHeight(.93f).wrapContentHeight(Alignment.Bottom)
             .testTag("garage-modal").semantics{paneTitle=title;isTraversalGroup=true}
             .graphicsLayer {
-                val t=entry.value.garagePhase(300)
+                val t=entry.value.garagePhase(Motion.FilterChipDuration)
                 translationY=24.dp.toPx()*(1-t)+pull.pixels
                 alpha=.35f+.65f*t
             }.garageSheet(mat,false).pointerInput(Unit){detectTapGestures{}}

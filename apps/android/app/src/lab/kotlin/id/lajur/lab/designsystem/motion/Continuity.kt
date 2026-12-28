@@ -17,14 +17,23 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
+private class ChangeRun {
+    var mounted = false
+    var phase: Animatable<Float, AnimationVector1D>? = null
+}
+
 // Only live content is ever composed. Keep the shared page clock for the first mount.
 @Composable
 internal fun changePhase(identity: Any?, duration: Int = Motion.ContextChangeDuration,
     easing: Easing = LinearEasing): State<Float>? {
     if (LocalReducedMotion.current) return null
-    val mounted = remember { booleanArrayOf(false) }
-    val phase = remember(identity) { if (mounted[0]) Animatable(0f) else null }
-    if (!mounted[0]) SideEffect { mounted[0] = true }
+    // Retargeting an unfinished entry keeps its current pose. Replacing the content must
+    // never restart its displacement or retain a second, stale copy of the old value.
+    val run = remember { ChangeRun() }
+    val phase = remember(identity) {
+        if (!run.mounted) null else run.phase?.takeIf { it.isRunning } ?: Animatable(0f)
+    }
+    SideEffect { run.mounted = true; run.phase = phase }
     if (phase != null) LaunchedEffect(phase) { phase.animateTo(1f, tween(duration, easing = easing)) }
     return phase?.asState()
 }
@@ -138,7 +147,8 @@ internal class ListMotion(
 // before any paper is painted, then start the cord as it clears the dock.
 internal class ReceiptArrivals(private val list:LazyListState) {
     private class Arrival {
-        var start=Long.MIN_VALUE
+        var previous=Long.MIN_VALUE
+        var elapsed=0f
         var duration=0
         var phase by mutableFloatStateOf(0f)
     }
@@ -194,8 +204,9 @@ internal class ReceiptArrivals(private val list:LazyListState) {
                     while(ticking.hasNext()) {
                         val a=ticking.next()
                         if(a.duration==0) continue
-                        if(a.start==Long.MIN_VALUE) a.start=now
-                        val t=(now-a.start)/1_000_000f/a.duration
+                        if (a.previous != Long.MIN_VALUE) a.elapsed += coroutineContext.motionDeltaMillis(now-a.previous)
+                        a.previous = now
+                        val t = a.elapsed/a.duration
                         if(t>=1f) ticking.remove() else a.phase=t
                     }
                 }

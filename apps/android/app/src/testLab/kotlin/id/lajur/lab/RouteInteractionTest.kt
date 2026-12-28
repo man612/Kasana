@@ -2,7 +2,6 @@ package id.lajur.lab
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -15,7 +14,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application=RenderBookApplication::class,sdk=[35],qualifiers="in-rID-w390dp-h844dp-port-night-mdpi")
 class RouteInteractionTest {
-    @get:Rule val ui=createAndroidComposeRule<MainActivity>()
+    @get:Rule val ui=motionComposeRule()
     private val model get()=ui.activity.model
     private val state get()=model.state.value
     private fun recreateScreen(){

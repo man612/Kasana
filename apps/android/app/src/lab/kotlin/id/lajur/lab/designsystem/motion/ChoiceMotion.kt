@@ -59,6 +59,7 @@ internal class ChoiceMotion {
     fun track(color: Color, radius: Dp = 16.dp, field: Color? = null, underline: Boolean = false, marker: Color? = null): Modifier {
         val dest = target
         val reduced = LocalReducedMotion.current
+        val optical = LocalMotionEffects.current
         val ink = animateColorAsState(color, if (reduced) snap() else
             tween(Motion.FilterChipDuration, easing = Motion.EnterEase), label = "Selection ink")
         LaunchedEffect(dest,reduced) {
@@ -90,6 +91,20 @@ internal class ChoiceMotion {
                     Size(w*.5f, 2.dp.toPx()), CornerRadius(1.dp.toPx()))
             } else {
                 val inset = if (marker == null) 0f else 2.dp.toPx()
+                // Three short exposure samples of the moving material only. Never copy pixels
+                // from labels or values. Velocity, including its sign on reversal, drives the tail.
+                if (optical && !reduced && springBox.isRunning && w > 2 * inset) {
+                    val v = springBox.velocity
+                    val vx = ((v.left + v.right) * .5f / 120f).coerceIn(-w*.09f,w*.09f)
+                    val vy = ((v.top + v.bottom) * .5f / 120f).coerceIn(-h*.12f,h*.12f)
+                    val exposure = ((abs(vx)+abs(vy))/6.dp.toPx()).coerceIn(0f,1f)
+                    if (exposure > .05f) for (sample in 1..3) {
+                        val t = sample / 3f
+                        drawRoundRect(ink.value, androidx.compose.ui.geometry.Offset(left+inset-vx*t,top-vy*t),
+                            Size(w-2*inset,h),CornerRadius(minOf(radius.toPx()+ex*.25f,h/2f)),
+                            alpha = (.14f-.035f*sample)*exposure)
+                    }
+                }
                 drawRoundRect(ink.value, androidx.compose.ui.geometry.Offset(left+inset,top),
                     Size((w-2*inset).coerceAtLeast(0f),h), CornerRadius(minOf(radius.toPx()+ex*.25f,h/2f)))
                 if (marker != null) drawRoundRect(marker,

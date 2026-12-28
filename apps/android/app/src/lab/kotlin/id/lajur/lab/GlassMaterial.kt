@@ -83,7 +83,7 @@ internal fun workspaceOpticsEnabled(preview: Boolean, opaque: Boolean): Boolean 
 
 @Composable
 internal fun rememberGlassSource(enabled: Boolean, sharedBackdrop: Boolean = false): GlassSource? {
-    if (!enabled || Build.VERSION.SDK_INT < 33 || !LocalView.current.isHardwareAccelerated) return null
+    if (!enabled || !LocalMotionEffects.current || Build.VERSION.SDK_INT < 33 || !LocalView.current.isHardwareAccelerated) return null
     val layer = key(style.masked) { rememberGraphicsLayer() }
     // The dock, add button and active sheet consume the same workspace.
     // Share the GPU surface across controls. Never cache an image of the book.

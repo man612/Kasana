@@ -2,7 +2,6 @@ package id.lajur.lab
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Slider
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -26,7 +25,7 @@ internal fun DesignLab(tuning: Tuning, opticalPreview: Boolean, model: LabModel)
     fun apply(next: Tuning) { model.update { copy(tuning = next) }; invalid = false }
     @Composable fun Adjust(name: String, value: Int, range: IntRange, change: (Int) -> Unit) {
         Label("$name  $value", 14, true)
-        Slider(value.toFloat(), { change(it.roundToInt()) }, valueRange = range.first.toFloat()..range.last.toFloat(),
+        MotionSlider(value.toFloat(), { change(it.roundToInt()) }, valueRange = range.first.toFloat()..range.last.toFloat(),
             steps = range.last - range.first - 1, modifier = Modifier.semantics { contentDescription = name })
     }
     Label(s("Pengaturan sesi · skema 1", "Session settings · schema 1"), color = s.muted)

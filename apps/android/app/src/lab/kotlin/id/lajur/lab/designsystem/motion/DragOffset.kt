@@ -5,6 +5,9 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateRotation
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlin.math.abs
@@ -108,4 +111,25 @@ internal fun Modifier.handleDeck(touch:DeckTouch,enabled:Boolean,pocket:Boolean=
             }
         } finally { touch.release() }
     }
+}
+
+// Keep unscaled input time. A held finger after a fast movement must not fling.
+internal class MotionVelocity {
+    private val tracker = VelocityTracker()
+    private var last = 0L
+    fun reset() {
+        last = 0L
+        tracker.resetTracking()
+    }
+    fun track(point: PointerInputChange, position: Offset = point.position) {
+        tracker.addPosition(point.uptimeMillis, position)
+        last = point.uptimeMillis
+    }
+    fun horizontal(density: Float, releasedAt: Long = last): Float {
+        if (releasedAt - last > 55L) return 0f
+        return finite(tracker.calculateVelocity().x, density)
+    }
+    fun vertical(density: Float) = finite(tracker.calculateVelocity().y, density)
+    private fun finite(pixels: Float, density: Float) =
+        (pixels / density).takeIf { it.isFinite() } ?: 0f
 }

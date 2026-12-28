@@ -111,7 +111,7 @@ internal enum class GarageIntent { Primary, Secondary, Destructive }
 
 @Composable internal fun GarageMenuRow(label:String,value:String,tag:String,expanded:Boolean,calendar:Boolean=false,open:()->Unit) {
     val angle=animateFloatAsState(if(expanded && !calendar)180f else 0f,
-        if(LocalReducedMotion.current)snap() else tween(Motion.VehicleReturnDuration,easing=garageEase),label="Menu")
+        if(LocalReducedMotion.current)snap() else tween(Motion.VehicleReturnDuration,easing=Motion.VehicleEase),label="Menu")
     Row(Modifier.fillMaxWidth().heightIn(min=54.dp).testTag(tag).disclosureState(expanded,style)
         .motionClick{open()},verticalAlignment=Alignment.CenterVertically) {
         GarageLabel(label,14f,Modifier.weight(1f),mist,lines=3)

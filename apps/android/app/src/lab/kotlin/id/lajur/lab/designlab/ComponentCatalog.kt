@@ -20,6 +20,7 @@ internal enum class LabPage(val idTitle:String,val enTitle:String,val glyph:Laju
     Form("Formulir dan nominal","Forms and amounts",LajurGlyph.Banknote),
     Picker("Pemilih di dalam panel","In-sheet picker",LajurGlyph.List),
     Motion("Grafik dan gerak","Charts and motion",LajurGlyph.Chart),
+    Studio("Studio gerak","Motion Studio",LajurGlyph.Layers),
     Calibration("Kalibrasi sesi","Session tuning",LajurGlyph.Gear)
 }
 
@@ -49,6 +50,19 @@ internal fun DesignLabEnvironment(content:@Composable ()->Unit){
     val large=rememberSaveable{mutableStateOf(false)}
     val quiet=rememberSaveable{mutableStateOf(false)}
     val options=remember{LabOptions(page,dark,large,quiet)}
+    // Direct links from the Studio keep the same speed and profile. Returning to
+    // the catalog or disposing the sheet restores the session's original settings.
+    val clock = LocalMotionClock.current
+    if (BuildConfig.DEBUG && clock != null && options.page != null) {
+        DisposableEffect(clock) {
+            val savedProfile = clock.preferences.profile
+            val savedSpeed = clock.studioSpeed
+            onDispose {
+                clock.studioSpeed = savedSpeed
+                clock.preferences.profile = savedProfile
+            }
+        }
+    }
     val palette=remember(base,options.dark){Style(options.dark,base.english,base.accent,base.masked,base.tone)}
     val density=LocalDensity.current
     val preview=remember(density,options.large){
@@ -76,7 +90,7 @@ internal fun ComponentCatalog(tuning:Tuning,opticalPreview:Boolean) {
             LabSwitch(s("Kurangi gerakan","Reduce motion"),LocalReducedMotion.current,"lab-quiet",!forced){lab.quiet=!lab.quiet}
         }
         CatalogGroup{
-            LabPage.entries.filterNot{it==LabPage.Calibration}.forEachIndexed{i,p->
+            LabPage.entries.filterNot{it==LabPage.Calibration || (it==LabPage.Studio && !BuildConfig.DEBUG)}.forEachIndexed{i,p->
                 if(i>0)SheetRule()
                 CatalogRow(s(p.idTitle,p.enTitle),glyph=p.glyph,modifier=Modifier.testTag("lab-open-"+p.name),
                     open={lab.page=p})
@@ -231,6 +245,7 @@ internal fun ComponentCatalog(tuning:Tuning,opticalPreview:Boolean) {
                 ProjectionChart(points,points.lastIndex,"lab-chart")
             }
         }
+        LabPage.Studio->if(BuildConfig.DEBUG) MotionStudio()
         LabPage.Calibration->Unit
     }
 }

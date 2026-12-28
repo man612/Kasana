@@ -6,7 +6,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.*
@@ -22,7 +21,7 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application=RenderBookApplication::class,sdk=[35],qualifiers="in-rID-w390dp-h844dp-port-night-mdpi")
 class GarageIntegratedTest {
-    @get:Rule val ui=createAndroidComposeRule<MainActivity>()
+    @get:Rule val ui=motionComposeRule()
     private val model get()=ui.activity.model
     private val book get()=requireNotNull(model.state.value.ledger)
     private fun node(tag:String)=ui.onNodeWithTag(tag)

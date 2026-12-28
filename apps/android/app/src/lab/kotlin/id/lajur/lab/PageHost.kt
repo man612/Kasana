@@ -91,6 +91,7 @@ internal fun PageHost(panel: Panel, title: String, split: Boolean, busy: Boolean
     val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val child = remember(panel) { mutableStateOf<PageHeading?>(null) }
     val visibleTitle = child.value?.title ?: title
+    val titleChange = changePhase(visibleTitle, Motion.IdentityStepDuration)
     val back = s("Kembali", "Back")
     // Keep the historic automation boundary for action-overlap checks on both hosts.
     Box(Modifier.fillMaxSize().background(s.canvas).testTag("sheet")
@@ -107,7 +108,7 @@ internal fun PageHost(panel: Panel, title: String, split: Boolean, busy: Boolean
                     Box(Modifier.graphicsLayer { rotationZ = 180f; scaleX = 1.6f; scaleY = 1.6f }) { ChoiceChevron() }
                 }
                 Label(visibleTitle, 22, true, modifier = Modifier.weight(1f).padding(vertical = 8.dp)
-                    .testTag("sheet-title").semantics { heading() })
+                    .testTag("sheet-title").reform(titleChange, 0).semantics { heading() })
             }
             CompositionLocalProvider(LocalPageHeading provides child, LocalPage provides true, LocalGlassSource provides null,
                 LocalSheetContent provides false) { content() }

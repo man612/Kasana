@@ -2,9 +2,31 @@ package id.lajur.lab
 
 import androidx.compose.animation.core.*
 import androidx.compose.runtime.*
+import kotlin.math.abs
+import kotlin.math.min
 
 // One motion vocabulary. Domain state and touch targets never wait for motion.
 internal object Motion {
+    // Common entry point for layout and modal hosts. Domain time never passes through it.
+    fun surfaceTime(compact: Boolean) = if (compact) PickerDuration else SheetEnter
+    fun layoutSpring() = spring<androidx.compose.ui.unit.IntSize>(TravelDamping, LayoutStiffness)
+    const val QuickScale = .5f
+    fun artworkSpring() = spring<Float>(.86f, 190f)
+    fun waterSpring() = spring<Float>(.56f, 79f, visibilityThreshold = .006f)
+    val VehicleEase = CubicBezierEasing(.18f, .8f, .25f, 1f)
+    const val Turntable = 36 * 48
+    const val BasisRow = 145
+    const val SwatchRing = 150
+    const val DateMark = 160
+    const val ToneFlash = 185
+    const val Scrim = 220
+    const val PaletteRise = 230
+    const val ChartSwitch = 240
+    const val ChartBar = 260
+    const val ChartArrival = 310
+    const val VehicleLift = 435
+    const val VehicleArrival = 500
+
     const val PressDamping = .84f
     const val PressStiffness = 245f
     const val TravelDamping = .88f
@@ -119,3 +141,17 @@ internal fun sheetShouldDismiss(distanceDp:Float,velocityDp:Float):Boolean =
 
 internal val LocalReducedMotion = staticCompositionLocalOf { false }
 internal val LocalReveal = staticCompositionLocalOf<State<Float>?> { null }
+
+// Semi-implicit integration in dp, using the study's 240 Hz maximum substep.
+internal class StudioSpring(var x:Float, var v:Float) {
+    fun advance(seconds:Float):Boolean {
+        var left=seconds.coerceIn(0f,.048f)
+        while(left>0) {
+            val step=min(left,1f/240)
+            v+=(-420f*x-39f*v)*step
+            x+=v*step
+            left-=step
+        }
+        return abs(x)<.35f && abs(v)<8
+    }
+}

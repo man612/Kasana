@@ -2,7 +2,6 @@ package id.lajur.lab
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -149,7 +148,7 @@ internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
                         Label(s("Inflasi tahunan","Annual inflation"),13,true,s.muted,Modifier.weight(1f))
                         Label(inflation.toString()+"%",14,true)
                     }
-                    Slider(value=inflation,onValueChange={inflation=(it*2).roundToInt()/2f},valueRange=0f..15f,steps=29,
+                    MotionSlider(value=inflation,onValueChange={inflation=(it*2).roundToInt()/2f},valueRange=0f..15f,steps=29,
                         modifier=Modifier.testTag("projection-inflation"),
                         colors=SliderDefaults.colors(thumbColor=s.text,activeTrackColor=s.blue,inactiveTrackColor=s.field))
                 }

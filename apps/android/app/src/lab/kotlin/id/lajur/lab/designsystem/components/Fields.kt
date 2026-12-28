@@ -40,6 +40,7 @@ internal fun Field(value: String, hint: String, tag: String, numeric: Boolean = 
         AmountInput(value, hint, tag, s.text, s.field, s.muted, groupSeparator=if(s.english) ',' else '.', fieldFontSize=amountSize, fontFamily=FontFamily.SansSerif) { change(entryDigits(it, s.english)) }
         return
     }
+    val validation = changePhase(issue, Motion.PressDuration)
     @Composable fun input() {
         TextEntry(value, hint, tag, keyboard = KeyboardOptions(keyboardType = keyboardType), change = change)
     }
@@ -47,7 +48,7 @@ internal fun Field(value: String, hint: String, tag: String, numeric: Boolean = 
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (caption) Label(hint, 13, true, s.muted)
             input()
-            if (issue != null) Label(issue, 13, color = s.red, modifier = Modifier.semantics {
+            if (issue != null) Label(issue, 13, color = s.red, modifier = Modifier.reform(validation, 0).semantics {
                 liveRegion = LiveRegionMode.Polite
             })
         }

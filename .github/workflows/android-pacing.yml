@@ -29,6 +29,8 @@ jobs:
       - name: Check motion, source paths and any supplied G45 measurements
         run: |
           python3 -B scripts/design-system/check.py
+          python3 -B scripts/design-system/test_motion.py
+          python3 -B scripts/design-system/motion.py
           python3 -B scripts/lab/native-preview/test-measure-g45.py
           python3 -B scripts/lab/native-preview/g45/test-measure-menus.py
           python3 -B scripts/lab/native-preview/g45/test-check-pacing.py

@@ -77,7 +77,7 @@ internal fun Modifier.garageHandle(pull:GaragePull, enabled:Boolean=true, thresh
 // Retarget a live label or icon. Never keep an outgoing amount, photo, or error string.
 @Composable
 internal fun Modifier.garageChange(key:Any?, distance:Dp=3.dp):Modifier {
-    val phase=changePhase(key,Motion.FilterChipDuration,garageEase) ?: return this
+    val phase=changePhase(key,Motion.FilterChipDuration,Motion.VehicleEase) ?: return this
     return graphicsLayer {
         val remaining=1f-phase.value
         alpha=1f-.42f*remaining
@@ -89,7 +89,7 @@ internal fun Modifier.garageChange(key:Any?, distance:Dp=3.dp):Modifier {
 internal fun Modifier.garageFocus(invalid:Boolean=false,previewFocus:Boolean=false):Modifier {
     var focused by remember{mutableStateOf(false)}
     val progress=animateFloatAsState(if(focused || invalid || previewFocus)1f else 0f,
-        if(LocalReducedMotion.current)snap() else tween(Motion.PressDuration,easing=garageEase),label="Garage field")
+        if(LocalReducedMotion.current)snap() else tween(Motion.PressDuration,easing=Motion.VehicleEase),label="Garage field")
     val color=if(invalid)garageError else snow.copy(.68f)
     return onFocusChanged{focused=it.isFocused}.drawBehind {
         val p=progress.value
@@ -103,7 +103,7 @@ internal fun Modifier.garageFocus(invalid:Boolean=false,previewFocus:Boolean=fal
 
 @Composable
 internal fun garageColor(target:Color):State<Color> =
-    animateColorAsState(target,if(LocalReducedMotion.current)snap() else tween(Motion.PressDuration,easing=garageEase),label="Garage state")
+    animateColorAsState(target,if(LocalReducedMotion.current)snap() else tween(Motion.PressDuration,easing=Motion.VehicleEase),label="Garage state")
 
 /** The exiting layer is decorative. Only the current destination can act or expose semantics. */
 @Composable
@@ -119,7 +119,7 @@ internal fun GarageOverlay(visible:Boolean, modifier:Modifier=Modifier, content:
     }
     AnimatedVisibility(visible,modifier.then(guard),
         enter=fadeIn(tween(Motion.PressDuration)),
-        exit=fadeOut(tween(Motion.VehicleReturnDuration)) + slideOutVertically(tween(Motion.VehicleReturnDuration,easing=garageEase)){it/18},
+        exit=fadeOut(tween(Motion.VehicleReturnDuration)) + slideOutVertically(tween(Motion.VehicleReturnDuration,easing=Motion.VehicleEase)){it/18},
         label="Garage overlay") {
         Box(contentAlignment=Alignment.BottomCenter,content=content)
     }

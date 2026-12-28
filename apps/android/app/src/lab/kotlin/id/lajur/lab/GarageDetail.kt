@@ -57,7 +57,7 @@ private val paints=listOf(
     val reduced=LocalReducedMotion.current
     val scope=rememberCoroutineScope()
     val name=book.vehicleAccount(p.id).name
-    val arrival=garageTime(500,p.id)
+    val arrival=garageTime(Motion.VehicleArrival,p.id)
     val selected=media.tones[p.id] ?: p.studioModel()?.tone ?: 0
     var palette by remember{mutableStateOf<Int?>(null)}
     var modal by remember{mutableStateOf<GarageModal?>(null)}
@@ -65,7 +65,7 @@ private val paints=listOf(
     var lastModal by remember{mutableStateOf(GarageModal.History)}
     modal?.let { current -> SideEffect { lastModal=current } }
     val palettePhase=animateFloatAsState(if(palette!=null)1f else 0f,
-        if(reduced)snap() else tween(Motion.VehicleReturnDuration,easing=garageEase),label="Palette space")
+        if(reduced)snap() else tween(Motion.VehicleReturnDuration,easing=Motion.VehicleEase),label="Palette space")
     var failed by remember{mutableStateOf(false)}
     val context=LocalContext.current
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri->
@@ -83,7 +83,7 @@ private val paints=listOf(
     val index=palette?:selected
     val tone=paints[index]
     val blue=blues[index]
-    val material by animateColorAsState(tone.mat,if(reduced)snap()else tween(Motion.PeriodFocusDuration,easing=garageEase),label="Material")
+    val material by animateColorAsState(tone.mat,if(reduced)snap()else tween(Motion.PeriodFocusDuration,easing=Motion.VehicleEase),label="Material")
     val today=book.asOf
     val first=ChronoUnit.MONTHS.between(YearMonth.from(today),YearMonth.from(p.purchaseDate)).toInt()
     val manual=p.method.preset==VehiclePreset.Manual
@@ -176,7 +176,7 @@ private val paints=listOf(
                 Spacer(Modifier.width(5.dp));GarageIcon(R.drawable.garage_circle_help,mist,15)
             }
             GarageAmount(n,w*.115f,snow,Modifier.heightIn(min=57.dp).padding(horizontal=12.dp).graphicsLayer{
-                val t=arrival.value.garagePhase(230)
+                val t=arrival.value.garagePhase(Motion.PaletteRise)
                 alpha=.3f+.7f*t
                 translationY=7.dp.toPx()*(1-t)
             })
@@ -226,12 +226,12 @@ private val paints=listOf(
                         }.testTag("garage-unit-"+other.id).motionClick{if(!active)pick(other)},Alignment.Center) {
                             if(active)Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(material.copy(.68f),Color.Transparent))))
                             GarageThumb(media,other,Modifier.fillMaxWidth(.88f).height((w*.14f).dp).graphicsLayer{
-                                val amount=focus?.value?.garagePhase(300) ?: 0f
+                                val amount=focus?.value?.garagePhase(Motion.FilterChipDuration) ?: 0f
                                 alpha=.78f+.22f*amount
                                 scaleX=1f+.09f*amount;scaleY=scaleX
                                 translationY=(-2).dp.toPx()*amount
                             })
-                            if(active)Box(Modifier.align(Alignment.BottomCenter).size(29.dp,3.dp).graphicsLayer{scaleX=arrival.value.garagePhase(300)}.background(blue,GarageCapsule))
+                            if(active)Box(Modifier.align(Alignment.BottomCenter).size(29.dp,3.dp).graphicsLayer{scaleX=arrival.value.garagePhase(Motion.FilterChipDuration)}.background(blue,GarageCapsule))
                         }
                     }
                 }
@@ -245,9 +245,9 @@ private val paints=listOf(
         GarageOverlay(palette!=null,Modifier.fillMaxSize()) {
             val pull=rememberGaragePull()
             Box(Modifier.fillMaxSize().motionClick{palette=null})
-            val rise=garageTime(230)
+            val rise=garageTime(Motion.PaletteRise)
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().graphicsLayer{
-                val t=rise.value.garagePhase(230)
+                val t=rise.value.garagePhase(Motion.PaletteRise)
                 translationY=20.dp.toPx()*(1-t)+pull.pixels;alpha=.4f+.6f*t
             }.garageSheet(material,false,palette=true)
                 .padding(horizontal=(w*.05f).dp).padding(top=14.dp,bottom=21.dp).semantics{isTraversalGroup=true}) {
@@ -265,9 +265,9 @@ private val paints=listOf(
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
                     paints.forEachIndexed{i,t->
                         val chosen=palette==i
-                        val bounce=garageTime(335,chosen)
+                        val bounce=garageTime(Motion.ReleaseDuration,chosen)
                         val scale=if(!chosen)1f else {
-                            val f=bounce.value.garagePhase(335)
+                            val f=bounce.value.garagePhase(Motion.ReleaseDuration)
                             if(f<.48f).86f+.24f*f/.48f else 1f+.1f*(1-f)/.52f
                         }
                         Box(Modifier.size((w*.144f).dp).testTag("paint-$i").onPreviewKeyEvent { event->
@@ -279,7 +279,7 @@ private val paints=listOf(
                             }.semantics{contentDescription=s(t.id,t.en);this.selected=chosen}
                             .motionClick(role=Role.RadioButton){palette=i},Alignment.Center){
                             val side=(w*.1f).coerceIn(32f,46f).dp
-                            if(chosen)Box(Modifier.size(side+10.4.dp).graphicsLayer{alpha=bounce.value.garagePhase(150);scaleX=scale;scaleY=scale}.border(1.dp,blue,CircleShape))
+                            if(chosen)Box(Modifier.size(side+10.4.dp).graphicsLayer{alpha=bounce.value.garagePhase(Motion.SwatchRing);scaleX=scale;scaleY=scale}.border(1.dp,blue,CircleShape))
                             Box(Modifier.size(side).graphicsLayer{scaleX=scale;scaleY=scale}
                                 .garageSwatch(if(i==4)pigment("#A7A7A8")else t.swatch,chosen),Alignment.Center){
                                 if(chosen)GarageIcon(R.drawable.garage_check_swatch,pigment("#111114"),18)
@@ -328,11 +328,11 @@ private val paints=listOf(
     var spin by remember { mutableStateOf<Job?>(null) }
     var frame by remember{mutableIntStateOf(30)}
     var pull by remember{mutableFloatStateOf(0f)}
-    val x by animateFloatAsState(pull,if(reduced || pull!=0f)snap() else tween(Motion.VehicleReturnDuration,easing=garageEase),label="Pull")
-    val textShift by animateFloatAsState(-pull*.32f,if(reduced || pull!=0f)snap() else tween(Motion.VehicleTitleReturnDuration,easing=garageEase),label="Type")
+    val x by animateFloatAsState(pull,if(reduced || pull!=0f)snap() else tween(Motion.VehicleReturnDuration,easing=Motion.VehicleEase),label="Pull")
+    val textShift by animateFloatAsState(-pull*.32f,if(reduced || pull!=0f)snap() else tween(Motion.VehicleTitleReturnDuration,easing=Motion.VehicleEase),label="Type")
     val shift=if(h<=705 || w>=520 || (w>=390 && h<=790))-64f else (.42f*h-1.08f*w).coerceIn(-76f,-42f)
-    val lift by animateFloatAsState(if(editing)shift else 0f,if(reduced)snap()else tween(Motion.ChoiceDuration,easing=garageEase),label="Lift")
-    @Composable fun lighting(c:Color)=animateColorAsState(c,if(reduced)snap()else tween(Motion.PeriodFocusDuration,easing=garageEase),label="Light").value
+    val lift by animateFloatAsState(if(editing)shift else 0f,if(reduced)snap()else tween(Motion.ChoiceDuration,easing=Motion.VehicleEase),label="Lift")
+    @Composable fun lighting(c:Color)=animateColorAsState(c,if(reduced)snap()else tween(Motion.PeriodFocusDuration,easing=Motion.VehicleEase),label="Light").value
     val cap=lighting(tone.cap)
 
     val ink=lighting(tone.ink)
@@ -380,21 +380,21 @@ private val paints=listOf(
         }) {
         GarageSky(toneIndex,tall,{x},{lift},arrival,art!=null)
         if(art!=null){
-            val toneFlash=garageTime(185,toneIndex)
+            val toneFlash=garageTime(Motion.ToneFlash,toneIndex)
             val top=tall*if(art==GarageModel.Stargazer).22f else .25f
             Image(painterResource(art.mask(toneIndex==4)),null,
                 Modifier.offset(y=top.dp).fillMaxWidth().height((tall*.4f).dp).graphicsLayer{
-                    val t=arrival.value.garagePhase(420)
+                    val t=arrival.value.garagePhase(Motion.ChoiceDuration)
                     translationX=(textShift-direction*23f*(1-t)).dp.toPx()
                     translationY=lift.dp.toPx()
-                    alpha=.7f+.3f*toneFlash.value.garagePhase(185)
-                }.drawWithContent{clipRect(bottom=size.height*arrival.value.garagePhase(420)){this@drawWithContent.drawContent()}},
+                    alpha=.7f+.3f*toneFlash.value.garagePhase(Motion.ToneFlash)
+                }.drawWithContent{clipRect(bottom=size.height*arrival.value.garagePhase(Motion.ChoiceDuration)){this@drawWithContent.drawContent()}},
                 contentScale=ContentScale.FillBounds,colorFilter=ColorFilter.tint(ink))
         }
         if(image!=null) {
-            GarageTransfer(source,Modifier.align(Alignment.TopCenter).offset(y=(bottom-imageHeight).dp)
+            SharedArtwork(source,Modifier.align(Alignment.TopCenter).offset(y=(bottom-imageHeight).dp)
                 .size(span.dp,imageHeight.dp).onGloballyPositioned{onRect(it.boundsInRoot())}.graphicsLayer{
-                    val t=if(source==null)arrival.value.garagePhase(435) else 1f
+                    val t=if(source==null)arrival.value.garagePhase(Motion.VehicleLift) else 1f
                     translationX=(x+direction*52f*(1-t)).dp.toPx();translationY=lift.dp.toPx()
                     scaleX=.95f+.05f*t;scaleY=scaleX;alpha=.05f+.95f*t
                 }) {
@@ -431,7 +431,12 @@ private val paints=listOf(
             if(art==GarageModel.Fazzio)Box(Modifier.align(Alignment.BottomStart).padding(start=18.dp,bottom=16.dp)
                 .heightIn(min=48.dp).testTag("garage-spin").motionClick{
                     spin?.cancel()
-                    if(reduced)frame=(frame+3)%36 else spin=scope.launch{repeat(36){delay(48);frame=(frame+1)%36}}
+                    if(reduced)frame=(frame+3)%36 else spin=scope.launch {
+                        val start = frame
+                        animate(0f, 36f, animationSpec = tween(Motion.Turntable, easing = LinearEasing)) { turn, _ ->
+                            frame = (start + turn.toInt()) % 36
+                        }
+                    }
                 },Alignment.Center){
                 Row(Modifier.background(night.copy(.56f),GarageCapsule).border(.6.dp,snow.copy(.12f),GarageCapsule).padding(horizontal=9.dp,vertical=7.dp),verticalAlignment=Alignment.CenterVertically){
                 GarageIcon(R.drawable.garage_refresh_ccw,snow,14);GarageLabel(" 360°",12f,numeric=true)
@@ -450,7 +455,7 @@ private val paints=listOf(
     val now by rememberUpdatedState(month)
     val change by rememberUpdatedState(choose)
     var drag by remember{mutableStateOf<Float?>(null)}
-    val phase by animateFloatAsState(drag?:month.toFloat(),if(reduced || drag!=null)snap()else tween(Motion.PeriodFocusDuration,easing=garageEase),label="Month")
+    val phase by animateFloatAsState(drag?:month.toFloat(),if(reduced || drag!=null)snap()else tween(Motion.PeriodFocusDuration,easing=Motion.VehicleEase),label="Month")
     val label=s("Bulan penilaian","Valuation month")
     val controls=Modifier.fillMaxWidth().testTag("garage-timeline").semantics {
         contentDescription=label
@@ -503,10 +508,10 @@ private val paints=listOf(
     val firstChart=remember{chart}
     var switched by remember{mutableStateOf(false)}
     LaunchedEffect(chart){if(chart!=firstChart)switched=true}
-    val swap=garageTime(360,chart)
+    val swap=garageTime(Motion.PeriodFocusDuration,chart)
     Box(Modifier.fillMaxWidth().height(height.dp).graphicsLayer{
         val changeMode=switched || chart!=firstChart
-        val t=if(changeMode)swap.value.garagePhase(240)else arrival.value.garagePhase(335)
+        val t=if(changeMode)swap.value.garagePhase(Motion.ChartSwitch)else arrival.value.garagePhase(Motion.ReleaseDuration)
         alpha=if(changeMode).1f+.9f*t else .55f+.45f*t
         translationY=(if(changeMode)10.dp else 7.dp).toPx()*(1-t)
     }) {
@@ -526,8 +531,8 @@ private val paints=listOf(
                     Offset(highlight-16.dp.toPx(),-4.dp.toPx()),Size(32.dp.toPx(),bottom+6.dp.toPx()),CornerRadius(13.dp.toPx()))
                 bars.forEachIndexed{i,fraction->
                     val m=i+first
-                    val t=if(switched || chart!=firstChart).25f+.75f*swap.value.garagePhase(260,min(100f,i*2f))
-                        else .6f+.4f*arrival.value.garagePhase(310,min(190f,i*2.4f))
+                    val t=if(switched || chart!=firstChart).25f+.75f*swap.value.garagePhase(Motion.ChartBar,min(100f,i*2f))
+                        else .6f+.4f*arrival.value.garagePhase(Motion.ChartArrival,min(190f,i*2.4f))
                     val top=bottom*(1f-.87f*fraction*t)
                     val x=i*step
                     val colors=when {

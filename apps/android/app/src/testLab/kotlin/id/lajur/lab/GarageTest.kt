@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.test.*
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -39,7 +38,7 @@ class GarageMotionTest {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application=RenderBookApplication::class,sdk=[35],qualifiers="in-rID-w390dp-h844dp-port-night-mdpi")
 class GarageTest {
-    @get:Rule val ui=createAndroidComposeRule<MainActivity>()
+    @get:Rule val ui=motionComposeRule()
     private val model get()=ui.activity.model
     private val book get()=requireNotNull(model.state.value.ledger)
     private fun hit(tag:String) {ui.onNodeWithTag(tag).performClick();ui.waitForIdle()}

@@ -38,7 +38,7 @@ private fun Modifier.pressLight(source: MutableInteractionSource, enabled: Boole
         if (energy.value!=0f) energy.snapTo(0f)
         source.interactions.filter { it is PressInteraction }.collectLatest { event ->
             if (event is PressInteraction.Press) {
-                if (icon && event.pressPosition.x.isFinite() && event.pressPosition.y.isFinite())
+                if (event.pressPosition.x.isFinite() && event.pressPosition.y.isFinite())
                     touch.value = event.pressPosition
                 energy.animateTo(1f, Motion.pressSpec(true, false))
             } else {
@@ -55,6 +55,15 @@ private fun Modifier.pressLight(source: MutableInteractionSource, enabled: Boole
         val depth = if (size.width > 140.dp.toPx()) .022f else .046f
         scaleX = 1f - depth * energy.value
         scaleY = scaleX
+        if (!icon && size.width > 0f && size.height > 0f) {
+            // Pressure leans into contact. The outside action still owns its full hit area.
+            val bias = (touch.value.x / size.width - .5f).coerceIn(-.5f, .5f)
+            val load = energy.value
+            scaleY -= load * minOf(.018f, .8.dp.toPx() / size.height)
+            rotationY = bias * load * minOf(4f, 480.dp.toPx() / size.width)
+            cameraDistance = 850.dp.toPx()
+            translationY = .65.dp.toPx() * load
+        }
         if (icon) {
             val p = energy.value
             val side = (touch.value.x/size.width.coerceAtLeast(1f)-.5f).coerceIn(-.5f,.5f)

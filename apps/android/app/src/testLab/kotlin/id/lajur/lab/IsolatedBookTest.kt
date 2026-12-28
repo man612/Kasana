@@ -3,7 +3,6 @@ package id.lajur.lab
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -31,7 +30,7 @@ internal fun withPeerLogout(logout: () -> Unit, block: () -> Unit) {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = RenderBookApplication::class, sdk = [35], qualifiers = "in-rID-w390dp-h844dp-port-night-mdpi")
 class IsolatedBookTest {
-    @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+    @get:Rule val ui = motionComposeRule()
     private val model get() = ui.activity.model
     private var control = "start"
     private fun node(tag: String): SemanticsNodeInteraction {

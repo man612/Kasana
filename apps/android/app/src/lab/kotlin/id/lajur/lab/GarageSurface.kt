@@ -56,7 +56,7 @@ internal val GarageCapsule = SoftCorner(999.dp,2.30f)
     require(index in labels.indices && (tags==null || tags.size==labels.size))
     val flat=LocalFlatControls.current
     val shift=animateFloatAsState(index.toFloat(),
-        if(LocalReducedMotion.current)snap() else tween(Motion.ChoiceDuration,easing=garageEase),label="Garasi pill")
+        if(LocalReducedMotion.current)snap() else tween(Motion.ChoiceDuration,easing=Motion.VehicleEase),label="Garasi pill")
     BoxWithConstraints(Modifier.height(48.dp).width(cell*labels.size+6.dp).selectableGroup(),Alignment.Center){
         val width=(maxWidth-6.dp)/labels.size
         Box(Modifier.fillMaxWidth().height(37.dp).background(night.copy(.55f),CircleShape).padding(3.dp)){

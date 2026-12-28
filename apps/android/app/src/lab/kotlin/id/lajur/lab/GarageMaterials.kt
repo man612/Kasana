@@ -41,8 +41,8 @@ internal fun Modifier.garageFace(face:Color, shine:Float, shape:Shape=CircleShap
 }
 
 private val backdropSaturation=ColorFilter.colorMatrix(ColorMatrix().apply{setToSaturation(.78f)})
-internal fun Modifier.garageBackdrop():Modifier =
-    graphicsLayer { colorFilter=backdropSaturation }.blur(7.dp)
+@Composable internal fun Modifier.garageBackdrop():Modifier =
+    if (!LocalMotionEffects.current) this else graphicsLayer { colorFilter=backdropSaturation }.blur(7.dp)
 
 // CSS --wash on the inset card has a constant weave, unlike the fading weave of the sheet.
 internal fun Modifier.garageInset():Modifier {
@@ -137,7 +137,7 @@ internal fun Modifier.garageKey(mat:Color,minor:Boolean,pressed:Boolean,depth:Fl
     return elapsed.asState()
 }
 
-internal fun Float.garagePhase(ms:Int,delay:Float=0f)=garageEase.transform(((this-delay)/ms).coerceIn(0f,1f))
+internal fun Float.garagePhase(ms:Int,delay:Float=0f)=Motion.VehicleEase.transform(((this-delay)/ms).coerceIn(0f,1f))
 
 /** Decorative font masks, generated from the study with all vehicles and interface elements removed. */
 internal fun GarageModel.mask(wire:Boolean) = when(this){
@@ -155,7 +155,7 @@ internal val blues=listOf("#95CDFF","#ECFF92","#FFD291","#CDBEFF","#EDEAE2").map
     var previous by remember{mutableIntStateOf(index)}
     val fade=remember(index){Animatable(if(reduced || index==previous)0f else 1f)}
     LaunchedEffect(fade,reduced){
-        if(reduced)fade.snapTo(0f) else fade.animateTo(0f,tween(Motion.PeriodFocusDuration,easing=garageEase))
+        if(reduced)fade.snapTo(0f) else fade.animateTo(0f,tween(Motion.PeriodFocusDuration,easing=Motion.VehicleEase))
         previous=index
     }
     Box(Modifier.fillMaxWidth().requiredHeight(tall.dp).offset(y=11.5.dp).graphicsLayer{translationY=lift().dp.toPx()}){
@@ -172,7 +172,7 @@ internal val blues=listOf("#95CDFF","#ECFF92","#FFD291","#CDBEFF","#EDEAE2").map
         if(halo)Canvas(Modifier.matchParentSize()){
             val origin=Offset(size.width*.5f,size.height*.835f)
             val r=size.width*.49f
-            withTransform({scale(.48f+.52f*time.value.garagePhase(500),.037f*size.height/r,origin)}){
+            withTransform({scale(.48f+.52f*time.value.garagePhase(Motion.VehicleArrival),.037f*size.height/r,origin)}){
                 drawCircle(Brush.radialGradient(listOf(pigment("#030509").copy(.93f),pigment("#03060A").copy(.45f),Color.Transparent),origin,r),r,origin)
             }
         }
@@ -181,7 +181,7 @@ internal val blues=listOf("#95CDFF","#ECFF92","#FFD291","#CDBEFF","#EDEAE2").map
 
 @Composable internal fun GarageReflection(bitmap:ImageBitmap,small:Boolean=false,bright:Boolean=false) {
     val tint=if(bright)ColorFilter.colorMatrix(ColorMatrix().apply{setToScale(1.32f,1.32f,1.32f,1f)}) else null
-    if(android.os.Build.VERSION.SDK_INT>=31){
+    if(LocalMotionEffects.current && android.os.Build.VERSION.SDK_INT>=31){
         Image(bitmap,null,Modifier.fillMaxSize().offset(y=if(small)4.dp else 8.dp)
             .blur(if(small)3.dp else 5.dp,BlurredEdgeTreatment.Unbounded),
             colorFilter=ColorFilter.tint(night.copy(.4f)),filterQuality=FilterQuality.Medium)

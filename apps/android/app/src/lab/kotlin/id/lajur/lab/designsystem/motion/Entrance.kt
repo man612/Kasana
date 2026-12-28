@@ -40,7 +40,7 @@ internal fun paneTransition(): ContentTransform =
     ContentTransform(
         fadeIn(tween(Motion.PickerDuration, easing = Motion.EnterEase)),
         fadeOut(tween(Motion.DestinationExit)),
-        sizeTransform = SizeTransform { _, _ -> spring(Motion.TravelDamping, Motion.LayoutStiffness) }
+        sizeTransform = SizeTransform { _, _ -> Motion.layoutSpring() }
     )
 
 // Expansion is shared across the settings, budget, account and directory

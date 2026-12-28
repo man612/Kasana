@@ -1,9 +1,5 @@
 package id.lajur.lab
 
-import android.database.ContentObserver
-import android.os.Handler
-import android.os.Looper
-import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -40,7 +36,6 @@ import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -85,25 +80,6 @@ internal class DockGeometry(width: Float, progress: Float) {
     fun left(index: Int) = cell * index + extra * (index - position).coerceIn(0f, 1f)
     fun highlightedCenter(index: Int): Boolean =
         left(index) + width(index) / 2f in highlightLeft..(highlightLeft + highlightWidth)
-}
-
-// Android does not expose a separate per-app Reduce Motion switch. The global animation
-// duration scale is observable and requires no runtime permission. Dispose with the dock.
-@Composable
-internal fun animationsDisabled(): Boolean {
-    val resolver = LocalContext.current.contentResolver
-    val key = Settings.Global.ANIMATOR_DURATION_SCALE
-    fun disabled() = Settings.Global.getFloat(resolver, key, 1f) <= 0f
-    var reduced by remember(resolver) { mutableStateOf(disabled()) }
-    DisposableEffect(resolver) {
-        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
-            override fun onChange(selfChange: Boolean) { reduced = disabled() }
-        }
-        resolver.registerContentObserver(Settings.Global.getUriFor(key), false, observer)
-        reduced = disabled()
-        onDispose { resolver.unregisterContentObserver(observer) }
-    }
-    return reduced
 }
 
 // Only the small add-button drawing reads the current. Passive scroll
@@ -171,7 +147,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
     )
     // A slower fluid mass follows the finger. The rail itself always owns hit testing.
     val water = if (liquid && !reduce) animateFloatAsState(target,
-        spring(dampingRatio=.56f, stiffness=79f, visibilityThreshold=.006f), label="Dock water")
+        Motion.waterSpring(), label="Dock water")
         else position
     val last = remember { arrayOf(active) }
     val previous = remember(active) { last[0] }

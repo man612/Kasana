@@ -81,7 +81,7 @@ internal fun garageDigits(text:String,english:Boolean):String? {
     val projection=remember(n,p.method,book.asOf){vehicleValue(VehicleAnchor(book.asOf,n,p.method,true),book.asOf.plusYears(1))}
     val pull=rememberGaragePull(p.id)
     val reveal=remember{Animatable(if(reduced)1f else 0f)}
-    LaunchedEffect(reduced){if(reduced)reveal.snapTo(1f)else reveal.animateTo(1f,tween(Motion.ChoiceDuration,easing=garageEase))}
+    LaunchedEffect(reduced){if(reduced)reveal.snapTo(1f)else reveal.animateTo(1f,tween(Motion.ChoiceDuration,easing=Motion.VehicleEase))}
     Box(Modifier.fillMaxSize(),Alignment.BottomCenter) {
         Box(Modifier.fillMaxSize().testTag("backdrop").pointerInput(session.saving){detectTapGestures{if(!session.saving)up()}})
         Column(Modifier.fillMaxWidth().graphicsLayer{translationY=60.dp.toPx()*(1-reveal.value)+pull.pixels;alpha=reveal.value}

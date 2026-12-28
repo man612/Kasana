@@ -20,7 +20,6 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -216,14 +215,14 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden
                     val lift=animateFloatAsState(if(open)1f else 0f,if(reduced) snap() else spring(Motion.TravelDamping,260f),label="Card lift")
                     val horizontal=remember(order,accounts,reduced) { DragOffset(scope) }
                     val dragGesture=if(open && accounts.size>1) Modifier.pointerInput(account.id,order,accounts,reduced) {
-                        val tracker=VelocityTracker()
+                        val tracker=MotionVelocity()
                         var dragOffset=0f
                         fun clear() { horizontal.track(null); tension.track(null); dragOffset=0f }
                         detectHorizontalDragGestures(
-                            onDragStart={ tracker.resetTracking(); horizontal.track(0f); dragOffset=0f },
+                            onDragStart={ tracker.reset(); horizontal.track(0f); dragOffset=0f },
                             onDragCancel={ clear() },
                             onDragEnd={
-                                val velocity=tracker.calculateVelocity().x/this.density
+                                val velocity=tracker.horizontal(this.density)
                                 val current=accounts.indexOf(account)
                                 val next=deckSwipeIndex(current,accounts.size,dragOffset/this.density,velocity)
                                 clear()
@@ -233,7 +232,7 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden
                                 }
                             }
                         ) { change,dx ->
-                            tracker.addPosition(change.uptimeMillis,change.position)
+                            tracker.track(change)
                             dragOffset=(dragOffset+dx).coerceIn(-112.dp.toPx(),112.dp.toPx())
                             if(!reduced) {
                                 horizontal.track(dragOffset)

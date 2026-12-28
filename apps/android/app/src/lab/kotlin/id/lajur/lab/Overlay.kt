@@ -26,7 +26,6 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -140,7 +139,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
         else -> panel
     }
     val contentReveal = if (concealed || reduced) null else rememberReveal(paneKey,
-        if (picker || alert) Motion.PickerDuration else Motion.SheetEnter, closing)
+        Motion.surfaceTime(picker || alert), closing)
     val chrome = if (reduced || page) null else rememberReveal(Unit, Motion.SheetEnter, closing)
     val family = sectionLinks(panel).firstOrNull()?.target ?: paneKey
     val paneMotion = changePhase(family, Motion.PickerDuration, Motion.EnterEase)
@@ -417,7 +416,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     LaunchedEffect(reduced, closing) {
         val target = if (closing) 0f else 1f
         if (reduced) reveal.snapTo(target)
-        else reveal.animateTo(target, tween(if(closing) Motion.exitTime(reveal.value) else if(alert || picker) Motion.PickerDuration else Motion.SheetEnter,
+        else reveal.animateTo(target, tween(if(closing) Motion.exitTime(reveal.value) else Motion.surfaceTime(alert || picker),
             easing=if(closing) Motion.ExitEase else Motion.EnterEase))
         if (closing) closed()
     }
@@ -427,7 +426,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
         if (session.saving || closing) return@pointerInput
         val pixelsPerDp=density
         coroutineScope {
-            val velocity=VelocityTracker()
+            val velocity=MotionVelocity()
             fun restore() {
                 val distance = drag
                 drag = 0f
@@ -437,16 +436,16 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 }
             }
             detectVerticalDragGestures(
-                onDragStart = { velocity.resetTracking(); drag = recoil.value; launch { recoil.snapTo(0f) } },
+                onDragStart = { velocity.reset(); drag = recoil.value; launch { recoil.snapTo(0f) } },
                 onDragCancel = { restore() },
                 onDragEnd = {
-                    if (sheetShouldDismiss(drag/pixelsPerDp,velocity.calculateVelocity().y/pixelsPerDp)) exit()
+                    if (sheetShouldDismiss(drag/pixelsPerDp,velocity.vertical(pixelsPerDp))) exit()
                     else restore()
                 },
                 onVerticalDrag = { change, dy ->
                     change.consume()
                     drag = (drag + dy).coerceIn(0f, 124.dp.toPx())
-                    velocity.addPosition(change.uptimeMillis,Offset(0f,drag))
+                    velocity.track(change, Offset(0f, drag))
                 }
             )
         }
@@ -460,7 +459,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
         val heightMotion = if (reduced || imeVisible || alert) Modifier else
             // The parent pins the bottom. Keep the handle and heading flush
             // with the moving top edge instead of leaving an empty upper panel.
-            Modifier.animateContentSize(spring(Motion.TravelDamping, Motion.LayoutStiffness), alignment = Alignment.TopCenter)
+            Modifier.animateContentSize(Motion.layoutSpring(), alignment = Alignment.TopCenter)
         Box(Modifier.fillMaxSize().testTag("backdrop"),
             contentAlignment = when { alert -> Alignment.Center; directory -> Alignment.TopEnd; else -> Alignment.BottomCenter }) {
             // Only the uniform scrim changes opacity. Keep the full sheet out
@@ -539,12 +538,13 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                     visible = showTemplate,
                                     modifier = if (showTemplate) Modifier else Modifier.clearAndSetSemantics {},
                                     enter = if (reduced) androidx.compose.animation.EnterTransition.None else
-                                        androidx.compose.animation.expandHorizontally(expandFrom=Alignment.End) +
+                                        androidx.compose.animation.expandHorizontally(Motion.layoutSpring(), expandFrom=Alignment.End) +
                                         androidx.compose.animation.scaleIn(initialScale=.54f,animationSpec=spring(Motion.ChoiceDamping,Motion.ChoiceStiffness)) +
-                                        androidx.compose.animation.fadeIn(),
+                                        androidx.compose.animation.fadeIn(tween(Motion.PressDuration)),
                                     exit = if (reduced) androidx.compose.animation.ExitTransition.None else
-                                        androidx.compose.animation.shrinkHorizontally(shrinkTowards=Alignment.End) +
-                                        androidx.compose.animation.scaleOut(targetScale=.54f) + androidx.compose.animation.fadeOut()
+                                        androidx.compose.animation.shrinkHorizontally(Motion.layoutSpring(), shrinkTowards=Alignment.End) +
+                                        androidx.compose.animation.scaleOut(tween(Motion.ReleaseDuration), targetScale=.54f) +
+                                        androidx.compose.animation.fadeOut(tween(Motion.PressDuration))
                                 ) {
                                     val face = Modifier.size(LajurSpacing.iconFace).floatingControl(ControlRole.Close,source,opaque)
                                     TemplateShortcut(templateFocus,showTemplate && !session.saving && !closing,face) {

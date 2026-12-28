@@ -160,7 +160,7 @@ private fun garageModelText(make:String,series:String)=when{
         val dropdown=section=="preset"
         val types=section=="type"
         Box(Modifier.fillMaxSize().graphicsLayer{
-            alpha=entry.value.garagePhase(220)*(1f-pull.pixels/size.height.coerceAtLeast(1f)).coerceIn(.15f,1f)
+            alpha=entry.value.garagePhase(Motion.Scrim)*(1f-pull.pixels/size.height.coerceAtLeast(1f)).coerceIn(.15f,1f)
         }.background(popupShade.copy(.28f)).pointerInput(section,editing){detectTapGestures{close()}})
         if(identityOnly){
             Box(movement.pointerInput(Unit){detectTapGestures{}}){
@@ -322,12 +322,12 @@ private fun garageModelText(make:String,series:String)=when{
             horizontalArrangement=Arrangement.SpaceBetween){
             groups.forEach{(kind,icon,label)->
                 val on=kind==type
-                val pop=garageTime(160,on)
+                val pop=garageTime(Motion.DateMark,on)
                 val fill by garageColor(if(on)enamel else pigment("#212124"))
                 val glyph by garageColor(if(on)carbon else pigment("#B7B8BC"))
                 Column(Modifier.widthIn(min=(width/5).coerceIn(48.dp,57.4.dp)).testTag("quick-"+kind.key).semantics{selected=on}
                     .motionClick(role=Role.RadioButton){choose(kind)},horizontalAlignment=Alignment.CenterHorizontally){
-                    Box(Modifier.size(43.dp).graphicsLayer{scaleX=if(on).88f+.12f*pop.value.garagePhase(160)else 1f;scaleY=scaleX}
+                    Box(Modifier.size(43.dp).graphicsLayer{scaleX=if(on).88f+.12f*pop.value.garagePhase(Motion.DateMark)else 1f;scaleY=scaleX}
                         .garageFace(fill,.07f),Alignment.Center){GarageIcon(icon,glyph,22)}
                     GarageLabel(label,11f,Modifier.padding(top=6.dp),if(on)snow else mist)
                 }

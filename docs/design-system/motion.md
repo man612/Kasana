@@ -11,6 +11,12 @@
 
 ## Waktu dan urutan
 
+Quick adalah default sesi. Durasi tabel memakai waktu desain. Pada skala animator Android nonnol,
+Quick memakai faktor 0,5 tepat sekali melalui `MotionDurationScale` di jendela Activity. Contohnya,
+610 ms menjadi 305 ms pada skala Android 0,5×, 1× dan 2×. System mengikuti animator Android.
+Reduced, mode ringan dan animator 0× mematikan perjalanan. Profil tersedia di Tampilan.
+Uji respons dan interupsi di Desain → Studio gerak pada build debug. Kembali ke katalog untuk memulihkan sesi.
+
 Nilai aktif dari [Motion.kt](../../apps/android/app/src/lab/kotlin/id/lajur/lab/Motion.kt) di bawah menggantikan rentang historis. Nilai ini adalah parameter kode. Durasi tampak mengikuti jalur pemanggil, jarak, pembatalan, skala animasi dan kondisi perangkat.
 
 | Konstanta             | ms  |

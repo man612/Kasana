@@ -14,7 +14,6 @@ import androidx.compose.ui.unit.Density
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -32,7 +31,7 @@ import org.robolectric.annotation.GraphicsMode
 // first on a JVM must not ask the platform for AndroidKeyStore.
 @Config(application = RenderBookApplication::class, sdk = [35], qualifiers = "in-rID-w320dp-h740dp-port-night-mdpi")
 class PreviewNarrowTest {
-    @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+    @get:Rule val ui = motionComposeRule()
     @get:Rule val scenarioName = org.junit.rules.TestName()
     @org.junit.Before fun trackSamplePanels() {
         if (System.getenv("LAJUR_AUDIT_DIR") != null)

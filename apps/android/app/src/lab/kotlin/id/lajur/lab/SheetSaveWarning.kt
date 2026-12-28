@@ -29,7 +29,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
         session.panel==Panel.RegisterImport && session.register.result!=null ||
         session.panel==Panel.CsvImport && session.csv.stage==CsvStage.Done ||
         session.panel==Panel.PortfolioImport && session.portfolioImport.stage==CsvStage.Done)return
+    val arrival = rememberReveal(status, Motion.FilterChipDuration)
     Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("sheet-save-warning")
+        .revealAt(arrival, 0, travel = 4f, initialAlpha = .85f)
         .semantics{liveRegion=LiveRegionMode.Polite}
         .background(s.red.copy(.085f),RoundedCornerShape(16.dp))
         .padding(horizontal=9.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically,

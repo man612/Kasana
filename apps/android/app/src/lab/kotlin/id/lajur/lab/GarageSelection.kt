@@ -55,7 +55,7 @@ internal fun Ledger.garageMatches(p:VehicleProfile,query:String,s:Style):Boolean
     BackHandler(active){close()}
     Box(Modifier.fillMaxSize(),Alignment.BottomCenter){
         Box(Modifier.fillMaxSize().graphicsLayer{
-            alpha=entry.value.garagePhase(220)*(1f-pull.pixels/size.height.coerceAtLeast(1f)).coerceIn(.15f,1f)
+            alpha=entry.value.garagePhase(Motion.Scrim)*(1f-pull.pixels/size.height.coerceAtLeast(1f)).coerceIn(.15f,1f)
         }.background(popupShade.copy(.54f)).pointerInput(active){detectTapGestures{if(active)close()}})
         Column(Modifier.fillMaxWidth().fillMaxHeight(.94f).graphicsLayer{
             translationY=(1f-entry.value.garagePhase(Motion.ReleaseDuration))*28.dp.toPx()+pull.pixels

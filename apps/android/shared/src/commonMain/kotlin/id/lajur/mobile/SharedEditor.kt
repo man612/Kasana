@@ -71,6 +71,9 @@ class RupiahGrouping(private val separator: Char) : VisualTransformation {
 
 // The editable node and the accounting value change immediately. Paint only
 // the current glyphs, even on interruption. Never keep an outgoing text layer.
+// Portable typography timing, consumed by the same window scale as the Android shell.
+private const val DigitEntry = 270
+private const val DigitUpdate = 415
 val LocalAmountMotion = staticCompositionLocalOf { false }
 
 // Compare places from the units end for balances, and from the insertion
@@ -175,7 +178,7 @@ fun rememberDigitRoll(formatted: String, enabled: Boolean, editing: Boolean = fa
         // already reflect the latest edit, including during interruption.
         val start = if (phase.value < 1f) (phase.value * .32f).coerceIn(.07f,.25f) else 0f
         phase.snapTo(start)
-        phase.animateTo(1f, tween(if (editing) 270 else 415, easing = LinearEasing))
+        phase.animateTo(1f, tween(if (editing) DigitEntry else DigitUpdate, easing = LinearEasing))
     }
     return roll
 }
