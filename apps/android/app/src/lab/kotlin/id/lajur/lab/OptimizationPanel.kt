@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
                     Label(s("Periksa perubahan satu per satu sebelum menerapkannya ke riwayat.",
                         "Review each change before updating past records."),13,color=s.muted)
                     if (rules.isEmpty()) Label(s("Belum ada aturan.","No rules yet."),14,true)
-                    else Field(query,s("Cari aturan","Search rules"),"opt-rule-search") { query=it.take(80) }
+                    else SearchEntry(query,s("Cari aturan","Search rules"),"opt-rule-search") { query=it.take(80) }
                 }
                 if (matches.isNotEmpty()) CatalogGroup {
                     matches.forEachIndexed { i,r ->
@@ -121,13 +121,13 @@ import androidx.compose.ui.unit.dp
                         }}}
                     }
                     1->{
-                        Field(session.optimizeQuery,s("Cari transaksi","Search transactions"),"reconcile-search"){v->model.update{copy(optimizeQuery=v.take(100),optimizeSelection=emptySet())}}
+                        SearchEntry(session.optimizeQuery,s("Cari transaksi","Search transactions"),"reconcile-search"){v->model.update{copy(optimizeQuery=v.take(100),optimizeSelection=emptySet())}}
                         Label(s("Pemeriksaan ini melewati transfer, koreksi saldo, transaksi tertaut dan transaksi yang dibagi.","Linked, transfer, split and balance adjustment records are excluded in the lab."),12,color=s.muted)
                         CatalogGroup{PanelList(Modifier.fillMaxWidth().heightIn(max=440.dp)){
                             itemsIndexed(shown,key={_,e->e.id}){i,e->
                                 if(i>0)SheetRule()
                                 CatalogRow(e.note.ifBlank{e.category.name},s.day(e.date)+" · "+e.account.name,e.signed,
-                                    selected=e.id in session.optimizeSelection,multiple=true,modifier=Modifier.testTag("reconcile-row-"+e.id),open={pick(e.id)})
+                                    mode=RowMode.Check(e.id in session.optimizeSelection),modifier=Modifier.testTag("reconcile-row-"+e.id),open={pick(e.id)})
                             }
                         }}
                         if(shown.isEmpty())Label(s("Tidak ada transaksi","No records"),13,color=s.muted)
@@ -157,11 +157,11 @@ import androidx.compose.ui.unit.dp
             val removals=if(session.optimizeMerge&&session.optimizeKeep==null)emptyList()else rows.filterNot{it.id==session.optimizeKeep}
             FormWithPinnedAction({
                 PanelHeading(LajurGlyph.Checklist,if(!session.optimizeMerge)s("Pindahkan ke sampah","Move to trash")else s("Pilih transaksi yang dipertahankan","Choose the transaction to keep"))
-                CatalogGroup{PanelList(Modifier.fillMaxWidth().heightIn(max=360.dp)){
+                CatalogGroup(radioGroup=true){PanelList(Modifier.fillMaxWidth().heightIn(max=360.dp)){
                     itemsIndexed(rows,key={_,e->e.id}){i,e->
                         if(i>0)SheetRule()
                         CatalogRow(e.note.ifBlank{e.category.name},s.day(e.date)+" · "+e.account.name+" · "+e.category.name,e.signed,
-                            selected=if(session.optimizeMerge)e.id==session.optimizeKeep else null,
+                            mode=(if(session.optimizeMerge)e.id==session.optimizeKeep else null)?.let { RowMode.Radio(it) } ?: RowMode.Plain,
                             modifier=Modifier.testTag("reconcile-keep-"+e.id),
                             open=if(session.optimizeMerge)({model.update{copy(optimizeKeep=e.id)}})else null)
                     }
@@ -216,9 +216,9 @@ import androidx.compose.ui.unit.dp
                         if(outgoing)source=id else destination=id
                         model.update{copy(optimizeScan=null,optimizeError=false)}
                     }
-                    CatalogRow(s("Semua rekening","All accounts"),selected=chosen==null,open=if(!session.saving)({select(null)})else null)
+                    CatalogRow(s("Semua rekening","All accounts"),mode=RowMode.Radio(chosen==null),open=if(!session.saving)({select(null)})else null)
                     for(a in ledger.manualAccounts())if(a.id!=(if(outgoing)destination else source))
-                        CatalogRow(a.name,selected=chosen==a.id,modifier=Modifier.testTag("scan-"+outgoing+"-"+a.id),
+                        CatalogRow(a.name,mode=RowMode.Radio(chosen==a.id),modifier=Modifier.testTag("scan-"+outgoing+"-"+a.id),
                             open=if(!session.saving)({select(a.id)})else null)
                 }
                 Label(s("Tanggal transaksi · TTTT-BB-HH","Transaction dates · YYYY-MM-DD"),14)

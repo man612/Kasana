@@ -38,7 +38,7 @@ internal fun creditPosition(balance:Long,limit:Long,basis:CreditBasis):CreditPos
     Card {
         if(only==null) CatalogRow(s("Pemakaian kredit","Credit usage"),
             accounts.size.toString()+s(" rekening dengan limit"," accounts with limits"),
-            glyph=LajurGlyph.Wallet,modifier=Modifier.testTag("credit-usage"),expanded=expanded,open={expanded=!expanded})
+            glyph=LajurGlyph.Wallet,modifier=Modifier.testTag("credit-usage"),mode=RowMode.Disclosure(expanded),open={expanded=!expanded})
         if(expanded || only!=null){
             if(only==null)Label(s("Centang hanya jika saldo menunjukkan sisa limit. Jika tidak, saldo negatif dihitung sebagai utang. Simulasi ini tidak mengubah saldo.",
                 "Check only accounts whose balance shows remaining credit. Otherwise a negative balance counts as debt. This estimate leaves balances unchanged."),13,color=s.muted)
@@ -58,8 +58,7 @@ internal fun creditPosition(balance:Long,limit:Long,basis:CreditBasis):CreditPos
                     ReceiptField(s("Saldo akun","Account balance"),s.money(book.balances.getValue(a)))
                 }
                 CatalogRow(if(only==null)a.name else s("Saldo adalah sisa limit","Balance is available credit"),
-                    if(only==null)s("Saldo adalah sisa limit","Balance is available credit") else null,selected=usesAvailable,
-                    multiple=true,modifier=Modifier.testTag("credit-basis-"+a.id),open={
+                    if(only==null)s("Saldo adalah sisa limit","Balance is available credit") else null,mode=RowMode.Check(usesAvailable),modifier=Modifier.testTag("credit-basis-"+a.id),open={
                         model.update{
                             if(ledger!==book || !sectionReady())this else {
                                 val ids=general.availableCreditIds

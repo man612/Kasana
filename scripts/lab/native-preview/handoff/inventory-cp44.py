@@ -8,7 +8,11 @@ import sys
 from xml.etree import ElementTree as ET
 
 root = Path("docs/lab/native/preview/performance/g45/motion")
-out = root / "cp44"
+# Older checkpoints remain reproducible. The new run writes to its own directory.
+cp46 = sys.argv[1:2] == ["--cp46"]
+if cp46:
+    del sys.argv[1]
+out = root / ("cp46" if cp46 else "cp44")
 out.mkdir(exist_ok=True)
 runs = list(map(Path, sys.argv[1:]))
 if not runs:
@@ -115,7 +119,9 @@ for h in history:
             assert hit and test.endswith("cloudDirectoryVisitsEveryFeatureAndReport"), key
             result = "Tujuan diperiksa → " + doors[key]
             way = "Tutup → tab" if doors[key] in panels else "Pilih tab lain"
-            if key == "feature-Appearance":
+            if cp46 and doors[key] in panels:
+                way = "Kembali → hasil pencarian Menu"
+            elif key == "feature-Appearance":
                 way += " · Kembali → hasil pencarian (cp44DirectoryReturnsToSettingsPositionAndSearch)"
         elif kind == "Tab":
             way = "Pilih tab lain"
@@ -162,12 +168,14 @@ def tags(ref):
 
 
 then = {r["ID di kode"] for r in read("kontrol.csv")} - {"", "-"}
-new = tags("ac6c143b5") - tags("cb8f4bb95")
-delta = tags("ac6c143b5") - tags("c9698f670")
+current = tags("HEAD" if cp46 else "ac6c143b5")
+new = current - tags("cb8f4bb95")
+delta = current - tags("ef46d0939" if cp46 else "c9698f670")
+checkpoint = "CP46" if cp46 else "CP44"
 records = []
 for tag in sorted((actions.keys() | new | delta) - {"-"}):
     matches = actions.get(tag, [])
-    origin = "CP44" if tag in delta else "Sejak CP34" if tag in new else "ID CP34" if tag in then else "ID saat uji"
+    origin = checkpoint if tag in delta else "Sejak CP34" if tag in new else "ID CP34" if tag in then else "ID saat uji"
     evidence = matches[0][0] if matches else "Tanpa input persis"
     if not matches and tag.endswith("-"):
         sample = next((k for k in actions if k.startswith(tag)), None)
@@ -180,7 +188,7 @@ for tag in sorted((actions.keys() | new | delta) - {"-"}):
     records.append([tag, origin, len(matches), *[" · ".join(sorted({e[i] for e in matches})) for i in (2, 1)],
                     evidence])
 save("aksi.tsv", "ID atau awalan|Asal|Input|Jenis|Konteks|Contoh tes", records)
-print("ID input", len(set(actions) - {"-"}), "kandidat baru", len(new), "CP44", sorted(delta))
+print("ID input", len(set(actions) - {"-"}), "kandidat baru", len(new), checkpoint, sorted(delta))
 print("tanpa input persis", sum(not r[2] for r in records))
 
 # The old catalog uses an ellipsis to mark a prefix. Multiple call sites can

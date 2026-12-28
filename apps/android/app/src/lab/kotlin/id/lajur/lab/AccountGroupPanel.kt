@@ -141,9 +141,10 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
             if(!creating&&group==null)return
             val key=remember{UUID.randomUUID().toString()}
             val parent=if(creating)session.accountGroupParentId else group?.parentId
-            var name by remember{mutableStateOf(if(creating)""else group?.name.orEmpty())}
-            var initials by remember{mutableStateOf(if(creating)""else group?.initials.orEmpty())}
-            var color by remember{mutableStateOf(if(creating)"#557FC5"else group?.color?:"#557FC5")}
+            var name by rememberReading("AccountGroupPanel.form0.name"){mutableStateOf(if(creating)""else group?.name.orEmpty())}
+            var initials by rememberReading("AccountGroupPanel.form0.initials"){mutableStateOf(if(creating)""else group?.initials.orEmpty())}
+            var color by rememberReading("AccountGroupPanel.form0.color"){mutableStateOf(if(creating)"#557FC5"else group?.color?:"#557FC5")}
+            TrackPageChoices(name,initials,color)
             FormWithPinnedAction(body={
                 RevealItem(0){Card{
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -177,10 +178,10 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
                 PanelHeading(LajurGlyph.Transfer,ledger.groupPathLabel(group.id),
                     s("Tujuan · ","Destination · ")+(selected?.let{ledger.groupPathLabel(it)}?:s("Tingkat utama","Top level")))
                 RevealItem(0){SearchEntry(query,s("Cari tujuan","Find destination"),"ag-move-query"){query=it}}
-                RevealItem(1){CatalogGroup{
-                    CatalogRow(s("Tingkat utama","Top level"),selected=selected==null,modifier=Modifier.testTag("ag-move-root"),open={selected=null})
+                RevealItem(1){CatalogGroup(radioGroup=true){
+                    CatalogRow(s("Tingkat utama","Top level"),mode=RowMode.Radio(selected==null),modifier=Modifier.testTag("ag-move-root"),open={selected=null})
                     choices.filter{ledger.groupPathLabel(it.id).contains(query,true)}.forEach{g->
-                        SheetRule();CatalogRow(ledger.groupPathLabel(g.id),selected=selected==g.id,
+                        SheetRule();CatalogRow(ledger.groupPathLabel(g.id),mode=RowMode.Radio(selected==g.id),
                             modifier=Modifier.testTag("ag-move-"+g.id),glyph=LajurGlyph.Group,open={selected=g.id})
                     }
                 }}
@@ -206,7 +207,7 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
                     val already=current?.id==group.id
                     val chosen=already||a.id in selected
                     CatalogRow(a.name,if(already)s("Sudah di grup","Already in group")else if(chosen)s("Dipilih","Selected")else current?.let{ledger.groupPathLabel(it.id)},
-                        ledger.balances.getValue(a),account=a,modifier=Modifier.testTag("ag-account-"+a.id),selected=chosen,multiple=true,
+                        ledger.balances.getValue(a),account=a,modifier=Modifier.testTag("ag-account-"+a.id),mode=RowMode.Check(chosen),
                         open=if(already)null else ({selected=if(chosen)selected-a.id else selected+a.id}))
                 }}
             }

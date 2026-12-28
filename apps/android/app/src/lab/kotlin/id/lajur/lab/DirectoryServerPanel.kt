@@ -393,7 +393,7 @@ internal fun DirectoryServerPanel(session: DirectorySession, kind: ServerDirecto
                 full.testTag("server-parent"), expanded=picking) { picker.value = if(picking)null else "parent" }
             if (picking) {
                 var search by remember { mutableStateOf("") }
-                Field(search, s("Cari induk", "Find parent"), "parent-search") { search = it }
+                SearchEntry(search, s("Cari induk", "Find parent"), "parent-search") { search = it }
                 Action(s("Tanpa induk", "No parent"), full.testTag("parent-root")) {
                     editor.moveUnder(null)
                     picker.value = null
@@ -402,8 +402,8 @@ internal fun DirectoryServerPanel(session: DirectorySession, kind: ServerDirecto
                     categories.filter { it.name.contains(search.trim(), true) && allowedParent(categories, item?.id, it.id) }
                 }
                 var limit by remember(search) { mutableIntStateOf(10) }
-                CatalogGroup(picker=true) {
-                    for (option in choices.take(limit)) CatalogRow(option.name, selected = option.id == editor.parentId,
+                CatalogGroup(picker=true, radioGroup=true){
+                    for (option in choices.take(limit)) CatalogRow(option.name, mode=RowMode.Radio(option.id == editor.parentId),
                         modifier = Modifier.testTag("parent-" + option.id)) {
                         editor.moveUnder(option.id)
                         picker.value = null
@@ -441,7 +441,7 @@ internal fun DirectoryServerPanel(session: DirectorySession, kind: ServerDirecto
                         CatalogGroup(picker=true) {
                             for (tag in matches.take(count)) CatalogRow(tag.name,
                                 modifier = Modifier.testTag("server-default-" + tag.id),
-                                selected = tag.id in editor.defaults, multiple = true,
+                                mode=RowMode.Check(tag.id in editor.defaults),
                                 open = if (kind == ServerDirectory.Category && editor.defaults.size >= 20 &&
                                     tag.id !in editor.defaults) null else ({ editor.toggleTag(tag) }))
                         }
@@ -756,11 +756,11 @@ private fun DirectoryOptions(session: DirectorySession, editor: DirectorySession
                 Field(find, "Cari kategori", "directory-find") { find = it }
                 val matches = options.filter { it.name.contains(find.trim(), true) }
                 var limit by remember(find) { mutableIntStateOf(8) }
-                CatalogGroup {
-                    CatalogRow("Tanpa kategori", selected = info.category == null) {
+                CatalogGroup(radioGroup=true){
+                    CatalogRow("Tanpa kategori", mode=RowMode.Radio(info.category == null)) {
                         editor.describe(info.copy(category = null))
                     }
-                    for (item in matches.take(limit)) CatalogRow(item.name, selected = item.id == info.category,
+                    for (item in matches.take(limit)) CatalogRow(item.name, mode=RowMode.Radio(item.id == info.category),
                         modifier = Modifier.testTag("directory-category-" + item.id)) {
                         editor.describe(info.copy(category = item.id))
                     }

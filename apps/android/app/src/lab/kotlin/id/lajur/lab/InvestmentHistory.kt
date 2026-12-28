@@ -93,7 +93,7 @@ private fun InvestmentChoices(marks: List<InvestmentMark>, closing: Long) {
             }
             val pnl = mark.gain?.let { s("\nLaba rugi ","\nGain/loss ")+s.money(it,true) }.orEmpty()
             CatalogRow(mark.title,source+" · "+info+pnl,mark.value,
-                modifier=Modifier.testTag("worth-"+mark.key),selected=checked,multiple=true,
+                modifier=Modifier.testTag("worth-"+mark.key),mode=RowMode.Check(checked),
                 open=if(mark.value==null) null else ({ selected=if(checked) selected-mark.key else selected+mark.key }))
         }
     }

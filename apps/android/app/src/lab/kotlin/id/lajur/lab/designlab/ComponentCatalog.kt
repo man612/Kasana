@@ -159,10 +159,10 @@ internal fun ComponentCatalog(tuning:Tuning,opticalPreview:Boolean) {
             KindTrack(kind,includeAll=true){kind=it}
             Label(s("Tag · boleh lebih dari satu","Tags · select any"),14,true)
             CatalogGroup{
-                CatalogRow(s("Harian","Daily"),selected=selected,multiple=true,
+                CatalogRow(s("Harian","Daily"),mode=RowMode.Check(selected),
                     modifier=Modifier.testTag("lab-daily"),open={selected=!selected})
                 SheetRule()
-                CatalogRow(s("Pribadi","Personal"),selected=second,multiple=true,
+                CatalogRow(s("Pribadi","Personal"),mode=RowMode.Check(second),
                     modifier=Modifier.testTag("lab-personal"),open={second=!second})
             }
             Card{
@@ -258,10 +258,10 @@ private fun LabPicker(){
         if(visible.isEmpty())Card{
             Label(s("Rekening tidak ditemukan","No matches"),15,true,modifier=Modifier.testTag("lab-none"))
             Label(s("Coba nama lain atau kosongkan pencarian.","Try another name or clear the search."),13,color=s.muted)
-        }else CatalogGroup{
+        }else CatalogGroup(radioGroup=true){
             visible.forEachIndexed{i,index->
                 if(i>0)SheetRule()
-                CatalogRow(options[index],selected=index==account,modifier=Modifier.testTag("lab-option-"+index),
+                CatalogRow(options[index],mode=RowMode.Radio(index==account),modifier=Modifier.testTag("lab-option-"+index),
                     open={account=index;picking=false})
             }
         }
@@ -272,7 +272,7 @@ private fun LabPicker(){
                 modifier=Modifier.testTag("lab-account"),open={expanded=false;picking=true})
         }
         CatalogGroup{
-            CatalogRow(s("Rincian saldo","Balance details"),expanded=expanded,
+            CatalogRow(s("Rincian saldo","Balance details"),mode=RowMode.Disclosure(expanded),
                 modifier=Modifier.testTag("lab-expand"),open={expanded=!expanded})
             MotionVisibility(expanded){
                 Column(Modifier.padding(LajurSpacing.inset),verticalArrangement=Arrangement.spacedBy(8.dp)){

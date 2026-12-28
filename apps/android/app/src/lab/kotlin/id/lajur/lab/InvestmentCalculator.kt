@@ -96,11 +96,11 @@ internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
         Column(Modifier.fillMaxWidth().fadedScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Label(s("Angka contoh per tahun. Harga pasar tidak diperbarui otomatis.",
                 "Illustrative annual rates. No live market data."),13,color=s.muted)
-            CatalogGroup{
+            CatalogGroup(radioGroup=true){
                 scenarios.forEachIndexed{i,option->
                     if(i>0)SheetRule()
                     CatalogRow(s(option.labelId,option.labelEn),option.rate.toString()+"%",
-                        selected=option.id==preset,modifier=Modifier.testTag("projection-preset-"+option.id),
+                        mode=RowMode.Radio(option.id==preset),modifier=Modifier.testTag("projection-preset-"+option.id),
                         open={preset=option.id;rate=option.rate.toString();showPresets=false})
                 }
             }

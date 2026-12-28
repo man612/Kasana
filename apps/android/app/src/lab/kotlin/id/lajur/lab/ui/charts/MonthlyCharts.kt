@@ -79,7 +79,7 @@ internal fun SpendingReport(book:Ledger,month:MonthView,model:LabModel) {
                     row.delta<0->s("Turun","Down")
                     else->s("Tetap","Unchanged")
                 }
-                CatalogRow(row.category.name,direction,row.delta,expanded=selected,
+                CatalogRow(row.category.name,direction,row.delta,mode=RowMode.Disclosure(selected),
                     modifier=Modifier.testTag("spending-change-$i"),open={open=if(selected)null else row.category.id})
                 if(selected)Column(Modifier.padding(start=12.dp)){
                     for(now in listOf(true,false)){

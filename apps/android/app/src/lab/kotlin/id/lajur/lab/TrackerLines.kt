@@ -114,14 +114,14 @@ internal fun Ledger.trackerContributions(ref:JournalSource.Line):Map<String,Long
                 val revised=item.copy(name=name.trim(),limit=digits.toLongOrNull(),categoryIds=selected)
                 val lines=if(item in t.lines)t.lines.map{if(it.id==item.id)revised else it} else t.lines+revised
                 Card{
-                    Field(name,s("Nama pos","Line name"),"tracker-line-name"){if(it.length<=100)name=it}
+                    Field(name,s("Nama pos","Line name"),"tracker-line-name",caption=true){if(it.length<=100)name=it}
                     Field(digits,s("Nominal opsional","Optional amount"),"tracker-line-amount",true){digits=it}
                     Label(s("Pilih kategori. Subkategori masuk ke pos terdekat. Hanya transaksi terkait yang dihitung.",
                         "Select categories. The closest parent gets each subcategory. Only linked entries count."),13,color=s.muted)
-                    Field(query,s("Cari kategori","Search categories"),"tracker-line-search"){query=it}
+                    SearchEntry(query,s("Cari kategori","Search categories"),"tracker-line-search"){query=it}
                     var shown by remember(query){mutableIntStateOf(10)}
                     val choices=book.categories.filter{!it.protected && it.id !in other && it.name.contains(query.trim(),true)}
-                    for(c in choices.take(shown))CatalogRow(c.name,selected=c.id in selected,multiple=true,
+                    for(c in choices.take(shown))CatalogRow(c.name,mode=RowMode.Check(c.id in selected),
                         modifier=Modifier.testTag("tracker-line-category-"+c.id),open={
                             selected=if(c.id in selected)selected-c.id else selected+c.id
                         })

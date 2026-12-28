@@ -55,7 +55,7 @@ internal fun JournalViewList(session:Session,book:Ledger,model:LabModel,criteria
         "Only filters are saved. Search words are excluded."),13,color=s.muted)
     if(model.storage.state.value==DiskStatus.Off) Label(s("Tersedia selama sesi ini.","Available during this session."),13,true,s.muted)
     if(criteria.source==null) {
-        Field(name,s("Nama filter","Filter name"),"view-name") { value ->
+        Field(name,s("Nama filter","Filter name"),"view-name",caption=true) { value ->
             if(value.length<=50 && value.none { it.isISOControl() }) name=value
         }
         if(duplicate) Label(s("Nama sudah dipakai.","Name already in use."),12,color=s.red)

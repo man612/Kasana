@@ -11,6 +11,9 @@ for dep in org.jetbrains.kotlin/kotlin-compiler-embeddable/2.2.21 \
            org.jetbrains/annotations/13.0; do
     name=${dep%/*}
     jar=("$cache/$dep"/*/"${name##*/}-${dep##*/}.jar")
+    if [[ ! -f "${jar[0]}" && "$dep" == org.jetbrains.kotlin/kotlin-reflect/2.1.0 ]]; then
+        jar=("$cache/org.jetbrains.kotlin/kotlin-reflect/2.0.20"/*/kotlin-reflect-2.0.20.jar)
+    fi
     [[ -f "${jar[0]}" ]] || { echo "Missing $dep in Gradle cache" >&2; exit 1; }
     classpath="${classpath:+$classpath:}${jar[0]}"
 done

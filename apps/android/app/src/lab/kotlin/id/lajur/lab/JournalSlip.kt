@@ -78,7 +78,7 @@ internal fun SlipStamp(label:String, value:String, glyph:LajurGlyph, tag:String)
 // The same editor survives expansion, IME dismissal and result changes.
 @Composable
 internal fun JournalSearch(query:String, filterCount:Int, model:LabModel, edit:()->Unit,
-    kind:Kind?, count:Int, selecting:Boolean, kindsOpen:Boolean, periodsOpen:Boolean,
+    kind:Kind?, count:Int, selecting:Boolean, kindsOpen:Boolean, periodsOpen:Boolean, oldestFirst:MutableState<Boolean>,
     toggleKinds:()->Unit, togglePeriods:()->Unit) {
     val s=style
     val focus=androidx.compose.ui.platform.LocalFocusManager.current
@@ -91,7 +91,7 @@ internal fun JournalSearch(query:String, filterCount:Int, model:LabModel, edit:(
     val filterInk=phase(filterCount>0,"Active criteria")
     val period=phase(periodsOpen,"Period summary")
     val search=s("Cari transaksi","Search transactions")
-    @Composable fun Tools(modifier:Modifier) {
+    @Composable fun Tools(modifier:Modifier, explain:Boolean=false) {
         Row(modifier,verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(3.dp)) {
             val type=kind?.let(s::kind) ?: s("Semua","All")
@@ -132,6 +132,7 @@ internal fun JournalSearch(query:String, filterCount:Int, model:LabModel, edit:(
                             LajurIcon(LajurGlyph.Calendar,lerp(s.text,s.blue,period.value.coerceIn(0f,1f)),Modifier.size(19.dp))
                         }
                         Label(count.toString(),13,true,modifier=Modifier.testTag("journal-count"),rollCount=true)
+                        if (explain) Label(s("hasil","results"),12,color=s.muted)
                         DisclosureArrow(periodsOpen)
                     }
                 }
@@ -147,7 +148,7 @@ internal fun JournalSearch(query:String, filterCount:Int, model:LabModel, edit:(
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=6.dp)) {
         val scale=LocalDensity.current.fontScale
         val availableWidth=maxWidth
-        val stacked=maxWidth<334.dp || scale>1.10f || count>=1000 || (kind!=null && maxWidth<395.dp) || (query.isNotEmpty() && !focused)
+        val stacked=maxWidth<478.dp || scale>1.10f || count>=1000 || (kind!=null && maxWidth<395.dp) || (query.isNotEmpty() && !focused)
         val allocation=if(count==0) 112.dp else (if(selecting) 229.dp else 178.dp)
         Column {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
@@ -197,6 +198,20 @@ internal fun JournalSearch(query:String, filterCount:Int, model:LabModel, edit:(
                         Label(filterCount.toString(),11,true,s.actionText)
                     }
                 }
+                if(count > 1 && !focused) {
+                    val order = if (oldestFirst.value) s("Terlama","Oldest") else s("Terbaru","Newest")
+                    val next = if (oldestFirst.value) s("Terbaru dahulu","Newest first") else s("Terlama dahulu","Oldest first")
+                    Box(Modifier.heightIn(min = LajurSpacing.touchTarget).testTag("journal-order")
+                        .semantics { contentDescription = s("Urutan transaksi","Entry order"); stateDescription = order; onClick(label = next, action = null) }
+                        .motionClick { oldestFirst.value = !oldestFirst.value }
+                        .padding(horizontal = 7.dp), contentAlignment = Alignment.Center) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if(scale <= 1.3f) Label(order,13,true,if(oldestFirst.value)s.blue else s.text)
+                            Box(Modifier.size(18.dp).graphicsLayer { rotationZ = if(oldestFirst.value) -90f else 90f },
+                                contentAlignment = Alignment.Center) { ChoiceChevron() }
+                        }
+                    }
+                }
                 // Animate only the trailing allocation. Keep focus and cursor on the original node.
                 if(!stacked) Tools(Modifier.clipToBounds().layout { child, c ->
                     val w=allocation.roundToPx().coerceAtMost(c.maxWidth-48.dp.roundToPx())
@@ -205,7 +220,7 @@ internal fun JournalSearch(query:String, filterCount:Int, model:LabModel, edit:(
                     layout(width,placeable.height) { if(width>0) placeable.placeRelative(0,0) }
                 }.graphicsLayer { alpha=(1f-press.value*1.5f).coerceIn(0f,1f) })
             }
-            if(stacked) Tools(Modifier.fillMaxWidth().padding(top=4.dp))
+            if(stacked) Tools(Modifier.fillMaxWidth().padding(top=4.dp), scale <= 1.1f && availableWidth >= 305.dp && count < 10000)
         }
     }
 }

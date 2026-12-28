@@ -72,24 +72,25 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
     val editing=session.panel==Panel.AccountEdit
     val account=if(editing) ledger.accounts.firstOrNull{it.id==session.selectedAccountId} ?: return else null
     val info=account?.let{ledger.catalog.accounts[it.id]}
-    val id=remember { account?.id ?: UUID.randomUUID().toString() }
-    var name by remember{mutableStateOf(account?.name.orEmpty())}
-    var initials by remember{mutableStateOf(account?.initials.orEmpty())}
-    var cardStyle by remember { mutableStateOf(account?.cardStyle) }
-    var logo by remember { mutableStateOf(account?.logoKey) }
-    var color by remember{mutableStateOf(account?.color ?: "#4384ce")}
-    var kind by remember { mutableStateOf(ManualAccountKind.entries.firstOrNull{it.key==info?.kind} ?: ManualAccountKind.General) }
-    var payment by remember{mutableStateOf(info?.defaultPayment)}
-    var opening by remember{mutableStateOf("0")}
-    var negative by remember{mutableStateOf(false)}
-    var limit by remember{mutableStateOf((info?.creditLimit ?: 0L).toString())}
+    val id=rememberReading("accountForm.id",account?.id) { mutableStateOf(account?.id ?: UUID.randomUUID().toString()) }.value
+    var name by rememberReading("accountForm.name",id){mutableStateOf(account?.name.orEmpty())}
+    var initials by rememberReading("accountForm.initials",id){mutableStateOf(account?.initials.orEmpty())}
+    var cardStyle by rememberReading("accountForm.cardStyle",id){ mutableStateOf(account?.cardStyle) }
+    var logo by rememberReading("accountForm.logo",id){ mutableStateOf(account?.logoKey) }
+    var color by rememberReading("accountForm.color",id){mutableStateOf(account?.color ?: "#4384ce")}
+    var kind by rememberReading("accountForm.kind",id){ mutableStateOf(ManualAccountKind.entries.firstOrNull{it.key==info?.kind} ?: ManualAccountKind.General) }
+    var payment by rememberReading("accountForm.payment",id){mutableStateOf(info?.defaultPayment)}
+    var opening by rememberReading("accountForm.opening",id){mutableStateOf("0")}
+    var negative by rememberReading("accountForm.negative",id){mutableStateOf(false)}
+    var limit by rememberReading("accountForm.limit",id){mutableStateOf((info?.creditLimit ?: 0L).toString())}
     val picker=rememberFormPicker()
+    TrackPageChoices(name,initials,cardStyle,logo,color,kind,payment,opening,negative,limit)
     val logoOpen=picker.value=="logo"
     val designOpen=picker.value=="design"
     val chooseKind=picker.value=="kind"
     val choosePayment=picker.value=="payment"
-    var showLimit by remember { mutableStateOf(false) }
-    var kindChosen by remember { mutableStateOf(false) }
+    var showLimit by rememberReading("accountForm.showLimit",id){ mutableStateOf(false) }
+    var kindChosen by rememberReading("accountForm.kindChosen",id){ mutableStateOf(false) }
     val mainScroll=rememberScrollState()
     val focus=LocalFocusManager.current
     // Keep the original design in the draft while typing. A different issuer
@@ -125,10 +126,10 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
                         designOpen -> CardStylePicker(preview,enabled,true,{open(null)},::chooseStyle)
                         chooseKind -> {
                             PanelHeading(LajurGlyph.Wallet,s("Jenis akun","Account type"),preview.name.ifBlank{s("Akun baru","New account")})
-                            CatalogGroup {
+                            CatalogGroup(radioGroup=true){
                                 ManualAccountKind.entries.forEachIndexed{i,type->
                                     if(i>0)SheetRule()
-                                    CatalogRow(s(type.id,type.en),selected=type==kind,
+                                    CatalogRow(s(type.id,type.en),mode=RowMode.Radio(type==kind),
                                         modifier=Modifier.testTag("account-kind-"+type.key),
                                         open={kind=type;kindChosen=true;open(null)})
                                 }
@@ -137,10 +138,10 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
                         choosePayment -> {
                             PanelHeading(LajurGlyph.Transfer,s("Metode pembayaran","Payment method"),
                                 s("Dipilih saat mencatat transaksi baru","Preselected for new entries"))
-                            CatalogGroup {
+                            CatalogGroup(radioGroup=true){
                                 (listOf<String?>(null)+payments).forEachIndexed{i,value->
                                     if(i>0)SheetRule()
-                                    CatalogRow(value?.let{s.payment(it)} ?: s("Tidak ada","None"),selected=value==payment,
+                                    CatalogRow(value?.let{s.payment(it)} ?: s("Tidak ada","None"),mode=RowMode.Radio(value==payment),
                                         modifier=Modifier.testTag("account-payment-"+(value ?: "none")),
                                         open={payment=value;open(null)})
                                 }
@@ -207,7 +208,7 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
         (info?.creditLimit ?: 0L)>0L || credit!=0L
     if(!limitRequired && !showLimit)CatalogGroup {
         CatalogRow(s("Tambahkan limit kredit","Add credit limit"),s("Opsional","Optional"),glyph=LajurGlyph.Cards,
-            modifier=Modifier.testTag("account-add-limit"),expanded=false,open={showLimit=true})
+            modifier=Modifier.testTag("account-add-limit"),mode=RowMode.Disclosure(false),open={showLimit=true})
     }
     MotionVisibility(limitRequired || showLimit,follow=true) { Card {
         SignedAccountAmount(s("Limit kredit (IDR)","Credit limit (IDR)"),limit,false,"account-credit-limit",enabled,false,
@@ -355,7 +356,7 @@ internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
         RevealItem(2) { CatalogGroup {
             CatalogRow(s("Semua transaksi","All transactions"),s("Buka jurnal akun ini","Open this account’s journal"),
                 glyph=LajurGlyph.List,modifier=Modifier.testTag("account-journal"),open={
-                    model.update{copy(tab=Tab.Journal,panel=null,filter="",filters=JournalFilter(accountId=account.id),groupReturnId=null)}
+                    model.update{openJournal(JournalFilter(accountId=account.id))}
                 })
             if(recent.isNotEmpty()){
                 SheetRule()
@@ -370,7 +371,7 @@ internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
                     MotionVisibility(showMore){Column{recent.drop(3).forEach{e->SheetRule();entry(e)}}}
                     SheetRule()
                     CatalogRow(if(showMore)s("Ringkas","Show less")else s("Tampilkan ${recent.size-3} lagi","Show ${recent.size-3} more"),
-                        expanded=showMore,modifier=Modifier.testTag("account-more"),open={showMore=!showMore})
+                        mode=RowMode.Disclosure(showMore),modifier=Modifier.testTag("account-more"),open={showMore=!showMore})
                 }
             }else{
                 SheetRule()
@@ -409,17 +410,18 @@ internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
     val current=ledger.balances.getValue(account)
     val enabled=!session.saving
     val earliest=maxOf(ledger.months.last().month.atDay(1),account.openingDate ?: ledger.months.last().month.atDay(1))
-    var byMode by remember { mutableStateOf(false) }
-    var setAmount by remember { mutableStateOf("") }
-    var adjustAmount by remember { mutableStateOf("") }
-    var setNegative by remember { mutableStateOf(false) }
-    var subtract by remember { mutableStateOf(false) }
-    var day by remember { mutableStateOf(ledger.asOf) }
-    var month by remember { mutableStateOf(YearMonth.from(day)) }
-    var calendar by remember{mutableStateOf(false)}
+    var byMode by rememberReading("AccountPanels.form0.byMode"){mutableStateOf(false) }
+    var setAmount by rememberReading("AccountPanels.form0.setAmount"){mutableStateOf("") }
+    var adjustAmount by rememberReading("AccountPanels.form0.adjustAmount"){mutableStateOf("") }
+    var setNegative by rememberReading("AccountPanels.form0.setNegative"){mutableStateOf(false) }
+    var subtract by rememberReading("AccountPanels.form0.subtract"){mutableStateOf(false) }
+    var day by rememberReading("AccountPanels.form0.day"){mutableStateOf(ledger.asOf) }
+    var month by rememberReading("AccountPanels.form0.month"){mutableStateOf(YearMonth.from(day)) }
+    var calendar by rememberReading("AccountPanels.form0.calendar"){mutableStateOf(false)}
     androidx.activity.compose.BackHandler(calendar){calendar=false}
-    var clock by remember { mutableStateOf(ledger.asOfTime.format(DateTimeFormatter.ofPattern("HH:mm"))) }
-    var note by remember { mutableStateOf("") }
+    var clock by rememberReading("AccountPanels.form0.clock"){mutableStateOf(ledger.asOfTime.format(DateTimeFormatter.ofPattern("HH:mm"))) }
+    var note by rememberReading("AccountPanels.form0.note"){mutableStateOf("") }
+    TrackPageChoices(byMode,setAmount,adjustAmount,setNegative,subtract,day,clock,note)
     val id=remember { UUID.randomUUID().toString() }
     val raw=parseAccountAmount(if(byMode)adjustAmount else setAmount)?.takeIf{it>=0}
     val target=raw?.let{
@@ -461,7 +463,7 @@ internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
     } }
     RevealItem(2) { CatalogGroup {
         CatalogRow(s("Tanggal efektif","Effective date"),s.day(day)+" "+day.year,glyph=LajurGlyph.Calendar,
-            modifier=Modifier.testTag("adjust-date"),expanded=calendar,open={calendar=!calendar})
+            modifier=Modifier.testTag("adjust-date"),mode=RowMode.Disclosure(calendar),open={calendar=!calendar})
         if(calendar) {
             Column(Modifier.fillMaxWidth().padding(6.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
@@ -498,7 +500,7 @@ internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
                             }
                             Column(Modifier.fillMaxWidth().selectableGroup()){
                                 visible.forEach { date->
-                                    CatalogRow(date.format(fmt),selected=day==date,modifier=Modifier.testTag("adjust-day-"+date),
+                                    CatalogRow(date.format(fmt),mode=RowMode.Radio(day==date),modifier=Modifier.testTag("adjust-day-"+date),
                                         open=if(enabled)({day=date;calendar=false})else null)
                                 }
                             }
@@ -555,11 +557,11 @@ internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
 @Composable
 internal fun AccountSortPanel(session:Session,model:LabModel) {
     val s=style
-    CatalogGroup {
+    CatalogGroup(radioGroup=true){
         AccountSort.entries.forEachIndexed{i,sort->
             if(i>0)SheetRule()
             val label=when(sort){AccountSort.Auto->s("Otomatis","Automatic");AccountSort.Name->s("Nama","Name");AccountSort.Balance->s("Saldo terbesar","Largest balance")}
-            CatalogRow(label,selected=session.accountSort==sort,
+            CatalogRow(label,mode=RowMode.Radio(session.accountSort==sort),
                 glyph=when(sort){AccountSort.Auto->LajurGlyph.Layers; AccountSort.Name->LajurGlyph.List; AccountSort.Balance->LajurGlyph.Wallet},
                 modifier=Modifier.testTag("account-sort-"+sort.name),open={model.update{copy(accountSort=sort,panel=null)}})
         }

@@ -38,8 +38,7 @@ private val sections = listOf(
 
 internal fun sectionLinks(panel: Panel?) = sections.firstOrNull { group -> group.any { it.target == panel } }.orEmpty()
 
-// The system Back gesture walks visited sibling tabs. The explicit close
-// button still leaves the sheet. Persist no history in a saved book.
+// The page back button and system gesture walk the same sibling history. Persist no history in a saved book.
 internal fun Session.sectionReady() = !documentBusy && !saving && !clockConflict && !failed &&
     !creationFailed && !firstRun && identityLab == null && draft == null && ledger != null &&
     importRequest == null && readingImport == null && exportRequest == null

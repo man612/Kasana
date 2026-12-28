@@ -126,7 +126,7 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
                                 val value=local.value(source)
                                 SheetRule()
                                 CatalogRow(s.fireSource(source),if(value==null)s("Valuasi belum lengkap","Valuation incomplete")else null,
-                                    value,selected=source in draft.sources,multiple=true,modifier=Modifier.testTag("fire-source-"+source.name),
+                                    value,mode=RowMode.Check(source in draft.sources),modifier=Modifier.testTag("fire-source-"+source.name),
                                     open=if(value!=null||source in draft.sources)({edit{copy(sources=if(source in sources)sources-source else sources+source)}})else null)
                             }
                         }

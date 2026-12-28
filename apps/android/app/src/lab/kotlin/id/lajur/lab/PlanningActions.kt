@@ -47,7 +47,7 @@ internal fun Ledger.billMatches(b:Bill):List<Entry>{
                 if(choices.isEmpty())Label(s("Tidak ada transaksi yang cocok.","No matching entries."),14)
                 for((index,row) in choices.take(shown).withIndex()){
                     CatalogRow(row.note.ifBlank{row.category.name},row.date.toString()+" · "+row.account.name,row.signed,
-                        selected=chosen==row,modifier=Modifier.testTag("bill-candidate-"+index),open={chosen=row})
+                        mode=RowMode.Radio(chosen==row),modifier=Modifier.testTag("bill-candidate-"+index),open={chosen=row})
                 }
                 if(shown<choices.size)Action(s("Lainnya","More"),Modifier.fillMaxWidth()){shown+=8}
                 val row=chosen

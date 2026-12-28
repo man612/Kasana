@@ -168,7 +168,7 @@ internal fun Style.inviteStatus(status:ShareInvitationStatus)=when(status){
     }}}
     PanelHeading(LajurGlyph.Person,s("Undang anggota uji","Invite test member"))
     Card{
-        Field(email,s("Email @example.invalid","Email @example.invalid"),"house-invite-email"){email=it.take(254);issue=false}
+        Field(email,s("Email @example.invalid","Email @example.invalid"),"house-invite-email",caption=true,keyboardType=androidx.compose.ui.text.input.KeyboardType.Email){email=it.take(254);issue=false}
         SharePolicyPicker(permission,scope,"house-invite",{permission=it},{scope=it})
         Action(s("Buat undangan lokal","Create local invitation"),Modifier.fillMaxWidth().testTag("house-invite-create"),primary=true,
             enabled=validIdentityEmail(email)&&email.endsWith("@example.invalid",true)){
@@ -197,20 +197,20 @@ internal fun Style.inviteStatus(status:ShareInvitationStatus)=when(status){
 @Composable private fun SharePolicyPicker(permission:SharePermission,scope:ShareWriteScope,tag:String,changePermission:(SharePermission)->Unit,changeScope:(ShareWriteScope)->Unit){
     val s=style
     Label(s("Izin","Permission"),13,true)
-    CatalogGroup{
+    CatalogGroup(radioGroup=true){
         listOf(SharePermission.Read,SharePermission.Write).forEachIndexed{i,p->
             if(i>0)SheetRule()
             CatalogRow(if(p==SharePermission.Read)s("Baca saja","Read only")else s("Baca dan tulis","Read and write"),
-                selected=permission==p,modifier=Modifier.testTag(tag+"-"+p.name),open={changePermission(p)})
+                mode=RowMode.Radio(permission==p),modifier=Modifier.testTag(tag+"-"+p.name),open={changePermission(p)})
         }
     }
     if(permission==SharePermission.Write){
         Label(s("Cakupan perubahan transaksi","Transaction write scope"),13,true)
-        CatalogGroup{
+        CatalogGroup(radioGroup=true){
             ShareWriteScope.entries.forEachIndexed{i,item->
                 if(i>0)SheetRule()
                 CatalogRow(if(item==ShareWriteScope.Own)s("Transaksi sendiri","Own transactions")else s("Semua transaksi","All transactions"),
-                    selected=scope==item,modifier=Modifier.testTag(tag+"-"+item.name),open={changeScope(item)})
+                    mode=RowMode.Radio(scope==item),modifier=Modifier.testTag(tag+"-"+item.name),open={changeScope(item)})
             }
         }
     }

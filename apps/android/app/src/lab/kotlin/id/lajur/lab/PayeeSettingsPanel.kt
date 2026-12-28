@@ -37,7 +37,7 @@ internal fun Style.payeeMode(mode:PayeeCategoryMode)=when(mode){
     RevealItem(1){Card{
         PanelHeading(LajurGlyph.Group,s("Mode kategori massal","Bulk category mode"),ledger.catalog.payees.size.toString()+s(" penerima"," payees"))
         PayeeCategoryMode.entries.forEach{m->
-            CatalogRow(s.payeeMode(m),selected=session.payeeModeDraft==m,modifier=Modifier.testTag("payee-mode-"+m.name),open={model.update{copy(payeeModeDraft=m)}})
+            CatalogRow(s.payeeMode(m),mode=RowMode.Radio(session.payeeModeDraft==m),modifier=Modifier.testTag("payee-mode-"+m.name),open={model.update{copy(payeeModeDraft=m)}})
         }
         Label(when(session.payeeModeDraft){
             PayeeCategoryMode.Enforce->s("Gunakan kategori bawaan penerima hanya jika penggantian kategori diizinkan saat impor.","Use the payee default category only if category replacement is allowed on import.")

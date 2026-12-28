@@ -97,7 +97,7 @@ internal fun ReportPeriod(ledger: Ledger, month: MonthView, model: LabModel, sec
         var limit by remember(index){mutableIntStateOf(12)}
         CatalogGroup(picker=true){
             ledger.months.take(limit).forEachIndexed{i,item->
-                CatalogRow(s.month(item.month),selected=i==index,modifier=Modifier.testTag("report-month-$i"),open={
+                CatalogRow(s.month(item.month),mode=RowMode.Radio(i==index),modifier=Modifier.testTag("report-month-$i"),open={
                     section.value=null
                     model.update{if(panel==Panel.Report && this.ledger===ledger)copy(offset=i)else this}
                 })

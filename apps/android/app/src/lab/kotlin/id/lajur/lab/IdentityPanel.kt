@@ -336,7 +336,7 @@ internal fun Session.leaveIdentity(flow:IdentityFlow):Session{
                             AccessLink(s("Kembali ke masuk","Return to sign in"),"identity-sign-in"){go(IdentityPage.SignIn)}
                         }
                         IdentityPage.Welcome->{
-                            Card{CatalogRow("IDR",s("Rupiah Indonesia","Indonesian rupiah"),glyph=LajurGlyph.Globe,selected=true)}
+                            Card{CatalogRow("IDR",s("Rupiah Indonesia","Indonesian rupiah"),glyph=LajurGlyph.Globe,mode=RowMode.Radio(true))}
                             Action(s("Gunakan rupiah","Use rupiah"),Modifier.fillMaxWidth().testTag("identity-currency"),true,!waiting){submit(IdentityOperation.SetCurrency)}
                         }
                         IdentityPage.Complete->{

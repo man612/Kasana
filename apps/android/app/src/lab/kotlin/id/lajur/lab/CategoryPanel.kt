@@ -70,13 +70,13 @@ internal fun CategoryPanel(session:Session,ledger:Ledger,model:LabModel) {
                 Column(Modifier.weight(1f)){Label(s("Kelola pengelompokan transaksi","Organize transactions"),13,color=s.muted)}
                 Action(s("Tambah","Add"),Modifier.testTag("category-add"),true){create(null)}
             }}
-            RevealItem(1){Field(query,s("Cari kategori","Search categories"),"category-search"){query=it.take(100)}}
+            RevealItem(1){SearchEntry(query,s("Cari kategori","Search categories"),"category-search"){query=it.take(100)}}
             val sourceBook=ledger
             if(query.isNotBlank())Label(s("Hapus pencarian untuk mengurutkan kategori.","Clear the search to reorder categories."),12,color=s.muted)
             if(query.isBlank())InsightFold("category-move",s("Urutkan dalam grup","Reorder within parent")){
                 var moving by rememberReading("CategoryPanel.moving"){mutableStateOf<String?>(null)}
                 for(c in ordered){
-                    CatalogRow(ledger.categoryPath(c.id),selected=moving==c.id,modifier=Modifier.testTag("move-select-"+c.id),open={moving=c.id})
+                    CatalogRow(ledger.categoryPath(c.id),mode=RowMode.Radio(moving==c.id),modifier=Modifier.testTag("move-select-"+c.id),open={moving=c.id})
                     if(moving==c.id){
                         val peers=ordered.filter{it.parentId==c.parentId}
                         for(delta in listOf(-1,1))Action(if(delta<0)s("Naik","Move up")else s("Turun","Move down"),
@@ -125,7 +125,7 @@ internal fun CategoryPanel(session:Session,ledger:Ledger,model:LabModel) {
                     SheetRule()
                 }
                 CatalogRow(s("Lihat transaksi","View transactions"),glyph=LajurGlyph.List,open={model.update{
-                    copy(tab=Tab.Journal,panel=null,filter="",filters=JournalFilter(categoryId=category.id),selectedEntityId=null)
+                    openJournal(JournalFilter(categoryId=category.id))
                 }})
                 if(category.defaultTagIds.isNotEmpty()) {SheetRule();CatalogRow(s("Tag bawaan","Default tags"),
                     ledger.catalog.tags(category.defaultTagIds).joinToString(", "){it.name})}
@@ -148,12 +148,13 @@ internal fun CategoryPanel(session:Session,ledger:Ledger,model:LabModel) {
             val creating=session.panel==Panel.CategoryCreate
             if(!creating&&category==null)return
             val id=remember{if(creating)UUID.randomUUID().toString()else requireNotNull(category).id}
-            var name by remember{mutableStateOf(if(creating)"" else category?.name.orEmpty())}
-            var parent by remember{mutableStateOf(if(creating)session.categoryParentId else category?.parentId)}
-            var icon by remember{mutableStateOf(if(creating)"wallet-20-filled" else category?.icon ?: "wallet-20-filled")}
-            var color by remember{mutableStateOf(if(creating)ledger.categories.firstOrNull{it.id==parent}?.color ?: "#4384ce" else category?.color ?: "#4384ce")}
-            var tags by remember{mutableStateOf(if(creating)emptySet() else category?.defaultTagIds.orEmpty())}
-            var ai by remember{mutableStateOf(!creating && category?.applyDefaultTagsOnAiCategorization==true)}
+            var name by rememberReading("CategoryPanel.form0.name"){mutableStateOf(if(creating)"" else category?.name.orEmpty())}
+            var parent by rememberReading("CategoryPanel.form0.parent"){mutableStateOf(if(creating)session.categoryParentId else category?.parentId)}
+            var icon by rememberReading("CategoryPanel.form0.icon"){mutableStateOf(if(creating)"wallet-20-filled" else category?.icon ?: "wallet-20-filled")}
+            var color by rememberReading("CategoryPanel.form0.color"){mutableStateOf(if(creating)ledger.categories.firstOrNull{it.id==parent}?.color ?: "#4384ce" else category?.color ?: "#4384ce")}
+            var tags by rememberReading("CategoryPanel.form0.tags"){mutableStateOf(if(creating)emptySet() else category?.defaultTagIds.orEmpty())}
+            var ai by rememberReading("CategoryPanel.form0.ai"){mutableStateOf(!creating && category?.applyDefaultTagsOnAiCategorization==true)}
+            TrackPageChoices(name,parent,icon,color,tags,ai)
             var picker by rememberFormPicker()
             val validParents=remember(ledger.categories,id){ordered.filter{ledger.validCategoryParent(id,it.id)}}
             FormWithPinnedAction(body={
@@ -167,10 +168,10 @@ internal fun CategoryPanel(session:Session,ledger:Ledger,model:LabModel) {
                 }}
                 RevealItem(1){CatalogGroup {
                     CatalogRow(s("Kategori induk","Parent category"),parent?.let{ledger.categoryPath(it)} ?: s("Tidak ada","None"),
-                        modifier=Modifier.testTag("category-parent"),expanded=picker=="parent",open={picker=if(picker=="parent")null else "parent"})
+                        modifier=Modifier.testTag("category-parent"),mode=RowMode.Disclosure(picker=="parent"),open={picker=if(picker=="parent")null else "parent"})
                     MotionVisibility(picker=="parent",follow=true) {
-                        CatalogGroup(picker=true){
-                            CatalogRow(s("Tidak ada","None"),modifier=Modifier.testTag("category-parent-root"),selected=parent==null,open={parent=null;picker=null})
+                        CatalogGroup(picker=true, radioGroup=true){
+                            CatalogRow(s("Tidak ada","None"),modifier=Modifier.testTag("category-parent-root"),mode=RowMode.Radio(parent==null),open={parent=null;picker=null})
                             validParents.forEach{candidate->SheetRule()
                                 CategoryChoice(candidate,ledger.categoryPath(candidate.id),candidate.id==parent,"category-parent-"+candidate.id,!busy){
                                     parent=candidate.id;picker=null
@@ -180,7 +181,7 @@ internal fun CategoryPanel(session:Session,ledger:Ledger,model:LabModel) {
                     }
                     SheetRule()
                     CatalogRow(s("Ikon","Icon"), s.iconName(icon), modifier=Modifier.testTag("category-icons"),
-                        expanded=picker=="icons",open={picker=if(picker=="icons")null else "icons"})
+                        mode=RowMode.Disclosure(picker=="icons"),open={picker=if(picker=="icons")null else "icons"})
                     MotionVisibility(picker=="icons",follow=true) {
                         BoxWithConstraints(Modifier.pickerSurface()) {
                             val count = (maxWidth.value / 52).toInt().coerceIn(1,5)
@@ -209,7 +210,7 @@ internal fun CategoryPanel(session:Session,ledger:Ledger,model:LabModel) {
                     }
                     SheetRule()
                     CatalogRow(s("Tag bawaan","Default tags"),if(tags.isEmpty())s("Tidak ada","None")else ledger.catalog.tags(tags).joinToString(", "){it.name},
-                        modifier=Modifier.testTag("category-tags"),expanded=picker=="tags",open={picker=if(picker=="tags")null else "tags"})
+                        modifier=Modifier.testTag("category-tags"),mode=RowMode.Disclosure(picker=="tags"),open={picker=if(picker=="tags")null else "tags"})
                     MotionVisibility(picker=="tags",follow=true) {
                         CatalogGroup(picker=true){
                             if(ledger.catalog.tags.isNotEmpty()) Label(s("Pilih hingga 20 tag · ","Choose up to 20 tags · ")+tags.size+"/20",13,color=s.muted,modifier=Modifier.padding(10.dp))
@@ -262,11 +263,11 @@ internal fun CategoryPanel(session:Session,ledger:Ledger,model:LabModel) {
                 }}
                 if(!requires)RevealItem(1){CatalogGroup{
                     CatalogRow(s("Kategori pengganti (opsional)","Replacement category (optional)"),replacement?.let{ledger.categoryPath(it)}
-                        ?: s("Tidak ada","None"),modifier=Modifier.testTag("category-replacement-options"),expanded=replacementExpanded,open={replacementExpanded=!replacementExpanded})
+                        ?: s("Tidak ada","None"),modifier=Modifier.testTag("category-replacement-options"),mode=RowMode.Disclosure(replacementExpanded),open={replacementExpanded=!replacementExpanded})
                 }}
                 MotionVisibility(replacementExpanded){
                     Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-                        Field(query,s("Cari pengganti","Find replacement"),"category-replacement-search"){query=it.take(100)}
+                        SearchEntry(query,s("Cari pengganti","Find replacement"),"category-replacement-search"){query=it.take(100)}
                         CatalogGroup(picker=true) {
                             if(!requires)CatalogRow(s("Tanpa pengganti","No replacement"),modifier=Modifier.testTag("category-no-replacement"),open={replacement=null;replacementExpanded=false})
                             val matches=available.filter{ledger.categoryPath(it.id).contains(query.trim(),true)}

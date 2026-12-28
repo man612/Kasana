@@ -32,13 +32,13 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
                 ledger.sortedTransactionGroups(order,query)
             }
             RevealItem(0) { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)){Field(query,s("Cari grup","Find group"),"group-search"){query=it.take(100)}}
+                Box(Modifier.weight(1f)){SearchEntry(query,s("Cari grup","Find group"),"group-search"){query=it.take(100)}}
                 Action(s("Buat","Create"),Modifier.testTag("group-create"),true){navigate(Panel.GroupCreate,null)}
             } }
             RevealItem(1) { CatalogGroup {
-                CatalogRow(s("Urutkan","Sort"),sortOptions[order],glyph=LajurGlyph.Sliders,modifier=Modifier.testTag("group-sort"),expanded=ordering,open={ordering=!ordering})
-                MotionVisibility(ordering,follow=true){CatalogGroup(picker=true){sortOptions.forEachIndexed{i,label->
-                    SheetRule();CatalogRow(label,selected=i==order,open={order=i;ordering=false})
+                CatalogRow(s("Urutkan","Sort"),sortOptions[order],glyph=LajurGlyph.Sliders,modifier=Modifier.testTag("group-sort"),mode=RowMode.Disclosure(ordering),open={ordering=!ordering})
+                MotionVisibility(ordering,follow=true){CatalogGroup(picker=true, radioGroup=true){sortOptions.forEachIndexed{i,label->
+                    SheetRule();CatalogRow(label,mode=RowMode.Radio(i==order),open={order=i;ordering=false})
                 }}}
             } }
             if(sorted.isEmpty()) RevealItem(2){EmptyPanel(LajurGlyph.Layers,s("Tidak ada grup transaksi","No transaction groups"),
@@ -106,6 +106,7 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
             var symbol by rememberReading("TransactionGroupPanel.symbol"){mutableStateOf(group?.symbol?:GroupSymbol.Layers)}
             var color by rememberReading("TransactionGroupPanel.color"){mutableStateOf(group?.color ?: "#4384ce")}
             var selected by rememberReading("TransactionGroupPanel.selected"){mutableStateOf(emptySet<String>())}
+            TrackPageChoices(name,note,symbol,color,selected)
             var query by rememberReading("TransactionGroupPanel.query.2"){mutableStateOf("")}
             var shown by remember(query){mutableIntStateOf(12)}
             val alreadyGrouped=remember(ledger){ledger.catalog.groups.flatMap{it.transactionIds}.toSet()}
@@ -118,12 +119,12 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
             FormWithPinnedAction(body={
             if(!adding) RevealItem(0){Card{
                 Label(s("Nama grup","Group name"),13,true,s.muted)
-                Field(name,s("Nama grup","Group name"),"group-name"){if(available)name=it.take(100)}
+                Field(name,s("Nama grup","Group name"),"group-name",caption=true){if(available)name=it.take(100)}
                 Label(s("Catatan","Note"),13,true,s.muted)
                 Field(note,s("Opsional","Optional"),"group-note"){if(available)note=it.take(500)}
                 Palette(color,available){color=it}
                 InsightFold("group-symbol",s("Ikon grup","Group icon")+" · "+s(symbol.idText,symbol.enText)){
-                    for(icon in GroupSymbol.entries)CatalogRow(s(icon.idText,icon.enText),glyph=icon.glyph,selected=symbol==icon,
+                    for(icon in GroupSymbol.entries)CatalogRow(s(icon.idText,icon.enText),glyph=icon.glyph,mode=RowMode.Radio(symbol==icon),
                         modifier=Modifier.testTag("group-symbol-"+icon.name),open=if(available)({symbol=icon})else null)
                 }
             }}
@@ -131,7 +132,7 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
                 RevealItem(1){Card{
                     Label(if(adding && group!=null) s("Tambahkan ke ","Add to ")+group.name
                         else s("Pilih 2–50 transaksi","Select 2–50 transactions"),15,true)
-                    Field(query,s("Cari transaksi","Find transactions"),"group-member-search"){query=it.take(100)}
+                    SearchEntry(query,s("Cari transaksi","Find transactions"),"group-member-search"){query=it.take(100)}
                     Label(s("Kedua sisi transfer ikut dipilih.","Transfer legs are selected together."),12,color=s.muted)
                     if(members>=50)Label(s("Batas 50 transaksi tercapai. Lepas satu untuk menggantinya.","50 records selected. Clear one to replace it."),13,color=s.muted)
                 }}

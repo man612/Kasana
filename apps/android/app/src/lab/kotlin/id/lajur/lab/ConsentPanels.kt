@@ -132,7 +132,7 @@ private enum class ConsentStep { Permissions, Tools, Review }
                         val title=if(optional)s.scopeName(scope) else s.scopeName(scope)+s(" · Wajib"," · Required")
                         CatalogRow(title,s.scopeDetail(scope),glyph=scopeIcon(scope),
                             captionColor=if(scope=="finance:delete")s.red else s.muted,
-                            selected=if(optional)scope in state.allowedMutations else null,multiple=true,modifier=Modifier.testTag("consent-scope-"+scope),
+                            mode=(if(optional)scope in state.allowedMutations else null)?.let { RowMode.Check(it) } ?: RowMode.Plain,modifier=Modifier.testTag("consent-scope-"+scope),
                             open=if(optional)({state=state.mutation(scope,scope !in state.allowedMutations)})else null)
                     }
                 }
@@ -160,7 +160,7 @@ private enum class ConsentStep { Permissions, Tools, Review }
                     val scope=tool.scope
                     CatalogRow(if(scope==null)s("Fitur inti","Core")else s.scopeName(scope),
                         if(scope==null)s("${tool.count} fitur · wajib","${tool.count} tools · required")else tool.count.toString()+s(" fitur"," tools"),
-                        selected=scope?.let{it in state.selectedTools},multiple=true,modifier=Modifier.testTag("consent-tool-"+tool.id),
+                        mode=(scope?.let{it in state.selectedTools})?.let { RowMode.Check(it) } ?: RowMode.Plain,modifier=Modifier.testTag("consent-tool-"+tool.id),
                         open=scope?.let{v->{state=state.tool(v,v !in state.selectedTools)}})
                 }
             }
@@ -199,14 +199,14 @@ private enum class ConsentStep { Permissions, Tools, Review }
         Label(s("Hanya menguji respons terverifikasi dari adapter sintetis. Tidak menerima URL, cookie, kode OAuth atau token sungguhan.","Tests verified responses from the synthetic adapter only. No real URLs, cookies, OAuth codes or tokens are accepted."),13,color=s.muted)
     }
     Label(s("Asal permintaan","Request origin"),14,true,s.muted)
-    CatalogGroup{
+    CatalogGroup(radioGroup=true){
         OAuthOrigin.entries.forEachIndexed{i,item->
             if(i>0)SheetRule()
             CatalogRow(when(item){
                 OAuthOrigin.SignIn->s("Asal masuk","Sign-in origin")
                 OAuthOrigin.SignUp->s("Asal daftar","Sign-up origin")
                 OAuthOrigin.Link->s("Sambungkan metode","Link method")
-            },selected=origin==item,modifier=Modifier.testTag("callback-origin-"+item.name),open={restart(item)})
+            },mode=RowMode.Radio(origin==item),modifier=Modifier.testTag("callback-origin-"+item.name),open={restart(item)})
         }
     }
     Label(s("Pilih hasil simulasi","Choose a simulated result"),14,true,s.muted)

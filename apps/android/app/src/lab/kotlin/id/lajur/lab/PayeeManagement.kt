@@ -99,7 +99,7 @@ internal fun PayeeManagementPanel(editor: DirectorySession.DirectoryEditor, rows
     val full = Modifier.fillMaxWidth()
     var expanded by remember { mutableStateOf(editor.ignored != null) }
     CatalogRow(style("Kelola penerima","Manage payees"),glyph=LajurGlyph.Sliders,
-        modifier=full.testTag("manage-payees"),expanded=expanded,open={expanded=!expanded})
+        modifier=full.testTag("manage-payees"),mode=RowMode.Disclosure(expanded),open={expanded=!expanded})
     if (!expanded) return
     var pending by remember { mutableStateOf<PayeeBatch?>(null) }
     val action = pending
@@ -150,17 +150,17 @@ internal fun PayeeManagementPanel(editor: DirectorySession.DirectoryEditor, rows
     BookChoice("Aturan untuk semua", "manage-mode", payeeModes, "") { pending = PayeeBatch.Modes(it) }
     var deleting by remember { mutableStateOf(false) }
     CatalogRow(style("Pilih penerima untuk dihapus","Choose payees to delete"),
-        modifier=full.testTag("manage-delete"),expanded=deleting,open={deleting=!deleting})
+        modifier=full.testTag("manage-delete"),mode=RowMode.Disclosure(deleting),open={deleting=!deleting})
     androidx.activity.compose.BackHandler(deleting){deleting=false}
     if (!deleting) return
     var selected by remember { mutableStateOf(emptySet<ServerItem>()) }
     var ignore by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf("") }
-    Field(filter, "Cari penerima", "manage-query") { filter = it }
+    SearchEntry(filter, "Cari penerima", "manage-query") { filter = it }
     val matches = rows.filter { it.name.contains(filter.trim(), true) }
     var limit by remember(filter) { mutableIntStateOf(10) }
     CatalogGroup {
-        for (item in matches.take(limit)) CatalogRow(item.name, selected = item in selected, multiple = true,
+        for (item in matches.take(limit)) CatalogRow(item.name, mode=RowMode.Check(item in selected),
             modifier = Modifier.testTag("manage-pick-" + item.id)) {
             if (item in selected) selected = selected - item
             else if (selected.size < 2000) selected = selected + item

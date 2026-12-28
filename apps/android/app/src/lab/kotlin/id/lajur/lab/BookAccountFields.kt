@@ -28,8 +28,8 @@ internal fun BookChoice(title: String, key: String, choices: Map<String, String>
     picker: MutableState<String?> = rememberFormPicker(), choose: (String) -> Unit) {
     val open = picker.value == key
     DetailChoice(title, choices[value].orEmpty(), Modifier.fillMaxWidth().testTag(key), expanded=open) { picker.value = if(open)null else key }
-    MotionVisibility(open,follow=true) { CatalogGroup(picker=true) {
-        for ((id, name) in choices) CatalogRow(name, selected = id == value,
+    MotionVisibility(open,follow=true) { CatalogGroup(picker=true, radioGroup=true){
+        for ((id, name) in choices) CatalogRow(name, mode=RowMode.Radio(id == value),
             modifier = Modifier.testTag(key + "-" + id)) {
             choose(id)
             picker.value = null
@@ -47,7 +47,7 @@ internal fun AccountFields(editor: CashEditor, account: CashAccount, initial: Lo
     var kind by remember(account) { mutableStateOf(account.kind) }
     var method by remember(account) { mutableStateOf(account.payment.orEmpty()) }
     CatalogRow(style("Rincian rekening","Account details"),manualKinds.getValue(kind),
-        modifier=full.testTag("account-options"),expanded=show,open={show=!show})
+        modifier=full.testTag("account-options"),mode=RowMode.Disclosure(show),open={show=!show})
     androidx.activity.compose.BackHandler(show){show=false}
     if(!show)return
     val picker = rememberFormPicker()
@@ -84,7 +84,7 @@ internal fun BalanceAdjustmentFields(editor: CashEditor, account: CashAccount, d
     var note by remember(account) { mutableStateOf("") }
     var day by remember(account) { mutableStateOf("") }
     CatalogRow(s("Sesuaikan saldo","Adjust balance"),modifier=full.testTag("adjust-open"),
-        expanded=show,open={show=!show})
+        mode=RowMode.Disclosure(show),open={show=!show})
     androidx.activity.compose.BackHandler(show){show=false}
     if (!show) return
     val history = data.adjustments.filter { it.account == account.id }

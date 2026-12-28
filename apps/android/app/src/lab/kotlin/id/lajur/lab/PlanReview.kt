@@ -131,7 +131,7 @@ internal fun Ledger.paymentTimeline(b:Bill):List<PaymentTrace>{
                     val e=rows[b.id] ?:continue
                     if(review && b.id !in selected)continue
                     CatalogRow(b.name+" · "+b.due,e.date.toString()+" · "+e.account.name+" · "+e.note,e.signed,
-                        modifier=Modifier.testTag("suggested-bill-"+b.id),selected=b.id in selected,multiple=true,
+                        modifier=Modifier.testTag("suggested-bill-"+b.id),mode=RowMode.Check(b.id in selected),
                         open=if(review || session.saving)null else ({
                             selected=if(b.id in selected)selected-b.id else if(selected.size<100)selected+b.id else selected
                         }))

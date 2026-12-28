@@ -572,8 +572,8 @@ internal fun CardStylePicker(preview: Account, enabled: Boolean, expanded: Boole
         SelectionGlyph(automatic)
     }
     if(fixedSingle){
-        CatalogGroup{
-            CatalogRow(single.title,s("Desain tetap","Fixed design"),selected=true,
+        CatalogGroup(radioGroup=true){
+            CatalogRow(single.title,s("Desain tetap","Fixed design"),mode=RowMode.Radio(true),
                 modifier=Modifier.testTag("finish-"+single.key),open={expand(false)})
         }
     }

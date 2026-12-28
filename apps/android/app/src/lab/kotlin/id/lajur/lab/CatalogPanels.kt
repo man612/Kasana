@@ -4,6 +4,7 @@ package id.lajur.lab
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.*
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,6 +26,18 @@ import androidx.compose.ui.graphics.graphicsLayer
 @Composable
 internal fun DetailHeading(title:String,tag:String,subtitle:String?=null,enabled:Boolean=true,back:()->Unit) {
     val s=style
+    val header = LocalPageHeading.current
+    if (header != null) {
+        // The page has one back target. Its title follows the visible child.
+        DisposableEffect(header, title, tag, enabled) {
+            val heading = PageHeading(title,tag,enabled)
+            header.value = heading
+            onDispose { if (header.value === heading) header.value = null }
+        }
+        // The controlling screen already owns Back, including deeper pickers.
+        if (subtitle != null) Label(subtitle,14,true,s.muted)
+        return
+    }
     @Composable fun Back(){
         Row(Modifier.sizeIn(minHeight=LajurSpacing.touchTarget,minWidth=LajurSpacing.touchTarget).testTag(tag)
             .motionClick(enabled=enabled,onClick=back).padding(end=4.dp),
@@ -67,14 +80,43 @@ internal fun Modifier.disclosureState(expanded: Boolean?, s: Style): Modifier =
         stateDescription = if (expanded) s("Terbuka","Expanded") else s("Tertutup","Collapsed")
     }
 
+// Selection, navigation and disclosure cannot be combined on the same row.
+internal sealed interface RowMode {
+    data object Plain : RowMode
+    data class Disclosure(val expanded: Boolean) : RowMode
+    data class Radio(val selected: Boolean) : RowMode
+    data class Check(val checked: Boolean) : RowMode
+
+    companion object {
+        fun choice(selected: Boolean, multiple: Boolean): RowMode =
+            if (multiple) Check(selected) else Radio(selected)
+    }
+}
+
+@Composable
+internal fun CatalogLink(title:String, subtitle:String?, modifier:Modifier=Modifier,
+    glyph:LajurGlyph?=null, open:()->Unit) =
+    CatalogRow(title,subtitle,modifier=modifier,glyph=glyph,open=open)
+
+@Composable
+internal fun CatalogRadio(title:String, checked:Boolean, modifier:Modifier=Modifier,
+    subtitle:String?=null, glyph:LajurGlyph?=null, choose:()->Unit) =
+    CatalogRow(title,subtitle,modifier=modifier,glyph=glyph,mode=RowMode.Radio(checked),open=choose)
+
 @Composable
 internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? = null,
-    tint: Color? = null, modifier: Modifier = Modifier, glyph: LajurGlyph? = null, selected: Boolean? = null, multiple: Boolean = false, account: Account? = null, captionColor:Color=style.muted, expanded:Boolean?=null, open: (() -> Unit)? = null) {
+    tint: Color? = null, modifier: Modifier = Modifier, glyph: LajurGlyph? = null, mode: RowMode = RowMode.Plain,
+    account: Account? = null, captionColor:Color=style.muted, open: (() -> Unit)? = null) {
     val s = style
+    val selected = when (mode) {
+        is RowMode.Radio -> mode.selected
+        is RowMode.Check -> mode.checked
+        is RowMode.Disclosure, RowMode.Plain -> null
+    }
+    val expanded = (mode as? RowMode.Disclosure)?.expanded
+    val multiple = mode is RowMode.Check
     val option = LocalPickerRows.current
     Row(modifier.disclosureState(expanded,s).fillMaxWidth().heightIn(min = if (option) 52.dp else LajurSpacing.rowHeight).componentEntrance(1, byRow = true)
-        .then(if(selected==null) Modifier else Modifier.choiceFill(
-            s.blue.copy(alpha=if(selected) .14f else 0f), RoundedCornerShape(LajurSpacing.fieldRadius)))
         .then(when {
             selected != null -> Modifier.motionOption(selected, multiple, enabled = open != null) { open?.invoke() }
             open != null -> Modifier.motionClick(onClick = open)
@@ -103,13 +145,14 @@ internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? =
 }
 
 @Composable
-internal fun CatalogGroup(picker: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+internal fun CatalogGroup(picker: Boolean = false, radioGroup: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    val group = if (radioGroup) Modifier.selectableGroup() else Modifier
     if (!picker) {
-        Column(Modifier.fillMaxWidth().ledgerCard(), content = content)
+        Column(group.fillMaxWidth().ledgerCard(), content = content)
         return
     }
     CompositionLocalProvider(LocalPickerRows provides true) {
-        Column(Modifier.pickerSurface(), content = content)
+        Column(group.pickerSurface(), content = content)
     }
 }
 
@@ -145,7 +188,7 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel, schedu
             var query by rememberReading("CatalogPanels.query"){ mutableStateOf("") }
             RevealItem(0) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { Field(query,if(androidx.compose.ui.platform.LocalDensity.current.fontScale>1.15f)s("Cari","Search")else s("Cari penerima", "Find payee"),"directory-payee-search"){query=it.take(200)} }
+                    Box(Modifier.weight(1f)) { SearchEntry(query,if(androidx.compose.ui.platform.LocalDensity.current.fontScale>1.15f)s("Cari","Search")else s("Cari penerima", "Find payee"),"directory-payee-search"){query=it.take(200)} }
                     Action(s("Tambah", "Add"),Modifier.testTag("add-payee-directory"),true) { model.openMetadata(MetadataKind.Payee,seed=query) }
                 }
             }
@@ -172,7 +215,7 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel, schedu
             var query by rememberReading("CatalogPanels.query.2"){ mutableStateOf("") }
             RevealItem(0) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { Field(query,s("Cari tag", "Find tag"),"directory-tag-search"){query=it.take(100)} }
+                    Box(Modifier.weight(1f)) { SearchEntry(query,s("Cari tag", "Find tag"),"directory-tag-search"){query=it.take(100)} }
                     Action(s("Tambah", "Add"),Modifier.testTag("add-tag-directory"),true) { model.openMetadata(MetadataKind.Tag,seed=query) }
                 }
             }

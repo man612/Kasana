@@ -61,10 +61,10 @@ private fun Style.resolutionName(result:AiResolution):String=when(result){
         Field(name,s("Nama contoh (maks. 50)","Sample name (max. 50)"),"ai-profile-name"){name=it.take(50);issue=false}
         if(duplicateId==null){
             Label(s("Penyedia contoh","Sample provider"),13,true,s.muted)
-            CatalogGroup(picker=true){
+            CatalogGroup(picker=true, radioGroup=true){
                 AiProvider.entries.forEachIndexed{i,p->
                     if(i>0)SheetRule()
-                    CatalogRow(p.displayName(),selected=provider==p,modifier=Modifier.testTag("ai-provider-"+p.name),open={provider=p})
+                    CatalogRow(p.displayName(),mode=RowMode.Radio(provider==p),modifier=Modifier.testTag("ai-provider-"+p.name),open={provider=p})
                 }
             }
             Field(modelName,s("Nama model contoh (maks. 200)","Sample model name (max. 200)"),"ai-profile-model"){modelName=it.take(200);issue=false}
@@ -125,12 +125,12 @@ private fun Style.resolutionName(result:AiResolution):String=when(result){
             CatalogRow(s.featureName(f),s.resolutionName(result),
                 tint=if(result is AiResolution.AllConnectionsDown)s.red else s.muted,
                 captionColor=if(result is AiResolution.AllConnectionsDown)s.red else s.muted,
-                modifier=Modifier.testTag("ai-feature-"+f.name),expanded=selectedFeature==f,open={selectedFeature=if(selectedFeature==f)null else f;issue=false})
-            if(selectedFeature==f)CatalogGroup(picker=true){
+                modifier=Modifier.testTag("ai-feature-"+f.name),mode=RowMode.Disclosure(selectedFeature==f),open={selectedFeature=if(selectedFeature==f)null else f;issue=false})
+            if(selectedFeature==f)CatalogGroup(picker=true, radioGroup=true){
                 val pick=config.picks[f]?:AiPick.Automatic
-                CatalogRow(s("Otomatis","Automatic"),selected=pick==AiPick.Automatic,modifier=Modifier.testTag("ai-pick-auto"),open={change{choose(f,AiPick.Automatic)};selectedFeature=null})
+                CatalogRow(s("Otomatis","Automatic"),mode=RowMode.Radio(pick==AiPick.Automatic),modifier=Modifier.testTag("ai-pick-auto"),open={change{choose(f,AiPick.Automatic)};selectedFeature=null})
                 config.profiles.forEach{p->
-                    CatalogRow(p.name,p.provider.displayName()+" · "+p.model,selected=pick==AiPick.Connection(p.id),
+                    CatalogRow(p.name,p.provider.displayName()+" · "+p.model,mode=RowMode.Radio(pick==AiPick.Connection(p.id)),
                         modifier=Modifier.testTag("ai-pick-"+p.id),open={change{choose(f,AiPick.Connection(p.id))};selectedFeature=null})
                 }
                 Label(s("Model server: tidak tersedia di lab","Server model: unavailable in lab"),12,color=s.muted,modifier=Modifier.padding(12.dp))

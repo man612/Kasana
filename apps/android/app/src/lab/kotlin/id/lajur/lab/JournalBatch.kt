@@ -453,7 +453,7 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
             }
             if (action==BatchKind.CreateGroup && choice==null) {
                 val focus=androidx.compose.ui.platform.LocalFocusManager.current
-                Field(groupName,s("Nama grup","Group name"),"batch-group-name"){groupName=it.take(100)}
+                Field(groupName,s("Nama grup","Group name"),"batch-group-name",caption=true){groupName=it.take(100)}
                 Action(s("Periksa grup","Review group"),Modifier.fillMaxWidth().testTag("batch-group-review"),enabled=groupName.isNotBlank()){
                     focus.clearFocus()
                     target=groupName.trim()
@@ -464,7 +464,7 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
                 val trimmed=groupName.trim()
                 val valid=trimmed.isNotBlank() && trimmed.none{it.isISOControl()} &&
                     selected.all{it.batchNote(action,trimmed).length<=1000}
-                Field(groupName,s("Catatan","Note"),"batch-note"){if(it.length<=1000)groupName=it}
+                Field(groupName,s("Catatan","Note"),"batch-note",caption=true){if(it.length<=1000)groupName=it}
                 if(!valid && trimmed.isNotEmpty())Label(s("Periksa teks. Maksimal 1.000 karakter setelah digabung.",
                     "Check the text. Combined notes cannot exceed 1,000 characters."),13,color=s.red)
                 Action(s("Tinjau catatan","Review notes"),Modifier.fillMaxWidth().testTag("batch-note-review"),enabled=valid){target=trimmed}
@@ -532,7 +532,7 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
             if(changed.isEmpty())Label(s("Tidak ada perubahan.","Nothing to change."),13,color=s.muted)
             if(defaults.isNotEmpty()) CatalogGroup {
                 CatalogRow(s("Tambahkan tag penerima","Add payee tags"),ledger.catalog.tags.filter{it.id in defaults}.joinToString{it.name},
-                    selected=includeTags,multiple=true,modifier=Modifier.testTag("batch-payee-tags"),open={includeTags=!includeTags})
+                    mode=RowMode.Check(includeTags),modifier=Modifier.testTag("batch-payee-tags"),open={includeTags=!includeTags})
             }
             if(action==BatchKind.ReplaceTag)Label(s("Semua tag lama akan diganti dengan satu tag ini.","This tag replaces all existing tags."),14,true,s.red)
             if(action==BatchKind.CreateGroup || action==BatchKind.JoinGroup)

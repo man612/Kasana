@@ -58,9 +58,9 @@ private fun Style.binName(kind:BinFilter)=when(kind){
         BackHandler{if(!session.saving){if(review!=null)review=null else close()}}
         if(action==null){
             Card{
-                Field(query,s("Catatan, rekening, tanggal, nominal","Note, account, date, amount"),"bin-search"){query=it.take(100)}
+                SearchEntry(query,s("Catatan, rekening, tanggal, nominal","Note, account, date, amount"),"bin-search"){query=it.take(100)}
                 InsightFold("bin-filter",s.binName(kind)){
-                    for(k in BinFilter.entries)CatalogRow(s.binName(k),selected=k==kind,
+                    for(k in BinFilter.entries)CatalogRow(s.binName(k),mode=RowMode.Radio(k==kind),
                         modifier=Modifier.testTag("bin-kind-"+k.name),open={kind=k})
                 }
                 Action(if(oldest)s("Urutan penghapusan terbaru","Recently deleted")else s("Tanggal transaksi terlama","Oldest transaction first"),
@@ -122,5 +122,5 @@ private fun Style.binName(kind:BinFilter)=when(kind){
     }
     CatalogRow(title,row.date.toString()+" · "+batch.entries.joinToString(" / "){it.account.name}+
         if(batch.planned)s(" · Terencana"," · Planned")else "",if(row.transfer!=null)kotlin.math.abs(row.signed)else row.signed,
-        modifier=Modifier.testTag("bin-item-"+batch.key),selected=checked,multiple=true,open=pick)
+        modifier=Modifier.testTag("bin-item-"+batch.key),mode=checked?.let { RowMode.Check(it) } ?: RowMode.Plain,open=pick)
 }

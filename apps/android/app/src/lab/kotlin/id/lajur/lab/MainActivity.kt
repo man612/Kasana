@@ -178,15 +178,23 @@ internal fun LabApp(model: LabModel) {
                         else copy(panel=Panel.Report,report=ReportKind.Trends)
                     }
                 }
+                // Keep only viewport coordinates while reading a filtered journal.
+                val accountList = androidx.compose.foundation.lazy.rememberLazyListState()
+                val analysisList = androidx.compose.foundation.lazy.rememberLazyListState()
                 val remote by model.directorySession.collectAsStateWithLifecycle()
                 remote?.let { BindServerBook(it, model, shell.hasPanel) }
                 BookWorkspace(model, shell.tab, shell.opaqueDock, shell.hasPanel, shell.swipeTabs,
+                    pageOpen = shell.pageOpen,
                     opticalPreview = shell.allowLocalOptics(remote != null) && !powerSaving, navigationStyle = shell.navigationStyle,
                     edgeToEdgeList = remote == null,
                     header = { if (remote == null) StorageNotice(model) },
                     overlay = { ActivePanel(session, ledger, model) }) { shownTab, backdrop ->
                     val owner = remote
-                    if (owner == null) Workspace(session, ledger, model, shownTab, backdrop)
+                    if (owner == null) Workspace(session, ledger, model, shownTab, backdrop, when (shownTab) {
+                        Tab.Accounts -> accountList
+                        Tab.Analysis -> analysisList
+                        else -> null
+                    })
                     else key(owner) { ServerCashPanel(owner, shownTab, model, shell.hasPanel) }
                 }
             }
@@ -218,7 +226,7 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
     navigation: BookNavigation? = null, showDock: Boolean = true, canAdd: Boolean = true,
     header: @Composable () -> Unit = {}, overlay: @Composable () -> Unit = {},
     opticalPreview: Boolean = false, edgeToEdgeList: Boolean = false,
-    navigationStyle: NavigationStyle = NavigationStyle.Clear, content: @Composable (Tab, GlassSource?) -> Unit) {
+    navigationStyle: NavigationStyle = NavigationStyle.Clear, pageOpen: Boolean = false, content: @Composable (Tab, GlassSource?) -> Unit) {
     val theme = style
     val reduced = LocalReducedMotion.current
     val canvas = animateColorAsState(theme.canvas,
@@ -242,7 +250,13 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
     CompositionLocalProvider(LocalScrollHome provides home, LocalGlassSource provides glass, LocalFlatControls provides (LocalFlatControls.current || opaque || !opticalPreview)) {
         val safe = if (edgeToEdgeList) WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
             else WindowInsets.safeDrawing
-        Box(Modifier.fillMaxSize().drawBehind { drawRect(canvas.value) }.windowInsetsPadding(safe)
+        // Keep root composition (list position, search and selection) but do not
+        // place, draw or hit-test it while a full destination owns the window.
+        val placement = if (!pageOpen) Modifier else Modifier.layout { measurable, constraints ->
+            val root = measurable.measure(constraints)
+            layout(root.width, root.height) {}
+        }
+        Box(Modifier.fillMaxSize().then(placement).drawBehind { drawRect(canvas.value) }.windowInsetsPadding(safe)
             .then(if (panelOpen) Modifier.clearAndSetSemantics {} else Modifier)
             .testTag("main"), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxSize()
@@ -267,7 +281,7 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
                 }
                 }
             }
-            if (showDock) {
+            if (showDock && !pageOpen) {
                 Spacer(Modifier.align(Alignment.BottomCenter).widthIn(max = 720.dp).fillMaxWidth()
                     .height(84.dp).background(Brush.verticalGradient(
                         0f to theme.canvas.copy(alpha = 0f), .52f to theme.canvas.copy(alpha = .24f),
@@ -339,14 +353,14 @@ internal data class ShellState(
     val hasPanel: Boolean, val backdropBlur: Int, val opaqueDock: Boolean, val english: Boolean?, val lightweight: Boolean=false, val clockConflict: Boolean=false,
     val swipeTabs: Boolean=true, val accent: InterfaceAccent=InterfaceAccent.Blue,
     val opticalPreview: Boolean=false, val surfaceTone:SurfaceTone=SurfaceTone.Ink,
-    val navigationStyle:NavigationStyle=NavigationStyle.Clear
+    val navigationStyle:NavigationStyle=NavigationStyle.Clear, val pageOpen:Boolean=false
 )
 
 internal fun ShellState.allowLocalOptics(connected: Boolean): Boolean =
     opticalPreview && !opaqueDock && !lightweight && !connected
 
 internal fun Session.shell(): ShellState = ShellState(ledger, tab, dark, failed, panel != null,
-    if (panel != null && !tuning.solid && !general.lightweight) tuning.blur else 0, tuning.solid || general.lightweight, english, general.lightweight, clockConflict, general.swipeTabs, general.accent, opticalPreview, general.surfaceTone, general.navigationStyle)
+    if (panel != null && !showPage() && !tuning.solid && !general.lightweight) tuning.blur else 0, tuning.solid || general.lightweight, english, general.lightweight, clockConflict, general.swipeTabs, general.accent, opticalPreview, general.surfaceTone, general.navigationStyle, showPage())
 
 @Composable
 private fun ActivePanel(source: State<Session>, ledger: Ledger, model: LabModel) {
@@ -356,7 +370,7 @@ private fun ActivePanel(source: State<Session>, ledger: Ledger, model: LabModel)
     // sheet state, draft decisions and writes still belong to LabModel.
     var exitingSnapshot by remember { mutableStateOf<Session?>(null) }
     if (session.panel != null) {
-        SideEffect { exitingSnapshot = session }
+        SideEffect { exitingSnapshot = session.takeUnless { it.showPage() } }
     }
     val shown = session.takeIf { it.panel != null } ?: exitingSnapshot.takeUnless { reduced }
     if (shown != null) {

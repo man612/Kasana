@@ -233,11 +233,11 @@ internal fun HomePreferences(accounts: List<CashAccount>, display: HomeDisplay, 
         mapOf("" to s("Semua rekening aktif", "All active accounts")) + accounts.associate { it.id to it.name },
         display.account.orEmpty()) { set(display.copy(account = it.ifEmpty { null })) }
     CatalogGroup {
-        CatalogRow(s("Arus bersih", "Net flow"), selected = display.flow, multiple = true,
+        CatalogRow(s("Arus bersih", "Net flow"), mode=RowMode.Check(display.flow),
             modifier = Modifier.testTag("home-flow")) { set(display.copy(flow = !display.flow)) }
-        CatalogRow(s("Rencana 7 hari", "Next 7 days"), selected = display.plans, multiple = true,
+        CatalogRow(s("Rencana 7 hari", "Next 7 days"), mode=RowMode.Check(display.plans),
             modifier = Modifier.testTag("home-plans")) { set(display.copy(plans = !display.plans)) }
-        CatalogRow(s("Mutasi terbaru", "Recent activity"), selected = display.recent, multiple = true,
+        CatalogRow(s("Mutasi terbaru", "Recent activity"), mode=RowMode.Check(display.recent),
             modifier = Modifier.testTag("home-recent")) { set(display.copy(recent = !display.recent)) }
     }
     if (display.plans && display.flow) {

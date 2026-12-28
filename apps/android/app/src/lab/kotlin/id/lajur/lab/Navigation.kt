@@ -81,10 +81,9 @@ internal fun Style.reportDescription(kind: ReportKind) = invoke(kind.idDetail, k
 internal fun Style.featureName(route: FeatureRoute) = invoke(route.id, route.en)
 internal fun Session.openFeature(route: FeatureRoute): Session = when (route) {
     FeatureRoute.Connected -> copy(panel=Panel.BankConnections,feature=route,bankConnection=if(freeBeta)null else bankConnection?:ledger?.let(::sampleBank),bankConnectionId=null)
-    FeatureRoute.AccountList -> copy(tab = Tab.Accounts, panel = null,groupReturnId=null)
+    FeatureRoute.AccountList, FeatureRoute.Journal -> copy(tab = requireNotNull(route.rootTab()), panel = null, groupReturnId = null)
     FeatureRoute.Automations -> copy(panel=Panel.Automations,feature=route,ledger=ledger?.pauseInvalidRules(),autoResult=null)
-    FeatureRoute.Journal -> copy(tab = Tab.Journal, panel = null, filters = JournalFilter(), filter = "")
-    else -> copy(panel = route.target ?: Panel.Feature, feature = route,groupReturnId=null)
+    else -> copy(panel = requireNotNull(route.target), feature = route,groupReturnId=null)
 }
 
 @Composable

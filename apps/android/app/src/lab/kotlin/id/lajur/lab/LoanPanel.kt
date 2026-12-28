@@ -113,7 +113,7 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
             val archived=all.filter{it.archived}
             if(archived.isNotEmpty()){
                 RevealItem(3){CatalogGroup{
-                    CatalogRow(s("Diarsipkan","Archived"),archived.size.toString(),modifier=Modifier.testTag("loan-archived"),expanded=archivedOpen,open={archivedOpen=!archivedOpen})
+                    CatalogRow(s("Diarsipkan","Archived"),archived.size.toString(),modifier=Modifier.testTag("loan-archived"),mode=RowMode.Disclosure(archivedOpen),open={archivedOpen=!archivedOpen})
                 }}
                 MotionVisibility(archivedOpen,follow=true){Rows(archived,s("Pinjaman diarsipkan","Archived loans"),4)}
             }
@@ -242,9 +242,10 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
             val maximum=ledger.loanMax(loan.id,previous?.id)
             val sources=remember(ledger){ledger.manualAccounts()}
             val key=remember{UUID.randomUUID().toString()}
-            var selected by remember{mutableStateOf(previous?.account?.id?:sources.firstOrNull()?.id)}
+            var selected by rememberReading("LoanPanel.form0.selected"){mutableStateOf(previous?.account?.id?:sources.firstOrNull()?.id)}
             val seed=session.principalDraft?.takeIf{it.first==loan.id && previous==null}?.second
-            var amount by remember(loan.id,previous,seed){mutableStateOf(previous?.signed?.let{(-it).toString()}?:seed?.toString().orEmpty())}
+            var amount by rememberReading("LoanPanel.form0.amount", loan.id,previous,seed){mutableStateOf(previous?.signed?.let{(-it).toString()}?:seed?.toString().orEmpty())}
+            TrackPageChoices(selected,amount)
             var options by remember{mutableStateOf(false)}
             androidx.activity.compose.BackHandler(options){options=false}
             val source=sources.firstOrNull{it.id==selected}
@@ -267,10 +268,10 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                 }}
                 RevealItem(1){CatalogGroup{
                     CatalogRow(s("Rekening sumber","Source account"),source?.name?:s("Pilih rekening","Choose account"),
-                        account=source,modifier=Modifier.testTag("loan-source"),expanded=options,open={options=!options})
-                    MotionVisibility(options){CatalogGroup(picker=true){sources.forEachIndexed{index,a->
+                        account=source,modifier=Modifier.testTag("loan-source"),mode=RowMode.Disclosure(options),open={options=!options})
+                    MotionVisibility(options){CatalogGroup(picker=true, radioGroup=true){sources.forEachIndexed{index,a->
                         if(index>0)SheetRule();CatalogRow(a.name,s.money(ledger.balances.getValue(a)),account=a,modifier=Modifier.testTag("loan-source-"+a.id),
-                            selected=selected==a.id,open={selected=a.id;options=false})
+                            mode=RowMode.Radio(selected==a.id),open={selected=a.id;options=false})
                     }}}
                     SheetRule();CatalogRow(s("Ke pinjaman","To loan"),account.name,glyph=LajurGlyph.Loan)
                     SheetRule();CatalogRow(s("Tanggal","Date"),s.loanDate(previous?.date?:ledger.asOf),glyph=LajurGlyph.Calendar)
@@ -330,14 +331,14 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                     Label(s("Sisa pokok","Outstanding")+" · "+s.money(maximum),12,color=s.muted)
                     if(total>maximum)Label(s.loanError(LoanIssue.Overpay),13,color=s.red)
                 }}
-                RevealItem(1){Field(query,s("Cari pengeluaran","Find expenses"),"loan-link-query"){query=it}}
+                RevealItem(1){SearchEntry(query,s("Cari pengeluaran","Find expenses"),"loan-link-query"){query=it}}
                 RevealItem(2){Label(s("Pengeluaran tunggal sejak tanggal saldo awal, di luar grup transaksi.","Non-split expenses since the opening snapshot, outside transaction groups."),12,color=s.muted)}
                 if(rows.isEmpty())RevealItem(3){Card{Label(s("Tidak ada pengeluaran yang memenuhi syarat","No eligible expenses"),13,color=s.muted)}}
                 else RevealItem(3){CatalogGroup{rows.forEachIndexed{i,row->
                     if(i>0)SheetRule()
                     val chosen=row.id in selected
                     CatalogRow(row.note.ifBlank{row.category.name},row.account.name+" · "+s.loanDate(row.date),-row.signed,
-                        modifier=Modifier.testTag("loan-link-"+row.id),selected=chosen,multiple=true,
+                        modifier=Modifier.testTag("loan-link-"+row.id),mode=RowMode.Check(chosen),
                         open={selected=if(chosen)selected-row.id else selected+row.id})
                 }}}
                 Error()
@@ -365,7 +366,8 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
         }
         Panel.LoanCorrect->{
             if(loan==null)return
-            var amount by remember{mutableStateOf(ledger.outstanding(loan.id).toString())}
+            var amount by rememberReading("LoanPanel.form1.amount"){mutableStateOf(ledger.outstanding(loan.id).toString())}
+            TrackPageChoices(amount)
             val value=parseLoanMoney(amount)
             val key=remember{UUID.randomUUID().toString()}
             RevealItem(0){Card{
@@ -387,7 +389,8 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
         }
         Panel.LoanNote->{
             if(loan==null)return
-            var note by remember{mutableStateOf("")}
+            var note by rememberReading("LoanPanel.form2.note"){mutableStateOf("")}
+            TrackPageChoices(note)
             RevealItem(0){Field(note,s("Catatan","Note"),"loan-note-input"){note=it.take(1000)}}
             Error()
             RevealItem(1){Action(s("Simpan catatan","Save note"),Modifier.fillMaxWidth().testTag("loan-note-save"),true,!session.saving&&note.isNotBlank()){model.applyLoan(LoanChange.Note(loan.id,note))}}
@@ -422,20 +425,21 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
     val creating=session.panel==Panel.LoanCreate
     if(!creating&&(loan==null||account==null))return
     val id=remember{loan?.id?:UUID.randomUUID().toString()}
-    var name by remember{mutableStateOf(account?.name.orEmpty())}
-    var type by remember{mutableStateOf(loan?.type?:LoanKind.Personal)}
+    var name by rememberReading("LoanPanel.form3.name"){mutableStateOf(account?.name.orEmpty())}
+    var type by rememberReading("LoanPanel.form3.type"){mutableStateOf(loan?.type?:LoanKind.Personal)}
     val picker=rememberFormPicker()
     val typesOpen=picker.value=="type"
-    var original by remember{mutableStateOf(loan?.original?.toString().orEmpty())}
-    var outstanding by remember{mutableStateOf(loan?.let{ledger.outstanding(it.id).toString()}.orEmpty())}
-    var rate by remember{mutableStateOf(loan?.annualRate?.let{java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString()}.orEmpty())}
-    var term by remember{mutableStateOf(loan?.term?.toString().orEmpty())}
-    var start by remember{mutableStateOf<LocalDate?>(loan?.start?:ledger.asOf)}
-    var minimum by remember{mutableStateOf(loan?.minPayment?.toString().orEmpty())}
-    var planned by remember{mutableStateOf(loan?.plannedPayment?.toString().orEmpty())}
-    var day by remember{mutableStateOf(loan?.paymentDay?.toString().orEmpty())}
-    var lender by remember{mutableStateOf(loan?.lender.orEmpty())}
-    var number by remember{mutableStateOf(loan?.accountNumber.orEmpty())}
+    var original by rememberReading("LoanPanel.form3.original"){mutableStateOf(loan?.original?.toString().orEmpty())}
+    var outstanding by rememberReading("LoanPanel.form3.outstanding"){mutableStateOf(loan?.let{ledger.outstanding(it.id).toString()}.orEmpty())}
+    var rate by rememberReading("LoanPanel.form3.rate"){mutableStateOf(loan?.annualRate?.let{java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString()}.orEmpty())}
+    var term by rememberReading("LoanPanel.form3.term"){mutableStateOf(loan?.term?.toString().orEmpty())}
+    var start by rememberReading("LoanPanel.form3.start"){mutableStateOf<LocalDate?>(loan?.start?:ledger.asOf)}
+    var minimum by rememberReading("LoanPanel.form3.minimum"){mutableStateOf(loan?.minPayment?.toString().orEmpty())}
+    var planned by rememberReading("LoanPanel.form3.planned"){mutableStateOf(loan?.plannedPayment?.toString().orEmpty())}
+    var day by rememberReading("LoanPanel.form3.day"){mutableStateOf(loan?.paymentDay?.toString().orEmpty())}
+    var lender by rememberReading("LoanPanel.form3.lender"){mutableStateOf(loan?.lender.orEmpty())}
+    var number by rememberReading("LoanPanel.form3.number"){mutableStateOf(loan?.accountNumber.orEmpty())}
+    TrackPageChoices(name,type,original,outstanding,rate,term,start,minimum,planned,day,lender,number)
     val p=parseLabAmount(original)
     val b=parseLoanMoney(outstanding)
     val annual=rate.replace(',','.').toDoubleOrNull()?.takeIf{it.isFinite()&&it in 0.0..99.9999}
@@ -453,11 +457,11 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
         RevealItem(0){Card{
             PanelHeading(LajurGlyph.Loan,s("Nama pinjaman","Loan name"),
                 loan?.let{s("Sisa pokok · ","Outstanding · ")+s.money(ledger.outstanding(it.id))})
-            Field(name,s("Nama","Name"),"loan-name"){name=it.take(200)}
-            CatalogRow(s("Jenis","Type"),s.loanType(type),modifier=Modifier.testTag("loan-type"),expanded=if(creating)typesOpen else null,open=if(creating)({picker.value=if(typesOpen)null else "type"})else null)
-            MotionVisibility(typesOpen,follow=true){CatalogGroup(picker=true){LoanKind.entries.forEachIndexed{i,k->
+            Field(name,s("Nama","Name"),"loan-name",caption=true){name=it.take(200)}
+            CatalogRow(s("Jenis","Type"),s.loanType(type),modifier=Modifier.testTag("loan-type"),mode=(if(creating)typesOpen else null)?.let { RowMode.Disclosure(it) } ?: RowMode.Plain,open=if(creating)({picker.value=if(typesOpen)null else "type"})else null)
+            MotionVisibility(typesOpen,follow=true){CatalogGroup(picker=true, radioGroup=true){LoanKind.entries.forEachIndexed{i,k->
                 if(i>0)SheetRule()
-                CatalogRow(s.loanType(k),selected=k==type,modifier=Modifier.testTag("loan-type-"+k.key),open={type=k;picker.value=null})
+                CatalogRow(s.loanType(k),mode=RowMode.Radio(k==type),modifier=Modifier.testTag("loan-type-"+k.key),open={type=k;picker.value=null})
             }}}
             if(creating){
                 Label(s("Pokok awal","Original principal"),12,true,s.muted)
@@ -474,9 +478,9 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
         RevealItem(1){Card{
             PanelHeading(LajurGlyph.Calendar,s("Bunga dan tenor","Interest and term"))
             Label(s("Bunga tahunan (%)","Annual interest (%)"),12,true,s.muted)
-            Field(rate,"0","loan-rate"){rate=it.filter{c->c.isDigit()||c=='.'||c==','}.take(8)}
+            Field(rate,"0","loan-rate",keyboardType=androidx.compose.ui.text.input.KeyboardType.Decimal){rate=it.filter{c->c.isDigit()||c=='.'||c==','}.take(8)}
             Label(s("Tenor (bulan)","Term (months)"),12,true,s.muted)
-            Field(term,s("Opsional","Optional"),"loan-term"){term=it.filter(Char::isDigit).take(4)}
+            Field(term,s("Opsional","Optional"),"loan-term",keyboardType=androidx.compose.ui.text.input.KeyboardType.Number){term=it.filter(Char::isDigit).take(4)}
             PlanningDate(start,null,"loan-start",s("Tanggal mulai","Start date"),ledger.asOf,picker,latest=ledger.asOf,required=true){start=it?:ledger.asOf}
         }}
         RevealItem(2){Card{

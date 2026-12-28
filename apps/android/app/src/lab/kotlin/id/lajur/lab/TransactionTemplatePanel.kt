@@ -147,7 +147,7 @@ private fun TemplateEditor(session:Session,ledger:Ledger,model:LabModel){
     FormWithPinnedAction(body={
         Card {
             PanelHeading(LajurGlyph.Layers,s("Nama template","Template name"))
-            Field(value.name,s("Nama template","Template name"),"template-name"){next->if(next.length<=100)change{copy(name=next)}}
+            Field(value.name,s("Nama template","Template name"),"template-name",caption=true){next->if(next.length<=100)change{copy(name=next)}}
             val kinds = listOf(Kind.Expense, Kind.Income)
             ChoiceSegments(kinds.map(s::kind), kinds.indexOf(value.kind),
                 { "template-kind-${kinds[it].name}" }, inverse=true) { index ->
@@ -237,7 +237,7 @@ private fun TemplateFieldPicker(session:Session,ledger:Ledger,model:LabModel){
         if(matches.isEmpty())Label(s("Tidak ada hasil","No matches"),13,color=s.muted)
         matches.take(limit).forEach{opt->
             val selected=opt.id in selection
-            CatalogRow(opt.label, selected=selected, multiple = target == TemplateField.Tags,
+            CatalogRow(opt.label, mode=RowMode.choice(selected, multiple = target == TemplateField.Tags),
                 modifier=Modifier.testTag("template-option-${opt.id?:"none"}"),open={
                     model.update{
                         if(panel!=Panel.TemplateField||templateField!=target)return@update this

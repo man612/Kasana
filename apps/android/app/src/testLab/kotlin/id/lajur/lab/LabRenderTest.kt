@@ -83,7 +83,7 @@ class LabRenderTest {
         assertTrue(initial.sameAs(face()))
     }
 
-    @Test fun accountScrollOpensFromDirectSwipeInBothDirections() {
+    @Test fun cp46VerticalScrollOnSummaryNeverOpensBalances() {
         animationScale(1f)
         start()
         ui.onNodeWithTag("Accounts").performClick()
@@ -91,11 +91,12 @@ class LabRenderTest {
         val share=ui.onNodeWithTag("share-"+account.id)
         val summary=ui.onNodeWithTag("portfolio-summary")
         summary.performTouchInput { swipeDown() }
-        share.assertIsDisplayed()
-        summary.performClick()
         share.assertDoesNotExist()
         ui.onNodeWithTag("wallet-visibility").performClick()
         summary.performTouchInput { swipeUp() }
+        share.assertDoesNotExist()
+        ui.onNodeWithTag("workspace").performScrollToIndex(0)
+        summary.performClick()
         share.assertIsDisplayed()
         ui.onAllNodes(hasText("Rp",substring=true),useUnmergedTree=true).assertCountEquals(0)
     }
@@ -750,9 +751,9 @@ class LabRenderTest {
             assertEquals(calendar.width,calendar.height,.1f)
             ui.onNodeWithTag("issuer-gopay",useUnmergedTree=true).assertIsDisplayed()
             assertTrue(falling<resting)
-            val cells=listOf("search","journal-filters","journal-kinds","journal-periods","journal-select").map(::bounds)
+            val cells=listOf("search","journal-filters","journal-order","journal-kinds","journal-periods","journal-select").map(::bounds)
             cells.forEach { assertTrue(it.width>=47f && it.height>=47f) }
-            cells.zipWithNext().forEach { (a,b) -> assertTrue(a.right<=b.left && a.top==b.top) }
+            cells.zipWithNext().forEach { (a,b) -> assertTrue(a.bottom<=b.top || (a.right<=b.left && a.top==b.top)) }
             ui.onNodeWithTag("quick-all").assertDoesNotExist()
             val top=bounds("journal-summary")
             tap("journal-kinds")
@@ -766,7 +767,10 @@ class LabRenderTest {
             assertEquals(resting,bounds(day).top,1f)
             tap("search")
             advance(20)
-            assertTrue(bounds("search").width>cells.first().width*2)
+            // The two-row toolbar starts with a wider search field. Focusing
+            // it must release at least one full target of additional space.
+            assertTrue(bounds("search").width>=cells.first().width+48f)
+            ui.onNodeWithTag("journal-clear").assertIsDisplayed()
             tap("journal-clear")
             advance(24)
             assertEquals(cells.first(),bounds("search"))
@@ -828,6 +832,10 @@ class LabRenderTest {
             ui.onNodeWithTag("plan-period-Week").assertIsSelected()
         }
         capture("schedule-planning-id-390")
+        ui.onNodeWithTag("close").performClick()
+        ui.waitForIdle()
+        assertEquals(Panel.Planned,model.state.value.panel)
+        ui.onNodeWithTag("plan-period-Week").assertDoesNotExist()
         ui.onNodeWithTag("close").performClick()
         ui.waitForIdle()
         assertNull(model.state.value.panel)
@@ -2606,6 +2614,11 @@ class LabRenderTest {
         androidBack()
         ui.onNodeWithTag("account-name").assertTextContains(account.name)
         ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithTag("page-discard").assertIsDisplayed()
+        androidBack()
+        ui.onNodeWithTag("account-name").assertTextContains(account.name)
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithTag("page-discard").performClick()
         ui.waitForIdle()
         assertSame(book,model.state.value.ledger)
         assertEquals(Panel.AccountDetail,model.state.value.panel)
@@ -2673,9 +2686,12 @@ class LabRenderTest {
         share.assertDoesNotExist()
         summary.performTouchInput { down(center);moveBy(Offset(0f,32f));moveTo(center);up() }
         share.assertDoesNotExist()
-        summary.performTouchInput { down(center);moveBy(Offset(34f,37f));up() }
+        // A drag now scrolls the workspace, even when it starts on the disclosure.
+        ui.onNodeWithTag("workspace").performScrollToIndex(0)
+        ui.onNodeWithTag("portfolio-summary").performTouchInput { down(center);moveBy(Offset(34f,37f));up() }
         share.assertDoesNotExist()
-        summary.performClick()
+        ui.onNodeWithTag("workspace").performScrollToIndex(0)
+        ui.onNodeWithTag("portfolio-summary").performClick()
         share.assertIsDisplayed()
         summary.performClick()
         share.assertDoesNotExist()
@@ -2781,6 +2797,8 @@ class LabRenderTest {
         ui.onNodeWithTag("ag-name").performTextReplacement("Perubahan sementara")
         capture("cp39-group-edit")
         androidBack()
+        ui.onNodeWithTag("page-discard").assertIsDisplayed().performClick()
+        ui.waitForIdle()
         assertEquals(Panel.AccountGroupDetail,model.state.value.panel)
         hit("ag-unlink-"+id)
         capture("cp39-group-unlink")
@@ -2858,7 +2876,9 @@ class LabRenderTest {
             ui.onNodeWithTag("finish-ink").performScrollTo().assertIsSelected()
             ui.onNodeWithTag("account-return").performClick()
             ui.onNodeWithTag("close").performClick()
+            ui.onNodeWithTag("page-discard").assertIsDisplayed().performClick()
             ui.waitForIdle()
+            assertEquals(Panel.AccountDetail,model.state.value.panel)
             assertSame(book,model.state.value.ledger)
         }
     }
@@ -3415,7 +3435,7 @@ class LabRenderTest {
         ui.onNodeWithTag(cat).assertIsOn()
         hit("tags")
         ui.onNodeWithTag(tag).assertIsOn()
-        hit("rule-back")
+        ui.onNodeWithTag("tracker-rule-back").assertIsDisplayed().performClick()
         ui.onNodeWithTag("tracker-name").performScrollTo().assertTextContains("Rumah")
         ui.onNodeWithTag("tracker-kind-income_target").assertIsSelected()
         ui.runOnIdle{assertSame(book,model.state.value.ledger)}
@@ -3496,7 +3516,7 @@ class LabRenderTest {
         unchanged()
         ui.runOnIdle{model.update{copy(panel=Panel.Bills)}}
         hit("bill-calendar")
-        hit("bill-list")
+        ui.onNodeWithTag("bill-list").assertIsDisplayed().performClick()
         hit("bill-estimate")
         capture("cp34-bill-estimate")
         hit("bill-estimate")
@@ -3515,13 +3535,14 @@ class LabRenderTest {
         ui.onNodeWithTag("bill-category-"+category.id).assertIsSelected()
         hit("bill-category")
         androidBack()
+        ui.onNodeWithTag("page-discard").assertIsDisplayed().performClick()
         unchanged()
         ui.runOnIdle{model.update{copy(panel=Panel.PortfolioDetail,portfolioId="demo-equity")}}
         hit("portfolio-tab-1")
         enter("portfolio-search","bbca")
         ui.onNodeWithTag("asset-ASII").assertDoesNotExist()
         hit("asset-BBCA")
-        hit("asset-back")
+        ui.onNodeWithTag("asset-back").assertIsDisplayed().performClick()
         ui.onNodeWithTag("portfolio-search").assertTextContains("bbca")
         hit("portfolio-tab-0")
         hit("portfolio-edit")
@@ -3532,6 +3553,7 @@ class LabRenderTest {
         hit("portfolio-enabled")
         capture("cp34-portfolio-edit")
         androidBack()
+        ui.onNodeWithTag("page-discard").assertIsDisplayed().performClick()
         unchanged()
         ui.runOnIdle{model.update{copy(panel=Panel.Report,report=ReportKind.InvestmentCalculator)}}
         hit("projection-configure")
@@ -3640,12 +3662,13 @@ class LabRenderTest {
         val first="instalment-"+book.loanCalendar().months.keys.first()
         hit(first)
         capture("cp33-instalment")
-        hit("instalment-back")
+        ui.onNodeWithTag("instalment-back").assertIsDisplayed().performClick()
         hit("loan-row-demo-loan")
         hit("loan-pay")
         hit("loan-fill")
         capture("cp33-loan-fill")
         androidBack()
+        ui.onNodeWithTag("page-discard").assertIsDisplayed().performClick()
         assertEquals(Panel.LoanDetail,model.state.value.panel)
         hit("loan-payment-"+book.loanPayments("demo-loan").single().id)
         hit("loan-payment-edit")
@@ -3664,7 +3687,7 @@ class LabRenderTest {
         hit("portfolio-income")
         hit("portfolio-tab-2")
         hit("portfolio-event-fee")
-        hit("portfolio-event-back")
+        ui.onNodeWithTag("portfolio-event-back").assertIsDisplayed().performClick()
         hit("portfolio-event-fee")
         hit("portfolio-event-edit-fee")
         capture("cp33-edit-fee")
@@ -6030,7 +6053,7 @@ class LabRenderTest {
         ui.onNodeWithTag("portfolio-mark-TEST").performScrollTo().assertIsDisplayed()
         capture("portfolio-valued-id-390")
         ui.onNodeWithTag("portfolio-mark-TEST").performClick()
-        ui.onNodeWithTag("portfolio-event-save").assertExists()
+        ui.onNodeWithTag("portfolio-event-review").assertExists()
         assertEquals(original.balances,model.state.value.ledger!!.balances)
     }
 
@@ -6260,6 +6283,9 @@ class LabRenderTest {
         ui.onNodeWithTag("portfolio-add-event").performScrollTo().performClick()
         ui.onNodeWithTag("portfolio-event-amount").performScrollTo().performTextInput("250000")
         capture("portfolio-event-id-390",dialog=true)
+        cp43Pinned("trade-cash-after")
+        ui.onNodeWithTag("portfolio-event-review").assertIsDisplayed().performClick()
+        capture("cp46-deposit-review")
         ui.onNodeWithTag("portfolio-event-save").assertIsDisplayed().performClick()
         ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.PortfolioDetail}
         val l=ui.activity.model.state.value.ledger!!
@@ -6446,7 +6472,7 @@ class LabRenderTest {
         ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.AccountGroupDetail}
         val child=ui.activity.model.state.value.selectedAccountGroupId!!
         assertEquals(root,ui.activity.model.state.value.ledger!!.accountGroup(child)!!.parentId)
-        ui.onNodeWithTag("ag-parent").performScrollTo().performClick()
+        ui.onNodeWithTag("ag-parent").assertIsDisplayed().performClick()
         assertEquals(root,ui.activity.model.state.value.selectedAccountGroupId)
         androidBack()
         ui.onNodeWithTag("ag-search").performScrollTo().performTextReplacement("Cadangan")
@@ -6891,7 +6917,7 @@ class LabRenderTest {
         ui.runOnIdle{model.update{copy(english=false,panel=Panel.VehicleCreate)}}
         fun scooter(){
             chooseInsideSheet("vehicle-type")
-            ui.onNodeWithTag("vehicle-type-search").performScrollTo().performTextInput("scooter")
+            ui.onNodeWithTag("vehicle-type-search").assertIsDisplayed().performTextInput("scooter")
             chooseInsideSheet("vehicle-type-scooter")
         }
         scooter()
@@ -6903,6 +6929,9 @@ class LabRenderTest {
         chooseInsideSheet("vehicle-preset")
         ui.onNodeWithTag("vehicle-preset-custom").performScrollTo().assertIsSelected()
         capture("cp27-preset",dialog=true)
+        ui.onNodeWithTag("vehicle-date").assertDoesNotExist()
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithTag("vehicle-rate").performScrollTo().assertTextContains("20")
         chooseInsideSheet("vehicle-date")
         ui.onNodeWithTag("vehicle-preset-custom").assertDoesNotExist()
         backToForm(Panel.VehicleCreate)
@@ -7075,10 +7104,14 @@ class LabRenderTest {
         ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Inventory)}}
         capture("inventory-empty-id-390",dialog=true)
         ui.onNodeWithTag("vehicle-create").performClick()
+        ui.onNodeWithTag("page-VehicleCreate").assertIsDisplayed()
+        ui.onNodeWithTag("sheet-handle").assertDoesNotExist()
+        ui.onNodeWithTag("backdrop").assertDoesNotExist()
         capture("vehicle-create-id-390",dialog=true)
         ui.onNodeWithTag("vehicle-name").performTextInput("Motor uji")
         ui.onNodeWithTag("vehicle-type").performScrollTo().performClick()
-        ui.onNodeWithTag("vehicle-type-search").performScrollTo().performTextInput("scooter")
+        ui.onNodeWithTag("vehicle-type-search").assertIsDisplayed().performTextInput("scooter")
+        capture("cp46-vehicle-type")
         ui.onNodeWithTag("vehicle-type-scooter").performScrollTo().performClick()
         ui.onNodeWithTag("vehicle-make").performScrollTo().performTextReplacement("Honda")
         ui.onNodeWithTag("vehicle-model").performScrollTo().performTextReplacement("Scoopy")
@@ -7837,8 +7870,9 @@ class LabRenderTest {
         ui.onNodeWithTag("directory").performClick()
         val title=ui.onNodeWithTag("sheet-title",true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         val sheet=ui.onNodeWithTag("sheet").fetchSemanticsNode().boundsInRoot
-        assertEquals(sheet.left+with(ui.density){ LajurSpacing.inset.toPx() },title.left,1f)
-        assertTrue(title.right <= ui.onNodeWithTag("close").fetchSemanticsNode().boundsInRoot.left)
+        val back=ui.onNodeWithTag("close").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertEquals(sheet.left+with(ui.density){ LajurSpacing.inset.toPx() },back.left,1f)
+        assertTrue(back.right <= title.left && title.right <= sheet.right)
         val account=ui.onNodeWithTag("feature-AccountList").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         val loans=ui.onNodeWithTag("feature-Loans").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         assertTrue(account.right<=loans.left && account.top==loans.top)
@@ -7923,7 +7957,16 @@ class LabRenderTest {
                 checkSheetActions(tag)
                 if(System.getenv("LAJUR_PANEL_AUDIT")=="1") capture("directory-"+tag)
                 opened+=panel
+                ui.onNodeWithTag("page-"+panel.name).assertIsDisplayed()
+                ui.onNodeWithTag("sheet-handle").assertDoesNotExist()
                 ui.onNodeWithTag("close").assertHasClickAction().performClick()
+                ui.waitForIdle()
+                assertEquals(Panel.Directory,model.state.value.panel)
+                ui.onNodeWithTag("menu-search").assertTextContains(term)
+                androidBack()
+                ui.onNodeWithTag("menu-search").assert(SemanticsMatcher.expectValue(
+                    SemanticsProperties.EditableText, androidx.compose.ui.text.AnnotatedString("")))
+                ui.onNodeWithTag("close").performClick()
             } else {
                 assertEquals(tag,tab,state.tab)
                 ui.onNodeWithTag(requireNotNull(tab).name).assertIsSelected()
@@ -8322,7 +8365,7 @@ class LabRenderTest {
             target.performTouchInput { up() }
             ui.mainClock.advanceTimeBy(32)
             target.assertIsSelected()
-            ui.onNodeWithText("Account portfolio").assertIsDisplayed()
+            ui.onNodeWithText("Net balance").assertIsDisplayed()
         } finally {
             ui.mainClock.autoAdvance = true
         }
@@ -9262,8 +9305,10 @@ class LabRenderTest {
         try {
             list.performTouchInput { down(Offset(center.x,height*.78f)) }
             repeat(2) { advance() }
+            // Offset the second controls row so the paper sample stays above the dock.
+            val extra=(bounds("journal-kinds").top-bounds("search").top).coerceAtLeast(0f)
             repeat(6) {
-                list.performTouchInput { moveBy(Offset(0f,-30f),32L) }
+                list.performTouchInput { moveBy(Offset(0f,-30f-extra/6f),32L) }
                 advance()
             }
             val fixed=bounds(tag)
@@ -9305,8 +9350,10 @@ class LabRenderTest {
             val list=ui.onNodeWithTag("workspace")
             ui.mainClock.autoAdvance=false
             list.performTouchInput { down(Offset(center.x,height*.78f)) }
+            // Offset the second controls row so the paper sample stays above the dock.
+            val extra=(bounds("journal-kinds").top-bounds("search").top).coerceAtLeast(0f)
             repeat(6) {
-                list.performTouchInput { moveBy(Offset(0f,-30f),32L) }
+                list.performTouchInput { moveBy(Offset(0f,-30f-extra/6f),32L) }
                 ui.mainClock.advanceTimeBy(32)
                 ui.waitForIdle()
             }
@@ -10206,7 +10253,11 @@ class LabRenderTest {
             ui.onNodeWithTag("surface-hex").assertTextEquals(hex)
             ui.onNodeWithTag("close").performClick()
             ui.waitForIdle()
-            if(model.state.value.panel==Panel.Directory) ui.onNodeWithTag("close").performClick()
+            if(model.state.value.panel==Panel.Directory) {
+                ui.onNodeWithTag("menu-search").assertTextContains("warna kartu")
+                ui.onNodeWithTag("menu-search-clear").performClick()
+                ui.onNodeWithTag("close").performClick()
+            }
             ui.onNodeWithTag("journal-filters").assertIsDisplayed()
             capture("surface-journal-"+tone.name)
             assertEquals(tone,model.state.value.shell().surfaceTone)
@@ -10520,7 +10571,7 @@ class LabRenderTest {
     }
 
     @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
-    @Test fun keyboardTabsWrapRestoreFocusAndCloseDoesNotReplayHistory(){
+    @Test fun keyboardTabsWrapRestoreFocusAndShareBackHistory(){
         start()
         val activity=ui.activity
         val model=activity.model
@@ -10546,6 +10597,14 @@ class LabRenderTest {
         move(last,androidx.compose.ui.input.key.Key.DirectionRight,first)
         move(first,androidx.compose.ui.input.key.Key.MoveEnd,last)
         move(last,androidx.compose.ui.input.key.Key.MoveHome,first)
+        val trail = model.state.value.sectionTrail
+        assertEquals(listOf(first,last,first,last),trail)
+        trail.asReversed().forEachIndexed { index, expected ->
+            if(index%2==0) ui.onNodeWithTag("close").assertIsDisplayed().performClick() else androidBack()
+            ui.waitForIdle()
+            assertEquals(expected,model.state.value.panel)
+            sectionNode(expected).assertIsSelected()
+        }
         ui.onNodeWithTag("close").performClick()
         ui.waitForIdle()
         assertEquals(Panel.Directory,model.state.value.panel)
@@ -11950,6 +12009,111 @@ class LabRenderTest {
         assertEquals(0L,paid.outstanding("loan"))
     }
 
+    @Test @Config(qualifiers="in-rID-w360dp-h800dp-port-night-mdpi")
+    fun cp46AccountJournalBackPreservesAccountAndCancelsFilterDraft() {
+        animationScale(0f)
+        val book = startExampleBook()
+        val model = ui.activity.model
+        val account = book.manualAccounts().first { a -> book.entries.any { it.account.id == a.id } }
+        val original = JournalFilter(kind=Kind.Income)
+        ui.runOnIdle { model.update { copy(tab=Tab.Accounts, filters=original, panel=Panel.AccountDetail,
+            selectedAccountId=account.id, filter="awal") } }
+        capture("cp46-account-detail")
+        cp42Tap("account-journal")
+        val applied = JournalFilter(accountId=account.id)
+        assertEquals(applied,model.state.value.filters)
+        capture("cp46-account-journal")
+        val dates = book.journalResult(JournalQuery("",applied,book.months[0].month)).groups.keys
+        cp42Tap("journal-order")
+        ui.onNodeWithTag("journal-calendar-"+dates.minOrNull(),useUnmergedTree=true).assertIsDisplayed()
+        capture("cp46-journal-oldest")
+        cp42Tap("journal-order")
+        ui.onNodeWithTag("journal-calendar-"+dates.maxOrNull(),useUnmergedTree=true).assertIsDisplayed()
+        cp42Tap("journal-filters")
+        cp42Tap("filter-kind")
+        cp42Tap("filter-kind-Expense")
+        cp42Tap("filter-category")
+        val search=ui.onNodeWithTag("filter-search-category")
+        search.performTextReplacement("zzzzzz")
+        ui.onNodeWithTag("filter-search-category-clear").performClick()
+        ui.onNodeWithTag("filter-options-category").performScrollToIndex(book.orderedCategories().size)
+        capture("cp46-category-end")
+        androidBack()
+        androidBack()
+        assertEquals(applied,model.state.value.filters)
+        androidBack()
+        assertEquals(Panel.AccountDetail,model.state.value.panel)
+        assertEquals(original,model.state.value.filters)
+        assertEquals("awal",model.state.value.filter)
+        assertEquals(account.id,model.state.value.selectedAccountId)
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun cp46RecreatedAccountDraftAndValueSheetShareExitProtection() {
+        animationScale(0f)
+        val book = startExampleBook()
+        val model = ui.activity.model
+        val account = book.manualAccounts().first()
+        ui.runOnIdle { model.update { copy(tab=Tab.Accounts, selectedAccountId=account.id, panel=Panel.AccountEdit) } }
+        ui.onNodeWithTag("account-name").performTextReplacement("Nama belum disimpan")
+        ui.activityRule.scenario.recreate()
+        ui.waitForIdle()
+        ui.onNodeWithTag("account-name").assertTextContains("Nama belum disimpan")
+        androidBack()
+        ui.onNodeWithTag("discard-review").assertIsDisplayed()
+        capture("cp46-draft-review")
+        androidBack()
+        ui.onNodeWithTag("account-name").assertTextContains("Nama belum disimpan")
+        ui.onNodeWithTag("account-name").performTextReplacement(account.name)
+        ui.onNodeWithTag("close").performClick()
+        ui.waitForIdle()
+        assertEquals(Panel.AccountDetail,model.state.value.panel)
+        val vehicle = book.catalog.vehicles.first()
+        ui.runOnIdle { model.update { copy(panel=Panel.VehicleOverride,selectedVehicleId=vehicle.id) } }
+        ui.onNodeWithTag("vehicle-override-amount").performTextReplacement("7200000")
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithTag("page-discard").assertIsDisplayed()
+        androidBack()
+        ui.onNodeWithTag("vehicle-override-amount").assertIsDisplayed()
+        androidBack()
+        ui.onNodeWithTag("page-discard").performClick()
+        ui.waitForIdle()
+        assertEquals(Panel.VehicleDetail,model.state.value.panel)
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test @Config(qualifiers="in-rID-w390dp-h844dp-port-mdpi")
+    fun cp46DayWorkspaces() = cp46Workspaces("390")
+
+    @Test @Config(qualifiers="in-rID-w360dp-h800dp-port-mdpi")
+    fun cp46CompactWorkspaces() = cp46Workspaces("360")
+
+    private fun cp46Workspaces(size:String) {
+        animationScale(0f)
+        val book=startExampleBook()
+        val model=ui.activity.model
+        for(dark in listOf(true,false)){
+            val key="cp46-"+size+if(dark)"-night-" else "-day-"
+            for(tab in Tab.entries){
+                ui.runOnIdle { model.update { copy(tab=tab,dark=dark,panel=null) } }
+                ui.onNodeWithTag(tab.name).assertIsSelected()
+                capture(key+tab.name)
+            }
+            ui.runOnIdle { model.openEditor() }
+            ui.onNodeWithTag("sheet-handle").assertIsDisplayed()
+            capture(key+"Add")
+            androidBack()
+            for(panel in listOf(Panel.Directory,Panel.Inventory,Panel.Investments,Panel.Loans,Panel.Budget)){
+                ui.runOnIdle { model.update { copy(panel=panel) } }
+                ui.onNodeWithTag("page-"+panel.name).assertIsDisplayed()
+                ui.onNodeWithTag("sheet-handle").assertDoesNotExist()
+                capture(key+panel.name)
+                androidBack()
+            }
+        }
+        assertSame(book,model.state.value.ledger)
+    }
+
     private fun cp43Pinned(tag:String){
         ui.waitUntil(15_000){ui.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()}
         ui.onNodeWithTag(tag).assertIsDisplayed()
@@ -12002,7 +12166,7 @@ class LabRenderTest {
         cp43Input("portfolio-event-units","701")
         cp43Input("portfolio-event-price","10000")
         cp43Pinned("trade-warning")
-        ui.onNodeWithTag("portfolio-event-save").assertIsNotEnabled()
+        ui.onNodeWithTag("portfolio-event-review").assertIsNotEnabled()
         capture("cp43-oversell")
         assertSame(book,model.state.value.ledger)
         cp43Input("portfolio-event-units","100")
@@ -12016,10 +12180,15 @@ class LabRenderTest {
         cp42Show("portfolio-event-note")
         capture("cp43-sell")
         androidBack()
+        ui.onNodeWithTag("page-discard").performClick()
         cp42Show("holding-Buy")
         assertSame(book,model.state.value.ledger)
         fun save():Ledger{
             assertSame(model,ui.activity.model)
+            val original = model.state.value.ledger
+            ui.onNodeWithTag("portfolio-event-review").assertIsDisplayed().assertIsEnabled().performClick()
+            assertSame(original, model.state.value.ledger)
+            capture("cp46-review-" + original!!.portfolio(id)!!.events.size)
             ui.onNodeWithTag("portfolio-event-save").assertIsDisplayed().assertIsEnabled().performClick()
             ui.waitForIdle()
             awaitReviewCompletion(model)

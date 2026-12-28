@@ -312,10 +312,10 @@ internal fun Ledger.trialBalances(days:Int,trial:PlanTrial):Map<Account,List<Sch
         val picking=picker.value=="row"
         CatalogGroup {
             CatalogRow(s("Rencana","Plan"),row.note.ifBlank{row.category.name},row.signed,
-                modifier=Modifier.testTag("trial-select"),expanded=picking,open={picker.value=if(picking)null else "row"})
-            if(picking)CatalogGroup(picker=true){
+                modifier=Modifier.testTag("trial-select"),mode=RowMode.Disclosure(picking),open={picker.value=if(picking)null else "row"})
+            if(picking)CatalogGroup(picker=true, radioGroup=true){
                 for(item in choices)CatalogRow(item.note.ifBlank{item.category.name},s.day(item.date),item.signed,
-                    selected=item==row,modifier=Modifier.testTag("trial-item-"+item.id),open={row=item;picker.value=null})
+                    mode=RowMode.Radio(item==row),modifier=Modifier.testTag("trial-item-"+item.id),open={row=item;picker.value=null})
             }
         }
         var date by rememberReading(key+".date",row,horizon){mutableStateOf(row.date)}

@@ -23,6 +23,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.IntOffset
@@ -30,13 +32,26 @@ import androidx.compose.ui.unit.dp
 import id.lajur.mobile.AmountInput
 
 @Composable
-internal fun Field(value: String, hint: String, tag: String, numeric: Boolean = false, amountSize: Int = 21, change: (String) -> Unit) {
+internal fun Field(value: String, hint: String, tag: String, numeric: Boolean = false, amountSize: Int = 21,
+    caption: Boolean = false, keyboardType: androidx.compose.ui.text.input.KeyboardType = androidx.compose.ui.text.input.KeyboardType.Text,
+    issue: String? = null, change: (String) -> Unit) {
     val s = style
     if (numeric) {
         AmountInput(value, hint, tag, s.text, s.field, s.muted, groupSeparator=if(s.english) ',' else '.', fieldFontSize=amountSize, fontFamily=FontFamily.SansSerif) { change(entryDigits(it, s.english)) }
         return
     }
-    TextEntry(value, hint, tag, change=change)
+    @Composable fun input() {
+        TextEntry(value, hint, tag, keyboard = KeyboardOptions(keyboardType = keyboardType), change = change)
+    }
+    if (!caption && issue == null) input() else {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (caption) Label(hint, 13, true, s.muted)
+            input()
+            if (issue != null) Label(issue, 13, color = s.red, modifier = Modifier.semantics {
+                liveRegion = LiveRegionMode.Polite
+            })
+        }
+    }
 }
 
 // One focus ring for single and multi-line fields. Only the draw pass
@@ -110,9 +125,10 @@ internal fun FormWithPinnedAction(body:@Composable ColumnScope.()->Unit,footer:@
 internal fun ScrollableFormWithPinnedAction(scroll:ScrollState,body:@Composable ColumnScope.()->Unit,
                                             footer:@Composable ()->Unit,fadeEdges:Boolean=true) {
     val delta = LocalSheetDelta.current
+    val page = LocalPage.current
     var bodyHeight by remember { mutableIntStateOf(0) }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
-        Column(Modifier.weight(1f,fill=false).onSizeChanged { bodyHeight=it.height }.drawWithContent {
+        Column(Modifier.weight(1f,fill=page).onSizeChanged { bodyHeight=it.height }.drawWithContent {
             clipRect(bottom=(size.height + delta()).coerceIn(0f,size.height)) { this@drawWithContent.drawContent() }
         }.then(if(fadeEdges) Modifier.fadedScroll(scroll) else Modifier.verticalScroll(scroll)).fillMaxWidth(),
             verticalArrangement=Arrangement.spacedBy(LajurSpacing.item),content=body)

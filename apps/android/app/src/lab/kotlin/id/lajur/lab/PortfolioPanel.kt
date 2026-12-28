@@ -1,6 +1,7 @@
 package id.lajur.lab
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -260,7 +261,7 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                     if(p.description.isNotBlank()){SheetRule();CatalogRow(p.description)}
                 }
                 1->{
-                    if(balance.holdings.isNotEmpty()) Field(search,s("Cari simbol","Search symbol"),"portfolio-search"){search=it.take(30)}
+                    if(balance.holdings.isNotEmpty()) SearchEntry(search,s("Cari simbol","Search symbol"),"portfolio-search"){search=it.take(30)}
                     val positions=balance.holdings.filter{it.symbol.contains(search.trim(),true)}
                     if(balance.holdings.isEmpty()) {
                         EmptyPanel(LajurGlyph.Layers,s("Belum ada posisi","No holdings"),
@@ -348,19 +349,24 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
         }
         Panel.PortfolioEditor->{
             val id=remember(portfolio?.id){portfolio?.id?:UUID.randomUUID().toString()}
-            var draft by remember(id){mutableStateOf(portfolio?:Portfolio(id,""))}
+            var name by rememberReading("fund.name",id){mutableStateOf(portfolio?.name.orEmpty())}
+            var kind by rememberReading("fund.kind",id){mutableStateOf(portfolio?.kind?:PortfolioKind.Investment)}
+            var description by rememberReading("fund.description",id){mutableStateOf(portfolio?.description.orEmpty())}
+            var enabled by rememberReading("fund.active",id){mutableStateOf(portfolio?.enabled?:true)}
+            val draft=Portfolio(id,name,kind,description,enabled,portfolio?.events.orEmpty())
+            TrackPageChoices(draft.name,draft.kind,draft.description,draft.enabled)
             FormWithPinnedAction({
                 PanelHeading(LajurGlyph.Layers,s("Identitas portofolio","Portfolio details"),s.portfolioKind(draft.kind))
-                Field(draft.name,s("Nama portofolio","Portfolio name"),"portfolio-name"){draft=draft.copy(name=it.take(100))}
+                Field(draft.name,s("Nama portofolio","Portfolio name"),"portfolio-name",caption=true){name=it.take(100)}
                 Label(s("Jenis","Type"),14,true)
-                CatalogGroup{PortfolioKind.entries.forEachIndexed{i,k->
+                CatalogGroup(radioGroup=true){PortfolioKind.entries.forEachIndexed{i,k->
                     if(i>0)SheetRule()
-                    CatalogRow(s.portfolioKind(k),selected=k==draft.kind,modifier=Modifier.testTag("portfolio-type-"+k.name),open={draft=draft.copy(kind=k)})
+                    CatalogRow(s.portfolioKind(k),mode=RowMode.Radio(k==draft.kind),modifier=Modifier.testTag("portfolio-type-"+k.name),open={kind=k})
                 }}
-                Field(draft.description,s("Deskripsi (opsional)","Description (optional)"),"portfolio-description"){draft=draft.copy(description=it.take(500))}
+                Field(draft.description,s("Deskripsi (opsional)","Description (optional)"),"portfolio-description",caption=true){description=it.take(500)}
                 Label(s("Portofolio nonaktif tidak masuk total aktif dan tidak menerima catatan baru.",
                     "Inactive portfolios are excluded from active totals and cannot accept new records."),12,color=s.muted)
-                Row(verticalAlignment=Alignment.CenterVertically){Label(s("Aktif","Active"),14,true,modifier=Modifier.weight(1f));SmallToggle(draft.enabled,!session.saving,"portfolio-enabled",s("Aset aktif","Asset enabled")){draft=draft.copy(enabled=!draft.enabled)}}
+                Row(verticalAlignment=Alignment.CenterVertically){Label(s("Aktif","Active"),14,true,modifier=Modifier.weight(1f));SmallToggle(draft.enabled,!session.saving,"portfolio-enabled",s("Aset aktif","Asset enabled")){enabled=!draft.enabled}}
             },{
                 if(session.portfolioError)Label(s("Nama sudah ada atau masukan tidak valid.","Name already exists or input is invalid."),13,color=s.red)
                 Action(s("Simpan portofolio","Save portfolio"),Modifier.fillMaxWidth().testTag("portfolio-save"),true,!session.saving&&draft.name.isNotBlank()){
@@ -393,6 +399,7 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
             var fee by rememberReading("trade.fee",id){mutableStateOf(old?.fee?.toString()?:"0")}
             var note by rememberReading("trade.note",id){mutableStateOf(old?.note.orEmpty())}
             val picker=rememberFormPicker()
+            TrackPageChoices(kind,date,amount,symbol,units,price,fee,note)
             val expanded=picker.value=="kind"
             val trade=kind in setOf(PortfolioEventKind.Buy,PortfolioEventKind.Sell)
             val marked=kind==PortfolioEventKind.Price
@@ -408,7 +415,7 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
             }
             // Reuse the same ordered replay as saving. A new input gets a
             // fresh pending result so an earlier amount can never enable Save.
-            val check=event?.takeIf{valid && (trade || marked)}?.copy(note="")
+            val check=event?.takeIf{valid}?.copy(note="")
             val preview=if(check==null)null else key(p,ledger.asOf,check){
                 produceState<Result<PortfolioBalance>?>(null){
                     value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default){
@@ -416,13 +423,44 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                     }
                 }.value
             }
-            FormWithPinnedAction({
+            val formScroll=androidx.compose.foundation.rememberScrollState()
+            var review by remember(p,event){mutableStateOf(false)}
+            androidx.activity.compose.BackHandler(review) { if(!session.saving) review=false }
+            if(expanded){
+                Label(s("Jenis aktivitas","Activity type"),17,true)
+                Column(Modifier.fillMaxWidth().selectableGroup().fadedScroll(androidx.compose.foundation.rememberScrollState())){
+                    PortfolioEventKind.entries.forEachIndexed{i,k->
+                        if(i>0)SheetRule()
+                        val detail=when(k){
+                            PortfolioEventKind.Buy -> s("Kas berkurang, unit bertambah","Spend cash and add units")
+                            PortfolioEventKind.Sell -> s("Unit berkurang, kas bertambah setelah biaya","Remove units and receive cash after fees")
+                            PortfolioEventKind.Price -> s("Perbarui nilai tanpa mengubah kas","Update value without changing cash")
+                            PortfolioEventKind.Deposit, PortfolioEventKind.Dividend -> s("Tambah kas portofolio","Increase portfolio cash")
+                            PortfolioEventKind.Withdraw, PortfolioEventKind.Fee -> s("Kurangi kas portofolio","Reduce portfolio cash")
+                        }
+                        CatalogRadio(s.eventKind(k),kind==k,Modifier.testTag("portfolio-kind-"+k.name),detail){kind=k;picker.value=null}
+                    }
+                }
+                return
+            }
+            val reviewScroll=androidx.compose.foundation.rememberScrollState()
+            ScrollableFormWithPinnedAction(if(review)reviewScroll else formScroll,{
                 PanelHeading(LajurGlyph.Wallet,p.name,s("Kas saat ini · ","Current cash · ")+s.money(remember(p,ledger.asOf){p.balance(ledger.asOf).cash}))
-                DetailChoice(s("Jenis transaksi","Record type"),s.eventKind(kind),Modifier.testTag("portfolio-event-kind"),icon=LajurGlyph.Activity,expanded=expanded){picker.value=if(expanded)null else "kind"}
-                if(expanded)CatalogGroup(picker=true){PortfolioEventKind.entries.forEachIndexed{i,k->
-                    if(i>0)SheetRule()
-                    CatalogRow(s.eventKind(k),selected=k==kind,modifier=Modifier.testTag("portfolio-kind-"+k.name),open={kind=k;picker.value=null})
-                }}
+                if(review && event!=null){
+                    Label(s.eventKind(kind)+" · "+s.day(event.date)+" "+event.date.year,18,true)
+                    if(marked || trade){
+                        Label(event.symbol,16,true)
+                        if(trade) Label(event.units.toString()+s(" unit"," units"),14)
+                        ValuePair(s.money(event.price)){Label(s("Harga per unit","Unit price"),14)}
+                        if(trade) ValuePair(s.money(event.fee)){Label(s("Biaya","Fee"),14)}
+                    } else ValuePair(s.money(event.amount)){Label(s("Nominal","Amount"),14)}
+                    if(note.isNotBlank()) Label(note,14)
+                    Label(s("Hanya dicatat di portofolio ini. Tidak ada pesanan bursa atau transfer ke rekening.",
+                        "Recorded only in this portfolio. No market order or bank transfer will be made."),13,color=s.muted)
+                    BareAction(s("Ubah rincian","Edit details"),Modifier.testTag("trade-edit")){review=false}
+                    return@ScrollableFormWithPinnedAction
+                }
+                CatalogLink(s("Jenis aktivitas","Activity type"),s.eventKind(kind),Modifier.testTag("portfolio-event-kind"),LajurGlyph.Activity){picker.value="kind"}
                 PlanningDate(parsed,null,"portfolio-event-date",s("Tanggal aktivitas","Activity date"),ledger.asOf,picker,
                     latest=ledger.asOf,required=true){it?.let{value->date=value.toString()}}
                 if(trade||marked){
@@ -430,7 +468,7 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                     Field(symbol,"BBCA","portfolio-event-symbol"){symbol=it.take(30)}
                     if(trade){
                         Label(s("Jumlah unit","Whole units"),13,true)
-                        Field(units,s("Unit","Units"),"portfolio-event-units"){units=it}
+                        Field(units,s("Unit","Units"),"portfolio-event-units",keyboardType=androidx.compose.ui.text.input.KeyboardType.Number){units=it}
                     }
                     Label(s("Harga per unit (IDR)","Unit price (IDR)"),13,true)
                     Field(price,"IDR","portfolio-event-price",true,18){price=it}
@@ -450,6 +488,7 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                 }
                 if(marked)Label(s("Harga manual mengubah penilaian aset saja. Kas portofolio tetap.",
                     "A manual price only updates the valuation. Portfolio cash stays unchanged."),13,color=s.muted)
+                Label(s("Catatan (opsional)","Note (optional)"),13,true)
                 Field(note,s("Catatan","Note"),"portfolio-event-note"){note=it.take(500)}
                 Label(s("Saldo kas dan unit diperiksa ulang pada seluruh urutan transaksi sebelum disimpan.","Cash and units are rechecked across the entire transaction timeline before saving."),12,color=s.muted)
             },{
@@ -460,7 +499,7 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                         ValuePair(s.money(after.cash),Modifier.testTag("trade-cash-after")){
                             Label(s("Kas setelah disimpan","Cash after save"),13,true)
                         }
-                        Label(check.symbol+" · "+remaining+s(" unit tersisa. Saldo rekening tetap."," units left. Account balances stay unchanged."),
+                        if(trade || marked) Label(check.symbol+" · "+remaining+s(" unit tersisa. Saldo rekening tetap."," units left. Account balances stay unchanged."),
                             12,color=s.muted,modifier=Modifier.testTag("trade-units-after"))
                     }else if(preview==null)Label(s("Memeriksa riwayat…","Checking history…"),13,color=s.muted)
                     else{
@@ -475,8 +514,10 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                     }
                 }
                 if(session.portfolioError)Label(s("Saldo atau unit tidak cukup, tanggal/nominal tidak valid, atau urutan transaksi tidak konsisten.","Insufficient cash or holdings, invalid date/amount, or inconsistent timeline."),13,color=s.red)
-                Action(s("Simpan aktivitas","Save activity"),Modifier.fillMaxWidth().testTag("portfolio-event-save"),true,valid&&!session.saving && (check==null || preview?.isSuccess==true)){
-                    event?.let{e->model.changePortfolio({savePortfolioEvent(p.id,e)},Panel.PortfolioDetail,p.id)}
+                Action(if(review)s("Simpan aktivitas","Save activity") else s("Tinjau aktivitas","Review activity"),
+                    Modifier.fillMaxWidth().testTag(if(review)"portfolio-event-save" else "portfolio-event-review"),
+                    true,valid&&!session.saving && preview?.isSuccess==true){
+                    if(!review) review=true else event?.let{e->model.changePortfolio({savePortfolioEvent(p.id,e)},Panel.PortfolioDetail,p.id)}
                 }
             })
         }
@@ -517,12 +558,12 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
             tag={"capital-span-"+periods[it]}){ months=periods[it] }
         InsightFold("capital-period",s("Pilih jumlah bulan","Set months")){
             Action(s("Sejak awal tahun","Year to date"),Modifier.fillMaxWidth().testTag("capital-ytd")){months=ledger.asOf.monthValue}
-            for(n in 1..12)CatalogRow(n.toString()+s(" bulan"," months"),selected=months==n,modifier=Modifier.testTag("capital-window-"+n),open={months=n})
+            for(n in 1..12)CatalogRow(n.toString()+s(" bulan"," months"),mode=RowMode.Radio(months==n),modifier=Modifier.testTag("capital-window-"+n),open={months=n})
         }
         Label(s("Portofolio","Portfolios"),13,true)
         CatalogGroup{portfolios.forEachIndexed{i,p->
             if(i>0)SheetRule()
-            CatalogRow(p.name,selected=ids.isEmpty()||p.id in ids,multiple=true,open={
+            CatalogRow(p.name,mode=RowMode.Check(ids.isEmpty()||p.id in ids),open={
                 val current=if(ids.isEmpty())portfolios.map{it.id}.toSet()else ids
                 val change=if(p.id in current)current-p.id else current+p.id
                 if(change.isNotEmpty())ids=change

@@ -59,10 +59,10 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
                 @Composable fun choice(key:String,label:String,value:String?,change:(String?)->Unit){
                     CatalogGroup{
                         CatalogRow(label,value?:s("Tidak dipetakan","Not mapped"),
-                            captionColor=if(value in duplicates)s.red else s.muted,modifier=Modifier.testTag("portfolio-map-"+key),expanded=open==key,open={open=if(open==key)null else key})
-                        if(open==key)CatalogGroup(picker=true){
-                            SheetRule();CatalogRow(s("Tidak dipetakan","Not mapped"),selected=value==null,open={change(null);open=null})
-                            t.headers.forEach{h->SheetRule();CatalogRow(h,selected=value==h,modifier=Modifier.testTag("portfolio-map-"+key+"-"+h),open={change(h);open=null})}
+                            captionColor=if(value in duplicates)s.red else s.muted,modifier=Modifier.testTag("portfolio-map-"+key),mode=RowMode.Disclosure(open==key),open={open=if(open==key)null else key})
+                        if(open==key)CatalogGroup(picker=true, radioGroup=true){
+                            SheetRule();CatalogRow(s("Tidak dipetakan","Not mapped"),mode=RowMode.Radio(value==null),open={change(null);open=null})
+                            t.headers.forEach{h->SheetRule();CatalogRow(h,mode=RowMode.Radio(value==h),modifier=Modifier.testTag("portfolio-map-"+key+"-"+h),open={change(h);open=null})}
                         }
                     }
                 }
@@ -172,7 +172,7 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
                                 val side=if(e.kind==PortfolioEventKind.Buy)s("Beli","Buy")else s("Jual","Sell")
                                 val details=row+" · "+s.day(e.date)+" "+e.date.year+"\n"+e.units+" × "+s.money(e.price)+
                                     if(e.fee==0L)"" else s(" · Biaya "," · Fee ")+s.money(e.fee)
-                                CatalogRow(e.symbol+" · "+side,details,selected=r.index in w.selected,multiple=true,
+                                CatalogRow(e.symbol+" · "+side,details,mode=RowMode.Check(r.index in w.selected),
                                     captionColor=if(review?.row==r.index)s.red else s.muted,
                                     modifier=Modifier.testTag("portfolio-import-row-"+r.index),
                                     open=if(session.saving)null else ({model.selectTrades(w,if(r.index in w.selected)w.selected-r.index else w.selected+r.index)}))

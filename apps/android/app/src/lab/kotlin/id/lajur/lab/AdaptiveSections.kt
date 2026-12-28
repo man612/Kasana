@@ -200,7 +200,7 @@ internal fun twoPaneSize(width:Int,height:Int,scale:Float)=width>=840 && height>
         }
         if(!collapsed){
             CatalogRow(s("Panduan singkat","Quick guide"),modifier=Modifier.testTag("rail-help"),
-                expanded=help,open={help=!help})
+                mode=RowMode.Disclosure(help),open={help=!help})
             androidx.activity.compose.BackHandler(help){help=false}
             MotionVisibility(help,follow=true){Label(if(report)s.reportDescription(session.report) else
                 s("Atur tampilan dan bahasa di Pribadi. Buka Ruang kerja untuk kategori, rekening, dan data. Fitur daring memakai contoh lokal.",

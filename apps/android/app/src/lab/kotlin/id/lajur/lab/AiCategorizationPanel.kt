@@ -90,7 +90,7 @@ internal fun Ledger.categorizationFacts():List<CategorizationFacts> =
                             itemsIndexed(candidates,key={_,row->row.id}){i,row->
                                 if(i>0)SheetRule()
                                 CatalogRow(row.note.ifBlank{row.category.name},s.day(row.date)+" · "+row.account.name,row.signed,
-                                    account=row.account,selected=row.id in selected,multiple=true,modifier=Modifier.testTag("ai-cat-row-"+row.id),
+                                    account=row.account,mode=RowMode.Check(row.id in selected),modifier=Modifier.testTag("ai-cat-row-"+row.id),
                                     open=if(row.id !in selected && selected.size>=CATEGORIZATION_RUN_LIMIT)null else ({
                                         selected=if(row.id in selected)selected-row.id else selected+row.id
                                     }))

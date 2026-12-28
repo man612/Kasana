@@ -44,19 +44,19 @@ internal fun BookFilterFields(data: CashSnapshot, trashed: Boolean, value: BookF
     CatalogGroup {
         CatalogRow(s("Filter transaksi","Filter entries"),
             if(active)summary.ifBlank{s("Filter aktif","Filters applied")} else s("Semua tanggal dan jenis","All dates and types"),
-            glyph=LajurGlyph.Sliders,modifier=full.testTag("period-toggle"),expanded=show,open={show=!show})
+            glyph=LajurGlyph.Sliders,modifier=full.testTag("period-toggle"),mode=RowMode.Disclosure(show),open={show=!show})
         if(active)BareAction(s("Hapus filter","Clear filters"),full.testTag("period-clear")){choseRecent=false;change(BookFilter())}
     }
     if(!value.valid)Label(s("Periksa tanggal mulai dan akhir. Contoh 01/02/2026.","Check the dates. Use YYYY-MM-DD."),14,color=s.red)
     androidx.activity.compose.BackHandler(show){show=false}
     if(!show)return
     Label(s("Rentang tanggal","Date range"),14,true)
-    CatalogGroup(picker=true){
-        CatalogRow(s("Bulan ini","This month"),selected=currentMonth,modifier=full.testTag("period-month")){
+    CatalogGroup(picker=true, radioGroup=true){
+        CatalogRow(s("Bulan ini","This month"),mode=RowMode.Radio(currentMonth),modifier=full.testTag("period-month")){
             choseRecent=false
             change(value.copy(start=first,end=last))
         }
-        CatalogRow(s("30 hari terakhir","Last 30 days"),selected=recentDays,modifier=full.testTag("period-recent")){
+        CatalogRow(s("30 hari terakhir","Last 30 days"),mode=RowMode.Radio(recentDays),modifier=full.testTag("period-recent")){
             choseRecent=true
             change(value.copy(start=recent,end=through))
         }
@@ -88,12 +88,12 @@ private fun PickMetadata(title: String, key: String, rows: List<ServerItem>, id:
     DetailChoice(title, selected?.name ?: style("Semua","All"), full.testTag(key), expanded=open) { picker.value = if(open)null else key }
     if (!open) return
     var search by remember { mutableStateOf("") }
-    Field(search, style("Cari","Search"), key + "-search") { search = it }
+    SearchEntry(search, style("Cari","Search"), key + "-search") { search = it }
     val matches = rows.filter { it.name.contains(search.trim(), true) }
     var limit by remember(search) { mutableIntStateOf(12) }
-    CatalogGroup(picker=true) {
-        CatalogRow(style("Semua","All"), selected = id == null) { choose(null); picker.value = null }
-        for (item in matches.take(limit)) CatalogRow(item.name, selected = item.id == id,
+    CatalogGroup(picker=true, radioGroup=true){
+        CatalogRow(style("Semua","All"), mode=RowMode.Radio(id == null)) { choose(null); picker.value = null }
+        for (item in matches.take(limit)) CatalogRow(item.name, mode=RowMode.Radio(item.id == id),
             modifier = Modifier.testTag(key + "-" + item.id)) { choose(item.id); picker.value = null }
     }
     if(matches.isEmpty() && search.isNotBlank())Label(style("Tidak ada yang cocok.","No matches."),13,color=style.muted)

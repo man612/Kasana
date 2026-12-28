@@ -76,23 +76,44 @@ internal fun Session.journalQuery(book:Ledger) =
 // One read-only return, scoped to this exact book. Do not retain a Session or
 // restore old balances, permissions, confirmation flags or pending writes.
 internal data class ReportOrigin(val owner:java.lang.ref.WeakReference<Ledger>,val tab:Tab,
-    val panel:Panel,val report:ReportKind,val offset:Int,val directory:Panel?,
-    val text:String,val filters:JournalFilter,val choices:Map<String,Any?> = emptyMap()){
+    val panel:Panel?,val report:ReportKind,val offset:Int,val directory:Panel?,
+    val text:String,val filters:JournalFilter,val choices:Map<String,Any?> = emptyMap(),
+    val account:String?=null,val accountGroup:String?=null,val goal:String?=null,
+    val entity:String?=null,val line:String?=null,val csvBatch:String?=null,
+    val history:String?=null,val scheduled:Boolean=false){
+    fun title(s:Style) = when(panel){
+        null -> s("Akun","Accounts")
+        Panel.Report -> s.reportName(report)
+        Panel.Trend -> s.reportName(ReportKind.Trends)
+        else -> s.title(panel)
+    }
     fun valid(s:Session)=s.ledger!=null && owner.get()===s.ledger && s.tab==Tab.Journal
     fun returnTo(s:Session):Session{
         if(!valid(s) || !s.sectionReady() || s.panel!=null)return s
         return s.copy(tab=tab,panel=panel,offset=offset,report=report,directoryReturn=directory,
-            filter=text,filters=filters,reportReturn=null)
+            filter=text,filters=filters,reportReturn=null,
+            selectedAccountId=account,groupReturnId=accountGroup,accountGoalId=goal,
+            selectedEntityId=entity,selectedBudgetLineId=line,selectedCsvBatchId=csvBatch,
+            historyPlanId=history,fromSchedule=scheduled)
     }
 }
 
 internal fun Session.openJournal(criteria: JournalFilter):Session {
-    val source=if(ledger!=null && (panel==Panel.Report || panel==Panel.Trend))
-        ReportOrigin(java.lang.ref.WeakReference(ledger),tab,requireNotNull(panel),report,offset,
-            directoryReturn,filter,filters)
+    // Keep only stable identifiers for read-only origins. Never capture a draft or a book.
+    val canReturn=when(panel){
+        null -> tab==Tab.Accounts
+        Panel.Report,Panel.Trend,Panel.AccountDetail,Panel.BudgetLineDetail,Panel.PayeeDetail,
+        Panel.CategoryDetail,Panel.TagDetail,Panel.CsvBatchDetail,Panel.TrackerDetail,Panel.Budget,Panel.Planned -> true
+        else -> false
+    }
+    val source=if(ledger!=null && canReturn)
+        ReportOrigin(java.lang.ref.WeakReference(ledger),tab,panel,report,offset,
+            directoryReturn,filter,filters,account=selectedAccountId,accountGroup=groupReturnId,
+            goal=accountGoalId,entity=selectedEntityId,line=selectedBudgetLineId,csvBatch=selectedCsvBatchId,
+            history=historyPlanId,scheduled=fromSchedule)
     else null
     return copy(tab=Tab.Journal,panel=null,filter="",filters=criteria,saved=false,
-        directoryReturn=null,reportReturn=source)
+        directoryReturn=null,reportReturn=source,groupReturnId=null)
 }
 
 internal fun pivotFilter(axis: PivotAxis, key: String?): JournalFilter {

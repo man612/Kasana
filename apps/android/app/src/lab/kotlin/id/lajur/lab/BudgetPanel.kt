@@ -335,6 +335,7 @@ private fun budgetAmount(digits:String):Long? =
             var name by rememberReading("BudgetPanel.name"){mutableStateOf(line?.name.orEmpty())}
             var categories by rememberReading("BudgetPanel.categories"){mutableStateOf(line?.categoryIds.orEmpty())}
             var groupId by rememberReading("BudgetPanel.groupId"){mutableStateOf(line?.groupId)}
+            TrackPageChoices(initialDigits,name,categories,groupId)
             val picker=rememberFormPicker("BudgetPanel.categoryPicker")
             val groupsOpen=picker.value=="groups"
             val suggesting=picker.value=="suggest-allocation"
@@ -351,10 +352,10 @@ private fun budgetAmount(digits:String):Long? =
                 }}
                 if(budget.groups.isNotEmpty() || groupId!=null) RevealItem(1){CatalogGroup{
                     CatalogRow(s("Grup","Group"),budget.groups.firstOrNull{it.id==groupId}?.name?:s("Tanpa grup","Ungrouped"),
-                        modifier=Modifier.testTag("budget-line-group"),expanded=groupsOpen,open={picker.value=if(groupsOpen)null else "groups"})
-                    MotionVisibility(groupsOpen,follow=true){CatalogGroup(picker=true){
-                        SheetRule();CatalogRow(s("Tanpa grup","Ungrouped"),selected=groupId==null,open={groupId=null;picker.value=null})
-                        budget.groups.forEach{group->SheetRule();CatalogRow(group.name,modifier=Modifier.testTag("budget-group-"+group.id),selected=groupId==group.id,open={groupId=group.id;picker.value=null})}
+                        modifier=Modifier.testTag("budget-line-group"),mode=RowMode.Disclosure(groupsOpen),open={picker.value=if(groupsOpen)null else "groups"})
+                    MotionVisibility(groupsOpen,follow=true){CatalogGroup(picker=true, radioGroup=true){
+                        SheetRule();CatalogRow(s("Tanpa grup","Ungrouped"),mode=RowMode.Radio(groupId==null),open={groupId=null;picker.value=null})
+                        budget.groups.forEach{group->SheetRule();CatalogRow(group.name,modifier=Modifier.testTag("budget-group-"+group.id),mode=RowMode.Radio(groupId==group.id),open={groupId=group.id;picker.value=null})}
                     }}
                 }}
                 if(creating && firstMonth==null){
@@ -366,7 +367,7 @@ private fun budgetAmount(digits:String):Long? =
                         for((c,n) in free){
                             val inherited=ledger.categoryAncestors(c.id).any{it in categories}
                             CatalogRow(ledger.categoryPath(c.id),if(inherited)s("Termasuk kategori induk","Included with parent")else s.grossMoney(n),
-                                selected=c.id in categories||inherited,multiple=true,modifier=Modifier.testTag("suggest-"+c.id),
+                                mode=RowMode.Check(c.id in categories||inherited),modifier=Modifier.testTag("suggest-"+c.id),
                                 open=if(inherited||session.saving)null else ({
                                     categories=if(c.id in categories)categories-c.id else ledger.collapseBudgetCategories(categories+c.id)
                                     if(name.isBlank())name=c.name.take(100)
@@ -382,8 +383,16 @@ private fun budgetAmount(digits:String):Long? =
                         choices.filter{it.id in categories}.joinToString(", "){it.name}.ifBlank{null})
                     Label(s("Kategori yang dipilih mencakup subkategorinya. Satu cabang tidak boleh masuk dua alokasi.","A selected category includes its descendants. A branch cannot belong to two allocations."),12,color=s.muted)
                 }}
-                if(!suggesting) CatalogGroup{
-                    choices.forEachIndexed{i,c->
+                var term by remember(id,suggesting){mutableStateOf("")}
+                if (!suggesting && choices.size > 6) {
+                    SearchEntry(term,s("Cari kategori","Find category"),"budget-category-search"){term=it}
+                }
+                val visible=remember(choices,term){
+                    if(term.isBlank()) choices else choices.filter{ledger.categoryPath(it.id).contains(term.trim(),true)}
+                }
+                if(!suggesting && visible.isEmpty()) Label(s("Tidak ada kategori yang cocok","No matching categories"),14,color=s.muted)
+                if(!suggesting && visible.isNotEmpty()) CatalogGroup{
+                    visible.forEachIndexed{i,c->
                         if(i>0)SheetRule()
                         val selected=c.id in categories
                         val inherited=ledger.categoryAncestors(c.id).any{it in categories}
@@ -391,7 +400,6 @@ private fun budgetAmount(digits:String):Long? =
                         val enabled=!session.saving&&!inherited&&(conflict==null||selected)
                         RevealItem(i+3){Row(Modifier.fillMaxWidth().heightIn(min=52.dp)
                             .testTag("budget-category-"+c.id)
-                            .choiceFill(s.blue.copy(if(selected).16f else if(inherited).07f else 0f))
                             .motionCheckbox(selected||inherited,enabled){
                                 categories=if(selected)categories-c.id else ledger.collapseBudgetCategories(categories+c.id)
                                 if(name.isBlank())name=c.name.take(100)
@@ -419,6 +427,7 @@ private fun budgetAmount(digits:String):Long? =
         Panel.BudgetAssign->{
             if(line==null)return
             var digits by rememberReading("BudgetPanel.digits"){mutableStateOf(line.assigned.toString())}
+            TrackPageChoices(digits)
             val parsed=budgetAmount(digits)
             RevealItem(0){Card{
                 Label(line.name,18,true)
@@ -434,7 +443,8 @@ private fun budgetAmount(digits:String):Long? =
         }
         Panel.BudgetRename->{
             var name by rememberReading("BudgetPanel.name.2"){mutableStateOf(budget.name)}
-            RevealItem(0){Field(name,s("Nama anggaran","Budget name"),"budget-rename-name"){name=it.take(100)}}
+            TrackPageChoices(name)
+            RevealItem(0){Field(name,s("Nama anggaran","Budget name"),"budget-rename-name",caption=true){name=it.take(100)}}
             Error()
             RevealItem(1){Action(s("Simpan nama","Save name"),Modifier.fillMaxWidth().testTag("budget-rename-save"),true,!session.saving&&name.isNotBlank()){
                 model.applyBudget(BudgetChange.Rename(name))
@@ -485,7 +495,7 @@ private fun CompareBudget(ledger:Ledger, plan:BudgetPlan) {
             val assigned=remember(old){old.lines.fold(0L){sum,line->checkedSum(sum,line.assigned)}}
             CatalogRow(s.month(java.time.YearMonth.from(old.start)),s("Total alokasi","Total assigned"),assigned,
                 glyph=LajurGlyph.Calendar,modifier=Modifier.testTag("history-"+old.id),
-                expanded=open==old.id,open={open=if(open==old.id)null else old.id})
+                mode=RowMode.Disclosure(open==old.id),open={open=if(open==old.id)null else old.id})
             if(open==old.id) {
                 ArchivedLines(book,old,model)
             }

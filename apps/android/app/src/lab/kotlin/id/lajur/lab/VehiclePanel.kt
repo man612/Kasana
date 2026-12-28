@@ -70,27 +70,30 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
                 return
             }
             RevealItem(0){Card{
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+                    horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                    Badge(LajurGlyph.Vehicle,s.blue)
                     Column(Modifier.weight(1f)){
-                        Label(s("Nilai kendaraan","Vehicle value"),13,color=s.muted)
-                        FittedRollingMoney(total,30)
-                        InsightFold("vehicle-cost",s("Perubahan sejak beli","Change from purchase")){
-                            val changes=remember(ledger){ledger.vehicleChanges()}
-                            Label(s.grossMoney(changes.sumOf{it.second}),16,true)
-                            for((v,n) in changes)CatalogRow(ledger.vehicleAccount(v.id).name,s.grossMoney(n),modifier=Modifier.testTag("vehicle-cost-"+v.id),open={
-                                model.update{copy(panel=Panel.VehicleDetail,selectedVehicleId=v.id)}
-                            })
-                        }
+                        Label(s("Nilai kendaraan","Vehicle value"),13,true,s.muted)
+                        Label(list.size.toString()+s(" kendaraan · "," vehicles · ")+s.vehicleDate(ledger.asOf),12,color=s.muted)
                     }
-                    LajurIcon(LajurGlyph.Vehicle,s.blue,Modifier.size(30.dp))
                 }
-                Label(list.size.toString()+s(" kendaraan tercatat"," recorded vehicles"),12,color=s.muted)
+                FittedRollingMoney(total,30)
+                InsightFold("vehicle-cost",s("Perubahan sejak beli","Change from purchase")){
+                    val changes=remember(ledger){ledger.vehicleChanges()}
+                    Label(s.grossMoney(changes.sumOf{it.second}),16,true)
+                    for((v,n) in changes) CatalogRow(ledger.vehicleAccount(v.id).name,s.grossMoney(n),
+                        modifier=Modifier.testTag("vehicle-cost-"+v.id),open={
+                            model.update{copy(panel=Panel.VehicleDetail,selectedVehicleId=v.id)}
+                        })
+                }
                 Create()
             }}
             RevealItem(1){CatalogGroup{
                 list.forEachIndexed{i,v->
                     if(i>0)SheetRule()
-                    CatalogRow(ledger.vehicleAccount(v.id).name,v.make+" "+v.model+" · "+v.year,ledger.vehicleBalance(v.id),
+                    CatalogRow(ledger.vehicleAccount(v.id).name,s.vehicleType(v.method.type)+" · "+v.make+" "+v.model+" · "+v.year+
+                            "\n"+s("Sejak beli ","Since purchase ")+s.grossMoney(ledger.vehicleBalance(v.id).toBigInteger()-v.purchasePrice.toBigInteger()),ledger.vehicleBalance(v.id),
                         glyph=vehicleGlyph(v.method.type),modifier=Modifier.testTag("vehicle-row-"+v.id),
                         open={model.update{copy(panel=Panel.VehicleDetail,selectedVehicleId=v.id,vehicleIssue=null,groupReturnId=null)}})
                 }
@@ -208,7 +211,8 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
         Panel.VehicleOverride->{
             if(p==null)return
             val old=ledger.vehicleBalance(p.id)
-            var value by remember{mutableStateOf(old.toString())}
+            var value by rememberReading("vehicle.override"){mutableStateOf(old.toString())}
+            TrackPageChoices(value)
             val amount=value.toLongOrNull()?.takeIf{it in 0..ACCOUNT_INPUT_LIMIT}
             val key=remember{UUID.randomUUID().toString()}
             RevealItem(0){Card{
@@ -244,21 +248,22 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
     val s=style
     val creating=session.panel==Panel.VehicleCreate
     if(!creating&&(p==null||a==null))return
-    val id=remember{p?.id?:UUID.randomUUID().toString()}
-    var name by remember{mutableStateOf(a?.name.orEmpty())}
-    var make by remember{mutableStateOf(p?.make.orEmpty())}
-    var carModel by remember{mutableStateOf(p?.model.orEmpty())}
-    var trim by remember{mutableStateOf(p?.trim.orEmpty())}
-    var year by remember{mutableStateOf((p?.year?:ledger.asOf.year).toString())}
-    var plate by remember{mutableStateOf(p?.plate.orEmpty())}
-    var mileage by remember{mutableStateOf(p?.mileage?.toString().orEmpty())}
-    var price by remember{mutableStateOf(p?.purchasePrice?.toString().orEmpty())}
-    var dateText by remember{mutableStateOf((p?.purchaseDate?:ledger.asOf).toString())}
-    var type by remember{mutableStateOf(p?.method?.type)}
-    var preset by remember{mutableStateOf(p?.method?.preset)}
-    var rate by remember{mutableStateOf(p?.method?.rate?.toString().orEmpty())}
-    var floor by remember{mutableStateOf((p?.method?.floor?:10.0).toString())}
+    val id=rememberReading("vehicle.id",p?.id){mutableStateOf(p?.id?:UUID.randomUUID().toString())}.value
+    var name by rememberReading("vehicle.name",id){mutableStateOf(a?.name.orEmpty())}
+    var make by rememberReading("vehicle.make",id){mutableStateOf(p?.make.orEmpty())}
+    var carModel by rememberReading("vehicle.carModel",id){mutableStateOf(p?.model.orEmpty())}
+    var trim by rememberReading("vehicle.trim",id){mutableStateOf(p?.trim.orEmpty())}
+    var year by rememberReading("vehicle.year",id){mutableStateOf((p?.year?:ledger.asOf.year).toString())}
+    var plate by rememberReading("vehicle.plate",id){mutableStateOf(p?.plate.orEmpty())}
+    var mileage by rememberReading("vehicle.mileage",id){mutableStateOf(p?.mileage?.toString().orEmpty())}
+    var price by rememberReading("vehicle.price",id){mutableStateOf(p?.purchasePrice?.toString().orEmpty())}
+    var dateText by rememberReading("vehicle.dateText",id){mutableStateOf((p?.purchaseDate?:ledger.asOf).toString())}
+    var type by rememberReading("vehicle.type",id){mutableStateOf(p?.method?.type)}
+    var preset by rememberReading("vehicle.preset",id){mutableStateOf(p?.method?.preset)}
+    var rate by rememberReading("vehicle.rate",id){mutableStateOf(p?.method?.rate?.toString().orEmpty())}
+    var floor by rememberReading("vehicle.floor",id){mutableStateOf((p?.method?.floor?:10.0).toString())}
     val picker=rememberFormPicker()
+    TrackPageChoices(name,make,carModel,trim,year,plate,mileage,price,dateText,type,preset,rate,floor)
     val typeOpen=picker.value=="type"
     val presetOpen=picker.value=="preset"
     var query by remember{mutableStateOf("")}
@@ -268,74 +273,110 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
     val date=runCatching{LocalDate.parse(dateText)}.getOrNull()?.takeIf{it<=ledger.asOf&&it.year>=1900}
     val y=year.toIntOrNull()?.takeIf{it in 1900..(ledger.asOf.year+1)}
     val km=mileage.toIntOrNull()?.takeIf{it in 0..10_000_000}
-    val f=floor.replace(',','.').toDoubleOrNull()
+    val f=if(approvedPreset==VehiclePreset.Manual) p?.method?.floor ?: 10.0 else floor.replace(',','.').toDoubleOrNull()
     val r=if(approvedPreset?.hasRate==true)rate.replace(',','.').toDoubleOrNull()else null
     val method=if(approvedType!=null&&approvedPreset!=null&&f!=null)VehicleMethod(approvedType,approvedPreset,r,f).takeIf{it.valid}else null
     val estimate=remember(date,amount,method,p){if(creating&&date!=null&&amount!=null&&method!=null)vehicleValue(VehicleAnchor(date,amount,method),ledger.asOf)else p?.let{ledger.vehicleBalance(it.id)}}
-    FormWithPinnedAction(body={
-        RevealItem(0){Card{
-            PanelHeading(approvedType?.let{vehicleGlyph(it)}?:LajurGlyph.Vehicle,s("Nama kendaraan","Vehicle name"),
-                listOf(make,carModel,year).filter{it.isNotBlank()}.joinToString(" · ").ifBlank{null})
-            Field(name,s("Nama","Name"),"vehicle-name"){name=it.take(200)}
-            CatalogRow(s("Jenis kendaraan","Vehicle type"),approvedType?.let{s.vehicleType(it)}?:s("Pilih jenis","Choose type"),
-                glyph=vehicleGlyph(approvedType),modifier=Modifier.testTag("vehicle-type"),expanded=typeOpen,open={query="";picker.value=if(typeOpen)null else "type"})
-            MotionVisibility(typeOpen){
-                Column(verticalArrangement=Arrangement.spacedBy(5.dp)){
-                    Field(query,s("Cari jenis kendaraan","Search vehicle type"),"vehicle-type-search"){query=it}
-                    val matches=VehicleType.entries.filter{query.isBlank()||s.vehicleType(it).contains(query,true)||it.key.contains(query,true)}
-                    if(matches.isEmpty())Label(s("Jenis tidak ditemukan","No matching vehicle type"),13,color=s.muted)
-                    else CatalogGroup(picker=true){
-                        PanelList(Modifier.fillMaxWidth().heightIn(max=260.dp).testTag("vehicle-type-list")){
-                            itemsIndexed(matches,key={_,t->t.key}){i,t->
-                                if(i>0)SheetRule()
-                                CatalogRow(s.vehicleType(t),modifier=Modifier.testTag("vehicle-type-"+t.key),selected=t==type,open={
-                                    if(type!=t){type=t;preset=t.defaultPreset();rate=""};query="";picker.value=null
-                                })
-                            }
+    val formScroll = androidx.compose.foundation.rememberScrollState()
+    if (typeOpen || presetOpen || picker.value == "vehicle-date") {
+        val heading = when {
+            typeOpen -> s("Jenis kendaraan","Vehicle type")
+            presetOpen -> s("Cara menghitung nilai","Valuation method")
+            else -> s("Tanggal perolehan","Acquisition date")
+        }
+        Label(heading,17,true)
+        if (typeOpen) {
+            SearchEntry(query,s("Cari jenis kendaraan","Search vehicle type"),"vehicle-type-search"){query=it}
+            val matches=VehicleType.entries.filter{query.isBlank()||s.vehicleType(it).contains(query.trim(),true)||it.key.contains(query.trim(),true)}
+            if(matches.isEmpty())Label(s("Jenis tidak ditemukan","No matching vehicle type"),13,color=s.muted)
+            key(query) {
+                PanelList(Modifier.fillMaxWidth().selectableGroup().testTag("vehicle-type-list")){
+                    itemsIndexed(matches,key={_,t->t.key}){i,t->
+                        if(i>0)SheetRule()
+                        CatalogRadio(s.vehicleType(t),t==type,Modifier.testTag("vehicle-type-"+t.key),glyph=vehicleGlyph(t)){
+                            if(type!=t){type=t;preset=t.defaultPreset();rate=""}
+                            query="";picker.value=null
                         }
                     }
                 }
             }
+        } else Column(Modifier.fillMaxWidth().fadedScroll(androidx.compose.foundation.rememberScrollState()),
+            verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
+            if(presetOpen) Column(Modifier.selectableGroup()) {
+                approvedType?.presets()?.forEachIndexed{i,v->
+                    if(i>0)SheetRule()
+                    val explanation=when(v){
+                        VehiclePreset.Manual -> s("Nilai tetap sampai kamu mengubahnya.","Keep the value until you update it.")
+                        VehiclePreset.Straight -> s("Kurangi jumlah yang sama setiap tahun.","Deduct the same amount each year.")
+                        VehiclePreset.Custom -> s("Tentukan persentase penurunan per tahun.","Set an annual percentage decrease.")
+                        else -> s("Perkiraan otomatis sesuai jenis kendaraan.","Automatic estimate for this vehicle type.")
+                    }
+                    CatalogRadio(s.vehiclePreset(v),v==preset,Modifier.testTag("vehicle-preset-"+v.key),explanation){
+                        preset=v;picker.value=null
+                    }
+                }
+            } else {
+                PlanningCalendar(date,LocalDate.of(1900,1,1),ledger.asOf,"vehicle-date",ledger.asOf,true,picker){
+                    it?.let{dateText=it.toString()}
+                }
+                Label(s("Atau ketik tanggal (TTTT-BB-HH)","Or enter date (YYYY-MM-DD)"),13,true)
+                var typed by remember { mutableStateOf(dateText) }
+                Field(typed,"2026-12-15","vehicle-date-input"){typed=it.take(10)}
+                val validDate=runCatching{LocalDate.parse(typed)}.getOrNull()?.takeIf{it.year>=1900 && it<=ledger.asOf}
+                if(validDate==null) Label(s("Pilih tanggal sejak 1900 hingga hari ini.","Choose a date from 1900 through today."),13,color=s.red)
+                Action(s("Gunakan tanggal","Use date"),Modifier.fillMaxWidth().testTag("vehicle-date-apply"),true,validDate!=null){
+                    dateText=typed;picker.value=null
+                }
+            }
+        }
+        return
+    }
+    ScrollableFormWithPinnedAction(formScroll,body={
+        RevealItem(0){Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
+            Label(s("Identitas kendaraan","Vehicle details"),17,true)
+            Label(s("Nama kendaraan","Vehicle name"),13,true,s.muted)
+            Field(name,s("Nama","Name"),"vehicle-name"){name=it.take(200)}
+            CatalogLink(s("Jenis kendaraan","Vehicle type"),approvedType?.let{s.vehicleType(it)}?:s("Pilih jenis","Choose type"),
+                Modifier.testTag("vehicle-type"),vehicleGlyph(approvedType)){query="";picker.value="type"}
             Label(s("Merek","Make"),12,true,s.muted);Field(make,s("Merek kendaraan","Vehicle make"),"vehicle-make"){make=it.take(100)}
             Label(s("Model","Model"),12,true,s.muted);Field(carModel,s("Model kendaraan","Vehicle model"),"vehicle-model"){carModel=it.take(100)}
-            Label(s("Tahun","Year"),12,true,s.muted);Field(year,"2026","vehicle-year"){year=it.filter(Char::isDigit).take(4)}
+            Label(s("Tahun","Year"),12,true,s.muted);Field(year,ledger.asOf.year.toString(),"vehicle-year",keyboardType=androidx.compose.ui.text.input.KeyboardType.Number,issue=if(y==null)s("Tahun 1900 hingga ","Year 1900 to ")+(ledger.asOf.year+1) else null){year=it.filter(Char::isDigit).take(4)}
+            if(y==null) Label(s("Tahun harus antara 1900 dan ","Year must be between 1900 and ")+(ledger.asOf.year+1),13,color=s.red)
             Label(s("Varian (opsional)","Trim (optional)"),12,true,s.muted);Field(trim,s("Varian","Trim"),"vehicle-trim"){trim=it.take(100)}
         }}
-        RevealItem(1){Card{
-            Label(s("Perolehan","Acquisition"),15,true)
+        RevealItem(1){Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
+            SheetRule()
+            Label(s("Perolehan","Acquisition"),17,true)
             if(creating){
                 Label(s("Harga perolehan (Rp)","Acquisition cost (IDR)"),12,color=s.muted)
                 Field(price,"0","vehicle-price",true,26){price=it}
-                Label(s("Tanggal perolehan (TTTT-BB-HH)","Acquisition date (YYYY-MM-DD)"),12,color=s.muted)
-                Field(dateText,"2026-12-15","vehicle-date-input"){dateText=it.take(10)}
-                PlanningDate(date,LocalDate.of(1900,1,1),"vehicle-date",s("Pilih tanggal","Choose date"),ledger.asOf,picker,latest=ledger.asOf,required=true){it?.let{dateText=it.toString()}}
+                CatalogLink(s("Tanggal perolehan","Acquisition date"),date?.let{s.vehicleDate(it)},
+                    Modifier.testTag("vehicle-date"),LajurGlyph.Calendar){picker.value="vehicle-date"}
             }else{
                 FittedRollingMoney(requireNotNull(p).purchasePrice,22)
                 Label(s.vehicleDate(p.purchaseDate),12,color=s.muted)
             }
             Label(s("Pelat nomor (opsional)","License plate (optional)"),12,true,s.muted);Field(plate,s("Pelat nomor","Plate"),"vehicle-plate"){plate=it.take(32)}
-            Label(s("Odometer (km, opsional)","Mileage (km, optional)"),12,true,s.muted);Field(mileage,"0","vehicle-mileage"){mileage=it.filter(Char::isDigit).take(8)}
+            Label(s("Odometer (km, opsional)","Mileage (km, optional)"),12,true,s.muted);Field(mileage,"0","vehicle-mileage",keyboardType=androidx.compose.ui.text.input.KeyboardType.Number,issue=if(mileage.isNotEmpty()&&km==null)s("Maksimum 10 juta km","Maximum 10 million km") else null){mileage=it.filter(Char::isDigit).take(8)}
         }}
-        RevealItem(2){Card{
-            Label(s("Penilaian","Valuation"),15,true)
-            CatalogRow(s("Metode depresiasi","Depreciation method"),approvedPreset?.let{s.vehiclePreset(it)}?:s("Pilih jenis kendaraan dahulu","Choose vehicle type first"),
-                modifier=Modifier.testTag("vehicle-preset"),expanded=if(approvedType!=null)presetOpen else null,open=if(approvedType!=null)({picker.value=if(presetOpen)null else "preset"})else null)
-            MotionVisibility(presetOpen&&approvedType!=null){CatalogGroup(picker=true){
-                approvedType?.presets()?.forEachIndexed{i,v->
-                    if(i>0)SheetRule()
-                    CatalogRow(s.vehiclePreset(v),modifier=Modifier.testTag("vehicle-preset-"+v.key),selected=v==preset,open={preset=v;picker.value=null})
-                }
-            }}
+        RevealItem(2){Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
+            SheetRule()
+            Label(s("Penilaian","Valuation"),17,true)
+            Label(s("Perubahan nilai tidak mengubah arus kas.","Value changes do not affect cash flow."),13,color=s.muted)
+            if(approvedType==null) Label(s("Pilih jenis kendaraan dahulu","Choose vehicle type first"),13,color=s.muted)
+            else CatalogLink(s("Cara menghitung nilai","Valuation method"),approvedPreset?.let{s.vehiclePreset(it)},
+                Modifier.testTag("vehicle-preset")){picker.value="preset"}
             MotionVisibility(approvedPreset?.hasRate==true){Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
                 Label(s("Depresiasi tahunan (%)","Annual depreciation (%)"),12,true,s.muted)
-                Field(rate,"0","vehicle-rate"){rate=it.filter{c->c.isDigit()||c=='.'||c==','}.take(7)}
+                Field(rate,"0","vehicle-rate",keyboardType=androidx.compose.ui.text.input.KeyboardType.Decimal){rate=it.filter{c->c.isDigit()||c=='.'||c==','}.take(7)}
             }}
             if(approvedPreset!=VehiclePreset.Manual){
                 Label(s("Nilai sisa minimum (%)","Salvage floor (%)"),12,true,s.muted)
-                Field(floor,"10","vehicle-floor"){floor=it.filter{c->c.isDigit()||c=='.'||c==','}.take(7)}
+                Field(floor,"10","vehicle-floor",keyboardType=androidx.compose.ui.text.input.KeyboardType.Decimal){floor=it.filter{c->c.isDigit()||c=='.'||c==','}.take(7)}
             }
+            if(approvedPreset!=null && method==null) Label(s("Gunakan angka dari 0 hingga 100%.","Enter a percentage from 0 to 100."),13,color=s.red)
             if(estimate!=null){Label(s("Estimasi nilai saat ini","Estimated current value"),12,color=s.muted);FittedRollingMoney(estimate,24)}
-            if(!creating)Label(s("Metode baru berlaku dari nilai saat ini; histori sebelumnya tetap.","A new method starts from the current value; earlier history remains."),12,color=s.muted)
+            if(!creating)Label(s("Metode baru berlaku dari nilai saat ini. Riwayat sebelumnya tetap.","A new method starts from the current value. Earlier history remains."),12,color=s.muted)
         }}
         session.vehicleIssue?.let{Label(s.vehicleError(it),13,color=s.red)}
     },footer={

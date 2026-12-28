@@ -115,7 +115,7 @@ private fun RefundPicker(anchor: Entry, ledger: Ledger, select: (Entry)->Unit) {
             it.note.contains(q,true) || it.account.name.contains(q,true) || abs(it.signed).toString().contains(q) || it.category.name.contains(q,true)
         }
     }
-    Field(query,s("Cari catatan, rekening, nominal","Find note, account, amount"),"refund-search") {
+    SearchEntry(query,s("Cari catatan, rekening, nominal","Find note, account, amount"),"refund-search") {
         query=it.take(100)
         page=0
     }

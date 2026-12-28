@@ -371,6 +371,7 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
             var notes by rememberReading("schedule.notes",b){mutableStateOf(b?.notes.orEmpty())}
             var color by rememberReading("schedule.color",b){mutableStateOf(b?.color?:"#467fe0")}
             var occurrences by rememberReading("schedule.occurrences",b){mutableStateOf(b?.maxOccurrences?.toString().orEmpty())}
+            TrackPageChoices(name,amount,type,kind,frequency,start,end,due,account,category,notes,color,occurrences)
             val picker=rememberFormPicker()
             var open by picker
             fun expand(value:String){open=if(open==value)null else value}
@@ -389,33 +390,33 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                 }}
                 Label(s("2. Kapan berulang?","2. When does it repeat?"),16,true)
                 RevealItem(1){CatalogGroup{
-                    CatalogRow(s("Jenis","Type"),s.billType(type),modifier=Modifier.testTag("bill-type"),expanded=open=="type",open={expand("type")})
-                    MotionVisibility(open=="type",follow=true){CatalogGroup(picker=true){BillType.entries.forEachIndexed{index,t->if(index>0)SheetRule();CatalogRow(s.billType(t),selected=type==t,modifier=Modifier.testTag("bill-type-"+t.name),open={type=t;open=null})}}}
+                    CatalogRow(s("Jenis","Type"),s.billType(type),modifier=Modifier.testTag("bill-type"),mode=RowMode.Disclosure(open=="type"),open={expand("type")})
+                    MotionVisibility(open=="type",follow=true){CatalogGroup(picker=true, radioGroup=true){BillType.entries.forEachIndexed{index,t->if(index>0)SheetRule();CatalogRow(s.billType(t),mode=RowMode.Radio(type==t),modifier=Modifier.testTag("bill-type-"+t.name),open={type=t;open=null})}}}
                     SheetRule()
-                    CatalogRow(s("Frekuensi","Frequency"),s.frequency(frequency),modifier=Modifier.testTag("bill-frequency"),expanded=open=="frequency",open={expand("frequency")})
-                    MotionVisibility(open=="frequency",follow=true){CatalogGroup(picker=true){BillFrequency.entries.sortedBy{it!=BillFrequency.Daily}.forEachIndexed{index,f->if(index>0)SheetRule();CatalogRow(s.frequency(f),selected=frequency==f,modifier=Modifier.testTag("bill-frequency-"+f.name),open={frequency=f;open=null})}}}
+                    CatalogRow(s("Frekuensi","Frequency"),s.frequency(frequency),modifier=Modifier.testTag("bill-frequency"),mode=RowMode.Disclosure(open=="frequency"),open={expand("frequency")})
+                    MotionVisibility(open=="frequency",follow=true){CatalogGroup(picker=true, radioGroup=true){BillFrequency.entries.sortedBy{it!=BillFrequency.Daily}.forEachIndexed{index,f->if(index>0)SheetRule();CatalogRow(s.frequency(f),mode=RowMode.Radio(frequency==f),modifier=Modifier.testTag("bill-frequency-"+f.name),open={frequency=f;open=null})}}}
                 }}
                 Label(s("Tanpa tanggal jatuh tempo, jadwal tidak muncul di agenda.","Schedules without a due date stay off the agenda."),13,color=s.muted)
                 RevealItem(2){PlanningDate(start,null,"bill-start",s("Tanggal mulai","Start date"),ledger.asOf,picker,required=true){start=it?:ledger.asOf}}
                 RevealItem(3){PlanningDate(due,start,"bill-due",s("Jatuh tempo berikutnya","Next due date"),ledger.asOf,picker){due=it}}
                 RevealItem(4){PlanningDate(end,start,"bill-end",s("Tanggal akhir","End date"),ledger.asOf,picker){end=it}}
                 if(type==BillType.Installment)RevealItem(5){Card{Label(s("Jumlah periode","Number of periods"),12,true,s.muted)
-                    Field(occurrences,s("Opsional","Optional"),"bill-occurrences"){occurrences=it.filter(Char::isDigit).take(4)}}}
+                    Field(occurrences,s("Opsional","Optional"),"bill-occurrences",keyboardType=androidx.compose.ui.text.input.KeyboardType.Number){occurrences=it.filter(Char::isDigit).take(4)}}}
                 Label(s("3. Rincian tambahan","3. Optional details"),16,true)
                 RevealItem(6){CatalogGroup{
                     CatalogRow(s("Rekening","Account"),ledger.accounts.firstOrNull{it.id==account}?.name?:s("Tidak ditentukan","Not set"),
-                        modifier=Modifier.testTag("bill-account"),expanded=open=="account",open={expand("account")})
-                    MotionVisibility(open=="account",follow=true){CatalogGroup(picker=true){
-                        CatalogRow(s("Tidak ditentukan","Not set"),selected=account==null,open={account=null;open=null})
-                        ledger.activeManual().forEach{a->SheetRule();CatalogRow(a.name,s.money(ledger.balances.getValue(a)),selected=account==a.id,account=a,modifier=Modifier.testTag("bill-account-"+a.id),open={account=a.id;open=null})}
+                        modifier=Modifier.testTag("bill-account"),mode=RowMode.Disclosure(open=="account"),open={expand("account")})
+                    MotionVisibility(open=="account",follow=true){CatalogGroup(picker=true, radioGroup=true){
+                        CatalogRow(s("Tidak ditentukan","Not set"),mode=RowMode.Radio(account==null),open={account=null;open=null})
+                        ledger.activeManual().forEach{a->SheetRule();CatalogRow(a.name,s.money(ledger.balances.getValue(a)),mode=RowMode.Radio(account==a.id),account=a,modifier=Modifier.testTag("bill-account-"+a.id),open={account=a.id;open=null})}
                     }}
                     SheetRule()
                     CatalogRow(s("Kategori","Category"),ledger.categories.firstOrNull{it.id==category}?.name?:s("Tidak ditentukan","Not set"),
-                        modifier=Modifier.testTag("bill-category"),expanded=open=="category",open={expand("category")})
-                    MotionVisibility(open=="category",follow=true){CatalogGroup(picker=true){
-                        CatalogRow(s("Tidak ditentukan","Not set"),selected=category==null,open={category=null;open=null})
+                        modifier=Modifier.testTag("bill-category"),mode=RowMode.Disclosure(open=="category"),open={expand("category")})
+                    MotionVisibility(open=="category",follow=true){CatalogGroup(picker=true, radioGroup=true){
+                        CatalogRow(s("Tidak ditentukan","Not set"),mode=RowMode.Radio(category==null),open={category=null;open=null})
                         ledger.orderedCategories().filter{!it.protected}.forEach{c->SheetRule();CatalogRow(ledger.categoryPath(c.id),
-                            selected=category==c.id,modifier=Modifier.testTag("bill-category-"+c.id),open={category=c.id;open=null})}
+                            mode=RowMode.Radio(category==c.id),modifier=Modifier.testTag("bill-category-"+c.id),open={category=c.id;open=null})}
                     }}
                 }}
                 RevealItem(7){Card{

@@ -267,9 +267,9 @@ internal fun InstitutionPicker(preview: Account, enabled: Boolean, expanded: Boo
         val detected=remember(preview){preview.copy(logoKey=null)}
         val autoName=detected.institution()?.title ?: if(detected.markKey()==CASH_MARK) cash else fallback
         if(query.isBlank()){
-            CatalogGroup {
+            CatalogGroup(radioGroup=true){
                 CatalogRow("$auto · $autoName",s("Mengikuti nama akun","Follows the account name"),
-                    account=detected,selected=preview.logoKey==null,modifier=Modifier.testTag("logo-mode-auto"),open={select(null)})
+                    account=detected,mode=RowMode.Radio(preview.logoKey==null),modifier=Modifier.testTag("logo-mode-auto"),open={select(null)})
             }
             Label(s("Logo tetap","Fixed logo"),14,true)
         }

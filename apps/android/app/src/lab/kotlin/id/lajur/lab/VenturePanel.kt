@@ -88,7 +88,7 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
             var query by rememberReading("VenturePanel.query"){mutableStateOf("")}
             if(deals.isNotEmpty()){
                 Label(s("Usaha saya","My ventures"),16,true)
-                if(deals.size>3||query.isNotBlank())Field(query,s("Cari usaha","Search ventures"),"venture-search"){query=it.take(100)}
+                if(deals.size>3||query.isNotBlank())SearchEntry(query,s("Cari usaha","Search ventures"),"venture-search"){query=it.take(100)}
                 val matches=remember(deals,query){deals.filter{it.name.contains(query.trim(),true)}}
                 var shown by remember(query){mutableIntStateOf(8)}
                 if(matches.isEmpty())Label(s("Tidak ada usaha yang cocok.","No matching ventures."),14,color=s.muted)
@@ -158,16 +158,17 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
         }
         Panel.VenturePlatformEditor->{
             val id=remember(platform?.id){platform?.id?:UUID.randomUUID().toString()}
-            var name by remember(id){mutableStateOf(platform?.name.orEmpty())}
-            var website by remember(id){mutableStateOf(platform?.website.orEmpty())}
-            var description by remember(id){mutableStateOf(platform?.description.orEmpty())}
-            var terms by remember(id){mutableStateOf(VentureTermsText(platform?.terms?:VentureTerms()))}
+            var name by rememberReading("VenturePanel.form0.name", id){mutableStateOf(platform?.name.orEmpty())}
+            var website by rememberReading("VenturePanel.form0.website", id){mutableStateOf(platform?.website.orEmpty())}
+            var description by rememberReading("VenturePanel.form0.description", id){mutableStateOf(platform?.description.orEmpty())}
+            var terms by rememberReading("VenturePanel.form0.terms", id){mutableStateOf(VentureTermsText(platform?.terms?:VentureTerms()))}
+            TrackPageChoices(name,website,description,terms)
             FormWithPinnedAction({
                 Card{
                     PanelHeading(LajurGlyph.Globe,s("Informasi platform","Platform details"))
-                    Field(name,s("Nama platform","Platform name"),"venture-platform-name"){name=it.take(100)}
-                    Field(website,s("Situs (opsional, https://)","Website (optional, https://)"),"venture-platform-website"){website=it.take(200)}
-                    Field(description,s("Deskripsi","Description"),"venture-platform-description"){description=it.take(500)}
+                    Field(name,s("Nama platform","Platform name"),"venture-platform-name",caption=true){name=it.take(100)}
+                    Field(website,s("Situs (opsional, https://)","Website (optional, https://)"),"venture-platform-website",caption=true,keyboardType=androidx.compose.ui.text.input.KeyboardType.Uri){website=it.take(200)}
+                    Field(description,s("Deskripsi","Description"),"venture-platform-description",caption=true){description=it.take(500)}
                 }
                 VentureTermFields(terms){terms=it}
             },{
@@ -188,18 +189,19 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
         }
         Panel.VentureDealEditor->{
             val id=remember(deal?.id){deal?.id?:UUID.randomUUID().toString()}
-            var name by remember(id){mutableStateOf(deal?.name.orEmpty())}
-            var platformId by remember(id){mutableStateOf(deal?.platformId)}
+            var name by rememberReading("VenturePanel.form1.name", id){mutableStateOf(deal?.name.orEmpty())}
+            var platformId by rememberReading("VenturePanel.form1.platformId", id){mutableStateOf(deal?.platformId)}
             val picker=rememberFormPicker()
             val choosePlatform=picker.value=="platform"
-            var subtype by remember(id){mutableStateOf(deal?.subtype?:VentureSubtype.MultiCompany)}
-            var company by remember(id){mutableStateOf(deal?.company.orEmpty())}
-            var principal by remember(id){mutableStateOf(deal?.principal?.toString().orEmpty())}
-            var fee by remember(id){mutableStateOf(deal?.entryFee?.toString().orEmpty())}
-            var invested by remember(id){mutableStateOf((deal?.investmentDate?:ledger.asOf).toString())}
-            var expected by remember(id){mutableStateOf(deal?.expectedExit?.toString().orEmpty())}
-            var notes by remember(id){mutableStateOf(deal?.notes.orEmpty())}
-            var terms by remember(id){mutableStateOf(VentureTermsText(deal?.terms?:VentureTerms()))}
+            var subtype by rememberReading("VenturePanel.form1.subtype", id){mutableStateOf(deal?.subtype?:VentureSubtype.MultiCompany)}
+            var company by rememberReading("VenturePanel.form1.company", id){mutableStateOf(deal?.company.orEmpty())}
+            var principal by rememberReading("VenturePanel.form1.principal", id){mutableStateOf(deal?.principal?.toString().orEmpty())}
+            var fee by rememberReading("VenturePanel.form1.fee", id){mutableStateOf(deal?.entryFee?.toString().orEmpty())}
+            var invested by rememberReading("VenturePanel.form1.invested", id){mutableStateOf((deal?.investmentDate?:ledger.asOf).toString())}
+            var expected by rememberReading("VenturePanel.form1.expected", id){mutableStateOf(deal?.expectedExit?.toString().orEmpty())}
+            var notes by rememberReading("VenturePanel.form1.notes", id){mutableStateOf(deal?.notes.orEmpty())}
+            var terms by rememberReading("VenturePanel.form1.terms", id){mutableStateOf(VentureTermsText(deal?.terms?:VentureTerms()))}
+            TrackPageChoices(name,platformId,subtype,company,principal,fee,invested,expected,notes,terms)
             val locked=deal?.events?.isNotEmpty()==true
             val day=runCatching{LocalDate.parse(invested)}.getOrNull()
             val exit=expected.takeIf{it.isNotBlank()}?.let{runCatching{LocalDate.parse(it)}.getOrNull()}
@@ -207,11 +209,11 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
             FormWithPinnedAction({
                 Card{
                     PanelHeading(LajurGlyph.Layers,s("Informasi usaha","Deal details"))
-                    Field(name,s("Nama usaha","Deal name"),"venture-name"){name=it.take(100)}
+                    Field(name,s("Nama usaha","Deal name"),"venture-name",caption=true){name=it.take(100)}
                     DetailChoice(s("Platform","Platform"),ledger.venturePlatform(platformId)?.name?:s("Tanpa platform","Independent"),Modifier.testTag("venture-platform-choice"),expanded=choosePlatform){picker.value=if(choosePlatform)null else "platform"}
-                    if(choosePlatform)CatalogGroup(picker=true){
-                        CatalogRow(s("Tanpa platform","No platform"),selected=platformId==null,open={platformId=null;picker.value=null})
-                        ledger.catalog.venturePlatforms.forEach{p->SheetRule();CatalogRow(p.name,selected=platformId==p.id,open={
+                    if(choosePlatform)CatalogGroup(picker=true, radioGroup=true){
+                        CatalogRow(s("Tanpa platform","No platform"),mode=RowMode.Radio(platformId==null),open={platformId=null;picker.value=null})
+                        ledger.catalog.venturePlatforms.forEach{p->SheetRule();CatalogRow(p.name,mode=RowMode.Radio(platformId==p.id),open={
                             if(deal==null && platformId!=p.id)terms=VentureTermsText(p.terms)
                             platformId=p.id;picker.value=null
                         })}
@@ -221,7 +223,7 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
                         if(subtype==VentureSubtype.SingleCompany)0 else 1,tag={"venture-subtype-$it"}){
                         subtype=if(it==0)VentureSubtype.SingleCompany else VentureSubtype.MultiCompany
                     }
-                    Field(company,s("Perusahaan target (opsional)","Target company (optional)"),"venture-company"){company=it.take(100)}
+                    Field(company,s("Perusahaan target (opsional)","Target company (optional)"),"venture-company",caption=true){company=it.take(100)}
                 }
                 PanelHeading(LajurGlyph.Banknote,s("Modal dan tanggal","Capital and date"))
                 if(locked){
@@ -241,7 +243,7 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
                 }
                 PlanningDate(exit,day,"venture-expected-exit",s("Rencana pencairan (opsional)","Expected exit (optional)"),
                     ledger.asOf,picker){expected=it?.toString().orEmpty()}
-                Field(notes,s("Catatan","Notes"),"venture-notes"){notes=it.take(500)}
+                Field(notes,s("Catatan","Notes"),"venture-notes",caption=true){notes=it.take(500)}
             },{
                 if(session.ventureError)Label(s("Periksa nama, pokok, tanggal dan ketentuan investasi.","Check name, principal, dates and terms."),13,color=s.red)
                 Action(s("Simpan pendanaan","Save deal"),Modifier.fillMaxWidth().testTag("venture-save"),true,valid&&!session.saving){
@@ -350,14 +352,15 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
             val d=deal?:return
             val initial=d.events.isEmpty()
             val id=remember(d.id){UUID.randomUUID().toString()}
-            var kind by remember(id){mutableStateOf(if(initial)VentureEventKind.Initial else VentureEventKind.Distribution)}
+            var kind by rememberReading("VenturePanel.form2.kind", id){mutableStateOf(if(initial)VentureEventKind.Initial else VentureEventKind.Distribution)}
             val picker=rememberFormPicker()
             val expanded=picker.value=="kind"
-            var date by remember(id){mutableStateOf((if(initial)d.investmentDate else ledger.asOf).toString())}
-            var gross by remember(id){mutableStateOf("")}
-            var carry by remember(id){mutableStateOf("")}
-            var nav by remember(id){mutableStateOf("")}
-            var note by remember(id){mutableStateOf("")}
+            var date by rememberReading("VenturePanel.form2.date", id){mutableStateOf((if(initial)d.investmentDate else ledger.asOf).toString())}
+            var gross by rememberReading("VenturePanel.form2.gross", id){mutableStateOf("")}
+            var carry by rememberReading("VenturePanel.form2.carry", id){mutableStateOf("")}
+            var nav by rememberReading("VenturePanel.form2.nav", id){mutableStateOf("")}
+            var note by rememberReading("VenturePanel.form2.note", id){mutableStateOf("")}
+            TrackPageChoices(kind,date,gross,carry,nav,note)
             val carryBearing=kind in setOf(VentureEventKind.Distribution,VentureEventKind.Exit)
             val navRequired=kind in setOf(VentureEventKind.NavUpdate,VentureEventKind.Writedown,VentureEventKind.Exit)
             val grossRequired=kind !in setOf(VentureEventKind.Initial,VentureEventKind.NavUpdate,VentureEventKind.Writedown)
@@ -369,8 +372,8 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
                 PanelHeading(LajurGlyph.Layers,d.name,s.day(parsedDate?:d.investmentDate))
                 if(initial)Label(s("Aktivitas pertama mencatat modal awal.","The first event records initial capital."),13,color=s.muted)
                 else DetailChoice(s("Jenis aktivitas","Activity type"),s.ventureKind(kind),Modifier.testTag("venture-event-kind"),expanded=expanded){picker.value=if(expanded)null else "kind"}
-                if(expanded)CatalogGroup(picker=true){
-                    VentureEventKind.entries.filter{it!=VentureEventKind.Initial}.forEachIndexed{i,k->if(i>0)SheetRule();CatalogRow(s.ventureKind(k),selected=kind==k,modifier=Modifier.testTag("venture-kind-"+k.name),open={if(kind!=k){kind=k;gross="";carry="";nav=""};picker.value=null})}
+                if(expanded)CatalogGroup(picker=true, radioGroup=true){
+                    VentureEventKind.entries.filter{it!=VentureEventKind.Initial}.forEachIndexed{i,k->if(i>0)SheetRule();CatalogRow(s.ventureKind(k),mode=RowMode.Radio(kind==k),modifier=Modifier.testTag("venture-kind-"+k.name),open={if(kind!=k){kind=k;gross="";carry="";nav=""};picker.value=null})}
                 }
                 if(initial){
                     CatalogGroup{CatalogRow(s("Pokok","Principal"),amount=d.principal,glyph=LajurGlyph.Wallet);SheetRule();CatalogRow(s("Biaya masuk","Entry fee"),amount=d.actualEntryFee)}

@@ -32,12 +32,12 @@ private enum class NoticeFilter { Current, Unread, Hidden }
             Label(s("Pemberitahuan","Notifications"),18,true,modifier=Modifier.semantics{heading()})
             Label(s("Berdasarkan buku per ","Based on this book through ")+list.source.asOf+
                 s(". Diperiksa di aplikasi, tanpa pengiriman latar belakang.",". Checked in app, no background delivery."),13,color=s.muted)
-            CatalogGroup{
+            CatalogGroup(radioGroup=true){
                 for(option in NoticeFilter.entries)CatalogRow(when(option){
                     NoticeFilter.Current->s("Semua aktif","Current")
                     NoticeFilter.Unread->s("Belum dibaca","Unread")
                     NoticeFilter.Hidden->s("Disembunyikan","Hidden")
-                },selected=filter==option,modifier=Modifier.testTag("notice-filter-"+option.name),open={filter=option})
+                },mode=RowMode.Radio(filter==option),modifier=Modifier.testTag("notice-filter-"+option.name),open={filter=option})
             }
             if(filter!=NoticeFilter.Hidden && rows.any{list.status(it,marks)==NoticeState.Unread}){
                 Action(s("Tandai semua dibaca","Mark all read"),Modifier.fillMaxWidth().testTag("notice-read-all")){

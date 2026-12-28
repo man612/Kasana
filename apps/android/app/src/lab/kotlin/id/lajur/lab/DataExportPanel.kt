@@ -153,9 +153,9 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                                     Label(item.title.substringBefore(" "),13,true,if(choice.covered(item,chosen))s.actionText else s.text,align=TextAlign.Center)
                                 }
                             }
-                        } else CatalogGroup {
+                        } else CatalogGroup(radioGroup=true){
                             options.forEach { item ->
-                                CatalogRow(item.title,selected=format==item,modifier=Modifier.testTag("export-format-"+item.name),
+                                CatalogRow(item.title,mode=RowMode.Radio(format==item),modifier=Modifier.testTag("export-format-"+item.name),
                                     open=if(session.saving)null else ({format=item}))
                             }
                         }
@@ -247,7 +247,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                     Label(s("Rekening","Accounts"),15,true)
                     CatalogGroup{
                         CatalogRow(s("Filter rekening","Account filter"),if(!restricted)s("Semua rekening","All accounts")else accounts.size.toString()+s(" dipilih"," selected"),
-                            modifier=Modifier.testTag("export-accounts"),expanded=accountOpen,open={if(!session.saving)accountOpen=!accountOpen})
+                            modifier=Modifier.testTag("export-accounts"),mode=RowMode.Disclosure(accountOpen),open={if(!session.saving)accountOpen=!accountOpen})
                         Column(Modifier.resizeForContent()) { if (accountOpen) CatalogGroup(picker=true){
                             ChoiceSegments(listOf(s("Semua rekening","All accounts"),s("Pilih sendiri","Custom selection")),
                                 if(restricted)1 else 0,{if(it==0)"export-account-all" else "export-account-custom"},
@@ -272,7 +272,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                                     a.name.substringAfter(" - ", "").isNotBlank()
                                 CatalogRow(if (split) a.name.substringBefore(" - ") else a.name,
                                     if (split) a.name.substringAfter(" - ") else null,
-                                    selected=chosen,multiple=true,account=if(stackedName)null else a,modifier=Modifier.testTag("export-account-"+a.id),
+                                    mode=RowMode.Check(chosen),account=if(stackedName)null else a,modifier=Modifier.testTag("export-account-"+a.id),
                                     open=if(session.saving)null else ({
                                         restricted=true
                                         selected=ArrayList(if(chosen)accounts-a.id else accounts+a.id)
@@ -304,7 +304,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                     CatalogGroup{available.forEachIndexed{i,g->
                         if(i>0)SheetRule()
                         val chosen=g in groups
-                        CatalogRow(s.exportGroup(g),selected=chosen,multiple=true,modifier=Modifier.testTag("export-group-"+g.name),
+                        CatalogRow(s.exportGroup(g),mode=RowMode.Check(chosen),modifier=Modifier.testTag("export-group-"+g.name),
                             open={if(!session.saving)choices=ArrayList(if(chosen)groups-g else groups+g)})
                     }}
                     if (ExportGroup.Subscriptions in groups) Label(

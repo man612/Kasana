@@ -75,29 +75,29 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
         Label(s("Pilihan transaksi","Transaction defaults"),13,true,s.muted)
         CatalogGroup{
             CatalogRow(s("Rekening bawaan","Default account"),source?.name?:s("Otomatis","Automatic"),account=source,glyph=LajurGlyph.Wallet,
-                modifier=Modifier.testTag("general-account"),expanded=accountsOpen,open={accountsOpen=!accountsOpen;paymentsOpen=false})
+                modifier=Modifier.testTag("general-account"),mode=RowMode.Disclosure(accountsOpen),open={accountsOpen=!accountsOpen;paymentsOpen=false})
             MotionVisibility(accountsOpen,follow=true) {
-                CatalogGroup(picker=true){
+                CatalogGroup(picker=true, radioGroup=true){
                     SheetRule()
-                    CatalogRow(s("Otomatis","Automatic"),selected=source==null,modifier=Modifier.testTag("general-account-auto"),open={
+                    CatalogRow(s("Otomatis","Automatic"),mode=RowMode.Radio(source==null),modifier=Modifier.testTag("general-account-auto"),open={
                         model.update{copy(general=general.copy(defaultAccountId=null))};accountsOpen=false
                     })
                     ledger.activeManual().forEach{a->
-                        SheetRule();CatalogRow(a.name,s.accountKind(ledger.catalog.accounts[a.id]?.kind),selected=source?.id==a.id,
+                        SheetRule();CatalogRow(a.name,s.accountKind(ledger.catalog.accounts[a.id]?.kind),mode=RowMode.Radio(source?.id==a.id),
                             account=a,modifier=Modifier.testTag("general-account-"+a.id),open={model.update{copy(general=general.copy(defaultAccountId=a.id))};accountsOpen=false})
                     }
                 }
             }
             SheetRule()
             CatalogRow(s("Metode pembayaran","Default payment"),prefs.defaultPayment?.let{s.payment(it)}?:s("Otomatis","Automatic"),
-                glyph=LajurGlyph.Transfer,modifier=Modifier.testTag("general-payment"),expanded=paymentsOpen,open={paymentsOpen=!paymentsOpen;accountsOpen=false})
+                glyph=LajurGlyph.Transfer,modifier=Modifier.testTag("general-payment"),mode=RowMode.Disclosure(paymentsOpen),open={paymentsOpen=!paymentsOpen;accountsOpen=false})
             MotionVisibility(paymentsOpen,follow=true) {
-                CatalogGroup(picker=true){
-                    SheetRule();CatalogRow(s("Otomatis","Automatic"),selected=prefs.defaultPayment==null,modifier=Modifier.testTag("general-payment-auto"),open={
+                CatalogGroup(picker=true, radioGroup=true){
+                    SheetRule();CatalogRow(s("Otomatis","Automatic"),mode=RowMode.Radio(prefs.defaultPayment==null),modifier=Modifier.testTag("general-payment-auto"),open={
                         model.update{copy(general=general.copy(defaultPayment=null))};paymentsOpen=false
                     })
                     payments.forEach{payment->
-                        SheetRule();CatalogRow(s.payment(payment),selected=payment==prefs.defaultPayment,
+                        SheetRule();CatalogRow(s.payment(payment),mode=RowMode.Radio(payment==prefs.defaultPayment),
                             modifier=Modifier.testTag("general-payment-"+payment),open={model.update{copy(general=general.copy(defaultPayment=payment))};paymentsOpen=false})
                     }
                 }

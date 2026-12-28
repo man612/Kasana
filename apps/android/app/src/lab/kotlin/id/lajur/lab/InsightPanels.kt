@@ -16,7 +16,7 @@ internal val LocalAnalysisSection = staticCompositionLocalOf<MutableState<String
     val s=style
     val local=if(group==null)rememberReading("fold."+tag,tag){mutableStateOf(false)} else null
     val expanded=local?.value ?: (group?.value==tag)
-    if(local!=null && LocalSheetContent.current) {
+    if(local!=null && (LocalSheetContent.current || LocalPage.current)) {
         androidx.activity.compose.BackHandler(expanded){ local.value=false }
     }
     fun toggle(){
@@ -36,7 +36,7 @@ internal val LocalAnalysisSection = staticCompositionLocalOf<MutableState<String
                 Label(title,14,true,if(expanded)s.blue else s.text,modifier=Modifier.weight(1f))
                 DisclosureArrow(expanded)
             }
-        } else CatalogRow(title,glyph=glyph,modifier=target,expanded=expanded,open={toggle()})
+        } else CatalogRow(title,glyph=glyph,modifier=target,mode=RowMode.Disclosure(expanded),open={toggle()})
         MotionVisibility(expanded,follow=true) {
             Column(Modifier.fillMaxWidth().padding(bottom=6.dp),
                 verticalArrangement=Arrangement.spacedBy(8.dp)) {

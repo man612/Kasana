@@ -94,7 +94,7 @@ internal fun InvestmentProjectionParams.requiredMonthly(target:Long,real:Boolean
         Label(s("Modal awal ","Starting with ")+s.money(params.initialBalance.toLong())+" · "+params.annualReturn+
             s("% per tahun. Pakai setoran mengubah simulasi saja.","% a year. Applying changes only the estimate."),13,color=s.muted)
         Field(raw,s("Target rupiah","Target in IDR"),"target-value",true,18){raw=it}
-        CatalogRow(s("Daya beli hari ini","Today's purchasing power"),selected=real,multiple=true,open={real=!real})
+        CatalogRow(s("Daya beli hari ini","Today's purchasing power"),mode=RowMode.Check(real),open={real=!real})
         val amount=remember(raw,params,real){raw.toLongOrNull()?.let{params.requiredMonthly(it,real)}}
         if(params.years==0)Label(s("Pilih durasi minimal satu tahun di Asumsi.","Choose at least one year under Rates."),13,color=s.muted)
         else if(amount!=null && raw.wholeInput(12))Action(s("Pakai ","Use ")+s.money(amount)+s(" / bulan"," / month"),

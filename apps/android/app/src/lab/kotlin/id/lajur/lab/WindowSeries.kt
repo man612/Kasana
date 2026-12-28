@@ -122,7 +122,7 @@ internal fun Ledger.windowSeries(span:ReportSpan,period:GridPeriod,portfolios:Li
             if(choices.isNotEmpty()){
                 Label(s("Pilih buku investasi terpisah. Hindari menghitung aset yang sama dua kali.",
                     "Select separate investment books. Avoid counting assets twice."),13,color=s.muted)
-                for(p in choices)CatalogRow(p.name,selected=p.id in selected,multiple=true,
+                for(p in choices)CatalogRow(p.name,mode=RowMode.Check(p.id in selected),
                     modifier=Modifier.testTag(tag+"-include-"+p.id),open={selected=if(p.id in selected)selected-p.id else selected+p.id})
             }else if(drivers)Label(s("Belum ada portofolio aktif.","No active portfolios."),13)
         }
@@ -134,10 +134,10 @@ internal fun Ledger.windowSeries(span:ReportSpan,period:GridPeriod,portfolios:Li
                     Label(s("Pilih kategori","Choose category"),15,true,modifier=Modifier.weight(1f))
                     BareAction(s("Batal","Cancel"),Modifier.testTag("series-back")){choosing=false}
                 }
-                CatalogGroup(picker=true) {
-                    CatalogRow(s("Semua kategori","All categories"),selected=category==null,open={category=null;choosing=false})
+                CatalogGroup(picker=true, radioGroup=true){
+                    CatalogRow(s("Semua kategori","All categories"),mode=RowMode.Radio(category==null),open={category=null;choosing=false})
                     for(c in book.orderedCategories().filter{!it.protected && it.parentId==null})
-                        CatalogRow(c.name,selected=c.id==category,modifier=Modifier.testTag("series-filter-"+c.id),open={category=c.id;choosing=false})
+                        CatalogRow(c.name,mode=RowMode.Radio(c.id==category),modifier=Modifier.testTag("series-filter-"+c.id),open={category=c.id;choosing=false})
                 }
                 return@InsightFold
             }

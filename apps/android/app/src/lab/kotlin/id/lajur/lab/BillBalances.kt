@@ -58,8 +58,8 @@ internal fun Ledger.projectBills(account:Account,length:Int,includeIncome:Boolea
         Label(s("Saldo akhir hari dari jadwal berulang saja. Transaksi rencana terpisah. Simulasi tidak mencatat transaksi.",
             "End-of-day balances for recurring schedules only. Plans are separate. No transactions are posted."),13)
         if(unassigned>0)Label(unassigned.toString()+s(" jadwal aktif tanpa rekening yang cocok."," active schedules have no matching account."),13,color=s.muted)
-        CatalogGroup{
-            for(a in accounts)CatalogRow(a.name,amount=book.balances.getValue(a),selected=a==selected,
+        CatalogGroup(radioGroup=true){
+            for(a in accounts)CatalogRow(a.name,amount=book.balances.getValue(a),mode=RowMode.Radio(a==selected),
                 modifier=Modifier.testTag("simulate-"+a.id),open={selected=a})
         }
         val horizons=listOf(7,30,90)

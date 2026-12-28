@@ -117,7 +117,7 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
             val periods=picker.value=="period"
             val accounts=picker.value=="account"
             CatalogRow(s("Periode","Period"),periodTitle,glyph=LajurGlyph.Calendar,
-                modifier=Modifier.testTag("range-periods"),expanded=periods,
+                modifier=Modifier.testTag("range-periods"),mode=RowMode.Disclosure(periods),
                 open={picker.value=if(periods)null else "period"})
             MotionVisibility(periods,follow=true){
                 CatalogGroup(picker=true){
@@ -126,13 +126,13 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
                             val option=remember(book,prefs.payday,account,preset){preset.select(book,prefs,account)} ?: continue
                             val visible=option.observed(book.asOf,account) ?: continue
                             val dates=s.reportDates(visible)
-                            CatalogRow(name(preset),dates,selected=chosen==preset,
+                            CatalogRow(name(preset),dates,mode=RowMode.Radio(chosen==preset),
                                 modifier=Modifier.testTag("period-choice-"+preset.name),open={choose(option,preset)})
                         }
-                        CatalogRow(ytd,selected=yearToDate,modifier=Modifier.testTag("range-ytd"),open={
+                        CatalogRow(ytd,mode=RowMode.Radio(yearToDate),modifier=Modifier.testTag("range-ytd"),open={
                             choose(ReportSpan(book.asOf.withDayOfYear(1),book.asOf).window(prefs.payday),year=true)
                         })
-                        CatalogRow(custom,selected=manual,modifier=Modifier.testTag("range-custom"),open={
+                        CatalogRow(custom,mode=RowMode.Radio(manual),modifier=Modifier.testTag("range-custom"),open={
                             if(!s.english && !manual && span!=null){
                                 val format=java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu",java.util.Locale.ROOT)
                                 from=span.from.format(format)
@@ -172,13 +172,13 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
             if(prefs.payday!=1)Label(s("Siklus mulai tanggal ","Cycles start on day ")+prefs.payday,13,color=s.muted)
             SheetRule()
             CatalogRow(s("Rekening","Account"),book.accounts.firstOrNull{it.id==account}?.name?:s("Semua rekening","All accounts"),
-                glyph=LajurGlyph.Wallet,modifier=Modifier.testTag("range-accounts"),expanded=accounts,
+                glyph=LajurGlyph.Wallet,modifier=Modifier.testTag("range-accounts"),mode=RowMode.Disclosure(accounts),
                 open={picker.value=if(accounts)null else "account"})
             MotionVisibility(accounts,follow=true){
                 CatalogGroup(picker=true){
                     Column(Modifier.selectableGroup()){
-                        CatalogRow(s("Semua rekening","All accounts"),selected=account==null,modifier=Modifier.testTag("range-all"),open={changeAccount(null)})
-                        for(a in book.accounts)CatalogRow(a.name,selected=account==a.id,
+                        CatalogRow(s("Semua rekening","All accounts"),mode=RowMode.Radio(account==null),modifier=Modifier.testTag("range-all"),open={changeAccount(null)})
+                        for(a in book.accounts)CatalogRow(a.name,mode=RowMode.Radio(account==a.id),
                             modifier=Modifier.testTag("range-account-"+a.id),open={changeAccount(a.id)})
                     }
                 }
@@ -296,7 +296,7 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
         }
     }
     InsightFold("range-axes",s("Kelompokkan menurut ","Group by ")+s.dimension(r.axis)){
-        for(axis in PivotAxis.entries)CatalogRow(s.dimension(axis),selected=axis==r.axis,
+        for(axis in PivotAxis.entries)CatalogRow(s.dimension(axis),mode=RowMode.Radio(axis==r.axis),
             modifier=Modifier.testTag("range-axis-"+axis.name),open={select(axis)})
     }
     if(previous!=null && (r.count>0 || previous.count>0)){
@@ -358,7 +358,7 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
     if(kind==ReportKind.Trends && r.count>0)InsightFold("trend-granularity",s("Grafik per periode","Chart by period")){
         var width by rememberReading("RangePanel.width"){mutableIntStateOf(1)}
         for((n,title) in listOf(1 to s("Bulanan","Monthly"),3 to s("Triwulanan","Quarterly"),12 to s("Tahunan","Yearly")))
-            CatalogRow(title,selected=width==n,modifier=Modifier.testTag("trend-width-"+n),open={width=n})
+            CatalogRow(title,mode=RowMode.Radio(width==n),modifier=Modifier.testTag("trend-width-"+n),open={width=n})
         val groups=remember(r,width){r.trendGroups(width)}
         val peak=groups.maxOf{maxOf(it.second.income,it.second.expense)}.toDouble()
         var size by remember(width){mutableIntStateOf(12)}
@@ -433,7 +433,7 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
                 FlowMetric.Income->s("Pemasukan","Income")
                 FlowMetric.Net->s("Arus kas bersih","Net cash flow")
             }
-            CatalogRow(label,selected=metric==option,modifier=Modifier.testTag("range-metric-"+option.name),open={selected=option})
+            CatalogRow(label,mode=RowMode.Radio(metric==option),modifier=Modifier.testTag("range-metric-"+option.name),open={selected=option})
         }
         val changes=remember(current,previous,metric){current.changesSince(previous,metric)}
         val delta=remember(changes){changes.sumOf{it.amount}}

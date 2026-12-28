@@ -75,13 +75,13 @@ internal fun Session.changeInvite(book:Ledger,item:SharedItem,previous:ShareInvi
             if(stale)Label(s("Data berubah. Tinjau kembali.","Data changed. Review again."),13,color=s.red)
             if(held==null){
                 Card{
-                    Field(email,"name@example.invalid","resource-email"){email=it.take(128);stale=false}
-                    for(p in SharePermission.entries)CatalogRow(s.sharePermission(p),selected=permission==p,
+                    Field(email,s("Email penerima","Recipient email"),"resource-email",caption=true,keyboardType=androidx.compose.ui.text.input.KeyboardType.Email){email=it.take(128);stale=false}
+                    for(p in SharePermission.entries)CatalogRow(s.sharePermission(p),mode=RowMode.Radio(permission==p),
                         modifier=Modifier.testTag("resource-permission-"+p.name),open={permission=p})
                     if(permission!=SharePermission.Read && item.kind==ShareKind.Account){
                         for(option in ShareWriteScope.entries)CatalogRow(
                             if(option==ShareWriteScope.Own)s("Transaksi sendiri","Own transactions")else s("Semua transaksi","All transactions"),
-                            selected=scope==option,modifier=Modifier.testTag("resource-scope-"+option.name),open={scope=option})
+                            mode=RowMode.Radio(scope==option),modifier=Modifier.testTag("resource-scope-"+option.name),open={scope=option})
                     }
                     val access=ShareAccess.normalized(item.kind,permission,scope)!!
                     val proposal=session.previewInvite(book,item,email,access,now)

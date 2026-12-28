@@ -62,16 +62,17 @@ internal fun MetadataPanel(session: Session, ledger: Ledger, model: LabModel) {
     when(session.panel) {
         Panel.MetadataEditor -> {
             val id = remember(context) { context.id ?: UUID.randomUUID().toString() }
-            var name by remember(context) { mutableStateOf(payee?.name ?: tag?.name ?: context.seed) }
-            var color by remember(context) { mutableStateOf(payee?.color ?: tag?.color ?: metadataColors.first()) }
-            var initials by remember(context) { mutableStateOf(payee?.initials.orEmpty()) }
-            var mode by remember(context){mutableStateOf(payee?.categoryMode?:PayeeCategoryMode.Hint)}
-            var category by remember(context) { mutableStateOf(payee?.categoryId) }
-            var description by remember(context) { mutableStateOf(tag?.description.orEmpty()) }
-            var icon by remember(context) { mutableStateOf(tag?.icon) }
-            var selecting by remember(context) { mutableStateOf(false) }
-            var defaultTags by remember(context){mutableStateOf(payee?.defaultTags.orEmpty())}
-            var tagSelecting by remember(context){mutableStateOf(false)}
+            var name by rememberReading("MetadataPanels.form0.name", context){mutableStateOf(payee?.name ?: tag?.name ?: context.seed) }
+            var color by rememberReading("MetadataPanels.form0.color", context){mutableStateOf(payee?.color ?: tag?.color ?: metadataColors.first()) }
+            var initials by rememberReading("MetadataPanels.form0.initials", context){mutableStateOf(payee?.initials.orEmpty()) }
+            var mode by rememberReading("MetadataPanels.form0.mode", context){mutableStateOf(payee?.categoryMode?:PayeeCategoryMode.Hint)}
+            var category by rememberReading("MetadataPanels.form0.category", context){mutableStateOf(payee?.categoryId) }
+            var description by rememberReading("MetadataPanels.form0.description", context){mutableStateOf(tag?.description.orEmpty()) }
+            var icon by rememberReading("MetadataPanels.form0.icon", context){mutableStateOf(tag?.icon) }
+            var selecting by rememberReading("MetadataPanels.form0.selecting", context){mutableStateOf(false) }
+            var defaultTags by rememberReading("MetadataPanels.form0.defaultTags", context){mutableStateOf(payee?.defaultTags.orEmpty())}
+            var tagSelecting by rememberReading("MetadataPanels.form0.tagSelecting", context){mutableStateOf(false)}
+            TrackPageChoices(name,color,initials,mode,category,description,icon,defaultTags)
             val protected = tag?.let { coreTag(it.name) } == true
             FormWithPinnedAction(body={
             RevealItem(0) {
@@ -107,7 +108,7 @@ internal fun MetadataPanel(session: Session, ledger: Ledger, model: LabModel) {
             if(isPayee) RevealItem(1) {
                 CatalogGroup {
                     InsightFold("payee-local-mode",s("Kategori saat impor","Import category")+" · "+s.payeeMode(mode)){
-                        for(m in PayeeCategoryMode.entries)CatalogRow(s.payeeMode(m),selected=m==mode,
+                        for(m in PayeeCategoryMode.entries)CatalogRow(s.payeeMode(m),mode=RowMode.Radio(m==mode),
                             modifier=Modifier.testTag("payee-local-"+m.name),open=if(enabled)({mode=m})else null)
                         Label(s("Berlaku untuk impor CSV yang mengizinkan kategori otomatis.",
                             "Applies to CSV imports with auto-categorization enabled."),13,color=s.muted)
@@ -131,7 +132,7 @@ internal fun MetadataPanel(session: Session, ledger: Ledger, model: LabModel) {
                     MotionVisibility(tagSelecting){
                         Column{
                             ledger.catalog.tags.forEach{tag->SheetRule()
-                                CatalogRow(tag.name,selected=tag.id in defaultTags,multiple=true,
+                                CatalogRow(tag.name,mode=RowMode.Check(tag.id in defaultTags),
                                     modifier=Modifier.testTag("metadata-payee-tag-"+tag.id),
                                     open=if(enabled) ({
                                         defaultTags=if(tag.id in defaultTags)defaultTags-tag.id else defaultTags+tag.id
@@ -192,14 +193,14 @@ internal fun MetadataPanel(session: Session, ledger: Ledger, model: LabModel) {
                 Label(s("Semua transaksi dan alias akan dipindah ke penerima tujuan. Saldo tidak berubah.",
                     "Transactions and aliases move to the selected payee. Balances remain unchanged."),13,color=s.muted)
             } }
-            RevealItem(1) { Field(query,s("Cari penerima tujuan","Find target payee"),"metadata-merge-search"){query=it.take(200)} }
-            RevealItem(2) { CatalogGroup {
+            RevealItem(1) { SearchEntry(query,s("Cari penerima tujuan","Find target payee"),"metadata-merge-search"){query=it.take(200)} }
+            RevealItem(2) { CatalogGroup(radioGroup=true){
                 val matches=ledger.catalog.payees.filter{it.id!=source.id && it.name.contains(query.trim(),true)}
                 if(matches.isEmpty())Label(s("Penerima tujuan tidak ditemukan.","No matching destination."),13,
                     color=s.muted,modifier=Modifier.padding(16.dp))
                 matches.forEachIndexed{i,item->
                     if(i>0) SheetRule()
-                    CatalogRow(item.name,selected=selected==item.id,tint=pigment(item.color),
+                    CatalogRow(item.name,mode=RowMode.Radio(selected==item.id),tint=pigment(item.color),
                         modifier=Modifier.testTag("merge-target-"+item.id),open={selected=item.id})
                 }
             } }
@@ -213,7 +214,8 @@ internal fun MetadataPanel(session: Session, ledger: Ledger, model: LabModel) {
         }
         Panel.MetadataAlias -> {
             val source=payee ?: return
-            var alias by remember { mutableStateOf("") }
+            var alias by rememberReading("MetadataPanels.form1.alias"){mutableStateOf("") }
+            TrackPageChoices(alias)
             RevealItem(0) { Card {
                 PanelHeading(LajurGlyph.Link,source.name,s("Alias · ","Aliases · ")+source.aliases.size)
                 Label(s("Nama lain yang merujuk pada penerima ini.", "Alternative names for this payee."),13,color=s.muted)

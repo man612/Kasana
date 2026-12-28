@@ -66,11 +66,11 @@ private fun Style.interval(value:TagCadence)=when(value){
             var day by remember{mutableStateOf((old?.day?:1).toString())}
             var checkAmount by remember{mutableStateOf(old?.threshold!=null)}
             Card{
-                for(c in TagCadence.entries)CatalogRow(s.interval(c),selected=period==c,
+                for(c in TagCadence.entries)CatalogRow(s.interval(c),mode=RowMode.Radio(period==c),
                     modifier=Modifier.testTag("tag-period-"+c.name),open={period=c})
                 if(period.span!=0)Field(day,s("Tanggal 1–31","Day 1–31"),"tag-alert-day",true){day=it.take(2)}
-                CatalogRow(s("Transaksi baru","New records"),selected=!checkAmount,open={checkAmount=false})
-                CatalogRow(s("Total melebihi batas","Total exceeds threshold"),selected=checkAmount,
+                CatalogRow(s("Transaksi baru","New records"),mode=RowMode.Radio(!checkAmount),open={checkAmount=false})
+                CatalogRow(s("Total melebihi batas","Total exceeds threshold"),mode=RowMode.Radio(checkAmount),
                     modifier=Modifier.testTag("tag-alert-amount"),open={checkAmount=true})
                 if(checkAmount)Field(amount,s("Batas rupiah","Limit in IDR"),"tag-alert-limit",true){amount=it}
                 val value=if(checkAmount)parseLabAmount(amount) else null

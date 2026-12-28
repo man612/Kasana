@@ -41,7 +41,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
     var query by rememberReading("TrackerPanels.query"){mutableStateOf("")}
     var archived by rememberReading("TrackerPanels.archived"){mutableStateOf(false)}
     RevealItem(0){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
-        Box(Modifier.weight(1f)){Field(query,if(androidx.compose.ui.platform.LocalDensity.current.fontScale>1.15f)s("Cari","Search")else s("Cari pelacak","Find trackers"),"tracker-search"){query=it.take(100)}}
+        Box(Modifier.weight(1f)){SearchEntry(query,if(androidx.compose.ui.platform.LocalDensity.current.fontScale>1.15f)s("Cari","Search")else s("Cari pelacak","Find trackers"),"tracker-search"){query=it.take(100)}}
         Action(s("Tambah","Add"),Modifier.testTag("tracker-create"),true){model.update{copy(panel=Panel.TrackerCreate,selectedEntityId=null,trackerIssue=null)}}
     }}
     var mode by rememberReading("TrackerPanels.mode"){mutableStateOf(TrackerMode.All)}
@@ -69,12 +69,12 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
         if(expanded)CatalogGroup(picker=true){
             for(option in TrackerMode.entries){
                 val n=if(option==TrackerMode.All)live.size else live.count{it.rulesEnabled==(option==TrackerMode.Automatic)}
-                CatalogRow(caption(option)+" · "+n,selected=mode==option,modifier=Modifier.testTag("tracker-mode-"+option.name),
+                CatalogRow(caption(option)+" · "+n,mode=RowMode.Radio(mode==option),modifier=Modifier.testTag("tracker-mode-"+option.name),
                     open={mode=option})
             }
-            CatalogRow(s("Berisiko atau melewati batas","At risk or over limit"),selected=attention,multiple=true,
+            CatalogRow(s("Berisiko atau melewati batas","At risk or over limit"),mode=RowMode.Check(attention),
                 modifier=Modifier.testTag("tracker-risk"),open={attention=!attention})
-            if(saved>0 && !attention)CatalogRow(s("Sertakan arsip","Include archived")+" · "+saved,selected=archived,multiple=true,
+            if(saved>0 && !attention)CatalogRow(s("Sertakan arsip","Include archived")+" · "+saved,mode=RowMode.Check(archived),
                 modifier=Modifier.testTag("tracker-archives"),open={archived=!archived})
         }
     }}
@@ -142,7 +142,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
     var show by remember(t.id){mutableStateOf(false)}
     var limit by remember(t.id){mutableIntStateOf(10)}
     CatalogRow(s("Transaksi yang dikecualikan","Excluded entries")+" · "+rows.size,
-        modifier=Modifier.testTag("tracker-exclusions"),expanded=show,open={show=!show})
+        modifier=Modifier.testTag("tracker-exclusions"),mode=RowMode.Disclosure(show),open={show=!show})
     androidx.activity.compose.BackHandler(show){show=false}
     if(show)CatalogGroup{
         Label(s("Izinkan lagi agar transaksi bisa ditautkan jika memenuhi aturan. Saldo tetap.",
@@ -169,16 +169,17 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
     when(session.panel){
         Panel.TrackerCreate,Panel.TrackerEdit->{
             val id=remember{t?.id?:UUID.randomUUID().toString()}
-            var name by remember{mutableStateOf(t?.name.orEmpty())}
-            var start by remember{mutableStateOf(t?.start)}
-            var end by remember{mutableStateOf(t?.end)}
-            var limit by remember{mutableStateOf(t?.limit?.toString().orEmpty())}
-            var kind by remember{mutableStateOf(t?.kind?:TrackerKind.Spending)}
-            var color by remember{mutableStateOf(t?.color?:"#4384ce")}
-            var enabled by remember{mutableStateOf(t?.rulesEnabled?:false)}
-            var cleanup by remember{mutableStateOf(t?.rulesCleanup?:true)}
-            var categories by remember{mutableStateOf(t?.categoryIds.orEmpty())}
-            var tags by remember{mutableStateOf(t?.tagIds.orEmpty())}
+            var name by rememberReading("TrackerPanels.form0.name"){mutableStateOf(t?.name.orEmpty())}
+            var start by rememberReading("TrackerPanels.form0.start"){mutableStateOf(t?.start)}
+            var end by rememberReading("TrackerPanels.form0.end"){mutableStateOf(t?.end)}
+            var limit by rememberReading("TrackerPanels.form0.limit"){mutableStateOf(t?.limit?.toString().orEmpty())}
+            var kind by rememberReading("TrackerPanels.form0.kind"){mutableStateOf(t?.kind?:TrackerKind.Spending)}
+            var color by rememberReading("TrackerPanels.form0.color"){mutableStateOf(t?.color?:"#4384ce")}
+            var enabled by rememberReading("TrackerPanels.form0.enabled"){mutableStateOf(t?.rulesEnabled?:false)}
+            var cleanup by rememberReading("TrackerPanels.form0.cleanup"){mutableStateOf(t?.rulesCleanup?:true)}
+            var categories by rememberReading("TrackerPanels.form0.categories"){mutableStateOf(t?.categoryIds.orEmpty())}
+            var tags by rememberReading("TrackerPanels.form0.tags"){mutableStateOf(t?.tagIds.orEmpty())}
+            TrackPageChoices(name,start,end,limit,kind,color,enabled,cleanup,categories,tags)
             val picker=rememberFormPicker()
             val catOpen=picker.value=="categories"
             val tagsOpen=picker.value=="tags"
@@ -198,7 +199,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
             ScrollableFormWithPinnedAction(formScroll,body={
                 RevealItem(0){Card{
                     PanelHeading(LajurGlyph.Gauge,s("Nama pelacak","Tracker name"),s.kind(kind),pigment(color))
-                    Field(name,s("Nama","Name"),"tracker-name"){name=it.take(100)}
+                    Field(name,s("Nama","Name"),"tracker-name",caption=true){name=it.take(100)}
                     Palette(color,!session.saving){color=it}
                 }}
                 RevealItem(1){
@@ -369,7 +370,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
             FormWithPinnedAction(body={
                 PanelHeading(LajurGlyph.Link,t.name,s.range(t))
                 Label(s("Pilih transaksi yang sudah ada. Saldo tetap sama.","Choose existing transactions. Your balance stays the same."),13,color=s.muted)
-                RevealItem(0){Field(query,s("Cari transaksi","Find records"),"tracker-link-search"){query=it.take(100)}}
+                RevealItem(0){SearchEntry(query,s("Cari transaksi","Find records"),"tracker-link-search"){query=it.take(100)}}
                 if(candidates.isEmpty())Label(s("Tidak ada transaksi yang cocok.","No matching transactions."),13,color=s.muted)
                 CatalogGroup{candidates.take(shown).forEachIndexed{i,e->
                     if(i>0)SheetRule()
@@ -465,7 +466,7 @@ private fun TrackerRulePicker(ledger:Ledger,categoryTab:Boolean,categories:Set<S
             matchingTags.forEachIndexed{index,tag->
                 key(tag.id){
                     if(index>0)SheetRule()
-                    CatalogRow(tag.name,selected=tag.id in tags,multiple=true,
+                    CatalogRow(tag.name,mode=RowMode.Check(tag.id in tags),
                         modifier=Modifier.testTag("tracker-tag-"+tag.id),open={onTag(tag.id)})
                 }
             }

@@ -31,7 +31,7 @@ private fun Modifier.tabItem(progress:State<Float>,index:Int)=
     revealAt(progress,index,travel=15f,initialAlpha=.60f)
 
 @Composable
-internal fun Workspace(source: State<Session>, ledger: Ledger, model: LabModel, renderTab: Tab, backdrop:GlassSource? = null) {
+internal fun Workspace(source: State<Session>, ledger: Ledger, model: LabModel, renderTab: Tab, backdrop:GlassSource? = null, retained: LazyListState? = null) {
     val session by remember(source) { derivedStateOf(structuralEqualityPolicy()) { source.value.workspace() } }
     val month = ledger.months[session.offset.coerceIn(0, ledger.months.lastIndex)]
     val tab = renderTab
@@ -45,7 +45,7 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, model: LabModel, 
     var activityDay by remember(tab,filter,filters,session.offset,session.saved) { mutableStateOf<java.time.LocalDate?>(null) }
     // Restore the visible lazy item before ReviewMemory rebinds the controls
     // inside it. Save only the index and pixel offset, never a row or its key.
-    val viewport = key(tab, activityDay != null) { rememberLazyListState() }
+    val viewport = retained ?: key(tab, activityDay != null) { rememberLazyListState() }
     OnScrollHome(viewport) { reduce ->
         if (reduce) viewport.scrollToItem(0) else viewport.animateScrollToItem(0)
     }
@@ -119,6 +119,16 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
     val before = remember(result,activityDay!=null) { previous[0] }
     SideEffect { previous[0]=result }
     // A fold belongs to this workspace, not to a recycled header or a result page.
+    val oldestFirst = if (tab == Tab.Journal) rememberReading("journal.oldest"){ mutableStateOf(false) } else null
+    // Order only the rendered groups. Report scope, contributions and exports stay in ledger order.
+    val journalDays = remember(result, oldestFirst?.value, activityDay) {
+        val days = result?.groups.orEmpty()
+        when {
+            activityDay != null -> days.filterKeys { it == activityDay }
+            oldestFirst?.value == true -> days.toSortedMap().mapValues { it.value.asReversed() }
+            else -> days
+        }
+    }
     val journalFold=if(tab==Tab.Journal) rememberReading("journal.fold"){mutableStateOf(JournalFold.Closed)} else null
     if (journalFold!=null) {
         androidx.activity.compose.BackHandler(activityDay==null && journalFold.value!=JournalFold.Closed &&
@@ -224,13 +234,24 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                     // The list draws over an independent geometry-only backdrop. Scope it to these two tools.
                     CompositionLocalProvider(LocalToolbarSource provides toolbarSource) {
                         Row(Modifier.fillMaxWidth().tabItem(reveal,1).padding(top=LajurSpacing.inset,bottom=LajurSpacing.related),verticalAlignment=Alignment.CenterVertically) {
-                            Label(if (session.walletMode) s("Dompet","Wallet") else s("Rekening", "Account list"),
-                                19,true,modifier=Modifier.weight(1f).semantics { heading() })
+                            Column(Modifier.weight(1f)) {
+                                Label(if (session.walletMode) s("Dompet","Wallet") else s("Rekening", "Account list"),
+                                    19,true,modifier=Modifier.semantics { heading() })
+                                val listed=remember(ledger){ledger.sortedAccounts(AccountSort.Auto).size}
+                                Label(s("$listed rekening aktif","$listed active accounts"),12,color=s.muted)
+                            }
                             DeckToggle(session.walletMode) { model.update { copy(walletMode = !walletMode) } }
                             Spacer(Modifier.width(LajurSpacing.related))
                             val sortPress=remember { androidx.compose.animation.core.Animatable(0f) }
                             Box(Modifier.testTag("account-sort").heightIn(min=LajurSpacing.touchTarget)
-                                .semantics { contentDescription = s("Urutkan akun", "Sort accounts") }
+                                .semantics {
+                                    contentDescription = s("Urutkan akun", "Sort accounts")
+                                    stateDescription = when(session.accountSort){
+                                        AccountSort.Auto -> s("Otomatis","Automatic")
+                                        AccountSort.Name -> s("Nama","Name")
+                                        AccountSort.Balance -> s("Saldo","Balance")
+                                    }
+                                }
                                 .motionIconClick(sortPress,true) { model.update { copy(panel=Panel.AccountSort) } },
                                 contentAlignment=Alignment.Center) {
                                 Spacer(Modifier.matchParentSize()
@@ -322,7 +343,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
             }
             Tab.Journal -> {
                 val summary = requireNotNull(result)
-                val records = if(activityDay==null) summary.groups else summary.groups.filterKeys { it==activityDay }
+                val records = journalDays
                 if (activityDay!=null) item("activity-map") {
                     Column(Modifier.fillMaxWidth().tabItem(stream,0).padding(bottom=12.dp)) {
                         ActivityMap(summary,ledger,activityDay,filters.active || filter.isNotBlank(),{ activitySelect(it) }) {
@@ -334,7 +355,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                     Column(Modifier.zIndex(1f).edgeResponse(scroll,"journal-filters").tabItem(reveal, 0)) {
                     val origin=source.value.reportReturn
                     if(origin!=null && origin.valid(source.value)){
-                        DetailHeading(s.reportName(if(origin.panel==Panel.Trend)ReportKind.Trends else origin.report),
+                        DetailHeading(origin.title(s),
                             "journal-report-back",subtitle=when{
                                 filters.monthOnly->s.month(month.month)
                                 filters.from!=null && filters.until!=null->s.reportDates(ReportSpan(filters.from,filters.until))
@@ -344,7 +365,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                         }
                     }
                     if (records.isNotEmpty() || filters.active || filter.isNotBlank())
-                        JournalHeader(filter,filters,ledger,summary,model,session.showUpcoming,month.month,requireNotNull(journalFold))
+                        JournalHeader(filter,filters,ledger,summary,model,session.showUpcoming,month.month,requireNotNull(journalFold),requireNotNull(oldestFirst))
                     if (session.saved || session.canUndo) JournalChange(model, session.saved, session.canUndo)
                     if (ledger.deleted.isNotEmpty() && (records.isEmpty() || session.canUndo)) {
                         Action(s("Buka sampah", "Open trash") + " · " + ledger.deleted.size,

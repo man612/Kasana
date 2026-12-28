@@ -88,7 +88,7 @@ internal fun LabelReminders(session: DirectorySession, editor: DirectorySession.
     var opened by remember(tag) { mutableStateOf(false) }
     val full = Modifier.fillMaxWidth()
     CatalogRow(style("Pengingat tag","Tag reminders"),glyph=LajurGlyph.Bell,
-        modifier=full.testTag("rules-open"),expanded=opened,open={opened=!opened})
+        modifier=full.testTag("rules-open"),mode=RowMode.Disclosure(opened),open={opened=!opened})
     if (!opened) return
     var result by remember(tag) { mutableStateOf<List<RuleActivity>?>(null) }
     var failed by remember(tag) { mutableStateOf(false) }

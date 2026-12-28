@@ -106,11 +106,11 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                             Label(s("Kolom file","File columns"),15,true)
                             @Composable fun choice(key:String,label:String,value:String?,optional:Boolean,select:(String?)->Unit){
                                 CatalogGroup{
-                                    CatalogRow(label,value?:s("Tidak dipetakan","Not mapped"),modifier=Modifier.testTag("csv-map-"+key),expanded=open==key,
+                                    CatalogRow(label,value?:s("Tidak dipetakan","Not mapped"),modifier=Modifier.testTag("csv-map-"+key),mode=RowMode.Disclosure(open==key),
                                         open={if(!session.saving)open=if(open==key)null else key})
-                                    MotionVisibility(open==key,follow=true){CatalogGroup(picker=true){
-                                        if(optional){SheetRule();CatalogRow(s("Tidak dipetakan","Not mapped"),selected=value==null,open={select(null);open=null})}
-                                        t.headers.take(200).forEach{h->SheetRule();CatalogRow(h,selected=h==value,
+                                    MotionVisibility(open==key,follow=true){CatalogGroup(picker=true, radioGroup=true){
+                                        if(optional){SheetRule();CatalogRow(s("Tidak dipetakan","Not mapped"),mode=RowMode.Radio(value==null),open={select(null);open=null})}
+                                        t.headers.take(200).forEach{h->SheetRule();CatalogRow(h,mode=RowMode.Radio(h==value),
                                             modifier=Modifier.testTag("csv-map-"+key+"-"+h),open={select(h);open=null})}
                                     }}
                                 }
@@ -151,14 +151,14 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                             CatalogGroup{
                                 val target = ledger.accounts.firstOrNull { it.id == map.accountId }
                                 CatalogRow(s("Rekening tujuan","Target account"),target?.name ?: s("Pilih","Choose"),account=target,
-                                    modifier=Modifier.testTag("csv-account"),expanded=open=="account",open={open=if(open=="account")null else "account"})
-                                MotionVisibility(open=="account",follow=true){CatalogGroup(picker=true){ledger.manualAccounts().forEach{a->
-                                    SheetRule();CatalogRow(a.name,selected=a.id==map.accountId,account=a,modifier=Modifier.testTag("csv-account-"+a.id),open={update(map.copy(accountId=a.id));open=null})
+                                    modifier=Modifier.testTag("csv-account"),mode=RowMode.Disclosure(open=="account"),open={open=if(open=="account")null else "account"})
+                                MotionVisibility(open=="account",follow=true){CatalogGroup(picker=true, radioGroup=true){ledger.manualAccounts().forEach{a->
+                                    SheetRule();CatalogRow(a.name,mode=RowMode.Radio(a.id==map.accountId),account=a,modifier=Modifier.testTag("csv-account-"+a.id),open={update(map.copy(accountId=a.id));open=null})
                                 }}}
                                 SheetRule()
-                                CatalogRow(s("Kategori","Category"),ledger.categoryPath(map.categoryId),modifier=Modifier.testTag("csv-category"),expanded=open=="category",open={open=if(open=="category")null else "category"})
-                                MotionVisibility(open=="category",follow=true){CatalogGroup(picker=true){ledger.orderedCategories().filterNot{it.protected}.forEach{c->
-                                    SheetRule();CatalogRow(ledger.categoryPath(c.id),selected=c.id==map.categoryId,modifier=Modifier.testTag("csv-category-"+c.id),open={update(map.copy(categoryId=c.id));open=null})
+                                CatalogRow(s("Kategori","Category"),ledger.categoryPath(map.categoryId),modifier=Modifier.testTag("csv-category"),mode=RowMode.Disclosure(open=="category"),open={open=if(open=="category")null else "category"})
+                                MotionVisibility(open=="category",follow=true){CatalogGroup(picker=true, radioGroup=true){ledger.orderedCategories().filterNot{it.protected}.forEach{c->
+                                    SheetRule();CatalogRow(ledger.categoryPath(c.id),mode=RowMode.Radio(c.id==map.categoryId),modifier=Modifier.testTag("csv-category-"+c.id),open={update(map.copy(categoryId=c.id));open=null})
                                 }}}
                             }
                         }}
@@ -292,7 +292,7 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                                         else->listOfNotNull(row.date?.let{s.day(it)+" "+it.year},ledger.catalog.payee(row.payeeId)?.name,
                                             row.categorySuggestion?.let{(if(row.enforceCategoryId!=null)s("Kategori: ","Category: ")else s("Saran: ","Hint: "))+ledger.categoryPath(it)}).joinToString(" · ")
                                     }
-                                    CatalogRow(label,subtitle,row.amount,captionColor=when{row.issue!=null->s.red;row.duplicate->symbolColor(LajurGlyph.Clock);else->s.muted},selected=checked,multiple=true,modifier=Modifier.testTag("csv-row-"+row.index),
+                                    CatalogRow(label,subtitle,row.amount,captionColor=when{row.issue!=null->s.red;row.duplicate->symbolColor(LajurGlyph.Clock);else->s.muted},mode=RowMode.Check(checked),modifier=Modifier.testTag("csv-row-"+row.index),
                                         open=if(row.issue==null&&!session.saving)({model.update{copy(csv=csv.copy(selected=if(checked)csv.selected-row.index else csv.selected+row.index))}})else null)
                                 }
                             }

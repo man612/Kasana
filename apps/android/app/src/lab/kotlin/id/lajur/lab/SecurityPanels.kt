@@ -84,7 +84,7 @@ private fun Style.methodKind(method:LoginMethod)=when(method.kind){
                 renameId=method.id;newName=method.label;selectedRemove=null;failed=false
             }
             if(renameId==method.id){
-                Field(newName,s("Nama passkey uji","Test passkey name"),"security-key-name"){newName=it.take(80);failed=false}
+                Field(newName,s("Nama passkey uji","Test passkey name"),"security-key-name",caption=true){newName=it.take(80);failed=false}
                 if(failed)Label(s("Nama tidak valid.","Invalid name."),12,color=s.red)
                 Action(s("Simpan nama","Save name"),Modifier.fillMaxWidth().testTag("security-save-name"),primary=true){
                     val next=snapshot.renamePasskey(method.id,newName)
@@ -154,19 +154,30 @@ private fun Style.methodKind(method:LoginMethod)=when(method.kind){
 
 @Composable internal fun SecurityPasswordPanel(session:Session,model:LabModel){
     val s=style
+    @Composable fun PasswordInput(value:String,label:String,tag:String,change:(String)->Unit){
+        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            Label(label,13,true,s.muted)
+            IdentityPasswordField(value,label,tag,change)
+        }
+    }
     val hasPassword=session.securityLab.hasPassword
     var current by remember{mutableStateOf("")}
     var password by remember{mutableStateOf("")}
     var confirmation by remember{mutableStateOf("")}
     var issue by remember{mutableStateOf<IdentityIssue?>(null)}
     var success by remember{mutableStateOf(false)}
+    // Never put credentials or their contents in the retained review snapshot.
+    val edits = LocalFormEdits.current
+    androidx.compose.runtime.SideEffect {
+        edits?.dirty = current.isNotEmpty() || password.isNotEmpty() || confirmation.isNotEmpty()
+    }
     Card{
         Label(if(hasPassword)s("Ubah kata sandi uji","Change test password")else s("Atur kata sandi uji","Set test password"),17,true)
         Label(s("Tidak ada perubahan kata sandi akun nyata. Jangan gunakan kredensial asli.","No real account password is changed. Do not use real credentials."),12,color=s.muted)
         Label(s("Gunakan 8–128 karakter. Ulangi kata sandi yang sama.","Use 8–128 characters. Repeat the same password."),13,true)
-        if(hasPassword)IdentityPasswordField(current,s("Kata sandi uji saat ini","Current test password"),"security-current-password"){current=it;issue=null;success=false}
-        IdentityPasswordField(password,s("Kata sandi uji baru","New test password"),"security-new-password"){password=it;issue=null;success=false}
-        IdentityPasswordField(confirmation,s("Konfirmasi kata sandi","Confirm password"),"security-confirm-password"){confirmation=it;issue=null;success=false}
+        if(hasPassword)PasswordInput(current,s("Kata sandi uji saat ini","Current test password"),"security-current-password"){current=it;issue=null;success=false}
+        PasswordInput(password,s("Kata sandi uji baru","New test password"),"security-new-password"){password=it;issue=null;success=false}
+        PasswordInput(confirmation,s("Konfirmasi kata sandi","Confirm password"),"security-confirm-password"){confirmation=it;issue=null;success=false}
         issue?.let{Label(s.identityIssue(it),12,color=s.red)}
         if(success)Label(s("Validasi uji berhasil; tidak ada kata sandi yang disimpan.","Test validation succeeded; no password was saved."),13,color=s.green)
         Action(s("Isi data uji","Fill test data"),Modifier.fillMaxWidth().testTag("security-password-fill")){
@@ -233,7 +244,7 @@ private fun Style.methodKind(method:LoginMethod)=when(method.kind){
             reviewed && wipe->{
                 Label(s("Buku contoh ini dipakai bersama. Menghapus catatan akan memengaruhi pengguna lain. Simulasi ini tidak menghapus data.",
                     "Other people use this sample book. Removing records would affect them too. This simulation keeps all data."),14,color=s.red)
-                CatalogRow(s("Saya memahami dampaknya","I understand the impact"),selected=acknowledge,multiple=true,
+                CatalogRow(s("Saya memahami dampaknya","I understand the impact"),mode=RowMode.Check(acknowledge),
                     modifier=Modifier.testTag("security-sharing-ack"),open={acknowledge=!acknowledge})
             }
             reviewed->Label(s("Akun uji $demoEmail tetap utuh. Konfirmasi hanya menyelesaikan simulasi.",

@@ -9,11 +9,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import kotlin.math.abs
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
@@ -85,7 +80,8 @@ internal fun Modifier.portfolioWeave(s:Style, radius:androidx.compose.ui.unit.Dp
 @Composable
 internal fun AccountPortfolio(ledger:Ledger, corners:SheetCorners = SheetCorners.Soft, journal:(Account)->Unit) {
     val s=style
-    val mix=remember(ledger) { AccountMix(ledger.activeBalances()) }
+    val balances=remember(ledger) { ledger.activeBalances() }
+    val mix=remember(balances) { AccountMix(balances) }
     var expanded by rememberSaveable { mutableStateOf(false) }
     val possible=mix.positive.isNotEmpty() || mix.negative.isNotEmpty()
     val reduced=LocalReducedMotion.current
@@ -95,7 +91,7 @@ internal fun AccountPortfolio(ledger:Ledger, corners:SheetCorners = SheetCorners
         NumberFormat.getPercentInstance(if(s.english) Locale.ENGLISH else Locale.forLanguageTag("id-ID"))
             .apply { maximumFractionDigits=1 }
     }
-    val count=ledger.balances.size-ledger.catalog.accounts.values.count{it.archived}
+    val count=balances.size
     // Preserve the original Soft sleeve. Card art and the pocket have their own geometry.
     val radius = LajurSpacing.cardRadius + (corners.radius - SheetCorners.Soft.radius).dp
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(radius)).background(s.card).portfolioWeave(s,radius)
@@ -103,7 +99,7 @@ internal fun AccountPortfolio(ledger:Ledger, corners:SheetCorners = SheetCorners
         Column(Modifier.fillMaxWidth().padding(top=13.dp)) {
             val positive=mix.positive.isNotEmpty()
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Label(if(count==ledger.accounts.size)s("Saldo bersih","Account portfolio")else s("Saldo aktif","Active balance"),
+                Label(if(count==ledger.accounts.size)s("Saldo bersih","Net balance")else s("Saldo aktif","Active balance"),
                     15,true,s.muted,modifier=Modifier.weight(1f))
                 Row(Modifier.background(s.blue.copy(.12f),CircleShape).padding(horizontal=9.dp,vertical=4.dp),
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
@@ -113,43 +109,20 @@ internal fun AccountPortfolio(ledger:Ledger, corners:SheetCorners = SheetCorners
             }
             Spacer(Modifier.height(5.dp))
             BookBalanceAmount(mix.net,36)
+            val assets = remember(ledger) { balances.keys.any { ledger.vehicle(it.id) != null } }
+            val loans = remember(ledger) { balances.keys.any { ledger.loan(it.id) != null } }
+            if (assets || loans) Label(when {
+                assets && loans -> s("Termasuk kendaraan dan pinjaman","Includes vehicles and loans")
+                assets -> s("Termasuk nilai kendaraan","Includes vehicle values")
+                else -> s("Termasuk pinjaman","Includes loans")
+            },12,color=s.muted)
             if (positive) AccountLayers(mix,Modifier.fillMaxWidth(),expanded)
             if (!possible) Spacer(Modifier.height(13.dp))
             if(possible) Spacer(Modifier.height(8.dp))
-            // The rest of the portfolio scrolls normally. Only a deliberate gesture on this row toggles it.
+            // Keep vertical drags with the list, including drags starting on this control.
             if(possible) Column(Modifier.fillMaxWidth().heightIn(min=LajurSpacing.touchTarget)
                 .testTag("portfolio-summary")
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
-                        if (down.isConsumed) return@awaitEachGesture
-                        val slop=viewConfiguration.touchSlop
-                        val threshold=maxOf(2f*slop,20.dp.toPx())
-                        var swiping=false
-                        while (true) {
-                            val change=awaitPointerEvent(PointerEventPass.Initial).changes.singleOrNull() ?: break
-                            if (change.id!=down.id || change.isConsumed) break
-                            val delta=change.position-down.position
-                            val x=abs(delta.x)
-                            val y=abs(delta.y)
-                            if(!swiping){
-                                if(delta.getDistance()<=slop){
-                                    if(!change.pressed)break
-                                    continue
-                                }
-                                // Leave diagonal motion to the list. A tap is handled by motionClick.
-                                if(y<=x*1.4f)break
-                                swiping=true
-                            }
-                            change.consume()
-                            if(!change.pressed){
-                                // A cancelled drag or a return to the starting point never toggles it.
-                                if(y>=threshold && y>x*1.4f)expanded=!expanded
-                                break
-                            }
-                        }
-                    }
-                }.semantics {
+                .semantics {
                     stateDescription=if(expanded) s("Terbuka","Expanded") else s("Tertutup","Collapsed")
                 }.motionClick { expanded=!expanded }) {
                 Spacer(Modifier.height(6.dp))
@@ -194,6 +167,8 @@ internal fun AccountPortfolio(ledger:Ledger, corners:SheetCorners = SheetCorners
                     }
                 }
             }
+            Label(s("Pilih akun untuk melihat transaksinya.","Choose an account to view its transactions."),12,color=s.muted,
+                modifier=Modifier.padding(top=4.dp,bottom=6.dp))
             SectionRows(s("Saldo positif","Positive balances"),mix.assets,mix.positive)
             SectionRows(s("Saldo negatif","Negative balances"),mix.deductions,mix.negative)
             Spacer(Modifier.height(8.dp))

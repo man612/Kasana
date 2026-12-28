@@ -134,6 +134,8 @@ class PeriodReportsTest {
         assertNull(unrelated.panel)
         assertSame(other,unrelated.ledger)
         assertNull(unrelated.reportReturn)
-        assertNull(from.copy(panel=Panel.Budget).openJournal(JournalFilter()).reportReturn)
+        val budget=from.copy(panel=Panel.Budget,directoryReturn=Panel.Budget)
+        assertEquals(budget,budget.openJournal(JournalFilter()).back())
+        assertNull(from.copy(panel=Panel.BudgetLineEdit).openJournal(JournalFilter()).reportReturn)
     }
 }

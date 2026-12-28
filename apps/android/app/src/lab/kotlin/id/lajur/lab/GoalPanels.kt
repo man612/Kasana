@@ -38,7 +38,7 @@ private fun Style.goalIssue(issue:GoalIssue)=when(issue){
     var query by rememberReading("GoalPanels.query"){mutableStateOf("")}
     var archived by rememberReading("GoalPanels.archived"){mutableStateOf(false)}
     RevealItem(0){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
-        Box(Modifier.weight(1f)){Field(query,if(androidx.compose.ui.platform.LocalDensity.current.fontScale>1.15f)s("Cari","Search")else s("Cari tujuan","Find goals"),"goal-search"){query=it.take(100)}}
+        Box(Modifier.weight(1f)){SearchEntry(query,if(androidx.compose.ui.platform.LocalDensity.current.fontScale>1.15f)s("Cari","Search")else s("Cari tujuan","Find goals"),"goal-search"){query=it.take(100)}}
         Action(s("Tambah","Add"),Modifier.testTag("goal-create"),true){model.update{copy(panel=Panel.GoalCreate,selectedEntityId=null,goalIssue=null)}}
     }}
     RevealItem(1){
@@ -119,7 +119,7 @@ private fun Style.goalIssue(issue:GoalIssue)=when(issue){
     val expanded = picker.value == tag
     CatalogGroup{
         CatalogRow(title ?: s("Tanggal target","Target date"),value?.let{s.day(it)+" "+it.year} ?: s("Tidak ditentukan","Not set"),
-            modifier=Modifier.testTag(tag),glyph=LajurGlyph.Calendar,expanded=expanded,
+            modifier=Modifier.testTag(tag),glyph=LajurGlyph.Calendar,mode=RowMode.Disclosure(expanded),
             open={picker.value=if(expanded)null else tag})
         MotionVisibility(expanded,follow=true){
             Column(Modifier.pickerSurface(),verticalArrangement=Arrangement.spacedBy(4.dp)){
@@ -201,18 +201,19 @@ private fun ShareEdit.asShare(account:String):GoalShare?{
         return
     }
     val id=remember{goal?.id ?: UUID.randomUUID().toString()}
-    var name by remember{mutableStateOf(goal?.name.orEmpty())}
-    var target by remember{mutableStateOf(goal?.target?.toString().orEmpty())}
-    var date by remember{mutableStateOf(goal?.due)}
-    var monthly by remember{mutableStateOf(goal?.plannedMonthly?.toString().orEmpty())}
-    var color by remember{mutableStateOf(goal?.color ?: "#4384ce")}
-    var hold by remember{mutableStateOf((goal?.holdDays ?: 30).toString())}
+    var name by rememberReading("GoalPanels.form0.name"){mutableStateOf(goal?.name.orEmpty())}
+    var target by rememberReading("GoalPanels.form0.target"){mutableStateOf(goal?.target?.toString().orEmpty())}
+    var date by rememberReading("GoalPanels.form0.date"){mutableStateOf(goal?.due)}
+    var monthly by rememberReading("GoalPanels.form0.monthly"){mutableStateOf(goal?.plannedMonthly?.toString().orEmpty())}
+    var color by rememberReading("GoalPanels.form0.color"){mutableStateOf(goal?.color ?: "#4384ce")}
+    var hold by rememberReading("GoalPanels.form0.hold"){mutableStateOf((goal?.holdDays ?: 30).toString())}
     val picker=rememberFormPicker()
     val allocationsOpen=picker.value=="allocations"
-    val links=remember{mutableStateMapOf<String,ShareEdit>().apply{
+    val links=rememberReading("goalForm.shares"){mutableStateOf(mutableStateMapOf<String,ShareEdit>().apply{
         goal?.shares?.forEach{share->put(share.accountId,ShareEdit(share.fixedAmount!=null,share.fixedAmount?.toString()?:share.percentText,
             (1+(share.fixedPosition?:0)).toString()))}
-    }}
+    })}.value
+    TrackPageChoices(name,target,date,monthly,color,hold,links.toMap())
     val eligible=ledger.goalEligibleAccounts()
     val parsed=links.map{it.value.asShare(it.key)}
     val valid=parsed.all{it!=null}&&parsed.filterNotNull().all{
@@ -222,7 +223,7 @@ private fun ShareEdit.asShare(account:String):GoalShare?{
         RevealItem(0){Card{
             PanelHeading(LajurGlyph.Target,s("Nama tujuan","Goal name"),
                 goal?.let{s("Target saat ini · ","Current target · ")+s.money(it.target)},pigment(color))
-            Field(name,s("Nama","Name"),"goal-name"){name=it.take(100)}
+            Field(name,s("Nama","Name"),"goal-name",caption=true){name=it.take(100)}
             Label(s("Nominal target","Target amount"),12,true,s.muted)
             Field(target,s("Rp 0","Rp 0"),"goal-target",numeric=true,amountSize=25){target=it}
             Palette(color,!session.saving){color=it}
@@ -232,18 +233,18 @@ private fun ShareEdit.asShare(account:String):GoalShare?{
             Label(s("Rencana tabungan per bulan","Monthly savings plan"),13,true)
             Field(monthly,s("Opsional","Optional"),"goal-monthly",numeric=true){monthly=it}
             Label(s("Hari toleransi setelah tercapai","Days to hold reached status"),12,true,s.muted)
-            Field(hold,"30","goal-hold"){hold=it.filter(Char::isDigit).take(3)}
+            Field(hold,"30","goal-hold",keyboardType=androidx.compose.ui.text.input.KeyboardType.Number){hold=it.filter(Char::isDigit).take(3)}
         }}
         RevealItem(3){CatalogGroup{
             CatalogRow(s("Alokasi akun","Account allocations"),links.size.toString()+" "+s("akun","accounts"),
-                modifier=Modifier.testTag("goal-allocations"),expanded=allocationsOpen,open={picker.value=if(allocationsOpen)null else "allocations"})
+                modifier=Modifier.testTag("goal-allocations"),mode=RowMode.Disclosure(allocationsOpen),open={picker.value=if(allocationsOpen)null else "allocations"})
             MotionVisibility(allocationsOpen,follow=true){
                 Column(Modifier.pickerSurface(),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     eligible.forEach{account->
                         val linked=links[account.id]
                         val free=ledger.goalFreeBasisPoints(account.id,id)
                         CatalogRow(account.name,s("Tersedia ","Available ")+java.math.BigDecimal.valueOf(free.toLong(),2).stripTrailingZeros().toPlainString()+"%",
-                            account=account,selected=linked!=null,multiple=true,modifier=Modifier.testTag("goal-link-"+account.id),open={
+                            account=account,mode=RowMode.Check(linked!=null),modifier=Modifier.testTag("goal-link-"+account.id),open={
                                 if(linked!=null)links.remove(account.id)else links[account.id]=ShareEdit(free<=0,
                                     if(free>0)java.math.BigDecimal.valueOf(free.toLong(),2).stripTrailingZeros().toPlainString()else "","1")
                             })

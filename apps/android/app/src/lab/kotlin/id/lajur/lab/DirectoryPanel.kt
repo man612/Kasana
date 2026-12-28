@@ -92,7 +92,11 @@ private fun destinations(s: Style, model: LabModel, beta: Boolean, scope: MenuSc
             MenuScope.Reports -> false
         }
     }.map { family ->
-        s(family.id,family.en) to FeatureRoute.entries.filter { it.family == family && (!beta ||
+        when(family){
+            FeatureFamily.Personal -> s("Setelan aplikasi","App settings")
+            FeatureFamily.Workspace -> s("Pengaturan buku","Book settings")
+            else -> s(family.id,family.en)
+        } to FeatureRoute.entries.filter { it.family == family && (!beta ||
             it !in setOf(FeatureRoute.Ai, FeatureRoute.Administration, FeatureRoute.Connected)) }.map { route ->
             Destination("feature-"+route.name,
                 if (beta && route == FeatureRoute.Billing) s("Beta gratis", "Free beta") else s.featureName(route),route.glyph(),
@@ -102,7 +106,10 @@ private fun destinations(s: Style, model: LabModel, beta: Boolean, scope: MenuSc
                     FeatureRoute.Billing, FeatureRoute.Administration -> if (beta) s("Tanpa biaya", "No charge")
                         else s("Belum terverifikasi", "Unverified")
                     else -> null
-                }) { model.update { openFeature(route) } }
+                }) { model.update {
+                    if (panel != Panel.Directory) this
+                    else openFeature(route).let { opened -> opened.copy(directoryReturn=opened.panel) }
+                } }
         }
     }
     val reports = ReportKind.entries.map { report ->
@@ -117,7 +124,7 @@ private fun destinations(s: Style, model: LabModel, beta: Boolean, scope: MenuSc
         Destination("menu-report-"+report.name,s.reportName(report),report.glyph(),
             "${report.id} ${report.en} ${report.idDetail} ${report.enDetail} $aliases",
             s.reportDescription(report)) {
-            model.update { copy(panel=Panel.Report,report=report) }
+            model.update { if(panel==Panel.Directory)copy(panel=Panel.Report,report=report,directoryReturn=Panel.Report) else this }
         }
     }
     val tools = listOf(
@@ -296,7 +303,7 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
         // Keep long results, permission labels and large type in reading order.
         val grid = query.isBlank() && maxWidth >= 320.dp && LocalDensity.current.fontScale <= 1.08f
         val reveal = LocalReveal.current
-        LazyColumn(Modifier.fillMaxSize().softEdges(list,style.popup).testTag("menu-list"),state=list,
+        LazyColumn(Modifier.fillMaxSize().softEdges(list,style.canvas).testTag("menu-list"),state=list,
             contentPadding=PaddingValues(bottom=LajurSpacing.inset)) {
             item("status") {
                 val count=groups.sumOf { it.second.size } + results.size

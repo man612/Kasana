@@ -36,10 +36,10 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
     val expanded=picker.value==tag
     DetailChoice(title,name(value),Modifier.testTag(tag),expanded=expanded){picker.value=if(expanded)null else tag}
     MotionVisibility(expanded,follow=true){
-        CatalogGroup(picker=true){
+        CatalogGroup(picker=true, radioGroup=true){
             options.forEachIndexed{i,item->
                 if(i>0)SheetRule()
-                CatalogRow(name(item),modifier=Modifier.testTag("$tag-$i"),selected=item==value,
+                CatalogRow(name(item),modifier=Modifier.testTag("$tag-$i"),mode=RowMode.Radio(item==value),
                     open={change(item);picker.value=null})
             }
         }
@@ -52,7 +52,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
     DetailChoice(title,options.filter{it.first in ids}.joinToString(", "){it.second}.ifBlank{s("Pilih","Choose")},Modifier.testTag(tag),expanded=expanded){picker.value=if(expanded)null else tag}
     MotionVisibility(expanded,follow=true){
         Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
-            Field(search,s("Cari","Search"),"$tag-search"){search=it.take(100)}
+            SearchEntry(search,s("Cari","Search"),"$tag-search"){search=it.take(100)}
             val matches=options.filter{it.second.contains(search.trim(),true)}
             var limit by remember(search){mutableIntStateOf(12)}
             if(multiple) Label(s("Pilih hingga 20 · ","Select up to 20 · ")+ids.size+"/20",13,color=s.muted)
@@ -61,7 +61,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
                 matches.take(limit).forEachIndexed{i,item->
                     if(i>0)SheetRule()
                     val checked=item.first in ids
-                    CatalogRow(item.second,selected=checked,multiple=multiple,modifier=Modifier.testTag("$tag-"+item.first),
+                    CatalogRow(item.second,mode=RowMode.choice(checked, multiple = multiple),modifier=Modifier.testTag("$tag-"+item.first),
                         open=if(multiple && !checked && ids.size>=20)null else ({
                             if(!multiple){change(setOf(item.first));picker.value=null}
                             else change(if(checked)ids-item.first else ids+item.first)
@@ -154,7 +154,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
             if(ledger.catalog.automations.isNotEmpty())InsightFold("auto-filter",s("Cari dan filter status","Search and filter rules")){
                 Field(query,s("Nama aturan","Rule name"),"auto-query"){query=it.take(120)}
                 for((index,name) in listOf(s("Semua","All"),s("Aktif","Enabled"),s("Nonaktif","Disabled"),s("Perlu diperbaiki","Needs repair")).withIndex())
-                    CatalogRow(name,selected=filter==index,modifier=Modifier.testTag("auto-filter-"+index),open={filter=index})
+                    CatalogRow(name,mode=RowMode.Radio(filter==index),modifier=Modifier.testTag("auto-filter-"+index),open={filter=index})
             }
             val visible=ledger.catalog.automations.filter{it.name.contains(query.trim(),true) && when(filter){
                 1->it.enabled && !it.paused
@@ -207,7 +207,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
             val picker=rememberFormPicker()
             FormWithPinnedAction({
                 Card{
-                    Field(r.name,s("Nama aturan","Rule name"),"auto-name"){edit{copy(name=it.take(120))}}
+                    Field(r.name,s("Nama aturan","Rule name"),"auto-name",caption=true){edit{copy(name=it.take(120))}}
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                         Label(s("Aktif","Enabled"),14,true,modifier=Modifier.weight(1f))
                         SmallToggle(r.enabled,!session.saving,"auto-enabled",s("Aturan aktif","Rule enabled")){edit{copy(enabled=!enabled)}}
@@ -267,7 +267,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
                             val after=preview.review?.proposed?.get(e.id)
                             val detail=if(after==null) "" else s.historyDifference(e,after,ledger)
                             CatalogRow(e.note.ifBlank{e.category.name},s.day(e.date)+" · "+e.account.name+"\n"+detail,e.signed,
-                                selected=e.id in session.autoSelected,multiple=true,modifier=Modifier.testTag("auto-history-row-"+e.id),
+                                mode=RowMode.Check(e.id in session.autoSelected),modifier=Modifier.testTag("auto-history-row-"+e.id),
                                 open={model.update{copy(autoSelected=if(e.id in autoSelected)autoSelected-e.id else autoSelected+e.id)}})
                         }
                     }}

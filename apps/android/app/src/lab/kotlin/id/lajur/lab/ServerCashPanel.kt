@@ -524,14 +524,14 @@ private fun CashForm(editor: CashEditor, data: CashSnapshot) {
             editor.planDate = null
             editor.destination = null
         }
-        if (!editor.transferMode && !editor.twoSources) CatalogGroup {
-            CatalogRow(s("Pengeluaran", "Expense"), selected = !editor.income, modifier = Modifier.testTag("cash-out")) { editor.income = false }
-            CatalogRow(s("Pemasukan", "Income"), selected = editor.income, modifier = Modifier.testTag("cash-in")) { editor.income = true }
+        if (!editor.transferMode && !editor.twoSources) CatalogGroup(radioGroup=true){
+            CatalogRow(s("Pengeluaran", "Expense"), mode=RowMode.Radio(!editor.income), modifier = Modifier.testTag("cash-out")) { editor.income = false }
+            CatalogRow(s("Pemasukan", "Income"), mode=RowMode.Radio(editor.income), modifier = Modifier.testTag("cash-in")) { editor.income = true }
         }
         Label(s("Rekening", "Account"), 15, true)
-        CatalogGroup {
+        CatalogGroup(radioGroup=true){
             for (account in data.accounts) CatalogRow(account.name, s.money(account.balance),
-                selected = editor.selected == account, modifier = Modifier.testTag("cash-source-" + account.id)) {
+                mode=RowMode.Radio(editor.selected == account), modifier = Modifier.testTag("cash-source-" + account.id)) {
                 editor.selected = account
                 if (editor.additional == account) editor.additional = null
                 editor.payment = null
@@ -540,9 +540,9 @@ private fun CashForm(editor: CashEditor, data: CashSnapshot) {
         }
         if (editor.transferMode) {
             Label(s("Akun tujuan", "Destination account"), 15, true)
-            CatalogGroup {
+            CatalogGroup(radioGroup=true){
                 for (a in data.accounts.filter { it != editor.selected }) CatalogRow(a.name,
-                    selected = editor.destination == a, modifier = Modifier.testTag("cash-to-" + a.id)) { editor.destination = a }
+                    mode=RowMode.Radio(editor.destination == a), modifier = Modifier.testTag("cash-to-" + a.id)) { editor.destination = a }
             }
         }
         }
@@ -576,7 +576,7 @@ private fun CashForm(editor: CashEditor, data: CashSnapshot) {
             editor.payment ?: editor.refund?.payment ?: editor.selected?.payment ?: "cash") { editor.payment = it }
         if (data.payees.isNotEmpty()) {
             var query by remember { mutableStateOf("") }
-            Field(query, s("Cari penerima (opsional)", "Find payee (optional)"), "cash-payee-search") { query = it }
+            SearchEntry(query, s("Cari penerima (opsional)", "Find payee (optional)"), "cash-payee-search") { query = it }
             editor.payee?.let { payee ->
                 Action(payee.name + " ×", full.testTag("cash-clear-payee")) { editor.payee = null }
             }
@@ -598,12 +598,12 @@ private fun CashForm(editor: CashEditor, data: CashSnapshot) {
         if (data.categories.isEmpty()) Label(s("Buat kategori dulu.", "Create a category first."), 14)
         else {
             var filter by remember { mutableStateOf("") }
-            Field(filter, s("Cari kategori", "Search categories"), "cash-category-search") { filter = it }
+            SearchEntry(filter, s("Cari kategori", "Search categories"), "cash-category-search") { filter = it }
             val matches = data.categories.filter { it.name.contains(filter.trim(), true) }
             var limit by remember(filter) { mutableIntStateOf(6) }
-            CatalogGroup {
+            CatalogGroup(radioGroup=true){
                 matches.take(limit).forEach { row ->
-                    CatalogRow(row.name, selected = editor.category == row,
+                    CatalogRow(row.name, mode=RowMode.Radio(editor.category == row),
                         modifier = Modifier.testTag("cash-category-" + row.id)) { editor.category = row }
                 }
             }
@@ -617,9 +617,9 @@ private fun CashForm(editor: CashEditor, data: CashSnapshot) {
                 Field(editor.partAmount, "0", "cash-part-amount", numeric = true) { editor.partAmount = it }
                 var query by remember { mutableStateOf("") }
                 Field(query, s("Kategori kedua", "Second category"), "cash-part-query") { query = it }
-                CatalogGroup {
+                CatalogGroup(radioGroup=true){
                     for (c in data.categories.filter { it != editor.category && it.name.contains(query.trim(), true) }.take(8))
-                        CatalogRow(c.name, selected = c == editor.partCategory,
+                        CatalogRow(c.name, mode=RowMode.Radio(c == editor.partCategory),
                             modifier = Modifier.testTag("cash-part-" + c.id)) { editor.partCategory = c }
                 }
             }
@@ -869,7 +869,7 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                                 CatalogGroup {
                                     for (plan in plans) CatalogRow(plan.note.ifBlank { accounts.single { it.id == plan.account }.name },
                                         s.day(plan.time.atZone(zone).toLocalDate()), plan.signed,
-                                        modifier = Modifier.testTag("cash-plan-" + plan.id), expanded=detail==plan) {
+                                        modifier = Modifier.testTag("cash-plan-" + plan.id), mode=RowMode.Disclosure(detail==plan)) {
                                         detail = if (detail == plan) null else plan
                                     }
                                 }
@@ -958,10 +958,10 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                             data.excludedAccounts + s(" rekening", " accounts"), 13, color = s.muted)
                     } else Label(s("Belum ada rekening IDR yang sesuai.", "No eligible IDR accounts."), 15)
                     SearchEntry(query, s("Cari transaksi", "Search entries"), "journal-find") { query = it }
-                    if (accounts.size > 1) CatalogGroup {
-                        CatalogRow(s("Semua akun", "All accounts"), selected = scopeId == null,
+                    if (accounts.size > 1) CatalogGroup(radioGroup=true){
+                        CatalogRow(s("Semua akun", "All accounts"), mode=RowMode.Radio(scopeId == null),
                             modifier = Modifier.testTag("journal-all")) { scopeId = null }
-                        for (a in accounts) CatalogRow(a.name, amount = a.balance, selected = scopeId == a.id,
+                        for (a in accounts) CatalogRow(a.name, amount = a.balance, mode=RowMode.Radio(scopeId == a.id),
                             modifier = Modifier.testTag("journal-scope-" + a.id)) { scopeId = a.id }
                     }
                 }
