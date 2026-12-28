@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.sp
 
 // Keep the editable value and ledger parser unchanged. The separator is presentation
 // only, and both offset directions are monotone so cursor/selection survive grouping.
-internal class RupiahGrouping(private val separator: Char) : VisualTransformation {
+class RupiahGrouping(private val separator: Char) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val raw=text.text
         if(raw.length<=3 || raw.any{it !in '0'..'9'}) return TransformedText(text,OffsetMapping.Identity)

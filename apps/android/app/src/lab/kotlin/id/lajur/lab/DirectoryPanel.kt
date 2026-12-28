@@ -25,7 +25,7 @@ private data class Destination(
 )
 
 private fun FeatureRoute.keywords(): String = when (this) {
-    FeatureRoute.Inventory -> "kendaraan motor mobil vehicle"
+    FeatureRoute.Inventory -> "inventaris inventory kendaraan motor mobil vehicle garasi garage"
     FeatureRoute.AccountList -> "saldo rekening dompet wallet"
     FeatureRoute.Subscriptions -> "langganan tagihan rutin subscription"
     FeatureRoute.ImportExport -> "csv xlsx ofx json mutasi"

@@ -48,6 +48,15 @@ internal fun Ledger.exampleSession():Session {
         .changeVehicle(VehicleChange.Save("demo-bike","Motor harian","Honda","Vario","125",today.year-2,
             "CONTOH 01",12850,24_000_000,today.minusMonths(21),VehicleMethod(VehicleType.Scooter,VehiclePreset.Default),true))
         .changeVehicle(VehicleChange.Override("demo-bike",17_250_000,"demo-appraisal"))
+        .changeVehicle(VehicleChange.Save("demo-mpv","Mobil keluarga","Hyundai","Stargazer","",today.year-3,
+            "CONTOH 02",41602,275_000_000,today.minusMonths(36),VehicleMethod(VehicleType.Mpv,VehiclePreset.Default),true))
+        .changeVehicle(VehicleChange.Override("demo-mpv",198_000_000,"demo-appraisal-mpv"))
+        .changeVehicle(VehicleChange.Save("demo-fazzio","Motor kampus","Yamaha","Fazzio","",today.year-1,
+            "CONTOH 03",3820,23_000_000,today.minusMonths(14),VehicleMethod(VehicleType.Scooter,VehiclePreset.Default),true))
+        .changeVehicle(VehicleChange.Override("demo-fazzio",18_750_000,"demo-appraisal-fazzio"))
+        .changeVehicle(VehicleChange.Save("demo-urbano","Sepeda lipat","Polygon","Urbano","5",today.year-4,
+            "",null,5_200_000,today.minusMonths(24),VehicleMethod(VehicleType.Bicycle,VehiclePreset.Manual),true))
+        .changeVehicle(VehicleChange.Override("demo-urbano",3_950_000,"demo-appraisal-urbano"))
         .changeLoan(LoanChange.Save("demo-loan","Renovasi rumah",LoanKind.Personal,24_000_000,19_000_000,
             8.0,24,today.minusMonths(6),1_000_000,1_200_000,25,"Koperasi contoh","0001",true))
         .changeLoan(LoanChange.Pay("demo-loan",accounts.maxBy{balances.getValue(it)}.id,1_000_000,"demo-payment"))

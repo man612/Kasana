@@ -10,6 +10,8 @@ internal object Motion {
     const val TravelDamping = .88f
     const val TravelStiffness = 156f
     const val LayoutStiffness = 220f
+    const val VehicleReturnDuration = 225
+    const val VehicleTitleReturnDuration = 285
     const val PressDuration = 120
     const val ReleaseDuration = 335
     const val ChoiceDuration = 420

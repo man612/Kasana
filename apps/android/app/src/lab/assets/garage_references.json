@@ -1,0 +1,236 @@
+{
+  "vario": {
+    "source": "https://imagewebsite.astra-honda.com/uploads/product-draft/meta/sideview-advance-blue-400x300pxl-copy-07042026-080156.png",
+    "bytes": 468652,
+    "dimensions": [1650, 1238],
+    "sha256": "6b9a6e1538c61cb310a40c02be9ea95a6d97f1ae2adddb34fb782a35797d4fc3"
+  },
+  "mpv": {
+    "source": "https://www.hyundai.com/content/dam/hyundai/id/en/data/vehicle-thumbnail/product/stargazer/stargazer-320x172.png",
+    "bytes": 16799,
+    "dimensions": [320, 172],
+    "sha256": "1f96eef90634b82a39707ab9bb45f66b6b73a9c74539dc8bb83a39e54625da1b"
+  },
+  "bp1": {
+    "source": "https://media.polygonbikes.com/wp-content/uploads/2022/01/14143648/Urbano-5-Green-P-600x450.png",
+    "bytes": 172217,
+    "dimensions": [600, 450],
+    "sha256": "1cd668f5915eeb8e69491188cd948355775ec42c25d35b9e1825fe0fbb399607"
+  },
+  "y1": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/1.png",
+    "bytes": 91398,
+    "dimensions": [573, 430],
+    "sha256": "bea8851102c0b242bef1330b190089c4ddd3e7005374fbb772b52840d0ee84b6"
+  },
+  "y2": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/2.png",
+    "bytes": 107258,
+    "dimensions": [573, 430],
+    "sha256": "db74bc682d597613ca17240708bfaa2313cbc5264d7d01bd274a4ed88b5ccada"
+  },
+  "y3": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/3.png",
+    "bytes": 124300,
+    "dimensions": [573, 430],
+    "sha256": "d6060fa8c36bc43e3a745491b02741e942a6e44af230b0815b2d984f0ab90223"
+  },
+  "y4": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/4.png",
+    "bytes": 137549,
+    "dimensions": [573, 430],
+    "sha256": "d12ccc8dd67430b34ae80e9068db884e1b110b589111cf89689ef47cea58d139"
+  },
+  "y5": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/5.png",
+    "bytes": 150968,
+    "dimensions": [573, 430],
+    "sha256": "d5eb40f3b9682e7fe70064a0f9e33eadba262acd3668e243cdeee37974072187"
+  },
+  "y6": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/6.png",
+    "bytes": 157766,
+    "dimensions": [573, 430],
+    "sha256": "81bd552a6e17f666adb79c92237104ae802df50f344bf0ed3aaf6a6e140ca367"
+  },
+  "y7": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/7.png",
+    "bytes": 162801,
+    "dimensions": [573, 430],
+    "sha256": "2a98d9d100f2edd9fe5d1ceae09aca6b637bb529aa28a86c8c4844192c842553"
+  },
+  "y8": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/8.png",
+    "bytes": 168392,
+    "dimensions": [573, 430],
+    "sha256": "326361fa5738f2032fdc609ffe231f565ed603100fcba4d67c88f1eb32af932c"
+  },
+  "y9": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/9.png",
+    "bytes": 170786,
+    "dimensions": [573, 430],
+    "sha256": "8bc91dbfbba9da5205c49bddefa2f7100bd4a788c451fbddd5e248dd4989b9f8"
+  },
+  "y10": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/10.png",
+    "bytes": 169352,
+    "dimensions": [573, 430],
+    "sha256": "e1ba7fbb45ebb4aa982c109d6410922de673144e8e2a59b749646720271f5ef6"
+  },
+  "y11": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/11.png",
+    "bytes": 173570,
+    "dimensions": [573, 430],
+    "sha256": "c0c5c4509042be9ba9d5fb2814e87507f2acc8c6d970ecf69af41d18e8a1667b"
+  },
+  "y12": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/12.png",
+    "bytes": 172573,
+    "dimensions": [573, 430],
+    "sha256": "2232120e79b8f15668043f21a4d99ddd045ba36f8626d917845987c6f3eeb162"
+  },
+  "y13": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/13.png",
+    "bytes": 170969,
+    "dimensions": [573, 430],
+    "sha256": "c253cc590a19f64af545ee5feafb0d54fd3a7f285458d4691e906ded39e130a7"
+  },
+  "y14": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/14.png",
+    "bytes": 167392,
+    "dimensions": [573, 430],
+    "sha256": "f0fde8926b181eb5ae69b965bc5b42bd7ddc159b58f6eeec06eb025677e26bfe"
+  },
+  "y15": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/15.png",
+    "bytes": 157842,
+    "dimensions": [573, 430],
+    "sha256": "7631c954b943e0f712a83076744d4fb9a96441f232948c667c44f89fccdcc832"
+  },
+  "y16": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/16.png",
+    "bytes": 147695,
+    "dimensions": [573, 430],
+    "sha256": "3b89eb3ddb297f429609ceddf251fa1498dada758bf8685bd0ade2795c3aef8d"
+  },
+  "y17": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/17.png",
+    "bytes": 130532,
+    "dimensions": [573, 430],
+    "sha256": "6c931588d6bc8e0cc6f66680f7cd95c2ede65a15df6752431fab9e8bbbe1108d"
+  },
+  "y18": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/18.png",
+    "bytes": 113672,
+    "dimensions": [573, 430],
+    "sha256": "09d19aaf082a1eb25084698491e3c06e065aa0588bc446f55362be0ccf3aa552"
+  },
+  "y19": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/19.png",
+    "bytes": 99632,
+    "dimensions": [573, 430],
+    "sha256": "19837a081f93fb140e065e726afc4ef6ae91d3bea2fd10d81aa4f863fea9fbfc"
+  },
+  "y20": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/20.png",
+    "bytes": 108207,
+    "dimensions": [573, 430],
+    "sha256": "072c6a0d8b961816310d15af6d299ad0c113a9dc97b3da92ab322f0a45b36fba"
+  },
+  "y21": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/21.png",
+    "bytes": 126696,
+    "dimensions": [573, 430],
+    "sha256": "a59cda36675b1834e28778bcb36a33b6973ba663bd954fdf8a149a4d4ee41f35"
+  },
+  "y22": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/22.png",
+    "bytes": 143872,
+    "dimensions": [573, 430],
+    "sha256": "a70f9acece2ed70573c6d8c73c4776e111c71a8a0768ad8819ef2e9f40f27691"
+  },
+  "y23": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/23.png",
+    "bytes": 154855,
+    "dimensions": [573, 430],
+    "sha256": "ae02aa33865e69d73e324c3248e13b0f30a913e96ad3349f5c8ea569f9878494"
+  },
+  "y24": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/24.png",
+    "bytes": 164877,
+    "dimensions": [573, 430],
+    "sha256": "945ac84bdf8b2dbfeb21a0afb3dc71d3db0f19bd52721f64cf10c0993f0c5602"
+  },
+  "y25": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/25.png",
+    "bytes": 169760,
+    "dimensions": [573, 430],
+    "sha256": "acc3902bc3b9ebd99e32ce07453321d3570d84d9cf0d23d17f789274e402a7bb"
+  },
+  "y26": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/26.png",
+    "bytes": 171128,
+    "dimensions": [573, 430],
+    "sha256": "a7a50d4c6589389a14afc9b4525cb70e057a1544b2232b34b959d56457864c44"
+  },
+  "y27": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/27.png",
+    "bytes": 170768,
+    "dimensions": [573, 430],
+    "sha256": "f0e951600cae838c84e2fb7be57d2ec98259ed167a3a56d22a8220e84f4e635d"
+  },
+  "y28": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/28.png",
+    "bytes": 167509,
+    "dimensions": [573, 430],
+    "sha256": "bb4cc6b7d150367aabff7e74f01f07013733f829fa4b37dddd0c79e45cabbb04"
+  },
+  "y29": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/29.png",
+    "bytes": 168521,
+    "dimensions": [573, 430],
+    "sha256": "1bf0d5a4b96879770032c1b79cd77956ccc541c6c32c51f3e14b6703793c8afd"
+  },
+  "y30": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/30.png",
+    "bytes": 165051,
+    "dimensions": [573, 430],
+    "sha256": "84ee3ce6f9e314a2bdad0ead6c2f078b6fc9c7dabcfe39560a4d5192b725d7f1"
+  },
+  "y31": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/31.png",
+    "bytes": 164623,
+    "dimensions": [573, 430],
+    "sha256": "fa16d02f03423437344d1df36cd54543e5c4d66838c9fba2bb69bd34c9ca1a8f"
+  },
+  "y32": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/32.png",
+    "bytes": 158772,
+    "dimensions": [573, 430],
+    "sha256": "c30dcdbb8bafd354c7227908a39335e4d04cddb0a73e384400d348e9619345db"
+  },
+  "y33": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/33.png",
+    "bytes": 152213,
+    "dimensions": [573, 430],
+    "sha256": "228a0c11fb5c313ca6ee8856d5a1df28bcf1add1be0c31d4852a327c9ff5cf16"
+  },
+  "y34": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/34.png",
+    "bytes": 139149,
+    "dimensions": [573, 430],
+    "sha256": "e604dcefdf41c83bfb506b52fdc7102cbc7e9af08154ecb8df3c291943b18766"
+  },
+  "y35": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/35.png",
+    "bytes": 121096,
+    "dimensions": [573, 430],
+    "sha256": "d189d4998a090865a96098833f799163f2dfca3a702d554517f7e58a9024d13e"
+  },
+  "y36": {
+    "source": "https://www.yamaha-motor.co.id/uploads/products/img360/fazzio/36.png",
+    "bytes": 102944,
+    "dimensions": [573, 430],
+    "sha256": "a5cac29b630db3719af1f387297e95429cb609abc00a71a86f3328ea9cda4ae5"
+  }
+}

@@ -35,7 +35,7 @@ internal enum class FeatureFamily(val id: String, val en: String) {
 internal enum class FeatureRoute(val family: FeatureFamily, val id: String, val en: String, val target: Panel? = null) {
     AccountList(FeatureFamily.Assets, "Daftar akun", "Account list"),
     Loans(FeatureFamily.Assets, "Pinjaman", "Loans", Panel.Loans),
-    Inventory(FeatureFamily.Assets, "Inventaris", "Inventory", Panel.Inventory),
+    Inventory(FeatureFamily.Assets, "Garasi", "Garage", Panel.Inventory),
     Investments(FeatureFamily.Assets, "Investasi", "Investments", Panel.Investments),
     Venture(FeatureFamily.Assets, "Pendanaan usaha", "Venture", Panel.Venture),
     Journal(FeatureFamily.Records, "Jurnal", "Journal"),

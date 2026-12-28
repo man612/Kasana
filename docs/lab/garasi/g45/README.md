@@ -1,0 +1,25 @@
+# Uji Garasi di Moto G45
+
+Build lokal Kotlin Compose ini menggunakan basis Android CP47 `lajur/motion-g45` di `6834ac59b` dan acuan `design/garasi-motion` di `ede4fe1f1`. Paket uji bernama `id.lajur.lab.profile.g45.garasi48` dengan kode versi 48. Sertifikat uji sekali pakai hanya untuk pemasangan lokal. Aplikasi ini memiliki penyimpanan sendiri. Gunakan data rekaan.
+
+## Mencoba di perangkat
+
+1. Pasang APK dan pilih **Jelajahi data contoh**.
+2. Buka **Menu**, cari **Garasi**, lalu pilih hasilnya.
+3. Ketuk **Muat foto contoh** dan pilih berkas **Katalog-Garasi.zip** utuh. Pengimpor mencocokkan nama, ukuran, dan SHA-256 semua 39 gambar sebelum menerima katalog. Foto produk tetap di luar APK sesuai panduan hak pakai di DESIGN.md. Aset publik ini disimpan di direktori privat aplikasi tanpa pencadangan. Foto pribadi dan pilihan warna hanya bertahan selama sesi buku.
+4. Geser panggung. Buka Motor kampus dan geser foto untuk mengitari Fazzio atau ketuk **360°**. Putaran memakai 36 sudut tetap. Geser di luar foto untuk berpindah kendaraan. Ketuk judul atau tombol lapisan untuk kembali.
+5. Pada Motor harian, putar skala 12 bulan ke depan lalu pilih Grafik. Nilai proyeksi Desember 2027 dari buku contoh adalah Rp13.800.000. Kembali ke hari ini. Ubah nilai menjadi Rp18.000.000 lalu simpan. Total Rp238.700.000 dan kas tidak berubah. Urungkan untuk mengembalikan Rp237.950.000.
+6. Di garasi berisi kendaraan, **Tambah kendaraan** membuka formulir cepat manual. Pilih **Form lengkap** untuk semua jenis dan metode. Garasi kosong langsung memakai formulir lengkap. Gulir detail ke bawah untuk melihat kontrol lama seperti estimasi lima tahun, metode dan hapus.
+
+## Sumber dan reproduksi
+
+Dari akar repositori dengan toolchain Android proyek, jalankan `bash docs/lab/garasi/g45/build.sh`. Build memakai Gradle labProfile, R8, zipalign 16 KiB dan apksigner. Kunci dihapus setelah penandatanganan. Hasil build baru dengan kunci lain tidak bisa dipasang sebagai pembaruan paket yang sama.
+
+Resource sudah disertakan. Jika perlu menyiapkan ulang, `native_assets.py` mengonversi font dan vektor dari sumber studi dan mengemas katalog lokal yang sudah diverifikasi. `native_materials.py` memakai Chromium lokal melalui Playwright untuk merender cahaya studio dan mask huruf dari CSS pada skala 2×. Saat runtime Kotlin merender data, kontrol, foto dan transisi. Tidak ada HTML, JavaScript atau WebView yang diperlukan untuk halaman ini.
+
+## Cakupan bukti
+
+- Inventory, VehicleDetail, VehicleOverride dan VehicleCreate. Buka melalui Menu, ganti panggung, gulir, koreksi, batalkan, kembali dan uji formulir lama. VehicleEdit dan VehicleDelete tetap memakai jalur Lajur sebelumnya.
+- `ds.motion-click` meliputi pressed, cancel-scroll dan reduced-motion. `ds.amount-input` meliputi rapid-input, long-amount, cursor dan privacy. `ds.remember-digit-roll` meliputi retarget, sign, format dan privacy. `ds.fitted-rolling-money` meliputi long, retarget, negative dan privacy. Ini daftar kontrak terkait, bukan klaim bahwa setiap skenario sudah diukur pada perangkat.
+- Uji host di apps/android memakai `:app:testLabDebugUnitTest` dengan GarageMotionTest, GarageTest, VehicleNativeTest, GeneralPrefsTest, LabRenderTest.vehicleInventoryAndValuationUseNativeLedger dan dua uji kendaraan RouteInteractionTest. Variabel lingkungan GARAGE_CATALOG menunjuk ke ZIP utuh. GARAGE_FRAMES=1 mengaktifkan rekaman berurutan pada langkah jam uji 32 ms. Gunakan aset contoh saja.
+- Render host API 35 memakai kanvas perangkat lunak. Blur Android, bayangan, inset sistem, respons jari dan laju bingkai perlu verifikasi fisik. Belum ada hasil pengukuran CSV G45, persetujuan visual akhir, atau rilis.

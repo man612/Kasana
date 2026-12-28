@@ -80,6 +80,14 @@ internal fun Modifier.motionClick(
         .pressLight(source, enabled)
 }
 
+// Allow controls with a material change to observe the same press and cancellation.
+internal fun Modifier.motionClick(
+    source: MutableInteractionSource, enabled:Boolean, role: Role = Role.Button, onClick:()->Unit
+): Modifier = composed {
+    clickable(source, indication = null, enabled = enabled, role = role, onClick = onClick)
+        .pressLight(source, enabled)
+}
+
 internal val LocalIconPressure = staticCompositionLocalOf<State<Float>?> { null }
 
 internal fun Modifier.motionIconClick(energy: Animatable<Float, AnimationVector1D>, enabled:Boolean, onClick:()->Unit):Modifier = composed {

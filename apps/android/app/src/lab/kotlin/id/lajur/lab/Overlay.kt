@@ -159,6 +159,20 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     LaunchedEffect(panel, closing, review) {
         if (closing || policy.focus == EntryFocus.Reset || review != null) { focus.clearFocus(force = true); keyboard?.hide() }
     }
+    var advanced by remember(panel){mutableStateOf<GarageDraft?>(null)}
+    val quickAdd=panel==Panel.VehicleCreate && advanced==null && ledger.catalog.vehicles.isNotEmpty()
+    if (limit == null && (panel == Panel.Inventory || panel == Panel.VehicleDetail || panel == Panel.VehicleOverride || quickAdd)) {
+        if (closing) {
+            LaunchedEffect(Unit) { onClosed() }
+            return
+        }
+        CompositionLocalProvider(LocalPage provides true, LocalGlassSource provides null, LocalSheetContent provides false) {
+            GaragePage(session, ledger, model, { advanced=it }) {
+                if (!session.saving && edits?.requestExit() != true) navigate()
+            }
+        }
+        return
+    }
     val destination: @Composable ColumnScope.() -> Unit = {
         val content: @Composable ColumnScope.() -> Unit = {
         key(panel, review,activeExercise,session.pickingHistory,if(panel==Panel.Report)session.report else null) {
@@ -319,7 +333,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     Panel.Optimizations,Panel.Reconciliation,Panel.ReconcileConfirm,Panel.ReconcileRestore,Panel.TransferScan,Panel.TransferConfirm -> OptimizationPanel(session,ledger,model)
                     Panel.Automations,Panel.AutomationEditor,Panel.AutomationDiscard,Panel.AutomationDelete,Panel.AutomationHistory -> AutomationPanel(session,ledger,model)
                     Panel.General -> GeneralPanel(session,ledger,model)
-                    Panel.Inventory,Panel.VehicleDetail,Panel.VehicleCreate,Panel.VehicleEdit,Panel.VehicleOverride,Panel.VehicleDelete -> VehiclePanel(session,ledger,model)
+                    Panel.Inventory,Panel.VehicleDetail,Panel.VehicleOverride -> Unit // full-width GaragePage above
+                    Panel.VehicleCreate,Panel.VehicleEdit,Panel.VehicleDelete -> VehiclePanel(session,ledger,model,seed=advanced)
                     Panel.Loans,Panel.LoanDetail,Panel.LoanCreate,Panel.LoanEdit,Panel.LoanPay,Panel.LoanPaymentDetail,
                     Panel.LoanPaymentDelete,Panel.LoanCorrect,Panel.LoanDelete,Panel.LoanNote,Panel.LoanLink,Panel.LoanUnlink -> LoanPanel(session,ledger,model)
                     Panel.Budget,Panel.BudgetLineDetail,Panel.BudgetLineCreate,Panel.BudgetLineEdit,Panel.BudgetAssign,Panel.BudgetLineDelete,Panel.BudgetRename -> BudgetPanel(session,ledger,model)

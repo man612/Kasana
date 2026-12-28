@@ -330,6 +330,7 @@ internal class LabModel(application: Application, device: BookStore,
     private val mutable = MutableStateFlow(Session())
     val state = mutable.asStateFlow()
     private var generation = 0
+    val garageMedia = GarageMedia()
     // Installed only by an isolated host. The offline build contains no network endpoint.
     private val directoryOwner = MutableStateFlow<DirectorySession?>(null)
     val directorySession = directoryOwner.asStateFlow()
@@ -385,6 +386,7 @@ internal class LabModel(application: Application, device: BookStore,
         if (mutable.value.ledger != null || (generation > 0 && !mutable.value.failed)) return
         connectDirectory(null)
         val ticket = ++generation
+        garageMedia.clearBook()
         mutable.value = Session()
         viewModelScope.launch {
             val local = storage.open()
@@ -419,6 +421,7 @@ internal class LabModel(application: Application, device: BookStore,
         if (!mutable.value.firstRun || mutable.value.identityLab != null || storage.state.value != DiskStatus.Off) return
         connectDirectory(null)
         val ticket = ++generation
+        garageMedia.clearBook()
         mutable.value = Session()
         openingDraft.value = null
         val initial = emptySession(java.time.LocalDateTime.now(), opening)
@@ -441,6 +444,7 @@ internal class LabModel(application: Application, device: BookStore,
         openingDraft.value = null
         connectDirectory(null)
         val ticket = ++generation
+        garageMedia.clearBook()
         mutable.value = Session()
         viewModelScope.launch { loadSample(ticket,includeExamples) }
     }
@@ -459,6 +463,7 @@ internal class LabModel(application: Application, device: BookStore,
         if (!mutable.value.failed || mutable.value.ledger != null || storage.state.value != DiskStatus.ReadFailed) return
         connectDirectory(null)
         val ticket = ++generation
+        garageMedia.clearBook()
         mutable.value = Session()
         viewModelScope.launch { loadSample(ticket) }
     }
@@ -1157,7 +1162,8 @@ internal class LabModel(application: Application, device: BookStore,
         }
     }
 
-    fun applyVehicle(change:VehicleChange){
+    fun applyVehicle(change:VehicleChange, initialValue:Long?=null, initialPhoto:android.graphics.Bitmap?=null,
+                     onAdjusted: ((GarageUndo) -> Unit)? = null){
         val current=mutable.value
         val ledger=current.ledger?:return
         if(current.saving||current.draft!=null)return
@@ -1170,10 +1176,18 @@ internal class LabModel(application: Application, device: BookStore,
         val ticket=generation
         mutable.value=current.copy(saving=true,vehicleIssue=null)
         viewModelScope.launch{
-            val result=withContext(Dispatchers.Default){runCatching{ledger.changeVehicle(change)}}
+            val result=withContext(Dispatchers.Default){runCatching{
+                val next=ledger.changeVehicle(change)
+                if(change is VehicleChange.Save && change.create && initialValue!=null)
+                    next.changeVehicle(VehicleChange.Override(change.id,initialValue,java.util.UUID.randomUUID().toString()))
+                else next
+            }}
             if(generation!=ticket||mutable.value.panel!=expected)return@launch
             mutable.value=result.fold(onSuccess={next->
                 val deleted=change is VehicleChange.Delete
+                if(change is VehicleChange.Override && next!==ledger)onAdjusted?.invoke(GarageUndo(ledger,next,change.id))
+                if(change is VehicleChange.Save && change.create && initialPhoto!=null)garageMedia.photos[change.id]=initialPhoto
+                if(deleted){garageMedia.photos.remove(change.id);garageMedia.tones.remove(change.id)}
                 val group=current.groupReturnId?.takeIf{deleted&&next.accountGroup(it)!=null}
                 current.copy(ledger=next,panel=if(deleted){if(group==null)Panel.Inventory else Panel.AccountGroupDetail}else Panel.VehicleDetail,
                     selectedVehicleId=change.id.takeUnless{deleted},selectedAccountGroupId=group?:current.selectedAccountGroupId,
