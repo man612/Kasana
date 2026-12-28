@@ -14,9 +14,37 @@ import optics
 from coverage_matrix import generate, table, held_samples
 from snapshot import literal_tags, summarize
 from compare_views import review
+from surfaces import surface_checks
 
 
 class CloudAuditTest(unittest.TestCase):
+    def test_page_sheet_floor_and_perforation_are_independent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            blank = Image.new("RGB", (390, 844), "black")
+            paper = blank.copy()
+            draw = ImageDraw.Draw(paper)
+            draw.line((10, 843, 379, 843), fill="white")
+            for x in range(30, 360, 10):
+                draw.line((x, 416, x, 417), fill="white")
+            for radius, name in enumerate(("Classic", "Soft", "Round"), start=20):
+                blank.save(folder / f"sheet-corners-{name}-390.png")
+                paper.save(folder / f"paper-{name}.png")
+                sleeve = blank.copy()
+                ImageDraw.Draw(sleeve).rectangle((radius, 64, 389-radius, 330), fill="white")
+                sleeve.save(folder / f"sleeve-{name}.png")
+            surface_checks(folder, appearance_page=True)
+            for point, message in [((10, 843), "floor"), ((30, 417), "perforation"), ((30, 416), "perforation")]:
+                broken = paper.copy()
+                broken.putpixel(point, (0, 0, 0))
+                broken.save(folder / "paper-Classic.png")
+                with self.assertRaisesRegex(ValueError, message):
+                    surface_checks(folder, appearance_page=True)
+            paper.save(folder / "paper-Classic.png")
+            paper.save(folder / "sheet-corners-Classic-390.png")
+            with self.assertRaisesRegex(ValueError, "Appearance page"):
+                surface_checks(folder, appearance_page=True)
+
     def test_comparison_preserves_additions_removals_and_motion_scope(self):
         with tempfile.TemporaryDirectory() as directory:
             old, new = (Path(directory) / name for name in ("before", "after"))

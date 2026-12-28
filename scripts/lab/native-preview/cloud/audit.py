@@ -38,6 +38,7 @@ LabRenderTest.compactDashboard*
 LabRenderTest.largeLabelsReflow*
 U0RenderTest.hideBalances*
 PreviewNarrowTest.narrowLocalizedShell*
+PresentationTest
 DesignContractTest
 ThemeContrastTest
 MotionSequenceTest
@@ -114,7 +115,7 @@ def verify(folder, panels=False):
         passed = {name for name, case in zip(names, cases) if not len(case)}
         failures += ["unvisited " + name for name in panel_checklist(folder, routes, passed)]
     from surfaces import surface_checks
-    surface_checks(folder / "renders")
+    surface_checks(folder / "renders", appearance_page=True)
     reference = json.loads((HERE / "visual.json").read_text())
     if not reference:
         raise ValueError("Empty visual reference")

@@ -12049,6 +12049,61 @@ class LabRenderTest {
         assertSame(book,model.state.value.ledger)
     }
 
+    @Test fun cp46AcquisitionDateRejectsInvalidInputAndReturnsToDraft() {
+        animationScale(0f)
+        val book=startExampleBook()
+        val model=ui.activity.model
+        ui.runOnIdle { model.update { copy(english=false,panel=Panel.Inventory) } }
+        cp42Tap("vehicle-create")
+        ui.onNodeWithTag("vehicle-name").performTextReplacement("Motor uji")
+        cp42Tap("vehicle-date")
+        val typed=ui.onNodeWithTag("vehicle-date-input")
+        val apply=ui.onNodeWithTag("vehicle-date-apply")
+        for(value in listOf("2025-02-29","1899-12-31",book.asOf.plusDays(1).toString())) {
+            typed.performScrollTo().performTextReplacement(value)
+            apply.performScrollTo().assertIsNotEnabled()
+        }
+        capture("cp46-vehicle-date-error")
+        val chosen=book.asOf.minusDays(2).toString()
+        typed.performScrollTo().performTextReplacement(chosen)
+        cp42Tap("vehicle-date-apply")
+        cp42Tap("vehicle-date")
+        typed.assertTextContains(chosen)
+        androidBack()
+        ui.onNodeWithTag("vehicle-name").performScrollTo().assertTextContains("Motor uji")
+        androidBack()
+        ui.onNodeWithTag("page-discard").performClick()
+        ui.waitForIdle()
+        assertEquals(Panel.Inventory,model.state.value.panel)
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun cp46EditReviewRecomputesCashAndDoesNotPostOnDiscard() {
+        animationScale(0f)
+        val book=startExampleBook()
+        val model=ui.activity.model
+        ui.runOnIdle { model.update { copy(english=false,panel=Panel.Investments) } }
+        cp42Tap("portfolio-demo-equity")
+        cp42Tap("portfolio-add-event")
+        val amount=ui.onNodeWithTag("portfolio-event-amount")
+        val cash=book.portfolio("demo-equity")!!.balance(book.asOf).cash
+        for(value in listOf(250000L,75000L)) {
+            amount.performScrollTo().performTextReplacement(value.toString())
+            ui.onNodeWithTag("portfolio-event-review").assertIsEnabled().performClick()
+            cp43Pinned("trade-cash-after")
+            cp43Amount("trade-cash-after",Style(false,false).money(cash+value))
+            assertSame(book,model.state.value.ledger)
+            if(value==250000L) cp42Tap("trade-edit")
+        }
+        capture("cp46-edited-review")
+        cp42Tap("trade-edit")
+        androidBack()
+        ui.onNodeWithTag("page-discard").performClick()
+        ui.waitForIdle()
+        assertEquals(Panel.PortfolioDetail,model.state.value.panel)
+        assertSame(book,model.state.value.ledger)
+    }
+
     @Test fun cp46RecreatedAccountDraftAndValueSheetShareExitProtection() {
         animationScale(0f)
         val book = startExampleBook()

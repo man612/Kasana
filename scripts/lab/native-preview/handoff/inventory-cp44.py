@@ -43,6 +43,15 @@ def events(name, column):
 passed = {}
 for run in runs:
     cases = [case for f in (run / "tests").glob("TEST-*.xml") for case in ET.parse(f).iter("testcase")]
+    if cp46:
+        # The full Android task also selects one test restricted by its own
+        # assumption to the disposable integration workflow. Never count it.
+        excluded = [case for case in cases if case.get("classname") == "id.lajur.lab.IsolatedBookTest"
+                    and case.get("name") == "authenticatedCatalogRoundTrip"
+                    and len(case) == 1 and case[0].tag == "skipped"]
+        if excluded:
+            print("Dilewati di luar workflow integrasi: IsolatedBookTest.authenticatedCatalogRoundTrip")
+            cases = [case for case in cases if case not in excluded]
     assert cases and not any(len(case) for case in cases), run
     passed[run] = {case.get("classname").split(".")[-1] + "." + case.get("name") for case in cases}
 ok = set.union(*passed.values())
@@ -181,6 +190,9 @@ for tag in sorted((actions.keys() | new | delta) - {"-"}):
         sample = next((k for k in actions if k.startswith(tag)), None)
         if sample:
             evidence = "Awalan → " + sample
+    if cp46 and tag in {"page-", "filter-options-", "discard-review"}:
+        # "page-discard" is an action, not a match for the page host prefix.
+        evidence = "Penanda kontainer · tidak menerima klik"
     if tag == "restore-blocked":
         check = "LabRenderTest.cp44PaidOffLoanCannotBeRestoredTwice"
         assert check in ok

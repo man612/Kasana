@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cloud"))
 import audit
 from surfaces import surface_checks
 
-latest, *baselines = (Path(p) / "renders" for p in sys.argv[1:])
+latest, control, *baselines = (Path(p) / "renders" for p in sys.argv[1:])
 out = Path("docs/lab/native/preview/performance/g45/motion/cp46")
 out.mkdir(exist_ok=True)
 assert latest.is_dir() and baselines and all(p.is_dir() for p in baselines)
@@ -37,9 +37,19 @@ print(f"{len(seen)} gambar dengan ukuran yang sama")
 reference = json.loads((audit.HERE / "visual.json").read_text())
 with (out / "acuan.tsv").open("w") as target:
     save = csv.writer(target, delimiter="\t", lineterminator="\n").writerow
-    save(["Gambar", "Hasil perbandingan acuan"])
-    for name, expected in reference.items():
-        issue = audit.compare(expected, audit.signature(latest / (name + ".png")))
-        save([name, issue or "Dalam toleransi"])
-surface_checks(latest)
+    save(["Gambar", "CP45 vs visual.json", "CP46 vs visual.json", "Piksel RGB berubah CP45 ke CP46"])
+    fixtures = list(reference) + [prefix + tone + suffix for tone in ("Classic", "Soft", "Round")
+                                 for prefix, suffix in (("paper-", ""), ("sheet-corners-", "-390"), ("sleeve-", ""))]
+    for name in fixtures:
+        pair = [folder / (name + ".png") for folder in (control, latest)]
+        review = [audit.compare(reference[name], audit.signature(path)) or "Dalam toleransi"
+                  for path in pair] if name in reference else ["—", "—"]
+        with Image.open(pair[0]) as a, Image.open(pair[1]) as b:
+            assert a.size == b.size, name
+            r, g, blue = ImageChops.difference(a.convert("RGB"), b.convert("RGB")).split()
+            delta = a.width * a.height - ImageChops.lighter(ImageChops.lighter(r, g), blue).histogram()[0]
+        save([name, *review, delta])
+        if name.startswith("paper-") and delta:
+            raise ValueError(f"Receipt differs from CP45 at {name} ({delta} pixels)")
+surface_checks(latest, appearance_page=True)
 print("Bentuk lembar, perforasi struk dan lengkungan dompet sesuai pemeriksaan piksel.")
