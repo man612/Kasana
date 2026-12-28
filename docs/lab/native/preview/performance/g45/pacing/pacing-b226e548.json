@@ -1,0 +1,10 @@
+{
+  "ok": true,
+  "installed": true,
+  "launched": true,
+  "package": "id.lajur.lab.preview",
+  "version_code": "1",
+  "sha256": "b226e54847aacb5a78f2d9a21f4f8d31b979357653ed4e5c2daf8d7f3e14d601",
+  "commit": null,
+  "duration_seconds": 17.5
+}

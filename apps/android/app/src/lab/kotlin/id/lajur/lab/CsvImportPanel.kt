@@ -85,7 +85,7 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                 CsvStage.Map->{
                     val t=wizard.table?:return@CompositionLocalProvider
                     val map=wizard.mapping?:return@CompositionLocalProvider
-                    var open by remember{mutableStateOf<String?>(null)}
+                    var open by rememberFormPicker()
                     fun update(next:CsvMap)=model.update{if(csv.stage==CsvStage.Map&&!saving)copy(csv=csv.copy(mapping=next,issue=null))else this}
                     ImportChoiceForm(body={
                         RevealItem(0){Card{
@@ -106,11 +106,11 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                             Label(s("Kolom file","File columns"),15,true)
                             @Composable fun choice(key:String,label:String,value:String?,optional:Boolean,select:(String?)->Unit){
                                 CatalogGroup{
-                                    CatalogRow(label,value?:s("Tidak dipetakan","Not mapped"),modifier=Modifier.testTag("csv-map-"+key),
+                                    CatalogRow(label,value?:s("Tidak dipetakan","Not mapped"),modifier=Modifier.testTag("csv-map-"+key),mode=RowMode.Disclosure(open==key),
                                         open={if(!session.saving)open=if(open==key)null else key})
-                                    MotionVisibility(open==key){Column{
-                                        if(optional){SheetRule();CatalogRow(s("Tidak dipetakan","Not mapped"),selected=value==null,open={select(null);open=null})}
-                                        t.headers.take(200).forEach{h->SheetRule();CatalogRow(h,selected=h==value,
+                                    MotionVisibility(open==key,follow=true){CatalogGroup(picker=true, radioGroup=true){
+                                        if(optional){SheetRule();CatalogRow(s("Tidak dipetakan","Not mapped"),mode=RowMode.Radio(value==null),open={select(null);open=null})}
+                                        t.headers.take(200).forEach{h->SheetRule();CatalogRow(h,mode=RowMode.Radio(h==value),
                                             modifier=Modifier.testTag("csv-map-"+key+"-"+h),open={select(h);open=null})}
                                     }}
                                 }
@@ -121,15 +121,10 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                                 if(it!=null && it!=map.date)update(map.copy(date=it,dateOrder=null))
                             }
                             if(t.headers.size>=3) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                                    Action(s("Satu kolom","One amount"),Modifier.weight(1f).testTag("csv-single"),map.credit==null,!session.saving) {
-                                        open=null
-                                        if(map.credit!=null) update(map.copy(amount="",credit=null))
-                                    }
-                                    Action(s("Debit / kredit","Debit / credit"),Modifier.weight(1f).testTag("csv-dual"),map.credit!=null,!session.saving) {
-                                        open=null
-                                        if(map.credit==null) update(map.copy(amount="",credit=""))
-                                    }
+                                ChoiceSegments(listOf(s("Satu kolom","One amount"),s("Debit / kredit","Debit / credit")),
+                                    if(map.credit==null)0 else 1,tag={if(it==0)"csv-single" else "csv-dual"},enabled={!session.saving}){i->
+                                    open=null
+                                    if((i==0)!=(map.credit==null))update(map.copy(amount="",credit=if(i==0)null else ""))
                                 }
                             }
                             choice("amount",when(map.direction){
@@ -156,14 +151,14 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                             CatalogGroup{
                                 val target = ledger.accounts.firstOrNull { it.id == map.accountId }
                                 CatalogRow(s("Rekening tujuan","Target account"),target?.name ?: s("Pilih","Choose"),account=target,
-                                    modifier=Modifier.testTag("csv-account"),open={open=if(open=="account")null else "account"})
-                                MotionVisibility(open=="account"){Column{ledger.manualAccounts().forEach{a->
-                                    SheetRule();CatalogRow(a.name,selected=a.id==map.accountId,account=a,modifier=Modifier.testTag("csv-account-"+a.id),open={update(map.copy(accountId=a.id));open=null})
+                                    modifier=Modifier.testTag("csv-account"),mode=RowMode.Disclosure(open=="account"),open={open=if(open=="account")null else "account"})
+                                MotionVisibility(open=="account",follow=true){CatalogGroup(picker=true, radioGroup=true){ledger.manualAccounts().forEach{a->
+                                    SheetRule();CatalogRow(a.name,mode=RowMode.Radio(a.id==map.accountId),account=a,modifier=Modifier.testTag("csv-account-"+a.id),open={update(map.copy(accountId=a.id));open=null})
                                 }}}
                                 SheetRule()
-                                CatalogRow(s("Kategori","Category"),ledger.categoryPath(map.categoryId),modifier=Modifier.testTag("csv-category"),open={open=if(open=="category")null else "category"})
-                                MotionVisibility(open=="category"){Column{ledger.orderedCategories().filterNot{it.protected}.forEach{c->
-                                    SheetRule();CatalogRow(ledger.categoryPath(c.id),selected=c.id==map.categoryId,modifier=Modifier.testTag("csv-category-"+c.id),open={update(map.copy(categoryId=c.id));open=null})
+                                CatalogRow(s("Kategori","Category"),ledger.categoryPath(map.categoryId),modifier=Modifier.testTag("csv-category"),mode=RowMode.Disclosure(open=="category"),open={open=if(open=="category")null else "category"})
+                                MotionVisibility(open=="category",follow=true){CatalogGroup(picker=true, radioGroup=true){ledger.orderedCategories().filterNot{it.protected}.forEach{c->
+                                    SheetRule();CatalogRow(ledger.categoryPath(c.id),mode=RowMode.Radio(c.id==map.categoryId),modifier=Modifier.testTag("csv-category-"+c.id),open={update(map.copy(categoryId=c.id));open=null})
                                 }}}
                             }
                         }}
@@ -173,16 +168,16 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                                     Label(s("Hitung ulang saldo","Recalculate balance"),15,true)
                                     Label(s("Jika nonaktif, saldo terkini tetap. Jika aktif, hanya transaksi baru sejak tanggal transaksi terakhir yang memindahkan saldo.","If off, current balance stays unchanged. If on, only new rows since the last transaction day move it."),12,color=s.muted)
                                 }
-                                SmallToggle(map.recalculate,!session.saving,"csv-recalculate"){update(map.copy(recalculate=!map.recalculate))}
+                                SmallToggle(map.recalculate,!session.saving,"csv-recalculate",s("Hitung ulang saldo","Recalculate balance")){update(map.copy(recalculate=!map.recalculate))}
                             }
                         }}
                         RevealItem(4){Card{
                             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                                 Column(Modifier.weight(1f)){
                                     Label(s("Izinkan kategori otomatis","Allow automatic category"),15,true)
-                                    Label(s("Aturan otomasi boleh mengganti kategori yang dipetakan. Nonaktif melindungi pilihan kategori.","Rules may replace the mapped category. Off protects your category choice."),12,color=s.muted)
+                                    Label(s("Izinkan aturan otomatis mengganti kategori saat impor. Matikan untuk mempertahankan pilihanmu.","Rules may replace the mapped category. Off protects your category choice."),12,color=s.muted)
                                 }
-                                SmallToggle(map.allowAutoCategory,!session.saving,"csv-auto-category"){update(map.copy(allowAutoCategory=!map.allowAutoCategory))}
+                                SmallToggle(map.allowAutoCategory,!session.saving,"csv-auto-category",s("Izinkan kategori otomatis","Allow automatic category")){update(map.copy(allowAutoCategory=!map.allowAutoCategory))}
                             }
                         }}
                         Error()
@@ -297,7 +292,7 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                                         else->listOfNotNull(row.date?.let{s.day(it)+" "+it.year},ledger.catalog.payee(row.payeeId)?.name,
                                             row.categorySuggestion?.let{(if(row.enforceCategoryId!=null)s("Kategori: ","Category: ")else s("Saran: ","Hint: "))+ledger.categoryPath(it)}).joinToString(" · ")
                                     }
-                                    CatalogRow(label,subtitle,row.amount,captionColor=when{row.issue!=null->s.red;row.duplicate->symbolColor(LajurGlyph.Clock);else->s.muted},selected=checked,multiple=true,modifier=Modifier.testTag("csv-row-"+row.index),
+                                    CatalogRow(label,subtitle,row.amount,captionColor=when{row.issue!=null->s.red;row.duplicate->symbolColor(LajurGlyph.Clock);else->s.muted},mode=RowMode.Check(checked),modifier=Modifier.testTag("csv-row-"+row.index),
                                         open=if(row.issue==null&&!session.saving)({model.update{copy(csv=csv.copy(selected=if(checked)csv.selected-row.index else csv.selected+row.index))}})else null)
                                 }
                             }
@@ -352,7 +347,7 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
     }
     StageIndicator(stage.ordinal,4,s.csvStage(stage))
     if(reduced)key(stage){StepContent(stage)}
-    else AnimatedContent(stage,label="CSV import step"){StepContent(it)}
+    else AnimatedContent(stage,transitionSpec={ paneTransition() },label="CSV import step"){StepContent(it)}
 }
 
 @Composable internal fun CsvPasteProblem(value:CsvPaste){

@@ -16,14 +16,17 @@ internal fun sampleBank(ledger:Ledger)=SampleBankConnection("sample-bank","Bank 
     val s=style
     val connection=session.bankConnection
     Card{
-        Label(s("Koneksi rekening · uji","Bank connections · test"),18,true)
+        PanelHeading(LajurGlyph.Banknote,s("Koneksi rekening · uji","Bank connections · test"))
         Label(s("Tidak ada bank, kredensial, saldo eksternal atau sinkronisasi nyata. Contoh ini merujuk dua rekening sintetis dari jurnal.","No real bank, credentials, external balance or sync. This sample refers to two synthetic journal accounts."),13,color=s.muted)
     }
     if(connection==null||connection.disconnected)Card{
         Label(s("Tidak ada koneksi uji aktif","No active test connection"),16,true)
         Action(s("Buat ulang contoh lokal","Reset local sample"),Modifier.fillMaxWidth().testTag("bank-reset"),primary=true){model.update{copy(bankConnection=sampleBank(ledger),bankConnectionId=null)}}
     }else CatalogGroup{
-        CatalogRow(connection.name,s("${connection.accountIds.size} rekening contoh","${connection.accountIds.size} sample accounts"),
+        val ready=connection.stateAt(ledger.sampleServiceTime())==BankConnectionState.Ready
+        val status=if(ready)s("Izin uji aktif","Test consent active") else s("Izin uji berakhir","Test consent expired")
+        CatalogRow(connection.name,status+" · "+s("${connection.accountIds.size} rekening contoh","${connection.accountIds.size} sample accounts"),
+            glyph=LajurGlyph.Cards,captionColor=if(ready)s.muted else s.red,
             modifier=Modifier.testTag("bank-open-"+connection.id),open={model.update{copy(panel=Panel.BankConnectionDetail,bankConnectionId=connection.id)}})
     }
 }
@@ -56,7 +59,7 @@ internal fun sampleBank(ledger:Ledger)=SampleBankConnection("sample-bank","Bank 
         },13,color=if(state==BankConnectionState.Ready)s.blue else s.red)
         Label(s("Saldo berasal dari Jurnal. Tidak ada akses ke bank.","Balances come from the journal. No live bank access."),12,color=s.muted)
         if(rename){
-            Field(name,s("Nama koneksi contoh","Sample connection name"),"bank-name"){name=it.take(255);error=false}
+            Field(name,s("Nama koneksi contoh","Sample connection name"),"bank-name",caption=true){name=it.take(255);error=false}
             Action(s("Simpan nama uji","Save test name"),Modifier.fillMaxWidth().testTag("bank-save-name"),primary=true,enabled=name.isNotBlank()){
                 model.update{val next=bankConnection?.rename(connection.id,name);error=next==null;if(next==null)this else copy(bankConnection=next)}
                 if(!error)rename=false
@@ -70,6 +73,9 @@ internal fun sampleBank(ledger:Ledger)=SampleBankConnection("sample-bank","Bank 
         connection.accountIds.forEach{accountId->ledger.accounts.firstOrNull{it.id==accountId}?.let{a->
             CatalogRow(a.name,amount=ledger.balances[a]?:0L,account=a)
         }}
+    }
+    Card{
+        PanelHeading(LajurGlyph.Repeat,s("Sinkronisasi uji","Test sync"),connection.name)
         Action(s("Sinkronisasi belum terhubung","Sync not connected"),Modifier.fillMaxWidth().testTag("bank-sync"),enabled=false){}
         Action(if(state==BankConnectionState.Ready)s("Simulasikan izin berakhir","Test expired consent scenario")else s("Aktifkan kembali izin contoh","Test valid consent scenario"),Modifier.fillMaxWidth().testTag("bank-consent-scenario")){
             model.update{copy(bankConnection=bankConnection?.copy(consentUntil=if(state==BankConnectionState.Ready)now else now+7*86_400_000L))}
@@ -118,6 +124,7 @@ private fun Style.billingStatus(status:BillingPresentation)=when(status){
     val s=style
     var sample by remember{mutableStateOf<BillingScenario?>(null)}
     var expanded by remember{mutableStateOf(false)}
+    androidx.activity.compose.BackHandler(expanded){expanded=false}
     val now=ledger.sampleServiceTime()
     val projection=sample?.snapshot(now)?:BillingProjection()
     val status=projection.statusAt(now)
@@ -139,13 +146,13 @@ private fun Style.billingStatus(status:BillingPresentation)=when(status){
     }
     CatalogGroup{
         CatalogRow(s("Uji status paket","Preview plan status"),sample?.let{ if(it==BillingScenario.Apple)"App Store" else s.billingStatus(status) }
-            ?:s("Pilih contoh","Select example"),glyph=LajurGlyph.Sliders,modifier=Modifier.testTag("billing-scenario"),open={expanded=!expanded})
+            ?:s("Pilih contoh","Select example"),glyph=LajurGlyph.Sliders,modifier=Modifier.testTag("billing-scenario"),mode=RowMode.Disclosure(expanded),open={expanded=!expanded})
         if(expanded){
-            CatalogGroup{
-                CatalogRow(s("Kembali ke status tidak diketahui","Return to unknown status"),selected=sample==null,open={sample=null;expanded=false})
+            CatalogGroup(picker=true, radioGroup=true){
+                CatalogRow(s("Kembali ke status tidak diketahui","Return to unknown status"),mode=RowMode.Radio(sample==null),open={sample=null;expanded=false})
                 BillingScenario.entries.forEach{value->SheetRule();CatalogRow(
                     if(value==BillingScenario.Apple)"App Store"else s.billingStatus(value.snapshot(now).statusAt(now)),
-                    selected=sample==value,modifier=Modifier.testTag("billing-scenario-"+value.name),open={sample=value;expanded=false})}
+                    mode=RowMode.Radio(sample==value),modifier=Modifier.testTag("billing-scenario-"+value.name),open={sample=value;expanded=false})}
             }
         }
     }
@@ -162,16 +169,18 @@ private fun Style.billingStatus(status:BillingPresentation)=when(status){
     var review by remember{mutableStateOf(false)}
     val draft=SampleBroadcast(title,message,recipients,icon)
     Card{
-        Label(s("Administrasi","Administration"),18,true)
+        PanelHeading(LajurGlyph.Shield,s("Status akses","Access status"),tone=s.muted)
         Label(s("Akses admin server tidak terverifikasi. Tidak ada operasi administratif yang dapat dijalankan.","Server admin access is unverified. No administrative operation can be performed."),13,color=s.red)
         if(!sampleAdmin)Action(s("Tinjau contoh antarmuka admin","Inspect sample admin interface"),Modifier.fillMaxWidth().testTag("admin-sample"),primary=true){sampleAdmin=true}
         else Action(s("Tutup contoh","Close sample"),Modifier.fillMaxWidth().testTag("admin-close-sample")){sampleAdmin=false;review=false;title="";message="";recipients=""}
     }
     if(!sampleAdmin)return
-    Label(s("Proyeksi uji, bukan pemberian hak admin","Test projection, not an admin grant"),12,color=s.muted)
-    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-        Action(s("Investasi","Investments"),Modifier.weight(1f).testTag("admin-invest"),primary=!notifications){notifications=false;review=false}
-        Action(s("Notifikasi","Notifications"),Modifier.weight(1f).testTag("admin-notifications"),primary=notifications){notifications=true;review=false}
+    PanelHeading(LajurGlyph.Sliders,s("Pratinjau admin","Admin preview"),s("Hak akses tetap sama","Access rights stay unchanged"))
+    ChoiceSegments(listOf(s("Investasi","Investments"), s("Notifikasi","Notifications")),
+        if (notifications) 1 else 0, { if(it == 0) "admin-invest" else "admin-notifications" },
+        inverse=true, role=androidx.compose.ui.semantics.Role.Tab) {
+        notifications = it == 1
+        review = false
     }
     if(!notifications){
         Card{
@@ -189,14 +198,14 @@ private fun Style.billingStatus(status:BillingPresentation)=when(status){
         Field(title,s("Judul contoh","Sample title"),"admin-title"){title=it.take(200);review=false}
         MultilineField(message,s("Pesan contoh","Sample message"),"admin-message"){message=it.take(1000);review=false}
         Field(recipients,s("Penerima @example.invalid","Sample @example.invalid recipients"),"admin-recipients"){recipients=it.take(2000);review=false}
-        CatalogGroup{BroadcastIcon.entries.forEachIndexed{i,value->
+        CatalogGroup(radioGroup=true){BroadcastIcon.entries.forEachIndexed{i,value->
             if(i>0)SheetRule()
             CatalogRow(when(value){
                 BroadcastIcon.Info->s("Informasi","Info")
                 BroadcastIcon.Announcement->s("Pengumuman","Announcement")
                 BroadcastIcon.Success->s("Berhasil","Success")
                 BroadcastIcon.Warning->s("Peringatan","Warning")
-            },selected=icon==value,modifier=Modifier.testTag("admin-icon-"+value.name),open={icon=value;review=false})
+            },mode=RowMode.Radio(icon==value),modifier=Modifier.testTag("admin-icon-"+value.name),open={icon=value;review=false})
         }}
         Label(s("Penerima contoh wajib diisi, maksimum 20 alamat. Pengiriman ke semua pengguna diblokir.","Sample recipients required, maximum 20 addresses. Broadcast to all users is blocked."),12,color=s.muted)
         Action(s("Tinjau draf","Review draft"),Modifier.fillMaxWidth().testTag("admin-review"),primary=true,enabled=draft.validForPreview(sampleAdmin)){review=true}

@@ -17,7 +17,9 @@ internal fun Style.payeeMode(mode:PayeeCategoryMode)=when(mode){
     val prefs=ledger.catalog.payeeDetection
     if(session.panel==Panel.PayeeBulkConfirm){
         Confirmation(s("Terapkan ke semua penerima?","Apply to all payees?"),s("Mode baru berlaku untuk pencocokan impor berikutnya. Transaksi lama tidak berubah.","The mode affects future import matching. Existing transactions stay unchanged."),
-            s("Batal","Cancel"),s("Terapkan","Apply"),"payee-bulk-confirm",!session.saving,session.payeeSettingsError,{model.update{back()}}){
+            s("Batal","Cancel"),s("Terapkan","Apply"),"payee-bulk-confirm",!session.saving,session.payeeSettingsError,{model.update{back()}},
+            intent=ActionIntent.Primary,symbol=LajurGlyph.Person,
+            subject=s.payeeMode(session.payeeModeDraft)+" · "+ledger.catalog.payees.size+s(" penerima"," payees")){
             model.changePayeeSettings({bulkPayeeCategoryMode(session.payeeModeDraft)})
         }
         return
@@ -28,14 +30,14 @@ internal fun Style.payeeMode(mode:PayeeCategoryMode)=when(mode){
                 Label(s("Deteksi dari deskripsi","Detect from description"),15,true)
                 Label(s("Impor CSV/OFX mencocokkan seluruh deskripsi dengan nama atau alias penerima yang sudah ada.","CSV/OFX imports match the entire description to an existing payee name or alias."),12,color=s.muted)
             }
-            SmallToggle(prefs.description,!session.saving,"payee-description-toggle"){model.changePayeeSettings({setPayeeDescription(!prefs.description)})}
+            SmallToggle(prefs.description,!session.saving,"payee-description-toggle",s("Deteksi dari deskripsi","Detect from description")){model.changePayeeSettings({setPayeeDescription(!prefs.description)})}
         }
         Label(s("Tidak membuat penerima baru secara otomatis atau mengirim data ke AI.","Does not create payees automatically or send data to AI."),12,color=s.muted)
     }}
     RevealItem(1){Card{
-        Label(s("Mode kategori massal","Bulk category mode"),15,true)
+        PanelHeading(LajurGlyph.Group,s("Mode kategori massal","Bulk category mode"),ledger.catalog.payees.size.toString()+s(" penerima"," payees"))
         PayeeCategoryMode.entries.forEach{m->
-            CatalogRow(s.payeeMode(m),selected=session.payeeModeDraft==m,modifier=Modifier.testTag("payee-mode-"+m.name),open={model.update{copy(payeeModeDraft=m)}})
+            CatalogRow(s.payeeMode(m),mode=RowMode.Radio(session.payeeModeDraft==m),modifier=Modifier.testTag("payee-mode-"+m.name),open={model.update{copy(payeeModeDraft=m)}})
         }
         Label(when(session.payeeModeDraft){
             PayeeCategoryMode.Enforce->s("Gunakan kategori bawaan penerima hanya jika penggantian kategori diizinkan saat impor.","Use the payee default category only if category replacement is allowed on import.")
@@ -47,7 +49,7 @@ internal fun Style.payeeMode(mode:PayeeCategoryMode)=when(mode){
         }
     }}
     RevealItem(2){Card{
-        Label(s("Nama yang diabaikan","Ignored names"),15,true)
+        PanelHeading(LajurGlyph.List,s("Nama yang diabaikan","Ignored names"),prefs.ignored.size.toString())
         Label(s("Cegah kecocokan otomatis pada nama berikut; penerima dan catatan lama tetap utuh.","Prevent automatic matches on these names; existing payees and records remain intact."),12,color=s.muted)
         var raw by remember{mutableStateOf("")}
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){

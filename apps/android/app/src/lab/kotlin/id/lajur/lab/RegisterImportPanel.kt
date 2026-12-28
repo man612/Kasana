@@ -151,7 +151,7 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
                     Modifier.fillMaxWidth().testTag("register-retry"),true,!session.saving){
                     model.update{if(panel==Panel.RegisterImport && register.preview===preview)back() else this}
                 }
-                if(!blocked && preview.names.isNotEmpty())Label(s("Rincian rekening","Account details"),14,true)
+                if(!blocked && preview.names.isNotEmpty())PanelHeading(LajurGlyph.Wallet,s("Rincian rekening","Account details"),w.format.title)
                 if(!blocked && preview.names.isNotEmpty())PanelList(Modifier.fillMaxWidth().heightIn(max=240.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     items(preview.names,key={it}){name->
                         val rows=preview.byAccount.getValue(name)

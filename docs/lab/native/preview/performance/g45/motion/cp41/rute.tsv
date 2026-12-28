@@ -1,0 +1,75 @@
+Konteks	Judul CP34	Rekaman tindakan atau tampilan CP41	Tes terkait	Contoh gambar
+BillDetail	Detail biaya berulang	129	cp30LoanAndPlanningControlsReturnToTheirParents · cp33GoalAndScheduleFiltersOnlyChangeWhatIsShown · cp34InspectAndCancelSecondaryActions · cp34ReadingAndManagementStaySeparate · cp41DailyEnglishReducedMotionAndEmpty · cp41DuplicateRequiresReviewAndMatchKeepsCash · cp41PostponeCancelRestoreSkipPauseAndStop · existingPaymentCanBeLinkedReopenedAndLinkedAgainWithoutASecondDebit · filterPlansAndPreviewBillsWithoutRecordingThem · nativeSectionHostsSwitchAllChildrenAndReturnFromBothPlannedDetails · recurringScheduleDetailAndMarkOnlyDoNotMoveMoney	bill-detail-id-390 · cp33-bill-detail · cp34-bill-history · cp34-bill-manage · cp41-calendar · cp41-delayed · cp41-history · cp41-history-middle · cp41-idle-postpone · cp41-match · cp41-matched · cp41-open · cp41-receipts · cp41-still-postpone · cp41-stop · motion-cp41-postpone-000 · motion-cp41-postpone-032 · motion-cp41-postpone-064 · motion-cp41-postpone-096 · motion-cp41-postpone-128 · motion-cp41-postpone-160 · motion-cp41-postpone-192 · motion-cp41-postpone-224 · motion-cp41-postpone-256 · motion-cp41-postpone-288 · motion-cp41-postpone-320 · motion-cp41-postpone-352 · motion-cp41-postpone-384 · motion-cp41-postpone-416 · motion-cp41-postpone-448 · motion-cp41-postpone-480 · motion-cp41-postpone-512
+Bills	Jadwal pembayaran	99	bothPlannedDetailsReturnToTheirListBeforeTraversingTabHistory · cp31ScheduleFiltersAndSimulationAreSeparate · cp33ExamplesReachAssetsReportsAndPlanning · cp33GoalAndScheduleFiltersOnlyChangeWhatIsShown · cp34InspectAndCancelSecondaryActions · cp41BudgetAndRecurringShortfallsNeverPost · cp41DailyEnglishReducedMotionAndEmpty · cp41PostponeCancelRestoreSkipPauseAndStop · filterPlansAndPreviewBillsWithoutRecordingThem · nativeSectionHostsSwitchAllChildrenAndReturnFromBothPlannedDetails · recurringScheduleDetailAndMarkOnlyDoNotMoveMoney · switchBillProjectionAccountTermAndIncomeWithoutPosting	cp29-agenda · cp31-bill-dates · cp31-schedules · cp31-simulation · cp31-types · cp33-Bills · cp33-bill-window · cp34-bill-estimate · cp41-accounts · cp41-agenda · cp41-bill-short · cp41-daily-agenda · cp41-day-six · cp41-empty
+TrackerCreate	Tambah pelacak	74	cp38EveryRuleTargetIsReachableAfterScrolling · cp38TrackerCancelRestoresBothSetsAndDoneOnlyEditsTheDraft · trackerCreatesLinksRejectsAndDeletesWithoutChangingTransactions · trackerRulesAllowIndependentSelectionWithoutPosting	cp38-rule-empty · cp38-rule-review · tracker-create-id-390
+TrackerDetail	Detail pelacak	60	cp30LoanAndPlanningControlsReturnToTheirParents · cp34ReadingAndManagementStaySeparate · nativeSectionHostsSwitchAllChildrenAndReturnFromBothPlannedDetails · trackerBreakdownOpensOnlyMatchingTransactions · trackerCategoryEditorSupportsCreateRenameAndConfirmedRemoval · trackerCreatesLinksRejectsAndDeletesWithoutChangingTransactions · trackerFiltersShowArchivedMatchesAndAllowAgainUsesLiveRule	cp34-analysis · cp34-tracker · cp34-tracker-manage · tracker-managed-id-390
+BillCreate	Tambah biaya berulang	48	billPickersShareOneDisclosureAndCheckDatesBeforeSaving · cp41DailyEnglishReducedMotionAndEmpty · recurringScheduleDetailAndMarkOnlyDoNotMoveMoney	bill-create-id-390 · cp27-account · cp27-calendar · cp27-frequency · cp27-order · cp41-category · cp41-daily
+tab-Dashboard	Dasbor	47	cp33ExamplesReachAssetsReportsAndPlanning · cp33GoalAndScheduleFiltersOnlyChangeWhatIsShown · cp33ReviewInstallmentsAndPaymentWithoutPosting · cp34InspectAndCancelSecondaryActions · cp34ReadingAndManagementStaySeparate · cp38EveryRuleTargetIsReachableAfterScrolling · cp38TrackerCancelRestoresBothSetsAndDoneOnlyEditsTheDraft · cp39ForecastAndCardChoiceRestAtTheSameValues · cp41BudgetAndRecurringShortfallsNeverPost · cp41DailyEnglishReducedMotionAndEmpty · cp41DuplicateRequiresReviewAndMatchKeepsCash · cp41PostponeCancelRestoreSkipPauseAndStop · cp41RiskAndTrialOnlyAffectProjectedBalances · saveFailureIsRecoverableInsideDealReportAndScheduleSheets · saveFailureIsRecoverableInsidePlanningAndJournalSheets	cp33-dashboard
+LoanDetail	Detail pinjaman	38	cp30LoanAndPlanningControlsReturnToTheirParents · cp33ExamplesReachAssetsReportsAndPlanning · cp33ReviewInstallmentsAndPaymentWithoutPosting · debtReviewCancellationAndSavedPlanAreSeparatedFromPayments · linkedLoanPaymentCanBeRestoredFromNativeReceipt · loanCreationAndPaymentUseNativeLedger	cp33-LoanDetail · loan-detail-id-390 · loan-detail-light-id-390
+GoalDetail	Detail tujuan	36	aSavingsSimulationOnlyAppliesOnConfirmation · cp34ReadingAndManagementStaySeparate · goalCreateEditArchiveRestoreAndDeleteNeverMovesMoney · savingWhatIfAndNearestDeadlineDoNotMutateThePlan	cp34-goal · cp34-goal-manage · cp34-simulation · goal-managed-id-390
+AccountDetail	Detail akun	29	cp39ForecastAndCardChoiceRestAtTheSameValues · cp41RiskAndTrialOnlyAffectProjectedBalances	cp39-quarter · cp39-week · cp41-idle-covered · cp41-masked · cp41-short · cp41-still-covered
+Planned	Jadwal transaksi	27	cp33ExamplesReachAssetsReportsAndPlanning · filterPlansAndPreviewBillsWithoutRecordingThem · journalSlipPlanningLinksReturnWithTheirScheduleFilters · scheduleFromPlanAndValidateIncomeBeforeUndo	cp33-Planned · entry-plan-list-id-390 · schedule-filter-id-390 · schedule-planning-id-390
+Goals	Tujuan	27	aSavingsSimulationOnlyAppliesOnConfirmation · cp33ExamplesReachAssetsReportsAndPlanning · cp33GoalAndScheduleFiltersOnlyChangeWhatIsShown · goalCreateEditArchiveRestoreAndDeleteNeverMovesMoney · journalSlipPlanningLinksReturnWithTheirScheduleFilters · savingWhatIfAndNearestDeadlineDoNotMutateThePlan	cp33-Goals · cp33-goal-filter
+Report	Laporan	26	cp33ExamplesReachAssetsReportsAndPlanning · cp34InspectAndCancelSecondaryActions	cp33-report-CashFlow · cp33-report-Contributions · cp33-report-Drivers · cp33-report-Fire · cp33-report-InvestmentCalculator · cp33-report-NetWorth · cp33-report-Pivot · cp33-report-Spending · cp33-report-Trends · cp34-projection-choice
+Budget	Anggaran	22	budgetDetailAssignmentAndCreationPreserveCash · budgetPaceOpensOnBothPlanAndLineWithoutPostingPlans · cp30LoanAndPlanningControlsReturnToTheirParents · cp33ExamplesReachAssetsReportsAndPlanning · cp41BudgetAndRecurringShortfallsNeverPost	budget-outlook-id-390 · budget-overview-id-390 · cp33-Budget · cp41-actions · cp41-budget
+Loans	Pinjaman	18	cp33ExamplesReachAssetsReportsAndPlanning · cp33ReviewInstallmentsAndPaymentWithoutPosting · debtReviewCancellationAndSavedPlanAreSeparatedFromPayments · loanCreationAndPaymentUseNativeLedger	cp33-Loans · cp33-instalment · loans-empty-id-390
+Trackers	Pelacak	17	bothPlannedDetailsReturnToTheirListBeforeTraversingTabHistory · cp33ExamplesReachAssetsReportsAndPlanning · nativeSectionHostsSwitchAllChildrenAndReturnFromBothPlannedDetails · trackerCreatesLinksRejectsAndDeletesWithoutChangingTransactions · trackerFiltersShowArchivedMatchesAndAllowAgainUsesLiveRule · trackerRulesAllowIndependentSelectionWithoutPosting	cp33-Trackers
+LoanPay	Catat pembayaran	16	cp33ReviewInstallmentsAndPaymentWithoutPosting · loanCreationAndPaymentUseNativeLedger · loanSourceReturnsToDraftWithoutPosting	cp27-loan · cp33-edit-payment · cp33-loan-fill · loan-pay-id-390
+Editor	Tambah atau ubah transaksi	14	explicitPlanPostingClampsClockAndRespectsAccountOpeningDate · postedTransactionCannotBecomePlanAndCalendarExplainsInvalidClock · scheduleFromPlanAndValidateIncomeBeforeUndo	entry-planned-income-id-390
+BillEdit	Ubah biaya berulang	14	cp30LoanAndPlanningControlsReturnToTheirParents · cp34InspectAndCancelSecondaryActions	cp30-parent-BillEdit
+BillPay	Tandai lunas	14	cp41DailyEnglishReducedMotionAndEmpty · cp41DuplicateRequiresReviewAndMatchKeepsCash · payingShowsActualPostingDayAndBalanceBeforeCommit · recurringScheduleDetailAndMarkOnlyDoNotMoveMoney	bill-pay-id-390 · bill-pay-record-id-390 · cp41-duplicate · cp41-unknown
+PortfolioDetail	Detail portofolio	13	cp33ExamplesReachAssetsReportsAndPlanning · cp34InspectAndCancelSecondaryActions	cp33-PortfolioDetail
+tab-Accounts	Akun	12	cp41RiskAndTrialOnlyAffectProjectedBalances	cp41-causes · cp41-inline · cp41-risk
+LoanCreate	Tambah pinjaman	11	loanCreationAndPaymentUseNativeLedger	loan-create-id-390 · loan-create-top-id-390
+AccountEdit	Ubah akun	10	cp39ForecastAndCardChoiceRestAtTheSameValues	cp39-idle · cp39-still
+Groups	Grup transaksi	10	cp33ExamplesReachAssetsReportsAndPlanning · cp34InspectAndCancelSecondaryActions	cp33-Groups · cp34-group-order
+BudgetLineDetail	Detail alokasi	9	budgetDetailAssignmentAndCreationPreserveCash · budgetPaceOpensOnBothPlanAndLineWithoutPostingPlans · cp30LoanAndPlanningControlsReturnToTheirParents	budget-line-detail-id-390
+PortfolioEditor	Atur portofolio	9	cp34InspectAndCancelSecondaryActions	cp34-portfolio-edit
+PayeeDetail	Detail penerima / pengirim	8	cp34ReadingAndManagementStaySeparate	cp34-payee · cp34-payee-manage
+LoanPaymentDetail	Detail pembayaran	7	cp33ReviewInstallmentsAndPaymentWithoutPosting · linkedLoanPaymentCanBeRestoredFromNativeReceipt · loanCreationAndPaymentUseNativeLedger	loan-payment-detail-id-390
+DatePicker	Tanggal transaksi	7	postedTransactionCannotBecomePlanAndCalendarExplainsInvalidClock	calendar-invalid-clock-id-390
+BillSkip	Lewati periode?	5	cp30LoanAndPlanningControlsReturnToTheirParents · cp41PostponeCancelRestoreSkipPauseAndStop	cp30-parent-BillSkip · cp41-skip
+PortfolioImport	Impor investasi	5	shortfallKeepsTheActionAndExplanationSeparateAtLargeType	trade-located-150-id-320 · trade-shortfall-150-id-320
+BudgetLineCreate	Tambah alokasi	4	budgetDetailAssignmentAndCreationPreserveCash	budget-line-create-id-390
+TagDetail	Detail tag	4	cp34ReadingAndManagementStaySeparate	cp34-tag · cp34-tag-manage
+LoanLink	Tautkan pembayaran	4	linkedLoanPaymentCanBeRestoredFromNativeReceipt	loan-link-id-390
+BudgetAssign	Atur nominal	3	budgetDetailAssignmentAndCreationPreserveCash	budget-assign-id-390
+TrackerLink	Tambah transaksi	3	trackerCreatesLinksRejectsAndDeletesWithoutChangingTransactions	—
+GoalCreate	Tambah tujuan	3	goalCreateEditArchiveRestoreAndDeleteNeverMovesMoney	goal-create-id-390
+tab-Journal	Jurnal	2	scheduleFromPlanAndValidateIncomeBeforeUndo	—
+BudgetLineDelete	Hapus alokasi?	2	budgetDetailAssignmentAndCreationPreserveCash	budget-delete-id-390
+TrackerDelete	Hapus pelacak?	2	trackerCreatesLinksRejectsAndDeletesWithoutChangingTransactions	tracker-delete-id-390
+Receipt	Detail transaksi	2	linkedLoanPaymentCanBeRestoredFromNativeReceipt	—
+LoanUnlink	Lepas tautan pembayaran?	2	linkedLoanPaymentCanBeRestoredFromNativeReceipt	loan-unlink-id-390
+LoanPaymentDelete	Hapus pembayaran?	2	loanCreationAndPaymentUseNativeLedger	loan-payment-delete-id-390
+LoanEdit	Ubah pinjaman	2	cp30LoanAndPlanningControlsReturnToTheirParents	cp30-parent-LoanEdit
+LoanNote	Tambah catatan	2	cp30LoanAndPlanningControlsReturnToTheirParents	cp30-parent-LoanNote
+LoanCorrect	Koreksi saldo pinjaman	2	cp30LoanAndPlanningControlsReturnToTheirParents	cp30-parent-LoanCorrect
+LoanDelete	Hapus pinjaman?	2	cp30LoanAndPlanningControlsReturnToTheirParents	cp30-parent-LoanDelete
+BudgetLineEdit	Ubah alokasi	2	cp30LoanAndPlanningControlsReturnToTheirParents	cp30-parent-BudgetLineEdit
+BudgetRename	Ubah nama anggaran	2	cp30LoanAndPlanningControlsReturnToTheirParents	cp30-parent-BudgetRename
+TrackerEdit	Ubah pelacak	2	cp30LoanAndPlanningControlsReturnToTheirParents	cp30-parent-TrackerEdit
+PayeeDirectory	Penerima / pengirim	2	nativeSectionHostsSwitchAllChildrenAndReturnFromBothPlannedDetails	—
+PayeeSettings	Pengaturan penerima	2	nativeSectionHostsSwitchAllChildrenAndReturnFromBothPlannedDetails	—
+AiFeatures	Fitur AI	2	nativeSectionHostsSwitchAllChildrenAndReturnFromBothPlannedDetails	—
+AiModels	Model AI	2	nativeSectionHostsSwitchAllChildrenAndReturnFromBothPlannedDetails	—
+AiConnectedApps	Aplikasi terhubung	2	nativeSectionHostsSwitchAllChildrenAndReturnFromBothPlannedDetails	—
+DataImport	Impor data	2	nativeSectionHostsSwitchAllChildrenAndReturnFromBothPlannedDetails	—
+DataExport	Ekspor data	2	nativeSectionHostsSwitchAllChildrenAndReturnFromBothPlannedDetails	—
+SecurityMethods	Metode masuk	2	nativeSectionHostsSwitchAllChildrenAndReturnFromBothPlannedDetails	—
+SecuritySessions	Sesi aktif	2	nativeSectionHostsSwitchAllChildrenAndReturnFromBothPlannedDetails	—
+SecurityPassword	Kata sandi	2	nativeSectionHostsSwitchAllChildrenAndReturnFromBothPlannedDetails	—
+SecurityDanger	Zona berbahaya	2	nativeSectionHostsSwitchAllChildrenAndReturnFromBothPlannedDetails	—
+GoalEdit	Ubah tujuan	2	goalCreateEditArchiveRestoreAndDeleteNeverMovesMoney	—
+GoalDelete	Hapus tujuan?	2	goalCreateEditArchiveRestoreAndDeleteNeverMovesMoney	goal-delete-id-390
+BillDelete	Hapus jadwal?	2	recurringScheduleDetailAndMarkOnlyDoNotMoveMoney	bill-delete-id-390
+Investments	Investasi	1	cp33ExamplesReachAssetsReportsAndPlanning	cp33-Investments
+Venture	Pendanaan usaha	1	cp33ExamplesReachAssetsReportsAndPlanning	cp33-Venture
+VentureDealDetail	Detail venture	1	cp33ExamplesReachAssetsReportsAndPlanning	cp33-VentureDealDetail
+VenturePlatforms	Platform venture	1	cp33ExamplesReachAssetsReportsAndPlanning	cp33-VenturePlatforms
+Inventory	Inventaris kendaraan	1	cp33ExamplesReachAssetsReportsAndPlanning	cp33-Inventory
+VehicleDetail	Detail kendaraan	1	cp33ExamplesReachAssetsReportsAndPlanning	cp33-VehicleDetail
+AccountGroups	Grup akun	1	cp33ExamplesReachAssetsReportsAndPlanning	cp33-AccountGroups
+Automations	Aturan otomatis	1	cp33ExamplesReachAssetsReportsAndPlanning	cp33-Automations
+Trend	Tren saldo	1	cp33ExamplesReachAssetsReportsAndPlanning	cp33-Trend
+TrackerUnlink	Lepas transaksi?	1	trackerCreatesLinksRejectsAndDeletesWithoutChangingTransactions	—

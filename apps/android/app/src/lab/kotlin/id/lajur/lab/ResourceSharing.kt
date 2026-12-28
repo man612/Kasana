@@ -58,13 +58,16 @@ internal fun Session.changeInvite(book:Ledger,item:SharedItem,previous:ShareInvi
     val item=session.currentItem(book) ?:return
     val s=style
     key(item){
-        InsightFold("resource-share",s("Bagikan · simulasi","Share · simulation")){
+        @Composable fun Form(){
             var email by remember{mutableStateOf("")}
             var permission by remember{mutableStateOf(SharePermission.Read)}
             var scope by remember{mutableStateOf(ShareWriteScope.Own)}
             var review by remember{mutableStateOf<ShareInvite?>(null)}
             var cancel by remember{mutableStateOf<ShareInvite?>(null)}
             var stale by remember{mutableStateOf(false)}
+            androidx.activity.compose.BackHandler(review!=null || cancel!=null) {
+                if(cancel!=null) cancel=null else review=null
+            }
             val held=review
             val now=System.currentTimeMillis()
             Label(s("Hanya alamat @example.invalid. Undangan uji selama sesi ini tidak mengirim surel atau membuka data.",
@@ -72,13 +75,13 @@ internal fun Session.changeInvite(book:Ledger,item:SharedItem,previous:ShareInvi
             if(stale)Label(s("Data berubah. Tinjau kembali.","Data changed. Review again."),13,color=s.red)
             if(held==null){
                 Card{
-                    Field(email,"name@example.invalid","resource-email"){email=it.take(128);stale=false}
-                    for(p in SharePermission.entries)CatalogRow(s.sharePermission(p),selected=permission==p,
+                    Field(email,s("Email penerima","Recipient email"),"resource-email",caption=true,keyboardType=androidx.compose.ui.text.input.KeyboardType.Email){email=it.take(128);stale=false}
+                    for(p in SharePermission.entries)CatalogRow(s.sharePermission(p),mode=RowMode.Radio(permission==p),
                         modifier=Modifier.testTag("resource-permission-"+p.name),open={permission=p})
                     if(permission!=SharePermission.Read && item.kind==ShareKind.Account){
                         for(option in ShareWriteScope.entries)CatalogRow(
                             if(option==ShareWriteScope.Own)s("Transaksi sendiri","Own transactions")else s("Semua transaksi","All transactions"),
-                            selected=scope==option,modifier=Modifier.testTag("resource-scope-"+option.name),open={scope=option})
+                            mode=RowMode.Radio(scope==option),modifier=Modifier.testTag("resource-scope-"+option.name),open={scope=option})
                     }
                     val access=ShareAccess.normalized(item.kind,permission,scope)!!
                     val proposal=session.previewInvite(book,item,email,access,now)
@@ -135,5 +138,7 @@ internal fun Session.changeInvite(book:Ledger,item:SharedItem,previous:ShareInvi
                 }
             }
         }
+        if(session.panel==Panel.AccountDetail) Form()
+        else InsightFold("resource-share",s("Bagikan · simulasi","Share · simulation")) { Form() }
     }
 }

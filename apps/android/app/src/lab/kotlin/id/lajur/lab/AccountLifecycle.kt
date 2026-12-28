@@ -80,80 +80,111 @@ internal fun Session.reviewAccount(book:Ledger,id:String,change:AccountRevision)
     }.getOrElse{copy(saveFailed=true)}
 }
 
-@Composable internal fun AccountLifecycle(session:Session,book:Ledger,account:Account,model:LabModel){
+@Composable internal fun AccountLifecycle(session:Session,book:Ledger,account:Account,model:LabModel,back:()->Unit){
     val s=style
     val id=account.id
     if(book.manualAccounts().none{it.id==id} || id !in book.catalog.accounts)return
     val archived=book.isArchived(id)
     key(id,book){
-        InsightFold("account-manage",s("Kelola rekening","Manage account")){
-            var editing by remember{mutableStateOf(false)}
-            var negative by remember{mutableStateOf(account.opening<0)}
-            var raw by remember{mutableStateOf(account.opening.toBigInteger().abs().toString())}
-            var review by remember{mutableStateOf<AccountRevision?>(null)}
-            val pending=review
-            val canRemove=remember(book,session.templates,session.general,session.pivotBookmarks,session.journalViews,session.resourceInvites,session.undoLedger){
-                session.canRemoveAccount(book,id)
+        var editing by remember{mutableStateOf(false)}
+        var negative by remember{mutableStateOf(account.opening<0)}
+        var raw by remember{mutableStateOf(account.opening.toBigInteger().abs().toString())}
+        var review by remember{mutableStateOf<AccountRevision?>(null)}
+        fun previous(){
+            if(!session.saving)when{
+                review!=null -> review=null
+                editing -> {
+                    editing=false
+                    raw=account.opening.toBigInteger().abs().toString()
+                    negative=account.opening<0
+                }
+                else -> back()
             }
-            val archiveTitle=if(archived)s("Aktifkan kembali","Reactivate")else s("Arsipkan rekening","Archive account")
-            val openingTitle=s("Ubah saldo awal","Edit opening balance")
-            val deleteTitle=s("Hapus rekening kosong","Remove unused account")
-            Card{
-                if(session.saveFailed)Label(s("Perubahan gagal. Periksa saldo dan coba lagi.","Changes failed. Check balances and retry."),13,color=s.red)
-                if(pending!=null){
-                    Label(account.name,16,true)
-                    when(pending){
-                        is AccountRevision.Opening->{
-                            Label(openingTitle,14,true)
-                            Label(s("Saldo awal ","Opening ")+s.money(account.opening)+" → "+s.money(pending.amount),14)
-                            val current=book.balances.getValue(account).toBigInteger()
-                            Label(s("Saldo sekarang ","Current ")+s.grossMoney(current)+" → "+
-                                s.grossMoney(current-account.opening.toBigInteger()+pending.amount.toBigInteger()),14)
-                            Label(s("Riwayat saldo berubah sejak awal rekening. Arus kas dan transaksi tetap.",
-                                "Balances change from account opening. Posted amounts and cash flow stay the same."),13,color=s.muted)
-                        }
-                        is AccountRevision.Archive->{
-                            Label(archiveTitle,15,true)
-                            Label(s("Total rekening aktif berubah. Saldo buku, riwayat, dan transaksi terencana tetap ada.",
-                                "Active totals change. Book balances, history and planned entries remain."),13)
-                            if(pending.value && session.general.defaultAccountId==id)Label(
-                                s("Rekening bawaan kembali ke Otomatis.","Default account returns to Automatic."),13)
-                        }
-                        AccountRevision.RemoveUnused->Label(s("Rekening kosong ini akan dihapus permanen dari buku.",
-                            "Permanently remove this unused account from the book."),14,true,s.red)
+        }
+        androidx.activity.compose.BackHandler { previous() }
+        val pending=review
+        val canRemove=remember(book,session.templates,session.general,session.pivotBookmarks,session.journalViews,session.resourceInvites,session.undoLedger){
+            session.canRemoveAccount(book,id)
+        }
+        val archiveTitle=if(archived)s("Aktifkan kembali","Reactivate")else s("Arsipkan rekening","Archive account")
+        val openingTitle=s("Ubah saldo awal","Edit opening balance")
+        val deleteTitle=s("Hapus rekening kosong","Remove unused account")
+        val title=when{
+            pending!=null -> s("Tinjau perubahan","Review changes")
+            editing -> openingTitle
+            else -> s("Kelola akun","Manage account")
+        }
+        DetailHeading(title,"account-detail-back",account.name,!session.saving){previous()}
+        val phase=rememberReveal(title,Motion.PickerDuration)
+        Column(Modifier.fillMaxWidth().revealAt(phase,0,travel=0f,initialAlpha=.65f,lateral=12f)
+            .fadedScroll(androidx.compose.foundation.rememberScrollState()),verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
+        if(pending==null && !editing){
+            CatalogGroup{
+                if(!archived){
+                    CatalogRow(openingTitle,s("Saat akun dibuat","At account opening"),account.opening,
+                        glyph=LajurGlyph.Sliders,modifier=Modifier.testTag("opening-edit"),open=if(session.saving)null else ({editing=true}))
+                    SheetRule()
+                }
+                val allowed=archived || book.activeManual().size>1
+                val reason=when{
+                    !allowed->s("Sisakan satu akun aktif untuk pencatatan.","Keep one active account to record entries.")
+                    archived->s("Tampilkan lagi dalam saldo aktif","Include in active balances again")
+                    else->s("Keluarkan dari saldo aktif. Riwayat tetap ada.","Remove from active totals and keep history.")
+                }
+                CatalogRow(archiveTitle,reason,glyph=LajurGlyph.Wallet,modifier=Modifier.testTag("account-archive"),
+                    open=if(allowed && !session.saving)({review=AccountRevision.Archive(!archived)})else null)
+            }
+            if(canRemove)IntentAction(deleteTitle,Modifier.fillMaxWidth().testTag("account-remove-unused"),
+                ActionIntent.Destructive,!session.saving){review=AccountRevision.RemoveUnused}
+            else if(!archived)Label(s("Hapus hanya tersedia untuk akun kosong tanpa saldo awal, riwayat atau kaitan.",
+                "Only unused accounts with no opening balance, history or links can be removed."),13,color=s.muted)
+            if(session.saveFailed)Label(s("Perubahan gagal disimpan.","Could not save changes."),13,color=s.red)
+        }else Card{
+            if(session.saveFailed)Label(s("Perubahan gagal. Periksa saldo dan coba lagi.","Changes failed. Check balances and retry."),13,color=s.red)
+            if(pending!=null){
+                when(pending){
+                    is AccountRevision.Opening->{
+                        Label(openingTitle,14,true)
+                        ReceiptField(s("Saldo awal lama","Previous opening"),s.money(account.opening))
+                        ReceiptField(s("Saldo awal baru","New opening"),s.money(pending.amount))
+                        SheetRule()
+                        val current=book.balances.getValue(account).toBigInteger()
+                        ReceiptField(s("Saldo saat ini","Current balance"),s.grossMoney(current))
+                        ReceiptField(s("Setelah disimpan","After saving"),
+                            s.grossMoney(current-account.opening.toBigInteger()+pending.amount.toBigInteger()))
+                        Label(s("Riwayat saldo berubah sejak awal rekening. Arus kas dan transaksi tetap.",
+                            "Balances change from account opening. Posted amounts and cash flow stay the same."),13,color=s.muted)
                     }
-                    IntentAction(when(pending){
-                        AccountRevision.RemoveUnused->deleteTitle
-                        is AccountRevision.Opening->s("Simpan saldo awal","Save opening balance")
-                        is AccountRevision.Archive->archiveTitle
-                    },Modifier.fillMaxWidth().testTag("account-revision-confirm"),
-                        if(pending==AccountRevision.RemoveUnused)ActionIntent.Destructive else ActionIntent.Primary,!session.saving){
-                        model.submitAccountRevision(book,id,pending)
-                        review=null
+                    is AccountRevision.Archive->{
+                        Label(archiveTitle,15,true)
+                        Label(s("Total rekening aktif berubah. Saldo buku, riwayat, dan transaksi terencana tetap ada.",
+                            "Active totals change. Book balances, history and planned entries remain."),13)
+                        if(pending.value && session.general.defaultAccountId==id)Label(
+                            s("Rekening bawaan kembali ke Otomatis.","Default account returns to Automatic."),13)
                     }
-                    Action(s("Batal","Cancel"),Modifier.fillMaxWidth().testTag("account-revision-cancel")){review=null}
-                }else if(editing){
-                    SignedAccountAmount(openingTitle,raw,negative,"opening-revise",!session.saving,
-                        update={raw=it},sign={negative=it})
-                    val amount=parseAccountAmount(raw)?.takeIf{it>=0}?.let{if(negative)-it else it}
-                    Action(s("Tinjau saldo","Review balance"),Modifier.fillMaxWidth().testTag("opening-review"),
-                        true,amount!=null && amount!=account.opening && !session.saving){
-                        review=AccountRevision.Opening(requireNotNull(amount))
-                    }
-                    Action(s("Kembali","Back"),Modifier.fillMaxWidth().testTag("opening-back")){editing=false}
-                }else{
-                    if(!archived)Action(openingTitle,Modifier.fillMaxWidth().testTag("opening-edit")){editing=true}
-                    val allowed=archived || book.activeManual().size>1
-                    Action(archiveTitle,Modifier.fillMaxWidth().testTag("account-archive"),enabled=allowed && !session.saving){
-                        review=AccountRevision.Archive(!archived)
-                    }
-                    if(!allowed)Label(s("Sisakan satu rekening aktif untuk pencatatan.","Keep one active account for new entries."),13,color=s.muted)
-                    if(canRemove)IntentAction(deleteTitle,Modifier.fillMaxWidth().testTag("account-remove-unused"),
-                        ActionIntent.Destructive,!session.saving){review=AccountRevision.RemoveUnused}
-                    else if(!archived)Label(s("Hanya rekening kosong tanpa saldo awal, riwayat atau kaitan yang dapat dihapus.",
-                        "Only unused accounts with no opening balance, history or links can be removed."),13,color=s.muted)
+                    AccountRevision.RemoveUnused->Label(s("Rekening kosong ini akan dihapus permanen dari buku.",
+                        "Permanently remove this unused account from the book."),14,true,s.red)
+                }
+                IntentAction(when(pending){
+                    AccountRevision.RemoveUnused->deleteTitle
+                    is AccountRevision.Opening->s("Simpan saldo awal","Save opening balance")
+                    is AccountRevision.Archive->archiveTitle
+                },Modifier.fillMaxWidth().testTag("account-revision-confirm"),
+                    if(pending==AccountRevision.RemoveUnused)ActionIntent.Destructive else ActionIntent.Primary,!session.saving){
+                    model.submitAccountRevision(book,id,pending)
+                    review=null
+                }
+                Action(s("Batal","Cancel"),Modifier.fillMaxWidth().testTag("account-revision-cancel")){review=null}
+            }else if(editing){
+                SignedAccountAmount(s("Saldo awal baru","New opening balance"),raw,negative,"opening-revise",!session.saving,
+                    update={raw=it},sign={negative=it})
+                val amount=parseAccountAmount(raw)?.takeIf{it>=0}?.let{if(negative)-it else it}
+                Action(s("Tinjau saldo","Review balance"),Modifier.fillMaxWidth().testTag("opening-review"),
+                    true,amount!=null && amount!=account.opening && !session.saving){
+                    review=AccountRevision.Opening(requireNotNull(amount))
                 }
             }
+        }
         }
     }
 }

@@ -107,7 +107,7 @@ internal fun Ledger.validateLayout(before:BudgetPlan,after:BudgetPlan):BudgetPla
         }else{
             Label(s("Grup alokasi","Allocation groups"),14,true)
             for((i,g) in plan.groups.withIndex()){
-                CatalogRow(g.name,selected=group==g.id,modifier=Modifier.testTag("layout-group-"+g.id),
+                CatalogRow(g.name,mode=RowMode.Radio(group==g.id),modifier=Modifier.testTag("layout-group-"+g.id),
                     open={group=g.id;name=g.name})
                 if(group==g.id){
                     OrderButtons(i,plan.groups.size,"layout-group"){step->
@@ -121,7 +121,7 @@ internal fun Ledger.validateLayout(before:BudgetPlan,after:BudgetPlan):BudgetPla
                 }
             }
             if(group!=null)Action(s("Buat grup lain","New group"),Modifier.fillMaxWidth()){group=null;name=""}
-            Field(name,s("Nama grup","Group name"),"layout-name"){if(it.length<=80 && it.none{c->c.isISOControl()})name=it}
+            Field(name,s("Nama grup","Group name"),"layout-name",caption=true){if(it.length<=80 && it.none{c->c.isISOControl()})name=it}
             val valid=name.isNotBlank() && plan.groups.none{it.id!=group && it.name.equals(name.trim(),true)}
             Action(if(group==null)s("Tambah grup","Add group") else s("Ubah nama grup","Rename group"),
                 Modifier.fillMaxWidth().testTag("layout-name-apply"),enabled=valid){
@@ -134,7 +134,7 @@ internal fun Ledger.validateLayout(before:BudgetPlan,after:BudgetPlan):BudgetPla
             for(g in plan.groups+listOf(null)){
                 val rows=plan.lines.filter{it.groupId==g?.id}
                 if(rows.isNotEmpty())Label(g?.name?:s("Tanpa grup","Ungrouped"),13,true,s.muted)
-                for(row in rows)CatalogRow(row.name,amount=row.assigned,selected=row.id==selected,
+                for(row in rows)CatalogRow(row.name,amount=row.assigned,mode=RowMode.Radio(row.id==selected),
                     modifier=Modifier.testTag("layout-line-"+row.id),open={selected=row.id})
             }
             plan.lines.singleOrNull{it.id==selected}?.let{line->
@@ -155,7 +155,7 @@ internal fun Ledger.validateLayout(before:BudgetPlan,after:BudgetPlan):BudgetPla
                     if(free>0L){
                         for(other in plan.lines.filter{it.id!=line.id}){
                             val balance=Math.addExact(other.assigned,net.getValue(other.id))
-                            CatalogRow(other.name,s("Sisa ","Remaining ")+s.money(balance),selected=target==other.id,
+                            CatalogRow(other.name,s("Sisa ","Remaining ")+s.money(balance),mode=RowMode.Radio(target==other.id),
                                 modifier=Modifier.testTag("layout-target-"+other.id),open={target=other.id})
                             if(balance<0 && target==other.id)Action(s("Tutup kekurangan","Cover shortfall"),
                                 Modifier.fillMaxWidth().testTag("layout-cover")){
@@ -241,7 +241,7 @@ internal fun Ledger.coverShortfall(plan:BudgetPlan,id:String):BudgetCover?{
         var choice by rememberReading("budget.cover.target",book){mutableStateOf<String?>(null)}
         var review by remember(book,choice){mutableStateOf(false)}
         if(!review)for(line in gaps)CatalogRow(line.name,amount=activity.getValue(line.id)+line.assigned,
-            selected=choice==line.id,modifier=Modifier.testTag("cover-gap-"+line.id),open={choice=line.id})
+            mode=RowMode.Radio(choice==line.id),modifier=Modifier.testTag("cover-gap-"+line.id),open={choice=line.id})
         val suggestion=remember(book,choice){choice?.let{book.coverShortfall(plan,it)}}?:return@InsightFold
         Card{
             Label(suggestion.target.name+" · "+s.grossMoney(suggestion.shortfall),16,true)

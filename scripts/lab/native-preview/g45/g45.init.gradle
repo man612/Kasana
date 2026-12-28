@@ -1,0 +1,12 @@
+gradle.beforeProject { p ->
+    if (p.path == ':app') {
+        def here = initscript.sourceFile.parentFile
+        p.layout.buildDirectory.set(new File(here, 'app-build'))
+        p.pluginManager.withPlugin('com.android.application') {
+            p.extensions.getByName('androidComponents').finalizeDsl { android ->
+                android.buildTypes.getByName('profile').applicationIdSuffix = '.profile.g45'
+                android.sourceSets.maybeCreate('labProfile').manifest.srcFile(new File(here,'AndroidManifest.xml'))
+            }
+        }
+    }
+}

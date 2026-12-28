@@ -1,0 +1,35 @@
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: CN=Lajur synthetic G45
+Signer #1 certificate SHA-256 digest: 3f4c8be6260b344028a418cee2567c25402c15728a84e2b8361593b47b397497
+Signer #1 certificate SHA-1 digest: bd37bf97e955cf4dc878ac21eba32f9e159ee366
+Signer #1 certificate MD5 digest: b3c45d7a1d40b76cd83abc88d45f7edb
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 3072
+Signer #1 public key SHA-256 digest: 2f956052d94629188bc8ef8255c3a071bd3c3a5518708d766c18952ea7ef4786
+Signer #1 public key SHA-1 digest: 0f0e0e9eace1a6e9d45db9c943a65977cf4d71cc
+Signer #1 public key MD5 digest: 2a3bf0032f2aaf82f9bd847f8f78a1b1
+zipalign-ok
+No errors detected in compressed data of Lajur-CP45-G45.apk.
+elf64_16k_libraries_checked=2
+f1231ac567fbdb14ceb479d02bc355ac698f6245b9c2cbbd246c87cc6d18a9e9  Lajur-CP45-G45.apk
+package: name='id.lajur.lab.profile.g45.m23u.cp45' versionCode='1' versionName='0.1.1' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+sdkVersion:'26'
+targetSdkVersion:'36'
+uses-permission: name='id.lajur.lab.profile.g45.m23u.cp45.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+application-label:'Lajur. CP45 G45'
+application: label='Lajur. CP45 G45' icon=''
+native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'
+      A: android:allowBackup(0x01010280)=(type 0x12)0x0
+      A: android:usesCleartextTraffic(0x010104ec)=(type 0x12)0x0
+      E: profileable (line=24)
+        A: android:exported(0x01010010)=(type 0x12)0xffffffff
+        A: android:exported(0x01010010)=(type 0x12)0x0
+        A: android:exported(0x01010010)=(type 0x12)0xffffffff
+assets/NOTICE-backdrop.txt

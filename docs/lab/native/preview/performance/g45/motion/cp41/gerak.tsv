@@ -1,0 +1,20 @@
+Adegan	Waktu simulasi (ms)	Lebar	Tinggi	Piksel RGB berubah dari sebelumnya
+cp41-postpone	0	360	800	—
+cp41-postpone	32	360	800	703
+cp41-postpone	64	360	800	4865
+cp41-postpone	96	360	800	8723
+cp41-postpone	128	360	800	12155
+cp41-postpone	160	360	800	17477
+cp41-postpone	192	360	800	21021
+cp41-postpone	224	360	800	22252
+cp41-postpone	256	360	800	20785
+cp41-postpone	288	360	800	22584
+cp41-postpone	320	360	800	23772
+cp41-postpone	352	360	800	23104
+cp41-postpone	384	360	800	17570
+cp41-postpone	416	360	800	16892
+cp41-postpone	448	360	800	16986
+cp41-postpone	480	360	800	17672
+cp41-postpone	512	360	800	15647
+cp41-idle-covered	1000	360	800	0
+cp41-idle-postpone	1000	360	800	0

@@ -9,6 +9,22 @@ import java.util.Locale
 internal data class ReconcileEvent(val id:String,val date:LocalDate,val removed:Set<String>,val kept:String?)
 internal data class DuplicateSet(val rows:List<Entry>)
 internal data class TransferCandidate(val outgoing:Entry,val incoming:Entry)
+
+// Keep the scope and exclusions with the in-memory scan, never in saved instance state.
+// A new scan starts with no skipped rows. Cancelling a review keeps the existing scan.
+internal data class TransferScanResult(
+    val candidates: List<TransferCandidate>,
+    val source: String? = null,
+    val destination: String? = null,
+    val from: LocalDate? = null,
+    val through: LocalDate? = null,
+    val skipped: Set<String> = emptySet()
+) {
+    fun selected(ids: Set<String>) = candidates.singleOrNull {
+        it.outgoing.id !in skipped && ids.size == 2 && it.outgoing.id in ids && it.incoming.id in ids
+    }
+}
+
 private data class DuplicateKey(val account:String,val date:LocalDate,val signed:Long,val note:String)
 private fun Entry.duplicateKey()=DuplicateKey(account.id,date,signed,note.trim().lowercase(Locale.ROOT))
 internal class EntryProtections(ledger:Ledger) {
@@ -73,8 +89,10 @@ internal fun Ledger.transferCandidates(source:String?=null,destination:String?=n
             .map{TransferCandidate(out,it)}
     }.take(200).toList()
 }
-internal fun Ledger.linkTransfer(outId:String,inId:String):Ledger{
+internal fun Ledger.linkTransfer(outId:String,inId:String, reviewed: TransferCandidate? = null):Ledger{
     val out=entries.single{it.id==outId};val incoming=entries.single{it.id==inId}
+    // Revalidate the exact rows displayed before committing a two-sided link.
+    if (reviewed != null) require(out == reviewed.outgoing && incoming == reviewed.incoming)
     require(transferEligible(out)&&transferEligible(incoming)&&out.account.id!=incoming.account.id&&
         out.signed<0&&incoming.signed>0&&out.signed== -incoming.signed&&out.date==incoming.date)
     val category=categories.single{it.icon=="arrow-swap-20-filled"}

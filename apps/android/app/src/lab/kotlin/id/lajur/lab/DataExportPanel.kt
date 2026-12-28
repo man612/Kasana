@@ -21,7 +21,7 @@ import java.time.LocalDate
 
 private fun Style.exportGroup(group:ExportGroup)=when(group){
     ExportGroup.Transactions->invoke("Transaksi & akun","Transactions & accounts")
-    ExportGroup.Investments->invoke("Portofolio & venture","Portfolios & venture")
+    ExportGroup.Investments->invoke("Portofolio & pendanaan usaha","Portfolios & venture")
     ExportGroup.Budgets->invoke("Anggaran","Budgets")
     ExportGroup.Subscriptions->invoke("Biaya berulang","Recurring bills")
 }
@@ -30,10 +30,10 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
     when(session.panel){
         Panel.DataManagement->{
             RevealItem(0){CatalogGroup{
-                CatalogRow(s("Impor data","Import data"),s("Peta dan periksa file sebelum menyimpan","Map and review before saving"),glyph=LajurGlyph.List,
+                CatalogRow(s("Impor data","Import data"),if(session.freeBeta)"CSV" else s("CSV, OFX, mutasi dan migrasi","CSV, OFX, statements and migration"),glyph=LajurGlyph.List,
                     modifier=Modifier.testTag("manage-data-import"),open={model.update{copy(panel=Panel.DataImport,csv=CsvWizard())}})
                 SheetRule()
-                CatalogRow(s("Ekspor data","Export data"),s("Simpan salinan data simulasi","Save simulation data"),glyph=LajurGlyph.Transfer,
+                CatalogRow(s("Ekspor data","Export data"),ExportFormat.entries.joinToString(" · "){it.title.substringBefore(" ")},glyph=LajurGlyph.Export,
                     modifier=Modifier.testTag("manage-data-export"),open={model.update{copy(panel=Panel.DataExport,exportStatus=null)}})
             }}
         }
@@ -43,7 +43,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
             }
             Section(s("Transaksi rekening","Account transactions"))
             RevealItem(0){CatalogGroup{
-                CatalogRow("CSV",s("Atur kolom dan cek duplikat","Column mapping and duplicate review"),glyph=LajurGlyph.List,
+                CatalogRow("CSV",s("Untuk rekening yang sudah ada · periksa duplikat","Existing account · check duplicates"),glyph=LajurGlyph.List,
                     modifier=Modifier.testTag("import-csv"),open={model.update{copy(panel=Panel.CsvImport,csv=CsvWizard(),csvFromStatement=false)}})
                 if (!session.freeBeta) {
                     SheetRule()
@@ -74,7 +74,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
         }
         Panel.DataExport->{
             RevealItem(0){Card{
-                Label(s("Ekspor data simulasi","Export simulation data"),17,true)
+                PanelHeading(LajurGlyph.Transfer,s("Ekspor data simulasi","Export simulation data"),ExportFormat.entries.joinToString(" · "){it.title.substringBefore(" ")})
                 Label(s("Pilih format, periode, rekening dan kelompok data. Simpan melalui pemilih file Android.","Choose format, period, accounts and data groups. Save through Android's file picker."),13,color=s.muted)
                 Action(s("Atur ekspor","Configure export"),Modifier.fillMaxWidth().testTag("configure-export"),true){model.update{copy(panel=Panel.DataExportConfigure,exportStatus=null)}}
             }}
@@ -92,6 +92,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
             val groups = choices.intersect(available)
             var accountQuery by remember { mutableStateOf("") }
             var accountOpen by remember{mutableStateOf(false)}
+            androidx.activity.compose.BackHandler(accountOpen){accountOpen=false}
             val dateShape=remember { Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}") }
             fun parseBound(raw:String):LocalDate? {
                 if(!dateShape.matches(raw))return null
@@ -135,25 +136,26 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
             }}
             FormWithPinnedAction(body={
                 RevealItem(0){Card{
-                    Label(s("Format file","File format"),16,true)
+                    PanelHeading(LajurGlyph.Export,s("Format file","File format"),format.title)
                     BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
                         val options=ExportFormat.entries
                         val compact=fitsEntryRow(listOf("JSON","CSV","Excel"),13,(maxWidth.value-16f)/3f-12f)
-                        if(compact) Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        val choice=remember { ChoiceMotion() }
+                        if(compact) Row(choice.track(s.text,16.dp,s.field),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                             options.forEach { item ->
                                 val chosen=item==format
                                 Box(Modifier.weight(1f).heightIn(min=50.dp).clip(RoundedCornerShape(16.dp))
-                                    .background(if(chosen)s.text else s.field)
+                                    .then(choice.field(item,chosen))
                                     .testTag("export-format-"+item.name)
                                     .semantics{contentDescription=item.title}
                                     .motionSelect(chosen,!session.saving){format=item}
                                     .padding(6.dp),contentAlignment=Alignment.Center) {
-                                    Label(item.title.substringBefore(" "),13,true,if(chosen)s.actionText else s.text,align=TextAlign.Center)
+                                    Label(item.title.substringBefore(" "),13,true,if(choice.covered(item,chosen))s.actionText else s.text,align=TextAlign.Center)
                                 }
                             }
-                        } else CatalogGroup {
+                        } else CatalogGroup(radioGroup=true){
                             options.forEach { item ->
-                                CatalogRow(item.title,selected=format==item,modifier=Modifier.testTag("export-format-"+item.name),
+                                CatalogRow(item.title,mode=RowMode.Radio(format==item),modifier=Modifier.testTag("export-format-"+item.name),
                                     open=if(session.saving)null else ({format=item}))
                             }
                         }
@@ -162,14 +164,32 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                         ExportFormat.Json -> s("JSON · Data terstruktur","JSON · Structured data")
                         ExportFormat.Csv -> s("ZIP · Berkas CSV per kelompok","ZIP · CSV files by group")
                         ExportFormat.Xlsx -> s("XLSX · Buku kerja Excel","XLSX · Excel workbook")
-                    },12,true,modifier=Modifier.padding(top=4.dp))
+                    },12,true,modifier=Modifier.reform(changePhase(format),1).padding(top=4.dp))
                     Label(s("Tanpa enkripsi. Gunakan data contoh.","Unencrypted. Use sample data."),12,color=s.muted)
                 }}
                 if(result!=null) {
                     Card {
                         Label(s("Hanya hasil jurnal","Journal results only"),15,true)
-                        Label(result.count.toString()+s(" catatan · arus bersih"," entries · net flow"),13,color=s.muted)
-                        FittedRollingMoney(result.net,23)
+                        val filter=requireNotNull(scope).filters
+                        val dates=when{
+                            filter.monthOnly->s.month(scope.month)
+                            filter.from!=null && filter.until!=null->s.reportDates(ReportSpan(filter.from,filter.until))
+                            else->null
+                        }
+                        dates?.let{Label(it,13,true,modifier=Modifier.testTag("export-journal-dates"))}
+                        filter.accountId?.let{id->ledger.accounts.find{it.id==id}?.let{Label(it.name,14,true)}}
+                        filter.categoryId?.let{id->ledger.categories.find{it.id==id}?.let{Label(it.name,14,true)}}
+                        filter.payment?.let{Label(s.payment(it),14,true)}
+                        filter.payeeId?.let{id->ledger.catalog.payee(id)?.let{Label(it.name,14,true)}}
+                        if(filter.noPayee)Label(s("Tanpa mitra","No payee"),14,true)
+                        val measure=when(filter.kind){
+                            Kind.Expense->s("pengeluaran","expenses")
+                            Kind.Income->s("pemasukan","income")
+                            Kind.Transfer->s("transfer","transfers")
+                            else->s("arus bersih","net flow")
+                        }
+                        Label(result.count.toString()+s(" catatan · "," entries · ")+measure,13,color=s.muted)
+                        if(filter.kind!=Kind.Transfer)FittedRollingMoney(if(filter.kind==Kind.Expense)result.expense else result.net,23)
                         Label(s("Nominal asli dan kontribusi ke ringkasan disimpan terpisah. Saldo rekening dan transaksi lain tidak disertakan.",
                             "Original amounts and summary contributions are separate. Account balances and other entries are omitted."),13,color=s.muted)
                     }
@@ -180,11 +200,14 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                     val all=s("Semua tanggal","All dates")
                     val preset=s.month(month)
                     val pattern=s("TTTT-BB-HH","YYYY-MM-DD")
+                    val dates=remember { ChoiceMotion() }
+                    val presetActive=(from.isEmpty() && to.isEmpty()) ||
+                        (start==month.atDay(1) && end==month.atEndOfMonth())
                     @Composable fun Period(label:String,tag:String,active:Boolean,mod:Modifier,select:()->Unit) {
                         Box(mod.heightIn(min=48.dp).testTag(tag).clip(RoundedCornerShape(18.dp))
-                            .background(if(active)s.text else s.field).motionSelect(active,!session.saving){select()}
+                            .then(if (presetActive) dates.field(tag,active) else Modifier.background(s.field)).motionSelect(active,!session.saving){select()}
                             .padding(horizontal=12.dp,vertical=10.dp),contentAlignment=Alignment.Center){
-                            Label(label,14,true,if(active)s.actionText else s.text,align=TextAlign.Center)
+                            Label(label,14,true,if(presetActive && dates.covered(tag,active))s.actionText else s.text,align=TextAlign.Center)
                         }
                     }
                     @Composable fun Presets(mod:Modifier){
@@ -195,9 +218,10 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                         }
                     }
                     BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
+                        val track=if(presetActive) dates.track(s.text,18.dp,s.field) else Modifier
                         if(fitsEntryRow(listOf(all,preset),15,(maxWidth.value-8f)/2f-24f))
-                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Presets(Modifier.weight(1f))}
-                        else Column(verticalArrangement=Arrangement.spacedBy(8.dp)){Presets(Modifier.fillMaxWidth())}
+                            Row(track,horizontalArrangement=Arrangement.spacedBy(8.dp)){Presets(Modifier.weight(1f))}
+                        else Column(track,verticalArrangement=Arrangement.spacedBy(8.dp)){Presets(Modifier.fillMaxWidth())}
                     }
                     @Composable fun DateBox(label:String,value:String,tag:String,mod:Modifier,change:(String)->Unit) {
                         Column(mod,verticalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -223,12 +247,17 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                     Label(s("Rekening","Accounts"),15,true)
                     CatalogGroup{
                         CatalogRow(s("Filter rekening","Account filter"),if(!restricted)s("Semua rekening","All accounts")else accounts.size.toString()+s(" dipilih"," selected"),
-                            modifier=Modifier.testTag("export-accounts"),open={if(!session.saving)accountOpen=!accountOpen})
-                        Column(Modifier.resizeForContent()) { if (accountOpen) {
-                            SheetRule()
+                            modifier=Modifier.testTag("export-accounts"),mode=RowMode.Disclosure(accountOpen),open={if(!session.saving)accountOpen=!accountOpen})
+                        Column(Modifier.resizeForContent()) { if (accountOpen) CatalogGroup(picker=true){
+                            ChoiceSegments(listOf(s("Semua rekening","All accounts"),s("Pilih sendiri","Custom selection")),
+                                if(restricted)1 else 0,{if(it==0)"export-account-all" else "export-account-custom"},
+                                enabled={ !session.saving }) { index ->
+                                restricted=index==1
+                                if(!restricted){selected=arrayListOf();accountQuery=""}
+                            }
+                            if(!restricted)Label(s("Centang rekening untuk membatasi isi berkas.","Check accounts to limit the file contents."),13,
+                                color=s.muted,modifier=Modifier.padding(10.dp))
                             SearchEntry(accountQuery, s("Cari rekening", "Find account"), "export-search") { accountQuery = it }
-                            CatalogRow(s("Semua rekening","All accounts"),selected=!restricted,modifier=Modifier.testTag("export-account-all"),
-                                open={if(!session.saving) { restricted=false; selected=arrayListOf(); accountQuery="" }})
                             val matches = ledger.accounts.filter { it.matchesAccount(accountQuery) }
                             if (matches.isEmpty()) Label(s("Tidak ada rekening yang cocok", "No matching account"), 13,
                                 color = s.muted, modifier = Modifier.padding(12.dp))
@@ -243,11 +272,11 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                                     a.name.substringAfter(" - ", "").isNotBlank()
                                 CatalogRow(if (split) a.name.substringBefore(" - ") else a.name,
                                     if (split) a.name.substringAfter(" - ") else null,
-                                    selected=chosen,multiple=true,account=a,modifier=Modifier.testTag("export-account-"+a.id),
-                                    open={if(!session.saving) {
+                                    mode=RowMode.Check(chosen),account=if(stackedName)null else a,modifier=Modifier.testTag("export-account-"+a.id),
+                                    open=if(session.saving)null else ({
                                         restricted=true
                                         selected=ArrayList(if(chosen)accounts-a.id else accounts+a.id)
-                                    }})
+                                    }))
                             }
                         }}
                     }
@@ -275,7 +304,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                     CatalogGroup{available.forEachIndexed{i,g->
                         if(i>0)SheetRule()
                         val chosen=g in groups
-                        CatalogRow(s.exportGroup(g),selected=chosen,multiple=true,modifier=Modifier.testTag("export-group-"+g.name),
+                        CatalogRow(s.exportGroup(g),mode=RowMode.Check(chosen),modifier=Modifier.testTag("export-group-"+g.name),
                             open={if(!session.saving)choices=ArrayList(if(chosen)groups-g else groups+g)})
                     }}
                     if (ExportGroup.Subscriptions in groups) Label(

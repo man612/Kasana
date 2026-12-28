@@ -29,6 +29,12 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
 }
 @Composable internal fun PortfolioImportPanel(session:Session,ledger:Ledger,model:LabModel){
     val s=style;val w=session.portfolioImport;val p=ledger.portfolio(session.portfolioId)?:return
+    if(s.masked || !p.enabled){
+        Label(if(s.masked)s("Tampilkan nominal untuk mengimpor transaksi.","Show amounts to import trades.")
+            else s("Aktifkan portofolio untuk mengimpor.","Enable the portfolio to import."),15)
+        BareAction(s("Kembali","Back"),Modifier.fillMaxWidth()){model.update{back()}}
+        return
+    }
     @Composable fun Error(){
         if(w.issue!=null)Label(when(w.issue){
             CsvIssue.File->s("File tidak terbaca utuh. Pilih ulang file asli.","Could not read the complete file. Choose the original again.")
@@ -41,24 +47,28 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
     when(w.stage){
         CsvStage.Upload->{
             ImportEntry(session,model,p.name,s("Beli dan jual · Rupiah","Buy and sell · IDR"),
-                s("Gunakan CSV contoh UTF-8 dengan unit bulat. Catat kas di portofolio sebelum membeli. Periksa kolom sebelum menyimpan.",
-                    "Use sample UTF-8 CSV with whole units. Record cash before buying. Check columns before saving."),
+                s("Gunakan CSV UTF-8 dengan unit bulat. Pembelian memakai kas yang sudah ada di portofolio.",
+                    "Use UTF-8 CSV with whole units. Purchases use existing portfolio cash."),
                 "date,symbol,side,quantity,price,fee,currency","portfolio-file","portfolio-csv-paste",
                 "portfolio-csv-read",model::pastePortfolioCsv){Error()}
         }
         CsvStage.Map->{
             val t=w.table?:return;val m=w.mapping?:return
-            var open by remember{mutableStateOf<String?>(null)}
+            var open by rememberFormPicker()
+            val required=listOf(m.date,m.symbol,m.side,m.quantity,m.price)
+            val mapped=(required+listOf(m.fee,m.currency)).filterNotNull()
+            val duplicates=mapped.groupingBy{it}.eachCount().filterValues{it>1}.keys
             fun update(next:PortfolioImportMap){model.update{copy(portfolioImport=portfolioImport.copy(mapping=next,issue=null))}}
             ImportChoiceForm({
-                PanelHeading(LajurGlyph.Tiles,t.rows.size.toString()+s(" baris terdeteksi"," rows detected"))
-                Label(s("Kolom sumber dapat diubah. Harga dan biaya bulat, sisi buy/beli atau sell/jual. Tanpa kolom mata uang, seluruh baris dianggap IDR.","Source columns can be changed. Whole prices/fees, buy or sell. Without a currency column all rows are treated as IDR."),12,color=s.muted)
+                PanelHeading(LajurGlyph.Tiles,t.rows.size.toString()+s(" baris terdeteksi"," rows detected"),p.name+" · "+required.count{it in t.headers}+s("/5 kolom wajib","/5 required columns"))
+                Label(s("Pilih kolom untuk beli atau jual. Harga dan biaya harus bulat. Tanpa kolom mata uang, semua nilai dianggap rupiah.","Source columns can be changed. Whole prices/fees, buy or sell. Without a currency column all rows are treated as IDR."),12,color=s.muted)
                 @Composable fun choice(key:String,label:String,value:String?,change:(String?)->Unit){
                     CatalogGroup{
-                        CatalogRow(label,value?:s("Tidak dipetakan","Not mapped"),modifier=Modifier.testTag("portfolio-map-"+key),open={open=if(open==key)null else key})
-                        if(open==key){
-                            SheetRule();CatalogRow(s("Tidak dipetakan","Not mapped"),selected=value==null,open={change(null);open=null})
-                            t.headers.forEach{h->SheetRule();CatalogRow(h,selected=value==h,modifier=Modifier.testTag("portfolio-map-"+key+"-"+h),open={change(h);open=null})}
+                        CatalogRow(label,value?:s("Tidak dipetakan","Not mapped"),
+                            captionColor=if(value in duplicates)s.red else s.muted,modifier=Modifier.testTag("portfolio-map-"+key),mode=RowMode.Disclosure(open==key),open={open=if(open==key)null else key})
+                        if(open==key)CatalogGroup(picker=true, radioGroup=true){
+                            SheetRule();CatalogRow(s("Tidak dipetakan","Not mapped"),mode=RowMode.Radio(value==null),open={change(null);open=null})
+                            t.headers.forEach{h->SheetRule();CatalogRow(h,mode=RowMode.Radio(value==h),modifier=Modifier.testTag("portfolio-map-"+key+"-"+h),open={change(h);open=null})}
                         }
                     }
                 }
@@ -72,6 +82,13 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
                 ImportDateExample(t,m.date,m.dateOrder,!session.saving,false){update(m.copy(dateOrder=it))}
                 Error()
             },{
+                val issue=when{
+                    duplicates.isNotEmpty()->s("Kolom digunakan dua kali · ","Column used twice · ")+duplicates.joinToString(", ")
+                    required.any{it !in t.headers}->s("Lengkapi lima kolom wajib.","Map all five required columns.")
+                    m.dateOrder==null && m.requiresDateOrder(t)->s("Pilih urutan tanggal.","Choose the date order.")
+                    else->null
+                }
+                if(issue!=null)Label(issue,12,color=s.red,modifier=Modifier.testTag("portfolio-map-warning"))
                 Action(s("Periksa transaksi","Review trades"),Modifier.fillMaxWidth().testTag("portfolio-import-review"),true,m.valid(t)&&!session.saving){model.reviewPortfolioImport()}
             })
         }
@@ -88,6 +105,10 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
             val density=LocalDensity.current
             val warning=when {
                 w.issue!=null || (w.review!=null && review==null) -> s("Periksa ulang file dan pilihan.","Review the file and selection again.")
+                valid.isEmpty() && preview.rows.isNotEmpty() && preview.rows.all{it.issue==PortfolioImportIssue.Duplicate}->
+                    s("Semua transaksi sudah tercatat. Tidak ada yang perlu diimpor.","All trades were already recorded. Nothing to import.")
+                valid.isEmpty()->s("Tidak ada transaksi yang bisa diimpor. Periksa tanggal, unit dan harga.",
+                    "No trades to import. Check dates, units and prices.")
                 w.selected.isEmpty() -> s("Pilih transaksi untuk diimpor.","Select trades to import.")
                 review==null -> s("Menghitung kas…","Calculating cash…")
                 problem==null -> null
@@ -132,6 +153,7 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
                         else if(problem!=null)s("Perlu koreksi","Needs review") else null)
                     if(projected!=null){
                         FittedRollingMoney(projected,28,modifier=Modifier.testTag("trade-after"))
+                        Label(s("Saldo rekening tetap.","Account balances stay unchanged."),13,color=s.muted)
                         SheetRule()
                     }
                     if(review!=null){
@@ -157,7 +179,7 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
                                 val side=if(e.kind==PortfolioEventKind.Buy)s("Beli","Buy")else s("Jual","Sell")
                                 val details=row+" · "+s.day(e.date)+" "+e.date.year+"\n"+e.units+" × "+s.money(e.price)+
                                     if(e.fee==0L)"" else s(" · Biaya "," · Fee ")+s.money(e.fee)
-                                CatalogRow(e.symbol+" · "+side,details,selected=r.index in w.selected,multiple=true,
+                                CatalogRow(e.symbol+" · "+side,details,mode=RowMode.Check(r.index in w.selected),
                                     captionColor=if(review?.row==r.index)s.red else s.muted,
                                     modifier=Modifier.testTag("portfolio-import-row-"+r.index),
                                     open=if(session.saving)null else ({model.selectTrades(w,if(r.index in w.selected)w.selected-r.index else w.selected+r.index)}))
@@ -208,6 +230,8 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
                 }
                 Card{
                     ValuePair(r.count.toString(),ink=s.green){Label(s("Diimpor","Imported"),14)}
+                    Label(s("Harga beli dan jual menentukan kas portofolio. Isi harga manual di Aset untuk melihat nilai terkini. Saldo rekening tetap.",
+                        "Trade prices change portfolio cash. Add a manual price in Holdings for the latest value. Account balances stay unchanged."),13,color=s.muted)
                     ValuePair(r.skipped.toString()){Label(s("Dilewati","Skipped"),14)}
                 }
             },{

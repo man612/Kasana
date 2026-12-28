@@ -1,0 +1,17 @@
+G45 references OK. New routes requiring evidence: []
+profile-motion3-menu.csv
+menu/close: near 120 95.3%, late 6.8%, >50ms 0.9%
+menu/feature: near 120 93.4%, late 7.0%, >50ms 3.1%
+menu/panel: near 120 98.4%, late 2.8%, >50ms 1.9%
+menu/report: near 120 96.3%, late 4.1%, >50ms 4.8%
+menu/tab: near 120 88.1%, late 11.2%, >50ms 7.7%
+tab-0-Accounts: inspect cadence, deadlines, long frames, UI peak and coverage
+tab-0-Journal: inspect cadence, deadlines, long frames, UI peak and coverage
+tab-1-Dashboard: inspect cadence, deadlines, long frames, UI peak and coverage
+close-Directory: inspect cadence, deadlines, long frames, UI peak and coverage
+feature-Journal: inspect cadence, deadlines, long frames, UI peak and coverage
+feature-Optimizations: inspect cadence, deadlines, long frames, UI peak and coverage
+close-feature-General: inspect cadence, deadlines, long frames, UI peak and coverage
+report-Drivers: inspect cadence, deadlines, long frames, UI peak and coverage
+panel-Editor: inspect cadence, deadlines, long frames, UI peak and coverage
+menu/tab: regression against profile-g45-menu-C.csv

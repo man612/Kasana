@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 internal fun WorkspaceToolbar(tab: Tab, state: WorkspaceState, model: LabModel, period: @Composable () -> Unit,
     activity:Boolean, toggleActivity:()->Unit) {
     val s = style
+    val page = changePhase(activity)
     val monthly = state.filters.monthOnly
     val dated = tab == Tab.Dashboard || tab == Tab.Analysis || (tab == Tab.Journal && monthly)
     val hasTool = when (tab) {
@@ -46,7 +47,7 @@ internal fun WorkspaceToolbar(tab: Tab, state: WorkspaceState, model: LabModel, 
                     period()
                     Spacer(Modifier.weight(1f))
                 } else {
-                    Label(title,26,true,modifier=Modifier.weight(1f).semantics { heading() })
+                    Label(title,28,true,modifier=Modifier.weight(1f).reform(page,1,if(activity) 1f else -1f).semantics { heading() })
                     if (dated && !wrap) period()
                 }
                 if (tab==Tab.Accounts) WalletVisibility(state.walletHidden) {
@@ -54,7 +55,7 @@ internal fun WorkspaceToolbar(tab: Tab, state: WorkspaceState, model: LabModel, 
                 }
                 if (tab==Tab.Journal) ToolbarAction(
                     if(activity) s("Daftar transaksi","Transaction list") else s("Peta aktivitas","Activity map"),
-                    if(activity) LajurGlyph.List else LajurGlyph.Activity,Modifier.testTag("journal-map"),toggleActivity)
+                    if(activity) LajurGlyph.List else LajurGlyph.Activity,Modifier.reform(page,2).testTag("journal-map"),toggleActivity)
                 if (hasTool) when (tab) {
                     Tab.Dashboard -> WidgetAction(model)
                     Tab.Accounts -> ToolbarAction(s("Tambah akun", "Add account"), LajurGlyph.Plus) {
@@ -86,7 +87,7 @@ private fun WidgetAction(model: LabModel) {
 @Composable
 private fun ToolbarAction(label: String, glyph: LajurGlyph?, modifier: Modifier = Modifier, action: () -> Unit) {
     val s = style
-    LajurIconButton(label, action, modifier, beat = if (glyph == null) 4 else 2) {
+    LajurIconButton(label, action, modifier, toolbar = true, beat = if (glyph == null) 4 else 2) {
         if (glyph != null) LajurIcon(glyph, s.text)
         else Canvas(Modifier.size(20.dp)) {
             val side = size.width * .37f
@@ -106,7 +107,7 @@ internal fun PeriodRail(month: MonthView, offset: Int, last: Int, open: () -> Un
     val canGoForward = offset > 0
     BookPeriodRail(month.month, s.month(month.month), "period-picker",
         s("Bulan sebelumnya", "Previous month"), s("Bulan berikutnya", "Next month"),
-        canGoBack, canGoForward, open, { change(offset + 1) }, { change(offset - 1) })
+        canGoBack, canGoForward, open, { change(offset + 1) }, { change(offset - 1) }, toolbar = true)
 }
 
 // Navigation and motion are shared. Each surface decides its own calendar,
@@ -114,22 +115,41 @@ internal fun PeriodRail(month: MonthView, offset: Int, last: Int, open: () -> Un
 @Composable
 internal fun BookPeriodRail(identity: Any, title: String, tag: String,
     backLabel: String, nextLabel: String, canBack: Boolean, canNext: Boolean,
-    open: () -> Unit, previous: () -> Unit, next: () -> Unit, wide: Boolean = false) {
-    val s = style
-    Row(Modifier.controlFace(s.card, 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        BareAction("‹", Modifier.testTag(tag + "-back").semantics { contentDescription = backLabel },
-            canBack, previous)
-        val center = if (wide) Modifier.weight(1f) else Modifier
-        Box(center.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-            .motionClick(onClick = open).testTag(tag), contentAlignment = Alignment.Center) {
-            val reveal = rememberReveal(identity, Motion.ChoiceDuration)
-            Label(title, 11, true, modifier = Modifier.graphicsLayer {
-                val p = reveal.value
-                translationY = (1f - p) * 4.dp.toPx()
-                alpha = .68f + .32f * p
-            })
+    open: () -> Unit, previous: () -> Unit, next: () -> Unit, wide: Boolean = false,
+    toolbar: Boolean = false) {
+    // Each hit target owns its press. The shared face follows the strongest active contact.
+    val reduced=LocalReducedMotion.current
+    val contacts=if(toolbar && !reduced) remember { List(3){ androidx.compose.animation.core.Animatable(0f) } } else null
+    val light=contacts?.let { states -> remember(states){derivedStateOf{states.maxOf{it.value}}} }
+    @Composable fun Step(back: Boolean, enabled: Boolean, click: () -> Unit) {
+        PeriodStep(!back, if(back) backLabel else nextLabel,
+            Modifier.testTag(tag + if (back) "-back" else "-next"), enabled, grouped=toolbar, pressure=contacts?.get(if(back)0 else 2), onClick=click)
+    }
+    Box {
+        // One polished surface for the entire rail. The three hit regions stay independent.
+        if (toolbar) Spacer(Modifier.matchParentSize()
+            .padding(vertical = (LajurSpacing.touchTarget - LajurSpacing.iconFace) / 2)
+            .toolbarGlass(light))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Step(true, canBack, previous)
+            // Measure both step targets before the month at large font scales.
+            val center = Modifier.weight(1f, fill = wide)
+            Box(center.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                .then(if(contacts==null) Modifier.motionClick(onClick=open) else Modifier.motionIconClick(contacts[1],true,open)).testTag(tag), contentAlignment = Alignment.Center) {
+                val reveal = changePhase(identity, Motion.ChoiceDuration)
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val roomy = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 390 &&
+                        LocalDensity.current.fontScale <= 1f
+                    if (roomy && !wide) LajurIcon(LajurGlyph.Calendar, style.blue, Modifier.size(15.dp))
+                    Label(title, 13, true, modifier = if(reveal==null) Modifier else Modifier.graphicsLayer {
+                        val p = reveal.value
+                        translationY = (1f - p) * 4.dp.toPx()
+                        alpha = .68f + .32f * p
+                    })
+                }
+            }
+            Step(false, canNext, next)
         }
-        BareAction("›", Modifier.testTag(tag + "-next").semantics { contentDescription = nextLabel },
-            canNext, next)
     }
 }

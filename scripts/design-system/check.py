@@ -46,9 +46,9 @@ ALLOWED = {
 }
 REQUIRED = {
     "Session": ["val opticalPreview: Boolean = true"],
-    "MainActivity": ["shell.allowLocalOptics(privateMoney, remote != null)",
-                     "opticalPreview && !opaqueDock && !lightweight && !privateMoney && !connected",
-                     ".captureGlass(glass)", "LocalGlassSource provides null"],
+    "MainActivity": ["shell.allowLocalOptics(remote != null)",
+                     "opticalPreview && !opaqueDock && !lightweight && !connected",
+                     "LocalFlatControls provides shell.opaqueDock", ".captureGlass(glass)", "LocalGlassSource provides null"],
     "GlassMaterial": ["preview && !opaque", "Build.VERSION.SDK_INT < 33", "isHardwareAccelerated",
                       "createBlurEffect(", "createRuntimeShaderEffect(", "else drawRect(fallback)"],
     "Dock": ["floatingControl(ControlRole.Dock,", "floatingControl(ControlRole.Add,"],
@@ -60,7 +60,8 @@ REQUIRED = {
     "WalletDeck": ["LajurIconButton("],
     "JournalControls": ["LajurIconButton("],
     "ui/navigation/WorkspaceToolbar": ["LajurIconButton("],
-    "ui/dashboard/DashboardCards": ["EntryLine(", "Trend("],
+    "ui/dashboard/DashboardCards": ["EntryLine(", "Panel.Trend", "FittedRollingMoney(month.closing", "ValuePair(s.money(month.opening)"],
+    "BalanceInspector": ["Trend(", "detectHorizontalDragGestures("],
     "ui/financial/TransactionRows": ["BookJournalRow("],
     "ui/financial/Money": ["rememberDigitRoll(", "clearAndSetSemantics"],
 }
@@ -108,6 +109,8 @@ def checks(sources, *, palette=None, registry=None, decisions=None, lock=None, s
             issues.append(f"{name}: keep product state outside primitives")
         if name.startswith("designsystem/components/") and re.search(r"\b(?:floatingControl|lensedGlass|glassFace)\(", s):
             issues.append(f"{name}: content cannot sample its parent")
+    if re.search(r"\b(?:Trend|detectHorizontalDragGestures)\s*\(", clean(sources.get("ui/dashboard/DashboardCards", ""))):
+        issues.append("DashboardCards: keep the interactive chart in the Trend panel")
     for name, tokens in REQUIRED.items():
         normalized = re.sub(r"\s+", "", clean(sources.get(name, "")))
         for token in tokens:

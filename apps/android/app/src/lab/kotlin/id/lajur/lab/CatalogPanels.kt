@@ -1,10 +1,10 @@
 package id.lajur.lab
 
-import id.lajur.mobile.checkedSum
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.*
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,43 +17,161 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.graphics.graphicsLayer
 
+// A child page keeps navigation separate from commands and the scrollable body.
 @Composable
-internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? = null,
-    tint: Color? = null, modifier: Modifier = Modifier, glyph: LajurGlyph? = null, selected: Boolean? = null, multiple: Boolean = false, account: Account? = null, captionColor:Color=style.muted, open: (() -> Unit)? = null) {
-    val s = style
-    Row(modifier.fillMaxWidth().heightIn(min = LajurSpacing.rowHeight).componentEntrance(1, byRow = true)
-        .then(when {
-            selected != null && multiple -> Modifier.motionCheckbox(selected, enabled = open != null, onClick = { open?.invoke() })
-            selected != null -> Modifier.motionSelect(selected, enabled = open != null, onClick = { open?.invoke() })
-            open != null -> Modifier.motionClick(onClick = open)
-            else -> Modifier
-        })
-        .padding(horizontal = LajurSpacing.inset, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
-        if (selected != null) SelectionGlyph(selected)
-        if (account != null) AccountMark(account, 30.dp)
-        else if (selected == null && glyph != null) Badge(glyph,tint ?: symbolColor(glyph))
-        else if (selected == null && tint != null) Box(Modifier.size(10.dp).background(tint, CircleShape))
-        @Composable fun Details(mod: Modifier) {
-            Column(mod, verticalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
-                Label(title, 14, true)
-                subtitle?.let { Label(it, 12, color = captionColor) }
-            }
+internal fun DetailHeading(title:String,tag:String,subtitle:String?=null,enabled:Boolean=true,back:()->Unit) {
+    val s=style
+    val header = LocalPageHeading.current
+    if (header != null) {
+        // The page has one back target. Its title follows the visible child.
+        DisposableEffect(header, title, tag, enabled) {
+            val heading = PageHeading(title,tag,enabled)
+            header.value = heading
+            onDispose { if (header.value === heading) header.value = null }
         }
-        if (amount == null) Details(Modifier.weight(1f))
-        else ValuePair(s.money(amount), Modifier.weight(1f), size=14) { Details(Modifier) }
-        if (open != null && selected == null) ChoiceChevron()
+        // The controlling screen already owns Back, including deeper pickers.
+        if (subtitle != null) Label(subtitle,14,true,s.muted)
+        return
+    }
+    @Composable fun Back(){
+        Row(Modifier.sizeIn(minHeight=LajurSpacing.touchTarget,minWidth=LajurSpacing.touchTarget).testTag(tag)
+            .motionClick(enabled=enabled,onClick=back).padding(end=4.dp),
+            verticalAlignment=Alignment.CenterVertically) {
+            Box(Modifier.graphicsLayer { rotationZ=180f }) { ChoiceChevron() }
+            Label(s("Kembali","Back"),14,true,if(enabled)s.blue else s.muted)
+        }
+    }
+    @Composable fun Heading(modifier:Modifier){
+        Column(modifier,verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)){
+            Label(title,16,true,modifier=Modifier.semantics{heading()})
+            if(subtitle!=null) Label(subtitle,13,color=s.muted)
+        }
+    }
+    val scale=androidx.compose.ui.platform.LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxWidth()){
+        if(maxWidth < (232f*scale).dp){
+            Column { Back(); Heading(Modifier.fillMaxWidth()) }
+        }else Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
+            Back()
+            Heading(Modifier.weight(1f))
+        }
+    }
+}
+
+// The open field belongs to the current form. Back dismisses its inline list
+// before the sheet consumes Back, without mutating any of the draft values.
+@Composable
+internal fun rememberFormPicker(readingKey: String? = null): MutableState<String?> {
+    // Only restore the open section for an explicitly named reading surface.
+    val field = if (readingKey == null) remember { mutableStateOf<String?>(null) }
+        else rememberReading(readingKey) { mutableStateOf<String?>(null) }
+    androidx.activity.compose.BackHandler(enabled = field.value != null) { field.value = null }
+    return field
+}
+
+internal fun Modifier.disclosureState(expanded: Boolean?, s: Style): Modifier =
+    if (expanded == null) this else semantics {
+        stateDescription = if (expanded) s("Terbuka","Expanded") else s("Tertutup","Collapsed")
+    }
+
+// Selection, navigation and disclosure cannot be combined on the same row.
+internal sealed interface RowMode {
+    data object Plain : RowMode
+    data class Disclosure(val expanded: Boolean) : RowMode
+    data class Radio(val selected: Boolean) : RowMode
+    data class Check(val checked: Boolean) : RowMode
+
+    companion object {
+        fun choice(selected: Boolean, multiple: Boolean): RowMode =
+            if (multiple) Check(selected) else Radio(selected)
     }
 }
 
 @Composable
-internal fun CatalogGroup(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(LajurSpacing.cardRadius)).background(if(LocalSheetContent.current)style.sheetCard else style.card), content = content)
+internal fun CatalogLink(title:String, subtitle:String?, modifier:Modifier=Modifier,
+    glyph:LajurGlyph?=null, open:()->Unit) =
+    CatalogRow(title,subtitle,modifier=modifier,glyph=glyph,open=open)
+
+@Composable
+internal fun CatalogRadio(title:String, checked:Boolean, modifier:Modifier=Modifier,
+    subtitle:String?=null, glyph:LajurGlyph?=null, choose:()->Unit) =
+    CatalogRow(title,subtitle,modifier=modifier,glyph=glyph,mode=RowMode.Radio(checked),open=choose)
+
+@Composable
+internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? = null,
+    tint: Color? = null, modifier: Modifier = Modifier, glyph: LajurGlyph? = null, mode: RowMode = RowMode.Plain,
+    account: Account? = null, captionColor:Color=style.muted, open: (() -> Unit)? = null) {
+    val s = style
+    val selected = when (mode) {
+        is RowMode.Radio -> mode.selected
+        is RowMode.Check -> mode.checked
+        is RowMode.Disclosure, RowMode.Plain -> null
+    }
+    val expanded = (mode as? RowMode.Disclosure)?.expanded
+    val multiple = mode is RowMode.Check
+    val option = LocalPickerRows.current
+    Row(modifier.disclosureState(expanded,s).fillMaxWidth().heightIn(min = if (option) 52.dp else LajurSpacing.rowHeight).componentEntrance(1, byRow = true)
+        .then(when {
+            selected != null -> Modifier.motionOption(selected, multiple, enabled = open != null) { open?.invoke() }
+            open != null -> Modifier.motionClick(onClick = open)
+            else -> Modifier
+        })
+        .padding(horizontal = if(option) 10.dp else LajurSpacing.inset, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
+        // Checkboxes start a row. A radio mark occupies the navigation slot at the end.
+        if (selected != null && multiple) SelectionGlyph(selected, multiple = true)
+        if (account != null) AccountMark(account, 30.dp)
+        else if (glyph != null && !multiple) Badge(glyph,tint ?: symbolColor(glyph))
+        else if (selected == null && tint != null) Box(Modifier.size(10.dp).background(tint, CircleShape))
+        @Composable fun Details(mod: Modifier) {
+            Column(mod, verticalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
+                Label(title, if(option) 14 else 15, !option || selected==true, color=when { expanded==true -> s.blue; selected!=null && open==null -> s.muted; else -> s.text })
+                subtitle?.let { Label(it, 13, color = captionColor) }
+            }
+        }
+        if (amount == null) Details(Modifier.weight(1f))
+        else ValuePair(s.money(amount), Modifier.weight(1f), size=14) { Details(Modifier) }
+        if (selected != null && !multiple) SelectionGlyph(selected)
+        if (open != null && selected == null) {
+            if(expanded == null) ChoiceChevron() else DisclosureArrow(expanded)
+        }
+    }
 }
 
 @Composable
-internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
+internal fun CatalogGroup(picker: Boolean = false, radioGroup: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    val group = if (radioGroup) Modifier.selectableGroup() else Modifier
+    if (!picker) {
+        Column(group.fillMaxWidth().ledgerCard(), content = content)
+        return
+    }
+    CompositionLocalProvider(LocalPickerRows provides true) {
+        Column(group.pickerSurface(), content = content)
+    }
+}
+
+private val LocalPickerRows = compositionLocalOf { false }
+
+// Keep options on the form's scroll axis. One frame per open group, never
+// one lens per option. Use an inset and outline even with effects disabled.
+@Composable
+internal fun Modifier.pickerSurface(): Modifier {
+    val s = style
+    val shape = RoundedCornerShape(LajurSpacing.fieldRadius)
+    return fillMaxWidth().padding(start=8.dp, end=8.dp, bottom=10.dp, top=2.dp)
+        .clip(shape).background(s.popup)
+        .border(1.dp, s.muted.copy(alpha=.22f), shape)
+        .padding(4.dp)
+}
+
+@Composable
+internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel, schedule:ScheduleState) {
     val s = style
     if (panel == Panel.PayeeDirectory || panel == Panel.TagDirectory) {
         val remote by model.directorySession.collectAsState()
@@ -63,134 +181,30 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
         }
     }
     when (panel) {
-        Panel.Planned -> {
-            var period by remember{mutableStateOf(PlanPeriod.All)}
-            var query by remember{mutableStateOf("")}
-            val matching=remember(ledger,period,query){ledger.scheduled(period,query)}
-            val schedule=remember(matching){matching.groupBy{it.date}}
-            @Composable fun ScheduleEntry() {
-                Action(s("Jadwalkan transaksi","Schedule transaction"),Modifier.fillMaxWidth().testTag("plan-record"),true) {
-                    model.update { contextEntry(ledger, Panel.Planned) }
-                }
-            }
-            RevealItem(0) { Card {
-                Label(s("Perencanaan keuangan","Financial planning"),18,true)
-                val budget=ledger.catalog.budget
-                if(budget!=null) {
-                    val remaining=remember(ledger,budget) {
-                        val assigned=budget.lines.fold(0L){sum,line->checkedSum(sum,line.assigned)}
-                        val net=budget.lines.fold(0L){sum,line->checkedSum(sum,ledger.budgetNet(line,budget))}
-                        checkedSum(assigned,net)
-                    }
-                    Label(s("Sisa anggaran","Budget remaining"),12,color=s.muted)
-                    FittedRollingMoney(remaining,32,if(remaining<0)s.red else s.text)
-                }
-                CatalogGroup {
-                    CatalogRow(s("Anggaran","Budget"),glyph=LajurGlyph.Dial,modifier=Modifier.testTag("planning-budget"),
-                        open={model.update{openFeature(FeatureRoute.Budget)}})
-                    SheetRule()
-                    val due=ledger.bills.firstExpenseDue()
-                    CatalogRow(s("Tagihan rutin","Recurring bills"),due?.let{s("Berikutnya · ","Next · ")+s.day(it.due!!)},
-                        glyph=LajurGlyph.Calendar,modifier=Modifier.testTag("planning-bills"),
-                        open={model.update{openFeature(FeatureRoute.Subscriptions)}})
-                    SheetRule()
-                    CatalogRow(s("Pelacak","Trackers"),glyph=LajurGlyph.Activity,modifier=Modifier.testTag("planning-trackers"),
-                        open={model.update{openFeature(FeatureRoute.Trackers)}})
-                    SheetRule()
-                    CatalogRow(s("Tujuan","Goals"),glyph=LajurGlyph.Target,modifier=Modifier.testTag("planning-goals"),
-                        open={model.update{openFeature(FeatureRoute.Goals)}})
-                }
-            } }
-            if(ledger.planned.isEmpty()) {
-                RevealItem(1) {
-                    EmptyPanel(LajurGlyph.Calendar,s("Belum ada transaksi terencana","No planned records"),
-                        s("Jadwalkan pemasukan atau pengeluaran. Saldo baru berubah saat transaksi dicatat.",
-                            "Schedule income or spending. Your balance changes only when you post it.")) { ScheduleEntry() }
-                }
-                return
-            }
-            RevealItem(0) { Card {
-                val totals = remember(matching) { matching.planTotals() }
-                val incoming = totals.income
-                val outgoing = totals.expense
-                @Composable fun Money(value:java.math.BigInteger,size:Int,ink:Color,signed:Boolean=false) {
-                    if (value.abs().bitLength() <= 63) FittedRollingMoney(value.toLong(),size,ink,signed=signed)
-                    else Label((if(signed && value.signum()>0) "+" else "") + s.grossMoney(value),14,true,ink)
-                }
-                ValuePair(matching.size.toString()+s(" rencana"," planned"),ink=s.muted,size=12) {
-                    Label(s("Selisih terencana","Planned net flow"),13,color=s.muted)
-                }
-                Money(totals.net,34,s.text,signed=true)
-                if(schedule.isNotEmpty()) {
-                    RatioRail(listOf(incoming.toDouble() to s.green,outgoing.toDouble() to s.red))
-                    Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
-                            Label(s("Masuk","In"),12,color=s.muted)
-                            Money(incoming,16,s.green)
-                        }
-                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
-                            Label(s("Keluar","Out"),12,color=s.muted)
-                            Money(outgoing,16,s.red)
-                        }
-                    }
-                }
-                Label(s("Belum dihitung dalam saldo.","Excluded from actual balances."),12,color=s.muted)
-            } }
-            ScheduleEntry()
-            var filtering by remember{mutableStateOf(false)}
-            val active=period!=PlanPeriod.All || query.isNotBlank()
-            Action(if(filtering)s("Tutup filter","Close filters")else if(active)s("Ubah filter","Edit filters")
-                else s("Cari dan saring jadwal","Search and filter"),Modifier.fillMaxWidth().testTag("plan-filter")){filtering=!filtering}
-            if(filtering){
-                SearchEntry(query,s("Cari jadwal","Search plans"),"plan-search"){query=it}
-                CatalogGroup{
-                    PlanPeriod.entries.forEach{item->
-                        val name=when(item){
-                            PlanPeriod.All->s("Semua","All")
-                            PlanPeriod.Due->s("Hari ini dan tertunda","Today and overdue")
-                            PlanPeriod.Week->s("7 hari ke depan","Next 7 days")
-                            PlanPeriod.Month->s("30 hari ke depan","Next 30 days")
-                        }
-                        CatalogRow(name,selected=item==period,modifier=Modifier.testTag("plan-period-"+item.name),open={period=item})
-                    }
-                }
-            }
-            if(active){
-                Label(if(matching.isEmpty())s("Tidak ada jadwal yang cocok","No matching plans")else
-                    s("Total mengikuti filter","Totals reflect filters"),13,color=s.muted,modifier=Modifier.testTag("plan-filtered"))
-                Action(s("Hapus filter","Clear filters"),Modifier.fillMaxWidth().testTag("plan-reset")){query="";period=PlanPeriod.All;filtering=false}
-            }
-            schedule.entries.forEachIndexed { index,(date,rows) ->
-                RevealItem(index+1) { Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                    Label(s.day(date)+" "+date.year,13,true,s.muted,Modifier.padding(start=5.dp))
-                    CatalogGroup {
-                        rows.forEachIndexed { i,entry ->
-                            if(i>0) Box(Modifier.padding(start=68.dp,end=LajurSpacing.inset)){Hairline()}
-                            Box(Modifier.padding(horizontal=LajurSpacing.inset)) {
-                                EntryLine(entry,model,Panel.Planned)
-                            }
-                        }
-                    }
-                } }
-            }
-        }
+        Panel.Planned -> ScheduledEntries(ledger,model,schedule)
         Panel.Goals -> GoalDirectory(ledger,model)
         Panel.Trackers -> TrackerDirectory(ledger,model)
         Panel.PayeeDirectory -> {
             var query by rememberReading("CatalogPanels.query"){ mutableStateOf("") }
             RevealItem(0) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { Field(query,s("Cari penerima", "Find payee"),"directory-payee-search"){query=it.take(200)} }
+                    Box(Modifier.weight(1f)) { SearchEntry(query,if(androidx.compose.ui.platform.LocalDensity.current.fontScale>1.15f)s("Cari","Search")else s("Cari penerima", "Find payee"),"directory-payee-search"){query=it.take(200)} }
                     Action(s("Tambah", "Add"),Modifier.testTag("add-payee-directory"),true) { model.openMetadata(MetadataKind.Payee,seed=query) }
                 }
+            }
+            val totals=remember(ledger){
+                ledger.entries.groupBy{it.payeeId}.mapValues{(_,rows)->rows.size to ledger.entityNet(rows)}
             }
             PayeeModes(ledger,model,query)
             RevealItem(1) {
                 CatalogGroup {
-                    ledger.catalog.payees.filter { it.name.contains(query,true) || it.aliases.any { alias -> alias.contains(query,true) } }.forEachIndexed { index, payee ->
+                    val matches=ledger.catalog.payees.filter { it.name.contains(query,true) || it.aliases.any { alias -> alias.contains(query,true) } }
+                    if(matches.isEmpty()) Label(s("Penerima tidak ditemukan","No matching payees"),13,color=s.muted,modifier=Modifier.padding(16.dp))
+                    matches.forEachIndexed { index, payee ->
                         if (index > 0) SheetRule()
-                        val rows = ledger.entries.filter { it.payeeId == payee.id }
-                        CatalogRow(payee.name, rows.size.toString() + s(" transaksi", " entries"), rows.sumOf { it.signed },
+                        val (count,total)=totals[payee.id]?: (0 to 0L)
+                        val alias=if(payee.name.contains(query,true))null else payee.aliases.firstOrNull{it.contains(query,true)}
+                        CatalogRow(payee.name, listOfNotNull(alias,count.toString() + s(" transaksi", " entries")).joinToString(" · "), total,
                             pigment(payee.color), modifier = Modifier.testTag("payee-"+payee.id),
                             open = { model.update { copy(panel = Panel.PayeeDetail, selectedEntityId = payee.id) } })
                     }
@@ -201,17 +215,24 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
             var query by rememberReading("CatalogPanels.query.2"){ mutableStateOf("") }
             RevealItem(0) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { Field(query,s("Cari tag", "Find tag"),"directory-tag-search"){query=it.take(100)} }
+                    Box(Modifier.weight(1f)) { SearchEntry(query,s("Cari tag", "Find tag"),"directory-tag-search"){query=it.take(100)} }
                     Action(s("Tambah", "Add"),Modifier.testTag("add-tag-directory"),true) { model.openMetadata(MetadataKind.Tag,seed=query) }
                 }
+            }
+            val totals=remember(ledger){
+                val grouped=mutableMapOf<String,MutableList<Entry>>()
+                for(row in ledger.entries)for(id in row.tagIds)grouped.getOrPut(id){mutableListOf()}.add(row)
+                grouped.mapValues{(_,rows)->rows.size to ledger.entityNet(rows)}
             }
             TagCalendar(ledger,model,query)
             RevealItem(1) {
                 CatalogGroup {
-                    ledger.catalog.tags.filter{it.name.contains(query,true)}.forEachIndexed { index, tag ->
+                    val matches=ledger.catalog.tags.filter{it.name.contains(query,true)}
+                    if(matches.isEmpty()) Label(s("Tag tidak ditemukan","No matching tags"),13,color=s.muted,modifier=Modifier.padding(16.dp))
+                    matches.forEachIndexed { index, tag ->
                         if (index > 0) SheetRule()
-                        val rows = ledger.entries.filter { tag.id in it.tagIds }
-                        CatalogRow(tag.name, rows.size.toString() + s(" transaksi", " entries"), rows.sumOf { it.signed },
+                        val (count,total)=totals[tag.id]?: (0 to 0L)
+                        CatalogRow(tag.name, listOfNotNull(tag.description.takeIf{it.isNotBlank()},count.toString() + s(" transaksi", " entries")).joinToString(" · "), total,
                             pigment(tag.color), modifier=Modifier.testTag("tag-directory-"+tag.id),
                             open = { model.update { copy(panel = Panel.TagDetail, selectedEntityId = tag.id) } })
                     }

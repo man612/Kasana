@@ -15,6 +15,9 @@ class GuardTest(unittest.TestCase):
             ('Session', 'opticalPreview: Boolean = true', 'opticalPreview: Boolean = false'),
             ('MainActivity', 'LocalGlassSource provides null', 'LocalGlassSource provides glass'),
             ('Dock', 'floatingControl(ControlRole.Add,', 'floatingControl(ControlRole.Close,'),
+            ('ui/dashboard/DashboardCards', 'Panel.Trend', 'Panel.Directory'),
+            ('ui/dashboard/DashboardCards', 'ChoiceChevron()', 'Trend(month, Modifier)'),
+            ('BalanceInspector', 'Trend(', 'Placeholder('),
             ('JournalControls', 'LajurIconButton(', 'IconButton('),
             ('designsystem/components/Actions', '.controlFace(background)', '.lensedGlass(source)'),
         ]:

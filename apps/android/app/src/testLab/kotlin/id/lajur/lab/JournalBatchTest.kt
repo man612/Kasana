@@ -9,6 +9,38 @@ class JournalBatchTest {
     private val rows by lazy { ledger.entries.filter { ledger.optimizationEligible(it) }.take(8) }
     private val ids by lazy { rows.map { it.id }.toSet() }
 
+    @Test fun cp40ReassignAccountsPreservesHistoryAndRejectsPartialWrites() {
+        val dest=ledger.activeManual().first { a->rows.any{it.account!=a} && (a.openingDate==null || a.openingDate<=rows.minOf{it.date}) }
+        val command=JournalChange(ids,BatchKind.Account,dest.id)
+        val result=ledger.applyJournalChange(command)
+        assertEquals(ledger.entries.map { if(it.id in ids) it.copy(account=dest) else it },result.entries)
+        ledger.accounts.forEach { account ->
+            val moved=rows.filter{it.account!=dest}
+            val delta=if(account==dest) moved.sumOf{it.signed} else -moved.filter{it.account==account}.sumOf{it.signed}
+            assertEquals(ledger.balances.getValue(account)+delta,result.balances.getValue(account))
+        }
+        assertEquals(result,Session(ledger=result).committedBook()!!.session().ledger)
+        assertTrue(runCatching { result.applyJournalChange(command) }.isFailure)
+        val late=dest.copy(id="late",openingDate=ledger.asOf.plusDays(1),opening=0)
+        val updated=ledger.copy(accounts=ledger.accounts+late)
+        assertTrue(runCatching { updated.applyJournalChange(command.copy(target=late.id)) }.isFailure)
+        assertTrue(runCatching { ledger.applyJournalChange(command.copy(ids=ids+ledger.entries.first{it.transfer!=null}.id)) }.isFailure)
+    }
+
+    @Test fun cp40RedatingPreservesClockAndRejectsFutureAndNoOp() {
+        val day=ledger.asOf.minusDays(2)
+        val command=JournalChange(ids,BatchKind.Date,day.toString())
+        val next=ledger.applyJournalChange(command)
+        assertEquals(ledger.entries.map { if(it.id in ids) it.copy(date=day) else it }.sortedByDescending{it.date},next.entries)
+        assertEquals(ledger.balances,next.balances)
+        assertEquals(next,Session(ledger=next).committedBook()!!.session().ledger)
+        assertTrue(runCatching { next.applyJournalChange(command) }.isFailure)
+        for(bad in listOf("oops",ledger.asOf.plusDays(1).toString(),ledger.months.last().month.atDay(1).minusDays(1).toString()))
+            assertTrue(runCatching { ledger.applyJournalChange(command.copy(target=bad)) }.isFailure)
+        val late=ledger.copy(entries=ledger.entries.map{if(it.id==rows.first().id)it.copy(time=java.time.LocalTime.MAX) else it})
+        assertTrue(runCatching{late.applyJournalChange(command.copy(target=late.asOf.toString()))}.isFailure)
+    }
+
     @Test fun batchReclassificationPreservesCashAndTagUndoDoesNotDropOriginals() {
         val tag=TxTag("batch-private","Uji","#459977")
         val source=ledger.copy(catalog=ledger.catalog.copy(tags=ledger.catalog.tags+tag))

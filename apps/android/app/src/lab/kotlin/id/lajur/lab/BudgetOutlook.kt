@@ -43,11 +43,12 @@ internal fun Ledger.budgetOutlook(plan:BudgetPlan,line:BudgetLine?,assigned:Long
 
 @Composable internal fun BudgetPace(book:Ledger,plan:BudgetPlan,line:BudgetLine?,assigned:Long,net:Long){
     val s=style
-    var expanded by remember(book,plan,line){mutableStateOf(false)}
+    var expanded by rememberReading("budget.pace",book,plan,line){mutableStateOf(false)}
     Action(s("Laju belanja dan rencana","Spending pace and plans"),Modifier.fillMaxWidth().testTag("budget-pace")) {
         expanded=!expanded
     }
     if(!expanded)return
+    androidx.activity.compose.BackHandler{expanded=false}
     val outlook=remember(book,plan,line,assigned,net){book.budgetOutlook(plan,line,assigned,net)}
     with(outlook){
         Card(Modifier.testTag("budget-outlook")){
@@ -58,8 +59,15 @@ internal fun Ledger.budgetOutlook(plan:BudgetPlan,line:BudgetLine?,assigned:Long
             Label(s("Waktu berjalan","Elapsed")+" · "+elapsed+"/"+days+s(" hari"," days"),13,color=s.muted)
             RatioRail(listOf(elapsed.toDouble() to s.muted,(days-elapsed).toDouble() to s.field))
             Hairline()
-            Label(s("Sisa setelah rencana","Remaining after plans"),13,true,s.muted)
-            Label(s.grossMoney(balance),21,true,if(balance.signum()<0)s.red else s.text)
+            ValuePair(s.grossMoney(allocation+activity)){Label(s("Sisa saat ini","Available now"),14,true)}
+            ValuePair(s.grossMoney(outgoing)){Label(s("Rencana keluar","Planned outflows"),13,color=s.muted)}
+            ValuePair(s.grossMoney(incoming)){Label(s("Rencana masuk","Planned inflows"),13,color=s.muted)}
+            SheetRule()
+            val short=balance.signum()<0
+            Label(if(short)s("Kurang setelah rencana","Short after plans")else s("Sisa setelah rencana","Remaining after plans"),13,true,s.muted)
+            Label(s.grossMoney(balance.abs()),21,true,if(short)s.red else s.text)
+            if(short)Label(s("Kurangi rencana keluar atau tambah alokasi. Saldo rekening tetap.",
+                "Reduce planned spending or increase the allocation. Account balances are unchanged."),13)
             daily?.let { amount ->
                 Label(s.grossMoney(amount)+s(" per hari · "," per day · ")+daysIncludingToday+s(" hari termasuk hari ini"," days including today"),14,true)
                 Label(s("Batas harian menyisihkan pengeluaran terencana dan belum menghitung pemasukan mendatang.",
@@ -72,11 +80,9 @@ internal fun Ledger.budgetOutlook(plan:BudgetPlan,line:BudgetLine?,assigned:Long
         else {
             var visible by remember(outlook){mutableIntStateOf(6)}
             CatalogGroup {
-                CatalogRow(s("Rencana keluar","Planned outflows"),s.grossMoney(outgoing))
-                SheetRule()
-                CatalogRow(s("Rencana masuk","Planned inflows"),s.grossMoney(incoming))
-                for((e,amount) in scheduled.take(visible)){
-                    SheetRule()
+                for((index,item) in scheduled.take(visible).withIndex()){
+                    val (e,amount)=item
+                    if(index>0)SheetRule()
                     CatalogRow(e.note.ifBlank{e.category.name},s.day(e.date)+" · "+e.account.name+
                         if(e.date<book.asOf)s(" · terlewat"," · overdue") else "",amount)
                 }

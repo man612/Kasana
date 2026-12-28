@@ -201,15 +201,20 @@ internal fun BookArt(scene:BookScene, modifier:Modifier=Modifier) {
 internal fun EmptyMark(glyph:LajurGlyph) {
     val tone=symbolColor(glyph)
     val surface=style.field
+    val reduced=LocalReducedMotion.current
+    val reveal=LocalReveal.current ?: rememberReveal(glyph,Motion.ContextChangeDuration)
     Box(Modifier.size(124.dp,72.dp),contentAlignment=Alignment.Center) {
         Canvas(Modifier.fillMaxSize()){
             val f=size.width/124f
             scale(f,f,Offset.Zero){
-                rotate(-13f,Offset(48f,35f)){tile(20f,11f,60f,47f,12f,tone.copy(.35f))}
-                rotate(11f,Offset(78f,37f)){tile(47f,12f,60f,47f,12f,tone.copy(.58f))}
+                val left=if(reduced)1f else Motion.revealGeometry(reveal.value,1)
+                val right=if(reduced)1f else Motion.revealGeometry(reveal.value,2)
+                rotate(-13f*left,Offset(48f,35f)){tile(20f,11f,60f,47f,12f,tone.copy(.35f))}
+                rotate(11f*right,Offset(78f,37f)){tile(47f,12f,60f,47f,12f,tone.copy(.58f))}
                 tile(32f,14f,60f,54f,15f,surface)
                 tile(32f,14f,60f,54f,15f,tone.copy(.1f))
-                glint(12f,47f,6f,tone);glint(108f,11f,7f,tone)
+                if(left>0f) glint(12f,47f,6f*left,tone)
+                if(right>0f) glint(108f,11f,7f*right,tone)
             }
         }
         LajurIcon(glyph,tone,Modifier.offset(y=5.dp).size(27.dp))

@@ -27,12 +27,16 @@ internal fun nearestProjection(points:List<ProjectionSample>,position:Float):Int
     points.indices.minBy { abs(points[it].fraction-position) }
 
 @Composable
-internal fun ProjectionChart(points:List<ProjectionSample>,initial:Int,tag:String) {
+internal fun ProjectionChart(points:List<ProjectionSample>,initial:Int,tag:String,fitRange:Boolean=false) {
     if(points.isEmpty()) return
     val s=style
     var index by remember(points) { mutableIntStateOf(initial.coerceIn(points.indices)) }
     val current=points[index]
     val peak=remember(points){points.maxOf{it.value}.coerceAtLeast(1)}
+    val floor=remember(points,fitRange){
+        if(fitRange)points.minOf{it.value}.takeIf{it<peak}?:0L else 0L
+    }
+    if(fitRange)Label(s("Skala ","Scale ")+s.money(floor)+" – "+s.money(peak),12,color=s.muted)
     val reveal=rememberReveal(points,Motion.ChartDuration)
     val marker=androidx.compose.animation.core.animateFloatAsState(
         if(index==initial) 1f else 0f,
@@ -91,7 +95,7 @@ internal fun ProjectionChart(points:List<ProjectionSample>,initial:Int,tag:Strin
         val pad=9.dp.toPx()
         val bottom=size.height-pad
         val w=(size.width-2*pad).coerceAtLeast(1f)
-        fun pos(p:ProjectionSample)=Offset(pad+w*p.fraction,bottom-(bottom-pad)*(p.value.toDouble()/peak).toFloat())
+        fun pos(p:ProjectionSample)=Offset(pad+w*p.fraction,bottom-(bottom-pad)*((p.value-floor).toDouble()/(peak-floor)).toFloat())
         val progress=Motion.smooth(reveal.value).coerceIn(0f,1f)
         repeat(3) {
             val y=pad+it*(bottom-pad)*.5f

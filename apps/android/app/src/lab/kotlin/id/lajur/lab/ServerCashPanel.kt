@@ -2,7 +2,7 @@ package id.lajur.lab
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -339,7 +339,7 @@ private fun CashReview(action: CashAction, editor: CashEditor) {
         is CashAction.Batch -> if (action.restore) s("Pulihkan pilihan", "Restore selection") else s("Pindahkan pilihan ke sampah", "Trash selection")
         is CashAction.Move -> if (action.restore) s("Pulihkan transaksi", "Restore entry") else s("Pindahkan ke sampah", "Move to trash")
     }
-    Label(title, 20, true)
+    PanelHeading(LajurGlyph.Checklist,title,s("Tinjau sebelum mengirim ke server uji","Review before sending to the test server"))
     Card {
         when (action) {
             is CashAction.Create -> {
@@ -502,10 +502,11 @@ private fun CashForm(editor: CashEditor, data: CashSnapshot) {
     val s = style
     val full = Modifier.fillMaxWidth()
     if (editor.creating) {
-        Field(editor.note, s("Nama akun", "Account name"), "cash-name") { editor.note = it }
+        Label(s("Nama rekening","Account name"),14,true)
+        Field(editor.note, s("Contoh Kas harian", "For example, Everyday cash"), "cash-name") { editor.note = it }
         if (editor.transfers) {
             BookChoice("Jenis rekening", "create-kind", manualKinds, editor.kind) { editor.kind = it }
-            Action(if (editor.negative) "Saldo negatif" else "Saldo positif", full.testTag("opening-sign")) {
+            ChoiceCheck(s("Saldo negatif","Negative balance"),editor.negative,full.testTag("opening-sign")) {
                 editor.negative = !editor.negative
             }
         }
@@ -523,14 +524,14 @@ private fun CashForm(editor: CashEditor, data: CashSnapshot) {
             editor.planDate = null
             editor.destination = null
         }
-        if (!editor.transferMode && !editor.twoSources) CatalogGroup {
-            CatalogRow(s("Pengeluaran", "Expense"), selected = !editor.income, modifier = Modifier.testTag("cash-out")) { editor.income = false }
-            CatalogRow(s("Pemasukan", "Income"), selected = editor.income, modifier = Modifier.testTag("cash-in")) { editor.income = true }
+        if (!editor.transferMode && !editor.twoSources) CatalogGroup(radioGroup=true){
+            CatalogRow(s("Pengeluaran", "Expense"), mode=RowMode.Radio(!editor.income), modifier = Modifier.testTag("cash-out")) { editor.income = false }
+            CatalogRow(s("Pemasukan", "Income"), mode=RowMode.Radio(editor.income), modifier = Modifier.testTag("cash-in")) { editor.income = true }
         }
         Label(s("Rekening", "Account"), 15, true)
-        CatalogGroup {
+        CatalogGroup(radioGroup=true){
             for (account in data.accounts) CatalogRow(account.name, s.money(account.balance),
-                selected = editor.selected == account, modifier = Modifier.testTag("cash-source-" + account.id)) {
+                mode=RowMode.Radio(editor.selected == account), modifier = Modifier.testTag("cash-source-" + account.id)) {
                 editor.selected = account
                 if (editor.additional == account) editor.additional = null
                 editor.payment = null
@@ -539,9 +540,9 @@ private fun CashForm(editor: CashEditor, data: CashSnapshot) {
         }
         if (editor.transferMode) {
             Label(s("Akun tujuan", "Destination account"), 15, true)
-            CatalogGroup {
+            CatalogGroup(radioGroup=true){
                 for (a in data.accounts.filter { it != editor.selected }) CatalogRow(a.name,
-                    selected = editor.destination == a, modifier = Modifier.testTag("cash-to-" + a.id)) { editor.destination = a }
+                    mode=RowMode.Radio(editor.destination == a), modifier = Modifier.testTag("cash-to-" + a.id)) { editor.destination = a }
             }
         }
         }
@@ -575,7 +576,7 @@ private fun CashForm(editor: CashEditor, data: CashSnapshot) {
             editor.payment ?: editor.refund?.payment ?: editor.selected?.payment ?: "cash") { editor.payment = it }
         if (data.payees.isNotEmpty()) {
             var query by remember { mutableStateOf("") }
-            Field(query, s("Cari penerima (opsional)", "Find payee (optional)"), "cash-payee-search") { query = it }
+            SearchEntry(query, s("Cari penerima (opsional)", "Find payee (optional)"), "cash-payee-search") { query = it }
             editor.payee?.let { payee ->
                 Action(payee.name + " ×", full.testTag("cash-clear-payee")) { editor.payee = null }
             }
@@ -597,12 +598,12 @@ private fun CashForm(editor: CashEditor, data: CashSnapshot) {
         if (data.categories.isEmpty()) Label(s("Buat kategori dulu.", "Create a category first."), 14)
         else {
             var filter by remember { mutableStateOf("") }
-            Field(filter, s("Cari kategori", "Search categories"), "cash-category-search") { filter = it }
+            SearchEntry(filter, s("Cari kategori", "Search categories"), "cash-category-search") { filter = it }
             val matches = data.categories.filter { it.name.contains(filter.trim(), true) }
             var limit by remember(filter) { mutableIntStateOf(6) }
-            CatalogGroup {
+            CatalogGroup(radioGroup=true){
                 matches.take(limit).forEach { row ->
-                    CatalogRow(row.name, selected = editor.category == row,
+                    CatalogRow(row.name, mode=RowMode.Radio(editor.category == row),
                         modifier = Modifier.testTag("cash-category-" + row.id)) { editor.category = row }
                 }
             }
@@ -616,9 +617,9 @@ private fun CashForm(editor: CashEditor, data: CashSnapshot) {
                 Field(editor.partAmount, "0", "cash-part-amount", numeric = true) { editor.partAmount = it }
                 var query by remember { mutableStateOf("") }
                 Field(query, s("Kategori kedua", "Second category"), "cash-part-query") { query = it }
-                CatalogGroup {
+                CatalogGroup(radioGroup=true){
                     for (c in data.categories.filter { it != editor.category && it.name.contains(query.trim(), true) }.take(8))
-                        CatalogRow(c.name, selected = c == editor.partCategory,
+                        CatalogRow(c.name, mode=RowMode.Radio(c == editor.partCategory),
                             modifier = Modifier.testTag("cash-part-" + c.id)) { editor.partCategory = c }
                 }
             }
@@ -687,7 +688,7 @@ private fun EntryActions(editor: CashEditor, data: CashSnapshot, row: CashRecord
 private fun PostedFlowCard(title: String, flow: PostedFlow, partial: Boolean) {
     val s = style
     Card {
-        Label(title, 14, true, s.muted)
+        PanelHeading(LajurGlyph.Activity,title,if(partial)s("Cakupan terbatas","Partial coverage")else null)
         BookBalanceAmount(flow.net, 32, Modifier.testTag("cash-flow-net"))
         ValuePair(s.grossMoney(flow.incoming), ink = s.green, size = 15) {
             Label(s("Uang masuk", "Cash in"), 14)
@@ -738,7 +739,10 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
     LaunchedEffect(editor, data) {
         if (data != null && data.accounts.none { it.id == scopeId }) scopeId = null
     }
-    val scroll = key(tab, editor, editor.editing, review, editor.trash, if (editor.editing) null else account?.id, editor.busy) { rememberScrollState() }
+    val scroll = key(tab, editor, editor.editing, review, editor.trash, if (editor.editing) null else account?.id, editor.busy) { remember { ScrollState(0) } }
+    OnScrollHome(scroll) { reduced ->
+        if (reduced) scroll.scrollTo(0) else scroll.animateScrollTo(0)
+    }
     Column(Modifier.fillMaxSize().padding(bottom = if (openDirectory != null && editor.editing) 0.dp else 104.dp)
         .verticalScroll(scroll).padding(top = 18.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -752,16 +756,24 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
         when {
             session.expired -> Label(s("Sesi berakhir.", "Session expired."), 15)
             editor.error != null -> {
-                Label(when (editor.error) {
-                    ServerProblem.Unconfirmed -> s("Hasil belum pasti. Cek saldo dan jurnal sebelum mencatat lagi.",
-                        "Result unknown. Check the balance and journal before entering anything again.")
-                    ServerProblem.Conflict -> s("Data berubah. Tinjau saldo terbaru.", "Data changed. Check the balance.")
-                    ServerProblem.Forbidden -> s("Akses ditolak.", "Access denied.")
-                    ServerProblem.Invalid -> s("Isian ditolak server.", "Server rejected the input.")
-                    else -> s("Tidak dapat memuat data.", "Could not load data.")
-                }, 14, color = s.red, modifier = Modifier.testTag("cash-error")
-                    .semantics { liveRegion = LiveRegionMode.Polite })
-                Action(if (editor.pending != null) s("Periksa bukti transfer", "Check transfer receipt") else s("Baca ulang", "Reload"), full.testTag("cash-retry"), enabled = !editor.busy) { editor.reload() }
+                Card {
+                    PanelHeading(if(editor.pending!=null)LajurGlyph.Shield else LajurGlyph.Link,
+                        when {
+                            editor.pending!=null -> s("Periksa status transfer","Check transfer status")
+                            editor.error==ServerProblem.Unconfirmed -> s("Hasil belum terkonfirmasi","Unconfirmed result")
+                            else -> s("Periksa koneksi dan akses","Check connection and access")
+                        })
+                    Label(when (editor.error) {
+                        ServerProblem.Unconfirmed -> s("Hasil belum pasti. Cek saldo dan jurnal sebelum mencatat lagi.",
+                            "Result unknown. Check the balance and journal before entering anything again.")
+                        ServerProblem.Conflict -> s("Data berubah. Tinjau saldo terbaru.", "Data changed. Check the balance.")
+                        ServerProblem.Forbidden -> s("Akses ditolak.", "Access denied.")
+                        ServerProblem.Invalid -> s("Isian ditolak server.", "Server rejected the input.")
+                        else -> s("Tidak dapat memuat data.", "Could not load data.")
+                    }, 14, color = s.red, modifier = Modifier.testTag("cash-error")
+                        .semantics { liveRegion = LiveRegionMode.Polite })
+                    Action(if (editor.pending != null) s("Periksa bukti transfer", "Check transfer receipt") else s("Baca ulang", "Reload"), full.testTag("cash-retry"), enabled = !editor.busy) { editor.reload() }
+                }
                 editor.pending?.let { order ->
                     Action("Lihat saldo dan jurnal", full.testTag("cash-inspect"), enabled = !editor.busy) { editor.inspect() }
                     if (editor.busy) Label("Memuat…", 14)
@@ -821,7 +833,8 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                             }
                             return@Card
                         }
-                        Label(selected?.name ?: s("Rekening IDR aktif milikmu", "Your active IDR accounts"), 14)
+                        PanelHeading(LajurGlyph.Wallet,selected?.name ?: s("Rekening IDR aktif milikmu", "Your active IDR accounts"),
+                            if(selected==null)accounts.size.toString()+s(" rekening"," accounts") else null)
                         if (accounts.isEmpty()) {
                             Label(s("Belum ada rekening yang sesuai.", "No eligible accounts."), 16, true)
                         } else if (selected == null || selected in accounts) {
@@ -856,7 +869,7 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                                 CatalogGroup {
                                     for (plan in plans) CatalogRow(plan.note.ifBlank { accounts.single { it.id == plan.account }.name },
                                         s.day(plan.time.atZone(zone).toLocalDate()), plan.signed,
-                                        modifier = Modifier.testTag("cash-plan-" + plan.id)) {
+                                        modifier = Modifier.testTag("cash-plan-" + plan.id), mode=RowMode.Disclosure(detail==plan)) {
                                         detail = if (detail == plan) null else plan
                                     }
                                 }
@@ -931,21 +944,24 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                     }
                 }
                 if (tab == Tab.Journal) {
-                    Action(if (editor.trash) s("Kembali ke jurnal", "Return to journal") else s("Buka sampah", "Open trash"),
-                        full.testTag("cash-trash")) { editor.trash = !editor.trash }
+                    if(editor.trash) PanelHeading(LajurGlyph.Trash,s("Catatan terhapus","Deleted entries"),
+                        s("Tinjau pilihan sebelum memulihkan atau menghapus permanen.","Review the selection before restoring or permanently deleting."))
+                    if(editor.trash)BareAction(s("Kembali ke jurnal","Return to journal"),full.testTag("cash-trash")){editor.trash=false}
+                    else CatalogRow(s("Sampah","Trash"),glyph=LajurGlyph.Trash,modifier=full.testTag("cash-trash"),
+                        open={editor.trash=true})
                 }
                 if (tab == Tab.Journal) {
                     if (accounts.isNotEmpty()) {
-                        Label(s("Saldo akun aktif", "Active accounts") + " · " + s.grossMoney(data.serverBalance(null)),
+                        Label(s("Saldo rekening aktif", "Active accounts") + " · " + s.grossMoney(data.serverBalance(null)),
                             15, true, modifier = Modifier.testTag("journal-total"))
                         if (data.excludedAccounts > 0) Label(s("Di luar saldo IDR · ", "Excluded from IDR balance · ") +
                             data.excludedAccounts + s(" rekening", " accounts"), 13, color = s.muted)
                     } else Label(s("Belum ada rekening IDR yang sesuai.", "No eligible IDR accounts."), 15)
-                    Field(query, s("Cari catatan, kategori, penerima", "Find note, category, payee"), "journal-find") { query = it }
-                    if (accounts.size > 1) CatalogGroup {
-                        CatalogRow(s("Semua akun", "All accounts"), selected = scopeId == null,
+                    SearchEntry(query, s("Cari transaksi", "Search entries"), "journal-find") { query = it }
+                    if (accounts.size > 1) CatalogGroup(radioGroup=true){
+                        CatalogRow(s("Semua akun", "All accounts"), mode=RowMode.Radio(scopeId == null),
                             modifier = Modifier.testTag("journal-all")) { scopeId = null }
-                        for (a in accounts) CatalogRow(a.name, amount = a.balance, selected = scopeId == a.id,
+                        for (a in accounts) CatalogRow(a.name, amount = a.balance, mode=RowMode.Radio(scopeId == a.id),
                             modifier = Modifier.testTag("journal-scope-" + a.id)) { scopeId = a.id }
                     }
                 }
@@ -976,15 +992,16 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                 }
                 if ((tab != Tab.Accounts || account != null) &&
                     (tab != Tab.Dashboard || (display.recent && home != null))) {
-                    Label(if (removed) s("Transaksi yang bisa dipulihkan", "Restorable transactions")
-                        else s("Mutasi rekening", "Account activity"), 16, true)
+                    if(tab!=Tab.Analysis)Label(if (removed) s("Transaksi yang bisa dipulihkan", "Restorable transactions")
+                        else s("Riwayat transaksi", "Account activity"), 16, true)
                     if (canFilter && criteria.valid && (criteria != BookFilter() || query.isNotBlank() ||
                             scopeId != null || account != null)) {
                         val delta = items.fold(java.math.BigInteger.ZERO) { n, row -> n + row.signed.toBigInteger() }
                         Label(items.size.toString() + " mutasi · " + s.grossMoney(delta), 15, true,
                             modifier = Modifier.testTag("filtered-net"))
                         Label(if (removed) "Nilai baris dalam sampah. Pemulihan transfer menyertakan kedua sisi."
-                            else "Selisih baris yang ditampilkan, termasuk transfer. Saldo di atas tetap saldo rekening.", 13)
+                            else s("Total ini hanya untuk transaksi yang tampil, termasuk transfer. Saldo rekening tetap.",
+                                "Includes transfers in this view. Account balances stay the same."), 13)
                     }
                     if (!removed && data.cursor != null) {
                         Label(s("Sebagian riwayat sudah dimuat. Filter berlaku pada baris yang dimuat.",
@@ -994,10 +1011,10 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                     if (!removed) Label(if (data.excludedEntries > 0)
                         s("Sebagian riwayat di luar cakupan · ", "History outside this view · ") + data.excludedEntries +
                             s(" baris", " rows")
-                        else s("Hanya mutasi akun aktif yang didukung.", "Supported active account entries only."),
+                        else s("Hanya transaksi dari rekening aktif yang didukung.", "Supported active account entries only."),
                         13, color = s.muted, modifier = Modifier.testTag("history-scope"))
                     if (tab == Tab.Analysis && accounts.isNotEmpty()) {
-                        PostedFlowCard(s("Arus bersih · riwayat termuat", "Net flow · loaded history"),
+                        PostedFlowCard(s("Arus kas bersih · data yang dimuat", "Net cash flow · loaded history"),
                             remember(items) { items.postedFlow() },
                             data.truncated || data.excludedAccounts > 0 || data.excludedEntries > 0)
                     }
@@ -1061,31 +1078,31 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
                         "Daily flow covers filtered results, including collapsed rows. Transfers are excluded."), 13, color = s.muted)
                     var detail by remember(editor, data, items, choosing, removed) { mutableStateOf<String?>(null) }
                     BackHandler(detail != null && !panelOpen) { detail = null }
-                    CatalogGroup {
-                        for (row in visible) {
-                            val a = accounts.single { it.id == row.account }
-                            val date = row.time.atZone(zone).toLocalDate()
-                            val dayRows = days[date]
-                            if (dayRows != null && dayRows.first().id == row.id) {
-                                val flow = remember(dayRows) { dayRows.postedFlow() }
-                                JournalDayHeading(date, today, flow.net, dayRows.size, dayRows.all { it.pair != null },
-                                    Modifier.padding(horizontal = 10.dp))
-                            }
-                            key(row.id) {
-                                ServerJournalRecord(data, row, a, row.time.atZone(zone), grouped, removed,
-                                    expanded = detail == row.id, choosing = choosing,
-                                    picked = row.id in ids, atLimit = ids.size >= 20, open = {
-                                        if (choosing && row.simple()) {
-                                            ids = if (row.id in ids) ids - row.id else if (ids.size < 20) ids + row.id else ids
-                                        } else if (!choosing) detail = if (detail == row.id) null else row.id
-                                    }) {
-                                    if (!choosing && (tab == Tab.Journal || tab == Tab.Accounts && account != null))
-                                        EntryActions(editor, data, row, a, removed)
-                                }
-                            }
-                            if (row.id != visible.last().id) Hairline()
+                    @Composable fun Record(row:CashRecord) {
+                        val a=accounts.single { it.id==row.account }
+                        ServerJournalRecord(data, row, a, row.time.atZone(zone), !removed, removed, recent=tab==Tab.Dashboard,
+                            expanded = detail == row.id, choosing = choosing,
+                            picked = row.id in ids, atLimit = ids.size >= 20, open = {
+                                if (choosing && row.simple()) {
+                                    ids = if (row.id in ids) ids - row.id else if (ids.size < 20) ids + row.id else ids
+                                } else if (!choosing) detail = if (detail == row.id) null else row.id
+                            }) {
+                            if (!choosing && (tab == Tab.Journal || tab == Tab.Accounts && account != null))
+                                EntryActions(editor, data, row, a, removed)
                         }
                     }
+                    if(removed) CatalogGroup {
+                        visible.forEachIndexed { i,row -> key(row.id) {
+                            if(i>0) Hairline()
+                            Record(row)
+                        } }
+                    } else if(tab==Tab.Dashboard) RecentReceipt(visible,{it.id}) { Record(it) }
+                    else ReceiptPages(visible,{it.id},{it.time.atZone(zone).toLocalDate()},heading={day,link ->
+                        val dayRows=days[day]
+                        val net=remember(dayRows){dayRows?.postedFlow()?.net}
+                        JournalDayHeading(day,today,net,dayRows?.size ?: 0,dayRows?.all{it.pair!=null}==true,
+                            slip=true,binding=link)
+                    }) { _,row -> Record(row) }
                     if (items.size > shown) Action(s("Lainnya", "More"), full.testTag("cash-more")) { shown += 25 }
                 }
                 Action(s("Muat ulang", "Reload"), full.testTag("cash-refresh")) { editor.reload() }

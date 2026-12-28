@@ -46,6 +46,7 @@ internal data class Session(
     val createMore: Boolean = false, val undoLedger: Ledger? = null, val receiptOrigin: Panel? = null,
     val pivotBookmarks:List<PivotBookmark> = emptyList(),
     val journalViews:List<JournalView> = emptyList(),
+    val reportReturn:ReportOrigin? = null,
     val filters: JournalFilter = JournalFilter(), val widgets: List<WidgetPlacement> = defaultWidgets,
     val widgetDraft: List<WidgetPlacement>? = null, val widgetDetail: WidgetId? = null,
     val principalDraft:Pair<String,Long>?=null,
@@ -71,7 +72,9 @@ internal data class Session(
     val autoDraft:AutoRule?=null,val autoOriginal:AutoRule?=null,val autoId:String?=null,
     val autoPreview:AutoPreview?=null,val autoSelected:Set<String> = emptySet(),val autoResult:Pair<Int,Int>?=null,val autoError:Boolean=false, val fireDraft:FireDraft?=null,
     val optimizeSelection:Set<String> = emptySet(),val optimizeKeep:String?=null,val optimizeMerge:Boolean=false,val optimizeEvent:String?=null,
-    val optimizeTab:Int=0,val optimizeQuery:String="",val optimizeError:Boolean=false,val optimizeScan:List<TransferCandidate>?=null,
+    val optimizeTab:Int=0,val optimizeQuery:String="",val optimizeError:Boolean=false,val optimizeScan:TransferScanResult?=null,
+    val reportFromInvestments:Boolean=false,
+    val holdingAction:HoldingAction?=null,
     val portfolioId:String?=null,val portfolioEventId:String?=null,val portfolioError:Boolean=false, val portfolioImport:PortfolioImportWizard=PortfolioImportWizard(),
     val ventureDealId:String?=null,val venturePlatformId:String?=null,val ventureEventId:String?=null,val ventureError:Boolean=false,
     val identityLab:id.lajur.mobile.IdentityFlow?=null,
@@ -93,6 +96,8 @@ internal data class Session(
     val settingsPreview:RouteProfile?=null, val settingsIndex: Boolean = false, val settingsRailCollapsed:Boolean=false,
     val reportRailCollapsed:Boolean=false,
     val sectionKeyboardFocus: Panel? = null,
+    // Only links opened from Scheduled entries own this return destination.
+    val fromSchedule: Boolean = false,
     val sectionTrail: List<Panel> = emptyList(),
     val missingRoute: MissingDestination? = null,
     val resourceInvites:List<id.lajur.mobile.ShareInvite> = emptyList(),
@@ -101,11 +106,14 @@ internal data class Session(
     val guideVisited:Set<StartTask> = emptySet(),
     val identityReturn: Panel? = null, val identityEnglish: Boolean? = null,
     val previewBeta: Boolean = false,
-    // Local display preference only. Privacy and solid mode take precedence.
+    // Local display preference only. Solid mode takes precedence over glass.
     val opticalPreview: Boolean = true
 ) {
     fun back(): Session = when {
         saving -> this
+        fromSchedule && draft==null && panel in scheduleDestinations && (panel!=Panel.Budget || historyPlanId==null) ->
+            copy(panel=Panel.Planned,fromSchedule=false,feature=FeatureRoute.Planned,sectionTrail=emptyList(),
+                sectionKeyboardFocus=null,selectedEntityId=null,budgetIssue=null,billIssue=null,trackerIssue=null,goalIssue=null)
         betaLimit() != null -> copy(panel = if (directoryReturn != null) Panel.Directory else null,
             settingsIndex = false, settingsPreview = null, feature = null, bankConnectionId = null,
             directoryReturn = null, sectionTrail = emptyList(), sectionKeyboardFocus = null,
@@ -149,6 +157,7 @@ internal data class Session(
         panel==Panel.RegisterImport && register.inspecting ->
             copy(register=register.copy(inspecting=false),registerConsent=null)
         panel==Panel.RegisterImport -> if(register.preview!=null&&register.result==null)copy(register=RegisterWizard(register.format),registerConsent=null)else copy(panel=Panel.DataImport,register=RegisterWizard(),importRequest=null,registerConsent=null)
+        panel==Panel.Report && reportFromInvestments -> copy(panel=Panel.Investments,reportFromInvestments=false)
         panel==Panel.PortfolioImport -> when(portfolioImport.stage){
             CsvStage.Upload,CsvStage.Done->copy(panel=Panel.PortfolioDetail,portfolioImport=PortfolioImportWizard(),importRequest=null)
             CsvStage.Map->copy(portfolioImport=PortfolioImportWizard(),importRequest=null)
@@ -158,7 +167,8 @@ internal data class Session(
         panel==Panel.PortfolioEditor -> copy(panel=if(portfolioId==null)Panel.Investments else Panel.PortfolioDetail,portfolioError=false)
         panel in setOf(Panel.PortfolioDelete,Panel.PortfolioEventEditor,Panel.PortfolioEventDelete) -> copy(panel=Panel.PortfolioDetail,portfolioEventId=null,portfolioError=false)
         panel in setOf(Panel.ReconcileConfirm,Panel.ReconcileRestore) -> copy(panel=Panel.Reconciliation,optimizeError=false,optimizeEvent=null,optimizeKeep=null,optimizeMerge=false)
-        panel==Panel.TransferConfirm -> copy(panel=Panel.TransferScan,optimizeSelection=emptySet(),optimizeError=false)
+        panel==Panel.TransferConfirm -> copy(panel=Panel.TransferScan,optimizeSelection=emptySet(),
+            optimizeScan=if (optimizeError) null else optimizeScan,optimizeError=false)
         panel in setOf(Panel.Reconciliation,Panel.TransferScan) -> copy(panel=Panel.Optimizations,optimizeSelection=emptySet(),optimizeKeep=null,optimizeEvent=null,optimizeQuery="",optimizeTab=0,optimizeScan=null,optimizeError=false)
         panel==Panel.Optimizations && pickingHistory -> copy(pickingHistory=false)
         panel==Panel.AutomationHistory && pickingHistory -> closeAutomationDetail().copy(panel=Panel.Optimizations)
@@ -173,7 +183,11 @@ internal data class Session(
             selectedAccountGroupId=groupReturnId,groupReturnId=null,selectedAccountId=null,selectedLoanId=null,selectedLoanPaymentId=null,selectedVehicleId=null)
         panel==Panel.AccountGroupCreate -> copy(panel=if(accountGroupParentId==null)Panel.AccountGroups else Panel.AccountGroupDetail,
             selectedAccountGroupId=accountGroupParentId,accountGroupParentId=null,accountGroupIssue=null)
-        panel==Panel.AccountGroupDetail -> copy(panel=Panel.AccountGroups,selectedAccountGroupId=null,accountGroupIssue=null)
+        panel==Panel.AccountGroupDetail -> {
+            val parent=ledger?.accountGroup(selectedAccountGroupId)?.parentId
+            copy(panel=if(parent==null) Panel.AccountGroups else Panel.AccountGroupDetail,
+                selectedAccountGroupId=parent,accountGroupIssue=null)
+        }
         panel in setOf(Panel.AccountGroupEdit,Panel.AccountGroupMove,Panel.AccountGroupLink,Panel.AccountGroupUnlink,Panel.AccountGroupDelete) ->
             copy(panel=Panel.AccountGroupDetail,selectedAccountGroupMember=null,accountGroupIssue=null)
         panel==Panel.CsvBatchDelete -> copy(panel=Panel.CsvBatchDetail,csvHistoryError=false)
@@ -231,7 +245,8 @@ internal data class Session(
         panel == Panel.TagDetail -> copy(panel = Panel.TagDirectory, selectedEntityId = null)
         panel == Panel.WidgetLayout -> copy(panel = null, widgetDraft = null)
         panel != null -> copy(panel = null, receipt = null, receiptOrigin = null,groupReturnId=null)
-        tab != Tab.Dashboard -> copy(tab = Tab.Dashboard)
+        reportReturn!=null && reportReturn.valid(this) -> reportReturn.returnTo(this)
+        tab != Tab.Dashboard -> copy(tab = Tab.Dashboard,reportReturn=null)
         else -> this
     }
     fun historyStillCurrent(): Boolean {
@@ -335,6 +350,7 @@ internal class LabModel(application: Application, device: BookStore,
     val bookCalendar = observedCalendar.asStateFlow()
     val storage = BookPersistence(device)
     internal var reviewSnapshot:ReviewSnapshot?=null
+    internal var reportMemory:java.lang.ref.WeakReference<ReviewMemory>?=null
 
     init {
         storage.start(viewModelScope, state)
@@ -420,13 +436,13 @@ internal class LabModel(application: Application, device: BookStore,
         }
     }
 
-    fun exploreSample() {
+    fun exploreSample(includeExamples:Boolean=true) {
         if (!mutable.value.firstRun || mutable.value.identityLab != null || storage.state.value != DiskStatus.Off) return
         openingDraft.value = null
         connectDirectory(null)
         val ticket = ++generation
         mutable.value = Session()
-        viewModelScope.launch { loadSample(ticket) }
+        viewModelScope.launch { loadSample(ticket,includeExamples) }
     }
 
     fun leaveTemporarySample(expected: Ledger) {
@@ -447,13 +463,19 @@ internal class LabModel(application: Application, device: BookStore,
         viewModelScope.launch { loadSample(ticket) }
     }
 
-    private suspend fun loadSample(ticket: Int) {
-        val ledger = withContext(Dispatchers.IO) {
+    private suspend fun loadSample(ticket: Int,includeExamples:Boolean=true) {
+        val sample = withContext(Dispatchers.IO) {
             runCatching {
                 getApplication<Application>().assets.open("ledger.json").bufferedReader().use { parseLedger(it.readText()) }
+                    .let { if(includeExamples)it.exampleSession() else Session(ledger=it) }
+                    .also { session ->
+                        val book=requireNotNull(session.ledger)
+                        book.activeAccountsByName
+                        book.allJournalRows
+                    }
             }.getOrNull()
         }
-        if (ticket == generation) mutable.value = Session(ledger, failed = ledger == null)
+        if (ticket == generation) mutable.value = sample ?: Session(failed=true)
     }
     fun update(block: Session.() -> Session) {
         val current = mutable.value
@@ -463,11 +485,28 @@ internal class LabModel(application: Application, device: BookStore,
             val next = if (current.similar != null && (proposal.panel != Panel.Editor ||
                 proposal.draft !== current.draft || proposal.ledger !== current.ledger)) proposal.copy(similar = null)
                 else proposal
-            val clean = if (next.panel == null && (next.directoryReturn != null || next.accountGoalId != null))
-                next.copy(directoryReturn = null, accountGoalId = null) else next
+            val clean = if (next.panel == null && (next.directoryReturn != null || next.accountGoalId != null || next.fromSchedule))
+                next.copy(directoryReturn = null, accountGoalId = null,fromSchedule=false) else next
             val cleared=if(clean.principalDraft!=null && (clean.panel!=Panel.LoanPay ||
                 clean.selectedLoanId!=clean.principalDraft.first || clean.selectedLoanPaymentId!=null))clean.copy(principalDraft=null)else clean
-            val result = cleared.trimSectionHistory()
+            val scoped=if(cleared.holdingAction!=null && (cleared.holdingAction.portfolioId!=cleared.portfolioId ||
+                cleared.panel !in setOf(Panel.PortfolioDetail,Panel.PortfolioEventEditor) || cleared.ledger!==current.ledger))
+                cleared.copy(holdingAction=null) else cleared
+            val trimmed = (if(scoped.reportFromInvestments && scoped.panel!=Panel.Report)
+                scoped.copy(reportFromInvestments=false) else scoped).trimSectionHistory()
+            val link=trimmed.reportReturn
+            val origin=current.reportReturn
+            val result=when {
+                link==null -> trimmed
+                !link.valid(trimmed) || trimmed.panel==Panel.Directory || trimmed.panel==Panel.Report ||
+                    trimmed.panel==Panel.Trend || trimmed.draft!=null -> trimmed.copy(reportReturn=null)
+                link!==origin -> trimmed.copy(reportReturn=link.copy(choices=reportMemory?.get()?.reportChoices().orEmpty()))
+                else -> trimmed
+            }
+            if(origin!=null && current.panel==null && origin.valid(current) && changed.reportReturn==null &&
+                result.panel==origin.panel && result==origin.returnTo(current)){
+                reportMemory?.get()?.restore(ReviewSnapshot(result,origin.choices),result)
+            }
             mutable.value = when {
                 result.settingsIndex && result.panel==null -> result.copy(settingsIndex=false,settingsPreview=null)
                 result.settingsPreview!=null && !result.settingsIndex -> result.copy(settingsPreview=null)
@@ -610,9 +649,9 @@ internal class LabModel(application: Application, device: BookStore,
                 onFailure={c.copy(saving=false,portfolioImport=c.portfolioImport.copy(issue=CsvIssue.Commit))})
         }
     }
-    fun changePortfolio(change:Ledger.()->Ledger,target:Panel,id:String?){
+    fun changePortfolio(change:Ledger.()->Ledger,target:Panel,id:String?,expected:Session){
         val current=mutable.value;val ledger=current.ledger?:return
-        if(current.saving||current.panel !in setOf(Panel.PortfolioEditor,Panel.PortfolioDelete,Panel.PortfolioEventEditor,Panel.PortfolioEventDelete))return
+        if(current!==expected||current.saving||current.panel !in setOf(Panel.PortfolioEditor,Panel.PortfolioDelete,Panel.PortfolioEventEditor,Panel.PortfolioEventDelete))return
         val ticket=generation;mutable.value=current.copy(saving=true,portfolioError=false)
         viewModelScope.launch{
             val result=withContext(Dispatchers.Default){runCatching{ledger.change()}}
@@ -628,7 +667,8 @@ internal class LabModel(application: Application, device: BookStore,
         viewModelScope.launch{
             val result=withContext(Dispatchers.Default){runCatching{ledger.transferCandidates(source,destination,from,through)}}
             if(ticket!=generation||mutable.value.panel!=Panel.TransferScan)return@launch
-            mutable.value=result.fold(onSuccess={current.copy(saving=false,optimizeScan=it)},onFailure={current.copy(saving=false,optimizeError=true)})
+            mutable.value=result.fold(onSuccess={current.copy(saving=false,
+                optimizeScan=TransferScanResult(it, source, destination, from, through))},onFailure={current.copy(saving=false,optimizeError=true)})
         }
     }
     fun commitOptimization(){
@@ -643,8 +683,8 @@ internal class LabModel(application: Application, device: BookStore,
                     Panel.ReconcileConfirm->ledger.reconcileRows(current.optimizeSelection,current.optimizeKeep,java.util.UUID.randomUUID().toString())
                     Panel.ReconcileRestore->ledger.restoreReconcile(requireNotNull(current.optimizeEvent))
                     Panel.TransferConfirm->{
-                        val candidate=requireNotNull(current.optimizeScan?.firstOrNull{setOf(it.outgoing.id,it.incoming.id)==current.optimizeSelection})
-                        ledger.linkTransfer(candidate.outgoing.id,candidate.incoming.id)
+                        val candidate = requireNotNull(current.optimizeScan?.selected(current.optimizeSelection))
+                        ledger.linkTransfer(candidate.outgoing.id, candidate.incoming.id, candidate)
                     }
                     else->error("Unsupported action")
                 }
@@ -1237,15 +1277,15 @@ internal class LabModel(application: Application, device: BookStore,
         }
     }
 
-    fun applyBill(change:BillChange,expectedBook:Ledger?=null) {
+    fun applyBill(change:BillChange,expectedBook:Ledger) {
         val current=mutable.value
-        if((change is BillChange.Match || change is BillChange.Reopen || change is BillChange.Unlink || change is BillChange.Reverse) && (current.ledger!==expectedBook || !current.sectionReady()))return
+        if(current.ledger!==expectedBook || !current.sectionReady())return
         val ledger=current.ledger?:return
         if(current.saving||current.draft!=null)return
         val expected=when(change){
             is BillChange.Match, is BillChange.Reopen, is BillChange.Unlink, is BillChange.Reverse->Panel.BillDetail
             is BillChange.Save->if(change.create)Panel.BillCreate else Panel.BillEdit
-            is BillChange.Toggle->Panel.BillDetail
+            is BillChange.Toggle,is BillChange.Postpone,is BillChange.Stop->Panel.BillDetail
             is BillChange.Pay->Panel.BillPay
             is BillChange.Skip->Panel.BillSkip
             is BillChange.Delete->Panel.BillDelete
@@ -1264,15 +1304,13 @@ internal class LabModel(application: Application, device: BookStore,
         }
     }
 
-    fun applyTrash(change:TrashChange,expectedBook:Ledger?=null) {
+    fun applyTrash(change:TrashChange,expectedBook:Ledger) {
         val current=mutable.value
         val ledger=current.ledger?:return
-        if(current.saving||current.draft!=null)return
+        // A delayed confirmation must never affect another revision of the book.
+        if(expectedBook!==ledger || !current.sectionReady())return
         val expected=when(change.action){
-            TrashAction.RestoreSelected,TrashAction.PurgeSelected->{
-                if(expectedBook!==ledger || !current.sectionReady())return
-                Panel.Trash
-            }
+            TrashAction.RestoreSelected,TrashAction.PurgeSelected->Panel.Trash
             TrashAction.Restore->Panel.TrashDetail
             TrashAction.Purge->Panel.TrashPurge
             TrashAction.RestoreAll->Panel.TrashRestoreAll
@@ -1283,7 +1321,7 @@ internal class LabModel(application: Application, device: BookStore,
         mutable.value=current.copy(saving=true,trashFailed=false)
         viewModelScope.launch {
             val result=withContext(Dispatchers.Default){runCatching{ledger.changeTrash(change)}}
-            if(generation!=ticket||mutable.value.panel!=current.panel)return@launch
+            if(generation!=ticket||mutable.value.panel!=current.panel||mutable.value.ledger!==ledger)return@launch
             mutable.value=result.fold(onSuccess={next->
                 current.copy(ledger=next,panel=Panel.Trash,selectedTrashId=null,saving=false,trashFailed=false,
                     saved=false,undoLedger=null,correctionUndoAccountId=null)

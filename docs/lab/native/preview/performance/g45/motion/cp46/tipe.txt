@@ -1,0 +1,9 @@
+e151f4d489a1c6201f700e2b517757afa62eadfc
+npm run typecheck · backend lulus · frontend keluar dengan kode 2
+Tidak ada perubahan packages, package.json atau package-lock.json dari ef46d0939.
+src/components/common/immediate-section-transition.vue(24,53): error TS2304: Cannot find name 'ranslateY'.
+src/components/common/immediate-section-transition.vue(24,63): error TS2304: Cannot find name 'px'.
+src/components/widgets/subscriptions-overview.vue(414,207): error TS2532: Object is possibly 'undefined'.
+src/components/widgets/subscriptions-overview.vue(414,227): error TS2532: Object is possibly 'undefined'.
+src/components/widgets/subscriptions-overview.vue(414,289): error TS2532: Object is possibly 'undefined'.
+src/components/widgets/subscriptions-overview.vue(414,362): error TS2532: Object is possibly 'undefined'.

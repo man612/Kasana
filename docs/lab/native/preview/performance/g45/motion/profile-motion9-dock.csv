@@ -1,0 +1,5 @@
+scenario,frames,late,over50,total_p50_ms,issue_p50_ms,ui_p50_ms,layout_p50_ms,draw_p50_ms,input_p50_ms,vsync120,intervals,intervals_120,present_p50_ms,present_max_ms,ui_max_ms
+dock-Akun,64,12,5,8.73,2.58,1.37,0.03,0.69,0.66,63,59,46,8.34,41.69,129.7
+dock-Jurnal,82,4,2,21.41,6.36,2.79,0.04,1.28,1.4,80,77,71,8.33,16.74,112.8
+dock-Analisis,90,1,2,12.14,4.09,2.43,0.04,1.27,1.08,89,85,84,8.34,16.69,76.0
+dock-Dasbor,86,4,2,18.23,5.77,2.4,0.04,1.08,1.2,84,81,75,8.33,17.08,71.5

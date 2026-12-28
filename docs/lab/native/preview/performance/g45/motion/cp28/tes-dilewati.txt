@@ -1,0 +1,1 @@
+id.lajur.lab.IsolatedBookTest.authenticatedCatalogRoundTrip

@@ -122,14 +122,27 @@ internal fun Ledger.windowSeries(span:ReportSpan,period:GridPeriod,portfolios:Li
             if(choices.isNotEmpty()){
                 Label(s("Pilih buku investasi terpisah. Hindari menghitung aset yang sama dua kali.",
                     "Select separate investment books. Avoid counting assets twice."),13,color=s.muted)
-                for(p in choices)CatalogRow(p.name,selected=p.id in selected,multiple=true,
+                for(p in choices)CatalogRow(p.name,mode=RowMode.Check(p.id in selected),
                     modifier=Modifier.testTag(tag+"-include-"+p.id),open={selected=if(p.id in selected)selected-p.id else selected+p.id})
             }else if(drivers)Label(s("Belum ada portofolio aktif.","No active portfolios."),13)
         }
-        if(kind==ReportKind.Trends)InsightFold("series-categories",category?.let{book.categoryPath(it)}?:s("Semua kategori","All categories")){
-            CatalogRow(s("Semua kategori","All categories"),selected=category==null,open={category=null})
-            for(c in book.orderedCategories().filter{!it.protected && it.parentId==null})
-                CatalogRow(c.name,selected=c.id==category,modifier=Modifier.testTag("series-filter-"+c.id),open={category=c.id})
+        if(kind==ReportKind.Trends) {
+            var choosing by remember { mutableStateOf(false) }
+            androidx.activity.compose.BackHandler(choosing){choosing=false}
+            if(choosing) {
+                Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                    Label(s("Pilih kategori","Choose category"),15,true,modifier=Modifier.weight(1f))
+                    BareAction(s("Batal","Cancel"),Modifier.testTag("series-back")){choosing=false}
+                }
+                CatalogGroup(picker=true, radioGroup=true){
+                    CatalogRow(s("Semua kategori","All categories"),mode=RowMode.Radio(category==null),open={category=null;choosing=false})
+                    for(c in book.orderedCategories().filter{!it.protected && it.parentId==null})
+                        CatalogRow(c.name,mode=RowMode.Radio(c.id==category),modifier=Modifier.testTag("series-filter-"+c.id),open={category=c.id;choosing=false})
+                }
+                return@InsightFold
+            }
+            CatalogRow(s("Kategori","Category"),category?.let{book.categoryPath(it)}?:s("Semua kategori","All categories"),
+                glyph=LajurGlyph.Tiles,modifier=Modifier.testTag("series-categories"),open={choosing=true})
         }
         val scope=category
         key(book,span,period,selected,scope){
@@ -149,7 +162,7 @@ internal fun Ledger.windowSeries(span:ReportSpan,period:GridPeriod,portfolios:Li
                     val cap=row.capital
                     fun amount(n:BigInteger?)=n?.let{s.grossMoney(it)}?:s("Harga belum lengkap","Missing prices")
                     Card{
-                        Label(window.from.toString()+" – "+window.through,14,true)
+                        Label(s.reportDates(window),14,true)
                         when{
                             wealth->{
                                 Label(s("Aset ","Assets ")+amount(cap.close?.plus(row.assets)),14)
@@ -169,7 +182,7 @@ internal fun Ledger.windowSeries(span:ReportSpan,period:GridPeriod,portfolios:Li
                                 Label(s("Keluar ","Out ")+amount(row.outgoing),14)
                                 Label(s("Bersih ","Net ")+amount(row.net),15,true)
                                 val n=row.net.abs().toDouble()
-                                RatioRail(listOf(n to if(row.net.signum()<0)s.red else s.green,(peak-n) to s.field))
+                                if(!s.masked)RatioRail(listOf(n to if(row.net.signum()<0)s.red else s.green,(peak-n) to s.field))
                                 if(kind==ReportKind.CashFlow)Label(s("Rata-rata hingga 3 periode ","Mean of up to 3 periods ")+amount(row.average),13)
                             }
                         }

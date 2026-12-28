@@ -36,17 +36,29 @@ internal fun creditPosition(balance:Long,limit:Long,basis:CreditBasis):CreditPos
         }
     }
     Card {
-        CatalogRow(s("Pemakaian kredit","Credit usage"),
-            if (only==null) accounts.size.toString()+s(" rekening dengan limit"," accounts with limits")
-            else s("Simulasi berdasarkan saldo","Estimate from balance"),
-            glyph=LajurGlyph.Wallet,modifier=Modifier.testTag("credit-usage"),open={expanded=!expanded})
-        if(expanded){
-            Label(s("Centang hanya jika saldo menunjukkan sisa limit. Jika tidak, saldo negatif dihitung sebagai utang. Simulasi ini tidak mengubah saldo.",
+        if(only==null) CatalogRow(s("Pemakaian kredit","Credit usage"),
+            accounts.size.toString()+s(" rekening dengan limit"," accounts with limits"),
+            glyph=LajurGlyph.Wallet,modifier=Modifier.testTag("credit-usage"),mode=RowMode.Disclosure(expanded),open={expanded=!expanded})
+        if(expanded || only!=null){
+            if(only==null)Label(s("Centang hanya jika saldo menunjukkan sisa limit. Jika tidak, saldo negatif dihitung sebagai utang. Simulasi ini tidak mengubah saldo.",
                 "Check only accounts whose balance shows remaining credit. Otherwise a negative balance counts as debt. This estimate leaves balances unchanged."),13,color=s.muted)
             for ((a,value) in positions) {
-                SheetRule()
-                CatalogRow(a.name,s("Saldo adalah sisa limit","Balance is available credit"),selected=a.id in availableIds,
-                    multiple=true,modifier=Modifier.testTag("credit-basis-"+a.id),open={
+                if(only==null)SheetRule()
+                val usesAvailable=a.id in availableIds
+                val caption=if(usesAvailable)s("Saldo menunjukkan sisa limit","Balance represents available credit")
+                    else s("Saldo negatif dihitung sebagai utang","A negative balance counts as debt")
+                if(only!=null){
+                    Label(s("Kredit terpakai","Credit used")+" · "+(if(s.masked)MASKED_AMOUNT else value.percent.toString()+"%"),13,true,s.muted)
+                    BookBalanceAmount(value.used,30,Modifier.testTag("credit-used-"+a.id))
+                    RatioRail(listOf(value.used.min(value.limit).toDouble() to s.blue,value.available.toDouble() to s.field))
+                    ReceiptField(s("Sisa limit","Available credit"),s.grossMoney(value.available))
+                    ReceiptField(s("Limit kredit","Credit limit"),s.grossMoney(value.limit))
+                    if(value.excess.signum()>0)Label(s("Melebihi limit ","Over limit by ")+s.grossMoney(value.excess),14,true,s.red)
+                    SheetRule()
+                    ReceiptField(s("Saldo akun","Account balance"),s.money(book.balances.getValue(a)))
+                }
+                CatalogRow(if(only==null)a.name else s("Saldo adalah sisa limit","Balance is available credit"),
+                    if(only==null)s("Saldo adalah sisa limit","Balance is available credit") else null,mode=RowMode.Check(usesAvailable),modifier=Modifier.testTag("credit-basis-"+a.id),open={
                         model.update{
                             if(ledger!==book || !sectionReady())this else {
                                 val ids=general.availableCreditIds
@@ -54,7 +66,11 @@ internal fun creditPosition(balance:Long,limit:Long,basis:CreditBasis):CreditPos
                             }
                         }
                     })
-                Label(s("Terpakai ","Used ")+s.grossMoney(value.used)+" · "+value.percent+"%",16,true,
+                if(only!=null){
+                    Label(caption+s(". Saldo akun tidak berubah.",". Your account balance stays the same."),13,color=s.muted)
+                    continue
+                }
+                Label(s("Terpakai ","Used ")+s.grossMoney(value.used)+" · "+(if(s.masked) MASKED_AMOUNT else value.percent.toString()+"%"),16,true,
                     modifier=Modifier.testTag("credit-used-"+a.id))
                 RatioRail(listOf(value.used.min(value.limit).toDouble() to s.blue,value.available.toDouble() to s.field))
                 Label(s("Sisa ","Remaining ")+s.grossMoney(value.available)+" · "+s("Limit ","Limit ")+s.grossMoney(value.limit),13,color=s.muted)
@@ -64,7 +80,7 @@ internal fun creditPosition(balance:Long,limit:Long,basis:CreditBasis):CreditPos
                 SheetRule()
                 val sum=positions.values.fold(BigInteger.ZERO){total,pos->total+pos.used}
                 val limits=positions.values.fold(BigInteger.ZERO){total,pos->total+pos.limit}
-                Label(s("Total terpakai","Total drawn")+" · "+contributionPercent(sum,limits)+"%",14,true)
+                Label(s("Total terpakai","Total drawn")+" · "+(if(s.masked) MASKED_AMOUNT else contributionPercent(sum,limits).toString()+"%"),14,true)
                 Label(s.grossMoney(sum)+" / "+s.grossMoney(limits),16,true)
             }
         }

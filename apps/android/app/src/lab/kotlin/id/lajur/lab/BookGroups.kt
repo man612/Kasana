@@ -119,7 +119,8 @@ internal class BookGroups(private val http: BookTransport) {
 internal fun AccountGroupsPanel(session: DirectorySession, editor: CashEditor, data: CashSnapshot) {
     val full = Modifier.fillMaxWidth()
     var expanded by remember(data) { mutableStateOf(false) }
-    Action("Grup rekening", full.testTag("groups")) { expanded = !expanded }
+    CatalogRow(style("Grup rekening","Account groups"),glyph=LajurGlyph.Group,
+        modifier=full.testTag("groups"),mode=RowMode.Disclosure(expanded),open={expanded=!expanded})
     if (!expanded) return
     var loaded by remember(data) { mutableStateOf<List<BookGroup>?>(null) }
     var error by remember(data) { mutableStateOf(false) }
@@ -157,7 +158,7 @@ internal fun AccountGroupsPanel(session: DirectorySession, editor: CashEditor, d
     fun review(action: GroupEdit) { editor.preview(CashAction.Group(rows, action)) }
     var name by remember(group) { mutableStateOf(group?.name.orEmpty()) }
     var parent by remember(group) { mutableStateOf(group?.parent) }
-    Field(name, "Nama grup", "group-name") { name = it }
+    Field(name, "Nama grup", "group-name",caption=true) { name = it }
     val parents = rows.filter { !it.managed && groupParentValid(rows, group?.id, it.id) }
     BookChoice("Grup induk", "group-parent", mapOf("" to "Tanpa induk") + parents.associate { it.id to it.name },
         parent.orEmpty()) { parent = it.takeIf { key -> key.isNotEmpty() } }

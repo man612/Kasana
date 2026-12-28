@@ -3,8 +3,6 @@ package id.lajur.lab
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import id.lajur.mobile.checkedSum
 
 // A receipt can be split across several allocations. Resolve only its own
@@ -22,7 +20,7 @@ internal fun Ledger.receiptBudgetAmounts(row: Entry): Map<String, Long> {
 }
 
 @Composable
-internal fun ReceiptLinks(row: Entry, book: Ledger, model: LabModel) {
+internal fun ReceiptLinks(row: Entry, book: Ledger, model: LabModel, task:ReceiptTask) {
     val s = style
     val amounts = remember(book, row) { book.receiptBudgetAmounts(row) }
     val plans = remember(book, row, amounts) { book.catalog.planAt(row.date)?.lines.orEmpty().filter { it.id in amounts } }
@@ -32,39 +30,44 @@ internal fun ReceiptLinks(row: Entry, book: Ledger, model: LabModel) {
     val groups = remember(book, row) { book.catalog.groups.filter { row.id in it.transactionIds } }
     val count = plans.size + trackers.size + batches.size + bills.size + groups.size
     if (count == 0) return
-    var open by remember(row.id) { mutableStateOf(false) }
+    if(!task.links) {
+        CatalogGroup {
+            CatalogRow(s("Kaitan transaksi","Related records")+" · "+count,
+                listOfNotNull(s("Anggaran","Budget").takeIf{plans.isNotEmpty()},
+                    s("Pelacak","Trackers").takeIf{trackers.isNotEmpty()},s("Impor","Import").takeIf{batches.isNotEmpty()},
+                    s("Jadwal","Schedules").takeIf{bills.isNotEmpty()},s("Grup","Groups").takeIf{groups.isNotEmpty()}).joinToString(" · "),
+                glyph=LajurGlyph.Link,modifier=Modifier.testTag("receipt-links"),open={task.links=true})
+        }
+        return
+    }
     fun journal(source: JournalSource) = model.update {
         if (saving || panel != Panel.Receipt || receipt != row || ledger !== book || draft != null) this
         else openJournal(JournalFilter(source = source)).copy(receipt = null, receiptOrigin = null, directoryReturn = null)
     }
-    val state = if (open) s("Terbuka","Expanded") else s("Tertutup","Collapsed")
+    androidx.activity.compose.BackHandler { task.links=false }
+    DetailHeading(s("Kaitan transaksi","Related records"),"receipt-links-back",
+        row.note.ifBlank{row.category.name}){ task.links=false }
     CatalogGroup {
-        CatalogRow(s("Kaitan transaksi","Related records") + " · " + count,
-            if (open) s("Tutup rincian","Hide details") else null,
-            modifier = Modifier.testTag("receipt-links").semantics { stateDescription = state },
-            open = { open = !open })
-        if (open) {
-            plans.forEach { line ->
-                SheetRule()
-                CatalogRow(line.name, s("Anggaran · lihat di jurnal","Budget · view in journal"),
-                    amounts.getValue(line.id), modifier = Modifier.testTag("receipt-budget-" + line.id),
-                    open = { journal(JournalSource.Budget(line.id)) })
-            }
-            trackers.forEach { tracker ->
-                SheetRule()
-                val tag = Modifier.testTag("receipt-tracker-" + tracker.id)
-                if (row.isPlanned) CatalogRow(tracker.name, s("Pelacak · terencana","Tracker · planned"), modifier = tag)
-                else CatalogRow(tracker.name, s("Pelacak · lihat di jurnal","Tracker · view in journal"),
-                    modifier = tag, open = { journal(JournalSource.Tracker(tracker.id)) })
-            }
-            batches.forEach { batch ->
-                SheetRule()
-                CatalogRow(s("Impor · ","Import · ") + s.day(batch.date), s("Buka batch di jurnal","View batch in journal"),
-                    modifier = Modifier.testTag("receipt-import-" + batch.id),
-                    open = { journal(JournalSource.Import(batch.id)) })
-            }
-            bills.forEach { SheetRule(); CatalogRow(it.name, s("Biaya berulang","Recurring bill")) }
-            groups.forEach { SheetRule(); CatalogRow(it.name, s("Grup transaksi","Transaction group")) }
+        plans.forEachIndexed { index,line ->
+            if(index>0) SheetRule()
+            CatalogRow(line.name, s("Anggaran · lihat di jurnal","Budget · view in journal"),
+                amounts.getValue(line.id), modifier = Modifier.testTag("receipt-budget-" + line.id),
+                open = { journal(JournalSource.Budget(line.id)) })
         }
+        trackers.forEach { tracker ->
+            SheetRule()
+            val tag = Modifier.testTag("receipt-tracker-" + tracker.id)
+            if (row.isPlanned) CatalogRow(tracker.name, s("Pelacak · terencana","Tracker · planned"), modifier = tag)
+            else CatalogRow(tracker.name, s("Pelacak · lihat di jurnal","Tracker · view in journal"),
+                modifier = tag, open = { journal(JournalSource.Tracker(tracker.id)) })
+        }
+        batches.forEach { batch ->
+            SheetRule()
+            CatalogRow(s("Impor · ","Import · ") + s.day(batch.date), s("Lihat hasil impor di jurnal","View imported entries in journal"),
+                modifier = Modifier.testTag("receipt-import-" + batch.id),
+                open = { journal(JournalSource.Import(batch.id)) })
+        }
+        bills.forEach { SheetRule(); CatalogRow(it.name, s("Biaya berulang","Recurring bill")) }
+        groups.forEach { SheetRule(); CatalogRow(it.name, s("Grup transaksi","Transaction group")) }
     }
 }

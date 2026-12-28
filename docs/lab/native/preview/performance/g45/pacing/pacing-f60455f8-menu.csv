@@ -1,0 +1,4 @@
+scenario,frames,late,over50,total_p50_ms,issue_p50_ms,ui_p50_ms,layout_p50_ms,draw_p50_ms,input_p50_ms,vsync120,intervals,intervals_120,present_p50_ms,present_max_ms,ui_max_ms
+Menu,21,12,7,44.93,11.9,7.8,0.06,2.85,4.95,21,16,5,16.66,58.65,197.2
+Loans,37,6,2,26.97,6.92,6.69,0.06,4.41,1.99,36,32,26,8.35,25.04,61.8
+Back,23,3,0,23.37,6.79,4.58,0.06,2.04,2.19,23,18,15,8.42,24.95,20.9

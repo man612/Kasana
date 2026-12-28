@@ -1,0 +1,7 @@
+Lajur Android Profile G45 · motion
+
+M1 0c660734a  115 tests lab + 65 shared    host-M1.txt
+M2 c989542c6  116 tests lab + 65 shared    host-M2.txt
+M3 33b37905d  116 tests lab + 65 shared    host-M3.txt
+
+Semua jumlah berasal dari XML JUnit pada tiap eksekusi lokal. Seluruh kasus yang dipilih lulus tanpa skip. Pengujian host memakai Robolectric dan tidak mengukur FPS fisik. Setiap berkas host-M*.txt memuat perintah, suite, revisi dan SHA-256 APK. APK Profile dengan harness temporer terpisah dari tugas LabDebug dan AndroidHostTest.

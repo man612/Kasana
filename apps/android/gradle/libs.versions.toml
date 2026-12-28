@@ -1,7 +1,7 @@
 [versions]
 agp = "8.10.1"
 kotlin = "2.2.21"
-compose = "2025.05.01"
+compose = "2025.12.00"
 lifecycle = "2.8.7"
 
 [plugins]
@@ -15,6 +15,7 @@ kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", versi
 
 [libraries]
 serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version = "1.9.0" }
+backdrop = { module = "io.github.kyant0:backdrop", version = "1.0.2" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose" }
 compose-foundation = { module = "androidx.compose.foundation:foundation" }
 compose-material = { module = "androidx.compose.material3:material3" }

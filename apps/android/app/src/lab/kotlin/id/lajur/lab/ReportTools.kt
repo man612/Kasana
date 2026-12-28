@@ -88,12 +88,16 @@ internal fun InvestmentProjectionParams.requiredMonthly(target:Long,real:Boolean
 @Composable internal fun ProjectionTarget(params:InvestmentProjectionParams,apply:(String)->Unit){
     val s=style
     InsightFold("target-solver",s("Hitung setoran untuk target","Find required monthly contribution")){
-        var raw by remember{mutableStateOf("")}
-        var real by remember{mutableStateOf(false)}
-        Field(raw,s("Target rupiah","Target in IDR"),"target-value"){raw=it.filter{d->d in '0'..'9'}.take(12)}
-        CatalogRow(s("Daya beli hari ini","Today's purchasing power"),selected=real,multiple=true,open={real=!real})
+        var raw by rememberReading("projection.goal"){mutableStateOf("")}
+        var real by rememberReading("projection.realGoal"){mutableStateOf(false)}
+        Label(s("Target akhir (Rp) · ","Goal (IDR) · ")+params.years+s(" tahun"," years"),14,true)
+        Label(s("Modal awal ","Starting with ")+s.money(params.initialBalance.toLong())+" · "+params.annualReturn+
+            s("% per tahun. Pakai setoran mengubah simulasi saja.","% a year. Applying changes only the estimate."),13,color=s.muted)
+        Field(raw,s("Target rupiah","Target in IDR"),"target-value",true,18){raw=it}
+        CatalogRow(s("Daya beli hari ini","Today's purchasing power"),mode=RowMode.Check(real),open={real=!real})
         val amount=remember(raw,params,real){raw.toLongOrNull()?.let{params.requiredMonthly(it,real)}}
-        if(amount!=null)Action(s("Pakai ","Use ")+s.money(amount)+s(" / bulan"," / month"),
+        if(params.years==0)Label(s("Pilih durasi minimal satu tahun di Asumsi.","Choose at least one year under Rates."),13,color=s.muted)
+        else if(amount!=null && raw.wholeInput(12))Action(s("Pakai ","Use ")+s.money(amount)+s(" / bulan"," / month"),
             Modifier.fillMaxWidth().testTag("target-use")){apply(amount.toString())}
         else if(raw.isNotBlank())Label(s("Target di luar jangkauan simulasi.","Target outside simulation range."),13,color=s.red)
     }

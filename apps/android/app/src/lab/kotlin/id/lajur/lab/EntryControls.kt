@@ -43,19 +43,13 @@ internal fun Ledger.reverseTransfer(draft: Draft): Draft? {
 }
 
 @Composable
-internal fun TemplateShortcut(focus: FocusRequester, enabled: Boolean, open: () -> Unit) {
+internal fun TemplateShortcut(focus: FocusRequester, enabled: Boolean, face: Modifier, open: () -> Unit) {
     val s = style
     val name = s("Templat", "Templates")
-    Box(Modifier.size(48.dp).testTag("template-open")
-        .focusRequester(focus).motionClick(enabled, onClick = open)
-        .semantics { contentDescription = name }, contentAlignment = Alignment.Center) {
-        Box(Modifier.size(32.dp).background(s.field, androidx.compose.foundation.shape.CircleShape),
-            contentAlignment = Alignment.Center) {
-            val appear = rememberReveal(Unit, Motion.EntryControlDuration)
-            CompositionLocalProvider(LocalIconProgress provides appear) {
-                LajurIcon(LajurGlyph.Layers, s.text, Modifier.size(18.dp))
-            }
-        }
+    Box(Modifier.size(LajurSpacing.touchTarget).testTag("template-open").focusRequester(focus)
+        .semantics { contentDescription = name }.motionIconClick(enabled=enabled,onClick=open),
+        contentAlignment=Alignment.Center) {
+        Box(face,contentAlignment=Alignment.Center) { LajurIcon(LajurGlyph.Layers, s.text) }
     }
 }
 
@@ -93,30 +87,33 @@ internal fun EntryFooter(session: Session, ledger: Ledger, model: LabModel, clos
         draft.kind == Kind.Income -> s("Catat pemasukan", "Record income")
         else -> s("Catat pengeluaran", "Record expense")
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        if (draft.editingId == null) {
-            val label = s("Buat lagi", "Create another")
-            val active = session.createMore
-            val compact = LocalDensity.current.fontScale > 1.15f ||
-                (s.english && LocalConfiguration.current.screenWidthDp < 365)
-            val ink = if (active) s.blue else s.text
-            Row(Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).testTag("create-more")
-                .semantics { contentDescription = label }
-                .motionToggle(active, ready) {
-                    model.update {
-                        if (panel == Panel.Editor && this.draft?.key == draft.key)
-                            copy(createMore = !createMore) else this
-                    }
-                }.background(if (active) s.blue.copy(.12f) else s.field, RoundedCornerShape(24.dp))
-                .padding(horizontal = if (compact) 6.dp else 12.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center) {
-                if (active) SelectionGlyph(true, Modifier.size(20.dp))
-                else LajurIcon(LajurGlyph.Repeat, ink, Modifier.size(20.dp))
-                if (!compact) Label(label, 12, true, ink, Modifier.padding(start = 6.dp).clearAndSetSemantics { })
-            }
+    @Composable fun Again() {
+        val active=session.createMore
+        Row(Modifier.heightIn(min=LajurSpacing.touchTarget).testTag("create-more")
+            .semantics { contentDescription = s("Buat lagi","Create another") }
+            .motionCheckbox(active,ready) {
+                model.update {
+                    if(panel==Panel.Editor && this.draft?.key==draft.key)copy(createMore=!createMore) else this
+                }
+            }.choiceFill(if(active)s.blue.copy(.12f) else s.field,RoundedCornerShape(24.dp))
+            .padding(horizontal=10.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
+            SelectionGlyph(active,Modifier.size(26.dp),multiple=true)
+            Label(s("Buat lagi","Create another"),12,true,if(active)s.blue else s.text,
+                Modifier.padding(start=4.dp).clearAndSetSemantics { })
         }
-        Action(title, Modifier.weight(1f).testTag("save"), true, ready && ledger.accepts(draft), model::save)
+    }
+    @Composable fun Save(m:Modifier) {
+        Action(title,m.testTag("save"),true,ready && ledger.accepts(draft),model::save)
+    }
+    val stack=LocalDensity.current.fontScale>1.15f || (s.english && LocalConfiguration.current.screenWidthDp<365)
+    if(draft.editingId!=null) Save(Modifier.fillMaxWidth())
+    else if(stack) Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        Again()
+        Save(Modifier.fillMaxWidth())
+    } else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),
+        verticalAlignment=Alignment.CenterVertically){
+        Again()
+        Save(Modifier.weight(1f))
     }
 }
 

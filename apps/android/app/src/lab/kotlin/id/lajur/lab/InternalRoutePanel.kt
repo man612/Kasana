@@ -187,7 +187,7 @@ private fun Session.openRecord(book:Ledger,type:InternalRecord,id:String):Sessio
         return
     }
     Card{
-        Label(s("Uji rute internal","Test internal route"),18,true)
+        PanelHeading(LajurGlyph.Link,s("Uji rute internal","Test internal route"))
         Label(s("Pemeriksaan rute kompatibilitas lab, bukan deep link Android. Jangan masukkan URL atau kredensial.","Lab compatibility path check, not an Android deep link. Do not enter URLs or credentials."),13,color=s.muted)
         Field(path,"/settings/ai/keys","route-check-value"){path=it.take(257)}
         Action(s("Buka rute uji","Open test route"),Modifier.fillMaxWidth().testTag("route-check-open"),primary=true,enabled=path.isNotBlank()){model.update{if(panel==Panel.RouteCheck)openInternalPath(path,expected)else this}}
@@ -199,10 +199,11 @@ private fun Session.openRecord(book:Ledger,type:InternalRecord,id:String):Sessio
             }
         }
     }
+    Label(s("Pintasan uji","Test shortcuts"),14,true,s.muted)
     CatalogGroup{
         listOf("/accounts/integrations","/planned/subscriptions","/settings/ai/keys","/settings/ai/endpoints","/settings/ai-integrations","/auth").forEachIndexed{i,value->
             if(i>0)SheetRule()
-            CatalogRow(value,modifier=Modifier.testTag("route-example-"+i),open={model.update{if(panel==Panel.RouteCheck)openInternalPath(value,expected)else this}})
+            CatalogRow(value,glyph=when(i){0->LajurGlyph.Cards;1->LajurGlyph.Calendar;5->LajurGlyph.Shield;else->LajurGlyph.Spark},modifier=Modifier.testTag("route-example-"+i),open={model.update{if(panel==Panel.RouteCheck)openInternalPath(value,expected)else this}})
         }
     }
 }

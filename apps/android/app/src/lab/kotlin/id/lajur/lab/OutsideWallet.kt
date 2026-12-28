@@ -20,23 +20,35 @@ internal fun Session.classifyOutside(book:Ledger,row:Entry):Session{
         undoLedger=book,saved=true,saveFailed=false,correctionUndoAccountId=null)
 }
 
-@Composable internal fun OutsideWallet(row:Entry,book:Ledger,model:LabModel){
-    if(!remember(book,row){book.canClassifyOutside(row)})return
+@Composable internal fun OutsideWallet(row:Entry,book:Ledger,model:LabModel,task:ReceiptTask,saving:Boolean){
     val s=style
-    var review by remember(book,row){mutableStateOf(false)}
+    androidx.activity.compose.BackHandler(task.outside){if(!saving)task.outside=false}
     val title=if(row.outsideWallet)s("Kembalikan ke arus kas","Include in cash flow again")
         else s("Tandai transfer luar buku","Mark as outside-wallet transfer")
-    if(!review)Action(title,Modifier.fillMaxWidth().testTag("outside-review")){review=true}
-    else Card{
-        Label(title,15,true)
-        Label(if(row.outsideWallet)s("Masukkan kembali nominal ini ke laporan pemasukan atau pengeluaran.",
-            "Include this amount in income or expense reports again.")else
-            s("Keluarkan dari pemasukan, pengeluaran dan anggaran. Tidak ada rekening tujuan di buku ini.",
-                "Exclude from income, expenses and budgets. There is no counterpart account in this book."),13)
-        CatalogRow(row.account.name,s("Saldo tidak berubah","Balance unchanged"),book.balances.getValue(row.account))
-        Action(s("Terapkan","Apply"),Modifier.fillMaxWidth().testTag("outside-apply"),true){
+    if(!task.outside) CatalogRow(title,s("Hanya mengubah laporan","Changes reporting only"),
+        glyph=LajurGlyph.Transfer,modifier=Modifier.testTag("outside-review"),
+        open=if(saving)null else ({task.outside=true}))
+    else {
+        DetailHeading(s("Transfer luar buku","External transfer"),"outside-cancel",enabled=!saving){task.outside=false}
+        Card {
+            ValuePair(s.money(row.signed,true),Modifier.fillMaxWidth(),size=16){
+                Label(row.note.ifBlank{row.category.name},14,true)
+            }
+            Label(row.account.name+" · "+s.day(row.date)+" "+row.date.year,13,color=s.muted)
+            Hairline()
+            Label(s("Dampak pada laporan","Effect on reports"),14,true)
+            Label(if(row.outsideWallet)s("Nominal ini akan dihitung kembali sebagai pemasukan atau pengeluaran.",
+                "This amount will count as income or spending again.") else
+                s("Nominal ini tidak akan dihitung dalam pemasukan, pengeluaran, atau anggaran.",
+                    "This amount will no longer count towards income, expenses or budgets."),14)
+            Hairline()
+            ValuePair(s.money(book.balances.getValue(row.account)),Modifier.fillMaxWidth()){
+                Label(s("Saldo tetap","Unchanged balance"),14,true)
+            }
+            Label(s("Tidak ada uang yang dikirim.","No money will be sent."),13,color=s.muted)
+        }
+        Action(title,Modifier.fillMaxWidth().testTag("outside-apply"),true,!saving){
             model.update{classifyOutside(book,row)}
         }
-        Action(s("Batal","Cancel"),Modifier.fillMaxWidth().testTag("outside-cancel")){review=false}
     }
 }

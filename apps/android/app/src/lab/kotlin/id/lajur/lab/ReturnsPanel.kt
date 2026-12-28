@@ -24,8 +24,8 @@ private fun Style.percentReturn(value:Double?)=value?.let{
         else s("Ambil dari portofolio","Use portfolio history")){
         var id by remember(list){mutableStateOf(list.first().id)}
         val p=list.first{it.id==id}
-        if(list.size>1)CatalogGroup{
-            for(portfolio in list)CatalogRow(portfolio.name,selected=portfolio.id==id,open={id=portfolio.id})
+        if(list.size>1)CatalogGroup(radioGroup=true){
+            for(portfolio in list)CatalogRow(portfolio.name,mode=RowMode.Radio(portfolio.id==id),open={id=portfolio.id})
         }
         val today=ledger.asOf
         var cutoff by remember(p,today){mutableStateOf(today.toString())}

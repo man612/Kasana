@@ -1,0 +1,1385 @@
+ID atau awalan	Asal	Input	Jenis	Konteks	Contoh tes
+	ID saat uji	0			Tanpa input persis
+Accounts	ID saat uji	16	click · touch	tab-Analysis · tab-Dashboard · tab-Journal	LabRenderTest.shortDeckFoldsBeforeItCanReachTheTop
+Analysis	ID saat uji	12	click · touch	tab-Dashboard · tab-Journal	LabRenderTest.sampleNavigationAndEntryAtKnownClockOffsets
+Dashboard	ID saat uji	10	click · touch	tab-Accounts · tab-Analysis · tab-Dashboard · tab-Journal	LabRenderTest.cp30ConnectedSampleBrowseAndCancelNeverPosts
+Expense	ID saat uji	1	click	Editor	LabRenderTest.interruptedEditorAndPocketStayBoundToCurrentState
+Income	ID saat uji	4	click	Editor	LabRenderTest.scheduleFromPlanAndValidateIncomeBeforeUndo
+Journal	ID saat uji	15	click · touch	tab-Accounts · tab-Dashboard · tab-Journal	LabRenderTest.cp30ConnectedSampleBrowseAndCancelNeverPosts
+Transfer	ID saat uji	7	click	Editor	LabRenderTest.interruptedEditorAndPocketStayBoundToCurrentState
+accent-Blue	ID saat uji	1	click	Appearance	LabRenderTest.languageThemeAccentAndSwipePreferencesChangeTheLiveWorkspace
+accent-Green	ID saat uji	1	click	Appearance	LabRenderTest.languageThemeAccentAndSwipePreferencesChangeTheLiveWorkspace
+accent-Purple	ID saat uji	1	click	Appearance	LabRenderTest.languageThemeAccentAndSwipePreferencesChangeTheLiveWorkspace
+access-Admin	ID saat uji	2	click	RouteCheck	LabRenderTest.settingsPreviewShowsOnlyTheChosenSampleRoleAndForgetsItOnExit
+access-Billing	ID saat uji	5	click	RouteCheck	LabRenderTest.billingReviewDropsHeldResultsOnRoleChangeExitAndRecreation
+access-Currency	ID saat uji	1	click	RouteCheck	LabRenderTest.currencyRequirementInterceptsTheAppWithoutGrantingPersistentAccess
+access-Member	ID saat uji	1	click	RouteCheck	LabRenderTest.billingReviewDropsHeldResultsOnRoleChangeExitAndRecreation
+access-apply	ID CP34	5	click	RouteCheck	LabRenderTest.billingReviewDropsHeldResultsOnRoleChangeExitAndRecreation
+access-cancel	ID CP34	1	click	RouteCheck	LabRenderTest.billingReviewDropsHeldResultsOnRoleChangeExitAndRecreation
+access-hold	ID CP34	9	click	RouteCheck	LabRenderTest.billingReviewDropsHeldResultsOnRoleChangeExitAndRecreation
+account-add-limit	Sejak CP34	1	click	AccountEdit	LabRenderTest.cp39ForecastAndCardChoiceRestAtTheSameValues
+account-adjust	ID CP34	1	click	AccountDetail	LabRenderTest.accountCreateEditSortAndReconciliationPreserveHistory
+account-archive	ID CP34	4	click	AccountDetail	LabRenderTest.cp39OpeningReviewBackAndHistoryRespectTheActiveAccount
+account-change-total	Sejak CP34	0			Tanpa input persis
+account-credit-limit	ID saat uji	1	replace	AccountEdit	LabRenderTest.manualAccountCanUpdateCreditDetailsAndInspectBothConventions
+account-design-reset	Sejak CP34	0			Tanpa input persis
+account-detail-back	ID CP34	5	click	AccountDetail	LabRenderTest.cp31AccountPagesReturnToDetailsAndBackCancelsTheReview
+account-edit	ID CP34	7	click	AccountDetail	LabRenderTest.cp39ForecastAndCardChoiceRestAtTheSameValues
+account-forecast	ID saat uji	3	click	AccountDetail	LabRenderTest.cp31AccountPagesReturnToDetailsAndBackCancelsTheReview
+account-forecast-closing	Sejak CP34	0			Tanpa input persis
+account-hide-limit	Sejak CP34	1	click	AccountEdit	LabRenderTest.cp39ForecastAndCardChoiceRestAtTheSameValues
+account-journal	ID CP34	1	click	AccountDetail	LabRenderTest.cp39OpeningReviewBackAndHistoryRespectTheActiveAccount
+account-kind	ID CP34	4	click	AccountCreate · AccountEdit	LabRenderTest.accountCreateEditSortAndReconciliationPreserveHistory
+account-kind-cash	ID saat uji	1	click	AccountCreate	LabRenderTest.accountCreateEditSortAndReconciliationPreserveHistory
+account-kind-credit-card	ID saat uji	1	click	AccountEdit	LabRenderTest.manualAccountCanUpdateCreditDetailsAndInspectBothConventions
+account-manage	Sejak CP34	8	click	AccountDetail	LabRenderTest.cp31AccountPagesReturnToDetailsAndBackCancelsTheReview
+account-more	Sejak CP34	2	click	AccountDetail	LabRenderTest.cp39OpeningReviewBackAndHistoryRespectTheActiveAccount
+account-movements	Sejak CP34	3	click	AccountDetail · Report	LabRenderTest.cp31AccountPagesReturnToDetailsAndBackCancelsTheReview
+account-name	ID CP34	6	replace	AccountCreate · AccountEdit	LabRenderTest.cp39EmptyAccountIsRemovedOnlyAfterExplicitConfirmation
+account-opening	ID CP34	1	replace	AccountCreate	LabRenderTest.accountCreateEditSortAndReconciliationPreserveHistory
+account-payment	ID CP34	2	click	AccountCreate · AccountEdit	LabRenderTest.accountCreateEditSortAndReconciliationPreserveHistory
+account-payment-cash	ID saat uji	1	click	AccountCreate	LabRenderTest.accountCreateEditSortAndReconciliationPreserveHistory
+account-record	ID CP34	3	click	AccountDetail	LabRenderTest.emptyCollectionsNeverSupplyFakeFiguresOrPostDuringNavigation
+account-remove-unused	ID CP34	2	click	AccountDetail	LabRenderTest.cp39EmptyAccountIsRemovedOnlyAfterExplicitConfirmation
+account-return	ID CP34	7	click	AccountEdit	LabRenderTest.cp39ForecastAndCardChoiceRestAtTheSameValues
+account-revision-cancel	ID CP34	3	click	AccountDetail	LabRenderTest.cp39EmptyAccountIsRemovedOnlyAfterExplicitConfirmation
+account-revision-confirm	ID CP34	4	click	AccountDetail	LabRenderTest.cp39EmptyAccountIsRemovedOnlyAfterExplicitConfirmation
+account-risk	ID CP34	2	click	tab-Accounts	LabRenderTest.cp41RiskAndTrialOnlyAffectProjectedBalances
+account-save	ID CP34	8	click	AccountCreate · AccountEdit	LabRenderTest.cp39EmptyAccountIsRemovedOnlyAfterExplicitConfirmation
+account-sort	ID saat uji	3	click	tab-Accounts	LabRenderTest.cp38HeaderControlsShareHeightAndKeepTheSameMonthOnCancel
+account-sort-Balance	ID saat uji	1	click	AccountSort	LabRenderTest.accountCreateEditSortAndReconciliationPreserveHistory
+account-sort-Name	ID saat uji	1	click	AccountSort	LabRenderTest.cp38HeaderControlsShareHeightAndKeepTheSameMonthOnCancel
+account-undo-adjustment	ID CP34	2	click	AccountDetail	LabRenderTest.accountCreateEditSortAndReconciliationPreserveHistory
+accounts-group-9fc6bb81-ce59-41e0-8fa8-e688881ec1ab	ID saat uji	1	click	tab-Accounts	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+activity-2026-12	ID saat uji	1	touch	tab-Journal	LabRenderTest.inspectContributionsAndFollowARealDate
+activity-day-next	ID saat uji	1	click	tab-Journal	LabRenderTest.inspectContributionsAndFollowARealDate
+activity-day-prev	ID saat uji	1	click	tab-Journal	LabRenderTest.inspectContributionsAndFollowARealDate
+activity-month-next	ID saat uji	1	click	tab-Journal	LabRenderTest.inspectContributionsAndFollowARealDate
+activity-month-prev	ID saat uji	2	click	tab-Journal	LabRenderTest.inspectContributionsAndFollowARealDate
+activity-open	ID CP34	1	click	tab-Journal	LabRenderTest.inspectContributionsAndFollowARealDate
+activity-today	ID saat uji	1	click	tab-Journal	LabRenderTest.inspectContributionsAndFollowARealDate
+add	ID saat uji	24	click · touch	tab-Accounts · tab-Analysis · tab-Dashboard	LabRenderTest.sampleNavigationAndEntryAtKnownClockOffsets
+add-payee-directory	ID saat uji	1	click	PayeeDirectory	LabRenderTest.payeeManagementUsesNativeFormAndConfirmation
+add-split	ID CP34	4	click	Split	LabRenderTest.splitEditorPublishesOneEntryAndShowsAllocation
+add-widget-budget	ID saat uji	1	click	WidgetLayout	LabRenderTest.customizePreviewKeepsNativeTilesAndCancelsUnsavedReorder
+adjust-amount	ID CP34	2	replace	AccountAdjust	LabRenderTest.dateErrorsAndAdaptiveCorrectionPickerNeverAuthorizeAnInvalidTime
+adjust-clock	ID CP34	2	replace	AccountAdjust	LabRenderTest.dateErrorsAndAdaptiveCorrectionPickerNeverAuthorizeAnInvalidTime
+adjust-date	ID CP34	1	click	AccountAdjust	LabRenderTest.dateErrorsAndAdaptiveCorrectionPickerNeverAuthorizeAnInvalidTime
+adjust-day-2026-12-15	ID saat uji	1	click	AccountAdjust	LabRenderTest.dateErrorsAndAdaptiveCorrectionPickerNeverAuthorizeAnInvalidTime
+adjust-direction-1	ID saat uji	1	click	AccountAdjust	LabRenderTest.accountCreateEditSortAndReconciliationPreserveHistory
+adjust-mode-0	ID saat uji	1	click	AccountAdjust	LabRenderTest.accountCreateEditSortAndReconciliationPreserveHistory
+adjust-mode-1	ID saat uji	3	click	AccountAdjust	LabRenderTest.accountCreateEditSortAndReconciliationPreserveHistory
+adjust-save	ID CP34	2	click	AccountAdjust · tab-Dashboard	LabRenderTest.accountCreateEditSortAndReconciliationPreserveHistory
+admin-notifications	ID saat uji	1	click	Administration	LabRenderTest.adminPreviewNeverGrantsAuthorityOrSends
+admin-review	ID CP34	1	click	Administration	LabRenderTest.adminPreviewNeverGrantsAuthorityOrSends
+admin-sample	ID CP34	1	click	Administration	LabRenderTest.adminPreviewNeverGrantsAuthorityOrSends
+ag-account-00000000-0000-4000-8000-000000000200	ID saat uji	1	click	AccountGroupLink	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+ag-child-d6857eaf-41b1-47ad-81da-5295007ede7c	ID saat uji	1	click	AccountGroupDetail	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+ag-confirm	ID CP34	1	click	AccountGroupDelete	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+ag-create	ID CP34	1	click	AccountGroups	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+ag-delete	ID CP34	1	click	AccountGroupDetail	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+ag-detail-account-00000000-0000-4000-8000-000000000200	ID saat uji	1	click	AccountGroupDetail	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+ag-detail-account-00000000-0000-4000-8000-000000000203	ID saat uji	1	click	AccountGroupDetail	LabRenderTest.cp39GroupMemberReturnsToTheSameGroupAndCancelLeavesLinksIntact
+ag-edit	ID CP34	2	click	AccountGroupDetail	LabRenderTest.cp30PayeeGroupsAndRuleControlsReturnToTheirParents
+ag-link	ID CP34	1	click	AccountGroupDetail	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+ag-link-save	ID CP34	1	click	AccountGroupLink	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+ag-move	ID CP34	1	click	AccountGroupDetail	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+ag-move-root	ID CP34	1	click	AccountGroupMove	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+ag-move-save	ID CP34	1	click	AccountGroupMove	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+ag-name	ID CP34	1	replace	AccountGroupEdit	LabRenderTest.cp39GroupMemberReturnsToTheSameGroupAndCancelLeavesLinksIntact
+ag-parent	ID CP34	1	click	AccountGroupDetail	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+ag-row-d6857eaf-41b1-47ad-81da-5295007ede7c	ID saat uji	1	click	AccountGroups	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+ag-save	ID CP34	2	click	AccountGroupCreate	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+ag-search	ID saat uji	1	replace	AccountGroups	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+ag-subgroup	ID CP34	1	click	AccountGroupDetail	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+ag-unlink-00000000-0000-4000-8000-000000000200	ID saat uji	1	click	AccountGroupDetail	LabRenderTest.cp30PayeeGroupsAndRuleControlsReturnToTheirParents
+ag-unlink-00000000-0000-4000-8000-000000000203	ID saat uji	1	click	AccountGroupDetail	LabRenderTest.cp39GroupMemberReturnsToTheSameGroupAndCancelLeavesLinksIntact
+ai-cat-all	ID CP34	1	click	AiCategorization	LabRenderTest.aiCategorizationReviewsRealLocalCandidatesWithoutDispatch
+ai-cat-cancel	ID CP34	1	click	AiCategorization	LabRenderTest.aiCategorizationReviewsRealLocalCandidatesWithoutDispatch
+ai-cat-candidates	ID saat uji	1	click	AiCategorization	LabRenderTest.aiCategorizationReviewsRealLocalCandidatesWithoutDispatch
+ai-cat-history	ID saat uji	2	click	AiCategorization	LabRenderTest.aiCategorizationReviewsRealLocalCandidatesWithoutDispatch
+ai-cat-review	ID CP34	1	click	AiCategorization	LabRenderTest.aiCategorizationReviewsRealLocalCandidatesWithoutDispatch
+ai-cat-row-00000000-0000-4000-8000-000000001622	ID saat uji	1	click	AiCategorization	LabRenderTest.aiCategorizationReviewsRealLocalCandidatesWithoutDispatch
+ai-connected-apps	ID CP34	1	click	AiSettings	LabRenderTest.consentSelectionGrantsOnlyChosenSyntheticScopesThenRevokes
+ai-feature-Categorization	ID saat uji	2	click	AiFeatures	LabRenderTest.aiConfigurationResolvesPrivateProfilesAndClearsDeletedPins
+ai-pick-sample-ai-1	ID saat uji	1	click	AiFeatures	LabRenderTest.aiConfigurationResolvesPrivateProfilesAndClearsDeletedPins
+ai-profile-add	ID CP34	1	click	AiModels	LabRenderTest.aiConfigurationResolvesPrivateProfilesAndClearsDeletedPins
+ai-profile-delete-confirm	ID CP34	1	click	AiModels	LabRenderTest.aiConfigurationResolvesPrivateProfilesAndClearsDeletedPins
+ai-profile-delete-sample-ai-1	ID saat uji	1	click	AiModels	LabRenderTest.aiConfigurationResolvesPrivateProfilesAndClearsDeletedPins
+ai-profile-health-sample-ai-1	ID saat uji	2	click	AiModels	LabRenderTest.aiConfigurationResolvesPrivateProfilesAndClearsDeletedPins
+ai-profile-save	ID CP34	1	click	AiModels	LabRenderTest.aiConfigurationResolvesPrivateProfilesAndClearsDeletedPins
+all-transactions	ID saat uji	3	click	tab-Dashboard	LabRenderTest.cp30EveryDashboardShortcutOpensItsOwnDestination
+amount	ID saat uji	27	replace	Editor	LabRenderTest.scheduleFromPlanAndValidateIncomeBeforeUndo
+analysis-first-entry	ID CP34	1	click	tab-Analysis	LabRenderTest.emptyCollectionsNeverSupplyFakeFiguresOrPostDuringNavigation
+analysis-view-Bars	ID saat uji	1	click	tab-Analysis	LabRenderTest.cp32DisplayControlsAndAnalysisViewsKeepTheLedger
+analysis-view-Distribution	ID saat uji	1	click	tab-Analysis	LabRenderTest.cp32DisplayControlsAndAnalysisViewsKeepTheLedger
+analysis-view-Summary	ID saat uji	1	click	tab-Analysis	LabRenderTest.cp32DisplayControlsAndAnalysisViewsKeepTheLedger
+appearance-swipe	ID CP34	2	click	Appearance	LabRenderTest.languageThemeAccentAndSwipePreferencesChangeTheLiveWorkspace
+appearance-undo	CP44	1	click	Appearance	LabRenderTest.cp44AppearanceUndoSurvivesRecreationAndReopeningKeepsSelection
+asset-BBCA	ID saat uji	5	click	PortfolioDetail	LabRenderTest.cp33ExampleInvestmentActionsKeepTheirOrigin
+asset-TEST	ID saat uji	4	click	PortfolioDetail	LabRenderTest.cp43EmptyAndDuplicateImportCannotChangeThePosition
+asset-back	ID CP34	1	click	PortfolioDetail	LabRenderTest.cp34InspectAndCancelSecondaryActions
+asset-chart-next	ID saat uji	1	click	PortfolioDetail	LabRenderTest.cp33ExampleInvestmentActionsKeepTheirOrigin
+asset-chart-prev	ID saat uji	2	click	PortfolioDetail	LabRenderTest.cp33ExampleInvestmentActionsKeepTheirOrigin
+auto-a-0-kind	ID saat uji	1	click	AutomationEditor	LabRenderTest.automationRuleEditorAndHistoryAreInteractive
+auto-a-0-kind-3	ID saat uji	1	click	AutomationEditor	LabRenderTest.automationRuleEditorAndHistoryAreInteractive
+auto-create	ID CP34	1	click	Automations	LabRenderTest.automationRuleEditorAndHistoryAreInteractive
+auto-delete-audit	ID saat uji	1	click	Automations	LabRenderTest.cp30PayeeGroupsAndRuleControlsReturnToTheirParents
+auto-history-73b57a9b-d2f6-4243-99f3-9be2ecb24df1	ID saat uji	1	click	Automations	LabRenderTest.automationRuleEditorAndHistoryAreInteractive
+auto-history-apply	ID CP34	2	click	AutomationHistory	LabRenderTest.optimizationPickerReviewsDifferencesAndOnlyUpdatesSelectedRows
+auto-history-row-csv-picker-2	ID saat uji	1	click	AutomationHistory	LabRenderTest.optimizationPickerReviewsDifferencesAndOnlyUpdatesSelectedRows
+auto-preview	ID CP34	1	click	AutomationEditor	LabRenderTest.automationRuleEditorAndHistoryAreInteractive
+auto-save	ID CP34	1	click	AutomationEditor	LabRenderTest.automationRuleEditorAndHistoryAreInteractive
+auto-undo	ID CP34	2	click	Automations	LabRenderTest.optimizationPickerReviewsDifferencesAndOnlyUpdatesSelectedRows
+balance	ID saat uji	2	click	tab-Dashboard	LabRenderTest.cp30EveryDashboardShortcutOpensItsOwnDestination
+balance-close-2026-12-15	ID saat uji	1	click	Report	LabRenderTest.fourReportBreakdownsOpenExactlyTheAmountsAndWindowsDisplayed
+balance-config	ID saat uji	2	click	tab-Dashboard	LabRenderTest.customizePreviewKeepsNativeTilesAndCancelsUnsavedReorder
+balance-day-0	ID saat uji	3	click	Report · Trend	LabRenderTest.cp42JournalRecreationKeepsReportAndDailyRowsScrollClear
+balance-drivers	ID saat uji	1	click	Report	LabRenderTest.fourReportBreakdownsOpenExactlyTheAmountsAndWindowsDisplayed
+balance-path	ID saat uji	1	click	Report	LabRenderTest.fourReportBreakdownsOpenExactlyTheAmountsAndWindowsDisplayed
+bank-consent-scenario	ID CP34	1	click	BankConnectionDetail	LabRenderTest.sampleBankConnectionRenameExpireDisconnectPreservesLedger
+bank-disconnect	ID CP34	1	click	BankConnectionDetail	LabRenderTest.sampleBankConnectionRenameExpireDisconnectPreservesLedger
+bank-disconnect-confirm	ID CP34	1	click	BankConnectionDetail	LabRenderTest.sampleBankConnectionRenameExpireDisconnectPreservesLedger
+bank-open-sample-bank	ID saat uji	1	click	BankConnections	LabRenderTest.sampleBankConnectionRenameExpireDisconnectPreservesLedger
+bank-rename	ID CP34	1	click	BankConnectionDetail	LabRenderTest.sampleBankConnectionRenameExpireDisconnectPreservesLedger
+bank-save-name	ID CP34	1	click	BankConnectionDetail	LabRenderTest.sampleBankConnectionRenameExpireDisconnectPreservesLedger
+bar-2026-10	ID saat uji	1	touch	tab-Analysis	LabRenderTest.chooseBarPairAndInspectOnlyItsExpenseOrIncomeEntries
+batch-Account	ID saat uji	3	click	Batch	LabRenderTest.cp40AccountCommitChecksOnlyChangedRowsAndUndo
+batch-AddTag	ID saat uji	2	click	Batch	LabRenderTest.cp40DateAccountAndTagReviewPreservePicksAndUndo
+batch-AppendNote	ID saat uji	1	click	Batch	LabRenderTest.appendedBatchNotesPreviewAndUndoAcrossTwoPostedRows
+batch-Category	ID saat uji	2	click	Batch	LabRenderTest.cp40OtherBatchOptionsReturnToTheRightMenu
+batch-ClearPayee	ID saat uji	1	click	Batch	LabRenderTest.cp40OtherBatchOptionsReturnToTheRightMenu
+batch-ClearReference	ID saat uji	1	click	Batch	LabRenderTest.cp40OtherBatchOptionsReturnToTheRightMenu
+batch-ClearTags	ID saat uji	1	click	Batch	LabRenderTest.cp40OtherBatchOptionsReturnToTheRightMenu
+batch-CreateGroup	ID saat uji	2	click	Batch	LabRenderTest.journalGroupIsReviewedBeforeCommitAndCanBeUndone
+batch-Date	ID saat uji	2	click	Batch	LabRenderTest.cp40DateAccountAndTagReviewPreservePicksAndUndo
+batch-Payee	ID saat uji	1	click	Batch	LabRenderTest.cp40OtherBatchOptionsReturnToTheRightMenu
+batch-Payment	ID saat uji	1	click	Batch	LabRenderTest.cp40OtherBatchOptionsReturnToTheRightMenu
+batch-ReplaceTag	ID saat uji	1	click	Batch	LabRenderTest.cp40OtherBatchOptionsReturnToTheRightMenu
+batch-Trash	ID CP34	1	click	Batch	LabRenderTest.batchReviewRequiresConfirmationAndUndoRestoresTheJournal
+batch-close-totals	Sejak CP34	1	click	Batch	LabRenderTest.cp29BatchBackAlwaysVisibleAndKeepsSelectedRows
+batch-confirm	ID CP34	6	click · touch	Batch	LabRenderTest.journalGroupIsReviewedBeforeCommitAndCanBeUndone
+batch-date-2026-12-13	ID saat uji	2	click	Batch	LabRenderTest.cp40DateAccountAndTagReviewPreservePicksAndUndo
+batch-edit-selection	ID CP34	6	click	Batch	LabRenderTest.cp40DateAccountAndTagReviewPreservePicksAndUndo
+batch-excluded	Sejak CP34	0			Tanpa input persis
+batch-group-review	ID CP34	2	click	Batch	LabRenderTest.journalGroupIsReviewedBeforeCommitAndCanBeUndone
+batch-impact	Sejak CP34	0			Tanpa input persis
+batch-more	Sejak CP34	4	click	Batch	LabRenderTest.journalGroupIsReviewedBeforeCommitAndCanBeUndone
+batch-next	ID saat uji	11	click · touch	Batch	LabRenderTest.journalGroupIsReviewedBeforeCommitAndCanBeUndone
+batch-none	ID CP34	1	click	Batch	LabRenderTest.journalSlipSelectionSurvivesSearchAndReview
+batch-note-review	ID CP34	1	click	Batch	LabRenderTest.appendedBatchNotesPreviewAndUndoAcrossTwoPostedRows
+batch-only	ID saat uji	2	click	Batch	LabRenderTest.journalSlipSelectionSurvivesSearchAndReview
+batch-page	ID saat uji	1	click	Batch	LabRenderTest.journalSlipSelectionSpansPagesWithoutChangingTheBook
+batch-page-next	ID CP34	1	click	Batch	LabRenderTest.journalSlipSelectionSpansPagesWithoutChangingTheBook
+batch-payee-00000000-0000-4000-8000-000000000550	ID saat uji	1	click	PayeeDirectory	LabRenderTest.changeSelectedPayeeModeViaReviewKeepsOthersAndPostedBalances
+batch-row-0	ID saat uji	16	click · touch	Batch	LabRenderTest.journalGroupIsReviewedBeforeCommitAndCanBeUndone
+batch-row-1	ID saat uji	9	click	Batch	LabRenderTest.journalGroupIsReviewedBeforeCommitAndCanBeUndone
+batch-row-2	ID saat uji	3	click	Batch	LabRenderTest.cp40AccountCommitChecksOnlyChangedRowsAndUndo
+batch-target-0	ID saat uji	9	click	Batch	LabRenderTest.cp40AccountCommitChecksOnlyChangedRowsAndUndo
+batch-totals	Sejak CP34	2	click	Batch	LabRenderTest.cp40DateAccountAndTagReviewPreservePicksAndUndo
+beta-back	ID CP34	1	click	Billing	LabRenderTest.betaShowsFreeStatusBlocksDocumentLaunchAndKeepsCsvAndManualTools
+bill-account	ID CP34	2	click	BillCreate	LabRenderTest.billPickersShareOneDisclosureAndCheckDatesBeforeSaving
+bill-account-00000000-0000-4000-8000-000000000200	ID saat uji	1	click	BillCreate	LabRenderTest.billPickersShareOneDisclosureAndCheckDatesBeforeSaving
+bill-amount	ID CP34	1	replace	BillEdit	LabRenderTest.cp34InspectAndCancelSecondaryActions
+bill-any	ID CP34	1	click	Bills	LabRenderTest.cp33GoalAndScheduleFiltersOnlyChangeWhatIsShown
+bill-calendar	ID CP34	7	click	Bills	LabRenderTest.cp41PostponeCancelRestoreSkipPauseAndStop
+bill-candidate-0	ID saat uji	3	click	BillDetail	LabRenderTest.cp41DuplicateRequiresReviewAndMatchKeepsCash
+bill-category	ID CP34	3	click	BillEdit	LabRenderTest.cp34InspectAndCancelSecondaryActions
+bill-category-00000000-0000-4000-8000-000000000108	ID saat uji	1	click	BillEdit	LabRenderTest.cp34InspectAndCancelSecondaryActions
+bill-confirm	ID saat uji	2	click	BillDelete · BillSkip	LabRenderTest.cp41PostponeCancelRestoreSkipPauseAndStop
+bill-create	ID CP34	2	click	Bills	LabRenderTest.cp41DailyEnglishReducedMotionAndEmpty
+bill-delete	ID CP34	1	click	BillDetail	LabRenderTest.recurringScheduleDetailAndMarkOnlyDoNotMoveMoney
+bill-due	ID CP34	2	click	BillCreate	LabRenderTest.billPickersShareOneDisclosureAndCheckDatesBeforeSaving
+bill-due-2026-12-15	ID saat uji	1	click	BillCreate	LabRenderTest.cp41DailyEnglishReducedMotionAndEmpty
+bill-due-2026-12-17	ID saat uji	1	click	BillCreate	LabRenderTest.billPickersShareOneDisclosureAndCheckDatesBeforeSaving
+bill-edit	ID CP34	2	click	BillDetail	LabRenderTest.cp30LoanAndPlanningControlsReturnToTheirParents
+bill-end	ID CP34	2	click	BillCreate	LabRenderTest.billPickersShareOneDisclosureAndCheckDatesBeforeSaving
+bill-end-2026-12-16	ID saat uji	1	click	BillCreate	LabRenderTest.billPickersShareOneDisclosureAndCheckDatesBeforeSaving
+bill-end-2026-12-19	ID saat uji	1	click	BillCreate	LabRenderTest.billPickersShareOneDisclosureAndCheckDatesBeforeSaving
+bill-estimate	ID CP34	2	click	Bills	LabRenderTest.cp34InspectAndCancelSecondaryActions
+bill-filter-done	ID CP34	1	click	Bills	LabRenderTest.cp33GoalAndScheduleFiltersOnlyChangeWhatIsShown
+bill-frequency	ID CP34	2	click	BillCreate	LabRenderTest.billPickersShareOneDisclosureAndCheckDatesBeforeSaving
+bill-frequency-Daily	ID saat uji	1	click	BillCreate	LabRenderTest.cp41DailyEnglishReducedMotionAndEmpty
+bill-frequency-Weekly	ID saat uji	1	click	BillCreate	LabRenderTest.billPickersShareOneDisclosureAndCheckDatesBeforeSaving
+bill-from	ID CP34	1	replace	Bills	LabRenderTest.cp31ScheduleFiltersAndSimulationAreSeparate
+bill-future	ID CP34	1	click	BillDetail	LabRenderTest.filterPlansAndPreviewBillsWithoutRecordingThem
+bill-list	ID CP34	1	click	Bills	LabRenderTest.cp34InspectAndCancelSecondaryActions
+bill-match	ID CP34	3	click	BillDetail	LabRenderTest.cp41DuplicateRequiresReviewAndMatchKeepsCash
+bill-match-confirm	ID CP34	3	click · touch	BillDetail	LabRenderTest.cp41DuplicateRequiresReviewAndMatchKeepsCash
+bill-name	ID CP34	1	replace	BillEdit	LabRenderTest.cp34InspectAndCancelSecondaryActions
+bill-next-30	ID CP34	1	click	Bills	LabRenderTest.cp33GoalAndScheduleFiltersOnlyChangeWhatIsShown
+bill-not-duplicate	Sejak CP34	1	click	BillPay	LabRenderTest.cp41DuplicateRequiresReviewAndMatchKeepsCash
+bill-pay	ID CP34	5	click	BillDetail	LabRenderTest.cp41DuplicateRequiresReviewAndMatchKeepsCash
+bill-pay-confirm	ID saat uji	3	click	BillPay	LabRenderTest.payingShowsActualPostingDayAndBalanceBeforeCommit
+bill-pay-record	ID saat uji	4	click	BillPay	LabRenderTest.cp41DuplicateRequiresReviewAndMatchKeepsCash
+bill-postpone	ID saat uji	3	click	BillDetail	LabRenderTest.cp41PostponeCancelRestoreSkipPauseAndStop
+bill-reopen	ID CP34	1	click	BillDetail	LabRenderTest.existingPaymentCanBeLinkedReopenedAndLinkedAgainWithoutASecondDebit
+bill-reopen-confirm	ID CP34	1	click	BillDetail	LabRenderTest.existingPaymentCanBeLinkedReopenedAndLinkedAgainWithoutASecondDebit
+bill-reset	ID CP34	1	click	Bills	LabRenderTest.cp34InspectAndCancelSecondaryActions
+bill-row-00000000-0000-4000-8000-000000000400	ID saat uji	3	click	Bills	LabRenderTest.cp33GoalAndScheduleFiltersOnlyChangeWhatIsShown
+bill-save	ID saat uji	2	click	BillCreate	LabRenderTest.cp41DailyEnglishReducedMotionAndEmpty
+bill-search	ID saat uji	1	replace	Bills	LabRenderTest.cp34InspectAndCancelSecondaryActions
+bill-simulation	ID CP34	3	click	Bills	LabRenderTest.cp41BudgetAndRecurringShortfallsNeverPost
+bill-skip	ID CP34	3	click	BillDetail	LabRenderTest.cp41PostponeCancelRestoreSkipPauseAndStop
+bill-start	ID CP34	1	click	BillCreate	LabRenderTest.billPickersShareOneDisclosureAndCheckDatesBeforeSaving
+bill-stop	Sejak CP34	2	click	BillDetail	LabRenderTest.cp41PostponeCancelRestoreSkipPauseAndStop
+bill-stop-cancel	Sejak CP34	1	click	BillDetail	LabRenderTest.cp41PostponeCancelRestoreSkipPauseAndStop
+bill-stop-confirm	Sejak CP34	1	click	BillDetail	LabRenderTest.cp41PostponeCancelRestoreSkipPauseAndStop
+bill-tab-1	ID saat uji	4	click	BillDetail	LabRenderTest.cp41PostponeCancelRestoreSkipPauseAndStop
+bill-tab-2	ID saat uji	7	click	BillDetail	LabRenderTest.cp41PostponeCancelRestoreSkipPauseAndStop
+bill-through	ID CP34	1	replace	Bills	LabRenderTest.cp31ScheduleFiltersAndSimulationAreSeparate
+bill-toggle	ID CP34	2	click	BillDetail	LabRenderTest.cp41PostponeCancelRestoreSkipPauseAndStop
+bill-type	ID CP34	1	click	BillCreate	LabRenderTest.billPickersShareOneDisclosureAndCheckDatesBeforeSaving
+bill-type-filter	ID CP34	3	click	Bills	LabRenderTest.cp33GoalAndScheduleFiltersOnlyChangeWhatIsShown
+bill-window	ID CP34	3	click	Bills	LabRenderTest.cp33GoalAndScheduleFiltersOnlyChangeWhatIsShown
+bill-window-done	ID CP34	1	click	Bills	LabRenderTest.cp33GoalAndScheduleFiltersOnlyChangeWhatIsShown
+billing-scenario	ID CP34	2	click	Billing	LabRenderTest.billingScenarioDoesNotAuthorizeCheckoutOrChangeEntitlements
+billing-scenario-PastDue	ID saat uji	1	click	Billing	LabRenderTest.billingScenarioDoesNotAuthorizeCheckoutOrChangeEntitlements
+bin-all	ID CP34	1	click	Trash	LabRenderTest.selectiveRestoreReviewDoesNotIncludeHiddenItems
+bin-cancel	ID CP34	1	click	Trash	LabRenderTest.selectiveRestoreReviewDoesNotIncludeHiddenItems
+bin-confirm	ID CP34	1	click	Trash	LabRenderTest.selectiveRestoreReviewDoesNotIncludeHiddenItems
+bin-filter	ID CP34	1	click	Trash	LabRenderTest.selectiveRestoreReviewDoesNotIncludeHiddenItems
+bin-kind-Planned	ID saat uji	1	click	Trash	LabRenderTest.selectiveRestoreReviewDoesNotIncludeHiddenItems
+bin-purge	ID CP34	1	click	Trash	LabRenderTest.selectiveRestoreReviewDoesNotIncludeHiddenItems
+bin-restore	ID CP34	1	click	Trash	LabRenderTest.selectiveRestoreReviewDoesNotIncludeHiddenItems
+bin-start	ID CP34	1	click	Trash	LabRenderTest.selectiveRestoreReviewDoesNotIncludeHiddenItems
+book-directory-Category	ID saat uji	1	click	tab-Dashboard	LabRenderTest.cp30ConnectedSampleBrowseAndCancelNeverPosts
+book-directory-Payee	ID saat uji	1	click	tab-Dashboard	LabRenderTest.cp30ConnectedSampleBrowseAndCancelNeverPosts
+book-directory-Tag	ID saat uji	1	click	tab-Dashboard	LabRenderTest.cp30ConnectedSampleBrowseAndCancelNeverPosts
+book-example	ID CP34	1	click	tab-Dashboard	LabRenderTest.recoveryRequiresAnExplicitChoice
+book-retry	ID CP34	1	click	tab-Dashboard	LabRenderTest.recoveryRequiresAnExplicitChoice
+budget-00000000-0000-4000-8000-000000000840	ID saat uji	2	click	Budget	LabRenderTest.budgetPaceOpensOnBothPlanAndLineWithoutPostingPlans
+budget-assign	ID CP34	2	click	BudgetLineDetail	LabRenderTest.newBookStartsWithPrivateSharingAndOnlyCreatesBudgetOnSave
+budget-assign-amount	ID CP34	2	replace	BudgetAssign	LabRenderTest.newBookStartsWithPrivateSharingAndOnlyCreatesBudgetOnSave
+budget-assign-save	ID CP34	2	click	BudgetAssign	LabRenderTest.newBookStartsWithPrivateSharingAndOnlyCreatesBudgetOnSave
+budget-category-budget-new	ID saat uji	1	click	BudgetLineCreate	LabRenderTest.budgetDetailAssignmentAndCreationPreserveCash
+budget-category-food	ID saat uji	2	click	BudgetLineCreate	LabRenderTest.newBookStartsWithPrivateSharingAndOnlyCreatesBudgetOnSave
+budget-compare	ID CP34	1	click	Budget	LabRenderTest.optionalInvestmentsRespectPeriodChangesAndBudgetUsesReadOnlyScenarios
+budget-confirm	ID CP34	1	click	BudgetLineDelete	LabRenderTest.budgetDetailAssignmentAndCreationPreserveCash
+budget-create	ID CP34	3	click	Budget	LabRenderTest.newBookStartsWithPrivateSharingAndOnlyCreatesBudgetOnSave
+budget-delete	ID CP34	1	click	BudgetLineDetail	LabRenderTest.budgetDetailAssignmentAndCreationPreserveCash
+budget-disk-retry	ID CP34	1	click	tab-Dashboard	LabRenderTest.savedPeriodSurvivesShortWriteRetryLostAcknowledgementAndColdOpen
+budget-edit	ID CP34	1	click	BudgetLineDetail	LabRenderTest.cp30LoanAndPlanningControlsReturnToTheirParents
+budget-first-amount	ID CP34	1	replace	BudgetLineCreate	LabRenderTest.newBookStartsWithPrivateSharingAndOnlyCreatesBudgetOnSave
+budget-gap-3	ID saat uji	1	click	Budget	LabRenderTest.optionalInvestmentsRespectPeriodChangesAndBudgetUsesReadOnlyScenarios
+budget-line-save	ID CP34	2	click	BudgetLineCreate	LabRenderTest.newBookStartsWithPrivateSharingAndOnlyCreatesBudgetOnSave
+budget-next	ID CP34	8	click	Budget · tab-Dashboard	LabRenderTest.carryForwardRequiresConfirmationAndKeepsTheFirstWalletActions
+budget-next-cancel	ID CP34	4	click	Budget · tab-Dashboard	LabRenderTest.carryForwardRequiresConfirmationAndKeepsTheFirstWalletActions
+budget-next-confirm	ID CP34	3	click	Budget · tab-Dashboard	LabRenderTest.carryForwardRequiresConfirmationAndKeepsTheFirstWalletActions
+budget-pace	ID CP34	4	click	Budget · BudgetLineDetail	LabRenderTest.budgetPaceOpensOnBothPlanAndLineWithoutPostingPlans
+budget-rename	ID CP34	1	click	Budget	LabRenderTest.cp30LoanAndPlanningControlsReturnToTheirParents
+calculator-fire	ID CP34	1	click	Report	LabRenderTest.comparePortfolioPeriodsAndOpenFinancialIndependenceFromCalculator
+callback-Denied	ID saat uji	1	click	OAuthCallbackLab	LabRenderTest.oauthCallbackResultIsTypedAndCannotGrantRealSession
+callback-VerifiedNeedsCurrency	ID saat uji	1	click	OAuthCallbackLab	LabRenderTest.oauthCallbackResultIsTypedAndCannotGrantRealSession
+callback-open	ID CP34	1	click	Security	LabRenderTest.oauthCallbackResultIsTypedAndCannotGrantRealSession
+callback-origin-SignUp	ID saat uji	1	click	OAuthCallbackLab	LabRenderTest.oauthCallbackResultIsTypedAndCannotGrantRealSession
+callback-restart	ID CP34	1	click	OAuthCallbackLab	LabRenderTest.oauthCallbackResultIsTypedAndCannotGrantRealSession
+cancel-read	ID saat uji	1	click	RegisterImport	LabRenderTest.cancellingASlowProviderAllowsFreshReviewBeforeTheOldStreamCloses
+capital-2026-10	ID saat uji	1	click	Report	LabRenderTest.comparePortfolioPeriodsAndOpenFinancialIndependenceFromCalculator
+capital-monthly	ID saat uji	2	click	Report	LabRenderTest.comparePortfolioPeriodsAndOpenFinancialIndependenceFromCalculator
+capital-period	ID CP34	1	click	Report	LabRenderTest.contributionWindowsControlDepositDetailsAndQuarterGrouping
+capital-quarterly	ID saat uji	4	click	Report	LabRenderTest.cp42GroupedAndAccountReportsKeepSourceWhenGoingBack
+capital-span-3	ID saat uji	1	click	Report	LabRenderTest.comparePortfolioPeriodsAndOpenFinancialIndependenceFromCalculator
+capital-window-5	ID saat uji	1	click	Report	LabRenderTest.contributionWindowsControlDepositDetailsAndQuarterGrouping
+capital-ytd	ID CP34	1	click	Report	LabRenderTest.contributionWindowsControlDepositDetailsAndQuarterGrouping
+card-style	ID CP34	18	click · touch	AccountEdit	LabRenderTest.cp39ForecastAndCardChoiceRestAtTheSameValues
+cash-	Sejak CP34	0			Awalan → cash-trash
+cash-Expense	ID saat uji	1	click	Report	LabRenderTest.cp42CashFlowScopeMatchesJournalAndExportThenResets
+cash-Income	ID saat uji	1	click	Report	LabRenderTest.cp42CashFlowScopeMatchesJournalAndExportThenResets
+cash-account-a	ID saat uji	1	click	tab-Accounts	LabRenderTest.cloudDirectoryConnectedBookLoadsRetriesAndReturnsWithoutWriting
+cash-accounts	ID CP34	1	click	tab-Accounts	LabRenderTest.cloudDirectoryConnectedBookLoadsRetriesAndReturnsWithoutWriting
+cash-cancel	ID CP34	1	click	tab-Accounts	LabRenderTest.cp30ConnectedSampleBrowseAndCancelNeverPosts
+cash-create	ID CP34	1	click	tab-Accounts	LabRenderTest.cp30ConnectedSampleBrowseAndCancelNeverPosts
+cash-distribution	ID CP34	2	click	Report	LabRenderTest.fourReportBreakdownsOpenExactlyTheAmountsAndWindowsDisplayed
+cash-refresh	ID CP34	1	click	tab-Dashboard	LabRenderTest.cloudDirectoryConnectedBookLoadsRetriesAndReturnsWithoutWriting
+cash-retry	ID CP34	1	click	tab-Dashboard	LabRenderTest.cloudDirectoryConnectedBookLoadsRetriesAndReturnsWithoutWriting
+cash-side-false-0	ID saat uji	1	click	Report	LabRenderTest.fourReportBreakdownsOpenExactlyTheAmountsAndWindowsDisplayed
+cash-side-true-0	ID saat uji	1	click	Report	LabRenderTest.fourReportBreakdownsOpenExactlyTheAmountsAndWindowsDisplayed
+cash-trash	ID CP34	1	click	tab-Journal	LabRenderTest.cp30ConnectedSampleBrowseAndCancelNeverPosts
+category-add	ID CP34	2	click	Categories	LabRenderTest.categoryCreateHierarchyEditDeleteAndInlineDraftPreserveBalances
+category-child	ID CP34	1	click	CategoryDetail	LabRenderTest.categoryCreateHierarchyEditDeleteAndInlineDraftPreserveBalances
+category-confirm	ID CP34	1	click	CategoryDelete	LabRenderTest.categoryCreateHierarchyEditDeleteAndInlineDraftPreserveBalances
+category-delete	ID CP34	1	click	CategoryDetail	LabRenderTest.categoryCreateHierarchyEditDeleteAndInlineDraftPreserveBalances
+category-edit	ID CP34	1	click	CategoryDetail	LabRenderTest.categoryCreateHierarchyEditDeleteAndInlineDraftPreserveBalances
+category-icon-briefcase	ID saat uji	1	click	CategoryCreate	LabRenderTest.categoryCreateHierarchyEditDeleteAndInlineDraftPreserveBalances
+category-icons	ID CP34	2	click	CategoryCreate	LabRenderTest.categoryCreateHierarchyEditDeleteAndInlineDraftPreserveBalances
+category-name	ID CP34	1	replace	CategoryEdit	LabRenderTest.categoryCreateHierarchyEditDeleteAndInlineDraftPreserveBalances
+category-parent	ID CP34	1	click	CategoryCreate	LabRenderTest.categoryChoicesKeepTheDraftWhenSwitchingOrGoingBack
+category-save	ID CP34	4	click	CategoryCreate · CategoryEdit	LabRenderTest.categoryCreateHierarchyEditDeleteAndInlineDraftPreserveBalances
+category-tag-00000000-0000-4000-8000-000000000500	ID saat uji	1	click	CategoryCreate	LabRenderTest.categoryChoicesKeepTheDraftWhenSwitchingOrGoingBack
+category-tags	ID CP34	2	click	CategoryCreate	LabRenderTest.categoryChoicesKeepTheDraftWhenSwitchingOrGoingBack
+change-00000000-0000-4000-8000-000000000200	ID saat uji	1	click	Report	LabRenderTest.drillIntoCashDaysAccountsAndPivotFromReport
+change-journal-00000000-0000-4000-8000-000000000200	ID saat uji	1	click	Report	LabRenderTest.drillIntoCashDaysAccountsAndPivotFromReport
+check-hide	ID CP34	1	click	General	LabRenderTest.balanceInspectionIsReadOnly
+check-start	ID CP34	1	click	General	LabRenderTest.balanceInspectionIsReadOnly
+clear-query	ID CP34	2	click	tab-Journal	LabRenderTest.journalTransferScopeCannotLookLikeAZeroBalance
+clock-recheck	ID CP34	1	click	tab-Journal	LabRenderTest.largeTextShowsProjectedBalanceAndKeepsTheDraftOnClockChange
+clock-return	ID CP34	1	click	tab-Journal	LabRenderTest.largeTextShowsProjectedBalanceAndKeepsTheDraftOnClockChange
+clock-review	ID CP34	1	click	tab-Journal	LabRenderTest.largeTextShowsProjectedBalanceAndKeepsTheDraftOnClockChange
+close	ID CP34	184	click · touch	AccountDetail · AccountEdit · AccountGroupEdit · AccountGroupUnlink · AccountGroups · Administration · AiSettings · Appearance · AutomationDelete · AutomationDiscard · AutomationEditor · Automations · BankConnections · BillDetail · BillEdit · BillSkip · Billing · Bills · Budget · BudgetLineEdit · BudgetRename · Categories · Category · CsvHistory · Currencies · DataExportConfigure · DataManagement · Delete · Directory · Discard · Duplicate · Editor · Feature · Filters · General · GoalDetail · Goals · GroupAdd · GroupDelete · Groups · Household · Inventory · Investments · Lab · Language · LoanCorrect · LoanDelete · LoanEdit · LoanNote · Loans · MetadataAlias · MetadataMerge · Optimizations · OptionalDraftRemove · PayeeBulkConfirm · PayeeDetail · PayeeDirectory · Planned · PortfolioDelete · PortfolioEventDelete · Receipt · Report · Security · SecurityMethods · SharedWithMe · Source · Split · TagDirectory · Tags · TemplateEditor · TemplateField · Templates · TrackerDetail · TrackerEdit · Trackers · TransferConfirm · TransferScan · Trash · TrashPurge · TrashRestoreAll · Trend · Trial · Venture · VentureDealDelete · VentureEventDelete · VenturePlatformDelete · WidgetDetail · WidgetLayout	LabRenderTest.transferProofExerciseCanOnlyReadAndNeverChangesBookOrStorage
+configure-export	ID CP34	1	click	DataExport	LabRenderTest.dataExportConfigurationControlsRealSpecAndCancellation
+confirm-delete	ID CP34	2	click	Delete · tab-Dashboard	LabRenderTest.savedCashJourneyReopensAndRestoresExactlyOneExpense
+consent-all	ID CP34	1	click	OAuthConsent	LabRenderTest.consentSelectionGrantsOnlyChosenSyntheticScopesThenRevokes
+consent-approve	ID CP34	1	click	OAuthConsent	LabRenderTest.consentSelectionGrantsOnlyChosenSyntheticScopesThenRevokes
+consent-core	ID CP34	1	click	OAuthConsent	LabRenderTest.consentSelectionGrantsOnlyChosenSyntheticScopesThenRevokes
+consent-next	ID CP34	1	click	OAuthConsent	LabRenderTest.consentSelectionGrantsOnlyChosenSyntheticScopesThenRevokes
+consent-open	ID CP34	1	click	AiConnectedApps	LabRenderTest.consentSelectionGrantsOnlyChosenSyntheticScopesThenRevokes
+consent-review	ID CP34	1	click	OAuthConsent	LabRenderTest.consentSelectionGrantsOnlyChosenSyntheticScopesThenRevokes
+consent-revoke-confirm	ID CP34	1	click	AiConnectedApps	LabRenderTest.consentSelectionGrantsOnlyChosenSyntheticScopesThenRevokes
+consent-revoke-sample-mcp	ID saat uji	1	click	AiConnectedApps	LabRenderTest.consentSelectionGrantsOnlyChosenSyntheticScopesThenRevokes
+consent-tool-investments	ID saat uji	1	click	OAuthConsent	LabRenderTest.consentSelectionGrantsOnlyChosenSyntheticScopesThenRevokes
+corners-Classic	ID saat uji	1	click	Appearance	LabRenderTest.navigationPreviewSwitchesWithoutLeavingTheSheetOrChangingTheBook
+corners-Round	ID saat uji	1	click	Appearance	LabRenderTest.navigationPreviewSwitchesWithoutLeavingTheSheetOrChangingTheBook
+corners-Soft	ID saat uji	1	click	Appearance	LabRenderTest.navigationPreviewSwitchesWithoutLeavingTheSheetOrChangingTheBook
+create-check	ID CP34	1	click	tab-Dashboard	LabRenderTest.lightStartAndUncertainCreationOfferOnlySafeActions
+create-more	ID saat uji	1	click	Editor	LabRenderTest.groupedPasteCancelSplitAndSaveAnotherOnlyOnce
+credit-basis-00000000-0000-4000-8000-000000000200	ID saat uji	1	click	AccountDetail	LabRenderTest.manualAccountCanUpdateCreditDetailsAndInspectBothConventions
+credit-usage	ID CP34	1	click	AccountDetail	LabRenderTest.manualAccountCanUpdateCreditDetailsAndInspectBothConventions
+csv-batch-confirm	ID CP34	1	click	CsvBatchDelete	LabRenderTest.importHistoryDeletesOnlyItsBatchAndRestoresOpeningOffset
+csv-batch-delete	ID CP34	2	click	CsvBatchDetail	LabRenderTest.cp33ExampleInvestmentActionsKeepTheirOrigin
+csv-batch-demo-meals	ID saat uji	1	click	CsvHistory	LabRenderTest.cp33ExampleInvestmentActionsKeepTheirOrigin
+csv-batch-history-lab	ID saat uji	1	click	CsvHistory	LabRenderTest.importHistoryDeletesOnlyItsBatchAndRestoresOpeningOffset
+csv-commit	ID saat uji	4	click	CsvImport	LabRenderTest.csvImportReviewAndCommitAreNativeAndKeepBalanceByDefault
+csv-confirm	ID saat uji	1	click	CsvImport	LabRenderTest.similarImportNeedsFreshConsentAndOnlyCommitsOneBatch
+csv-date-day	ID saat uji	1	click	CsvImport	LabRenderTest.bankDateExampleUsesTheSelectedColumnAndResetsWhenItChanges
+csv-date-month	ID saat uji	1	click	CsvImport	LabRenderTest.bankDateExampleUsesTheSelectedColumnAndResetsWhenItChanges
+csv-flagged	ID saat uji	1	click	CsvImport	LabRenderTest.dualColumnReviewShowsDirectionAndBlocksAmbiguousRowsBeforeCommit
+csv-journal	ID saat uji	1	click	CsvImport	LabRenderTest.csvImportReviewAndCommitAreNativeAndKeepBalanceByDefault
+csv-map-amount	ID saat uji	1	click	CsvImport	LabRenderTest.bankColumnChoicesDismissWithoutLeavingMapping
+csv-map-date	ID saat uji	2	click	CsvImport	LabRenderTest.bankColumnChoicesDismissWithoutLeavingMapping
+csv-map-date-posted	ID saat uji	1	click	CsvImport	LabRenderTest.bankDateExampleUsesTheSelectedColumnAndResetsWhenItChanges
+csv-review	ID saat uji	6	click	CsvImport	LabRenderTest.csvImportReviewAndCommitAreNativeAndKeepBalanceByDefault
+csv-revise	ID saat uji	1	click	CsvImport	LabRenderTest.similarImportNeedsFreshConsentAndOnlyCommitsOneBatch
+csv-row-1	ID saat uji	2	click	CsvImport	LabRenderTest.csvImportReviewAndCommitAreNativeAndKeepBalanceByDefault
+csv-row-2	ID saat uji	1	click	CsvImport	LabRenderTest.similarImportNeedsFreshConsentAndOnlyCommitsOneBatch
+currency-help	ID CP34	6	click	Currencies	LabRenderTest.baseCurrencyDisplaysUsageAndExplainsTheIdrLockInBothLanguages
+currency-more	ID CP34	1	click	Currencies	LabRenderTest.idrUsageTracksARealLocalAccountChangeAndHelpIsDismissible
+currency-usage	ID CP34	6	click	Currencies	LabRenderTest.baseCurrencyDisplaysUsageAndExplainsTheIdrLockInBothLanguages
+customize-dashboard	ID saat uji	1	click	Directory	LabRenderTest.cp30DirectoryShortcutsAndMatchingLocalNames
+daily-chart	ID saat uji	3	touch	Report · Trend	LabRenderTest.inspectByTapDragAndDayButtonsThenOpenOnlyThatJournalDay
+daily-history	ID saat uji	3	click	Report · Trend	LabRenderTest.cp42JournalRecreationKeepsReportAndDailyRowsScrollClear
+date-apply	ID CP34	2	click	DatePicker	LabRenderTest.clockAcceptsDigitsAndPastedTimesWithoutMovingTheDraftUntilApply
+date-order-MonthFirst	ID saat uji	1	click	RegisterImport	LabRenderTest.registerDateChoicesStackAtDoubleSizeAndOnlyChangeTheOrder
+day-journal	ID CP34	2	click	Report · Trend	LabRenderTest.inspectByTapDragAndDayButtonsThenOpenOnlyThatJournalDay
+day-next	ID saat uji	2	click	Report · Trend	LabRenderTest.inspectByTapDragAndDayButtonsThenOpenOnlyThatJournalDay
+day-prev	ID saat uji	1	click	Report	LabRenderTest.cp42ScrubStepExtremaDailyJournalAndPrivacy
+debt-cancel	ID CP34	1	click	LoanDetail	LabRenderTest.debtReviewCancellationAndSavedPlanAreSeparatedFromPayments
+debt-months	ID CP34	1	replace	LoanDetail	LabRenderTest.debtReviewCancellationAndSavedPlanAreSeparatedFromPayments
+debt-open-loan-sim	ID saat uji	1	click	Loans	LabRenderTest.debtReviewCancellationAndSavedPlanAreSeparatedFromPayments
+debt-order	ID CP34	1	click	Loans	LabRenderTest.debtReviewCancellationAndSavedPlanAreSeparatedFromPayments
+debt-review	ID CP34	2	click	LoanDetail	LabRenderTest.debtReviewCancellationAndSavedPlanAreSeparatedFromPayments
+debt-save	ID CP34	1	click	LoanDetail	LabRenderTest.debtReviewCancellationAndSavedPlanAreSeparatedFromPayments
+debt-sim	ID CP34	1	click	LoanDetail	LabRenderTest.debtReviewCancellationAndSavedPlanAreSeparatedFromPayments
+debt-suggest	ID CP34	1	click	LoanDetail	LabRenderTest.debtReviewCancellationAndSavedPlanAreSeparatedFromPayments
+debt-summary	ID CP34	1	click	Loans	LabRenderTest.debtReviewCancellationAndSavedPlanAreSeparatedFromPayments
+delete-payee	ID CP34	1	click	PayeeDetail	LabRenderTest.payeeManagementUsesNativeFormAndConfirmation
+demo-end	ID CP34	1	click	General	LabRenderTest.leavingSampleRequiresConfirmationAndCannotCarryOverAccountOrUndoState
+demo-leave	ID CP34	2	click	General	LabRenderTest.leavingSampleRequiresConfirmationAndCannotCarryOverAccountOrUndoState
+demo-stay	ID CP34	1	click	General	LabRenderTest.leavingSampleRequiresConfirmationAndCannotCarryOverAccountOrUndoState
+directory	ID saat uji	121	click	tab-Accounts · tab-Dashboard · tab-Journal	LabRenderTest.cp35LabHonorsPrivacyAndResetsAfterExit
+discard	ID CP34	1	click	Discard	LabRenderTest.sampleEditorPickersOptionsAndDiscard
+display-insight-tint	ID CP34	2	click	Appearance	LabRenderTest.cp44AppearanceUndoSurvivesRecreationAndReopeningKeepsSelection
+dock-tabs	ID saat uji	3	touch	tab-Dashboard	LabRenderTest.dockScrubMovesBeforeReleaseWithoutPrematureNavigation
+driver-account-00000000-0000-4000-8000-000000000200	ID saat uji	1	click	Report	LabRenderTest.fourReportBreakdownsOpenExactlyTheAmountsAndWindowsDisplayed
+due-item-0	ID saat uji	2	click	Bills	LabRenderTest.cp41PostponeCancelRestoreSkipPauseAndStop
+duplicate-confirm	ID CP34	1	click	Duplicate	LabRenderTest.duplicateReceiptAndUnsavedEditsCreateNewDatedDraftOnlyAfterConfirmation
+edit-payee	ID CP34	1	click	PayeeDetail	LabRenderTest.payeeManagementUsesNativeFormAndConfirmation
+editor-duplicate	ID saat uji	1	click	Editor	LabRenderTest.duplicateReceiptAndUnsavedEditsCreateNewDatedDraftOnlyAfterConfirmation
+empty-add	ID CP34	3	click	tab-Journal	LabRenderTest.firstJournalEntryAtLargeType
+empty-reset	ID CP34	1	click	tab-Journal	LabRenderTest.emptyFilteredJournalCanResetWithoutChangingAnyPosting
+end-preview	ID CP34	2	click	Directory	LabRenderTest.settingsPreviewShowsOnlyTheChosenSampleRoleAndForgetsItOnExit
+entry-date	ID saat uji	2	click	Editor	LabRenderTest.clockAcceptsDigitsAndPastedTimesWithoutMovingTheDraftUntilApply
+export-account-00000000-0000-4000-8000-000000000200	ID saat uji	5	click	DataExportConfigure	LabRenderTest.dataExportConfigurationControlsRealSpecAndCancellation
+export-account-all	ID saat uji	2	click	DataExportConfigure	LabRenderTest.dataExportConfigurationControlsRealSpecAndCancellation
+export-account-custom	ID saat uji	1	click	DataExportConfigure	LabRenderTest.dataExportConfigurationControlsRealSpecAndCancellation
+export-accounts	ID CP34	2	click	DataExportConfigure	LabRenderTest.dataExportConfigurationControlsRealSpecAndCancellation
+export-all-dates	ID saat uji	2	click	DataExportConfigure	LabRenderTest.exportMonthAndInvalidRangeNeverSilentlyWidenSelection
+export-format-Csv	ID saat uji	2	click	DataExportConfigure	LabRenderTest.exportMonthAndInvalidRangeNeverSilentlyWidenSelection
+export-format-Xlsx	ID saat uji	1	click	DataExportConfigure	LabRenderTest.dataExportConfigurationControlsRealSpecAndCancellation
+export-group-Transactions	ID saat uji	2	click	DataExportConfigure	LabRenderTest.dataExportConfigurationControlsRealSpecAndCancellation
+export-groups-all	ID CP34	2	click	DataExportConfigure	LabRenderTest.dataExportConfigurationControlsRealSpecAndCancellation
+export-journal-dates	Sejak CP34	0			Tanpa input persis
+export-month	ID saat uji	2	click	DataExportConfigure	LabRenderTest.exportMonthAndInvalidRangeNeverSilentlyWidenSelection
+export-to	ID saat uji	6	replace	DataExportConfigure	LabRenderTest.exportMonthAndInvalidRangeNeverSilentlyWidenSelection
+feature-AccountGroups	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+feature-AccountList	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+feature-Administration	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+feature-Ai	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+feature-Appearance	ID saat uji	3	click	Directory	LabRenderTest.surfacePickerUpdatesJournalAndPreservesAccentAndBook
+feature-Automations	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+feature-Billing	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+feature-Budget	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+feature-Categories	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+feature-Connected	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+feature-Currencies	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+feature-General	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+feature-Goals	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+feature-Groups	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+feature-Household	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+feature-ImportExport	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+feature-Inventory	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+feature-Investments	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+feature-Journal	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+feature-Language	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+feature-Loans	ID saat uji	2	click	Directory	LabRenderTest.cloudDirectoryPairsDestinationsAndKeepsSearchOnOneTrack
+feature-Optimizations	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+feature-Payees	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+feature-Planned	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+feature-Security	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+feature-Sharing	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+feature-Subscriptions	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+feature-Tags	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+feature-Trackers	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+feature-Trash	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+feature-Venture	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+filter-account	ID saat uji	4	click	Filters	LabRenderTest.cp40LightFilterPagesKeepDraftUntilConfirmation
+filter-account-00000000-0000-4000-8000-000000000200	ID saat uji	1	click	Filters	LabRenderTest.cp40LightFilterPagesKeepDraftUntilConfirmation
+filter-account-all	ID saat uji	1	click	Filters	LabRenderTest.cp40LightFilterPagesKeepDraftUntilConfirmation
+filter-amount	ID saat uji	1	click	Filters	LabRenderTest.drillThroughUsesTheExactPivotScopeAndExportClosesToTheSameResult
+filter-apply	ID saat uji	9	click	Filters	LabRenderTest.namedJournalFiltersLoadIntoADraftAndRequireDeletionConfirmation
+filter-back	ID saat uji	5	click	Filters	LabRenderTest.namedJournalFiltersLoadIntoADraftAndRequireDeletionConfirmation
+filter-category	ID saat uji	3	click	Filters	LabRenderTest.cp40LightFilterPagesKeepDraftUntilConfirmation
+filter-category-all	ID saat uji	1	click	Filters	LabRenderTest.cp40LightFilterPagesKeepDraftUntilConfirmation
+filter-clear-amount	ID saat uji	1	click	Filters	LabRenderTest.journalSlipDraftClearIsLocalAndSearchClearsIndependently
+filter-dates	ID saat uji	5	click	Filters	LabRenderTest.namedJournalFiltersLoadIntoADraftAndRequireDeletionConfirmation
+filter-detail	ID saat uji	2	click	Filters	LabRenderTest.recordDetailCanBeSavedRenamedAndApplied
+filter-detail-NoTags	ID saat uji	1	click	Filters	LabRenderTest.recordDetailCanBeSavedRenamedAndApplied
+filter-detail-all	ID saat uji	1	click	Filters	LabRenderTest.cp40LightFilterPagesKeepDraftUntilConfirmation
+filter-from	ID saat uji	2	click	Filters	LabRenderTest.cp40LightFilterPagesKeepDraftUntilConfirmation
+filter-from-2026-12-01	ID saat uji	1	click	Filters	LabRenderTest.cp40LightFilterPagesKeepDraftUntilConfirmation
+filter-kind	ID saat uji	3	click	Filters	LabRenderTest.cp40LightFilterPagesKeepDraftUntilConfirmation
+filter-kind-Expense	ID saat uji	1	click	Filters	LabRenderTest.cp40LightFilterPagesKeepDraftUntilConfirmation
+filter-kind-Income	ID saat uji	1	click	Filters	LabRenderTest.journalSlipFilterIdentityAndPeriodSummary
+filter-kind-all	ID saat uji	1	click	Filters	LabRenderTest.cp40LightFilterPagesKeepDraftUntilConfirmation
+filter-max	ID CP34	1	replace	Filters	LabRenderTest.drillThroughUsesTheExactPivotScopeAndExportClosesToTheSameResult
+filter-payday	ID saat uji	1	click	Filters	LabRenderTest.paydayPreferenceOpensAnInclusiveJournalAndIsAvailableFromDateFilters
+filter-payee	ID saat uji	1	click	Filters	LabRenderTest.cp40LightFilterPagesKeepDraftUntilConfirmation
+filter-payee-all	ID saat uji	1	click	Filters	LabRenderTest.cp40LightFilterPagesKeepDraftUntilConfirmation
+filter-payment	ID saat uji	1	click	Filters	LabRenderTest.cp40LightFilterPagesKeepDraftUntilConfirmation
+filter-payment-all	ID saat uji	1	click	Filters	LabRenderTest.cp40LightFilterPagesKeepDraftUntilConfirmation
+filter-reset	ID CP34	3	click	Filters	LabRenderTest.namedJournalFiltersLoadIntoADraftAndRequireDeletionConfirmation
+filter-tag	ID saat uji	1	click	Filters	LabRenderTest.cp40LightFilterPagesKeepDraftUntilConfirmation
+filter-tag-all	ID saat uji	1	click	Filters	LabRenderTest.cp40LightFilterPagesKeepDraftUntilConfirmation
+filter-views	ID saat uji	4	click	Filters	LabRenderTest.namedJournalFiltersLoadIntoADraftAndRequireDeletionConfirmation
+filter-window-Quarter	ID saat uji	3	click	Filters	LabRenderTest.namedJournalFiltersLoadIntoADraftAndRequireDeletionConfirmation
+finish-ink	ID saat uji	3	click	AccountEdit	LabRenderTest.cp39AllVisibleEdgesCanScrollClearOfThePinnedAction
+finish-paspor-platinum	ID saat uji	3	click	AccountEdit	LabRenderTest.cp39RenameRevertsToOriginalCardAndKeepsSelectionOnBack
+finish-sun	ID saat uji	2	click · touch	AccountEdit	LabRenderTest.chooseCardFaceFromAccountAndReturnToList
+finish-visa-business	ID saat uji	1	click	AccountEdit	LabRenderTest.cp39FixedLogoAndCardPickerSurviveQuickBackWithoutSaving
+fire-cancel	Sejak CP34	2	click	Report	LabRenderTest.cp43LivingCostsChangeWithScenarioAndSavingsNeverPost
+fire-chart-prev	ID saat uji	1	click	Report	LabRenderTest.cp43LivingCostsChangeWithScenarioAndSavingsNeverPost
+fire-compare-	Sejak CP34	0			Tanpa input persis
+fire-configure	ID CP34	8	click	Report	LabRenderTest.firePlannerUsesLocalAssumptionsAndLeavesLedgerUntouched
+fire-direction-1	ID saat uji	1	click	Report	LabRenderTest.cp43LivingCostsChangeWithScenarioAndSavingsNeverPost
+fire-error	Sejak CP34	0			Tanpa input persis
+fire-history	ID CP34	3	click	Report	LabRenderTest.firePlannerUsesLocalAssumptionsAndLeavesLedgerUntouched
+fire-history-details	ID CP34	1	click	Report	LabRenderTest.cp43LivingCostsChangeWithScenarioAndSavingsNeverPost
+fire-lookback-3	ID saat uji	1	click	Report	LabRenderTest.fireShortHistoryUpdatesBothFieldsTogether
+fire-lookback-6	ID saat uji	1	click	Report	LabRenderTest.firePlannerUsesLocalAssumptionsAndLeavesLedgerUntouched
+fire-month-2026-11	ID saat uji	1	click	Report	LabRenderTest.cp43LivingCostsChangeWithScenarioAndSavingsNeverPost
+fire-monthly	Sejak CP34	0			Tanpa input persis
+fire-reset	Sejak CP34	1	click	Report	LabRenderTest.cp43LivingCostsChangeWithScenarioAndSavingsNeverPost
+fire-results	ID CP34	1	click	Report	LabRenderTest.cp43LivingCostsChangeWithScenarioAndSavingsNeverPost
+fire-return-overview	ID CP34	1	click	Report	LabRenderTest.firePlannerUsesLocalAssumptionsAndLeavesLedgerUntouched
+fire-source-Portfolio	ID saat uji	1	click	Report	LabRenderTest.fireIncludesPortfolioOnlyAfterExplicitBalanceSourceSelection
+fire-source-choice	ID CP34	2	click	Report	LabRenderTest.firePlannerUsesLocalAssumptionsAndLeavesLedgerUntouched
+fire-target-Fat	ID saat uji	1	click	Report	LabRenderTest.cp43LivingCostsChangeWithScenarioAndSavingsNeverPost
+fire-target-Lean	ID saat uji	2	click	Report	LabRenderTest.firePlannerUsesLocalAssumptionsAndLeavesLedgerUntouched
+fire-use-balance	ID CP34	1	click	Report	LabRenderTest.fireIncludesPortfolioOnlyAfterExplicitBalanceSourceSelection
+fire-use-cashflow	ID CP34	1	click	Report	LabRenderTest.fireShortHistoryUpdatesBothFieldsTogether
+fire-withdrawal	ID CP34	1	replace	Report	LabRenderTest.cp43LivingCostsChangeWithScenarioAndSavingsNeverPost
+first-balance	ID CP34	1	click	tab-Dashboard	LabRenderTest.encryptedFirstBalanceReopensWithoutBecomingIncome
+first-budget	ID CP34	3	click	tab-Dashboard	LabRenderTest.carryForwardRequiresConfirmationAndKeepsTheFirstWalletActions
+first-entry	ID CP34	3	click	tab-Dashboard	LabRenderTest.wideLightBookUsesTheSamePreviewAndRollsOverWhileOpen
+first-storage	ID CP34	2	click	tab-Dashboard	LabRenderTest.carryForwardRequiresConfirmationAndKeepsTheFirstWalletActions
+flow-Expense	ID saat uji	1	click	tab-Analysis	LabRenderTest.chooseBarPairAndInspectOnlyItsExpenseOrIncomeEntries
+flow-Income	ID saat uji	1	click	tab-Analysis	LabRenderTest.chooseBarPairAndInspectOnlyItsExpenseOrIncomeEntries
+flow-day	ID saat uji	2	click	Report	LabRenderTest.drillIntoCashDaysAccountsAndPivotFromReport
+flow-details	ID CP34	3	click	Report	LabRenderTest.drillIntoCashDaysAccountsAndPivotFromReport
+flow-range-0	ID saat uji	1	click	Report	LabRenderTest.drillIntoCashDaysAccountsAndPivotFromReport
+forecast-window-7	ID saat uji	1	click	AccountDetail	LabRenderTest.cp39ForecastAndCardChoiceRestAtTheSameValues
+forecast-window-90	ID saat uji	2	click	AccountDetail	LabRenderTest.cp31AccountPagesReturnToDetailsAndBackCancelsTheReview
+fund-window	ID CP34	1	click	Report	LabRenderTest.contributionWindowsControlDepositDetailsAndQuarterGrouping
+funding-amount	ID CP34	1	replace	Goals	LabRenderTest.aSavingsSimulationOnlyAppliesOnConfirmation
+funding-line-0	ID saat uji	1	click	Goals	LabRenderTest.aSavingsSimulationOnlyAppliesOnConfirmation
+general-account	ID CP34	2	click	General	LabRenderTest.generalChoicesExposeExpansionAndKeepLightLargeTypeInBounds
+general-account-00000000-0000-4000-8000-000000000205	ID saat uji	1	click	General	LabRenderTest.generalSettingsDriveActualEditorAndJournal
+general-lightweight	ID CP34	1	click	General	LabRenderTest.lowEffectPreferenceAndLocalStorageAreIndependentOfSimulatedLogin
+general-payment	ID CP34	2	click	General	LabRenderTest.generalChoicesExposeExpansionAndKeepLightLargeTypeInBounds
+general-payment-cash	ID saat uji	1	click	General	LabRenderTest.generalSettingsDriveActualEditorAndJournal
+general-upcoming	ID CP34	1	click	General	LabRenderTest.generalSettingsDriveActualEditorAndJournal
+goal-00000000-0000-4000-8000-000000000860	ID saat uji	1	click	Goals	LabRenderTest.entityDetailsRemainReachableAndBackRestoresList
+goal-account-00000000-0000-4000-8000-000000000201	ID saat uji	1	click	GoalDetail	LabRenderTest.entityDetailsRemainReachableAndBackRestoresList
+goal-adopt	ID CP34	1	click	GoalDetail	LabRenderTest.aSavingsSimulationOnlyAppliesOnConfirmation
+goal-adopt-save	ID CP34	1	click	GoalDetail	LabRenderTest.aSavingsSimulationOnlyAppliesOnConfirmation
+goal-archive	ID CP34	2	click	GoalDetail	LabRenderTest.goalCreateEditArchiveRestoreAndDeleteNeverMovesMoney
+goal-archived	ID saat uji	1	click	Goals	LabRenderTest.cp33GoalAndScheduleFiltersOnlyChangeWhatIsShown
+goal-confirm	ID CP34	1	click	GoalDelete	LabRenderTest.goalCreateEditArchiveRestoreAndDeleteNeverMovesMoney
+goal-create	ID CP34	1	click	Goals	LabRenderTest.goalCreateEditArchiveRestoreAndDeleteNeverMovesMoney
+goal-current	ID saat uji	1	click	Goals	LabRenderTest.cp33GoalAndScheduleFiltersOnlyChangeWhatIsShown
+goal-delete	ID CP34	1	click	GoalDetail	LabRenderTest.goalCreateEditArchiveRestoreAndDeleteNeverMovesMoney
+goal-edit	ID CP34	1	click	GoalDetail	LabRenderTest.goalCreateEditArchiveRestoreAndDeleteNeverMovesMoney
+goal-name	ID CP34	1	replace	GoalEdit	LabRenderTest.goalCreateEditArchiveRestoreAndDeleteNeverMovesMoney
+goal-order	ID saat uji	1	click	Goals	LabRenderTest.cp33GoalAndScheduleFiltersOnlyChangeWhatIsShown
+goal-save	ID CP34	2	click	GoalCreate · GoalEdit	LabRenderTest.goalCreateEditArchiveRestoreAndDeleteNeverMovesMoney
+goal-scenario	ID saat uji	4	click	GoalDetail	LabRenderTest.aSavingsSimulationOnlyAppliesOnConfirmation
+goal-status	ID CP34	2	click	Goals	LabRenderTest.cp33GoalAndScheduleFiltersOnlyChangeWhatIsShown
+goal-status-1	ID saat uji	1	click	Goals	LabRenderTest.cp33GoalAndScheduleFiltersOnlyChangeWhatIsShown
+goal-tab-2	ID saat uji	4	click	GoalDetail	LabRenderTest.goalCreateEditArchiveRestoreAndDeleteNeverMovesMoney
+goals-funding	ID CP34	1	click	Goals	LabRenderTest.aSavingsSimulationOnlyAppliesOnConfirmation
+group-add	ID CP34	1	click	GroupDetail	LabRenderTest.cp30PayeeGroupsAndRuleControlsReturnToTheirParents
+group-confirm	ID CP34	1	click	GroupRemove	LabRenderTest.transactionGroupCreateEditAndDissolveKeepLedgerUnchanged
+group-create	ID CP34	1	click	Groups	LabRenderTest.transactionGroupCreateEditAndDissolveKeepLedgerUnchanged
+group-delete	ID CP34	1	click	GroupDetail	LabRenderTest.cp30PayeeGroupsAndRuleControlsReturnToTheirParents
+group-edit	ID CP34	1	click	GroupDetail	LabRenderTest.transactionGroupCreateEditAndDissolveKeepLedgerUnchanged
+group-manage	ID saat uji	3	click	GroupDetail	LabRenderTest.transactionGroupCreateEditAndDissolveKeepLedgerUnchanged
+group-name	ID CP34	1	replace	GroupEdit	LabRenderTest.transactionGroupCreateEditAndDissolveKeepLedgerUnchanged
+group-pick-00000000-0000-4000-8000-000000001600	ID saat uji	1	click	GroupCreate	LabRenderTest.transactionGroupCreateEditAndDissolveKeepLedgerUnchanged
+group-pick-00000000-0000-4000-8000-000000001622	ID saat uji	1	click	GroupCreate	LabRenderTest.transactionGroupCreateEditAndDissolveKeepLedgerUnchanged
+group-remove-00000000-0000-4000-8000-000000001622	ID saat uji	1	click	GroupDetail	LabRenderTest.transactionGroupCreateEditAndDissolveKeepLedgerUnchanged
+group-save	ID CP34	2	click	GroupCreate · GroupEdit	LabRenderTest.transactionGroupCreateEditAndDissolveKeepLedgerUnchanged
+group-search	ID CP34	2	replace	Groups	LabRenderTest.cp34InspectAndCancelSecondaryActions
+group-sort	ID CP34	2	click	Groups	LabRenderTest.cp34InspectAndCancelSecondaryActions
+guide-add-transaction	ID saat uji	1	click	Directory	LabRenderTest.cp30StartTasksOpenWithoutEditsAndRespectAvailability
+guide-configure-ai	ID saat uji	1	click	Directory	LabRenderTest.cp30StartTasksOpenWithoutEditsAndRespectAvailability
+guide-create-account	ID saat uji	1	click	Directory	LabRenderTest.cp30StartTasksOpenWithoutEditsAndRespectAvailability
+guide-create-account-group	ID saat uji	1	click	Directory	LabRenderTest.cp30StartTasksOpenWithoutEditsAndRespectAvailability
+guide-create-category	ID saat uji	1	click	Directory	LabRenderTest.cp30StartTasksOpenWithoutEditsAndRespectAvailability
+guide-create-subscription	ID saat uji	1	click	Directory	LabRenderTest.cp30StartTasksOpenWithoutEditsAndRespectAvailability
+guide-create-tag	ID saat uji	1	click	Directory	LabRenderTest.cp30StartTasksOpenWithoutEditsAndRespectAvailability
+guide-create-tracker	ID saat uji	1	click	Directory	LabRenderTest.cp30StartTasksOpenWithoutEditsAndRespectAvailability
+guide-create-transfer	ID saat uji	1	click	Directory	LabRenderTest.cp30StartTasksOpenWithoutEditsAndRespectAvailability
+guide-filter	ID saat uji	2	click	Directory	LabRenderTest.quickStartCanReturnToMenuAndOpenRealCashFlowWithoutPosting
+guide-import-csv	ID saat uji	1	click	Directory	LabRenderTest.cp30StartTasksOpenWithoutEditsAndRespectAvailability
+guide-invite-household-member	ID saat uji	1	click	Directory	LabRenderTest.cp30StartTasksOpenWithoutEditsAndRespectAvailability
+guide-link-refund	ID saat uji	1	click	Directory	LabRenderTest.cp30StartTasksOpenWithoutEditsAndRespectAvailability
+guide-link-transactions	ID saat uji	1	click	Directory	LabRenderTest.cp30StartTasksOpenWithoutEditsAndRespectAvailability
+guide-mark-transfer-out	ID saat uji	1	click	Directory	LabRenderTest.cp30StartTasksOpenWithoutEditsAndRespectAvailability
+guide-open	ID saat uji	23	click	Directory	LabRenderTest.cp30StartTasksOpenWithoutEditsAndRespectAvailability
+guide-review-ai-features	ID saat uji	1	click	Directory	LabRenderTest.cp30StartTasksOpenWithoutEditsAndRespectAvailability
+guide-setup-tag-reminder	ID saat uji	1	click	Directory	LabRenderTest.cp30StartTasksOpenWithoutEditsAndRespectAvailability
+guide-share-account	ID saat uji	1	click	Directory	LabRenderTest.cp30StartTasksOpenWithoutEditsAndRespectAvailability
+guide-split-transaction	ID saat uji	1	click	Directory	LabRenderTest.cp30StartTasksOpenWithoutEditsAndRespectAvailability
+guide-view-annual-overview	ID saat uji	1	click	Directory	LabRenderTest.cp30StartTasksOpenWithoutEditsAndRespectAvailability
+guide-view-cash-flow	ID saat uji	2	click	Directory	LabRenderTest.cp30StartTasksOpenWithoutEditsAndRespectAvailability
+history-clear	ID CP34	1	click	AutomationHistory	LabRenderTest.optimizationPickerReviewsDifferencesAndOnlyUpdatesSelectedRows
+history-monthly-2026-12	ID saat uji	2	click	Budget	LabRenderTest.carryForwardRequiresConfirmationAndKeepsTheFirstWalletActions
+hit-AccountGroups-extra	ID saat uji	1	click	Directory	LabRenderTest.cp30SearchFindsAllFifteenKindsInAnExtendedSample
+hit-AccountList-00000000-0000-4000-8000-000000000200	ID saat uji	3	click	Directory	LabRenderTest.cp30SearchFindsAllFifteenKindsInAnExtendedSample
+hit-Automations-rule	ID saat uji	1	click	Directory	LabRenderTest.cp30SearchFindsAllFifteenKindsInAnExtendedSample
+hit-Budget-00000000-0000-4000-8000-000000000840	ID saat uji	2	click	Directory	LabRenderTest.cp30SearchFindsAllFifteenKindsInAnExtendedSample
+hit-Categories-00000000-0000-4000-8000-000000000108	ID saat uji	2	click	Directory	LabRenderTest.cp30SearchFindsAllFifteenKindsInAnExtendedSample
+hit-Goals-00000000-0000-4000-8000-000000000860	ID saat uji	2	click	Directory	LabRenderTest.cp30SearchFindsAllFifteenKindsInAnExtendedSample
+hit-Groups-00000000-0000-4000-8000-000000000680	ID saat uji	2	click	Directory	LabRenderTest.cp30SearchFindsAllFifteenKindsInAnExtendedSample
+hit-Inventory-vehicle	ID saat uji	1	click	Directory	LabRenderTest.cp30SearchFindsAllFifteenKindsInAnExtendedSample
+hit-Investments-portfolio	ID saat uji	1	click	Directory	LabRenderTest.cp30SearchFindsAllFifteenKindsInAnExtendedSample
+hit-Loans-loan	ID saat uji	1	click	Directory	LabRenderTest.cp30SearchFindsAllFifteenKindsInAnExtendedSample
+hit-Payees-00000000-0000-4000-8000-000000000550	ID saat uji	2	click	Directory	LabRenderTest.cp30SearchFindsAllFifteenKindsInAnExtendedSample
+hit-Subscriptions-00000000-0000-4000-8000-000000000400	ID saat uji	2	click	Directory	LabRenderTest.cp30SearchFindsAllFifteenKindsInAnExtendedSample
+hit-Tags-00000000-0000-4000-8000-000000000500	ID saat uji	2	click	Directory	LabRenderTest.cp30SearchFindsAllFifteenKindsInAnExtendedSample
+hit-Trackers-00000000-0000-4000-8000-000000000880	ID saat uji	2	click	Directory	LabRenderTest.cp30SearchFindsAllFifteenKindsInAnExtendedSample
+hit-Venture-deal	ID saat uji	1	click	Directory	LabRenderTest.cp30SearchFindsAllFifteenKindsInAnExtendedSample
+holding-	Sejak CP34	0			Awalan → holding-trade-sale
+holding-Buy	ID saat uji	1	click	PortfolioDetail	LabRenderTest.cp43HoldingTradePreviewRejectsOversellAndPreservesAccountCash
+holding-Sell	ID saat uji	3	click · touch	PortfolioDetail	LabRenderTest.cp43HoldingTradePreviewRejectsOversellAndPreservesAccountCash
+holding-price-date	Sejak CP34	0			Tanpa input persis
+holding-trade-	Sejak CP34	0			Awalan → holding-trade-sale
+holding-trade-sale	ID saat uji	1	click	PortfolioDetail	LabRenderTest.cp43HoldingTradePreviewRejectsOversellAndPreservesAccountCash
+holding-unpriced	Sejak CP34	0			Tanpa input persis
+horizon-90	ID saat uji	1	click	Bills	LabRenderTest.switchBillProjectionAccountTermAndIncomeWithoutPosting
+house-invite-Own	ID saat uji	1	click	Household	LabRenderTest.householdInvitationAndPermissionFlowsAreLocalAndGuarded
+house-invite-Write	ID saat uji	1	click	Household	LabRenderTest.householdInvitationAndPermissionFlowsAreLocalAndGuarded
+house-invite-cancel-confirm	ID CP34	1	click	Household	LabRenderTest.householdInvitationAndPermissionFlowsAreLocalAndGuarded
+house-invite-cancel-sent-1	ID saat uji	1	click	Household	LabRenderTest.householdInvitationAndPermissionFlowsAreLocalAndGuarded
+house-invite-create	ID CP34	1	click	Household	LabRenderTest.householdInvitationAndPermissionFlowsAreLocalAndGuarded
+house-member-Read	ID saat uji	1	click	Household	LabRenderTest.householdInvitationAndPermissionFlowsAreLocalAndGuarded
+house-member-edit-member-1	ID saat uji	1	click	Household	LabRenderTest.householdInvitationAndPermissionFlowsAreLocalAndGuarded
+house-member-save	ID CP34	1	click	Household	LabRenderTest.householdInvitationAndPermissionFlowsAreLocalAndGuarded
+identity-check	ID CP34	1	click	Security	LabRenderTest.sampleIdentitySignupVerificationAndCurrencyNeverExposeOrMutateLedger
+identity-complete	ID CP34	3	click	Security · tab-Dashboard · tab-Journal	LabRenderTest.currencyRequirementInterceptsTheAppWithoutGrantingPersistentAccess
+identity-confirm	ID saat uji	1	replace	tab-Dashboard	LabRenderTest.narrowIdentityRejectsMismatchAndClearsFieldsBetweenPages
+identity-currency	ID CP34	2	click	Security · tab-Journal	LabRenderTest.currencyRequirementInterceptsTheAppWithoutGrantingPersistentAccess
+identity-exit	ID CP34	8	click	Security · tab-Dashboard	LabRenderTest.sampleIdentityResetRequiresIssuedLinkAndReturnsToSignIn
+identity-fill	ID saat uji	6	click	Security · tab-Dashboard	LabRenderTest.sampleIdentityResetRequiresIssuedLinkAndReturnsToSignIn
+identity-forgot	ID saat uji	1	click	Security	LabRenderTest.sampleIdentityResetRequiresIssuedLinkAndReturnsToSignIn
+identity-language	ID CP34	8	click	tab-Dashboard	LabRenderTest.authLanguageStaysLocalAndSystemBackReturnsWithoutGrantingAccess
+identity-new-link	ID CP34	1	click	tab-Dashboard	LabRenderTest.lightIdentityAndDeniedLinkOfferRecoveryWithoutOpeningTheLedger
+identity-open	ID CP34	1	click	Security	LabRenderTest.sampleIdentitySignupVerificationAndCurrencyNeverExposeOrMutateLedger
+identity-open-reset	ID CP34	1	click	Security	LabRenderTest.sampleIdentityResetRequiresIssuedLinkAndReturnsToSignIn
+identity-panel-language	ID CP34	2	click	OAuthCallbackLab · OAuthConsent	LabRenderTest.languageIsScopedToEachAuthChildIncludingCallbackAndConsent
+identity-request-reset	ID saat uji	1	click	Security	LabRenderTest.sampleIdentityResetRequiresIssuedLinkAndReturnsToSignIn
+identity-reset-submit	ID saat uji	1	click	Security	LabRenderTest.sampleIdentityResetRequiresIssuedLinkAndReturnsToSignIn
+identity-sign-in	ID saat uji	3	click	tab-Dashboard	LabRenderTest.missingIdentityPageReturnsToSignInWithoutOpeningAnyBook
+identity-sign-up	ID CP34	4	click	Security · tab-Dashboard	LabRenderTest.lightIdentityAndDeniedLinkOfferRecoveryWithoutOpeningTheLedger
+identity-submit	ID saat uji	5	click	Security · tab-Dashboard	LabRenderTest.sampleIdentitySignupVerificationAndCurrencyNeverExposeOrMutateLedger
+import-csv	ID CP34	2	click	DataImport	LabRenderTest.csvImportReviewAndCommitAreNativeAndKeepBalanceByDefault
+import-history	ID CP34	1	click	DataImport	LabRenderTest.importHistoryDeletesOnlyItsBatchAndRestoresOpeningOffset
+import-notes	ID saat uji	2	click	RegisterImport	LabRenderTest.registerSourceSwitchKeepsDraftWithoutSubmittingOrOpeningPicker
+import-ofx	ID CP34	1	click	DataImport	LabRenderTest.ofxImportUsesFixedMappingReviewAndHistory
+import-statement	ID CP34	1	click	DataImport	LabRenderTest.statementTextUsesExistingCsvMappingWithoutAutomaticCommit
+import-storage-retry	ID saat uji	1	click	tab-Dashboard	LabRenderTest.registerRetryAfterShortWriteSavesOneCopyAndUndoSurvivesColdRead
+import-use-file	ID saat uji	1	click	RegisterImport	LabRenderTest.registerSourceSwitchKeepsDraftWithoutSubmittingOrOpeningPicker
+import-use-text	ID saat uji	6	click	PortfolioImport · RegisterImport · tab-Dashboard	LabRenderTest.fixingPastedRegisterDoesNotRequireRepastingOrReusingConsent
+import-ynab	ID CP34	1	click	DataImport	LabRenderTest.ynabRegisterCreatesNewAccountAndKeepsExistingBalances
+insight-bills	ID saat uji	2	click	tab-Dashboard	LabRenderTest.cp30EveryDashboardShortcutOpensItsOwnDestination
+insight-spending	ID saat uji	2	click	tab-Dashboard	LabRenderTest.cp30EveryDashboardShortcutOpensItsOwnDestination
+instalment-2026-12	ID saat uji	1	click	Loans	LabRenderTest.cp33ReviewInstallmentsAndPaymentWithoutPosting
+instalment-back	ID CP34	1	click	Loans	LabRenderTest.cp33ReviewInstallmentsAndPaymentWithoutPosting
+journal-bucket-row-0	ID saat uji	1	click	tab-Journal	LabRenderTest.cp40RangeReturnsToOriginalResultsAndFilterPagesNeverOverlap
+journal-clear	ID saat uji	2	click · touch	tab-Journal	LabRenderTest.journalSlipDraftClearIsLocalAndSearchClearsIndependently
+journal-export	ID CP34	1	click	tab-Journal	LabRenderTest.drillThroughUsesTheExactPivotScopeAndExportClosesToTheSameResult
+journal-filters	ID saat uji	7	click	tab-Journal	LabRenderTest.namedJournalFiltersLoadIntoADraftAndRequireDeletionConfirmation
+journal-kinds	ID saat uji	8	click · touch	tab-Journal	LabRenderTest.journalTransferScopeCannotLookLikeAZeroBalance
+journal-map	ID saat uji	7	click	tab-Journal	LabRenderTest.inspectContributionsAndFollowARealDate
+journal-period-icon	Sejak CP34	0			Tanpa input persis
+journal-periods	ID saat uji	6	click · touch	tab-Journal	LabRenderTest.cp31NarrowJournalAndAccountAtLargeType
+journal-planned	ID CP34	1	click	tab-Journal	LabRenderTest.generalSettingsDriveActualEditorAndJournal
+journal-record-00000000-0000-4000-8000-000000001622	ID saat uji	2	click · touch	tab-Dashboard · tab-Journal	LabRenderTest.journalSlipLandingAndToolbarPreserveReadingAndTargets
+journal-record-0d5b0a95-c3bf-4d30-9c3c-3fe5725c666b	ID saat uji	1	click	tab-Dashboard	LabRenderTest.savedCashJourneyReopensAndRestoresExactlyOneExpense
+journal-refunds	ID saat uji	2	click	tab-Journal	LabRenderTest.linkFromCreditAndIsolateBothOriginalRowsInJournal
+journal-report-back	ID saat uji	2	click	tab-Journal	LabRenderTest.cp42SpendingComparesMatchedDaysAndReturnsFromBothMonths
+journal-reset	ID saat uji	1	click	tab-Journal	LabRenderTest.cp40LightFilterPagesKeepDraftUntilConfirmation
+journal-return	Sejak CP34	1	click	tab-Journal	LabRenderTest.cp40RangeReturnsToOriginalResultsAndFilterPagesNeverOverlap
+journal-select	ID CP34	8	click	tab-Journal	LabRenderTest.journalGroupIsReviewedBeforeCommitAndCanBeUndone
+journal-summary	ID saat uji	3	click · touch	tab-Journal	LabRenderTest.journalTransferScopeCannotLookLikeAZeroBalance
+journal-trash	ID CP34	1	click	tab-Dashboard	LabRenderTest.savedCashJourneyReopensAndRestoresExactlyOneExpense
+journal-upcoming	ID saat uji	1	touch	tab-Journal	LabRenderTest.journalSlipFoldInterpolatesAndTheScheduleHasItsOwnTarget
+jump-connected	ID saat uji	1	click	Directory	LabRenderTest.cp30DirectoryShortcutsAndMatchingLocalNames
+jump-export	ID saat uji	1	click	Directory	LabRenderTest.cp30DirectoryShortcutsAndMatchingLocalNames
+jump-methods	ID saat uji	1	click	Directory	LabRenderTest.cp30DirectoryShortcutsAndMatchingLocalNames
+jump-models	ID saat uji	1	click	Directory	LabRenderTest.cp30DirectoryShortcutsAndMatchingLocalNames
+jump-new-rule	ID saat uji	2	click	Directory	LabRenderTest.searchNestedActionsAndReturnWithoutChangingAnySession
+jump-payee	ID saat uji	1	click	Directory	LabRenderTest.cp30DirectoryShortcutsAndMatchingLocalNames
+jump-platforms	ID saat uji	1	click	Directory	LabRenderTest.cp30DirectoryShortcutsAndMatchingLocalNames
+jump-reconcile	ID saat uji	1	click	Directory	LabRenderTest.cp30DirectoryShortcutsAndMatchingLocalNames
+jump-sessions	ID saat uji	2	click	Directory	LabRenderTest.searchNestedActionsAndReturnWithoutChangingAnySession
+jump-transfer	ID saat uji	1	click	Directory	LabRenderTest.cp30DirectoryShortcutsAndMatchingLocalNames
+keep-payee	ID saat uji	1	click	Editor	LabRenderTest.retryFromFailedStateKeepsPayeeUntilConfirmed
+lab	ID saat uji	7	click	Directory	LabRenderTest.cp35LabHonorsPrivacyAndResetsAfterExit
+lab-account	Sejak CP34	5	click	Lab	LabRenderTest.cp35LabNarrowPickerAndConfirmation
+lab-amount	ID CP34	1	replace	Lab	LabRenderTest.cp35LabLargeTextAndForm
+lab-amount-error	Sejak CP34	0			Tanpa input persis
+lab-apply	Sejak CP34	1	click	Lab	LabRenderTest.cp35LabLargeTextAndForm
+lab-back	ID saat uji	4	click	Lab	LabRenderTest.cp35LabPickerAndMotion
+lab-cancel	Sejak CP34	1	click	Lab	LabRenderTest.cp35LabPickerAndMotion
+lab-change	Sejak CP34	3	click	Lab	LabRenderTest.cp35LabHonorsPrivacyAndResetsAfterExit
+lab-chart-next	ID saat uji	1	click	Lab	LabRenderTest.cp35LabPickerAndMotion
+lab-chart-prev	ID saat uji	2	click	Lab	LabRenderTest.cp35LabNarrowPickerAndConfirmation
+lab-confirm	ID saat uji	1	click	Lab	LabRenderTest.cp35LabCatalogAndSafeActions
+lab-daily	Sejak CP34	1	click	Lab	LabRenderTest.cp35LabCatalogAndSafeActions
+lab-delete	Sejak CP34	4	click	Lab	LabRenderTest.cp35LabNarrowPickerAndConfirmation
+lab-expand	Sejak CP34	2	click	Lab	LabRenderTest.cp35LabNarrowPickerAndConfirmation
+lab-hide	ID saat uji	2	click	Lab	LabRenderTest.cp35LabLargeTextAndForm
+lab-large	ID saat uji	3	click	Lab	LabRenderTest.cp35LabHonorsPrivacyAndResetsAfterExit
+lab-long	Sejak CP34	1	click	Lab	LabRenderTest.cp35LabLargeTextAndForm
+lab-material-1	ID saat uji	1	click	Lab	LabRenderTest.cp35LabCatalogAndSafeActions
+lab-material-2	ID saat uji	2	click	Lab	LabRenderTest.cp35LabNarrowPickerAndConfirmation
+lab-none	Sejak CP34	0			Tanpa input persis
+lab-open-	Sejak CP34	0			Awalan → lab-open-Form
+lab-open-Actions	ID saat uji	2	click	Lab	LabRenderTest.cp35LabNarrowPickerAndConfirmation
+lab-open-Calibration	Sejak CP34	2	click	Lab	LabRenderTest.cp35LabCatalogAndSafeActions
+lab-open-Form	ID saat uji	2	click	Lab	LabRenderTest.cp35LabHonorsPrivacyAndResetsAfterExit
+lab-open-Glass	ID saat uji	2	click	Lab	LabRenderTest.cp35LabNarrowPickerAndConfirmation
+lab-open-Motion	ID saat uji	4	click	Lab	LabRenderTest.cp35LabHonorsPrivacyAndResetsAfterExit
+lab-open-Options	ID saat uji	2	click	Lab	LabRenderTest.cp35LabCatalogAndSafeActions
+lab-open-Picker	ID saat uji	2	click	Lab	LabRenderTest.cp35LabNarrowPickerAndConfirmation
+lab-option-	Sejak CP34	0			Awalan → lab-option-1
+lab-option-1	ID saat uji	1	click	Lab	LabRenderTest.cp35LabNarrowPickerAndConfirmation
+lab-option-2	ID saat uji	1	click	Lab	LabRenderTest.cp35LabPickerAndMotion
+lab-personal	Sejak CP34	0			Tanpa input persis
+lab-picked	Sejak CP34	0			Tanpa input persis
+lab-quiet	ID saat uji	2	click	Lab	LabRenderTest.cp35LabHonorsPrivacyAndResetsAfterExit
+lab-replay	ID CP34	1	click	Lab	LabRenderTest.cp35LabPickerAndMotion
+lab-reset	Sejak CP34	1	click	Lab	LabRenderTest.cp35LabCatalogAndSafeActions
+lab-restore	Sejak CP34	1	click	Lab	LabRenderTest.cp35LabCatalogAndSafeActions
+lab-row	ID saat uji	1	click	Lab	LabRenderTest.cp35LabCatalogAndSafeActions
+lab-save	Sejak CP34	1	click	Lab	LabRenderTest.cp35LabCatalogAndSafeActions
+lab-search	ID saat uji	2	replace	Lab	LabRenderTest.cp35LabNarrowPickerAndConfirmation
+lab-search-clear	ID saat uji	1	click	Lab	LabRenderTest.cp35LabPickerAndMotion
+lab-slow	ID saat uji	1	click	Lab	LabRenderTest.cp35LabPickerAndMotion
+lab-switch	ID CP34	1	click	Lab	LabRenderTest.cp35LabCatalogAndSafeActions
+lab-theme-0	ID saat uji	2	click	Lab	LabRenderTest.cp35LabHonorsPrivacyAndResetsAfterExit
+lab-transfer-proof	ID CP34	3	click	Lab	LabRenderTest.transferProofExerciseCanOnlyReadAndNeverChangesBookOrStorage
+language-id	ID saat uji	2	click	Language	LabRenderTest.expandedSettingsShowEveryAllowedDestinationAndRespectTabGroups
+language-system	ID saat uji	1	click	Language	LabRenderTest.languageThemeAccentAndSwipePreferencesChangeTheLiveWorkspace
+layout-amount	ID CP34	2	replace	Budget	LabRenderTest.reviewedLayoutDiscardsFirstThenCommitsWithoutMovingCash
+layout-browse	ID saat uji	1	click	WidgetLayout	LabRenderTest.customizePreviewKeepsNativeTilesAndCancelsUnsavedReorder
+layout-cancel	ID CP34	1	click	Budget	LabRenderTest.reviewedLayoutDiscardsFirstThenCommitsWithoutMovingCash
+layout-line-00000000-0000-4000-8000-000000000840	ID saat uji	2	click	Budget	LabRenderTest.reviewedLayoutDiscardsFirstThenCommitsWithoutMovingCash
+layout-move	ID CP34	2	click	Budget	LabRenderTest.reviewedLayoutDiscardsFirstThenCommitsWithoutMovingCash
+layout-name	ID CP34	2	replace	Budget	LabRenderTest.reviewedLayoutDiscardsFirstThenCommitsWithoutMovingCash
+layout-name-apply	ID CP34	2	click	Budget	LabRenderTest.reviewedLayoutDiscardsFirstThenCommitsWithoutMovingCash
+layout-open	ID CP34	2	click	Budget	LabRenderTest.reviewedLayoutDiscardsFirstThenCommitsWithoutMovingCash
+layout-reset	ID CP34	1	click	WidgetLayout	LabRenderTest.customizePreviewKeepsNativeTilesAndCancelsUnsavedReorder
+layout-review	ID CP34	2	click	Budget	LabRenderTest.reviewedLayoutDiscardsFirstThenCommitsWithoutMovingCash
+layout-save	ID CP34	1	click	Budget	LabRenderTest.reviewedLayoutDiscardsFirstThenCommitsWithoutMovingCash
+layout-target-00000000-0000-4000-8000-000000000841	ID saat uji	2	click	Budget	LabRenderTest.reviewedLayoutDiscardsFirstThenCommitsWithoutMovingCash
+leather-Slate	ID saat uji	3	click	Appearance	LabRenderTest.cp44AppearanceUndoSurvivesRecreationAndReopeningKeepsSelection
+loan-amount	ID CP34	2	replace	LoanPay	LabRenderTest.loanCreationAndPaymentUseNativeLedger
+loan-calendar	ID CP34	1	click	Loans	LabRenderTest.cp33ReviewInstallmentsAndPaymentWithoutPosting
+loan-chart-next	ID saat uji	1	click	LoanDetail	LabRenderTest.loanCreationAndPaymentUseNativeLedger
+loan-chart-prev	ID saat uji	1	click	LoanDetail	LabRenderTest.loanCreationAndPaymentUseNativeLedger
+loan-confirm	ID CP34	1	click	LoanPaymentDelete	LabRenderTest.loanCreationAndPaymentUseNativeLedger
+loan-correct	ID CP34	1	click	LoanDetail	LabRenderTest.cp30LoanAndPlanningControlsReturnToTheirParents
+loan-create	ID CP34	1	click	Loans	LabRenderTest.loanCreationAndPaymentUseNativeLedger
+loan-delete	ID CP34	1	click	LoanDetail	LabRenderTest.cp30LoanAndPlanningControlsReturnToTheirParents
+loan-edit	ID CP34	1	click	LoanDetail	LabRenderTest.cp30LoanAndPlanningControlsReturnToTheirParents
+loan-fill	ID CP34	1	click	LoanPay	LabRenderTest.cp33ReviewInstallmentsAndPaymentWithoutPosting
+loan-link	ID CP34	1	click	LoanDetail	LabRenderTest.linkedLoanPaymentCanBeRestoredFromNativeReceipt
+loan-link-loan-expense-ui	ID saat uji	1	click	LoanLink	LabRenderTest.linkedLoanPaymentCanBeRestoredFromNativeReceipt
+loan-link-save	ID CP34	1	click	LoanLink	LabRenderTest.linkedLoanPaymentCanBeRestoredFromNativeReceipt
+loan-note	ID CP34	1	click	LoanDetail	LabRenderTest.cp30LoanAndPlanningControlsReturnToTheirParents
+loan-original	ID CP34	1	replace	LoanCreate	LabRenderTest.loanCreationAndPaymentUseNativeLedger
+loan-pay	ID CP34	2	click	LoanDetail	LabRenderTest.cp33ReviewInstallmentsAndPaymentWithoutPosting
+loan-pay-save	ID CP34	1	click	LoanPay	LabRenderTest.loanCreationAndPaymentUseNativeLedger
+loan-payment-a6aeec32-d4a7-41da-868e-575434d36201	ID saat uji	1	click	LoanDetail	LabRenderTest.loanCreationAndPaymentUseNativeLedger
+loan-payment-delete	ID CP34	1	click	LoanPaymentDetail	LabRenderTest.loanCreationAndPaymentUseNativeLedger
+loan-payment-demo-payment	ID saat uji	1	click	LoanDetail	LabRenderTest.cp33ReviewInstallmentsAndPaymentWithoutPosting
+loan-payment-edit	ID CP34	1	click	LoanPaymentDetail	LabRenderTest.cp33ReviewInstallmentsAndPaymentWithoutPosting
+loan-planned	ID CP34	1	replace	LoanCreate	LabRenderTest.loanCreationAndPaymentUseNativeLedger
+loan-rate	ID CP34	1	replace	LoanCreate	LabRenderTest.loanCreationAndPaymentUseNativeLedger
+loan-row-demo-loan	ID saat uji	1	click	Loans	LabRenderTest.cp33ReviewInstallmentsAndPaymentWithoutPosting
+loan-same	ID CP34	1	click	LoanCreate	LabRenderTest.loanCreationAndPaymentUseNativeLedger
+loan-save	ID CP34	1	click	LoanCreate	LabRenderTest.loanCreationAndPaymentUseNativeLedger
+loan-source	ID CP34	2	click	LoanPay	LabRenderTest.loanSourceReturnsToDraftWithoutPosting
+loan-source-00000000-0000-4000-8000-000000000201	ID saat uji	1	click	LoanPay	LabRenderTest.loanSourceReturnsToDraftWithoutPosting
+loan-unlink	ID CP34	1	click	LoanPaymentDetail	LabRenderTest.linkedLoanPaymentCanBeRestoredFromNativeReceipt
+loan-unlink-confirm	ID CP34	1	click	LoanUnlink	LabRenderTest.linkedLoanPaymentCanBeRestoredFromNativeReceipt
+logo-choice-bpd-diy	ID saat uji	1	click	AccountCreate	LabRenderTest.selectWalletFilterFindRegionalBankAndSwitchBackToInitials
+logo-choice-dana	ID saat uji	2	click	AccountEdit	LabRenderTest.cp39AccountAppearanceStaysInDraftAndCanBeCancelled
+logo-group-2	ID saat uji	1	click	AccountCreate	LabRenderTest.selectWalletFilterFindRegionalBankAndSwitchBackToInitials
+logo-mode-auto	ID CP34	2	click	AccountEdit	LabRenderTest.cp39RenameRevertsToOriginalCardAndKeepsSelectionOnBack
+logo-mode-initials	ID saat uji	1	click	AccountEdit	LabRenderTest.selectWalletFilterFindRegionalBankAndSwitchBackToInitials
+logo-next	ID CP34	1	click	AccountCreate	LabRenderTest.selectWalletFilterFindRegionalBankAndSwitchBackToInitials
+logo-picker	ID CP34	9	click	AccountCreate · AccountEdit	LabRenderTest.selectWalletFilterFindRegionalBankAndSwitchBackToInitials
+logo-search	ID saat uji	5	replace	AccountCreate · AccountEdit	LabRenderTest.selectWalletFilterFindRegionalBankAndSwitchBackToInitials
+manage-data-export	ID CP34	1	click	DataManagement	LabRenderTest.dataExportConfigurationControlsRealSpecAndCancellation
+manage-data-import	ID CP34	2	click	DataManagement	LabRenderTest.csvImportReviewAndCommitAreNativeAndKeepBalanceByDefault
+match-next	ID CP34	1	click	Editor	LabRenderTest.reviewAllSimilarDebitsAndReturnToDraftWithoutPosting
+match-prev	ID CP34	1	click	Editor	LabRenderTest.reviewAllSimilarDebitsAndReturnToDraftWithoutPosting
+menu-clear-empty	ID CP34	2	click	Directory	LabRenderTest.directorySearchFindsToolsAndReportsAcrossLanguages
+menu-report-CashFlow	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+menu-report-Contributions	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+menu-report-Drivers	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+menu-report-Fire	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+menu-report-InvestmentCalculator	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+menu-report-NetWorth	ID saat uji	2	click	Directory	LabRenderTest.directorySearchFindsToolsAndReportsAcrossLanguages
+menu-report-Pivot	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+menu-report-Spending	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+menu-report-Trends	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryVisitsEveryFeatureAndReport
+menu-scope-Book	ID saat uji	1	click	Directory	LabRenderTest.cloudDirectoryPairsDestinationsAndKeepsSearchOnOneTrack
+menu-scope-Reports	ID saat uji	4	click	Directory	LabRenderTest.cp30MenuGuideAndSettingsScenes
+menu-scope-Settings	ID saat uji	5	click	Directory	LabRenderTest.cp30MenuGuideAndSettingsScenes
+menu-search	ID saat uji	106	replace	Directory	LabRenderTest.cp35LabHonorsPrivacyAndResetsAfterExit
+menu-search-clear	ID saat uji	1	click	Directory	LabRenderTest.directorySearchFindsToolsAndReportsAcrossLanguages
+merge-payee	ID CP34	1	click	PayeeDetail	LabRenderTest.cp30PayeeGroupsAndRuleControlsReturnToTheirParents
+metadata-confirm-delete	ID CP34	1	click	MetadataDelete	LabRenderTest.payeeManagementUsesNativeFormAndConfirmation
+metadata-name	ID CP34	1	replace	MetadataEditor	LabRenderTest.payeeManagementUsesNativeFormAndConfirmation
+metadata-save	ID CP34	4	click	MetadataEditor	LabRenderTest.payeeManagementUsesNativeFormAndConfirmation
+more-options	ID saat uji	6	click · touch	Editor	LabRenderTest.splitEditorPublishesOneEntryAndShowsAllocation
+navigation-Clear	ID saat uji	2	click	Appearance	LabRenderTest.surfacePickerWorksWithLargeTypeAndReducedMotion
+navigation-Water	ID saat uji	4	click	Appearance	LabRenderTest.cp44AppearanceUndoSurvivesRecreationAndReopeningKeepsSelection
+note	ID saat uji	1	replace	Editor	LabRenderTest.duplicateReceiptAndUnsavedEditsCreateNewDatedDraftOnlyAfterConfirmation
+notice-filter-Hidden	ID saat uji	1	click	Directory	LabRenderTest.notificationReviewHideRestoreAndOpenKeepsExactTagWindow
+notice-filter-Unread	ID saat uji	1	click	Directory	LabRenderTest.notificationReviewHideRestoreAndOpenKeepsExactTagWindow
+notice-hide-0	ID saat uji	1	click	Directory	LabRenderTest.notificationReviewHideRestoreAndOpenKeepsExactTagWindow
+notice-open-0	ID saat uji	1	click	Directory	LabRenderTest.notificationReviewHideRestoreAndOpenKeepsExactTagWindow
+notice-read-all	ID CP34	1	click	Directory	LabRenderTest.notificationReviewHideRestoreAndOpenKeepsExactTagWindow
+notice-restore-0	ID saat uji	1	click	Directory	LabRenderTest.notificationReviewHideRestoreAndOpenKeepsExactTagWindow
+notices-open	ID saat uji	1	click	Directory	LabRenderTest.notificationReviewHideRestoreAndOpenKeepsExactTagWindow
+opening-edit	ID CP34	3	click	AccountDetail	LabRenderTest.cp31AccountPagesReturnToDetailsAndBackCancelsTheReview
+opening-review	ID CP34	3	click	AccountDetail	LabRenderTest.cp31AccountPagesReturnToDetailsAndBackCancelsTheReview
+opening-revise	ID saat uji	3	replace	AccountDetail	LabRenderTest.cp31AccountPagesReturnToDetailsAndBackCancelsTheReview
+opt-ai-cat	ID CP34	1	click	Optimizations	LabRenderTest.aiCategorizationReviewsRealLocalCandidatesWithoutDispatch
+opt-auto	ID CP34	1	click	Optimizations	LabRenderTest.optimizationPickerReviewsDifferencesAndOnlyUpdatesSelectedRows
+opt-help	ID CP34	1	click	Optimizations	LabRenderTest.optimizationPickerReviewsDifferencesAndOnlyUpdatesSelectedRows
+opt-reconcile	ID CP34	1	click	Optimizations	LabRenderTest.optimizationReconciliationRequiresSurvivorAndRestoresBalance
+opt-rule-demo	ID saat uji	1	click	Optimizations	LabRenderTest.optimizationPickerReviewsDifferencesAndOnlyUpdatesSelectedRows
+opt-rule-search	ID CP34	1	replace	Optimizations	LabRenderTest.optimizationPickerReviewsDifferencesAndOnlyUpdatesSelectedRows
+opt-transfers	ID CP34	1	click	Optimizations	LabRenderTest.cloudDirectoryTransferReviewKeepsFiltersAndSkippedRowsUntilRescan
+optional-clear-reference	ID saat uji	1	click	Editor	LabRenderTest.optionalDraftClearConfirmsAndInvalidLinkIsVisibleBeforeSave
+optional-clear-tags	ID saat uji	1	click	Editor	LabRenderTest.optionalDraftClearConfirmsAndInvalidLinkIsVisibleBeforeSave
+optional-clear-url	ID saat uji	2	click	Editor	LabRenderTest.optionalDraftClearConfirmsAndInvalidLinkIsVisibleBeforeSave
+optional-remove-confirm	ID CP34	3	click	OptionalDraftRemove	LabRenderTest.optionalDraftClearConfirmsAndInvalidLinkIsVisibleBeforeSave
+other	ID saat uji	4	click · touch	Editor	LabRenderTest.sampleEditorPickersOptionsAndDiscard
+outside-apply	ID CP34	1	click	Receipt	LabRenderTest.outsideWalletReviewCanBeCancelledAndUndone
+outside-cancel	ID CP34	1	click	Receipt	LabRenderTest.outsideWalletReviewCanBeCancelledAndUndone
+outside-review	ID CP34	3	click	Receipt	LabRenderTest.outsideWalletReviewCanBeCancelledAndUndone
+payday-28	ID saat uji	1	click	General	LabRenderTest.paydayPreferenceOpensAnInclusiveJournalAndIsAvailableFromDateFilters
+payday-choice	ID CP34	1	click	General	LabRenderTest.paydayPreferenceOpensAnInclusiveJournalAndIsAvailableFromDateFilters
+payday-journal	ID CP34	1	click	General	LabRenderTest.paydayPreferenceOpensAnInclusiveJournalAndIsAvailableFromDateFilters
+payee-00000000-0000-4000-8000-000000000550	ID saat uji	1	click	PayeeDirectory	LabRenderTest.entityDetailsRemainReachableAndBackRestoresList
+payee-aliases	ID CP34	1	click	PayeeDetail	LabRenderTest.cp30PayeeGroupsAndRuleControlsReturnToTheirParents
+payee-batch	ID CP34	1	click	PayeeDirectory	LabRenderTest.changeSelectedPayeeModeViaReviewKeepsOthersAndPostedBalances
+payee-batch-apply	ID CP34	1	click	PayeeDirectory	LabRenderTest.changeSelectedPayeeModeViaReviewKeepsOthersAndPostedBalances
+payee-batch-mode-Off	ID saat uji	1	click	PayeeDirectory	LabRenderTest.changeSelectedPayeeModeViaReviewKeepsOthersAndPostedBalances
+payee-batch-review	ID CP34	1	click	PayeeDirectory	LabRenderTest.changeSelectedPayeeModeViaReviewKeepsOthersAndPostedBalances
+payee-bulk	ID CP34	1	click	PayeeSettings	LabRenderTest.cp30PayeeGroupsAndRuleControlsReturnToTheirParents
+payee-description-toggle	ID CP34	1	click	PayeeSettings	LabRenderTest.payeeSettingsChangesFutureImportOnlyAndManagesIgnoredNames
+payee-entries	ID saat uji	1	click	PayeeDetail	LabRenderTest.cp34ReadingAndManagementStaySeparate
+payee-ignore-add	ID CP34	1	click	PayeeSettings	LabRenderTest.payeeSettingsChangesFutureImportOnlyAndManagesIgnoredNames
+payee-journal	ID CP34	1	click	PayeeDetail	LabRenderTest.cp34ReadingAndManagementStaySeparate
+payee-manage	ID saat uji	6	click	PayeeDetail	LabRenderTest.payeeManagementUsesNativeFormAndConfirmation
+payee-settings	ID saat uji	4	click	PayeeDirectory	LabRenderTest.nativeSectionHostsSwitchAllChildrenAndReturnFromBothPlannedDetails
+payment	ID saat uji	2	click · touch	Editor	LabRenderTest.sampleEditorPickersOptionsAndDiscard
+period-2026-11	ID saat uji	1	click	Period	LabRenderTest.changingPeriodClearsOnlyConflictingDateScopesAndChipsRemoveOneRule
+period-choice-All	ID saat uji	1	click	Report	LabRenderTest.cp29CashFlowKeepsOneRuleWhenDatesCoincide
+period-choice-Three	ID saat uji	1	click	Report	LabRenderTest.cashFlowPresetAndDeltaFromTheSheetOpenTheExactJournalSlice
+period-choice-Twelve	ID saat uji	1	click	Report	LabRenderTest.cp29CashFlowKeepsOneRuleWhenDatesCoincide
+period-clear	ID CP34	1	click	tab-Journal	LabRenderTest.cp30ConnectedSampleBrowseAndCancelNeverPosts
+period-from	ID CP34	2	replace	tab-Journal	LabRenderTest.cp30ConnectedSampleBrowseAndCancelNeverPosts
+period-picker	ID saat uji	2	click	tab-Dashboard	LabRenderTest.cp38HeaderControlsShareHeightAndKeepTheSameMonthOnCancel
+period-picker-back	ID saat uji	4	click · touch	tab-Dashboard	LabRenderTest.cp38HeaderControlsShareHeightAndKeepTheSameMonthOnCancel
+period-picker-next	ID saat uji	2	click	tab-Dashboard	LabRenderTest.cp38HeaderControlsShareHeightAndKeepTheSameMonthOnCancel
+period-recent	ID saat uji	1	click	tab-Journal	LabRenderTest.cp30ConnectedSampleBrowseAndCancelNeverPosts
+period-toggle	ID CP34	1	click	tab-Journal	LabRenderTest.cp30ConnectedSampleBrowseAndCancelNeverPosts
+period-type	ID saat uji	2	click	tab-Journal	LabRenderTest.cp30ConnectedSampleBrowseAndCancelNeverPosts
+period-type-pair	ID saat uji	1	click	tab-Journal	LabRenderTest.cp30ConnectedSampleBrowseAndCancelNeverPosts
+pick-00000000-0000-4000-8000-000000000201	ID saat uji	3	click	Destination · Source	LabRenderTest.pickerPreservesAmountAndSavePublishesOnce
+pick-3808d716-431e-4545-bb10-b873bcf06adc	ID saat uji	1	click	Source	LabRenderTest.selectWalletFilterFindRegionalBankAndSwitchBackToInitials
+pick-qris	ID saat uji	2	click · touch	Payment	LabRenderTest.sampleEditorPickersOptionsAndDiscard
+picker-add-payee	ID CP34	1	click	Payee	LabRenderTest.inlineMetadataCreationPreservesTransactionDraftAndBalances
+picker-add-tag	ID CP34	1	click	Tags	LabRenderTest.inlineMetadataCreationPreservesTransactionDraftAndBalances
+picker-category-create	ID saat uji	1	click	Category	LabRenderTest.categoryCreateHierarchyEditDeleteAndInlineDraftPreserveBalances
+pickerSearch	ID saat uji	1	replace	Source	LabRenderTest.selectWalletFilterFindRegionalBankAndSwitchBackToInitials
+pickerSearch-clear	ID saat uji	1	click	Source	LabRenderTest.pickerChoicesKeepDraftAndDoNotRepeatSearchForThreePaymentTypes
+pivot-Account	ID saat uji	2	click	Report	LabRenderTest.cp42GroupedAndAccountReportsKeepSourceWhenGoingBack
+pivot-Category	ID saat uji	1	click	Report	LabRenderTest.periodReportsSwitchAxesAndNavigateHistoryWithoutPosting
+pivot-Payee	ID saat uji	1	click	Report	LabRenderTest.periodReportsSwitchAxesAndNavigateHistoryWithoutPosting
+pivot-Payment	ID saat uji	1	click	Report	LabRenderTest.periodReportsSwitchAxesAndNavigateHistoryWithoutPosting
+pivot-bookmarks	ID CP34	1	click	Report	LabRenderTest.pivotSavedScopeCanBeReopenedAndRemovedFromReport
+pivot-confirm-0	ID saat uji	1	click	Report	LabRenderTest.pivotSavedScopeCanBeReopenedAndRemovedFromReport
+pivot-delete-0	ID saat uji	1	click	Report	LabRenderTest.pivotSavedScopeCanBeReopenedAndRemovedFromReport
+pivot-journal	ID CP34	3	click · touch	Report	LabRenderTest.cp42GroupedAndAccountReportsKeepSourceWhenGoingBack
+pivot-month-2026-12	ID saat uji	1	click	Report	LabRenderTest.drillIntoCashDaysAccountsAndPivotFromReport
+pivot-months	ID saat uji	1	click	Report	LabRenderTest.drillIntoCashDaysAccountsAndPivotFromReport
+pivot-name	ID CP34	1	replace	Report	LabRenderTest.pivotSavedScopeCanBeReopenedAndRemovedFromReport
+pivot-row-0	ID saat uji	4	click	Report	LabRenderTest.drillIntoCashDaysAccountsAndPivotFromReport
+pivot-save	ID CP34	1	click	Report	LabRenderTest.pivotSavedScopeCanBeReopenedAndRemovedFromReport
+pivot-view-0	ID saat uji	1	click	Report	LabRenderTest.pivotSavedScopeCanBeReopenedAndRemovedFromReport
+plan-filter	ID saat uji	2	click	Planned	LabRenderTest.filterPlansAndPreviewBillsWithoutRecordingThem
+plan-period-Week	ID saat uji	2	click	Planned	LabRenderTest.filterPlansAndPreviewBillsWithoutRecordingThem
+plan-record	ID CP34	1	click	Planned	LabRenderTest.scheduleFromPlanAndValidateIncomeBeforeUndo
+plan-reset	ID CP34	1	click	Planned	LabRenderTest.filterPlansAndPreviewBillsWithoutRecordingThem
+plan-search	ID saat uji	1	replace	Planned	LabRenderTest.filterPlansAndPreviewBillsWithoutRecordingThem
+planned-toggle	ID saat uji	2	click	Editor	LabRenderTest.scheduleFromPlanAndValidateIncomeBeforeUndo
+planning-bills	ID CP34	1	click	Planned	LabRenderTest.journalSlipPlanningLinksReturnWithTheirScheduleFilters
+planning-budget	ID saat uji	1	click	Planned	LabRenderTest.journalSlipPlanningLinksReturnWithTheirScheduleFilters
+planning-goals	ID CP34	1	click	Planned	LabRenderTest.journalSlipPlanningLinksReturnWithTheirScheduleFilters
+planning-trackers	ID CP34	1	click	Planned	LabRenderTest.journalSlipPlanningLinksReturnWithTheirScheduleFilters
+portfolio-4ae56ba7-3ea6-4feb-997d-ed902028a7a1	ID saat uji	1	click	Investments	LabRenderTest.portfolioCreatesAndRecordsCashWithoutChangingJournal
+portfolio-add-event	ID CP34	2	click	PortfolioDetail	LabRenderTest.cp33ExampleInvestmentActionsKeepTheirOrigin
+portfolio-clear	ID CP34	1	click	PortfolioDetail	LabRenderTest.manualPriceCompletesPositionWithoutTouchingAccountBalances
+portfolio-create	ID CP34	1	click	Investments	LabRenderTest.portfolioCreatesAndRecordsCashWithoutChangingJournal
+portfolio-csv-paste	ID saat uji	2	replace	PortfolioImport	LabRenderTest.cp43EmptyAndDuplicateImportCannotChangeThePosition
+portfolio-csv-read	ID saat uji	2	click	PortfolioImport	LabRenderTest.cp43EmptyAndDuplicateImportCannotChangeThePosition
+portfolio-delete	ID CP34	1	click	PortfolioDetail	LabRenderTest.cp30InvestmentControlsReturnToTheirParents
+portfolio-demo-equity	ID saat uji	3	click	Investments	LabRenderTest.cp33ExampleInvestmentActionsKeepTheirOrigin
+portfolio-description	ID CP34	1	replace	PortfolioEditor	LabRenderTest.cp34InspectAndCancelSecondaryActions
+portfolio-edit	ID CP34	1	click	PortfolioDetail	LabRenderTest.cp34InspectAndCancelSecondaryActions
+portfolio-enabled	ID CP34	1	click	PortfolioEditor	LabRenderTest.cp34InspectAndCancelSecondaryActions
+portfolio-event-back	ID CP34	1	click	PortfolioDetail	LabRenderTest.cp33SavedInvestmentRecordsAndQuarterlyReports
+portfolio-event-date	ID CP34	1	click	PortfolioEventEditor	LabRenderTest.cp33ExampleInvestmentActionsKeepTheirOrigin
+portfolio-event-date-2026-12-14	ID saat uji	1	click	PortfolioEventEditor	LabRenderTest.cp33ExampleInvestmentActionsKeepTheirOrigin
+portfolio-event-delete-dep	ID saat uji	1	click	PortfolioDetail	LabRenderTest.cp30InvestmentControlsReturnToTheirParents
+portfolio-event-dep	ID saat uji	1	click	PortfolioDetail	LabRenderTest.cp30InvestmentControlsReturnToTheirParents
+portfolio-event-edit-fee	ID saat uji	1	click	PortfolioDetail	LabRenderTest.cp33SavedInvestmentRecordsAndQuarterlyReports
+portfolio-event-fee	ID CP34	6	click · replace	PortfolioDetail · PortfolioEventEditor	LabRenderTest.cp33ExampleInvestmentActionsKeepTheirOrigin
+portfolio-event-kind	ID CP34	1	click	PortfolioEventEditor	LabRenderTest.cp33ExampleInvestmentActionsKeepTheirOrigin
+portfolio-event-price	ID CP34	4	replace	PortfolioEventEditor	LabRenderTest.cp43HoldingTradePreviewRejectsOversellAndPreservesAccountCash
+portfolio-event-save	ID CP34	4	click	PortfolioEventEditor	LabRenderTest.cp43HoldingTradePreviewRejectsOversellAndPreservesAccountCash
+portfolio-event-units	ID CP34	4	replace	PortfolioEventEditor	LabRenderTest.cp43HoldingTradePreviewRejectsOversellAndPreservesAccountCash
+portfolio-import	ID CP34	3	click	PortfolioDetail	LabRenderTest.portfolioImportMapsAndCommitsRealTrades
+portfolio-import-commit	ID saat uji	1	click	PortfolioImport	LabRenderTest.portfolioImportMapsAndCommitsRealTrades
+portfolio-import-review	ID saat uji	4	click	PortfolioImport	LabRenderTest.deselectUnaffordableBuyAndRejectStaleReviewWhenRestored
+portfolio-import-row-2	ID saat uji	2	click	PortfolioImport	LabRenderTest.deselectUnaffordableBuyAndRejectStaleReviewWhenRestored
+portfolio-income	ID CP34	2	click	PortfolioDetail	LabRenderTest.cp33SavedInvestmentRecordsAndQuarterlyReports
+portfolio-kind-Buy	ID saat uji	1	click	PortfolioEventEditor	LabRenderTest.cp33ExampleInvestmentActionsKeepTheirOrigin
+portfolio-map-price	ID saat uji	3	click	PortfolioImport	LabRenderTest.portfolioMapBlocksDuplicateAndRecoversBeforeReview
+portfolio-map-price-price	ID saat uji	1	click	PortfolioImport	LabRenderTest.portfolioMapBlocksDuplicateAndRecoversBeforeReview
+portfolio-map-price-quantity	ID saat uji	1	click	PortfolioImport	LabRenderTest.portfolioMapBlocksDuplicateAndRecoversBeforeReview
+portfolio-mark-BBCA	ID saat uji	1	click	PortfolioDetail	LabRenderTest.cp43HoldingTradePreviewRejectsOversellAndPreservesAccountCash
+portfolio-mark-TEST	ID saat uji	1	click	PortfolioDetail	LabRenderTest.manualPriceCompletesPositionWithoutTouchingAccountBalances
+portfolio-name	ID CP34	1	replace	PortfolioEditor	LabRenderTest.cp34InspectAndCancelSecondaryActions
+portfolio-save	ID CP34	1	click	PortfolioEditor	LabRenderTest.portfolioCreatesAndRecordsCashWithoutChangingJournal
+portfolio-search	ID CP34	1	replace	PortfolioDetail	LabRenderTest.cp34InspectAndCancelSecondaryActions
+portfolio-summary	ID saat uji	15	click · touch	tab-Accounts	LabRenderTest.accountScrollNeverTogglesTheBreakdown
+portfolio-tab-0	ID saat uji	3	click	PortfolioDetail	LabRenderTest.cp43EmptyAndDuplicateImportCannotChangeThePosition
+portfolio-tab-1	ID saat uji	9	click	PortfolioDetail	LabRenderTest.cp33ExampleInvestmentActionsKeepTheirOrigin
+portfolio-tab-2	ID saat uji	5	click	PortfolioDetail	LabRenderTest.cp33ExampleInvestmentActionsKeepTheirOrigin
+portfolio-type-Savings	ID saat uji	1	click	PortfolioEditor	LabRenderTest.cp34InspectAndCancelSecondaryActions
+postpone-date	ID saat uji	2	click	BillDetail	LabRenderTest.cp41PostponeCancelRestoreSkipPauseAndStop
+postpone-date-2026-12-19	ID saat uji	2	click	BillDetail	LabRenderTest.cp41PostponeCancelRestoreSkipPauseAndStop
+postpone-restore	Sejak CP34	1	click	BillDetail	LabRenderTest.cp41PostponeCancelRestoreSkipPauseAndStop
+postpone-save	Sejak CP34	2	click · touch	BillDetail	LabRenderTest.cp41PostponeCancelRestoreSkipPauseAndStop
+projection-cancel	Sejak CP34	1	click	Report	LabRenderTest.cp43ProjectionGoalBreakdownLossAndCancellation
+projection-chart	ID saat uji	2	touch	Report	LabRenderTest.investmentProjectionShowsRealInputsAndInteractiveChart
+projection-chart-next	ID saat uji	1	click	Report	LabRenderTest.cp43ProjectionGoalBreakdownLossAndCancellation
+projection-chart-prev	ID saat uji	1	click	Report	LabRenderTest.cp43ProjectionGoalBreakdownLossAndCancellation
+projection-configure	ID CP34	10	click	Report	LabRenderTest.cp43ReachedAndZeroYearsHaveNoFalsePeriodSteps
+projection-contribution	ID CP34	1	replace	Report	LabRenderTest.cp43ProjectionGoalBreakdownLossAndCancellation
+projection-gain	Sejak CP34	0			Tanpa input persis
+projection-goal	Sejak CP34	1	click	Report	LabRenderTest.cp43ProjectionGoalBreakdownLossAndCancellation
+projection-initial	ID CP34	3	replace	Report	LabRenderTest.cp43ReachedAndZeroYearsHaveNoFalsePeriodSteps
+projection-metric-0	ID saat uji	1	click	Report	LabRenderTest.cp43ProjectionGoalBreakdownLossAndCancellation
+projection-metric-2	ID saat uji	1	click	Report	LabRenderTest.cp32DailyChangesRiskAndChartCursors
+projection-paid	Sejak CP34	0			Tanpa input persis
+projection-preset-djia	ID saat uji	1	click	Report	LabRenderTest.cp34InspectAndCancelSecondaryActions
+projection-rate	ID CP34	3	replace	Report	LabRenderTest.cp43ReachedAndZeroYearsHaveNoFalsePeriodSteps
+projection-reset	Sejak CP34	2	click	Report	LabRenderTest.cp43ProjectionGoalBreakdownLossAndCancellation
+projection-results	ID CP34	6	click	Report	LabRenderTest.cp43ReachedAndZeroYearsHaveNoFalsePeriodSteps
+projection-return-back	ID CP34	1	click	Report	LabRenderTest.cp34InspectAndCancelSecondaryActions
+projection-return-preset	ID CP34	3	click	Report	LabRenderTest.cp33SmallScreenCalculatorAndHoldings
+projection-seed-3	ID saat uji	1	click	Report	LabRenderTest.investmentProjectionShowsRealInputsAndInteractiveChart
+projection-step-1	ID saat uji	8	click	Report	LabRenderTest.cp43ReachedAndZeroYearsHaveNoFalsePeriodSteps
+projection-step-2	ID saat uji	2	click	Report	LabRenderTest.inverseProjectionReplacesTheSeedOnlyAfterExplicitApply
+projection-term-5	ID saat uji	2	click	Report	LabRenderTest.cp43ProjectionGoalBreakdownLossAndCancellation
+projection-use-current	ID CP34	1	click	Report	LabRenderTest.cp34InspectAndCancelSecondaryActions
+projection-years	ID CP34	3	replace	Report	LabRenderTest.cp43ReachedAndZeroYearsHaveNoFalsePeriodSteps
+proof-check	ID CP34	10	click	Lab	LabRenderTest.transferProofExerciseCanOnlyReadAndNeverChangesBookOrStorage
+proof-close	ID CP34	8	click	Lab	LabRenderTest.transferProofExerciseCanOnlyReadAndNeverChangesBookOrStorage
+proof-options	ID CP34	8	click	Lab	LabRenderTest.transferDenialsHideAccountsAndNeverOfferAnotherPost
+quick-Expense	ID saat uji	1	click	tab-Journal	LabRenderTest.drillThroughUsesTheExactPivotScopeAndExportClosesToTheSameResult
+quick-Income	ID saat uji	2	touch	tab-Journal	LabRenderTest.journalAmountShowsOnlyTheCurrentValueMidTransition
+quick-Transfer	ID saat uji	2	click	tab-Journal	LabRenderTest.journalTransferScopeCannotLookLikeAZeroBalance
+quick-date-2026-12-15	ID saat uji	1	click	DatePicker	LabRenderTest.clockAcceptsDigitsAndPastedTimesWithoutMovingTheDraftUntilApply
+quick-date-2026-12-16	ID saat uji	1	click	DatePicker	LabRenderTest.clockAcceptsDigitsAndPastedTimesWithoutMovingTheDraftUntilApply
+rail-help	ID CP34	2	click	Directory · Report	LabRenderTest.expandedReportsSelectEveryPageAndKeepIndependentRail
+rail-home	ID saat uji	2	click	Language · Report	LabRenderTest.expandedReportsSelectEveryPageAndKeepIndependentRail
+rail-report-CashFlow	ID saat uji	2	click	Report	LabRenderTest.expandedReportsSelectEveryPageAndKeepIndependentRail
+rail-report-Contributions	ID saat uji	1	click	Report	LabRenderTest.expandedReportsSelectEveryPageAndKeepIndependentRail
+rail-report-Drivers	ID saat uji	1	click	Report	LabRenderTest.expandedReportsSelectEveryPageAndKeepIndependentRail
+rail-report-Fire	ID saat uji	1	click	Report	LabRenderTest.expandedReportsSelectEveryPageAndKeepIndependentRail
+rail-report-InvestmentCalculator	ID saat uji	1	click	Report	LabRenderTest.expandedReportsSelectEveryPageAndKeepIndependentRail
+rail-report-NetWorth	ID saat uji	1	click	Report	LabRenderTest.expandedReportsSelectEveryPageAndKeepIndependentRail
+rail-report-Pivot	ID saat uji	1	click	Report	LabRenderTest.expandedReportsSelectEveryPageAndKeepIndependentRail
+rail-report-Spending	ID saat uji	1	click	Report	LabRenderTest.expandedReportsSelectEveryPageAndKeepIndependentRail
+rail-report-Trends	ID saat uji	1	click	Report	LabRenderTest.expandedReportsSelectEveryPageAndKeepIndependentRail
+rail-toggle	ID saat uji	4	click	Appearance · Household · Report	LabRenderTest.expandedReportsSelectEveryPageAndKeepIndependentRail
+range-account-00000000-0000-4000-8000-000000000200	ID saat uji	1	click	Report	LabRenderTest.pivotSavedScopeCanBeReopenedAndRemovedFromReport
+range-account-00000000-0000-4000-8000-000000000202	ID saat uji	1	click	Report	LabRenderTest.cp42CashFlowScopeMatchesJournalAndExportThenResets
+range-accounts	ID CP34	7	click	Report	LabRenderTest.pivotSavedScopeCanBeReopenedAndRemovedFromReport
+range-all	ID CP34	1	click	Report	LabRenderTest.pivotSavedScopeCanBeReopenedAndRemovedFromReport
+range-axes	ID CP34	9	click	Report	LabRenderTest.cp42CashFlowScopeMatchesJournalAndExportThenResets
+range-axis-Payee	ID saat uji	6	click	Report	LabRenderTest.adjustableReportRangeAcrossSixScreensOpensMatchingJournalAndExport
+range-axis-Payment	ID saat uji	1	click	Report	LabRenderTest.cp42CashFlowScopeMatchesJournalAndExportThenResets
+range-backward	ID saat uji	2	click	Report	LabRenderTest.cp42CashFlowScopeMatchesJournalAndExportThenResets
+range-balance	ID CP34	8	click	Report	LabRenderTest.cp31ReportChoicesCloseBeforeGoingBackToOverview
+range-change-new-0	ID saat uji	1	click	Report	LabRenderTest.cashFlowPresetAndDeltaFromTheSheetOpenTheExactJournalSlice
+range-compare	ID CP34	1	click	Report	LabRenderTest.cashFlowPresetAndDeltaFromTheSheetOpenTheExactJournalSlice
+range-custom	ID CP34	2	click	Report	LabRenderTest.cp29CashFlowKeepsOneRuleWhenDatesCoincide
+range-export	ID CP34	2	click	Report	LabRenderTest.cp42CashFlowScopeMatchesJournalAndExportThenResets
+range-forward	ID saat uji	2	click	Report	LabRenderTest.cp42CashFlowScopeMatchesJournalAndExportThenResets
+range-from	ID CP34	3	replace	Report	LabRenderTest.cp29CashFlowKeepsOneRuleWhenDatesCoincide
+range-journal	ID CP34	6	click	Report	LabRenderTest.cp30CashSectionsKeepCustomDatesAndBackUnwindsOneLevel
+range-metric-Expense	ID saat uji	1	click	Report	LabRenderTest.cp42CashFlowScopeMatchesJournalAndExportThenResets
+range-metric-Net	ID saat uji	1	click	Report	LabRenderTest.cashFlowPresetAndDeltaFromTheSheetOpenTheExactJournalSlice
+range-open	ID CP34	19	click	Report	LabRenderTest.pivotSavedScopeCanBeReopenedAndRemovedFromReport
+range-outside	ID CP34	1	click	Report	LabRenderTest.balanceBreakdownOpensOnlyTheExternalTransferInItsMonth
+range-periods	ID CP34	6	click	Report	LabRenderTest.cp29CashFlowKeepsOneRuleWhenDatesCoincide
+range-reset	Sejak CP34	1	click	Report	LabRenderTest.cp42CashFlowScopeMatchesJournalAndExportThenResets
+range-return	ID CP34	1	click	Report	LabRenderTest.cp31ReportChoicesCloseBeforeGoingBackToOverview
+range-row-0	ID saat uji	1	click	Report	LabRenderTest.cp42CashFlowScopeMatchesJournalAndExportThenResets
+range-run	ID CP34	16	click	Report	LabRenderTest.cp42CashFlowScopeMatchesJournalAndExportThenResets
+range-scope	Sejak CP34	0			Tanpa input persis
+range-to	ID CP34	1	replace	Report	LabRenderTest.cp30CashSectionsKeepCustomDatesAndBackUnwindsOneLevel
+receipt-budget-00000000-0000-4000-8000-000000000845	ID saat uji	1	click	Receipt	LabRenderTest.receiptExplainsAllocationAndOpensItsExactJournal
+receipt-delete	ID CP34	5	click	Receipt · tab-Dashboard	LabRenderTest.cp40ReceiptsIdentifyBothTransferLegsAndIsolateOtherActions
+receipt-duplicate	ID CP34	1	click	Receipt	LabRenderTest.duplicateReceiptAndUnsavedEditsCreateNewDatedDraftOnlyAfterConfirmation
+receipt-edit	ID CP34	1	click	Receipt	LabRenderTest.duplicateReceiptAndUnsavedEditsCreateNewDatedDraftOnlyAfterConfirmation
+receipt-links	ID saat uji	2	click	Receipt	LabRenderTest.receiptExplainsAllocationAndOpensItsExactJournal
+receipt-loan	ID CP34	1	click	Receipt	LabRenderTest.linkedLoanPaymentCanBeRestoredFromNativeReceipt
+receipt-pair	Sejak CP34	0			Tanpa input persis
+receipt-tracker-00000000-0000-4000-8000-000000000880	ID saat uji	1	click	Receipt	LabRenderTest.receiptExplainsAllocationAndOpensItsExactJournal
+reconcile-confirm	ID CP34	1	click	ReconcileConfirm	LabRenderTest.optimizationReconciliationRequiresSurvivorAndRestoresBalance
+reconcile-group-0	ID saat uji	1	click	Reconciliation	LabRenderTest.optimizationReconciliationRequiresSurvivorAndRestoresBalance
+reconcile-keep-ui-duplicate-a	ID saat uji	1	click	ReconcileConfirm	LabRenderTest.optimizationReconciliationRequiresSurvivorAndRestoresBalance
+reconcile-restore-04927662-af68-42e3-a983-0bb136d9e3dc	ID saat uji	1	click	Reconciliation	LabRenderTest.optimizationReconciliationRequiresSurvivorAndRestoresBalance
+reconcile-restore-confirm	ID CP34	1	click	ReconcileRestore	LabRenderTest.optimizationReconciliationRequiresSurvivorAndRestoresBalance
+reconcile-tab-2	ID saat uji	1	click	Reconciliation	LabRenderTest.optimizationReconciliationRequiresSurvivorAndRestoresBalance
+refund-amount	ID saat uji	5	replace	Receipt	LabRenderTest.splitPickerGivesOnlySelectedCategoryRefundCredit
+refund-cancel	ID saat uji	1	click	Receipt	LabRenderTest.linkRefundReopenChangeFromCreditAndConfirmRemoval
+refund-confirm	ID saat uji	1	click	Receipt	LabRenderTest.linkRefundReopenChangeFromCreditAndConfirmRemoval
+refund-edit-00000000-0000-4000-8000-000000001598	ID saat uji	1	click	Receipt	LabRenderTest.linkRefundReopenChangeFromCreditAndConfirmRemoval
+refund-part-00000000-0000-4000-8000-000000000100	ID saat uji	1	click	Receipt	LabRenderTest.splitPickerGivesOnlySelectedCategoryRefundCredit
+refund-preview	ID saat uji	4	click	Receipt	LabRenderTest.splitPickerGivesOnlySelectedCategoryRefundCredit
+refund-row-00000000-0000-4000-8000-000000001595	ID saat uji	3	click	Receipt	LabRenderTest.splitPickerGivesOnlySelectedCategoryRefundCredit
+refund-row-00000000-0000-4000-8000-000000001598	ID saat uji	1	click	Receipt	LabRenderTest.linkFromCreditAndIsolateBothOriginalRowsInJournal
+refund-save	ID saat uji	4	click	Receipt	LabRenderTest.splitPickerGivesOnlySelectedCategoryRefundCredit
+refund-search	ID saat uji	2	replace	Receipt	LabRenderTest.linkRefundReopenChangeFromCreditAndConfirmRemoval
+refund-unlink-00000000-0000-4000-8000-000000001598	ID saat uji	2	click	Receipt	LabRenderTest.linkRefundReopenChangeFromCreditAndConfirmRemoval
+register-commit	ID CP34	4	click	RegisterImport · tab-Dashboard	LabRenderTest.ynabRegisterCreatesNewAccountAndKeepsExistingBalances
+register-confirm	ID CP34	6	click	RegisterImport · tab-Dashboard	LabRenderTest.checkingAnAmbiguousDateRecomputesThePreviewAndRetiresTheOldApproval
+register-details	ID saat uji	2	click	RegisterImport	LabRenderTest.registerDrillDownFiltersBothLegsAndForgetsConsentWithoutChangingTheLedger
+register-done	ID CP34	1	click	RegisterImport	LabRenderTest.ynabRegisterCreatesNewAccountAndKeepsExistingBalances
+register-file	ID saat uji	1	click	RegisterImport	LabRenderTest.restoredPickerAcceptsTheOriginalResultOnceWithoutLaunchingAgain
+register-kind-Expense	ID saat uji	1	click	RegisterImport	LabRenderTest.registerDrillDownFiltersBothLegsAndForgetsConsentWithoutChangingTheLedger
+register-kind-Transfer	ID saat uji	1	click	RegisterImport	LabRenderTest.smallRegisterCanInspectOneTransferAndReturnWithSystemBack
+register-paste	ID saat uji	5	replace	RegisterImport · tab-Dashboard	LabRenderTest.fixingPastedRegisterDoesNotRequireRepastingOrReusingConsent
+register-picker	ID saat uji	1	click	RegisterImport	LabRenderTest.smallRegisterCanInspectOneTransferAndReturnWithSystemBack
+register-read	ID saat uji	5	click	RegisterImport · tab-Dashboard	LabRenderTest.fixingPastedRegisterDoesNotRequireRepastingOrReusingConsent
+register-retry	ID CP34	3	click	RegisterImport	LabRenderTest.fixingPastedRegisterDoesNotRequireRepastingOrReusingConsent
+register-row-1	ID saat uji	1	click	RegisterImport	LabRenderTest.registerDrillDownFiltersBothLegsAndForgetsConsentWithoutChangingTheLedger
+register-search	ID saat uji	2	replace	RegisterImport	LabRenderTest.registerDrillDownFiltersBothLegsAndForgetsConsentWithoutChangingTheLedger
+register-search-clear	ID saat uji	1	click	RegisterImport	LabRenderTest.registerDrillDownFiltersBothLegsAndForgetsConsentWithoutChangingTheLedger
+register-summary	ID saat uji	1	click	RegisterImport	LabRenderTest.registerDrillDownFiltersBothLegsAndForgetsConsentWithoutChangingTheLedger
+register-switch-date	ID CP34	2	click	RegisterImport	LabRenderTest.checkingAnAmbiguousDateRecomputesThePreviewAndRetiresTheOldApproval
+register-undo	ID CP34	3	click	RegisterImport · tab-Dashboard	LabRenderTest.registerCompletionCannotUndoAnotherBookOrCloseTheWrongScreen
+remove-day	ID saat uji	1	click	tab-Journal	LabRenderTest.inspectByTapDragAndDayButtonsThenOpenOnlyThatJournalDay
+remove-detail	ID saat uji	1	click	tab-Journal	LabRenderTest.recordDetailCanBeSavedRenamedAndApplied
+remove-min	ID saat uji	1	click	tab-Journal	LabRenderTest.changingPeriodClearsOnlyConflictingDateScopesAndChipsRemoveOneRule
+report-CashFlow	ID saat uji	1	touch	tab-Analysis	LabRenderTest.reportTilesAndCatalogRowsReturnToTheSameBook
+report-Contributions	ID saat uji	1	touch	tab-Analysis	LabRenderTest.reportTilesAndCatalogRowsReturnToTheSameBook
+report-Drivers	ID saat uji	1	touch	tab-Analysis	LabRenderTest.reportTilesAndCatalogRowsReturnToTheSameBook
+report-Fire	ID saat uji	1	touch	tab-Analysis	LabRenderTest.reportTilesAndCatalogRowsReturnToTheSameBook
+report-InvestmentCalculator	ID saat uji	1	touch	tab-Analysis	LabRenderTest.reportTilesAndCatalogRowsReturnToTheSameBook
+report-NetWorth	ID saat uji	1	touch	tab-Analysis	LabRenderTest.reportTilesAndCatalogRowsReturnToTheSameBook
+report-Pivot	ID saat uji	1	touch	tab-Analysis	LabRenderTest.reportTilesAndCatalogRowsReturnToTheSameBook
+report-Spending	ID saat uji	1	touch	tab-Analysis	LabRenderTest.reportTilesAndCatalogRowsReturnToTheSameBook
+report-Trends	ID saat uji	1	touch	tab-Analysis	LabRenderTest.reportTilesAndCatalogRowsReturnToTheSameBook
+report-month-1	ID saat uji	1	click	Report	LabRenderTest.cp29CashFlowKeepsOneRuleWhenDatesCoincide
+report-next	ID CP34	1	click	Report	LabRenderTest.cp29CashFlowKeepsOneRuleWhenDatesCoincide
+report-period	ID saat uji	2	click	Report	LabRenderTest.cp29CashFlowKeepsOneRuleWhenDatesCoincide
+report-prev	ID CP34	2	click	Report	LabRenderTest.optionalInvestmentsRespectPeriodChangesAndBudgetUsesReadOnlyScenarios
+resource-back	ID CP34	1	click	AccountDetail	LabRenderTest.accountInvitationRequiresReviewAndCancelsOnlyTheChosenOffer
+resource-cancel-resource-0	ID saat uji	1	click	AccountDetail	LabRenderTest.accountInvitationRequiresReviewAndCancelsOnlyTheChosenOffer
+resource-confirm	ID CP34	1	click	AccountDetail	LabRenderTest.accountInvitationRequiresReviewAndCancelsOnlyTheChosenOffer
+resource-email	ID CP34	1	replace	AccountDetail	LabRenderTest.accountInvitationRequiresReviewAndCancelsOnlyTheChosenOffer
+resource-permission-Write	ID saat uji	1	click	AccountDetail	LabRenderTest.accountInvitationRequiresReviewAndCancelsOnlyTheChosenOffer
+resource-review	ID CP34	2	click	AccountDetail	LabRenderTest.accountInvitationRequiresReviewAndCancelsOnlyTheChosenOffer
+resource-scope-Own	ID saat uji	1	click	AccountDetail	LabRenderTest.accountInvitationRequiresReviewAndCancelsOnlyTheChosenOffer
+resource-share	ID CP34	2	click	AccountDetail	LabRenderTest.cp31AccountPagesReturnToDetailsAndBackCancelsTheReview
+resource-stop-resource-0	ID saat uji	1	click	AccountDetail	LabRenderTest.accountInvitationRequiresReviewAndCancelsOnlyTheChosenOffer
+restore-blocked	CP44	0			Pesan tanpa aksi · LabRenderTest.cp44PaidOffLoanCannotBeRestoredTwice
+returns-detail	ID saat uji	1	click	PortfolioDetail	LabRenderTest.manualReturnCutoffChangesTheResultWithoutUpdatingTheBook
+returns-detail-date	ID saat uji	2	replace	PortfolioDetail	LabRenderTest.manualReturnCutoffChangesTheResultWithoutUpdatingTheBook
+review-back	ID CP34	5	click	Editor	LabRenderTest.reviewAllSimilarDebitsAndReturnToDraftWithoutPosting
+review-continue	ID CP34	2	click	Editor	LabRenderTest.inspectSimilarBeforeWritingAndUndoOnlyTheNewEntry
+risk-trial-00000000-0000-4000-8000-000000000200	ID saat uji	2	click	tab-Accounts	LabRenderTest.cp41RiskAndTrialOnlyAffectProjectedBalances
+route-check	ID saat uji	1	click	Directory	LabRenderTest.cp30DirectoryShortcutsAndMatchingLocalNames
+route-check-open	ID CP34	11	click	RouteCheck	LabRenderTest.structuralRedirectsReachTheActualSurfacesThroughTextInput
+route-check-value	ID CP34	18	replace	RouteCheck	LabRenderTest.billingReviewDropsHeldResultsOnRoleChangeExitAndRecreation
+route-notfound-back	ID CP34	2	click	NotFound	LabRenderTest.structuralRedirectsReachTheActualSurfacesThroughTextInput
+route-notfound-home	ID CP34	2	click	NotFound	LabRenderTest.internalLegacyPathsAndUnknownRecoveryNeverExposeExternalUrl
+route-notfound-list	ID CP34	15	click	NotFound	LabRenderTest.unknownPageRecoveryIsPrivateAndOnlyOffersRealExits
+route-review	ID CP34	8	click	RouteCheck	LabRenderTest.billingReviewDropsHeldResultsOnRoleChangeExitAndRecreation
+save	ID CP34	16	click · touch	Editor · tab-Dashboard	LabRenderTest.splitEditorPublishesOneEntryAndShowsAllocation
+save-layout	ID CP34	1	click	WidgetLayout	LabRenderTest.customizePreviewKeepsNativeTilesAndCancelsUnsavedReorder
+saving-capacity	ID CP34	1	click	Goals	LabRenderTest.savingWhatIfAndNearestDeadlineDoNotMutateThePlan
+saving-item-00000000-0000-4000-8000-000000000862	ID saat uji	1	click	Goals	LabRenderTest.savingWhatIfAndNearestDeadlineDoNotMutateThePlan
+scan-false-00000000-0000-4000-8000-000000000205	ID saat uji	1	click	TransferScan	LabRenderTest.cloudDirectoryTransferReviewKeepsFiltersAndSkippedRowsUntilRescan
+scan-since	ID CP34	1	replace	TransferScan	LabRenderTest.cloudDirectoryTransferReviewKeepsFiltersAndSkippedRowsUntilRescan
+scan-skip-0	ID saat uji	1	click	TransferScan	LabRenderTest.cloudDirectoryTransferReviewKeepsFiltersAndSkippedRowsUntilRescan
+scan-true-00000000-0000-4000-8000-000000000200	ID saat uji	1	click	TransferScan	LabRenderTest.cloudDirectoryTransferReviewKeepsFiltersAndSkippedRowsUntilRescan
+scenario-AccessChanged	ID saat uji	1	click	Lab	LabRenderTest.lateValidReceiptIsRedactedWhenAccessChangesDuringReview
+scenario-Conflict	ID saat uji	1	click	Lab	LabRenderTest.transferDenialsHideAccountsAndNeverOfferAnotherPost
+scenario-Damaged	ID saat uji	1	click	Lab	LabRenderTest.transferDenialsHideAccountsAndNeverOfferAnotherPost
+scenario-Expired	ID saat uji	1	click	Lab	LabRenderTest.transferDenialsHideAccountsAndNeverOfferAnotherPost
+scenario-Missing	ID saat uji	1	click	Lab	LabRenderTest.transferDenialsHideAccountsAndNeverOfferAnotherPost
+scenario-Revoked	ID saat uji	1	click	Lab	LabRenderTest.transferDenialsHideAccountsAndNeverOfferAnotherPost
+scenario-SignedOut	ID saat uji	1	click	Lab	LabRenderTest.transferDenialsHideAccountsAndNeverOfferAnotherPost
+scenario-Timeout	ID saat uji	1	click	Lab	LabRenderTest.receiptTimeoutKeepsReadOnlyRetryVisibleAtLargeType
+scenario-amount	ID CP34	2	replace	GoalDetail	LabRenderTest.aSavingsSimulationOnlyAppliesOnConfirmation
+scenario-use	ID CP34	1	click	GoalDetail	LabRenderTest.savingWhatIfAndNearestDeadlineDoNotMutateThePlan
+search	ID saat uji	1	touch	tab-Journal	LabRenderTest.journalSlipLandingAndToolbarPreserveReadingAndTargets
+section-AiConnectedApps	ID saat uji	3	click	AiFeatures · AiModels	LabRenderTest.nativeSectionHostsSwitchAllChildrenAndReturnFromBothPlannedDetails
+section-AiFeatures	ID saat uji	2	click	AiConnectedApps · AiFeatures	LabRenderTest.nativeSectionHostsSwitchAllChildrenAndReturnFromBothPlannedDetails
+section-AiModels	ID saat uji	3	click	AiFeatures	LabRenderTest.nativeSectionHostsSwitchAllChildrenAndReturnFromBothPlannedDetails
+section-Bills	ID saat uji	3	click	Bills · Trackers	LabRenderTest.bothPlannedDetailsReturnToTheirListBeforeTraversingTabHistory
+section-DataExport	ID saat uji	3	click	DataImport	LabRenderTest.nativeSectionHostsSwitchAllChildrenAndReturnFromBothPlannedDetails
+section-DataImport	ID saat uji	2	click	DataExport · DataImport	LabRenderTest.nativeSectionHostsSwitchAllChildrenAndReturnFromBothPlannedDetails
+section-PayeeDirectory	ID saat uji	2	click	PayeeDirectory · PayeeSettings	LabRenderTest.nativeSectionHostsSwitchAllChildrenAndReturnFromBothPlannedDetails
+section-SecurityDanger	ID saat uji	4	click	SecurityMethods · SecurityPassword	LabRenderTest.nativeSectionHostsSwitchAllChildrenAndReturnFromBothPlannedDetails
+section-SecurityMethods	ID saat uji	3	click	SecurityDanger · SecurityMethods	LabRenderTest.nativeSectionHostsSwitchAllChildrenAndReturnFromBothPlannedDetails
+section-SecurityPassword	ID saat uji	3	click	SecuritySessions	LabRenderTest.nativeSectionHostsSwitchAllChildrenAndReturnFromBothPlannedDetails
+section-SecuritySessions	ID saat uji	4	click	SecurityMethods	LabRenderTest.nativeSectionHostsSwitchAllChildrenAndReturnFromBothPlannedDetails
+section-Trackers	ID saat uji	3	click	Bills	LabRenderTest.bothPlannedDetailsReturnToTheirListBeforeTraversingTabHistory
+security-danger	ID CP34	2	click	Security	LabRenderTest.cp44DangerEditsResetConsentAndCancelClearsInput
+security-danger-close	ID CP34	1	click	SecurityDanger	LabRenderTest.cp44DangerEditsResetConsentAndCancelClearsInput
+security-danger-confirm	ID CP34	5	replace	SecurityDanger	LabRenderTest.cp44DangerEditsResetConsentAndCancelClearsInput
+security-danger-review	ID CP34	7	click	SecurityDanger	LabRenderTest.cp44DangerEditsResetConsentAndCancelClearsInput
+security-delete	ID CP34	2	click	SecurityDanger	LabRenderTest.cp44DangerEditsResetConsentAndCancelClearsInput
+security-fixture-oauth	ID CP34	1	click	Security	LabRenderTest.securityMethodsProtectLastMethodAndPermitOnlySyntheticPasswordSetup
+security-methods	ID CP34	2	click	Security	LabRenderTest.securityMethodsProtectLastMethodAndPermitOnlySyntheticPasswordSetup
+security-password	ID CP34	1	click	Security	LabRenderTest.securityMethodsProtectLastMethodAndPermitOnlySyntheticPasswordSetup
+security-password-fill	ID CP34	1	click	SecurityPassword	LabRenderTest.securityMethodsProtectLastMethodAndPermitOnlySyntheticPasswordSetup
+security-password-submit	ID CP34	1	click	SecurityPassword	LabRenderTest.securityMethodsProtectLastMethodAndPermitOnlySyntheticPasswordSetup
+security-remove-confirm	ID CP34	1	click	SecurityMethods	LabRenderTest.securityMethodsProtectLastMethodAndPermitOnlySyntheticPasswordSetup
+security-remove-sample-oauth	ID saat uji	1	click	SecurityMethods	LabRenderTest.securityMethodsProtectLastMethodAndPermitOnlySyntheticPasswordSetup
+security-revoke-all	ID CP34	3	click	SecuritySessions	LabRenderTest.cp44RevokeCancelAndBackLeaveAllSessionsIntact
+security-revoke-browser	ID saat uji	1	click	SecuritySessions	LabRenderTest.securityRevokesOnlyOtherSyntheticSessions
+security-revoke-cancel	CP44	1	click	SecuritySessions	LabRenderTest.cp44RevokeCancelAndBackLeaveAllSessionsIntact
+security-revoke-confirm	ID CP34	2	click	SecuritySessions	LabRenderTest.securityRevokesOnlyOtherSyntheticSessions
+security-sessions	ID CP34	1	click	Security	LabRenderTest.securityRevokesOnlyOtherSyntheticSessions
+security-sharing-ack	ID CP34	2	click	SecurityDanger	LabRenderTest.cp44DangerEditsResetConsentAndCancelClearsInput
+security-wipe	ID CP34	2	click	SecurityDanger	LabRenderTest.cp44DangerEditsResetConsentAndCancelClearsInput
+series-Trends	ID saat uji	1	click	Report	LabRenderTest.cp31ReportChoicesCloseBeforeGoingBackToOverview
+series-categories	ID saat uji	1	click	Report	LabRenderTest.cp31ReportChoicesCloseBeforeGoingBackToOverview
+setting-accounts	ID saat uji	2	click	Directory · PayeeSettings	LabRenderTest.expandedSettingsShowEveryAllowedDestinationAndRespectTabGroups
+setting-admin	ID saat uji	1	click	Directory	LabRenderTest.settingsPreviewShowsOnlyTheChosenSampleRoleAndForgetsItOnExit
+setting-ai	ID saat uji	2	click	DataExport · Directory	LabRenderTest.expandedSettingsShowEveryAllowedDestinationAndRespectTabGroups
+setting-appearance	ID saat uji	2	click	Appearance · Directory	LabRenderTest.expandedSettingsShowEveryAllowedDestinationAndRespectTabGroups
+setting-categories	ID saat uji	2	click	Currencies · Directory	LabRenderTest.expandedSettingsShowEveryAllowedDestinationAndRespectTabGroups
+setting-currencies	ID saat uji	3	click	Directory · SecurityDanger	LabRenderTest.expandedSettingsShowEveryAllowedDestinationAndRespectTabGroups
+setting-data-management	ID saat uji	2	click	AccountGroups · Directory	LabRenderTest.expandedSettingsShowEveryAllowedDestinationAndRespectTabGroups
+setting-general	ID saat uji	3	click	Directory · Language	LabRenderTest.expandedSettingsShowEveryAllowedDestinationAndRespectTabGroups
+setting-household	ID saat uji	3	click	Directory · SharedWithMe	LabRenderTest.expandedSettingsShowEveryAllowedDestinationAndRespectTabGroups
+setting-language	ID saat uji	3	click	Appearance · Directory · Household	LabRenderTest.expandedSettingsShowEveryAllowedDestinationAndRespectTabGroups
+setting-payees	ID saat uji	2	click	Directory · TagDirectory	LabRenderTest.expandedSettingsShowEveryAllowedDestinationAndRespectTabGroups
+setting-plan-billing	ID saat uji	1	click	Directory	LabRenderTest.settingsPreviewShowsOnlyTheChosenSampleRoleAndForgetsItOnExit
+setting-security	ID saat uji	3	click	Directory · General	LabRenderTest.expandedSettingsShowEveryAllowedDestinationAndRespectTabGroups
+setting-shared-with-me	ID saat uji	2	click	AiConnectedApps · Directory	LabRenderTest.expandedSettingsShowEveryAllowedDestinationAndRespectTabGroups
+setting-tags	ID saat uji	2	click	Categories · Directory	LabRenderTest.expandedSettingsShowEveryAllowedDestinationAndRespectTabGroups
+settings-index-open	ID saat uji	4	click	Directory	LabRenderTest.compactSettingsAreReachableFromSearchAndBackReturnsToTheIndex
+share-00000000-0000-4000-8000-000000000200	ID saat uji	1	click	tab-Accounts	LabRenderTest.expandAccountCompositionAndTraceItsOwnJournal
+share-accept-invite-house	ID saat uji	1	click	SharedWithMe	LabRenderTest.sharingInboxGuardsCurrencyAndSupportsAcceptLeaveWithoutLedgerChanges
+share-leave-accepted-invite-house	ID saat uji	1	click	SharedWithMe	LabRenderTest.sharingInboxGuardsCurrencyAndSupportsAcceptLeaveWithoutLedgerChanges
+share-leave-confirm	ID CP34	1	click	SharedWithMe	LabRenderTest.sharingInboxGuardsCurrencyAndSupportsAcceptLeaveWithoutLedgerChanges
+share-review-invite-house	ID saat uji	1	click	SharedWithMe	LabRenderTest.sharingInboxGuardsCurrencyAndSupportsAcceptLeaveWithoutLedgerChanges
+share-review-invite-tracker	ID saat uji	1	click	SharedWithMe	LabRenderTest.sharingInboxGuardsCurrencyAndSupportsAcceptLeaveWithoutLedgerChanges
+sharing-household	ID CP34	1	click	SharedWithMe	LabRenderTest.newBookStartsWithPrivateSharingAndOnlyCreatesBudgetOnSave
+sheet-save-retry	ID CP34	40	click	tab-Dashboard	LabRenderTest.saveFailureIsRecoverableInsideDealReportAndScheduleSheets
+simulate-00000000-0000-4000-8000-000000000200	ID saat uji	1	click	Bills	LabRenderTest.cp41BudgetAndRecurringShortfallsNeverPost
+simulate-00000000-0000-4000-8000-000000000205	ID saat uji	1	click	Bills	LabRenderTest.switchBillProjectionAccountTermAndIncomeWithoutPosting
+simulate-income	ID saat uji	1	click	Bills	LabRenderTest.switchBillProjectionAccountTermAndIncomeWithoutPosting
+simulated-changes	ID saat uji	2	click	Bills	LabRenderTest.cp31ScheduleFiltersAndSimulationAreSeparate
+source	ID saat uji	3	click	Editor	LabRenderTest.pickerPreservesAmountAndSavePublishesOnce
+source-remove-0	ID saat uji	1	click	MoneyImport	LabRenderTest.moneyPreflightCannotPretendToDecodeOrImport
+spending-before	ID saat uji	1	click	Report	LabRenderTest.cp42SpendingComparesMatchedDaysAndReturnsFromBothMonths
+spending-change-0	ID saat uji	1	click	Report	LabRenderTest.cp42SpendingComparesMatchedDaysAndReturnsFromBothMonths
+spending-compare	ID saat uji	2	click	Report	LabRenderTest.cp42SpendingComparesMatchedDaysAndReturnsFromBothMonths
+spending-now	ID saat uji	1	click	Report	LabRenderTest.cp42SpendingComparesMatchedDaysAndReturnsFromBothMonths
+spending-week-0	ID saat uji	2	click	Report	LabRenderTest.cp42SpendingComparesMatchedDaysAndReturnsFromBothMonths
+spending-weeks	ID saat uji	2	click	Report	LabRenderTest.cp42SpendingComparesMatchedDaysAndReturnsFromBothMonths
+split-amount-0	ID saat uji	1	replace	Split	LabRenderTest.groupedPasteCancelSplitAndSaveAnotherOnlyOnce
+split-amount-1	ID saat uji	1	replace	Split	LabRenderTest.splitRemainderCanBeDistributedOrCancelledWithoutPublishing
+split-category-0	ID saat uji	1	click	Split	LabRenderTest.splitEditorPublishesOneEntryAndShowsAllocation
+split-done	ID CP34	1	click	Split	LabRenderTest.splitEditorPublishesOneEntryAndShowsAllocation
+split-editor	ID saat uji	3	click	Editor	LabRenderTest.splitEditorPublishesOneEntryAndShowsAllocation
+split-even	ID CP34	1	click	Split	LabRenderTest.splitRemainderCanBeDistributedOrCancelledWithoutPublishing
+split-fill-0	ID saat uji	1	click	Split	LabRenderTest.groupedPasteCancelSplitAndSaveAnotherOnlyOnce
+start-back	ID saat uji	2	click	tab-Dashboard	LabRenderTest.openingCashCanBeCancelledAndAppliedOnceFromTheStartScreen
+start-demo	ID CP34	50	click	tab-Dashboard	LabRenderTest.cp41PostponeCancelRestoreSkipPauseAndStop
+start-empty	ID CP34	9	click	tab-Dashboard	LabRenderTest.openingCashCanBeCancelledAndAppliedOnceFromTheStartScreen
+start-identity	ID CP34	4	click	tab-Dashboard	LabRenderTest.missingIdentityPageReturnsToSignInWithoutOpeningAnyBook
+start-once	ID CP34	5	click	tab-Dashboard	LabRenderTest.openingCashCanBeCancelledAndAppliedOnceFromTheStartScreen
+start-opening	ID CP34	5	replace	tab-Dashboard	LabRenderTest.openingCashCanBeCancelledAndAppliedOnceFromTheStartScreen
+start-save	ID CP34	2	click	tab-Dashboard	LabRenderTest.encryptedFirstBalanceReopensWithoutBecomingIncome
+statement-file-mode	ID saat uji	1	click	StatementImport	LabRenderTest.statementModeSwitchKeepsTextAndRequiresExplicitMapping
+statement-map	ID CP34	1	click	StatementImport	LabRenderTest.statementModeSwitchKeepsTextAndRequiresExplicitMapping
+statement-paste	ID saat uji	1	replace	StatementImport	LabRenderTest.statementModeSwitchKeepsTextAndRequiresExplicitMapping
+statement-text-mode	ID saat uji	2	click	StatementImport	LabRenderTest.statementModeSwitchKeepsTextAndRequiresExplicitMapping
+storage-cancel	ID CP34	4	click	General · Security	LabRenderTest.expandedStorageActionsClearTheSheetFadeWithLargeType
+storage-choice	ID CP34	4	click	General · Security	LabRenderTest.expandedStorageActionsClearTheSheetFadeWithLargeType
+surface-Carbon	ID saat uji	2	click	Appearance	LabRenderTest.surfacePickerWorksWithLargeTypeAndReducedMotion
+surface-Classic	ID saat uji	2	click	Appearance	LabRenderTest.surfacePickerWorksWithLargeTypeAndReducedMotion
+surface-Graphite	ID saat uji	2	click	Appearance	LabRenderTest.surfacePickerWorksWithLargeTypeAndReducedMotion
+surface-Ink	ID saat uji	2	click	Appearance	LabRenderTest.surfacePickerWorksWithLargeTypeAndReducedMotion
+surface-Slate	ID saat uji	3	click	Appearance	LabRenderTest.surfacePickerWorksWithLargeTypeAndReducedMotion
+swap-accounts	ID saat uji	1	touch	Editor	LabRenderTest.swapTransferRetainsDraftAndPostsExactlyTwoOppositeLegs
+tag-00000000-0000-4000-8000-000000000500	ID saat uji	1	click	Tags	LabRenderTest.groupedPasteCancelSplitAndSaveAnotherOnlyOnce
+tag-alert-add	ID CP34	1	click	TagDetail	LabRenderTest.tagAlertsAllowPreviewPauseEditAndConfirmedRemoval
+tag-alert-amount	ID CP34	1	click	TagDetail	LabRenderTest.tagAlertsAllowPreviewPauseEditAndConfirmedRemoval
+tag-alert-confirm	ID CP34	1	click	TagDetail	LabRenderTest.tagAlertsAllowPreviewPauseEditAndConfirmedRemoval
+tag-alert-day	ID CP34	1	replace	TagDetail	LabRenderTest.tagAlertsAllowPreviewPauseEditAndConfirmedRemoval
+tag-alert-delete-0	ID saat uji	1	click	TagDetail	LabRenderTest.tagAlertsAllowPreviewPauseEditAndConfirmedRemoval
+tag-alert-edit-0	ID saat uji	1	click	TagDetail	LabRenderTest.tagAlertsAllowPreviewPauseEditAndConfirmedRemoval
+tag-alert-limit	ID CP34	1	replace	TagDetail	LabRenderTest.tagAlertsAllowPreviewPauseEditAndConfirmedRemoval
+tag-alert-save	ID CP34	2	click	TagDetail	LabRenderTest.tagAlertsAllowPreviewPauseEditAndConfirmedRemoval
+tag-alert-toggle-0	ID saat uji	1	click	TagDetail	LabRenderTest.tagAlertsAllowPreviewPauseEditAndConfirmedRemoval
+tag-alerts	ID CP34	1	click	TagDetail	LabRenderTest.tagAlertsAllowPreviewPauseEditAndConfirmedRemoval
+tag-manage	ID saat uji	2	click	TagDetail	LabRenderTest.cp34ReadingAndManagementStaySeparate
+tag-period-Monthly	ID saat uji	1	click	TagDetail	LabRenderTest.tagAlertsAllowPreviewPauseEditAndConfirmedRemoval
+tag-period-Weekly	ID saat uji	1	click	TagDetail	LabRenderTest.tagAlertsAllowPreviewPauseEditAndConfirmedRemoval
+tags	ID saat uji	1	click	Editor	LabRenderTest.groupedPasteCancelSplitAndSaveAnotherOnlyOnce
+tags-done	ID CP34	1	click	Tags	LabRenderTest.inlineMetadataCreationPreservesTransactionDraftAndBalances
+target-solver	ID CP34	2	click	Report	LabRenderTest.inverseProjectionReplacesTheSeedOnlyAfterExplicitApply
+target-use	ID CP34	2	click	Report	LabRenderTest.cp43ProjectionGoalBreakdownLossAndCancellation
+target-value	ID CP34	2	replace	Report	LabRenderTest.cp43ProjectionGoalBreakdownLossAndCancellation
+template-apply-confirm	ID CP34	1	click	TemplateApply	LabRenderTest.templateApplyRequiresConfirmationBeforeDroppingSplitsAndPreservesPlan
+template-delete	ID CP34	1	click	TemplateEditor	LabRenderTest.transactionTemplateLifecycleLeavesLedgerUntouchedUntilActualSave
+template-delete-confirm	ID CP34	1	click	TemplateDelete	LabRenderTest.transactionTemplateLifecycleLeavesLedgerUntouchedUntilActualSave
+template-detach	ID saat uji	1	click	Editor	LabRenderTest.transactionTemplateLifecycleLeavesLedgerUntouchedUntilActualSave
+template-detail-ac892100-6b5b-4f57-ae77-8b0d69ce2f9e	ID saat uji	1	click	Templates	LabRenderTest.transactionTemplateLifecycleLeavesLedgerUntouchedUntilActualSave
+template-detail-template-guard	ID saat uji	1	click	Templates	LabRenderTest.templateApplyRequiresConfirmationBeforeDroppingSplitsAndPreservesPlan
+template-discard-confirm	ID CP34	1	click	TemplateDiscard	LabRenderTest.transactionTemplateLifecycleLeavesLedgerUntouchedUntilActualSave
+template-edit-ac892100-6b5b-4f57-ae77-8b0d69ce2f9e	ID saat uji	2	click	Templates	LabRenderTest.transactionTemplateLifecycleLeavesLedgerUntouchedUntilActualSave
+template-field-account	ID CP34	1	click	TemplateEditor	LabRenderTest.transactionTemplateLifecycleLeavesLedgerUntouchedUntilActualSave
+template-field-tags	ID CP34	1	click	TemplateEditor	LabRenderTest.transactionTemplateLifecycleLeavesLedgerUntouchedUntilActualSave
+template-name	ID CP34	2	replace	TemplateEditor	LabRenderTest.transactionTemplateLifecycleLeavesLedgerUntouchedUntilActualSave
+template-open	ID saat uji	4	click	Editor	LabRenderTest.transactionTemplateLifecycleLeavesLedgerUntouchedUntilActualSave
+template-option-00000000-0000-4000-8000-000000000201	ID saat uji	1	click	TemplateField	LabRenderTest.transactionTemplateLifecycleLeavesLedgerUntouchedUntilActualSave
+template-option-00000000-0000-4000-8000-000000000500	ID saat uji	1	click	TemplateField	LabRenderTest.transactionTemplateLifecycleLeavesLedgerUntouchedUntilActualSave
+template-save	ID CP34	1	click	TemplateEditor	LabRenderTest.transactionTemplateLifecycleLeavesLedgerUntouchedUntilActualSave
+template-save-current	ID CP34	1	click	Templates	LabRenderTest.transactionTemplateLifecycleLeavesLedgerUntouchedUntilActualSave
+template-tags-done	ID CP34	1	click	TemplateField	LabRenderTest.transactionTemplateLifecycleLeavesLedgerUntouchedUntilActualSave
+template-use-ac892100-6b5b-4f57-ae77-8b0d69ce2f9e	ID saat uji	1	click	Templates	LabRenderTest.transactionTemplateLifecycleLeavesLedgerUntouchedUntilActualSave
+template-use-template-guard	ID saat uji	1	click	Templates	LabRenderTest.templateApplyRequiresConfirmationBeforeDroppingSplitsAndPreservesPlan
+theme	ID saat uji	1	click	Directory	LabRenderTest.actualDestinationsAndTheme
+theme-dark	ID saat uji	1	click	Appearance	LabRenderTest.languageThemeAccentAndSwipePreferencesChangeTheLiveWorkspace
+theme-light	ID saat uji	3	click	Appearance	LabRenderTest.languageThemeAccentAndSwipePreferencesChangeTheLiveWorkspace
+theme-system	ID saat uji	1	click	Appearance	LabRenderTest.languageThemeAccentAndSwipePreferencesChangeTheLiveWorkspace
+tracker-00000000-0000-4000-8000-000000000880	ID saat uji	1	click	Trackers	LabRenderTest.entityDetailsRemainReachableAndBackRestoresList
+tracker-allow-00000000-0000-4000-8000-000000001622	ID saat uji	1	click	TrackerDetail	LabRenderTest.trackerFiltersShowArchivedMatchesAndAllowAgainUsesLiveRule
+tracker-archives	ID CP34	1	click	Trackers	LabRenderTest.trackerFiltersShowArchivedMatchesAndAllowAgainUsesLiveRule
+tracker-categories	ID CP34	9	click	TrackerCreate	LabRenderTest.cp38TrackerCancelRestoresBothSetsAndDoneOnlyEditsTheDraft
+tracker-category-00000000-0000-4000-8000-000000000102	ID saat uji	1	click	TrackerDetail	LabRenderTest.trackerBreakdownOpensOnlyMatchingTransactions
+tracker-confirm	ID CP34	2	click	TrackerDelete · TrackerUnlink	LabRenderTest.trackerCreatesLinksRejectsAndDeletesWithoutChangingTransactions
+tracker-create	ID CP34	2	click	Trackers	LabRenderTest.trackerCreatesLinksRejectsAndDeletesWithoutChangingTransactions
+tracker-delete	ID CP34	1	click	TrackerDetail	LabRenderTest.trackerCreatesLinksRejectsAndDeletesWithoutChangingTransactions
+tracker-edit	ID CP34	1	click	TrackerDetail	LabRenderTest.cp30LoanAndPlanningControlsReturnToTheirParents
+tracker-exclusions	ID CP34	1	click	TrackerDetail	LabRenderTest.trackerFiltersShowArchivedMatchesAndAllowAgainUsesLiveRule
+tracker-filters	ID CP34	1	click	Trackers	LabRenderTest.trackerFiltersShowArchivedMatchesAndAllowAgainUsesLiveRule
+tracker-focus	ID saat uji	1	click	Trackers	LabRenderTest.trackerFiltersShowArchivedMatchesAndAllowAgainUsesLiveRule
+tracker-kind-income_target	ID saat uji	1	click	TrackerCreate	LabRenderTest.cp38TrackerCancelRestoresBothSetsAndDoneOnlyEditsTheDraft
+tracker-line-amount	ID CP34	1	replace	TrackerDetail	LabRenderTest.trackerCategoryEditorSupportsCreateRenameAndConfirmedRemoval
+tracker-line-category-00000000-0000-4000-8000-000000000100	ID saat uji	1	click	TrackerDetail	LabRenderTest.trackerCategoryEditorSupportsCreateRenameAndConfirmedRemoval
+tracker-line-confirm	ID CP34	1	click	TrackerDetail	LabRenderTest.trackerCategoryEditorSupportsCreateRenameAndConfirmedRemoval
+tracker-line-drop-0	ID saat uji	1	click	TrackerDetail	LabRenderTest.trackerCategoryEditorSupportsCreateRenameAndConfirmedRemoval
+tracker-line-edit-0	ID saat uji	1	click	TrackerDetail	LabRenderTest.trackerCategoryEditorSupportsCreateRenameAndConfirmedRemoval
+tracker-line-name	ID CP34	2	replace	TrackerDetail	LabRenderTest.trackerCategoryEditorSupportsCreateRenameAndConfirmedRemoval
+tracker-line-new	ID CP34	1	click	TrackerDetail	LabRenderTest.trackerCategoryEditorSupportsCreateRenameAndConfirmedRemoval
+tracker-line-save	ID CP34	2	click	TrackerDetail	LabRenderTest.trackerCategoryEditorSupportsCreateRenameAndConfirmedRemoval
+tracker-lines	ID CP34	1	click	TrackerDetail	LabRenderTest.trackerCategoryEditorSupportsCreateRenameAndConfirmedRemoval
+tracker-link	ID CP34	1	click	TrackerDetail	LabRenderTest.trackerCreatesLinksRejectsAndDeletesWithoutChangingTransactions
+tracker-link-row-00000000-0000-4000-8000-000000001622	ID saat uji	1	click	TrackerLink	LabRenderTest.trackerCreatesLinksRejectsAndDeletesWithoutChangingTransactions
+tracker-link-save	ID CP34	1	click	TrackerLink	LabRenderTest.trackerCreatesLinksRejectsAndDeletesWithoutChangingTransactions
+tracker-mode-Automatic	ID saat uji	1	click	Trackers	LabRenderTest.trackerFiltersShowArchivedMatchesAndAllowAgainUsesLiveRule
+tracker-mode-Manual	ID saat uji	1	click	Trackers	LabRenderTest.trackerFiltersShowArchivedMatchesAndAllowAgainUsesLiveRule
+tracker-name	ID CP34	1	replace	TrackerCreate	LabRenderTest.cp38TrackerCancelRestoresBothSetsAndDoneOnlyEditsTheDraft
+tracker-rule-back	ID saat uji	1	click	TrackerCreate	LabRenderTest.cp38TrackerCancelRestoresBothSetsAndDoneOnlyEditsTheDraft
+tracker-rule-cancel	Sejak CP34	3	click	TrackerCreate	LabRenderTest.cp38TrackerCancelRestoresBothSetsAndDoneOnlyEditsTheDraft
+tracker-rule-category-00000000-0000-4000-8000-000000000103	ID saat uji	1	click	TrackerCreate	LabRenderTest.trackerRulesAllowIndependentSelectionWithoutPosting
+tracker-rule-category-00000000-0000-4000-8000-000000000104	ID saat uji	1	click	TrackerCreate	LabRenderTest.cp38TrackerNarrowTextLeavesRoomForCancelAndDone
+tracker-rule-category-00000000-0000-4000-8000-000000000108	ID saat uji	5	click	TrackerCreate	LabRenderTest.cp38TrackerCancelRestoresBothSetsAndDoneOnlyEditsTheDraft
+tracker-rule-count	Sejak CP34	0			Tanpa input persis
+tracker-rule-done	Sejak CP34	2	click	TrackerCreate	LabRenderTest.cp38TrackerCancelRestoresBothSetsAndDoneOnlyEditsTheDraft
+tracker-rule-empty	Sejak CP34	0			Tanpa input persis
+tracker-rule-search	ID saat uji	1	replace	TrackerCreate	LabRenderTest.cp38TrackerCancelRestoresBothSetsAndDoneOnlyEditsTheDraft
+tracker-rule-search-clear	ID saat uji	1	click	TrackerCreate	LabRenderTest.cp38TrackerCancelRestoresBothSetsAndDoneOnlyEditsTheDraft
+tracker-rules	ID CP34	6	click	TrackerCreate	LabRenderTest.cp38TrackerCancelRestoresBothSetsAndDoneOnlyEditsTheDraft
+tracker-save	ID CP34	1	click	TrackerCreate	LabRenderTest.trackerCreatesLinksRejectsAndDeletesWithoutChangingTransactions
+tracker-stats	ID CP34	2	click	TrackerDetail	LabRenderTest.trackerBreakdownOpensOnlyMatchingTransactions
+tracker-tab-1	ID saat uji	4	click	TrackerDetail	LabRenderTest.trackerCategoryEditorSupportsCreateRenameAndConfirmedRemoval
+tracker-tab-2	ID saat uji	5	click	TrackerDetail	LabRenderTest.trackerCreatesLinksRejectsAndDeletesWithoutChangingTransactions
+tracker-tag-00000000-0000-4000-8000-000000000500	ID saat uji	3	click	TrackerCreate	LabRenderTest.cp38TrackerCancelRestoresBothSetsAndDoneOnlyEditsTheDraft
+tracker-tags	ID CP34	8	click	TrackerCreate	LabRenderTest.cp38TrackerCancelRestoresBothSetsAndDoneOnlyEditsTheDraft
+tracker-unlink-00000000-0000-4000-8000-000000001622	ID saat uji	1	click	TrackerDetail	LabRenderTest.trackerCreatesLinksRejectsAndDeletesWithoutChangingTransactions
+tracker-unlink-mode	ID CP34	1	click	TrackerDetail	LabRenderTest.trackerCreatesLinksRejectsAndDeletesWithoutChangingTransactions
+trade-all	ID saat uji	1	click	PortfolioImport	LabRenderTest.deselectUnaffordableBuyAndRejectStaleReviewWhenRestored
+trade-cash-after	Sejak CP34	0			Tanpa input persis
+trade-feedback	ID saat uji	2	click	PortfolioImport	LabRenderTest.shortfallKeepsTheActionAndExplanationSeparateAtLargeType
+trade-units-after	Sejak CP34	0			Tanpa input persis
+trade-warning	Sejak CP34	0			Tanpa input persis
+transaction-clock	ID saat uji	5	replace	DatePicker	LabRenderTest.clockAcceptsDigitsAndPastedTimesWithoutMovingTheDraftUntilApply
+transfer-confirm	ID CP34	2	click	TransferConfirm	LabRenderTest.cloudDirectoryTransferReviewKeepsFiltersAndSkippedRowsUntilRescan
+transfer-pair-0	ID saat uji	4	click	TransferScan	LabRenderTest.cloudDirectoryTransferAtDoubleTypeKeepsReviewActionsReachable
+transfer-scan	ID CP34	3	click	TransferScan	LabRenderTest.cloudDirectoryTransferAtDoubleTypeKeepsReviewActionsReachable
+transfer-scope	ID CP34	4	click	TransferScan	LabRenderTest.cloudDirectoryTransferReviewKeepsFiltersAndSkippedRowsUntilRescan
+trash-confirm	ID saat uji	4	click · touch	TrashPurge · TrashPurgeAll · TrashRestoreAll	LabRenderTest.cloudDirectoryPurgeOnlySelectedTransferAndKeepOtherTrash
+trash-purge	ID saat uji	2	click	TrashDetail	LabRenderTest.cloudDirectoryPurgeOnlySelectedTransferAndKeepOtherTrash
+trash-purge-all	ID CP34	2	click	Trash	LabRenderTest.trashDetailRestoreAndPermanentDeleteUseAtomicBatches
+trash-restore	ID saat uji	2	click	TrashDetail · tab-Dashboard	LabRenderTest.trashDetailRestoreAndPermanentDeleteUseAtomicBatches
+trash-restore-all	ID CP34	4	click	Trash	LabRenderTest.cp44PaidOffLoanCannotBeRestoredTwice
+trash-row-00000000-0000-4000-8000-000000001614	ID saat uji	2	click	Trash	LabRenderTest.cloudDirectoryPurgeOnlySelectedTransferAndKeepOtherTrash
+trash-row-0d5b0a95-c3bf-4d30-9c3c-3fe5725c666b	ID saat uji	1	click	tab-Dashboard	LabRenderTest.savedCashJourneyReopensAndRestoresExactlyOneExpense
+trash-row-pay	ID saat uji	1	click	Trash	LabRenderTest.cp44PaidOffLoanCannotBeRestoredTwice
+trend-caption	Sejak CP34	0			Tanpa input persis
+trend-gap-3	ID saat uji	1	click	Report	LabRenderTest.periodReportsSwitchAxesAndNavigateHistoryWithoutPosting
+trend-granularity	ID CP34	1	click	Report	LabRenderTest.fourReportBreakdownsOpenExactlyTheAmountsAndWindowsDisplayed
+trend-group-2026-12-01	ID saat uji	1	click	Report	LabRenderTest.fourReportBreakdownsOpenExactlyTheAmountsAndWindowsDisplayed
+trend-high	ID saat uji	1	click	Report	LabRenderTest.cp42ScrubStepExtremaDailyJournalAndPrivacy
+trend-journal-2026-11	ID saat uji	1	click	Report	LabRenderTest.drillIntoCashDaysAccountsAndPivotFromReport
+trend-low	ID saat uji	3	click	Report · Trend	LabRenderTest.cp42ScrubStepExtremaDailyJournalAndPrivacy
+trend-mode-0	ID saat uji	1	click	Report	LabRenderTest.cp42ScrubStepExtremaDailyJournalAndPrivacy
+trend-mode-1	ID saat uji	2	click	Report · Trend	LabRenderTest.cp42ScrubStepExtremaDailyJournalAndPrivacy
+trend-width-3	ID saat uji	1	click	Report	LabRenderTest.fourReportBreakdownsOpenExactlyTheAmountsAndWindowsDisplayed
+trial	ID saat uji	2	click	Directory	LabRenderTest.sharedBalanceExerciseIsIsolated
+trial-00000000-0000-4000-8000-000000000200	ID saat uji	1	click	AccountDetail	LabRenderTest.cp41RiskAndTrialOnlyAffectProjectedBalances
+trial-amount	ID CP34	1	replace	AccountDetail	LabRenderTest.cp41RiskAndTrialOnlyAffectProjectedBalances
+trial-apply	ID CP34	2	click	Trial	LabRenderTest.localizedPracticeSheetRetainsTheRealBalance
+trial-date	ID saat uji	1	click	AccountDetail	LabRenderTest.cp41RiskAndTrialOnlyAffectProjectedBalances
+trial-date-2026-12-17	ID saat uji	1	click	AccountDetail	LabRenderTest.cp41RiskAndTrialOnlyAffectProjectedBalances
+trial-item-	Sejak CP34	0			Tanpa input persis
+trial-reset	Sejak CP34	1	click	AccountDetail	LabRenderTest.cp41RiskAndTrialOnlyAffectProjectedBalances
+trial-result	Sejak CP34	0			Tanpa input persis
+trial-select	Sejak CP34	0			Tanpa input persis
+undo	ID CP34	12	click	tab-Journal	LabRenderTest.journalGroupIsReviewedBeforeCommitAndCanBeUndone
+up-budget	ID saat uji	1	click	WidgetLayout	LabRenderTest.customizePreviewKeepsNativeTilesAndCancelsUnsavedReorder
+vehicle-chart-next	ID saat uji	1	click	VehicleDetail	LabRenderTest.vehicleInventoryAndValuationUseNativeLedger
+vehicle-chart-prev	ID saat uji	1	click	VehicleDetail	LabRenderTest.vehicleInventoryAndValuationUseNativeLedger
+vehicle-create	ID CP34	1	click	Inventory	LabRenderTest.vehicleInventoryAndValuationUseNativeLedger
+vehicle-date	ID saat uji	1	click	VehicleCreate	LabRenderTest.selectingSameVehicleTypePreservesCustomDepreciation
+vehicle-delete	ID saat uji	1	click	VehicleDetail	LabRenderTest.vehicleInventoryAndValuationUseNativeLedger
+vehicle-delete-confirm	ID saat uji	1	click	VehicleDelete	LabRenderTest.vehicleInventoryAndValuationUseNativeLedger
+vehicle-edit	ID CP34	1	click	VehicleDetail	LabRenderTest.vehicleInventoryAndValuationUseNativeLedger
+vehicle-make	ID saat uji	1	replace	VehicleCreate	LabRenderTest.vehicleInventoryAndValuationUseNativeLedger
+vehicle-mileage	ID saat uji	1	replace	VehicleEdit	LabRenderTest.vehicleInventoryAndValuationUseNativeLedger
+vehicle-model	ID saat uji	1	replace	VehicleCreate	LabRenderTest.vehicleInventoryAndValuationUseNativeLedger
+vehicle-override	ID CP34	1	click	VehicleDetail	LabRenderTest.vehicleInventoryAndValuationUseNativeLedger
+vehicle-override-amount	ID saat uji	1	replace	VehicleOverride	LabRenderTest.vehicleInventoryAndValuationUseNativeLedger
+vehicle-override-save	ID saat uji	1	click	VehicleOverride	LabRenderTest.vehicleInventoryAndValuationUseNativeLedger
+vehicle-preset	ID saat uji	3	click	VehicleCreate · VehicleEdit	LabRenderTest.vehicleInventoryAndValuationUseNativeLedger
+vehicle-preset-custom	ID saat uji	2	click	VehicleCreate · VehicleEdit	LabRenderTest.vehicleInventoryAndValuationUseNativeLedger
+vehicle-price	ID saat uji	1	replace	VehicleCreate	LabRenderTest.vehicleInventoryAndValuationUseNativeLedger
+vehicle-rate	ID saat uji	2	replace	VehicleCreate · VehicleEdit	LabRenderTest.vehicleInventoryAndValuationUseNativeLedger
+vehicle-save	ID saat uji	2	click	VehicleCreate · VehicleEdit	LabRenderTest.vehicleInventoryAndValuationUseNativeLedger
+vehicle-tab-0	ID saat uji	1	click	VehicleDetail	LabRenderTest.vehicleInventoryAndValuationUseNativeLedger
+vehicle-tab-1	ID saat uji	1	click	VehicleDetail	LabRenderTest.vehicleInventoryAndValuationUseNativeLedger
+vehicle-tab-2	ID saat uji	2	click	VehicleDetail	LabRenderTest.vehicleInventoryAndValuationUseNativeLedger
+vehicle-type	ID saat uji	3	click	VehicleCreate	LabRenderTest.vehicleInventoryAndValuationUseNativeLedger
+vehicle-type-scooter	ID saat uji	3	click	VehicleCreate	LabRenderTest.vehicleInventoryAndValuationUseNativeLedger
+venture-add-event	ID CP34	2	click	VentureDealDetail	LabRenderTest.cp33SavedInvestmentRecordsAndQuarterlyReports
+venture-create	ID CP34	1	click	Venture	LabRenderTest.ventureCreatesPlatformDealAndInitialEvent
+venture-date-demo-coffee	ID saat uji	1	click	Venture	LabRenderTest.cp33SavedInvestmentRecordsAndQuarterlyReports
+venture-delete	ID CP34	1	click	VentureDealDetail	LabRenderTest.cp30InvestmentControlsReturnToTheirParents
+venture-demo-coffee	ID saat uji	1	click	Venture	LabRenderTest.cp33ExampleInvestmentActionsKeepTheirOrigin
+venture-event-date	ID CP34	1	click	VentureEventEditor	LabRenderTest.cp33SavedInvestmentRecordsAndQuarterlyReports
+venture-event-date-2026-12-15	ID saat uji	1	click	VentureEventEditor	LabRenderTest.cp33SavedInvestmentRecordsAndQuarterlyReports
+venture-event-delete-first	ID saat uji	1	click	VentureDealDetail	LabRenderTest.cp30InvestmentControlsReturnToTheirParents
+venture-event-first	ID saat uji	1	click	VentureDealDetail	LabRenderTest.cp30InvestmentControlsReturnToTheirParents
+venture-event-kind	ID CP34	1	click	VentureEventEditor	LabRenderTest.cp33SavedInvestmentRecordsAndQuarterlyReports
+venture-event-save	ID CP34	1	click	VentureEventEditor	LabRenderTest.ventureCreatesPlatformDealAndInitialEvent
+venture-event-yield	ID saat uji	1	click	VentureDealDetail	LabRenderTest.cp33ExampleInvestmentActionsKeepTheirOrigin
+venture-exits	ID CP34	1	click	Venture	LabRenderTest.cp33SavedInvestmentRecordsAndQuarterlyReports
+venture-kind-NavUpdate	ID saat uji	1	click	VentureEventEditor	LabRenderTest.cp33SavedInvestmentRecordsAndQuarterlyReports
+venture-platform-create	ID CP34	1	click	VenturePlatforms	LabRenderTest.ventureCreatesPlatformDealAndInitialEvent
+venture-platform-delete-store	ID saat uji	1	click	VenturePlatforms	LabRenderTest.cp30InvestmentControlsReturnToTheirParents
+venture-platform-save	ID CP34	1	click	VenturePlatformEditor	LabRenderTest.ventureCreatesPlatformDealAndInitialEvent
+venture-platforms	ID CP34	1	click	Venture	LabRenderTest.ventureCreatesPlatformDealAndInitialEvent
+venture-save	ID CP34	1	click	VentureDealEditor	LabRenderTest.ventureCreatesPlatformDealAndInitialEvent
+view-confirm	ID CP34	1	click	Filters	LabRenderTest.namedJournalFiltersLoadIntoADraftAndRequireDeletionConfirmation
+view-load-0	ID saat uji	2	click	Filters	LabRenderTest.namedJournalFiltersLoadIntoADraftAndRequireDeletionConfirmation
+view-name	ID CP34	1	replace	Filters	LabRenderTest.recordDetailCanBeSavedRenamedAndApplied
+view-options-0	ID saat uji	2	click	Filters	LabRenderTest.namedJournalFiltersLoadIntoADraftAndRequireDeletionConfirmation
+view-remove-0	ID saat uji	1	click	Filters	LabRenderTest.namedJournalFiltersLoadIntoADraftAndRequireDeletionConfirmation
+view-rename-0	ID saat uji	1	click	Filters	LabRenderTest.recordDetailCanBeSavedRenamedAndApplied
+view-save	ID CP34	2	click	Filters	LabRenderTest.namedJournalFiltersLoadIntoADraftAndRequireDeletionConfirmation
+view-title-0	ID saat uji	1	replace	Filters	LabRenderTest.recordDetailCanBeSavedRenamedAndApplied
+wallet-00000000-0000-4000-8000-000000000200	ID saat uji	4	click · touch	tab-Accounts	LabRenderTest.walletPrivacyRemovesOnlyAmountsAndPreservesCardOrder
+wallet-00000000-0000-4000-8000-000000000201	ID saat uji	1	click	tab-Accounts	LabRenderTest.openEachCardWithoutChangingBalancesOrOrder
+wallet-00000000-0000-4000-8000-000000000203	ID saat uji	1	click	tab-Accounts	LabRenderTest.openEachCardWithoutChangingBalancesOrOrder
+wallet-00000000-0000-4000-8000-000000000204	ID saat uji	1	click	tab-Accounts	LabRenderTest.openEachCardWithoutChangingBalancesOrOrder
+wallet-00000000-0000-4000-8000-000000000205	ID saat uji	1	click	tab-Accounts	LabRenderTest.openEachCardWithoutChangingBalancesOrOrder
+wallet-detail-00000000-0000-4000-8000-000000000200	ID saat uji	2	click	tab-Accounts	LabRenderTest.chooseCardFaceFromAccountAndReturnToList
+wallet-record-00000000-0000-4000-8000-000000000200	ID saat uji	1	click	tab-Accounts	LabRenderTest.switchWalletOpenFirstCardAndRecordWithThatAccount
+wallet-toggle	ID CP34	5	click	tab-Accounts	LabRenderTest.shortDeckFoldsBeforeItCanReachTheTop
+wallet-visibility	ID CP34	7	click · touch	tab-Accounts	LabRenderTest.walletPrivacyRemovesOnlyAmountsAndPreservesCardOrder
+widget-assets-liabilities	ID saat uji	1	click	tab-Dashboard	LabRenderTest.cp30EveryDashboardShortcutOpensItsOwnDestination
+widget-budget	ID saat uji	1	click	tab-Dashboard	LabRenderTest.cp30EveryDashboardShortcutOpensItsOwnDestination
+widget-cash-accounts	ID saat uji	1	click	tab-Dashboard	LabRenderTest.cp30EveryDashboardShortcutOpensItsOwnDestination
+widget-cash-flow	ID saat uji	1	click	tab-Dashboard	LabRenderTest.cp30EveryDashboardShortcutOpensItsOwnDestination
+widget-category-spending-tracker	ID saat uji	1	click	tab-Dashboard	LabRenderTest.cp30EveryDashboardShortcutOpensItsOwnDestination
+widget-credit-utilization	ID saat uji	1	click	tab-Dashboard	LabRenderTest.cp30EveryDashboardShortcutOpensItsOwnDestination
+widget-fire-progress	ID saat uji	1	click	tab-Dashboard	LabRenderTest.cp30EveryDashboardShortcutOpensItsOwnDestination
+widget-goals	ID saat uji	1	click	tab-Dashboard	LabRenderTest.cp30EveryDashboardShortcutOpensItsOwnDestination
+widget-net-worth	ID saat uji	1	click	tab-Dashboard	LabRenderTest.cp30EveryDashboardShortcutOpensItsOwnDestination
+widget-planned-overview	ID saat uji	1	click	tab-Dashboard	LabRenderTest.cp30EveryDashboardShortcutOpensItsOwnDestination
+widget-spending-pace	ID saat uji	1	click	tab-Dashboard	LabRenderTest.cp30EveryDashboardShortcutOpensItsOwnDestination
+widget-tag-analysis	ID saat uji	1	click	tab-Dashboard	LabRenderTest.cp30EveryDashboardShortcutOpensItsOwnDestination
+widget-taxes	ID saat uji	1	click	tab-Dashboard	LabRenderTest.cp30EveryDashboardShortcutOpensItsOwnDestination
+widget-trackers	ID saat uji	1	click	tab-Dashboard	LabRenderTest.cp30EveryDashboardShortcutOpensItsOwnDestination
+workspace	ID saat uji	60	touch	tab-Dashboard · tab-Journal	LabRenderTest.interruptedEditorAndPocketStayBoundToCurrentState
+workspace-swipe	ID saat uji	2	touch	tab-Accounts · tab-Dashboard	LabRenderTest.languageThemeAccentAndSwipePreferencesChangeTheLiveWorkspace
+worth-account-	Sejak CP34	0			Awalan → worth-account-00000000-0000-4000-8000-000000000200
+worth-account-00000000-0000-4000-8000-000000000200	ID saat uji	1	click	Report	LabRenderTest.cp42GroupedAndAccountReportsKeepSourceWhenGoingBack

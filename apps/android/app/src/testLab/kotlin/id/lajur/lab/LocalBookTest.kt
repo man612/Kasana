@@ -183,6 +183,30 @@ class LocalBookTest {
         }
     }
 
+    @Test fun displayPreferencesRespectExplicitChoicesAndDefaultToInkAndGlass() {
+        val old=kotlinx.serialization.json.Json.decodeFromString(GeneralPrefs.serializer(),"""{"lightweight":true}""")
+        assertEquals(SurfaceTone.Ink,old.surfaceTone)
+        assertEquals(SheetCorners.Soft,old.sheetCorners)
+        assertEquals(NavigationStyle.Clear,old.navigationStyle)
+        assertEquals(GeneralPrefs().surfaceTone,old.surfaceTone)
+        assertEquals(GeneralPrefs().navigationStyle,old.navigationStyle)
+        val secret=key()
+        for(tone in SurfaceTone.entries) for(nav in NavigationStyle.entries) {
+            val legacy=kotlinx.serialization.json.Json.decodeFromString(GeneralPrefs.serializer(),
+                """{"surfaceTone":"${tone.name}"}""")
+            assertEquals(tone,legacy.surfaceTone)
+            assertEquals(NavigationStyle.Clear,legacy.navigationStyle)
+            val corners = SheetCorners.entries[tone.ordinal % SheetCorners.entries.size]
+            val session=Session(ledger=ledger,general=legacy.copy(navigationStyle=nav,accent=InterfaceAccent.Purple,sheetCorners=corners))
+            val restored=BookCodec.open(BookCodec.seal(session.committedBook()!!,secret),secret).session()
+            assertEquals(tone,restored.shell().surfaceTone)
+            assertEquals(nav,restored.shell().navigationStyle)
+            assertEquals(corners,restored.general.sheetCorners)
+            assertEquals(session.general,restored.general)
+            assertEquals(ledger.entries,restored.ledger!!.entries)
+        }
+    }
+
     @Test fun displayChoicesRoundTripWithoutChangingFinancialData() {
         val secret=key()
         for(accent in InterfaceAccent.entries) for(mode in listOf(null,false,true)) {

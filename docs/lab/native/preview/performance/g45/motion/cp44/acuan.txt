@@ -1,0 +1,8 @@
+CP43 · surface_checks · Missing perforation at Classic
+CP43 · Classic · transisi warna y=416 → 66, y=417 → 66, y=479 → 0
+CP43 · Soft · transisi warna y=416 → 66, y=417 → 66, y=479 → 0
+CP43 · Round · transisi warna y=416 → 66, y=417 → 66, y=479 → 0
+CP44 · surface_checks · Missing perforation at Classic
+CP44 · Classic · transisi warna y=416 → 66, y=417 → 66, y=479 → 0
+CP44 · Soft · transisi warna y=416 → 66, y=417 → 66, y=479 → 0
+CP44 · Round · transisi warna y=416 → 66, y=417 → 66, y=479 → 0

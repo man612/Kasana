@@ -1,0 +1,25 @@
+https://github.com/man612/Kasana/actions/runs/51908418183/job/160487826257
+bfef8de6004b582836c5820926d7d8b10b37c948
+Offline Lab Debug sample, Android 30 navigation and Android 35 Backdrop
+Filtered job output, UTC
+2026-12-26T06:24:19.2050928Z 55 tests, 0 missing, skipped or failed
+2026-12-26T06:24:19.2054347Z 28 synthetic views, 0 require review
+2026-12-26T06:26:01.6623600Z INFO         | Graphics Adapter Android Emulator OpenGL ES Translator (Google SwiftShader)
+2026-12-26T06:27:22.3148881Z Dashboard selected, rendered and distinct
+2026-12-26T06:27:30.6741172Z Accounts selected, rendered and distinct
+2026-12-26T06:27:38.6010840Z Journal selected, rendered and distinct
+2026-12-26T06:27:46.1201236Z Analysis selected, rendered and distinct
+2026-12-26T06:27:53.6489897Z Dashboard selected, rendered and distinct
+2026-12-26T06:28:14.1225644Z INFO         | Graphics Adapter Android Emulator OpenGL ES Translator (ANGLE (Google, Vulkan 1.2.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0))
+2026-12-26T06:29:06.7129320Z Backdrop draw Toolbar
+2026-12-26T06:29:06.7132717Z Backdrop draw Toolbar
+2026-12-26T06:29:06.7143325Z Backdrop draw Rail
+2026-12-26T06:29:06.7150740Z Backdrop draw Selection
+2026-12-26T06:29:06.7169858Z Backdrop draw Add
+2026-12-26T06:29:14.0654540Z Hardware Backdrop draws: ['Add', 'Rail', 'Selection', 'Toolbar']
+2026-12-26T06:29:21.2129042Z Rail pixels changed after scrolling: 2617
+2026-12-26T06:29:23.2305249Z add attempt 1 nodes 140 match (522, 1137, False)
+2026-12-26T06:29:23.3804203Z Backdrop draw Header
+2026-12-26T06:29:23.3809089Z Backdrop draw Close
+2026-12-26T06:29:23.3818584Z Backdrop draw Close
+2026-12-26T06:29:24.3036345Z Hardware Backdrop draws: ['Add', 'Close', 'Header', 'Rail', 'Selection', 'Toolbar']

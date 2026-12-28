@@ -107,22 +107,22 @@ internal fun Style.gridLabel(book:Ledger,by:GridBy,id:String?):String=when(by){
 @Composable internal fun PeriodPicker(period:GridPeriod,tag:String,pick:(GridPeriod)->Unit){
     val s=style
     for(p in GridPeriod.entries)CatalogRow(s(p.idLabel,p.enLabel),modifier=Modifier.testTag(tag+"-"+p.name),
-        selected=p==period,open={pick(p)})
+        mode=RowMode.Radio(p==period),open={pick(p)})
 }
 
 @Composable internal fun GridSettings(opt:GridOptions,change:(GridOptions)->Unit){
     val s=style
     InsightFold("grid-settings",s("Baris, periode dan ukuran","Rows, periods and measure")){
-        for(b in GridBy.entries)CatalogRow(s(b.idLabel,b.enLabel),selected=b==opt.by,
+        for(b in GridBy.entries)CatalogRow(s(b.idLabel,b.enLabel),mode=RowMode.Radio(b==opt.by),
             modifier=Modifier.testTag("grid-by-"+b.name),open={change(opt.copy(by=b))})
         SheetRule()
         PeriodPicker(opt.period,"grid-period"){change(opt.copy(period=it))}
         SheetRule()
         for(income in listOf(false,true))CatalogRow(if(income)s("Pemasukan","Income")else s("Pengeluaran","Spending"),
-            selected=opt.income==income,modifier=Modifier.testTag("grid-income-"+income),open={change(opt.copy(income=income))})
-        CatalogRow(s("Sorot nilai besar","Highlight larger values"),selected=opt.heat,multiple=true,open={change(opt.copy(heat=!opt.heat))})
-        CatalogRow(s("Selisih dengan periode sebelumnya","Change from previous period"),selected=opt.delta,multiple=true,open={change(opt.copy(delta=!opt.delta))})
-        CatalogRow(s("Urut terkecil dahulu","Smallest first"),selected=opt.ascending,multiple=true,open={change(opt.copy(ascending=!opt.ascending))})
+            mode=RowMode.Radio(opt.income==income),modifier=Modifier.testTag("grid-income-"+income),open={change(opt.copy(income=income))})
+        CatalogRow(s("Sorot nilai besar","Highlight larger values"),mode=RowMode.Check(opt.heat),open={change(opt.copy(heat=!opt.heat))})
+        CatalogRow(s("Selisih dengan periode sebelumnya","Change from previous period"),mode=RowMode.Check(opt.delta),open={change(opt.copy(delta=!opt.delta))})
+        CatalogRow(s("Urut terkecil dahulu","Smallest first"),mode=RowMode.Check(opt.ascending),open={change(opt.copy(ascending=!opt.ascending))})
         Action(s("Atur ulang tabel","Reset table"),Modifier.fillMaxWidth().testTag("grid-reset")){change(GridOptions())}
     }
 }
@@ -156,7 +156,7 @@ internal fun Style.gridLabel(book:Ledger,by:GridBy,id:String?):String=when(by){
                     Action(s("Sebelum","Earlier"),Modifier.weight(1f).testTag("grid-prev"),enabled=i>0){i--}
                     Action(s("Berikut","Later"),Modifier.weight(1f).testTag("grid-next"),enabled=i<grid.columns.lastIndex){i++}
                 }
-                CatalogRow(s("Urutkan dari total","Sort by total"),selected=sortByTotal,multiple=true,open={sortByTotal=!sortByTotal})
+                CatalogRow(s("Urutkan dari total","Sort by total"),mode=RowMode.Check(sortByTotal),open={sortByTotal=!sortByTotal})
                 if(rows.isEmpty())Label(s("Tidak ada catatan.","No records."),14)
                 for((n,row) in rows.take(limit).withIndex()){
                     val amount=row.value(i)

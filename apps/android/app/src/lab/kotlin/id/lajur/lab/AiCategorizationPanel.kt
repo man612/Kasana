@@ -32,14 +32,15 @@ internal fun Ledger.categorizationFacts():List<CategorizationFacts> =
     val plan=remember(facts,review){review?.let{planCategorization(facts,it)}}
     val resolution=session.aiConfiguration.resolve(AiFeature.Categorization)
     val selectedCount=selected.size
+    androidx.activity.compose.BackHandler(review!=null || history) {
+        if(review!=null) review=null else history=false
+    }
     FormWithPinnedAction({
-        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            Action(s("Kategorikan","Categorize"),Modifier.weight(1f).testTag("ai-cat-candidates"),primary=!history){
-                history=false;review=null
-            }
-            Action(s("Riwayat","History"),Modifier.weight(1f).testTag("ai-cat-history"),primary=history){
-                history=true;review=null;selected=emptySet()
-            }
+        if(review==null) ChoiceSegments(listOf(s("Kategorikan","Categorize"),s("Riwayat","History")),
+            if (history) 1 else 0, { if(it == 0) "ai-cat-candidates" else "ai-cat-history" },
+            inverse=true, role=androidx.compose.ui.semantics.Role.Tab) {
+            history = it == 1
+            review = null
         }
         if(history){
             Card{
@@ -47,7 +48,7 @@ internal fun Ledger.categorizationFacts():List<CategorizationFacts> =
                     s("Simulasi lokal tidak menjalankan model AI.","The local simulation does not run AI models."))
             }
         }else{
-            Card{
+            if(review==null) Card{
                 PanelHeading(LajurGlyph.Spark,s("Simulasi lokal","Local simulation"),
                     s("Hanya transaksi dengan kategori bawaan. Data tetap di perangkat.",
                         "Default-category transactions only. Data stays on this device."))
@@ -62,7 +63,7 @@ internal fun Ledger.categorizationFacts():List<CategorizationFacts> =
             }
             if(review!=null){
                 Card{
-                    Label(s("Tinjau cakupan","Review scope"),16,true)
+                    PanelHeading(LajurGlyph.Checklist,s("Tinjau cakupan","Review scope"))
                     if(plan==null)Label(s("Pilihan sudah tidak valid. Tidak ada permintaan yang dapat dikirim.","Selection is no longer valid. No request can be submitted."),13,color=s.red)
                     else{
                         ValuePair("${plan.count} / ${plan.available}",size=17) {
@@ -72,12 +73,14 @@ internal fun Ledger.categorizationFacts():List<CategorizationFacts> =
                         if(plan.truncated)Label(s("Dibatasi pada 5.000 transaksi terbaru.","Capped at 5,000 newest records."),12,color=s.muted)
                         Label(s("Kategori tidak berubah selama simulasi.","No inference or category changes in this offline mode."),13,color=s.muted)
                     }
-                    Action(s("Batal","Cancel"),Modifier.fillMaxWidth().testTag("ai-cat-cancel")){review=null}
+                    Action(s("Kembali ke pilihan","Back to selection"),Modifier.fillMaxWidth().testTag("ai-cat-cancel")){review=null}
                 }
             }else{
-                Label(s("${candidates.size} kandidat · $selectedCount dipilih","${candidates.size} candidates · $selectedCount selected"),15,true)
+                PanelHeading(LajurGlyph.Checklist,s("${candidates.size} kandidat · $selectedCount dipilih","${candidates.size} candidates · $selectedCount selected"),s("Tinjau sebelum melanjutkan","Review before continuing"))
                 if(candidates.isEmpty())Card{Label(s("Tidak ada kandidat lokal","No local candidates"),16,true)}
                 else{
+                    if(selected.size>=CATEGORIZATION_RUN_LIMIT)Label(
+                        s("Batas pilihan tercapai. Lepas satu transaksi untuk menggantinya.","Selection limit reached. Clear one entry to replace it."),13,color=s.muted)
                     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                         Action(s("Kosongkan pilihan","Clear selection"),Modifier.weight(1f).testTag("ai-cat-clear"),enabled=selected.isNotEmpty()){selected=emptySet()}
                         Action(s("Tinjau semua","Review all"),Modifier.weight(1f).testTag("ai-cat-all"),enabled=candidates.isNotEmpty()){review=CategorizationPick.All}
@@ -87,8 +90,10 @@ internal fun Ledger.categorizationFacts():List<CategorizationFacts> =
                             itemsIndexed(candidates,key={_,row->row.id}){i,row->
                                 if(i>0)SheetRule()
                                 CatalogRow(row.note.ifBlank{row.category.name},s.day(row.date)+" · "+row.account.name,row.signed,
-                                    account=row.account,selected=row.id in selected,multiple=true,modifier=Modifier.testTag("ai-cat-row-"+row.id),
-                                    open={selected=if(row.id in selected)selected-row.id else if(selected.size<CATEGORIZATION_RUN_LIMIT)selected+row.id else selected})
+                                    account=row.account,mode=RowMode.Check(row.id in selected),modifier=Modifier.testTag("ai-cat-row-"+row.id),
+                                    open=if(row.id !in selected && selected.size>=CATEGORIZATION_RUN_LIMIT)null else ({
+                                        selected=if(row.id in selected)selected-row.id else selected+row.id
+                                    }))
                             }
                         }
                     }

@@ -25,12 +25,12 @@ import androidx.compose.ui.unit.sp
 internal fun pigment(hex: String) = Color(android.graphics.Color.parseColor(hex))
 
 @Composable
-internal fun Entity(category: Category) {
+internal fun Entity(category: Category, side:Dp=40.dp) {
     val color = pigment(category.color)
     val dark = style.dark
     val ink = remember(color, dark) { categoryInk(color, dark) }
     val key = remember(category.icon) { category.icon.substringBefore("-20") }
-    Canvas(Modifier.size(40.dp).componentEntrance(1, emblem = true).background(color.copy(alpha = .09f), RoundedCornerShape(13.dp))) {
+    Canvas(Modifier.size(side).reflectTone(color, side).componentEntrance(1, emblem = true).background(color.copy(alpha = .09f), RoundedCornerShape(side*.325f))) {
         val factor = size.minDimension / 40f
         translate((size.width - 24f * factor) / 2f, (size.height - 24f * factor) / 2f) {
             scale(factor, pivot = Offset.Zero) { categoryArtwork(key, ink, dark) }
@@ -61,7 +61,7 @@ internal fun AccountMark(account: Account, size: Dp = 35.dp, captioned: Boolean 
     }
     val s = style
     val tone = pigment(account.color)
-    Box(Modifier.size(size).componentEntrance(2, emblem = true).background(tone.copy(.10f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).reflectTone(tone, size).componentEntrance(2, emblem = true).background(tone.copy(.10f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
         // Scale only the monogram independently of the
         // adjacent account name, which follows the user's full font scale.
         val ink = if (s.dark) accountMarkInk(tone, s.field) else lerp(tone, Color.Black, .28f)

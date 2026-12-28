@@ -1,0 +1,62 @@
+{
+  "bridge": {
+    "ok": true,
+    "installed": true,
+    "launched": true,
+    "package": "id.lajur.lab.preview",
+    "version_code": "1",
+    "sha256": "ba46e77e4209080e3d3573c13cdd5163121c6828f5400e8978de40840f7bb3dd",
+    "commit": null,
+    "duration_seconds": 18.1
+  },
+  "dompet": {
+    "ok": true,
+    "installed": true,
+    "launched": true,
+    "package": "id.lajur.lab.preview",
+    "version_code": "1",
+    "sha256": "d8ddcc84ca7efb6f3391fd5c5fa241a465b1194d45995f462f3f10b32569bbf6",
+    "commit": null,
+    "duration_seconds": 20.5
+  },
+  "fluid": {
+    "ok": true,
+    "installed": true,
+    "launched": true,
+    "package": "id.lajur.lab.preview",
+    "version_code": "1",
+    "sha256": "712862966aa4be208e1e083f31d1b0e64082a207a5ce1db8163d69aec636b97b",
+    "commit": null,
+    "duration_seconds": 112.7
+  },
+  "prism": {
+    "ok": true,
+    "installed": true,
+    "launched": true,
+    "package": "id.lajur.lab.preview",
+    "version_code": "1",
+    "sha256": "6e4af3081dd7dcf05df918b6b89d505c25a194185f8b4410f43b1338505c3ece",
+    "commit": null,
+    "duration_seconds": 23.9
+  },
+  "interaksi": {
+    "ok": true,
+    "installed": true,
+    "launched": true,
+    "package": "id.lajur.lab.preview",
+    "version_code": "1",
+    "sha256": "2374ae14818aeb845d24bff340ba5f10259c0f98f9cc3aebbdac5cb102722290",
+    "commit": null,
+    "duration_seconds": 22.9
+  },
+  "tempo": {
+    "ok": true,
+    "installed": true,
+    "launched": true,
+    "package": "id.lajur.lab.preview",
+    "version_code": "1",
+    "sha256": "d3811f4f4e91048bf84ad97ce9cd3f348a0439c0eab86551687a5d3132516187",
+    "commit": null,
+    "duration_seconds": 22.1
+  }
+}

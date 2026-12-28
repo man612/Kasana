@@ -1,0 +1,569 @@
+render	status	difference
+Accounts-dark-390.png	review	1 tiles, mean difference 5.46
+Accounts-light-390.png	within	-
+Analysis-dark-390.png	review	3 tiles, mean difference 6.38
+Analysis-light-390.png	within	-
+Journal-dark-390.png	review	1 tiles, mean difference 6.03
+Journal-light-390.png	within	-
+account-adjust-id-390.png	review	4 tiles, mean difference 6.94
+account-adjust-large-id-320.png	review	0 tiles, mean difference 6.35
+account-choice-id-390.png	review	5 tiles, mean difference 5.70
+account-create-id-390.png	review	4 tiles, mean difference 7.13
+account-detail-id-390.png	review	5 tiles, mean difference 7.35
+account-group-create-id-390.png	review	10 tiles, mean difference 5.76
+account-group-delete-id-390.png	review	0 tiles, mean difference 5.02
+account-group-detail-id-390.png	review	5 tiles, mean difference 5.99
+account-group-link-id-390.png	review	3 tiles, mean difference 5.71
+account-group-move-id-390.png	review	36 tiles, mean difference 6.74
+account-groups-empty-id-390.png	review	20 tiles, mean difference 6.43
+account-picker.png	review	63 tiles, mean difference 8.40
+accounts-journal-id-390.png	review	1 tiles, mean difference 6.08
+accounts-mixed-id-320.png	within	-
+accounts-shares-id-390.png	review	2 tiles, mean difference 5.54
+activity-day-id-390.png	review	1 tiles, mean difference 5.23
+activity-large-id-320.png	review	13 tiles, mean difference 6.11
+activity-map-id-390.png	review	5 tiles, mean difference 5.03
+activity-previous-id-390.png	review	5 tiles, mean difference 3.96
+add-current-1900.png	review	0 tiles, mean difference 6.08
+add-current-2660.png	review	0 tiles, mean difference 6.08
+add-glass-1900.png	added	-
+add-glass-2660.png	added	-
+adjust-calendar-large-id-320.png	review	0 tiles, mean difference 7.19
+adjust-clock-error-large-id-320.png	review	0 tiles, mean difference 6.80
+admin-broadcast-preview-id-390.png	review	5 tiles, mean difference 7.31
+admin-unverified-id-390.png	review	56 tiles, mean difference 7.80
+ai-categorization-candidates-id-390.png	review	5 tiles, mean difference 7.39
+ai-categorization-history-id-390.png	review	56 tiles, mean difference 7.90
+ai-categorization-review-id-390.png	review	5 tiles, mean difference 5.80
+ai-feature-configured-id-390.png	review	5 tiles, mean difference 7.58
+ai-features-blocked-id-390.png	review	5 tiles, mean difference 7.47
+ai-models-configured-id-390.png	review	5 tiles, mean difference 6.31
+ai-models-empty-id-390.png	review	5 tiles, mean difference 5.55
+analysis-choice-id-390.png	review	1 tiles, mean difference 6.37
+analysis-expenses-id-390.png	review	2 tiles, mean difference 6.66
+automation-editor-id-390.png	review	4 tiles, mean difference 7.72
+automation-history-id-390.png	review	22 tiles, mean difference 6.08
+automation-list-empty-id-390.png	review	10 tiles, mean difference 5.67
+automation-list-id-390.png	review	4 tiles, mean difference 5.64
+balance-by-day-id-390.png	review	5 tiles, mean difference 7.18
+balance-drivers-id-390.png	review	6 tiles, mean difference 7.05
+bank-connection-detail-id-390.png	review	4 tiles, mean difference 7.00
+bank-disconnect-confirm-id-390.png	review	4 tiles, mean difference 7.74
+batch-review-id-390.png	review	0 tiles, mean difference 5.70
+batch-selection-id-390.png	review	0 tiles, mean difference 6.62
+beta-free-id-390.png	review	57 tiles, mean difference 8.37
+bill-create-id-390.png	review	49 tiles, mean difference 10.18
+bill-delete-id-390.png	review	29 tiles, mean difference 6.09
+bill-detail-id-390.png	review	5 tiles, mean difference 7.46
+bill-pay-id-390.png	review	5 tiles, mean difference 5.23
+bill-pay-record-id-390.png	review	5 tiles, mean difference 5.69
+bill-review-api36-id-390.png	review	5 tiles, mean difference 5.69
+billing-past-due-id-390.png	review	18 tiles, mean difference 6.83
+billing-unverified-id-390.png	review	20 tiles, mean difference 6.63
+book-recovery-id-390.png	within	-
+budget-assign-id-390.png	review	35 tiles, mean difference 6.68
+budget-comparison-id-390.png	review	5 tiles, mean difference 7.17
+budget-delete-id-390.png	review	29 tiles, mean difference 6.09
+budget-line-create-id-390.png	review	4 tiles, mean difference 7.15
+budget-line-detail-id-390.png	review	5 tiles, mean difference 7.52
+budget-outlook-id-390.png	review	5 tiles, mean difference 7.20
+budget-overview-id-390.png	review	5 tiles, mean difference 7.26
+calendar-clock-id-390.png	review	8 tiles, mean difference 5.94
+calendar-compact-id-320.png	review	4 tiles, mean difference 6.79
+calendar-invalid-clock-id-390.png	review	9 tiles, mean difference 6.60
+calendar-tomorrow-id-390.png	review	9 tiles, mean difference 6.21
+category-choice-id-390.png	review	5 tiles, mean difference 5.79
+category-create-id-390.png	review	4 tiles, mean difference 5.94
+category-delete-id-390.png	review	38 tiles, mean difference 7.30
+category-detail-id-390.png	review	8 tiles, mean difference 5.73
+category-icons-id-390.png	review	4 tiles, mean difference 6.96
+check-result-id-390.png	review	4 tiles, mean difference 7.75
+check-start-id-390.png	review	4 tiles, mean difference 7.39
+clock-conflict-large-id-320.png	review	0 tiles, mean difference 4.05
+clock-history-large-id-320.png	within	-
+connected-apps-empty-id-390.png	review	6 tiles, mean difference 5.40
+connected-apps-granted-id-390.png	review	5 tiles, mean difference 6.53
+csv-batch-delete-id-390.png	review	26 tiles, mean difference 5.89
+csv-batch-detail-id-390.png	review	20 tiles, mean difference 6.62
+csv-history-id-390.png	review	80 tiles, mean difference 9.11
+csv-map-id-390.png	review	5 tiles, mean difference 7.13
+csv-result-id-390.png	review	8 tiles, mean difference 5.54
+csv-review-id-390.png	review	6 tiles, mean difference 6.99
+csv-similar-id-390.png	review	5 tiles, mean difference 5.32
+csv-upload-id-390.png	review	38 tiles, mean difference 6.71
+dashboard-dark-390.png	review	117 tiles, mean difference 11.95
+dashboard-dark-id-320.png	review	117 tiles, mean difference 12.03
+dashboard-light-390.png	review	113 tiles, mean difference 16.64
+dashboard-light-id-390.png	review	117 tiles, mean difference 16.62
+data-export-configure-id-390.png	review	4 tiles, mean difference 7.03
+data-export-configure-selected-id-390.png	review	4 tiles, mean difference 7.22
+data-import-id-390.png	review	5 tiles, mean difference 7.02
+data-management-id-390.png	review	56 tiles, mean difference 8.26
+dependent-AccountGroupEdit.png	review	12 tiles, mean difference 5.89
+dependent-AccountGroupUnlink.png	review	29 tiles, mean difference 6.11
+dependent-AutomationDelete.png	review	32 tiles, mean difference 6.35
+dependent-AutomationDiscard.png	review	32 tiles, mean difference 6.35
+dependent-BillEdit.png	review	6 tiles, mean difference 7.34
+dependent-BillSkip.png	review	32 tiles, mean difference 6.19
+dependent-BudgetLineEdit.png	review	6 tiles, mean difference 7.25
+dependent-BudgetRename.png	review	69 tiles, mean difference 8.52
+dependent-Delete.png	review	29 tiles, mean difference 6.07
+dependent-Feature.png	review	73 tiles, mean difference 9.10
+dependent-GroupAdd.png	review	4 tiles, mean difference 7.57
+dependent-GroupDelete.png	review	29 tiles, mean difference 6.10
+dependent-LoanCorrect.png	review	49 tiles, mean difference 8.57
+dependent-LoanDelete.png	review	29 tiles, mean difference 6.09
+dependent-LoanEdit.png	review	6 tiles, mean difference 7.48
+dependent-LoanNote.png	review	67 tiles, mean difference 8.81
+dependent-MetadataAlias.png	review	47 tiles, mean difference 7.83
+dependent-MetadataMerge.png	review	4 tiles, mean difference 7.69
+dependent-PayeeBulkConfirm.png	review	29 tiles, mean difference 6.07
+dependent-PortfolioDelete.png	review	29 tiles, mean difference 6.08
+dependent-PortfolioEventDelete.png	review	29 tiles, mean difference 6.08
+dependent-TemplateField.png	review	6 tiles, mean difference 6.49
+dependent-TrackerEdit.png	review	5 tiles, mean difference 7.51
+dependent-TransferConfirm.png	review	17 tiles, mean difference 5.75
+dependent-TransferScan.png	review	37 tiles, mean difference 7.01
+dependent-TrashPurge.png	review	29 tiles, mean difference 6.03
+dependent-VentureDealDelete.png	review	29 tiles, mean difference 6.10
+dependent-VentureEventDelete.png	review	29 tiles, mean difference 6.08
+dependent-VenturePlatformDelete.png	review	29 tiles, mean difference 6.10
+dependent-WidgetDetail.png	review	56 tiles, mean difference 8.25
+directory-auth-id-390.png	review	3 tiles, mean difference 7.25
+directory-dark-id-320.png	review	5 tiles, mean difference 7.51
+directory-dark-id-390.png	review	3 tiles, mean difference 7.65
+directory-empty-id-390.png	review	3 tiles, mean difference 7.37
+directory-feature-AccountGroups.png	review	5 tiles, mean difference 5.90
+directory-feature-Administration.png	review	5 tiles, mean difference 5.26
+directory-feature-Ai.png	review	4 tiles, mean difference 5.98
+directory-feature-Appearance.png	review	36 tiles, mean difference 8.36
+directory-feature-Automations.png	review	4 tiles, mean difference 5.93
+directory-feature-Billing.png	review	6 tiles, mean difference 6.18
+directory-feature-Budget.png	review	4 tiles, mean difference 7.23
+directory-feature-Categories.png	review	4 tiles, mean difference 7.51
+directory-feature-Connected.png	review	6 tiles, mean difference 5.79
+directory-feature-Currencies.png	review	4 tiles, mean difference 6.28
+directory-feature-General.png	review	5 tiles, mean difference 7.58
+directory-feature-Goals.png	review	5 tiles, mean difference 7.38
+directory-feature-Groups.png	review	4 tiles, mean difference 6.28
+directory-feature-Household.png	review	4 tiles, mean difference 7.54
+directory-feature-ImportExport.png	review	5 tiles, mean difference 5.71
+directory-feature-Inventory.png	review	7 tiles, mean difference 5.17
+directory-feature-Investments.png	review	6 tiles, mean difference 6.09
+directory-feature-Language.png	review	5 tiles, mean difference 5.99
+directory-feature-Loans.png	review	4 tiles, mean difference 5.07
+directory-feature-Optimizations.png	review	4 tiles, mean difference 6.21
+directory-feature-Payees.png	review	4 tiles, mean difference 7.49
+directory-feature-Planned.png	review	5 tiles, mean difference 7.10
+directory-feature-Security.png	review	5 tiles, mean difference 7.25
+directory-feature-Sharing.png	review	4 tiles, mean difference 7.57
+directory-feature-Subscriptions.png	review	4 tiles, mean difference 7.21
+directory-feature-Tags.png	review	4 tiles, mean difference 6.28
+directory-feature-Trackers.png	review	4 tiles, mean difference 6.79
+directory-feature-Trash.png	review	5 tiles, mean difference 5.28
+directory-feature-Venture.png	review	5 tiles, mean difference 5.14
+directory-light-id-390.png	within	-
+directory-menu-report-CashFlow.png	review	8 tiles, mean difference 6.96
+directory-menu-report-Contributions.png	review	0 tiles, mean difference 5.21
+directory-menu-report-Drivers.png	review	5 tiles, mean difference 7.08
+directory-menu-report-Fire.png	review	4 tiles, mean difference 7.54
+directory-menu-report-InvestmentCalculator.png	review	4 tiles, mean difference 7.54
+directory-menu-report-NetWorth.png	review	5 tiles, mean difference 7.65
+directory-menu-report-Pivot.png	review	5 tiles, mean difference 7.47
+directory-menu-report-Spending.png	review	6 tiles, mean difference 7.53
+directory-menu-report-Trends.png	review	5 tiles, mean difference 7.33
+directory-paired-390.png	review	3 tiles, mean difference 7.63
+directory-search-id-390.png	review	3 tiles, mean difference 7.29
+directory-stack-320.png	review	5 tiles, mean difference 7.51
+dock-bubbles-352.png	review	1 tiles, mean difference 4.85
+dock-pressed-390.png	review	122 tiles, mean difference 12.34
+dock-reduced-motion.png	review	3 tiles, mean difference 6.38
+dock-rest-1712.png	review	2 tiles, mean difference 6.40
+dock-retarget-32ms.png	review	49 tiles, mean difference 8.33
+dock-travel-48ms.png	review	6 tiles, mean difference 3.64
+dock-wave-912.png	review	2 tiles, mean difference 6.39
+duplicate-confirm-id-390.png	review	29 tiles, mean difference 5.88
+duplicate-new-draft-id-390.png	review	6 tiles, mean difference 5.73
+editor-amount-long.png	review	4 tiles, mean difference 5.82
+editor-amount.png	review	5 tiles, mean difference 6.05
+editor-filled-id-390.png	review	6 tiles, mean difference 6.53
+editor-invalid-link-id-390.png	review	4 tiles, mean difference 7.64
+editor-large-text-id-320.png	review	0 tiles, mean difference 6.56
+editor-long-id-320.png	review	0 tiles, mean difference 6.07
+editor-note-large-id-320.png	review	0 tiles, mean difference 6.45
+editor-optional-remove-id-390.png	review	29 tiles, mean difference 6.08
+editor-tools-id-390.png	review	4 tiles, mean difference 7.27
+editor-transfer-id-390.png	review	4 tiles, mean difference 6.75
+entry-360-100-dark.png	review	0 tiles, mean difference 5.85
+entry-360-100-light.png	within	-
+entry-360-130-dark.png	review	0 tiles, mean difference 6.69
+entry-360-130-light.png	within	-
+entry-360-150-dark.png	review	0 tiles, mean difference 6.70
+entry-360-150-light.png	within	-
+entry-360-200-dark.png	review	0 tiles, mean difference 6.41
+entry-360-200-light.png	within	-
+entry-412-100-dark.png	review	4 tiles, mean difference 5.48
+entry-412-100-light.png	within	-
+entry-412-130-dark.png	review	0 tiles, mean difference 5.72
+entry-412-130-light.png	within	-
+entry-412-150-dark.png	review	0 tiles, mean difference 5.96
+entry-412-150-light.png	within	-
+entry-412-200-dark.png	review	0 tiles, mean difference 6.77
+entry-412-200-light.png	within	-
+entry-confirm-transfer-id-390.png	review	4 tiles, mean difference 7.14
+entry-light-id-390.png	within	-
+entry-next-id-390.png	within	-
+entry-plan-list-id-390.png	review	5 tiles, mean difference 7.10
+entry-planned-income-id-390.png	review	6 tiles, mean difference 5.94
+entry-retry-id-390.png	review	5 tiles, mean difference 5.95
+entry-search-account-id-390.png	review	3 tiles, mean difference 7.23
+entry-swap-id-390.png	review	4 tiles, mean difference 5.73
+export-account-limited-id-390.png	review	4 tiles, mean difference 7.22
+export-empty-scope-id-390.png	review	4 tiles, mean difference 7.58
+export-invalid-double-id-320.png	review	0 tiles, mean difference 6.67
+export-invalid-id-390.png	review	4 tiles, mean difference 7.54
+export-limited-api36-large-id-320.png	review	0 tiles, mean difference 6.40
+export-mismatch-id-390.png	review	4 tiles, mean difference 7.03
+export-month-id-390.png	review	4 tiles, mean difference 7.03
+export-unverified-id-390.png	review	4 tiles, mean difference 7.02
+export-verified-id-390.png	review	4 tiles, mean difference 7.03
+fan-accounts.png	within	-
+fan-pocket.png	review	109 tiles, mean difference 11.38
+fire-assumptions-id-390.png	review	4 tiles, mean difference 7.72
+fire-planner-id-390.png	review	4 tiles, mean difference 7.54
+fire-sources-id-390.png	review	4 tiles, mean difference 7.68
+flow-deficit.png	review	3 tiles, mean difference 6.42
+folio-lift-id-390.png	review	102 tiles, mean difference 11.19
+folio-rest-id-390.png	review	113 tiles, mean difference 11.79
+fresh-account-id-390.png	review	5 tiles, mean difference 7.23
+fresh-analysis-id-390.png	review	3 tiles, mean difference 5.86
+fresh-bills-id-390.png	review	5 tiles, mean difference 5.83
+fresh-contributions-id-390.png	review	6 tiles, mean difference 5.58
+fresh-expense-large-id-320.png	review	0 tiles, mean difference 6.63
+fresh-expense-light-id-600.png	within	-
+fresh-goals-id-390.png	review	5 tiles, mean difference 5.81
+fresh-groups-id-390.png	review	5 tiles, mean difference 6.24
+fresh-imports-id-390.png	review	7 tiles, mean difference 5.61
+fresh-pivot-id-390.png	review	8 tiles, mean difference 6.78
+fresh-plans-id-390.png	review	6 tiles, mean difference 7.01
+fresh-settings-large-id-320.png	review	0 tiles, mean difference 6.80
+fresh-trackers-id-390.png	review	5 tiles, mean difference 6.54
+fresh-wallet-large-id-320.png	review	8 tiles, mean difference 5.70
+general-lightweight-id-390.png	review	4 tiles, mean difference 7.74
+general-settings-id-390.png	review	4 tiles, mean difference 7.59
+general-settings-selected-id-390.png	review	4 tiles, mean difference 7.59
+goal-create-id-390.png	review	5 tiles, mean difference 7.51
+goal-delete-id-390.png	review	29 tiles, mean difference 6.10
+goal-detail-id-390.png	review	5 tiles, mean difference 7.27
+goal-managed-id-390.png	review	5 tiles, mean difference 6.60
+group-create-id-390.png	review	6 tiles, mean difference 7.46
+group-detail-id-390.png	review	4 tiles, mean difference 5.89
+group-dissolve-id-390.png	review	29 tiles, mean difference 6.08
+hero-open-scroll.png	review	1 tiles, mean difference 5.45
+holding-filter-id-390.png	review	4 tiles, mean difference 7.47
+holding-history-empty-id-390.png	review	6 tiles, mean difference 7.40
+home-empty-id-390.png	review	57 tiles, mean difference 7.64
+home-large-id-412.png	review	134 tiles, mean difference 14.00
+home-pair-id-360.png	review	111 tiles, mean difference 11.88
+home-pair-id-412.png	review	125 tiles, mean difference 12.49
+home-schedules-id-390.png	review	5 tiles, mean difference 7.22
+home-spending-id-390.png	review	6 tiles, mean difference 7.56
+household-invite-id-390.png	review	5 tiles, mean difference 7.58
+household-overview-id-390.png	review	5 tiles, mean difference 7.67
+identity-denied-light-id-390.png	within	-
+identity-forgot-id-390.png	within	-
+identity-invalid-id-390.png	within	-
+identity-mismatch-large-id-320.png	within	-
+identity-ready-id-390.png	within	-
+identity-request-light-id-390.png	within	-
+identity-reset-id-390.png	within	-
+identity-signin-id-390.png	within	-
+identity-signin-large-id-320.png	within	-
+identity-signin-light-id-390.png	within	-
+identity-signup-id-390.png	within	-
+identity-signup-light-id-390.png	within	-
+identity-verification-id-390.png	within	-
+identity-welcome-id-390.png	within	-
+institutions-dark-id-390.png	review	2 tiles, mean difference 5.53
+institutions-light-id-390.png	within	-
+inventory-empty-id-390.png	review	39 tiles, mean difference 6.89
+investment-calculator-id-390.png	review	6 tiles, mean difference 7.66
+investment-chart-zero-id-390.png	review	6 tiles, mean difference 7.68
+investment-config-id-390.png	review	6 tiles, mean difference 7.66
+investment-contributions-id-390.png	review	5 tiles, mean difference 7.39
+investment-funded-id-390.png	review	4 tiles, mean difference 6.12
+investment-gap-id-390.png	review	5 tiles, mean difference 7.67
+investment-list-id-390.png	review	6 tiles, mean difference 5.72
+investment-worth-id-390.png	review	5 tiles, mean difference 7.49
+journal-actions-id-390.png	review	0 tiles, mean difference 6.47
+journal-batch-category-id-390.png	review	0 tiles, mean difference 6.81
+journal-dark-id-320.png	review	4 tiles, mean difference 6.09
+journal-dates-id-390.png	review	5 tiles, mean difference 7.40
+journal-day-id-390.png	review	1 tiles, mean difference 4.20
+journal-empty-range-id-390.png	review	1 tiles, mean difference 5.12
+journal-end-id-390.png	review	1 tiles, mean difference 5.86
+journal-expenses-id-390.png	review	1 tiles, mean difference 6.17
+journal-filter-account-id-390.png	review	5 tiles, mean difference 7.17
+journal-filter-category-id-390.png	review	5 tiles, mean difference 7.26
+journal-filter-open-id-390.png	review	5 tiles, mean difference 7.33
+journal-filter-type-id-390.png	review	5 tiles, mean difference 7.24
+journal-first-id-390.png	within	-
+journal-first-large-id-320.png	within	-
+journal-flow-id-390.png	review	1 tiles, mean difference 6.05
+journal-income-id-390.png	review	1 tiles, mean difference 6.07
+journal-invalid-range-id-390.png	review	5 tiles, mean difference 7.67
+journal-large-id-320.png	review	4 tiles, mean difference 5.96
+journal-no-results-id-390.png	review	1 tiles, mean difference 4.99
+journal-period-summary-id-390.png	review	1 tiles, mean difference 6.53
+journal-pivot-id-390.png	review	2 tiles, mean difference 6.56
+journal-reverted-id-390.png	review	1 tiles, mean difference 5.99
+journal-saved-view-id-390.png	review	5 tiles, mean difference 7.28
+journal-scoped-export-id-390.png	review	4 tiles, mean difference 6.22
+journal-scroll-id-320.png	review	4 tiles, mean difference 6.03
+journal-session-id-390.png	review	1 tiles, mean difference 5.66
+journal-single-rule-id-390.png	review	1 tiles, mean difference 6.77
+journal-slip-id-390.png	review	1 tiles, mean difference 6.04
+journal-slip-search-id-390.png	review	1 tiles, mean difference 5.99
+journal-transfer-id-390.png	review	1 tiles, mean difference 6.23
+lajur-shared-after.png	review	22 tiles, mean difference 6.60
+lajur-shared-before.png	review	37 tiles, mean difference 7.16
+loan-create-id-390.png	review	5 tiles, mean difference 7.33
+loan-create-top-id-390.png	review	5 tiles, mean difference 7.84
+loan-detail-id-390.png	review	5 tiles, mean difference 7.35
+loan-detail-light-id-390.png	within	-
+loan-link-id-390.png	review	5 tiles, mean difference 5.17
+loan-pay-id-390.png	review	4 tiles, mean difference 7.21
+loan-payment-delete-id-390.png	review	19 tiles, mean difference 5.94
+loan-payment-detail-id-390.png	review	18 tiles, mean difference 6.35
+loan-unlink-id-390.png	review	16 tiles, mean difference 5.68
+loans-empty-id-390.png	review	38 tiles, mean difference 6.93
+logo-catalog-id-390.png	identical	-
+logo-detail-id-390.png	review	5 tiles, mean difference 7.39
+logo-entry-id-390.png	review	4 tiles, mean difference 6.65
+logo-preview-id-390.png	review	4 tiles, mean difference 7.18
+logo-search-id-390.png	review	4 tiles, mean difference 7.17
+logo-wallets-id-390.png	review	4 tiles, mean difference 7.11
+metadata-delete-id-390.png	review	47 tiles, mean difference 7.38
+money-preflight-id-390.png	review	9 tiles, mean difference 5.88
+monthly-category-id-390.png	review	5 tiles, mean difference 6.48
+monthly-limit-id-390.png	review	5 tiles, mean difference 7.46
+monthly-start-id-390.png	review	5 tiles, mean difference 5.86
+monthly-summary-id-390.png	review	5 tiles, mean difference 7.32
+navigation-clear-large-320.png	added	-
+navigation-water-390.png	added	-
+net-worth-history-id-390.png	review	5 tiles, mean difference 7.74
+not-found-id-390.png	review	33 tiles, mean difference 6.91
+oauth-callback-denied-id-390.png	review	6 tiles, mean difference 7.71
+oauth-permissions-id-390.png	review	5 tiles, mean difference 7.26
+oauth-review-id-390.png	review	5 tiles, mean difference 6.93
+oauth-toolsets-over-cap-id-390.png	review	4 tiles, mean difference 7.36
+ofx-map-id-390.png	review	5 tiles, mean difference 7.19
+ofx-result-id-390.png	review	8 tiles, mean difference 5.58
+ofx-review-id-390.png	review	7 tiles, mean difference 5.32
+ofx-upload-id-390.png	review	38 tiles, mean difference 6.71
+optimization-menu-id-390.png	review	21 tiles, mean difference 6.64
+payee-create-id-390.png	review	0 tiles, mean difference 6.24
+payee-detail-id-390.png	review	0 tiles, mean difference 6.78
+payee-settings-id-390.png	review	4 tiles, mean difference 7.14
+payee-settings-ignored-id-390.png	review	4 tiles, mean difference 7.11
+payment-choice-id-390.png	review	59 tiles, mean difference 8.30
+period-blocked-en-390.png	review	6 tiles, mean difference 1.56
+period-grid-id-390.png	review	11 tiles, mean difference 6.13
+period-history-id-390.png	review	5 tiles, mean difference 7.26
+period-large-actions-id-320.png	review	9 tiles, mean difference 7.42
+period-large-history-id-320.png	review	9 tiles, mean difference 7.84
+period-large-top-id-320.png	review	9 tiles, mean difference 7.91
+period-light-en-390.png	review	7 tiles, mean difference 1.71
+period-light-id-390.png	review	5 tiles, mean difference 1.72
+period-offer-id-390.png	review	5 tiles, mean difference 6.99
+period-retry-id-390.png	within	-
+period-review-id-390.png	review	7 tiles, mean difference 6.64
+period-wallet-id-390.png	review	3 tiles, mean difference 4.99
+pivot-categories-id-390.png	review	5 tiles, mean difference 7.51
+pivot-detail-id-390.png	review	5 tiles, mean difference 7.24
+portfolio-detail-id-390.png	review	4 tiles, mean difference 7.51
+portfolio-edit-id-390.png	review	6 tiles, mean difference 6.29
+portfolio-event-id-390.png	review	5 tiles, mean difference 5.28
+portfolio-history-id-390.png	review	6 tiles, mean difference 7.43
+portfolio-import-done-id-390.png	review	9 tiles, mean difference 5.60
+portfolio-import-map-id-390.png	review	6 tiles, mean difference 7.22
+portfolio-import-review-id-390.png	review	6 tiles, mean difference 5.26
+portfolio-import-upload-id-390.png	review	29 tiles, mean difference 6.34
+portfolio-positions-id-390.png	review	4 tiles, mean difference 7.43
+portfolio-unpriced-id-390.png	review	4 tiles, mean difference 7.60
+portfolio-valued-id-390.png	review	4 tiles, mean difference 7.49
+practice-id-390.png	review	33 tiles, mean difference 6.69
+practice-saved-id-390.png	review	22 tiles, mean difference 6.54
+privacy-eye-032.png	review	7 tiles, mean difference 1.87
+privacy-eye-064.png	review	7 tiles, mean difference 1.86
+privacy-eye-096.png	review	7 tiles, mean difference 1.85
+privacy-eye-128.png	review	7 tiles, mean difference 1.85
+privacy-eye-160.png	review	7 tiles, mean difference 1.87
+privacy-eye-192.png	review	7 tiles, mean difference 1.86
+privacy-eye-224.png	review	7 tiles, mean difference 1.87
+private-household-id-390.png	review	5 tiles, mean difference 7.55
+private-inbox-id-390.png	review	5 tiles, mean difference 5.90
+proof-conflict-id-390.png	review	4 tiles, mean difference 5.27
+proof-expired-id-390.png	within	-
+proof-invalid-id-390.png	review	5 tiles, mean difference 5.21
+proof-missing-id-390.png	review	4 tiles, mean difference 5.73
+proof-recovered-large-id-320.png	review	0 tiles, mean difference 6.19
+proof-revoked-id-390.png	within	-
+proof-signedout-id-390.png	within	-
+proof-stale-id-390.png	within	-
+proof-timeout-large-id-320.png	review	0 tiles, mean difference 6.41
+pull-pocket.png	review	117 tiles, mean difference 12.38
+receipt-budget-journal-id-390.png	review	1 tiles, mean difference 5.34
+receipt-detail-id-390.png	review	4 tiles, mean difference 7.50
+receipt-links-id-390.png	review	4 tiles, mean difference 7.40
+reconcile-confirm-id-390.png	review	7 tiles, mean difference 5.94
+reconcile-history-id-390.png	review	8 tiles, mean difference 5.83
+reconcile-list-id-390.png	review	5 tiles, mean difference 5.81
+refund-journal-id-390.png	review	1 tiles, mean difference 5.25
+refund-preview-id-390.png	review	4 tiles, mean difference 7.66
+refund-saved-id-390.png	review	4 tiles, mean difference 7.64
+refund-split-id-390.png	review	4 tiles, mean difference 7.01
+refund-unlink-id-390.png	review	4 tiles, mean difference 7.57
+register-amount-light-id-390.png	review	62 tiles, mean difference 9.67
+register-date-review-id-390.png	review	5 tiles, mean difference 7.66
+register-items-light-id-390.png	within	-
+register-order-200-light-id-320.png	within	-
+register-pair-large-id-320.png	review	0 tiles, mean difference 4.80
+register-paste-light-id-390.png	review	5 tiles, mean difference 1.35
+register-reading-id-390.png	review	50 tiles, mean difference 7.42
+register-rejected-id-390.png	review	38 tiles, mean difference 6.90
+register-replay-150-id-320.png	review	0 tiles, mean difference 5.42
+register-storage-retry-light-id-390.png	within	-
+review-long-id-320.png	review	0 tiles, mean difference 6.13
+review-match-id-390.png	review	4 tiles, mean difference 5.37
+review-return-id-390.png	review	6 tiles, mean difference 5.73
+rows-long-id-320.png	within	-
+schedule-filter-id-390.png	review	5 tiles, mean difference 7.15
+schedule-planning-id-390.png	review	5 tiles, mean difference 7.31
+security-danger-review-id-390.png	review	4 tiles, mean difference 7.57
+security-methods-id-390.png	review	5 tiles, mean difference 5.88
+security-overview-id-390.png	review	5 tiles, mean difference 7.38
+security-password-id-390.png	review	5 tiles, mean difference 5.43
+security-sessions-id-390.png	review	4 tiles, mean difference 6.18
+share-invitation-review-id-390.png	review	5 tiles, mean difference 7.34
+shared-with-me-id-390.png	review	6 tiles, mean difference 7.79
+sheet-editor-height-start.png	review	5 tiles, mean difference 6.05
+sheet-height-travel-96ms.png	review	4 tiles, mean difference 5.36
+sheet-payment-height-end.png	review	61 tiles, mean difference 8.35
+split-choices-id-390.png	review	5 tiles, mean difference 7.73
+split-editor-390.png	review	5 tiles, mean difference 5.73
+split-even-id-390.png	review	5 tiles, mean difference 7.70
+split-over-id-390.png	review	5 tiles, mean difference 7.61
+start-after-id-390.png	review	103 tiles, mean difference 10.65
+start-balance-id-390.png	review	4 tiles, mean difference 6.97
+start-expense-id-390.png	review	6 tiles, mean difference 5.59
+start-home-id-390.png	review	3 tiles, mean difference 4.44
+start-home-light-id-390.png	within	-
+start-id-390.png	within	-
+start-journal-id-390.png	within	-
+start-large-id-320.png	within	-
+start-leave-id-390.png	review	4 tiles, mean difference 7.59
+start-light-id-390.png	within	-
+start-options-id-390.png	within	-
+start-options-large-id-320.png	review	0 tiles, mean difference 3.30
+start-posted-id-390.png	review	1 tiles, mean difference 3.90
+start-reopen-id-390.png	review	115 tiles, mean difference 10.53
+start-uncertain-id-390.png	within	-
+statement-debit-credit-id-390.png	review	5 tiles, mean difference 7.16
+statement-dual-review-id-390.png	review	8 tiles, mean difference 6.86
+statement-flagged-id-390.png	review	6 tiles, mean difference 5.64
+statement-source-id-390.png	review	5 tiles, mean difference 5.07
+statement-text-map-id-390.png	review	5 tiles, mean difference 7.13
+storage-opt-in-id-390.png	review	4 tiles, mean difference 7.22
+storage-opt-in-large-id-320.png	review	0 tiles, mean difference 6.35
+storage-protected-id-390.png	review	4 tiles, mean difference 7.46
+surface-journal-Carbon.png	review	5 tiles, mean difference 0.85
+surface-journal-Classic.png	review	5 tiles, mean difference 0.75
+surface-journal-Graphite.png	review	5 tiles, mean difference 0.87
+surface-journal-Ink.png	review	5 tiles, mean difference 0.86
+surface-journal-Slate.png	review	5 tiles, mean difference 0.86
+surface-picker-dark.png	review	40 tiles, mean difference 9.33
+surface-picker-large.png	within	-
+surface-picker-light.png	review	25 tiles, mean difference 3.97
+tag-create-id-390.png	review	5 tiles, mean difference 5.85
+template-apply-confirm-id-390.png	review	29 tiles, mean difference 5.92
+template-delete-id-390.png	review	29 tiles, mean difference 6.08
+template-discard-id-390.png	review	29 tiles, mean difference 6.06
+template-editor-id-390.png	review	4 tiles, mean difference 6.91
+template-empty-id-390.png	review	22 tiles, mean difference 6.38
+template-preview-id-390.png	review	8 tiles, mean difference 5.78
+tracker-create-id-390.png	review	4 tiles, mean difference 7.48
+tracker-delete-id-390.png	review	29 tiles, mean difference 6.09
+tracker-detail-id-390.png	review	4 tiles, mean difference 7.54
+tracker-managed-id-390.png	review	4 tiles, mean difference 7.56
+trade-history-150-id-320.png	review	0 tiles, mean difference 6.75
+trade-located-150-id-320.png	review	0 tiles, mean difference 6.47
+trade-ready-id-390.png	review	6 tiles, mean difference 5.84
+trade-shortfall-150-id-320.png	review	0 tiles, mean difference 6.73
+trade-shortfall-id-390.png	review	6 tiles, mean difference 6.17
+transfer-match-details-id-320.png	review	0 tiles, mean difference 6.45
+transfer-match-id-390.png	review	4 tiles, mean difference 6.07
+transfer-match-large-id-320.png	review	0 tiles, mean difference 6.56
+transfer-match-light-en-390.png	review	5 tiles, mean difference 1.66
+transfer-multiple-first-id-390.png	review	4 tiles, mean difference 5.55
+transfer-multiple-other-id-390.png	review	5 tiles, mean difference 5.32
+transfer-pending-id-390.png	review	6 tiles, mean difference 5.48
+transfer-verified-id-390.png	review	5 tiles, mean difference 5.21
+transfer-verified-light-id-390.png	review	5 tiles, mean difference 1.67
+trash-list-id-390.png	review	9 tiles, mean difference 5.75
+trash-purge-confirm-id-390.png	review	32 tiles, mean difference 6.16
+trash-restore-all-confirm-id-390.png	review	52 tiles, mean difference 7.35
+trash-transfer-detail-id-390.png	review	5 tiles, mean difference 6.44
+trends-comparison-id-390.png	review	5 tiles, mean difference 7.33
+u0-account-transfer-id-390.png	review	4 tiles, mean difference 6.38
+u0-private-Analysis-id-390.png	review	3 tiles, mean difference 6.42
+u0-private-Dashboard-id-390.png	review	107 tiles, mean difference 10.98
+u0-private-Journal-id-390.png	review	1 tiles, mean difference 6.10
+u0-private-list-id-390.png	review	7 tiles, mean difference 6.10
+u0-private-modal-id-390.png	review	3 tiles, mean difference 7.64
+u0-wallet-swipe-id-390.png	within	-
+vehicle-acquisition-id-390.png	review	4 tiles, mean difference 7.43
+vehicle-activity-id-390.png	review	4 tiles, mean difference 7.40
+vehicle-create-id-390.png	review	4 tiles, mean difference 7.84
+vehicle-delete-id-390.png	review	24 tiles, mean difference 5.78
+vehicle-detail-id-390.png	review	4 tiles, mean difference 7.38
+vehicle-detail-light-id-390.png	within	-
+vehicle-edit-id-390.png	review	5 tiles, mean difference 7.32
+vehicle-info-id-390.png	review	4 tiles, mean difference 7.48
+vehicle-info-light-id-390.png	within	-
+vehicle-override-id-390.png	review	39 tiles, mean difference 6.89
+venture-deal-form-id-390.png	review	5 tiles, mean difference 6.98
+venture-deal-id-390.png	review	5 tiles, mean difference 7.50
+venture-event-form-id-390.png	review	4 tiles, mean difference 5.39
+venture-list-id-390.png	review	34 tiles, mean difference 6.73
+venture-platform-form-id-390.png	review	5 tiles, mean difference 5.76
+venture-platforms-id-390.png	review	33 tiles, mean difference 6.86
+wallet-art-id-390.png	identical	-
+wallet-bank-design-id-390.png	review	5 tiles, mean difference 5.08
+wallet-changed-id-390.png	within	-
+wallet-compact-390.png	within	-
+wallet-design-large-id-320.png	review	11 tiles, mean difference 4.31
+wallet-entry-id-390.png	review	6 tiles, mean difference 6.11
+wallet-folded-390.png	within	-
+wallet-front-cash-id-390.png	within	-
+wallet-front-dana-id-390.png	within	-
+wallet-front-gopay-id-390.png	within	-
+wallet-front-jago-id-390.png	within	-
+wallet-hidden-id-390.png	review	7 tiles, mean difference 1.86
+wallet-large-id-320.png	within	-
+wallet-local-id-390.png	identical	-
+wallet-marks-id-390.png	identical	-
+wallet-open-id-390.png	within	-
+wallet-picker-id-390.png	review	5 tiles, mean difference 4.66
+wallet-source-light-en-390.png	review	64 tiles, mean difference 9.66
+wallet-stack-id-390.png	within	-
+widgets-browse-id-390.png	review	34 tiles, mean difference 6.71
+widgets-order-id-390.png	review	5 tiles, mean difference 6.97
+widgets-saved-id-390.png	review	116 tiles, mean difference 12.15
+workspace-accounts-id-390.png	review	2 tiles, mean difference 5.53
+workspace-analysis-id-390.png	review	3 tiles, mean difference 6.39
+workspace-dashboard-id-390.png	review	113 tiles, mean difference 11.79
+workspace-journal-id-390.png	review	1 tiles, mean difference 6.04
+ynab-register-done-id-390.png	review	24 tiles, mean difference 6.50
+ynab-register-review-id-390.png	review	5 tiles, mean difference 7.12
+ynab-register-upload-id-390.png	review	6 tiles, mean difference 5.01

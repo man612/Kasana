@@ -53,5 +53,6 @@ jobs:
             --tests id.lajur.lab.DesignContractTest \
             --tests id.lajur.lab.ThemeContrastTest \
             --tests id.lajur.lab.MotionSequenceTest \
+            --tests id.lajur.lab.FramePreferenceTest \
             --tests id.lajur.lab.RevealMotionTest \
             --tests id.lajur.lab.GlassBlendTest

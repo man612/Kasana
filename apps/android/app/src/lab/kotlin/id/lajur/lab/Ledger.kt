@@ -29,7 +29,13 @@ internal data class Bill(
     val start:LocalDate,val end:LocalDate?,val anchorDay:Int?,val accountId:String?,val categoryId:String?,
     val payeeId:String?=null,val tagIds:Set<String> = emptySet(),val notes:String="",val color:String="#467fe0",
     val maxOccurrences:Int?=null,val historicalPaid:Int=0,val historicalLinks:Int=0,val periods:List<BillPeriod> = emptyList(),
-    val completed:Boolean=false
+    val completed:Boolean=false,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val originalDue:LocalDate?=null,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val stopped:Boolean=false
 ) {
     val amount get()=expectedAmount ?: 0L
 }
@@ -106,6 +112,9 @@ internal data class Ledger(
     internal val postedByDay = journal.groups("")
     internal val plannedByDay = planned.groupBy { it.date }
     val allJournalRows by lazy { collectJournal(JournalQuery("",JournalFilter(),YearMonth.from(asOf))) }
+    // Dashboard, account list and wallet request the same order. Keep the
+    // derived list on this immutable revision so a copy never reuses old rows.
+    val activeAccountsByName by lazy { orderAccounts(AccountSort.Name, archived = false) }
     // Derived only on demand. A ledger copy always owns a new index.
     val protections by lazy { EntryProtections(this) }
     val balances: Map<Account, Long> = run {

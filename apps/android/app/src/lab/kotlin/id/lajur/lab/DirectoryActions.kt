@@ -62,9 +62,9 @@ internal fun Session.reminderSequence(book:Ledger,query:String):List<Pair<TxTag,
             }
             Action(s("Kembali","Back"),Modifier.fillMaxWidth()){review=false}
         }else{
-            for(option in PayeeCategoryMode.entries)CatalogRow(s.payeeMode(option),modifier=Modifier.testTag("payee-batch-mode-"+option.name),selected=option==mode,open={mode=option})
+            for(option in PayeeCategoryMode.entries)CatalogRow(s.payeeMode(option),modifier=Modifier.testTag("payee-batch-mode-"+option.name),mode=RowMode.Radio(option==mode),open={mode=option})
             var limit by remember(query){mutableIntStateOf(12)}
-            for(p in rows.take(limit))CatalogRow(p.name,s.payeeMode(p.categoryMode),selected=p.id in selection,multiple=true,
+            for(p in rows.take(limit))CatalogRow(p.name,s.payeeMode(p.categoryMode),mode=RowMode.Check(p.id in selection),
                 modifier=Modifier.testTag("batch-payee-"+p.id),open={
                     if(p.id in selection)selection=selection-p.id else if(selection.size<100)selection=selection+p.id
                 })

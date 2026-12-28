@@ -70,7 +70,7 @@ internal fun Style.inviteStatus(status:ShareInvitationStatus)=when(status){
         Label(s("Sumber daya di bawah hanya contoh metadata. Tidak membuka akun, transaksi atau pelacak pihak lain.","The resources below are sample metadata only. They do not open another party's accounts, transactions or trackers."),12,color=s.muted)
     }
     if(issue)Label(s("Tindakan uji ditolak oleh aturan penerima, izin atau masa berlaku.","Test action refused by recipient, permission or expiry rules."),13,color=s.red)
-    Label(s("Undangan masuk","Received invitations"),16,true)
+    PanelHeading(LajurGlyph.Clock,s("Undangan masuk","Received invitations"),pending.size.toString())
     if(pending.isEmpty())Label(s("Tidak ada undangan menunggu.","No pending invitations."),13,color=s.muted)
     pending.forEach{invite->key(invite.id){Card{
         Label(invite.resourceName,16,true)
@@ -89,7 +89,7 @@ internal fun Style.inviteStatus(status:ShareInvitationStatus)=when(status){
             Action(s("Batal","Cancel"),Modifier.fillMaxWidth()){review=null}
         }else Action(s("Tinjau undangan","Review invitation"),Modifier.fillMaxWidth().testTag("share-review-"+invite.id)){review=invite.id;leaving=null;issue=false}
     }}}
-    Label(s("Akses yang diterima","Accepted access"),16,true)
+    PanelHeading(LajurGlyph.Shield,s("Akses yang diterima","Accepted access"),snapshot.received.size.toString())
     if(snapshot.received.isEmpty())Label(s("Belum ada akses diterima.","No accepted access."),13,color=s.muted)
     ShareKind.entries.forEach{kind->
         val shares=snapshot.received.filter{it.access.kind==kind}
@@ -156,7 +156,7 @@ internal fun Style.inviteStatus(status:ShareInvitationStatus)=when(status){
             }
             Action(s("Batal","Cancel"),Modifier.fillMaxWidth()){memberId=null}
         }else if(revokeId==member.id){
-            Label(s("Cabut akses anggota sintetis?","Revoke synthetic member access?"),13,color=s.red)
+            Label(s("Cabut akses uji untuk ","Revoke test access for ")+member.email+"?",13,color=s.red)
             IntentAction(s("Cabut akses","Revoke access"),Modifier.fillMaxWidth().testTag("house-member-revoke-confirm"),ActionIntent.Destructive,true){change{revokeMember(member.id)};revokeId=null}
             Action(s("Batal","Cancel"),Modifier.fillMaxWidth()){revokeId=null}
         }else Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -166,9 +166,9 @@ internal fun Style.inviteStatus(status:ShareInvitationStatus)=when(status){
             Action(s("Cabut","Revoke"),Modifier.weight(1f).testTag("house-member-revoke-"+member.id)){revokeId=member.id;memberId=null}
         }
     }}}
-    Label(s("Undang anggota uji","Invite test member"),16,true)
+    PanelHeading(LajurGlyph.Person,s("Undang anggota uji","Invite test member"))
     Card{
-        Field(email,s("Email @example.invalid","Email @example.invalid"),"house-invite-email"){email=it.take(254);issue=false}
+        Field(email,s("Email @example.invalid","Email @example.invalid"),"house-invite-email",caption=true,keyboardType=androidx.compose.ui.text.input.KeyboardType.Email){email=it.take(254);issue=false}
         SharePolicyPicker(permission,scope,"house-invite",{permission=it},{scope=it})
         Action(s("Buat undangan lokal","Create local invitation"),Modifier.fillMaxWidth().testTag("house-invite-create"),primary=true,
             enabled=validIdentityEmail(email)&&email.endsWith("@example.invalid",true)){
@@ -197,20 +197,20 @@ internal fun Style.inviteStatus(status:ShareInvitationStatus)=when(status){
 @Composable private fun SharePolicyPicker(permission:SharePermission,scope:ShareWriteScope,tag:String,changePermission:(SharePermission)->Unit,changeScope:(ShareWriteScope)->Unit){
     val s=style
     Label(s("Izin","Permission"),13,true)
-    CatalogGroup{
+    CatalogGroup(radioGroup=true){
         listOf(SharePermission.Read,SharePermission.Write).forEachIndexed{i,p->
             if(i>0)SheetRule()
             CatalogRow(if(p==SharePermission.Read)s("Baca saja","Read only")else s("Baca dan tulis","Read and write"),
-                selected=permission==p,modifier=Modifier.testTag(tag+"-"+p.name),open={changePermission(p)})
+                mode=RowMode.Radio(permission==p),modifier=Modifier.testTag(tag+"-"+p.name),open={changePermission(p)})
         }
     }
     if(permission==SharePermission.Write){
         Label(s("Cakupan perubahan transaksi","Transaction write scope"),13,true)
-        CatalogGroup{
+        CatalogGroup(radioGroup=true){
             ShareWriteScope.entries.forEachIndexed{i,item->
                 if(i>0)SheetRule()
                 CatalogRow(if(item==ShareWriteScope.Own)s("Transaksi sendiri","Own transactions")else s("Semua transaksi","All transactions"),
-                    selected=scope==item,modifier=Modifier.testTag(tag+"-"+item.name),open={changeScope(item)})
+                    mode=RowMode.Radio(scope==item),modifier=Modifier.testTag(tag+"-"+item.name),open={changeScope(item)})
             }
         }
     }

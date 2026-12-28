@@ -17,12 +17,21 @@ internal fun plannedTime(text: String, zone: ZoneId): Instant? {
     return date.atTime(12, 0).atZone(zone).takeIf { it.toLocalDate() == date }?.toInstant()
 }
 
+// Indonesian dates are accepted alongside the ISO values used by saved reports.
+internal fun reportDate(value:String):String {
+    val text=value.trim()
+    if('/' !in text)return text
+    val parts=text.split('/')
+    if(parts.size!=3 || parts[0].length>2 || parts[1].length>2 || parts[2].length!=4 || parts.any{it.isEmpty() || !it.all(Char::isDigit)})return text
+    return parts[2]+"-"+parts[1].padStart(2,'0')+"-"+parts[0].padStart(2,'0')
+}
+
 internal data class BookFilter(
     val start: String = "", val end: String = "", val type: String = "", val method: String = "",
     val tag: String? = null, val category: String? = null
 ) {
-    private val from = bookDay(start)
-    private val until = bookDay(end)
+    private val from = bookDay(reportDate(start))
+    private val until = bookDay(reportDate(end))
     val valid = (start.isBlank() || from != null) && (end.isBlank() || until != null) &&
         (from == null || until == null || from <= until)
 

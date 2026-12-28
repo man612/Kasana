@@ -32,18 +32,58 @@ internal object LajurSpacing {
     val transactionIndent = 52.dp
 }
 
-internal class Style(val dark: Boolean, val english: Boolean, val accent: InterfaceAccent = InterfaceAccent.Blue) {
-    // Native U0 graphite and saturated accents. The neutral faces keep
-    // monetary information legible and distinct from artwork and glass rims.
-    val canvas = if (dark) Color(0xff000000) else Color(0xfff2f2f7)
+internal const val MASKED_AMOUNT = "******"
+
+// Preserve the original solid roles as an explicit option. The workspace
+// supplies the book's choice, including when opening a pre-preference book.
+internal data class SurfaceColors(
+    val card:Color, val popup:Color, val sheetCard:Color, val field:Color
+)
+
+private fun classicSurfaces(dark:Boolean):SurfaceColors {
     val card = if (dark) Color(0xff1b1b19) else Color.White
     val field = if (dark) Color(0xff242422) else Color(0xffededf0)
+    val sheetCard = if(dark) Color(0xff1d1d1b) else Color(0xfff7f7fa)
+    val popup = if (dark) Color(0xff111110) else Color.White
+    return SurfaceColors(card,popup,sheetCard,field)
+}
+
+// Precomputed sRGB stops. In OKLab the dark popup is 0.035 L below the
+// supplied card, with inner cards and controls 0.023 / 0.052 L above it.
+// Reverse that hierarchy in light mode and keep tinted whites in gamut.
+@kotlinx.serialization.Serializable
+internal enum class SurfaceTone(private val night:SurfaceColors,private val day:SurfaceColors) {
+    Graphite(
+        SurfaceColors(Color(0xff19191b),Color(0xff111113),Color(0xff1e1e20),Color(0xff252527)),
+        SurfaceColors(Color(0xfff9f9fc),Color(0xfffefeff),Color(0xfff3f3f6),Color(0xffececef))),
+    Ink(
+        SurfaceColors(Color(0xff111113),Color(0xff0a0a0b),Color(0xff161618),Color(0xff1d1d1f)),
+        SurfaceColors(Color(0xfffbfbfe),Color(0xfffefeff),Color(0xfff5f5f8),Color(0xffeeeef1))),
+    Carbon(
+        SurfaceColors(Color(0xff1d1d1d),Color(0xff151515),Color(0xff222222),Color(0xff292929)),
+        SurfaceColors(Color(0xfff9f9f9),Color(0xfffefefe),Color(0xfff3f3f3),Color(0xffececec))),
+    Slate(
+        SurfaceColors(Color(0xff16191c),Color(0xff0e1114),Color(0xff1b1e21),Color(0xff222528)),
+        SurfaceColors(Color(0xfff6faff),Color(0xfffcfeff),Color(0xfff0f4f9),Color(0xffe9edf2))),
+    Classic(classicSurfaces(true),classicSurfaces(false));
+
+    fun colors(dark:Boolean) = if(dark) night else day
+}
+
+// Format amounts once for text, charts and accessibility. Never send the
+// original amount to an outgoing text animation when the eye is closed.
+internal class Style(val dark: Boolean, val english: Boolean, val accent: InterfaceAccent = InterfaceAccent.Blue, val masked: Boolean = false,
+    val tone:SurfaceTone = SurfaceTone.Classic) {
+    private val surfaces=tone.colors(dark)
+    val canvas = if (dark) Color(0xff000000) else Color(0xfff2f2f7)
+    val card = surfaces.card
+    val field = surfaces.field
     val text = if (dark) Color(0xffffffff) else Color(0xff1c1c1e)
     val muted = if (dark) Color(0xffa3a29b) else Color(0xff68686f)
     // Solid content tier inside a translucent control layer. Never refract
     // transaction text or amount cells; distinguish cards from the sheet face.
-    val sheetCard = if(dark) Color(0xff1d1d1b) else Color(0xfff7f7fa)
-    val popup = if (dark) Color(0xff111110) else Color.White
+    val sheetCard = surfaces.sheetCard
+    val popup = surfaces.popup
     val actionText = if(dark) Color(0xff1c1c1e) else Color(0xfff4f4f5)
     // Saturated financial accents, with >= 4.5:1 ink contrast on solid
     // surfaces in both themes. Signs and labels retain financial meaning.
@@ -62,9 +102,9 @@ internal class Style(val dark: Boolean, val english: Boolean, val accent: Interf
     private val period = DateTimeFormatter.ofPattern("MMM yyyy", locale)
     fun day(value: LocalDate) = value.format(date)
     fun month(value: YearMonth) = value.format(period)
-    fun grossMoney(value: java.math.BigInteger) =
+    fun grossMoney(value: java.math.BigInteger) = if (masked) MASKED_AMOUNT else
         (if (value.signum()<0) "−" else "") + "Rp" + number.format(value.abs())
-    fun money(value: Long, sign: Boolean = false) =
+    fun money(value: Long, sign: Boolean = false) = if (masked) MASKED_AMOUNT else
         (if (value < 0) "−" else if (sign && value > 0) "+" else "") + "Rp" +
             if (value==Long.MIN_VALUE) number.format(value.toBigInteger().abs()) else number.format(kotlin.math.abs(value))
     operator fun invoke(id: String, en: String) = if (english) en else id

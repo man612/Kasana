@@ -8,13 +8,41 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import id.lajur.mobile.parseLabAmount
 
-@Composable internal fun InsightFold(tag:String,title:String,content:@Composable ()->Unit){
+// Only read-only sibling analyses opt into mutual exclusion. Forms retain their own drafts.
+internal val LocalAnalysisSection = staticCompositionLocalOf<MutableState<String?>?> { null }
+
+@Composable internal fun InsightFold(tag:String,title:String,glyph:LajurGlyph?=null,
+    group:MutableState<String?>?=LocalAnalysisSection.current,content:@Composable ()->Unit){
     val s=style
-    var expanded by rememberReading("fold."+tag,tag){mutableStateOf(false)}
+    val local=if(group==null)rememberReading("fold."+tag,tag){mutableStateOf(false)} else null
+    val expanded=local?.value ?: (group?.value==tag)
+    if(local!=null && (LocalSheetContent.current || LocalPage.current)) {
+        androidx.activity.compose.BackHandler(expanded){ local.value=false }
+    }
+    fun toggle(){
+        if(group!=null)group.value=if(group.value==tag)null else tag
+        else local?.let{it.value=!it.value}
+    }
     Column(Modifier.fillMaxWidth().resizeForContent(),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        Action(if(expanded)s("Tutup · ","Close · ")+title else title,Modifier.fillMaxWidth().testTag(tag)
-            .semantics{stateDescription=if(expanded)s("Terbuka","Expanded")else s("Tertutup","Collapsed")}){expanded=!expanded}
-        MotionVisibility(expanded) { Column(verticalArrangement=Arrangement.spacedBy(8.dp)) { content() } }
+        val target=Modifier.fillMaxWidth().testTag(tag)
+            .semantics{stateDescription=if(expanded)s("Terbuka","Expanded")else s("Tertutup","Collapsed")}
+        if (glyph == null) {
+            Row(target.heightIn(min=LajurSpacing.touchTarget)
+                .controlFace(s.field,LajurSpacing.fieldRadius)
+                .motionClick { toggle() }
+                .padding(horizontal=LajurSpacing.inset,vertical=LajurSpacing.related),
+                verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
+                Label(title,14,true,if(expanded)s.blue else s.text,modifier=Modifier.weight(1f))
+                DisclosureArrow(expanded)
+            }
+        } else CatalogRow(title,glyph=glyph,modifier=target,mode=RowMode.Disclosure(expanded),open={toggle()})
+        MotionVisibility(expanded,follow=true) {
+            Column(Modifier.fillMaxWidth().padding(bottom=6.dp),
+                verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                CompositionLocalProvider(LocalAnalysisSection provides null) { content() }
+            }
+        }
     }
 }
 
@@ -71,13 +99,14 @@ import id.lajur.mobile.parseLabAmount
 @Composable internal fun GoalScenario(book:Ledger,g:Goal,model:LabModel){
     val s=style
     if(g.status==GoalStatus.Archived)return
-    key(g.id){InsightFold("goal-scenario",s("Simulasi tabungan","Savings simulation")){
+    key(g.id){Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
         val need=remember(book,g){book.goalNeed(g)}
         val history=remember(book,g){book.goalHistory(g)}
         var digits by rememberReading("InsightPanels.digits",g){mutableStateOf(g.plannedMonthly?.toString().orEmpty())}
         val pace=if(digits.isBlank())history.pace else parseLabAmount(digits)
         val eta=monthsToSave(need.remaining,pace)
         Card{
+            ValuePair(s.money(need.remaining)){Label(s("Sisa target","Still needed"),14,true)}
             Label(s("Tabungan per bulan","Monthly saving"),14,true)
             Field(digits,s("Nominal simulasi","Trial amount"),"scenario-amount",numeric=true){digits=it}
             Label(s("Hanya simulasi. Saldo dan target tetap.","Preview only. Balances and goals stay unchanged."),12,color=s.muted)
