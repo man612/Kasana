@@ -49,10 +49,10 @@ internal fun Style.percentGarage(value:Double) =
     String.format(if(english) Locale.US else Locale.forLanguageTag("id-ID"),"%.1f%%",value)
 
 @Composable internal fun GarageLabel(text:String, size:Float, modifier:Modifier=Modifier,
-    color:Color=snow, weight:Int=500, numeric:Boolean=false, lines:Int=1, spacing:Float=0f) {
+    color:Color=snow, weight:Int=500, numeric:Boolean=false, lines:Int=1, spacing:Float=0f, leading:Float?=null) {
     BasicText(text,modifier,style=TextStyle(color=color,fontSize=size.sp,
         fontFamily=if(numeric)garageNumbers else garageSans,fontWeight=FontWeight(weight),
-        letterSpacing=spacing.em),maxLines=lines,overflow=TextOverflow.Ellipsis)
+        letterSpacing=spacing.em,lineHeight=leading?.sp ?: TextUnit.Unspecified),maxLines=lines,overflow=TextOverflow.Ellipsis)
 }
 
 @Composable internal fun GarageIcon(res:Int,color:Color=snow,dp:Int=19,modifier:Modifier=Modifier) {
@@ -60,42 +60,51 @@ internal fun Style.percentGarage(value:Double) =
 }
 
 @Composable internal fun GarageRound(icon:Int,label:String,modifier:Modifier=Modifier,
-    ink:Color=snow,face:Color=snow.copy(.075f),diameter:Int=44,enabled:Boolean=true,click:()->Unit) {
-    Box(modifier.size(48.dp).semantics{contentDescription=label}.motionClick(enabled){click()},Alignment.Center) {
-        Box(Modifier.size(diameter.dp).background(face,CircleShape).border(.7.dp,if(face==Color.Transparent)Color.Transparent else ink.copy(.075f),CircleShape),Alignment.Center) {
-            GarageIcon(icon,ink.copy(if(enabled)1f else .35f),if(diameter<40)16 else 19)
+    ink:Color=snow,face:Color=enamel.copy(.05f),diameter:Int=44,enabled:Boolean=true,
+    iconDp:Int=19,shine:Float=.08f,shift:Float=0f,click:()->Unit) {
+    val step=icon==R.drawable.garage_minus || icon==R.drawable.garage_plus
+    val highlight=when {
+        face==Color.Transparent || face==enamel -> 0f
+        step -> .16f
+        else -> shine
+    }
+    Box(modifier.offset(x=shift.dp).size(max(48,diameter).dp).semantics{contentDescription=label}
+        .motionIconClick(enabled){click()},Alignment.Center) {
+        Box(Modifier.size(diameter.dp).then(if(step)Modifier.shadow(3.dp,CircleShape) else Modifier)
+            .garageFace(if(step)pigment("#24272C")else face,highlight),Alignment.Center) {
+            GarageIcon(icon,ink.copy(if(enabled)1f else .35f),if(step)17 else iconDp)
         }
     }
 }
 
-@Composable internal fun GarageAmount(value:Long,size:Float,ink:Color,modifier:Modifier=Modifier) {
+@Composable internal fun GarageAmount(value:Long,size:Float,ink:Color,modifier:Modifier=Modifier,compact:Boolean=false) {
     val s=style
     val digits=s.money(value).removePrefix("Rp")
     val roll=id.lajur.mobile.rememberDigitRoll(if(s.masked)digits else "Rp "+digits,!s.masked && !LocalReducedMotion.current)
-    BoxWithConstraints(modifier.fillMaxWidth(),Alignment.Center) {
+    BoxWithConstraints(modifier.fillMaxWidth(),if(compact)Alignment.CenterStart else Alignment.Center) {
         val scale=LocalDensity.current.fontScale
         val fit=min(size,maxWidth.value/(scale*(digits.count{it.isDigit()||it=='•'}*.65f+digits.count{it=='.'||it==','}*.28f+1.25f)))
         BasicText(buildAnnotatedString {
-            if(!s.masked)withStyle(SpanStyle(fontSize=(fit*.61f).sp,letterSpacing=(-.045).em,color=if(ink==snow)pigment("#DADDE2")else pigment("#263142"))){append("Rp ")}
+            if(!s.masked)withStyle(SpanStyle(fontSize=(fit*if(compact).64f else .61f).sp,letterSpacing=(-.045).em,color=if(ink==snow)pigment("#DADDE2")else pigment("#263142"))){append("Rp ")}
             append(digits)
         },modifier=Modifier.then(roll.paint),onTextLayout={roll.layout=it},style=TextStyle(fontSize=fit.sp,color=ink,fontFamily=garageNumbers,fontWeight=FontWeight(575),
-            letterSpacing=if(ink==snow)(-.019).em else (-.036).em),maxLines=1)
+            letterSpacing=if(compact)(-.05).em else if(ink==snow)(-.019).em else (-.036).em),maxLines=1)
     }
 }
 
-@Composable internal fun GarageDelta(n:Long,base:Long,label:String,day:Boolean=false,accent:Color=pigment("#9BD3FF")) {
+@Composable internal fun GarageDelta(n:Long,base:Long,label:String,day:Boolean=false,accent:Color=pigment("#9BD3FF"),start:Boolean=false) {
     val s=style
     val ink=if(day)pigment("#364458") else mist
     val d=n-base
-    Row(Modifier.fillMaxWidth().padding(horizontal=9.dp),horizontalArrangement=Arrangement.Center,
+    Row(Modifier.fillMaxWidth().padding(horizontal=if(start)0.dp else 9.dp),horizontalArrangement=if(start)Arrangement.Start else Arrangement.Center,
         verticalAlignment=Alignment.CenterVertically) {
         if(s.masked) GarageLabel(s("Nilai disembunyikan","Amounts hidden"),12f,color=ink)
         else {
             val tint=if(day)ink else accent
-            Row(Modifier.background(if(day)snow.copy(.44f)else tint.copy(.12f),CircleShape)
+            Row(Modifier.background(if(day)snow.copy(.44f) else if(start)pigment("#4F97EF").copy(.13f) else tint.copy(.12f),CircleShape)
                 .padding(horizontal=7.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
-                if(d!=0L) GarageIcon(if(d<0) R.drawable.garage_arrow_down_right else R.drawable.garage_arrow_up_right,tint,13)
-                GarageLabel(if(base==0L)"—" else s.percentGarage(abs(d)*100.0/base),11.5f,color=tint,weight=600,numeric=true)
+                if(d!=0L) GarageIcon(if(d<0) R.drawable.garage_arrow_down_right else R.drawable.garage_arrow_up_right,tint,if(start)15 else 13)
+                GarageLabel(if(base==0L)"—" else s.percentGarage(abs(d)*100.0/base),if(start)12f else 11.5f,color=tint,weight=600,numeric=true)
             }
             Spacer(Modifier.width(7.dp))
             GarageLabel(s.money(abs(d))+" "+label,12f,color=ink,lines=3)
@@ -147,7 +156,7 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
                 val eye:()->Unit={model.update{copy(walletHidden=!walletHidden)}}
                 if(list) {
                     val creating=panel==Panel.VehicleCreate
-                    Box(Modifier.fillMaxSize().then(if(creating)Modifier.blur(7.dp).clearAndSetSemantics{} else Modifier)){
+                    Box(Modifier.fillMaxSize().then(if(creating)Modifier.garageBackdrop().clearAndSetSemantics{} else Modifier)){
                         GarageList(book,media,visit,w,h,up,eye,::select) {
                             visit.transfer=null
                             model.update{copy(panel=Panel.VehicleCreate,selectedVehicleId=null,vehicleIssue=null,groupReturnId=null)}
@@ -170,7 +179,7 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
     val s=style
     GarageRound(if(s.masked)R.drawable.garage_eye_off else R.drawable.garage_eye,
         if(s.masked)s("Tampilkan nilai","Reveal values") else s("Sembunyikan nilai","Hide values"),
-        Modifier.testTag("garage-privacy"),if(onDay)studioInk else snow,snow.copy(if(onDay).35f else .06f),click=toggle)
+        Modifier.testTag("garage-privacy"),if(onDay)pigment("#161E2A") else snow,enamel.copy(if(onDay).404f else .047f),shine=if(onDay).66f else .063f,click=toggle)
 }
 
 @Composable private fun GarageList(book:Ledger,media:GarageMedia,visit:GarageVisit,w:Float,h:Float,
@@ -224,7 +233,7 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
                     Column(Modifier.fillMaxWidth().heightIn(min=top.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                         Row(Modifier.fillMaxWidth().padding(horizontal=(w*.044f).dp).padding(top=if(h<=790)3.dp else 11.dp),
                             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-                            GarageRound(R.drawable.garage_arrow_left,s("Kembali","Back"),Modifier.testTag("close"),studioInk,snow.copy(.36f),click=up)
+                            GarageRound(R.drawable.garage_arrow_left,s("Kembali","Back"),Modifier.testTag("close"),pigment("#161E2A"),enamel.copy(.404f),shine=.66f,click=up)
                             GarageLabel(s("Garasi","Garage"),16f,Modifier.testTag("sheet-title").semantics{heading()},studioInk,730)
                             GarageEye(true,eye)
                         }
@@ -252,7 +261,7 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
                     val cell=(w*.186f).coerceIn(70f,98f).dp
                     Box(Modifier.height(37.dp).background(night.copy(.55f),CircleShape).padding(3.dp)) {
                         Box(Modifier.offset{IntOffset((cell.toPx()*shift).roundToInt(),0)}.size(cell,31.dp)
-                            .shadow(2.dp,CircleShape).background(pigment("#393D44"),CircleShape).border(.6.dp,snow.copy(.1f),CircleShape))
+                            .shadow(2.dp,CircleShape).garageFace(pigment("#393D44"),.13f))
                         Row {
                             listOf(s("Nilai kini","Current"),s("Sejak beli","Change")).forEachIndexed{i,label->
                                 val on=visit.difference==(i==1)
@@ -320,12 +329,12 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
         item("actions",contentType="actions") {
             Row(Modifier.padding(horizontal=edge).padding(top=max(11f,h-top-stage-61-rowH*vehicles.size-67).dp,bottom=16.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.weight(1f).heightIn(min=51.dp).background(snow,CircleShape).testTag("vehicle-create").motionClick{create()},
+                Row(Modifier.weight(1f).heightIn(min=51.dp).background(enamel,CircleShape).testTag("vehicle-create").motionClick{create()},
                     horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) {
-                    GarageIcon(R.drawable.garage_plus,graphite);Spacer(Modifier.width(7.dp))
-                    GarageLabel(s("Tambah kendaraan","Add vehicle"),14f,color=graphite,weight=730,lines=2)
+                    GarageIcon(R.drawable.garage_plus,carbon);Spacer(Modifier.width(8.dp))
+                    GarageLabel(s("Tambah kendaraan","Add vehicle"),14f,color=carbon,weight=730,lines=2,spacing=-.014f)
                 }
-                GarageRound(R.drawable.garage_info,s("Tentang Garasi","About Garage")){help=!help}
+                GarageRound(R.drawable.garage_info,s("Tentang Garasi","About Garage"),diameter=49){help=!help}
             }
             if(help)GarageLabel(s("Foto acuan dari Astra Honda, Hyundai, Yamaha dan Polygon. Tahun dan warna dapat berbeda. Foto pilihanmu hanya untuk sesi ini.",
                 "Reference photos by Astra Honda, Hyundai, Yamaha and Polygon. Year and color may differ. Your photos last for this session."),

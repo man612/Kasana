@@ -113,6 +113,40 @@ class GarageTest {
             assertEquals(17250000L,book.vehicleBalance("demo-bike"))
         } finally {ui.mainClock.autoAdvance=true}
     }
+    // High density synthetic crops. PixelCopy includes elevation and RenderEffect on supported hosts.
+    @Test @Config(qualifiers="in-rID-w390dp-h844dp-port-night-xxhdpi")
+    fun materialZoom(){
+        org.junit.Assume.assumeTrue(System.getenv("GARAGE_ZOOM")=="1" && System.getenv("GARAGE_CATALOG")!=null)
+        open()
+        fun capture(name:String){
+            ui.waitForIdle()
+            val window=ui.activity.window
+            val view=window.decorView
+            val image=Bitmap.createBitmap(view.width,view.height,Bitmap.Config.ARGB_8888)
+            val result=java.util.concurrent.atomic.AtomicInteger(-1)
+            ui.runOnIdle {
+                android.view.PixelCopy.request(window,image,{result.set(it)},android.os.Handler(android.os.Looper.getMainLooper()))
+            }
+            ui.waitUntil(10000){result.get()!=-1}
+            assertEquals(android.view.PixelCopy.SUCCESS,result.get())
+            assertEquals(1170,image.width)
+            val file=File(requireNotNull(System.getProperty("lajur.previews")),"zoom-$name.png")
+            file.parentFile!!.mkdirs()
+            file.outputStream().use{image.compress(Bitmap.CompressFormat.PNG,100,it)}
+        }
+        capture("fleet")
+        hit("vehicle-create");capture("add");hit("close")
+        hit("studio-demo-bike");capture("detail")
+        hit("garage-history");capture("history")
+        hit("garage-profile");capture("profile")
+        hit("garage-modal-photo");capture("photo")
+        hit("garage-dismiss");hit("garage-method");capture("method")
+        hit("garage-modal-action");hit("garage-palette");hit("paint-2");capture("paint")
+        hit("garage-color-cancel");hit("vehicle-override")
+        for(k in listOf("1","8","000","000"))hit("garage-key-$k")
+        capture("editor")
+    }
+
     @Test fun valuationJourney(){
         open()
         val initial=book

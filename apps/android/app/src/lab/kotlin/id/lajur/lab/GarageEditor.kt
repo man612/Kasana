@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.*
@@ -95,12 +96,12 @@ internal fun garageDigits(text:String,english:Boolean):String? {
                 },
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
                 GarageRound(R.drawable.garage_undo_2,s("Gunakan nilai awal","Restore value"),
-                    Modifier.testTag("garage-reset"),diameter=38,enabled=!session.saving){set(initial,reset=true)}
+                    Modifier.testTag("garage-reset"),diameter=38,ink=pigment("#E0E2E7"),face=enamel.copy(.055f),iconDp=18,shine=.11f,shift=-5f,enabled=!session.saving){set(initial,reset=true)}
                 Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally){
-                    GarageLabel(s("Sesuaikan nilai","Adjust value"),16f,weight=730,lines=2)
+                    GarageLabel(s("Sesuaikan nilai","Adjust value"),16f,weight=650,lines=2,spacing=-.025f)
                     GarageLabel(book.vehicleAccount(p.id).name+"  ·  "+s.day(book.asOf)+" "+book.asOf.year,11f,Modifier.padding(top=5.dp),mist)
                 }
-                GarageRound(R.drawable.garage_x,s("Tutup","Close"),Modifier.testTag("close"),diameter=38,enabled=!session.saving,click=up)
+                GarageRound(R.drawable.garage_x,s("Tutup","Close"),Modifier.testTag("close"),diameter=38,ink=pigment("#E0E2E7"),face=enamel.copy(.055f),iconDp=18,shine=.11f,shift=5f,enabled=!session.saving,click=up)
             }
             if(s.masked) {
                 Action(s("Tampilkan nilai","Reveal value"),Modifier.fillMaxWidth()){model.update{copy(walletHidden=false)}}
@@ -115,7 +116,7 @@ internal fun garageDigits(text:String,english:Boolean):String? {
                 letterSpacing=(-.055).em,fontFeatureSettings="tnum")
             val width=rememberTextMeasurer().measure(formatted,style=type,maxLines=1).size.width
             val desc=s("Nilai baru dalam rupiah","New value in rupiah")
-            Row(Modifier.fillMaxWidth().heightIn(min=if(compact)59.dp else 76.dp),verticalAlignment=Alignment.CenterVertically,
+            Row(Modifier.fillMaxWidth().heightIn(min=if(compact)59.dp else 76.dp).offset(y=if(compact)0.dp else 4.dp),verticalAlignment=Alignment.CenterVertically,
                 horizontalArrangement=Arrangement.Center) {
                 GarageLabel("Rp ",textSize*.6f,weight=575,numeric=true)
                 BasicTextField(field,{next->
@@ -142,10 +143,11 @@ internal fun garageDigits(text:String,english:Boolean):String? {
             GarageLabel(hint,12f,Modifier.testTag("vehicle-delta").semantics{liveRegion=LiveRegionMode.Polite},
                 if(invalid || d<0)s.red else if(d>0)s.green else mist,lines=3)
             Spacer(Modifier.height(if(compact)9.dp else 16.dp))
-            Row(Modifier.height(50.dp),verticalAlignment=Alignment.CenterVertically) {
-                GarageRound(R.drawable.garage_minus,s("Kurangi seratus ribu","Subtract 100,000"),diameter=38,enabled=n>=100000){
+            Row(Modifier.height(49.dp),verticalAlignment=Alignment.CenterVertically) {
+                GarageRound(R.drawable.garage_minus,s("Kurangi seratus ribu","Subtract 100,000"),diameter=38,shift=-4f,enabled=n>=100000){
                     set((n-100000).toString())
                 }
+                var dragging by remember{mutableStateOf(false)}
                 val latest by rememberUpdatedState(n)
                 val scaleLabel=s("Ubah nilai per seratus ribu","Change by 100,000")
                 Canvas(Modifier.weight(1f).height(49.dp).testTag("garage-ruler").semantics{
@@ -164,14 +166,14 @@ internal fun garageDigits(text:String,english:Boolean):String? {
                     awaitEachGesture {
                         val down=awaitFirstDown(false)
                         val start=latest
-                        while(true) {
+                        try { while(true) {
                             val c=awaitPointerEvent().changes.firstOrNull{it.id==down.id}?:break
                             if(!c.pressed || c.isConsumed)break
                             val steps=((down.position.x-c.position.x)/9.dp.toPx()).roundToInt()
-                            if(abs(down.position.x-c.position.x)>4.dp.toPx())c.consume()
+                            if(abs(down.position.x-c.position.x)>4.dp.toPx()){dragging=true;c.consume()}
                             val adjusted=(start+steps*100000L).coerceIn(0,ACCOUNT_INPUT_LIMIT)
                             if(latest!=adjusted)set(adjusted.toString())
-                        }
+                        }} finally { dragging=false }
                     }
                 }) {
                     val step=9.dp.toPx()
@@ -179,13 +181,16 @@ internal fun garageDigits(text:String,english:Boolean):String? {
                     for(i in -30..30) {
                         val x=center.x+(i-offset)*step
                         if(x !in 0f..size.width)continue
-                        val r=(if(i%5==0)14f else 7.5f).dp.toPx()
+                        val r=(if(i%5==0)13f else 6.5f).dp.toPx()
                         drawLine((if(i%5==0)pigment("#B6BAC1")else pigment("#676D77")).copy(((1-abs(x-center.x)/center.x)/.3f).coerceIn(0f,1f)),Offset(x,center.y-r),Offset(x,center.y+r),2.dp.toPx(),StrokeCap.Round)
                     }
-                    drawRect(Brush.horizontalGradient(listOf(Color.Transparent,blue.copy(.29f),Color.Transparent),center.x-14.dp.toPx(),center.x+14.dp.toPx()))
-                    drawLine(blue,Offset(center.x,4.dp.toPx()),Offset(center.x,size.height-4.dp.toPx()),3.dp.toPx(),StrokeCap.Round)
+                    val radius=13.dp.toPx()
+                    val glow=Brush.radialGradient(0f to blue.copy(.245f),.5f to blue.copy(.115f),
+                        1f to blue.copy(0f),center=center,radius=radius)
+                    withTransform({scale(1f,1.95f,center)}) { drawCircle(glow,radius,center) }
+                    drawLine(if(dragging)enamel else blue,Offset(center.x,5.5.dp.toPx()),Offset(center.x,size.height-5.5.dp.toPx()),3.dp.toPx(),StrokeCap.Round)
                 }
-                GarageRound(R.drawable.garage_plus,s("Tambah seratus ribu","Add 100,000"),diameter=38,enabled=n<=ACCOUNT_INPUT_LIMIT-100000){
+                GarageRound(R.drawable.garage_plus,s("Tambah seratus ribu","Add 100,000"),diameter=38,shift=4f,enabled=n<=ACCOUNT_INPUT_LIMIT-100000){
                     set((n+100000).toString())
                 }
             }
@@ -194,10 +199,10 @@ internal fun garageDigits(text:String,english:Boolean):String? {
                 p.method.preset==VehiclePreset.Manual->s("Penilaian manual","Manual valuation")
                 else->s("Proyeksi 1 tahun ","1-year projection ")+s.money(projection)
             }
-            Box(Modifier.heightIn(min=if(compact)32.dp else 48.dp),Alignment.Center){
+            Box(Modifier.heightIn(min=if(compact)32.dp else 48.dp).offset(y=(-2).dp),Alignment.Center){
                 GarageLabel(s("Kas tetap","Cash unchanged")+"    ·    "+forecast,11.5f,color=mist,lines=2)
             }
-            Column(Modifier.fillMaxWidth().background(night.copy(.85f),RoundedCornerShape(26.dp)).padding(7.dp),
+            Column(Modifier.fillMaxWidth().background(pigment("#0D0E10"),RoundedCornerShape(24.dp)).padding(7.dp),
                 verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 listOf("1","2","3","4","5","6","7","8","9","000","0","del").chunked(3).forEach{keys->
                     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -209,7 +214,7 @@ internal fun garageDigits(text:String,english:Boolean):String? {
                             Box(Modifier.weight(1f).heightIn(min=rowH.dp).garageKey(mat,k=="000"||k=="del",pressed,depth)
                                 .testTag("garage-key-$k").semantics{if(k=="del")contentDescription=resetLabel}
                                 .motionClick(pressure,!session.saving){type(k)},Alignment.Center){
-                                if(k=="del")GarageIcon(R.drawable.garage_delete,blue,22)
+                                if(k=="del")GarageIcon(R.drawable.garage_delete,blue,23)
                                 else GarageLabel(k,if(k=="000")17f else 23f,color=if(k=="000")blue else snow,numeric=true)
                             }
                         }
@@ -218,11 +223,11 @@ internal fun garageDigits(text:String,english:Boolean):String? {
             }
             session.vehicleIssue?.let{GarageLabel(s.vehicleError(it),13f,color=s.red,lines=3)}
             Spacer(Modifier.height(if(compact)10.dp else 17.dp))
-            Box(Modifier.fillMaxWidth().heightIn(min=54.dp).background(snow.copy(if(valid)1f else .42f),CircleShape)
+            Box(Modifier.fillMaxWidth().heightIn(min=54.dp).background(enamel.copy(if(valid)1f else .42f),CircleShape)
                 .testTag("vehicle-override-save").motionClick(valid){
                     model.applyVehicle(VehicleChange.Override(p.id,n,key)){visit.undo=it}
                 },Alignment.Center){
-                GarageLabel(s("Simpan nilai","Save value"),15f,color=graphite,weight=730)
+                GarageLabel(s("Simpan nilai","Save value"),15f,color=carbon,weight=730,spacing=-.013f)
             }
         }
     }

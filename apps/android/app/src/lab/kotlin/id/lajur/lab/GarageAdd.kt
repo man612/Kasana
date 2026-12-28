@@ -64,12 +64,12 @@ internal data class GarageDraft(
     val series=raw.substringAfter(" ","")
     val draft=GarageDraft(name,make,series,year,type,price,date,now,photo)
     val groups=listOf(
-        Triple(VehicleType.Motorcycle,R.drawable.garage_motorbike,s("Motor","Motorcycle")),
-        Triple(VehicleType.Sedan,R.drawable.garage_car_front,s("Mobil","Car")),
-        Triple(VehicleType.Bicycle,R.drawable.garage_bike,s("Sepeda","Bicycle")),
-        Triple(VehicleType.Truck,R.drawable.garage_truck,s("Truk","Truck")),
-        Triple(VehicleType.Boat,R.drawable.garage_sailboat,s("Perahu","Boat")),
-        Triple(VehicleType.Plane,R.drawable.garage_plane,s("Pesawat","Aircraft"))
+        Triple(VehicleType.Motorcycle,R.drawable.garage_type_motorbike,s("Motor","Motorcycle")),
+        Triple(VehicleType.Sedan,R.drawable.garage_type_car_front,s("Mobil","Car")),
+        Triple(VehicleType.Bicycle,R.drawable.garage_type_bike,s("Sepeda","Bicycle")),
+        Triple(VehicleType.Truck,R.drawable.garage_type_truck,s("Truk","Truck")),
+        Triple(VehicleType.Boat,R.drawable.garage_type_sailboat,s("Perahu","Boat")),
+        Triple(VehicleType.Plane,R.drawable.garage_type_plane,s("Pesawat","Aircraft"))
     )
     val grouping=remember(s.english){RupiahGrouping(if(s.english)',' else '.')}
     @Composable fun input(label:String,value:String,hint:String,tag:String,amount:Boolean=false,number:Boolean=false,
@@ -105,36 +105,36 @@ internal data class GarageDraft(
         Column(Modifier.fillMaxWidth().graphicsLayer{
             val t=entry.value.garagePhase(335);alpha=.4f+.6f*t;translationY=32.dp.toPx()*(1-t)
         }.garageSheet(pigment("#284261"),false).pointerInput(Unit){detectTapGestures{}}
-            .verticalScroll(rememberScrollState()).padding(horizontal=22.dp).padding(top=9.dp,bottom=20.dp)){
+            .verticalScroll(rememberScrollState()).padding(horizontal=22.dp).padding(top=8.5.dp,bottom=20.dp)){
             Row(verticalAlignment=Alignment.CenterVertically){
-                GarageLabel(s("Tambah kendaraan","Add vehicle"),19f,Modifier.weight(1f),weight=730,lines=2)
-                GarageRound(R.drawable.garage_x,s("Tutup","Close"),Modifier.testTag("close"),diameter=35,click=up)
+                GarageLabel(s("Tambah kendaraan","Add vehicle"),19f,Modifier.weight(1f),weight=730,lines=2,spacing=-.034f)
+                GarageRound(R.drawable.garage_x,s("Tutup","Close"),Modifier.testTag("close"),diameter=35,shift=6.5f,click=up)
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(13.5.dp))
             Row(verticalAlignment=Alignment.CenterVertically){
-                Box(Modifier.size(54.dp).background(snow.copy(.06f),CircleShape).border(1.dp,snow.copy(.15f),CircleShape)
+                Box(Modifier.size(54.dp).background(enamel.copy(.051f),CircleShape).border(1.dp,enamel.copy(.145f),CircleShape)
                     .semantics{contentDescription=s("Foto kendaraan","Vehicle photo")}.motionClick(!busy && !session.saving){
                         if(photo!=null)photo=null else camera.launch("image/*")
                     },Alignment.Center){
                     val image=photo
-                    if(image==null)GarageIcon(R.drawable.garage_camera,snow,22)
+                    if(image==null)GarageIcon(R.drawable.garage_camera,snow,23)
                     else Image(image.asImageBitmap(),null,Modifier.fillMaxSize().clip(CircleShape),contentScale=ContentScale.Crop)
-                    Box(Modifier.align(Alignment.BottomEnd).size(18.dp).background(snow,CircleShape),Alignment.Center){
+                    Box(Modifier.align(Alignment.BottomEnd).offset(x=2.dp).size(18.dp).background(enamel,CircleShape),Alignment.Center){
                         GarageIcon(if(image==null)R.drawable.garage_plus else R.drawable.garage_x,graphite,14)
                     }
                 }
                 Spacer(Modifier.width(16.dp))
                 input(s("Nama","Name"),name,s("Nama kendaraan","Vehicle name"),"quick-name",big=true){name=it.take(200)}
             }
-            Row(Modifier.fillMaxWidth().padding(top=18.dp,bottom=14.dp).horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+            Row(Modifier.fillMaxWidth().padding(top=20.dp,bottom=16.dp).horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 groups.forEach{(kind,icon,label)->
                     val on=kind==type
                     val pop=garageTime(160,on)
-                    Column(Modifier.widthIn(min=56.dp).testTag("quick-"+kind.key).semantics{selected=on}
+                    Column(Modifier.widthIn(min=57.4.dp).testTag("quick-"+kind.key).semantics{selected=on}
                         .motionClick(role=Role.RadioButton){type=kind},horizontalAlignment=Alignment.CenterHorizontally){
                         Box(Modifier.size(43.dp).graphicsLayer{scaleX=if(on).88f+.12f*pop.value.garagePhase(160)else 1f;scaleY=scaleX}
-                            .background(if(on)snow else snow.copy(.05f),CircleShape),Alignment.Center){
-                            GarageIcon(icon,if(on)graphite else mist,21)
+                            .garageFace(if(on)enamel else pigment("#212124"),.07f),Alignment.Center){
+                            GarageIcon(icon,if(on)pigment("#141414")else pigment("#B7B8BC"),22)
                         }
                         GarageLabel(label,11f,Modifier.padding(top=6.dp),if(on)snow else mist)
                     }
@@ -163,7 +163,7 @@ internal data class GarageDraft(
                 GarageLabel(s("Form lengkap","Full form"),12f,Modifier.testTag("quick-full").motionClick(!busy&&!session.saving){full(draft)}
                     .padding(vertical=16.dp),blues[0],650)
             }
-            Box(Modifier.fillMaxWidth().padding(top=5.dp).heightIn(min=54.dp).background(snow,CircleShape)
+            Box(Modifier.fillMaxWidth().heightIn(min=54.dp).background(enamel,CircleShape)
                 .testTag("quick-save").motionClick(!busy&&!session.saving&&invalidMoney.isEmpty()) {
                     val cost=price.toLongOrNull()
                     val y=year.toIntOrNull()
@@ -175,7 +175,7 @@ internal data class GarageDraft(
                         else->model.applyVehicle(VehicleChange.Save(id,name,make,series,"",y,"",null,cost,date,
                             VehicleMethod(type,VehiclePreset.Manual),true),now.toLongOrNull(),photo)
                     }
-                },Alignment.Center){GarageLabel(s("Simpan kendaraan","Save vehicle"),15f,color=graphite,weight=730)}
+                },Alignment.Center){GarageLabel(s("Simpan kendaraan","Save vehicle"),15f,color=carbon,weight=730,spacing=-.013f)}
         }
     }
 }

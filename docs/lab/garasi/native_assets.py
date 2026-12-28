@@ -41,9 +41,14 @@ def path(el):
 
 for key,svg in json.loads((ASSETS / "lucide.json").read_text()).items():
     xml = '<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">'
+    weight = "2.4" if key == "check" else "1.8"
     for el in ET.fromstring(svg):
-        xml += f'<path android:pathData="{path(el)}" android:strokeWidth="1.8" android:strokeColor="#ffffff" android:strokeLineCap="round" android:strokeLineJoin="round"/>'
+        xml += f'<path android:pathData="{path(el)}" android:strokeWidth="{weight}" android:strokeColor="#ffffff" android:strokeLineCap="round" android:strokeLineJoin="round"/>'
     (target / "res/drawable" / ("garage_"+key.replace("-","_")+".xml")).write_text(xml+"</vector>")
+    if key == "check":
+        (target / "res/drawable/garage_check_swatch.xml").write_text(xml.replace('strokeWidth="2.4"', 'strokeWidth="2.5"')+"</vector>")
+    if key in {"motorbike", "car-front", "bike", "truck", "sailboat", "plane"}:
+        (target / "res/drawable" / ("garage_type_"+key.replace("-","_")+".xml")).write_text(xml.replace('strokeWidth="1.8"', 'strokeWidth="1.6"')+"</vector>")
 if all((HERE / ".local" / (k+".png")).exists() for k in CATALOG):
     with zipfile.ZipFile(HERE / ".local/Katalog-Garasi.zip","w") as z:
         for k in CATALOG:

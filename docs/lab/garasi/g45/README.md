@@ -23,3 +23,13 @@ Resource sudah disertakan. Jika perlu menyiapkan ulang, `native_assets.py` mengo
 - `ds.motion-click` meliputi pressed, cancel-scroll dan reduced-motion. `ds.amount-input` meliputi rapid-input, long-amount, cursor dan privacy. `ds.remember-digit-roll` meliputi retarget, sign, format dan privacy. `ds.fitted-rolling-money` meliputi long, retarget, negative dan privacy. Ini daftar kontrak terkait, bukan klaim bahwa setiap skenario sudah diukur pada perangkat.
 - Uji host di apps/android memakai `:app:testLabDebugUnitTest` dengan GarageMotionTest, GarageTest, VehicleNativeTest, GeneralPrefsTest, LabRenderTest.vehicleInventoryAndValuationUseNativeLedger dan dua uji kendaraan RouteInteractionTest. Variabel lingkungan GARAGE_CATALOG menunjuk ke ZIP utuh. GARAGE_FRAMES=1 mengaktifkan rekaman berurutan pada langkah jam uji 32 ms. Gunakan aset contoh saja.
 - Render host API 35 memakai kanvas perangkat lunak. Blur Android, bayangan, inset sistem, respons jari dan laju bingkai perlu verifikasi fisik. Belum ada hasil pengukuran CSV G45, persetujuan visual akhir, atau rilis.
+
+## Zoom komponen
+
+Acuan sebelum revisi adalah `d79d5be10` pada `local/g45-garasi`. Bandingkan HTML dan render pada 390 × 844, skala 3×, dengan katalog yang sama dan ukuran font bawaan. Ambil sembilan layar dari `apps/android` dengan perintah berikut. Gunakan jalur absolut ke katalog contoh yang telah diverifikasi.
+
+```sh
+GARAGE_ZOOM=1 GARAGE_CATALOG=/path/to/Katalog-Garasi.zip ./gradlew :app:testLabDebugUnitTest --tests id.lajur.lab.GarageTest.materialZoom --rerun-tasks
+```
+
+Uji ini menggunakan PixelCopy pada host API 35 untuk menyertakan efek lapisan dan menyimpan `app/build/previews/zoom-*.png` terpisah dari seri kanvas perangkat lunak. Buka Garasi, tambah dan tutup, masuk ke detail, telusuri Riwayat, profil, foto serta metode, lalu pilih warna, batalkan dan buka koreksi. Untuk gulir daftar dan kembali, jalankan juga `manualAndSearch` dan `swipeAndReturn`. Periksa `ds.motion-icon-click/direction`, `ds.motion-icon-click/cancel`, `ds.motion-icon-click/disabled` dan `ds.motion-click/pressed` secara terpisah di perangkat. Cuplikan diam menguji tampilan akhir. Efek saat disentuh dan kelancaran G45 tetap memerlukan uji fisik.
