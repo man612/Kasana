@@ -130,7 +130,9 @@ private val methods=listOf("Standar","Persentase tahunan","Nilai manual")
         }}}
     }
 }
-@Composable internal fun VehicleFormExample(initial:String,photo:ImageBitmap){
+@Composable internal fun VehicleFormExample(
+    initial:String,photo:ImageBitmap,finish:GarageFinish=GarageFinish.Original,lightweight:Boolean=false
+){
     val blank=initial=="blank"
     var name by remember {mutableStateOf(if(initial=="invalid"||blank)"" else "Motor kampus")}
     var model by remember {mutableStateOf(if(blank)"" else "Yamaha Fazzio")}
@@ -148,7 +150,7 @@ private val methods=listOf("Standar","Persentase tahunan","Nilai manual")
     Column(Modifier.fillMaxSize().then(if(modal!=null)Modifier.blur(7.dp).clearAndSetSemantics{} else Modifier).padding(horizontal=20.dp).imePadding()){
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())){
         GarageFormHeader(if(blank)"Tambah kendaraan" else "Edit kendaraan",Modifier,false){}
-        GarageFormCard {
+        GarageStudyCard(finish,lightweight) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                 Box(Modifier.size(54.dp).garageFace(enamel.copy(.06f),.15f),Alignment.Center){
                     if(!blank)Image(photo,null,Modifier.size(52.dp)) else GarageIcon(R.drawable.garage_camera,snow,22)

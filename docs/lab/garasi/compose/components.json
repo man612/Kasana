@@ -6,6 +6,18 @@
   "sample": "src/ReviewTest.kt",
   "examples": [
     {
+      "symbol": "GarageStudyCard",
+      "source": "src/GarageFinish.kt",
+      "scope": "review-only",
+      "family": "ds.card",
+      "board": "18-Input",
+      "stories": ["passive", "populated"],
+      "variants": ["Original", "Graphite", "Studio"],
+      "background": "garageGround",
+      "usage": "MATERIAL.md",
+      "sample": "ReviewTest.materialDirection"
+    },
+    {
       "symbol": "SoftCorner",
       "board": "01-Sudut",
       "compare": {

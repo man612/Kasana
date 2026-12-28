@@ -367,6 +367,42 @@ class ReviewTest {
         file.outputStream().use{shot.compress(Bitmap.CompressFormat.PNG,100,it)}
         shot.recycle()
     }
+    @Test fun materialDirection(){
+        val studio=Studio()
+        var finish by mutableStateOf(GarageFinish.Original)
+        var page by mutableStateOf("form")
+        var light by mutableStateOf(false)
+        try {
+            ui.runOnIdle {ui.activity.setContent {
+                CompositionLocalProvider(LocalStyle provides remember{Style(true,false)},LocalReducedMotion provides light){
+                    Box(Modifier.fillMaxSize().garageGround(finish,light)){
+                        key(page){VehicleFormExample(page,studio.image("y33"),finish,light)}
+                    }
+                }
+            }}
+            fun shot(state:String){
+                ui.runOnIdle{page=state}
+                ui.onNodeWithTag("name").assertIsDisplayed()
+                capture("material/"+finish.name+"-"+state+if(light)"-light" else "")
+            }
+            for(candidate in GarageFinish.entries){
+                ui.runOnIdle{finish=candidate}
+                shot("form")
+                ui.onNodeWithTag("action-Simpan perubahan").assertIsEnabled()
+                shot("blank")
+                ui.onNodeWithTag("action-Simpan perubahan").assertIsNotEnabled()
+            }
+            shot("focus")
+            shot("invalid")
+            ui.onNodeWithTag("action-Simpan perubahan").assertIsNotEnabled()
+            shot("menu")
+            ui.onNodeWithTag("type2").performClick()
+            ui.onNodeWithText("Nilai manual").assertExists()
+            ui.runOnIdle{light=true}
+            shot("form")
+        } finally {studio.catalog.close()}
+    }
+
     @Test fun finishesZoom(){
         ui.runOnIdle{ui.activity.setContent{
             CompositionLocalProvider(LocalStyle provides remember{Style(true,false)}){FinishStudy()}

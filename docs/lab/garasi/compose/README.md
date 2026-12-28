@@ -10,6 +10,8 @@
 | [Galeri 24 halaman](Garasi-Pill.pdf)                  | Portofolio, ukuran, material, tipografi dan susunan standar pada 390 × 844 dp.                      |
 | [Motor harian](Garis-Garasi.png)                      | Perbandingan garis pada baris pertama sebelum dan sesudah perbaikan.                                |
 
+[Studi latar dan permukaan form](MATERIAL.md) membandingkan grafit dan cahaya studio dengan acuan yang sama. Kedua kandidat hanya aktif di pengujian Compose.
+
 ## Lokasi implementasi
 
 - [Halaman aplikasi](../../../../apps/android/app/src/lab/kotlin/id/lajur/lab/Garage.kt) memakai data Lajur. Lihat [gerak per interaksi](MOTION.md) dan [cara mencoba build 50](../g45/README.md).
