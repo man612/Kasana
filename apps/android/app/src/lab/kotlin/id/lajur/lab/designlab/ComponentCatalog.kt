@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import id.lajur.mobile.parseLabAmount
 
 internal enum class LabPage(val idTitle:String,val enTitle:String,val glyph:LajurGlyph) {
+    Garage("Garasi Astra","Astra Garage",LajurGlyph.Vehicle),
     Glass("Kaca dan permukaan","Glass and surfaces",LajurGlyph.Layers),
     Actions("Tombol dan konfirmasi","Buttons and confirmation",LajurGlyph.Checklist),
     Options("Pilihan dan sakelar","Selection and switches",LajurGlyph.Sliders),
@@ -91,6 +92,7 @@ internal fun ComponentCatalog(tuning:Tuning,opticalPreview:Boolean) {
         return
     }
     when(page){
+        LabPage.Garage->GarageGallery()
         LabPage.Glass->{
             var variant by rememberSaveable{mutableIntStateOf(0)}
             val flat=variant==2 || tuning.solid || LocalFlatControls.current || !opticalPreview

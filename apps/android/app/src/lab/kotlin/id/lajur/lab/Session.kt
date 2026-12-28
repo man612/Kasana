@@ -1162,7 +1162,7 @@ internal class LabModel(application: Application, device: BookStore,
         }
     }
 
-    fun applyVehicle(change:VehicleChange, initialValue:Long?=null, initialPhoto:android.graphics.Bitmap?=null,
+    fun applyVehicle(change:VehicleChange, initialValue:Long?=null, initialPhoto:android.graphics.Bitmap?=null, replacePhoto:Boolean=false,
                      onAdjusted: ((GarageUndo) -> Unit)? = null){
         val current=mutable.value
         val ledger=current.ledger?:return
@@ -1185,8 +1185,11 @@ internal class LabModel(application: Application, device: BookStore,
             if(generation!=ticket||mutable.value.panel!=expected)return@launch
             mutable.value=result.fold(onSuccess={next->
                 val deleted=change is VehicleChange.Delete
-                if(change is VehicleChange.Override && next!==ledger)onAdjusted?.invoke(GarageUndo(ledger,next,change.id))
-                if(change is VehicleChange.Save && change.create && initialPhoto!=null)garageMedia.photos[change.id]=initialPhoto
+                if(next!==ledger && (change is VehicleChange.Override || deleted))
+                    onAdjusted?.invoke(GarageUndo(ledger,next,change.id,garageMedia.photos[change.id],garageMedia.tones[change.id]))
+                if(change is VehicleChange.Save && (change.create || replacePhoto)){
+                    if(initialPhoto!=null)garageMedia.photos[change.id]=initialPhoto else garageMedia.photos.remove(change.id)
+                }
                 if(deleted){garageMedia.photos.remove(change.id);garageMedia.tones.remove(change.id)}
                 val group=current.groupReturnId?.takeIf{deleted&&next.accountGroup(it)!=null}
                 current.copy(ledger=next,panel=if(deleted){if(group==null)Panel.Inventory else Panel.AccountGroupDetail}else Panel.VehicleDetail,

@@ -77,7 +77,7 @@ internal fun garageDigits(text:String,english:Boolean):String? {
     }
     val pad=(w*.05f).dp
     val compact=h<=790
-    val rowH=(h*.061f).coerceIn(42f,56f)
+    val rowH=(h*.061f).coerceIn(48f,56f)
     val projection=remember(n,p.method,book.asOf){vehicleValue(VehicleAnchor(book.asOf,n,p.method,true),book.asOf.plusYears(1))}
     val pull=rememberGaragePull(p.id)
     val reveal=remember{Animatable(if(reduced)1f else 0f)}
@@ -100,7 +100,7 @@ internal fun garageDigits(text:String,english:Boolean):String? {
                 GarageRound(R.drawable.garage_x,s("Tutup","Close"),Modifier.testTag("close"),diameter=38,ink=pigment("#E0E2E7"),face=enamel.copy(.055f),iconDp=18,shine=.11f,shift=5f,enabled=!session.saving,click=up)
             }
             if(s.masked) {
-                Action(s("Tampilkan nilai","Reveal value"),Modifier.fillMaxWidth()){model.update{copy(walletHidden=false)}}
+                GarageAction(s("Tampilkan nilai","Reveal value"),"garage-reveal"){model.update{copy(walletHidden=false)}}
                 return@Column
             }
             val grouping=remember(s.english){RupiahGrouping(if(s.english)',' else '.')}
@@ -219,12 +219,8 @@ internal fun garageDigits(text:String,english:Boolean):String? {
             }
             session.vehicleIssue?.let{GarageLabel(s.vehicleError(it),13f,color=s.red,lines=3)}
             Spacer(Modifier.height(if(compact)10.dp else 17.dp))
-            val saveColor by garageColor(lerp(pigment("#141517"),enamel,if(valid)1f else .42f))
-            Box(Modifier.fillMaxWidth().heightIn(min=54.dp).background(saveColor,GarageCapsule)
-                .testTag("vehicle-override-save").motionClick(valid){
-                    model.applyVehicle(VehicleChange.Override(p.id,n,key)){visit.undo=it}
-                },Alignment.Center){
-                GarageLabel(s("Simpan nilai","Save value"),15f,color=carbon,weight=730,spacing=-.013f)
+            GarageAction(s("Simpan nilai","Save value"),"vehicle-override-save",enabled=valid){
+                model.applyVehicle(VehicleChange.Override(p.id,n,key)){visit.undo=it}
             }
         }
     }

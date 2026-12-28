@@ -1,6 +1,6 @@
 {
-  "base": "7a6eaff37711d7382637db3c1a24692c55070ce5",
-  "stage": "review-only",
+  "base": "4f4ab0de9b4923863d3f5f73128189e663a5fb12",
+  "stage": "native-lab",
   "platform": "Jetpack Compose",
   "source": "src/GarageReviewComponents.kt",
   "sample": "src/ReviewTest.kt",
@@ -12,101 +12,121 @@
         "radiusDp": 66,
         "exponents": [2, 3.5]
       },
-      "source": "apps/android/app/src/lab/kotlin/id/lajur/lab/GarageSurface.kt"
+      "source": "apps/android/app/src/lab/kotlin/id/lajur/lab/GarageSurface.kt",
+      "scope": "native-lab"
     },
     {
       "symbol": "GarageAssetCard",
       "board": "05-Material",
       "data": "Yamaha Fazzio",
-      "layers": ["graphite", "weave", "light", "rim", "halo"]
+      "layers": ["graphite", "weave", "light", "rim", "halo"],
+      "scope": "review-only"
     },
     {
       "symbol": "GarageHistoryPreview",
       "board": "02-Modal",
       "data": "Honda Vario 125",
-      "durationMs": 320
+      "durationMs": 320,
+      "scope": "review-only"
     },
     {
       "symbol": "GarageRound",
       "board": "03-Kontrol",
       "uses": "ds.motion-icon-click",
-      "states": ["enabled", "disabled"]
+      "states": ["enabled", "disabled"],
+      "source": "apps/android/app/src/lab/kotlin/id/lajur/lab/Garage.kt",
+      "scope": "native-lab"
     },
     {
       "symbol": "SmallToggle",
       "board": "22-Sakelar",
       "family": "ds.small-toggle",
       "states": ["off", "on", "disabled"],
-      "source": "DetailFields.kt"
+      "source": "apps/android/app/src/lab/kotlin/id/lajur/lab/DetailFields.kt",
+      "scope": "native-lab"
     },
     {
       "symbol": "garageKey",
       "board": "04-Nominal",
-      "states": ["idle", "pressed"]
+      "states": ["idle", "pressed"],
+      "source": "apps/android/app/src/lab/kotlin/id/lajur/lab/GarageMaterials.kt",
+      "scope": "native-lab"
     },
     {
       "symbol": "GaragePillTabs",
       "source": "apps/android/app/src/lab/kotlin/id/lajur/lab/GarageSurface.kt",
-      "board": "16-Pill"
+      "board": "16-Pill",
+      "scope": "native-lab"
     },
     {
       "symbol": "GarageCheck",
-      "source": "src/GarageSelection.kt",
-      "board": "17-Selected"
+      "source": "apps/android/app/src/lab/kotlin/id/lajur/lab/GarageControls.kt",
+      "board": "17-Selected",
+      "scope": "native-lab"
     },
     {
       "symbol": "PaintOptions",
-      "source": "src/GarageSelection.kt",
-      "board": "03-Kontrol"
+      "source": "src/StudyPaints.kt",
+      "board": "03-Kontrol",
+      "scope": "review-only"
     },
     {
       "symbol": "GarageCategories",
       "source": "src/DarkLibrary.kt",
-      "board": "17-Selected"
+      "board": "17-Selected",
+      "scope": "review-only"
     },
     {
       "symbol": "GarageMethodMenu",
       "source": "src/DarkLibrary.kt",
-      "board": "08-Pemilih"
+      "board": "08-Pemilih",
+      "scope": "review-only"
     },
     {
       "symbol": "GarageLine",
-      "source": "src/DarkLibrary.kt",
-      "board": "14-Kolom"
+      "source": "apps/android/app/src/lab/kotlin/id/lajur/lab/GarageControls.kt",
+      "board": "14-Kolom",
+      "scope": "native-lab"
     },
     {
       "symbol": "VehicleListExample",
       "source": "src/DarkLibrary.kt",
-      "board": "06-Daftar"
+      "board": "06-Daftar",
+      "scope": "review-only"
     },
     {
       "symbol": "SettingsExample",
       "source": "src/DarkLibrary.kt",
-      "board": "09-Konfirmasi"
+      "board": "09-Konfirmasi",
+      "scope": "review-only"
     },
     {
       "symbol": "GarageDecision",
-      "source": "src/GarageActions.kt",
+      "source": "apps/android/app/src/lab/kotlin/id/lajur/lab/GarageDecision.kt",
       "board": "19-Popup",
-      "states": ["Save", "Delete", "Discard"]
+      "states": ["Save", "Delete", "Discard"],
+      "scope": "native-lab"
     },
     {
       "symbol": "Primary",
       "source": "src/GarageActions.kt",
       "board": "20-Tindakan",
-      "material": "solid"
+      "material": "solid",
+      "scope": "review-only"
     },
     {
       "symbol": "GarageActionIcon",
       "source": "src/GarageActions.kt",
       "board": "20-Tindakan",
       "uses": "GarageRound",
-      "states": ["enabled", "disabled"]
+      "states": ["enabled", "disabled"],
+      "scope": "review-only"
     },
     {
       "symbol": "IdentitySheet",
       "source": "src/Identity.kt",
-      "board": "21-Identitas"
+      "board": "21-Identitas",
+      "scope": "review-only"
     }
   ],
   "theme": "dark",
@@ -144,13 +164,22 @@
     "cancel": "#303237",
     "pillBase": "#090C10",
     "pillBaseAlpha": 0.55,
-    "extraPillEffects": false
+    "extraPillEffects": false,
+    "error": "#FF8286",
+    "type": {
+      "label": "garageSans",
+      "money": "garageNumbers"
+    },
+    "shape": "SoftCorner",
+    "motion": "Motion.kt",
+    "spacing": "LajurSpacing"
   },
   "android": {
-    "commit": "105fc341a9a768ba81053c8ec5c3dfe874d4b1a9",
     "path": "apps/android/app/src/lab/kotlin/id/lajur/lab",
     "evidence": "Garasi-Motion.mp4",
-    "tests": "apps/android/app/src/testLab/kotlin/id/lajur/lab/GarageTest.kt"
+    "tests": "apps/android/app/src/testLab/kotlin/id/lajur/lab/GarageTest.kt",
+    "referenceCommit": "105fc341a9a768ba81053c8ec5c3dfe874d4b1a9",
+    "integrationTests": "apps/android/app/src/testLab/kotlin/id/lajur/lab/GarageIntegratedTest.kt"
   },
   "motion": {
     "guide": "MOTION.md",
@@ -208,10 +237,416 @@
       },
       {
         "target": "dropdown-calendar-confirm",
-        "file": "src/DarkLibrary.kt",
-        "test": "componentMotion",
-        "scope": "review-only"
+        "file": "GarageControls.kt",
+        "test": "GarageIntegratedTest.editorJourney",
+        "scope": "native-lab"
       }
     ]
+  },
+  "authority": "docs/design-system/components.md",
+  "gallery": "designlab/GarageGallery.kt",
+  "guide": "NATIVE.md",
+  "contracts": {
+    "group": "garageGroup",
+    "surface": "garageModalBase",
+    "selected": "garageSelected",
+    "danger": "garageDanger",
+    "error": "garageError",
+    "pill": "GaragePillTabs",
+    "amount": "GarageAmount",
+    "press": "motionClick",
+    "iconPress": "motionIconClick",
+    "reduce": "LocalReducedMotion",
+    "flat": "LocalFlatControls"
+  },
+  "defaults": {
+    "unit": "dp",
+    "font": "sp",
+    "minTouch": 48,
+    "grid": [4, 8, 12, 16, 24],
+    "motion": "Retarget the latest state. Snap under LocalReducedMotion. Never delay a ledger write.",
+    "accessibility": "Unique name and role, selected or checked state, no hidden amount in semantics. Reflow large type.",
+    "avoid": [
+      "outgoing amounts",
+      "decorative shimmer",
+      "lens on text actions",
+      "photo redistribution",
+      "selection by color alone"
+    ],
+    "reference": "Garasi-Pill.pdf",
+    "boardIndex": "Boards.kt (board IDs are not page numbers)",
+    "scope": "Internal Android lab variants. Use the parent family for a new global primitive.",
+    "comparison": "Garasi-Pill.pdf is the nearest visual reference. New state coverage is listed separately in hostEvidence."
+  },
+  "native": [
+    {
+      "symbol": "GarageAction",
+      "source": "GarageControls.kt",
+      "family": "ds.intent-action",
+      "usage": "Save, cancel, remove. Use Destructive only for data loss.",
+      "layout": "56 min, decision 52 min, capsule, 9 icon gap, white / cancel / danger",
+      "states": ["ready", "pressed", "cancel", "disabled", "saving", "error"],
+      "motion": "motionClick, garageColor, garageChange",
+      "accessibility": "Role.Button. Disable while saving.",
+      "kotlin": "GarageAction(title, \"save\", enabled = valid) { save() }",
+      "pdfPage": 5
+    },
+    {
+      "symbol": "GarageRound",
+      "source": "Garage.kt",
+      "family": "ds.lajur-icon-button",
+      "usage": "Close, back, photo or step. No glass asset on a text action.",
+      "layout": "48 target, 35–44 face, 17–19 icon, circle",
+      "states": ["ready", "pressed", "cancel", "disabled"],
+      "motion": "motionIconClick",
+      "accessibility": "Label the action, hide decorative glyph.",
+      "kotlin": "GarageRound(R.drawable.garage_x, label, click = close)",
+      "pdfPage": 17
+    },
+    {
+      "symbol": "GaragePillTabs",
+      "source": "GarageSurface.kt",
+      "family": "ds.section-tabs",
+      "usage": "Switch related views or filter family. Keep labels stationary.",
+      "layout": "37 rail, 31 selected, 3 inset, 48 hit, pillBase + selected",
+      "states": ["idle", "selected", "interrupted", "reduced"],
+      "motion": "Motion.ChoiceDuration, offset",
+      "accessibility": "RadioButton + selected + selectableGroup",
+      "kotlin": "GaragePillTabs(labels, index, \"basis\", onSelect = select)",
+      "pdfPage": 2
+    },
+    {
+      "symbol": "GarageSetting",
+      "source": "GarageSelection.kt",
+      "family": "ds.small-toggle",
+      "usage": "Immediate chart or privacy setting.",
+      "layout": "54 row, 60×48 target, 50×30 track, 24 thumb, graphite",
+      "states": ["off", "on", "disabled", "retarget"],
+      "motion": "SmallToggle, TravelDamping",
+      "accessibility": "Label the switch once.",
+      "kotlin": "GarageSetting(label, hidden, \"mask\") { toggle() }",
+      "pdfPage": 3
+    },
+    {
+      "symbol": "GarageCheck",
+      "source": "GarageControls.kt",
+      "family": "ds.motion-checkbox",
+      "usage": "Multiple selection inside a row. Radio uses the circular variant.",
+      "layout": "26, radius 10 or circle, 16 check, enamel",
+      "states": ["unchecked", "checked", "retarget", "reduced"],
+      "motion": "Motion.choiceSpec",
+      "accessibility": "Decorative. Put motionCheckbox or motionSelect on parent.",
+      "kotlin": "GarageCheck(checked, multiple = true)",
+      "pdfPage": 10
+    },
+    {
+      "symbol": "GarageOption",
+      "source": "GarageControls.kt",
+      "family": "ds.motion-select",
+      "usage": "Select one type or preset.",
+      "layout": "50 min, 14 inset, 26 corner, selected",
+      "states": ["idle", "selected", "pressed"],
+      "motion": "garageColor, motionClick",
+      "accessibility": "RadioButton + selected. Group siblings.",
+      "kotlin": "GarageOption(label, tag, picked) { choose() }",
+      "pdfPage": 10
+    },
+    {
+      "symbol": "GarageSearch",
+      "source": "GarageControls.kt",
+      "family": "ds.text-entry",
+      "usage": "Local search. Clearing must not clear the selected IDs.",
+      "layout": "56 min, 16 start, radius 23, graphite field",
+      "states": ["empty", "focus", "filled", "no-results", "clear"],
+      "motion": "garageFocus, motionIconClick",
+      "accessibility": "Name the search and clear actions.",
+      "kotlin": "GarageSearch(query, hint, \"query\") { query = it }",
+      "pdfPage": 14
+    },
+    {
+      "symbol": "GarageLine",
+      "source": "GarageControls.kt",
+      "family": "ds.text-entry",
+      "usage": "Name, make, year, rate or amount. Use money=true for IDR.",
+      "layout": "54 min, 14/13 sp, 1 focus line, 4 error gap, snow/mist/error",
+      "states": ["empty", "focus", "invalid", "valid", "private", "disabled"],
+      "motion": "garageFocus, MotionVisibility",
+      "accessibility": "error semantics. Remove private fields from the editor.",
+      "kotlin": "GarageLine(label, text, hint, tag, money = true) { text = it }",
+      "pdfPage": 7
+    },
+    {
+      "symbol": "GarageMenuRow",
+      "source": "GarageControls.kt",
+      "family": "ds.picker",
+      "usage": "Open a choice, date or optional details.",
+      "layout": "54 min, 7 gap, 17 chevron, mist/snow",
+      "states": ["collapsed", "expanded", "selected"],
+      "motion": "VehicleReturnDuration, garageChange",
+      "accessibility": "Announce disclosure; back closes picker first.",
+      "kotlin": "GarageMenuRow(label, value, tag, open) { open = !open }",
+      "pdfPage": 8
+    },
+    {
+      "symbol": "GarageCalendar",
+      "source": "GarageControls.kt",
+      "family": "ds.picker",
+      "usage": "Acquisition dates from 1900 through ledger.asOf, ISO input.",
+      "layout": "7 equal columns, 48 high, 38 circle, muted disabled dates. Allow horizontal scroll at large text.",
+      "states": ["selected", "future", "invalid", "typed", "month-change"],
+      "motion": "garageChange(month), motionClick",
+      "accessibility": "Full date labels and direct entry.",
+      "kotlin": "GarageCalendar(date, book.asOf, \"vehicle-date\") { date = it }",
+      "pdfPage": 8
+    },
+    {
+      "symbol": "GarageKinds",
+      "source": "GarageAdd.kt",
+      "family": "ds.kind-track",
+      "usage": "Shortcuts. Keep searchable types available.",
+      "layout": "5 shortcuts, 57.4 wide at 390, 43 face, 22 glyph, 6 label gap, horizontal overflow",
+      "states": ["selected", "inactive", "retarget"],
+      "motion": "garageTime(160), garageColor",
+      "accessibility": "Named radio choices.",
+      "kotlin": "GarageKinds(type) { choose(it) }",
+      "pdfPage": 7
+    },
+    {
+      "symbol": "GarageSelection",
+      "source": "GarageSelection.kt",
+      "family": "ds.filter-panel",
+      "usage": "Filter by family and select a set. Empty set restores all.",
+      "layout": "77 row, 56×48 photo, 12 gap, 68 divider, graphite",
+      "states": ["empty", "results", "checked", "applied", "cancelled", "masked"],
+      "motion": "GarageOverlay, garageHandle, garageColor",
+      "accessibility": "Whole row toggles. Expose subtotal only when unmasked.",
+      "kotlin": "GarageSelection(book, media, visit, active, eye, close)",
+      "pdfPage": 11
+    },
+    {
+      "symbol": "GarageVehicleForm",
+      "source": "GarageAdd.kt",
+      "family": "ds.scrollable-form-with-pinned-action",
+      "usage": "One create/edit flow. Acquisition is immutable after save.",
+      "layout": "16–20 inset, 54 photo, radius 44 card, 67 summary, 56 bottom action, garageFormBase",
+      "states": ["blank", "dirty", "busy", "invalid", "masked", "saving", "error"],
+      "motion": "ReleaseDuration, GaragePull, garageFocus",
+      "accessibility": "Header back, IME inset once, discard review.",
+      "kotlin": "GarageVehicleForm(session, book, model, vehicle, up, eye)",
+      "pdfPage": 7
+    },
+    {
+      "symbol": "GarageDecision",
+      "source": "GarageDecision.kt",
+      "family": "ds.confirmation",
+      "usage": "Review discard, save or deletion. Never infer a price from an example.",
+      "layout": "54 corner, 20 inset, 10 gap, 52 buttons, modal",
+      "states": ["open", "cancel", "disabled", "busy", "confirm"],
+      "motion": "garageTime(220), motionClick",
+      "accessibility": "Hide background semantics, paneTitle, heading and back.",
+      "kotlin": "GarageDecision(Decision.Delete, name, warning, tag, close, remove)",
+      "pdfPage": 9
+    },
+    {
+      "symbol": "GarageModalSheet",
+      "source": "GarageModal.kt",
+      "family": "ds.sheet-face",
+      "usage": "History, profile, method or photo.",
+      "layout": "garageSheet, 23.4 inset, 36×4 handle, modal",
+      "states": ["opening", "open", "drag", "cancel", "exit"],
+      "motion": "GaragePull, GarageOverlay",
+      "accessibility": "Title owns drag. Include explicit close.",
+      "kotlin": "GarageModalSheet(kind, p, book, media, mat, failed, show, photo, edit)",
+      "pdfPage": 15
+    },
+    {
+      "symbol": "GarageAmount",
+      "source": "Garage.kt",
+      "family": "ds.fitted-rolling-money",
+      "usage": "Exact currency, including totals and projections.",
+      "layout": "Inter 575, size fitted to available width, snow or studioInk",
+      "states": ["value", "long", "retarget", "private"],
+      "motion": "rememberDigitRoll",
+      "accessibility": "Never interpolate amounts or preserve outgoing private digits.",
+      "kotlin": "GarageAmount(value, 28f, snow)",
+      "pdfPage": 18
+    },
+    {
+      "symbol": "GarageEditor",
+      "source": "GarageEditor.kt",
+      "family": "ds.amount-input",
+      "usage": "Correct an existing value. Ruler and keypad share the same caret.",
+      "layout": "5% sides, key radius 22, editor gradient",
+      "states": ["editing", "paste", "invalid", "save", "private", "undo"],
+      "motion": "rememberDigitRoll, garageKey, garageHandle",
+      "accessibility": "Keep cursor, delete and reset accessible.",
+      "kotlin": "GarageEditor(session, model, book, p, visit, w, h, mat, blue, up)",
+      "pdfPage": 18
+    },
+    {
+      "symbol": "GarageStudio",
+      "source": "GarageStudio.kt",
+      "family": "ds.book-art",
+      "usage": "White photo stage. Use registered references or identity plate.",
+      "layout": "width relative, 5–21 dot, studioInk",
+      "states": ["loading", "fallback", "custom", "catalog", "drag", "cancelled"],
+      "motion": "StudioSpring, GarageTransfer",
+      "accessibility": "Expose vehicle name and alternate row access.",
+      "kotlin": "GarageStudio(book, vehicles, media, selected, visit, height, pick)",
+      "pdfPage": 1
+    },
+    {
+      "symbol": "GarageDetail",
+      "source": "GarageDetail.kt",
+      "family": "ds.trend",
+      "usage": "Hosts timeline, chart, photo and 360 controls.",
+      "layout": "134–156 timeline, chart adds 31, night",
+      "states": ["current", "projection", "pinned", "manual", "private"],
+      "motion": "GarageTimeline, GarageHero, garageTime",
+      "accessibility": "Previous/next buttons and today. Flatten masked chart.",
+      "kotlin": "GarageDetail(session, book, model, p, visit, w, h, up, eye, pick)",
+      "pdfPage": 1
+    },
+    {
+      "symbol": "GarageInput",
+      "source": "GarageIdentity.kt",
+      "family": "ds.text-entry",
+      "usage": "Persistent label for identity or a date. Keep the suffix outside the editable text.",
+      "layout": "56 min, radius 24 (3.15), padding 16, label 13 / gap 8 / value 16. #212225, focus #292C31. Edge 0.8 → 1.35",
+      "states": ["empty", "filled", "focused", "clear", "error", "unit", "ime"],
+      "motion": "garageColor, MotionVisibility",
+      "accessibility": "Label, error, 48 dp clear, IME next/done.",
+      "kotlin": "GarageInput(label, year, \"2025\", \"year\", number = true) { year = it }",
+      "pdfPage": 6
+    },
+    {
+      "symbol": "GarageIdentity",
+      "source": "GarageIdentity.kt",
+      "family": "ds.scrollable-form-with-pinned-action",
+      "usage": "Profile → Edit. Keep original method and purchase history.",
+      "layout": "55 continuous sheet, 21 sides, photo 81 radius 30, title 24, gap 18, paired fields gap 12",
+      "states": ["unchanged", "dirty", "focus", "invalid", "saving", "large-type"],
+      "motion": "garageHandle, garageChange",
+      "accessibility": "Stack year and km above 1.2 font scale. Provide a named close action.",
+      "kotlin": "GarageIdentity(header, photo, name, model, year, km, modelIssue, yearIssue, kmIssue, close, rename, setModel, setYear, setKm) { GarageAction(saveLabel, \"save\", click = save) }",
+      "pdfPage": 6
+    },
+    {
+      "symbol": "GarageFormHeader",
+      "source": "GarageControls.kt",
+      "family": "ds.label",
+      "usage": "Asset form title and path, attached to the drag handle.",
+      "layout": "27 sp 730, -0.048 em, 22/20 vertical padding, close 35 on 48",
+      "states": ["default", "short", "drag", "cancel"],
+      "motion": "garageHandle, GaragePull",
+      "accessibility": "Heading, close always available.",
+      "kotlin": "GarageFormHeader(title, handle, short, close)",
+      "pdfPage": 7
+    },
+    {
+      "symbol": "GarageFormCard",
+      "source": "GarageControls.kt",
+      "family": "ds.card",
+      "usage": "Group related fields. Keep help and submission outside the scrollable card.",
+      "layout": "44 continuous corners, 17 horizontal / 18 vertical, garagePanel, rim 1",
+      "states": ["blank", "filled", "menu", "calendar"],
+      "motion": "MotionVisibility on dropdown only",
+      "accessibility": "Use a labelled GarageLine for each editable value.",
+      "kotlin": "GarageFormCard { GarageLine(label, value, hint, tag) { value = it } }",
+      "pdfPage": 7
+    },
+    {
+      "symbol": "GarageThumb",
+      "source": "GarageStudio.kt",
+      "family": "ds.entity",
+      "usage": "Render the exact registered model or the session photo.",
+      "layout": "Fit in parent. List 56×48 or 19%×14% of width.",
+      "states": ["catalog", "custom", "unavailable"],
+      "motion": "garageImage, GarageTransfer",
+      "accessibility": "Name the surrounding action and keep the fallback visible.",
+      "kotlin": "GarageThumb(media, vehicle, Modifier.size(56.dp, 48.dp))",
+      "pdfPage": 11
+    },
+    {
+      "symbol": "GarageProgress",
+      "source": "GarageControls.kt",
+      "family": "ds.meter",
+      "usage": "Show fraction of validated local catalog entries.",
+      "layout": "4 high, graphite rail, enamel fill, capsule",
+      "states": ["empty", "partial", "verified"],
+      "motion": "Motion.progressSpring, snap when reduced",
+      "accessibility": "progressSemantics exposes current fraction.",
+      "kotlin": "GarageProgress(verified.toFloat() / total)",
+      "pdfPage": 3
+    },
+    {
+      "symbol": "GaragePhotoLoading",
+      "source": "GarageControls.kt",
+      "family": "ds.entity",
+      "usage": "Static placeholder during a local photo read.",
+      "layout": "54 graphite circle, 30×20 selected inset, radius 8",
+      "states": ["reading"],
+      "motion": "No shimmer. Replace with the decoded image or error.",
+      "accessibility": "Indeterminate progress, localized description.",
+      "kotlin": "GaragePhotoLoading()",
+      "pdfPage": 7
+    },
+    {
+      "symbol": "GarageDeleteUndo",
+      "source": "Garage.kt",
+      "family": "ds.motion-visibility",
+      "usage": "Private BoxScope helper on the list. Restore only the same ledger revision.",
+      "layout": "12 outer inset, 16 sides, 48 min action, night capsule",
+      "states": ["deleted", "restored", "timeout", "revision-changed"],
+      "motion": "garageChange, 5500 ms lifetime",
+      "accessibility": "Polite live region and named Undo.",
+      "kotlin": "GarageDeleteUndo(book, visit, model)",
+      "pdfPage": 13
+    },
+    {
+      "symbol": "ProjectionChart",
+      "source": "ProjectionChart.kt",
+      "family": "ds.trend",
+      "usage": "VehicleChart maps dates to fractions and flattens masked samples.",
+      "layout": "Fit card width, 48 previous/next targets, theme accents",
+      "states": ["today", "historic", "projected", "private"],
+      "motion": "ChartDuration, Motion.projectionSpring",
+      "accessibility": "Keyboard steps and focusable sample labels.",
+      "kotlin": "ProjectionChart(samples, todayIndex, \"vehicle-chart\")",
+      "pdfPage": 1
+    },
+    {
+      "symbol": "GarageGallery",
+      "source": "designlab/GarageGallery.kt",
+      "family": "ds.component-catalog",
+      "usage": "Local examples only. Never post a ledger event.",
+      "layout": "16 inset, 8 gaps, radius 35, surface",
+      "states": ["enabled", "disabled", "hidden", "quiet", "input", "selection"],
+      "motion": "Inherit parent motion and allow a stricter local preference.",
+      "accessibility": "Keep real roles and state in each sample.",
+      "kotlin": "GarageGallery()",
+      "pdfPage": 1
+    }
+  ],
+  "hostEvidence": {
+    "directory": "apps/android/app/build/previews",
+    "source": "GarageIntegratedTest",
+    "screens": {
+      "identity": ["identity", "identity-focus", "identity-invalid"],
+      "form": ["add-390", "invalid-360", "calendar-390", "ime", "cost-320", "private-430"],
+      "selection": ["selection", "filtered", "private-selection", "no-results"],
+      "confirmation": ["review", "delete", "discard-390", "undo"],
+      "gallery": ["gallery"]
+    },
+    "motion": {
+      "secondsPerFrame": 0.032,
+      "sequence": "integrated/sequence/%04d.png",
+      "starts": {
+        "selection": 15,
+        "add": 89,
+        "calendar": 130,
+        "method": 181
+      }
+    }
   }
 }

@@ -1,0 +1,274 @@
+package id.lajur.lab
+
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.*
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.*
+import id.lajur.mobile.RupiahGrouping
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.TextStyle as DayStyle
+import java.util.Locale
+
+internal val garageModalBase = pigment("#141517")
+internal val garageSelected = pigment("#393D44")
+internal val garageDanger = pigment("#FF6C70")
+internal val garageError = pigment("#FF8286")
+internal val garageGroup = SoftCorner(35.dp)
+
+internal enum class GarageIntent { Primary, Secondary, Destructive }
+
+@Composable internal fun GarageAction(
+    text:String, tag:String, icon:Int?=null, enabled:Boolean=true,
+    intent:GarageIntent=GarageIntent.Primary, compact:Boolean=false, click:()->Unit
+) {
+    val fill by garageColor(when {
+        !enabled -> pigment("#292B30")
+        intent==GarageIntent.Destructive -> garageDanger
+        intent==GarageIntent.Secondary -> pigment("#303237")
+        else -> enamel
+    })
+    val ink by garageColor(when {
+        !enabled -> pigment("#A1A5AD")
+        intent==GarageIntent.Secondary -> snow
+        else -> garageModalBase
+    })
+    Row(Modifier.fillMaxWidth().heightIn(min=if(compact)52.dp else 56.dp).testTag(tag)
+        .motionClick(enabled,role=Role.Button, onClick=click).background(fill,GarageCapsule)
+        .padding(horizontal=if(compact)10.dp else 18.dp,vertical=10.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center) {
+        if(icon!=null){ GarageIcon(icon,ink,18); Spacer(Modifier.width(9.dp)) }
+        GarageLabel(text,15.5f,Modifier.garageChange(text),ink,730,spacing=-.02f,lines=3)
+    }
+}
+
+@Composable internal fun GarageLine(
+    label:String,value:String,hint:String,tag:String,big:Boolean=false,focused:Boolean=false,
+    issue:String?=null,money:Boolean=false,keyboard:KeyboardType=KeyboardType.Text,
+    enabled:Boolean=true,limit:Int=100,onInvalid:((Boolean)->Unit)?=null,change:(String)->Unit
+) {
+    val s=style
+    val grouping=remember(s.english){RupiahGrouping(if(s.english)',' else '.')}
+    val stacked=!big && LocalDensity.current.fontScale>1.2f
+    val interaction=remember{androidx.compose.foundation.interaction.MutableInteractionSource()}
+    val focus by interaction.collectIsFocusedAsState()
+    val ink=TextStyle(color=snow,fontFamily=if(money)garageNumbers else garageSans,
+        fontSize=if(big)20.sp else 13.sp,textAlign=if(big||stacked)TextAlign.Start else TextAlign.End,
+        fontWeight=FontWeight(if(big)650 else 500))
+    Column(Modifier.fillMaxWidth()) {
+        if(stacked) GarageLabel(label,13f,Modifier.padding(top=8.dp),mist,lines=3)
+        Row(Modifier.fillMaxWidth().heightIn(min=54.dp),verticalAlignment=Alignment.CenterVertically) {
+            if(!big&&!stacked)GarageLabel(label,14f,Modifier.weight(.43f),mist,lines=3)
+            // A masked amount must never reach BasicTextField, the IME or its semantics.
+            if(money && s.masked) {
+                GarageLabel("••••••",14f,Modifier.weight(.57f).semantics{contentDescription=label},mist)
+            } else BasicTextField(value,{ raw ->
+                if(money) {
+                    val clean=garageDigits(raw,s.english)
+                    onInvalid?.invoke(clean==null)
+                    if(clean!=null)change(clean)
+                } else change(raw.take(limit))
+            },Modifier.weight(if(big||stacked)1f else .57f).testTag(tag)
+                .semantics { contentDescription=label; if(issue!=null)error(issue) },
+                interactionSource=interaction,textStyle=ink,singleLine=true,cursorBrush=SolidColor(snow),enabled=enabled,
+                keyboardOptions=KeyboardOptions(keyboardType=if(money)KeyboardType.Number else keyboard,
+                    imeAction=ImeAction.Next),
+                visualTransformation=if(money)grouping else VisualTransformation.None,
+                decorationBox={inner->
+                    Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically,
+                        horizontalArrangement=if(big||stacked)Arrangement.Start else Arrangement.End) {
+                        if(money&&value.isNotEmpty())GarageLabel("Rp ",13f)
+                        Box(Modifier.weight(1f,!money||value.isEmpty()),if(big||stacked)Alignment.CenterStart else Alignment.CenterEnd) {
+                            if(value.isEmpty())GarageLabel(hint,if(big)19f else 13f,color=mist.copy(.83f),weight=if(big)650 else 500,lines=2)
+                            inner()
+                        }
+                    }
+                })
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).garageFocus(issue!=null,focused||focus))
+        MotionVisibility(issue!=null){
+            GarageLabel(issue.orEmpty(),12f,Modifier.padding(vertical=4.dp).garageChange(issue),garageError,lines=3)
+        }
+    }
+}
+
+@Composable internal fun GarageMenuRow(label:String,value:String,tag:String,expanded:Boolean,calendar:Boolean=false,open:()->Unit) {
+    val angle=animateFloatAsState(if(expanded && !calendar)180f else 0f,
+        if(LocalReducedMotion.current)snap() else tween(Motion.VehicleReturnDuration,easing=garageEase),label="Menu")
+    Row(Modifier.fillMaxWidth().heightIn(min=54.dp).testTag(tag).disclosureState(expanded,style)
+        .motionClick{open()},verticalAlignment=Alignment.CenterVertically) {
+        GarageLabel(label,14f,Modifier.weight(1f),mist,lines=3)
+        Box(Modifier.weight(1.12f),Alignment.CenterEnd){
+            GarageLabel(value,13f,Modifier.garageChange(value),snow,650,lines=3)
+        }
+        GarageIcon(if(calendar)R.drawable.garage_calendar_days else R.drawable.garage_chevron_down,snow,17,
+            Modifier.padding(start=7.dp).graphicsLayer{rotationZ=angle.value})
+    }
+}
+
+@Composable internal fun GarageOption(label:String,tag:String,chosen:Boolean,icon:Int?=null,detail:String?=null,choose:()->Unit) {
+    val fill by garageColor(if(chosen)garageSelected else Color.Transparent)
+    Row(Modifier.fillMaxWidth().heightIn(min=50.dp).garageFace(fill,if(chosen).13f else 0f,SoftCorner(26.dp))
+        .testTag(tag).semantics{selected=chosen}.motionClick(role=Role.RadioButton){choose()}
+        .padding(horizontal=14.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+        if(icon!=null){GarageIcon(icon,if(chosen)snow else mist,18);Spacer(Modifier.width(12.dp))}
+        Column(Modifier.weight(1f).padding(end=8.dp)) {
+            GarageLabel(label,14f,color=if(chosen)snow else mist,weight=650,lines=3)
+            if(detail!=null)GarageLabel(detail,12f,Modifier.padding(top=4.dp),mist,lines=4)
+        }
+        if(icon==null)GarageCheck(chosen,false)
+        else if(chosen)GarageIcon(R.drawable.garage_check_swatch,snow,18,Modifier.garageChange(chosen))
+    }
+}
+@Composable internal fun GarageCheck(checked:Boolean,multiple:Boolean){
+    val shape=if(multiple)SoftCorner(10.dp) else CircleShape
+    val fill by garageColor(if(checked)enamel else pigment("#25262A"))
+    val progress=animateFloatAsState(if(checked)1f else 0f,
+        if(LocalReducedMotion.current)snap() else Motion.choiceSpec(),label="Check")
+    Box(Modifier.size(26.dp).garageFace(fill,.12f,shape).border(.9.dp,snow.copy(.26f),shape),Alignment.Center){
+        GarageIcon(R.drawable.garage_check_swatch,carbon,16,Modifier.graphicsLayer{
+            val p=progress.value.coerceAtLeast(0f)
+            alpha=p.coerceAtMost(1f);scaleX=p;scaleY=p
+        })
+    }
+}
+
+@Composable internal fun GarageCalendar(
+    date:LocalDate, through:LocalDate, tag:String, pick:(LocalDate)->Unit
+) {
+    val s=style
+    val first=LocalDate.of(1900,1,1)
+    val locale=if(s.english)Locale.US else Locale.forLanguageTag("id-ID")
+    var month by remember(date){mutableStateOf(YearMonth.from(date))}
+    var typed by remember(date){mutableStateOf(date.toString())}
+    val valid=runCatching{LocalDate.parse(typed)}.getOrNull()?.takeIf{it in first..through}
+    val offset=month.atDay(1).dayOfWeek.value-1
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+        GarageRound(R.drawable.garage_arrow_left,s("Bulan sebelumnya","Previous month"),
+            Modifier.testTag("$tag-prev"),enabled=month>YearMonth.from(first)){month=month.minusMonths(1)}
+        Box(Modifier.weight(1f),Alignment.Center){
+            GarageLabel(s.month(month),17f,Modifier.garageChange(month),weight=730,lines=2)
+        }
+        GarageRound(R.drawable.garage_arrow_right,s("Bulan berikutnya","Next month"),
+            Modifier.testTag("$tag-next"),enabled=month<YearMonth.from(through)){month=month.plusMonths(1)}
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val span=if(LocalDensity.current.fontScale>1.2f)maxOf(maxWidth,336.dp)else maxWidth
+        Row(Modifier.horizontalScroll(rememberScrollState())) {
+            Column(Modifier.width(span).selectableGroup().garageChange(month)) {
+                Row {
+                    for(day in java.time.DayOfWeek.entries)Box(Modifier.weight(1f).heightIn(min=34.dp),Alignment.Center) {
+                        GarageLabel(day.getDisplayName(DayStyle.SHORT,locale),11f,color=mist)
+                    }
+                }
+                repeat((offset+month.lengthOfMonth()+6)/7){week->
+                    Row {
+                        repeat(7){col->
+                            val day=week*7+col-offset+1
+                            val cell=Modifier.weight(1f).heightIn(min=48.dp)
+                            if(day !in 1..month.lengthOfMonth()) Spacer(cell)
+                            else {
+                                val value=month.atDay(day)
+                                val active=date==value
+                                Box(cell.testTag("$tag-$value").semantics{
+                                    selected=active
+                                    contentDescription=s.vehicleDate(value)
+                                }.motionClick(value<=through,Role.RadioButton){pick(value)},Alignment.Center){
+                                    Box(Modifier.size(38.dp).background(if(active)enamel else Color.Transparent,CircleShape),Alignment.Center){
+                                        GarageLabel("$day",14f,color=when{active->carbon;value>through->mist.copy(.45f);else->snow},numeric=true,weight=600)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    GarageLine(s("Ketik tanggal","Enter date"),typed,"YYYY-MM-DD","$tag-input",limit=10,
+        issue=if(valid==null)s("Pilih tanggal antara 1900 dan ","Choose a date between 1900 and ")+s.vehicleDate(through) else null){
+        typed=it
+    }
+    Spacer(Modifier.height(10.dp))
+    GarageAction(s("Gunakan tanggal","Use date"),"$tag-apply",enabled=valid!=null){valid?.let(pick)}
+}
+
+@Composable internal fun GarageSearch(value:String,hint:String,tag:String,change:(String)->Unit) {
+    val s=style
+    Row(Modifier.fillMaxWidth().heightIn(min=56.dp).background(pigment("#212124"),SoftCorner(23.dp))
+        .padding(start=16.dp,end=6.dp),verticalAlignment=Alignment.CenterVertically) {
+        GarageIcon(R.drawable.garage_search,mist)
+        BasicTextField(value,change,Modifier.weight(1f).padding(horizontal=10.dp).garageFocus().testTag(tag)
+            .semantics{contentDescription=hint},singleLine=true,textStyle=TextStyle(color=snow,fontSize=15.sp,fontFamily=garageSans),
+            cursorBrush=SolidColor(snow),decorationBox={field->
+                Box(Modifier.heightIn(min=48.dp),Alignment.CenterStart){
+                    if(value.isEmpty())GarageLabel(hint,14f,color=mist,lines=2)
+                    field()
+                }
+            })
+        if(value.isNotEmpty())GarageRound(R.drawable.garage_x,s("Hapus pencarian","Clear search"),diameter=29){change("")}
+    }
+}
+
+/** Progress is the fraction of catalog entries already verified, never a timer. */
+@Composable internal fun GarageProgress(fraction:Float) {
+    val actual=fraction.coerceIn(0f,1f)
+    val shown=animateFloatAsState(actual,if(LocalReducedMotion.current)snap() else Motion.progressSpring(),label="Catalog")
+    Box(Modifier.fillMaxWidth().height(4.dp).progressSemantics(actual).clip(GarageCapsule)
+        .background(garageSelected)){
+        Box(Modifier.fillMaxSize().graphicsLayer{
+            transformOrigin=TransformOrigin(0f,.5f)
+            scaleX=shown.value.coerceIn(0f,1f)
+        }.background(enamel))
+    }
+}
+
+@Composable internal fun GaragePhotoLoading(){
+    val s=style
+    Box(Modifier.size(54.dp).background(graphite,CircleShape).progressSemantics()
+        .semantics{contentDescription=s("Memuat foto","Loading photo")},Alignment.Center){
+        Box(Modifier.size(30.dp,20.dp).background(garageSelected,SoftCorner(8.dp)))
+    }
+}
+
+internal val garageFormBase=pigment("#090B0E")
+
+@Composable internal fun GarageHairline(){
+    Box(Modifier.fillMaxWidth().height(.65.dp).background(enamel.copy(.09f)))
+}
+
+@Composable internal fun GarageFormCard(content:@Composable ColumnScope.()->Unit){
+    Column(Modifier.fillMaxWidth().garagePanel(44).padding(horizontal=17.dp,vertical=18.dp),content=content)
+}
+
+@Composable internal fun GarageFormHeader(title:String,handle:Modifier,short:Boolean,close:()->Unit){
+    val s=style
+    Row(handle.fillMaxWidth().padding(top=if(short)0.dp else 22.dp,bottom=if(short)4.dp else 20.dp),
+        verticalAlignment=Alignment.CenterVertically){
+        Column(Modifier.weight(1f)){
+            GarageLabel(title,if(short)19f else 27f,Modifier.semantics{heading()},enamel,730,lines=2,spacing=-.048f)
+            if(!short){
+                Spacer(Modifier.height(4.dp))
+                GarageLabel(s("Garasi   /   Data aset","Garage   /   Asset data"),13f,color=pigment("#B4BCC8"),spacing=-.018f)
+            }
+        }
+        GarageRound(R.drawable.garage_x,s("Tutup","Close"),Modifier.testTag("close"),diameter=35,click=close)
+    }
+}

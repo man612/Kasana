@@ -2,6 +2,10 @@
 
 [Video Garasi](Garasi-Motion.mp4) · [Kontrol pilihan](Garasi-Pill.mp4) · [Galeri](Garasi-Pill.pdf) · [Sumber Android](../../../../apps/android/app/src/lab/kotlin/id/lajur/lab/Garage.kt)
 
+Untuk build 50, ikuti [panduan native](NATIVE.md) dan `GarageIntegratedTest.frames`. Periksa perubahan cakupan studio, pilihan jamak, jenis, tanggal, metode dan pembatalan pada langkah jam 32 ms.
+
+## Arsip video acuan
+
 Sumber Android yang diuji berada pada `design/garasi-compose-motion`, commit `105fc341a9a768ba81053c8ec5c3dfe874d4b1a9`. Basis G45 adalah `6834ac59b`. Pada video utama, jam Compose maju 32 ms per gambar. Durasi 21,376 detik untuk 668 gambar sintetis. Rentang di bawah dibulatkan.
 
 ## Interaksi aplikasi

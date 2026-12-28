@@ -94,50 +94,6 @@ private val methods=listOf("Standar","Persentase tahunan","Nilai manual")
         }
     }
 }
-@Composable internal fun GarageLine(
-    label:String,value:String,hint:String,tag:String,big:Boolean=false,focused:Boolean=false,
-    issue:String?=null,money:Boolean=false,change:(String)->Unit
-){
-    val src=remember{androidx.compose.foundation.interaction.MutableInteractionSource()}
-    val active by src.collectIsFocusedAsState()
-    val textAlign=if(big)androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.End
-    val fieldInk=TextStyle(color=snow,fontFamily=garageSans,fontSize=if(big)20.sp else 13.sp,
-        textAlign=textAlign,fontWeight=androidx.compose.ui.text.font.FontWeight(if(big)650 else 500))
-    Column(Modifier.fillMaxWidth()){
-        Row(Modifier.fillMaxWidth().heightIn(min=54.dp),verticalAlignment=Alignment.CenterVertically){
-            if(!big)GarageLabel(label,14f,Modifier.weight(.43f),mist,lines=2)
-            BasicTextField(value,{raw->
-                if(!money)change(raw.take(100))else garageDigits(raw,false)?.let(change)
-            },Modifier.weight(if(big)1f else .57f).testTag(tag).semantics{contentDescription=label;if(issue!=null)error(issue)},
-                interactionSource=src,textStyle=fieldInk,singleLine=true,cursorBrush=SolidColor(snow),
-                visualTransformation=if(money)remember{AmountWithPrefix()} else androidx.compose.ui.text.input.VisualTransformation.None,
-                decorationBox={inner->
-                    Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically,
-                        horizontalArrangement=if(big)Arrangement.Start else Arrangement.End){
-                        Box(Modifier.weight(1f,!money||value.isEmpty()),if(big)Alignment.CenterStart else Alignment.CenterEnd){
-                            if(value.isEmpty())GarageLabel(hint,if(big)19f else 13f,color=mist.copy(.83f),weight=if(big)650 else 500)
-                            inner()
-                        }
-                    }
-                })
-        }
-        val edge by garageColor(when{issue!=null->dangerInk;focused||active->snow.copy(.7f);else->Color.Transparent})
-        Box(Modifier.fillMaxWidth().height(1.dp).background(edge))
-        MotionVisibility(issue!=null){GarageLabel(issue.orEmpty(),12f,Modifier.padding(top=4.dp).garageChange(issue),dangerInk)}
-    }
-}
-@Composable internal fun GarageMenuRow(label:String,value:String,tag:String,expanded:Boolean,calendar:Boolean=false,open:()->Unit){
-    Row(Modifier.fillMaxWidth().height(54.dp).testTag(tag).semantics{stateDescription=if(expanded)"Terbuka" else "Tertutup"}.motionClick{open()},
-        verticalAlignment=Alignment.CenterVertically){
-        GarageLabel(label,14f,Modifier.weight(1f),mist)
-        GarageLabel(value,13f,Modifier.garageChange(value),color=snow,weight=650)
-        Spacer(Modifier.width(7.dp))
-        val angle=animateFloatAsState(if(expanded && !calendar)180f else 0f,
-            if(LocalReducedMotion.current)snap() else tween(Motion.VehicleReturnDuration,easing=garageEase),label="Menu")
-        GarageIcon(if(calendar)R.drawable.garage_calendar_days else R.drawable.garage_chevron_down,snow,17,
-            Modifier.graphicsLayer{rotationZ=angle.value})
-    }
-}
 @Composable internal fun GarageMethodMenu(selected:Int,onSelect:(Int)->Unit){
     Column(Modifier.fillMaxWidth().reviewSurface(35).padding(7.dp)){
         methods.forEachIndexed{i,t->
@@ -191,8 +147,8 @@ private val methods=listOf("Standar","Persentase tahunan","Nilai manual")
     Box(Modifier.fillMaxSize()){
     Column(Modifier.fillMaxSize().then(if(modal!=null)Modifier.blur(7.dp).clearAndSetSemantics{} else Modifier).padding(horizontal=20.dp).imePadding()){
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())){
-        H(if(blank)"Tambah kendaraan" else "Edit kendaraan","Garasi   /   Data aset")
-        Column(Modifier.fillMaxWidth().reviewSurface(44).padding(horizontal=17.dp,vertical=18.dp)){
+        GarageFormHeader(if(blank)"Tambah kendaraan" else "Edit kendaraan",Modifier,false){}
+        GarageFormCard {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                 Box(Modifier.size(54.dp).garageFace(enamel.copy(.06f),.15f),Alignment.Center){
                     if(!blank)Image(photo,null,Modifier.size(52.dp)) else GarageIcon(R.drawable.garage_camera,snow,22)
@@ -372,18 +328,5 @@ private val fleet=listOf(
                 Spacer(Modifier.height(8.dp))
             }
         }
-    }
-}
-
-private class AmountWithPrefix:androidx.compose.ui.text.input.VisualTransformation {
-    private val group=id.lajur.mobile.RupiahGrouping('.')
-    override fun filter(text:androidx.compose.ui.text.AnnotatedString):androidx.compose.ui.text.input.TransformedText{
-        val result=group.filter(text)
-        if(text.isEmpty())return result
-        return androidx.compose.ui.text.input.TransformedText(
-            androidx.compose.ui.text.AnnotatedString("Rp"+result.text.text),object:androidx.compose.ui.text.input.OffsetMapping{
-                override fun originalToTransformed(offset:Int)=2+result.offsetMapping.originalToTransformed(offset)
-                override fun transformedToOriginal(offset:Int)=result.offsetMapping.transformedToOriginal((offset-2).coerceAtLeast(0))
-            })
     }
 }

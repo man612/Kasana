@@ -1,13 +1,13 @@
 """Prepare Android resources locally. Keep manufacturer images out of the APK."""
 import json
 import shutil
-import zipfile
+from native_catalog import pack
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
-from build import ASSETS, CATALOG, HERE, get_image
+from build import ASSETS, CATALOG, HERE
 
 target = HERE.parents[2] / "apps/android/app/src/lab"
 for name in ["res/font", "res/drawable-nodpi", "res/drawable", "assets"]:
@@ -50,7 +50,4 @@ for key,svg in json.loads((ASSETS / "lucide.json").read_text()).items():
     if key in {"motorbike", "car-front", "bike", "truck", "sailboat", "plane"}:
         (target / "res/drawable" / ("garage_type_"+key.replace("-","_")+".xml")).write_text(xml.replace('strokeWidth="1.8"', 'strokeWidth="1.6"')+"</vector>")
 if all((HERE / ".local" / (k+".png")).exists() for k in CATALOG):
-    with zipfile.ZipFile(HERE / ".local/Katalog-Garasi.zip","w") as z:
-        for k in CATALOG:
-            get_image(k,HERE / ".local",False)
-            z.write(HERE / ".local" / (k+".png"),k+".png")
+    pack(HERE / ".local")

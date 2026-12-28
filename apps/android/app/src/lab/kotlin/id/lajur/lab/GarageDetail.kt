@@ -165,7 +165,7 @@ private val paints=listOf(
             val divider=(remaining-40-57-32-57-87).coerceAtLeast(17f)
             Spacer(Modifier.height((divider*if(visit.chart && !manual).24f else .18f).dp))
             Column(Modifier.graphicsLayer{translationY=(-8).dp.toPx()*palettePhase.value},horizontalAlignment=Alignment.CenterHorizontally) {
-            Row(Modifier.heightIn(min=40.dp).testTag("garage-method").motionClick{modal=GarageModal.Method},verticalAlignment=Alignment.CenterVertically) {
+            Row(Modifier.heightIn(min=48.dp).testTag("garage-method").motionClick{modal=GarageModal.Method},verticalAlignment=Alignment.CenterVertically) {
                 val whenText=when {
                     month==0->s("Nilai hari ini","Current value")
                     month>0->s("Proyeksi","Projection")
@@ -239,7 +239,7 @@ private val paints=listOf(
             }
             if(!editing) Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                 VehiclePanel(session,book,model,tab)
-                Action(s("Kembali ke atas","Back to top"),Modifier.fillMaxWidth()){scope.launch{if(reduced)scroll.scrollTo(0)else scroll.animateScrollTo(0)}}
+                GarageAction(s("Kembali ke atas","Back to top"),"garage-top",R.drawable.garage_chevron_up,intent=GarageIntent.Secondary){scope.launch{if(reduced)scroll.scrollTo(0)else scroll.animateScrollTo(0)}}
             }
         }
         GarageOverlay(palette!=null,Modifier.fillMaxSize()) {
@@ -296,6 +296,8 @@ private val paints=listOf(
         GarageOverlay(modal!=null,Modifier.fillMaxSize()) {
             val kind=modal ?: lastModal
             GarageModalSheet(kind,p,book,media,material,failed,{modal=it},{picker.launch("image/*")}) {
+                modal=null
+                visit.editIdentity=true
                 model.update {copy(panel=Panel.VehicleEdit,vehicleIssue=null)}
             }
         }
@@ -389,15 +391,15 @@ private val paints=listOf(
                 }.drawWithContent{clipRect(bottom=size.height*arrival.value.garagePhase(420)){this@drawWithContent.drawContent()}},
                 contentScale=ContentScale.FillBounds,colorFilter=ColorFilter.tint(ink))
         }
-        if(image!=null || art!=null) {
+        if(image!=null) {
             GarageTransfer(source,Modifier.align(Alignment.TopCenter).offset(y=(bottom-imageHeight).dp)
                 .size(span.dp,imageHeight.dp).onGloballyPositioned{onRect(it.boundsInRoot())}.graphicsLayer{
                     val t=if(source==null)arrival.value.garagePhase(435) else 1f
                     translationX=(x+direction*52f*(1-t)).dp.toPx();translationY=lift.dp.toPx()
                     scaleX=.95f+.05f*t;scaleY=scaleX;alpha=.05f+.95f*t
                 }) {
-                if(image!=null && art!=null)GarageReflection(image)
-                else if(image!=null)Image(image,name,filterQuality=FilterQuality.Medium,modifier=Modifier.fillMaxSize().clip(SoftCorner(29.dp)))
+                if(art!=null)GarageReflection(image)
+                else Image(image,name,filterQuality=FilterQuality.Medium,modifier=Modifier.fillMaxSize().clip(SoftCorner(29.dp)))
             }
         }else Box(Modifier.align(Alignment.Center).offset(y=25.dp).size((height*.62f).dp),Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
@@ -408,13 +410,14 @@ private val paints=listOf(
             Column(horizontalAlignment=Alignment.CenterHorizontally) {
                 GarageLabel(if(s.masked)MASKED_AMOUNT else s.percentGarage(price*100.0/p.purchasePrice),23f,weight=600,numeric=true,lines=2)
                 GarageLabel(s("dari harga beli","of purchase price"),11f,color=mist)
+                GarageLabel(s("Foto belum tersedia","Photo unavailable"),11f,Modifier.padding(top=6.dp),mist,lines=2)
             }
         }
         if(!editing){
             Row(Modifier.fillMaxWidth().padding(horizontal=17.dp).padding(top=18.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
                 GarageRound(R.drawable.garage_palette,s("Warna kendaraan","Vehicle color"),Modifier.testTag("garage-palette"),blues[toneIndex],enamel.copy(.047f),shine=.063f,click=colors)
-                Column(Modifier.weight(1f).offset(y=10.dp).motionClick{up()}.testTag("close"),horizontalAlignment=Alignment.CenterHorizontally){
+                Column(Modifier.weight(1f).offset(y=10.dp).heightIn(min=48.dp).motionClick{up()}.testTag("close"),horizontalAlignment=Alignment.CenterHorizontally){
                     Row(verticalAlignment=Alignment.CenterVertically){
                         GarageLabel(name,20f,Modifier.weight(1f,false).testTag("sheet-title"),weight=730)
                         GarageIcon(R.drawable.garage_chevron_down,snow,16)
@@ -425,12 +428,14 @@ private val paints=listOf(
             }
             GarageRound(R.drawable.garage_camera,s("Atur foto","Set photo"),
                 Modifier.align(Alignment.BottomEnd).padding(end=11.dp).testTag("garage-photo"),face=enamel.copy(.047f),diameter=34,iconDp=16,shine=.063f,click=photo)
-            if(art==GarageModel.Fazzio)Row(Modifier.align(Alignment.BottomStart).padding(start=18.dp,bottom=25.dp)
-                .testTag("garage-spin").motionClick{
+            if(art==GarageModel.Fazzio)Box(Modifier.align(Alignment.BottomStart).padding(start=18.dp,bottom=16.dp)
+                .heightIn(min=48.dp).testTag("garage-spin").motionClick{
                     spin?.cancel()
                     if(reduced)frame=(frame+3)%36 else spin=scope.launch{repeat(36){delay(48);frame=(frame+1)%36}}
-                }.background(night.copy(.56f),GarageCapsule).border(.6.dp,snow.copy(.12f),GarageCapsule).padding(horizontal=9.dp,vertical=7.dp),verticalAlignment=Alignment.CenterVertically){
+                },Alignment.Center){
+                Row(Modifier.background(night.copy(.56f),GarageCapsule).border(.6.dp,snow.copy(.12f),GarageCapsule).padding(horizontal=9.dp,vertical=7.dp),verticalAlignment=Alignment.CenterVertically){
                 GarageIcon(R.drawable.garage_refresh_ccw,snow,14);GarageLabel(" 360°",12f,numeric=true)
+                }
             }
         }
     }
@@ -562,7 +567,7 @@ private val paints=listOf(
                     GarageLabel(s("  Proyeksi","  Forecast"),11f,color=mist)
                 }else GarageLabel(s.month(YearMonth.from(date(pin)))+" · "+s.money(if(pin==0)price else p.estimate(date(pin))),
                     11f,Modifier.weight(1f),mist,lines=2)
-                Row(Modifier.testTag("garage-compare").motionClick{compare()}.padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+                Row(Modifier.heightIn(min=48.dp).testTag("garage-compare").motionClick{compare()}.padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
                     GarageIcon(if(pin!=null)R.drawable.garage_x else R.drawable.garage_pin,accent,14)
                     GarageLabel(if(pin!=null)s("Selesai","Done") else s("Bandingkan","Compare"),12f,color=accent,weight=650)
                 }

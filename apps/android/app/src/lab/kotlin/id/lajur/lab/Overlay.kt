@@ -159,15 +159,14 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     LaunchedEffect(panel, closing, review) {
         if (closing || policy.focus == EntryFocus.Reset || review != null) { focus.clearFocus(force = true); keyboard?.hide() }
     }
-    var advanced by remember(panel){mutableStateOf<GarageDraft?>(null)}
-    val quickAdd=panel==Panel.VehicleCreate && advanced==null && ledger.catalog.vehicles.isNotEmpty()
-    if (limit == null && (panel == Panel.Inventory || panel == Panel.VehicleDetail || panel == Panel.VehicleOverride || quickAdd)) {
+    if (limit == null && panel in setOf(Panel.Inventory,Panel.VehicleDetail,Panel.VehicleOverride,
+            Panel.VehicleCreate,Panel.VehicleEdit,Panel.VehicleDelete)) {
         if (closing) {
             LaunchedEffect(Unit) { onClosed() }
             return
         }
         CompositionLocalProvider(LocalPage provides true, LocalGlassSource provides null, LocalSheetContent provides false) {
-            GaragePage(session, ledger, model, { advanced=it }) {
+            GaragePage(session, ledger, model) {
                 if (!session.saving && edits?.requestExit() != true) navigate()
             }
         }
@@ -334,7 +333,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     Panel.Automations,Panel.AutomationEditor,Panel.AutomationDiscard,Panel.AutomationDelete,Panel.AutomationHistory -> AutomationPanel(session,ledger,model)
                     Panel.General -> GeneralPanel(session,ledger,model)
                     Panel.Inventory,Panel.VehicleDetail,Panel.VehicleOverride -> Unit // full-width GaragePage above
-                    Panel.VehicleCreate,Panel.VehicleEdit,Panel.VehicleDelete -> VehiclePanel(session,ledger,model,seed=advanced)
+                    Panel.VehicleCreate,Panel.VehicleEdit,Panel.VehicleDelete -> Unit
                     Panel.Loans,Panel.LoanDetail,Panel.LoanCreate,Panel.LoanEdit,Panel.LoanPay,Panel.LoanPaymentDetail,
                     Panel.LoanPaymentDelete,Panel.LoanCorrect,Panel.LoanDelete,Panel.LoanNote,Panel.LoanLink,Panel.LoanUnlink -> LoanPanel(session,ledger,model)
                     Panel.Budget,Panel.BudgetLineDetail,Panel.BudgetLineCreate,Panel.BudgetLineEdit,Panel.BudgetAssign,Panel.BudgetLineDelete,Panel.BudgetRename -> BudgetPanel(session,ledger,model)

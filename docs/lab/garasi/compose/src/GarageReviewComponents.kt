@@ -22,28 +22,12 @@ internal val ash = Color(0xffb0b6c0)
 internal val day = Color(0xff090b0e)
 internal val white = Color.White
 internal val light = Color(0xff3686ff)
-internal val reviewEdge = Brush.verticalGradient(0f to white.copy(.24f), .21f to white.copy(.07f), 1f to white.copy(.095f))
+internal val reviewEdge = garagePanelEdge
 internal val keyFace = Color(0xff262b33)
 
-internal fun Modifier.reviewSurface(r:Int=45,n:Float=3.5f,lights:Boolean=true,grain:Boolean=true,rim:Boolean=true,tint:Color=Color.Transparent,hero:Boolean=false):Modifier {
-    val shape=SoftCorner(r.dp,n)
-    return clip(shape).background(if(hero)Brush.linearGradient(listOf(Color(0xff32363d),Color(0xff1c2026),Color(0xff101217))) else Brush.verticalGradient(listOf(Color(0xff191a1d),Color(0xff141517)),endY=430f))
-        .drawBehind{
-            if(lights && tint.alpha>0f){
-                val start=Offset(size.width*.46f,0f)
-                val radius=size.width*.92f
-                val yScale=min(152.dp.toPx(),size.height*.68f)/radius
-                withTransform({scale(1f,yScale,start)}){
-                    drawCircle(Brush.radialGradient(listOf(tint.copy(.42f),tint.copy(0f)),start,radius),radius,start)
-                }
-            }
-            if(lights && hero){
-                drawRect(Brush.radialGradient(listOf(Color(0xff5184ce).copy(.14f),Color.Transparent),Offset(size.width*.34f,size.height*1.26f),size.width*.73f))
-                drawRect(Brush.radialGradient(listOf(white.copy(.085f),Color.Transparent),Offset(size.width*.62f,-55.dp.toPx()),size.width*.7f))
-            }
-        }.then(if(grain)Modifier.weave(265.dp,.026f,3.5f,!hero)else Modifier)
-        .then(if(rim)Modifier.border(1.dp,reviewEdge,shape)else Modifier)
-}
+internal fun Modifier.reviewSurface(r:Int=45,n:Float=3.5f,lights:Boolean=true,grain:Boolean=true,rim:Boolean=true,tint:Color=Color.Transparent,hero:Boolean=false) =
+    garagePanel(r,n,lights,grain,rim,tint,hero)
+
 @Composable internal fun Txt(t:String,sz:Int=14,c:Color=white,w:Int=650,num:Boolean=false)=
     GarageLabel(t,sz.toFloat(),color=c,weight=w,numeric=num,spacing=if(sz>=20)-.048f else -.018f)
 

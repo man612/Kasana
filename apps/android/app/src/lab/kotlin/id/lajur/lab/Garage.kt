@@ -29,7 +29,6 @@ import kotlin.math.*
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import java.util.Locale
@@ -76,11 +75,11 @@ internal fun Style.percentGarage(value:Double) =
     }
 }
 
-@Composable internal fun GarageAmount(value:Long,size:Float,ink:Color,modifier:Modifier=Modifier,compact:Boolean=false) {
+@Composable internal fun GarageAmount(value:Long,size:Float,ink:Color,modifier:Modifier=Modifier,compact:Boolean=false,end:Boolean=false) {
     val s=style
     val digits=s.money(value).removePrefix("Rp")
     val roll=id.lajur.mobile.rememberDigitRoll(if(s.masked)digits else "Rp "+digits,!s.masked && !LocalReducedMotion.current)
-    BoxWithConstraints(modifier.fillMaxWidth(),if(compact)Alignment.CenterStart else Alignment.Center) {
+    BoxWithConstraints(modifier.fillMaxWidth(),if(compact)Alignment.CenterStart else if(end)Alignment.CenterEnd else Alignment.Center) {
         val scale=LocalDensity.current.fontScale
         val fit=min(size,maxWidth.value/(scale*(digits.count{it.isDigit()||it=='•'}*.65f+digits.count{it=='.'||it==','}*.28f+1.25f)))
         BasicText(buildAnnotatedString {
@@ -111,18 +110,21 @@ internal fun Style.percentGarage(value:Double) =
     }
 }
 
-internal class GarageUndo(val original:Ledger,val corrected:Ledger,val id:String)
+internal class GarageUndo(val original:Ledger,val corrected:Ledger,val id:String,
+    val photo:android.graphics.Bitmap?=null,val tone:Int?=null)
 internal class GarageVisit(basis:MutableState<Boolean>) {
     var selected by mutableStateOf<String?>(null)
     var difference by basis
+    var subset by mutableStateOf(emptySet<String>())
     var search by mutableStateOf("")
     var transfer by mutableStateOf<Rect?>(null)
     var undo by mutableStateOf<GarageUndo?>(null)
     var chart by mutableStateOf(false)
+    var editIdentity by mutableStateOf(false)
     var direction by mutableIntStateOf(1)
 }
 
-@Composable internal fun GaragePage(session:Session,book:Ledger,model:LabModel,full:(GarageDraft)->Unit,up:()->Unit) {
+@Composable internal fun GaragePage(session:Session,book:Ledger,model:LabModel,up:()->Unit) {
     val media=model.garageMedia
     val basis=rememberReading("garage-basis"){mutableStateOf(false)}
     val visit=remember(model){ GarageVisit(basis) }
@@ -130,7 +132,26 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
     val context=LocalContext.current
     val panel=session.panel
     val vehicle=book.vehicle(session.selectedVehicleId)
-    val list=panel==Panel.Inventory || vehicle==null
+    val creating=panel==Panel.VehicleCreate
+    val editing=panel==Panel.VehicleEdit
+    val deleting=panel==Panel.VehicleDelete
+    val list=panel==Panel.Inventory || creating || vehicle==null
+    var filtering by remember(panel){mutableStateOf(false)}
+    val cover=creating || editing || deleting || filtering
+    LaunchedEffect(book,panel) {
+        if(!editing)visit.editIdentity=false
+        if(visit.undo?.corrected!==book || panel==Panel.VehicleCreate)visit.undo=null
+        if(panel==Panel.VehicleDetail && vehicle!=null && vehicle.id !in visit.subset){
+            visit.subset=emptySet()
+        }
+        if(panel==Panel.Inventory && visit.subset.isNotEmpty()){
+            visit.subset=visit.subset.intersect(book.catalog.vehicles.map{it.id}.toSet())
+        }
+    }
+    val listState=androidx.compose.foundation.lazy.rememberLazyListState()
+    val studioVisible by remember(listState){derivedStateOf{listState.firstVisibleItemIndex==0}}
+    val lightStatus=list && !cover && studioVisible
+    GarageBars(lightStatus)
     val title=s("Garasi","Garage")
     LaunchedEffect(media) { media.ready=withContext(Dispatchers.IO){ context.garageDir().isDirectory } }
     fun select(p:VehicleProfile,from:Rect?) {
@@ -144,7 +165,10 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
         }
     }
     val local=remember(s){Style(true,s.english,s.accent,s.masked,s.tone)}
-    Box(Modifier.fillMaxSize().background(if(list)graphite else night).testTag("sheet")
+    val statusInset=WindowInsets.statusBars.getTop(LocalDensity.current).toFloat()
+    Box(Modifier.fillMaxSize().background(if(list)graphite else night).drawBehind {
+        if(lightStatus)drawRect(pigment("#DBE3EE"),size=Size(size.width,statusInset))
+    }.testTag("sheet")
         .windowInsetsPadding(WindowInsets.safeDrawing).imePadding(),Alignment.TopCenter) {
         Column(Modifier.widthIn(max=540.dp).fillMaxSize().testTag("page-"+panel?.name)
             .semantics { paneTitle=title;isTraversalGroup=true }) {
@@ -153,19 +177,43 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
                 val w=maxWidth.value
                 val h=maxHeight.value
                 val eye:()->Unit={model.update{copy(walletHidden=!walletHidden)}}
+                val backdrop=if(cover)Modifier.garageBackdrop().clearAndSetSemantics{} else Modifier
                 if(list) {
-                    val creating=panel==Panel.VehicleCreate
-                    Box(Modifier.fillMaxSize().then(if(creating)Modifier.garageBackdrop().clearAndSetSemantics{} else Modifier)){
-                        GarageList(book,media,visit,w,h,up,eye,::select) {
+                    Box(Modifier.fillMaxSize().then(backdrop)){
+                        GarageList(listState,book,media,visit,w,h,up,eye,::select,{filtering=true}) {
                             visit.transfer=null
                             model.update{copy(panel=Panel.VehicleCreate,selectedVehicleId=null,vehicleIssue=null,groupReturnId=null)}
                         }
                     }
-                    if(creating)GarageAdd(session,book,model,full,up)
+                    if(!cover)GarageDeleteUndo(book,visit,model)
                 } else {
                     CompositionLocalProvider(LocalStyle provides local) {
-                        key(vehicle.id) {
-                            GarageDetail(session,book,model,vehicle,visit,w,h,up,eye) { select(it,null) }
+                        Box(Modifier.fillMaxSize().then(backdrop)){
+                            key(vehicle.id) {
+                                GarageDetail(session,book,model,vehicle,visit,w,h,up,eye) { select(it,null) }
+                            }
+                        }
+                    }
+                }
+                CompositionLocalProvider(LocalStyle provides local) {
+                    GarageOverlay(filtering,Modifier.fillMaxSize()){
+                        GarageSelection(book,media,visit,filtering,eye){filtering=false}
+                    }
+                    if(creating || editing && vehicle!=null)key(panel,vehicle?.id) {
+                        androidx.activity.compose.BackHandler { if(!session.saving)up() }
+                        GarageVehicleForm(session,book,model,if(creating)null else vehicle,up,eye,editing && visit.editIdentity)
+                    }
+                    if(deleting && vehicle!=null) {
+                        val allowed=book.canDeleteVehicle(vehicle.id)
+                        GarageDecision(Decision.Delete,book.vehicleAccount(vehicle.id).name+" · "+vehicle.make+" "+vehicle.model,
+                            when{
+                                !allowed->s.vehicleError(VehicleIssue.History)
+                                session.vehicleIssue!=null->s.vehicleError(session.vehicleIssue)
+                                else->s("Aset dan penyesuaian nilainya dihapus. Kas tetap.","Remove this asset and its adjustments. Cash stays unchanged.")
+                            },"vehicle-delete-confirm",up,{
+                                model.applyVehicle(VehicleChange.Delete(vehicle.id)){visit.undo=it}
+                            },!session.saving,allowed,art={GarageThumb(media,vehicle,Modifier.size(178.dp,124.dp))}){
+                            GarageAmount(book.vehicleBalance(vehicle.id),19f,snow)
                         }
                     }
                 }
@@ -181,31 +229,36 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
         Modifier.testTag("garage-privacy"),if(onDay)pigment("#161E2A") else snow,enamel.copy(if(onDay).404f else .047f),shine=if(onDay).66f else .063f,click=toggle)
 }
 
-@Composable private fun GarageList(book:Ledger,media:GarageMedia,visit:GarageVisit,w:Float,h:Float,
-    up:()->Unit,eye:()->Unit,pick:(VehicleProfile,Rect?)->Unit,create:()->Unit) {
+@Composable private fun GarageList(state:androidx.compose.foundation.lazy.LazyListState,book:Ledger,media:GarageMedia,visit:GarageVisit,w:Float,h:Float,
+    up:()->Unit,eye:()->Unit,pick:(VehicleProfile,Rect?)->Unit,filter:()->Unit,create:()->Unit) {
     val s=style
-    val vehicles=book.catalog.vehicles
-    val total=remember(book){ vehicles.sumOf{book.vehicleBalance(it.id)} }
+    val all=book.catalog.vehicles
+    val vehicles=remember(all,visit.subset){
+        if(visit.subset.isEmpty())all else all.filter{it.id in visit.subset}.ifEmpty{all}
+    }
+    val scoped=visit.subset.isNotEmpty() && vehicles!==all
+    val total=remember(book,vehicles){ vehicles.sumOf{book.vehicleBalance(it.id)} }
     val cost=remember(vehicles){ vehicles.sumOf{it.purchasePrice} }
     val stage=w*if(h<=790).55f else .58f
     val edge=(w*.05f).dp
     val reduced=LocalReducedMotion.current
     val large=LocalDensity.current.fontScale>1.18f
-    val list=remember(book,visit.search){
-        vehicles.filter { p -> listOf(book.vehicleAccount(p.id).name,p.make+" "+p.model,p.year.toString(),p.method.type.title)
-            .any{it.contains(visit.search.trim(),true)} }
+    val list=remember(vehicles,book,visit.search,s.english){
+        vehicles.filter{book.garageMatches(it,visit.search,s)}
     }
     val first=if(visit.search.isNotBlank())list.firstOrNull()?.id else visit.selected
     var help by remember{mutableStateOf(false)}
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
     var loading by remember{mutableStateOf(false)}
+    val progress=remember{mutableFloatStateOf(0f)}
     var failed by remember{mutableStateOf(false)}
     val importer=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){ uri->
         if(uri!=null)scope.launch {
+            progress.floatValue=0f
             loading=true
             val ok=withContext(Dispatchers.IO) {
-                runCatching{requireNotNull(context.contentResolver.openInputStream(uri)).use{installGarageCatalog(context,it)}}.isSuccess
+                runCatching{requireNotNull(context.contentResolver.openInputStream(uri)).use{installGarageCatalog(context,it){part->progress.floatValue=part}}}.isSuccess
             }
             media.ready=ok
             loading=false
@@ -221,7 +274,8 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
     var changed by remember{mutableStateOf(false)}
     LaunchedEffect(visit.difference){if(initialBasis!=visit.difference)changed=true}
     val basisTime=garageTime(220,visit.difference)
-    LazyColumn(Modifier.fillMaxSize().testTag("garage-list")) {
+    LazyColumn(Modifier.fillMaxSize().testTag("garage-list"),state=state,
+        contentPadding=PaddingValues(bottom=if(visit.undo!=null)84.dp else 0.dp)) {
         item("studio",contentType="stage") {
             Box(Modifier.fillMaxWidth().layout{measurable,constraints->
                 val stageView=measurable.measure(constraints)
@@ -237,7 +291,7 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
                             GarageEye(true,eye)
                         }
                         Spacer(Modifier.height(if(h<=790)3.dp else 12.dp))
-                        GarageLabel(s("Total nilai kendaraan","Total vehicle value"),12f,color=pigment("#425062"),weight=650)
+                        GarageLabel(if(scoped)s("Total pilihan","Selected value")else s("Total nilai kendaraan","Total vehicle value"),12f,color=pigment("#425062"),weight=650)
                         GarageAmount(total,w*.105f,studioInk,Modifier.padding(horizontal=edge).heightIn(min=(w*.147f).dp))
                         if(!empty)GarageDelta(total,cost,s("sejak beli","since purchase"),true)
                     }
@@ -254,7 +308,13 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
                     .border(1.dp,Brush.verticalGradient(0f to snow.copy(.19f),.54f to Color.Transparent),rim))
             }
             Row(Modifier.fillMaxWidth().padding(horizontal=edge).heightIn(min=53.dp),verticalAlignment=Alignment.CenterVertically) {
-                GarageLabel("${list.size} "+s("kendaraan","vehicles"),16f,Modifier.weight(1f),weight=730,lines=2)
+                Row(Modifier.weight(1f).heightIn(min=48.dp).testTag("garage-filter")
+                    .semantics{if(!empty)contentDescription=s("Pilih kendaraan dan tampilan","Select vehicles and display")}
+                    .motionClick(!empty){filter()},verticalAlignment=Alignment.CenterVertically){
+                    GarageLabel("${list.size} "+if(scoped)s("dipilih","selected")else s("kendaraan","vehicles"),
+                        16f,Modifier.weight(1f,false),weight=730,lines=2)
+                    if(!empty)GarageIcon(R.drawable.garage_chevron_down,mist,16,Modifier.padding(start=5.dp))
+                }
                 if(!empty) GaragePillTabs(
                     listOf(s("Nilai kini","Current"),s("Sejak beli","Change")),
                     if(visit.difference)1 else 0,"basis",(w*.186f).coerceIn(70f,98f).dp,
@@ -262,6 +322,7 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
                 ){visit.difference=it==1}
             }
             if(!media.ready && vehicles.any{it.studioModel()!=null}) {
+                if(loading)Box(Modifier.padding(horizontal=edge)){ GarageProgress(progress.floatValue) }
                 GarageLabel(when {
                     loading->s("Memeriksa katalog…","Checking catalog…")
                     failed->s("ZIP tidak cocok. Pilih Katalog-Garasi.zip.","Select the original Katalog-Garasi.zip.")
@@ -270,10 +331,9 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
                     .motionClick(!loading){importer.launch(arrayOf("application/zip","application/x-zip-compressed","application/octet-stream"))}
                     .padding(vertical=16.dp),pigment("#A3D4FF"),650,lines=3)
             }
-            if(vehicles.size>=6) BasicTextField(visit.search,{visit.search=it},Modifier.fillMaxWidth().padding(horizontal=edge)
-                .background(night.copy(.5f),GarageCapsule).padding(horizontal=13.dp).garageFocus().padding(vertical=13.dp).testTag("garage-search"),singleLine=true,
-                textStyle=TextStyle(color=snow,fontSize=15.sp),cursorBrush=SolidColor(snow),
-                decorationBox={ field->Box{if(visit.search.isEmpty())GarageLabel(s("Cari nama, model, atau tahun","Find a name, model or year"),14f,color=mist);field()} })
+            if(all.size>=6 || visit.search.isNotEmpty())Box(Modifier.padding(horizontal=edge)) {
+                GarageSearch(visit.search,s("Cari nama, model, atau tahun","Find name, model or year"),"garage-search"){visit.search=it}
+            }
             if(list.isEmpty())GarageLabel(if(empty)s("Tambahkan kendaraan untuk mencatat nilainya.","Add your first vehicle.")
                 else s("Kendaraan tidak ditemukan.","No results."),14f,Modifier.padding(edge),mist,lines=3)
         }
@@ -330,5 +390,45 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
                 "Reference photos by Astra Honda, Hyundai, Yamaha and Polygon. Year and color may differ. Your photos last for this session."),
                 13f,Modifier.padding(edge),mist,lines=8) }
         }
+    }
+}
+
+@Composable private fun GarageBars(studio:Boolean){
+    val view=LocalView.current
+    DisposableEffect(view,studio){
+        val window=(view.context as? android.app.Activity)?.window
+            ?: generateSequence(view.context){(it as? android.content.ContextWrapper)?.baseContext}
+                .filterIsInstance<android.app.Activity>().firstOrNull()?.window
+        val controller=window?.let{androidx.core.view.WindowCompat.getInsetsController(it,view)}
+        val status=controller?.isAppearanceLightStatusBars
+        val nav=controller?.isAppearanceLightNavigationBars
+        controller?.isAppearanceLightStatusBars=studio
+        controller?.isAppearanceLightNavigationBars=false
+        onDispose {
+            if(status!=null)controller.isAppearanceLightStatusBars=status
+            if(nav!=null)controller.isAppearanceLightNavigationBars=nav
+        }
+    }
+}
+
+@Composable private fun BoxScope.GarageDeleteUndo(book:Ledger,visit:GarageVisit,model:LabModel) {
+    val undo=visit.undo?:return
+    if(undo.corrected!==book || book.vehicle(undo.id)!=null)return
+    val s=style
+    LaunchedEffect(undo){delay(5500);if(visit.undo===undo)visit.undo=null}
+    Row(Modifier.align(Alignment.BottomCenter).padding(12.dp).garageChange(undo)
+        .background(night,GarageCapsule).padding(horizontal=16.dp)
+        .semantics{liveRegion=LiveRegionMode.Polite},verticalAlignment=Alignment.CenterVertically){
+        GarageLabel(s("Kendaraan dihapus","Vehicle deleted"),14f,Modifier.weight(1f),lines=2)
+        Box(Modifier.heightIn(min=48.dp).testTag("garage-restore").motionClick{
+            model.update {
+                if(ledger!==undo.corrected || panel!=Panel.Inventory)this else {
+                    undo.photo?.let{model.garageMedia.photos[undo.id]=it}
+                    undo.tone?.let{model.garageMedia.tones[undo.id]=it}
+                    copy(ledger=undo.original,vehicleIssue=null)
+                }
+            }
+            visit.undo=null
+        },Alignment.Center){GarageLabel(s("Urungkan","Undo"),14f,color=pigment("#A3D4FF"),weight=730)}
     }
 }

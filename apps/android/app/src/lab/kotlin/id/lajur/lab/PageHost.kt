@@ -51,7 +51,8 @@ internal fun FormExitHost(policy: PresentationPolicy, session: Session, s: Style
     }
     val confirming = edits?.confirming == true
     // Retain the editor, but remove its layout, semantics and input until Cancel.
-    val form = if (!confirming) Modifier else Modifier.clearAndSetSemantics {}.layout { measurable, constraints ->
+    val garage=policy.panel in setOf(Panel.VehicleCreate,Panel.VehicleEdit,Panel.VehicleOverride)
+    val form = if (!confirming) Modifier else if(garage) Modifier.garageBackdrop().clearAndSetSemantics{} else Modifier.clearAndSetSemantics {}.layout { measurable, constraints ->
         val child = measurable.measure(constraints)
         layout(child.width, child.height) {}
     }
@@ -64,7 +65,10 @@ internal fun FormExitHost(policy: PresentationPolicy, session: Session, s: Style
             val busy = session.saving || session.documentBusy
             val title = policy.title(session, s)
             LaunchedEffect(edits) { focus.clearFocus(force = true) }
-            Box(Modifier.fillMaxSize().background(s.canvas).windowInsetsPadding(WindowInsets.safeDrawing)
+            if(garage)Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding().testTag("discard-review")){
+                GarageDecision(Decision.Discard,title,s("Isian yang belum disimpan akan hilang.","Unsaved input will be lost."),
+                    "page-discard",{edits.confirming=false},leave,!busy,cancelTag="page-discard-cancel")
+            }else Box(Modifier.fillMaxSize().background(s.canvas).windowInsetsPadding(WindowInsets.safeDrawing)
                 .imePadding().testTag("discard-review"), contentAlignment = Alignment.Center) {
                 Column(Modifier.widthIn(max = 380.dp).verticalScroll(rememberScrollState())
                     .padding(LajurSpacing.inset).ledgerCard().padding(LajurSpacing.inset)) {

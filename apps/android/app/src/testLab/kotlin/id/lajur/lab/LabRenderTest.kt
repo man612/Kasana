@@ -12476,6 +12476,11 @@ class LabRenderTest {
         val model=ui.activity.model
         ui.runOnIdle { model.update { copy(english=false,panel=Panel.Inventory) } }
         cp42Tap("vehicle-create")
+        // Exercise acquisition in the expanded form on a populated book.
+        ui.onNodeWithTag("quick-name").performTextInput("Draf")
+        cp42Tap("quick-full")
+        assertEquals(Panel.VehicleCreate,model.state.value.panel)
+        ui.onNodeWithTag("vehicle-name").assertTextContains("Draf")
         ui.onNodeWithTag("vehicle-name").performTextReplacement("Motor uji")
         cp42Tap("vehicle-date")
         val typed=ui.onNodeWithTag("vehicle-date-input")

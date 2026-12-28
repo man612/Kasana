@@ -1,6 +1,6 @@
 # Lajur. · Garasi
 
-Untuk Android, mulai dari [Garasi di Jetpack Compose](compose/README.md), [aturan dan video gerak](compose/MOTION.md) serta [cara uji G45](g45/README.md). Kode Kotlin di apps/android memakai buku besar Lajur. Folder compose/src memuat contoh tambahan khusus pengujian komponen.
+Untuk Android, mulai dari [alur native build 50](compose/NATIVE.md), [Garasi di Jetpack Compose](compose/README.md), [aturan dan video gerak](compose/MOTION.md) serta [cara uji G45](g45/README.md). Kode Kotlin di apps/android memakai buku besar Lajur. Folder compose/src memuat contoh tambahan khusus pengujian komponen.
 
 ## Prototipe web awal
 

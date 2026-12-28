@@ -1,5 +1,7 @@
 # Garasi di Jetpack Compose
 
+[Integrasi build 50](NATIVE.md) mencakup formulir kendaraan, kalender, konfirmasi, pilihan jamak, preferensi dan galeri interaktif di aplikasi. Media di tabel ini mendokumentasikan acuan sebelum integrasi. Hasil baru dibuat secara lokal melalui `native.sh`.
+
 | Tinjau                                                | Cakupan                                                                                             |
 | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | [Garasi dalam aplikasi · 21 detik](Garasi-Motion.mp4) | Panggung putih, detail, warna, grafik, koreksi angka, Urungkan, panel riwayat dan Fazzio.           |
@@ -10,8 +12,8 @@
 
 ## Lokasi implementasi
 
-- [Halaman aplikasi](../../../../apps/android/app/src/lab/kotlin/id/lajur/lab/Garage.kt) memakai data Lajur. Lihat [gerak per interaksi](MOTION.md) dan [cara mencoba build 49](../g45/README.md).
-- [Studi komponen](src/ReviewTest.kt) menggunakan data sintetis dan callback contoh. Filter multi-pilih, kalender khusus, konfirmasi simpan atau hapus serta pengaturan pada video komponen adalah contoh pengujian. Aplikasi tetap memiliki alur edit dan hapus sebelumnya.
+- [Halaman aplikasi](../../../../apps/android/app/src/lab/kotlin/id/lajur/lab/Garage.kt) memakai data Lajur. Lihat [gerak per interaksi](MOTION.md) dan [cara mencoba build 50](../g45/README.md).
+- [Studi komponen](src/ReviewTest.kt) menggunakan data sintetis dan callback contoh. Aplikasi memakai buku aktif dan komponen yang ditandai `native-lab`. Studi yang berlabel `review-only` hanya dipakai untuk perbandingan.
 - [Peta untuk agen](components.json) memisahkan sumber Android dari studi. Cocokkan simbol, konteks, token dan nama tes sebelum mengubah kode. Nilai durasi umum tetap mengikuti Motion.kt. Ketika menambah pilihan, uji perubahan arah, pembatalan, semantik, status nonaktif dan mode ringan.
 - Sumber gambar produk ada di katalog eksternal. Gunakan hanya data contoh dan aset yang diizinkan. Galeri dan video berasal dari host API 35.
 

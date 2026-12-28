@@ -33,9 +33,10 @@ internal fun VehicleProfile.studioModel(): GarageModel? =
 internal fun Context.garageDir() = File(noBackupFilesDir,"garage-v1")
 
 // Only exact registered images are admitted. Never use a ZIP path as a destination.
-internal fun installGarageCatalog(context: Context, input: InputStream) {
+internal fun installGarageCatalog(context: Context, input: InputStream, progress:(Float)->Unit={}) {
     val registry = context.assets.open("garage_references.json").bufferedReader().use { JSONObject(it.readText()) }
     val expected = registry.keys().asSequence().associateBy { "$it.png" }.toMutableMap()
+    val count=expected.size
     val stage = java.nio.file.Files.createTempDirectory(context.noBackupFilesDir.toPath(),"garage-").toFile()
     try {
         ZipInputStream(input.buffered()).use { zip ->
@@ -49,6 +50,7 @@ internal fun installGarageCatalog(context: Context, input: InputStream) {
                 val hash = MessageDigest.getInstance("SHA-256").digest(data).joinToString("") { "%02x".format(it) }
                 require(hash == spec.getString("sha256"))
                 File(stage,"$key.png").writeBytes(data)
+                progress(1f-expected.size.toFloat()/count)
             }
         }
         require(expected.isEmpty())

@@ -86,11 +86,11 @@ internal fun Modifier.garageChange(key:Any?, distance:Dp=3.dp):Modifier {
 }
 
 @Composable
-internal fun Modifier.garageFocus(invalid:Boolean=false):Modifier {
+internal fun Modifier.garageFocus(invalid:Boolean=false,previewFocus:Boolean=false):Modifier {
     var focused by remember{mutableStateOf(false)}
-    val progress=animateFloatAsState(if(focused || invalid)1f else 0f,
+    val progress=animateFloatAsState(if(focused || invalid || previewFocus)1f else 0f,
         if(LocalReducedMotion.current)snap() else tween(Motion.PressDuration,easing=garageEase),label="Garage field")
-    val color=if(invalid)style.red else snow.copy(.68f)
+    val color=if(invalid)garageError else snow.copy(.68f)
     return onFocusChanged{focused=it.isFocused}.drawBehind {
         val p=progress.value
         if(p>0f) {

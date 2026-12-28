@@ -61,8 +61,8 @@ internal fun Modifier.garageSheet(mat:Color,editor:Boolean,palette:Boolean=false
     val radius=if(palette)26.dp else 30.dp
     val shape=SoftCorner(radius*1.48f,topOnly=true)
     return shadow(13.dp,shape,clip=false).clip(shape).drawWithCache {
-        val base=if(editor)Brush.verticalGradient(0f to pigment("#191A1D"),.47f to pigment("#141517"),1f to pigment("#0F1012"))
-            else SolidColor(pigment("#141517"))
+        val base=if(editor)Brush.verticalGradient(0f to pigment("#191A1D"),.47f to garageModalBase,1f to pigment("#0F1012"))
+            else SolidColor(garageModalBase)
         val origin=Offset(size.width*if(editor).5f else .45f,0f)
         val r=(size.width*if(editor).98f else .88f).coerceAtLeast(1f)
         val falloff=(if(editor)size.height*.42f else 160.dp.toPx())/r
@@ -188,3 +188,31 @@ internal val blues=listOf("#95CDFF","#ECFF92","#FFD291","#CDBEFF","#EDEAE2").map
     }
     Image(bitmap,null,Modifier.fillMaxSize(),colorFilter=tint,filterQuality=FilterQuality.Medium)
 }
+
+// Shared by the asset form, identity editor and review boards.
+internal val garagePanelEdge = Brush.verticalGradient(0f to enamel.copy(.24f), .21f to enamel.copy(.07f), 1f to enamel.copy(.095f))
+internal fun Modifier.garagePanel(r:Int=45,n:Float=3.5f,lights:Boolean=true,grain:Boolean=true,rim:Boolean=true,tint:Color=Color.Transparent,hero:Boolean=false):Modifier {
+    val shape=SoftCorner(r.dp,n)
+    return clip(shape).background(if(hero)Brush.linearGradient(listOf(panelHeroLight,panelHeroMid,panelHeroBase)) else Brush.verticalGradient(listOf(panelLight,garageModalBase),endY=430f))
+        .drawBehind{
+            if(lights && tint.alpha>0f){
+                val start=Offset(size.width*.46f,0f)
+                val radius=size.width*.92f
+                val yScale=min(152.dp.toPx(),size.height*.68f)/radius
+                withTransform({scale(1f,yScale,start)}){
+                    drawCircle(Brush.radialGradient(listOf(tint.copy(.42f),tint.copy(0f)),start,radius),radius,start)
+                }
+            }
+            if(lights && hero){
+                drawRect(Brush.radialGradient(listOf(panelSky.copy(.14f),Color.Transparent),Offset(size.width*.34f,size.height*1.26f),size.width*.73f))
+                drawRect(Brush.radialGradient(listOf(enamel.copy(.085f),Color.Transparent),Offset(size.width*.62f,-55.dp.toPx()),size.width*.7f))
+            }
+        }.then(if(grain)Modifier.weave(265.dp,.026f,3.5f,!hero)else Modifier)
+        .then(if(rim)Modifier.border(1.dp,garagePanelEdge,shape)else Modifier)
+}
+
+private val panelHeroLight = pigment("#32363D")
+private val panelHeroMid = pigment("#1C2026")
+private val panelHeroBase = pigment("#101217")
+private val panelLight = pigment("#191A1D")
+private val panelSky = pigment("#5184CE")

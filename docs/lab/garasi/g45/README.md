@@ -1,6 +1,6 @@
 # Uji Garasi di Moto G45
 
-Build lokal Kotlin Compose ini menggunakan basis Android CP47 `lajur/motion-g45` di `6834ac59b` dan acuan `design/garasi-motion` di `ede4fe1f1`. Paket uji bernama `id.lajur.lab.profile.g45.garasi49` dengan kode versi 49. Sertifikat uji sekali pakai hanya untuk pemasangan lokal. Aplikasi ini memiliki penyimpanan sendiri. Gunakan data rekaan.
+Build 50 mengikuti `design/garasi-compose-motion` di `4f4ab0de9`. Basis Android CP47 adalah `lajur/motion-g45` di `6834ac59b` dan acuan `design/garasi-motion` di `ede4fe1f1`. Paket uji bernama `id.lajur.lab.profile.g45.garasi50` dengan kode versi 50. Sertifikat uji sekali pakai hanya untuk pemasangan lokal. Aplikasi ini memiliki penyimpanan sendiri. Gunakan data rekaan.
 
 ## Mencoba di perangkat
 
@@ -9,7 +9,19 @@ Build lokal Kotlin Compose ini menggunakan basis Android CP47 `lajur/motion-g45`
 3. Ketuk **Muat foto contoh** dan pilih berkas **Katalog-Garasi.zip** utuh. Pengimpor mencocokkan nama, ukuran, dan SHA-256 semua 39 gambar sebelum menerima katalog. Foto produk tetap di luar APK sesuai panduan hak pakai di DESIGN.md. Aset publik ini disimpan di direktori privat aplikasi tanpa pencadangan. Foto pribadi dan pilihan warna hanya bertahan selama sesi buku.
 4. Geser panggung. Buka Motor kampus dan geser foto untuk mengitari Fazzio atau ketuk **360°**. Putaran memakai 36 sudut tetap. Geser di luar foto untuk berpindah kendaraan. Ketuk judul atau tombol lapisan untuk kembali.
 5. Pada Motor harian, putar skala 12 bulan ke depan lalu pilih Grafik. Nilai proyeksi Desember 2027 dari buku contoh adalah Rp13.800.000. Kembali ke hari ini. Ubah nilai menjadi Rp18.000.000 lalu simpan. Total Rp238.700.000 dan kas tidak berubah. Urungkan untuk mengembalikan Rp237.950.000.
-6. Di garasi berisi kendaraan, **Tambah kendaraan** membuka formulir cepat manual. Pilih **Form lengkap** untuk semua jenis dan metode. Garasi kosong langsung memakai formulir lengkap. Gulir detail ke bawah untuk melihat kontrol lama seperti estimasi lima tahun, metode dan hapus.
+6. Ketuk jumlah kendaraan dan pilih Motor harian serta Motor kampus. Periksa subtotal Rp36.000.000. Uji pencarian, sakelar grafik, privasi dan pembatalan. Kosongkan filter untuk kembali ke semua kendaraan.
+7. Pilih **Tambah kendaraan**. Isi merek dan model, perluas **Rincian tambahan**, pilih tanggal dan metode. Uji kalkulasi serta perubahan tanggal yang tidak valid. Ketuk nilai di ringkasan untuk meninjau perubahan atau gunakan tombol simpan.
+8. Edit identitas lewat profil. Ubah metode lewat tombol **Ubah kendaraan** di detail. Bandingkan harga beli dan riwayat sesudah perubahan. Uji hapus pada kendaraan contoh yang diizinkan, lalu tekan **Urungkan**.
+
+## Katalog lokal
+
+Jika ZIP sesuai registri sudah tersedia, gunakan langsung melalui pemilih berkas Android. Untuk menyiapkannya sendiri dengan akses yang sesuai, jalankan dari akar repositori. Perintah pertama memerlukan Python dengan pustaka `requests`. Hapus opsi unduhan jika 39 berkas PNG sudah ada di `docs/lab/garasi/.local/`.
+
+```sh
+python3 -B docs/lab/garasi/native_catalog.py --fetch-references
+```
+
+Salin `docs/lab/garasi/.local/Katalog-Garasi.zip` ke perangkat uji. Skrip ini hanya membuat katalog lokal dan memeriksa hash registri. Bila salah satu aset hilang atau berubah, ZIP sebelumnya tetap utuh. Hak distribusi pihak ketiga belum diverifikasi.
 
 ## Sumber dan reproduksi
 
@@ -21,9 +33,9 @@ Resource sudah disertakan. Jika perlu menyiapkan ulang, `native_assets.py` mengo
 
 [Video dan panduan gerak](../compose/MOTION.md) memetakan interaksi yang sudah diuji pada host. Tarik judul riwayat, palet, formulir tambah atau editor nilai. Lepas lebih awal untuk melihat panel kembali. Ulangi pada mode ringan untuk memeriksa tindakan tanpa pergeseran.
 
-- Inventory, VehicleDetail, VehicleOverride dan VehicleCreate. Buka melalui Menu, ganti panggung, gulir, koreksi, batalkan, kembali dan uji formulir lama. VehicleEdit dan VehicleDelete tetap memakai jalur Lajur sebelumnya.
+- [Integrasi native](../compose/NATIVE.md) mencakup Inventory, VehicleDetail, VehicleOverride, VehicleCreate, VehicleEdit dan VehicleDelete. Uji menu, panggung, gulir, koreksi, pembatalan dan kembali.
 - `ds.motion-click` meliputi pressed, cancel-scroll dan reduced-motion. `ds.amount-input` meliputi rapid-input, long-amount, cursor dan privacy. `ds.remember-digit-roll` meliputi retarget, sign, format dan privacy. `ds.fitted-rolling-money` meliputi long, retarget, negative dan privacy. Ini daftar kontrak terkait, bukan klaim bahwa setiap skenario sudah diukur pada perangkat.
-- Uji host di apps/android memakai `:app:testLabDebugUnitTest` dengan GarageMotionTest, GarageTest, VehicleNativeTest, GeneralPrefsTest, LabRenderTest.vehicleInventoryAndValuationUseNativeLedger dan dua uji kendaraan RouteInteractionTest. Variabel lingkungan GARAGE_CATALOG menunjuk ke ZIP utuh. GARAGE_FRAMES=1 mengaktifkan rekaman berurutan pada langkah jam uji 32 ms. Gunakan aset contoh saja.
+- Uji host di apps/android memakai `:app:testLabDebugUnitTest` dengan GarageMotionTest, GarageTest, GarageIntegratedTest, VehicleNativeTest, GeneralPrefsTest, LabRenderTest.vehicleInventoryAndValuationUseNativeLedger dan dua uji kendaraan RouteInteractionTest. Variabel lingkungan GARAGE_CATALOG menunjuk ke ZIP utuh. GARAGE_FRAMES=1 mengaktifkan rekaman berurutan pada langkah jam uji 32 ms. Gunakan aset contoh saja.
 - Render host API 35 memakai kanvas perangkat lunak. Blur Android, bayangan, inset sistem, respons jari dan laju bingkai perlu verifikasi fisik. Belum ada hasil pengukuran CSV G45 baru, persetujuan visual akhir, atau rilis.
 
 ## Zoom komponen

@@ -6,182 +6,354 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.*
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.*
-import id.lajur.mobile.RupiahGrouping
 import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.launch
 
-internal data class GarageDraft(
-    val name:String,val make:String,val model:String,val year:String,val type:VehicleType,
-    val cost:String,val date:LocalDate,val current:String,val photo:Bitmap?
-)
+// Keep exact make/model boundaries on edits. Compound makes can also be entered
+// directly in the compact field as "Land Rover / Defender".
+internal fun garageMakeModel(input:String):Pair<String,String> {
+    val text=input.trim().replace(Regex("\\s+")," ")
+    val split=if('/' in text)"/" else " "
+    return text.substringBefore(split).trim() to text.substringAfter(split,"").trim()
+}
 
-@Composable internal fun GarageAdd(session:Session,book:Ledger,model:LabModel,full:(GarageDraft)->Unit,up:()->Unit){
+private fun garageModelText(make:String,series:String)=when{
+    series.isEmpty()->make
+    ' ' in make->"$make / $series"
+    else->"$make $series"
+}
+
+@Composable internal fun GarageVehicleForm(
+    session:Session,book:Ledger,model:LabModel,vehicle:VehicleProfile?,up:()->Unit,eye:()->Unit,identityOnly:Boolean=false
+) {
     val s=style
-    val entry=garageTime(335)
-    val pull=rememberGaragePull()
+    val creating=vehicle==null
+    val account=vehicle?.let{book.vehicleAccount(it.id)}
+    val compact=creating && book.catalog.vehicles.isNotEmpty()
+    val id=rememberReading("vehicle.id",vehicle?.id){mutableStateOf(vehicle?.id?:UUID.randomUUID().toString())}.value
+    var expanded by rememberReading("vehicle.details",id){mutableStateOf(!compact)}
+    var name by rememberReading("vehicle.name",id){mutableStateOf(account?.name.orEmpty())}
+    var make by rememberReading("vehicle.make",id){mutableStateOf(vehicle?.make.orEmpty())}
+    var series by rememberReading("vehicle.model",id){mutableStateOf(vehicle?.model.orEmpty())}
+    var combined by rememberReading("vehicle.combined",id){mutableStateOf(if(creating)"" else garageModelText(make,series))}
+    var trim by rememberReading("vehicle.trim",id){mutableStateOf(vehicle?.trim.orEmpty())}
+    var year by rememberReading("vehicle.year",id){mutableStateOf(if(compact)"" else (vehicle?.year?:book.asOf.year).toString())}
+    var plate by rememberReading("vehicle.plate",id){mutableStateOf(vehicle?.plate.orEmpty())}
+    var mileage by rememberReading("vehicle.mileage",id){mutableStateOf(vehicle?.mileage?.toString().orEmpty())}
+    var price by rememberReading("vehicle.price",id){mutableStateOf(vehicle?.purchasePrice?.toString().orEmpty())}
+    var now by rememberReading("vehicle.now",id){mutableStateOf("")}
+    var date by rememberReading("vehicle.date",id){mutableStateOf(vehicle?.purchaseDate?:book.asOf)}
+    var type by rememberReading("vehicle.type",id){mutableStateOf(vehicle?.method?.type?:VehicleType.Motorcycle)}
+    var preset by rememberReading("vehicle.preset",id){mutableStateOf(vehicle?.method?.preset?:VehiclePreset.Manual)}
+    var rate by rememberReading("vehicle.rate",id){mutableStateOf(vehicle?.method?.rate?.toString().orEmpty())}
+    var floor by rememberReading("vehicle.floor",id){mutableStateOf((vehicle?.method?.floor?:10.0).toString())}
+    val originalPhoto=model.garageMedia.photos[id]
+    var photo by remember(id){mutableStateOf<Bitmap?>(originalPhoto)}
+    var busy by remember(id){mutableStateOf(false)}
+    var failed by remember(id){mutableStateOf(false)}
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
-    val id=remember{UUID.randomUUID().toString()}
-    var name by rememberReading("quick.name"){mutableStateOf("")}
-    var makeModel by rememberReading("quick.model"){mutableStateOf("")}
-    var year by rememberReading("quick.year"){mutableStateOf("")}
-    var price by rememberReading("quick.price"){mutableStateOf("")}
-    var now by rememberReading("quick.now"){mutableStateOf("")}
-    var type by rememberReading("quick.type"){mutableStateOf(VehicleType.Motorcycle)}
-    var date by rememberReading("quick.date"){mutableStateOf(book.asOf)}
-    var photo by remember{mutableStateOf<Bitmap?>(null)}
-    var busy by remember{mutableStateOf(false)}
-    var invalidMoney by remember{mutableStateOf(setOf<String>())}
-    var error by remember{mutableStateOf("")}
-    TrackPageChoices(name,makeModel,year,price,now,type,date,photo!=null)
     val camera=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->
         if(uri!=null)scope.launch{
             busy=true
             val image=readGaragePhoto(context,uri)
-            if(image!=null){photo=image;error=""}else error=s("Foto gagal dibaca.","Could not open photo.")
+            if(image!=null)photo=image
+            failed=image==null
             busy=false
         }
     }
-    val raw=makeModel.trim().replace(Regex("\\s+")," ")
-    val make=raw.substringBefore(" ")
-    val series=raw.substringAfter(" ","")
-    val draft=GarageDraft(name,make,series,year,type,price,date,now,photo)
+    TrackPageChoices(name,make,series,year,trim,plate,mileage,price,date,now,type,preset,rate,floor,photo!==originalPhoto)
+    val picker=rememberFormPicker()
+    val section=picker.value
+    val focus=LocalFocusManager.current
+    val pull=rememberGaragePull(section)
+    val entry=garageTime(Motion.ReleaseDuration)
+    val scroll=rememberScrollState()
+    val editing=!session.saving
+    fun display(next:String?){
+        focus.clearFocus()
+        picker.value=next
+    }
+    fun close(){ if(editing){if(section!=null)display(null) else up()} }
+    fun choose(next:VehicleType){
+        if(next!=type){
+            type=next
+            preset=if(compact && !expanded)VehiclePreset.Manual else next.defaultPreset()
+            rate=""
+        }
+        display(null)
+    }
+    val y=year.toIntOrNull()?.takeIf{it in 1900..(book.asOf.year+1)}
+    val km=mileage.toIntOrNull()?.takeIf{it in 0..10_000_000}
+    val cost=price.toLongOrNull()?.takeIf{it in 1..ACCOUNT_INPUT_LIMIT}
+    val current=now.toLongOrNull()?.takeIf{it in 0..ACCOUNT_INPUT_LIMIT}
+    val f=if(preset==VehiclePreset.Manual)vehicle?.method?.floor?:10.0 else floor.replace(',','.').toDoubleOrNull()
+    val r=if(preset.hasRate)rate.replace(',','.').toDoubleOrNull() else null
+    val method=f?.let{VehicleMethod(type,preset,r,it)}?.takeIf{it.valid}
+    val estimate=remember(vehicle,book,date,cost,method){
+        if(vehicle!=null)book.vehicleBalance(vehicle.id)
+        else if(cost!=null && method!=null)vehicleValue(VehicleAnchor(date,cost,method),book.asOf) else null
+    }
+    var invalid by rememberReading("vehicle.invalid",id){mutableStateOf(setOf<String>())}
+    val identity=name.isNotBlank() && make.trim().length in 1..100 && series.trim().length in 1..100
+    val changed=creating || name!=account?.name || make!=vehicle?.make || series!=vehicle?.model ||
+        trim!=vehicle?.trim || plate!=vehicle?.plate || y!=vehicle?.year || km!=vehicle?.mileage ||
+        method!=vehicle?.method || photo!==originalPhoto
+    val valid=editing && !busy && changed && identity && y!=null && (mileage.isBlank()||km!=null) &&
+        cost!=null && method!=null && (now.isBlank()||current!=null) && invalid.isEmpty()
+    val moneyError=s("Gunakan rupiah bulat hingga 12 digit.","Enter up to 12 whole digits.")
+    val percentError=s("Masukkan 0 hingga 100%.","Enter 0 to 100%.")
+    fun tag(short:String,long:String=short)=if(expanded)"vehicle-$long" else "quick-$short"
+    fun checkAmount(field:String,bad:Boolean){invalid=if(bad)invalid+field else invalid-field}
+    var reviewing by remember(id){mutableStateOf(false)}
+    fun save(){
+        if(!valid)return
+        reviewing=false
+        focus.clearFocus()
+        model.applyVehicle(VehicleChange.Save(id,name,make,series,trim,requireNotNull(y),plate,km,
+            requireNotNull(cost),date,requireNotNull(method),creating),current,photo,replacePhoto=photo!==originalPhoto)
+    }
+    val title=if(creating)s("Tambah kendaraan","Add vehicle") else s("Edit kendaraan","Edit vehicle")
+    val image=photo?.asImageBitmap()?:vehicle?.takeIf{originalPhoto==null}?.let{garageImage(model.garageMedia,it)}
+    val modelIssue=if((combined.isNotEmpty()||identityOnly)&&(make.isBlank()||series.isBlank()||make.length>100||series.length>100))
+        s("Isi merek dan model.","Enter make and model.")else null
+    val yearIssue=if(y==null && (expanded||year.isNotEmpty()))s("Isi ","Enter ")+"1900–"+(book.asOf.year+1)+"." else null
+    val mileageIssue=if(mileage.isNotEmpty()&&km==null)s("Maks. 10.000.000 km.","Maximum 10,000,000 km.")else null
+    fun updateModel(input:String){
+        combined=input.take(203)
+        val parts=garageMakeModel(combined)
+        make=parts.first
+        series=parts.second
+    }
+    @Composable fun action(){
+        session.vehicleIssue?.let{GarageLabel(s.vehicleError(it),13f,Modifier.semantics{liveRegion=LiveRegionMode.Polite},garageError,lines=3)}
+        GarageAction(when {
+            busy->s("Memuat foto…","Loading photo…")
+            session.saving->s("Menyimpan…","Saving…")
+            creating->s("Simpan kendaraan","Save vehicle")
+            else->s("Simpan perubahan","Save changes")
+        },tag("save"),R.drawable.garage_check,valid && section==null,click=::save)
+    }
+    val header=Modifier.testTag("quick-handle").garageHandle(pull,editing,guarded=true,close=::close)
+    val movement=Modifier.graphicsLayer{
+        val t=entry.value.garagePhase(Motion.ReleaseDuration)
+        alpha=.4f+.6f*t
+        translationY=32.dp.toPx()*(1-t)+pull.pixels
+    }
+    BoxWithConstraints(Modifier.fillMaxSize(),Alignment.BottomCenter) {
+        val short=maxHeight<470.dp
+        val side=if(maxWidth<360.dp)16.dp else 20.dp
+        val calendar=section=="date"
+        val dropdown=section=="preset"
+        val types=section=="type"
+        Box(Modifier.fillMaxSize().graphicsLayer{
+            alpha=entry.value.garagePhase(220)*(1f-pull.pixels/size.height.coerceAtLeast(1f)).coerceIn(.15f,1f)
+        }.background(popupShade.copy(.28f)).pointerInput(section,editing){detectTapGestures{close()}})
+        if(identityOnly){
+            Box(movement.pointerInput(Unit){detectTapGestures{}}){
+                GarageIdentity(header,image,name,combined,year,mileage,modelIssue,yearIssue,mileageIssue,
+                    ::close,{name=it.take(200)},::updateModel,{year=it},{mileage=it}){action()}
+            }
+            return@BoxWithConstraints
+        }
+        Column(movement.fillMaxSize().background(garageFormBase)
+            .then(if(reviewing)Modifier.garageBackdrop().clearAndSetSemantics{} else Modifier)
+            .pointerInput(Unit){detectTapGestures{focus.clearFocus()}}
+            .padding(horizontal=side).padding(bottom=if(short)6.dp else 24.dp)){
+            GarageFormHeader(title,header,short,::close)
+            Column(Modifier.weight(1f).verticalScroll(if(calendar||types)key(section){rememberScrollState()} else scroll)){
+                GarageFormCard {
+                    if(types){
+                        GarageMenuRow(s("Jenis kendaraan","Vehicle type"),s.vehicleType(type),"vehicle-type",true){display(null)}
+                        GarageTypePicker(type,::choose)
+                    }else{
+                        Row(verticalAlignment=Alignment.CenterVertically){
+                            Box(Modifier.size(54.dp).garageChange(image!=null).garageFace(enamel.copy(.06f),.15f)
+                                .testTag("vehicle-new-photo").semantics{
+                                    contentDescription=if(photo==null)s("Pilih foto sesi","Select session photo")else s("Hapus foto sesi","Remove session photo")
+                                }.motionClick(!busy && editing){if(photo!=null)photo=null else camera.launch("image/*")},Alignment.Center){
+                                if(busy)GaragePhotoLoading() else if(image==null)GarageIcon(R.drawable.garage_camera,snow,22)
+                                else Image(image,null,Modifier.size(52.dp).clip(CircleShape))
+                                Box(Modifier.align(Alignment.BottomEnd).size(19.dp).background(enamel,CircleShape),Alignment.Center){
+                                    GarageIcon(when{photo!=null->R.drawable.garage_x;image!=null->R.drawable.garage_camera;else->R.drawable.garage_plus},carbon,12)
+                                }
+                            }
+                            Spacer(Modifier.width(14.dp))
+                            Box(Modifier.weight(1f)){
+                                GarageLine(s("Nama","Name"),name,s("Nama kendaraan","Vehicle name"),tag("name"),big=true,limit=200,
+                                    issue=if(name.isBlank() && (name.isNotEmpty()||!creating))s("Isi nama kendaraan.","Enter a name.")else null){name=it}
+                            }
+                        }
+                        if(failed)GarageLabel(s("Foto gagal dibaca.","Could not open photo."),13f,color=garageError)
+                        GarageKinds(type,::choose)
+                        GarageHairline()
+                        if(!calendar){
+                            if(expanded){
+                                GarageMenuRow(s("Jenis kendaraan","Vehicle type"),s.vehicleType(type),"vehicle-type",false){display("type")}
+                                GarageLine(s("Merek","Make"),make,s("Merek kendaraan","Vehicle make"),"vehicle-make"){make=it}
+                                GarageLine(s("Model","Model"),series,s("Model kendaraan","Vehicle model"),"vehicle-model"){series=it}
+                            }else GarageLine(s("Merek dan model","Make and model"),combined,s("Masukkan model","Enter model"),"quick-model",limit=203,
+                                issue=modelIssue,change=::updateModel)
+                            GarageLine(s("Tahun kendaraan","Model year"),year,book.asOf.year.toString(),tag("year"),
+                                keyboard=KeyboardType.Number,limit=4,issue=yearIssue){year=it.filter(Char::isDigit)}
+                            if(expanded || mileageIssue!=null){
+                                GarageLine(s("Varian","Trim"),trim,s("Opsional","Optional"),"vehicle-trim"){trim=it}
+                                GarageLine(s("Pelat nomor","Plate"),plate,s("Opsional","Optional"),"vehicle-plate",limit=32){plate=it}
+                                GarageLine(s("Odometer (km)","Mileage (km)"),mileage,s("Opsional","Optional"),"vehicle-mileage",
+                                    keyboard=KeyboardType.Number,limit=8,issue=mileageIssue){mileage=it.filter(Char::isDigit)}
+                            }
+                            GarageHairline()
+                            GarageMenuRow(s("Metode nilai","Valuation method"),s.vehiclePreset(preset),"vehicle-preset",dropdown){
+                                display(if(dropdown)null else "preset")
+                            }
+                        }
+                        MotionVisibility(dropdown,follow=true){
+                            Column(Modifier.padding(top=8.dp).garagePanel(35).padding(7.dp)){
+                                GaragePresets(type,preset){preset=it;display(null)}
+                            }
+                        }
+                        if(!dropdown){
+                            if(creating)GarageMenuRow(s("Tanggal beli","Purchase date"),s.vehicleDate(date),"vehicle-date",calendar,true){
+                                display(if(calendar)null else "date")
+                            }
+                            if(calendar){
+                                Column(Modifier.garagePanel(40).padding(horizontal=8.dp,vertical=12.dp).garageChange(date)){
+                                    GarageCalendar(date,book.asOf,"vehicle-date"){date=it;display(null)}
+                                }
+                            }else{
+                                if(preset.hasRate)GarageLine(s("Depresiasi tahunan (%)","Annual depreciation (%)"),rate,"0","vehicle-rate",
+                                    keyboard=KeyboardType.Decimal,limit=7,issue=if(r==null||r !in 0.0..100.0)percentError else null){rate=it}
+                                if(preset!=VehiclePreset.Manual)GarageLine(s("Nilai sisa (%)","Salvage floor (%)"),floor,"10","vehicle-floor",
+                                    keyboard=KeyboardType.Decimal,limit=7,issue=if(f==null||f !in 0.0..100.0)percentError else null){floor=it}
+                                if(creating){
+                                    GarageLine(s("Harga beli","Purchase price"),price,"Rp0",tag("price"),money=true,
+                                        onInvalid={checkAmount("price",it)},issue=when{
+                                            "price" in invalid -> moneyError
+                                            price.isNotBlank()&&cost==null -> s("Harga harus lebih dari Rp0.","Price must be positive.")
+                                            else->null
+                                        }){price=it}
+                                    GarageLine(s("Nilai saat ini","Current value"),now,"Rp0",tag("value","current"),
+                                        money=true,onInvalid={checkAmount("now",it)},issue=if("now" in invalid)moneyError else null){now=it}
+                                }else{
+                                    GarageLabel(s("Pembelian","Purchase")+" · "+s.vehicleDate(date),13f,Modifier.padding(top=14.dp),mist,lines=2)
+                                    GarageAmount(requireNotNull(vehicle).purchasePrice,20f,snow,Modifier.padding(vertical=6.dp),true)
+                                }
+                            }
+                        }
+                    }
+                }
+                if(section==null){
+                    Row(Modifier.fillMaxWidth().padding(top=12.dp,start=7.dp).heightIn(min=49.dp),verticalAlignment=Alignment.CenterVertically){
+                        GarageIcon(R.drawable.garage_info,mist,18)
+                        Spacer(Modifier.width(9.dp))
+                        GarageLabel(when{
+                            s.masked && creating->s("Tampilkan nilai untuk mengisi nominal.","Reveal values to enter amounts.")
+                            creating->s("Kas tidak berubah.","Cash stays unchanged.")
+                            else->s("Metode baru dimulai dari nilai hari ini. Riwayat tetap.","A new method starts at today's value. Earlier history remains.")
+                        },13f,Modifier.weight(1f),mist,lines=4,spacing=-.018f)
+                        if(compact)Box(Modifier.heightIn(min=48.dp).testTag("quick-full").disclosureState(expanded,s).motionClick{
+                            if(expanded)combined=garageModelText(make,series)
+                            expanded=!expanded
+                        },Alignment.Center){
+                            GarageLabel(if(expanded)s("Ringkas","Collapse")else s("Rincian tambahan","More details"),13f,
+                                Modifier.garageChange(expanded),pigment("#A3D4FF"),650,lines=2)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+            if(!calendar && !types){
+                GarageHairline()
+                if(!short)Row(Modifier.fillMaxWidth().heightIn(min=67.dp).padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
+                    GarageLabel(s("Nilai kendaraan","Vehicle value"),13f,Modifier.weight(1f),mist,650,lines=2,spacing=-.018f)
+                    if(creating)GarageEye(false,eye)
+                    val amount=current?:estimate
+                    val bad=invalid.isNotEmpty() || price.isNotEmpty() && cost==null
+                    if(bad || amount==null)GarageLabel(if(bad)s("Belum valid","Invalid")else s("Belum diisi","Not set"),
+                        14f,color=if(bad)garageError else mist,weight=650)
+                    else Box(Modifier.weight(1.4f).heightIn(min=48.dp).testTag("garage-review")
+                        .semantics{contentDescription=s("Tinjau perubahan","Review changes")}
+                        .motionClick(valid && section==null){focus.clearFocus();reviewing=true},Alignment.CenterEnd){
+                        GarageAmount(amount,20f,snow,end=true)
+                    }
+                }
+                action()
+            }
+        }
+        val art:(@Composable ()->Unit)?=if(image==null)null else ({ Image(image,null,Modifier.size(178.dp,124.dp)) })
+        if(reviewing)GarageDecision(Decision.Save,"$name · $make $series",
+            s.vehicleDate(date)+" · "+s.vehiclePreset(preset),"garage-confirm-save",
+            {reviewing=false},::save,enabled=valid,art=art){
+            GarageAmount(current?:estimate?:0L,20f,snow)
+        }
+    }
+}
+
+@Composable internal fun GarageKinds(type:VehicleType,choose:(VehicleType)->Unit) {
+    val s=style
     val groups=listOf(
         Triple(VehicleType.Motorcycle,R.drawable.garage_type_motorbike,s("Motor","Motorcycle")),
         Triple(VehicleType.Sedan,R.drawable.garage_type_car_front,s("Mobil","Car")),
         Triple(VehicleType.Bicycle,R.drawable.garage_type_bike,s("Sepeda","Bicycle")),
         Triple(VehicleType.Truck,R.drawable.garage_type_truck,s("Truk","Truck")),
-        Triple(VehicleType.Boat,R.drawable.garage_type_sailboat,s("Perahu","Boat")),
-        Triple(VehicleType.Plane,R.drawable.garage_type_plane,s("Pesawat","Aircraft"))
+        Triple(VehicleType.Boat,R.drawable.garage_type_sailboat,s("Perahu","Boat"))
     )
-    val grouping=remember(s.english){RupiahGrouping(if(s.english)',' else '.')}
-    @Composable fun input(label:String,value:String,hint:String,tag:String,amount:Boolean=false,number:Boolean=false,
-                          big:Boolean=false,change:(String)->Unit){
-        val ink=TextStyle(color=snow,fontFamily=garageSans,fontSize=if(big)20.sp else 13.sp,
-            textAlign=if(big)TextAlign.Start else TextAlign.End,fontWeight=if(big)FontWeight(650)else FontWeight.Medium)
-        Row(Modifier.fillMaxWidth().heightIn(min=52.dp),verticalAlignment=Alignment.CenterVertically){
-            if(!big)GarageLabel(label,14f,Modifier.weight(.43f),mist,lines=2)
-            BasicTextField(value,{next->
-                if(amount){
-                    val clean=garageDigits(next,s.english)
-                    if(clean==null){invalidMoney=invalidMoney+tag}
-                    else {invalidMoney=invalidMoney-tag;error="";change(clean)}
-                }else {error="";change(next)}
-            },Modifier.weight(if(big)1f else .57f).garageFocus(tag in invalidMoney).testTag(tag).semantics{contentDescription=label},textStyle=ink,
-                enabled=!session.saving,singleLine=true,cursorBrush=SolidColor(snow),
-                keyboardOptions=KeyboardOptions(keyboardType=if(amount||number)KeyboardType.Number else KeyboardType.Text),
-                visualTransformation=if(amount)grouping else VisualTransformation.None,
-                decorationBox={inner->
-                    Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically,
-                        horizontalArrangement=if(big)Arrangement.Start else Arrangement.End){
-                        if(amount&&value.isNotEmpty())GarageLabel("Rp",13f)
-                        Box(Modifier.weight(1f,!amount || value.isEmpty()),if(big)Alignment.CenterStart else Alignment.CenterEnd){
-                            if(value.isEmpty())GarageLabel(hint,if(big)20f else 12.5f,color=mist.copy(.82f),weight=if(big)650 else 500,lines=2)
-                            inner()
-                        }
-                    }
-                })
+    BoxWithConstraints(Modifier.fillMaxWidth()){
+        val width=maxWidth
+        Row(Modifier.horizontalScroll(rememberScrollState()).widthIn(min=width).padding(top=20.dp,bottom=16.dp).selectableGroup(),
+            horizontalArrangement=Arrangement.SpaceBetween){
+            groups.forEach{(kind,icon,label)->
+                val on=kind==type
+                val pop=garageTime(160,on)
+                val fill by garageColor(if(on)enamel else pigment("#212124"))
+                val glyph by garageColor(if(on)carbon else pigment("#B7B8BC"))
+                Column(Modifier.widthIn(min=(width/5).coerceIn(48.dp,57.4.dp)).testTag("quick-"+kind.key).semantics{selected=on}
+                    .motionClick(role=Role.RadioButton){choose(kind)},horizontalAlignment=Alignment.CenterHorizontally){
+                    Box(Modifier.size(43.dp).graphicsLayer{scaleX=if(on).88f+.12f*pop.value.garagePhase(160)else 1f;scaleY=scaleX}
+                        .garageFace(fill,.07f),Alignment.Center){GarageIcon(icon,glyph,22)}
+                    GarageLabel(label,11f,Modifier.padding(top=6.dp),if(on)snow else mist)
+                }
+            }
         }
     }
-    Box(Modifier.fillMaxSize(),Alignment.BottomCenter){
-        Box(Modifier.fillMaxSize().graphicsLayer{alpha=entry.value.garagePhase(220)*(1f-pull.pixels/size.height.coerceAtLeast(1f)).coerceIn(.15f,1f)}.background(pigment("#030406").copy(.53f)).pointerInput(session.saving){detectTapGestures{if(!session.saving)up()}})
-        Column(Modifier.fillMaxWidth().graphicsLayer{
-            val t=entry.value.garagePhase(335);alpha=.4f+.6f*t;translationY=32.dp.toPx()*(1-t)+pull.pixels
-        }.garageSheet(pigment("#284261"),false).pointerInput(Unit){detectTapGestures{}}
-            .verticalScroll(rememberScrollState()).padding(horizontal=22.dp).padding(top=8.5.dp,bottom=20.dp)){
-            Row(Modifier.testTag("quick-handle").garageHandle(pull,!session.saving,guarded=true,close=up),verticalAlignment=Alignment.CenterVertically){
-                GarageLabel(s("Tambah kendaraan","Add vehicle"),19f,Modifier.weight(1f),weight=730,lines=2,spacing=-.034f)
-                GarageRound(R.drawable.garage_x,s("Tutup","Close"),Modifier.testTag("close"),diameter=35,shift=6.5f,enabled=!session.saving,click=up)
-            }
-            Spacer(Modifier.height(13.5.dp))
-            Row(verticalAlignment=Alignment.CenterVertically){
-                Box(Modifier.size(54.dp).garageChange(photo!=null).background(enamel.copy(.051f),CircleShape).border(1.dp,enamel.copy(.145f),CircleShape)
-                    .semantics{contentDescription=s("Foto kendaraan","Vehicle photo")}.motionClick(!busy && !session.saving){
-                        if(photo!=null)photo=null else camera.launch("image/*")
-                    },Alignment.Center){
-                    val image=photo
-                    if(image==null)GarageIcon(R.drawable.garage_camera,snow,23)
-                    else Image(image.asImageBitmap(),null,Modifier.fillMaxSize().clip(CircleShape),contentScale=ContentScale.Crop)
-                    Box(Modifier.align(Alignment.BottomEnd).offset(x=2.dp).size(18.dp).background(enamel,CircleShape),Alignment.Center){
-                        GarageIcon(if(image==null)R.drawable.garage_plus else R.drawable.garage_x,graphite,14)
-                    }
-                }
-                Spacer(Modifier.width(16.dp))
-                input(s("Nama","Name"),name,s("Nama kendaraan","Vehicle name"),"quick-name",big=true){name=it.take(200)}
-            }
-            Row(Modifier.fillMaxWidth().padding(top=20.dp,bottom=16.dp).horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                groups.forEach{(kind,icon,label)->
-                    val on=kind==type
-                    val pop=garageTime(160,on)
-                    val fill by garageColor(if(on)enamel else pigment("#212124"))
-                    val glyph by garageColor(if(on)carbon else pigment("#B7B8BC"))
-                    Column(Modifier.widthIn(min=57.4.dp).testTag("quick-"+kind.key).semantics{selected=on}
-                        .motionClick(role=Role.RadioButton){type=kind},horizontalAlignment=Alignment.CenterHorizontally){
-                        Box(Modifier.size(43.dp).graphicsLayer{scaleX=if(on).88f+.12f*pop.value.garagePhase(160)else 1f;scaleY=scaleX}
-                            .garageFace(fill,.07f),Alignment.Center){
-                            GarageIcon(icon,glyph,22)
-                        }
-                        GarageLabel(label,11f,Modifier.padding(top=6.dp),if(on)snow else mist)
-                    }
-                }
-            }
-            input(s("Merek dan model","Make and model"),makeModel,s("Contoh, Honda Vario","E.g. Honda Vario"),"quick-model"){makeModel=it.take(160)}
-            input(s("Tahun kendaraan","Year"),year,(book.asOf.year-2).toString(),"quick-year",number=true){year=it.filter(Char::isDigit).take(4)}
-            Box(Modifier.padding(vertical=4.dp).height(1.dp).fillMaxWidth().background(snow.copy(.08f)))
-            input(s("Harga beli","Purchase price"),price,"Rp0","quick-price",amount=true){price=it}
-            Row(Modifier.heightIn(min=52.dp).fillMaxWidth().testTag("quick-date").motionClick{
-                val zone=java.time.ZoneId.systemDefault()
-                android.app.DatePickerDialog(context,{_,y,m,d->date=LocalDate.of(y,m+1,d)},date.year,date.monthValue-1,date.dayOfMonth).apply{
-                    datePicker.maxDate=book.asOf.atStartOfDay(zone).toInstant().toEpochMilli()
-                    datePicker.minDate=LocalDate.of(1900,1,1).atStartOfDay(zone).toInstant().toEpochMilli()
-                }.show()
-            },verticalAlignment=Alignment.CenterVertically){
-                GarageLabel(s("Tanggal beli","Purchase date"),14f,Modifier.weight(1f),mist)
-                GarageLabel(s.vehicleDate(date),13f,Modifier.garageChange(date),weight=650)
-                GarageIcon(R.drawable.garage_calendar_days,snow,16,Modifier.padding(start=7.dp))
-            }
-            input(s("Nilai saat ini","Current value"),now,s("Sama dengan harga beli","Same as purchase"),"quick-value",amount=true){now=it}
-            val issue=if(invalidMoney.isNotEmpty())s("Gunakan rupiah bulat hingga 12 digit.","Enter up to 12 whole digits.") else session.vehicleIssue?.let{s.vehicleError(it)}?:error
-            Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
-                GarageLabel(issue.ifEmpty{s("Nilai manual. Kas tetap.","Manual value. Cash unchanged.")},12f,Modifier.weight(1f).garageChange(issue),
-                    if(issue.isEmpty())mist else s.red,lines=3)
-                GarageLabel(s("Form lengkap","Full form"),12f,Modifier.testTag("quick-full").motionClick(!busy&&!session.saving){full(draft)}
-                    .padding(vertical=16.dp),blues[0],650)
-            }
-            val canSave=!busy&&!session.saving&&invalidMoney.isEmpty()
-            val face by garageColor(if(canSave)enamel else pigment("#41434A"))
-            val text by garageColor(if(canSave)carbon else snow)
-            Box(Modifier.fillMaxWidth().heightIn(min=54.dp).background(face,GarageCapsule)
-                .testTag("quick-save").motionClick(canSave) {
-                    val cost=price.toLongOrNull()
-                    val y=year.toIntOrNull()
-                    when{
-                        name.isBlank() || series.isBlank() || series.length>100 || make.length>100 ->
-                            error=s("Isi nama, merek dan model kendaraan.","Enter a name, make and model.")
-                        y==null||y !in 1900..book.asOf.year+1->error=s("Periksa tahun kendaraan.","Check the vehicle year.")
-                        cost==null||cost<=0->error=s("Masukkan harga beli.","Enter purchase price.")
-                        else->model.applyVehicle(VehicleChange.Save(id,name,make,series,"",y,"",null,cost,date,
-                            VehicleMethod(type,VehiclePreset.Manual),true),now.toLongOrNull(),photo)
-                    }
-                },Alignment.Center){GarageLabel(s("Simpan kendaraan","Save vehicle"),15f,color=text,weight=730,spacing=-.013f)}
+}
+
+@Composable private fun GarageTypePicker(type:VehicleType,choose:(VehicleType)->Unit){
+    val s=style
+    var query by remember{mutableStateOf("")}
+    GarageSearch(query,s("Cari jenis kendaraan","Search vehicle type"),"vehicle-type-search"){query=it}
+    Spacer(Modifier.height(8.dp))
+    val matches=VehicleType.entries.filter{query.isBlank()||s.vehicleType(it).contains(query.trim(),true)||it.key.contains(query.trim(),true)}
+    if(matches.isEmpty())GarageLabel(s("Jenis tidak ditemukan","No matching vehicle type"),14f,color=mist)
+    Column(Modifier.selectableGroup().testTag("vehicle-type-list")){
+        matches.forEach{item->key(item){
+            GarageOption(s.vehicleType(item),"vehicle-type-"+item.key,item==type){choose(item)}
+        }}
+    }
+}
+
+@Composable internal fun GaragePresets(type:VehicleType,preset:VehiclePreset,choose:(VehiclePreset)->Unit){
+    val s=style
+    Column(Modifier.selectableGroup()){
+        type.presets().forEach{option->
+            GarageOption(s.vehiclePreset(option),"vehicle-preset-"+option.key,preset==option,when{
+                option.hasRate->R.drawable.garage_sliders_horizontal
+                option==VehiclePreset.Manual->R.drawable.garage_pencil_line
+                else->R.drawable.garage_chart_no_axes_combined
+            }){choose(option)}
         }
     }
 }

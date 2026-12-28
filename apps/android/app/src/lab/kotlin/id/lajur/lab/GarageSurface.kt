@@ -63,7 +63,7 @@ internal val GarageCapsule = SoftCorner(999.dp,2.30f)
             Box(Modifier.offset{IntOffset((width.toPx()*shift.value).roundToInt(),0)}
                 .size(width,31.dp)
                 .then(if(flat)Modifier else Modifier.shadow(2.dp,CircleShape))
-                .garageFace(pigment("#393D44"),if(flat)0f else .13f,CircleShape))
+                .garageFace(garageSelected,if(flat)0f else .13f,CircleShape))
         }
         Row(Modifier.fillMaxHeight()){
             labels.forEachIndexed{i,label->
