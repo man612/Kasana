@@ -1,5 +1,7 @@
 # Lajur. Android · Rencana tujuh tahap
 
+**[CP47 · Pilot Investasi](CP47.md)** mencakup [galeri perbandingan](galeri/CP47.pdf), APK Profile G45, kode dan bukti pengujian host pada `52b347ff7`. Coba lewat Jelajahi data contoh → Menu → Investasi → Saham Indonesia. Pengukuran di Moto G45 dan penilaian pemilik masih terbuka. Tahan perluasan desain ke fitur lain sampai pilot ditinjau.
+
 **[CP46 · UX Architecture Reset](CP46.md)** berlaku setelah CP45. Mandat revisi final membolehkan perbaikan pada semua menu, dengan prioritas Akun dan Aktivitas/Jurnal. Gunakan tangkapan layar untuk menilai kemunduran. Pertahankan Living Ledger, palet, kaca, privasi dan integritas keuangan. Minta persetujuan desain hanya untuk perubahan arah fundamental. Catatan penguncian visual lama adalah riwayat.
 
 **Implementasi tahap 1–7 mencapai [CP44](CP44.md). [CP45](CP45.md) menindaklanjuti koreksi garis kaca navigasi. Verifikasi di Moto G45 dan penerimaan pemilik masih terbuka.** Dasar kerja adalah CP34 lokal pada cabang `lajur/motion-g45`. Penomoran tahap menyatakan urutan kerja. CP menandai versi kecil yang bisa diperiksa. Target satu turn per tahap. Beberapa CP dalam satu tahap merupakan urutan kerja internal. Lihat [catatan CP35](CP35.md) dan [hasil CP36–38](CP38.md).

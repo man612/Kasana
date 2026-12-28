@@ -1,0 +1,23 @@
+Sumber · 52b347ff7d05587bff1ce0183953abc4348d13a3
+Varian · Lab Profile sample · Moto G45 · Kunci uji sementara dihapus
+> Task :app:minifyLabProfileWithR8
+> Task :app:lintVitalLabProfile
+> Task :app:assembleLabProfile
+BUILD SUCCESSFUL in 5m 47s
+package: name='id.lajur.lab.profile.g45.m23u.cp47' versionCode='1' versionName='0.1.1' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+sdkVersion:'26'
+targetSdkVersion:'36'
+application-label:'Lajur. CP47 G45'
+launchable-activity: name='id.lajur.lab.MainActivity'  label='' icon=''
+native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'
+Verifies
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Number of signers: 1
+Signer #1 certificate SHA-256 digest: 6bc6cbe9d0c131e61fdfff1f57051b48ca44fa3278e9f4f81f648a8cdee6adba
+zipalign 16 KiB · OK
+Tanpa izin INTERNET dan tanpa application-debuggable
+Buku contoh assets/ledger.json cocok dengan keluaran build.
+Uji perangkat fisik masih terbuka.
+7a6a9b8ec0253082bcac03a9bb02eaf09e413ef89a1e75e4a7730456f2b63448  Lajur-CP47-G45.apk
+1e95e12efd4f9c3ee836a44c2807bff6c2ef529a96c499ee811520a9f88ddb74  Lajur-CP47-Investasi.zip

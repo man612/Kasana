@@ -1,5 +1,7 @@
 # Lajur. di Moto G45 5G · gerak antarkomponen
 
+**[CP47 · Pilot Investasi](CP47.md)** mencakup [galeri perbandingan](galeri/CP47.pdf), APK Profile G45, kode dan bukti pengujian host pada `52b347ff7`. Coba lewat Jelajahi data contoh → Menu → Investasi → Saham Indonesia. Pengukuran di Moto G45 dan penilaian pemilik masih terbuka. Tahan perluasan desain ke fitur lain sampai pilot ditinjau.
+
 **[CP46 · UX Architecture Reset](CP46.md)** berlaku setelah CP45. Mandat revisi final membolehkan perbaikan pada semua menu, dengan prioritas Akun dan Aktivitas/Jurnal. Gunakan tangkapan layar untuk menilai kemunduran. Pertahankan Living Ledger, palet, kaca, privasi dan integritas keuangan. Minta persetujuan desain hanya untuk perubahan arah fundamental. Catatan penguncian visual lama adalah riwayat.
 
 ## CP45 · pantulan tepi navigasi
