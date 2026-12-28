@@ -6,6 +6,17 @@
   "sample": "src/ReviewTest.kt",
   "examples": [
     {
+      "symbol": "VehicleJourney",
+      "scope": "review-only",
+      "source": "src/VehicleJourney.kt",
+      "sample": "ReviewTest.vehicleJourney",
+      "usage": "MATERIAL.md",
+      "board": "18-Input",
+      "steps": ["Identitas", "Nilai", "Tinjau"],
+      "states": ["catalog", "missing-photo", "invalid", "estimated", "manual", "review", "saved"],
+      "data": "Synthetic local draft. Reuses VehicleAnchor and vehicleValue."
+    },
+    {
       "symbol": "GarageStudyCard",
       "source": "src/GarageFinish.kt",
       "scope": "review-only",

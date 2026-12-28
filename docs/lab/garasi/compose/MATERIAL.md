@@ -27,6 +27,16 @@ Box(Modifier.fillMaxSize().garageGround(finish, lightweight)) {
 
 Semua sorot bersifat statis. Brush dan geometri disiapkan melalui `drawWithCache` pada ukuran tujuan. Tidak ada blur tambahan, loop animasi, tekstur bitmap baru, pembacaan foto atau input sensor. Mode ringan melewati sorot dan tekstur. Belum ada data biaya GPU pada perangkat.
 
+## Alternatif susunan · Tiga langkah
+
+[VehicleJourney](src/VehicleJourney.kt) memakai formulir terisi agar perubahan nilai dan alur koreksi bisa ditinjau. Alternatif ini mengganti komposisi papan 18 hanya pada pengujian khusus. Pembanding sebelumnya tetap dapat dirender. Angka, nama, dan tanggal buku 15 Desember 2026 adalah contoh.
+
+1. **Identitas**. Satu foto di atas bidang penuh. Sorot ungu dan biru mengikuti lengkung di belakang kendaraan. Nama mendapat lebar penuh. Bidang berpasangan mengelompokkan merek dan model, tahun dan odometer, lalu varian dan pelat. Bidang ditumpuk ketika teks diperbesar. Ketuk jenis aktif untuk melihat pilihan. Foto Fazzio hanya muncul untuk kombinasi merek, model dan jenis yang cocok. Tombol putar mengganti sudut foto asli.
+2. **Nilai**. Harga beli dan tanggal membentuk acuan. Grafik menampilkan nilai selama masa kepemilikan dengan fungsi domain `vehicleValue`. Pilihan manual membuka kolom tersendiri dan membandingkan dua nilai yang diisi pengguna. Kalender mengambil alih ruang grafik selama pemilihan tanggal. Aksi kembali mempertahankan draf.
+3. **Tinjau**. Periksa nilai saat ini, perubahan sejak pembelian serta dampak pada kas. Masing-masing tautan Ubah menuju langkah terkait. Simpan memanggil callback dengan satu `JourneyDraft`.
+
+Batas studi meliputi lima pintasan jenis, sebagian metode yang tidak memerlukan persentase khusus, dan sudut foto contoh. Versi ini belum menangani unggah foto, transaksi buku, penyimpanan lintas sesi, atau konfirmasi keluar. Jangan mengganti rute Garasi 50 dengan contoh ini. Untuk integrasi, pindahkan presentasi ke pemilik draf yang ada setelah tinjauan desain. Pertahankan seluruh jenis, aturan metode, privasi, pembatalan, dan validasi domain di aplikasi.
+
 ## Reproduksi
 
 Dari root dengan SDK Android dan [katalog lokal terverifikasi](../g45/README.md), jalankan perintah berikut.
@@ -38,7 +48,8 @@ export GARAGE_COMPOSE_SRC="$PWD/docs/lab/garasi/compose"
 cd apps/android
 export REVIEW="$PWD/app/build/garasi-review"
 ./gradlew -I "$GARAGE_COMPOSE_SRC/review.gradle" :app:testLabDebugUnitTest \
-  --tests '*ReviewTest.materialDirection' --tests '*ReviewTest.componentMotion'
+  --tests '*ReviewTest.materialDirection' --tests '*ReviewTest.componentMotion' \
+  --tests '*ReviewTest.vehicleJourney*'
 ```
 
-Periksa `$REVIEW/material/` di ukuran 390 × 844 dp dan pada pembesaran 3×. Bandingkan judul, tekstur, sudut atas, isian dan area simpan untuk setiap kandidat. Foto berasal dari katalog lokal. Uji interaksi acuan tetap terpisah. Tangkapan host belum membuktikan tampilan di layar fisik, area bilah sistem, atau performa saat menggulir.
+Periksa `$REVIEW/material/` dan `$REVIEW/journey/` di ukuran 390 × 844 dp dan pada pembesaran 3×. Bandingkan judul, tekstur, sudut atas, isian dan area simpan untuk setiap kandidat. Foto berasal dari katalog lokal. Uji interaksi acuan tetap terpisah. Tangkapan host belum membuktikan tampilan di layar fisik, area bilah sistem, atau performa saat menggulir.

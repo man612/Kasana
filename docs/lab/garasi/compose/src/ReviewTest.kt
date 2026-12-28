@@ -367,6 +367,78 @@ class ReviewTest {
         file.outputStream().use{shot.compress(Bitmap.CompressFormat.PNG,100,it)}
         shot.recycle()
     }
+    @Test fun vehicleJourney(){
+        val studio=Studio()
+        var recorded:JourneyDraft?=null
+        var count=0
+        var exited=false
+        fun node(tag:String)=ui.onNodeWithTag(tag)
+        fun tap(tag:String){node(tag).performClick();ui.waitForIdle()}
+        fun shot(name:String){node("next").assertIsDisplayed();capture("journey/"+name)}
+        try{
+            ui.runOnIdle{ui.activity.setContent {
+                CompositionLocalProvider(LocalStyle provides remember{Style(true,false)}){
+                    VehicleJourney(studio::image,exit={exited=true}){recorded=it;count++}
+                }
+            }}
+            shot("identity")
+            tap("turn");shot("angle")
+            repeat(5){tap("turn")}
+            tap("kind");shot("types");tap("kind")
+            node("year").performTextReplacement("2099")
+            node("next").assertIsNotEnabled();shot("invalid")
+            node("year").performTextReplacement("2025")
+            tap("next");shot("value")
+            ui.onNodeWithText("16.675.342",substring=true).assertIsDisplayed()
+            tap("date")
+            node("next").assertDoesNotExist()
+            node("calendar-apply").assertIsDisplayed()
+            val day=node("calendar-2025-03-15").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            assertTrue(day.bottom < node("calendar-apply").fetchSemanticsNode().boundsInRoot.top)
+            capture("journey/calendar")
+            tap("calendar-2025-03-15")
+            node("cost").performTextReplacement("25000000")
+            ui.onAllNodesWithText("16.675.342",substring=true).assertCountEquals(0)
+            node("cost").performTextReplacement("23500000")
+            tap("preset");shot("methods")
+            node("choose-manual").performScrollTo().performClick()
+            node("current").performTextInput("18750000")
+            shot("manual")
+            tap("next");shot("manual-review")
+            tap("edit-money")
+            node("current").assertTextContains("18.750.000")
+            tap("preset");node("choose-class-default").performScrollTo().performClick()
+            tap("next");shot("review")
+            tap("next");shot("saved");tap("next")
+            assertTrue(exited)
+            assertEquals(1,count)
+            val draft=requireNotNull(recorded)
+            assertEquals(23500000L,draft.purchase.value)
+            assertEquals(vehicleValue(draft.purchase,java.time.LocalDate.of(2026,12,15)),draft.current)
+        }finally{studio.catalog.close()}
+    }
+
+    @Test @Config(qualifiers="in-rID-w390dp-h844dp-port-night-mdpi")
+    fun vehicleJourneyNarrow(){
+        val studio=Studio()
+        try{
+            ui.runOnIdle{ui.activity.setContent {
+                CompositionLocalProvider(LocalStyle provides remember{Style(true,false)},LocalReducedMotion provides true,
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(1f,1.5f)){
+                    Box(Modifier.size(320.dp,640.dp)){
+                        VehicleJourney(studio::image,lite=true,exit={}){}
+                    }
+                }
+            }}
+            ui.onNodeWithTag("model").performScrollTo().performTextReplacement("Lain")
+            ui.onNodeWithText("Belum ada foto katalog").performScrollTo().assertIsDisplayed()
+            ui.onNodeWithTag("registration").performScrollTo().assertIsDisplayed()
+            ui.onNodeWithTag("next").assertIsDisplayed().performClick()
+            ui.onNodeWithTag("cost").performScrollTo().assertIsDisplayed()
+            ui.onNodeWithTag("next").assertIsDisplayed()
+        } finally{studio.catalog.close()}
+    }
+
     @Test fun materialDirection(){
         val studio=Studio()
         var finish by mutableStateOf(GarageFinish.Original)
