@@ -230,7 +230,12 @@ private fun garageModelText(make:String,series:String)=when{
                                 display(if(calendar)null else "date")
                             }
                             if(calendar){
-                                Column(Modifier.garagePanel(40).padding(horizontal=8.dp,vertical=12.dp).garageChange(date)){
+                                val reveal=garageTime(Motion.VehicleReturnDuration,date)
+                                Column(Modifier.graphicsLayer{
+                                    val t=reveal.value.garagePhase(Motion.VehicleReturnDuration)
+                                    alpha=t
+                                    translationY=10.dp.toPx()*(1f-t)
+                                }.garagePanel(40).padding(horizontal=8.dp,vertical=12.dp)){
                                     GarageCalendar(date,book.asOf,"vehicle-date"){date=it;display(null)}
                                 }
                             }else{
@@ -348,12 +353,14 @@ private fun garageModelText(make:String,series:String)=when{
 @Composable internal fun GaragePresets(type:VehicleType,preset:VehiclePreset,choose:(VehiclePreset)->Unit){
     val s=style
     Column(Modifier.selectableGroup()){
-        type.presets().forEach{option->
+        // Keep the active method visible even when the remaining list needs scrolling.
+        val options=remember(type,preset){type.presets().sortedByDescending{it==preset}}
+        options.forEach{option->key(option){
             GarageOption(s.vehiclePreset(option),"vehicle-preset-"+option.key,preset==option,when{
                 option.hasRate->R.drawable.garage_sliders_horizontal
                 option==VehiclePreset.Manual->R.drawable.garage_pencil_line
                 else->R.drawable.garage_chart_no_axes_combined
             }){choose(option)}
-        }
+        }}
     }
 }

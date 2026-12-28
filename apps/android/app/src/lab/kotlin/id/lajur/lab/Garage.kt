@@ -77,13 +77,15 @@ internal fun Style.percentGarage(value:Double) =
 
 @Composable internal fun GarageAmount(value:Long,size:Float,ink:Color,modifier:Modifier=Modifier,compact:Boolean=false,end:Boolean=false) {
     val s=style
-    val digits=s.money(value).removePrefix("Rp")
-    val roll=id.lajur.mobile.rememberDigitRoll(if(s.masked)digits else "Rp "+digits,!s.masked && !LocalReducedMotion.current)
+    val formatted=s.money(value)
+    val digits=formatted.substringAfter("Rp")
+    val prefix=if(s.masked)"" else formatted.substringBefore("Rp")+"Rp "
+    val roll=id.lajur.mobile.rememberDigitRoll(prefix+digits,!s.masked && !LocalReducedMotion.current)
     BoxWithConstraints(modifier.fillMaxWidth(),if(compact)Alignment.CenterStart else if(end)Alignment.CenterEnd else Alignment.Center) {
         val scale=LocalDensity.current.fontScale
         val fit=min(size,maxWidth.value/(scale*(digits.count{it.isDigit()||it=='•'}*.65f+digits.count{it=='.'||it==','}*.28f+1.25f)))
         BasicText(buildAnnotatedString {
-            if(!s.masked)withStyle(SpanStyle(fontSize=(fit*if(compact).64f else .61f).sp,letterSpacing=(-.045).em,color=if(ink==snow)pigment("#DADDE2")else pigment("#263142"))){append("Rp ")}
+            if(!s.masked)withStyle(SpanStyle(fontSize=(fit*if(compact).64f else .61f).sp,letterSpacing=(-.045).em,color=if(ink==snow)pigment("#DADDE2")else pigment("#263142"))){append(prefix)}
             append(digits)
         },modifier=Modifier.then(roll.paint),onTextLayout={roll.layout=it},style=TextStyle(fontSize=fit.sp,color=ink,fontFamily=garageNumbers,fontWeight=FontWeight(575),
             letterSpacing=if(compact)(-.05).em else if(ink==snow)(-.019).em else (-.036).em),maxLines=1)
@@ -179,13 +181,15 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
                 val eye:()->Unit={model.update{copy(walletHidden=!walletHidden)}}
                 val backdrop=if(cover)Modifier.garageBackdrop().clearAndSetSemantics{} else Modifier
                 if(list) {
-                    Box(Modifier.fillMaxSize().then(backdrop)){
-                        GarageList(listState,book,media,visit,w,h,up,eye,::select,{filtering=true}) {
-                            visit.transfer=null
-                            model.update{copy(panel=Panel.VehicleCreate,selectedVehicleId=null,vehicleIssue=null,groupReturnId=null)}
+                    Column(Modifier.fillMaxSize()){
+                        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).then(backdrop)){
+                            GarageList(listState,book,media,visit,w,maxHeight.value,up,eye,::select,{filtering=true}) {
+                                visit.transfer=null
+                                model.update{copy(panel=Panel.VehicleCreate,selectedVehicleId=null,vehicleIssue=null,groupReturnId=null)}
+                            }
                         }
+                        if(!cover)Box(Modifier.fillMaxWidth()){GarageDeleteUndo(book,visit,model)}
                     }
-                    if(!cover)GarageDeleteUndo(book,visit,model)
                 } else {
                     CompositionLocalProvider(LocalStyle provides local) {
                         Box(Modifier.fillMaxSize().then(backdrop)){
@@ -274,8 +278,7 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
     var changed by remember{mutableStateOf(false)}
     LaunchedEffect(visit.difference){if(initialBasis!=visit.difference)changed=true}
     val basisTime=garageTime(220,visit.difference)
-    LazyColumn(Modifier.fillMaxSize().testTag("garage-list"),state=state,
-        contentPadding=PaddingValues(bottom=if(visit.undo!=null)84.dp else 0.dp)) {
+    LazyColumn(Modifier.fillMaxSize().testTag("garage-list"),state=state) {
         item("studio",contentType="stage") {
             Box(Modifier.fillMaxWidth().layout{measurable,constraints->
                 val stageView=measurable.measure(constraints)

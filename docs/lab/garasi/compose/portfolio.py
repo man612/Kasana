@@ -136,7 +136,7 @@ spread("Waktu", "Tanggal pembelian", "Pilih hari atau ketik tanggal ISO. Batas a
 spread("Adaptasi", "Formulir pada empat lebar", "Kolom pada 360 dp menggunakan skala huruf 1,5× dan mode ringan.",
        shots(*[(f"add-{w}", f"{w} dp") for w in (320, 360, 390, 430)]))
 spread("Validasi", "Saat data belum siap", "Odometer di atas sepuluh juta kilometer mencegah penyimpanan. Nominal disamarkan di sumber tampilan.",
-       shots(("cost-390", "Nominal 12 digit"), ("invalid-360", "Odometer tidak valid"), ("private-390", "Privasi")))
+       shots(("cost-390", "Nominal 12 digit"), ("invalid-430", "Odometer tidak valid"), ("private-390", "Privasi")))
 spread("Tindakan", "Meninjau perubahan", "Konfirmasi opsional menampilkan ringkasan. Tombol simpan tetap terlihat di atas inset keyboard sintetis.",
        shots(("review", "Tinjauan"), ("ime", "Inset IME 322 dp"), ("gallery", "Galeri lokal")))
 spread("Tindakan", "Sebelum menghapus", "Buang membatalkan draf. Hapus memeriksa keterkaitan transaksi. Urungkan memulihkan buku yang sama.",

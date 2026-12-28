@@ -170,12 +170,14 @@ internal enum class GarageIntent { Primary, Secondary, Destructive }
             Modifier.testTag("$tag-next"),enabled=month<YearMonth.from(through)){month=month.plusMonths(1)}
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val span=if(LocalDensity.current.fontScale>1.2f)maxOf(maxWidth,336.dp)else maxWidth
-        Row(Modifier.horizontalScroll(rememberScrollState())) {
+        // Keep the entire week in view, including 320 dp and large text.
+        val span=maxWidth
+        val weekday=minOf(11f,span.value/7f/2.2f/LocalDensity.current.fontScale)
+        Box {
             Column(Modifier.width(span).selectableGroup().garageChange(month)) {
                 Row {
                     for(day in java.time.DayOfWeek.entries)Box(Modifier.weight(1f).heightIn(min=34.dp),Alignment.Center) {
-                        GarageLabel(day.getDisplayName(DayStyle.SHORT,locale),11f,color=mist)
+                        GarageLabel(day.getDisplayName(DayStyle.SHORT,locale),weekday,color=mist)
                     }
                 }
                 repeat((offset+month.lengthOfMonth()+6)/7){week->

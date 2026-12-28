@@ -392,7 +392,7 @@
       "source": "GarageControls.kt",
       "family": "ds.picker",
       "usage": "Acquisition dates from 1900 through ledger.asOf, ISO input.",
-      "layout": "7 equal columns, 48 high, 38 circle, muted disabled dates. Allow horizontal scroll at large text.",
+      "layout": "7 equal columns, 48 high, 38 circle, muted disabled dates. Fit all seven columns at large text.",
       "states": ["selected", "future", "invalid", "typed", "month-change"],
       "motion": "garageChange(month), motionClick",
       "accessibility": "Full date labels and direct entry.",

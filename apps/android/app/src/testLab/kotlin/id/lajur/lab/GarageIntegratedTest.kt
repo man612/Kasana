@@ -120,6 +120,9 @@ class GarageIntegratedTest {
         hit("vehicle-delete-confirm")
         ui.waitUntil(20000){model.state.value.panel==Panel.Inventory}
         assertNull(book.vehicle("demo-bike"))
+        val restore=node("garage-restore").fetchSemanticsNode().boundsInRoot
+        node("garage-list").performScrollToNode(hasTestTag("vehicle-create"))
+        assertTrue(node("vehicle-create").fetchSemanticsNode().boundsInRoot.bottom<=restore.top)
         capture("undo")
         hit("garage-restore")
         assertSame(original,book)
@@ -182,11 +185,16 @@ class GarageIntegratedTest {
             tap("vehicle-create",25)
             tap("quick-sedan",16)
             tap("vehicle-date",29)
-            node("vehicle-date-"+book.asOf.minusDays(2)).performScrollTo()
-            tap("vehicle-date-"+book.asOf.minusDays(2),22)
+            val day="vehicle-date-"+book.asOf.minusDays(2)
+            node(day).assertIsDisplayed()
+            tap(day,22)
             tap("vehicle-preset",26)
-            node("vehicle-preset-manual").performScrollTo()
-            tap("vehicle-preset-manual",23)
+            // Keep the capture clock frozen. The first visible choice actually
+            // changes the manual preset and reveals its dependent salvage field.
+            val standard="vehicle-preset-"+VehiclePreset.Default.key
+            node(standard).assertIsDisplayed()
+            tap(standard,23)
+            node("vehicle-floor").assertExists()
             tap("close",24)
             tap("page-discard",22)
             assertEquals(Panel.Inventory,model.state.value.panel)
@@ -279,6 +287,7 @@ class GarageIntegratedTest {
         ui.runOnIdle{model.update{copy(panel=Panel.Lab)}}
         node("lab-open-Garage").performScrollTo().performClick()
         node("sample-pill-1").performClick().assertIsSelected()
+        ui.onNodeWithText("−Rp 1.500.000").assertIsDisplayed()
         node("sample-enable").performClick().assertIsOff()
         node("sample-reset").assertIsNotEnabled()
         capture("gallery")
