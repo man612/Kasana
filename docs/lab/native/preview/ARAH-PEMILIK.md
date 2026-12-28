@@ -1,5 +1,7 @@
 # Arahan pemilik · ringkasan keputusan dan keluhan
 
+**[CP46 · UX Architecture Reset](CP46.md)** berlaku setelah CP45. Mandat revisi final membolehkan perbaikan pada semua menu, dengan prioritas Akun dan Aktivitas/Jurnal. Gunakan tangkapan layar untuk menilai kemunduran. Pertahankan Living Ledger, palet, kaca, privasi dan integritas keuangan. Minta persetujuan desain hanya untuk perubahan arah fundamental. Catatan penguncian visual lama adalah riwayat.
+
 **Pembaruan setelah CP43.** Pemilik meminta agar hasil langsung masuk GitHub karena unduhan dari sesi Cloud sempat tidak bisa diakses. Push setiap checkpoint yang siap ke `lajur/motion-g45` lalu periksa SHA remote. Simpan pula arsip unduhan. Batas merge, rilis, installer server dan instalasi perangkat tetap berlaku.
 
 Gunakan bahasa Indonesia yang sederhana. Pemilik ingin hasil nyata dan bisa dicoba di Moto G45. Teliti riwayat, cek kode dan lihat tampilan nyata sebelum menyimpulkan. Setelah paham, lanjutkan implementasi tahap aktif sampai bukti dan APK. Jangan berhenti hanya untuk meminta “lanjut” di tengah langkah rutin. Pisahkan temuan, perubahan dan yang belum terbukti. Jangan mengaku semua layar bagus atau selesai hanya karena tes lulus.

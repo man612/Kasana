@@ -1,10 +1,12 @@
 # Lanjutkan Lajur. di Moto G45
 
-**Posisi terakhir CP45, koreksi garis kaca setelah tujuh tahap.** Buka [hasil dan batas pemeriksaan](CP45.md) pada [lajur/motion-g45](https://github.com/man612/Kasana/tree/lajur/motion-g45). Gunakan data contoh. Periksa kecocokan branch dan SHA remote. Izin integrasi, cache SDK, sesi masuk dan plugin perlu tersedia di lingkungan masing-masing.
+**[CP46 · UX Architecture Reset](CP46.md)** berlaku setelah CP45. Mandat revisi final membolehkan perbaikan pada semua menu, dengan prioritas Akun dan Aktivitas/Jurnal. Gunakan tangkapan layar untuk menilai kemunduran. Pertahankan Living Ledger, palet, kaca, privasi dan integritas keuangan. Minta persetujuan desain hanya untuk perubahan arah fundamental. Catatan penguncian visual lama adalah riwayat.
+
+**Posisi sebelum reset di CP45, koreksi garis kaca setelah tujuh tahap.** Buka [hasil dan batas pemeriksaan](CP45.md) pada [lajur/motion-g45](https://github.com/man612/Kasana/tree/lajur/motion-g45). Gunakan data contoh. Periksa kecocokan branch dan SHA remote. Izin integrasi, cache SDK, sesi masuk dan plugin perlu tersedia di lingkungan masing-masing.
 
 ## Pesan pembuka untuk percakapan baru
 
-> Lanjutkan Lajur. Android native Jetpack Compose untuk Moto G45 dalam bahasa Indonesia. Buka https://github.com/man612/Kasana pada branch lajur/motion-g45 dan ikuti seluruh urutan baca di docs/lab/native/preview/MULAI.md. Mulai dari CP45. Periksa hasil host, temuan terbuka serta bukti Moto G45 yang benar-benar tersedia. Pertahankan empat halaman depan dan Tambah transaksi. Gunakan data sintetis, teks 100%, pilihan yang konsisten dan animasi yang berhenti saat diam. Sesuai arahan pemilik, segera push setiap checkpoint ke cabang ini lalu cocokkan SHA. Jangan merge, membuat rilis atau memasang aplikasi tanpa izin.
+> Lanjutkan Lajur. Android native Jetpack Compose untuk Moto G45 dalam bahasa Indonesia. Buka https://github.com/man612/Kasana pada branch lajur/motion-g45 dan ikuti seluruh urutan baca di docs/lab/native/preview/MULAI.md. Mulai dari CP46. Periksa hasil host, temuan terbuka serta bukti Moto G45 yang benar-benar tersedia. Sempurnakan empat halaman depan dan Tambah transaksi sesuai mandat revisi final. Gunakan data sintetis, teks 100%, pilihan yang konsisten dan animasi yang berhenti saat diam. Sesuai arahan pemilik, segera push setiap checkpoint ke cabang ini lalu cocokkan SHA. Jangan merge, membuat rilis atau memasang aplikasi tanpa izin.
 
 ## Pastikan checkout
 

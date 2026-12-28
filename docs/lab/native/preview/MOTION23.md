@@ -1,5 +1,7 @@
 # Motion 23 · Navigasi, lembar dan kaca Lajur.
 
+**[CP46 · UX Architecture Reset](CP46.md)** berlaku setelah CP45. Mandat revisi final membolehkan perbaikan pada semua menu, dengan prioritas Akun dan Aktivitas/Jurnal. Gunakan tangkapan layar untuk menilai kemunduran. Pertahankan Living Ledger, palet, kaca, privasi dan integritas keuangan. Minta persetujuan desain hanya untuk perubahan arah fundamental. Catatan penguncian visual lama adalah riwayat.
+
 ## CP45 · pantulan tepi navigasi
 
 Setelah tahap 7, pemilik meminta garis kaca yang kembali terlihat di keliling bilah bawah. Pertahankan bagian tengah yang jernih. Baca [CP45](CP45.md) dan [galeri pembanding](galeri/CP45.pdf). Sumber APK `061099d84`. Tampilan langsung saat menggulir di Moto G45 masih perlu diperiksa.

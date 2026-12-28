@@ -1,0 +1,13 @@
+Sumber · e151f4d489a1c6201f700e2b517757afa62eadfc
+Varian · Lab Profile sample · Android G45 · Kunci uji sementara
+> Task :app:lintVitalLabProfile
+BUILD SUCCESSFUL in 4m 47s
+package: name='id.lajur.lab.profile.g45.m23u.cp46' versionCode='1' versionName='0.1.1' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+Verifies
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Number of signers: 1
+Signer #1 certificate SHA-256 digest: 3176de8b0664ee0a8280fec464434eb5916c2d3358d4aab6bdbf8276164cb900
+zipalign 16 KiB · OK
+Tanpa INTERNET dan tanpa application-debuggable
+a15c625fa6c98e0184cb950088ecc38c1ceac3d4f5237249f7880b701767c3e4  Lajur-CP46-G45.apk

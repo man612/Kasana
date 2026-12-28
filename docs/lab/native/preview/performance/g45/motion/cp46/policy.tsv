@@ -1,0 +1,219 @@
+Jenis	ID	Tujuan	Peran	Judul	Aksi	State	Induk	Gulir	Fokus	Risiko keluar	Batas beta
+Panel	Directory	Directory	WorkspacePage	Menu	Browse	Session	SessionOrigin	Content	Reset	NoCommit	-
+Panel	Trend	Trend	DetailPage	Tren saldo	Inspect	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	Bills	Bills	WorkspacePage	Jadwal berulang	Browse	Session	SectionHistory	Host	Reset	NoCommit	-
+Panel	Receipt	Receipt	TaskSheet	Detail transaksi	Complete	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	Editor	Editor	TaskSheet	Tambah transaksi	Complete	Session	SessionOrigin	Host	RestoreEditor	SessionDraft	-
+Panel	Source	Source	PickerSheet	Pilih rekening	Choose	Session	SessionOrigin	Content	Reset	NoCommit	-
+Panel	Destination	Destination	PickerSheet	Tujuan	Choose	Session	SessionOrigin	Content	Reset	NoCommit	-
+Panel	Category	Category	PickerSheet	Kategori	Choose	Session	SessionOrigin	Content	Reset	NoCommit	-
+Panel	Payment	Payment	PickerSheet	Pembayaran	Choose	Session	SessionOrigin	Content	Reset	NoCommit	-
+Panel	Templates	Templates	TaskSheet	Template transaksi	Complete	Session	SessionOrigin	Content	Reset	NoCommit	-
+Panel	TemplateEditor	TemplateEditor	FormPage	Atur template	Save	Session	SessionOrigin	Content	Reset	SessionDraft	-
+Panel	TemplateField	TemplateField	PickerSheet	Pilih detail template	Choose	Session	SessionOrigin	Content	Reset	NoCommit	-
+Panel	TemplateDiscard	TemplateDiscard	Confirmation	Buang perubahan template?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	TemplateDelete	TemplateDelete	Confirmation	Hapus template?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	TemplateApply	TemplateApply	Confirmation	Ganti isi draf?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	Duplicate	Duplicate	Confirmation	Duplikat transaksi?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	OptionalDraftRemove	OptionalDraftRemove	Confirmation	Hapus rincian draf?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	Discard	Discard	Confirmation	Buang draf?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	Lab	Lab	System	Laboratorium desain	System	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	Trial	Trial	System	Simulasi saldo	System	Session	SessionOrigin	Content	Reset	NoCommit	-
+Panel	DatePicker	DatePicker	PickerSheet	Tanggal transaksi	Choose	Session	SessionOrigin	Content	Reset	NoCommit	-
+Panel	Payee	Payee	PickerSheet	Penerima / pengirim	Choose	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	Tags	Tags	PickerSheet	Pilih tag	Choose	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	Split	Split	FlowPage	Pecah kategori	Review	Session	SessionOrigin	Content	Reset	NoCommit	-
+Panel	Delete	Delete	Confirmation	Pindahkan ke sampah?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	Filters	Filters	FilterSheet	Filter jurnal	Apply	FilterDraft	SessionOrigin	Content	Reset	NoCommit	-
+Panel	Batch	Batch	FlowPage	Edit beberapa transaksi	Review	Session	SessionOrigin	Content	Reset	NoCommit	-
+Panel	Planned	Planned	WorkspacePage	Jadwal transaksi	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	Budget	Budget	WorkspacePage	Anggaran	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	Goals	Goals	WorkspacePage	Tujuan	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	Trackers	Trackers	WorkspacePage	Pelacak	Browse	Session	SectionHistory	Host	Reset	NoCommit	-
+Panel	Groups	Groups	WorkspacePage	Grup transaksi	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	PayeeDirectory	PayeeDirectory	WorkspacePage	Penerima / pengirim	Browse	Session	SectionHistory	Host	Reset	NoCommit	-
+Panel	TagDirectory	TagDirectory	WorkspacePage	Tag transaksi	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	WidgetLayout	WidgetLayout	TaskSheet	Atur dasbor	Complete	Session	SessionOrigin	Content	Reset	NoCommit	-
+Panel	WidgetDetail	WidgetDetail	TaskSheet	Detail widget	Complete	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	Period	Period	PickerSheet	Pilih periode	Choose	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	Report	Report	WorkspacePage	Pengeluaran	Browse	Session	SessionOrigin	Content	Reset	NoCommit	-
+Panel	AccountCreate	AccountCreate	FormPage	Tambah akun	Save	LocalForm	SessionOrigin	Content	Reset	UnsavedForm	-
+Panel	AccountDetail	AccountDetail	DetailPage	Detail akun	Inspect	Session	SessionOrigin	Content	Reset	NoCommit	-
+Panel	Categories	Categories	WorkspacePage	Kategori	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	Currencies	Currencies	WorkspacePage	Mata uang	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	Appearance	Appearance	WorkspacePage	Tampilan	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	Feature	Feature	System	Menu	System	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	Trash	Trash	WorkspacePage	Sampah	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	Language	Language	WorkspacePage	Bahasa	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	GoalDetail	GoalDetail	DetailPage	Detail tujuan	Inspect	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	TrackerDetail	TrackerDetail	DetailPage	Detail pelacak	Inspect	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	PayeeDetail	PayeeDetail	DetailPage	Detail penerima / pengirim	Inspect	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	TagDetail	TagDetail	DetailPage	Detail tag	Inspect	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	MetadataEditor	MetadataEditor	FormPage	Kelola data	Save	LocalForm	SessionOrigin	Content	Reset	UnsavedForm	-
+Panel	MetadataDelete	MetadataDelete	Confirmation	Hapus data?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	MetadataMerge	MetadataMerge	FlowPage	Gabungkan penerima	Review	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	MetadataAlias	MetadataAlias	TaskSheet	Kelola alias	Complete	LocalForm	SessionOrigin	Host	Reset	UnsavedForm	-
+Panel	AccountEdit	AccountEdit	FormPage	Ubah akun	Save	LocalForm	SessionOrigin	Content	Reset	UnsavedForm	-
+Panel	AccountAdjust	AccountAdjust	TaskSheet	Penyesuaian saldo	Complete	LocalForm	SessionOrigin	Content	Reset	UnsavedForm	-
+Panel	AccountSort	AccountSort	PickerSheet	Urutkan akun	Choose	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	GroupCreate	GroupCreate	FormPage	Buat grup	Save	LocalForm	SessionOrigin	Content	Reset	UnsavedForm	-
+Panel	GroupDetail	GroupDetail	DetailPage	Detail grup	Inspect	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	GroupEdit	GroupEdit	FormPage	Ubah grup	Save	LocalForm	SessionOrigin	Content	Reset	UnsavedForm	-
+Panel	GroupAdd	GroupAdd	PickerSheet	Pilih transaksi	Choose	Session	SessionOrigin	Content	Reset	NoCommit	-
+Panel	GroupRemove	GroupRemove	Confirmation	Keluarkan transaksi?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	GroupDelete	GroupDelete	Confirmation	Hapus grup?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	CategoryCreate	CategoryCreate	FormPage	Tambah kategori	Save	LocalForm	SessionOrigin	Content	Reset	UnsavedForm	-
+Panel	CategoryDetail	CategoryDetail	DetailPage	Detail kategori	Inspect	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	CategoryEdit	CategoryEdit	FormPage	Ubah kategori	Save	LocalForm	SessionOrigin	Content	Reset	UnsavedForm	-
+Panel	CategoryDelete	CategoryDelete	FlowPage	Hapus kategori?	Review	Session	SessionOrigin	Content	Reset	NoCommit	-
+Panel	GoalCreate	GoalCreate	FormPage	Tambah tujuan	Save	LocalForm	SessionOrigin	Content	Reset	UnsavedForm	-
+Panel	GoalEdit	GoalEdit	FormPage	Ubah tujuan	Save	LocalForm	SessionOrigin	Content	Reset	UnsavedForm	-
+Panel	GoalDelete	GoalDelete	Confirmation	Hapus tujuan?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	TrackerCreate	TrackerCreate	FormPage	Tambah pelacak	Save	LocalForm	SessionOrigin	Content	Reset	UnsavedForm	-
+Panel	TrackerEdit	TrackerEdit	FormPage	Ubah pelacak	Save	LocalForm	SessionOrigin	Content	Reset	UnsavedForm	-
+Panel	TrackerDelete	TrackerDelete	Confirmation	Hapus pelacak?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	TrackerLink	TrackerLink	PickerSheet	Tautkan transaksi	Choose	Session	SessionOrigin	Content	Reset	NoCommit	-
+Panel	TrackerUnlink	TrackerUnlink	Confirmation	Lepas transaksi?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	TrashDetail	TrashDetail	DetailPage	Detail di sampah	Inspect	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	TrashPurge	TrashPurge	Confirmation	Hapus permanen?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	TrashRestoreAll	TrashRestoreAll	Confirmation	Pulihkan semua?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	TrashPurgeAll	TrashPurgeAll	Confirmation	Kosongkan sampah?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	BillDetail	BillDetail	DetailPage	Detail jadwal	Inspect	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	BillCreate	BillCreate	FormPage	Tambah jadwal	Save	LocalForm	SessionOrigin	Content	Reset	UnsavedForm	-
+Panel	BillEdit	BillEdit	FormPage	Ubah jadwal	Save	LocalForm	SessionOrigin	Content	Reset	UnsavedForm	-
+Panel	BillPay	BillPay	FormPage	Catat satu periode	Save	LocalForm	SessionOrigin	Content	Reset	UnsavedForm	-
+Panel	BillSkip	BillSkip	Confirmation	Lewati periode?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	BillDelete	BillDelete	Confirmation	Hapus jadwal?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	BudgetLineDetail	BudgetLineDetail	DetailPage	Detail alokasi	Inspect	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	BudgetLineCreate	BudgetLineCreate	FormPage	Tambah alokasi	Save	LocalForm	SessionOrigin	Content	Reset	UnsavedForm	-
+Panel	BudgetLineEdit	BudgetLineEdit	FormPage	Ubah alokasi	Save	LocalForm	SessionOrigin	Content	Reset	UnsavedForm	-
+Panel	BudgetAssign	BudgetAssign	TaskSheet	Atur nominal	Complete	LocalForm	SessionOrigin	Host	Reset	UnsavedForm	-
+Panel	BudgetLineDelete	BudgetLineDelete	Confirmation	Hapus alokasi?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	BudgetRename	BudgetRename	TaskSheet	Ubah nama anggaran	Complete	LocalForm	SessionOrigin	Host	Reset	UnsavedForm	-
+Panel	Loans	Loans	WorkspacePage	Pinjaman	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	LoanDetail	LoanDetail	DetailPage	Detail pinjaman	Inspect	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	LoanCreate	LoanCreate	FormPage	Tambah pinjaman	Save	LocalForm	SessionOrigin	Content	Reset	UnsavedForm	-
+Panel	LoanEdit	LoanEdit	FormPage	Ubah pinjaman	Save	LocalForm	SessionOrigin	Content	Reset	UnsavedForm	-
+Panel	LoanPay	LoanPay	FormPage	Catat cicilan	Save	LocalForm	SessionOrigin	Content	Reset	UnsavedForm	-
+Panel	LoanPaymentDetail	LoanPaymentDetail	DetailPage	Detail pembayaran	Inspect	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	LoanPaymentDelete	LoanPaymentDelete	Confirmation	Hapus pembayaran?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	LoanCorrect	LoanCorrect	TaskSheet	Koreksi saldo pinjaman	Complete	LocalForm	SessionOrigin	Host	Reset	UnsavedForm	-
+Panel	LoanDelete	LoanDelete	Confirmation	Hapus pinjaman?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	LoanNote	LoanNote	TaskSheet	Tambah catatan	Complete	LocalForm	SessionOrigin	Host	Reset	UnsavedForm	-
+Panel	LoanLink	LoanLink	PickerSheet	Tautkan pembayaran	Choose	Session	SessionOrigin	Content	Reset	NoCommit	-
+Panel	LoanUnlink	LoanUnlink	Confirmation	Lepas tautan pembayaran?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	AccountGroups	AccountGroups	WorkspacePage	Grup akun	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	AccountGroupDetail	AccountGroupDetail	DetailPage	Detail grup akun	Inspect	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	AccountGroupCreate	AccountGroupCreate	FormPage	Tambah grup akun	Save	LocalForm	SessionOrigin	Content	Reset	UnsavedForm	-
+Panel	AccountGroupEdit	AccountGroupEdit	FormPage	Ubah grup akun	Save	LocalForm	SessionOrigin	Content	Reset	UnsavedForm	-
+Panel	AccountGroupMove	AccountGroupMove	PickerSheet	Pindahkan grup	Choose	Session	SessionOrigin	Content	Reset	NoCommit	-
+Panel	AccountGroupLink	AccountGroupLink	PickerSheet	Pilih rekening	Choose	Session	SessionOrigin	Content	Reset	NoCommit	-
+Panel	AccountGroupUnlink	AccountGroupUnlink	Confirmation	Lepas akun?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	AccountGroupDelete	AccountGroupDelete	Confirmation	Hapus grup akun?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	Inventory	Inventory	WorkspacePage	Inventaris kendaraan	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	VehicleDetail	VehicleDetail	DetailPage	Detail kendaraan	Inspect	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	VehicleCreate	VehicleCreate	FormPage	Tambah kendaraan	Save	LocalForm	SessionOrigin	Content	Reset	UnsavedForm	-
+Panel	VehicleEdit	VehicleEdit	FormPage	Ubah kendaraan	Save	LocalForm	SessionOrigin	Content	Reset	UnsavedForm	-
+Panel	VehicleOverride	VehicleOverride	TaskSheet	Sesuaikan nilai	Complete	LocalForm	SessionOrigin	Host	Reset	UnsavedForm	-
+Panel	VehicleDelete	VehicleDelete	Confirmation	Hapus kendaraan?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	General	General	WorkspacePage	Pengaturan umum	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	DataManagement	DataManagement	WorkspacePage	Pengelolaan data	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	DataExport	DataExport	WorkspacePage	Ekspor data	Browse	Session	SectionHistory	Host	Reset	NoCommit	-
+Panel	DataExportConfigure	DataExportConfigure	FlowPage	Atur ekspor	Review	Session	SessionOrigin	Content	Reset	NoCommit	-
+Panel	DataImport	DataImport	WorkspacePage	Impor data	Browse	Session	SectionHistory	Host	Reset	NoCommit	-
+Panel	CsvImport	CsvImport	FlowPage	Impor CSV	Review	Session	SessionOrigin	Content	Reset	NoCommit	-
+Panel	CsvHistory	CsvHistory	WorkspacePage	Riwayat impor	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	CsvBatchDetail	CsvBatchDetail	DetailPage	Rincian impor	Inspect	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	CsvBatchDelete	CsvBatchDelete	Confirmation	Batalkan impor?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	Automations	Automations	WorkspacePage	Aturan otomatis	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	AutomationEditor	AutomationEditor	FormPage	Aturan otomatis	Save	Session	SessionOrigin	Content	Reset	SessionDraft	-
+Panel	AutomationDiscard	AutomationDiscard	Confirmation	Buang perubahan?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	AutomationDelete	AutomationDelete	Confirmation	Hapus aturan?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	AutomationHistory	AutomationHistory	WorkspacePage	Terapkan ke riwayat	Browse	Session	SessionOrigin	Content	Reset	NoCommit	-
+Panel	Optimizations	Optimizations	WorkspacePage	Cek transaksi	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	Reconciliation	Reconciliation	WorkspacePage	Cek transaksi ganda	Browse	Session	SessionOrigin	Content	Reset	NoCommit	-
+Panel	ReconcileConfirm	ReconcileConfirm	FlowPage	Periksa pilihan	Review	Session	SessionOrigin	Content	Reset	NoCommit	-
+Panel	ReconcileRestore	ReconcileRestore	Confirmation	Pulihkan transaksi?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	TransferScan	TransferScan	WorkspacePage	Deteksi transfer	Browse	Session	SessionOrigin	Content	Reset	NoCommit	-
+Panel	TransferConfirm	TransferConfirm	Confirmation	Tautkan transfer?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	Investments	Investments	WorkspacePage	Investasi	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	PortfolioDetail	PortfolioDetail	DetailPage	Detail portofolio	Inspect	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	PortfolioEditor	PortfolioEditor	FormPage	Atur portofolio	Save	LocalForm	SessionOrigin	Content	Reset	UnsavedForm	-
+Panel	PortfolioDelete	PortfolioDelete	Confirmation	Hapus portofolio?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	PortfolioEventEditor	PortfolioEventEditor	FlowPage	Aktivitas investasi	Review	LocalForm	SessionOrigin	Content	Reset	UnsavedForm	-
+Panel	PortfolioEventDelete	PortfolioEventDelete	Confirmation	Hapus catatan?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	PortfolioImport	PortfolioImport	FlowPage	Impor investasi	Review	Session	SessionOrigin	Content	Reset	NoCommit	Trades
+Panel	RegisterImport	RegisterImport	FlowPage	Impor dari YNAB	Review	Session	SessionOrigin	Content	Reset	NoCommit	Import
+Panel	PayeeSettings	PayeeSettings	WorkspacePage	Pengaturan penerima	Browse	Session	SectionHistory	Host	Reset	NoCommit	-
+Panel	PayeeBulkConfirm	PayeeBulkConfirm	Confirmation	Terapkan ke semua penerima?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	Venture	Venture	WorkspacePage	Pendanaan usaha	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	VenturePlatforms	VenturePlatforms	WorkspacePage	Platform pendanaan	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	VenturePlatformEditor	VenturePlatformEditor	FormPage	Atur platform	Save	LocalForm	SessionOrigin	Content	Reset	UnsavedForm	-
+Panel	VenturePlatformDelete	VenturePlatformDelete	Confirmation	Hapus platform?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	VentureDealDetail	VentureDealDetail	DetailPage	Detail pendanaan	Inspect	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	VentureDealEditor	VentureDealEditor	FormPage	Atur pendanaan	Save	LocalForm	SessionOrigin	Content	Reset	UnsavedForm	-
+Panel	VentureDealDelete	VentureDealDelete	Confirmation	Hapus pendanaan?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	VentureEventEditor	VentureEventEditor	FormPage	Catat aktivitas	Save	LocalForm	SessionOrigin	Content	Reset	UnsavedForm	-
+Panel	VentureEventDelete	VentureEventDelete	Confirmation	Hapus aktivitas?	Confirm	Session	SessionOrigin	Host	Reset	Confirmation	-
+Panel	Security	Security	WorkspacePage	Keamanan	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	SecurityMethods	SecurityMethods	WorkspacePage	Metode masuk	Browse	Session	SectionHistory	Host	Reset	NoCommit	-
+Panel	SecuritySessions	SecuritySessions	WorkspacePage	Sesi aktif	Browse	Session	SectionHistory	Host	Reset	NoCommit	-
+Panel	SecurityPassword	SecurityPassword	FormPage	Kata sandi	Save	LocalForm	SectionHistory	Host	Reset	UnsavedForm	-
+Panel	SecurityDanger	SecurityDanger	WorkspacePage	Zona berbahaya	Browse	Session	SectionHistory	Host	Reset	NoCommit	-
+Panel	AiSettings	AiSettings	WorkspacePage	Pengaturan AI	Browse	Session	SessionOrigin	Host	Reset	NoCommit	AI
+Panel	AiConnectedApps	AiConnectedApps	WorkspacePage	Aplikasi terhubung	Browse	Session	SectionHistory	Host	Reset	NoCommit	Consent
+Panel	OAuthConsent	OAuthConsent	FlowPage	Persetujuan akses	Review	Session	SessionOrigin	Host	Reset	NoCommit	Consent
+Panel	OAuthCallbackLab	OAuthCallbackLab	FlowPage	Callback OAuth	Review	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	SharedWithMe	SharedWithMe	WorkspacePage	Berbagi dengan saya	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	Household	Household	WorkspacePage	Rumah tangga	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	AiModels	AiModels	WorkspacePage	Model AI	Browse	Session	SectionHistory	Host	Reset	NoCommit	AI
+Panel	AiFeatures	AiFeatures	WorkspacePage	Fitur AI	Browse	Session	SectionHistory	Host	Reset	NoCommit	AI
+Panel	AiCategorization	AiCategorization	WorkspacePage	Kategorisasi AI	Browse	Session	SessionOrigin	Content	Reset	NoCommit	AI
+Panel	StatementImport	StatementImport	FlowPage	Impor mutasi	Review	Session	SessionOrigin	Host	Reset	NoCommit	Import
+Panel	MoneyImport	MoneyImport	FlowPage	Microsoft Money	Review	Session	SessionOrigin	Host	Reset	NoCommit	Import
+Panel	BankConnections	BankConnections	WorkspacePage	Koneksi rekening	Browse	Session	SessionOrigin	Host	Reset	NoCommit	Bank
+Panel	BankConnectionDetail	BankConnectionDetail	DetailPage	Detail koneksi	Inspect	Session	SessionOrigin	Host	Reset	NoCommit	Bank
+Panel	Billing	Billing	WorkspacePage	Paket & tagihan	Browse	Session	SessionOrigin	Host	Reset	NoCommit	Billing
+Panel	Administration	Administration	WorkspacePage	Administrasi	Browse	Session	SessionOrigin	Host	Reset	NoCommit	Operator
+Panel	RouteCheck	RouteCheck	FlowPage	Uji navigasi	Review	Session	SessionOrigin	Host	Reset	NoCommit	-
+Panel	NotFound	NotFound	System	Rute tidak tersedia	System	Session	SessionOrigin	Host	Reset	NoCommit	-
+Menu	AccountList	Accounts	Tab	Daftar akun	Browse	Session	Root	Content	Reset	NoCommit	-
+Menu	Loans	Loans	WorkspacePage	Pinjaman	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Menu	Inventory	Inventory	WorkspacePage	Inventaris kendaraan	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Menu	Investments	Investments	WorkspacePage	Investasi	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Menu	Venture	Venture	WorkspacePage	Pendanaan usaha	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Menu	Journal	Journal	Tab	Jurnal	Browse	Session	Root	Content	Reset	NoCommit	-
+Menu	Groups	Groups	WorkspacePage	Grup transaksi	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Menu	Optimizations	Optimizations	WorkspacePage	Cek transaksi	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Menu	Automations	Automations	WorkspacePage	Aturan otomatis	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Menu	Trash	Trash	WorkspacePage	Sampah	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Menu	Budget	Budget	WorkspacePage	Anggaran	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Menu	Goals	Goals	WorkspacePage	Tujuan	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Menu	Trackers	Trackers	WorkspacePage	Pelacak	Browse	Session	SectionHistory	Host	Reset	NoCommit	-
+Menu	Subscriptions	Bills	WorkspacePage	Jadwal berulang	Browse	Session	SectionHistory	Host	Reset	NoCommit	-
+Menu	Planned	Planned	WorkspacePage	Jadwal transaksi	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Menu	Appearance	Appearance	WorkspacePage	Tampilan	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Menu	Language	Language	WorkspacePage	Bahasa	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Menu	General	General	WorkspacePage	Pengaturan umum	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Menu	Security	Security	WorkspacePage	Keamanan	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Menu	Billing	Billing	WorkspacePage	Paket & tagihan	Browse	Session	SessionOrigin	Host	Reset	NoCommit	Billing
+Menu	Currencies	Currencies	WorkspacePage	Mata uang	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Menu	Categories	Categories	WorkspacePage	Kategori	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Menu	Tags	TagDirectory	WorkspacePage	Tag transaksi	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Menu	Payees	PayeeDirectory	WorkspacePage	Penerima / pengirim	Browse	Session	SectionHistory	Host	Reset	NoCommit	-
+Menu	AccountGroups	AccountGroups	WorkspacePage	Grup akun	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Menu	ImportExport	DataManagement	WorkspacePage	Pengelolaan data	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Menu	Ai	AiSettings	WorkspacePage	Pengaturan AI	Browse	Session	SessionOrigin	Host	Reset	NoCommit	AI
+Menu	Connected	BankConnections	WorkspacePage	Koneksi rekening	Browse	Session	SessionOrigin	Host	Reset	NoCommit	Bank
+Menu	Sharing	SharedWithMe	WorkspacePage	Berbagi dengan saya	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Menu	Household	Household	WorkspacePage	Rumah tangga	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Menu	Administration	Administration	WorkspacePage	Administrasi	Browse	Session	SessionOrigin	Host	Reset	NoCommit	Operator
+Laporan	Spending	Report	WorkspacePage	Pengeluaran	Browse	Session	SessionOrigin	Content	Reset	NoCommit	-
+Laporan	Trends	Report	WorkspacePage	Tren saldo	Browse	Session	SessionOrigin	Content	Reset	NoCommit	-
+Laporan	CashFlow	Report	WorkspacePage	Arus kas	Browse	Session	SessionOrigin	Content	Reset	NoCommit	-
+Laporan	NetWorth	Report	WorkspacePage	Kekayaan bersih	Browse	Session	SessionOrigin	Content	Reset	NoCommit	-
+Laporan	Pivot	Report	WorkspacePage	Tabel transaksi	Browse	Session	SessionOrigin	Content	Reset	NoCommit	-
+Laporan	Drivers	Report	WorkspacePage	Perubahan saldo	Browse	Session	SessionOrigin	Content	Reset	NoCommit	-
+Laporan	Contributions	Report	WorkspacePage	Kontribusi investasi	Browse	Session	SessionOrigin	Host	Reset	NoCommit	-
+Laporan	InvestmentCalculator	Report	FormPage	Kalkulator investasi	Save	Session	SessionOrigin	Content	Reset	NoCommit	-
+Laporan	Fire	Report	FormPage	Bebas finansial	Save	Session	SessionOrigin	Content	Reset	NoCommit	-

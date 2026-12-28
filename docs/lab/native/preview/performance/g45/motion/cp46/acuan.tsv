@@ -1,0 +1,38 @@
+Gambar	CP45 vs visual.json	CP46 vs visual.json	Piksel RGB berubah CP45 ke CP46
+Accounts-dark-390	38 tiles, mean difference 3.19	43 tiles, mean difference 3.69	2848
+Accounts-light-390	36 tiles, mean difference 4.63	41 tiles, mean difference 4.99	2859
+Analysis-dark-390	143 tiles, mean difference 14.59	143 tiles, mean difference 14.59	0
+Analysis-light-390	90 tiles, mean difference 10.64	90 tiles, mean difference 10.64	0
+Journal-dark-390	19 tiles, mean difference 2.56	96 tiles, mean difference 9.70	77649
+Journal-light-390	11 tiles, mean difference 2.17	68 tiles, mean difference 7.24	77609
+dashboard-dark-390	66 tiles, mean difference 7.75	66 tiles, mean difference 7.75	0
+dashboard-dark-id-320	67 tiles, mean difference 7.49	67 tiles, mean difference 7.49	0
+dashboard-light-390	65 tiles, mean difference 8.12	65 tiles, mean difference 8.12	0
+editor-filled-id-390	82 tiles, mean difference 11.03	82 tiles, mean difference 11.03	0
+editor-long-id-320	101 tiles, mean difference 11.46	101 tiles, mean difference 11.46	0
+editor-transfer-id-390	35 tiles, mean difference 5.49	35 tiles, mean difference 5.49	0
+home-large-id-412	7 tiles, mean difference 1.48	7 tiles, mean difference 1.48	0
+journal-actions-id-390	130 tiles, mean difference 14.83	163 tiles, mean difference 17.38	307243
+journal-batch-category-id-390	88 tiles, mean difference 12.16	180 tiles, mean difference 19.78	197944
+journal-dark-id-320	11 tiles, mean difference 3.15	15 tiles, mean difference 3.48	4438
+journal-filter-type-id-390	94 tiles, mean difference 12.61	78 tiles, mean difference 11.13	121475
+journal-slip-id-390	18 tiles, mean difference 2.70	98 tiles, mean difference 9.84	77364
+schedule-planning-id-390	12 tiles, mean difference 1.41	67 tiles, mean difference 10.47	273850
+u0-private-Dashboard-id-390	34 tiles, mean difference 6.25	34 tiles, mean difference 6.25	0
+u0-private-Journal-id-390	18 tiles, mean difference 2.36	94 tiles, mean difference 9.39	75439
+u0-private-list-id-390	34 tiles, mean difference 3.19	37 tiles, mean difference 3.43	1590
+workspace-accounts-id-390	37 tiles, mean difference 3.21	41 tiles, mean difference 3.57	1590
+workspace-analysis-id-390	140 tiles, mean difference 14.55	140 tiles, mean difference 14.55	0
+workspace-dashboard-id-390	67 tiles, mean difference 7.94	67 tiles, mean difference 7.94	0
+workspace-journal-id-390	18 tiles, mean difference 2.70	98 tiles, mean difference 9.84	77364
+directory-stack-320	21 tiles, mean difference 4.39	137 tiles, mean difference 13.51	152874
+directory-paired-390	16 tiles, mean difference 4.50	130 tiles, mean difference 14.03	222738
+paper-Classic	—	—	0
+sheet-corners-Classic-390	—	—	270309
+sleeve-Classic	—	—	1590
+paper-Soft	—	—	0
+sheet-corners-Soft-390	—	—	270296
+sleeve-Soft	—	—	1590
+paper-Round	—	—	0
+sheet-corners-Round-390	—	—	270063
+sleeve-Round	—	—	1590

@@ -1,0 +1,1407 @@
+Baris CSV CP34	Berkas CP34	Baris kode CP34	ID CP34	Hasil	Contoh ID	Contoh tes
+2	AccessBookScreen.kt	38	access-email	ID tanpa input	—	—
+3	AccessBookScreen.kt	43	access-go	ID tanpa input	—	—
+4	AccessBookScreen.kt	48	access-switch	ID tanpa input	—	—
+5	AccessBookScreen.kt	84	device-methods	ID tanpa input	—	—
+6	AccessBookScreen.kt	110	delete-ack	ID tanpa input	—	—
+7	AccessBookScreen.kt	111	delete-confirm	ID tanpa input	—	—
+8	AccessBookScreen.kt	122	device-change	ID tanpa input	—	—
+9	AccessBookScreen.kt	131	device-confirm	ID tanpa input	—	—
+10	AccessBookScreen.kt	139	device-refresh	ID tanpa input	—	—
+11	AccessBookScreen.kt	140	device-revoke	ID tanpa input	—	—
+12	AccessBookScreen.kt	144	device-password	ID tanpa input	—	—
+13	AccessBookScreen.kt	145	device-exit	ID tanpa input	—	—
+14	AccessBookScreen.kt	150	device-delete	ID tanpa input	—	—
+15	AccessBookScreen.kt	153	device-cancel	ID tanpa input	—	—
+16	AccessBookScreen.kt	154	device-back	ID tanpa input	—	—
+17	AccessBookScreen.kt	187	directory-back	ID tanpa input	—	—
+18	AccessBookScreen.kt	211	book-devices	ID tanpa input	—	—
+19	AccessReview.kt	71	access-hold	ID sama	access-hold	LabRenderTest.billingReviewDropsHeldResultsOnRoleChangeExitAndRecreation
+20	AccessReview.kt	73	access-apply	ID sama	access-apply	LabRenderTest.billingReviewDropsHeldResultsOnRoleChangeExitAndRecreation
+21	AccessReview.kt	79	access-cancel	ID sama	access-cancel	LabRenderTest.billingReviewDropsHeldResultsOnRoleChangeExitAndRecreation
+22	AccountGroupPanel.kt	54	ag-create	ID sama	ag-create	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+23	AccountGroupPanel.kt	80	ag-row-…	Awalan	ag-row-56f15fe1-65fa-4e7f-91c2-a300fd39a25c	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+24	AccountGroupPanel.kt	93	ag-parent	ID sama	ag-parent	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+25	AccountGroupPanel.kt	108	ag-link	ID sama	ag-link	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+26	AccountGroupPanel.kt	109	ag-subgroup	ID sama	ag-subgroup	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+27	AccountGroupPanel.kt	114	ag-edit	ID sama	ag-edit	LabRenderTest.cp30PayeeGroupsAndRuleControlsReturnToTheirParents
+28	AccountGroupPanel.kt	115	ag-move	ID sama	ag-move	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+29	AccountGroupPanel.kt	121	ag-child-…	Awalan	ag-child-56f15fe1-65fa-4e7f-91c2-a300fd39a25c	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+30	AccountGroupPanel.kt	131	ag-detail-account-…	Awalan	ag-detail-account-00000000-0000-4000-8000-000000000200	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+31	AccountGroupPanel.kt	132	ag-unlink-…	Awalan	ag-unlink-00000000-0000-4000-8000-000000000200	LabRenderTest.cp30PayeeGroupsAndRuleControlsReturnToTheirParents
+32	AccountGroupPanel.kt	136	ag-delete	ID sama	ag-delete	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+33	AccountGroupPanel.kt	158	ag-name	ID sama	ag-name	LabRenderTest.cp39GroupMemberReturnsToTheSameGroupAndCancelLeavesLinksIntact
+34	AccountGroupPanel.kt	160	ag-initials	ID tanpa input	—	—
+35	AccountGroupPanel.kt	165	ag-save	ID sama	ag-save	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+36	AccountGroupPanel.kt	181	ag-move-root	ID sama	ag-move-root	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+37	AccountGroupPanel.kt	183	ag-move-…	Awalan	ag-move-root	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+38	AccountGroupPanel.kt	189	ag-move-save	ID sama	ag-move-save	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+39	AccountGroupPanel.kt	208	ag-account-…	Awalan	ag-account-00000000-0000-4000-8000-000000000200	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+40	AccountGroupPanel.kt	232	ag-link-save	ID sama	ag-link-save	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+41	AccountGroupPanel.kt	242	ag-confirm	ID sama	ag-confirm	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+42	AccountLifecycle.kt	128	account-revision-confirm	ID sama	account-revision-confirm	LabRenderTest.cp39EmptyAccountIsRemovedOnlyAfterExplicitConfirmation
+43	AccountLifecycle.kt	137	account-revision-cancel	ID sama	account-revision-cancel	LabRenderTest.cp39EmptyAccountIsRemovedOnlyAfterExplicitConfirmation
+44	AccountLifecycle.kt	142	opening-review	ID sama	opening-review	LabRenderTest.cp31AccountPagesReturnToDetailsAndBackCancelsTheReview
+45	AccountLifecycle.kt	146	opening-back	ID tanpa input	—	—
+46	AccountLifecycle.kt	148	opening-edit	ID sama	opening-edit	LabRenderTest.cp31AccountPagesReturnToDetailsAndBackCancelsTheReview
+47	AccountLifecycle.kt	150	account-archive	ID sama	account-archive	LabRenderTest.cp39OpeningReviewBackAndHistoryRespectTheActiveAccount
+48	AccountLifecycle.kt	154	account-remove-unused	ID sama	account-remove-unused	LabRenderTest.cp39EmptyAccountIsRemovedOnlyAfterExplicitConfirmation
+49	AccountPanels.kt	36		Periksa manual	—	—
+50	AccountPanels.kt	46		Periksa manual	—	—
+51	AccountPanels.kt	91	account-return	ID sama	account-return	LabRenderTest.cp39ForecastAndCardChoiceRestAtTheSameValues
+52	AccountPanels.kt	108	account-name	ID sama	account-name	LabRenderTest.cp46RecreatedAccountDraftAndValueSheetShareExitProtection
+53	AccountPanels.kt	118	account-initials	ID tanpa input	—	—
+54	AccountPanels.kt	129	account-kind	ID sama	account-kind	LabRenderTest.accountCreateEditSortAndReconciliationPreserveHistory
+55	AccountPanels.kt	134	account-kind-…	Awalan	account-kind-cash	LabRenderTest.accountCreateEditSortAndReconciliationPreserveHistory
+56	AccountPanels.kt	140	account-payment	ID sama	account-payment	LabRenderTest.accountCreateEditSortAndReconciliationPreserveHistory
+57	AccountPanels.kt	145	account-payment-…	Awalan	account-payment-cash	LabRenderTest.accountCreateEditSortAndReconciliationPreserveHistory
+58	AccountPanels.kt	165	account-save	ID sama	account-save	LabRenderTest.cp39EmptyAccountIsRemovedOnlyAfterExplicitConfirmation
+59	AccountPanels.kt	205	account-detail-back	ID sama	account-detail-back	LabRenderTest.cp31AccountPagesReturnToDetailsAndBackCancelsTheReview
+60	AccountPanels.kt	221		Periksa manual	—	—
+61	AccountPanels.kt	235	account-edit	ID sama	account-edit	LabRenderTest.cp39AccountAppearanceStaysInDraftAndCanBeCancelled
+62	AccountPanels.kt	243	account-record	ID sama	account-record	LabRenderTest.emptyCollectionsNeverSupplyFakeFiguresOrPostDuringNavigation
+63	AccountPanels.kt	247	account-transfer	ID tanpa input	—	—
+64	AccountPanels.kt	259	account-undo-adjustment	ID sama	account-undo-adjustment	LabRenderTest.accountCreateEditSortAndReconciliationPreserveHistory
+65	AccountPanels.kt	268	account-journal	ID sama	account-journal	LabRenderTest.cp39OpeningReviewBackAndHistoryRespectTheActiveAccount
+66	AccountPanels.kt	285	account-adjust	ID sama	account-adjust	LabRenderTest.accountCreateEditSortAndReconciliationPreserveHistory
+67	AccountPanels.kt	307	account-row-…	Awalan tanpa input	—	—
+68	AccountPanels.kt	356	adjust-amount	ID sama	adjust-amount	LabRenderTest.dateErrorsAndAdaptiveCorrectionPickerNeverAuthorizeAnInvalidTime
+69	AccountPanels.kt	374	adjust-date	ID sama	adjust-date	LabRenderTest.dateErrorsAndAdaptiveCorrectionPickerNeverAuthorizeAnInvalidTime
+70	AccountPanels.kt	379		Periksa manual	—	—
+71	AccountPanels.kt	381		Periksa manual	—	—
+72	AccountPanels.kt	404	adjust-earlier	ID tanpa input	—	—
+73	AccountPanels.kt	407	adjust-later	ID tanpa input	—	—
+74	AccountPanels.kt	412	adjust-day-…	Awalan	adjust-day-2026-12-15	LabRenderTest.dateErrorsAndAdaptiveCorrectionPickerNeverAuthorizeAnInvalidTime
+75	AccountPanels.kt	444	adjust-clock	ID sama	adjust-clock	LabRenderTest.dateErrorsAndAdaptiveCorrectionPickerNeverAuthorizeAnInvalidTime
+76	AccountPanels.kt	446	adjust-note	ID tanpa input	—	—
+77	AccountPanels.kt	459	adjust-save	ID sama	adjust-save	LabRenderTest.accountCreateEditSortAndReconciliationPreserveHistory
+78	AccountPanels.kt	473	account-sort-…	Awalan	account-sort-Name	LabRenderTest.cp38HeaderControlsShareHeightAndKeepTheSameMonthOnCancel
+79	ActivityMap.kt	82	activity-…	Awalan	activity-day-prev	LabRenderTest.inspectContributionsAndFollowARealDate
+80	ActivityMap.kt	197	activity-open	ID sama	activity-open	LabRenderTest.inspectContributionsAndFollowARealDate
+81	AdaptiveSections.kt	159	end-preview	ID sama	end-preview	LabRenderTest.settingsPreviewShowsOnlyTheChosenSampleRoleAndForgetsItOnExit
+82	AdaptiveSections.kt	203	rail-help	ID sama	rail-help	LabRenderTest.cp30SettingsOpenFromMenuAndReturnToTheSameList
+83	AiCategorizationPanel.kt	39		Periksa manual	—	—
+84	AiCategorizationPanel.kt	60	ai-cat-configure	ID tanpa input	—	—
+85	AiCategorizationPanel.kt	76	ai-cat-cancel	ID sama	ai-cat-cancel	LabRenderTest.aiCategorizationReviewsRealLocalCandidatesWithoutDispatch
+86	AiCategorizationPanel.kt	85	ai-cat-clear	ID tanpa input	—	—
+87	AiCategorizationPanel.kt	86	ai-cat-all	ID sama	ai-cat-all	LabRenderTest.aiCategorizationReviewsRealLocalCandidatesWithoutDispatch
+88	AiCategorizationPanel.kt	92	ai-cat-row-…	Awalan	ai-cat-row-00000000-0000-4000-8000-000000001622	LabRenderTest.aiCategorizationReviewsRealLocalCandidatesWithoutDispatch
+89	AiCategorizationPanel.kt	104	ai-cat-review	ID sama	ai-cat-review	LabRenderTest.aiCategorizationReviewsRealLocalCandidatesWithoutDispatch
+90	AiCategorizationPanel.kt	107	ai-cat-run	ID tanpa input	—	—
+91	AiConfigurationPanels.kt	56	ai-profile-add	ID sama	ai-profile-add	LabRenderTest.aiConfigurationResolvesPrivateProfilesAndClearsDeletedPins
+92	AiConfigurationPanels.kt	61	ai-profile-name	ID tanpa input	—	—
+93	AiConfigurationPanels.kt	67	ai-provider-…	Awalan tanpa input	—	—
+94	AiConfigurationPanels.kt	70	ai-profile-model	ID tanpa input	—	—
+95	AiConfigurationPanels.kt	72	ai-profile-save	ID sama	ai-profile-save	LabRenderTest.aiConfigurationResolvesPrivateProfilesAndClearsDeletedPins
+96	AiConfigurationPanels.kt	77		Periksa manual	—	—
+97	AiConfigurationPanels.kt	88	ai-profile-delete-confirm	ID sama	ai-profile-delete-confirm	LabRenderTest.aiConfigurationResolvesPrivateProfilesAndClearsDeletedPins
+98	AiConfigurationPanels.kt	91		Periksa manual	—	—
+99	AiConfigurationPanels.kt	94	ai-profile-edit-…	Awalan tanpa input	—	—
+100	AiConfigurationPanels.kt	95	ai-profile-duplicate-…	Awalan tanpa input	—	—
+101	AiConfigurationPanels.kt	97	ai-profile-default-…	Awalan tanpa input	—	—
+102	AiConfigurationPanels.kt	98	ai-profile-health-…	Awalan	ai-profile-health-sample-ai-1	LabRenderTest.aiConfigurationResolvesPrivateProfilesAndClearsDeletedPins
+103	AiConfigurationPanels.kt	101	ai-profile-delete-…	Awalan	ai-profile-delete-sample-ai-1	LabRenderTest.aiConfigurationResolvesPrivateProfilesAndClearsDeletedPins
+104	AiConfigurationPanels.kt	125	ai-feature-…	Awalan	ai-feature-Categorization	LabRenderTest.aiConfigurationResolvesPrivateProfilesAndClearsDeletedPins
+105	AiConfigurationPanels.kt	131	ai-pick-auto	ID tanpa input	—	—
+106	AiConfigurationPanels.kt	133	ai-pick-…	Awalan	ai-pick-sample-ai-1	LabRenderTest.aiConfigurationResolvesPrivateProfilesAndClearsDeletedPins
+107	AiConfigurationPanels.kt	147	ai-instructions-save	ID tanpa input	—	—
+108	AiConfigurationPanels.kt	150	ai-manage-models	ID tanpa input	—	—
+109	AssetReview.kt	78	week-item-…	Awalan tanpa input	—	—
+110	AssetReview.kt	84	week-show	ID tanpa input	—	—
+111	AssetReview.kt	101		Periksa manual	—	—
+112	AssetReview.kt	114	account-risk	ID sama	account-risk	LabRenderTest.cp32DailyChangesRiskAndChartCursors
+113	AssetReview.kt	119	risk-account-…	Awalan tanpa input	—	—
+114	AssetReview.kt	132		Periksa manual	—	—
+115	AssetReview.kt	141	forecast-plan-…	Awalan tanpa input	—	—
+116	AssetReview.kt	189	extra-principal	ID tanpa input	—	—
+117	AssetReview.kt	191	loan-extra	ID tanpa input	—	—
+118	AssetReview.kt	198	extra-review	ID tanpa input	—	—
+119	AutomationPanel.kt	37		Periksa manual	—	—
+120	AutomationPanel.kt	42	$tag-$i	ID tanpa input	—	—
+121	AutomationPanel.kt	52		Periksa manual	—	—
+122	AutomationPanel.kt	55	$tag-search	ID tanpa input	—	—
+123	AutomationPanel.kt	64	$tag-…	Awalan tanpa input	—	—
+124	AutomationPanel.kt	70	$tag-more	ID tanpa input	—	—
+125	AutomationPanel.kt	72	$tag-done	ID tanpa input	—	—
+126	AutomationPanel.kt	83	$tag-text	ID tanpa input	—	—
+127	AutomationPanel.kt	94	$tag-low	ID tanpa input	—	—
+128	AutomationPanel.kt	95	$tag-high	ID tanpa input	—	—
+129	AutomationPanel.kt	106	$tag-note	ID tanpa input	—	—
+130	AutomationPanel.kt	137	auto-create	ID sama	auto-create	LabRenderTest.automationRuleEditorAndHistoryAreInteractive
+131	AutomationPanel.kt	145	auto-undo	ID sama	auto-undo	LabRenderTest.optimizationPickerReviewsDifferencesAndOnlyUpdatesSelectedRows
+132	AutomationPanel.kt	154	auto-filter	ID tanpa input	—	—
+133	AutomationPanel.kt	155	auto-query	ID tanpa input	—	—
+134	AutomationPanel.kt	157	auto-filter-…	Awalan tanpa input	—	—
+135	AutomationPanel.kt	167	auto-rule-…	Awalan tanpa input	—	—
+136	AutomationPanel.kt	192		Periksa manual	—	—
+137	AutomationPanel.kt	196	auto-history-…	Awalan	auto-history-row-csv-picker-2	LabRenderTest.optimizationPickerReviewsDifferencesAndOnlyUpdatesSelectedRows
+138	AutomationPanel.kt	199	auto-delete-…	Awalan	auto-delete-audit	LabRenderTest.cp30PayeeGroupsAndRuleControlsReturnToTheirParents
+139	AutomationPanel.kt	210	auto-name	ID tanpa input	—	—
+140	AutomationPanel.kt	213	auto-enabled	ID tanpa input	—	—
+141	AutomationPanel.kt	218		Periksa manual	—	—
+142	AutomationPanel.kt	222		Periksa manual	—	—
+143	AutomationPanel.kt	224	auto-add-condition	ID tanpa input	—	—
+144	AutomationPanel.kt	228		Periksa manual	—	—
+145	AutomationPanel.kt	230	auto-add-action	ID tanpa input	—	—
+146	AutomationPanel.kt	233	auto-preview	ID sama	auto-preview	LabRenderTest.automationRuleEditorAndHistoryAreInteractive
+147	AutomationPanel.kt	243	auto-save	ID sama	auto-save	LabRenderTest.automationRuleEditorAndHistoryAreInteractive
+148	AutomationPanel.kt	261	history-all	ID tanpa input	—	—
+149	AutomationPanel.kt	262	history-clear	ID sama	history-clear	LabRenderTest.optimizationPickerReviewsDifferencesAndOnlyUpdatesSelectedRows
+150	AutomationPanel.kt	269	auto-history-row-…	Awalan	auto-history-row-csv-picker-2	LabRenderTest.optimizationPickerReviewsDifferencesAndOnlyUpdatesSelectedRows
+151	AutomationPanel.kt	277	history-retry	ID tanpa input	—	—
+152	AutomationPanel.kt	280	auto-history-apply	ID sama	auto-history-apply	LabRenderTest.optimizationPickerReviewsDifferencesAndOnlyUpdatesSelectedRows
+153	AutomationPanel.kt	283	auto-confirm	ID tanpa input	—	—
+154	AutomationPanel.kt	295	auto-discard	ID tanpa input	—	—
+155	BalanceInspector.kt	43		Periksa manual	—	—
+156	BalanceInspector.kt	64	balance-day-$i	ID tanpa input	—	—
+157	BalanceInspector.kt	75		Periksa manual	—	—
+158	BalanceInspector.kt	149	day-journal	ID sama	day-journal	LabRenderTest.inspectByTapDragAndDayButtonsThenOpenOnlyThatJournalDay
+159	BillBalances.kt	49	bill-simulation	ID sama	bill-simulation	LabRenderTest.switchBillProjectionAccountTermAndIncomeWithoutPosting
+160	BillBalances.kt	62	simulate-…	Awalan	simulate-00000000-0000-4000-8000-000000000205	LabRenderTest.switchBillProjectionAccountTermAndIncomeWithoutPosting
+161	BillBalances.kt	66		Periksa manual	—	—
+162	BillBalances.kt	72		Periksa manual	—	—
+163	BillPanel.kt	65	bill-create	ID sama	bill-create	LabRenderTest.cp41DailyEnglishReducedMotionAndEmpty
+164	BillPanel.kt	83	bill-list	ID sama	bill-list	LabRenderTest.cp34InspectAndCancelSecondaryActions
+165	BillPanel.kt	102	bill-calendar	ID sama	bill-calendar	LabRenderTest.cp41PostponeCancelRestoreSkipPauseAndStop
+166	BillPanel.kt	120	bill-type-filter	ID sama	bill-type-filter	LabRenderTest.cp33GoalAndScheduleFiltersOnlyChangeWhatIsShown
+167	BillPanel.kt	126	bill-window	ID sama	bill-window	LabRenderTest.cp33GoalAndScheduleFiltersOnlyChangeWhatIsShown
+168	BillPanel.kt	142		Periksa manual	—	—
+169	BillPanel.kt	144	bill-filter-done	ID sama	bill-filter-done	LabRenderTest.cp33GoalAndScheduleFiltersOnlyChangeWhatIsShown
+170	BillPanel.kt	148		Periksa manual	—	—
+171	BillPanel.kt	153	bill-from	ID sama	bill-from	LabRenderTest.cp31ScheduleFiltersAndSimulationAreSeparate
+172	BillPanel.kt	155	bill-through	ID sama	bill-through	LabRenderTest.cp31ScheduleFiltersAndSimulationAreSeparate
+173	BillPanel.kt	156	bill-next-30	ID sama	bill-next-30	LabRenderTest.cp33GoalAndScheduleFiltersOnlyChangeWhatIsShown
+174	BillPanel.kt	161	bill-any	ID sama	bill-any	LabRenderTest.cp33GoalAndScheduleFiltersOnlyChangeWhatIsShown
+175	BillPanel.kt	162	bill-window-done	ID sama	bill-window-done	LabRenderTest.cp33GoalAndScheduleFiltersOnlyChangeWhatIsShown
+176	BillPanel.kt	187	bill-row-…	Awalan	bill-row-00000000-0000-4000-8000-000000000400	LabRenderTest.cp33GoalAndScheduleFiltersOnlyChangeWhatIsShown
+177	BillPanel.kt	196	bill-reset	ID sama	bill-reset	LabRenderTest.cp34InspectAndCancelSecondaryActions
+178	BillPanel.kt	201	bill-estimate	ID sama	bill-estimate	LabRenderTest.cp34InspectAndCancelSecondaryActions
+179	BillPanel.kt	241		Periksa manual	—	—
+180	BillPanel.kt	247	bill-pay	ID sama	bill-pay	LabRenderTest.cp41DuplicateRequiresReviewAndMatchKeepsCash
+181	BillPanel.kt	249	bill-skip	ID sama	bill-skip	LabRenderTest.cp41PostponeCancelRestoreSkipPauseAndStop
+182	BillPanel.kt	252	bill-future	ID sama	bill-future	LabRenderTest.filterPlansAndPreviewBillsWithoutRecordingThem
+183	BillPanel.kt	299	bill-paid-…	Awalan tanpa input	—	—
+184	BillPanel.kt	310	bill-edit	ID sama	bill-edit	LabRenderTest.cp34InspectAndCancelSecondaryActions
+185	BillPanel.kt	311	bill-toggle	ID sama	bill-toggle	LabRenderTest.cp41PostponeCancelRestoreSkipPauseAndStop
+186	BillPanel.kt	315	bill-delete	ID sama	bill-delete	LabRenderTest.recurringScheduleDetailAndMarkOnlyDoNotMoveMoney
+187	BillPanel.kt	345	bill-name	ID sama	bill-name	LabRenderTest.cp34InspectAndCancelSecondaryActions
+188	BillPanel.kt	346		Periksa manual	—	—
+189	BillPanel.kt	351	bill-amount	ID sama	bill-amount	LabRenderTest.cp34InspectAndCancelSecondaryActions
+190	BillPanel.kt	355	bill-type	ID sama	bill-type	LabRenderTest.billPickersShareOneDisclosureAndCheckDatesBeforeSaving
+191	BillPanel.kt	356	bill-type-…	Awalan	bill-type-filter	LabRenderTest.cp33GoalAndScheduleFiltersOnlyChangeWhatIsShown
+192	BillPanel.kt	358	bill-frequency	ID sama	bill-frequency	LabRenderTest.billPickersShareOneDisclosureAndCheckDatesBeforeSaving
+193	BillPanel.kt	359	bill-frequency-…	Awalan	bill-frequency-Weekly	LabRenderTest.billPickersShareOneDisclosureAndCheckDatesBeforeSaving
+194	BillPanel.kt	362	bill-start	ID sama	bill-start	LabRenderTest.billPickersShareOneDisclosureAndCheckDatesBeforeSaving
+195	BillPanel.kt	363	bill-due	ID sama	bill-due	LabRenderTest.billPickersShareOneDisclosureAndCheckDatesBeforeSaving
+196	BillPanel.kt	364	bill-end	ID sama	bill-end	LabRenderTest.billPickersShareOneDisclosureAndCheckDatesBeforeSaving
+197	BillPanel.kt	366	bill-occurrences	ID tanpa input	—	—
+198	BillPanel.kt	369	bill-account	ID sama	bill-account	LabRenderTest.billPickersShareOneDisclosureAndCheckDatesBeforeSaving
+199	BillPanel.kt	372		Periksa manual	—	—
+200	BillPanel.kt	373	bill-account-…	Awalan	bill-account-00000000-0000-4000-8000-000000000200	LabRenderTest.billPickersShareOneDisclosureAndCheckDatesBeforeSaving
+201	BillPanel.kt	376	bill-category	ID sama	bill-category	LabRenderTest.cp34InspectAndCancelSecondaryActions
+202	BillPanel.kt	379		Periksa manual	—	—
+203	BillPanel.kt	380	bill-category-…	Awalan	bill-category-00000000-0000-4000-8000-000000000108	LabRenderTest.cp34InspectAndCancelSecondaryActions
+204	BookAccountFields.kt	30		Periksa manual	—	—
+205	BookAccountFields.kt	49	account-options	ID tanpa input	—	—
+206	BookAccountFields.kt	57	account-opening	ID sama	account-opening	LabRenderTest.accountCreateEditSortAndReconciliationPreserveHistory
+207	BookAccountFields.kt	60	account-credit	ID tanpa input	—	—
+208	BookAccountFields.kt	69	account-review	ID tanpa input	—	—
+209	BookAccountFields.kt	86	adjust-open	ID tanpa input	—	—
+210	BookAccountFields.kt	98		Periksa manual	—	—
+211	BookAccountFields.kt	109	adjust-amount	ID sama	adjust-amount	LabRenderTest.dateErrorsAndAdaptiveCorrectionPickerNeverAuthorizeAnInvalidTime
+212	BookAccountFields.kt	111	adjust-note	ID tanpa input	—	—
+213	BookAccountFields.kt	112	adjust-date	ID sama	adjust-date	LabRenderTest.dateErrorsAndAdaptiveCorrectionPickerNeverAuthorizeAnInvalidTime
+214	BookAccountFields.kt	120	adjust-review	ID tanpa input	—	—
+215	BookFilterFields.kt	45	period-toggle	ID sama	period-toggle	LabRenderTest.cp30ConnectedSampleBrowseAndCancelNeverPosts
+216	BookFilterFields.kt	48	period-clear	ID sama	period-clear	LabRenderTest.cp30ConnectedSampleBrowseAndCancelNeverPosts
+217	BookFilterFields.kt	65	period-from	ID sama	period-from	LabRenderTest.cp30ConnectedSampleBrowseAndCancelNeverPosts
+218	BookFilterFields.kt	67	period-to	ID tanpa input	—	—
+219	BookFilterFields.kt	88		Periksa manual	—	—
+220	BookFilterFields.kt	91		Periksa manual	—	—
+221	BookFilterFields.kt	100		Periksa manual	—	—
+222	BookFilterFields.kt	118	negative-…	Awalan tanpa input	—	—
+223	BookFilterFields.kt	148		Periksa manual	—	—
+224	BookGroups.kt	122	groups	ID tanpa input	—	—
+225	BookGroups.kt	145	group-create	ID sama	group-create	LabRenderTest.transactionGroupCreateEditAndDissolveKeepLedgerUnchanged
+226	BookGroups.kt	152	group-…	Awalan	group-search	LabRenderTest.cp34InspectAndCancelSecondaryActions
+227	BookGroups.kt	161	group-name	ID sama	group-name	LabRenderTest.transactionGroupCreateEditAndDissolveKeepLedgerUnchanged
+228	BookGroups.kt	168	group-review	ID tanpa input	—	—
+229	BookGroups.kt	174	group-member-…	Awalan tanpa input	—	—
+230	BookGroups.kt	180	group-delete	ID sama	group-delete	LabRenderTest.cp30PayeeGroupsAndRuleControlsReturnToTheirParents
+231	BookGroups.kt	183		Periksa manual	—	—
+232	BookPanels.kt	58	book-retry	ID sama	book-retry	LabRenderTest.recoveryRequiresAnExplicitChoice
+233	BookPanels.kt	59	book-example	ID sama	book-example	LabRenderTest.recoveryRequiresAnExplicitChoice
+234	BookPanels.kt	104	check-hide	ID sama	check-hide	LabRenderTest.balanceInspectionIsReadOnly
+235	BookPanels.kt	111	check-start	ID sama	check-start	LabRenderTest.balanceInspectionIsReadOnly
+236	BookPanels.kt	156	start-identity	ID sama	start-identity	LabRenderTest.missingIdentityPageReturnsToSignInWithoutOpeningAnyBook
+237	BookPanels.kt	188	start-opening	ID sama	start-opening	LabRenderTest.openingCashCanBeCancelledAndAppliedOnceFromTheStartScreen
+238	BookPanels.kt	200	start-save	ID sama	start-save	LabRenderTest.savedCashJourneyReopensAndRestoresExactlyOneExpense
+239	BookPanels.kt	201	start-once	ID sama	start-once	LabRenderTest.openingCashCanBeCancelledAndAppliedOnceFromTheStartScreen
+240	BookPanels.kt	208	start-empty	ID sama	start-empty	LabRenderTest.openingCashCanBeCancelledAndAppliedOnceFromTheStartScreen
+241	BookPanels.kt	209	start-demo	ID sama	start-demo	LabRenderTest.cp46RecreatedAccountDraftAndValueSheetShareExitProtection
+242	BookPanels.kt	226	create-check	ID sama	create-check	LabRenderTest.lightStartAndUncertainCreationOfferOnlySafeActions
+243	BookPanels.kt	253	first-entry	ID sama	first-entry	LabRenderTest.wideLightBookUsesTheSamePreviewAndRollsOverWhileOpen
+244	BookPanels.kt	256	first-balance	ID sama	first-balance	LabRenderTest.encryptedFirstBalanceReopensWithoutBecomingIncome
+245	BookPanels.kt	268	first-storage	ID sama	first-storage	LabRenderTest.carryForwardRequiresConfirmationAndKeepsTheFirstWalletActions
+246	BookPanels.kt	274	first-account	ID tanpa input	—	—
+247	BookPanels.kt	306	clock-recheck	ID sama	clock-recheck	LabRenderTest.largeTextShowsProjectedBalanceAndKeepsTheDraftOnClockChange
+248	BookPanels.kt	309	clock-review	ID sama	clock-review	LabRenderTest.largeTextShowsProjectedBalanceAndKeepsTheDraftOnClockChange
+249	BookPanels.kt	334	clock-return	ID sama	clock-return	LabRenderTest.largeTextShowsProjectedBalanceAndKeepsTheDraftOnClockChange
+250	BookPresentation.kt	196	cash-detail-close	ID tanpa input	—	—
+251	BookPresentation.kt	228	home-settings	ID tanpa input	—	—
+252	BudgetLayout.kt	87	layout-open	ID sama	layout-open	LabRenderTest.reviewedLayoutDiscardsFirstThenCommitsWithoutMovingCash
+253	BudgetLayout.kt	103	layout-save	ID sama	layout-save	LabRenderTest.reviewedLayoutDiscardsFirstThenCommitsWithoutMovingCash
+254	BudgetLayout.kt	106	layout-edit	ID tanpa input	—	—
+255	BudgetLayout.kt	110	layout-group-…	Awalan tanpa input	—	—
+256	BudgetLayout.kt	118	layout-drop	ID tanpa input	—	—
+257	BudgetLayout.kt	123		Periksa manual	—	—
+258	BudgetLayout.kt	124	layout-name	ID sama	layout-name	LabRenderTest.reviewedLayoutDiscardsFirstThenCommitsWithoutMovingCash
+259	BudgetLayout.kt	126	layout-name-apply	ID sama	layout-name-apply	LabRenderTest.reviewedLayoutDiscardsFirstThenCommitsWithoutMovingCash
+260	BudgetLayout.kt	137	layout-line-…	Awalan	layout-line-00000000-0000-4000-8000-000000000840	LabRenderTest.reviewedLayoutDiscardsFirstThenCommitsWithoutMovingCash
+261	BudgetLayout.kt	147	layout-place-…	Awalan tanpa input	—	—
+262	BudgetLayout.kt	158	layout-target-…	Awalan	layout-target-00000000-0000-4000-8000-000000000841	LabRenderTest.reviewedLayoutDiscardsFirstThenCommitsWithoutMovingCash
+263	BudgetLayout.kt	160	layout-cover	ID tanpa input	—	—
+264	BudgetLayout.kt	165	layout-amount	ID sama	layout-amount	LabRenderTest.reviewedLayoutDiscardsFirstThenCommitsWithoutMovingCash
+265	BudgetLayout.kt	170	layout-move	ID sama	layout-move	LabRenderTest.reviewedLayoutDiscardsFirstThenCommitsWithoutMovingCash
+266	BudgetLayout.kt	176	layout-review	ID sama	layout-review	LabRenderTest.reviewedLayoutDiscardsFirstThenCommitsWithoutMovingCash
+267	BudgetLayout.kt	178	layout-cancel	ID sama	layout-cancel	LabRenderTest.reviewedLayoutDiscardsFirstThenCommitsWithoutMovingCash
+268	BudgetLayout.kt	186		Periksa manual	—	—
+269	BudgetLayout.kt	187		Periksa manual	—	—
+270	BudgetLayout.kt	240	budget-cover	ID tanpa input	—	—
+271	BudgetLayout.kt	255	cover-review	ID tanpa input	—	—
+272	BudgetLayout.kt	258	cover-cancel	ID tanpa input	—	—
+273	BudgetLayout.kt	259	cover-apply	ID tanpa input	—	—
+274	BudgetOutlook.kt	47	budget-pace	ID sama	budget-pace	LabRenderTest.budgetPaceOpensOnBothPlanAndLineWithoutPostingPlans
+275	BudgetOutlook.kt	84		Periksa manual	—	—
+276	BudgetPanel.kt	116	budget-disk-retry	ID sama	budget-disk-retry	LabRenderTest.savedPeriodSurvivesShortWriteRetryLostAcknowledgementAndColdOpen
+277	BudgetPanel.kt	134	budget-current	ID tanpa input	—	—
+278	BudgetPanel.kt	150	budget-create	ID sama	budget-create	LabRenderTest.budgetDetailAssignmentAndCreationPreserveCash
+279	BudgetPanel.kt	183	budget-next-confirm	ID sama	budget-next-confirm	LabRenderTest.carryForwardRequiresConfirmationAndKeepsTheFirstWalletActions
+280	BudgetPanel.kt	186	budget-next-cancel	ID sama	budget-next-cancel	LabRenderTest.carryForwardRequiresConfirmationAndKeepsTheFirstWalletActions
+281	BudgetPanel.kt	194	budget-next	ID sama	budget-next	LabRenderTest.carryForwardRequiresConfirmationAndKeepsTheFirstWalletActions
+282	BudgetPanel.kt	209	budget-rename	ID sama	budget-rename	LabRenderTest.cp30LoanAndPlanningControlsReturnToTheirParents
+283	BudgetPanel.kt	236	budget-create	ID sama	budget-create	LabRenderTest.budgetDetailAssignmentAndCreationPreserveCash
+284	BudgetPanel.kt	241	budget-compare	ID sama	budget-compare	LabRenderTest.optionalInvestmentsRespectPeriodChangesAndBudgetUsesReadOnlyScenarios
+285	BudgetPanel.kt	263	budget-…	Awalan	budget-pace	LabRenderTest.budgetPaceOpensOnBothPlanAndLineWithoutPostingPlans
+286	BudgetPanel.kt	296	budget-assign	ID sama	budget-assign	LabRenderTest.budgetDetailAssignmentAndCreationPreserveCash
+287	BudgetPanel.kt	297	budget-edit	ID sama	budget-edit	LabRenderTest.cp30LoanAndPlanningControlsReturnToTheirParents
+288	BudgetPanel.kt	310	budget-journal	ID tanpa input	—	—
+289	BudgetPanel.kt	321	budget-tx-…	Awalan tanpa input	—	—
+290	BudgetPanel.kt	326	budget-delete	ID sama	budget-delete	LabRenderTest.budgetDetailAssignmentAndCreationPreserveCash
+291	BudgetPanel.kt	345	budget-line-name	ID tanpa input	—	—
+292	BudgetPanel.kt	348	budget-first-amount	ID sama	budget-first-amount	LabRenderTest.newBookStartsWithPrivateSharingAndOnlyCreatesBudgetOnSave
+293	BudgetPanel.kt	353	budget-line-group	ID tanpa input	—	—
+294	BudgetPanel.kt	356		Periksa manual	—	—
+295	BudgetPanel.kt	357	budget-group-…	Awalan tanpa input	—	—
+296	BudgetPanel.kt	361	suggest-allocation	ID tanpa input	—	—
+297	BudgetPanel.kt	368	suggest-…	Awalan tanpa input	—	—
+298	BudgetPanel.kt	375	suggest-done	ID tanpa input	—	—
+299	BudgetPanel.kt	413	budget-line-save	ID sama	budget-line-save	LabRenderTest.budgetDetailAssignmentAndCreationPreserveCash
+300	BudgetPanel.kt	427	budget-assign-amount	ID sama	budget-assign-amount	LabRenderTest.budgetDetailAssignmentAndCreationPreserveCash
+301	BudgetPanel.kt	431	budget-assign-save	ID sama	budget-assign-save	LabRenderTest.budgetDetailAssignmentAndCreationPreserveCash
+302	BudgetPanel.kt	437	budget-rename-name	ID tanpa input	—	—
+303	BudgetPanel.kt	439	budget-rename-save	ID tanpa input	—	—
+304	BudgetPanel.kt	446	budget-confirm	ID sama	budget-confirm	LabRenderTest.budgetDetailAssignmentAndCreationPreserveCash
+305	BudgetPanel.kt	486	history-…	Awalan	history-clear	LabRenderTest.optimizationPickerReviewsDifferencesAndOnlyUpdatesSelectedRows
+306	CategoryPanel.kt	71	category-add	ID sama	category-add	LabRenderTest.categoryCreateHierarchyEditDeleteAndInlineDraftPreserveBalances
+307	CategoryPanel.kt	73	category-search	ID tanpa input	—	—
+308	CategoryPanel.kt	76	category-move	ID tanpa input	—	—
+309	CategoryPanel.kt	79	move-select-…	Awalan tanpa input	—	—
+310	CategoryPanel.kt	82	move-category-…	Awalan tanpa input	—	—
+311	CategoryPanel.kt	116	category-edit	ID sama	category-edit	LabRenderTest.categoryCreateHierarchyEditDeleteAndInlineDraftPreserveBalances
+312	CategoryPanel.kt	117	category-child	ID sama	category-child	LabRenderTest.categoryCreateHierarchyEditDeleteAndInlineDraftPreserveBalances
+313	CategoryPanel.kt	123	category-record	ID tanpa input	—	—
+314	CategoryPanel.kt	127		Periksa manual	—	—
+315	CategoryPanel.kt	142	category-delete	ID sama	category-delete	LabRenderTest.categoryCreateHierarchyEditDeleteAndInlineDraftPreserveBalances
+316	CategoryPanel.kt	164	category-name	ID sama	category-name	LabRenderTest.categoryCreateHierarchyEditDeleteAndInlineDraftPreserveBalances
+317	CategoryPanel.kt	169	category-parent	ID sama	category-parent	LabRenderTest.categoryChoicesKeepTheDraftWhenSwitchingOrGoingBack
+318	CategoryPanel.kt	173	category-parent-root	ID tanpa input	—	—
+319	CategoryPanel.kt	182	category-icons	ID sama	category-icons	LabRenderTest.categoryCreateHierarchyEditDeleteAndInlineDraftPreserveBalances
+320	CategoryPanel.kt	211	category-tags	ID sama	category-tags	LabRenderTest.categoryChoicesKeepTheDraftWhenSwitchingOrGoingBack
+321	CategoryPanel.kt	238	category-ai	ID tanpa input	—	—
+322	CategoryPanel.kt	243	category-save	ID sama	category-save	LabRenderTest.categoryCreateHierarchyEditDeleteAndInlineDraftPreserveBalances
+323	CategoryPanel.kt	264	category-replacement-options	ID tanpa input	—	—
+324	CategoryPanel.kt	269	category-replacement-search	ID tanpa input	—	—
+325	CategoryPanel.kt	271	category-no-replacement	ID tanpa input	—	—
+326	CategoryPanel.kt	285		Periksa manual	—	—
+327	CategoryPanel.kt	286	category-confirm	ID sama	category-confirm	LabRenderTest.categoryCreateHierarchyEditDeleteAndInlineDraftPreserveBalances
+328	ConsentPanels.kt	46	ai-models	ID tanpa input	—	—
+329	ConsentPanels.kt	48	ai-features	ID tanpa input	—	—
+330	ConsentPanels.kt	51	ai-connected-apps	ID sama	ai-connected-apps	LabRenderTest.consentSelectionGrantsOnlyChosenSyntheticScopesThenRevokes
+331	ConsentPanels.kt	87	consent-open	ID sama	consent-open	LabRenderTest.consentSelectionGrantsOnlyChosenSyntheticScopesThenRevokes
+332	ConsentPanels.kt	98	consent-revoke-confirm	ID sama	consent-revoke-confirm	LabRenderTest.consentSelectionGrantsOnlyChosenSyntheticScopesThenRevokes
+333	ConsentPanels.kt	101		Periksa manual	—	—
+334	ConsentPanels.kt	102	consent-revoke-…	Awalan	consent-revoke-sample-mcp	LabRenderTest.consentSelectionGrantsOnlyChosenSyntheticScopesThenRevokes
+335	ConsentPanels.kt	133	consent-scope-…	Awalan tanpa input	—	—
+336	ConsentPanels.kt	140	consent-next	ID sama	consent-next	LabRenderTest.consentSelectionGrantsOnlyChosenSyntheticScopesThenRevokes
+337	ConsentPanels.kt	154	consent-core	ID sama	consent-core	LabRenderTest.consentSelectionGrantsOnlyChosenSyntheticScopesThenRevokes
+338	ConsentPanels.kt	155	consent-all	ID sama	consent-all	LabRenderTest.consentSelectionGrantsOnlyChosenSyntheticScopesThenRevokes
+339	ConsentPanels.kt	161	consent-tool-…	Awalan	consent-tool-investments	LabRenderTest.consentSelectionGrantsOnlyChosenSyntheticScopesThenRevokes
+340	ConsentPanels.kt	168		Periksa manual	—	—
+341	ConsentPanels.kt	169	consent-review	ID sama	consent-review	LabRenderTest.consentSelectionGrantsOnlyChosenSyntheticScopesThenRevokes
+342	ConsentPanels.kt	180	consent-approve	ID sama	consent-approve	LabRenderTest.consentSelectionGrantsOnlyChosenSyntheticScopesThenRevokes
+343	ConsentPanels.kt	184		Periksa manual	—	—
+344	ConsentPanels.kt	187	consent-deny	ID tanpa input	—	—
+345	ConsentPanels.kt	205	callback-origin-…	Awalan	callback-origin-SignUp	LabRenderTest.oauthCallbackResultIsTypedAndCannotGrantRealSession
+346	ConsentPanels.kt	221	callback-…	Awalan	callback-open	LabRenderTest.oauthCallbackResultIsTypedAndCannotGrantRealSession
+347	ConsentPanels.kt	236	callback-restart	ID sama	callback-restart	LabRenderTest.oauthCallbackResultIsTypedAndCannotGrantRealSession
+348	ContributionReport.kt	90	capital-…	Awalan	capital-quarterly	LabRenderTest.cp42GroupedAndAccountReportsKeepSourceWhenGoingBack
+349	CreditOverview.kt	39	credit-usage	ID sama	credit-usage	LabRenderTest.manualAccountCanUpdateCreditDetailsAndInspectBothConventions
+350	CreditOverview.kt	47	credit-basis-…	Awalan	credit-basis-00000000-0000-4000-8000-000000000200	LabRenderTest.manualAccountCanUpdateCreditDetailsAndInspectBothConventions
+351	CsvHistoryPanel.kt	23	csv-history-import	ID tanpa input	—	—
+352	CsvHistoryPanel.kt	29	csv-batch-…	Awalan	csv-batch-demo-meals	LabRenderTest.cp33ExampleInvestmentActionsKeepTheirOrigin
+353	CsvHistoryPanel.kt	58	import-journal	ID tanpa input	—	—
+354	CsvHistoryPanel.kt	69	csv-batch-delete	ID sama	csv-batch-delete	LabRenderTest.cp33ExampleInvestmentActionsKeepTheirOrigin
+355	CsvHistoryPanel.kt	75	csv-batch-confirm	ID sama	csv-batch-confirm	LabRenderTest.importHistoryDeletesOnlyItsBatchAndRestoresOpeningOffset
+356	CsvImportPanel.kt	109	csv-map-…	Awalan	csv-map-date	LabRenderTest.bankColumnChoicesDismissWithoutLeavingMapping
+357	CsvImportPanel.kt	112		Periksa manual	—	—
+358	CsvImportPanel.kt	113	csv-map-…	Awalan	csv-map-date	LabRenderTest.bankColumnChoicesDismissWithoutLeavingMapping
+359	CsvImportPanel.kt	124		Periksa manual	—	—
+360	CsvImportPanel.kt	153	csv-account	ID tanpa input	—	—
+361	CsvImportPanel.kt	156	csv-account-…	Awalan tanpa input	—	—
+362	CsvImportPanel.kt	159	csv-category	ID tanpa input	—	—
+363	CsvImportPanel.kt	161	csv-category-…	Awalan tanpa input	—	—
+364	CsvImportPanel.kt	171	csv-recalculate	ID tanpa input	—	—
+365	CsvImportPanel.kt	180	csv-auto-category	ID tanpa input	—	—
+366	CurrencyPanel.kt	25	currency-usage	ID sama	currency-usage	LabRenderTest.baseCurrencyDisplaysUsageAndExplainsTheIdrLockInBothLanguages
+367	CurrencyPanel.kt	41	currency-add	ID tanpa input	—	—
+368	CurrencyPanel.kt	42	currency-help	ID sama	currency-help	LabRenderTest.baseCurrencyDisplaysUsageAndExplainsTheIdrLockInBothLanguages
+369	CurrencyPanel.kt	49	currency-more	ID sama	currency-more	LabRenderTest.idrUsageTracksARealLocalAccountChangeAndHelpIsDismissible
+370	DataExportPanel.kt	33	manage-data-import	ID sama	manage-data-import	LabRenderTest.csvImportReviewAndCommitAreNativeAndKeepBalanceByDefault
+371	DataExportPanel.kt	36	manage-data-export	ID sama	manage-data-export	LabRenderTest.dataExportConfigurationControlsRealSpecAndCancellation
+372	DataExportPanel.kt	46	import-csv	ID sama	import-csv	LabRenderTest.csvImportReviewAndCommitAreNativeAndKeepBalanceByDefault
+373	DataExportPanel.kt	50	import-ofx	ID sama	import-ofx	LabRenderTest.ofxImportUsesFixedMappingReviewAndHistory
+374	DataExportPanel.kt	53	import-statement	ID sama	import-statement	LabRenderTest.statementTextUsesExistingCsvMappingWithoutAutomaticCommit
+375	DataExportPanel.kt	60	import-ynab	ID sama	import-ynab	LabRenderTest.ynabRegisterCreatesNewAccountAndKeepsExistingBalances
+376	DataExportPanel.kt	62	import-wallet	ID tanpa input	—	—
+377	DataExportPanel.kt	64	import-money	ID tanpa input	—	—
+378	DataExportPanel.kt	71	import-history	ID sama	import-history	LabRenderTest.importHistoryDeletesOnlyItsBatchAndRestoresOpeningOffset
+379	DataExportPanel.kt	79	configure-export	ID sama	configure-export	LabRenderTest.dataExportConfigurationControlsRealSpecAndCancellation
+380	DataExportPanel.kt	158	export-format-…	Awalan	export-format-Xlsx	LabRenderTest.dataExportConfigurationControlsRealSpecAndCancellation
+381	DataExportPanel.kt	231	export-accounts	ID sama	export-accounts	LabRenderTest.dataExportConfigurationControlsRealSpecAndCancellation
+382	DataExportPanel.kt	234		Periksa manual	—	—
+383	DataExportPanel.kt	255	export-account-…	Awalan	export-account-00000000-0000-4000-8000-000000000200	LabRenderTest.dataExportConfigurationControlsRealSpecAndCancellation
+384	DataExportPanel.kt	273	export-groups-all	ID sama	export-groups-all	LabRenderTest.dataExportConfigurationControlsRealSpecAndCancellation
+385	DataExportPanel.kt	289	export-group-…	Awalan	export-group-Transactions	LabRenderTest.dataExportConfigurationControlsRealSpecAndCancellation
+386	DataExportPanel.kt	342	export-save	ID tanpa input	—	—
+387	DebtPanels.kt	15	debt-summary	ID sama	debt-summary	LabRenderTest.debtReviewCancellationAndSavedPlanAreSeparatedFromPayments
+388	DebtPanels.kt	29	debt-order	ID sama	debt-order	LabRenderTest.debtReviewCancellationAndSavedPlanAreSeparatedFromPayments
+389	DebtPanels.kt	33	debt-open-…	Awalan	debt-open-loan-sim	LabRenderTest.debtReviewCancellationAndSavedPlanAreSeparatedFromPayments
+390	DebtPanels.kt	47	principal-history	ID tanpa input	—	—
+391	DebtPanels.kt	64		Periksa manual	—	—
+392	DebtPanels.kt	72	debt-sim	ID sama	debt-sim	LabRenderTest.debtReviewCancellationAndSavedPlanAreSeparatedFromPayments
+393	DebtPanels.kt	81	debt-months	ID sama	debt-months	LabRenderTest.debtReviewCancellationAndSavedPlanAreSeparatedFromPayments
+394	DebtPanels.kt	85	debt-suggest	ID sama	debt-suggest	LabRenderTest.debtReviewCancellationAndSavedPlanAreSeparatedFromPayments
+395	DebtPanels.kt	88	debt-payment	ID tanpa input	—	—
+396	DebtPanels.kt	110	debt-review	ID sama	debt-review	LabRenderTest.debtReviewCancellationAndSavedPlanAreSeparatedFromPayments
+397	DebtPanels.kt	114	debt-save	ID sama	debt-save	LabRenderTest.debtReviewCancellationAndSavedPlanAreSeparatedFromPayments
+398	DebtPanels.kt	117	debt-cancel	ID sama	debt-cancel	LabRenderTest.debtReviewCancellationAndSavedPlanAreSeparatedFromPayments
+399	DebtPanels.kt	128		Periksa manual	—	—
+400	DebtPanels.kt	129	debt-next	ID tanpa input	—	—
+401	DetailFields.kt	185	calendar-prev	ID tanpa input	—	—
+402	DetailFields.kt	187	calendar-next	ID tanpa input	—	—
+403	DetailFields.kt	235	date-apply	ID sama	date-apply	LabRenderTest.clockAcceptsDigitsAndPastedTimesWithoutMovingTheDraftUntilApply
+404	DetailFields.kt	260	picker-add-payee	ID sama	picker-add-payee	LabRenderTest.inlineMetadataCreationPreservesTransactionDraftAndBalances
+405	DetailFields.kt	264		Periksa manual	—	—
+406	DetailFields.kt	298	picker-add-tag	ID sama	picker-add-tag	LabRenderTest.inlineMetadataCreationPreservesTransactionDraftAndBalances
+407	DetailFields.kt	325	tags-done	ID sama	tags-done	LabRenderTest.inlineMetadataCreationPreservesTransactionDraftAndBalances
+408	DirectoryActions.kt	48	payee-batch	ID sama	payee-batch	LabRenderTest.changeSelectedPayeeModeViaReviewKeepsOthersAndPostedBalances
+409	DirectoryActions.kt	57	payee-batch-apply	ID sama	payee-batch-apply	LabRenderTest.changeSelectedPayeeModeViaReviewKeepsOthersAndPostedBalances
+410	DirectoryActions.kt	63		Periksa manual	—	—
+411	DirectoryActions.kt	65	payee-batch-mode-…	Awalan	payee-batch-mode-Off	LabRenderTest.changeSelectedPayeeModeViaReviewKeepsOthersAndPostedBalances
+412	DirectoryActions.kt	67	batch-payee-…	Awalan	batch-payee-00000000-0000-4000-8000-000000000550	LabRenderTest.changeSelectedPayeeModeViaReviewKeepsOthersAndPostedBalances
+413	DirectoryActions.kt	71		Periksa manual	—	—
+414	DirectoryActions.kt	72	payee-batch-review	ID sama	payee-batch-review	LabRenderTest.changeSelectedPayeeModeViaReviewKeepsOthersAndPostedBalances
+415	DirectoryActions.kt	81	tag-calendar	ID tanpa input	—	—
+416	DirectoryActions.kt	86	reminder-…	Awalan tanpa input	—	—
+417	DirectoryPanel.kt	196	$tag-clear	ID tanpa input	—	—
+418	DirectoryPanel.kt	306	menu-clear-empty	ID sama	menu-clear-empty	LabRenderTest.directorySearchFindsToolsAndReportsAcrossLanguages
+419	DirectoryServerPanel.kt	323	server-reload	ID tanpa input	—	—
+420	DirectoryServerPanel.kt	365	server-confirm	ID tanpa input	—	—
+421	DirectoryServerPanel.kt	371	server-keep	ID tanpa input	—	—
+422	DirectoryServerPanel.kt	384	server-name	ID tanpa input	—	—
+423	DirectoryServerPanel.kt	392	server-parent	ID tanpa input	—	—
+424	DirectoryServerPanel.kt	396	parent-search	ID tanpa input	—	—
+425	DirectoryServerPanel.kt	397	parent-root	ID tanpa input	—	—
+426	DirectoryServerPanel.kt	412		Periksa manual	—	—
+427	DirectoryServerPanel.kt	422	server-defaults	ID tanpa input	—	—
+428	DirectoryServerPanel.kt	432		Periksa manual	—	—
+429	DirectoryServerPanel.kt	438	server-find-tag	ID tanpa input	—	—
+430	DirectoryServerPanel.kt	442	server-default-…	Awalan tanpa input	—	—
+431	DirectoryServerPanel.kt	448		Periksa manual	—	—
+432	DirectoryServerPanel.kt	455	server-save	ID tanpa input	—	—
+433	DirectoryServerPanel.kt	456	server-cancel	ID tanpa input	—	—
+434	DirectoryServerPanel.kt	457	server-delete	ID tanpa input	—	—
+435	DirectoryServerPanel.kt	463	server-add	ID tanpa input	—	—
+436	DirectoryServerPanel.kt	464	server-reload	ID tanpa input	—	—
+437	DirectoryServerPanel.kt	467	server-query	ID tanpa input	—	—
+438	DirectoryServerPanel.kt	473	arrange-categories	ID tanpa input	—	—
+439	DirectoryServerPanel.kt	504	server-item-…	Awalan tanpa input	—	—
+440	DirectoryServerPanel.kt	518		Periksa manual	—	—
+441	DirectoryServerPanel.kt	526		Periksa manual	—	—
+442	DirectoryServerPanel.kt	536	server-history	ID tanpa input	—	—
+443	DirectoryServerPanel.kt	621		Periksa manual	—	—
+444	DirectoryServerPanel.kt	630		Periksa manual	—	—
+445	DirectoryServerPanel.kt	641		Periksa manual	—	—
+446	DirectoryServerPanel.kt	653	payee-tools	ID tanpa input	—	—
+447	DirectoryServerPanel.kt	678	payee-confirm	ID tanpa input	—	—
+448	DirectoryServerPanel.kt	686	payee-cancel	ID tanpa input	—	—
+449	DirectoryServerPanel.kt	689	alias-drop-…	Awalan tanpa input	—	—
+450	DirectoryServerPanel.kt	692	alias-name	ID tanpa input	—	—
+451	DirectoryServerPanel.kt	694	alias-add	ID tanpa input	—	—
+452	DirectoryServerPanel.kt	698	payee-apply	ID tanpa input	—	—
+453	DirectoryServerPanel.kt	714	directory-options	ID tanpa input	—	—
+454	DirectoryServerPanel.kt	726	payee-initials	ID tanpa input	—	—
+455	DirectoryServerPanel.kt	734	payee-clear-logo	ID tanpa input	—	—
+456	DirectoryServerPanel.kt	739	payee-lat	ID tanpa input	—	—
+457	DirectoryServerPanel.kt	740	payee-lon	ID tanpa input	—	—
+458	DirectoryServerPanel.kt	743	payee-place-clear	ID tanpa input	—	—
+459	DirectoryServerPanel.kt	750		Periksa manual	—	—
+460	DirectoryServerPanel.kt	756	directory-find	ID tanpa input	—	—
+461	DirectoryServerPanel.kt	768		Periksa manual	—	—
+462	DirectoryServerPanel.kt	772	directory-icon	ID tanpa input	—	—
+463	DirectoryServerPanel.kt	775	directory-description	ID tanpa input	—	—
+464	DisplayPreferences.kt	215	display-insight-tint	ID sama	display-insight-tint	LabRenderTest.cp44AppearanceUndoSurvivesRecreationAndReopeningKeepsSelection
+465	DisplayPreferences.kt	227		Periksa manual	—	—
+466	DisplayPreferences.kt	276	appearance-swipe	ID sama	appearance-swipe	LabRenderTest.languageThemeAccentAndSwipePreferencesChangeTheLiveWorkspace
+467	EntityDetails.kt	44		Periksa manual	—	—
+468	EntityDetails.kt	51	goal-allocate	ID tanpa input	—	—
+469	EntityDetails.kt	60	goal-account-…	Awalan	goal-account-00000000-0000-4000-8000-000000000201	LabRenderTest.entityDetailsRemainReachableAndBackRestoresList
+470	EntityDetails.kt	94		Periksa manual	—	—
+471	EntityDetails.kt	98	edit-payee	ID sama	edit-payee	LabRenderTest.payeeManagementUsesNativeFormAndConfirmation
+472	EntityDetails.kt	101	payee-aliases	ID sama	payee-aliases	LabRenderTest.cp30PayeeGroupsAndRuleControlsReturnToTheirParents
+473	EntityDetails.kt	104	merge-payee	ID sama	merge-payee	LabRenderTest.cp30PayeeGroupsAndRuleControlsReturnToTheirParents
+474	EntityDetails.kt	108	delete-payee	ID sama	delete-payee	LabRenderTest.payeeManagementUsesNativeFormAndConfirmation
+475	EntityDetails.kt	113	payee-record	ID tanpa input	—	—
+476	EntityDetails.kt	116	payee-journal	ID sama	payee-journal	LabRenderTest.cp34ReadingAndManagementStaySeparate
+477	EntityDetails.kt	135		Periksa manual	—	—
+478	EntityDetails.kt	139	edit-tag	ID tanpa input	—	—
+479	EntityDetails.kt	144	delete-tag	ID tanpa input	—	—
+480	EntityDetails.kt	151	tag-record	ID tanpa input	—	—
+481	EntityDetails.kt	154	tag-journal	ID tanpa input	—	—
+482	EntityDetails.kt	181	history-prev	ID tanpa input	—	—
+483	EntityDetails.kt	183	history-next	ID tanpa input	—	—
+484	EntryControls.kt	106	save	ID sama	save	LabRenderTest.splitEditorPublishesOneEntryAndShowsAllocation
+485	EntryDecisions.kt	91	rule-priority	ID tanpa input	—	—
+486	EntryReview.kt	114	review-continue	ID sama	review-continue	LabRenderTest.inspectSimilarBeforeWritingAndUndoOnlyTheNewEntry
+487	EntryReview.kt	116	review-back	ID sama	review-back	LabRenderTest.reviewAllSimilarDebitsAndReturnToDraftWithoutPosting
+488	EntryReview.kt	157	undo	ID sama	undo	LabRenderTest.journalGroupIsReviewedBeforeCommitAndCanBeUndone
+489	FirePanel.kt	79	fire-return-overview	ID sama	fire-return-overview	LabRenderTest.firePlannerUsesLocalAssumptionsAndLeavesLedgerUntouched
+490	FirePanel.kt	89	fire-assets	ID tanpa input	—	—
+491	FirePanel.kt	91	fire-debt	ID tanpa input	—	—
+492	FirePanel.kt	92	fire-source-choice	ID sama	fire-source-choice	LabRenderTest.firePlannerUsesLocalAssumptionsAndLeavesLedgerUntouched
+493	FirePanel.kt	102	fire-source-…	Awalan	fire-source-choice	LabRenderTest.firePlannerUsesLocalAssumptionsAndLeavesLedgerUntouched
+494	FirePanel.kt	117	fire-use-balance	ID sama	fire-use-balance	LabRenderTest.fireIncludesPortfolioOnlyAfterExplicitBalanceSourceSelection
+495	FirePanel.kt	124	fire-annual	ID tanpa input	—	—
+496	FirePanel.kt	127		Periksa manual	—	—
+497	FirePanel.kt	131	fire-contribution	ID tanpa input	—	—
+498	FirePanel.kt	134	fire-history	ID sama	fire-history	LabRenderTest.firePlannerUsesLocalAssumptionsAndLeavesLedgerUntouched
+499	FirePanel.kt	136		Periksa manual	—	—
+500	FirePanel.kt	141	fire-history-details	ID sama	fire-history-details	LabRenderTest.cp43LivingCostsChangeWithScenarioAndSavingsNeverPost
+501	FirePanel.kt	143	fire-month-…	Awalan	fire-month-2026-11	LabRenderTest.cp43LivingCostsChangeWithScenarioAndSavingsNeverPost
+502	FirePanel.kt	151	fire-use-cashflow	ID sama	fire-use-cashflow	LabRenderTest.fireShortHistoryUpdatesBothFieldsTogether
+503	FirePanel.kt	158	fire-return	ID tanpa input	—	—
+504	FirePanel.kt	160	fire-inflation	ID tanpa input	—	—
+505	FirePanel.kt	162	fire-withdrawal	ID sama	fire-withdrawal	LabRenderTest.cp43LivingCostsChangeWithScenarioAndSavingsNeverPost
+506	FirePanel.kt	164	fire-lean	ID tanpa input	—	—
+507	FirePanel.kt	166	fire-fat	ID tanpa input	—	—
+508	FirePanel.kt	168	fire-barista	ID tanpa input	—	—
+509	FirePanel.kt	170	fire-coast	ID tanpa input	—	—
+510	FirePanel.kt	173	fire-results	ID sama	fire-results	LabRenderTest.cp43LivingCostsChangeWithScenarioAndSavingsNeverPost
+511	FirePanel.kt	184		Periksa manual	—	—
+512	FirePanel.kt	212	fire-configure	ID sama	fire-configure	LabRenderTest.firePlannerUsesLocalAssumptionsAndLeavesLedgerUntouched
+513	FreeBeta.kt	59	beta-back	ID sama	beta-back	LabRenderTest.betaShowsFreeStatusBlocksDocumentLaunchAndKeepsCsvAndManualTools
+514	GeneralPanel.kt	77	general-account	ID sama	general-account	LabRenderTest.generalChoicesExposeExpansionAndKeepLightLargeTypeInBounds
+515	GeneralPanel.kt	82	general-account-auto	ID tanpa input	—	—
+516	GeneralPanel.kt	86	general-account-…	Awalan	general-account-00000000-0000-4000-8000-000000000205	LabRenderTest.generalSettingsDriveActualEditorAndJournal
+517	GeneralPanel.kt	92	general-payment	ID sama	general-payment	LabRenderTest.generalChoicesExposeExpansionAndKeepLightLargeTypeInBounds
+518	GeneralPanel.kt	96	general-payment-auto	ID tanpa input	—	—
+519	GeneralPanel.kt	100	general-payment-…	Awalan	general-payment-cash	LabRenderTest.generalSettingsDriveActualEditorAndJournal
+520	GeneralPanel.kt	118	general-upcoming	ID sama	general-upcoming	LabRenderTest.generalSettingsDriveActualEditorAndJournal
+521	GeneralPanel.kt	131	general-lightweight	ID sama	general-lightweight	LabRenderTest.lowEffectPreferenceAndLocalStorageAreIndependentOfSimulatedLogin
+522	GeneralPanel.kt	147	demo-stay	ID sama	demo-stay	LabRenderTest.leavingSampleRequiresConfirmationAndCannotCarryOverAccountOrUndoState
+523	GeneralPanel.kt	150	demo-end	ID sama	demo-end	LabRenderTest.leavingSampleRequiresConfirmationAndCannotCarryOverAccountOrUndoState
+524	GeneralPanel.kt	154	demo-leave	ID sama	demo-leave	LabRenderTest.leavingSampleRequiresConfirmationAndCannotCarryOverAccountOrUndoState
+525	GeneralPanel.kt	208		Periksa manual	—	—
+526	GeneralPanel.kt	211	storage-choice	ID sama	storage-choice	LabRenderTest.expandedStorageActionsClearTheSheetFadeWithLargeType
+527	GeneralPanel.kt	231	storage-cancel	ID sama	storage-cancel	LabRenderTest.expandedStorageActionsClearTheSheetFadeWithLargeType
+528	GeneralPanel.kt	232	storage-confirm	ID tanpa input	—	—
+529	GoalPanels.kt	41	goal-search	ID tanpa input	—	—
+530	GoalPanels.kt	42	goal-create	ID sama	goal-create	LabRenderTest.goalCreateEditArchiveRestoreAndDeleteNeverMovesMoney
+531	GoalPanels.kt	45		Periksa manual	—	—
+532	GoalPanels.kt	53	goal-status	ID sama	goal-status	LabRenderTest.cp33GoalAndScheduleFiltersOnlyChangeWhatIsShown
+533	GoalPanels.kt	59		Periksa manual	—	—
+534	GoalPanels.kt	74	goal-…	Awalan	goal-status	LabRenderTest.cp33GoalAndScheduleFiltersOnlyChangeWhatIsShown
+535	GoalPanels.kt	89	goal-edit	ID sama	goal-edit	LabRenderTest.goalCreateEditArchiveRestoreAndDeleteNeverMovesMoney
+536	GoalPanels.kt	94	goal-pause	ID tanpa input	—	—
+537	GoalPanels.kt	99	goal-archive	ID sama	goal-archive	LabRenderTest.goalCreateEditArchiveRestoreAndDeleteNeverMovesMoney
+538	GoalPanels.kt	104	goal-delete	ID sama	goal-delete	LabRenderTest.goalCreateEditArchiveRestoreAndDeleteNeverMovesMoney
+539	GoalPanels.kt	121		Periksa manual	—	—
+540	GoalPanels.kt	142		Periksa manual	—	—
+541	GoalPanels.kt	144		Periksa manual	—	—
+542	GoalPanels.kt	171		Periksa manual	—	—
+543	GoalPanels.kt	172		Periksa manual	—	—
+544	GoalPanels.kt	173		Periksa manual	—	—
+545	GoalPanels.kt	174		Periksa manual	—	—
+546	GoalPanels.kt	196	goal-confirm	ID sama	goal-confirm	LabRenderTest.goalCreateEditArchiveRestoreAndDeleteNeverMovesMoney
+547	GoalPanels.kt	225	goal-name	ID sama	goal-name	LabRenderTest.goalCreateEditArchiveRestoreAndDeleteNeverMovesMoney
+548	GoalPanels.kt	227	goal-target	ID tanpa input	—	—
+549	GoalPanels.kt	230	goal-date	ID tanpa input	—	—
+550	GoalPanels.kt	233	goal-monthly	ID tanpa input	—	—
+551	GoalPanels.kt	235	goal-hold	ID tanpa input	—	—
+552	GoalPanels.kt	238	goal-allocations	ID tanpa input	—	—
+553	GoalPanels.kt	245	goal-link-…	Awalan tanpa input	—	—
+554	GoalPanels.kt	251		Periksa manual	—	—
+555	GoalPanels.kt	259		Periksa manual	—	—
+556	GoalPanels.kt	261		Periksa manual	—	—
+557	GoalPanels.kt	290	goal-save	ID sama	goal-save	LabRenderTest.goalCreateEditArchiveRestoreAndDeleteNeverMovesMoney
+558	IdentityPanel.kt	262	identity-language	ID sama	identity-language	LabRenderTest.authLanguageStaysLocalAndSystemBackReturnsWithoutGrantingAccess
+559	IdentityPanel.kt	268	identity-exit	ID sama	identity-exit	LabRenderTest.sampleIdentityResetRequiresIssuedLinkAndReturnsToSignIn
+560	IdentityPanel.kt	285	identity-new-link	ID sama	identity-new-link	LabRenderTest.lightIdentityAndDeniedLinkOfferRecoveryWithoutOpeningTheLedger
+561	IdentityPanel.kt	310	identity-open-reset	ID sama	identity-open-reset	LabRenderTest.sampleIdentityResetRequiresIssuedLinkAndReturnsToSignIn
+562	IdentityPanel.kt	322		Periksa manual	—	—
+563	IdentityPanel.kt	326	identity-sign-up	ID sama	identity-sign-up	LabRenderTest.lightIdentityAndDeniedLinkOfferRecoveryWithoutOpeningTheLedger
+564	IdentityPanel.kt	333	identity-check	ID sama	identity-check	LabRenderTest.sampleIdentitySignupVerificationAndCurrencyNeverExposeOrMutateLedger
+565	IdentityPanel.kt	334	identity-resend	ID tanpa input	—	—
+566	IdentityPanel.kt	340	identity-currency	ID sama	identity-currency	LabRenderTest.currencyRequirementInterceptsTheAppWithoutGrantingPersistentAccess
+567	IdentityPanel.kt	344	identity-complete	ID sama	identity-complete	LabRenderTest.currencyRequirementInterceptsTheAppWithoutGrantingPersistentAccess
+568	InsightPanels.kt	39		Periksa manual	—	—
+569	InsightPanels.kt	54	saving-capacity	ID sama	saving-capacity	LabRenderTest.savingWhatIfAndNearestDeadlineDoNotMutateThePlan
+570	InsightPanels.kt	89	saving-item-…	Awalan	saving-item-00000000-0000-4000-8000-000000000862	LabRenderTest.savingWhatIfAndNearestDeadlineDoNotMutateThePlan
+571	InsightPanels.kt	110	scenario-amount	ID sama	scenario-amount	LabRenderTest.aSavingsSimulationOnlyAppliesOnConfirmation
+572	InsightPanels.kt	115	scenario-use	ID sama	scenario-use	LabRenderTest.savingWhatIfAndNearestDeadlineDoNotMutateThePlan
+573	InsightPanels.kt	155	tracker-stats	ID sama	tracker-stats	LabRenderTest.trackerBreakdownOpensOnlyMatchingTransactions
+574	InsightPanels.kt	185	tracker-category-…	Awalan	tracker-category-00000000-0000-4000-8000-000000000102	LabRenderTest.trackerBreakdownOpensOnlyMatchingTransactions
+575	InsightPanels.kt	190		Periksa manual	—	—
+576	InsightPanels.kt	197		Periksa manual	—	—
+577	InstitutionPicker.kt	247	logo-picker	ID sama	logo-picker	LabRenderTest.cp39AccountAppearanceStaysInDraftAndCanBeCancelled
+578	InstitutionPicker.kt	271	logo-mode-auto	ID sama	logo-mode-auto	LabRenderTest.cp32SeparateAccountPickersKeepUnsavedName
+579	InstitutionPicker.kt	274	logo-mode-…	Awalan	logo-mode-auto	LabRenderTest.cp32SeparateAccountPickersKeepUnsavedName
+580	InstitutionPicker.kt	276	logo-mode-…	Awalan	logo-mode-auto	LabRenderTest.cp32SeparateAccountPickersKeepUnsavedName
+581	InstitutionPicker.kt	278		Periksa manual	—	—
+582	InstitutionPicker.kt	299	logo-next	ID sama	logo-next	LabRenderTest.selectWalletFilterFindRegionalBankAndSwitchBackToInitials
+583	InternalRoutePanel.kt	192	route-check-value	ID sama	route-check-value	LabRenderTest.billingReviewDropsHeldResultsOnRoleChangeExitAndRecreation
+584	InternalRoutePanel.kt	193	route-check-open	ID sama	route-check-open	LabRenderTest.structuralRedirectsReachTheActualSurfacesThroughTextInput
+585	InternalRoutePanel.kt	194	route-review	ID sama	route-review	LabRenderTest.billingReviewDropsHeldResultsOnRoleChangeExitAndRecreation
+586	InternalRoutePanel.kt	206	route-example-…	Awalan tanpa input	—	—
+587	InternalRoutePanel.kt	263	route-notfound-list	ID sama	route-notfound-list	LabRenderTest.unknownPageRecoveryIsPrivateAndOnlyOffersRealExits
+588	InternalRoutePanel.kt	265	route-notfound-back	ID sama	route-notfound-back	LabRenderTest.structuralRedirectsReachTheActualSurfacesThroughTextInput
+589	InternalRoutePanel.kt	267	route-notfound-home	ID sama	route-notfound-home	LabRenderTest.internalLegacyPathsAndUnknownRecoveryNeverExposeExternalUrl
+590	InvestmentCalculator.kt	59	projection-return-back	ID sama	projection-return-back	LabRenderTest.cp34InspectAndCancelSecondaryActions
+591	InvestmentCalculator.kt	66	projection-preset-…	Awalan	projection-preset-djia	LabRenderTest.cp34InspectAndCancelSecondaryActions
+592	InvestmentCalculator.kt	75	projection-configure	ID sama	projection-configure	LabRenderTest.cp43ReachedAndZeroYearsHaveNoFalsePeriodSteps
+593	InvestmentCalculator.kt	80		Periksa manual	—	—
+594	InvestmentCalculator.kt	89	projection-initial	ID sama	projection-initial	LabRenderTest.cp43ReachedAndZeroYearsHaveNoFalsePeriodSteps
+595	InvestmentCalculator.kt	90	projection-use-current	ID sama	projection-use-current	LabRenderTest.cp34InspectAndCancelSecondaryActions
+596	InvestmentCalculator.kt	92	projection-contribution	ID sama	projection-contribution	LabRenderTest.cp43ProjectionGoalBreakdownLossAndCancellation
+597	InvestmentCalculator.kt	95		Periksa manual	—	—
+598	InvestmentCalculator.kt	106	projection-years	ID sama	projection-years	LabRenderTest.cp43ReachedAndZeroYearsHaveNoFalsePeriodSteps
+599	InvestmentCalculator.kt	108		Periksa manual	—	—
+600	InvestmentCalculator.kt	111	projection-rate	ID sama	projection-rate	LabRenderTest.cp43ReachedAndZeroYearsHaveNoFalsePeriodSteps
+601	InvestmentCalculator.kt	112	projection-return-preset	ID sama	projection-return-preset	LabRenderTest.cp33SmallScreenCalculatorAndHoldings
+602	InvestmentCalculator.kt	135	projection-to-plan	ID tanpa input	—	—
+603	InvestmentCalculator.kt	143	projection-send	ID tanpa input	—	—
+604	InvestmentCalculator.kt	170	projection-results	ID sama	projection-results	LabRenderTest.cp43ReachedAndZeroYearsHaveNoFalsePeriodSteps
+605	InvestmentCalculator.kt	180	projection-configure	ID sama	projection-configure	LabRenderTest.cp43ReachedAndZeroYearsHaveNoFalsePeriodSteps
+606	InvestmentCalculator.kt	196	projection-configure	ID sama	projection-configure	LabRenderTest.cp43ReachedAndZeroYearsHaveNoFalsePeriodSteps
+607	InvestmentCalculator.kt	206	calculator-fire	ID sama	calculator-fire	LabRenderTest.comparePortfolioPeriodsAndOpenFinancialIndependenceFromCalculator
+608	InvestmentCalculator.kt	225		Periksa manual	—	—
+609	InvestmentHistory.kt	97	worth-…	Awalan	worth-account-00000000-0000-4000-8000-000000000200	LabRenderTest.cp42GroupedAndAccountReportsKeepSourceWhenGoingBack
+610	InvestmentHistory.kt	103		Periksa manual	—	—
+611	InvestmentHistory.kt	104		Periksa manual	—	—
+612	JournalBatch.kt	120	batch-page-back	ID tanpa input	—	—
+613	JournalBatch.kt	124	batch-page-next	ID sama	batch-page-next	LabRenderTest.journalSlipSelectionSpansPagesWithoutChangingTheBook
+614	JournalBatch.kt	154	batch-totals	ID sama	batch-totals	LabRenderTest.cp40DateAccountAndTagReviewPreservePicksAndUndo
+615	JournalBatch.kt	225		Periksa manual	—	—
+616	JournalBatch.kt	229		Periksa manual	—	—
+617	JournalBatch.kt	233	batch-all	ID tanpa input	—	—
+618	JournalBatch.kt	264	batch-none	ID sama	batch-none	LabRenderTest.journalSlipSelectionSurvivesSearchAndReview
+619	JournalBatch.kt	325	batch-more	ID sama	batch-more	LabRenderTest.journalGroupIsReviewedBeforeCommitAndCanBeUndone
+620	JournalBatch.kt	332	batch-…	Awalan	batch-row-0	LabRenderTest.journalGroupIsReviewedBeforeCommitAndCanBeUndone
+621	JournalBatch.kt	339	batch-Trash	ID sama	batch-Trash	LabRenderTest.batchReviewRequiresConfirmationAndUndoRestoresTheJournal
+622	JournalBatch.kt	363	batch-group-name	ID tanpa input	—	—
+623	JournalBatch.kt	364	batch-group-review	ID sama	batch-group-review	LabRenderTest.journalGroupIsReviewedBeforeCommitAndCanBeUndone
+624	JournalBatch.kt	374	batch-note	ID tanpa input	—	—
+625	JournalBatch.kt	377	batch-note-review	ID sama	batch-note-review	LabRenderTest.appendedBatchNotesPreviewAndUndoAcrossTwoPostedRows
+626	JournalBatch.kt	430	batch-payee-tags	ID tanpa input	—	—
+627	JournalBatch.kt	461	batch-confirm	ID sama	batch-confirm	LabRenderTest.journalGroupIsReviewedBeforeCommitAndCanBeUndone
+628	JournalBatch.kt	466	batch-edit-selection	ID sama	batch-edit-selection	LabRenderTest.journalSlipSelectionSurvivesSearchAndReview
+629	JournalControls.kt	331	filter-calendar-back	ID tanpa input	—	—
+630	JournalControls.kt	413	filter-clear-…	Awalan	filter-clear-amount	LabRenderTest.journalSlipDraftClearIsLocalAndSearchClearsIndependently
+631	JournalControls.kt	457		Periksa manual	—	—
+632	JournalControls.kt	458		Periksa manual	—	—
+633	JournalControls.kt	481		Periksa manual	—	—
+634	JournalControls.kt	507		Periksa manual	—	—
+635	JournalControls.kt	514		Periksa manual	—	—
+636	JournalControls.kt	527	filter-min	ID tanpa input	—	—
+637	JournalControls.kt	531	filter-max	ID sama	filter-max	LabRenderTest.drillThroughUsesTheExactPivotScopeAndExportClosesToTheSameResult
+638	JournalControls.kt	572	filter-cash	ID tanpa input	—	—
+639	JournalControls.kt	576	filter-refunds	ID tanpa input	—	—
+640	JournalControls.kt	593	filter-reset	ID sama	filter-reset	LabRenderTest.namedJournalFiltersLoadIntoADraftAndRequireDeletionConfirmation
+641	JournalSlip.kt	136	journal-select	ID sama	journal-select	LabRenderTest.journalGroupIsReviewedBeforeCommitAndCanBeUndone
+642	JournalViews.kt	57	view-back	ID tanpa input	—	—
+643	JournalViews.kt	65	view-name	ID sama	view-name	LabRenderTest.recordDetailCanBeSavedRenamedAndApplied
+644	JournalViews.kt	69	view-save	ID sama	view-save	LabRenderTest.namedJournalFiltersLoadIntoADraftAndRequireDeletionConfirmation
+645	JournalViews.kt	81		Periksa manual	—	—
+646	JournalViews.kt	82	view-confirm	ID sama	view-confirm	LabRenderTest.namedJournalFiltersLoadIntoADraftAndRequireDeletionConfirmation
+647	JournalViews.kt	89	view-load-…	Awalan	view-load-0	LabRenderTest.namedJournalFiltersLoadIntoADraftAndRequireDeletionConfirmation
+648	JournalViews.kt	92	view-remove-…	Awalan	view-remove-0	LabRenderTest.namedJournalFiltersLoadIntoADraftAndRequireDeletionConfirmation
+649	JournalViews.kt	94	view-options-…	Awalan	view-options-0	LabRenderTest.namedJournalFiltersLoadIntoADraftAndRequireDeletionConfirmation
+650	JournalViews.kt	122		Periksa manual	—	—
+651	JournalViews.kt	126	view-rename-…	Awalan	view-rename-0	LabRenderTest.recordDetailCanBeSavedRenamedAndApplied
+652	JournalViews.kt	130	view-first-…	Awalan tanpa input	—	—
+653	JournalViews.kt	136	view-replace-…	Awalan tanpa input	—	—
+654	JournalViews.kt	144		Periksa manual	—	—
+655	JournalViews.kt	145	view-replace-confirm-…	Awalan tanpa input	—	—
+656	LabelRules.kt	90	rules-open	ID tanpa input	—	—
+657	LabelRules.kt	116	rule-…	Awalan tanpa input	—	—
+658	LabelRules.kt	127	rule-add	ID tanpa input	—	—
+659	LabelRules.kt	139	rule-confirm	ID tanpa input	—	—
+660	LabelRules.kt	142	rule-keep	ID tanpa input	—	—
+661	LabelRules.kt	146	rule-threshold	ID tanpa input	—	—
+662	LabelRules.kt	149	rule-day	ID tanpa input	—	—
+663	LabelRules.kt	156	rule-save	ID tanpa input	—	—
+664	LabelRules.kt	159	rule-delete	ID tanpa input	—	—
+665	LabelRules.kt	160	rule-cancel	ID tanpa input	—	—
+666	LoanPanel.kt	60	loan-create	ID sama	loan-create	LabRenderTest.loanCreationAndPaymentUseNativeLedger
+667	LoanPanel.kt	83	loan-row-…	Awalan	loan-row-demo-loan	LabRenderTest.cp33ReviewInstallmentsAndPaymentWithoutPosting
+668	LoanPanel.kt	92	loan-calendar	ID sama	loan-calendar	LabRenderTest.cp33ReviewInstallmentsAndPaymentWithoutPosting
+669	LoanPanel.kt	99	instalment-…	Awalan	instalment-2026-12	LabRenderTest.cp33ReviewInstallmentsAndPaymentWithoutPosting
+670	LoanPanel.kt	102	instalment-back	ID sama	instalment-back	LabRenderTest.cp33ReviewInstallmentsAndPaymentWithoutPosting
+671	LoanPanel.kt	104	instalment-loan-…	Awalan tanpa input	—	—
+672	LoanPanel.kt	116	loan-archived	ID tanpa input	—	—
+673	LoanPanel.kt	145	loan-pay	ID sama	loan-pay	LabRenderTest.cp33ReviewInstallmentsAndPaymentWithoutPosting
+674	LoanPanel.kt	146	loan-edit	ID sama	loan-edit	LabRenderTest.cp30LoanAndPlanningControlsReturnToTheirParents
+675	LoanPanel.kt	195	loan-link	ID sama	loan-link	LabRenderTest.linkedLoanPaymentCanBeRestoredFromNativeReceipt
+676	LoanPanel.kt	201	loan-payment-…	Awalan	loan-payment-demo-payment	LabRenderTest.cp33ReviewInstallmentsAndPaymentWithoutPosting
+677	LoanPanel.kt	207	loan-note	ID sama	loan-note	LabRenderTest.cp30LoanAndPlanningControlsReturnToTheirParents
+678	LoanPanel.kt	229	loan-correct	ID sama	loan-correct	LabRenderTest.cp30LoanAndPlanningControlsReturnToTheirParents
+679	LoanPanel.kt	232	loan-archive	ID tanpa input	—	—
+680	LoanPanel.kt	235	loan-delete	ID sama	loan-delete	LabRenderTest.cp30LoanAndPlanningControlsReturnToTheirParents
+681	LoanPanel.kt	258	loan-amount	ID sama	loan-amount	LabRenderTest.loanCreationAndPaymentUseNativeLedger
+682	LoanPanel.kt	259	loan-fill	ID sama	loan-fill	LabRenderTest.cp33ReviewInstallmentsAndPaymentWithoutPosting
+683	LoanPanel.kt	269	loan-source	ID sama	loan-source	LabRenderTest.loanSourceReturnsToDraftWithoutPosting
+684	LoanPanel.kt	272	loan-source-…	Awalan	loan-source-00000000-0000-4000-8000-000000000201	LabRenderTest.loanSourceReturnsToDraftWithoutPosting
+685	LoanPanel.kt	291	loan-pay-save	ID sama	loan-pay-save	LabRenderTest.loanCreationAndPaymentUseNativeLedger
+686	LoanPanel.kt	311	loan-unlink	ID sama	loan-unlink	LabRenderTest.linkedLoanPaymentCanBeRestoredFromNativeReceipt
+687	LoanPanel.kt	314	loan-payment-edit	ID sama	loan-payment-edit	LabRenderTest.cp33ReviewInstallmentsAndPaymentWithoutPosting
+688	LoanPanel.kt	315	loan-payment-delete	ID sama	loan-payment-delete	LabRenderTest.loanCreationAndPaymentUseNativeLedger
+689	LoanPanel.kt	333	loan-link-query	ID tanpa input	—	—
+690	LoanPanel.kt	339	loan-link-…	Awalan	loan-link-loan-expense-ui	LabRenderTest.linkedLoanPaymentCanBeRestoredFromNativeReceipt
+691	LoanPanel.kt	348	loan-link-save	ID sama	loan-link-save	LabRenderTest.linkedLoanPaymentCanBeRestoredFromNativeReceipt
+692	LoanPanel.kt	357	loan-unlink-confirm	ID sama	loan-unlink-confirm	LabRenderTest.linkedLoanPaymentCanBeRestoredFromNativeReceipt
+693	LoanPanel.kt	376	loan-correct-amount	ID tanpa input	—	—
+694	LoanPanel.kt	383	loan-correct-save	ID tanpa input	—	—
+695	LoanPanel.kt	391	loan-note-input	ID tanpa input	—	—
+696	LoanPanel.kt	393	loan-note-save	ID tanpa input	—	—
+697	LoanPanel.kt	402		Periksa manual	—	—
+698	LoanPanel.kt	405	loan-confirm	ID sama	loan-confirm	LabRenderTest.loanCreationAndPaymentUseNativeLedger
+699	LoanPanel.kt	456	loan-name	ID tanpa input	—	—
+700	LoanPanel.kt	457	loan-type	ID tanpa input	—	—
+701	LoanPanel.kt	460	loan-type-…	Awalan tanpa input	—	—
+702	LoanPanel.kt	464	loan-original	ID sama	loan-original	LabRenderTest.loanCreationAndPaymentUseNativeLedger
+703	LoanPanel.kt	466	loan-outstanding	ID tanpa input	—	—
+704	LoanPanel.kt	467	loan-same	ID sama	loan-same	LabRenderTest.loanCreationAndPaymentUseNativeLedger
+705	LoanPanel.kt	477	loan-rate	ID sama	loan-rate	LabRenderTest.loanCreationAndPaymentUseNativeLedger
+706	LoanPanel.kt	479	loan-term	ID tanpa input	—	—
+707	LoanPanel.kt	480	loan-start	ID tanpa input	—	—
+708	LoanPanel.kt	485	loan-minimum	ID tanpa input	—	—
+709	LoanPanel.kt	486	loan-estimate	ID tanpa input	—	—
+710	LoanPanel.kt	488	loan-planned	ID sama	loan-planned	LabRenderTest.loanCreationAndPaymentUseNativeLedger
+711	LoanPanel.kt	490	loan-day	ID tanpa input	—	—
+712	LoanPanel.kt	494	loan-lender	ID tanpa input	—	—
+713	LoanPanel.kt	496	loan-number	ID tanpa input	—	—
+714	LoanPanel.kt	502	loan-save	ID sama	loan-save	LabRenderTest.loanCreationAndPaymentUseNativeLedger
+715	MetadataPanels.kt	99	metadata-name	ID sama	metadata-name	LabRenderTest.payeeManagementUsesNativeFormAndConfirmation
+716	MetadataPanels.kt	102	metadata-initials	ID tanpa input	—	—
+717	MetadataPanels.kt	109	payee-local-mode	ID tanpa input	—	—
+718	MetadataPanels.kt	110	payee-local-…	Awalan tanpa input	—	—
+719	MetadataPanels.kt	115	metadata-category	ID tanpa input	—	—
+720	MetadataPanels.kt	121		Periksa manual	—	—
+721	MetadataPanels.kt	124	metadata-category-…	Awalan tanpa input	—	—
+722	MetadataPanels.kt	129	metadata-payee-tags	ID tanpa input	—	—
+723	MetadataPanels.kt	134	metadata-payee-tag-…	Awalan tanpa input	—	—
+724	MetadataPanels.kt	157	metadata-description	ID tanpa input	—	—
+725	MetadataPanels.kt	162	metadata-save	ID sama	metadata-save	LabRenderTest.payeeManagementUsesNativeFormAndConfirmation
+726	MetadataPanels.kt	176	metadata-confirm-delete	ID sama	metadata-confirm-delete	LabRenderTest.payeeManagementUsesNativeFormAndConfirmation
+727	MetadataPanels.kt	195	metadata-merge-search	ID tanpa input	—	—
+728	MetadataPanels.kt	202	merge-target-…	Awalan tanpa input	—	—
+729	MetadataPanels.kt	208	metadata-confirm-merge	ID tanpa input	—	—
+730	MetadataPanels.kt	220	metadata-alias	ID tanpa input	—	—
+731	MetadataPanels.kt	221	metadata-add-alias	ID tanpa input	—	—
+732	MetadataPanels.kt	230	metadata-delete-alias-$i	ID tanpa input	—	—
+733	Navigation.kt	122	feature-…	Awalan	feature-Loans	LabRenderTest.cloudDirectoryPairsDestinationsAndKeepsSearchOnOneTrack
+734	Navigation.kt	267	year-prev	ID tanpa input	—	—
+735	Navigation.kt	269	year-next	ID tanpa input	—	—
+736	Navigation.kt	345	range-return	ID sama	range-return	LabRenderTest.cp31ReportChoicesCloseBeforeGoingBackToOverview
+737	NoticePanel.kt	29	notice-back	ID tanpa input	—	—
+738	NoticePanel.kt	36	notice-filter-…	Awalan	notice-filter-Hidden	LabRenderTest.notificationReviewHideRestoreAndOpenKeepsExactTagWindow
+739	NoticePanel.kt	43	notice-read-all	ID sama	notice-read-all	LabRenderTest.notificationReviewHideRestoreAndOpenKeepsExactTagWindow
+740	NoticePanel.kt	66	notice-restore-…	Awalan	notice-restore-0	LabRenderTest.notificationReviewHideRestoreAndOpenKeepsExactTagWindow
+741	NoticePanel.kt	72	notice-open-…	Awalan	notice-open-0	LabRenderTest.notificationReviewHideRestoreAndOpenKeepsExactTagWindow
+742	NoticePanel.kt	76	notice-toggle-…	Awalan tanpa input	—	—
+743	NoticePanel.kt	80	notice-hide-…	Awalan	notice-hide-0	LabRenderTest.notificationReviewHideRestoreAndOpenKeepsExactTagWindow
+744	OptimizationPanel.kt	31	opt-rule-search	ID sama	opt-rule-search	LabRenderTest.optimizationPickerReviewsDifferencesAndOnlyUpdatesSelectedRows
+745	OptimizationPanel.kt	43	opt-rule-…	Awalan	opt-rule-search	LabRenderTest.optimizationPickerReviewsDifferencesAndOnlyUpdatesSelectedRows
+746	OptimizationPanel.kt	52	opt-manage	ID tanpa input	—	—
+747	OptimizationPanel.kt	58	opt-return	ID tanpa input	—	—
+748	OptimizationPanel.kt	70	opt-transfers	ID sama	opt-transfers	LabRenderTest.cloudDirectoryTransferReviewKeepsFiltersAndSkippedRowsUntilRescan
+749	OptimizationPanel.kt	73	opt-reconcile	ID sama	opt-reconcile	LabRenderTest.optimizationReconciliationRequiresSurvivorAndRestoresBalance
+750	OptimizationPanel.kt	79	opt-ai-cat	ID sama	opt-ai-cat	LabRenderTest.aiCategorizationReviewsRealLocalCandidatesWithoutDispatch
+751	OptimizationPanel.kt	83	opt-auto	ID sama	opt-auto	LabRenderTest.optimizationPickerReviewsDifferencesAndOnlyUpdatesSelectedRows
+752	OptimizationPanel.kt	88	opt-help	ID sama	opt-help	LabRenderTest.optimizationPickerReviewsDifferencesAndOnlyUpdatesSelectedRows
+753	OptimizationPanel.kt	103		Periksa manual	—	—
+754	OptimizationPanel.kt	118	reconcile-group-…	Awalan	reconcile-group-0	LabRenderTest.optimizationReconciliationRequiresSurvivorAndRestoresBalance
+755	OptimizationPanel.kt	124	reconcile-search	ID tanpa input	—	—
+756	OptimizationPanel.kt	129	reconcile-row-…	Awalan tanpa input	—	—
+757	OptimizationPanel.kt	142	reconcile-restore-…	Awalan	reconcile-restore-545f6f6d-dc20-47b5-9cd0-eca6b5a5b1d5	LabRenderTest.optimizationReconciliationRequiresSurvivorAndRestoresBalance
+758	OptimizationPanel.kt	150	reconcile-review	ID tanpa input	—	—
+759	OptimizationPanel.kt	163	reconcile-keep-…	Awalan	reconcile-keep-ui-duplicate-a	LabRenderTest.optimizationReconciliationRequiresSurvivorAndRestoresBalance
+760	OptimizationPanel.kt	185	reconcile-confirm	ID sama	reconcile-confirm	LabRenderTest.optimizationReconciliationRequiresSurvivorAndRestoresBalance
+761	OptimizationPanel.kt	190	reconcile-restore-confirm	ID sama	reconcile-restore-confirm	LabRenderTest.optimizationReconciliationRequiresSurvivorAndRestoresBalance
+762	OptimizationPanel.kt	211	transfer-scope	ID sama	transfer-scope	LabRenderTest.cloudDirectoryTransferReviewKeepsFiltersAndSkippedRowsUntilRescan
+763	OptimizationPanel.kt	219		Periksa manual	—	—
+764	OptimizationPanel.kt	221	scan-…	Awalan	scan-true-00000000-0000-4000-8000-000000000200	LabRenderTest.cloudDirectoryTransferReviewKeepsFiltersAndSkippedRowsUntilRescan
+765	OptimizationPanel.kt	225	scan-since	ID sama	scan-since	LabRenderTest.cloudDirectoryTransferReviewKeepsFiltersAndSkippedRowsUntilRescan
+766	OptimizationPanel.kt	226	scan-until	ID tanpa input	—	—
+767	OptimizationPanel.kt	232	transfer-scan	ID sama	transfer-scan	LabRenderTest.cloudDirectoryTransferAtDoubleTypeKeepsReviewActionsReachable
+768	OptimizationPanel.kt	244	scan-reset-skipped	ID tanpa input	—	—
+769	OptimizationPanel.kt	248	transfer-pair-…	Awalan	transfer-pair-0	LabRenderTest.cloudDirectoryTransferAtDoubleTypeKeepsReviewActionsReachable
+770	OptimizationPanel.kt	257	scan-skip-…	Awalan	scan-skip-0	LabRenderTest.cloudDirectoryTransferReviewKeepsFiltersAndSkippedRowsUntilRescan
+771	OptimizationPanel.kt	298	transfer-confirm	ID sama	transfer-confirm	LabRenderTest.cloudDirectoryTransferReviewKeepsFiltersAndSkippedRowsUntilRescan
+772	OutsideWallet.kt	28	outside-review	ID sama	outside-review	LabRenderTest.outsideWalletReviewCanBeCancelledAndUndone
+773	OutsideWallet.kt	32	outside-cancel	ID sama	outside-cancel	LabRenderTest.outsideWalletReviewCanBeCancelledAndUndone
+774	OutsideWallet.kt	50	outside-apply	ID sama	outside-apply	LabRenderTest.outsideWalletReviewCanBeCancelledAndUndone
+775	Overlay.kt	369	identity-panel-language	ID sama	identity-panel-language	LabRenderTest.languageIsScopedToEachAuthChildIncludingCallbackAndConsent
+776	Overlay.kt	377	duplicate-confirm	ID sama	duplicate-confirm	LabRenderTest.duplicateReceiptAndUnsavedEditsCreateNewDatedDraftOnlyAfterConfirmation
+777	Overlay.kt	391	optional-remove-confirm	ID sama	optional-remove-confirm	LabRenderTest.optionalDraftClearConfirmsAndInvalidLinkIsVisibleBeforeSave
+778	Overlay.kt	436	trial-amount	ID sama	trial-amount	LabRenderTest.cp41RiskAndTrialOnlyAffectProjectedBalances
+779	Overlay.kt	441	trial-apply	ID sama	trial-apply	LabRenderTest.localizedPracticeSheetRetainsTheRealBalance
+780	Overlay.kt	476	confirm-delete	ID sama	confirm-delete	LabRenderTest.savedCashJourneyReopensAndRestoresExactlyOneExpense
+781	Overlay.kt	520	group-confirm	ID sama	group-confirm	LabRenderTest.transactionGroupCreateEditAndDissolveKeepLedgerUnchanged
+782	PayCycle.kt	36	payday-choice	ID sama	payday-choice	LabRenderTest.paydayPreferenceOpensAnInclusiveJournalAndIsAvailableFromDateFilters
+783	PayCycle.kt	64	payday-journal	ID sama	payday-journal	LabRenderTest.paydayPreferenceOpensAnInclusiveJournalAndIsAvailableFromDateFilters
+784	PayeeManagement.kt	101	manage-payees	ID tanpa input	—	—
+785	PayeeManagement.kt	127	manage-confirm	ID tanpa input	—	—
+786	PayeeManagement.kt	131	manage-cancel	ID tanpa input	—	—
+787	PayeeManagement.kt	134	manage-ignored	ID tanpa input	—	—
+788	PayeeManagement.kt	137	ignored-name	ID tanpa input	—	—
+789	PayeeManagement.kt	138	ignored-add	ID tanpa input	—	—
+790	PayeeManagement.kt	144	ignored-allow-…	Awalan tanpa input	—	—
+791	PayeeManagement.kt	147		Periksa manual	—	—
+792	PayeeManagement.kt	152	manage-delete	ID tanpa input	—	—
+793	PayeeManagement.kt	159	manage-query	ID tanpa input	—	—
+794	PayeeManagement.kt	169		Periksa manual	—	—
+795	PayeeManagement.kt	171	manage-review	ID tanpa input	—	—
+796	PayeeSettingsPanel.kt	19	payee-bulk-confirm	ID tanpa input	—	—
+797	PayeeSettingsPanel.kt	33	payee-description-toggle	ID sama	payee-description-toggle	LabRenderTest.payeeSettingsChangesFutureImportOnlyAndManagesIgnoredNames
+798	PayeeSettingsPanel.kt	40	payee-mode-…	Awalan tanpa input	—	—
+799	PayeeSettingsPanel.kt	47	payee-bulk	ID sama	payee-bulk	LabRenderTest.cp30PayeeGroupsAndRuleControlsReturnToTheirParents
+800	PayeeSettingsPanel.kt	56	payee-ignore-name	ID tanpa input	—	—
+801	PayeeSettingsPanel.kt	57	payee-ignore-add	ID sama	payee-ignore-add	LabRenderTest.payeeSettingsChangesFutureImportOnlyAndManagesIgnoredNames
+802	PayeeSettingsPanel.kt	65	payee-ignore-remove-…	Awalan tanpa input	—	—
+803	PeriodGrid.kt	109		Periksa manual	—	—
+804	PeriodGrid.kt	115	grid-settings	ID tanpa input	—	—
+805	PeriodGrid.kt	116	grid-by-…	Awalan tanpa input	—	—
+806	PeriodGrid.kt	121	grid-income-…	Awalan tanpa input	—	—
+807	PeriodGrid.kt	123		Periksa manual	—	—
+808	PeriodGrid.kt	124		Periksa manual	—	—
+809	PeriodGrid.kt	125		Periksa manual	—	—
+810	PeriodGrid.kt	126	grid-reset	ID tanpa input	—	—
+811	PeriodGrid.kt	132	grid-open	ID tanpa input	—	—
+812	PeriodGrid.kt	156	grid-prev	ID tanpa input	—	—
+813	PeriodGrid.kt	157	grid-next	ID tanpa input	—	—
+814	PeriodGrid.kt	159		Periksa manual	—	—
+815	PeriodGrid.kt	166	grid-row-…	Awalan tanpa input	—	—
+816	PeriodGrid.kt	171		Periksa manual	—	—
+817	PlanReview.kt	58	budget-unassigned	ID tanpa input	—	—
+818	PlanReview.kt	62	outside-row-…	Awalan tanpa input	—	—
+819	PlanReview.kt	67	budget-account	ID tanpa input	—	—
+820	PlanReview.kt	74	alloc-account-…	Awalan tanpa input	—	—
+821	PlanReview.kt	77	alloc-back	ID tanpa input	—	—
+822	PlanReview.kt	79	alloc-line-…	Awalan tanpa input	—	—
+823	PlanReview.kt	118	match-review	ID tanpa input	—	—
+824	PlanReview.kt	133	suggested-bill-…	Awalan tanpa input	—	—
+825	PlanReview.kt	138		Periksa manual	—	—
+826	PlanReview.kt	145	suggestions-review	ID tanpa input	—	—
+827	PlanReview.kt	150	suggestions-cancel	ID tanpa input	—	—
+828	PlanReview.kt	151	suggestions-apply	ID tanpa input	—	—
+829	PlanReview.kt	208	goal-hold	ID tanpa input	—	—
+830	PlanningActions.kt	41	bill-match	ID sama	bill-match	LabRenderTest.cp41DuplicateRequiresReviewAndMatchKeepsCash
+831	PlanningActions.kt	49	bill-candidate-…	Awalan	bill-candidate-0	LabRenderTest.cp41DuplicateRequiresReviewAndMatchKeepsCash
+832	PlanningActions.kt	52		Periksa manual	—	—
+833	PlanningActions.kt	57	bill-match-confirm	ID sama	bill-match-confirm	LabRenderTest.cp41DuplicateRequiresReviewAndMatchKeepsCash
+834	PlanningActions.kt	64	bill-reopen	ID sama	bill-reopen	LabRenderTest.existingPaymentCanBeLinkedReopenedAndLinkedAgainWithoutASecondDebit
+835	PlanningActions.kt	69	bill-reopen-confirm	ID sama	bill-reopen-confirm	LabRenderTest.existingPaymentCanBeLinkedReopenedAndLinkedAgainWithoutASecondDebit
+836	PlanningActions.kt	83	goal-adopt	ID sama	goal-adopt	LabRenderTest.aSavingsSimulationOnlyAppliesOnConfirmation
+837	PlanningActions.kt	91	goal-adopt-save	ID sama	goal-adopt-save	LabRenderTest.aSavingsSimulationOnlyAppliesOnConfirmation
+838	PlanningActions.kt	115	goals-funding	ID sama	goals-funding	LabRenderTest.aSavingsSimulationOnlyAppliesOnConfirmation
+839	PlanningActions.kt	120	funding-amount	ID sama	funding-amount	LabRenderTest.aSavingsSimulationOnlyAppliesOnConfirmation
+840	PlanningActions.kt	126	funding-line-…	Awalan	funding-line-0	LabRenderTest.aSavingsSimulationOnlyAppliesOnConfirmation
+841	PlanningActions.kt	142	payment-history-actions	ID tanpa input	—	—
+842	PlanningActions.kt	150	payment-reverse	ID tanpa input	—	—
+843	PlanningActions.kt	159	payment-unlink-…	Awalan tanpa input	—	—
+844	PlanningActions.kt	163		Periksa manual	—	—
+845	PlanningActions.kt	182	payment-cancel	ID tanpa input	—	—
+846	PlanningActions.kt	183	payment-commit	ID tanpa input	—	—
+847	PortfolioImportPanel.kt	61	portfolio-map-…	Awalan	portfolio-map-price	LabRenderTest.portfolioMapBlocksDuplicateAndRecoversBeforeReview
+848	PortfolioPanel.kt	62	portfolio-create	ID sama	portfolio-create	LabRenderTest.portfolioCreatesAndRecordsCashWithoutChangingJournal
+849	PortfolioPanel.kt	97	portfolio-…	Awalan	portfolio-demo-equity	LabRenderTest.cp33ExampleInvestmentActionsKeepTheirOrigin
+850	PortfolioPanel.kt	102		Periksa manual	—	—
+851	PortfolioPanel.kt	109		Periksa manual	—	—
+852	PortfolioPanel.kt	118	investments-exposure	ID tanpa input	—	—
+853	PortfolioPanel.kt	123		Periksa manual	—	—
+854	PortfolioPanel.kt	142	asset-back	ID sama	asset-back	LabRenderTest.cp34InspectAndCancelSecondaryActions
+855	PortfolioPanel.kt	162	portfolio-mark-…	Awalan	portfolio-mark-BBCA	LabRenderTest.cp43HoldingTradePreviewRejectsOversellAndPreservesAccountCash
+856	PortfolioPanel.kt	184	portfolio-event-back	ID sama	portfolio-event-back	LabRenderTest.cp33SavedInvestmentRecordsAndQuarterlyReports
+857	PortfolioPanel.kt	196	portfolio-event-edit-…	Awalan	portfolio-event-edit-fee	LabRenderTest.cp33SavedInvestmentRecordsAndQuarterlyReports
+858	PortfolioPanel.kt	199	portfolio-event-delete-…	Awalan	portfolio-event-delete-dep	LabRenderTest.cp30InvestmentControlsReturnToTheirParents
+859	PortfolioPanel.kt	206	portfolio-add-event	ID sama	portfolio-add-event	LabRenderTest.cp33ExampleInvestmentActionsKeepTheirOrigin
+860	PortfolioPanel.kt	209		Periksa manual	—	—
+861	PortfolioPanel.kt	220	portfolio-search	ID sama	portfolio-search	LabRenderTest.cp34InspectAndCancelSecondaryActions
+862	PortfolioPanel.kt	229	portfolio-clear	ID sama	portfolio-clear	LabRenderTest.manualPriceCompletesPositionWithoutTouchingAccountBalances
+863	PortfolioPanel.kt	236	asset-…	Awalan	asset-BBCA	LabRenderTest.cp33ExampleInvestmentActionsKeepTheirOrigin
+864	PortfolioPanel.kt	241		Periksa manual	—	—
+865	PortfolioPanel.kt	259	portfolio-event-…	Awalan	portfolio-event-fee	LabRenderTest.cp33ExampleInvestmentActionsKeepTheirOrigin
+866	PortfolioPanel.kt	267		Periksa manual	—	—
+867	PortfolioPanel.kt	275	portfolio-income	ID sama	portfolio-income	LabRenderTest.cp33SavedInvestmentRecordsAndQuarterlyReports
+868	PortfolioPanel.kt	286		Periksa manual	—	—
+869	PortfolioPanel.kt	293	portfolio-edit	ID sama	portfolio-edit	LabRenderTest.cp34InspectAndCancelSecondaryActions
+870	PortfolioPanel.kt	297	portfolio-import	ID sama	portfolio-import	LabRenderTest.portfolioImportMapsAndCommitsRealTrades
+871	PortfolioPanel.kt	302	portfolio-delete	ID sama	portfolio-delete	LabRenderTest.cp30InvestmentControlsReturnToTheirParents
+872	PortfolioPanel.kt	311	portfolio-name	ID sama	portfolio-name	LabRenderTest.cp34InspectAndCancelSecondaryActions
+873	PortfolioPanel.kt	315	portfolio-type-…	Awalan	portfolio-type-Savings	LabRenderTest.cp34InspectAndCancelSecondaryActions
+874	PortfolioPanel.kt	317	portfolio-description	ID sama	portfolio-description	LabRenderTest.cp34InspectAndCancelSecondaryActions
+875	PortfolioPanel.kt	320	portfolio-enabled	ID sama	portfolio-enabled	LabRenderTest.cp34InspectAndCancelSecondaryActions
+876	PortfolioPanel.kt	323	portfolio-save	ID sama	portfolio-save	LabRenderTest.portfolioCreatesAndRecordsCashWithoutChangingJournal
+877	PortfolioPanel.kt	330	portfolio-delete-confirm	ID tanpa input	—	—
+878	PortfolioPanel.kt	363	portfolio-event-kind	ID sama	portfolio-event-kind	LabRenderTest.cp33ExampleInvestmentActionsKeepTheirOrigin
+879	PortfolioPanel.kt	366	portfolio-kind-…	Awalan	portfolio-kind-Buy	LabRenderTest.cp33ExampleInvestmentActionsKeepTheirOrigin
+880	PortfolioPanel.kt	368	portfolio-event-date	ID sama	portfolio-event-date	LabRenderTest.cp33ExampleInvestmentActionsKeepTheirOrigin
+881	PortfolioPanel.kt	372	portfolio-event-symbol	ID tanpa input	—	—
+882	PortfolioPanel.kt	375	portfolio-event-units	ID sama	portfolio-event-units	LabRenderTest.cp43HoldingTradePreviewRejectsOversellAndPreservesAccountCash
+883	PortfolioPanel.kt	378	portfolio-event-price	ID sama	portfolio-event-price	LabRenderTest.cp43HoldingTradePreviewRejectsOversellAndPreservesAccountCash
+884	PortfolioPanel.kt	381	portfolio-event-fee	ID sama	portfolio-event-fee	LabRenderTest.cp33ExampleInvestmentActionsKeepTheirOrigin
+885	PortfolioPanel.kt	385	portfolio-event-amount	ID sama	portfolio-event-amount	LabRenderTest.cp46EditReviewRecomputesCashAndDoesNotPostOnDiscard
+886	PortfolioPanel.kt	393	portfolio-event-note	ID tanpa input	—	—
+887	PortfolioPanel.kt	397	portfolio-event-save	ID sama	portfolio-event-save	LabRenderTest.cp43HoldingTradePreviewRejectsOversellAndPreservesAccountCash
+888	PortfolioPanel.kt	405	portfolio-event-delete-confirm	ID tanpa input	—	—
+889	PortfolioPanel.kt	424	contrib-investments	ID tanpa input	—	—
+890	PortfolioPanel.kt	435		Periksa manual	—	—
+891	PortfolioPanel.kt	437	capital-period	ID sama	capital-period	LabRenderTest.contributionWindowsControlDepositDetailsAndQuarterGrouping
+892	PortfolioPanel.kt	438	capital-ytd	ID sama	capital-ytd	LabRenderTest.contributionWindowsControlDepositDetailsAndQuarterGrouping
+893	PortfolioPanel.kt	439	capital-window-…	Awalan	capital-window-5	LabRenderTest.contributionWindowsControlDepositDetailsAndQuarterGrouping
+894	PortfolioPanel.kt	444		Periksa manual	—	—
+895	PortfolioPanel.kt	453		Periksa manual	—	—
+896	RangePanel.kt	50	range-open	ID sama	range-open	LabRenderTest.pivotSavedScopeCanBeReopenedAndRemovedFromReport
+897	RangePanel.kt	111	range-periods	ID sama	range-periods	LabRenderTest.cp29CashFlowKeepsOneRuleWhenDatesCoincide
+898	RangePanel.kt	121	period-choice-…	Awalan	period-choice-Twelve	LabRenderTest.cp29CashFlowKeepsOneRuleWhenDatesCoincide
+899	RangePanel.kt	124	range-ytd	ID tanpa input	—	—
+900	RangePanel.kt	127	range-custom	ID sama	range-custom	LabRenderTest.cp29CashFlowKeepsOneRuleWhenDatesCoincide
+901	RangePanel.kt	144	range-from	ID sama	range-from	LabRenderTest.cp29CashFlowKeepsOneRuleWhenDatesCoincide
+902	RangePanel.kt	146	range-to	ID sama	range-to	LabRenderTest.cp30CashSectionsKeepCustomDatesAndBackUnwindsOneLevel
+903	RangePanel.kt	151		Periksa manual	—	—
+904	RangePanel.kt	166	range-accounts	ID sama	range-accounts	LabRenderTest.pivotSavedScopeCanBeReopenedAndRemovedFromReport
+905	RangePanel.kt	172	range-all	ID sama	range-all	LabRenderTest.pivotSavedScopeCanBeReopenedAndRemovedFromReport
+906	RangePanel.kt	173	range-account-…	Awalan	range-account-00000000-0000-4000-8000-000000000200	LabRenderTest.pivotSavedScopeCanBeReopenedAndRemovedFromReport
+907	RangePanel.kt	187	range-run	ID sama	range-run	LabRenderTest.cp42CashFlowScopeMatchesJournalAndExportThenResets
+908	RangePanel.kt	232	range-prior	ID tanpa input	—	—
+909	RangePanel.kt	236	range-journal	ID sama	range-journal	LabRenderTest.cp30CashSectionsKeepCustomDatesAndBackUnwindsOneLevel
+910	RangePanel.kt	237	range-export	ID sama	range-export	LabRenderTest.cp42CashFlowScopeMatchesJournalAndExportThenResets
+911	RangePanel.kt	242	range-balance	ID sama	range-balance	LabRenderTest.cp31ReportChoicesCloseBeforeGoingBackToOverview
+912	RangePanel.kt	252	range-transfers	ID tanpa input	—	—
+913	RangePanel.kt	259	range-outside	ID sama	range-outside	LabRenderTest.balanceBreakdownOpensOnlyTheExternalTransferInItsMonth
+914	RangePanel.kt	262	range-corrections	ID tanpa input	—	—
+915	RangePanel.kt	268	trend-granularity	ID sama	trend-granularity	LabRenderTest.fourReportBreakdownsOpenExactlyTheAmountsAndWindowsDisplayed
+916	RangePanel.kt	271	trend-width-…	Awalan	trend-width-3	LabRenderTest.fourReportBreakdownsOpenExactlyTheAmountsAndWindowsDisplayed
+917	RangePanel.kt	277	trend-group-…	Awalan	trend-group-2026-12-01	LabRenderTest.fourReportBreakdownsOpenExactlyTheAmountsAndWindowsDisplayed
+918	RangePanel.kt	284		Periksa manual	—	—
+919	RangePanel.kt	286	cash-distribution	ID sama	cash-distribution	LabRenderTest.fourReportBreakdownsOpenExactlyTheAmountsAndWindowsDisplayed
+920	RangePanel.kt	295	cash-side-…	Awalan	cash-side-true-0	LabRenderTest.fourReportBreakdownsOpenExactlyTheAmountsAndWindowsDisplayed
+921	RangePanel.kt	301		Periksa manual	—	—
+922	RangePanel.kt	306		Periksa manual	—	—
+923	RangePanel.kt	315	balance-close-…	Awalan	balance-close-2026-12-15	LabRenderTest.fourReportBreakdownsOpenExactlyTheAmountsAndWindowsDisplayed
+924	RangePanel.kt	317		Periksa manual	—	—
+925	RangePanel.kt	321	driver-account-…	Awalan	driver-account-00000000-0000-4000-8000-000000000200	LabRenderTest.fourReportBreakdownsOpenExactlyTheAmountsAndWindowsDisplayed
+926	RangePanel.kt	322		Periksa manual	—	—
+927	RangePanel.kt	329	range-axes	ID sama	range-axes	LabRenderTest.cp42CashFlowScopeMatchesJournalAndExportThenResets
+928	RangePanel.kt	330	range-axis-…	Awalan	range-axis-Payment	LabRenderTest.cp42CashFlowScopeMatchesJournalAndExportThenResets
+929	RangePanel.kt	334	range-months	ID tanpa input	—	—
+930	RangePanel.kt	337	range-month-…	Awalan tanpa input	—	—
+931	RangePanel.kt	340		Periksa manual	—	—
+932	RangePanel.kt	345	range-row-…	Awalan	range-row-0	LabRenderTest.cp42CashFlowScopeMatchesJournalAndExportThenResets
+933	RangePanel.kt	348		Periksa manual	—	—
+934	RangePanel.kt	353	range-compare	ID sama	range-compare	LabRenderTest.cashFlowPresetAndDeltaFromTheSheetOpenTheExactJournalSlice
+935	RangePanel.kt	361	range-metric-…	Awalan	range-metric-Expense	LabRenderTest.cp42CashFlowScopeMatchesJournalAndExportThenResets
+936	RangePanel.kt	378	range-change-…	Awalan	range-change-new-0	LabRenderTest.cashFlowPresetAndDeltaFromTheSheetOpenTheExactJournalSlice
+937	RangePanel.kt	384		Periksa manual	—	—
+938	RecordReview.kt	50	journal-export	ID sama	journal-export	LabRenderTest.drillThroughUsesTheExactPivotScopeAndExportClosesToTheSameResult
+939	RecordReview.kt	71	journal-bucket-row-…	Awalan	journal-bucket-row-0	LabRenderTest.cp40RangeReturnsToOriginalResultsAndFilterPagesNeverOverlap
+940	RecordReview.kt	78		Periksa manual	—	—
+941	RecordReview.kt	101	existing-payee-tags	ID tanpa input	—	—
+942	RecordReview.kt	111	existing-review	ID tanpa input	—	—
+943	RecordReview.kt	115		Periksa manual	—	—
+944	RecordReview.kt	116	existing-confirm	ID tanpa input	—	—
+945	RecordReview.kt	118	existing-cancel	ID tanpa input	—	—
+946	RegisterImportPanel.kt	52	register-undo	ID sama	register-undo	LabRenderTest.registerCompletionCannotUndoAnotherBookOrCloseTheWrongScreen
+947	RegisterImportPanel.kt	56	register-done	ID sama	register-done	LabRenderTest.ynabRegisterCreatesNewAccountAndKeepsExistingBalances
+948	RegisterImportPanel.kt	108	register-switch-date	ID sama	register-switch-date	LabRenderTest.checkingAnAmbiguousDateRecomputesThePreviewAndRetiresTheOldApproval
+949	RegisterImportPanel.kt	150	register-retry	ID sama	register-retry	LabRenderTest.fixingPastedRegisterDoesNotRequireRepastingOrReusingConsent
+950	RegisterImportPanel.kt	178	register-confirm	ID sama	register-confirm	LabRenderTest.checkingAnAmbiguousDateRecomputesThePreviewAndRetiresTheOldApproval
+951	RegisterImportPanel.kt	182	register-commit	ID sama	register-commit	LabRenderTest.ynabRegisterCreatesNewAccountAndKeepsExistingBalances
+952	ReportDrilldown.kt	85	flow-details	ID sama	flow-details	LabRenderTest.drillIntoCashDaysAccountsAndPivotFromReport
+953	ReportDrilldown.kt	87		Periksa manual	—	—
+954	ReportDrilldown.kt	98	flow-range-…	Awalan	flow-range-0	LabRenderTest.drillIntoCashDaysAccountsAndPivotFromReport
+955	ReportDrilldown.kt	107	account-movements	ID sama	account-movements	LabRenderTest.cp31AccountPagesReturnToDetailsAndBackCancelsTheReview
+956	ReportDrilldown.kt	123	change-…	Awalan	change-00000000-0000-4000-8000-000000000200	LabRenderTest.drillIntoCashDaysAccountsAndPivotFromReport
+957	ReportDrilldown.kt	135	change-journal-…	Awalan	change-journal-00000000-0000-4000-8000-000000000200	LabRenderTest.drillIntoCashDaysAccountsAndPivotFromReport
+958	ReportDrilldown.kt	142		Periksa manual	—	—
+959	ReportPanels.kt	29		Periksa manual	—	—
+960	ReportPanels.kt	84	report-prev	ID sama	report-prev	LabRenderTest.periodReportsSwitchAxesAndNavigateHistoryWithoutPosting
+961	ReportPanels.kt	94	report-next	ID sama	report-next	LabRenderTest.cp29CashFlowKeepsOneRuleWhenDatesCoincide
+962	ReportPanels.kt	100	report-month-$i	ID tanpa input	—	—
+963	ReportPanels.kt	105		Periksa manual	—	—
+964	ReportPanels.kt	220	pivot-journal	ID sama	pivot-journal	LabRenderTest.cp42GroupedAndAccountReportsKeepSourceWhenGoingBack
+965	ReportPanels.kt	224		Periksa manual	—	—
+966	ReportPanels.kt	230		Periksa manual	—	—
+967	ReportPanels.kt	263	trend-journal-…	Awalan	trend-journal-2026-11	LabRenderTest.drillIntoCashDaysAccountsAndPivotFromReport
+968	ReportTools.kt	90	target-solver	ID sama	target-solver	LabRenderTest.inverseProjectionReplacesTheSeedOnlyAfterExplicitApply
+969	ReportTools.kt	93	target-value	ID sama	target-value	LabRenderTest.cp43ProjectionGoalBreakdownLossAndCancellation
+970	ReportTools.kt	94		Periksa manual	—	—
+971	ReportTools.kt	96	target-use	ID sama	target-use	LabRenderTest.cp43ProjectionGoalBreakdownLossAndCancellation
+972	ReportTools.kt	106	pivot-bookmarks	ID sama	pivot-bookmarks	LabRenderTest.pivotSavedScopeCanBeReopenedAndRemovedFromReport
+973	ReportTools.kt	109	pivot-name	ID sama	pivot-name	LabRenderTest.pivotSavedScopeCanBeReopenedAndRemovedFromReport
+974	ReportTools.kt	113	pivot-save	ID sama	pivot-save	LabRenderTest.pivotSavedScopeCanBeReopenedAndRemovedFromReport
+975	ReportTools.kt	120	pivot-view-…	Awalan	pivot-view-0	LabRenderTest.pivotSavedScopeCanBeReopenedAndRemovedFromReport
+976	ReportTools.kt	124	pivot-confirm-…	Awalan	pivot-confirm-0	LabRenderTest.pivotSavedScopeCanBeReopenedAndRemovedFromReport
+977	ReportTools.kt	128		Periksa manual	—	—
+978	ReportTools.kt	129	pivot-delete-…	Awalan	pivot-delete-0	LabRenderTest.pivotSavedScopeCanBeReopenedAndRemovedFromReport
+979	ResourceSharing.kt	78	resource-email	ID sama	resource-email	LabRenderTest.accountInvitationRequiresReviewAndCancelsOnlyTheChosenOffer
+980	ResourceSharing.kt	79	resource-permission-…	Awalan	resource-permission-Write	LabRenderTest.accountInvitationRequiresReviewAndCancelsOnlyTheChosenOffer
+981	ResourceSharing.kt	82	resource-scope-…	Awalan	resource-scope-Own	LabRenderTest.accountInvitationRequiresReviewAndCancelsOnlyTheChosenOffer
+982	ResourceSharing.kt	90	resource-review	ID sama	resource-review	LabRenderTest.accountInvitationRequiresReviewAndCancelsOnlyTheChosenOffer
+983	ResourceSharing.kt	102	resource-confirm	ID sama	resource-confirm	LabRenderTest.accountInvitationRequiresReviewAndCancelsOnlyTheChosenOffer
+984	ResourceSharing.kt	110	resource-back	ID sama	resource-back	LabRenderTest.accountInvitationRequiresReviewAndCancelsOnlyTheChosenOffer
+985	ResourceSharing.kt	120	resource-stop-…	Awalan	resource-stop-resource-0	LabRenderTest.accountInvitationRequiresReviewAndCancelsOnlyTheChosenOffer
+986	ResourceSharing.kt	124		Periksa manual	—	—
+987	ResourceSharing.kt	126	resource-repeat-…	Awalan tanpa input	—	—
+988	ResourceSharing.kt	134	resource-cancel-…	Awalan	resource-cancel-resource-0	LabRenderTest.accountInvitationRequiresReviewAndCancelsOnlyTheChosenOffer
+989	ResourceSharing.kt	142	resource-share	ID sama	resource-share	LabRenderTest.cp31AccountPagesReturnToDetailsAndBackCancelsTheReview
+990	ReturnsPanel.kt	23		Periksa manual	—	—
+991	ReturnsPanel.kt	28		Periksa manual	—	—
+992	ReturnsPanel.kt	33		Periksa manual	—	—
+993	ReturnsPanel.kt	59		Periksa manual	—	—
+994	ReturnsPanel.kt	73		Periksa manual	—	—
+995	ReturnsPanel.kt	94		Periksa manual	—	—
+996	ReturnsPanel.kt	102	fund-window	ID sama	fund-window	LabRenderTest.contributionWindowsControlDepositDetailsAndQuarterGrouping
+997	ReturnsPanel.kt	106	fund-start	ID tanpa input	—	—
+998	ReturnsPanel.kt	108	fund-end	ID tanpa input	—	—
+999	ReturnsPanel.kt	126		Periksa manual	—	—
+1000	ScheduledEntries.kt	71	plan-record	ID sama	plan-record	LabRenderTest.scheduleFromPlanAndValidateIncomeBeforeUndo
+1001	ScheduledEntries.kt	122		Periksa manual	—	—
+1002	ScheduledEntries.kt	125		Periksa manual	—	—
+1003	ScheduledEntries.kt	155	plan-reset	ID sama	plan-reset	LabRenderTest.filterPlansAndPreviewBillsWithoutRecordingThem
+1004	ScheduledEntries.kt	199	planning-bills	ID sama	planning-bills	LabRenderTest.journalSlipPlanningLinksReturnWithTheirScheduleFilters
+1005	ScheduledEntries.kt	202	planning-trackers	ID sama	planning-trackers	LabRenderTest.journalSlipPlanningLinksReturnWithTheirScheduleFilters
+1006	ScheduledEntries.kt	204	planning-goals	ID sama	planning-goals	LabRenderTest.journalSlipPlanningLinksReturnWithTheirScheduleFilters
+1007	SecurityPanels.kt	37	identity-open	ID sama	identity-open	LabRenderTest.sampleIdentitySignupVerificationAndCurrencyNeverExposeOrMutateLedger
+1008	SecurityPanels.kt	40	callback-open	ID sama	callback-open	LabRenderTest.oauthCallbackResultIsTypedAndCannotGrantRealSession
+1009	SecurityPanels.kt	44	security-methods	ID sama	security-methods	LabRenderTest.securityMethodsProtectLastMethodAndPermitOnlySyntheticPasswordSetup
+1010	SecurityPanels.kt	46	security-sessions	ID sama	security-sessions	LabRenderTest.securityRevokesOnlyOtherSyntheticSessions
+1011	SecurityPanels.kt	48	security-password	ID sama	security-password	LabRenderTest.securityMethodsProtectLastMethodAndPermitOnlySyntheticPasswordSetup
+1012	SecurityPanels.kt	51	security-danger	ID sama	security-danger	LabRenderTest.cp44DangerEditsResetConsentAndCancelClearsInput
+1013	SecurityPanels.kt	61	security-fixture-password	ID tanpa input	—	—
+1014	SecurityPanels.kt	62	security-fixture-oauth	ID sama	security-fixture-oauth	LabRenderTest.securityMethodsProtectLastMethodAndPermitOnlySyntheticPasswordSetup
+1015	SecurityPanels.kt	83	security-rename-…	Awalan tanpa input	—	—
+1016	SecurityPanels.kt	87	security-key-name	ID tanpa input	—	—
+1017	SecurityPanels.kt	89	security-save-name	ID tanpa input	—	—
+1018	SecurityPanels.kt	93		Periksa manual	—	—
+1019	SecurityPanels.kt	96	security-remove-…	Awalan	security-remove-sample-oauth	LabRenderTest.securityMethodsProtectLastMethodAndPermitOnlySyntheticPasswordSetup
+1020	SecurityPanels.kt	103	security-remove-confirm	ID sama	security-remove-confirm	LabRenderTest.securityMethodsProtectLastMethodAndPermitOnlySyntheticPasswordSetup
+1021	SecurityPanels.kt	106		Periksa manual	—	—
+1022	SecurityPanels.kt	113		Periksa manual	—	—
+1023	SecurityPanels.kt	129	security-revoke-…	Awalan	security-revoke-all	LabRenderTest.cp44RevokeCancelAndBackLeaveAllSessionsIntact
+1024	SecurityPanels.kt	134	security-revoke-all	ID sama	security-revoke-all	LabRenderTest.cp44RevokeCancelAndBackLeaveAllSessionsIntact
+1025	SecurityPanels.kt	141	security-revoke-confirm	ID sama	security-revoke-confirm	LabRenderTest.securityRevokesOnlyOtherSyntheticSessions
+1026	SecurityPanels.kt	145		Periksa manual	—	—
+1027	SecurityPanels.kt	168	security-password-fill	ID sama	security-password-fill	LabRenderTest.securityMethodsProtectLastMethodAndPermitOnlySyntheticPasswordSetup
+1028	SecurityPanels.kt	171	security-password-submit	ID sama	security-password-submit	LabRenderTest.securityMethodsProtectLastMethodAndPermitOnlySyntheticPasswordSetup
+1029	SecurityPanels.kt	195	security-wipe	ID sama	security-wipe	LabRenderTest.cp44DangerEditsResetConsentAndCancelClearsInput
+1030	SecurityPanels.kt	200	security-delete	ID sama	security-delete	LabRenderTest.cp44DangerEditsResetConsentAndCancelClearsInput
+1031	SecurityPanels.kt	206	security-danger-confirm	ID sama	security-danger-confirm	LabRenderTest.cp44DangerEditsResetConsentAndCancelClearsInput
+1032	SecurityPanels.kt	210	security-sharing-ack	ID sama	security-sharing-ack	LabRenderTest.cp44DangerEditsResetConsentAndCancelClearsInput
+1033	SecurityPanels.kt	212	security-sharing-ack	ID sama	security-sharing-ack	LabRenderTest.cp44DangerEditsResetConsentAndCancelClearsInput
+1034	SecurityPanels.kt	214	security-danger-review	ID sama	security-danger-review	LabRenderTest.cp44DangerEditsResetConsentAndCancelClearsInput
+1035	SecurityPanels.kt	221	security-danger-close	ID sama	security-danger-close	LabRenderTest.cp44DangerEditsResetConsentAndCancelClearsInput
+1036	ServerCashPanel.kt	414	save-proof	ID tanpa input	—	—
+1037	ServerCashPanel.kt	484	save-command	ID tanpa input	—	—
+1038	ServerCashPanel.kt	492	trash-ack	ID tanpa input	—	—
+1039	ServerCashPanel.kt	494	cash-confirm	ID tanpa input	—	—
+1040	ServerCashPanel.kt	497	cash-back	ID tanpa input	—	—
+1041	ServerCashPanel.kt	506	cash-name	ID tanpa input	—	—
+1042	ServerCashPanel.kt	520	cash-transfer	ID tanpa input	—	—
+1043	ServerCashPanel.kt	549	cash-note	ID tanpa input	—	—
+1044	ServerCashPanel.kt	554	cash-amount	ID tanpa input	—	—
+1045	ServerCashPanel.kt	557	cash-edit-second	ID tanpa input	—	—
+1046	ServerCashPanel.kt	564	entry-plan	ID tanpa input	—	—
+1047	ServerCashPanel.kt	570	entry-plan-date	ID tanpa input	—	—
+1048	ServerCashPanel.kt	579	cash-payee-search	ID tanpa input	—	—
+1049	ServerCashPanel.kt	581	cash-clear-payee	ID tanpa input	—	—
+1050	ServerCashPanel.kt	601	cash-category-search	ID tanpa input	—	—
+1051	ServerCashPanel.kt	610		Periksa manual	—	—
+1052	ServerCashPanel.kt	613	cash-split	ID tanpa input	—	—
+1053	ServerCashPanel.kt	617	cash-part-amount	ID tanpa input	—	—
+1054	ServerCashPanel.kt	619	cash-part-query	ID tanpa input	—	—
+1055	ServerCashPanel.kt	631	cash-review	ID tanpa input	—	—
+1056	ServerCashPanel.kt	634	cash-cancel	ID sama	cash-cancel	LabRenderTest.cp30ConnectedSampleBrowseAndCancelNeverPosts
+1057	ServerCashPanel.kt	641	cash-edit-payment	ID tanpa input	—	—
+1058	ServerCashPanel.kt	655	cash-edit-…	Awalan tanpa input	—	—
+1059	ServerCashPanel.kt	660	cash-refund-…	Awalan tanpa input	—	—
+1060	ServerCashPanel.kt	675	cash-move-…	Awalan tanpa input	—	—
+1061	ServerCashPanel.kt	680	trash-purge-…	Awalan	trash-purge-all	LabRenderTest.trashDetailRestoreAndPermanentDeleteUseAtomicBatches
+1062	ServerCashPanel.kt	775	cash-retry	ID sama	cash-retry	LabRenderTest.cloudDirectoryConnectedBookLoadsRetriesAndReturnsWithoutWriting
+1063	ServerCashPanel.kt	778	cash-inspect	ID tanpa input	—	—
+1064	ServerCashPanel.kt	792		Periksa manual	—	—
+1065	ServerCashPanel.kt	801	cash-keep	ID tanpa input	—	—
+1066	ServerCashPanel.kt	802	cash-discard	ID tanpa input	—	—
+1067	ServerCashPanel.kt	831	home-clear	ID tanpa input	—	—
+1068	ServerCashPanel.kt	904	cash-create	ID sama	cash-create	LabRenderTest.cp30ConnectedSampleBrowseAndCancelNeverPosts
+1069	ServerCashPanel.kt	921	cash-activate-…	Awalan tanpa input	—	—
+1070	ServerCashPanel.kt	935	cash-rename	ID tanpa input	—	—
+1071	ServerCashPanel.kt	936	cash-change	ID tanpa input	—	—
+1072	ServerCashPanel.kt	940	cash-archive	ID tanpa input	—	—
+1073	ServerCashPanel.kt	943	cash-accounts	ID sama	cash-accounts	LabRenderTest.cloudDirectoryConnectedBookLoadsRetriesAndReturnsWithoutWriting
+1074	ServerCashPanel.kt	949	cash-trash	ID sama	cash-trash	LabRenderTest.cp30ConnectedSampleBrowseAndCancelNeverPosts
+1075	ServerCashPanel.kt	950	cash-trash	ID sama	cash-trash	LabRenderTest.cp30ConnectedSampleBrowseAndCancelNeverPosts
+1076	ServerCashPanel.kt	1009	history-next	ID tanpa input	—	—
+1077	ServerCashPanel.kt	1028	trash-restore-results	ID tanpa input	—	—
+1078	ServerCashPanel.kt	1032	trash-purge-results	ID tanpa input	—	—
+1079	ServerCashPanel.kt	1042	cash-select	ID tanpa input	—	—
+1080	ServerCashPanel.kt	1046	cash-batch	ID tanpa input	—	—
+1081	ServerCashPanel.kt	1053	batch-tag-find	ID tanpa input	—	—
+1082	ServerCashPanel.kt	1055	batch-add-…	Awalan tanpa input	—	—
+1083	ServerCashPanel.kt	1060	batch-remove-…	Awalan tanpa input	—	—
+1084	ServerCashPanel.kt	1106	cash-more	ID tanpa input	—	—
+1085	ServerCashPanel.kt	1108	cash-refresh	ID sama	cash-refresh	LabRenderTest.cloudDirectoryConnectedBookLoadsRetriesAndReturnsWithoutWriting
+1086	ServiceBoundaryPanels.kt	24	bank-reset	ID tanpa input	—	—
+1087	ServiceBoundaryPanels.kt	28	bank-open-…	Awalan	bank-open-sample-bank	LabRenderTest.sampleBankConnectionRenameExpireDisconnectPreservesLedger
+1088	ServiceBoundaryPanels.kt	38	bank-notfound-back	ID tanpa input	—	—
+1089	ServiceBoundaryPanels.kt	62	bank-name	ID tanpa input	—	—
+1090	ServiceBoundaryPanels.kt	63	bank-save-name	ID sama	bank-save-name	LabRenderTest.sampleBankConnectionRenameExpireDisconnectPreservesLedger
+1091	ServiceBoundaryPanels.kt	67		Periksa manual	—	—
+1092	ServiceBoundaryPanels.kt	68	bank-rename	ID sama	bank-rename	LabRenderTest.sampleBankConnectionRenameExpireDisconnectPreservesLedger
+1093	ServiceBoundaryPanels.kt	79	bank-sync	ID tanpa input	—	—
+1094	ServiceBoundaryPanels.kt	80	bank-consent-scenario	ID sama	bank-consent-scenario	LabRenderTest.sampleBankConnectionRenameExpireDisconnectPreservesLedger
+1095	ServiceBoundaryPanels.kt	88	bank-disconnect-confirm	ID sama	bank-disconnect-confirm	LabRenderTest.sampleBankConnectionRenameExpireDisconnectPreservesLedger
+1096	ServiceBoundaryPanels.kt	91		Periksa manual	—	—
+1097	ServiceBoundaryPanels.kt	92	bank-disconnect	ID sama	bank-disconnect	LabRenderTest.sampleBankConnectionRenameExpireDisconnectPreservesLedger
+1098	ServiceBoundaryPanels.kt	145	billing-manage	ID tanpa input	—	—
+1099	ServiceBoundaryPanels.kt	148	billing-scenario	ID sama	billing-scenario	LabRenderTest.billingScenarioDoesNotAuthorizeCheckoutOrChangeEntitlements
+1100	ServiceBoundaryPanels.kt	152		Periksa manual	—	—
+1101	ServiceBoundaryPanels.kt	153	billing-scenario-…	Awalan	billing-scenario-PastDue	LabRenderTest.billingScenarioDoesNotAuthorizeCheckoutOrChangeEntitlements
+1102	ServiceBoundaryPanels.kt	174	admin-sample	ID sama	admin-sample	LabRenderTest.adminPreviewNeverGrantsAuthorityOrSends
+1103	ServiceBoundaryPanels.kt	175	admin-close-sample	ID tanpa input	—	—
+1104	ServiceBoundaryPanels.kt	179		Periksa manual	—	—
+1105	ServiceBoundaryPanels.kt	189	admin-price-sync	ID tanpa input	—	—
+1106	ServiceBoundaryPanels.kt	194	admin-price-upload	ID tanpa input	—	—
+1107	ServiceBoundaryPanels.kt	198	admin-title	ID tanpa input	—	—
+1108	ServiceBoundaryPanels.kt	200	admin-recipients	ID tanpa input	—	—
+1109	ServiceBoundaryPanels.kt	203	admin-icon-…	Awalan tanpa input	—	—
+1110	ServiceBoundaryPanels.kt	211	admin-review	ID sama	admin-review	LabRenderTest.adminPreviewNeverGrantsAuthorityOrSends
+1111	ServiceBoundaryPanels.kt	216	admin-send	ID tanpa input	—	—
+1112	SharingPanels.kt	62	sharing-household	ID sama	sharing-household	LabRenderTest.newBookStartsWithPrivateSharingAndOnlyCreatesBudgetOnSave
+1113	SharingPanels.kt	82	share-accept-…	Awalan	share-accept-invite-house	LabRenderTest.sharingInboxGuardsCurrencyAndSupportsAcceptLeaveWithoutLedgerChanges
+1114	SharingPanels.kt	86	share-decline-…	Awalan tanpa input	—	—
+1115	SharingPanels.kt	89		Periksa manual	—	—
+1116	SharingPanels.kt	90	share-review-…	Awalan	share-review-invite-tracker	LabRenderTest.sharingInboxGuardsCurrencyAndSupportsAcceptLeaveWithoutLedgerChanges
+1117	SharingPanels.kt	103	share-leave-confirm	ID sama	share-leave-confirm	LabRenderTest.sharingInboxGuardsCurrencyAndSupportsAcceptLeaveWithoutLedgerChanges
+1118	SharingPanels.kt	106		Periksa manual	—	—
+1119	SharingPanels.kt	107	share-leave-…	Awalan	share-leave-accepted-invite-house	LabRenderTest.sharingInboxGuardsCurrencyAndSupportsAcceptLeaveWithoutLedgerChanges
+1120	SharingPanels.kt	154	house-member-save	ID sama	house-member-save	LabRenderTest.householdInvitationAndPermissionFlowsAreLocalAndGuarded
+1121	SharingPanels.kt	157		Periksa manual	—	—
+1122	SharingPanels.kt	160	house-member-revoke-confirm	ID tanpa input	—	—
+1123	SharingPanels.kt	161		Periksa manual	—	—
+1124	SharingPanels.kt	163	house-member-edit-…	Awalan	house-member-edit-member-1	LabRenderTest.householdInvitationAndPermissionFlowsAreLocalAndGuarded
+1125	SharingPanels.kt	166	house-member-revoke-…	Awalan tanpa input	—	—
+1126	SharingPanels.kt	171	house-invite-email	ID tanpa input	—	—
+1127	SharingPanels.kt	173	house-invite-create	ID sama	house-invite-create	LabRenderTest.householdInvitationAndPermissionFlowsAreLocalAndGuarded
+1128	SharingPanels.kt	186	house-invite-cancel-confirm	ID sama	house-invite-cancel-confirm	LabRenderTest.householdInvitationAndPermissionFlowsAreLocalAndGuarded
+1129	SharingPanels.kt	187		Periksa manual	—	—
+1130	SharingPanels.kt	189	house-invite-resend-…	Awalan tanpa input	—	—
+1131	SharingPanels.kt	190	house-invite-cancel-…	Awalan	house-invite-cancel-sent-1	LabRenderTest.householdInvitationAndPermissionFlowsAreLocalAndGuarded
+1132	SharingPanels.kt	195	house-shared-inbox	ID tanpa input	—	—
+1133	SharingPanels.kt	203		Periksa manual	—	—
+1134	SharingPanels.kt	212		Periksa manual	—	—
+1135	SheetSaveWarning.kt	39	sheet-save-retry	ID sama	sheet-save-retry	LabRenderTest.saveFailureIsRecoverableInsideDealReportAndScheduleSheets
+1136	SourceImportPanel.kt	184	source-remove-…	Awalan	source-remove-0	LabRenderTest.moneyPreflightCannotPretendToDecodeOrImport
+1137	SourceImportPanel.kt	191	money-parse	ID tanpa input	—	—
+1138	SourceImportPanel.kt	197	statement-map	ID sama	statement-map	LabRenderTest.statementModeSwitchKeepsTextAndRequiresExplicitMapping
+1139	SourceImportPanel.kt	203	statement-csv-file	ID tanpa input	—	—
+1140	SplitPanel.kt	86	split-category-back	ID tanpa input	—	—
+1141	SplitPanel.kt	136	split-even	ID sama	split-even	LabRenderTest.splitRemainderCanBeDistributedOrCancelledWithoutPublishing
+1142	SplitPanel.kt	172	split-amount-$index	ID tanpa input	—	—
+1143	SplitPanel.kt	176	split-fill-$index	ID tanpa input	—	—
+1144	SplitPanel.kt	181	split-note-$index	ID tanpa input	—	—
+1145	SplitPanel.kt	192	add-split	ID sama	add-split	LabRenderTest.splitEditorPublishesOneEntryAndShowsAllocation
+1146	SplitPanel.kt	205	split-done	ID sama	split-done	LabRenderTest.splitEditorPublishesOneEntryAndShowsAllocation
+1147	StartGuide.kt	129	guide-back	ID tanpa input	—	—
+1148	StartGuide.kt	149	guide-…	Awalan	guide-open	LabRenderTest.cp30MenuGuideAndSettingsScenes
+1149	TagAlertPanel.kt	21	tag-alerts	ID sama	tag-alerts	LabRenderTest.tagAlertsAllowPreviewPauseEditAndConfirmedRemoval
+1150	TagAlertPanel.kt	28	tag-alert-add	ID sama	tag-alert-add	LabRenderTest.tagAlertsAllowPreviewPauseEditAndConfirmedRemoval
+1151	TagAlertPanel.kt	40	tag-alert-journal-…	Awalan tanpa input	—	—
+1152	TagAlertPanel.kt	44	tag-alert-read-…	Awalan tanpa input	—	—
+1153	TagAlertPanel.kt	49	tag-alert-confirm	ID sama	tag-alert-confirm	LabRenderTest.tagAlertsAllowPreviewPauseEditAndConfirmedRemoval
+1154	TagAlertPanel.kt	52		Periksa manual	—	—
+1155	TagAlertPanel.kt	54	tag-alert-toggle-…	Awalan	tag-alert-toggle-0	LabRenderTest.tagAlertsAllowPreviewPauseEditAndConfirmedRemoval
+1156	TagAlertPanel.kt	57	tag-alert-edit-…	Awalan	tag-alert-edit-0	LabRenderTest.tagAlertsAllowPreviewPauseEditAndConfirmedRemoval
+1157	TagAlertPanel.kt	58	tag-alert-delete-…	Awalan	tag-alert-delete-0	LabRenderTest.tagAlertsAllowPreviewPauseEditAndConfirmedRemoval
+1158	TagAlertPanel.kt	69	tag-period-…	Awalan	tag-period-Monthly	LabRenderTest.tagAlertsAllowPreviewPauseEditAndConfirmedRemoval
+1159	TagAlertPanel.kt	71	tag-alert-day	ID sama	tag-alert-day	LabRenderTest.tagAlertsAllowPreviewPauseEditAndConfirmedRemoval
+1160	TagAlertPanel.kt	72		Periksa manual	—	—
+1161	TagAlertPanel.kt	73	tag-alert-amount	ID sama	tag-alert-amount	LabRenderTest.tagAlertsAllowPreviewPauseEditAndConfirmedRemoval
+1162	TagAlertPanel.kt	75	tag-alert-limit	ID sama	tag-alert-limit	LabRenderTest.tagAlertsAllowPreviewPauseEditAndConfirmedRemoval
+1163	TagAlertPanel.kt	82	tag-alert-save	ID sama	tag-alert-save	LabRenderTest.tagAlertsAllowPreviewPauseEditAndConfirmedRemoval
+1164	TagAlertPanel.kt	86		Periksa manual	—	—
+1165	TrackerLines.kt	59	tracker-lines	ID sama	tracker-lines	LabRenderTest.trackerCategoryEditorSupportsCreateRenameAndConfirmedRemoval
+1166	TrackerLines.kt	84	tracker-view-…	Awalan tanpa input	—	—
+1167	TrackerLines.kt	86	tracker-line-edit-…	Awalan	tracker-line-edit-0	LabRenderTest.trackerCategoryEditorSupportsCreateRenameAndConfirmedRemoval
+1168	TrackerLines.kt	87	tracker-line-up-…	Awalan tanpa input	—	—
+1169	TrackerLines.kt	92	tracker-line-drop-…	Awalan	tracker-line-drop-0	LabRenderTest.trackerCategoryEditorSupportsCreateRenameAndConfirmedRemoval
+1170	TrackerLines.kt	96	tracker-unallocated	ID tanpa input	—	—
+1171	TrackerLines.kt	101		Periksa manual	—	—
+1172	TrackerLines.kt	102	tracker-line-confirm	ID sama	tracker-line-confirm	LabRenderTest.trackerCategoryEditorSupportsCreateRenameAndConfirmedRemoval
+1173	TrackerLines.kt	105	tracker-line-new	ID sama	tracker-line-new	LabRenderTest.trackerCategoryEditorSupportsCreateRenameAndConfirmedRemoval
+1174	TrackerLines.kt	117	tracker-line-name	ID sama	tracker-line-name	LabRenderTest.trackerCategoryEditorSupportsCreateRenameAndConfirmedRemoval
+1175	TrackerLines.kt	118	tracker-line-amount	ID sama	tracker-line-amount	LabRenderTest.trackerCategoryEditorSupportsCreateRenameAndConfirmedRemoval
+1176	TrackerLines.kt	121	tracker-line-search	ID tanpa input	—	—
+1177	TrackerLines.kt	124	tracker-line-category-…	Awalan	tracker-line-category-00000000-0000-4000-8000-000000000100	LabRenderTest.trackerCategoryEditorSupportsCreateRenameAndConfirmedRemoval
+1178	TrackerLines.kt	128		Periksa manual	—	—
+1179	TrackerLines.kt	129	tracker-line-save	ID sama	tracker-line-save	LabRenderTest.trackerCategoryEditorSupportsCreateRenameAndConfirmedRemoval
+1180	TrackerLines.kt	131	tracker-line-cancel	ID tanpa input	—	—
+1181	TrackerPanels.kt	44	tracker-search	ID tanpa input	—	—
+1182	TrackerPanels.kt	45	tracker-create	ID sama	tracker-create	LabRenderTest.trackerRulesAllowIndependentSelectionWithoutPosting
+1183	TrackerPanels.kt	66	tracker-filters	ID sama	tracker-filters	LabRenderTest.trackerFiltersShowArchivedMatchesAndAllowAgainUsesLiveRule
+1184	TrackerPanels.kt	72	tracker-mode-…	Awalan	tracker-mode-Manual	LabRenderTest.trackerFiltersShowArchivedMatchesAndAllowAgainUsesLiveRule
+1185	TrackerPanels.kt	75	tracker-risk	ID tanpa input	—	—
+1186	TrackerPanels.kt	77	tracker-archives	ID sama	tracker-archives	LabRenderTest.trackerFiltersShowArchivedMatchesAndAllowAgainUsesLiveRule
+1187	TrackerPanels.kt	94	tracker-…	Awalan	tracker-tab-1	LabRenderTest.trackerCategoryEditorSupportsCreateRenameAndConfirmedRemoval
+1188	TrackerPanels.kt	118	tracker-expand-ended	ID tanpa input	—	—
+1189	TrackerPanels.kt	122	tracker-include-archive	ID tanpa input	—	—
+1190	TrackerPanels.kt	135	tracker-dismiss	ID tanpa input	—	—
+1191	TrackerPanels.kt	144	tracker-exclusions	ID sama	tracker-exclusions	LabRenderTest.trackerFiltersShowArchivedMatchesAndAllowAgainUsesLiveRule
+1192	TrackerPanels.kt	155	tracker-allow-…	Awalan	tracker-allow-00000000-0000-4000-8000-000000001622	LabRenderTest.trackerFiltersShowArchivedMatchesAndAllowAgainUsesLiveRule
+1193	TrackerPanels.kt	159		Periksa manual	—	—
+1194	TrackerPanels.kt	189	tracker-name	ID sama	tracker-name	LabRenderTest.cp38TrackerCancelRestoresBothSetsAndDoneOnlyEditsTheDraft
+1195	TrackerPanels.kt	193	tracker-kind	ID tanpa input	—	—
+1196	TrackerPanels.kt	195	tracker-kind-…	Awalan	tracker-kind-income_target	LabRenderTest.cp38TrackerCancelRestoresBothSetsAndDoneOnlyEditsTheDraft
+1197	TrackerPanels.kt	201	tracker-limit	ID tanpa input	—	—
+1198	TrackerPanels.kt	204	tracker-start	ID tanpa input	—	—
+1199	TrackerPanels.kt	205	tracker-end	ID tanpa input	—	—
+1200	TrackerPanels.kt	209	tracker-rules	ID sama	tracker-rules	LabRenderTest.trackerRulesAllowIndependentSelectionWithoutPosting
+1201	TrackerPanels.kt	213	tracker-categories	ID sama	tracker-categories	LabRenderTest.trackerRulesAllowIndependentSelectionWithoutPosting
+1202	TrackerPanels.kt	226	tracker-tags	ID sama	tracker-tags	LabRenderTest.cp38TrackerCancelRestoresBothSetsAndDoneOnlyEditsTheDraft
+1203	TrackerPanels.kt	229	tracker-tag-…	Awalan	tracker-tag-00000000-0000-4000-8000-000000000500	LabRenderTest.cp38TrackerCancelRestoresBothSetsAndDoneOnlyEditsTheDraft
+1204	TrackerPanels.kt	235	tracker-cleanup	ID tanpa input	—	—
+1205	TrackerPanels.kt	246	tracker-save	ID sama	tracker-save	LabRenderTest.trackerCreatesLinksRejectsAndDeletesWithoutChangingTransactions
+1206	TrackerPanels.kt	279		Periksa manual	—	—
+1207	TrackerPanels.kt	285	tracker-link	ID sama	tracker-link	LabRenderTest.trackerCreatesLinksRejectsAndDeletesWithoutChangingTransactions
+1208	TrackerPanels.kt	292	tracker-journal	ID tanpa input	—	—
+1209	TrackerPanels.kt	295	tracker-unlink-mode	ID sama	tracker-unlink-mode	LabRenderTest.trackerCreatesLinksRejectsAndDeletesWithoutChangingTransactions
+1210	TrackerPanels.kt	303		Periksa manual	—	—
+1211	TrackerPanels.kt	312		Periksa manual	—	—
+1212	TrackerPanels.kt	319	tracker-timeline	ID tanpa input	—	—
+1213	TrackerPanels.kt	327	tracker-day-…	Awalan tanpa input	—	—
+1214	TrackerPanels.kt	333		Periksa manual	—	—
+1215	TrackerPanels.kt	340	tracker-edit	ID sama	tracker-edit	LabRenderTest.cp30LoanAndPlanningControlsReturnToTheirParents
+1216	TrackerPanels.kt	341	tracker-archive	ID tanpa input	—	—
+1217	TrackerPanels.kt	349	tracker-duplicate	ID tanpa input	—	—
+1218	TrackerPanels.kt	352	tracker-delete	ID sama	tracker-delete	LabRenderTest.trackerCreatesLinksRejectsAndDeletesWithoutChangingTransactions
+1219	TrackerPanels.kt	369	tracker-link-search	ID tanpa input	—	—
+1220	TrackerPanels.kt	385		Periksa manual	—	—
+1221	TrackerPanels.kt	394	tracker-link-save	ID sama	tracker-link-save	LabRenderTest.trackerCreatesLinksRejectsAndDeletesWithoutChangingTransactions
+1222	TrackerPanels.kt	402	tracker-confirm	ID sama	tracker-confirm	LabRenderTest.trackerCreatesLinksRejectsAndDeletesWithoutChangingTransactions
+1223	TransactionGroupPanel.kt	35	group-search	ID sama	group-search	LabRenderTest.cp34InspectAndCancelSecondaryActions
+1224	TransactionGroupPanel.kt	36	group-create	ID sama	group-create	LabRenderTest.transactionGroupCreateEditAndDissolveKeepLedgerUnchanged
+1225	TransactionGroupPanel.kt	39	group-sort	ID sama	group-sort	LabRenderTest.cp34InspectAndCancelSecondaryActions
+1226	TransactionGroupPanel.kt	41		Periksa manual	—	—
+1227	TransactionGroupPanel.kt	50	group-row-…	Awalan tanpa input	—	—
+1228	TransactionGroupPanel.kt	71		Periksa manual	—	—
+1229	TransactionGroupPanel.kt	74	group-edit	ID sama	group-edit	LabRenderTest.transactionGroupCreateEditAndDissolveKeepLedgerUnchanged
+1230	TransactionGroupPanel.kt	78	group-add	ID sama	group-add	LabRenderTest.cp30PayeeGroupsAndRuleControlsReturnToTheirParents
+1231	TransactionGroupPanel.kt	83		Periksa manual	—	—
+1232	TransactionGroupPanel.kt	91	group-delete	ID sama	group-delete	LabRenderTest.cp30PayeeGroupsAndRuleControlsReturnToTheirParents
+1233	TransactionGroupPanel.kt	117	group-name	ID sama	group-name	LabRenderTest.transactionGroupCreateEditAndDissolveKeepLedgerUnchanged
+1234	TransactionGroupPanel.kt	119	group-note	ID tanpa input	—	—
+1235	TransactionGroupPanel.kt	121	group-symbol	ID tanpa input	—	—
+1236	TransactionGroupPanel.kt	122	group-symbol-…	Awalan tanpa input	—	—
+1237	TransactionGroupPanel.kt	130	group-member-search	ID tanpa input	—	—
+1238	TransactionGroupPanel.kt	151	group-more	ID tanpa input	—	—
+1239	TransactionGroupPanel.kt	164	group-save	ID sama	group-save	LabRenderTest.transactionGroupCreateEditAndDissolveKeepLedgerUnchanged
+1240	TransactionTemplatePanel.kt	22	template-discard-confirm	ID sama	template-discard-confirm	LabRenderTest.transactionTemplateLifecycleLeavesLedgerUntouchedUntilActualSave
+1241	TransactionTemplatePanel.kt	28	template-delete-confirm	ID sama	template-delete-confirm	LabRenderTest.transactionTemplateLifecycleLeavesLedgerUntouchedUntilActualSave
+1242	TransactionTemplatePanel.kt	32	template-apply-confirm	ID sama	template-apply-confirm	LabRenderTest.templateApplyRequiresConfirmationBeforeDroppingSplitsAndPreservesPlan
+1243	TransactionTemplatePanel.kt	109	template-edit-${template.id}	ID tanpa input	—	—
+1244	TransactionTemplatePanel.kt	112	template-use-${template.id}	ID tanpa input	—	—
+1245	TransactionTemplatePanel.kt	124	template-update-current	ID tanpa input	—	—
+1246	TransactionTemplatePanel.kt	128	template-save-current	ID sama	template-save-current	LabRenderTest.transactionTemplateLifecycleLeavesLedgerUntouchedUntilActualSave
+1247	TransactionTemplatePanel.kt	150	template-name	ID sama	template-name	LabRenderTest.transactionTemplateLifecycleLeavesLedgerUntouchedUntilActualSave
+1248	TransactionTemplatePanel.kt	152		Periksa manual	—	—
+1249	TransactionTemplatePanel.kt	156	template-field-account	ID sama	template-field-account	LabRenderTest.transactionTemplateLifecycleLeavesLedgerUntouchedUntilActualSave
+1250	TransactionTemplatePanel.kt	161	template-amount-toggle	ID tanpa input	—	—
+1251	TransactionTemplatePanel.kt	165	template-amount	ID tanpa input	—	—
+1252	TransactionTemplatePanel.kt	171	template-field-category	ID tanpa input	—	—
+1253	TransactionTemplatePanel.kt	173	template-field-payee	ID tanpa input	—	—
+1254	TransactionTemplatePanel.kt	175	template-field-tags	ID sama	template-field-tags	LabRenderTest.transactionTemplateLifecycleLeavesLedgerUntouchedUntilActualSave
+1255	TransactionTemplatePanel.kt	177	template-field-payment	ID tanpa input	—	—
+1256	TransactionTemplatePanel.kt	183	template-delete	ID sama	template-delete	LabRenderTest.transactionTemplateLifecycleLeavesLedgerUntouchedUntilActualSave
+1257	TransactionTemplatePanel.kt	199	template-save	ID sama	template-save	LabRenderTest.transactionTemplateLifecycleLeavesLedgerUntouchedUntilActualSave
+1258	TransactionTemplatePanel.kt	240	template-option-${opt.id?:	ID tanpa input	—	—
+1259	TransactionTemplatePanel.kt	261		Periksa manual	—	—
+1260	TransactionTemplatePanel.kt	265	template-remove-stale-tags	ID tanpa input	—	—
+1261	TransactionTemplatePanel.kt	269	template-tags-done	ID sama	template-tags-done	LabRenderTest.transactionTemplateLifecycleLeavesLedgerUntouchedUntilActualSave
+1262	TransferReview.kt	104	match-prev	ID sama	match-prev	LabRenderTest.reviewAllSimilarDebitsAndReturnToDraftWithoutPosting
+1263	TransferReview.kt	105	match-next	ID sama	match-next	LabRenderTest.reviewAllSimilarDebitsAndReturnToDraftWithoutPosting
+1264	TransferReview.kt	196	review-continue	ID sama	review-continue	LabRenderTest.inspectSimilarBeforeWritingAndUndoOnlyTheNewEntry
+1265	TransferReview.kt	198	review-back	ID sama	review-back	LabRenderTest.reviewAllSimilarDebitsAndReturnToDraftWithoutPosting
+1266	TransferReview.kt	262	lab-transfer-proof	ID sama	lab-transfer-proof	LabRenderTest.transferProofExerciseCanOnlyReadAndNeverChangesBookOrStorage
+1267	TransferReview.kt	266	proof-options	ID sama	proof-options	LabRenderTest.transferDenialsHideAccountsAndNeverOfferAnotherPost
+1268	TransferReview.kt	282	scenario-…	Awalan	scenario-Expired	LabRenderTest.transferDenialsHideAccountsAndNeverOfferAnotherPost
+1269	TransferReview.kt	338	proof-check	ID sama	proof-check	LabRenderTest.transferProofExerciseCanOnlyReadAndNeverChangesBookOrStorage
+1270	TransferReview.kt	340	proof-close	ID sama	proof-close	LabRenderTest.transferProofExerciseCanOnlyReadAndNeverChangesBookOrStorage
+1271	TrashPanel.kt	33	trash-restore-all	ID sama	trash-restore-all	LabRenderTest.cp44PaidOffLoanCannotBeRestoredTwice
+1272	TrashPanel.kt	37	bin-start	ID sama	bin-start	LabRenderTest.selectiveRestoreReviewDoesNotIncludeHiddenItems
+1273	TrashPanel.kt	41	trash-row-…	Awalan	trash-row-00000000-0000-4000-8000-000000001614	LabRenderTest.cloudDirectoryPurgeOnlySelectedTransferAndKeepOtherTrash
+1274	TrashPanel.kt	49	trash-purge-all	ID sama	trash-purge-all	LabRenderTest.trashDetailRestoreAndPermanentDeleteUseAtomicBatches
+1275	TrashPanel.kt	78	trash-impact	ID tanpa input	—	—
+1276	TrashSelection.kt	61	bin-search	ID tanpa input	—	—
+1277	TrashSelection.kt	62	bin-filter	ID sama	bin-filter	LabRenderTest.selectiveRestoreReviewDoesNotIncludeHiddenItems
+1278	TrashSelection.kt	63	bin-kind-…	Awalan	bin-kind-Planned	LabRenderTest.selectiveRestoreReviewDoesNotIncludeHiddenItems
+1279	TrashSelection.kt	66	bin-sort	ID tanpa input	—	—
+1280	TrashSelection.kt	70	bin-all	ID sama	bin-all	LabRenderTest.selectiveRestoreReviewDoesNotIncludeHiddenItems
+1281	TrashSelection.kt	73		Periksa manual	—	—
+1282	TrashSelection.kt	74	bin-close	ID tanpa input	—	—
+1283	TrashSelection.kt	80		Periksa manual	—	—
+1284	TrashSelection.kt	82	bin-restore	ID sama	bin-restore	LabRenderTest.selectiveRestoreReviewDoesNotIncludeHiddenItems
+1285	TrashSelection.kt	83	bin-purge	ID sama	bin-purge	LabRenderTest.selectiveRestoreReviewDoesNotIncludeHiddenItems
+1286	TrashSelection.kt	101	bin-cancel	ID sama	bin-cancel	LabRenderTest.selectiveRestoreReviewDoesNotIncludeHiddenItems
+1287	TrashSelection.kt	102	bin-confirm	ID sama	bin-confirm	LabRenderTest.selectiveRestoreReviewDoesNotIncludeHiddenItems
+1288	TrashSelection.kt	119	bin-item-…	Awalan tanpa input	—	—
+1289	VehiclePanel.kt	61	vehicle-create	ID sama	vehicle-create	LabRenderTest.vehicleInventoryAndValuationUseNativeLedger
+1290	VehiclePanel.kt	77	vehicle-cost	ID tanpa input	—	—
+1291	VehiclePanel.kt	80	vehicle-cost-…	Awalan tanpa input	—	—
+1292	VehiclePanel.kt	93	vehicle-row-…	Awalan tanpa input	—	—
+1293	VehiclePanel.kt	114	vehicle-override	ID sama	vehicle-override	LabRenderTest.vehicleInventoryAndValuationUseNativeLedger
+1294	VehiclePanel.kt	117	vehicle-edit	ID sama	vehicle-edit	LabRenderTest.vehicleInventoryAndValuationUseNativeLedger
+1295	VenturePanel.kt	48	venture-entry-percent	ID tanpa input	—	—
+1296	VenturePanel.kt	49	venture-management-percent	ID tanpa input	—	—
+1297	VenturePanel.kt	52	venture-carry-percent	ID tanpa input	—	—
+1298	VenturePanel.kt	53	venture-hurdle-percent	ID tanpa input	—	—
+1299	VenturePanel.kt	81	venture-create	ID sama	venture-create	LabRenderTest.ventureCreatesPlatformDealAndInitialEvent
+1300	VenturePanel.kt	86	venture-search	ID tanpa input	—	—
+1301	VenturePanel.kt	95	venture-…	Awalan	venture-demo-coffee	LabRenderTest.cp33ExampleInvestmentActionsKeepTheirOrigin
+1302	VenturePanel.kt	100		Periksa manual	—	—
+1303	VenturePanel.kt	103	venture-platforms	ID sama	venture-platforms	LabRenderTest.ventureCreatesPlatformDealAndInitialEvent
+1304	VenturePanel.kt	106	venture-exits	ID sama	venture-exits	LabRenderTest.cp33SavedInvestmentRecordsAndQuarterlyReports
+1305	VenturePanel.kt	111	venture-date-…	Awalan	venture-date-demo-coffee	LabRenderTest.cp33SavedInvestmentRecordsAndQuarterlyReports
+1306	VenturePanel.kt	120	venture-platform-create	ID sama	venture-platform-create	LabRenderTest.ventureCreatesPlatformDealAndInitialEvent
+1307	VenturePanel.kt	128		Periksa manual	—	—
+1308	VenturePanel.kt	137	platform-deal-…	Awalan tanpa input	—	—
+1309	VenturePanel.kt	148	venture-platform-edit-…	Awalan tanpa input	—	—
+1310	VenturePanel.kt	149	venture-platform-delete-…	Awalan	venture-platform-delete-store	LabRenderTest.cp30InvestmentControlsReturnToTheirParents
+1311	VenturePanel.kt	163	venture-platform-name	ID tanpa input	—	—
+1312	VenturePanel.kt	164	venture-platform-website	ID tanpa input	—	—
+1313	VenturePanel.kt	165	venture-platform-description	ID tanpa input	—	—
+1314	VenturePanel.kt	170	venture-platform-save	ID sama	venture-platform-save	LabRenderTest.ventureCreatesPlatformDealAndInitialEvent
+1315	VenturePanel.kt	178	venture-platform-confirm	ID tanpa input	—	—
+1316	VenturePanel.kt	205	venture-name	ID tanpa input	—	—
+1317	VenturePanel.kt	206	venture-platform-choice	ID tanpa input	—	—
+1318	VenturePanel.kt	208		Periksa manual	—	—
+1319	VenturePanel.kt	209		Periksa manual	—	—
+1320	VenturePanel.kt	215		Periksa manual	—	—
+1321	VenturePanel.kt	219	venture-company	ID tanpa input	—	—
+1322	VenturePanel.kt	227	venture-principal	ID tanpa input	—	—
+1323	VenturePanel.kt	229	venture-entry-fee	ID tanpa input	—	—
+1324	VenturePanel.kt	230	venture-investment-date	ID tanpa input	—	—
+1325	VenturePanel.kt	237	venture-expected-exit	ID tanpa input	—	—
+1326	VenturePanel.kt	239	venture-notes	ID tanpa input	—	—
+1327	VenturePanel.kt	242	venture-save	ID sama	venture-save	LabRenderTest.ventureCreatesPlatformDealAndInitialEvent
+1328	VenturePanel.kt	255	venture-event-back	ID tanpa input	—	—
+1329	VenturePanel.kt	264	venture-event-delete-…	Awalan	venture-event-delete-first	LabRenderTest.cp30InvestmentControlsReturnToTheirParents
+1330	VenturePanel.kt	280	venture-add-event	ID sama	venture-add-event	LabRenderTest.cp33SavedInvestmentRecordsAndQuarterlyReports
+1331	VenturePanel.kt	290	venture-event-…	Awalan	venture-event-yield	LabRenderTest.cp33ExampleInvestmentActionsKeepTheirOrigin
+1332	VenturePanel.kt	295	venture-events-more	ID tanpa input	—	—
+1333	VenturePanel.kt	298	venture-cutoff	ID tanpa input	—	—
+1334	VenturePanel.kt	300	venture-date-review	ID tanpa input	—	—
+1335	VenturePanel.kt	334	venture-edit	ID tanpa input	—	—
+1336	VenturePanel.kt	335	venture-delete	ID sama	venture-delete	LabRenderTest.cp30InvestmentControlsReturnToTheirParents
+1337	VenturePanel.kt	339	venture-delete-confirm	ID tanpa input	—	—
+1338	VenturePanel.kt	366	venture-event-kind	ID sama	venture-event-kind	LabRenderTest.cp33SavedInvestmentRecordsAndQuarterlyReports
+1339	VenturePanel.kt	368	venture-kind-…	Awalan	venture-kind-NavUpdate	LabRenderTest.cp33SavedInvestmentRecordsAndQuarterlyReports
+1340	VenturePanel.kt	373	venture-event-date	ID sama	venture-event-date	LabRenderTest.cp33SavedInvestmentRecordsAndQuarterlyReports
+1341	VenturePanel.kt	376	venture-event-gross	ID tanpa input	—	—
+1342	VenturePanel.kt	379	venture-event-carry	ID tanpa input	—	—
+1343	VenturePanel.kt	382	venture-event-nav	ID tanpa input	—	—
+1344	VenturePanel.kt	383	venture-event-note	ID tanpa input	—	—
+1345	VenturePanel.kt	387	venture-event-save	ID sama	venture-event-save	LabRenderTest.ventureCreatesPlatformDealAndInitialEvent
+1346	VenturePanel.kt	395	venture-event-delete-confirm	ID tanpa input	—	—
+1347	WalletDeck.kt	121	wallet-toggle	ID sama	wallet-toggle	LabRenderTest.shortDeckFoldsBeforeItCanReachTheTop
+1348	WalletDeck.kt	454	wallet-visibility	ID sama	wallet-visibility	LabRenderTest.walletPrivacyRemovesOnlyAmountsAndPreservesCardOrder
+1349	WalletDeck.kt	546	card-style	ID sama	card-style	LabRenderTest.cp39AccountAppearanceStaysInDraftAndCanBeCancelled
+1350	WalletDeck.kt	557	finish-auto	ID tanpa input	—	—
+1351	WidgetUI.kt	124		Periksa manual	—	—
+1352	WidgetUI.kt	130		Periksa manual	—	—
+1353	WidgetUI.kt	169		Periksa manual	—	—
+1354	WidgetUI.kt	182	add-widget-…	Awalan	add-widget-budget	LabRenderTest.customizePreviewKeepsNativeTilesAndCancelsUnsavedReorder
+1355	WidgetUI.kt	259		Periksa manual	—	—
+1356	WidgetUI.kt	269		Periksa manual	—	—
+1357	WidgetUI.kt	288		Periksa manual	—	—
+1358	WidgetUI.kt	294	remove-widget-…	Awalan tanpa input	—	—
+1359	WidgetUI.kt	305	layout-reset	ID sama	layout-reset	LabRenderTest.customizePreviewKeepsNativeTilesAndCancelsUnsavedReorder
+1360	WidgetUI.kt	310	save-layout	ID sama	save-layout	LabRenderTest.customizePreviewKeepsNativeTilesAndCancelsUnsavedReorder
+1361	Workspace.kt	158	first-budget	ID sama	first-budget	LabRenderTest.carryForwardRequiresConfirmationAndKeepsTheFirstWalletActions
+1362	Workspace.kt	171		Periksa manual	—	—
+1363	Workspace.kt	260	accounts-group-…	Awalan	accounts-group-d66859a6-dce6-4581-a264-11c8c8298cd4	LabRenderTest.accountGroupsAreNavigableAndDoNotMoveBalances
+1364	Workspace.kt	287	accounts-archived	ID tanpa input	—	—
+1365	Workspace.kt	291	archive-…	Awalan tanpa input	—	—
+1366	Workspace.kt	305	account-groups	ID tanpa input	—	—
+1367	Workspace.kt	338	journal-trash	ID sama	journal-trash	LabRenderTest.savedCashJourneyReopensAndRestoresExactlyOneExpense
+1368	Workspace.kt	363	empty-add	ID sama	empty-add	LabRenderTest.firstJournalEntryAtLargeType
+1369	Workspace.kt	365	journal-planned	ID sama	journal-planned	LabRenderTest.generalSettingsDriveActualEditorAndJournal
+1370	Workspace.kt	369	clear-query	ID sama	clear-query	LabRenderTest.journalTransferScopeCannotLookLikeAZeroBalance
+1371	Workspace.kt	372	empty-reset	ID sama	empty-reset	LabRenderTest.emptyFilteredJournalCanResetWithoutChangingAnyPosting
+1372	Workspace.kt	376	empty-filters	ID tanpa input	—	—
+1373	Workspace.kt	429	analysis-first-entry	ID sama	analysis-first-entry	LabRenderTest.emptyCollectionsNeverSupplyFakeFiguresOrPostDuringNavigation
+1374	Workspace.kt	498	report-…	Awalan	report-prev	LabRenderTest.periodReportsSwitchAxesAndNavigateHistoryWithoutPosting
+1375	designlab/ComponentCatalog.kt	23	lab-catalog	ID tanpa input	—	—
+1376	designlab/ComponentCatalog.kt	38	lab-replay	ID sama	lab-replay	LabRenderTest.cp35LabPickerAndMotion
+1377	designlab/ComponentCatalog.kt	40		Periksa manual	—	—
+1378	designlab/ComponentCatalog.kt	47	lab-switch	ID sama	lab-switch	LabRenderTest.cp35LabCatalogAndSafeActions
+1379	designlab/ComponentCatalog.kt	54		Periksa manual	—	—
+1380	designlab/ComponentCatalog.kt	58	lab-amount	ID sama	lab-amount	LabRenderTest.cp35LabLargeTextAndForm
+1381	designlab/ComponentCatalog.kt	66		Periksa manual	—	—
+1382	designlab/DesignLab.kt	30		Periksa manual	—	—
+1383	designlab/DesignLab.kt	33		Periksa manual	—	—
+1384	designlab/DesignLab.kt	37	optical-preview	ID tanpa input	—	—
+1385	designlab/DesignLab.kt	44	compare-edges	ID tanpa input	—	—
+1386	designlab/DesignLab.kt	65		Periksa manual	—	—
+1387	designlab/DesignLab.kt	73	preset	ID tanpa input	—	—
+1388	designlab/DesignLab.kt	74		Periksa manual	—	—
+1389	designsystem/components/Actions.kt	21		Periksa manual	—	—
+1390	designsystem/components/Confirmation.kt	22	discard	ID sama	discard	LabRenderTest.sampleEditorPickersOptionsAndDiscard
+1391	designsystem/components/Confirmation.kt	85	close	ID sama	close	LabRenderTest.cp46RecreatedAccountDraftAndValueSheetShareExitProtection
+1392	designsystem/components/Confirmation.kt	86		Periksa manual	—	—
+1393	ui/CardInspector.kt	49	inspect-close	ID tanpa input	—	—
+1394	ui/CardInspector.kt	60	inspect-prev	ID tanpa input	—	—
+1395	ui/CardInspector.kt	68	inspect-next	ID tanpa input	—	—
+1396	ui/CardInspector.kt	72	inspect-details	ID tanpa input	—	—
+1397	ui/CardInspector.kt	182	cash-fan	ID tanpa input	—	—
+1398	ui/charts/MonthlyCharts.kt	56		Periksa manual	—	—
+1399	ui/charts/MonthlyCharts.kt	60		Periksa manual	—	—
+1400	ui/charts/MonthlyCharts.kt	280		Periksa manual	—	—
+1401	ui/dashboard/BalancePocket.kt	197	folio-enlarge	ID tanpa input	—	—
+1402	ui/financial/Receipt.kt	72	receipt-duplicate	ID sama	receipt-duplicate	LabRenderTest.duplicateReceiptAndUnsavedEditsCreateNewDatedDraftOnlyAfterConfirmation
+1403	ui/financial/Receipt.kt	81	receipt-loan	ID sama	receipt-loan	LabRenderTest.linkedLoanPaymentCanBeRestoredFromNativeReceipt
+1404	ui/financial/Receipt.kt	89	receipt-edit	ID sama	receipt-edit	LabRenderTest.duplicateReceiptAndUnsavedEditsCreateNewDatedDraftOnlyAfterConfirmation
+1405	ui/financial/Receipt.kt	90	receipt-delete	ID sama	receipt-delete	LabRenderTest.cp40ReceiptsIdentifyBothTransferLegsAndIsolateOtherActions
+1406	ui/navigation/WorkspaceToolbar.kt	90		Periksa manual	—	—
+1407	ui/navigation/WorkspaceToolbar.kt	121		Periksa manual	—	—

@@ -1,0 +1,2 @@
+id.lajur.lab.LabRenderTest.cp46AcquisitionDateRejectsInvalidInputAndReturnsToDraft
+id.lajur.lab.LabRenderTest.cp46EditReviewRecomputesCashAndDoesNotPostOnDiscard
