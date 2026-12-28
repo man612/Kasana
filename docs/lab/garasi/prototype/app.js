@@ -644,22 +644,31 @@ function photo() {
       (v.photo ? '<button class="discreet" data-a="remove">Hapus foto pilihan</button>' : '') +
       '<small style="text-align:center;margin-top:14px">Foto tetap di perangkat selama demo.</small>',
   );
-  $('#file').onchange = async (e) => {
-    let f = e.target.files[0];
+  const field = $('#file'),
+    vehicle = v;
+  field.onchange = async () => {
+    const f = field.files[0];
     if (!f) return;
+    // Closing sheets remain connected while fading, but leave the active modal.
+    const current = () => modal.contains(field) && vehicle === v && field.files[0] === f;
     const u = URL.createObjectURL(f),
       img = new Image();
     img.src = u;
     try {
       await img.decode();
-      if (v.photo) URL.revokeObjectURL(v.photo);
-      v.photo = u;
-      closeBox();
-      render();
     } catch {
       URL.revokeObjectURL(u);
-      notify('Foto tidak dapat dibaca. Pilih JPG atau PNG.');
+      if (current()) {
+        field.value = '';
+        notify('Foto tidak dapat dibaca. Pilih JPG, PNG, atau WebP.');
+      }
+      return;
     }
+    if (!current()) return URL.revokeObjectURL(u);
+    if (vehicle.photo) URL.revokeObjectURL(vehicle.photo);
+    vehicle.photo = u;
+    closeBox();
+    render();
   };
 }
 const digitCount = (s) => s.replace(/\D/g, '').length;
@@ -1722,7 +1731,7 @@ function attachPhoto() {
     button.disabled = true;
     try {
       await im.decode();
-      if (!field.isConnected) {
+      if (!modal.contains(field)) {
         URL.revokeObjectURL(url);
         return;
       }
@@ -1734,14 +1743,14 @@ function attachPhoto() {
     } catch {
       field.value = '';
       URL.revokeObjectURL(url);
-      $('#formInfo').textContent = 'Foto tidak dapat dibaca. Pilih berkas lain.';
+      if (modal.contains(field)) $('#formInfo').textContent = 'Foto tidak dapat dibaca. Pilih berkas lain.';
     } finally {
       button.disabled = false;
       submit.disabled = false;
     }
   };
   const observer = new MutationObserver(() => {
-    if (!field.isConnected) {
+    if (!modal.contains(field)) {
       if (selected && !vehicles.some((t) => t.photo === selected)) URL.revokeObjectURL(selected);
       observer.disconnect();
     }

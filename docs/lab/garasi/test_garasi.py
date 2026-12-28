@@ -89,6 +89,25 @@ with sync_playwright() as playwright:
         assert js("v.current===18000000")
         click("undo")
         assert js("v.current===17250000")
+        # A photo can finish decoding after the user cancels and changes vehicles.
+        click("photo")
+        js("""() => {
+            const decode = Image.prototype.decode;
+            Image.prototype.decode = function () {
+                Image.prototype.decode = decode;
+                return new Promise(resolve => { window.finishDecode = resolve; });
+            };
+        }""")
+        page.locator("#file").set_input_files(
+            Path(__file__).parent / "prototype/assets/studio.png"
+        )
+        page.keyboard.press("Escape")
+        click("pick1")
+        click("logs")
+        js("finishDecode()")
+        assert js("!vehicles.some(t => t.photo)")
+        assert page.get_by_role("dialog", name="Riwayat nilai").is_visible()
+        click("close")
         click("fleet")
         click("hide")
         assert "237.950.000" not in page.inner_text("body")
