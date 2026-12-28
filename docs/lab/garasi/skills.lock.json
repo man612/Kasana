@@ -1,0 +1,157 @@
+{
+  "adaptive": {
+    "repo": "android/skills",
+    "revision": "c3391a1fd07434c7d4e4b34838cbca26e5f569d0",
+    "path": "jetpack-compose/adaptive"
+  },
+  "jetpack-compose-performance": {
+    "repo": "android/skills",
+    "revision": "c3391a1fd07434c7d4e4b34838cbca26e5f569d0",
+    "path": "jetpack-compose/jetpack-compose-performance"
+  },
+  "edge-to-edge": {
+    "repo": "android/skills",
+    "revision": "c3391a1fd07434c7d4e4b34838cbca26e5f569d0",
+    "path": "system/edge-to-edge"
+  },
+  "navigation-event": {
+    "repo": "android/skills",
+    "revision": "c3391a1fd07434c7d4e4b34838cbca26e5f569d0",
+    "path": "navigation/navigation-event"
+  },
+  "bitmap-memory-analyzer": {
+    "repo": "android/skills",
+    "revision": "c3391a1fd07434c7d4e4b34838cbca26e5f569d0",
+    "path": "performance/bitmap-memory-analyzer"
+  },
+  "mobile-android-design": {
+    "repo": "wshobson/agents",
+    "revision": "6bd882757248cbe78282d8625b61fec169bf3045",
+    "path": "plugins/ui-design/skills/mobile-android-design"
+  },
+  "interaction-design": {
+    "repo": "wshobson/agents",
+    "revision": "6bd882757248cbe78282d8625b61fec169bf3045",
+    "path": "plugins/ui-design/skills/interaction-design"
+  },
+  "visual-design-foundations": {
+    "repo": "wshobson/agents",
+    "revision": "6bd882757248cbe78282d8625b61fec169bf3045",
+    "path": "plugins/ui-design/skills/visual-design-foundations"
+  },
+  "responsive-design": {
+    "repo": "wshobson/agents",
+    "revision": "6bd882757248cbe78282d8625b61fec169bf3045",
+    "path": "plugins/ui-design/skills/responsive-design"
+  },
+  "accessibility-compliance": {
+    "repo": "wshobson/agents",
+    "revision": "6bd882757248cbe78282d8625b61fec169bf3045",
+    "path": "plugins/ui-design/skills/accessibility-compliance"
+  },
+  "design-system-patterns": {
+    "repo": "wshobson/agents",
+    "revision": "6bd882757248cbe78282d8625b61fec169bf3045",
+    "path": "plugins/ui-design/skills/design-system-patterns"
+  },
+  "web-component-design": {
+    "repo": "wshobson/agents",
+    "revision": "6bd882757248cbe78282d8625b61fec169bf3045",
+    "path": "plugins/ui-design/skills/web-component-design"
+  },
+  "wcag-audit-patterns": {
+    "repo": "wshobson/agents",
+    "revision": "6bd882757248cbe78282d8625b61fec169bf3045",
+    "path": "plugins/accessibility-compliance/skills/wcag-audit-patterns"
+  },
+  "screen-reader-testing": {
+    "repo": "wshobson/agents",
+    "revision": "6bd882757248cbe78282d8625b61fec169bf3045",
+    "path": "plugins/accessibility-compliance/skills/screen-reader-testing"
+  },
+  "frontend-design": {
+    "repo": "anthropics/skills",
+    "revision": "719bc4d770751e89b8937629f83a2f87bcdef070",
+    "path": "skills/frontend-design"
+  },
+  "ui-ux-pro-max": {
+    "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+    "revision": "336a501bafa5d34c3d91f39b45d35636d410252b",
+    "path": ".claude/skills/ui-ux-pro-max"
+  },
+  "choreograph": {
+    "repo": "emilkowalski/skill",
+    "revision": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+    "path": "skills/choreograph"
+  },
+  "gestures": {
+    "repo": "emilkowalski/skill",
+    "revision": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+    "path": "skills/gestures"
+  },
+  "improve-animations": {
+    "repo": "emilkowalski/skill",
+    "revision": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+    "path": "skills/improve-animations"
+  },
+  "fix-layout-shift": {
+    "repo": "emilkowalski/skill",
+    "revision": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+    "path": "skills/fix-layout-shift"
+  },
+  "animation-vocabulary": {
+    "repo": "emilkowalski/skill",
+    "revision": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+    "path": "skills/animation-vocabulary"
+  },
+  "emil-design-eng": {
+    "repo": "emilkowalski/skill",
+    "revision": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+    "path": "skills/emil-design-eng"
+  },
+  "pick-ui-library": {
+    "repo": "emilkowalski/skill",
+    "revision": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+    "path": "skills/pick-ui-library"
+  },
+  "threejs-animation": {
+    "repo": "CloudAI-X/threejs-skills",
+    "revision": "9dd1234d3a3bbc23be6d0d46bce63c2962b940c6",
+    "path": "skills/threejs-animation"
+  },
+  "threejs-lighting": {
+    "repo": "CloudAI-X/threejs-skills",
+    "revision": "9dd1234d3a3bbc23be6d0d46bce63c2962b940c6",
+    "path": "skills/threejs-lighting"
+  },
+  "threejs-materials": {
+    "repo": "CloudAI-X/threejs-skills",
+    "revision": "9dd1234d3a3bbc23be6d0d46bce63c2962b940c6",
+    "path": "skills/threejs-materials"
+  },
+  "threejs-shaders": {
+    "repo": "CloudAI-X/threejs-skills",
+    "revision": "9dd1234d3a3bbc23be6d0d46bce63c2962b940c6",
+    "path": "skills/threejs-shaders"
+  },
+  "threejs-performance": {
+    "repo": "CloudAI-X/threejs-skills",
+    "revision": "9dd1234d3a3bbc23be6d0d46bce63c2962b940c6",
+    "path": "skills/threejs-performance"
+  },
+  "threejs-interaction": {
+    "repo": "CloudAI-X/threejs-skills",
+    "revision": "9dd1234d3a3bbc23be6d0d46bce63c2962b940c6",
+    "path": "skills/threejs-interaction"
+  },
+  "impeccable": {
+    "repo": "pbakaus/impeccable",
+    "revision": "4216d6b1d942f86182a098b63badabaff4019138",
+    "path": ".agents/skills/impeccable"
+  },
+  "design-anti-slop": {
+    "repo": "prathameshagrawal/design-anti-slop",
+    "revision": "5937afd3cd2fd271d0655bf166c1e115dc817f4c",
+    "path": "skills/design-anti-slop"
+  }
+}
