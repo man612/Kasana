@@ -122,6 +122,12 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val editorScroll = remember(draftKey,review != null) { ScrollState(0) }
     // Retain positions for this visit only, never a ledger, row or rendered view.
     val positions = remember { mutableMapOf<Any, ScrollState>() }
+    // A detail drill-down starts at the top. Keep the parent list and selection
+    // only for the duration of this visit, including a round trip to an editor.
+    val investmentQuery = if (panel==Panel.Investments || panel in investmentPages || session.reportFromInvestments)
+        rememberReading("investment.query"){mutableStateOf("")} else null
+    val investment = if (session.portfolioId != null && panel in investmentPages)
+        rememberInvestmentVisit(session) else null
     val templateFocus = remember(draftKey) { FocusRequester() }
     var optionsOpen by remember(draftKey) { mutableStateOf(session.draft?.url?.let { !validLink(it) } == true) }
     var transferPending by remember(panel, draftKey, session.draft?.kind, session.draft?.payeeId) { mutableStateOf(false) }
@@ -164,6 +170,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     val edge = (size.height + visibleHeight - contentHeight).coerceIn(0f, size.height)
                     clipRect(bottom = edge) { this@drawWithContent.drawContent() }
                 }.fadedScroll(if (review == null) editorScroll else rememberScrollState())
+                page && panel==Panel.PortfolioDetail && investment!=null -> Modifier.fadedScroll(investment.scroll())
                 page -> Modifier.fadedScroll(if (panel == Panel.Planned) scheduleState.scroll
                     else positions.getOrPut(paneKey) { ScrollState(0) })
                 panel==Panel.Lab -> Modifier.fadedScroll(key(labPage,lab?.nested?.value){rememberScrollState()})
@@ -308,7 +315,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     Panel.PayeeSettings,Panel.PayeeBulkConfirm -> PayeeSettingsPanel(session,ledger,model)
                     Panel.RegisterImport -> RegisterImportPanel(session,ledger,model)
                     Panel.PortfolioImport -> PortfolioImportPanel(session,ledger,model)
-                    Panel.Investments,Panel.PortfolioDetail,Panel.PortfolioEditor,Panel.PortfolioDelete,Panel.PortfolioEventEditor,Panel.PortfolioEventDelete -> PortfolioPanel(session,ledger,model)
+                    Panel.Investments,Panel.PortfolioDetail,Panel.PortfolioEditor,Panel.PortfolioDelete,Panel.PortfolioEventEditor,Panel.PortfolioEventDelete -> PortfolioPanel(session,ledger,model,investment,investmentQuery)
                     Panel.Optimizations,Panel.Reconciliation,Panel.ReconcileConfirm,Panel.ReconcileRestore,Panel.TransferScan,Panel.TransferConfirm -> OptimizationPanel(session,ledger,model)
                     Panel.Automations,Panel.AutomationEditor,Panel.AutomationDiscard,Panel.AutomationDelete,Panel.AutomationHistory -> AutomationPanel(session,ledger,model)
                     Panel.General -> GeneralPanel(session,ledger,model)

@@ -56,6 +56,427 @@ internal class RenderBookApplication:android.app.Application(),LocalBookKeys {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application=RenderBookApplication::class, sdk = [35], qualifiers = "en-rUS-w390dp-h844dp-port-night-mdpi")
 class LabRenderTest {
+    @Test @Config(qualifiers="in-rID-w390dp-h844dp-port-mdpi")
+    fun cp47DirectoryAndReports(){
+        animationScale(0f)
+        val book=signatureBook()
+        val model=ui.activity.model
+        ui.runOnIdle{model.update{copy(ledger=book,english=false)}}
+        ui.onNodeWithTag("directory").performClick()
+        ui.onNodeWithTag("menu-search").performTextReplacement("investasi")
+        ui.onNodeWithTag("feature-Investments").assertIsDisplayed().performClick()
+        ui.waitForIdle()
+        assertEquals(Panel.Investments,model.state.value.panel)
+        for(tag in listOf("investments-exposure","all-capital","returns-list")){
+            cp42Tap(tag)
+            cp42Show(when(tag){
+                "investments-exposure" -> "all-capital"
+                "all-capital" -> "returns-list"
+                else -> "returns-list-date"
+            })
+            capture("cp47-"+tag)
+            cp42Tap(tag)
+        }
+        androidBack()
+        assertEquals(Panel.Directory,model.state.value.panel)
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test @Config(qualifiers="en-rUS-w320dp-h740dp-port-mdpi")
+    fun cp47ImportedCorrection(){
+        animationScale(0f)
+        val book=signatureBook()
+        val model=ui.activity.model
+        val p=book.portfolio("pilot")!!
+        val ref="b".repeat(64)
+        val source=book.copy(catalog=book.catalog.copy(portfolios=listOf(p.copy(events=p.events.map{
+            if(it.id=="buy-BBCA")it.copy(sourceRef=ref,note="Batch 1") else it
+        }))))
+        ui.runOnIdle{
+            model.update{copy(ledger=source,english=true,portfolioId=p.id,panel=Panel.PortfolioDetail)}
+            ui.activity.setContent{CompositionLocalProvider(LocalDensity provides Density(1f,2f)){LabApp(model)}}
+        }
+        capture("cp47-english")
+        cp42Tap("portfolio-tab-2")
+        cp42Tap("portfolio-event-buy-BBCA")
+        cp42Tap("portfolio-event-edit-buy-BBCA")
+        cp43Input("portfolio-event-note","Correction")
+        cp43Pinned("trade-cash-after")
+        ui.onNodeWithTag("portfolio-event-review").assertIsEnabled().performClick()
+        cp42Show("trade-edit")
+        ui.onNodeWithText("CSV import").assertExists()
+        ui.onNodeWithText("Correction").assertExists()
+        capture("cp47-note")
+        val old=model.state.value
+        ui.runOnIdle{
+            model.update{copy(dark=dark!=true)}
+            model.changePortfolio({deletePortfolio(p.id)},Panel.Investments,null,old)
+            assertFalse(model.state.value.saving)
+            assertSame(source,model.state.value.ledger)
+        }
+        ui.onNodeWithTag("portfolio-event-save").assertIsEnabled().performClick()
+        awaitReviewCompletion(model)
+        ui.waitForIdle()
+        val saved=model.state.value.ledger!!
+        val next=saved.portfolio(p.id)!!
+        assertEquals(p.events.size,next.events.size)
+        val event=next.events.single{it.id=="buy-BBCA"}
+        assertEquals("Correction",event.note)
+        assertEquals(ref,event.sourceRef)
+        assertEquals(p.balance(book.asOf),next.balance(book.asOf))
+        assertEquals(book.balances,saved.balances)
+        assertEquals(book.entries,saved.entries)
+    }
+
+
+    @Test @Config(qualifiers="in-rID-w360dp-h800dp-port-mdpi")
+    fun cp47DiscPrivacyAndReversal(){
+        animationScale(1f)
+        val book=signatureBook()
+        val model=ui.activity.model
+        ui.runOnIdle{model.update{copy(ledger=book,panel=Panel.PortfolioDetail,portfolioId="pilot")}}
+        cp42Show("slice-BBCA")
+        ui.onNodeWithTag("slice-BBCA").performTouchInput{down(center);cancel()}
+        ui.onNodeWithTag("holding-symbol-BBCA").assertDoesNotExist()
+        cp42Tap("slice-BBCA")
+        ui.onNodeWithTag("holding-symbol-BBCA").assertIsDisplayed()
+        capture("cp47-disc-focus")
+        ui.runOnIdle{model.update{copy(walletHidden=true)}}
+        ui.onNodeWithTag("investment-disc").assertDoesNotExist()
+        ui.onNodeWithTag("asset-chart").assertDoesNotExist()
+        ui.onNodeWithTag("holding-Buy").assertDoesNotExist()
+        for(value in listOf("1000 unit","1.000 unit","Rp10.850","43,7%","Rp850.000")){
+            ui.onAllNodes(hasText(value,substring=true) or hasContentDescription(value,substring=true),
+                useUnmergedTree=true).assertCountEquals(0)
+        }
+        capture("cp47-private-holding")
+        androidBack()
+        ui.onNodeWithTag("portfolio-tab-0").assertIsSelected()
+        ui.runOnIdle{model.update{copy(walletHidden=false)}}
+        cp42Tap("portfolio-tab-2")
+        cp42Tap("portfolio-event-buy-BBCA")
+        cp42Tap("portfolio-event-delete-buy-BBCA")
+        ui.onNodeWithTag("portfolio-event-delete-confirm").assertDoesNotExist()
+        ui.onNodeWithTag("delete-problem").assertIsDisplayed()
+        assertSame(book,model.state.value.ledger)
+        androidBack()
+        ui.onNodeWithTag("portfolio-event-back").assertIsDisplayed()
+        androidBack()
+        cp42Tap("portfolio-event-mark-EMAS")
+        cp42Tap("portfolio-event-delete-mark-EMAS")
+        capture("cp47-delete-mark")
+        cp42Tap("portfolio-event-delete-confirm")
+        awaitReviewCompletion(model)
+        ui.waitForIdle()
+        val next=model.state.value.ledger!!
+        val p=next.portfolio("pilot")!!
+        assertNull(p.balance(book.asOf).total)
+        assertEquals(2000000L,p.balance(book.asOf).cash)
+        assertEquals(book.portfolio(p.id)!!.events.filterNot{it.id=="mark-EMAS"},p.events)
+        assertEquals(book.balances,next.balances)
+        assertEquals(book.entries,next.entries)
+        ui.onNodeWithTag("portfolio-tab-2").assertIsSelected()
+        cp42Tap("portfolio-tab-0")
+        capture("cp47-partial")
+        cp42Tap("missing-price")
+        ui.onNodeWithTag("holding-symbol-EMAS").assertIsDisplayed()
+        ui.onNodeWithTag("investment-disc").assertDoesNotExist()
+    }
+
+    @Test @Config(qualifiers="in-rID-w360dp-h800dp-port-mdpi")
+    fun cp47ScaleAndDraft(){
+        animationScale(0f)
+        val book=signatureBook()
+        val model=ui.activity.model
+        val p=book.portfolio("pilot")!!
+        val extra=(1..120).flatMap{i->
+            val code="KODE-$i"
+            listOf(PortfolioEvent("b$i",PortfolioEventKind.Buy,book.asOf,symbol=code,units=1,price=10),
+                PortfolioEvent("m$i",PortfolioEventKind.Price,book.asOf,symbol=code,price=i.toLong()))
+        }
+        val funds=(1..12).map{Portfolio("fund$it","Dana cadangan $it",enabled=it%2==0)}
+        val many=book.copy(catalog=book.catalog.copy(portfolios=funds+p.copy(events=p.events+extra)))
+        ui.runOnIdle{model.update{copy(ledger=many,panel=Panel.Investments)}}
+        capture("cp47-many")
+        cp43Input("portfolio-find","masa depan")
+        cp42Tap("portfolio-pilot")
+        capture("cp47-many-positions")
+        cp42Tap("slice-others")
+        ui.onNodeWithTag("portfolio-tab-1").assertIsSelected()
+        cp43Input("portfolio-search","kode-120")
+        cp42Tap("asset-KODE-120")
+        capture("cp47-tiny")
+        androidBack()
+        ui.onNodeWithTag("portfolio-search").assertTextContains("kode-120")
+        cp42Tap("portfolio-tab-0")
+        cp42Tap("portfolio-edit")
+        cp43Input("portfolio-name","Dana cadangan 1")
+        ui.onNodeWithTag("portfolio-save").assertIsNotEnabled()
+        capture("cp47-duplicate")
+        androidBack()
+        ui.onNodeWithTag("page-discard").performClick()
+        cp42Tap("portfolio-edit")
+        cp42Tap("portfolio-enabled")
+        ui.onNodeWithTag("portfolio-save").performClick()
+        awaitReviewCompletion(model)
+        ui.waitForIdle()
+        ui.onNodeWithTag("portfolio-add-event").assertDoesNotExist()
+        ui.onNodeWithTag("portfolio-import").assertDoesNotExist()
+        assertFalse(model.state.value.ledger!!.portfolio("pilot")!!.enabled)
+        androidBack()
+        ui.onNodeWithTag("portfolio-find").assertTextContains("masa depan")
+        cp42Tap("portfolio-create")
+        cp43Input("portfolio-name","Pensiun")
+        cp42Tap("portfolio-type-Retirement")
+        ui.activityRule.scenario.recreate()
+        ui.onNodeWithTag("portfolio-name").assertTextContains("Pensiun")
+        ui.onNodeWithTag("portfolio-type-Retirement").assertIsSelected()
+        androidBack()
+        ui.onNodeWithTag("page-discard").performClick()
+        assertEquals(Panel.Investments,model.state.value.panel)
+        assertEquals(book.entries,model.state.value.ledger!!.entries)
+    }
+
+
+    @Test @Config(qualifiers="in-rID-w390dp-h844dp-port-mdpi")
+    fun cp47CashTradesAndMarks(){
+        animationScale(0f)
+        val book=signatureBook()
+        val model=ui.activity.model
+        ui.runOnIdle{model.update{copy(ledger=book,panel=Panel.PortfolioDetail,portfolioId="pilot")}}
+        cp42Tap("portfolio-add-event")
+        cp42Tap("portfolio-event-date")
+        ui.onNodeWithTag("portfolio-event-date-"+book.asOf.plusDays(1)).assertIsNotEnabled()
+        capture("cp47-date")
+        androidBack()
+        for(kind in PortfolioEventKind.entries){
+            cp42Tap("portfolio-event-kind")
+            cp42Tap("portfolio-kind-"+kind.name)
+            fun enter(field:String,value:String)=cp43Input("portfolio-event-"+field,value)
+            fun blocked(name:String){
+                cp43Pinned("trade-warning")
+                ui.onNodeWithTag("portfolio-event-review").assertIsNotEnabled()
+                capture("cp47-invalid-"+name)
+                assertSame(book,model.state.value.ledger)
+            }
+            when(kind){
+                PortfolioEventKind.Buy,PortfolioEventKind.Sell->{
+                    enter("symbol","BBCA")
+                    enter("price","10000")
+                    enter("units","10")
+                    enter("fee","2000")
+                    if(kind==PortfolioEventKind.Sell){
+                        enter("fee","100001")
+                        blocked("fee")
+                        enter("fee","2000")
+                    }
+                }
+                PortfolioEventKind.Price->{
+                    enter("symbol","OTHER")
+                    enter("price","11000")
+                    blocked("history")
+                    enter("symbol","BBCA")
+                    ui.onNodeWithTag("portfolio-event-units").assertDoesNotExist()
+                }
+                else->{
+                    if(kind==PortfolioEventKind.Withdraw){
+                        enter("amount","2000001")
+                        blocked("cash")
+                    }
+                    enter("amount","150000")
+                    ui.onNodeWithTag("portfolio-event-symbol").assertDoesNotExist()
+                }
+            }
+            val cash=when(kind){
+                PortfolioEventKind.Withdraw,PortfolioEventKind.Fee->1850000L
+                PortfolioEventKind.Deposit,PortfolioEventKind.Dividend->2150000L
+                PortfolioEventKind.Price->2000000L
+                PortfolioEventKind.Buy->1898000L
+                PortfolioEventKind.Sell->2098000L
+            }
+            cp43Pinned("trade-cash-after")
+            cp43Amount("trade-cash-after",Style(true,false).money(cash))
+            cp42Show("portfolio-event-kind")
+            capture("cp47-input-"+kind.name)
+            ui.onNodeWithTag("portfolio-event-review").assertIsEnabled().performClick()
+            capture("cp47-review-"+kind.name)
+            androidBack()
+            ui.onNodeWithTag("portfolio-event-review").assertIsEnabled()
+        }
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test @Config(qualifiers="in-rID-w390dp-h844dp-port-mdpi")
+    fun cp47Management(){
+        animationScale(0f)
+        val book=signatureBook()
+        val model=ui.activity.model
+        fun panel(next:Panel,beta:Boolean=false){
+            ui.runOnIdle{model.update{copy(ledger=book,panel=next,portfolioId="pilot",previewBeta=beta)}}
+        }
+        panel(Panel.PortfolioDetail,true)
+        ui.onNodeWithTag("portfolio-import").assertDoesNotExist()
+        panel(Panel.PortfolioImport,true)
+        ui.onNodeWithTag("portfolio-csv-read").assertDoesNotExist()
+        capture("cp47-gate")
+        panel(Panel.PortfolioDetail)
+        cp42Tap("portfolio-edit")
+        capture("cp47-settings")
+        androidBack()
+        cp42Tap("portfolio-delete")
+        capture("cp47-delete")
+        androidBack()
+        panel(Panel.Investments)
+        for(kind in listOf(ReportKind.InvestmentCalculator,ReportKind.Fire,ReportKind.Contributions)){
+            cp42Tap(if(kind==ReportKind.Contributions)"portfolio-contrib" else "invest-plan-"+kind.name)
+            assertEquals(kind,model.state.value.report)
+            capture("cp47-report-"+kind.name)
+            androidBack()
+            assertEquals(Panel.Investments,model.state.value.panel)
+        }
+        panel(Panel.PortfolioDetail)
+        cp42Tap("portfolio-tab-2")
+        cp42Tap("portfolio-event-buy-BBCA")
+        cp42Tap("portfolio-event-edit-buy-BBCA")
+        cp43Input("portfolio-event-units","900")
+        cp43Pinned("trade-cash-after")
+        ui.onNodeWithTag("portfolio-event-review").performClick()
+        capture("cp47-edit-review")
+        ui.onNodeWithTag("portfolio-event-save").performClick()
+        awaitReviewCompletion(model)
+        val result=requireNotNull(model.state.value.ledger)
+        val updated=result.portfolio("pilot")!!
+        assertEquals(900L,updated.events.single{it.id=="buy-BBCA"}.units)
+        assertEquals(3000000L,updated.balance(book.asOf).cash)
+        assertEquals(book.entries,result.entries)
+        assertEquals(book.balances,result.balances)
+    }
+
+
+    private fun signatureBook():Ledger {
+        val source=startExampleBook()
+        val day=source.asOf
+        val events=buildList {
+            add(PortfolioEvent("fund",PortfolioEventKind.Deposit,day.minusDays(60),24_000_000))
+            for ((code,units,price) in listOf(Triple("BBCA",1000L,10000L),Triple("REKSA",800L,10000L),Triple("EMAS",4L,1000000L))) {
+                add(PortfolioEvent("buy-$code",PortfolioEventKind.Buy,day.minusDays(50),symbol=code,units=units,price=price))
+                if(code=="BBCA") listOf(10200L,10350L,10100L,10600L).forEachIndexed{i,v->
+                    add(PortfolioEvent("history-$i",PortfolioEventKind.Price,day.minusDays(40L-i*10L),symbol=code,price=v))
+                }
+                add(PortfolioEvent("mark-$code",PortfolioEventKind.Price,day.minusDays(1),symbol=code,price=if(code=="BBCA")10850L else price))
+            }
+        }
+        val fund=Portfolio("pilot","Dana masa depan",events=events)
+        assertEquals(24_850_000L,fund.balance(day).total)
+        return source.copy(catalog=source.catalog.copy(portfolios=listOf(fund)))
+    }
+
+    @Test @Config(qualifiers="in-rID-w390dp-h844dp-port-mdpi")
+    fun cp47Regular()=signatureJourney("390")
+
+    @Test @Config(qualifiers="in-rID-w360dp-h800dp-port-mdpi")
+    fun cp47Compact()=signatureJourney("360")
+
+    private fun signatureJourney(width:String){
+        animationScale(0f)
+        val book=signatureBook()
+        val model=ui.activity.model
+        for(night in listOf(true,false)){
+            val key="cp47-$width-"+(if(night)"dark-" else "light-")
+            ui.runOnIdle{model.update{copy(ledger=book,tab=Tab.Accounts,walletMode=true,dark=night,panel=null,portfolioId=null)}}
+            capture(key+"account")
+            ui.runOnIdle{model.update{copy(panel=Panel.Investments)}}
+            capture(key+"overview")
+            cp42Tap("portfolio-pilot")
+            capture(key+"portfolio")
+            cp42Tap("portfolio-tab-1")
+            capture(key+"assets")
+            cp42Tap("asset-BBCA")
+            capture(key+"holding")
+            cp42Tap("holding-Buy")
+            cp42Tap("portfolio-event-kind")
+            capture(key+"picker")
+            cp42Tap("portfolio-kind-Buy")
+            cp43Input("portfolio-event-units","10")
+            cp43Input("portfolio-event-price","10000")
+            cp43Input("portfolio-event-fee","2000")
+            cp43Pinned("trade-cash-after")
+            cp43Amount("trade-cash-after",Style(night,false).money(1898000))
+            cp42Show("portfolio-event-kind")
+            capture(key+"buy")
+            ui.onNodeWithTag("portfolio-event-review").assertIsEnabled().performClick()
+            capture(key+"review")
+            assertSame(book,model.state.value.ledger)
+            ui.onNodeWithTag("portfolio-event-save").assertIsEnabled().performClick()
+            awaitReviewCompletion(model)
+            ui.waitForIdle()
+            val result=requireNotNull(model.state.value.ledger)
+            val balance=result.portfolio("pilot")!!.balance(book.asOf)
+            assertEquals(1898000L,balance.cash)
+            val bbca=balance.holdings.single{it.symbol=="BBCA"}
+            assertEquals(1010L,bbca.units)
+            assertEquals(10850L,bbca.price)
+            assertEquals(10102000L,bbca.basis)
+            assertEquals(24856500L,balance.total)
+            assertEquals(book.balances,result.balances)
+            assertEquals(book.entries,result.entries)
+            cp42Show("holding-symbol-BBCA")
+            capture(key+"return")
+            androidBack()
+            cp42Tap("portfolio-tab-2")
+            capture(key+"activity")
+            cp42Tap("portfolio-event-buy-BBCA")
+            capture(key+"event")
+            cp42Tap("portfolio-event-delete-buy-BBCA")
+            capture(key+"blocked")
+        }
+    }
+
+    @Test @Config(qualifiers="in-rID-w320dp-h740dp-port-mdpi")
+    fun cp47States(){
+        animationScale(0f)
+        val book=signatureBook()
+        val p=book.portfolio("pilot")!!
+        val model=ui.activity.model
+        ui.runOnIdle{
+            model.update{copy(dark=false)}
+            ui.activity.setContent{CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)){LabApp(model)}}
+        }
+        fun show(name:String, list:List<Portfolio>,panel:Panel=Panel.Investments,hide:Boolean=false){
+            ui.runOnIdle{model.update{copy(panel=null)}}
+            ui.waitForIdle()
+            ui.runOnIdle{model.update{copy(panel=panel,portfolioId=list.firstOrNull()?.id,walletHidden=hide,
+                ledger=book.copy(catalog=book.catalog.copy(portfolios=list)))}}
+            capture("cp47-state-"+name)
+        }
+        val partial=p.copy(events=p.events.filterNot{it.id=="mark-EMAS"})
+        val inactive=p.copy(id="disabled",name="Simpanan untuk pendidikan di luar kota tahun depan",enabled=false)
+        val cash=Portfolio("cash","Kas cadangan",events=listOf(PortfolioEvent("initial",PortfolioEventKind.Deposit,book.asOf,999999999999L)))
+        show("empty",emptyList())
+        cp42Tap("portfolio-create")
+        capture("cp47-state-create")
+        show("missing",listOf(partial,inactive))
+        show("cash",listOf(cash),Panel.PortfolioDetail)
+        show("inactive",listOf(inactive),Panel.PortfolioDetail)
+        show("multi",listOf(p,inactive,cash))
+        show("masked",listOf(p),hide=true)
+        cp42Tap("portfolio-pilot")
+        cp42Tap("portfolio-tab-1")
+        cp42Tap("asset-BBCA")
+        capture("cp47-state-private")
+        show("large",listOf(p),Panel.PortfolioDetail)
+        cp42Tap("portfolio-tab-1")
+        cp42Tap("asset-BBCA")
+        cp42Tap("holding-Buy")
+        cp43Input("portfolio-event-units","10")
+        cp43Input("portfolio-event-price","10000")
+        cp43Pinned("trade-cash-after")
+        capture("cp47-state-large-form")
+        ui.onNodeWithTag("portfolio-event-review").assertIsEnabled().performClick()
+        capture("cp47-state-large-review")
+    }
+
+
     @Test fun walletEyeReturnsToItsOriginalFaceAfterTouch() {
         animationScale(1f)
         start()

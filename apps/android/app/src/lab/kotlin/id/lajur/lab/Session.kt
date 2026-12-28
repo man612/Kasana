@@ -73,6 +73,7 @@ internal data class Session(
     val autoPreview:AutoPreview?=null,val autoSelected:Set<String> = emptySet(),val autoResult:Pair<Int,Int>?=null,val autoError:Boolean=false, val fireDraft:FireDraft?=null,
     val optimizeSelection:Set<String> = emptySet(),val optimizeKeep:String?=null,val optimizeMerge:Boolean=false,val optimizeEvent:String?=null,
     val optimizeTab:Int=0,val optimizeQuery:String="",val optimizeError:Boolean=false,val optimizeScan:TransferScanResult?=null,
+    val reportFromInvestments:Boolean=false,
     val holdingAction:HoldingAction?=null,
     val portfolioId:String?=null,val portfolioEventId:String?=null,val portfolioError:Boolean=false, val portfolioImport:PortfolioImportWizard=PortfolioImportWizard(),
     val ventureDealId:String?=null,val venturePlatformId:String?=null,val ventureEventId:String?=null,val ventureError:Boolean=false,
@@ -156,6 +157,7 @@ internal data class Session(
         panel==Panel.RegisterImport && register.inspecting ->
             copy(register=register.copy(inspecting=false),registerConsent=null)
         panel==Panel.RegisterImport -> if(register.preview!=null&&register.result==null)copy(register=RegisterWizard(register.format),registerConsent=null)else copy(panel=Panel.DataImport,register=RegisterWizard(),importRequest=null,registerConsent=null)
+        panel==Panel.Report && reportFromInvestments -> copy(panel=Panel.Investments,reportFromInvestments=false)
         panel==Panel.PortfolioImport -> when(portfolioImport.stage){
             CsvStage.Upload,CsvStage.Done->copy(panel=Panel.PortfolioDetail,portfolioImport=PortfolioImportWizard(),importRequest=null)
             CsvStage.Map->copy(portfolioImport=PortfolioImportWizard(),importRequest=null)
@@ -490,7 +492,8 @@ internal class LabModel(application: Application, device: BookStore,
             val scoped=if(cleared.holdingAction!=null && (cleared.holdingAction.portfolioId!=cleared.portfolioId ||
                 cleared.panel !in setOf(Panel.PortfolioDetail,Panel.PortfolioEventEditor) || cleared.ledger!==current.ledger))
                 cleared.copy(holdingAction=null) else cleared
-            val trimmed = scoped.trimSectionHistory()
+            val trimmed = (if(scoped.reportFromInvestments && scoped.panel!=Panel.Report)
+                scoped.copy(reportFromInvestments=false) else scoped).trimSectionHistory()
             val link=trimmed.reportReturn
             val origin=current.reportReturn
             val result=when {
@@ -646,9 +649,9 @@ internal class LabModel(application: Application, device: BookStore,
                 onFailure={c.copy(saving=false,portfolioImport=c.portfolioImport.copy(issue=CsvIssue.Commit))})
         }
     }
-    fun changePortfolio(change:Ledger.()->Ledger,target:Panel,id:String?){
+    fun changePortfolio(change:Ledger.()->Ledger,target:Panel,id:String?,expected:Session){
         val current=mutable.value;val ledger=current.ledger?:return
-        if(current.saving||current.panel !in setOf(Panel.PortfolioEditor,Panel.PortfolioDelete,Panel.PortfolioEventEditor,Panel.PortfolioEventDelete))return
+        if(current!==expected||current.saving||current.panel !in setOf(Panel.PortfolioEditor,Panel.PortfolioDelete,Panel.PortfolioEventEditor,Panel.PortfolioEventDelete))return
         val ticket=generation;mutable.value=current.copy(saving=true,portfolioError=false)
         viewModelScope.launch{
             val result=withContext(Dispatchers.Default){runCatching{ledger.change()}}

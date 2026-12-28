@@ -29,6 +29,12 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
 }
 @Composable internal fun PortfolioImportPanel(session:Session,ledger:Ledger,model:LabModel){
     val s=style;val w=session.portfolioImport;val p=ledger.portfolio(session.portfolioId)?:return
+    if(s.masked || !p.enabled){
+        Label(if(s.masked)s("Tampilkan nominal untuk mengimpor transaksi.","Show amounts to import trades.")
+            else s("Aktifkan portofolio untuk mengimpor.","Enable the portfolio to import."),15)
+        BareAction(s("Kembali","Back"),Modifier.fillMaxWidth()){model.update{back()}}
+        return
+    }
     @Composable fun Error(){
         if(w.issue!=null)Label(when(w.issue){
             CsvIssue.File->s("File tidak terbaca utuh. Pilih ulang file asli.","Could not read the complete file. Choose the original again.")
@@ -41,8 +47,8 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
     when(w.stage){
         CsvStage.Upload->{
             ImportEntry(session,model,p.name,s("Beli dan jual · Rupiah","Buy and sell · IDR"),
-                s("Gunakan CSV contoh UTF-8 dengan unit bulat. Catat kas di portofolio sebelum membeli. Periksa kolom sebelum menyimpan.",
-                    "Use sample UTF-8 CSV with whole units. Record cash before buying. Check columns before saving."),
+                s("Gunakan CSV UTF-8 dengan unit bulat. Pembelian memakai kas yang sudah ada di portofolio.",
+                    "Use UTF-8 CSV with whole units. Purchases use existing portfolio cash."),
                 "date,symbol,side,quantity,price,fee,currency","portfolio-file","portfolio-csv-paste",
                 "portfolio-csv-read",model::pastePortfolioCsv){Error()}
         }
@@ -55,7 +61,7 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
             fun update(next:PortfolioImportMap){model.update{copy(portfolioImport=portfolioImport.copy(mapping=next,issue=null))}}
             ImportChoiceForm({
                 PanelHeading(LajurGlyph.Tiles,t.rows.size.toString()+s(" baris terdeteksi"," rows detected"),p.name+" · "+required.count{it in t.headers}+s("/5 kolom wajib","/5 required columns"))
-                Label(s("Kolom sumber dapat diubah. Harga dan biaya bulat, sisi buy/beli atau sell/jual. Tanpa kolom mata uang, seluruh baris dianggap IDR.","Source columns can be changed. Whole prices/fees, buy or sell. Without a currency column all rows are treated as IDR."),12,color=s.muted)
+                Label(s("Pilih kolom untuk beli atau jual. Harga dan biaya harus bulat. Tanpa kolom mata uang, semua nilai dianggap rupiah.","Source columns can be changed. Whole prices/fees, buy or sell. Without a currency column all rows are treated as IDR."),12,color=s.muted)
                 @Composable fun choice(key:String,label:String,value:String?,change:(String?)->Unit){
                     CatalogGroup{
                         CatalogRow(label,value?:s("Tidak dipetakan","Not mapped"),
@@ -147,6 +153,7 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
                         else if(problem!=null)s("Perlu koreksi","Needs review") else null)
                     if(projected!=null){
                         FittedRollingMoney(projected,28,modifier=Modifier.testTag("trade-after"))
+                        Label(s("Saldo rekening tetap.","Account balances stay unchanged."),13,color=s.muted)
                         SheetRule()
                     }
                     if(review!=null){
