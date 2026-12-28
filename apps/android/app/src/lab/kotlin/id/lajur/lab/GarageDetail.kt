@@ -61,6 +61,11 @@ private val paints=listOf(
     val selected=media.tones[p.id] ?: p.studioModel()?.tone ?: 0
     var palette by remember{mutableStateOf<Int?>(null)}
     var modal by remember{mutableStateOf<GarageModal?>(null)}
+    // Retain only the kind during dismissal. Read all labels and amounts from the live session.
+    var lastModal by remember{mutableStateOf(GarageModal.History)}
+    modal?.let { current -> SideEffect { lastModal=current } }
+    val palettePhase=animateFloatAsState(if(palette!=null)1f else 0f,
+        if(reduced)snap() else tween(Motion.VehicleReturnDuration,easing=garageEase),label="Palette space")
     var failed by remember{mutableStateOf(false)}
     val context=LocalContext.current
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri->
@@ -159,8 +164,7 @@ private val paints=listOf(
             val remaining=h-hero-controlHeight
             val divider=(remaining-40-57-32-57-87).coerceAtLeast(17f)
             Spacer(Modifier.height((divider*if(visit.chart && !manual).24f else .18f).dp))
-            val readoutShift=if(palette==null)0.dp else (-8).dp
-            Column(Modifier.offset(y=readoutShift),horizontalAlignment=Alignment.CenterHorizontally) {
+            Column(Modifier.graphicsLayer{translationY=(-8).dp.toPx()*palettePhase.value},horizontalAlignment=Alignment.CenterHorizontally) {
             Row(Modifier.heightIn(min=40.dp).testTag("garage-method").motionClick{modal=GarageModal.Method},verticalAlignment=Alignment.CenterVertically) {
                 val whenText=when {
                     month==0->s("Nilai hari ini","Current value")
@@ -182,18 +186,18 @@ private val paints=listOf(
                 when{ref!=null->s("dari ","since ")+date(ref);month>0->s("dari hari ini","from today");else->s("dari harga beli","from purchase")},accent=blue)
             }
             Spacer(Modifier.height((divider*if(visit.chart && !manual).44f else .45f).dp))
-            Row(Modifier.fillMaxWidth().graphicsLayer{alpha=if(palette!=null)0f else 1f}.padding(horizontal=(w*.04f).dp),verticalAlignment=Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().graphicsLayer{alpha=1f-palettePhase.value}.padding(horizontal=(w*.04f).dp),verticalAlignment=Alignment.CenterVertically) {
                 @Composable fun RowScope.side(icon:Int,label:String,tag:String,click:()->Unit) {
                     Column(Modifier.weight(1f).heightIn(min=52.dp).testTag(tag).motionClick{click()},
                         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-                        GarageIcon(icon,mist,21);Spacer(Modifier.height(4.dp));GarageLabel(label,11f,color=mist)
+                        GarageIcon(icon,mist,21,Modifier.garageChange(icon));Spacer(Modifier.height(4.dp));GarageLabel(label,11f,color=mist)
                     }
                 }
                 side(if(manual)R.drawable.garage_info else if(visit.chart)R.drawable.garage_gauge else R.drawable.garage_chart_no_axes_combined,
                     if(manual)s("Detail","Details") else if(visit.chart)s("Putar","Dial") else s("Grafik","Graph"),"garage-chart"){
                     if(manual)modal=GarageModal.Profile else {visit.chart=!visit.chart;pin=null}
                 }
-                Row(Modifier.width((w*.5f).dp).heightIn(min=57.dp).background(enamel,GarageCapsule)
+                Row(Modifier.width((w*.5f).dp).garageChange((month==0) to s.masked).heightIn(min=57.dp).background(enamel,GarageCapsule)
                     .testTag(if(month==0)"vehicle-override" else "garage-today").motionClick{
                         when {
                             month!=0->{month=0;pin=null}
@@ -215,17 +219,19 @@ private val paints=listOf(
                 Row(Modifier.weight(1f).horizontalScroll(railScroll)) {
                     for(other in all) {
                         val active=other.id==p.id
+                        val focus=if(active)arrival else null
                         Box(Modifier.size(((w*.92f-48)/4).dp,72.dp).semantics {
                             contentDescription=book.vehicleAccount(other.id).name
                             this.selected=active
                         }.testTag("garage-unit-"+other.id).motionClick{if(!active)pick(other)},Alignment.Center) {
                             if(active)Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(material.copy(.68f),Color.Transparent))))
                             GarageThumb(media,other,Modifier.fillMaxWidth(.88f).height((w*.14f).dp).graphicsLayer{
-                                alpha=if(active)1f else .78f
-                                scaleX=if(active)1.09f else 1f;scaleY=scaleX
-                                translationY=if(active)(-2).dp.toPx() else 0f
+                                val amount=focus?.value?.garagePhase(300) ?: 0f
+                                alpha=.78f+.22f*amount
+                                scaleX=1f+.09f*amount;scaleY=scaleX
+                                translationY=(-2).dp.toPx()*amount
                             })
-                            if(active)Box(Modifier.align(Alignment.BottomCenter).size(29.dp,3.dp).background(blue,GarageCapsule))
+                            if(active)Box(Modifier.align(Alignment.BottomCenter).size(29.dp,3.dp).graphicsLayer{scaleX=arrival.value.garagePhase(300)}.background(blue,GarageCapsule))
                         }
                     }
                 }
@@ -233,22 +239,23 @@ private val paints=listOf(
             }
             if(!editing) Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                 VehiclePanel(session,book,model,tab)
-                Action(s("Kembali ke atas","Back to top"),Modifier.fillMaxWidth()){scope.launch{scroll.scrollTo(0)}}
+                Action(s("Kembali ke atas","Back to top"),Modifier.fillMaxWidth()){scope.launch{if(reduced)scroll.scrollTo(0)else scroll.animateScrollTo(0)}}
             }
         }
-        if(palette!=null) {
+        GarageOverlay(palette!=null,Modifier.fillMaxSize()) {
+            val pull=rememberGaragePull()
             Box(Modifier.fillMaxSize().motionClick{palette=null})
             val rise=garageTime(230)
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().graphicsLayer{
                 val t=rise.value.garagePhase(230)
-                translationY=20.dp.toPx()*(1-t);alpha=.4f+.6f*t
+                translationY=20.dp.toPx()*(1-t)+pull.pixels;alpha=.4f+.6f*t
             }.garageSheet(material,false,palette=true)
                 .padding(horizontal=(w*.05f).dp).padding(top=14.dp,bottom=21.dp).semantics{isTraversalGroup=true}) {
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().testTag("garage-palette-handle").garageHandle(pull){palette=null},horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
                     GarageRound(R.drawable.garage_x,s("Batal","Cancel"),Modifier.testTag("garage-color-cancel"),diameter=42,shift=-3f){palette=null}
                     Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.weight(1f)){
                         GarageLabel(s("Warna ","Color · ")+name.lowercase(),11f,color=mist)
-                        GarageLabel(s(tone.id,tone.en),18f,weight=730)
+                        GarageLabel(s(tone.id,tone.en),18f,Modifier.garageChange(index),weight=730)
                     }
                     GarageRound(R.drawable.garage_check,s("Pakai warna","Apply color"),Modifier.testTag("garage-color-apply"),carbon,enamel,diameter=42,shift=3f){
                         media.tones[p.id]=palette?:selected;palette=null
@@ -272,7 +279,7 @@ private val paints=listOf(
                             }.semantics{contentDescription=s(t.id,t.en);this.selected=chosen}
                             .motionClick(role=Role.RadioButton){palette=i},Alignment.Center){
                             val side=(w*.1f).coerceIn(32f,46f).dp
-                            if(chosen)Box(Modifier.size(side+10.4.dp).border(1.dp,blue,CircleShape))
+                            if(chosen)Box(Modifier.size(side+10.4.dp).graphicsLayer{alpha=bounce.value.garagePhase(150);scaleX=scale;scaleY=scale}.border(1.dp,blue,CircleShape))
                             Box(Modifier.size(side).graphicsLayer{scaleX=scale;scaleY=scale}
                                 .garageSwatch(if(i==4)pigment("#A7A7A8")else t.swatch,chosen),Alignment.Center){
                                 if(chosen)GarageIcon(R.drawable.garage_check_swatch,pigment("#111114"),18)
@@ -286,21 +293,24 @@ private val paints=listOf(
             Box(Modifier.fillMaxSize().background(night.copy(.13f)))
             GarageEditor(session,model,book,p,visit,w,h,material,blue,up)
         }
-        modal?.let { kind->
+        GarageOverlay(modal!=null,Modifier.fillMaxSize()) {
+            val kind=modal ?: lastModal
             GarageModalSheet(kind,p,book,media,material,failed,{modal=it},{picker.launch("image/*")}) {
                 model.update {copy(panel=Panel.VehicleEdit,vehicleIssue=null)}
             }
         }
-        if(saved)Row(Modifier.align(Alignment.BottomCenter).padding(12.dp)
+        GarageOverlay(saved,Modifier.align(Alignment.BottomCenter)) {
+            Row(Modifier.padding(12.dp)
             .background(graphite,GarageCapsule).padding(horizontal=14.dp),verticalAlignment=Alignment.CenterVertically) {
             GarageLabel(s("Nilai diperbarui. Kas tetap.","Updated. Cash unchanged."),13f,Modifier.weight(1f),lines=2)
             GarageLabel(s("Urungkan","Undo"),14f,Modifier.testTag("garage-undo").motionClick{
                 model.update{
-                    if(ledger===book && panel==Panel.VehicleDetail && selectedVehicleId==undo.id && book===undo.corrected)
+                    if(saved && ledger===book && panel==Panel.VehicleDetail && selectedVehicleId==undo.id && book===undo.corrected)
                         copy(ledger=undo.original,vehicleIssue=null) else this
                 }
                 visit.undo=null
             }.padding(vertical=15.dp),tone.swatch,730)
+            }
         }
     }
 

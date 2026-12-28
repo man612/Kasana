@@ -31,29 +31,30 @@ internal enum class GarageModal { History, Profile, Method, Photo }
         GarageModal.Photo -> s("Foto kendaraan","Vehicle photo")
     }
     val entry=garageTime(300,kind)
+    val pull=rememberGaragePull(kind)
     val price=book.vehicleBalance(p.id)
     val name=book.vehicleAccount(p.id).name
     val hasPhoto=p.id in media.photos
     val scroll=rememberScrollState()
     LaunchedEffect(kind){scroll.scrollTo(0)}
     Box(Modifier.fillMaxSize(),Alignment.BottomCenter){
-        Box(Modifier.fillMaxSize().graphicsLayer{alpha=entry.value.garagePhase(220)}
+        Box(Modifier.fillMaxSize().graphicsLayer{alpha=entry.value.garagePhase(220)*(1f-pull.pixels/size.height.coerceAtLeast(1f)).coerceIn(.15f,1f)}
             .background(pigment("#030406").copy(.53f)).pointerInput(kind){ detectTapGestures {show(null)} })
         Column(Modifier.fillMaxWidth().fillMaxHeight(.93f).wrapContentHeight(Alignment.Bottom)
             .testTag("garage-modal").semantics{paneTitle=title;isTraversalGroup=true}
             .graphicsLayer {
                 val t=entry.value.garagePhase(300)
-                translationY=24.dp.toPx()*(1-t)
+                translationY=24.dp.toPx()*(1-t)+pull.pixels
                 alpha=.35f+.65f*t
             }.garageSheet(mat,false).pointerInput(Unit){detectTapGestures{}}
             .verticalScroll(scroll).padding(horizontal=23.4.dp).padding(top=9.dp,bottom=24.dp)) {
-            Box(Modifier.align(Alignment.CenterHorizontally).size(36.dp,4.dp).background(snow.copy(.21f),GarageCapsule))
-            Row(Modifier.fillMaxWidth().pointerInput(kind) {
-                var down=0f
-                detectVerticalDragGestures(onDragStart={down=0f},onDragEnd={if(down>52.dp.toPx())show(null)}){_,dy->down+=dy}
-            },verticalAlignment=Alignment.CenterVertically) {
-                GarageLabel(title,19f,Modifier.weight(1f).semantics{heading()},weight=730,lines=2,spacing=-.034f)
-                GarageRound(R.drawable.garage_x,s("Tutup","Close"),Modifier.testTag("garage-dismiss"),diameter=35,shift=6.5f){show(null)}
+            Column(Modifier.fillMaxWidth().testTag("garage-modal-handle").garageHandle(pull){show(null)}) {
+                Box(Modifier.align(Alignment.CenterHorizontally).size(36.dp,4.dp).background(snow.copy(.21f),GarageCapsule))
+                Row(Modifier.fillMaxWidth(),
+                    verticalAlignment=Alignment.CenterVertically) {
+                    GarageLabel(title,19f,Modifier.weight(1f).semantics{heading()},weight=730,lines=2,spacing=-.034f)
+                    GarageRound(R.drawable.garage_x,s("Tutup","Close"),Modifier.testTag("garage-dismiss"),diameter=35,shift=6.5f){show(null)}
+                }
             }
             Row(Modifier.fillMaxWidth().padding(top=9.dp,bottom=15.dp),verticalAlignment=Alignment.CenterVertically) {
                 GarageThumb(media,p,Modifier.fillMaxWidth(.3f).height(74.dp))
@@ -158,7 +159,7 @@ internal enum class GarageModal { History, Profile, Method, Photo }
                             s(". Tahun dan warna dapat berbeda.",". Year and color may vary.")
                         else->s("Pilih foto dari perangkatmu untuk sesi ini.","Choose a photo from your device for this session.")
                     }
-                    GarageLabel(text,13f,Modifier.heightIn(min=41.6.dp),color=mist,lines=5,leading=20.8f,spacing=-.015f)
+                    GarageLabel(text,13f,Modifier.garageChange(text).heightIn(min=41.6.dp),color=mist,lines=5,leading=20.8f,spacing=-.015f)
                     primary(if(hasPhoto)s("Ganti foto","Replace photo") else s("Pilih foto sendiri","Choose photo"),photo)
                     Box(Modifier.fillMaxWidth().padding(top=14.dp).heightIn(min=17.dp),Alignment.Center){
                         GarageLabel(s("Foto tetap di perangkat selama demo.","Photos stay on this device during the demo."),12f,color=mist,lines=2)

@@ -189,6 +189,7 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
     val cost=remember(vehicles){ vehicles.sumOf{it.purchasePrice} }
     val stage=w*if(h<=790).55f else .58f
     val edge=(w*.05f).dp
+    val reduced=LocalReducedMotion.current
     val large=LocalDensity.current.fontScale>1.18f
     val list=remember(book,visit.search){
         vehicles.filter { p -> listOf(book.vehicleAccount(p.id).name,p.make+" "+p.model,p.year.toString(),p.method.type.title)
@@ -265,12 +266,12 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
                     loading->s("Memeriksa katalog…","Checking catalog…")
                     failed->s("ZIP tidak cocok. Pilih Katalog-Garasi.zip.","Select the original Katalog-Garasi.zip.")
                     else->s("Muat foto contoh · Katalog-Garasi.zip","Load sample images · Katalog-Garasi.zip")
-                },14f,Modifier.padding(horizontal=edge).fillMaxWidth().testTag("garage-import")
+                },14f,Modifier.padding(horizontal=edge).fillMaxWidth().garageChange(loading to failed).testTag("garage-import")
                     .motionClick(!loading){importer.launch(arrayOf("application/zip","application/x-zip-compressed","application/octet-stream"))}
                     .padding(vertical=16.dp),pigment("#A3D4FF"),650,lines=3)
             }
             if(vehicles.size>=6) BasicTextField(visit.search,{visit.search=it},Modifier.fillMaxWidth().padding(horizontal=edge)
-                .background(night.copy(.5f),GarageCapsule).padding(13.dp).testTag("garage-search"),singleLine=true,
+                .background(night.copy(.5f),GarageCapsule).padding(horizontal=13.dp).garageFocus().padding(vertical=13.dp).testTag("garage-search"),singleLine=true,
                 textStyle=TextStyle(color=snow,fontSize=15.sp),cursorBrush=SolidColor(snow),
                 decorationBox={ field->Box{if(visit.search.isEmpty())GarageLabel(s("Cari nama, model, atau tahun","Find a name, model or year"),14f,color=mist);field()} })
             if(list.isEmpty())GarageLabel(if(empty)s("Tambahkan kendaraan untuk mencatat nilainya.","Add your first vehicle.")
@@ -281,7 +282,10 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
             val d=n-p.purchasePrice
             var bounds by remember{mutableStateOf<Rect?>(null)}
             val amount=s.money(if(visit.difference)d else n,visit.difference)
-            Row(Modifier.fillMaxWidth().padding(horizontal=edge).heightIn(min=rowH.dp)
+            val placement=if(reduced) Modifier else Modifier.animateItem(
+                fadeInSpec=tween(Motion.FilterChipDuration),fadeOutSpec=null,
+                placementSpec=spring(Motion.TravelDamping,Motion.LayoutStiffness))
+            Row(placement.fillMaxWidth().padding(horizontal=edge).heightIn(min=rowH.dp)
                 .testTag((if(visit.difference)"vehicle-cost-" else "vehicle-row-")+p.id).motionClick{pick(p,bounds)},
                 verticalAlignment=Alignment.CenterVertically) {
                 GarageThumb(media,p,Modifier.size((w*.19f).dp,(w*.14f).dp).onGloballyPositioned{bounds=it.boundsInRoot()})
@@ -322,9 +326,9 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
                 }
                 GarageRound(R.drawable.garage_info,s("Tentang Garasi","About Garage"),diameter=49){help=!help}
             }
-            if(help)GarageLabel(s("Foto acuan dari Astra Honda, Hyundai, Yamaha dan Polygon. Tahun dan warna dapat berbeda. Foto pilihanmu hanya untuk sesi ini.",
+            MotionVisibility(help,follow=true) { GarageLabel(s("Foto acuan dari Astra Honda, Hyundai, Yamaha dan Polygon. Tahun dan warna dapat berbeda. Foto pilihanmu hanya untuk sesi ini.",
                 "Reference photos by Astra Honda, Hyundai, Yamaha and Polygon. Year and color may differ. Your photos last for this session."),
-                13f,Modifier.padding(edge),mist,lines=8)
+                13f,Modifier.padding(edge),mist,lines=8) }
         }
     }
 }

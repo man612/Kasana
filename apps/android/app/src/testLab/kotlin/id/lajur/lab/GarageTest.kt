@@ -72,7 +72,7 @@ class GarageTest {
         fun advance(count:Int){
             repeat(count){
                 ui.mainClock.advanceTimeBy(32)
-                shot("movie/"+(frame++).toString().padStart(4,'0'))
+                shot("motion/"+(frame++).toString().padStart(4,'0'))
             }
         }
         fun press(tag:String,count:Int) {
@@ -104,6 +104,14 @@ class GarageTest {
             advance(28)
             press("garage-undo",20)
             press("garage-history",28)
+            val handle=ui.onNodeWithTag("garage-modal-handle")
+            handle.performTouchInput { down(center) }
+            repeat(7){
+                handle.performTouchInput { moveBy(Offset(0f,9f),32) }
+                advance(1)
+            }
+            handle.performTouchInput { cancel() }
+            advance(20)
             press("garage-profile",24)
             press("garage-dismiss",14)
             press("garage-unit-demo-fazzio",25)
@@ -145,6 +153,53 @@ class GarageTest {
         hit("garage-color-cancel");hit("vehicle-override")
         for(k in listOf("1","8","000","000"))hit("garage-key-$k")
         capture("editor")
+    }
+
+    @Test fun sheetGestureFollowsFingerAndCancelRestoresPosition(){
+        open(false)
+        val initial=book
+        fun drag(tag:String){
+            val handle=ui.onNodeWithTag(tag)
+            val top=handle.fetchSemanticsNode().boundsInRoot.top
+            handle.performTouchInput { down(center);moveBy(Offset(0f,46f),32) }
+            ui.waitForIdle()
+            assertTrue(tag,handle.fetchSemanticsNode().boundsInRoot.top>top+8f)
+            handle.performTouchInput { cancel() }
+            ui.waitForIdle()
+            assertEquals(tag,top,handle.fetchSemanticsNode().boundsInRoot.top,1f)
+            handle.performTouchInput { swipe(center,center+Offset(0f,114f),300) }
+            ui.waitForIdle()
+            ui.onNodeWithTag(tag).assertDoesNotExist()
+        }
+        hit("vehicle-create")
+        drag("quick-handle")
+        hit("studio-demo-bike")
+        hit("garage-history")
+        drag("garage-modal-handle")
+        val tones=model.garageMedia.tones.toMap()
+        hit("garage-palette")
+        hit("paint-2")
+        drag("garage-palette-handle")
+        assertEquals(tones,model.garageMedia.tones.toMap())
+        hit("vehicle-override")
+        drag("sheet-handle")
+        assertEquals(Panel.VehicleDetail,model.state.value.panel)
+        assertSame(initial,book)
+    }
+
+    @Test fun lightweightDragDismissesWithoutTranslation(){
+        open(false)
+        ui.runOnIdle{model.update{copy(general=general.copy(lightweight=true))}}
+        hit("studio-demo-bike")
+        hit("garage-history")
+        val handle=ui.onNodeWithTag("garage-modal-handle")
+        val top=handle.fetchSemanticsNode().boundsInRoot.top
+        handle.performTouchInput { down(center);moveBy(Offset(0f,110f),60) }
+        ui.waitForIdle()
+        assertEquals(top,handle.fetchSemanticsNode().boundsInRoot.top,1f)
+        handle.performTouchInput { up() }
+        ui.waitForIdle()
+        ui.onNodeWithTag("garage-modal").assertDoesNotExist()
     }
 
     @Test fun valuationJourney(){

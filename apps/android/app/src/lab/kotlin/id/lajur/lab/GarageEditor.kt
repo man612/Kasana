@@ -79,20 +79,17 @@ internal fun garageDigits(text:String,english:Boolean):String? {
     val compact=h<=790
     val rowH=(h*.061f).coerceIn(42f,56f)
     val projection=remember(n,p.method,book.asOf){vehicleValue(VehicleAnchor(book.asOf,n,p.method,true),book.asOf.plusYears(1))}
+    val pull=rememberGaragePull(p.id)
     val reveal=remember{Animatable(if(reduced)1f else 0f)}
     LaunchedEffect(reduced){if(reduced)reveal.snapTo(1f)else reveal.animateTo(1f,tween(Motion.ChoiceDuration,easing=garageEase))}
     Box(Modifier.fillMaxSize(),Alignment.BottomCenter) {
         Box(Modifier.fillMaxSize().testTag("backdrop").pointerInput(session.saving){detectTapGestures{if(!session.saving)up()}})
-        Column(Modifier.fillMaxWidth().graphicsLayer{translationY=60.dp.toPx()*(1-reveal.value);alpha=reveal.value}
+        Column(Modifier.fillMaxWidth().graphicsLayer{translationY=60.dp.toPx()*(1-reveal.value)+pull.pixels;alpha=reveal.value}
             .garageSheet(mat,true)
             .padding(horizontal=pad).verticalScroll(rememberScrollState()).padding(top=if(compact)9.dp else 14.dp,bottom=20.dp),
             horizontalAlignment=Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("sheet-handle")
-                .pointerInput(session.saving){
-                    var distance=0f
-                    detectVerticalDragGestures(onDragStart={distance=0f},
-                        onDragEnd={if(!session.saving && distance>64.dp.toPx())up()}){_,dy->distance+=dy}
-                },
+                .garageHandle(pull,!session.saving,64.dp,guarded=true,close=up),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
                 GarageRound(R.drawable.garage_undo_2,s("Gunakan nilai awal","Restore value"),
                     Modifier.testTag("garage-reset"),diameter=38,ink=pigment("#E0E2E7"),face=enamel.copy(.055f),iconDp=18,shine=.11f,shift=-5f,enabled=!session.saving){set(initial,reset=true)}
@@ -139,7 +136,7 @@ internal fun garageDigits(text:String,english:Boolean):String? {
                 d==0L->s("Nilai saat ini","Current value")
                 else->(if(d>0)s("Naik ","Up ")else s("Turun ","Down "))+s.money(abs(d))+s(" dari "," from ")+s.money(original)
             }
-            GarageLabel(hint,12f,Modifier.testTag("vehicle-delta").semantics{liveRegion=LiveRegionMode.Polite},
+            GarageLabel(hint,12f,Modifier.garageChange(when{invalid->0;value==null->1;d<0->2;d>0->3;else->4}).testTag("vehicle-delta").semantics{liveRegion=LiveRegionMode.Polite},
                 if(invalid || d<0)s.red else if(d>0)s.green else mist,lines=3)
             Spacer(Modifier.height(if(compact)9.dp else 16.dp))
             Row(Modifier.height(49.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -222,7 +219,8 @@ internal fun garageDigits(text:String,english:Boolean):String? {
             }
             session.vehicleIssue?.let{GarageLabel(s.vehicleError(it),13f,color=s.red,lines=3)}
             Spacer(Modifier.height(if(compact)10.dp else 17.dp))
-            Box(Modifier.fillMaxWidth().heightIn(min=54.dp).background(enamel.copy(if(valid)1f else .42f),GarageCapsule)
+            val saveColor by garageColor(lerp(pigment("#141517"),enamel,if(valid)1f else .42f))
+            Box(Modifier.fillMaxWidth().heightIn(min=54.dp).background(saveColor,GarageCapsule)
                 .testTag("vehicle-override-save").motionClick(valid){
                     model.applyVehicle(VehicleChange.Override(p.id,n,key)){visit.undo=it}
                 },Alignment.Center){

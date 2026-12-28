@@ -9,6 +9,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.*
@@ -229,7 +230,14 @@ internal fun garageScenes(list:List<VehicleProfile>, media:GarageMedia):List<Lis
                 val label=scenes[i].joinToString(", "){book.vehicleAccount(it.id).name}
                 Box(Modifier.size(30.dp,33.dp).testTag("garage-scene-$i").semantics{contentDescription=label;selected=active}
                     .motionClick{if(!active)move(i,i.compareTo(current))},Alignment.Center) {
-                    Box(Modifier.size(if(active)21.dp else 5.dp,5.dp).background(studioInk.copy(if(active).95f else .38f),CircleShape))
+                    val phase=animateFloatAsState(if(active)1f else 0f,
+                        if(reduced)snap() else Motion.choiceSpec(),label="Garage scene")
+                    Box(Modifier.fillMaxWidth().height(5.dp).drawBehind {
+                        val t=phase.value.coerceIn(0f,1f)
+                        val width=(5+16*t).dp.toPx()
+                        drawRoundRect(studioInk.copy(.38f+.57f*t),Offset((size.width-width)/2,0f),
+                            Size(width,size.height),CornerRadius(size.height/2))
+                    })
                 }
             }
         }
