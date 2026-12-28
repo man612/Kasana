@@ -1,6 +1,6 @@
 allprojects { p ->
   p.plugins.withId("com.android.application") {
-    p.android.sourceSets.maybeCreate("testLab").java.srcDir(new File(System.getenv("REVIEW"),"src"))
+    p.android.sourceSets.maybeCreate("testLab").java.srcDir(new File(System.getenv("GARAGE_COMPOSE_SRC"),"src"))
   }
   tasks.withType(Test).configureEach {
     jvmArgs '-Xss6m','-XX:ActiveProcessorCount=4'

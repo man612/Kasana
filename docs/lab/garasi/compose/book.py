@@ -1,9 +1,10 @@
+import os
 from reportlab.pdfgen import canvas
 from pathlib import Path
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfbase import pdfmetrics
-pdfmetrics.registerFont(TTFont('J','../../../../apps/android/app/src/lab/res/font/garage_jakarta650.ttf'))
+pdfmetrics.registerFont(TTFont('J',str(Path(os.environ['LAJUR_ROOT']) / 'apps/android/app/src/lab/res/font/garage_jakarta650.ttf')))
 c=canvas.Canvas('Garasi-Pill.pdf',pageCompression=1)
 c.setTitle('Lajur. | Garasi • Komponen gelap di Jetpack Compose')
 c.setAuthor('Lajur. / Living Ledger')

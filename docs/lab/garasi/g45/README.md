@@ -19,10 +19,12 @@ Resource sudah disertakan. Jika perlu menyiapkan ulang, `native_assets.py` mengo
 
 ## Cakupan bukti
 
+[Video dan panduan gerak](../compose/MOTION.md) memetakan interaksi yang sudah diuji pada host. Tarik judul riwayat, palet, formulir tambah atau editor nilai. Lepas lebih awal untuk melihat panel kembali. Ulangi pada mode ringan untuk memeriksa tindakan tanpa pergeseran.
+
 - Inventory, VehicleDetail, VehicleOverride dan VehicleCreate. Buka melalui Menu, ganti panggung, gulir, koreksi, batalkan, kembali dan uji formulir lama. VehicleEdit dan VehicleDelete tetap memakai jalur Lajur sebelumnya.
 - `ds.motion-click` meliputi pressed, cancel-scroll dan reduced-motion. `ds.amount-input` meliputi rapid-input, long-amount, cursor dan privacy. `ds.remember-digit-roll` meliputi retarget, sign, format dan privacy. `ds.fitted-rolling-money` meliputi long, retarget, negative dan privacy. Ini daftar kontrak terkait, bukan klaim bahwa setiap skenario sudah diukur pada perangkat.
 - Uji host di apps/android memakai `:app:testLabDebugUnitTest` dengan GarageMotionTest, GarageTest, VehicleNativeTest, GeneralPrefsTest, LabRenderTest.vehicleInventoryAndValuationUseNativeLedger dan dua uji kendaraan RouteInteractionTest. Variabel lingkungan GARAGE_CATALOG menunjuk ke ZIP utuh. GARAGE_FRAMES=1 mengaktifkan rekaman berurutan pada langkah jam uji 32 ms. Gunakan aset contoh saja.
-- Render host API 35 memakai kanvas perangkat lunak. Blur Android, bayangan, inset sistem, respons jari dan laju bingkai perlu verifikasi fisik. Belum ada hasil pengukuran CSV G45, persetujuan visual akhir, atau rilis.
+- Render host API 35 memakai kanvas perangkat lunak. Blur Android, bayangan, inset sistem, respons jari dan laju bingkai perlu verifikasi fisik. Belum ada hasil pengukuran CSV G45 baru, persetujuan visual akhir, atau rilis.
 
 ## Zoom komponen
 

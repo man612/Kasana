@@ -1,6 +1,5 @@
 package id.lajur.lab
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -31,11 +30,12 @@ internal data class Identity(val name:String,val model:String,val year:String,va
     val interaction=remember {MutableInteractionSource()}
     val focus by interaction.collectIsFocusedAsState()
     val errorInk=Color(0xffff8589)
-    val edge by animateColorAsState(when {
+    val fill by garageColor(if(focus)Color(0xff292c31) else Color(0xff212225))
+    val edge by garageColor(when {
         issue!=null->errorInk
         focus->Color(0xffeff4fa)
         else->white.copy(.105f)
-    },tween(if(LocalReducedMotion.current)0 else 150),label="Garis input")
+    })
     val shape=SoftCorner(24.dp,3.15f)
     Column(modifier) {
         Txt(label,13,if(focus)snow else mist,600)
@@ -49,7 +49,7 @@ internal data class Identity(val name:String,val model:String,val year:String,va
                 imeAction=if(last)ImeAction.Done else ImeAction.Next),
             decorationBox={inner->
                 Row(Modifier.fillMaxWidth().heightIn(min=56.dp)
-                    .background(if(focus)Color(0xff292c31) else Color(0xff212225),shape)
+                    .background(fill,shape)
                     .border(if(focus||issue!=null)1.35.dp else .8.dp,edge,shape)
                     .padding(start=16.dp,end=if(focus&&!number)4.dp else 16.dp),
                     verticalAlignment=Alignment.CenterVertically) {
@@ -68,9 +68,8 @@ internal data class Identity(val name:String,val model:String,val year:String,va
                     }
                 }
             })
-        if(issue!=null){
-            Spacer(Modifier.height(6.dp))
-            GarageLabel(issue,12f,color=errorInk,lines=2)
+        MotionVisibility(issue!=null){
+            GarageLabel(issue.orEmpty(),12f,Modifier.padding(top=6.dp).garageChange(issue),color=errorInk,lines=2)
         }
     }
 }
@@ -88,7 +87,7 @@ internal data class Identity(val name:String,val model:String,val year:String,va
     val draft=Identity(name.trim(),model.trim(),year,km)
     val valid=name.isNotBlank()&&modelError==null&&yearError==null&&kmError==null
     Box(Modifier.fillMaxSize().imePadding(),Alignment.BottomCenter){
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(.28f)).clickable(onClick=close))
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(.28f)).motionClick{close()})
         Column(Modifier.fillMaxWidth().reviewSurface(55,tint=Color(0xff34414e))
             .navigationBarsPadding().padding(start=21.dp,end=21.dp,bottom=20.dp)) {
             Spacer(Modifier.height(10.dp))

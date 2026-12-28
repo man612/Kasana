@@ -31,17 +31,17 @@ import androidx.compose.ui.unit.*
     )
 }
 @Composable internal fun Primary(t:String,icon:Int,bright:Boolean=true,enabled:Boolean=true,act:()->Unit={}){
-    val bg=when{!enabled->pigment("#292B30");bright->enamel;else->pigment("#33353A")}
-    val fg=when{!enabled->pigment("#A1A5AD");bright->pigment("#141517");else->snow}
+    val bg by garageColor(when{!enabled->pigment("#292B30");bright->enamel;else->pigment("#33353A")})
+    val fg by garageColor(when{!enabled->pigment("#A1A5AD");bright->pigment("#141517");else->snow})
     Row(Modifier.fillMaxWidth().heightIn(min=56.dp).testTag("action-$t").motionClick(enabled){act()}
         .background(bg,GarageCapsule).padding(horizontal=18.dp,vertical=12.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
         GarageIcon(icon,fg,18);Spacer(Modifier.width(9.dp))
-        GarageLabel(t,15.5f,color=fg,weight=730,spacing=-.02f,lines=2)
+        GarageLabel(t,15.5f,Modifier.garageChange(t),color=fg,weight=730,spacing=-.02f,lines=2)
     }
 }
 internal enum class Decision { Save, Delete, Discard }
-@Composable internal fun GarageDecision(kind:Decision,photo:ImageBitmap,close:()->Unit,apply:()->Unit){
+@Composable internal fun GarageDecision(kind:Decision,photo:ImageBitmap,close:()->Unit,apply:()->Unit,active:Boolean=true,masked:Boolean=false){
     val deleting=kind==Decision.Delete
     val discard=kind==Decision.Discard
     val critical=deleting||discard
@@ -53,9 +53,9 @@ internal enum class Decision { Save, Delete, Discard }
     val primary=if(deleting)"Hapus" else if(discard)"Buang" else "Simpan"
     val tint=if(critical)style.red else mist
     val enter=garageTime(220,kind)
-    BackHandler{close()}
+    BackHandler(enabled=active){close()}
     Box(Modifier.fillMaxSize().semantics{paneTitle=title;isTraversalGroup=true},Alignment.Center){
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(.54f)).clickable(onClick=close))
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(.54f)).motionClick(active){close()})
         Column(Modifier.padding(horizontal=22.dp).fillMaxWidth().graphicsLayer{
             val p=enter.value.garagePhase(220)
             alpha=p;scaleX=.96f+.04f*p;scaleY=scaleX;translationY=(1-p)*9.dp.toPx()
@@ -82,7 +82,7 @@ internal enum class Decision { Save, Delete, Discard }
             if(deleting){
                 Row(Modifier.fillMaxWidth().heightIn(min=54.dp).background(pigment("#222429"),SoftCorner(21.dp)).padding(horizontal=13.dp),verticalAlignment=Alignment.CenterVertically){
                     GarageLabel("Nilai aset",13f,Modifier.weight(1f),mist)
-                    Txt("Rp18.750.000",15,snow,600,true)
+                    Txt(if(masked)"••••••" else "Rp18.750.000",15,snow,600,true)
                 }
             }else{
                 Row(Modifier.fillMaxWidth().heightIn(min=54.dp).background(pigment("#222429"),SoftCorner(21.dp)).padding(horizontal=12.dp),

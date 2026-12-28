@@ -1,7 +1,31 @@
 # Garasi di Jetpack Compose
 
-[Galeri 24 halaman](Garasi-Pill.pdf) · [Gerak pill dan sakelar](Garasi-Pill.mp4) · [Perbaikan baris Motor harian](Garis-Garasi.png)
+| Tinjau                                                | Cakupan                                                                                             |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| [Garasi dalam aplikasi · 21 detik](Garasi-Motion.mp4) | Panggung putih, detail, warna, grafik, koreksi angka, Urungkan, panel riwayat dan Fazzio.           |
+| [Interaksi komponen · 12 detik](Garasi-Komponen.mp4)  | Studi Compose untuk kategori, dropdown, kalender, konfirmasi, pilihan, sakelar, hapus dan batalkan. |
+| [Pill dan sakelar · 8 detik](Garasi-Pill.mp4)         | Gerak diperlambat dengan jeda pada tiap kondisi akhir.                                              |
+| [Galeri 24 halaman](Garasi-Pill.pdf)                  | Portofolio, ukuran, material, tipografi dan susunan standar pada 390 × 844 dp.                      |
+| [Motor harian](Garis-Garasi.png)                      | Perbandingan garis pada baris pertama sebelum dan sesudah perbaikan.                                |
 
-Galeri menggunakan data sintetis, tampilan gelap dan acuan 390 × 844 dp. Video diperlambat untuk memeriksa perubahan pilihan. Foto kendaraan berasal dari katalog contoh. ZIP katalog dan foto pengguna tidak disimpan dalam repositori.
+## Lokasi implementasi
 
-Implementasi Garasi berada di [sumber Android](../../../../apps/android/app/src/lab/kotlin/id/lajur/lab/Garage.kt). Folder src di sini memuat studi dan pengujian komponen pada host Android. Beberapa aksi studi memakai data dan callback simulasi. Lihat [peta komponen](components.json). Hasil host belum menunjukkan performa Moto G45.
+- [Halaman aplikasi](../../../../apps/android/app/src/lab/kotlin/id/lajur/lab/Garage.kt) memakai data Lajur. Lihat [gerak per interaksi](MOTION.md) dan [cara mencoba build 49](../g45/README.md).
+- [Studi komponen](src/ReviewTest.kt) menggunakan data sintetis dan callback contoh. Filter multi-pilih, kalender khusus, konfirmasi simpan atau hapus serta pengaturan pada video komponen adalah contoh pengujian. Aplikasi tetap memiliki alur edit dan hapus sebelumnya.
+- [Peta untuk agen](components.json) memisahkan sumber Android dari studi. Cocokkan simbol, konteks, token dan nama tes sebelum mengubah kode. Nilai durasi umum tetap mengikuti Motion.kt. Ketika menambah pilihan, uji perubahan arah, pembatalan, semantik, status nonaktif dan mode ringan.
+- Sumber gambar produk ada di katalog eksternal. Gunakan hanya data contoh dan aset yang diizinkan. Galeri dan video berasal dari host API 35.
+
+## Reproduksi
+
+Dari akar repositori, siapkan toolchain Android proyek dan ZIP contoh yang tervalidasi. Jalankan perintah berikut untuk mengambil tangkapan galeri dan menguji komponennya. Direktori sumber studi hanya ditambahkan pada testLab melalui review.gradle.
+
+```sh
+export GARAGE_CATALOG=/path/to/Katalog-Garasi.zip
+bash docs/lab/garasi/compose/render.sh
+```
+
+Hasil ada di `apps/android/app/build/garasi-review`. Tambahkan `GARAGE_BOOK=1` untuk menyusun PDF memakai kotlinc, Java, Python 3, Pillow dan ReportLab. Direktori references berisi tiga tangkapan sebelum revisi untuk perbandingan. Tambahkan `GARAGE_VIDEO=1` untuk menjalankan pula pengujian video dan enkode lokal dengan FFmpeg. Reproduksi ulang tidak mengganti berkas yang disimpan dalam Git.
+
+```sh
+GARAGE_VIDEO=1 GARAGE_BOOK=1 bash docs/lab/garasi/compose/render.sh
+```

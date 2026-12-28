@@ -1,8 +1,10 @@
 # Lajur. · Garasi
 
-Studi interaktif untuk menilai aset kendaraan, berbasis `lajur/motion-g45` pada `6834ac59b344c124050e101b7a1e841188313845`. Prototipe ini menggunakan data sintetis per 15 Desember 2026. Perubahan hanya bertahan selama halaman terbuka. Belum ada integrasi Android, akun, kas atau penyimpanan permanen.
+Untuk Android, mulai dari [Garasi di Jetpack Compose](compose/README.md), [aturan dan video gerak](compose/MOTION.md) serta [cara uji G45](g45/README.md). Kode Kotlin di apps/android memakai buku besar Lajur. Folder compose/src memuat contoh tambahan khusus pengujian komponen.
 
-## Mulai dari checkout baru
+## Prototipe web awal
+
+Bagian berikut mendokumentasikan studi historis pada basis `lajur/motion-g45` di `6834ac59b`. Data sintetisnya bertanggal 15 Desember 2026. Simulasi di peramban hanya bertahan selama halaman terbuka. Aplikasi Android menjalankan Compose secara native.
 
 Jalankan dari `docs/lab/garasi` dengan Python 3.10 atau lebih baru. Perintah pertama bekerja luring. Buka berkas hasilnya di peramban dengan JavaScript aktif.
 

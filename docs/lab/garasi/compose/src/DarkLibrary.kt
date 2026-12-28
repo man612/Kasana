@@ -49,7 +49,7 @@ private val gap = Modifier.height(12.dp)
     focused:Boolean=false,invalid:String?=null,enabled:Boolean=true,onChange:(String)->Unit
 ){
     var active by remember { mutableStateOf(false) }
-    val line=when { invalid!=null->dangerInk;focused||active->snow.copy(.69f);else->faintLine }
+    val line by garageColor(when { invalid!=null->dangerInk;focused||active->snow.copy(.69f);else->faintLine })
     Column(modifier){
         if(label.isNotEmpty()){Txt(label,13,fog);Spacer(Modifier.height(8.dp))}
         Row(Modifier.fillMaxWidth().heightIn(min=56.dp).alpha(if(enabled)1f else .52f)
@@ -72,7 +72,7 @@ private val gap = Modifier.height(12.dp)
                 })
             if(invalid!=null)GarageIcon(R.drawable.garage_info,dangerInk,19)
         }
-        if(invalid!=null){Spacer(Modifier.height(5.dp));Txt(invalid,12,dangerInk,500)}
+        MotionVisibility(invalid!=null){Column{Spacer(Modifier.height(5.dp));Txt(invalid.orEmpty(),12,dangerInk,500)}}
     }
 }
 private val kinds=listOf("Motor","Mobil","Sepeda","Truk","Perahu")
@@ -121,17 +121,21 @@ private val methods=listOf("Standar","Persentase tahunan","Nilai manual")
                     }
                 })
         }
-        if(focused||active||issue!=null)Box(Modifier.fillMaxWidth().height(1.dp).background(if(issue==null)snow.copy(.7f)else dangerInk))
-        if(issue!=null)GarageLabel(issue,12f,Modifier.padding(top=4.dp),dangerInk)
+        val edge by garageColor(when{issue!=null->dangerInk;focused||active->snow.copy(.7f);else->Color.Transparent})
+        Box(Modifier.fillMaxWidth().height(1.dp).background(edge))
+        MotionVisibility(issue!=null){GarageLabel(issue.orEmpty(),12f,Modifier.padding(top=4.dp).garageChange(issue),dangerInk)}
     }
 }
 @Composable internal fun GarageMenuRow(label:String,value:String,tag:String,expanded:Boolean,calendar:Boolean=false,open:()->Unit){
     Row(Modifier.fillMaxWidth().height(54.dp).testTag(tag).semantics{stateDescription=if(expanded)"Terbuka" else "Tertutup"}.motionClick{open()},
         verticalAlignment=Alignment.CenterVertically){
         GarageLabel(label,14f,Modifier.weight(1f),mist)
-        GarageLabel(value,13f,color=snow,weight=650)
+        GarageLabel(value,13f,Modifier.garageChange(value),color=snow,weight=650)
         Spacer(Modifier.width(7.dp))
-        GarageIcon(if(calendar)R.drawable.garage_calendar_days else if(expanded)R.drawable.garage_chevron_up else R.drawable.garage_chevron_down,snow,17)
+        val angle=animateFloatAsState(if(expanded && !calendar)180f else 0f,
+            if(LocalReducedMotion.current)snap() else tween(Motion.VehicleReturnDuration,easing=garageEase),label="Menu")
+        GarageIcon(if(calendar)R.drawable.garage_calendar_days else R.drawable.garage_chevron_down,snow,17,
+            Modifier.graphicsLayer{rotationZ=angle.value})
     }
 }
 @Composable internal fun GarageMethodMenu(selected:Int,onSelect:(Int)->Unit){
@@ -149,7 +153,7 @@ private val methods=listOf("Standar","Persentase tahunan","Nilai manual")
         }
     }
 }
-@Composable private fun Calendar(onPick:(Int)->Unit){
+@Composable private fun Calendar(day:Int,onPick:(Int)->Unit){
     Column(Modifier.fillMaxWidth().reviewSurface(40).padding(16.dp)){
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
             Txt("Desember 2026",18);Flex()
@@ -162,9 +166,9 @@ private val methods=listOf("Standar","Persentase tahunan","Nilai manual")
         repeat(5){r->Row(Modifier.fillMaxWidth()){repeat(7){col->
             val d=r*7+col
             Box(Modifier.weight(1f).height(48.dp),Alignment.Center){
-                if(d in 1..31)Box(Modifier.size(38.dp).background(if(d==15)white else Color.Transparent,CircleShape)
-                    .testTag("day$d").semantics{selected=d==15}.motionClick(d<=15){onPick(d)},Alignment.Center){
-                    Txt(d.toString(),14,if(d==15)ink else if(d>15)softInk else white,600,true)
+                if(d in 1..31)Box(Modifier.size(38.dp).background(if(d==day)white else Color.Transparent,CircleShape)
+                    .testTag("day$d").semantics{selected=d==day}.motionClick(d<=15){onPick(d)},Alignment.Center){
+                    Txt(d.toString(),14,if(d==day)ink else if(d>15)softInk else white,600,true)
                 }
             }
         }}}
@@ -205,13 +209,16 @@ private val methods=listOf("Standar","Persentase tahunan","Nilai manual")
                 Hairline()
                 GarageMenuRow("Metode nilai",methods[method],"type",expanded){expanded=!expanded}
             }
-            if(expanded){
-                Spacer(Modifier.height(8.dp))
-                GarageMethodMenu(method){method=it;expanded=false;saved=false}
-            }else{
+            MotionVisibility(expanded,follow=true){
+                Column {
+                    Spacer(Modifier.height(8.dp))
+                    GarageMethodMenu(method){method=it;expanded=false;saved=false}
+                }
+            }
+            if(!expanded){
                 GarageMenuRow("Tanggal penilaian","$date Des 2026","date",calendar,true){calendar=!calendar}
-                if(calendar)Calendar{date=it;calendar=false;saved=false}
-                else{
+                MotionVisibility(calendar,follow=true){Calendar(date){date=it;calendar=false;saved=false}}
+                if(!calendar){
                     GarageLine("Nilai saat ini",amount,"Rp0","value",money=true,issue=if(!validAmount&&!blank)"Masukkan nilai lebih dari Rp0." else null){amount=it;saved=false}
                 }
             }
@@ -237,7 +244,10 @@ private val methods=listOf("Standar","Persentase tahunan","Nilai manual")
         }
         Spacer(Modifier.height(24.dp))
     }
-    modal?.let{GarageDecision(it,photo,{modal=null},{saved=it==Decision.Save;modal=null})}
+    val decision=modal ?: if(initial=="discard")Decision.Discard else Decision.Save
+    GarageOverlay(modal!=null,Modifier.fillMaxSize()){
+        GarageDecision(decision,photo,{modal=null},{saved=decision==Decision.Save;modal=null},active=modal!=null)
+    }
     }
 }
 private data class Item(val id:String,val name:String,val model:String,val price:String,val type:Int)
@@ -279,7 +289,7 @@ private val fleet=listOf(
                     val idx=fleet.indexOf(v)
                     val checked=multiple&&idx in choice
                     if(i!=0)Hairline(82)
-                    Row(Modifier.fillMaxWidth().heightIn(min=77.dp).background(if(checked)snow.copy(.052f)else Color.Transparent)
+                    Row(Modifier.fillMaxWidth().heightIn(min=77.dp).background(garageColor(if(checked)snow.copy(.052f)else Color.Transparent).value)
                         .testTag("row$idx").then(if(multiple) Modifier.motionToggle(checked,true){choice=if(checked)choice-idx else choice+idx} else Modifier)
                         .padding(horizontal=14.dp),verticalAlignment=Alignment.CenterVertically){
                         Image(photo(v.id),null,Modifier.size(56.dp,48.dp))
@@ -313,13 +323,13 @@ private val fleet=listOf(
     var confirm by remember{mutableStateOf(initial=="delete")}
     var removed by remember{mutableStateOf(initial=="undo")}
     Box(Modifier.fillMaxSize()){
-        Column(Modifier.fillMaxSize().padding(horizontal=16.dp).then(if(confirm)Modifier.blur(7.dp).clearAndSetSemantics{}else Modifier)){
+        Column(Modifier.fillMaxSize().padding(horizontal=16.dp).then(if(removed)Modifier.clearAndSetSemantics{} else if(confirm)Modifier.blur(7.dp).clearAndSetSemantics{}else Modifier)){
             H("Pengaturan","Motor kampus   /   Yamaha Fazzio")
             Txt("Metode penilaian",15,fog);Spacer(gap)
             Column(Modifier.fillMaxWidth().clip(cornerGroup).background(surfaceBase).weave(90.dp,.027f)){
                 listOf("Penyusutan standar","Persentase tahunan","Nilai manual").forEachIndexed{i,text->
                     if(i>0)Hairline(68)
-                    Row(Modifier.fillMaxWidth().height(68.dp).background(if(i==selected)snow.copy(.052f)else Color.Transparent).testTag("method$i").semantics{this.selected=selected==i}
+                    Row(Modifier.fillMaxWidth().height(68.dp).background(garageColor(if(i==selected)snow.copy(.052f)else Color.Transparent).value).testTag("method$i").semantics{this.selected=selected==i}
                         .motionClick(role=Role.RadioButton){selected=i}.padding(horizontal=14.dp),verticalAlignment=Alignment.CenterVertically){
                         GarageCheck(selected==i,false);Spacer(Modifier.width(12.dp));Txt(text,15,if(selected==i)snow else mist)
                     }
@@ -348,8 +358,10 @@ private val fleet=listOf(
             }
             Spacer(Modifier.height(24.dp))
         }
-        if(confirm)GarageDecision(Decision.Delete,photo,{confirm=false},{confirm=false;removed=true})
-        if(removed){
+        GarageOverlay(confirm,Modifier.fillMaxSize()){
+            GarageDecision(Decision.Delete,photo,{confirm=false},{confirm=false;removed=true},active=confirm,masked=hidden)
+        }
+        GarageOverlay(removed,Modifier.fillMaxSize()){
             Column(Modifier.fillMaxSize().background(day).padding(16.dp)){
                 H("Garasi","3 kendaraan")
                 Box(Modifier.fillMaxWidth().weight(1f),Alignment.Center){Txt("Motor kampus dihapus",17)}

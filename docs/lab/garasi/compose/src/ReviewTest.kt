@@ -256,6 +256,57 @@ class ReviewTest {
         right.assertIsSelected();sw.assertIsOn()
         capture("reduced")
     }
+    /** Exercise actual Compose callbacks. Only the synthetic ledger is simulated. */
+    @Test @Config(qualifiers="in-rID-w390dp-h844dp-port-night-mdpi")
+    fun componentMotion(){
+        val studio=Studio().apply{mode="form"}
+        ui.runOnIdle {ui.activity.setContent { studio.Main() }}
+        ui.waitForIdle()
+        var index=0
+        fun advance(count:Int) {
+            repeat(count) {
+                ui.mainClock.advanceTimeBy(32)
+                capture("interactions/"+(index++).toString().padStart(4,'0'))
+            }
+        }
+        fun tap(tag:String,count:Int){
+            val control=ui.onNodeWithTag(tag)
+            control.performTouchInput{down(center)}
+            advance(4)
+            control.performTouchInput{up()}
+            advance(count)
+        }
+        ui.mainClock.autoAdvance=false
+        try {
+            advance(17)
+            tap("kind1",15)
+            tap("kind0",14)
+            tap("type",24)
+            tap("type2",22)
+            ui.onNodeWithText("Nilai manual").assertExists()
+            tap("date",23)
+            tap("day8",22)
+            ui.onNodeWithText("8 Des 2026").assertExists()
+            tap("action-Simpan perubahan",27)
+            tap("answer0",14)
+            ui.onNodeWithTag("answer1").assertDoesNotExist()
+            tap("action-Simpan perubahan",16)
+            tap("answer1",22)
+            ui.onNodeWithText("Tersimpan").assertExists()
+            ui.runOnIdle{studio.mode="settings"}
+            advance(18)
+            tap("method2",16)
+            tap("toggle1",21)
+            ui.onNodeWithTag("toggle1").assertIsOn()
+            tap("erase",23)
+            ui.onAllNodesWithText("Rp18.750.000",substring=true).assertCountEquals(0)
+            ui.onNodeWithText("••••••").assertIsDisplayed()
+            tap("answer1",19)
+            tap("undo",16)
+            ui.onNodeWithTag("erase").assertIsDisplayed()
+        } finally {ui.mainClock.autoAdvance=true;studio.catalog.close()}
+    }
+
     @Test fun identity(){
         val s=Studio()
         val bg=BitmapFactory.decodeFile(File(dir,"Garasi.png").path).asImageBitmap()
@@ -310,7 +361,7 @@ class ReviewTest {
         ui.runOnIdle {android.view.PixelCopy.request(window,shot,{done.set(it)},android.os.Handler(android.os.Looper.getMainLooper()))}
         ui.waitUntil(10000){done.get()!=-1}
         assertEquals(android.view.PixelCopy.SUCCESS,done.get())
-        assertTrue(shot.width in listOf(780,1170))
+        assertTrue(shot.width in listOf(390,780,1170))
         val file=File(dir,"$name.png")
         file.parentFile!!.mkdirs()
         file.outputStream().use{shot.compress(Bitmap.CompressFormat.PNG,100,it)}

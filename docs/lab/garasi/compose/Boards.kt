@@ -9,7 +9,7 @@ val bg=Color(0x0e1014)
 val ink=Color(0xf7f8fb)
 val muted=Color(0xb4bcc8)
 val orange=Color(0x84bcff)
-val fonts=File("../../../../apps/android/app/src/lab/res/font")
+val fonts=File(requireNotNull(System.getenv("LAJUR_ROOT")),"apps/android/app/src/lab/res/font")
 val bold=Font.createFont(Font.TRUETYPE_FONT,File(fonts,"garage_jakarta730.ttf"))
 val regular=Font.createFont(Font.TRUETYPE_FONT,File(fonts,"garage_jakarta500.ttf"))
 val cache=mutableMapOf<String,BufferedImage>()
@@ -213,7 +213,7 @@ fun main(){
             txt(pair.first,x+4,591,30)
             txt("#"+pair.second,x+4,637,27,muted,regular)
         }
-        val fonts2=File("../../../../apps/android/app/src/lab/res/font")
+        val fonts2=fonts
         val inter=Font.createFont(Font.TRUETYPE_FONT,File(fonts2,"garage_inter600.ttf"))
         val semi=Font.createFont(Font.TRUETYPE_FONT,File(fonts2,"garage_jakarta650.ttf"))
         for((i,t) in listOf("Rp18.000.000","Semua kendaraan","Penyusutan standar","Yamaha Fazzio","Tanggal penilaian").withIndex()){

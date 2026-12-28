@@ -10,10 +10,7 @@
       "board": "01-Sudut",
       "compare": {
         "radiusDp": 66,
-        "exponents": [
-          2,
-          3.5
-        ]
+        "exponents": [2, 3.5]
       },
       "source": "apps/android/app/src/lab/kotlin/id/lajur/lab/GarageSurface.kt"
     },
@@ -21,13 +18,7 @@
       "symbol": "GarageAssetCard",
       "board": "05-Material",
       "data": "Yamaha Fazzio",
-      "layers": [
-        "graphite",
-        "weave",
-        "light",
-        "rim",
-        "halo"
-      ]
+      "layers": ["graphite", "weave", "light", "rim", "halo"]
     },
     {
       "symbol": "GarageHistoryPreview",
@@ -39,29 +30,19 @@
       "symbol": "GarageRound",
       "board": "03-Kontrol",
       "uses": "ds.motion-icon-click",
-      "states": [
-        "enabled",
-        "disabled"
-      ]
+      "states": ["enabled", "disabled"]
     },
     {
       "symbol": "SmallToggle",
       "board": "22-Sakelar",
       "family": "ds.small-toggle",
-      "states": [
-        "off",
-        "on",
-        "disabled"
-      ],
+      "states": ["off", "on", "disabled"],
       "source": "DetailFields.kt"
     },
     {
       "symbol": "garageKey",
       "board": "04-Nominal",
-      "states": [
-        "idle",
-        "pressed"
-      ]
+      "states": ["idle", "pressed"]
     },
     {
       "symbol": "GaragePillTabs",
@@ -107,11 +88,7 @@
       "symbol": "GarageDecision",
       "source": "src/GarageActions.kt",
       "board": "19-Popup",
-      "states": [
-        "Save",
-        "Delete",
-        "Discard"
-      ]
+      "states": ["Save", "Delete", "Discard"]
     },
     {
       "symbol": "Primary",
@@ -124,10 +101,7 @@
       "source": "src/GarageActions.kt",
       "board": "20-Tindakan",
       "uses": "GarageRound",
-      "states": [
-        "enabled",
-        "disabled"
-      ]
+      "states": ["enabled", "disabled"]
     },
     {
       "symbol": "IdentitySheet",
@@ -145,10 +119,7 @@
       "active": 31,
       "inset": 3,
       "listRow": 77,
-      "photo": [
-        56,
-        48
-      ],
+      "photo": [56, 48],
       "field": 54,
       "option": 50,
       "formEdge": 20,
@@ -174,5 +145,73 @@
     "pillBase": "#090C10",
     "pillBaseAlpha": 0.55,
     "extraPillEffects": false
+  },
+  "android": {
+    "commit": "105fc341a9a768ba81053c8ec5c3dfe874d4b1a9",
+    "path": "apps/android/app/src/lab/kotlin/id/lajur/lab",
+    "evidence": "Garasi-Motion.mp4",
+    "tests": "apps/android/app/src/testLab/kotlin/id/lajur/lab/GarageTest.kt"
+  },
+  "motion": {
+    "guide": "MOTION.md",
+    "controls": "Garasi-Pill.mp4",
+    "reviewOnly": "Garasi-Komponen.mp4",
+    "reducedMotion": "LocalReducedMotion",
+    "families": [
+      "ds.motion-click",
+      "ds.motion-icon-click",
+      "ds.motion-visibility",
+      "ds.small-toggle",
+      "ds.amount-input",
+      "ds.remember-digit-roll",
+      "ds.fitted-rolling-money"
+    ],
+    "behaviors": [
+      {
+        "target": "studio",
+        "file": "GarageStudio.kt",
+        "test": "swipeAndReturn",
+        "dotWidthDp": [5, 21]
+      },
+      {
+        "target": "pill",
+        "file": "GarageSurface.kt",
+        "ms": 420,
+        "test": "finishes"
+      },
+      {
+        "target": "pull",
+        "file": "GarageMotion.kt",
+        "handles": {
+          "quick-handle": 52,
+          "garage-modal-handle": 52,
+          "garage-palette-handle": 52,
+          "sheet-handle": 64
+        },
+        "unit": "dpAfterTouchSlop",
+        "tests": ["sheetGestureFollowsFingerAndCancelRestoresPosition", "lightweightDragDismissesWithoutTranslation"]
+      },
+      {
+        "target": "input",
+        "file": "GarageAdd.kt",
+        "test": "quickEntryAndFullForm"
+      },
+      {
+        "target": "value",
+        "file": "GarageEditor.kt",
+        "test": "valuationJourney"
+      },
+      {
+        "target": "palette",
+        "file": "GarageDetail.kt",
+        "test": "valuationJourney"
+      },
+      {
+        "target": "dropdown-calendar-confirm",
+        "file": "src/DarkLibrary.kt",
+        "test": "componentMotion",
+        "scope": "review-only"
+      }
+    ]
   }
 }
