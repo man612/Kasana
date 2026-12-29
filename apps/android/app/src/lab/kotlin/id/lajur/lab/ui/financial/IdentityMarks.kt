@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -25,7 +28,7 @@ import androidx.compose.ui.unit.sp
 internal fun pigment(hex: String) = Color(android.graphics.Color.parseColor(hex))
 
 @Composable
-internal fun Entity(category: Category, side:Dp=40.dp) {
+internal fun Entity(category: Category, side:Dp=40.dp): Unit = LajurSlot(UiPart.Identity) {
     val color = pigment(category.color)
     val dark = style.dark
     val ink = remember(color, dark) { categoryInk(color, dark) }
@@ -52,12 +55,12 @@ internal fun accountMarkInk(tone: Color, surface: Color): Color {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun AccountMark(account: Account, size: Dp = 35.dp, captioned: Boolean = false) {
+internal fun AccountMark(account: Account, size: Dp = 35.dp, captioned: Boolean = false): Unit = LajurSlot(UiPart.Identity) {
     val mark = remember(account) { account.markKey() }
     val brand = remember(mark) { Institution.entries.firstOrNull { it.key == mark } }
     if (brand != null) {
         CompactMark(brand, size, if (captioned) brand.title else account.name)
-        return
+        return@LajurSlot
     }
     val s = style
     val tone = pigment(account.color)
@@ -66,7 +69,7 @@ internal fun AccountMark(account: Account, size: Dp = 35.dp, captioned: Boolean 
         // adjacent account name, which follows the user's full font scale.
         val ink = if (s.dark) accountMarkInk(tone, s.field) else lerp(tone, Color.Black, .28f)
         if (mark == CASH_MARK) CashGlyph(ink, size)
-        else BasicText(account.initials, Modifier.padding(horizontal=2.dp),
+        else BasicText(account.initials, Modifier.padding(horizontal=LajurSpacing.space(2)),
             style=TextStyle(color=ink, fontFamily=FontFamily.SansSerif, fontSize=13.sp, fontWeight=FontWeight.SemiBold, textAlign=TextAlign.Center),
             maxLines=1, softWrap=false, overflow=TextOverflow.Ellipsis,
             autoSize=TextAutoSize.StepBased(minFontSize=6.sp,maxFontSize=13.sp,stepSize=.5.sp))

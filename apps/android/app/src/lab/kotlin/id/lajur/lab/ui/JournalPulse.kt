@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
@@ -13,7 +16,7 @@ import androidx.compose.ui.unit.dp
 // The same attributed cash-flow legs as the summary. The curve starts at
 // zero and ends at the displayed net, never at the account balance.
 @Composable
-internal fun JournalPulse(result:JournalResult) {
+internal fun JournalPulse(result:JournalResult): Unit = LajurSlot(UiPart.Activity) {
     val s=style
     val data=remember(result) {
         val days=result.groups.toSortedMap()

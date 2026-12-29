@@ -1,5 +1,7 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LocalLajurUi
+
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -30,6 +32,7 @@ private fun Modifier.pressLight(source: MutableInteractionSource, enabled: Boole
     val focused by source.collectIsFocusedAsState()
     val face = if (enabled && focused) border(2.dp, style.blue, RoundedCornerShape(LajurSpacing.fieldRadius)) else this
     if (!enabled || LocalReducedMotion.current) return face
+    val motion = LocalLajurUi.current.motion
     val energy = pressure ?: remember(source) { Animatable(0f) }
     val touch = remember(source) { mutableStateOf(Offset.Zero) }
     LaunchedEffect(source, energy) {
@@ -52,7 +55,7 @@ private fun Modifier.pressLight(source: MutableInteractionSource, enabled: Boole
         }
     }
     return face.graphicsLayer {
-        val depth = if (size.width > 140.dp.toPx()) .022f else .046f
+        val depth = if (size.width > 140.dp.toPx()) motion.widePress else motion.compactPress
         scaleX = 1f - depth * energy.value
         scaleY = scaleX
         if (!icon && size.width > 0f && size.height > 0f) {

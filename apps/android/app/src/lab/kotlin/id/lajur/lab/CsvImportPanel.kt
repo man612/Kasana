@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -68,7 +71,7 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                 // AnimatedContent lays sibling nodes on top of each other. Keep
                 // each stage in one scrolling layout, including upload errors.
                 CsvStage.Upload->Column(Modifier.fillMaxWidth().fadedScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    verticalArrangement = Arrangement.spacedBy(LajurSpacing.control)) {
                     val ofx=wizard.format==ImportFormat.Ofx
                     RevealItem(0){
                         ImportDocument(if(ofx)s("Mutasi rekening","Account statement")else s("Daftar transaksi","Transaction list"),
@@ -236,15 +239,15 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                     FormWithPinnedAction(body={
                         RevealItem(0){Card{
                             val account=ledger.accounts.singleOrNull{it.id==mapping.accountId}
-                            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
                                 account?.let{AccountMark(it,38.dp)}
-                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.space(3))) {
                                     Label(s("Rekening tujuan","Destination account"),12,color=s.muted)
                                     Label(account?.name?:s("Tidak tersedia","Unavailable"),15,true)
                                 }
                             }
-                            if(impact!=null)Column(Modifier.fillMaxWidth().semantics(mergeDescendants=true){}.padding(vertical=5.dp),
-                                verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                            if(impact!=null)Column(Modifier.fillMaxWidth().semantics(mergeDescendants=true){}.padding(vertical=LajurSpacing.space(5)),
+                                verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                                 Label(s("Total bersih pilihan","Selected net flow"),12,color=s.muted)
                                 FittedRollingMoney(impact.total,26,signed=true,modifier=Modifier.testTag("csv-net"))
                             }
@@ -259,12 +262,12 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                             val stats=listOf(Triple(s("Dipilih","Selected"),picked.size,s.green),
                                 Triple(s("Duplikat","Duplicates"),duplicates,symbolColor(LajurGlyph.Clock)),
                                 Triple(s("Tak valid","Invalid"),preview.invalid,if(preview.invalid>0)s.red else s.muted))
-                            BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical=4.dp)) {
+                            BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical=LajurSpacing.caption)) {
                                 if(fitsEntryRow(stats.map{it.first},12,(maxWidth.value-16f)/3f-20f))
-                                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                                         stats.forEach{(label,count,tone)->StatTile(label,count.toString(),tone,Modifier.weight(1f))}
                                     }
-                                else Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                else Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
                                     stats.forEach{(label,count,tone)->ValuePair(count.toString(),ink=tone){Label(label,13)}}
                                 }
                             }
@@ -320,7 +323,7 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                             Card(Modifier.testTag("csv-balances")) {
                                 if (target != null) {
                                     Row(verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        horizontalArrangement = Arrangement.spacedBy(LajurSpacing.control)) {
                                         AccountMark(target,32.dp)
                                         Label(target.name,14,true,modifier=Modifier.weight(1f))
                                     }
@@ -381,7 +384,7 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
         Modifier.testTag("mapped-date").semantics{liveRegion=LiveRegionMode.Polite})
 }
 
-@Composable internal fun ImportDateOrder(choice:CsvDateOrder?,enabled:Boolean,csv:Boolean=false,change:(CsvDateOrder)->Unit){
+@Composable internal fun ImportDateOrder(choice:CsvDateOrder?,enabled:Boolean,csv:Boolean=false,change:(CsvDateOrder)->Unit): Unit = LajurSlot(UiPart.Selector) {
     val year=if(csv && !style.english)"TTTT" else "YYYY"
     val labels=listOf("DD/MM/"+year,"MM/DD/"+year)
     val orders=listOf(CsvDateOrder.DayFirst,CsvDateOrder.MonthFirst)
@@ -410,8 +413,8 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
     }
 }
 
-@Composable internal fun ImportPicker(request:ImportRequest?,model:LabModel){
-    if(request==null)return
+@Composable internal fun ImportPicker(request:ImportRequest?,model:LabModel): Unit = LajurSlot(UiPart.Picker) {
+    if(request==null)return@LajurSlot
     key(request.key){
         val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){
             model.completeImport(request,it)

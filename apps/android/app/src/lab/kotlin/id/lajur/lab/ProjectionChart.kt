@@ -49,7 +49,7 @@ internal fun ProjectionChart(points:List<ProjectionSample>,initial:Int,tag:Strin
             contentDescription=title
             role=Role.Button
         }.motionClick(enabled=available) { index=(index+delta).coerceIn(points.indices) }
-            .padding(5.dp).background(s.field,CircleShape),contentAlignment=Alignment.Center) {
+            .padding(LajurSpacing.space(5)).background(s.field,CircleShape),contentAlignment=Alignment.Center) {
             val ink=if(available)s.text else s.muted.copy(alpha=.36f)
             Canvas(Modifier.size(16.dp)) {
                 val turn=delta*size.width*.15f

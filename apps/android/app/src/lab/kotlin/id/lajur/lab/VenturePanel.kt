@@ -44,11 +44,11 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
 @Composable private fun VentureTermFields(t:VentureTermsText,change:(VentureTermsText)->Unit){
     val s=style
     PanelHeading(LajurGlyph.Loan,s("Ketentuan investasi (%)","Investment terms (%)"))
-    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+    Row(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
         Column(Modifier.weight(1f)){Label(s("Biaya masuk","Entry fee"),12,color=s.muted);Field(t.entry,"0","venture-entry-percent"){change(t.copy(entry=it.take(6)))}}
         Column(Modifier.weight(1f)){Label(s("Pengelolaan","Management"),12,color=s.muted);Field(t.manage,"0","venture-management-percent"){change(t.copy(manage=it.take(6)))}}
     }
-    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+    Row(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
         Column(Modifier.weight(1f)){Label(s("Bagi hasil","Carry"),12,color=s.muted);Field(t.carry,"20","venture-carry-percent"){change(t.copy(carry=it.take(6)))}}
         Column(Modifier.weight(1f)){Label(s("Ambang hasil","Hurdle"),12,color=s.muted);Field(t.hurdle,"0","venture-hurdle-percent"){change(t.copy(hurdle=it.take(6)))}}
     }
@@ -77,7 +77,7 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
                 val distributions=metrics.sumOf{it.distributions}
                 AdaptiveMoneyPair(s("Modal dan biaya","Net capital & fees"),s.money(netCapital),
                     s("Hasil diterima","Net distributions"),s.money(distributions)){
-                    Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                    Row(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
                         Column(Modifier.weight(1f)){VentureMoney(s("Modal dan biaya","Net capital & fees"),netCapital)}
                         Column(Modifier.weight(1f)){VentureMoney(s("Hasil diterima","Net distributions"),distributions)}
                     }
@@ -125,7 +125,7 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
             Action(s("Tambah platform","Add platform"),Modifier.fillMaxWidth().testTag("venture-platform-create"),true,ledger.catalog.venturePlatforms.size<100){model.update{copy(panel=Panel.VenturePlatformEditor,venturePlatformId=null,ventureError=false)}}
             if(ledger.catalog.venturePlatforms.isEmpty())EmptyPanel(LajurGlyph.Globe,s("Belum ada platform","No platforms yet"),
                 s("Simpan ketentuan yang bisa dipakai saat membuat usaha.","Save terms to reuse when creating a deal."))
-            PanelList(Modifier.fillMaxWidth().heightIn(max=550.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            PanelList(Modifier.fillMaxWidth().heightIn(max=550.dp),verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                 items(ledger.catalog.venturePlatforms,key={it.id}){p->Card{
                     val usage=ledger.catalog.ventureDeals.count{it.platformId==p.id}
                     PanelHeading(LajurGlyph.Globe,p.name,usage.toString()+s(" usaha"," deals"))
@@ -149,7 +149,7 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
                     VentureYieldPanel(ledger.asOf,ledger.catalog.ventureDeals.filter{it.platformId==p.id},"platform-yield-"+p.id)
                     if(p.description.isNotBlank())Label(p.description,13,color=s.muted)
                     Label(s("Biaya masuk ","Entry ")+bpsText(p.terms.entryBps)+s("% · Bagi hasil ","% · Carry ")+bpsText(p.terms.carryBps)+"%",12,color=s.muted)
-                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    Row(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                         Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("venture-platform-edit-"+p.id)){model.update{copy(panel=Panel.VenturePlatformEditor,venturePlatformId=p.id,ventureError=false)}}
                         IntentAction(s("Hapus","Delete"),Modifier.weight(1f).testTag("venture-platform-delete-"+p.id),ActionIntent.Destructive,true){model.update{copy(panel=Panel.VenturePlatformDelete,venturePlatformId=p.id,ventureError=false)}}
                     }
@@ -322,7 +322,7 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
             }
             if(m.tvpi!=null||m.dpi!=null)Card{
                 Label(s("Rasio hasil","Return multiples"),13,true,s.muted)
-                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                Row(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                     Column(Modifier.weight(1f)){Label(s("Nilai total / modal","TVPI"),12,color=s.muted);Label(m.tvpi?.let{String.format(if(s.english)Locale.US else Locale.forLanguageTag("id-ID"),"%.2f×",it)}?:"—",19,true)}
                     Column(Modifier.weight(1f)){Label(s("Distribusi / modal","DPI"),12,color=s.muted);Label(m.dpi?.let{String.format(if(s.english)Locale.US else Locale.forLanguageTag("id-ID"),"%.2f×",it)}?:"—",19,true)}
                 }

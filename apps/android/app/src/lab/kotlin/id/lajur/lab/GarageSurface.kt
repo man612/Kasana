@@ -1,5 +1,7 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LocalLajurUi
+
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -48,19 +50,39 @@ internal data class SoftCorner(val radius:Dp,val exponent:Float=3.5f,val topOnly
 internal val GarageCapsule = SoftCorner(999.dp,2.30f)
 
 
+@Composable
+internal fun ChoiceSegments(
+    labels: List<String>, active: Int, tagPrefix: String, select: (Int) -> Unit
+) {
+    if (labels.isEmpty()) return
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        GaragePillTabs(labels, active, tagPrefix, (maxWidth - 6.dp) / labels.size, onSelect = select)
+    }
+}
+
 @Composable internal fun GaragePillTabs(
     labels:List<String>,index:Int,tag:String,cell:Dp=72.54.dp,
     small:Boolean=false,
     tags:List<String>?=null,onSelect:(Int)->Unit
 ){
     require(index in labels.indices && (tags==null || tags.size==labels.size))
+    LocalLajurUi.current.Segments(labels, index, { tags?.get(it) ?: "$tag$it" }, { true }, onSelect) {
+        GaragePillTrack(labels, index, tag, cell, small, tags, onSelect)
+    }
+}
+
+@Composable
+private fun GaragePillTrack(
+    labels: List<String>, index: Int, tag: String, cell: Dp,
+    small: Boolean, tags: List<String>?, onSelect: (Int) -> Unit
+) {
     val flat=LocalFlatControls.current
     val pinch=changePhase(index,Motion.ChoiceDuration)
     val shift=animateFloatAsState(index.toFloat(),
         if(LocalReducedMotion.current)snap() else tween(Motion.ChoiceDuration,easing=Motion.VehicleEase),label="Garasi pill")
     BoxWithConstraints(Modifier.height(48.dp).width(cell*labels.size+6.dp).selectableGroup(),Alignment.Center){
         val width=(maxWidth-6.dp)/labels.size
-        Box(Modifier.fillMaxWidth().height(37.dp).background(night.copy(.55f),CircleShape).padding(3.dp)){
+        Box(Modifier.fillMaxWidth().height(37.dp).background(night.copy(.55f),CircleShape).padding(LajurSpacing.space(3))){
             Box(Modifier.offset{IntOffset((width.toPx()*shift.value).roundToInt(),0)}
                 .size(width,31.dp)
                 .then(if(pinch==null)Modifier else Modifier.graphicsLayer{

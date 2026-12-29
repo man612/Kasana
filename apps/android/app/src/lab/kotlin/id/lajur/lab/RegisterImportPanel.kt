@@ -114,10 +114,10 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
                     Card(Modifier.testTag("register-issues")){
                         Label(s("Perlu diperbaiki","Needs attention")+" · "+preview.problems.size,15,true,
                             modifier=Modifier.semantics{heading()})
-                        PanelList(Modifier.fillMaxWidth().heightIn(max=200.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                        PanelList(Modifier.fillMaxWidth().heightIn(max=200.dp),verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
                             items(preview.problems){p->
                                 Column(Modifier.fillMaxWidth().semantics(mergeDescendants=true){},
-                                    verticalArrangement=Arrangement.spacedBy(3.dp)){
+                                    verticalArrangement=Arrangement.spacedBy(LajurSpacing.space(3))){
                                     Label(s("Data ke-","Data row ")+p.index,12,true,color=s.red)
                                     Label(s.registerIssue(p.issue),14)
                                 }
@@ -152,7 +152,7 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
                     model.update{if(panel==Panel.RegisterImport && register.preview===preview)back() else this}
                 }
                 if(!blocked && preview.names.isNotEmpty())PanelHeading(LajurGlyph.Wallet,s("Rincian rekening","Account details"),w.format.title)
-                if(!blocked && preview.names.isNotEmpty())PanelList(Modifier.fillMaxWidth().heightIn(max=240.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                if(!blocked && preview.names.isNotEmpty())PanelList(Modifier.fillMaxWidth().heightIn(max=240.dp),verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                     items(preview.names,key={it}){name->
                         val rows=preview.byAccount.getValue(name)
                         val net=rows.fold(0L){sum,r->checkedSum(sum,r.signed)}
@@ -171,7 +171,7 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
             },{
                 if(reason!=null)Label(reason,13,true,if(preview.replay)s.muted else s.red,Modifier.testTag("register-blocked").semantics{liveRegion=LiveRegionMode.Polite})
                 else if(!blocked)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-                    horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                    horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
                     val confirm=if(preview.unknownCurrency)s("Semua nominal dalam rupiah. Buat rekening baru.",
                         "All amounts are in IDR. Create new accounts.")else s("Buat rekening baru dalam IDR","Create new IDR accounts")
                     Label(confirm,13,true,modifier=Modifier.weight(1f))

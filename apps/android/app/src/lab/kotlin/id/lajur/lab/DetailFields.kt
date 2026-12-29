@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -38,7 +41,7 @@ internal fun DetailChoice(title: String, value: String, modifier: Modifier = Mod
     val s = style
     Row(modifier.disclosureState(expanded,s).fillMaxWidth().heightIn(min = 56.dp).motionClick(enabled, onClick = open)
         .clip(RoundedCornerShape(LajurSpacing.fieldRadius)).background(if(expanded==true)s.blue.copy(.12f) else s.field).padding(horizontal = 14.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        horizontalArrangement = Arrangement.spacedBy(LajurSpacing.related), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) LajurIcon(icon,symbolColor(icon),Modifier.size(20.dp))
         if (stacked || LocalDensity.current.fontScale > 1.15f || (icon!=null && title.length>17)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
@@ -54,7 +57,7 @@ internal fun DetailChoice(title: String, value: String, modifier: Modifier = Mod
 }
 
 @Composable
-internal fun SmallToggle(value: Boolean, enabled: Boolean, tag: String, label: String, toggle: () -> Unit) {
+internal fun SmallToggle(value: Boolean, enabled: Boolean, tag: String, label: String, toggle: () -> Unit): Unit = LajurSlot(UiPart.Switch) {
     val s = style
     val reduced = LocalReducedMotion.current
     val flat = LocalFlatControls.current
@@ -115,7 +118,7 @@ private fun CalendarDays(month:YearMonth,day:LocalDate,bounds:DraftDateBounds,se
     val locale=if(s.english) Locale.ENGLISH else Locale.forLanguageTag("id-ID")
     val reveal=rememberReveal(month,Motion.CalendarDuration)
     BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(s.field)
-        .padding(vertical=6.dp).selectableGroup()) {
+        .padding(vertical=LajurSpacing.compact).selectableGroup()) {
         val scale=LocalDensity.current.fontScale
         val weekly=maxWidth>=336.dp && scale<=1.3f
         val columns=when {
@@ -127,7 +130,7 @@ private fun CalendarDays(month:YearMonth,day:LocalDate,bounds:DraftDateBounds,se
         val start=if(weekly) month.atDay(1).dayOfWeek.value-1 else 0
         val rows=(month.lengthOfMonth()+start+columns-1)/columns
         Column {
-            if(weekly) Row(Modifier.background(s.blue.copy(.085f),RoundedCornerShape(9.dp)).padding(vertical=7.dp)) {
+            if(weekly) Row(Modifier.background(s.blue.copy(.085f),RoundedCornerShape(9.dp)).padding(vertical=LajurSpacing.space(7))) {
                 java.time.DayOfWeek.entries.forEach { weekday ->
                     Label(weekday.getDisplayName(TextStyle.SHORT,locale),11,true,s.blue,
                         modifier=Modifier.weight(1f),align=TextAlign.Center)
@@ -144,11 +147,11 @@ private fun CalendarDays(month:YearMonth,day:LocalDate,bounds:DraftDateBounds,se
                             val active=date==day
                             val weekday=date.dayOfWeek.getDisplayName(TextStyle.SHORT,locale)
                             val ink=if(active)s.actionText else if(enabled)s.text else s.muted.copy(.5f)
-                            Column(Modifier.weight(1f).heightIn(min=48.dp).testTag("date-$date")
+                            Column(Modifier.weight(1f).heightIn(min=LajurSpacing.touchTarget).testTag("date-$date")
                                 .semantics { contentDescription="$weekday, ${s.day(date)} ${date.year}" }
                                 .motionSelect(active,enabled) { select(date) }
-                                .padding(2.dp).choiceFill(if(active)s.text else Color.Transparent,RoundedCornerShape(16.dp))
-                                .padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally,
+                                .padding(LajurSpacing.space(2)).choiceFill(if(active)s.text else Color.Transparent,RoundedCornerShape(16.dp))
+                                .padding(vertical=LajurSpacing.caption),horizontalAlignment=Alignment.CenterHorizontally,
                                 verticalArrangement=Arrangement.Center) {
                                 if(!weekly) Label(weekday,11,color=if(active)ink else s.muted)
                                 Label(number.toString(),14,active,ink)
@@ -195,12 +198,12 @@ internal fun CalendarPanel(draft: Draft, ledger: Ledger, model: LabModel) {
             val quick=remember(shortcuts.any { it.first==day }) { ChoiceMotion() }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup()
                 .then(quick.track(s.blue.copy(.16f),18.dp,s.field)),
-                horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally)) {
+                horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related,Alignment.CenterHorizontally)) {
                 shortcuts.forEach { (target,label) ->
                     val active=day==target
-                    Box(Modifier.heightIn(min=48.dp).testTag("quick-date-$target")
+                    Box(Modifier.heightIn(min=LajurSpacing.touchTarget).testTag("quick-date-$target")
                         .motionSelect(active,true) { month=YearMonth.from(target);day=target }
-                        .padding(vertical=4.dp).then(quick.field(target,active))
+                        .padding(vertical=LajurSpacing.caption).then(quick.field(target,active))
                         .padding(horizontal=16.dp,vertical=6.dp),contentAlignment=Alignment.Center) {
                         val lit=quick.covered(target,active)
                         Label(label,13,lit,if(lit)s.blue else s.text)
@@ -210,9 +213,9 @@ internal fun CalendarPanel(draft: Draft, ledger: Ledger, model: LabModel) {
         }
         CalendarDays(month,day,bounds) { day=it }
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-            horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
             Column(Modifier.weight(1f)) {
-                Row(horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.CenterVertically) {
+                Row(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.space(7)),verticalAlignment=Alignment.CenterVertically) {
                     LajurIcon(LajurGlyph.Clock,s.blue,Modifier.size(19.dp))
                     Label(s("Jam transaksi","Transaction time"),13,true)
                 }
@@ -256,7 +259,7 @@ internal fun PayeePicker(draft: Draft, ledger: Ledger, model: LabModel) {
         else copy(panel = Panel.Editor, draft = active.choosePayee(ledger.catalog.payee(id),ledger))
     }
     RevealItem(0) { SearchEntry(query, s("Cari penerima", "Find payee"), "payee-search") { query = it } }
-    RevealItem(1) { Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+    RevealItem(1) { Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
         Action(s("Tambah penerima baru", "Add new payee"), Modifier.fillMaxWidth().testTag("picker-add-payee")) {
             model.openMetadata(MetadataKind.Payee, seed=query)
         }
@@ -264,12 +267,12 @@ internal fun PayeePicker(draft: Draft, ledger: Ledger, model: LabModel) {
             CatalogRow(s("Tanpa penerima", "No payee"), mode=RowMode.Radio(draft.payeeId == null), open = { choose(null) })
             val matches = ledger.catalog.payees.filter { it.name.contains(query.trim(), true) || it.aliases.any { alias -> alias.contains(query.trim(),true) } }
             if (matches.isEmpty()) Label(s("Mitra tidak ditemukan", "No matching payee"), 13, color = s.muted,
-                modifier = Modifier.padding(14.dp).testTag("payee-empty"))
+                modifier = Modifier.padding(LajurSpacing.content).testTag("payee-empty"))
             matches.forEach { payee ->
                 SheetRule()
                 Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("payee-${payee.id}")
-                    .motionSelect(draft.payeeId == payee.id) { choose(payee.id) }.padding(10.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    .motionSelect(draft.payeeId == payee.id) { choose(payee.id) }.padding(LajurSpacing.control),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.control)) {
                     Box(Modifier.size(36.dp).background(pigment(payee.color).copy(.12f), RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center) { Label(payee.initials, 12, true, pigment(payee.color)) }
                     Column(Modifier.weight(1f)) {
@@ -294,14 +297,14 @@ internal fun TagPicker(draft: Draft, ledger: Ledger, model: LabModel) {
     RevealItem(0) {
         SearchEntry(query,s("Cari tag","Find tag"),"tag-search"){query=it}
     }
-    RevealItem(1) { Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+    RevealItem(1) { Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
         Action(s("Tambah tag baru","Add new tag"),Modifier.fillMaxWidth().testTag("picker-add-tag")) {
             model.openMetadata(MetadataKind.Tag,seed=query)
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(s.field)) {
             val matches = ledger.catalog.tags.filter { it.name.contains(query.trim(), true) }
             if (matches.isEmpty()) Label(s("Tag tidak ditemukan", "No matching tag"), 13, color = s.muted,
-                modifier = Modifier.padding(14.dp).testTag("tags-empty"))
+                modifier = Modifier.padding(LajurSpacing.content).testTag("tags-empty"))
             matches.forEachIndexed { index, tag ->
                 if (index > 0) SheetRule()
                 val checked = tag.id in draft.tagIds
@@ -314,7 +317,7 @@ internal fun TagPicker(draft: Draft, ledger: Ledger, model: LabModel) {
                             else copy(draft = active.copy(tagIds = if (tag.id in active.tagIds) active.tagIds - tag.id else active.tagIds + tag.id, autoCategoryTags = active.autoCategoryTags - tag.id, autoPayeeTags=active.autoPayeeTags-tag.id))
                         }
                     }.padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.control)) {
                     SelectionGlyph(checked,Modifier.size(28.dp),multiple=true)
                     Box(Modifier.size(12.dp).background(pigment(tag.color), CircleShape))
                     Label(tag.name, 14, checked, modifier = Modifier.weight(1f))

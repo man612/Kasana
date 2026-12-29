@@ -179,7 +179,7 @@ internal fun InvestmentComposition(title:String,balances:List<PortfolioBalance>,
     val focusMarket=focus?.market
     val share=if(!showDisc)"" else s.portion(focusMarket?:market,total)
     Column(Modifier.fillMaxWidth().ledgerCard().portfolioWeave(s,LajurSpacing.cardRadius).padding(LajurSpacing.inset),
-        verticalArrangement=Arrangement.spacedBy(8.dp)){
+        verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
         if(focus==null){
             Label(title,if(overview)15 else 18,true,if(overview)s.muted else s.text)
         }else{
@@ -200,7 +200,7 @@ internal fun InvestmentComposition(title:String,balances:List<PortfolioBalance>,
                 if(focus!=null) {
                     Label(subtitle,13,color=s.muted)
                     Label(share,21,true)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(LajurSpacing.related))
                     Label(s("Harga per unit","Price per unit"),13,color=s.muted)
                     InvestmentMoney(requireNotNull(focus.price),18)
                 }else for(part in sectors){
@@ -210,10 +210,10 @@ internal fun InvestmentComposition(title:String,balances:List<PortfolioBalance>,
                         part.grouped -> showAll
                         else -> null
                     }
-                    Column(Modifier.fillMaxWidth().heightIn(min=48.dp)
+                    Column(Modifier.fillMaxWidth().heightIn(min=LajurSpacing.touchTarget)
                         .then(if(action!=null)Modifier.testTag("slice-"+(symbol?:"others")).motionClick{action()} else Modifier),
                         verticalArrangement=Arrangement.Center){
-                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                             Label(part.title,13,true,part.ink,Modifier.weight(1f,false))
                             if(action!=null)ChoiceChevron()
                         }
@@ -230,9 +230,9 @@ internal fun InvestmentComposition(title:String,balances:List<PortfolioBalance>,
                     else -> ranked.size.toString()+"\n"+s("aset","assets")
                 }
                 if(fits && LocalDensity.current.fontScale<=1.3f){
-                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)){
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.inset)){
                         Disc(sectors,focus?.symbol,caption,description,Modifier.size(diameter))
-                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(if(overview)8.dp else 0.dp)){legend()}
+                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(if(overview) LajurSpacing.related else 0.dp)){legend()}
                     }
                 }else Column(Modifier.fillMaxWidth()){
                     Disc(sectors,focus?.symbol,caption,description,Modifier.size(128.dp).align(Alignment.CenterHorizontally))

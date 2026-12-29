@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -111,7 +114,7 @@ private fun Bitmap.symbol(brand: Institution?): Bitmap {
 // Full-size wordmarks use their original aspect ratios and clear space.
 // A reverse treatment is reserved for the illustrated dark card surface.
 @Composable
-internal fun CardBrand(brand: Institution, modifier: Modifier, reverse: Boolean) {
+internal fun CardBrand(brand: Institution, modifier: Modifier, reverse: Boolean): Unit = LajurSlot(UiPart.Identity) {
     val resources = LocalContext.current.resources
     val bitmap = remember(brand,reverse) {
         if (!reverse) badgeImage(resources,RasterSize(brand.art,360,148))
@@ -177,14 +180,14 @@ private fun Modifier.frost(brand: Institution, radius: Dp): Modifier {
 }
 
 @Composable
-internal fun CompactMark(issuer: Institution, size: Dp, adjacent: String) {
+internal fun CompactMark(issuer: Institution, size: Dp, adjacent: String): Unit = LajurSlot(UiPart.Identity) {
     if (issuer==Institution.Diy) {
         val res=LocalContext.current.resources
         Image(remember(res) { badgeImage(res,RasterSize(R.drawable.bpd_diy_mobile,128,128)) },
             if(detectAccountMark(adjacent)==issuer.key) null else issuer.title,
             Modifier.size(size).componentEntrance(2, emblem = true).testTag("issuer-"+issuer.key).clip(RoundedCornerShape(size*.24f)),
             contentScale=ContentScale.Fit,filterQuality=androidx.compose.ui.graphics.FilterQuality.High)
-        return
+        return@LajurSlot
     }
     val resources = LocalContext.current.resources
     val inset = size * when (issuer) {
@@ -204,7 +207,7 @@ internal fun CompactMark(issuer: Institution, size: Dp, adjacent: String) {
 // Full, untinted local artwork, independent of font scale and account palette.
 // A custom nickname needs an audible identity. Don't repeat adjacent text.
 @Composable
-internal fun IssuerLogo(issuer: Institution, width: Dp, height: Dp, adjacent: String) {
+internal fun IssuerLogo(issuer: Institution, width: Dp, height: Dp, adjacent: String): Unit = LajurSlot(UiPart.Identity) {
     val horizontal = width * .085f
     val vertical = height * .12f
     val resources = LocalContext.current.resources
@@ -222,7 +225,7 @@ internal fun IssuerLogo(issuer: Institution, width: Dp, height: Dp, adjacent: St
 }
 
 @Composable
-internal fun CashGlyph(ink: Color, size: Dp) {
+internal fun CashGlyph(ink: Color, size: Dp): Unit = LajurSlot(UiPart.Identity) {
     Canvas(Modifier.size(size * .75f).testTag("issuer-cash")) {
         val d = this.size.minDimension
         val line = Stroke(d * .063f)
@@ -250,7 +253,7 @@ internal fun InstitutionPicker(preview: Account, enabled: Boolean, expanded: Boo
         return
     }
     PanelHeading(LajurGlyph.Wallet,s("Pilih logo","Choose a logo"),preview.name.ifBlank{display})
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(LajurSpacing.control)) {
         var query by remember { mutableStateOf("") }
         var group by remember { mutableIntStateOf(0) }
         var page by remember(query, group) { mutableIntStateOf(0) }
@@ -286,8 +289,8 @@ internal fun InstitutionPicker(preview: Account, enabled: Boolean, expanded: Boo
                     Row(Modifier.weight(1f).ledgerCard().testTag("logo-mode-"+value)
                         .choiceFill(s.blue.copy(if(active).14f else 0f))
                         .motionSelect(active,enabled){select(value)}
-                        .heightIn(min=56.dp).padding(10.dp),
-                        horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
+                        .heightIn(min=56.dp).padding(LajurSpacing.control),
+                        horizontalArrangement=Arrangement.spacedBy(LajurSpacing.compact),verticalAlignment=Alignment.CenterVertically){
                         if(androidx.compose.ui.platform.LocalDensity.current.fontScale<=1.1f)
                             AccountMark(preview.copy(logoKey=value),26.dp,captioned=true)
                         Label(if(value==INITIALS)fallback else cash,13,true,modifier=Modifier.weight(1f))
@@ -307,7 +310,7 @@ internal fun InstitutionPicker(preview: Account, enabled: Boolean, expanded: Boo
                         .choiceFill(s.blue.copy(if(active).15f else 0f))
                         .motionSelect(active,enabled){select(brand.key)}
                         .padding(horizontal=14.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,
-                        horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                        horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control)){
                         CompactMark(brand,36.dp,brand.title)
                         Column(Modifier.weight(1f)){
                             Label(brand.title,14,true)

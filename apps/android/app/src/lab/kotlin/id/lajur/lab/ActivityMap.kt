@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -48,7 +51,7 @@ internal fun JournalResult.activityTotals(month:YearMonth):ActivityTotals {
 
 @Composable
 internal fun ActivityMap(result:JournalResult,book:Ledger,selected:LocalDate,filtered:Boolean,
-    select:(LocalDate)->Unit, openList:()->Unit) {
+    select:(LocalDate)->Unit, openList:()->Unit): Unit = LajurSlot(UiPart.Activity) {
     val s=style
     val month=YearMonth.from(selected)
     val today=book.asOf
@@ -105,9 +108,9 @@ internal fun ActivityMap(result:JournalResult,book:Ledger,selected:LocalDate,fil
             Arrow(false,true)
             Arrow(true,true)
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(LajurSpacing.content))
         val cellHeight=if(scale>1.3f) 25.dp else 21.dp
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp),
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.space(9)),
             verticalAlignment=Alignment.Bottom) {
             for ((i,b) in blocks.withIndex()) {
                 Column(Modifier.weight(b.weeks.toFloat())) {
@@ -160,8 +163,8 @@ internal fun ActivityMap(result:JournalResult,book:Ledger,selected:LocalDate,fil
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(vertical=13.dp),verticalAlignment=Alignment.CenterVertically,
-            horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth().padding(vertical=LajurSpacing.space(13)),verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.spacedBy(LajurSpacing.space(5))) {
             Label(s("Catatan per hari","Entries per day"),11,color=s.muted,modifier=Modifier.weight(1f))
             Label("0",11,color=s.muted)
             for (level in listOf(.02f,.28f,.47f,.68f,.94f)) {
@@ -176,16 +179,16 @@ internal fun ActivityMap(result:JournalResult,book:Ledger,selected:LocalDate,fil
                 FittedRollingMoney(if(incoming)totals.income else totals.expense,16,if(incoming)s.green else s.text)
             }
         }
-        if(scale>1.4f) Column(Modifier.padding(top=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        if(scale>1.4f) Column(Modifier.padding(top=12.dp),verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
             Total(false,Modifier.fillMaxWidth())
             Total(true,Modifier.fillMaxWidth())
-        } else Row(Modifier.padding(vertical=10.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+        } else Row(Modifier.padding(vertical=LajurSpacing.control),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
             Total(false,Modifier.weight(1f))
-            Spacer(Modifier.width(1.dp).height(37.dp).background(s.text.copy(.11f)))
+            Spacer(Modifier.width(LajurSpacing.space(1)).height(37.dp).background(s.text.copy(.11f)))
             Total(true,Modifier.weight(1f))
         }
     }
-    Row(Modifier.fillMaxWidth().padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical=LajurSpacing.item),verticalAlignment=Alignment.CenterVertically) {
         Column(Modifier.weight(1f).testTag("activity-selected").semantics { liveRegion=LiveRegionMode.Polite }) {
             Label(s.day(selected)+" "+selected.year,16,true)
             Label(rows.size.toString()+s(" catatan"," entries")+" · "+s.money(result.netOn(selected),true),12,color=s.muted)

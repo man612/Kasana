@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectableGroup
@@ -54,13 +57,13 @@ internal fun leatherFilter(tone:SurfaceTone):androidx.compose.ui.graphics.ColorF
 }
 
 @Composable
-private fun PreferenceOption(label: String, tag: String, selected: Boolean, swatch: Color? = null, choose: () -> Unit) {
+private fun PreferenceOption(label: String, tag: String, selected: Boolean, swatch: Color? = null, choose: () -> Unit): Unit = LajurSlot(UiPart.Selector) {
     val s = style
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag(tag)
         .motionSelect(selected, role = Role.RadioButton, onClick = choose)
         .choiceFill(s.blue.copy(if(selected).11f else 0f))
         .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
         if (swatch != null) Box(Modifier.size(20.dp).background(swatch, CircleShape))
         Label(label, 15, selected, modifier = Modifier.weight(1f))
         SelectionGlyph(selected,Modifier.size(26.dp))
@@ -69,7 +72,7 @@ private fun PreferenceOption(label: String, tag: String, selected: Boolean, swat
 
 @Composable
 private fun ChoiceGroup(title: String, body: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {
         Label(title, 16, true, style.text, Modifier.semantics { heading() })
         CatalogGroup { body() }
     }
@@ -89,14 +92,14 @@ private fun Color.hexRgb() = "#"+(toArgb() and 0xffffff).toString(16).padStart(6
 private fun SurfacePicker(select:(SurfaceTone)->Unit) {
     val s=style
     val choice=remember { ChoiceMotion() }
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
             Label(s("Warna kartu & modal","Card & sheet color"),14,true,s.muted,
                 Modifier.weight(1f).semantics { heading() })
             Label(s.card.hexRgb(),12,true,s.text,Modifier.testTag("surface-hex").reform(changePhase(s.card),0))
         }
         CatalogGroup {
-            BoxWithConstraints(Modifier.fillMaxWidth().padding(6.dp)) {
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(LajurSpacing.compact)) {
                 val minCell=(if(s.english)70.dp else 59.dp)*LocalDensity.current.fontScale.coerceAtLeast(1f)
                 val count=when {
                     maxWidth>=minCell*5 -> 5
@@ -117,7 +120,7 @@ private fun SurfacePicker(select:(SurfaceTone)->Unit) {
                                     .motionSelect(on) { if(!on)select(tone) }
                                     .padding(horizontal=5.dp,vertical=8.dp),
                                     horizontalAlignment=Alignment.CenterHorizontally,
-                                    verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                                    verticalArrangement=Arrangement.spacedBy(LajurSpacing.compact)) {
                                     Box(Modifier.fillMaxWidth().height(48.dp).background(colors.card,shape),
                                         contentAlignment=Alignment.Center) {
                                         SelectionGlyph(on,Modifier.size(28.dp))
@@ -162,9 +165,9 @@ internal fun DisplayPreferences(session: Session, book: Ledger, model: LabModel)
     val preview=session.panel==Panel.Appearance
     CompositionLocalProvider(LocalSheetContent provides (!preview && LocalSheetContent.current)) {
         Card {
-            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
                 if(preview) Badge(LajurGlyph.Banknote,s.blue)
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                     val caption=if(preview)s("Contoh kartu","Card preview") else s("Contoh tampilan","Preview")
                     Label(caption+" · "+s.day(book.asOf),13,true,s.muted)
                     FittedRollingMoney(1250000L,24,s.blue,Modifier.testTag("display-example"))
@@ -231,7 +234,7 @@ internal fun DisplayPreferences(session: Session, book: Ledger, model: LabModel)
     Card {
         Label(s("Dasbor","Dashboard"),16,true)
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-            horizontalArrangement=Arrangement.spacedBy(12.dp)){
+            horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
             Column(Modifier.weight(1f)){
                 Label(s("Latar berwarna","Tinted backgrounds"),15,true)
                 Label(s("Pengeluaran dan Tagihan rutin","Spending and recurring bills"),13,color=s.muted)
@@ -292,9 +295,9 @@ internal fun DisplayPreferences(session: Session, book: Ledger, model: LabModel)
     }
     val swipe = s("Geser untuk pindah tab", "Swipe to switch tabs")
     CatalogGroup {
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth().padding(LajurSpacing.inset), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
                 Label(swipe, 15, true)
                 Label(s("Tombol di bawah tetap bisa dipakai.", "The bottom bar is always available."), 13, color = s.muted)
             }

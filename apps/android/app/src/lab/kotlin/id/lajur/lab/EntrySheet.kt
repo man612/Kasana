@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.ui.layout.layout
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -43,7 +46,7 @@ internal fun Editor(
     returningFrom: Panel?, appliedTemplate:TransactionTemplate?, duplicateEligible:Boolean,
     more: Boolean, showOptions: (Boolean) -> Unit,
     confirmTransfer: Boolean, askTransfer: (Boolean) -> Unit, templateFocus: FocusRequester, open: (Panel) -> Unit
-) {
+): Unit = LajurSlot(UiPart.Editor) {
     val s = style
     fun edit(change: Draft.() -> Draft) = model.update {
         val current = this.draft
@@ -85,7 +88,7 @@ internal fun Editor(
         if (!needsConfirmation && next != null) edit { changeKind(next, ledger) }
     } }
     RevealItem(1) { Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()
-        .padding(vertical = 4.dp)) {
+        .padding(vertical = LajurSpacing.caption)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             // Budget a whole grouped run including the currency and caret. Keep the same
             // editable node and selection, including at the 9 -> 10 digit boundary.
@@ -103,11 +106,11 @@ internal fun Editor(
         }
         val day = draft.date ?: ledger.asOf
         val dateIssue=ledger.draftDateIssue(draft)
-        Row(Modifier.componentEntrance(3).heightIn(min = 48.dp).testTag("entry-date").focusRequester(dateFocus)
+        Row(Modifier.componentEntrance(3).heightIn(min = LajurSpacing.touchTarget).testTag("entry-date").focusRequester(dateFocus)
             .motionClick(enabled = !saving) { open(Panel.DatePicker) }
-            .padding(vertical=5.dp).background(s.sheetCard,RoundedCornerShape(18.dp))
+            .padding(vertical=LajurSpacing.space(5)).background(s.sheetCard,RoundedCornerShape(18.dp))
             .padding(horizontal=13.dp,vertical=6.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.compact)) {
             LajurIcon(LajurGlyph.Calendar, if (draft.isPlanned) s.symbolGold else s.blue, Modifier.size(18.dp))
             Label(s.day(day) + " " + day.year + " · " + (draft.time ?: ledger.asOfTime).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")) + if (draft.isPlanned) s(" · terencana", " · planned") else "",
                 13, color = if(dateIssue==null)s.text else s.red, align = TextAlign.Center,
@@ -118,10 +121,10 @@ internal fun Editor(
             modifier=Modifier.testTag("entry-date-error").semantics{liveRegion=LiveRegionMode.Polite})
     } }
     if (confirmTransfer) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LajurSpacing.compact)) {
             Label(s("Beralih ke transfer akan melepas mitra dan tag otomatisnya.",
                 "Switching to transfer removes the payee and their automatic tags."), 13)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {
                 Action(s("Batal", "Cancel"), Modifier.weight(1f).testTag("keep-payee")) { askTransfer(false) }
                 Action(s("Beralih", "Switch"), Modifier.weight(1f).testTag("switch-transfer"), enabled = !saving) {
                     edit { changeKind(Kind.Transfer, ledger) }
@@ -206,12 +209,12 @@ internal fun Editor(
         if (transfer && draft.to != null) {
             val reversed = ledger.reverseTransfer(draft)
             if (reversed != null) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).reform(kindChange,4).testTag("swap-accounts")
+                Row(Modifier.fillMaxWidth().heightIn(min = LajurSpacing.touchTarget).reform(kindChange,4).testTag("swap-accounts")
                     .motionClick(!saving) {
                         swapTarget = reversed.from.id to draft.from.id
                         edit { ledger.reverseTransfer(this) ?: this }
                     },
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    horizontalArrangement = Arrangement.spacedBy(LajurSpacing.related, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically) {
                     LajurIcon(LajurGlyph.Transfer, s.blue, Modifier.graphicsLayer {
                         rotationZ = if (swapProgress == null) 0f else 180f * Motion.reveal(swapProgress.value, 0)
@@ -244,13 +247,13 @@ internal fun Editor(
             enabled=!saving,onClick=model::duplicateReceipt)
     }
     RevealItem(5) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(LajurSpacing.compact)) {
             val locked = invalidUrl || badSplit
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("more-options")
+            Row(Modifier.fillMaxWidth().heightIn(min = LajurSpacing.touchTarget).testTag("more-options")
                 .motionClick(enabled = !saving && !locked) { showOptions(!more) }
                 .semantics{stateDescription=if(expanded)s("Terbuka","Expanded")else s("Tertutup","Collapsed")},
                 verticalAlignment = Alignment.CenterVertically) {
-                LajurIcon(LajurGlyph.Sliders, if (expanded) s.blue else s.muted, Modifier.padding(horizontal=8.dp).size(19.dp))
+                LajurIcon(LajurGlyph.Sliders, if (expanded) s.blue else s.muted, Modifier.padding(horizontal=LajurSpacing.related).size(19.dp))
                 Column(Modifier.weight(1f).padding(vertical = 6.dp, horizontal = 4.dp)) {
                     Label(s("Opsi lainnya", "More options"), 14, true)
                     val hint = when {
@@ -271,7 +274,7 @@ internal fun Editor(
                     if (ledger.canToggleDraftPlan(draft)) {
                         val label = s("Terencana", "Planned")
                         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start=12.dp),
-                            horizontalArrangement=Arrangement.spacedBy(9.dp),verticalAlignment=Alignment.CenterVertically) {
+                            horizontalArrangement=Arrangement.spacedBy(LajurSpacing.space(9)),verticalAlignment=Alignment.CenterVertically) {
                             LajurIcon(LajurGlyph.Clock,symbolColor(LajurGlyph.Clock),Modifier.size(20.dp))
                             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                                 Label(label, 13, true, modifier = Modifier.clearAndSetSemantics { })
@@ -307,7 +310,7 @@ internal fun Editor(
                             Modifier.testTag("tags").focusRequester(tagsFocus), !saving,LajurGlyph.Tag) { open(Panel.Tags) }
                     }
                     Card {
-                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
                             LajurIcon(LajurGlyph.Link,s.blue,Modifier.size(18.dp))
                             Label(s("Referensi dan tautan","Reference and link"),13,true)
                         }
@@ -353,7 +356,7 @@ private fun DraftNote(value: String, change: (String) -> Unit) {
 
 @Composable
 internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean = false,
-    planned: Boolean = false, inlineJournal: Boolean = false, select: (Kind?) -> Unit) {
+    planned: Boolean = false, inlineJournal: Boolean = false, select: (Kind?) -> Unit): Unit = LajurSlot(UiPart.Selector) {
     val s = style
     val reduced = LocalReducedMotion.current
     val flat = LocalFlatControls.current
@@ -372,14 +375,14 @@ internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean
         val grid = includeAll && !inlineJournal && maxWidth < (68 * slots * scale + 6).dp
         val curve = if (grid) 21.dp else radius
         val track = Modifier.selectableGroup().clip(RoundedCornerShape(curve))
-            .background(s.field).padding(3.dp)
+            .background(s.field).padding(LajurSpacing.space(3))
             .then(choice.track(s.choiceSurface(if (flat || grid) null else tone), curve - 3.dp))
         @Composable fun Option(item: Kind?, modifier: Modifier) {
             val selected = kind == item
             val available = !saving && !(planned && item == Kind.Transfer)
             val tag = if (includeAll) "quick-" + (item?.name ?: "all") else requireNotNull(item).name
             val lit = choice.covered(tag, selected)
-            Box(modifier.then(choice.field(tag,selected)).componentEntrance((item?.ordinal ?: 0) + 1).heightIn(min = 48.dp).testTag(tag)
+            Box(modifier.then(choice.field(tag,selected)).componentEntrance((item?.ordinal ?: 0) + 1).heightIn(min = LajurSpacing.touchTarget).testTag(tag)
                 .motionSelect(selected, enabled = available) { select(item) }
                 .padding(horizontal = 2.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
                 val tone = when(item) {
@@ -387,7 +390,7 @@ internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean
                     Kind.Income -> s.green
                     else -> s.blue
                 }
-                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.space(5))) {
                     if (!includeAll && item!=null) {
                         val lift=animateFloatAsState(if(selected) 1f else 0f,
                             if(reduced) androidx.compose.animation.core.snap() else Motion.flowSpring(),label="Entry direction")
@@ -459,7 +462,7 @@ internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean
 }
 
 private fun choiceInset(narrow: Boolean) = if (narrow) LajurSpacing.related else LajurSpacing.item
-private fun choiceGap(narrow: Boolean) = if (narrow) LajurSpacing.caption else 6.dp
+private fun choiceGap(narrow: Boolean) = if (narrow) LajurSpacing.caption else LajurSpacing.compact
 
 @Composable
 private fun ChoiceTile(
@@ -481,7 +484,7 @@ private fun ChoiceTile(
         .clip(RoundedCornerShape(LajurSpacing.fieldRadius))
         .background(if (missing) s.blue.copy(.12f) else s.field)
         .padding(horizontal=choiceInset(narrow),vertical=10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        verticalArrangement = Arrangement.spacedBy(LajurSpacing.compact)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(choiceGap(narrow))) {
             Box(Modifier.height(32.dp).then(travel(3f)).graphicsLayer {
@@ -499,7 +502,7 @@ private fun ChoiceTile(
 }
 
 @Composable
-internal fun ChoiceChevron(standalone: Boolean = false) {
+internal fun ChoiceChevron(standalone: Boolean = false): Unit = LajurSlot(UiPart.Icon) {
     val ink = androidx.compose.ui.graphics.lerp(style.muted, style.text, .28f)
     val tint = style.text.copy(if (style.dark) .115f else .075f)
     Canvas(Modifier.size(if (standalone) 34.dp else 16.dp)) {
@@ -515,8 +518,8 @@ internal fun ChoiceChevron(standalone: Boolean = false) {
 }
 
 @Composable
-internal fun SheetRule() {
-    Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(1.dp).background(style.text.copy(.07f)))
+internal fun SheetRule(): Unit = LajurSlot(UiPart.Rule) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = LajurSpacing.content).height(1.dp).background(style.text.copy(.07f)))
 }
 
 private data class Option(
@@ -524,7 +527,7 @@ private data class Option(
 )
 
 @Composable
-internal fun Picker(panel: Panel, draft: Draft, ledger: Ledger, model: LabModel) {
+internal fun Picker(panel: Panel, draft: Draft, ledger: Ledger, model: LabModel): Unit = LajurSlot(UiPart.Picker) {
     val s = style
     var filter by remember { mutableStateOf("") }
     val options = remember(panel, draft, ledger, s) {
@@ -547,7 +550,7 @@ internal fun Picker(panel: Panel, draft: Draft, ledger: Ledger, model: LabModel)
         options.filter { it.title.contains(term,true) || it.account?.matchesAccount(term)==true }
     }
     if (panel!=Panel.Payment) RevealItem(0) {
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.compact)) {
             Box(Modifier.weight(1f)) {
                 val hint = if (panel==Panel.Category) s("Cari kategori","Find category") else s("Cari rekening","Find account")
                 SearchEntry(filter,hint,"pickerSearch") { filter=it }
@@ -570,8 +573,8 @@ internal fun Picker(panel: Panel, draft: Draft, ledger: Ledger, model: LabModel)
         else -> null
     }
     if (counterpart != null) {
-        Row(Modifier.fillMaxWidth().testTag("picker-counterpart").padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().testTag("picker-counterpart").padding(horizontal = LajurSpacing.control),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {
             LajurIcon(LajurGlyph.Transfer, s.blue, Modifier.size(18.dp))
             Label((if(panel == Panel.Destination) s("Dari ", "From ") else s("Ke ", "To ")) + counterpart.name,
                 13, true, modifier = Modifier.weight(1f))
@@ -580,7 +583,7 @@ internal fun Picker(panel: Panel, draft: Draft, ledger: Ledger, model: LabModel)
     if (panel == Panel.Category && matches.isNotEmpty()) {
         val hint = if(term.isNotEmpty()) s("Kategori ditemukan · ", "Matching categories · ") + matches.size
             else s("Dipilih · ", "Selected · ") + ledger.categoryPath(draft.category.id)
-        Label(hint, 12, true, s.muted, Modifier.padding(horizontal=10.dp))
+        Label(hint, 12, true, s.muted, Modifier.padding(horizontal=LajurSpacing.control))
     }
     // With an on-screen keyboard keep the search target stable. A short list
     // shrinks naturally when the keyboard is hidden or a physical keyboard is used.
@@ -591,7 +594,7 @@ internal fun Picker(panel: Panel, draft: Draft, ledger: Ledger, model: LabModel)
         .selectableGroup().fadedScroll(key(term) { rememberScrollState() })) {
         CatalogGroup {
             if (matches.isEmpty()) Label(s("Tidak ada hasil. Coba kata lain.","No results. Try a different word."),13,
-                color=s.muted, modifier=Modifier.padding(16.dp).testTag("picker-empty").semantics { liveRegion = LiveRegionMode.Polite })
+                color=s.muted, modifier=Modifier.padding(LajurSpacing.inset).testTag("picker-empty").semantics { liveRegion = LiveRegionMode.Polite })
             matches.forEachIndexed { index, option ->
                 if (index > 0) SheetRule()
                 // Selection follows the visible field, even if changing the
@@ -632,7 +635,7 @@ internal fun Picker(panel: Panel, draft: Draft, ledger: Ledger, model: LabModel)
 }
 
 @Composable
-internal fun DisclosureArrow(expanded:Boolean) {
+internal fun DisclosureArrow(expanded:Boolean): Unit = LajurSlot(UiPart.Icon) {
     val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == LayoutDirection.Rtl
     val progress = animateFloatAsState(if(expanded) 1f else 0f,
         if(LocalReducedMotion.current) androidx.compose.animation.core.snap() else Motion.choiceSpec(),

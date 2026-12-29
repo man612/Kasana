@@ -43,11 +43,11 @@ internal fun Style.replayIssue(error:Throwable?):String {
     val s=style
     val source=if(e.sourceRef==null)s("Manual","Manual") else s("Impor CSV","CSV import")
     val title=s.eventKind(e.kind)+if(e.symbol.isEmpty())"" else " · "+e.symbol
-    Column(Modifier.fillMaxWidth().ledgerCard().portfolioWeave(s,LajurSpacing.cardRadius).padding(16.dp),
-        verticalArrangement=Arrangement.spacedBy(8.dp)){
+    Column(Modifier.fillMaxWidth().ledgerCard().portfolioWeave(s,LajurSpacing.cardRadius).padding(LajurSpacing.inset),
+        verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
         Label(title,20,true)
         Label(p.name+" · "+s.day(e.date)+" "+e.date.year,14,color=s.muted)
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(LajurSpacing.caption))
         Label(s.effectLabel(e.kind),14,true,s.muted)
         InvestmentMoney(e.cashEffect()?.let{kotlin.math.abs(it)}?:e.price,30)
         if(e.units>0){

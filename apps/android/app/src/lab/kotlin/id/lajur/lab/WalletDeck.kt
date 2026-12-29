@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -138,11 +141,11 @@ internal fun deckSwipeIndex(current:Int,count:Int,distanceDp:Float,velocityDp:Fl
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden:Boolean, scroll: androidx.compose.foundation.lazy.LazyListState? = null) {
+internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden:Boolean, scroll: androidx.compose.foundation.lazy.LazyListState? = null): Unit = LajurSlot(UiPart.Wallet) {
     val accounts = remember(book,order) { book.sortedAccounts(order) }
     if (accounts.isEmpty()) {
         Label(style("Belum ada rekening","No accounts yet"))
-        return
+        return@LajurSlot
     }
     // An untouched deck has the requested order. Tapping brings precisely one
     // card to the front, without reordering siblings or the account ledger.
@@ -320,7 +323,7 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden
 
 @Composable
 private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:Boolean,hidden:Boolean,
-    tucked:Boolean,compact:State<Float>,modifier:Modifier,lift:State<Float>,headerHeight:()->Int,light:()->Float,select:()->Unit,record:()->Unit) {
+    tucked:Boolean,compact:State<Float>,modifier:Modifier,lift:State<Float>,headerHeight:()->Int,light:()->Float,select:()->Unit,record:()->Unit): Unit = LajurSlot(UiPart.Wallet) {
     val s=style
     val inspect=LocalInspectCard.current
     val kind=book.catalog.accounts[account.id]?.kind
@@ -352,7 +355,7 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
                     },true)
                 account.markKey()==CASH_MARK -> Row(verticalAlignment=Alignment.CenterVertically) {
                     CashGlyph(ink,35.dp)
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(LajurSpacing.compact))
                     Label(s("Tunai","Cash"),16,true,ink)
                 }
                 else -> AccountMark(account,36.dp)
@@ -376,7 +379,7 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
             .semantics { stateDescription=state; onClick(action,null); contentDescription=account.name }
             .then(Modifier.cardPress(s("Perbesar kartu","Enlarge card"),{ inspect(account) }) {
                     if (front) inspect(account) else select()
-                })).padding(horizontal=15.dp)
+                })).padding(horizontal=LajurSpacing.space(15))
         val issued=art?.resource!=null
         if (issued) {
             Box(top,contentAlignment=if(brand==Institution.Bca) Alignment.BottomStart else Alignment.CenterStart) {
@@ -396,7 +399,7 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
                 .motionClick { inspect(account) }.padding(horizontal=15.dp,vertical=11.dp)
                 .graphicsLayer { alpha=lift.value.coerceIn(0f,1f) },verticalArrangement=Arrangement.SpaceBetween) {
                 if(issued) Spacer(Modifier.weight(1f))
-                else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control)) {
                     when (kind) {
                         "credit-card","current-account","saving","overdraft" -> CardChip()
                         "cash" -> Label("Rp",25,true,ink)
@@ -409,17 +412,17 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
                     Label(product,12,true,ink,lines=1)
                 }
                 Column(Modifier.fillMaxWidth(actionWidth).artworkLabelFace(walletTint,walletInk,flat)) {
-                    Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically) {
-                        Row(Modifier.weight(1f).heightIn(min=48.dp).testTag("wallet-detail-"+account.id)
-                            .motionClick(onClick=select).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().heightIn(min=LajurSpacing.touchTarget),verticalAlignment=Alignment.CenterVertically) {
+                        Row(Modifier.weight(1f).heightIn(min=LajurSpacing.touchTarget).testTag("wallet-detail-"+account.id)
+                            .motionClick(onClick=select).padding(horizontal=LajurSpacing.item),verticalAlignment=Alignment.CenterVertically) {
                             Label(account.name,13,true,Color.White,Modifier.weight(1f),lines=if(large)2 else 1)
                             Label("›",16,true,Color.White)
                         }
-                        Spacer(Modifier.width(1.dp).height(23.dp).background(Color.White.copy(.35f)))
-                        Row(Modifier.heightIn(min=48.dp).testTag("wallet-record-"+account.id)
-                            .motionClick(onClick=record).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Spacer(Modifier.width(LajurSpacing.space(1)).height(23.dp).background(Color.White.copy(.35f)))
+                        Row(Modifier.heightIn(min=LajurSpacing.touchTarget).testTag("wallet-record-"+account.id)
+                            .motionClick(onClick=record).padding(horizontal=LajurSpacing.item),verticalAlignment=Alignment.CenterVertically) {
                             LajurIcon(LajurGlyph.Plus,Color.White,Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
+                            Spacer(Modifier.width(LajurSpacing.caption))
                             Label(s("Catat","Record"),13,true,Color.White)
                         }
                     }
@@ -444,7 +447,7 @@ private fun Modifier.walletLabelFace(phase: State<Float>?, flat: Boolean): Modif
     }.artworkLabelFace(walletTint,walletInk,flat)
 
 @Composable
-internal fun WalletVisibility(hidden:Boolean,toggle:()->Unit) {
+internal fun WalletVisibility(hidden:Boolean,toggle:()->Unit): Unit = LajurSlot(UiPart.Privacy) {
     val s=style
     val label=if(hidden) s("Tampilkan saldo","Show balances")
         else s("Sembunyikan saldo","Hide balances")
@@ -452,7 +455,7 @@ internal fun WalletVisibility(hidden:Boolean,toggle:()->Unit) {
         if(LocalReducedMotion.current) snap() else spring(Motion.TravelDamping,Motion.TravelStiffness),label="Wallet eye")
     LajurIconButton(label, toggle, Modifier.testTag("wallet-visibility"),
         keepRound = true, toolbar = true, base = if (hidden) s.blue.copy(.17f) else s.card) {
-        Canvas(Modifier.size(LajurSpacing.iconFace).padding(10.dp)) {
+        Canvas(Modifier.size(LajurSpacing.iconFace).padding(LajurSpacing.control)) {
             val t=blink.value.coerceIn(0f,1f)
             val ink=androidx.compose.ui.graphics.lerp(s.text,s.blue,t)
             val w=size.width
@@ -487,13 +490,13 @@ internal fun FolioCard(account: Account, modifier: Modifier, light:()->Float={0f
     val shape = RoundedCornerShape(12.dp)
     val steady = rememberUpdatedState(1f)
     Box(modifier.aspectRatio(1.586f).clip(shape).engrave(account.finish(), steady)
-        .border(1.dp, style.switchThumb.copy(.28f), shape).padding(12.dp)) {
+        .border(1.dp, style.switchThumb.copy(.28f), shape).padding(LajurSpacing.item)) {
         AccountMark(account, 28.dp, captioned = true)
     }
 }
 
 @Composable
-internal fun ArtSample(art:WalletArt,modifier:Modifier=Modifier,light:()->Float={0f}) {
+internal fun ArtSample(art:WalletArt,modifier:Modifier=Modifier,light:()->Float={0f}): Unit = LajurSlot(UiPart.Artwork) {
     val brand=Institution.entries.find { it.key==art.owner }
     val shape=RoundedCornerShape(12.dp)
     BoxWithConstraints(modifier.fillMaxWidth().aspectRatio(1.586f).clip(shape).faceArt(art,light)
@@ -518,7 +521,7 @@ internal fun ArtSample(art:WalletArt,modifier:Modifier=Modifier,light:()->Float=
 }
 
 @Composable
-private fun CardChip(width:Dp=39.dp) {
+private fun CardChip(width:Dp=39.dp): Unit = LajurSlot(UiPart.Icon) {
     Canvas(Modifier.size(width,width*(30f/39f)).clip(RoundedCornerShape(width*.16f))) {
         val ink = Color(0xff765527)
         val w=size.width
@@ -559,11 +562,11 @@ internal fun CardStylePicker(preview: Account, enabled: Boolean, expanded: Boole
     val automatic=preview.cardStyle==null
     Row(Modifier.fillMaxWidth().ledgerCard().testTag("finish-auto")
         .choiceFill(s.blue.copy(if(automatic).14f else 0f))
-        .motionSelect(automatic,enabled){choose(null);expand(false)}.padding(14.dp),
-        horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
+        .motionSelect(automatic,enabled){choose(null);expand(false)}.padding(LajurSpacing.content),
+        horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item),verticalAlignment=Alignment.CenterVertically){
         if(variants.size>1)AccountMark(original,42.dp,captioned=true)
         else FolioCard(original,Modifier.fillMaxWidth(.34f).aspectRatio(1.586f))
-        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.space(3))){
             Label(auto,15,true)
             Label(autoName,13,true,if(automatic)s.blue else s.text)
             Label(s("Mengikuti logo","Follows the logo"),12,color=s.muted)
@@ -581,11 +584,11 @@ internal fun CardStylePicker(preview: Account, enabled: Boolean, expanded: Boole
         val selected=preview.cardStyle==value
         val shape=RoundedCornerShape(12.dp)
         Column(modifier.testTag("finish-"+value).motionSelect(selected,enabled){choose(value);expand(false)},
-            verticalArrangement=Arrangement.spacedBy(6.dp)){
+            verticalArrangement=Arrangement.spacedBy(LajurSpacing.compact)){
             FolioCard(preview.copy(cardStyle=value),Modifier.fillMaxWidth().aspectRatio(1.586f)
                 .then(if(selected)Modifier.border(2.dp,s.blue,shape) else Modifier))
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-                horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                horizontalArrangement=Arrangement.spacedBy(LajurSpacing.caption)){
                 Label(title,13,true,if(selected)s.blue else s.text,modifier=Modifier.weight(1f))
                 SelectionGlyph(selected,Modifier.size(21.dp))
             }
@@ -595,9 +598,9 @@ internal fun CardStylePicker(preview: Account, enabled: Boolean, expanded: Boole
         val scale=LocalDensity.current.fontScale
         BoxWithConstraints(Modifier.fillMaxWidth()){
             val across=if(options.size==3 && maxWidth>=288.dp && scale<=1.05f)3 else columns
-            Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
+            Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
                 options.chunked(across).forEach { pair ->
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
                         pair.forEach{(value,title)->key(value){
                             sample(value,if(across==3)title.replace(" ","\n")else title,Modifier.weight(1f))
                         }}

@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -15,10 +18,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.lerp
 
 @Composable
-internal fun RecentActivity(month: MonthView,ledger: Ledger,model: LabModel,count: Int) {
+internal fun RecentActivity(month: MonthView,ledger: Ledger,model: LabModel,count: Int): Unit = LajurSlot(UiPart.Recent) {
     val s=style
     Column(Modifier.fillMaxWidth().testTag("widget-latest-records"),
-        verticalArrangement=Arrangement.spacedBy(4.dp)) {
+        verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Label(s("Transaksi terbaru","Recent activity"), 19, true,
                 modifier = Modifier.weight(1f).semantics { heading() })
@@ -43,7 +46,7 @@ internal fun RecentActivity(month: MonthView,ledger: Ledger,model: LabModel,coun
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun BalanceFolio(month: MonthView, ledger: Ledger, order: AccountSort, model: LabModel) {
+internal fun BalanceFolio(month: MonthView, ledger: Ledger, order: AccountSort, model: LabModel): Unit = LajurSlot(UiPart.Balance) {
     val s = style
     val accounts = remember(ledger, order) { ledger.sortedAccounts(order) }
     val leatherInk = remember(s) { Style(dark = true, english = s.english, accent = s.accent, masked = s.masked, tone = s.tone) }
@@ -67,7 +70,7 @@ internal fun BalanceFolio(month: MonthView, ledger: Ledger, order: AccountSort, 
                 Column(Modifier.fillMaxWidth().testTag("balance")
                     .motionClick { model.update { copy(panel = Panel.Trend) } }
                     .padding(vertical = LajurSpacing.related),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    verticalArrangement = Arrangement.spacedBy(LajurSpacing.compact)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Label(s("Saldo rekening","Account balance"), 14, true, thread,
                             Modifier.weight(1f).semantics { heading() })
@@ -75,7 +78,7 @@ internal fun BalanceFolio(month: MonthView, ledger: Ledger, order: AccountSort, 
                         else Row(Modifier.background(leatherInk.text.copy(.10f), CircleShape)
                             .padding(horizontal = 10.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            horizontalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
                             Label(s("Tren", "Trend"), 12, true, thread)
                             ChoiceChevron()
                         }
@@ -83,13 +86,13 @@ internal fun BalanceFolio(month: MonthView, ledger: Ledger, order: AccountSort, 
                     FittedRollingMoney(month.closing, 38, leatherInk.text,
                         Modifier.testTag("home-closing"), stamped=true)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(LajurSpacing.related),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        verticalArrangement = Arrangement.spacedBy(LajurSpacing.space(2))) {
                         Row(Modifier.background(ink.copy(.13f), CircleShape)
                             .padding(horizontal = 9.dp, vertical = 4.dp)) {
                             RollingMoney(delta, 14, ink, signed = true)
                         }
                         Label(s("sejak awal bulan","since month start"), 13,
-                            color = leatherInk.text.copy(.76f), modifier = Modifier.padding(vertical = 4.dp))
+                            color = leatherInk.text.copy(.76f), modifier = Modifier.padding(vertical = LajurSpacing.caption))
                     }
                     ValuePair(s.money(month.opening), Modifier.fillMaxWidth().padding(top=LajurSpacing.related),thread,13) {
                         Label(s("Saldo awal bulan","Opening balance"),

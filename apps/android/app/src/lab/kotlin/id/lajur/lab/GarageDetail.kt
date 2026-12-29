@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
@@ -51,7 +54,7 @@ private val paints=listOf(
 )
 
 @Composable internal fun GarageDetail(session:Session,book:Ledger,model:LabModel,p:VehicleProfile,
-    visit:GarageVisit,w:Float,h:Float,up:()->Unit,eye:()->Unit,pick:(VehicleProfile)->Unit) {
+    visit:GarageVisit,w:Float,h:Float,up:()->Unit,eye:()->Unit,pick:(VehicleProfile)->Unit): Unit = LajurSlot(UiPart.VehicleDetail) {
     val media=model.garageMedia
     val s=style
     val reduced=LocalReducedMotion.current
@@ -165,7 +168,7 @@ private val paints=listOf(
             val divider=(remaining-40-57-32-57-87).coerceAtLeast(17f)
             Spacer(Modifier.height((divider*if(visit.chart && !manual).24f else .18f).dp))
             Column(Modifier.graphicsLayer{translationY=(-8).dp.toPx()*palettePhase.value},horizontalAlignment=Alignment.CenterHorizontally) {
-            Row(Modifier.heightIn(min=48.dp).testTag("garage-method").motionClick{modal=GarageModal.Method},verticalAlignment=Alignment.CenterVertically) {
+            Row(Modifier.heightIn(min=LajurSpacing.touchTarget).testTag("garage-method").motionClick{modal=GarageModal.Method},verticalAlignment=Alignment.CenterVertically) {
                 val whenText=when {
                     month==0->s("Nilai hari ini","Current value")
                     month>0->s("Proyeksi","Projection")
@@ -173,15 +176,15 @@ private val paints=listOf(
                     else->s("Estimasi","Estimate")
                 }
                 GarageLabel(whenText+if(month!=0 && visit.chart)" · "+date(month) else "",13f,color=mist)
-                Spacer(Modifier.width(5.dp));GarageIcon(R.drawable.garage_circle_help,mist,15)
+                Spacer(Modifier.width(LajurSpacing.space(5)));GarageIcon(R.drawable.garage_circle_help,mist,15)
             }
-            GarageAmount(n,w*.115f,snow,Modifier.heightIn(min=57.dp).padding(horizontal=12.dp).graphicsLayer{
+            GarageAmount(n,w*.115f,snow,Modifier.heightIn(min=57.dp).padding(horizontal=LajurSpacing.item).graphicsLayer{
                 val t=arrival.value.garagePhase(Motion.PaletteRise)
                 alpha=.3f+.7f*t
                 translationY=7.dp.toPx()*(1-t)
             })
             val ref=pin
-            Spacer(Modifier.height(9.dp))
+            Spacer(Modifier.height(LajurSpacing.space(9)))
             GarageDelta(n,when{ref!=null->value(ref);month>0->price;else->p.purchasePrice},
                 when{ref!=null->s("dari ","since ")+date(ref);month>0->s("dari hari ini","from today");else->s("dari harga beli","from purchase")},accent=blue)
             }
@@ -190,7 +193,7 @@ private val paints=listOf(
                 @Composable fun RowScope.side(icon:Int,label:String,tag:String,click:()->Unit) {
                     Column(Modifier.weight(1f).heightIn(min=52.dp).testTag(tag).motionClick{click()},
                         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-                        GarageIcon(icon,mist,21,Modifier.garageChange(icon));Spacer(Modifier.height(4.dp));GarageLabel(label,11f,color=mist)
+                        GarageIcon(icon,mist,21,Modifier.garageChange(icon));Spacer(Modifier.height(LajurSpacing.caption));GarageLabel(label,11f,color=mist)
                     }
                 }
                 side(if(manual)R.drawable.garage_info else if(visit.chart)R.drawable.garage_gauge else R.drawable.garage_chart_no_axes_combined,
@@ -206,7 +209,7 @@ private val paints=listOf(
                         }
                     }.padding(horizontal=6.dp,vertical=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center) {
                     if(!large)GarageIcon(if(month!=0)R.drawable.garage_undo_2 else if(s.masked)R.drawable.garage_eye else R.drawable.garage_pencil_line,carbon,17)
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(LajurSpacing.related))
                     GarageLabel(when{month!=0->s("Hari ini","Today");s.masked->s("Tampilkan nilai","Reveal value");else->s("Sesuaikan nilai","Adjust value")},
                         14f,color=carbon,weight=730,lines=3,spacing=-.014f)
                 }
@@ -237,9 +240,9 @@ private val paints=listOf(
                 }
             }
             }
-            if(!editing) Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+            if(!editing) Column(Modifier.fillMaxWidth().padding(LajurSpacing.inset),verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
                 VehiclePanel(session,book,model,tab)
-                GarageAction(s("Kembali ke atas","Back to top"),"garage-top",R.drawable.garage_chevron_up,intent=GarageIntent.Secondary){scope.launch{if(reduced)scroll.scrollTo(0)else scroll.animateScrollTo(0)}}
+                GarageAction(s("Kembali ke atas","Back to top"),"garage-top",R.drawable.garage_chevron_up,intent=ActionIntent.Secondary){scope.launch{if(reduced)scroll.scrollTo(0)else scroll.animateScrollTo(0)}}
             }
         }
         GarageOverlay(palette!=null,Modifier.fillMaxSize()) {
@@ -261,7 +264,7 @@ private val paints=listOf(
                         media.tones[p.id]=palette?:selected;palette=null
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(LajurSpacing.item))
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
                     paints.forEachIndexed{i,t->
                         val chosen=palette==i
@@ -302,8 +305,8 @@ private val paints=listOf(
             }
         }
         GarageOverlay(saved,Modifier.align(Alignment.BottomCenter)) {
-            Row(Modifier.padding(12.dp)
-            .background(graphite,GarageCapsule).padding(horizontal=14.dp),verticalAlignment=Alignment.CenterVertically) {
+            Row(Modifier.padding(LajurSpacing.item)
+            .background(graphite,GarageCapsule).padding(horizontal=LajurSpacing.content),verticalAlignment=Alignment.CenterVertically) {
             GarageLabel(s("Nilai diperbarui. Kas tetap.","Updated. Cash unchanged."),13f,Modifier.weight(1f),lines=2)
             GarageLabel(s("Urungkan","Undo"),14f,Modifier.testTag("garage-undo").motionClick{
                 model.update{
@@ -311,7 +314,7 @@ private val paints=listOf(
                         copy(ledger=undo.original,vehicleIssue=null) else this
                 }
                 visit.undo=null
-            }.padding(vertical=15.dp),tone.swatch,730)
+            }.padding(vertical=LajurSpacing.space(15)),tone.swatch,730)
             }
         }
     }
@@ -414,10 +417,10 @@ private val paints=listOf(
             }
         }
         if(!editing){
-            Row(Modifier.fillMaxWidth().padding(horizontal=17.dp).padding(top=18.dp),
+            Row(Modifier.fillMaxWidth().padding(horizontal=LajurSpacing.space(17)).padding(top=18.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
                 GarageRound(R.drawable.garage_palette,s("Warna kendaraan","Vehicle color"),Modifier.testTag("garage-palette"),blues[toneIndex],enamel.copy(.047f),shine=.063f,click=colors)
-                Column(Modifier.weight(1f).offset(y=10.dp).heightIn(min=48.dp).motionClick{up()}.testTag("close"),horizontalAlignment=Alignment.CenterHorizontally){
+                Column(Modifier.weight(1f).offset(y=10.dp).heightIn(min=LajurSpacing.touchTarget).motionClick{up()}.testTag("close"),horizontalAlignment=Alignment.CenterHorizontally){
                     Row(verticalAlignment=Alignment.CenterVertically){
                         GarageLabel(name,20f,Modifier.weight(1f,false).testTag("sheet-title"),weight=730)
                         GarageIcon(R.drawable.garage_chevron_down,snow,16)
@@ -429,7 +432,7 @@ private val paints=listOf(
             GarageRound(R.drawable.garage_camera,s("Atur foto","Set photo"),
                 Modifier.align(Alignment.BottomEnd).padding(end=11.dp).testTag("garage-photo"),face=enamel.copy(.047f),diameter=34,iconDp=16,shine=.063f,click=photo)
             if(art==GarageModel.Fazzio)Box(Modifier.align(Alignment.BottomStart).padding(start=18.dp,bottom=16.dp)
-                .heightIn(min=48.dp).testTag("garage-spin").motionClick{
+                .heightIn(min=LajurSpacing.touchTarget).testTag("garage-spin").motionClick{
                     spin?.cancel()
                     if(reduced)frame=(frame+3)%36 else spin=scope.launch {
                         val start = frame
@@ -572,7 +575,7 @@ private val paints=listOf(
                     GarageLabel(s("  Proyeksi","  Forecast"),11f,color=mist)
                 }else GarageLabel(s.month(YearMonth.from(date(pin)))+" · "+s.money(if(pin==0)price else p.estimate(date(pin))),
                     11f,Modifier.weight(1f),mist,lines=2)
-                Row(Modifier.heightIn(min=48.dp).testTag("garage-compare").motionClick{compare()}.padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+                Row(Modifier.heightIn(min=LajurSpacing.touchTarget).testTag("garage-compare").motionClick{compare()}.padding(vertical=LajurSpacing.control),verticalAlignment=Alignment.CenterVertically) {
                     GarageIcon(if(pin!=null)R.drawable.garage_x else R.drawable.garage_pin,accent,14)
                     GarageLabel(if(pin!=null)s("Selesai","Done") else s("Bandingkan","Compare"),12f,color=accent,weight=650)
                 }
@@ -617,7 +620,7 @@ private val paints=listOf(
             Row(Modifier.align(Alignment.BottomCenter).height(52.dp),verticalAlignment=Alignment.CenterVertically) {
                 GarageRound(R.drawable.garage_chevron_right,s("Sebulan sebelumnya","Previous month"),
                     Modifier.testTag("garage-prev").graphicsLayer{rotationZ=180f},mist,Color.Transparent,32,month>first,iconDp=16){choose(month-1)}
-                GarageLabel(monthName,16f,Modifier.padding(horizontal=12.dp),weight=600,numeric=true)
+                GarageLabel(monthName,16f,Modifier.padding(horizontal=LajurSpacing.item),weight=600,numeric=true)
                 GarageRound(R.drawable.garage_chevron_right,s("Sebulan berikutnya","Next month"),
                     Modifier.testTag("garage-next"),mist,Color.Transparent,32,month<24,iconDp=16){choose(month+1)}
             }

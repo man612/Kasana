@@ -64,12 +64,12 @@ private fun scopeIcon(value:String)=when(value) {
 
 @Composable private fun ScopeSummary(scopes:Collection<String>) {
     val s=style
-    Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.compact)) {
         scopes.filterNot{it=="claudeai"}.forEach{scope->
             val glyph=scopeIcon(scope)
             val tone=symbolColor(glyph)
-            Row(Modifier.fillMaxWidth().padding(vertical=4.dp),
-                verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().padding(vertical=LajurSpacing.caption),
+                verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control)) {
                 LajurIcon(glyph,tone,Modifier.size(19.dp))
                 Label(s.scopeName(scope),14,scope=="finance:delete",if(scope=="finance:delete")s.red else s.text)
             }
@@ -150,7 +150,7 @@ private enum class ConsentStep { Permissions, Tools, Review }
                 Label(s("Aplikasi ini mendukung hingga 128 fitur. Jumlah ini hanya contoh.","Client compatibility cap: 128 tools. These counts are synthetic examples."),12,color=s.muted)
                 if(state.overCap)Label(s("Pilihan melampaui batas kompatibilitas klien.","Selection exceeds client compatibility cap."),13,color=s.red)
             }
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            Row(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                 Action(s("Fitur inti","Core only"),Modifier.weight(1f).testTag("consent-core")){state=state.coreOnly()}
                 Action(s("Pilih semua","Select all"),Modifier.weight(1f).testTag("consent-all")){state=state.allTools()}
             }
@@ -164,7 +164,7 @@ private enum class ConsentStep { Permissions, Tools, Review }
                         open=scope?.let{v->{state=state.tool(v,v !in state.selectedTools)}})
                 }
             }
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            Row(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                 Action(s("Kembali","Back"),Modifier.weight(1f)){step=ConsentStep.Permissions}
                 Action(s("Tinjau izin","Review scopes"),Modifier.weight(1f).testTag("consent-review"),primary=true){step=ConsentStep.Review}
             }

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import id.lajur.mobile.FireEstimate
 import id.lajur.mobile.FireParams
 import id.lajur.mobile.FireTarget
@@ -119,7 +118,7 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
                     if(draft.sources.isEmpty())s("Akun lokal","Local accounts")else s("Akun lokal + ","Local accounts + ")+draft.sources.size,
                     Modifier.testTag("fire-source-choice"),icon=LajurGlyph.Wallet,expanded=sourceOpen){field.value=if(sourceOpen)null else "source"}
                 MotionVisibility(sourceOpen,follow=true){
-                    Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                         CatalogGroup(picker=true){
                             CatalogRow(s("Akun lokal","Local accounts"),s("Aset dan kewajiban","Assets and liabilities"),local.cashAssets-local.cashDebt)
                             FireSource.entries.forEach{source->

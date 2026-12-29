@@ -1,5 +1,7 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -106,7 +108,7 @@ internal fun CatalogRadio(title:String, checked:Boolean, modifier:Modifier=Modif
 @Composable
 internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? = null,
     tint: Color? = null, modifier: Modifier = Modifier, glyph: LajurGlyph? = null, mode: RowMode = RowMode.Plain,
-    account: Account? = null, captionColor:Color=style.muted, open: (() -> Unit)? = null) {
+    account: Account? = null, captionColor:Color=style.muted, open: (() -> Unit)? = null): Unit = LajurSlot(UiPart.Row) {
     val s = style
     val selected = when (mode) {
         is RowMode.Radio -> mode.selected
@@ -145,11 +147,11 @@ internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? =
 }
 
 @Composable
-internal fun CatalogGroup(picker: Boolean = false, radioGroup: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+internal fun CatalogGroup(picker: Boolean = false, radioGroup: Boolean = false, content: @Composable ColumnScope.() -> Unit): Unit = LajurSlot(UiPart.Section) {
     val group = if (radioGroup) Modifier.selectableGroup() else Modifier
     if (!picker) {
         Column(group.fillMaxWidth().ledgerCard(), content = content)
-        return
+        return@LajurSlot
     }
     CompositionLocalProvider(LocalPickerRows provides true) {
         Column(group.pickerSurface(), content = content)
@@ -167,7 +169,7 @@ internal fun Modifier.pickerSurface(): Modifier {
     return fillMaxWidth().padding(start=8.dp, end=8.dp, bottom=10.dp, top=2.dp)
         .clip(shape).background(s.popup)
         .border(1.dp, s.muted.copy(alpha=.22f), shape)
-        .padding(4.dp)
+        .padding(LajurSpacing.caption)
 }
 
 @Composable
@@ -187,7 +189,7 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel, schedu
         Panel.PayeeDirectory -> {
             var query by rememberReading("CatalogPanels.query"){ mutableStateOf("") }
             RevealItem(0) {
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related),verticalAlignment=Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { SearchEntry(query,if(androidx.compose.ui.platform.LocalDensity.current.fontScale>1.15f)s("Cari","Search")else s("Cari penerima", "Find payee"),"directory-payee-search"){query=it.take(200)} }
                     Action(s("Tambah", "Add"),Modifier.testTag("add-payee-directory"),true) { model.openMetadata(MetadataKind.Payee,seed=query) }
                 }
@@ -199,7 +201,7 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel, schedu
             RevealItem(1) {
                 CatalogGroup {
                     val matches=ledger.catalog.payees.filter { it.name.contains(query,true) || it.aliases.any { alias -> alias.contains(query,true) } }
-                    if(matches.isEmpty()) Label(s("Penerima tidak ditemukan","No matching payees"),13,color=s.muted,modifier=Modifier.padding(16.dp))
+                    if(matches.isEmpty()) Label(s("Penerima tidak ditemukan","No matching payees"),13,color=s.muted,modifier=Modifier.padding(LajurSpacing.inset))
                     matches.forEachIndexed { index, payee ->
                         if (index > 0) SheetRule()
                         val (count,total)=totals[payee.id]?: (0 to 0L)
@@ -214,7 +216,7 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel, schedu
         Panel.TagDirectory -> {
             var query by rememberReading("CatalogPanels.query.2"){ mutableStateOf("") }
             RevealItem(0) {
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related),verticalAlignment=Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { SearchEntry(query,s("Cari tag", "Find tag"),"directory-tag-search"){query=it.take(100)} }
                     Action(s("Tambah", "Add"),Modifier.testTag("add-tag-directory"),true) { model.openMetadata(MetadataKind.Tag,seed=query) }
                 }
@@ -228,7 +230,7 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel, schedu
             RevealItem(1) {
                 CatalogGroup {
                     val matches=ledger.catalog.tags.filter{it.name.contains(query,true)}
-                    if(matches.isEmpty()) Label(s("Tag tidak ditemukan","No matching tags"),13,color=s.muted,modifier=Modifier.padding(16.dp))
+                    if(matches.isEmpty()) Label(s("Tag tidak ditemukan","No matching tags"),13,color=s.muted,modifier=Modifier.padding(LajurSpacing.inset))
                     matches.forEachIndexed { index, tag ->
                         if (index > 0) SheetRule()
                         val (count,total)=totals[tag.id]?: (0 to 0L)
@@ -244,7 +246,7 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel, schedu
 }
 
 @Composable
-internal fun Meter(value: Long, total: Long, tone: Color) {
+internal fun Meter(value: Long, total: Long, tone: Color): Unit = LajurSlot(UiPart.Meter) {
     val s = style
     val reduced = LocalReducedMotion.current
     val ratio = if (total <= 0) 0f else (value.toDouble() / total).toFloat().coerceIn(0f,1f)

@@ -37,7 +37,7 @@ private fun Style.goalIssue(issue:GoalIssue)=when(issue){
     val s=style
     var query by rememberReading("GoalPanels.query"){mutableStateOf("")}
     var archived by rememberReading("GoalPanels.archived"){mutableStateOf(false)}
-    RevealItem(0){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+    RevealItem(0){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related),verticalAlignment=Alignment.CenterVertically){
         Box(Modifier.weight(1f)){SearchEntry(query,if(androidx.compose.ui.platform.LocalDensity.current.fontScale>1.15f)s("Cari","Search")else s("Cari tujuan","Find goals"),"goal-search"){query=it.take(100)}}
         Action(s("Tambah","Add"),Modifier.testTag("goal-create"),true){model.update{copy(panel=Panel.GoalCreate,selectedEntityId=null,goalIssue=null)}}
     }}
@@ -85,11 +85,11 @@ private fun Style.goalIssue(issue:GoalIssue)=when(issue){
 
 @Composable internal fun GoalActions(goal:Goal,session:Session,model:LabModel){
     val s=style
-    Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+    Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
         if(goal.status!=GoalStatus.Archived)Action(s("Ubah tujuan","Edit goal"),Modifier.fillMaxWidth().testTag("goal-edit"),true,!session.saving){
             model.update{copy(panel=Panel.GoalEdit,goalIssue=null)}
         }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
             if(goal.status!=GoalStatus.Archived){
                 Action(if(goal.status==GoalStatus.Paused)s("Lanjutkan","Resume")else s("Jeda","Pause"),
                     Modifier.weight(1f).testTag("goal-pause"),enabled=!session.saving){
@@ -122,7 +122,7 @@ private fun Style.goalIssue(issue:GoalIssue)=when(issue){
             modifier=Modifier.testTag(tag),glyph=LajurGlyph.Calendar,mode=RowMode.Disclosure(expanded),
             open={picker.value=if(expanded)null else tag})
         MotionVisibility(expanded,follow=true){
-            Column(Modifier.pickerSurface(),verticalArrangement=Arrangement.spacedBy(4.dp)){
+            Column(Modifier.pickerSurface(),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)){
                 PlanningCalendar(value,earliest,latest,tag,anchor,required,picker,change)
             }
         }
@@ -160,14 +160,14 @@ private fun Style.goalIssue(issue:GoalIssue)=when(issue){
                     Box(Modifier.weight(1f).height(LajurSpacing.touchTarget).testTag(tag+"-"+d)
                         .semantics { contentDescription=s.day(d)+" "+d.year }
                         .motionSelect(d==value,enabled && expanded){change(d);picker?.value=null}
-                        .padding(3.dp).clip(CircleShape).background(if(d==value)s.text else Color.Transparent),contentAlignment=Alignment.Center){
+                        .padding(LajurSpacing.space(3)).clip(CircleShape).background(if(d==value)s.text else Color.Transparent),contentAlignment=Alignment.Center){
                         Label(n.toString(),14,d==value,if(d==value)s.actionText else if(enabled)s.text else s.muted.copy(.5f))
                     }
                 }
             }
         }
     }
-    Row(Modifier.fillMaxWidth().padding(6.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+    Row(Modifier.fillMaxWidth().padding(LajurSpacing.compact),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.compact)){
         Action("−1 "+s("tahun","year"),Modifier.weight(1f),enabled=earliest==null||month.minusYears(1).atEndOfMonth()>=earliest){month=month.minusYears(1)}
         Action("+1 "+s("tahun","year"),Modifier.weight(1f),enabled=latest==null||month.plusYears(1).atDay(1)<=latest){month=month.plusYears(1)}
         if(!required) Action(s("Kosongkan","Clear"),Modifier.weight(1f)){change(null);picker?.value=null}
@@ -239,7 +239,7 @@ private fun ShareEdit.asShare(account:String):GoalShare?{
             CatalogRow(s("Alokasi akun","Account allocations"),links.size.toString()+" "+s("akun","accounts"),
                 modifier=Modifier.testTag("goal-allocations"),mode=RowMode.Disclosure(allocationsOpen),open={picker.value=if(allocationsOpen)null else "allocations"})
             MotionVisibility(allocationsOpen,follow=true){
-                Column(Modifier.pickerSurface(),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Column(Modifier.pickerSurface(),verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                     eligible.forEach{account->
                         val linked=links[account.id]
                         val free=ledger.goalFreeBasisPoints(account.id,id)

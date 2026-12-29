@@ -127,13 +127,13 @@ internal fun Session.startTask(book:Ledger,task:StartTask):Session{
     var remaining by remember{mutableStateOf(false)}
     BackHandler(onBack=close)
     Action(s("Kembali ke menu","Back to menu"),Modifier.fillMaxWidth().testTag("guide-back")){close()}
-    LazyColumn(Modifier.fillMaxSize().testTag("guide-list"),verticalArrangement=Arrangement.spacedBy(8.dp)){
+    LazyColumn(Modifier.fillMaxSize().testTag("guide-list"),verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
         item("progress"){
             Label(s("Mau melakukan apa?","What would you like to do?"),18,true,
                 modifier=Modifier.semantics{heading()})
             Label(if(session.startedEmpty)s("Pilih langkah untuk membuka menunya.","Choose a task to open its screen.")
                 else s("Buku contoh sudah berisi beberapa transaksi.","This sample book already has some entries."),
-                13,color=s.muted,modifier=Modifier.padding(vertical=6.dp))
+                13,color=s.muted,modifier=Modifier.padding(vertical=LajurSpacing.compact))
             ChoiceCheck(s("Sembunyikan yang sudah ada ($knownCount)","Hide existing items ($knownCount)"),remaining,
                 Modifier.fillMaxWidth().testTag("guide-filter")){remaining=!remaining}
         }

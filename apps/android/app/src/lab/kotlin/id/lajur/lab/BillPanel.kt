@@ -130,7 +130,7 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                 if(androidx.compose.ui.platform.LocalDensity.current.fontScale>1.15f || type!=null){
                     Filter(Modifier.fillMaxWidth())
                     Sort(Modifier.fillMaxWidth())
-                }else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                }else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
                     Filter(Modifier.weight(1f).fillMaxHeight())
                     Sort(Modifier.weight(1f).fillMaxHeight())
                 }
@@ -338,7 +338,7 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
                         if(!b.completed && !b.stopped){
                             Label(s("Perubahan berlaku mulai periode terbuka. Transaksi lama dan saldo tetap.",
                                 "Changes start with the open period. Past entries and balances stay unchanged."),14,color=s.muted)
-                            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                                 Action(s("Ubah jadwal","Edit schedule"),Modifier.weight(1f).fillMaxHeight().testTag("bill-edit")){navigate(Panel.BillEdit)}
                                 Action(if(b.active)s("Jeda","Pause")else s("Aktifkan","Resume"),Modifier.weight(1f).fillMaxHeight().testTag("bill-toggle"),enabled=!session.saving){
                                     model.applyBill(BillChange.Toggle(b.id),ledger)
@@ -524,8 +524,8 @@ internal fun List<Bill>.visibleSchedules(from:LocalDate?,through:LocalDate?,sort
     Row(Modifier.fillMaxWidth().heightIn(min=64.dp).testTag(tag)
         .choiceFill(s.blue.copy(if(selected).14f else 0f))
         .motionSelect(selected,enabled,onClick=select).padding(horizontal=16.dp,vertical=16.dp),
-        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
-        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.content)){
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.compact)){
             Label(title,14,true,if(enabled)s.text else s.muted)
             Label(subtitle,12,color=s.muted)
         }

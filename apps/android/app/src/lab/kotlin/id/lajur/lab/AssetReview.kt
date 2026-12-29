@@ -48,8 +48,8 @@ internal fun Map<Account,List<ScheduledDay>>.shortfalls()=mapNotNull{(a,days)->
     Card {
         Column(Modifier.fillMaxWidth().testTag("week-ahead")
             .semantics { stateDescription=if(expanded)s("Terbuka","Expanded") else s("Tertutup","Collapsed") }
-            .motionClick { expanded=!expanded },verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            .motionClick { expanded=!expanded },verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
                 Label(s("7 hari ke depan","Next 7 days"),17,true,modifier=Modifier.weight(1f))
                 Label(s("${rows.size} terjadwal","${rows.size} scheduled"),13,color=s.muted)
                 val turn=androidx.compose.animation.core.animateFloatAsState(if(expanded)-90f else 90f,
@@ -58,8 +58,8 @@ internal fun Map<Account,List<ScheduledDay>>.shortfalls()=mapNotNull{(a,days)->
             }
             if(!expanded) {
                 Hairline()
-                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.widthIn(min=46.dp).background(s.field,RoundedCornerShape(12.dp)).padding(6.dp),
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
+                    Column(Modifier.widthIn(min=46.dp).background(s.field,RoundedCornerShape(12.dp)).padding(LajurSpacing.compact),
                         horizontalAlignment=Alignment.CenterHorizontally) {
                         Label(s.day(next.date).substringAfter(' ').uppercase(),11,true,s.blue)
                         Label(next.date.dayOfMonth.toString(),18,true)
@@ -175,7 +175,7 @@ internal fun Map<Account,List<ScheduledDay>>.shortfalls()=mapNotNull{(a,days)->
     PlanSimulator(book,account,horizon,rows.firstOrNull{it.closing.signum()<0})
     if(rows.isNotEmpty())Label(s("Rincian per tanggal","Daily breakdown"),13,true,s.muted)
     for(d in rows)CatalogGroup{
-        Column(Modifier.padding(horizontal=14.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        Column(Modifier.padding(horizontal=14.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(LajurSpacing.compact)){
             Label(s.day(d.date)+" "+d.date.year,14,true)
             ValuePair(s.grossMoney(d.closing),ink=if(d.closing.signum()<0&&!s.masked)s.red else s.text){
                 Label(s("Saldo akhir hari","End of day"),13,color=s.muted)

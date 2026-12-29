@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -15,10 +18,10 @@ import java.util.UUID
 import kotlinx.serialization.encodeToString
 
 @Composable private fun TransferSide(label:String,account:Account) {
-    Row(Modifier.fillMaxWidth().semantics(mergeDescendants=true){}.padding(vertical=4.dp),
-        horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants=true){}.padding(vertical=LajurSpacing.caption),
+        horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item),verticalAlignment=Alignment.CenterVertically) {
         AccountMark(account,36.dp)
-        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
             Label(label,12,color=style.muted)
             Label(account.name,15,true)
         }
@@ -32,8 +35,8 @@ import kotlinx.serialization.encodeToString
             FittedRollingMoney(amount,26,modifier=Modifier.testTag("proof-amount"))
             SheetRule()
             listOf(s("Dari","From") to from,s("Ke","To") to to).forEach { (label,account) ->
-                Row(Modifier.fillMaxWidth().semantics(mergeDescendants=true){}.padding(vertical=3.dp),
-                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                Row(Modifier.fillMaxWidth().semantics(mergeDescendants=true){}.padding(vertical=LajurSpacing.space(3)),
+                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control)){
                     Label(label,12,color=s.muted,modifier=Modifier.widthIn(min=52.dp))
                     Label(account.name,14,true,modifier=Modifier.weight(1f))
                 }
@@ -44,7 +47,7 @@ import kotlinx.serialization.encodeToString
     Card {
         Label(s("Nominal transfer","Transfer amount"),13,color=s.muted)
         FittedRollingMoney(amount,30)
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(LajurSpacing.space(2)))
         SheetRule()
         TransferSide(s("Dari","From"),from)
         SheetRule()
@@ -55,9 +58,9 @@ import kotlinx.serialization.encodeToString
 @Composable private fun RecordMoment(label:String,time:LocalTime,note:String,current:Boolean) {
     val s=style
     val stamp=time.format(DateTimeFormatter.ofPattern("HH:mm"))
-    Column(Modifier.fillMaxWidth().semantics(mergeDescendants=true){}.padding(vertical=3.dp),
-        verticalArrangement=Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().semantics(mergeDescendants=true){}.padding(vertical=LajurSpacing.space(3)),
+        verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
             Label(label,13,true,if(current)s.blue else s.muted,Modifier.weight(1f))
             Label(stamp,14,true)
         }
@@ -85,7 +88,7 @@ import kotlinx.serialization.encodeToString
         }
         SheetRule()
         Column(Modifier.fillMaxWidth().testTag("match-record").semantics(mergeDescendants=true){liveRegion=LiveRegionMode.Polite},
-            verticalArrangement=Arrangement.spacedBy(6.dp)){
+            verticalArrangement=Arrangement.spacedBy(LajurSpacing.compact)){
             ValuePair(row.time.format(stamp)){
                 Label(if(draft.isPlanned)s("Terjadwal","Scheduled") else s("Tercatat","Recorded"),13,true,color=s.muted)
             }
@@ -100,7 +103,7 @@ import kotlinx.serialization.encodeToString
                 Label(s("Draf · ","Draft · ")+draft.note.ifBlank{"—"},13)
             }
         }
-        Row(Modifier.fillMaxWidth().padding(top=6.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+        Row(Modifier.fillMaxWidth().padding(top=6.dp),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control)){
             Action(s("Sebelumnya","Previous"),Modifier.weight(1f).testTag("match-prev"),enabled=index>0){if(index>0)index--}
             Action(s("Berikutnya","Next"),Modifier.weight(1f).testTag("match-next"),enabled=index<total-1){if(index<total-1)index++}
         }
@@ -119,7 +122,7 @@ import kotlinx.serialization.encodeToString
             Label(day,13,true,color=s.muted)
             FittedRollingMoney(requireNotNull(draft.amount),27)
             SheetRule()
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control)){
                 @Composable fun Moment(label:String,time:LocalTime,active:Boolean) {
                     Column(Modifier.weight(1f).semantics(mergeDescendants=true){}) {
                         Label(label,12,true,color=if(active)s.blue else s.muted)
@@ -152,10 +155,10 @@ import kotlinx.serialization.encodeToString
         Card {
             Label(day,14,true)
             if(row.note==draft.note) {
-                Row(Modifier.fillMaxWidth().padding(vertical=5.dp),horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+                Row(Modifier.fillMaxWidth().padding(vertical=LajurSpacing.space(5)),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.content)) {
                     @Composable fun Moment(label:String,time:LocalTime,ink:androidx.compose.ui.graphics.Color) {
                         Column(Modifier.weight(1f).semantics(mergeDescendants=true){},
-                            verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                            verticalArrangement=Arrangement.spacedBy(LajurSpacing.space(5))) {
                             Label(label,12,true,ink)
                             Label(time.format(DateTimeFormatter.ofPattern("HH:mm")),20,true)
                         }
@@ -181,12 +184,12 @@ import kotlinx.serialization.encodeToString
     Label(if(draft.editingId!=null)s("Periksa sebelum mengubah transfer ini.","Review before updating this transfer.")
         else s("Catat lagi hanya jika ini transfer yang berbeda.",
         "Record again only if this is a separate transfer."),13,color=s.muted,
-        modifier=Modifier.padding(horizontal=5.dp).semantics { liveRegion=LiveRegionMode.Polite })
+        modifier=Modifier.padding(horizontal=LajurSpacing.space(5)).semantics { liveRegion=LiveRegionMode.Polite })
 }
 
-@Composable internal fun TransferMatchActions(review:SimilarEntry,model:LabModel,enabled:Boolean,exit:()->Unit) {
+@Composable internal fun TransferMatchActions(review:SimilarEntry,model:LabModel,enabled:Boolean,exit:()->Unit): Unit = LajurSlot(UiPart.Footer) {
     val s=style
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(LajurSpacing.control)) {
         val label=when{
             review.draft.editingId!=null->s("Simpan perubahan","Save changes")
             review.draft.isPlanned->s("Tetap jadwalkan","Schedule anyway")
@@ -324,7 +327,7 @@ internal class TransferExercise(private val scenario:ProofScenario=ProofScenario
     key(state) {
         FormWithPinnedAction(body={
             Card(Modifier.testTag(tag).semantics(mergeDescendants=true){liveRegion=LiveRegionMode.Polite}) {
-                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
                     val icon=if(verified || privateState)LajurGlyph.Shield else if(canRead)LajurGlyph.Clock else LajurGlyph.Activity
                     Badge(icon,if(verified)s.green else if(canRead)symbolColor(icon) else s.red)
                     Label(title,17,true,modifier=Modifier.weight(1f).semantics{heading()})

@@ -40,7 +40,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
     val s=style
     var query by rememberReading("TrackerPanels.query"){mutableStateOf("")}
     var archived by rememberReading("TrackerPanels.archived"){mutableStateOf(false)}
-    RevealItem(0){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+    RevealItem(0){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related),verticalAlignment=Alignment.CenterVertically){
         Box(Modifier.weight(1f)){SearchEntry(query,if(androidx.compose.ui.platform.LocalDensity.current.fontScale>1.15f)s("Cari","Search")else s("Cari pelacak","Find trackers"),"tracker-search"){query=it.take(100)}}
         Action(s("Tambah","Add"),Modifier.testTag("tracker-create"),true){model.update{copy(panel=Panel.TrackerCreate,selectedEntityId=null,trackerIssue=null)}}
     }}
@@ -62,7 +62,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
         TrackerMode.Automatic->s("Otomatis","Automatic")
         TrackerMode.Manual->s("Manual","Manual")
     }
-    RevealItem(1){Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+    RevealItem(1){Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.compact)){
         DetailChoice(s("Filter","Filter"),caption(mode)+if(attention)s(" · risiko"," · risk")else if(archived)s(" + arsip"," + archived")else "",
             Modifier.testTag("tracker-filters"),icon=LajurGlyph.Sliders,expanded=expanded){expanded=!expanded}
         androidx.activity.compose.BackHandler(expanded){expanded=false}
@@ -147,7 +147,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
     if(show)CatalogGroup{
         Label(s("Izinkan lagi agar transaksi bisa ditautkan jika memenuhi aturan. Saldo tetap.",
             "Allow a record again to let matching rules link it. Balances stay the same."),13,color=s.muted,
-            modifier=Modifier.padding(12.dp))
+            modifier=Modifier.padding(LajurSpacing.item))
         for(row in rows.take(limit)){
             SheetRule()
             val name=book.catalog.payees.firstOrNull{it.id==row.payeeId}?.name ?: row.note.ifBlank{row.category.name}
@@ -203,7 +203,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
                     Palette(color,!session.saving){color=it}
                 }}
                 RevealItem(1){
-                    Column(Modifier.fillMaxWidth().testTag("tracker-kind"),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    Column(Modifier.fillMaxWidth().testTag("tracker-kind"),verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                         Label(s("Apa yang ingin dipantau?","What do you want to track?"),14,true)
                         val kinds=TrackerKind.entries
                         ChoiceSegments(kinds.map{s.kind(it)},kinds.indexOf(kind),
@@ -222,7 +222,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
                         Column(Modifier.weight(1f)){Label(s("Aturan otomatis","Automatic rules"),14,true);Label(s("Hubungkan transaksi yang cocok dengan kategori atau tag","Link records matching categories or tags"),12,color=s.muted)}
                         SmallToggle(enabled,!session.saving,"tracker-rules",s("Aturan otomatis","Automatic rules")){enabled=!enabled;if(!enabled&&(catOpen||tagsOpen))picker.value=null}
                     }
-                    MotionVisibility(enabled){Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    MotionVisibility(enabled){Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                         CatalogGroup{
                             CatalogRow(s("Kategori","Categories"),if(categories.isEmpty())s("Pilih kategori","Choose categories")
                                 else categories.size.toString()+s(" dipilih"," selected"),
@@ -284,7 +284,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
                 tag={"tracker-tab-"+it},role=androidx.compose.ui.semantics.Role.Tab){page=it}
             when(page){
                 0->{
-                    RevealItem(1){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    RevealItem(1){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                         Column(Modifier.weight(1f)){Label(s("Tertaut","Linked"),17,true);Label(rows.size.toString()+" "+s("transaksi","records"),12,color=s.muted)}
                         Action(s("Tautkan","Link"),Modifier.testTag("tracker-link"),true){navigate(Panel.TrackerLink)}
                     }}
@@ -292,7 +292,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
                     var unlinking by remember(t.id,rows){mutableStateOf(false)}
                     androidx.activity.compose.BackHandler(unlinking){unlinking=false}
                     if(rows.isNotEmpty()){
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                         if (rows.any { !it.isPlanned }) BareAction(s("Buka jurnal","Open in journal"), Modifier.weight(1f).testTag("tracker-journal")) {
                             model.update { openJournal(JournalFilter(source=JournalSource.Tracker(t.id))) }
                         }
@@ -340,7 +340,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
                     }
                 }
                 else->{
-                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                         Action(s("Ubah","Edit"),Modifier.weight(1f).fillMaxHeight().testTag("tracker-edit"),true){navigate(Panel.TrackerEdit)}
                         Action(if(t.status==TrackerStatus.Archived)s("Pulihkan","Restore")else s("Arsipkan","Archive"),
                             Modifier.weight(1f).fillMaxHeight().testTag("tracker-archive"),enabled=!session.saving){
@@ -349,7 +349,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
                     }
                     TrackerExceptions(ledger,t,model,session.saving)
                     ResourceSharing(session,ledger,model)
-                    RevealItem(2){Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    RevealItem(2){Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                         Action(s("Duplikat pelacak","Duplicate tracker"),Modifier.fillMaxWidth().testTag("tracker-duplicate"),enabled=!session.saving){
                             model.applyTracker(TrackerChange.Duplicate(t.id,UUID.randomUUID().toString()))
                         }
@@ -378,8 +378,8 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
                         .choiceFill(s.blue.copy(if(e.id in selected).14f else 0f),RoundedCornerShape(LajurSpacing.fieldRadius))
                         .motionCheckbox(e.id in selected,!session.saving){
                         selected=if(e.id in selected)selected-e.id else selected+e.id
-                    }.testTag("tracker-link-row-"+e.id).padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,
-                        horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    }.testTag("tracker-link-row-"+e.id).padding(horizontal=LajurSpacing.control),verticalAlignment=Alignment.CenterVertically,
+                        horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                         SelectionGlyph(e.id in selected,multiple=true)
                         ValuePair(s.money(e.signed,true),Modifier.weight(1f)){
                             Column{Label(e.note.ifBlank{e.category.name},14,true);Label(s.day(e.date)+" · "+e.account.name,12,color=s.muted)}

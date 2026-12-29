@@ -95,7 +95,7 @@ private fun Style.kindLabel(kind:RegisterKind)=when(kind){
                 "Internal transfers are excluded from income and expenses."),12,color=s.muted)
         }
         SheetRule()
-        Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("register-details")
+        Row(Modifier.fillMaxWidth().heightIn(min=LajurSpacing.touchTarget).testTag("register-details")
             .motionClick(role=Role.Button,onClick=open),verticalAlignment=Alignment.CenterVertically){
             Label(s("Periksa transaksi","Inspect entries"),14,true,s.blue,Modifier.weight(1f))
             Label("›",22,color=s.blue,modifier=Modifier.clearAndSetSemantics{})
@@ -128,7 +128,7 @@ private fun Style.kindLabel(kind:RegisterKind)=when(kind){
         .semantics(mergeDescendants=true){
             if(expandable)stateDescription=if(expanded)s("Terbuka","Expanded") else s("Tertutup","Collapsed")
         }.then(if(expandable)Modifier.semantics { onClick(s("Rincian","Details"),null) }.motionClick(role=Role.Button){expanded=!expanded} else Modifier)
-        .padding(vertical=10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+        .padding(vertical=LajurSpacing.control),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
         Label(s.day(day)+" "+day.year+"   ·   "+ref,12,color=s.muted)
         ValuePair(amount,ink=tone,size=15){Label(title,15,true,lines=if(expanded)Int.MAX_VALUE else 2)}
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
@@ -156,17 +156,17 @@ private fun Style.kindLabel(kind:RegisterKind)=when(kind){
             Label(rows.size.toString()+s(" dari "," of ")+info.events.size,12,true,s.muted,
                 Modifier.testTag("register-count").semantics{liveRegion=LiveRegionMode.Polite})
         }
-        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(LajurSpacing.control)){
             SearchEntry(query,s("Cari transaksi atau #baris","Search or #row"),"register-search"){query=it;picking=false}
             if(compact){
                 // Keep the live result count outside the button's merged
                 // semantics so a filter change announces a separate count.
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-                    horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                    Row(Modifier.weight(1f).heightIn(min=48.dp).testTag("register-picker")
+                    horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
+                    Row(Modifier.weight(1f).heightIn(min=LajurSpacing.touchTarget).testTag("register-picker")
                         .motionClick(role=Role.Button){picking=!picking}
                         .semantics{stateDescription=if(picking)s("Terbuka","Expanded") else s("Tertutup","Collapsed")},
-                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.compact)){
                         Label(s("Jenis · ","Type · ")+title(filter),14,true,s.blue,Modifier.weight(1f,fill=false))
                         Label(if(picking)"−" else "+",18,color=s.blue,modifier=Modifier.clearAndSetSemantics{})
                     }
@@ -175,7 +175,7 @@ private fun Style.kindLabel(kind:RegisterKind)=when(kind){
             }else{
                 val choice = remember { ChoiceMotion() }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup()
-                    .then(choice.track(s.text,20.dp,s.field)),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    .then(choice.track(s.text,20.dp,s.field)),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.compact)){
                     choices.forEach { kind ->
                         RegisterFilter(choice,title(kind),kind?.name?:"All",kind==filter){filter=kind}
                     }
@@ -185,7 +185,7 @@ private fun Style.kindLabel(kind:RegisterKind)=when(kind){
             if(picking){
                 LazyColumn(Modifier.fillMaxWidth().weight(1f,fill=false).selectableGroup().testTag("register-options")){
                     items(choices){kind->
-                        Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("register-kind-"+(kind?.name?:"All"))
+                        Row(Modifier.fillMaxWidth().heightIn(min=LajurSpacing.touchTarget).testTag("register-kind-"+(kind?.name?:"All"))
                             .motionSelect(kind==filter,role=Role.RadioButton){filter=kind;picking=false},
                             verticalAlignment=Alignment.CenterVertically){
                             Label(title(kind),14,kind==filter,modifier=Modifier.weight(1f))
@@ -197,7 +197,7 @@ private fun Style.kindLabel(kind:RegisterKind)=when(kind){
                 LazyColumn(Modifier.fillMaxWidth().weight(1f,fill=false).testTag("register-list")){
                     if(rows.isEmpty())item {
                         Label(s("Tidak ada yang cocok. Ubah pencarian atau filter.","No matches. Change the search or filter."),
-                            14,modifier=Modifier.padding(vertical=16.dp).testTag("register-no-match"))
+                            14,modifier=Modifier.padding(vertical=LajurSpacing.inset).testTag("register-no-match"))
                     }
                     items(rows,key={it.row.index}){event->
                         RegisterItem(event)
@@ -212,7 +212,7 @@ private fun Style.kindLabel(kind:RegisterKind)=when(kind){
 
 @Composable private fun RegisterFilter(choice:ChoiceMotion,label:String,tag:String,chosen:Boolean,apply:()->Unit){
     val s=style
-    Box(Modifier.heightIn(min=48.dp).testTag("register-kind-"+tag)
+    Box(Modifier.heightIn(min=LajurSpacing.touchTarget).testTag("register-kind-"+tag)
         .motionSelect(chosen,role=Role.RadioButton,onClick=apply),contentAlignment=Alignment.Center){
         Label(label,13,chosen,if(choice.covered(tag,chosen))s.actionText else s.text,
             choice.field(tag,chosen)

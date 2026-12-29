@@ -1,5 +1,9 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.LocalLajurUi
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -17,19 +21,20 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 internal fun Label(value: String, size: Int = 14, bold: Boolean = false, color: Color = style.text, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Unspecified,
-    lines: Int = Int.MAX_VALUE, rollCount:Boolean=false) {
+    lines: Int = Int.MAX_VALUE, rollCount:Boolean=false): Unit = LajurSlot(UiPart.Label) {
     val roll=if(rollCount) id.lajur.mobile.rememberDigitRoll(value,!LocalReducedMotion.current) else null
     Text(value, modifier.then(roll?.paint ?: Modifier).componentEntrance(if (size >= 22) 0 else if (bold) 2 else 3),
         onTextLayout=if(roll==null) null else { layout -> roll.layout=layout }, color = color, textAlign = align, maxLines = lines,
         overflow = if (lines < Int.MAX_VALUE) TextOverflow.Ellipsis else TextOverflow.Clip,
-        style = lajurType(size, bold).copy(lineHeight = (typeSize(size) * (if (size >= 22) 1.22f else 1.30f)).sp))
+        style = LocalLajurUi.current.typography(UiPart.Label, lajurType(size, bold)
+            .copy(lineHeight = (typeSize(size) * (if (size >= 22) 1.22f else 1.30f)).sp)))
 }
 
 // Measure the actual formatted value first. Stacking leaves the entire width
 // for both runs without an intrinsic pass or per-row subcomposition.
 @Composable
 internal fun ValuePair(amount: String, modifier: Modifier = Modifier, ink: Color = style.text,
-    size: Int = 13, details: @Composable () -> Unit) {
+    size: Int = 13, details: @Composable () -> Unit): Unit = LajurSlot(UiPart.ValuePair) {
     Layout(modifier=modifier, content={
         Box { details() }
         if (amount.isEmpty()) Spacer(Modifier)
@@ -88,7 +93,8 @@ internal fun Modifier.ledgerCard():Modifier {
 }
 
 @Composable
-internal fun Card(modifier: Modifier = Modifier, body: @Composable ColumnScope.() -> Unit) {
+internal fun Card(modifier: Modifier = Modifier, body: @Composable ColumnScope.() -> Unit) =
+    LocalLajurUi.current.Card(UiPart.Card, modifier, body) {
     Column(modifier.fillMaxWidth().ledgerCard().padding(LajurSpacing.inset),
         verticalArrangement = Arrangement.spacedBy(LajurSpacing.related), content = body)
 }

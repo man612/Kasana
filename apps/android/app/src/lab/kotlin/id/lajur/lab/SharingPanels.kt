@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import id.lajur.mobile.*
 
 internal fun Style.sharePermission(permission:SharePermission)=when(permission){
@@ -134,7 +133,7 @@ internal fun Style.inviteStatus(status:ShareInvitationStatus)=when(status){
     }
     Card{
         PanelHeading(LajurGlyph.Home,SHARE_SAMPLE_EMAIL,s("Pemilik · rumah tangga uji","Owner · test household"))
-        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
             StatTile(s("Anggota lain","Other members"),snapshot.members.size.toString(),s.blue,Modifier.weight(1f))
             val pending=snapshot.sent.count{it.statusAt(now)==ShareInvitationStatus.Pending}
             StatTile(s("Undangan aktif","Active invitations"),pending.toString(),symbolColor(LajurGlyph.Clock),Modifier.weight(1f))
@@ -159,7 +158,7 @@ internal fun Style.inviteStatus(status:ShareInvitationStatus)=when(status){
             Label(s("Cabut akses uji untuk ","Revoke test access for ")+member.email+"?",13,color=s.red)
             IntentAction(s("Cabut akses","Revoke access"),Modifier.fillMaxWidth().testTag("house-member-revoke-confirm"),ActionIntent.Destructive,true){change{revokeMember(member.id)};revokeId=null}
             Action(s("Batal","Cancel"),Modifier.fillMaxWidth()){revokeId=null}
-        }else Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        }else Row(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
             Action(s("Ubah izin","Edit permission"),Modifier.weight(1f).testTag("house-member-edit-"+member.id)){
                 memberId=member.id;memberPermission=member.access.permission;memberScope=member.access.scope?:ShareWriteScope.Own;revokeId=null
             }

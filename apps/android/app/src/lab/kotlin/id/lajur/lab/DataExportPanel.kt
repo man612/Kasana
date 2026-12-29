@@ -141,7 +141,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                         val options=ExportFormat.entries
                         val compact=fitsEntryRow(listOf("JSON","CSV","Excel"),13,(maxWidth.value-16f)/3f-12f)
                         val choice=remember { ChoiceMotion() }
-                        if(compact) Row(choice.track(s.text,16.dp,s.field),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        if(compact) Row(choice.track(s.text,16.dp,s.field),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
                             options.forEach { item ->
                                 val chosen=item==format
                                 Box(Modifier.weight(1f).heightIn(min=50.dp).clip(RoundedCornerShape(16.dp))
@@ -149,7 +149,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                                     .testTag("export-format-"+item.name)
                                     .semantics{contentDescription=item.title}
                                     .motionSelect(chosen,!session.saving){format=item}
-                                    .padding(6.dp),contentAlignment=Alignment.Center) {
+                                    .padding(LajurSpacing.compact),contentAlignment=Alignment.Center) {
                                     Label(item.title.substringBefore(" "),13,true,if(choice.covered(item,chosen))s.actionText else s.text,align=TextAlign.Center)
                                 }
                             }
@@ -204,7 +204,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                     val presetActive=(from.isEmpty() && to.isEmpty()) ||
                         (start==month.atDay(1) && end==month.atEndOfMonth())
                     @Composable fun Period(label:String,tag:String,active:Boolean,mod:Modifier,select:()->Unit) {
-                        Box(mod.heightIn(min=48.dp).testTag(tag).clip(RoundedCornerShape(18.dp))
+                        Box(mod.heightIn(min=LajurSpacing.touchTarget).testTag(tag).clip(RoundedCornerShape(18.dp))
                             .then(if (presetActive) dates.field(tag,active) else Modifier.background(s.field)).motionSelect(active,!session.saving){select()}
                             .padding(horizontal=12.dp,vertical=10.dp),contentAlignment=Alignment.Center){
                             Label(label,14,true,if(presetActive && dates.covered(tag,active))s.actionText else s.text,align=TextAlign.Center)
@@ -220,11 +220,11 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                     BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
                         val track=if(presetActive) dates.track(s.text,18.dp,s.field) else Modifier
                         if(fitsEntryRow(listOf(all,preset),15,(maxWidth.value-8f)/2f-24f))
-                            Row(track,horizontalArrangement=Arrangement.spacedBy(8.dp)){Presets(Modifier.weight(1f))}
-                        else Column(track,verticalArrangement=Arrangement.spacedBy(8.dp)){Presets(Modifier.fillMaxWidth())}
+                            Row(track,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){Presets(Modifier.weight(1f))}
+                        else Column(track,verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)){Presets(Modifier.fillMaxWidth())}
                     }
                     @Composable fun DateBox(label:String,value:String,tag:String,mod:Modifier,change:(String)->Unit) {
-                        Column(mod,verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                        Column(mod,verticalArrangement=Arrangement.spacedBy(LajurSpacing.compact)) {
                             Label(label,12,color=s.muted)
                             TextEntry(value,pattern,tag,fieldDescription=label+", "+pattern){if(!session.saving)change(it)}
                         }
@@ -233,11 +233,11 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                     val last=s("Sampai","To")
                     BoxWithConstraints(Modifier.fillMaxWidth().padding(top=4.dp)) {
                         if(fitsEntryRow(listOf("2026-12-31",pattern),16,(maxWidth.value-12f)/2f-30f))
-                            Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                            Row(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
                                 DateBox(first,from,"export-from",Modifier.weight(1f)){from=it}
                                 DateBox(last,to,"export-to",Modifier.weight(1f)){to=it}
                             }
-                        else Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                        else Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
                             DateBox(first,from,"export-from",Modifier.fillMaxWidth()){from=it}
                             DateBox(last,to,"export-to",Modifier.fillMaxWidth()){to=it}
                         }
@@ -256,11 +256,11 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                                 if(!restricted){selected=arrayListOf();accountQuery=""}
                             }
                             if(!restricted)Label(s("Centang rekening untuk membatasi isi berkas.","Check accounts to limit the file contents."),13,
-                                color=s.muted,modifier=Modifier.padding(10.dp))
+                                color=s.muted,modifier=Modifier.padding(LajurSpacing.control))
                             SearchEntry(accountQuery, s("Cari rekening", "Find account"), "export-search") { accountQuery = it }
                             val matches = ledger.accounts.filter { it.matchesAccount(accountQuery) }
                             if (matches.isEmpty()) Label(s("Tidak ada rekening yang cocok", "No matching account"), 13,
-                                color = s.muted, modifier = Modifier.padding(12.dp))
+                                color = s.muted, modifier = Modifier.padding(LajurSpacing.item))
                             val stackedName = LocalDensity.current.fontScale > 1.15f ||
                                 LocalConfiguration.current.screenWidthDp <= 340
                             matches.forEach{a->
@@ -297,7 +297,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                         Label(groupTitle,15,true,modifier=groupTag.fillMaxWidth())
                         ToggleGroups(Modifier.fillMaxWidth())
                     } else Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically,
-                        horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                        horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control)) {
                         Label(groupTitle,15,true,modifier=groupTag.weight(1f))
                         ToggleGroups(Modifier)
                     }
@@ -319,7 +319,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                     s("Nominal di atas 15 digit disimpan sebagai teks agar tetap utuh.",
                         "Amounts longer than 15 digits are stored as text to keep them exact."), 12, color = s.muted)
             },footer={
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
                     if (scope == null) {
                         val summary = when {
                             dateError!=null -> dateError

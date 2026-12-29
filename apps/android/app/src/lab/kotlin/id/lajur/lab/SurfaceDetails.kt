@@ -1,5 +1,9 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.LocalLajurUi
+import id.lajur.mobile.UiPart
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.lazy.*
@@ -43,7 +47,7 @@ internal fun Modifier.softEdges(state:ScrollableState, surface:Color, bottom:Boo
  // Reads are in the graphics layer; scrolling does not recompose or restart
  // a per-row timer. No per-item blur, bitmap, or changes to hit targets.
 @Composable internal fun Modifier.edgeResponse(state:LazyListState,key:Any):Modifier {
-    if (LocalReducedMotion.current) return this
+    if (LocalReducedMotion.current || !LocalLajurUi.current.motion.edgeResponse) return this
     val motion = LocalListMotion.current
     return graphicsLayer {
         val info=state.layoutInfo
@@ -73,7 +77,7 @@ internal fun Modifier.softEdges(state:ScrollableState, surface:Color, bottom:Boo
 @Composable internal fun Modifier.fadedScroll(state:ScrollState)=softEdges(state,style.popup).verticalScroll(state)
 
 @Composable internal fun PanelList(modifier:Modifier,verticalArrangement:Arrangement.Vertical=Arrangement.Top,
-    content:LazyListScope.()->Unit) {
+    content:LazyListScope.()->Unit): Unit = LajurSlot(UiPart.Section) {
     val state=rememberLazyListState()
     LazyColumn(modifier.softEdges(state,style.popup),state=state,verticalArrangement=verticalArrangement,content=content)
 }
@@ -84,7 +88,7 @@ internal fun Modifier.softEdges(state:ScrollableState, surface:Color, bottom:Boo
     }
 }
 
-@Composable internal fun RatioRail(values:List<Pair<Double,Color>>,modifier:Modifier=Modifier,privacy:State<Float>?=null) {
+@Composable internal fun RatioRail(values:List<Pair<Double,Color>>,modifier:Modifier=Modifier,privacy:State<Float>?=null): Unit = LajurSlot(UiPart.Ratio) {
     val total=values.sumOf { it.first.coerceAtLeast(0.0) }
     val base=style.text.copy(.09f)
     val clock=rememberReveal(values,Motion.ChartDuration)
@@ -125,10 +129,10 @@ internal fun Modifier.softEdges(state:ScrollableState, surface:Color, bottom:Boo
 
 @Composable internal fun PanelHeading(icon:LajurGlyph,title:String,detail:String?=null,
     tone:Color=symbolColor(icon),modifier:Modifier=Modifier) {
-    Row(modifier.fillMaxWidth().padding(vertical=3.dp),verticalAlignment=Alignment.CenterVertically,
-        horizontalArrangement=Arrangement.spacedBy(11.dp)) {
+    Row(modifier.fillMaxWidth().padding(vertical=LajurSpacing.space(3)),verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(LajurSpacing.space(11))) {
         Badge(icon,tone)
-        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.space(5))) {
             Label(title,15,true)
             if(detail!=null) Label(detail,12,color=style.muted)
         }
@@ -137,9 +141,9 @@ internal fun Modifier.softEdges(state:ScrollableState, surface:Color, bottom:Boo
 
 @Composable internal fun StageIndicator(step:Int,count:Int,title:String) {
     val s=style
-    Column(Modifier.fillMaxWidth().padding(horizontal=4.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal=LajurSpacing.caption),verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
         ValuePair("${step+1} / $count",ink=s.muted,size=12){Label(title,13,true)}
-        Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+        Row(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.space(5))) {
             repeat(count) { i ->
                 val fill=androidx.compose.animation.core.animateFloatAsState(if(i<=step)1f else 0f,
                     if(LocalReducedMotion.current) androidx.compose.animation.core.snap()
@@ -154,7 +158,7 @@ internal fun Modifier.softEdges(state:ScrollableState, surface:Color, bottom:Boo
 }
 
 @Composable internal fun StatTile(title:String,value:String,tone:Color,modifier:Modifier) {
-    Column(modifier.background(tone.copy(.09f),RoundedCornerShape(12.dp)).padding(10.dp)) {
+    Column(modifier.background(tone.copy(.09f),RoundedCornerShape(12.dp)).padding(LajurSpacing.control)) {
         Label(value,18,true,tone)
         Label(title,12,color=style.text)
     }

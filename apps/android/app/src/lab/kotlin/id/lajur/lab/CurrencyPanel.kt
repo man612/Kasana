@@ -49,7 +49,7 @@ import androidx.compose.ui.unit.dp
             Action(if(guide)s("Tutup panduan","Close guide") else s("Panduan rupiah","Rupiah guide"),
                 Modifier.fillMaxWidth().testTag("currency-more")) { guide=!guide }
             if(guide) Column(Modifier.fillMaxWidth().testTag("currency-guide"),
-                verticalArrangement=Arrangement.spacedBy(8.dp)){
+                verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                 Label(s("Satu nilai, dua format","One value, two formats"),14,true,modifier=Modifier.semantics{heading()})
                 Label("Indonesia · Rp1.250.000\nEnglish · Rp1,250,000",14,true,s.blue)
                 Label(s("Untuk mencatat transaksi, ketik 1250000. Aplikasi memisahkan ribuan sesuai bahasa. Jangan masukkan nominal mata uang asing sebagai rupiah.",

@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -24,7 +27,7 @@ internal data class JournalItem(val title: String, val signed: Long, val cashFlo
 
 @Composable
 internal fun BookAccountLine(name: String, subtitle: String, balance: Long, tag: String,
-    open: () -> Unit, mark: @Composable () -> Unit) {
+    open: () -> Unit, mark: @Composable () -> Unit): Unit = LajurSlot(UiPart.Account) {
     val s = style
     Row(Modifier.fillMaxWidth().heightIn(min = LajurSpacing.rowHeight).clip(RoundedCornerShape(13.dp))
         .testTag(tag).motionClick(onClick = open).padding(horizontal = 4.dp, vertical = 10.dp),
@@ -42,7 +45,7 @@ internal fun BookAccountLine(name: String, subtitle: String, balance: Long, tag:
 @Composable
 internal fun BookJournalRow(item: JournalItem, tag: String, mark: @Composable () -> Unit,
     open: () -> Unit, expanded: Boolean? = null, selected: Boolean? = null,
-    enabled: Boolean = true, printed:Boolean=false, caption: @Composable () -> Unit) {
+    enabled: Boolean = true, printed:Boolean=false, caption: @Composable () -> Unit): Unit = LajurSlot(UiPart.Transaction) {
     val s = style
     val state = when (expanded) {
         true -> s("Detail terbuka", "Details expanded")
@@ -77,20 +80,20 @@ internal fun BookReceipt(item: JournalItem, timestamp: String, mark: @Composable
     val s = style
     RevealItem(0) {
         Column(Modifier.fillMaxWidth().receiptPaper(s,sideCuts=false).padding(horizontal=LajurSpacing.inset,vertical=20.dp),
-            horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
             Box(Modifier.componentEntrance(1,emblem=true)) { mark() }
             Label(item.title, 17, true, align=TextAlign.Center)
             FittedRollingMoney(item.signed, 34, if (item.cashFlow && item.signed > 0) s.green else s.text,
                 modifier=Modifier.testTag("receipt-amount"),signed=true,align=TextAlign.Center)
-            Row(Modifier.padding(vertical=5.dp),
-                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.padding(vertical=LajurSpacing.space(5)),
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.compact)) {
                 LajurIcon(LajurGlyph.Calendar,s.blue,Modifier.size(16.dp))
                 Label(timestamp,13,color=s.muted,align=TextAlign.Center)
             }
             SlipSeam()
             RevealItem(2) {
-                Column(Modifier.fillMaxWidth().padding(vertical=6.dp),
-                    verticalArrangement=Arrangement.spacedBy(12.dp),content=fields)
+                Column(Modifier.fillMaxWidth().padding(vertical=LajurSpacing.compact),
+                    verticalArrangement=Arrangement.spacedBy(LajurSpacing.item),content=fields)
             }
         }
     }
@@ -100,12 +103,12 @@ internal fun BookReceipt(item: JournalItem, timestamp: String, mark: @Composable
 internal fun ReceiptField(label: String, value: String) {
     val s = style
     if (LocalDensity.current.fontScale > 1.15f || value.length>21 || label.length>16) {
-        Column(Modifier.fillMaxWidth().componentEntrance(2,byRow=true),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.fillMaxWidth().componentEntrance(2,byRow=true),verticalArrangement=Arrangement.spacedBy(LajurSpacing.space(3))) {
             Label(label,12,color=s.muted)
             Label(value,14,true)
         }
     } else Row(Modifier.fillMaxWidth().componentEntrance(2,byRow=true),verticalAlignment=Alignment.CenterVertically,
-        horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
         Label(label,13,color=s.muted,modifier=Modifier.weight(1f))
         Label(value,13,true,modifier=Modifier.weight(1.28f),align=TextAlign.End)
     }
@@ -194,7 +197,7 @@ internal fun ServerJournalRecord(data: CashSnapshot, row: CashRecord, account: C
                     }
                     actions()
                     Action(s("Tutup rincian", "Close details"), Modifier.fillMaxWidth().testTag("cash-detail-close")) { open() }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(LajurSpacing.compact))
                 }
             }
         }

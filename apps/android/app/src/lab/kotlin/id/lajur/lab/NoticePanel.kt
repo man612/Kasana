@@ -8,7 +8,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.unit.dp
 
 private enum class NoticeFilter { Current, Unread, Hidden }
 
@@ -27,7 +26,7 @@ private enum class NoticeFilter { Current, Unread, Hidden }
     }
     BackHandler(onBack=close)
     Action(s("Kembali ke menu","Back to menu"),Modifier.fillMaxWidth().testTag("notice-back")){close()}
-    LazyColumn(Modifier.fillMaxSize().testTag("notice-list"),verticalArrangement=Arrangement.spacedBy(8.dp)){
+    LazyColumn(Modifier.fillMaxSize().testTag("notice-list"),verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
         item("controls"){
             Label(s("Pemberitahuan","Notifications"),18,true,modifier=Modifier.semantics{heading()})
             Label(s("Berdasarkan buku per ","Based on this book through ")+list.source.asOf+

@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -29,7 +32,7 @@ internal fun slipPaper():Color = if(LocalSheetContent.current) style.sheetCard e
 @Composable
 internal fun JournalDayHeading(date: java.time.LocalDate, today: java.time.LocalDate,
     net: java.math.BigInteger?, count: Int, transfersOnly: Boolean, modifier: Modifier = Modifier,
-    slip:Boolean=false, binding:Modifier?=null, landing:SlipLanding?=null, scheduled:Boolean=false) {
+    slip:Boolean=false, binding:Modifier?=null, landing:SlipLanding?=null, scheduled:Boolean=false): Unit = LajurSlot(UiPart.Day) {
     val s = style
     val positive = !s.masked && net!=null && net.signum()>0
     val amount = if(net==null) "" else (if (positive) "+" else "") + s.grossMoney(net)
@@ -63,7 +66,7 @@ internal fun JournalDayHeading(date: java.time.LocalDate, today: java.time.Local
             ValuePair(if(count>1 && !transfersOnly)amount else "",
                 Modifier.fillMaxWidth().padding(start=12.dp,end=14.dp,top=10.dp,bottom=3.dp),
                 if(positive)s.green else s.muted,12) {
-                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control)) {
                     Column(Modifier.size(calendarSize).testTag("journal-calendar-"+date)
                         .background(s.field,RoundedCornerShape(9.dp))) {
                         Box(Modifier.fillMaxWidth().weight(.42f)
@@ -81,16 +84,16 @@ internal fun JournalDayHeading(date: java.time.LocalDate, today: java.time.Local
             }
             SlipSeam()
         }
-        return
+        return@LajurSlot
     }
     ValuePair(if (count > 1 && !transfersOnly) amount else "", modifier
-        .padding(horizontal = 3.dp).padding(top = 16.dp, bottom = 7.dp)
+        .padding(horizontal = LajurSpacing.space(3)).padding(top = 16.dp, bottom = 7.dp)
         .testTag("journal-day-" + date).clearAndSetSemantics {
             heading()
             contentDescription = fullDate + if (transfersOnly) s(", transfer", ", transfers")
                 else s(", arus bersih ", ", net flow ") + amount
         }, if (positive) s.green else s.muted, 12) {
-        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.space(7))) {
             val caption=if(date.year==today.year) shortDate else fullDate
             Label(if(relative != null) relative+" · "+caption else caption,
                 13,true,if(date==today)s.blue else s.muted,modifier=Modifier.componentEntrance(0))
@@ -100,13 +103,13 @@ internal fun JournalDayHeading(date: java.time.LocalDate, today: java.time.Local
 
 @Composable
 internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null, refunds: RefundIndex? = null, contribution: Long? = null, showDate:Boolean=false, slip:Boolean=false,
-    pickIndex:Int?=null, picked:Boolean=false, enabled:Boolean=true, onPick:()->Unit={}) {
+    pickIndex:Int?=null, picked:Boolean=false, enabled:Boolean=true, onPick:()->Unit={}): Unit = LajurSlot(UiPart.Transaction) {
     val s = style
     BookJournalRow(JournalItem(e.note.ifBlank { e.category.name }, e.signed, e.isCashFlow),
         tag = if(pickIndex==null) "journal-record-"+e.id else "batch-row-$pickIndex",
         mark = {
             if(pickIndex==null) Entity(e.category) else Row(
-                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.space(5))) {
                 SelectionGlyph(picked,Modifier.size(32.dp).testTag("batch-check-$pickIndex"),multiple=true)
                 Box(Modifier.testTag("batch-category-$pickIndex")) { Entity(e.category,32.dp) }
             }
@@ -128,13 +131,13 @@ internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null, refunds
                 val separateTime=pickIndex!=null && LocalDensity.current.fontScale>1.2f
                 if(separateTime) Label(time,12,color=s.muted,modifier=Modifier.clearAndSetSemantics {})
                 Row(Modifier.clearAndSetSemantics { contentDescription=time+", "+e.account.name },
-                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.compact)) {
                     if(!separateTime) Label(time,12,color=s.muted)
                     // Nicknames affect only the caption, never the chosen issuer, cash or initials.
                     AccountMark(account,18.dp,captioned=true)
                     Label(nickname ?: account.name,12,color=s.muted,lines=if(LocalDensity.current.fontScale>1.2f)2 else 1)
                 }
-            } else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            } else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.compact)) {
                 val caption = (if(showDate) s.day(e.date) else e.time.format(rowTime)) + "  ·  " + e.account.name
                 Label(caption, 12, color = s.muted, lines=2)
             }
@@ -270,7 +273,7 @@ internal fun Modifier.unroll(landing:SlipLanding,key:String)=drawWithContent {
 }
 
 // The sawtooth is a continuation of the final lazy row, not a second card.
-@Composable internal fun SlipFoot() {
+@Composable internal fun SlipFoot(): Unit = LajurSlot(UiPart.Row) {
     val paper=slipPaper()
     Spacer(Modifier.fillMaxWidth().height(12.dp).drawWithCache {
         val teeth=(size.width/9.dp.toPx()).toInt().coerceAtLeast(1)

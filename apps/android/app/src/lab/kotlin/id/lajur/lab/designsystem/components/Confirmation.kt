@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -27,7 +30,7 @@ internal fun Discard(title: String, exit: () -> Unit, subject: String?, confirm:
 internal fun Confirmation(title: String, description: String, cancel: String, confirm: String,
     tag: String, enabled: Boolean, failed: Boolean, exit: () -> Unit, intent:ActionIntent=ActionIntent.Destructive,
     failureMessage: String? = null, subject: String? = null, symbol: LajurGlyph? = null,
-    proceed: () -> Unit) {
+    proceed: () -> Unit): Unit = LajurSlot(UiPart.Dialog) {
     val s = style
     val large = LocalDensity.current.fontScale > 1.12f ||
         androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp<350 ||
@@ -42,7 +45,7 @@ internal fun Confirmation(title: String, description: String, cancel: String, co
     }
     val appear = LocalReveal.current ?: rememberReveal(tag,Motion.PickerDuration)
     Column(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(17.dp)) {
+        verticalArrangement = Arrangement.spacedBy(LajurSpacing.space(17))) {
         RevealItem(0) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                 Box(Modifier.size(56.dp).graphicsLayer {
@@ -66,17 +69,17 @@ internal fun Confirmation(title: String, description: String, cancel: String, co
                         }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(LajurSpacing.item))
                 Label(title, 20, true, modifier = Modifier.semantics { heading() }, align = TextAlign.Center)
                 Spacer(Modifier.height(LajurSpacing.related))
                 if (!subject.isNullOrBlank()) {
                     // A subject is information, so it must not resemble another dark action.
                     Label(subject, 14, true, modifier = Modifier.fillMaxWidth().testTag("$tag-subject")
                         .padding(horizontal=6.dp,vertical=4.dp), align=TextAlign.Center)
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(LajurSpacing.compact))
                 }
                 Label(description, 14, color = s.text.copy(.86f), align = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal=6.dp))
+                    modifier = Modifier.fillMaxWidth().padding(horizontal=LajurSpacing.compact))
                 if (failed) Label(failureMessage ?: s("Tindakan gagal.", "Action failed."), color = s.red,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
@@ -84,9 +87,9 @@ internal fun Confirmation(title: String, description: String, cancel: String, co
         RevealItem(1) {
             @Composable fun Cancel(m: Modifier) = Action(cancel, m.testTag("close"), enabled=enabled, onClick=exit)
             @Composable fun Confirm(m: Modifier) = IntentAction(confirm, m.testTag(tag), intent, enabled, proceed)
-            if (large) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (large) Column(verticalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {
                 Cancel(Modifier.fillMaxWidth()); Confirm(Modifier.fillMaxWidth())
-            } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            } else Row(horizontalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {
                 Cancel(Modifier.weight(1f)); Confirm(Modifier.weight(1f))
             }
         }

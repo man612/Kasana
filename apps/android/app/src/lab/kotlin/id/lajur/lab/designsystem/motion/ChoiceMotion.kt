@@ -1,5 +1,9 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.LocalLajurUi
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -170,14 +174,25 @@ internal fun ChoiceSegments(
     select: (Int) -> Unit
 ) {
     if (labels.isEmpty()) return
+    LocalLajurUi.current.Segments(labels, active, tag, enabled, select) {
+        ChoiceTrack(labels, active, tag, enabled, spoken, inverse, surface, font, role, separated, vertical, select)
+    }
+}
+
+@Composable
+private fun ChoiceTrack(
+    labels: List<String>, active: Int, tag: (Int) -> String,
+    enabled: (Int) -> Boolean, spoken: List<String>, inverse: Boolean, surface: Color?,
+    font: Int, role: Role, separated: Boolean, vertical: Boolean, select: (Int) -> Unit
+) {
     val s = style
     val choice = remember(active in labels.indices) { ChoiceMotion() }
     val selected = surface ?: if (inverse) s.text else s.choiceSurface(s.blue)
     val base = if (separated) Modifier else
-        Modifier.clip(RoundedCornerShape(22.dp)).background(s.field).padding(4.dp)
+        Modifier.clip(RoundedCornerShape(22.dp)).background(s.field).padding(LajurSpacing.caption)
     BoxWithConstraints(Modifier.fillMaxWidth().then(base)) {
         val count = labels.size
-        val gap = if (separated) 4.dp else 0.dp
+        val gap = if (separated) LajurSpacing.caption else 0.dp
         fun fits(n: Int): Float = (maxWidth.value - gap.value*(n-1)) / n - 12f
         val columns = when {
             vertical -> 1
@@ -243,12 +258,12 @@ internal fun Style.choiceSurface(tone: Color? = null): Color = when {
 }
 
 @Composable
-internal fun ChoiceCheck(title: String, checked: Boolean, modifier: Modifier = Modifier, toggle: () -> Unit) {
+internal fun ChoiceCheck(title: String, checked: Boolean, modifier: Modifier = Modifier, toggle: () -> Unit): Unit = LajurSlot(UiPart.Check) {
     val s = style
     Row(modifier.heightIn(min=LajurSpacing.touchTarget).clip(RoundedCornerShape(LajurSpacing.fieldRadius))
         .choiceFill(if (checked) s.blue.copy(.14f) else s.field).motionCheckbox(checked, onClick=toggle)
         .padding(horizontal=6.dp, vertical=6.dp), verticalAlignment=Alignment.CenterVertically,
-        horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+        horizontalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
         SelectionGlyph(checked,multiple=true)
         Label(title,14,true,s.text,modifier=Modifier.padding(end=6.dp))
     }

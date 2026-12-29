@@ -1,11 +1,13 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -56,10 +58,10 @@ internal fun RollingMoney(
 // Both sources retain exact totals. Only the representation is shared.
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun BookBalanceAmount(total: java.math.BigInteger, size: Int, modifier: Modifier = Modifier) {
+internal fun BookBalanceAmount(total: java.math.BigInteger, size: Int, modifier: Modifier = Modifier): Unit = LajurSlot(UiPart.Money) {
     if (style.masked) {
         PrivateDigits(size,modifier=modifier)
-        return
+        return@LajurSlot
     }
     if (total.bitLength() <= 63) {
         FittedRollingMoney(total.checkedBookLong(), size, modifier = modifier)
@@ -77,13 +79,13 @@ internal fun BookBalanceAmount(total: java.math.BigInteger, size: Int, modifier:
 @Composable
 internal fun FittedRollingMoney(value: Long, size: Int, color: Color = style.text,
     modifier: Modifier = Modifier, minSize: Int = 13, signed: Boolean = false,
-    align: androidx.compose.ui.text.style.TextAlign = androidx.compose.ui.text.style.TextAlign.Start, stamped:Boolean=false) {
+    align: androidx.compose.ui.text.style.TextAlign = androidx.compose.ui.text.style.TextAlign.Start, stamped:Boolean=false): Unit = LajurSlot(UiPart.Money) {
     val s=style
     if (s.masked) {
         Box(modifier.fillMaxWidth(),contentAlignment=if (align == androidx.compose.ui.text.style.TextAlign.End)
             androidx.compose.ui.Alignment.CenterEnd else if (align == androidx.compose.ui.text.style.TextAlign.Center)
             androidx.compose.ui.Alignment.Center else androidx.compose.ui.Alignment.CenterStart) { PrivateDigits(size,color) }
-        return
+        return@LajurSlot
     }
     val maximum=typeSize(size).coerceAtLeast(minSize)
     val reduced=LocalReducedMotion.current
@@ -142,7 +144,7 @@ internal fun Modifier.revealDigits(roll: DigitRoll): Modifier {
 }
 
 @Composable
-internal fun PrivateDigits(fontSize: Int = 34, ink: Color = style.text, modifier: Modifier = Modifier) {
+internal fun PrivateDigits(fontSize: Int = 34, ink: Color = style.text, modifier: Modifier = Modifier): Unit = LajurSlot(UiPart.Privacy) {
     val phase = LocalPrivacyPhase.current
     val label = style("Saldo disembunyikan","Balances hidden")
     val em = with(androidx.compose.ui.platform.LocalDensity.current) { typeSize(fontSize).sp.toDp() }

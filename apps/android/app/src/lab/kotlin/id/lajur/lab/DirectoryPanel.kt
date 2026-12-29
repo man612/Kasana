@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.foundation.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
@@ -194,7 +197,7 @@ private fun nestedDestinations(s:Style,model:LabModel,book:Ledger):List<Destinat
 internal fun SearchEntry(value: String, hint: String, tag: String, change: (String) -> Unit) {
     val s = style
     Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically,
-        horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+        horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control)) {
         Box(Modifier.weight(1f)) {
             TextEntry(value,hint,tag,leading={
                 LajurIcon(LajurGlyph.Search,if(value.isEmpty())s.muted else s.blue,Modifier.size(18.dp))
@@ -216,7 +219,7 @@ private fun DestinationTile(item: Destination, tone: Color, mod: Modifier, paire
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(
             if (paired) LajurSpacing.related else LajurSpacing.item)) {
         Box(Modifier.componentEntrance(1,emblem=true)) { Badge(item.glyph,tone) }
-        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.compact)) {
             Label(item.title, if(paired)14 else 15, true)
             item.scope?.let { Label(it, 12, color = s.muted) }
         }
@@ -226,12 +229,12 @@ private fun DestinationTile(item: Destination, tone: Color, mod: Modifier, paire
 
 @Composable
 internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
-    list: androidx.compose.foundation.lazy.LazyListState, scopeState: MutableState<MenuScope>, change: (String) -> Unit) {
+    list: androidx.compose.foundation.lazy.LazyListState, scopeState: MutableState<MenuScope>, change: (String) -> Unit): Unit = LajurSlot(UiPart.Page) {
     val s = style
     var guide by remember(book){mutableStateOf(false)}
     if(guide){
         StartGuide(book,model){guide=false}
-        return
+        return@LajurSlot
     }
     val session by model.state.collectAsStateWithLifecycle()
     val rules=session.tagAlerts
@@ -245,7 +248,7 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
     val opened = if (inbox) notices() else null
     if (opened != null) {
         NoticePanel(model,opened,marks){inbox=false}
-        return
+        return@LajurSlot
     }
     // Browsing the menu needs no account aliases or category paths.
     val searching = query.trim().length >= 2
@@ -313,7 +316,7 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                     Action(s("Hapus pencarian","Clear search"), Modifier.fillMaxWidth().testTag("menu-clear-empty")) { change("") }
                 } else Label(if (query.isBlank()) if(session.startedEmpty) s("Buku di perangkat · offline","On-device book · offline") else s("Buku contoh · tanpa internet","Sample book · offline")
                     else s("$count hasil di semua bagian","$count results across all sections"),12,color=s.muted,
-                    modifier=Modifier.padding(vertical=8.dp).testTag("menu-count").semantics { liveRegion=LiveRegionMode.Polite })
+                    modifier=Modifier.padding(vertical=LajurSpacing.related).testTag("menu-count").semantics { liveRegion=LiveRegionMode.Polite })
             }
             if (query.isBlank() && scope == MenuScope.All) item("shortcuts") {
                 val current = notices()
@@ -328,7 +331,7 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                     Destination("guide-open",s("Panduan","Guide"),LajurGlyph.List,"") { guide=true }
                 ) + catalog.first().second
                 val across = if (maxWidth >= 310.dp * LocalDensity.current.fontScale) 4 else 2
-                Column(Modifier.fillMaxWidth().padding(vertical=4.dp)) {
+                Column(Modifier.fillMaxWidth().padding(vertical=LajurSpacing.caption)) {
                     actions.chunked(across).forEachIndexed { line,row ->
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                             row.forEachIndexed { column,action ->
@@ -336,7 +339,7 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                                 Column(Modifier.weight(1f).fillMaxHeight().reform(reveal,line*across+column).testTag(action.tag)
                                     .motionClick(enabled=enabled,onClick=action.open).padding(vertical=6.dp,horizontal=2.dp),
                                     horizontalAlignment=Alignment.CenterHorizontally,
-                                    verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                                    verticalArrangement=Arrangement.spacedBy(LajurSpacing.space(5))) {
                                     val tone=s.menuTone(action)
                                     Box(Modifier.size(42.dp).background(tone.copy(if(s.dark) .15f else .10f),
                                         androidx.compose.foundation.shape.CircleShape),
@@ -360,7 +363,7 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                 if (title.isNotEmpty()) item("section-$title","heading") {
                     Row(Modifier.fillMaxWidth().reform(reveal,index*2)
                         .padding(start=4.dp,top=18.dp,bottom=9.dp,end=4.dp),
-                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.space(9))) {
                         Label(title,18,true,modifier=Modifier.weight(1f).semantics { heading() })
                         if(query.isBlank()) Label(items.size.toString(),13,true,s.muted,
                             Modifier.background(s.sheetCard,RoundedCornerShape(9.dp))
@@ -386,7 +389,7 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                                     DestinationTile(item,s.menuTone(item),Modifier.fillMaxWidth(),paired=paired)
                                 }
                             } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                                horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
                                 pair.forEachIndexed { slot,item ->
                                     CompositionLocalProvider(LocalBeat provides (index*2+line+slot).coerceAtMost(10)) {
                                         DestinationTile(item,s.menuTone(item),Modifier.weight(1f).fillMaxHeight(),paired=true)
@@ -404,12 +407,12 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                 val hit = results[i]
                 Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).testTag("hit-" + hit.key)
                     .motionClick { model.update { openDirectoryHit(book, hit) } }
-                    .background(s.field, RoundedCornerShape(16.dp)).padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    .background(s.field, RoundedCornerShape(16.dp)).padding(LajurSpacing.item),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.control)) {
                     val account = if (hit.route == FeatureRoute.AccountList) book.accounts.firstOrNull { it.id == hit.id } else null
                     if (account != null) AccountMark(account, 32.dp)
                     else LajurIcon(hit.route.glyph(), s.blue)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LajurSpacing.compact)) {
                         Label(hit.title, 13, true)
                         Label(s.featureName(hit.route), 12, color = s.muted)
                     }

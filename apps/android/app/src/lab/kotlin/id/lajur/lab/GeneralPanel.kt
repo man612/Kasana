@@ -71,7 +71,7 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
     val storageFirst = session.startedEmpty && ledger.entries.isEmpty()
     val commit = rememberCommitStatus(model)
     if (storageFirst) RevealItem(0) { Card { LocalStoragePanel(model.storage, commit) } }
-    RevealItem(if (storageFirst) 1 else 0){Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+    RevealItem(if (storageFirst) 1 else 0){Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.control)){
         Label(s("Pilihan transaksi","Transaction defaults"),13,true,s.muted)
         CatalogGroup{
             CatalogRow(s("Rekening bawaan","Default account"),source?.name?:s("Otomatis","Automatic"),account=source,glyph=LajurGlyph.Wallet,
@@ -106,12 +106,12 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
         Label(s("Metode rekening diutamakan.","Account settings take priority."),12,color=s.muted,
             modifier=Modifier.padding(start=4.dp,end=4.dp,bottom=8.dp))
     }}
-    RevealItem(1){Column(verticalArrangement=Arrangement.spacedBy(14.dp)){
+    RevealItem(1){Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.content)){
         Label(s("Tampilan","Display"),13,true,s.muted)
         CatalogGroup{
-            Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+            Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
                 Badge(LajurGlyph.Calendar,symbolColor(LajurGlyph.Calendar))
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.space(5))){
                     Label(s("Transaksi mendatang","Upcoming transactions"),14,true)
                     Label(s("Tampilkan rencana di Jurnal.","Show the planned summary in the journal."),12,color=s.muted)
                 }
@@ -121,9 +121,9 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
     }}
     RevealItem(2) { CatalogGroup {
         Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically,
-            horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
             Badge(LajurGlyph.Spark,symbolColor(LajurGlyph.Spark))
-            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.space(5))) {
                 Label(s("Mode ringan","Lightweight mode"),14,true)
                 Label(s("Kurangi gerakan dan efek kaca.",
                     "Reduce motion and use solid panels without glass effects."),12,color=s.muted)
@@ -137,7 +137,7 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
     if (!session.startedEmpty && commit == DiskStatus.Off) {
         var leaving by remember(ledger) { mutableStateOf(false) }
         Card {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LajurSpacing.content)) {
                 Label(s("Buku contoh", "Sample book"), 17, true, modifier = Modifier.semantics { heading() })
                 Label(if (leaving) s("Perubahan pada contoh akan hilang. Lanjutkan ke halaman awal?",
                     "Your sample edits will be lost. Return to the start screen?")
@@ -175,7 +175,7 @@ internal fun LocalStoragePanel(storage: BookPersistence, current: DiskStatus? = 
     val busy = status == DiskStatus.Saving || status == DiskStatus.Removing
     // Measure the full disclosure before the sheet scrolls its actions into view.
     val panel = Modifier.fillMaxWidth()
-    Column(if (confirming) panel else panel.resizeForContent(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(if (confirming) panel else panel.resizeForContent(), verticalArrangement = Arrangement.spacedBy(LajurSpacing.content)) {
         PanelHeading(LajurGlyph.Box,s("Penyimpanan perangkat", "Device storage"),
             when(status) {
                 DiskStatus.Off -> s("Sesi sementara", "Temporary session")
@@ -227,7 +227,7 @@ internal fun LocalStoragePanel(storage: BookPersistence, current: DiskStatus? = 
                 }
             }
             Column(Modifier.fillMaxWidth().bringIntoViewRequester(request).onSizeChanged { actions = it },
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                verticalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
                 Action(s("Batal","Cancel"),Modifier.fillMaxWidth().testTag("storage-cancel")) { confirming=false }
                 IntentAction(if (off) s("Aktifkan","Enable") else s("Hapus salinan lokal","Delete local copy"),
                     Modifier.fillMaxWidth().testTag("storage-confirm"),

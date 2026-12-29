@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import id.lajur.mobile.checkedSum
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
@@ -97,7 +96,7 @@ private fun InvestmentChoices(marks: List<InvestmentMark>, closing: Long) {
                 open=if(mark.value==null) null else ({ selected=if(checked) selected-mark.key else selected+mark.key }))
         }
     }
-    if (marks.size>6) Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+    if (marks.size>6) Row(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
         Action(s("Sebelumnya","Previous"),Modifier.weight(1f),enabled=page>0){page--}
         Action(s("Berikutnya","Next"),Modifier.weight(1f),enabled=(page+1)*6<marks.size){page++}
     }

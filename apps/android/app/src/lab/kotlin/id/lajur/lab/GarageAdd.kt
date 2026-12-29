@@ -1,5 +1,10 @@
 package id.lajur.lab
 
+import id.lajur.mobile.FormVariant
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.LocalLajurUi
+import id.lajur.mobile.UiPart
+
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -172,19 +177,20 @@ private fun garageModelText(make:String,series:String)=when{
             }
             return@BoxWithConstraints
         }
-        Column(movement.fillMaxSize().background(garageFormBase)
+        val typeTitle=s("Jenis kendaraan","Vehicle type")
+        val dateTitle=s("Tanggal beli","Purchase date")
+        val methodTitle=s("Metode nilai","Valuation method")
+        LocalLajurUi.current.Form(FormVariant.Vehicle, movement.fillMaxSize().background(garageFormBase)
             .then(if(reviewing)Modifier.garageBackdrop().clearAndSetSemantics{} else Modifier)
             .pointerInput(Unit){detectTapGestures{focus.clearFocus()}}
-            .padding(horizontal=side).padding(bottom=if(short)6.dp else 16.dp)){
-            val typeTitle=s("Jenis kendaraan","Vehicle type")
-            val dateTitle=s("Tanggal beli","Purchase date")
-            val methodTitle=s("Metode nilai","Valuation method")
+            .padding(horizontal=side).padding(bottom=if(short)6.dp else 16.dp), 0.dp, header = {
             GarageFormHeader(when{
                 calendar->dateTitle
                 types->typeTitle
                 dropdown->methodTitle
                 else->title
             },header,short || narrow,::close)
+        }, body = {
             // A picker owns its viewport. Returning to the draft restores its original scroll position.
             val bodyScroll=if(section!=null)key(section){rememberScrollState()} else scroll
             Column(Modifier.weight(1f).verticalScroll(bodyScroll).garageCue(if(dropdown || types)Cue.Menu else Cue.Page,section)){
@@ -196,7 +202,7 @@ private fun garageModelText(make:String,series:String)=when{
                         val t=reveal.value.garagePhase(Motion.VehicleReturnDuration)
                         alpha=t
                         translationY=10.dp.toPx()*(1f-t)
-                    }.padding(vertical=8.dp)){
+                    }.padding(vertical=LajurSpacing.related)){
                         GarageCalendar(date,book.asOf,"vehicle-date"){date=it;display(null)}
                     }
                 }else if(dropdown){
@@ -213,7 +219,7 @@ private fun garageModelText(make:String,series:String)=when{
                                 GarageIcon(when{photo!=null->R.drawable.garage_x;image!=null->R.drawable.garage_camera;else->R.drawable.garage_plus},carbon,12)
                             }
                         }
-                        Spacer(Modifier.width(16.dp))
+                        Spacer(Modifier.width(LajurSpacing.inset))
                         Column(Modifier.weight(1f)){
                             GarageLabel(s("Nama kendaraan","Vehicle name"),13f,color=mist,weight=550,lines=2)
                             GarageLine(s("Nama","Name"),name,s("Mis. Motor pagi","E.g. City ride"),tag("name"),big=true,limit=200,
@@ -222,9 +228,9 @@ private fun garageModelText(make:String,series:String)=when{
                     }
                     if(failed)GarageLabel(s("Foto gagal dibaca.","Could not open photo."),13f,color=garageError)
                     if(!expanded)GarageKinds(type,::choose)
-                    Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
+                    Row(Modifier.fillMaxWidth().heightIn(min=LajurSpacing.touchTarget),verticalAlignment=Alignment.CenterVertically){
                         GarageLabel(s("Identitas","Details"),16f,Modifier.weight(1f).semantics{heading()},weight=650,lines=2)
-                        if(compact)Box(Modifier.heightIn(min=48.dp).testTag("quick-full").disclosureState(expanded,s).motionClick{
+                        if(compact)Box(Modifier.heightIn(min=LajurSpacing.touchTarget).testTag("quick-full").disclosureState(expanded,s).motionClick{
                             if(expanded)combined=garageModelText(make,series)
                             expanded=!expanded
                         },Alignment.Center){
@@ -285,12 +291,12 @@ private fun garageModelText(make:String,series:String)=when{
                                 money=true,last=true,onInvalid={checkAmount("now",it)},issue=if("now" in invalid)moneyError else null){now=it}
                         }else{
                             GarageLabel(s("Pembelian","Purchase")+" · "+s.vehicleDate(date),13f,Modifier.padding(top=14.dp),mist,lines=2)
-                            GarageAmount(requireNotNull(vehicle).purchasePrice,20f,snow,Modifier.padding(vertical=6.dp),true)
+                            GarageAmount(requireNotNull(vehicle).purchasePrice,20f,snow,Modifier.padding(vertical=LajurSpacing.compact),true)
                         }
                     }
                     Row(Modifier.fillMaxWidth().padding(top=4.dp,start=4.dp).heightIn(min=49.dp),verticalAlignment=Alignment.CenterVertically){
                         GarageIcon(R.drawable.garage_info,mist,18)
-                        Spacer(Modifier.width(9.dp))
+                        Spacer(Modifier.width(LajurSpacing.space(9)))
                         GarageLabel(when{
                             s.masked && creating->s("Tampilkan nilai untuk mengisi nominal.","Reveal values to enter amounts.")
                             creating->s("Kas tidak berubah.","Cash stays unchanged.")
@@ -298,21 +304,22 @@ private fun garageModelText(make:String,series:String)=when{
                         },13f,Modifier.weight(1f),mist,lines=4,spacing=-.018f)
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(LajurSpacing.item))
             }
+        }) {
             if(section==null){
                 GarageHairline()
                 if(!short)Row(Modifier.fillMaxWidth().heightIn(min=68.dp),verticalAlignment=Alignment.CenterVertically){
                     if(creating){
                         GarageEye(false,eye)
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(LajurSpacing.related))
                     }
                     val amount=current?:estimate
                     val bad=invalid.isNotEmpty() || price.isNotEmpty() && cost==null
                     val reviewable=valid && !bad && amount!=null
                     val caption=if(reviewable)s("Tinjau nilai","Review value") else s("Nilai kendaraan","Vehicle value")
                     val stacked=narrow || LocalDensity.current.fontScale>1.2f
-                    Row(Modifier.weight(1f).heightIn(min=48.dp)
+                    Row(Modifier.weight(1f).heightIn(min=LajurSpacing.touchTarget)
                         .then(if(amount!=null && !bad)Modifier.testTag("garage-review")
                             .semantics{contentDescription=s("Tinjau perubahan","Review changes")}
                             .motionClick(reviewable){focus.clearFocus();reviewing=true} else Modifier),
@@ -330,7 +337,7 @@ private fun garageModelText(make:String,series:String)=when{
                 if(short && creating){
                     Row(verticalAlignment=Alignment.CenterVertically){
                         GarageEye(false,eye)
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(LajurSpacing.related))
                         Column(Modifier.weight(1f)){action()}
                     }
                 }else action()
@@ -345,7 +352,7 @@ private fun garageModelText(make:String,series:String)=when{
     }
 }
 
-@Composable internal fun GarageKinds(type:VehicleType,choose:(VehicleType)->Unit) {
+@Composable internal fun GarageKinds(type:VehicleType,choose:(VehicleType)->Unit): Unit = LajurSlot(UiPart.VehicleKind) {
     val s=style
     val groups=listOf(
         Triple(VehicleType.Motorcycle,R.drawable.garage_type_motorbike,s("Motor","Motorcycle")),
@@ -373,11 +380,11 @@ private fun garageModelText(make:String,series:String)=when{
     }
 }
 
-@Composable private fun GarageTypePicker(type:VehicleType,choose:(VehicleType)->Unit){
+@Composable private fun GarageTypePicker(type:VehicleType,choose:(VehicleType)->Unit): Unit = LajurSlot(UiPart.Picker) {
     val s=style
     var query by remember{mutableStateOf("")}
     GarageSearch(query,s("Cari jenis kendaraan","Search vehicle type"),"vehicle-type-search"){query=it}
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(LajurSpacing.related))
     val matches=VehicleType.entries.filter{query.isBlank()||s.vehicleType(it).contains(query.trim(),true)||it.key.contains(query.trim(),true)}
     if(matches.isEmpty())GarageLabel(s("Jenis tidak ditemukan","No matching vehicle type"),14f,color=mist)
     Column(Modifier.selectableGroup().testTag("vehicle-type-list")){

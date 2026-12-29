@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -26,7 +29,7 @@ private fun Style.budgetIssue(issue:BudgetIssue)=when(issue){
 private fun budgetAmount(digits:String):Long? =
     if(digits.isNotEmpty()&&digits.length<=12&&digits.all{it=='0'})0L else parseLabAmount(digits)
 
-@Composable private fun BudgetEnvelope(assigned:Long,remaining:Long) {
+@Composable private fun BudgetEnvelope(assigned:Long,remaining:Long): Unit = LajurSlot(UiPart.Section) {
     val s=style
     val consumed=if(assigned>0) (1.0-remaining.toDouble()/assigned).coerceIn(0.0,1.0) else 0.0
     val available=if(assigned>0) 1.0-consumed else 0.0
@@ -52,13 +55,13 @@ private fun budgetAmount(digits:String):Long? =
 
 @Composable private fun ReviewFact(name:String, result:String) {
     val s=style
-    val row=Modifier.fillMaxWidth().semantics(mergeDescendants=true){}.padding(vertical=6.dp)
+    val row=Modifier.fillMaxWidth().semantics(mergeDescendants=true){}.padding(vertical=LajurSpacing.compact)
     if(LocalDensity.current.fontScale>1.15f) {
-        Column(row,verticalArrangement=Arrangement.spacedBy(3.dp)){
+        Column(row,verticalArrangement=Arrangement.spacedBy(LajurSpacing.space(3))){
             Label(name,13,color=s.muted)
             Label(result,14,true)
         }
-    } else Row(row,verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+    } else Row(row,verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
         Label(name,13,color=s.muted,modifier=Modifier.weight(1f))
         Label(result,14,true,modifier=Modifier.weight(1f),align=TextAlign.End)
     }
@@ -88,7 +91,7 @@ private fun budgetAmount(digits:String):Long? =
     }
     if(firstArchive) {
         Row(Modifier.fillMaxWidth().testTag("budget-format-warning").semantics(mergeDescendants=true){}
-            .padding(horizontal=6.dp,vertical=4.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+            .padding(horizontal=6.dp,vertical=4.dp),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control)){
             Label("ⓘ",16,true,s.blue)
             Label(s("Setelah ini, buku tidak bisa dibuka di versi lama.",
                 "Older versions will no longer open this book."),13,modifier=Modifier.weight(1f))
@@ -96,7 +99,7 @@ private fun budgetAmount(digits:String):Long? =
     }
 }
 
-@Composable internal fun BudgetPanel(session:Session,ledger:Ledger,model:LabModel){
+@Composable internal fun BudgetPanel(session:Session,ledger:Ledger,model:LabModel): Unit = LajurSlot(UiPart.Page) {
     val s=style
     // The dashboard notice is behind the modal and has no accessible
     // semantics while the sheet owns focus. Report the failure here too.
@@ -112,13 +115,13 @@ private fun budgetAmount(digits:String):Long? =
                 else s("Salinan di HP belum bisa dipastikan. Buku ini tidak akan menimpanya.",
                     "The device copy could not be verified. This session will not overwrite it."))
             if(retryable) {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(LajurSpacing.caption))
                 Action(s("Coba simpan lagi","Retry save"),Modifier.fillMaxWidth().testTag("budget-disk-retry"),true) {
                     if(model.storage.state.value==DiskStatus.WriteFailed) model.storage.enable()
                 }
             }
         }
-        return
+        return@LajurSlot
     }
     if(session.panel==Panel.Budget && session.historyPlanId!=null){
         val prior=ledger.catalog.budgetHistory.singleOrNull{it.id==session.historyPlanId}
@@ -134,13 +137,13 @@ private fun budgetAmount(digits:String):Long? =
         Action(s("Anggaran saat ini","Current budget"),Modifier.fillMaxWidth().testTag("budget-current")){
             model.update{if(panel==Panel.Budget && ledger===session.ledger)copy(historyPlanId=null)else this}
         }
-        return
+        return@LajurSlot
     }
     val firstMonth = if(ledger.catalog.budget==null) java.time.YearMonth.from(ledger.asOf) else null
     if(firstMonth!=null && session.panel!=Panel.BudgetLineCreate) {
         if(session.panel!=Panel.Budget) {
             Label(s.budgetIssue(BudgetIssue.Missing),color=s.red)
-            return
+            return@LajurSlot
         }
         EmptyPanel(LajurGlyph.Target,s("Anggaran pertamamu","Your first budget"),
             s("Pilih kategori untuk ","Choose categories for ")+s.month(firstMonth)+
@@ -154,7 +157,7 @@ private fun budgetAmount(digits:String):Long? =
                 }
             }
         }
-        return
+        return@LajurSlot
     }
     val budget=ledger.catalog.budget?:initialBudget(requireNotNull(firstMonth))
     val line=budget.lines.firstOrNull{it.id==session.selectedBudgetLineId}
@@ -175,7 +178,7 @@ private fun budgetAmount(digits:String):Long? =
                 if(session.clockConflict) {
                     Label(s("Periksa tanggal HP sebelum memulai bulan baru.",
                         "Check the device date before starting a month."),color=s.red)
-                    return
+                    return@LajurSlot
                 }
                 if(review) {
                     MonthReview(source,next,assigned,budget,ledger.catalog.budgetHistory.isEmpty())
@@ -184,19 +187,19 @@ private fun budgetAmount(digits:String):Long? =
                         model.applyBudget(BudgetChange.NextMonth(budget.id,target),ledger)
                     }
                     Action(s("Batal","Cancel"),Modifier.fillMaxWidth().testTag("budget-next-cancel"),enabled=!session.saving){review=false}
-                    return
+                    return@LajurSlot
                 }
                 Card {
                     PanelHeading(LajurGlyph.Calendar,s("Anggaran ","Budget for ")+next,
                         if(budget.lines.isEmpty())s("Mulai tanpa alokasi.","Start without allocations.")
                         else s("Gunakan batas belanja dari ","Reuse spending limits from ")+source+"?")
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(LajurSpacing.caption))
                     Action(s("Tinjau anggaran","Review budget"),Modifier.fillMaxWidth().testTag("budget-next"),true,!session.saving){review=true}
                 }
             } else if (session.startedEmpty && ledger.asOf<budget.start) {
                 Label(s("Anggaran ini dimulai setelah tanggal HP. Periksa tanggal sebelum mengubahnya.",
                     "This plan starts after the current device date. Check the date before editing."),13,color=s.muted)
-                return
+                return@LajurSlot
             }
             RevealItem(0){Card{
                 @Composable fun Title(modifier:Modifier){
@@ -215,7 +218,7 @@ private fun budgetAmount(digits:String):Long? =
                     Title(Modifier.weight(1f))
                     Rename(Modifier)
                 }
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(LajurSpacing.space(3)))
                 Label(s("Sisa anggaran","Budget remaining"),13,color=s.muted)
                 FittedRollingMoney(remaining,34,if(remaining<0)s.red else s.text)
                 // Display the allocation envelope as real consumed/remaining
@@ -244,7 +247,7 @@ private fun budgetAmount(digits:String):Long? =
                 if (LocalDensity.current.fontScale>1.15f) {
                     Add(Modifier.fillMaxWidth())
                     Compare(Modifier.fillMaxWidth())
-                } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
                     Add(Modifier.weight(1.1f).fillMaxHeight())
                     Compare(Modifier.weight(1f).fillMaxHeight())
                 }
@@ -254,7 +257,7 @@ private fun budgetAmount(digits:String):Long? =
             groups.forEachIndexed{index,(groupId,groupName)->
                 val rows=budget.lines.filter{it.groupId==groupId}
                 if(rows.isNotEmpty())RevealItem(index+3){
-                    Column(verticalArrangement=Arrangement.spacedBy(7.dp)){
+                    Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.space(7))){
                         Label(groupName,13,true,color=s.muted,modifier=Modifier.padding(start=5.dp))
                         CatalogGroup{
                             rows.forEachIndexed{i,row->
@@ -280,7 +283,7 @@ private fun budgetAmount(digits:String):Long? =
             }
         }
         Panel.BudgetLineDetail->{
-            if(line==null)return
+            if(line==null)return@LajurSlot
             val rows=remember(ledger,budget,line){ledger.budgetAllocations(line,budget).sortedByDescending{it.first.date}.toList()}
             val net=rows.fold(0L){sum,pair->checkedSum(sum,pair.second)}
             val remaining=checkedSum(line.assigned,net)
@@ -292,7 +295,7 @@ private fun budgetAmount(digits:String):Long? =
                 Meter((-net).coerceAtLeast(0),line.assigned,if(remaining<0)s.red else s.green)
                 ValuePair(s.money(line.assigned)){Label(s("Dialokasikan","Assigned"),13,color=s.muted)}
                 ValuePair(s.money(net,true)){Label(s("Aktivitas bersih","Net activity"),13,color=s.muted)}
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                     Action(s("Atur nominal","Set amount"),Modifier.weight(1f).testTag("budget-assign"),true){navigate(Panel.BudgetAssign)}
                     Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("budget-edit")){navigate(Panel.BudgetLineEdit)}
                 }
@@ -328,8 +331,8 @@ private fun budgetAmount(digits:String):Long? =
         }
         Panel.BudgetLineCreate,Panel.BudgetLineEdit->{
             val creating=session.panel==Panel.BudgetLineCreate
-            if(!creating&&line==null)return
-            val id=session.selectedBudgetLineId?:return
+            if(!creating&&line==null)return@LajurSlot
+            val id=session.selectedBudgetLineId?:return@LajurSlot
             var initialDigits by rememberReading("BudgetPanel.initialDigits",id){mutableStateOf("")}
             val initialAmount=if(initialDigits.isEmpty())0L else budgetAmount(initialDigits)
             var name by rememberReading("BudgetPanel.name"){mutableStateOf(line?.name.orEmpty())}
@@ -378,7 +381,7 @@ private fun budgetAmount(digits:String):Long? =
                         }
                     }
                 }
-                RevealItem(2){Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+                RevealItem(2){Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.compact)){
                     PanelHeading(LajurGlyph.Tiles,s("Kategori","Categories")+" · "+categories.size,
                         choices.filter{it.id in categories}.joinToString(", "){it.name}.ifBlank{null})
                     Label(s("Kategori yang dipilih mencakup subkategorinya. Satu cabang tidak boleh masuk dua alokasi.","A selected category includes its descendants. A branch cannot belong to two allocations."),12,color=s.muted)
@@ -404,7 +407,7 @@ private fun budgetAmount(digits:String):Long? =
                                 categories=if(selected)categories-c.id else ledger.collapseBudgetCategories(categories+c.id)
                                 if(name.isBlank())name=c.name.take(100)
                             }.padding(start=(12+ledger.categoryAncestors(c.id).size*10).dp,end=12.dp,top=6.dp,bottom=6.dp),
-                            horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
+                            horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control),verticalAlignment=Alignment.CenterVertically){
                             SelectionGlyph(selected||inherited,Modifier.size(28.dp),multiple=true)
                             Entity(c)
                             Column(Modifier.weight(1f)){
@@ -425,7 +428,7 @@ private fun budgetAmount(digits:String):Long? =
             })
         }
         Panel.BudgetAssign->{
-            if(line==null)return
+            if(line==null)return@LajurSlot
             var digits by rememberReading("BudgetPanel.digits"){mutableStateOf(line.assigned.toString())}
             TrackPageChoices(digits)
             val parsed=budgetAmount(digits)
@@ -451,7 +454,7 @@ private fun budgetAmount(digits:String):Long? =
             }}
         }
         Panel.BudgetLineDelete->{
-            if(line==null)return
+            if(line==null)return@LajurSlot
             Error()
             Confirmation(s("Hapus alokasi?","Delete allocation?"),s("Alokasi periode ini dihapus. Transaksi dan saldo akun tetap utuh.","Remove this period allocation. Transactions and balances stay intact."),
                 s("Batal","Cancel"),s("Hapus alokasi","Delete allocation"),"budget-confirm",!session.saving,false,{model.update{back()}},
@@ -505,7 +508,7 @@ private fun CompareBudget(ledger:Ledger, plan:BudgetPlan) {
 
 @Composable private fun ArchivedLines(book:Ledger,old:BudgetPlan,model:LabModel){
     val s=style
-    if(old.lines.isEmpty()) Label(s("Tanpa alokasi","No allocations"),13,color=s.muted,modifier=Modifier.padding(14.dp))
+    if(old.lines.isEmpty()) Label(s("Tanpa alokasi","No allocations"),13,color=s.muted,modifier=Modifier.padding(LajurSpacing.content))
     old.lines.forEach { line ->
         SheetRule()
         val net=remember(book,old,line){book.budgetNet(line,old)}

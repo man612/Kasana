@@ -15,8 +15,8 @@ internal fun Ledger.entityNet(rows:List<Entry>)=rows.filter{it.isCashFlow}.fold(
 internal fun ProgressAmount(label:String,value:Long,limit:Long?,tone:androidx.compose.ui.graphics.Color){
     val s=style
     Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,
-        horizontalArrangement=Arrangement.spacedBy(12.dp)){
-        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
+        horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)){
             Label(label,13,color=s.muted)
             FittedRollingMoney(value,27)
         }
@@ -109,7 +109,7 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
                         open={model.openMetadata(MetadataKind.Payee,Panel.MetadataDelete,payee.id)})
                 }
             }else{
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                     Action(s("Catat transaksi","Record entry"),Modifier.weight(1f).fillMaxHeight().testTag("payee-record"),true){
                         model.update{contextEntry(ledger,Panel.PayeeDetail)}
                     }
@@ -144,10 +144,10 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
                         CatalogRow(s("Hapus tag","Delete tag"),glyph=LajurGlyph.Trash,tint=s.red,modifier=Modifier.testTag("delete-tag"),
                             open={model.openMetadata(MetadataKind.Tag,Panel.MetadataDelete,tag.id)})
                     } else Label(s("Tag bawaan dilindungi.", "Built-in tag is protected."),12,color=s.muted,
-                        modifier=Modifier.padding(12.dp))
+                        modifier=Modifier.padding(LajurSpacing.item))
                 }
             }else{
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                     Action(s("Catat transaksi","Record entry"),Modifier.weight(1f).fillMaxHeight().testTag("tag-record"),true){
                         model.update{contextEntry(ledger,Panel.TagDetail)}
                     }
@@ -177,7 +177,7 @@ private fun EntityHistory(rows: List<Entry>, ledger: Ledger, model: LabModel, pa
     }
     if (rows.size > size) {
         Label((start+1).toString()+"–"+minOf(start+size,rows.size)+" / "+rows.size,12,color=s.muted)
-        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
             Action(s("Sebelumnya","Previous"),Modifier.weight(1f).testTag("history-prev"),
                 enabled=page>0) { page=(page-1).coerceAtLeast(0) }
             Action(s("Berikutnya","Next"),Modifier.weight(1f).testTag("history-next"),

@@ -459,7 +459,7 @@ internal fun DirectoryServerPanel(session: DirectorySession, kind: ServerDirecto
         return
     }
     val rows = editor.rows ?: return
-    Row(full, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(full, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {
         Action(s("Tambah", "Add"), Modifier.weight(1f).testTag("server-add"), true) { editor.edit(null) }
         Action(s("Muat ulang", "Reload"), Modifier.weight(1f).testTag("server-reload")) { editor.refresh() }
     }
@@ -510,7 +510,7 @@ internal fun DirectoryServerPanel(session: DirectorySession, kind: ServerDirecto
                 val siblings = rows.filter { it.parent == item.parent }
                 val index = siblings.indexOf(item)
                 Label(s("Posisi ", "Position ") + (index + 1) + " / " + siblings.size, 13, color = s.muted)
-                Row(full, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(full, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {
                     for (delta in listOf(-1, 1)) {
                         val up = delta < 0
                         val title = if (up) s("Naik", "Move up") else s("Turun", "Move down")
@@ -795,7 +795,7 @@ private fun PayeeMonogram(info: DirectoryInfo) {
     val text = info.initials ?: return
     val background = pigment(info.ink ?: "#4384ce")
     Box(Modifier.padding(start = LajurSpacing.inset).sizeIn(minWidth = 40.dp, minHeight = 40.dp)
-        .background(background, CircleShape).padding(8.dp), contentAlignment = Alignment.Center) {
+        .background(background, CircleShape).padding(LajurSpacing.related), contentAlignment = Alignment.Center) {
         Label(text, 14, true, if (background.luminance() > .179f) Color.Black else Color.White,
             modifier = Modifier.testTag("payee-monogram"), lines = 1)
     }

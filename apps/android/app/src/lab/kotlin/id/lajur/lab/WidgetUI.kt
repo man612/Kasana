@@ -58,9 +58,9 @@ internal fun WidgetCard(placement: WidgetPlacement, ledger: Ledger, month: Month
     val data = remember(placement, ledger, month, s.english) { ledger.widget(placement, month, s.english) }
     Column(modifier.heightIn(min = if (placement.rows > 1) 216.dp else 124.dp)
         .testTag("widget-${placement.id.key}").motionClick { model.update { openWidget(placement.id) } }
-        .clip(RoundedCornerShape(20.dp)).background(s.card).padding(15.dp),
+        .clip(RoundedCornerShape(20.dp)).background(s.card).padding(LajurSpacing.space(15)),
         verticalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {
-        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.space(7))) {
             LajurIcon(placement.id.icon(),s.blue,Modifier.size(18.dp))
             Label(s.widgetName(placement.id),13,true,modifier=Modifier.weight(1f))
             ChoiceChevron()
@@ -104,7 +104,7 @@ internal fun WidgetDetail(session: Session, ledger: Ledger, model: LabModel) {
     val placement = session.widgets.firstOrNull { it.id == id } ?: WidgetPlacement(id)
     val data = ledger.widget(placement, ledger.months[session.offset.coerceIn(0, ledger.months.lastIndex)], s.english)
     RevealItem(0) {
-        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(LajurSpacing.space(5))) {
             data.amount?.let { FittedRollingMoney(it, 30, signed = id == WidgetId.Planned || id == WidgetId.CashFlow) }
             Label(data.description, 13, color = s.muted)
         }
@@ -171,7 +171,7 @@ internal fun ColumnScope.WidgetLayoutEditor(session: Session, ledger: Ledger, mo
         inverse = true, role = Role.Tab) { switch(it == 1) }
     if (browse) SearchEntry(search,s("Cari widget","Find widget"),"layout-search") { search=it }
     LazyColumn(Modifier.softEdges(state,s.popup).weight(1f,fill=false).fillMaxWidth().testTag("layout-list"),state=state,
-        verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=LajurSpacing.related)) {
+        verticalArrangement=Arrangement.spacedBy(LajurSpacing.control),contentPadding=PaddingValues(bottom=LajurSpacing.related)) {
         if (browse) {
             if (matches.isEmpty()) item("empty") {
                 Label(if(available.isEmpty()) s("Semua widget sudah aktif.","All widgets are active.")
@@ -198,7 +198,7 @@ internal fun ColumnScope.WidgetLayoutEditor(session: Session, ledger: Ledger, mo
                 else Column(Modifier.fillMaxWidth().testTag("layout-preview").resizeForContent(),
                     verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
                     val month=ledger.months[session.offset]
-                    Label(s("Pratinjau","Preview")+"  ·  "+s.month(month.month),12,true,s.muted,Modifier.padding(vertical=5.dp))
+                    Label(s("Pratinjau","Preview")+"  ·  "+s.month(month.month),12,true,s.muted,Modifier.padding(vertical=LajurSpacing.space(5)))
                     rows.forEach { row ->
                         val pairedRow = row.size > 1
                         val width = Modifier.fillMaxWidth()
@@ -214,9 +214,9 @@ internal fun ColumnScope.WidgetLayoutEditor(session: Session, ledger: Ledger, mo
                                         val position=draft.indexOfFirst { it.id==p.id }+1
                                         scope.launch { if(reduced) state.scrollToItem(position) else state.animateScrollToItem(position) }
                                     }.choiceFill(if(active)s.blue.copy(.16f) else s.field,RoundedCornerShape(14.dp))
-                                    .padding(8.dp),contentAlignment=Alignment.Center) {
-                                    Column(Modifier.fillMaxWidth().padding(3.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                                    .padding(LajurSpacing.related),contentAlignment=Alignment.Center) {
+                                    Column(Modifier.fillMaxWidth().padding(LajurSpacing.space(3)),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
+                                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.compact)) {
                                             LajurIcon(p.id.icon(),if(p.id==WidgetId.Spending)s.red else s.blue,Modifier.size(16.dp))
                                             Label(s.widgetName(p.id),11,true,if(active)s.blue else s.muted)
                                         }
@@ -244,7 +244,7 @@ internal fun ColumnScope.WidgetLayoutEditor(session: Session, ledger: Ledger, mo
                     placementSpec=androidx.compose.animation.core.spring(Motion.TravelDamping,Motion.LayoutStiffness),
                     fadeOutSpec=androidx.compose.animation.core.tween(Motion.DestinationExit)))
                     .clip(RoundedCornerShape(18.dp)).background(s.field).resizeForContent()) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal=LajurSpacing.compact),verticalAlignment=Alignment.CenterVertically) {
                         Box(Modifier.padding(start=6.dp,end=4.dp)) { Badge(id.icon()) }
                         Column(Modifier.weight(1f).heightIn(min=62.dp).testTag("configure-"+id.key)
                             .semantics { stateDescription=if(isOpen)s("Terbuka","Expanded") else s("Tertutup","Collapsed") }
@@ -262,7 +262,7 @@ internal fun ColumnScope.WidgetLayoutEditor(session: Session, ledger: Ledger, mo
                                 enabled=index+step in draft.indices) { move(id,step) }
                         }
                     }
-                    if(isOpen) Column(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                    if(isOpen) Column(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(LajurSpacing.compact)) {
                         Label(s("Ukuran", "Size"), 12, color = s.muted)
                         val sizes = placement.id.widths.sorted().map { it to 1 } +
                             (if (placement.id.tall) listOf(1 to 2) else emptyList())
@@ -274,7 +274,7 @@ internal fun ColumnScope.WidgetLayoutEditor(session: Session, ledger: Ledger, mo
                         }
                         if (placement.id == WidgetId.CategoryTracker || placement.id == WidgetId.Taxes) {
                             Label(s("Kategori", "Categories"), 12, true, s.muted)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(LajurSpacing.compact), verticalArrangement = Arrangement.spacedBy(LajurSpacing.compact)) {
                                 ledger.categories.filterNot { it.icon.startsWith("arrow-swap") }.forEach { category ->
                                     ChoiceCheck(category.name, category.id in placement.categoryIds) {
                                         update(placement.id) { row -> row.copy(categoryIds = if (category.id in row.categoryIds)
@@ -301,7 +301,7 @@ internal fun ColumnScope.WidgetLayoutEditor(session: Session, ledger: Ledger, mo
             }
         }
     }
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
         Action(s("Reset","Reset"),Modifier.testTag("layout-reset")) {
             edit { defaultWidgets }
             expanded=null

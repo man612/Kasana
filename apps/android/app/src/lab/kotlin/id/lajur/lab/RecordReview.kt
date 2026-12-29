@@ -40,7 +40,7 @@ internal fun JournalQuery.restrict(day:LocalDate,row:RecordPeriod):JournalFilter
 @Composable internal fun JournalPeriods(query:JournalQuery,book:Ledger,summary:JournalResult,model:LabModel,onScope:(JournalFilter)->Unit){
     val s=style
     var period by rememberReading("RecordReview.period"){mutableStateOf(GridPeriod.Month)}
-    Column(Modifier.fillMaxWidth().resizeForContent().padding(bottom=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().resizeForContent().padding(bottom=8.dp),verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
         SlipSeam()
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {

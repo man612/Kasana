@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
                 s("Pilih berkas CSV lalu periksa transaksi sebelum memasukkannya ke buku.",
                     "Choose a CSV file and review the entries before importing.")){
                 Action(s("Impor CSV","Import CSV"),Modifier.fillMaxWidth().testTag("csv-history-import"),true){model.update{copy(panel=Panel.CsvImport,csv=CsvWizard())}}
-            }}else RevealItem(0){Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+            }}else RevealItem(0){Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                 PanelHeading(LajurGlyph.Clock,batches.size.toString()+s(" kali impor"," import batches"),s("Terbaru di atas","Newest first"))
                 CatalogGroup{
                 batches.forEachIndexed{i,batch->
@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.dp
                 PanelHeading(LajurGlyph.List,b.format.title+" · "+s.day(b.date)+" "+b.date.year,ledger.accounts.firstOrNull{it.id==b.accountId}?.name)
                 Label(b.imported.toString()+s(" transaksi diimpor"," imported transactions"),13,color=s.muted)
                 AdaptiveMoneyPair(s("Saldo sebelum","Before"),s.money(b.before),s("Saldo setelah","After"),s.money(b.after)){
-                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control)){
                         Column(Modifier.weight(1f)){Label(s("Saldo sebelum","Before"),12,color=s.muted);FittedRollingMoney(b.before,20)}
                         Column(Modifier.weight(1f)){Label(s("Saldo setelah","After"),12,color=s.muted);FittedRollingMoney(b.after,20)}
                     }

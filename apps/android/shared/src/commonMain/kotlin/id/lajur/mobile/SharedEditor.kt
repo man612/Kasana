@@ -72,8 +72,6 @@ class RupiahGrouping(private val separator: Char) : VisualTransformation {
 // The editable node and the accounting value change immediately. Paint only
 // the current glyphs, even on interruption. Never keep an outgoing text layer.
 // Portable typography timing, consumed by the same window scale as the Android shell.
-private const val DigitEntry = 270
-private const val DigitUpdate = 415
 val LocalAmountMotion = staticCompositionLocalOf { false }
 
 // Compare places from the units end for balances, and from the insertion
@@ -152,6 +150,7 @@ class DigitRoll internal constructor(
 
 @Composable
 fun rememberDigitRoll(formatted: String, enabled: Boolean, editing: Boolean = false, wheel: Boolean = false): DigitRoll {
+    val timing = LocalLajurUi.current.motion
     val history = remember { arrayOf(formatted) }
     val last = history[0]
     // A static row needs neither a coroutine nor a spring.
@@ -178,7 +177,7 @@ fun rememberDigitRoll(formatted: String, enabled: Boolean, editing: Boolean = fa
         // already reflect the latest edit, including during interruption.
         val start = if (phase.value < 1f) (phase.value * .32f).coerceIn(.07f,.25f) else 0f
         phase.snapTo(start)
-        phase.animateTo(1f, tween(if (editing) DigitEntry else DigitUpdate, easing = LinearEasing))
+        phase.animateTo(1f, tween(timing.durationForDigitEntry(editing), easing = LinearEasing))
     }
     return roll
 }
@@ -189,12 +188,12 @@ fun AmountInput(
     centered: Boolean = false, enabled: Boolean = true, groupSeparator: Char? = null, fieldFontSize: Int = if (centered) 32 else 30,
     fontFamily: FontFamily? = null, displayWeight: FontWeight? = if (centered) FontWeight.SemiBold else null,
     wheel: Boolean = false, change: (String) -> Unit
-) {
+): Unit = LajurSlot(UiPart.AmountField) {
     val grouping=remember(groupSeparator){groupSeparator?.let(::RupiahGrouping) ?: VisualTransformation.None}
     val formatted = remember(grouping, value) { grouping.filter(AnnotatedString(value)).text.text }
     val roll = rememberDigitRoll(formatted, LocalAmountMotion.current && enabled, editing = true, wheel = wheel)
-    val type = TextStyle(color = ink, fontSize = fieldFontSize.sp, fontFeatureSettings = "tnum",
-        fontFamily = fontFamily, fontWeight = displayWeight)
+    val type = LocalLajurUi.current.typography(UiPart.AmountField, TextStyle(color = ink, fontSize = fieldFontSize.sp, fontFeatureSettings = "tnum",
+        fontFamily = fontFamily, fontWeight = displayWeight))
     // Center the editable run, not a mirror of its value. Preserve the full-width touch
     // target, native selection and horizontal scrolling for long numbers / large type.
     // Keep the input semantics and gesture area outside the decoration inset.
@@ -205,7 +204,7 @@ fun AmountInput(
     val focusOutline = if (wheel && centered) Modifier else Modifier.border(1.dp, if(focused) ink.copy(alpha=.44f) else Color.Transparent,
         RoundedCornerShape(18.dp))
     BasicTextField(value, change, Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = label }
-        .onFocusChanged { focused = it.isFocused }.heightIn(min = 52.dp).then(surface).then(focusOutline), enabled = enabled,
+        .onFocusChanged { focused = it.isFocused }.heightIn(min = LocalLajurUi.current.metrics.fieldHeight).then(surface).then(focusOutline), enabled = enabled,
         textStyle = type, cursorBrush = SolidColor(ink), singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         visualTransformation = grouping, onTextLayout = { roll.layout = it },
@@ -245,7 +244,7 @@ fun AmountInput(
 
 @Composable
 fun BalanceTrial(dark: Boolean, english: Boolean = false,
-    content: (@Composable (String, String, Boolean, Boolean, (String)->Unit, ()->Unit)->Unit)? = null) {
+    content: (@Composable (String, String, Boolean, Boolean, (String)->Unit, ()->Unit)->Unit)? = null): Unit = LajurSlot(UiPart.Workspace) {
     val ink = if (dark) Color(0xfff5f5f7) else Color(0xff1c1c1e)
     val canvas = if (dark) Color(0xff080809) else Color(0xfff2f2f7)
     val card = if (dark) Color(0xff1c1c1e) else Color.White
@@ -255,12 +254,12 @@ fun BalanceTrial(dark: Boolean, english: Boolean = false,
     if (content != null) {
         content(rupiah(state.balance),state.input,valid,state.applied,
             { state=state.edit(it) },{ if(state.amount!=null) state=state.applyExpense() })
-        return
+        return@LajurSlot
     }
     fun copy(id: String, en: String) = if (english) en else id
     Column(Modifier.fillMaxWidth().background(canvas).windowInsetsPadding(WindowInsets.safeDrawing)
         .imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        verticalArrangement = Arrangement.spacedBy(UiSpacing.item)) {
         BasicText("Lajur. Lab", style = TextStyle(color = ink, fontSize = 23.sp, fontWeight = FontWeight.Bold))
         BasicText(copy("Simulasi terpisah · IDR", "Separate simulation · IDR"), style = TextStyle(color = muted, fontSize = 14.sp))
         Column(Modifier.fillMaxWidth().background(card, RoundedCornerShape(20.dp)).padding(18.dp)) {
@@ -272,7 +271,7 @@ fun BalanceTrial(dark: Boolean, english: Boolean = false,
         if (state.input.isNotEmpty() && !valid) {
             BasicText(copy("Gunakan 1–12 digit di atas nol", "Use 1–12 digits above zero"), style = TextStyle(color = ink))
         }
-        Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("trial-apply")
+        Box(Modifier.fillMaxWidth().heightIn(min = LocalLajurUi.current.metrics.fieldHeight).testTag("trial-apply")
             .clip(RoundedCornerShape(26.dp)).background(if (valid) ink else card)
             .clickable(enabled = valid, role = Role.Button) { state = state.applyExpense() }.padding(14.dp),
             contentAlignment = Alignment.Center) {

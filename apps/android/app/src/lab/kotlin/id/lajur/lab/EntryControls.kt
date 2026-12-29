@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -65,9 +68,9 @@ internal fun Ledger.balanceAfterEntry(draft: Draft): Long? {
 }
 
 @Composable
-internal fun EntryFooter(session: Session, ledger: Ledger, model: LabModel, closing: Boolean, transferPending: Boolean) {
+internal fun EntryFooter(session: Session, ledger: Ledger, model: LabModel, closing: Boolean, transferPending: Boolean): Unit = LajurSlot(UiPart.Footer) {
     val s = style
-    val draft = session.draft ?: return
+    val draft = session.draft ?: return@LajurSlot
     val ready = !session.saving && !closing && !transferPending
     val retry = session.saveFailed
     if (session.saved && session.createMore && draft.digits.isEmpty()) {
@@ -107,10 +110,10 @@ internal fun EntryFooter(session: Session, ledger: Ledger, model: LabModel, clos
     }
     val stack=LocalDensity.current.fontScale>1.15f || (s.english && LocalConfiguration.current.screenWidthDp<365)
     if(draft.editingId!=null) Save(Modifier.fillMaxWidth())
-    else if(stack) Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+    else if(stack) Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(LajurSpacing.compact)){
         Again()
         Save(Modifier.fillMaxWidth())
-    } else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),
+    } else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related),
         verticalAlignment=Alignment.CenterVertically){
         Again()
         Save(Modifier.weight(1f))

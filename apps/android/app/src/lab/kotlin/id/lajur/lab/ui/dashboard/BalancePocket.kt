@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -285,7 +288,7 @@ private fun PocketCard(account: Account, position: Int, width: Dp, lift: State<F
 // Stretch only the middle field. Keep the cut edge and bottom stitching
 // outside the text area when labels wrap or the wallet is open.
 @Composable
-internal fun PocketLeather(modifier: Modifier, tone:SurfaceTone=LocalLeather.current) {
+internal fun PocketLeather(modifier: Modifier, tone:SurfaceTone=LocalLeather.current): Unit = LajurSlot(UiPart.Artwork) {
     val filter=leatherFilter(tone)
     val leather = walletTexture(R.drawable.folio_pocket)
     Spacer(modifier.drawBehind {

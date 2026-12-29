@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -36,7 +39,7 @@ internal fun Style.vehicleError(e:VehicleIssue)=when(e){
             RevealItem(1){VehicleTabs(tab){tab=it}}
             @Composable fun TabContent(selected:Int){
                 val reveal=rememberReveal(selected)
-                Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(LajurSpacing.control)){
                     when(selected){
                         0->{
                             Card(Modifier.revealAt(reveal,0)){
@@ -105,7 +108,7 @@ internal fun Style.vehicleError(e:VehicleIssue)=when(e){
                                 SheetRule();VehicleInfoRow(s("Tanggal acuan","Anchor date"),s.vehicleDate(p.anchor.date))
                                 SheetRule();VehicleInfoRow(s("Nilai acuan","Anchor value"),s.money(p.anchor.value))
                             }}
-                            GarageAction(s("Hapus kendaraan","Delete vehicle"),"vehicle-delete",R.drawable.garage_trash_2,!session.saving,GarageIntent.Destructive){open(Panel.VehicleDelete)}
+                            GarageAction(s("Hapus kendaraan","Delete vehicle"),"vehicle-delete",R.drawable.garage_trash_2,!session.saving,ActionIntent.Destructive){open(Panel.VehicleDelete)}
                         }
                     }
                 }
@@ -117,7 +120,7 @@ internal fun Style.vehicleError(e:VehicleIssue)=when(e){
     }
 }
 
-@Composable private fun VehicleChart(p:VehicleProfile,today:LocalDate){
+@Composable private fun VehicleChart(p:VehicleProfile,today:LocalDate): Unit = LajurSlot(UiPart.Trend) {
     val s=style
     val points=remember(p,today){
         (listOf(p.purchaseDate)+p.anchors.map{it.date}+listOf(today)+ (1..24).map{today.plusMonths(it.toLong())}).distinct().sorted().map{it to p.estimate(it)}
@@ -135,18 +138,18 @@ internal fun Style.vehicleError(e:VehicleIssue)=when(e){
 
 @Composable private fun VehicleTabs(tab:Int,select:(Int)->Unit){
     val s=style
-    BoxWithConstraints(Modifier.fillMaxWidth()){
-        GaragePillTabs(listOf(s("Ringkasan","Summary"),s("Aktivitas","Activity"),s("Informasi","Information")),
-            tab,"vehicle-tab-",(maxWidth-6.dp)/3,onSelect=select)
-    }
+    ChoiceSegments(
+        labels = listOf(s("Ringkasan","Summary"), s("Aktivitas","Activity"), s("Informasi","Information")),
+        active = tab, tagPrefix = "vehicle-tab-", select = select
+    )
 }
 
 private fun vehiclePercent(rate:Double)=java.math.BigDecimal.valueOf(rate).stripTrailingZeros().toPlainString()+"%"
 
-@Composable private fun VehicleInfoRow(label:String,value:String){
+@Composable private fun VehicleInfoRow(label:String,value:String): Unit = LajurSlot(UiPart.Row) {
     val s=style
-    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).padding(horizontal=12.dp,vertical=8.dp),
-        horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
+    Row(Modifier.fillMaxWidth().heightIn(min=LajurSpacing.touchTarget).padding(horizontal=12.dp,vertical=8.dp),
+        horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item),verticalAlignment=Alignment.CenterVertically){
         Label(label,13,color=s.muted,modifier=Modifier.weight(1f))
         Label(value,13,true,modifier=Modifier.weight(1.15f),align=TextAlign.End)
     }

@@ -31,7 +31,7 @@ internal class ScheduleState {
 internal fun <T> JournalSegments(items:List<T>, active:T, prefix:String, label:(T)->String, enabled:(T)->Boolean={true}, shortLabels:Boolean=false, select:(T)->Unit) {
     val s=style
     val choice=remember { ChoiceMotion() }
-    BoxWithConstraints(Modifier.fillMaxWidth().background(s.field,RoundedCornerShape(17.dp)).padding(3.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().background(s.field,RoundedCornerShape(17.dp)).padding(LajurSpacing.space(3))) {
         val scale = LocalDensity.current.fontScale
         val columns = when {
             shortLabels && maxWidth >= (64 * items.size * scale).dp -> items.size
@@ -47,9 +47,9 @@ internal fun <T> JournalSegments(items:List<T>, active:T, prefix:String, label:(
                         val available=enabled(item)
                         val identity=item ?: prefix
                         val lit=available && choice.covered(identity,chosen)
-                        Box(Modifier.weight(1f).fillMaxHeight().heightIn(min=48.dp).testTag(prefix+item)
+                        Box(Modifier.weight(1f).fillMaxHeight().heightIn(min=LajurSpacing.touchTarget).testTag(prefix+item)
                             .then(choice.field(identity,chosen)).motionSelect(chosen,enabled=available){select(item)}
-                            .padding(4.dp),contentAlignment=Alignment.Center) {
+                            .padding(LajurSpacing.caption),contentAlignment=Alignment.Center) {
                             Label(label(item),12,lit,if(lit)s.blue else s.muted,align=TextAlign.Center)
                         }
                     }
@@ -82,9 +82,9 @@ internal fun ScheduledEntries(ledger:Ledger,model:LabModel,state:ScheduleState) 
             else Label((if(signed && value.signum()>0) "+" else "")+s.grossMoney(value),14,true,ink)
         }
         JournalSlip(Modifier.componentEntrance(0)) {
-            Column(Modifier.padding(horizontal=16.dp,vertical=7.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+            Column(Modifier.padding(horizontal=16.dp,vertical=7.dp),verticalArrangement=Arrangement.spacedBy(LajurSpacing.space(7))) {
                 ValuePair(matching.size.toString()+s(" rencana"," planned"),ink=s.symbolGold,size=12) {
-                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.compact)) {
                         LajurIcon(LajurGlyph.Calendar,s.symbolGold,Modifier.size(18.dp))
                         Label(s("Selisih terencana","Planned net flow"),13,true,s.muted)
                     }
@@ -93,12 +93,12 @@ internal fun ScheduledEntries(ledger:Ledger,model:LabModel,state:ScheduleState) 
                 RatioRail(listOf(totals.income.toDouble() to s.green,totals.expense.toDouble() to s.red))
                 AdaptiveMoneyPair(s("Masuk","In"),s.grossMoney(totals.income),s("Keluar","Out"),
                     s.grossMoney(totals.expense),s.green,s.red,cellPadding=9){
-                    Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                        Column(Modifier.weight(1f).background(s.green.copy(.085f),RoundedCornerShape(13.dp)).padding(9.dp)) {
+                    Row(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control)) {
+                        Column(Modifier.weight(1f).background(s.green.copy(.085f),RoundedCornerShape(13.dp)).padding(LajurSpacing.space(9))) {
                             Label(s("Masuk","In"),12,color=s.muted)
                             Money(totals.income,16,s.green)
                         }
-                        Column(Modifier.weight(1f).background(s.red.copy(.085f),RoundedCornerShape(13.dp)).padding(9.dp)) {
+                        Column(Modifier.weight(1f).background(s.red.copy(.085f),RoundedCornerShape(13.dp)).padding(LajurSpacing.space(9))) {
                             Label(s("Keluar","Out"),12,color=s.muted)
                             Money(totals.expense,16,s.red)
                         }
@@ -114,8 +114,8 @@ internal fun ScheduledEntries(ledger:Ledger,model:LabModel,state:ScheduleState) 
                 Label(s("Belum dihitung dalam saldo.","Excluded from actual balances."),12,color=s.muted)
             }
             SlipSeam()
-            Column(Modifier.padding(horizontal=10.dp)) {
-                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.padding(horizontal=LajurSpacing.control)) {
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.compact)) {
                     Box(Modifier.weight(1f)){ ScheduleEntry() }
                     val control=Modifier.testTag("plan-filter").semantics {
                         selected=active
@@ -132,7 +132,7 @@ internal fun ScheduledEntries(ledger:Ledger,model:LabModel,state:ScheduleState) 
                         control.semantics { contentDescription=filter }) { state.filtering=!state.filtering }
                 }
                 MotionVisibility(state.filtering,follow=true) {
-                    Column(Modifier.padding(top=10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                    Column(Modifier.padding(top=10.dp),verticalArrangement=Arrangement.spacedBy(LajurSpacing.space(7))) {
                         Box(Modifier.componentEntrance(0)) {
                             SearchEntry(query,s("Cari jadwal","Search plans"),"plan-search"){state.query=it}
                         }
@@ -179,12 +179,12 @@ private fun SchedulePlanning(ledger:Ledger,model:LabModel) {
         if(panel!=Panel.Planned || this.ledger!==ledger || !sectionReady()) this
         else openFeature(route).copy(fromSchedule=true)
     }
-    Column(Modifier.fillMaxWidth().componentEntrance(3),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().componentEntrance(3),verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
         Label(s("Perencanaan","Planning"),14,true,s.muted,Modifier.padding(start=5.dp))
         JournalSlip {
             Row(Modifier.fillMaxWidth().testTag("planning-budget").motionClick { open(FeatureRoute.Budget) }
                 .padding(horizontal=14.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,
-                horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
                 Badge(LajurGlyph.Dial,s.symbolGold)
                 Column(Modifier.weight(1f)) {
                     Label(if(budget==null)s("Atur anggaran","Set a budget") else s("Sisa sebelum rencana","Remaining before plans"),13,true,s.muted)

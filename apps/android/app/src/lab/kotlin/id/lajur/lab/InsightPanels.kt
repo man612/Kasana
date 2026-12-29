@@ -23,7 +23,7 @@ internal val LocalAnalysisSection = staticCompositionLocalOf<MutableState<String
         if(group!=null)group.value=if(group.value==tag)null else tag
         else local?.let{it.value=!it.value}
     }
-    Column(Modifier.fillMaxWidth().resizeForContent(),verticalArrangement=Arrangement.spacedBy(8.dp)){
+    Column(Modifier.fillMaxWidth().resizeForContent(),verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
         val target=Modifier.fillMaxWidth().testTag(tag)
             .semantics{stateDescription=if(expanded)s("Terbuka","Expanded")else s("Tertutup","Collapsed")}
         if (glyph == null) {
@@ -39,7 +39,7 @@ internal val LocalAnalysisSection = staticCompositionLocalOf<MutableState<String
         } else CatalogRow(title,glyph=glyph,modifier=target,mode=RowMode.Disclosure(expanded),open={toggle()})
         MotionVisibility(expanded,follow=true) {
             Column(Modifier.fillMaxWidth().padding(bottom=6.dp),
-                verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
                 CompositionLocalProvider(LocalAnalysisSection provides null) { content() }
             }
         }
@@ -99,7 +99,7 @@ internal val LocalAnalysisSection = staticCompositionLocalOf<MutableState<String
 @Composable internal fun GoalScenario(book:Ledger,g:Goal,model:LabModel){
     val s=style
     if(g.status==GoalStatus.Archived)return
-    key(g.id){Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+    key(g.id){Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.control)){
         val need=remember(book,g){book.goalNeed(g)}
         val history=remember(book,g){book.goalHistory(g)}
         var digits by rememberReading("InsightPanels.digits",g){mutableStateOf(g.plannedMonthly?.toString().orEmpty())}

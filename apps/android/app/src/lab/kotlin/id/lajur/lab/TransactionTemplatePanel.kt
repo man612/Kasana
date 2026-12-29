@@ -71,7 +71,7 @@ private fun TemplatesList(session:Session,ledger:Ledger,model:LabModel){
                     Card(Modifier.resizeForContent()) {
                         Row(Modifier.fillMaxWidth().heightIn(min=52.dp).testTag("template-detail-${template.id}")
                             .disclosureState(opened,s).motionClick { expanded=if(opened)null else template.id },
-                            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control)) {
                             if (category!=null) Entity(category)
                             else Badge(LajurGlyph.Layers,symbolColor(LajurGlyph.Layers))
                             ValuePair(template.amount?.let { s.money(it) } ?: s("Bebas","Variable"),
@@ -86,8 +86,8 @@ private fun TemplatesList(session:Session,ledger:Ledger,model:LabModel){
                         }
                         if(opened) {
                             Hairline()
-                            Row(Modifier.fillMaxWidth().padding(vertical=8.dp),
-                                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(vertical=LajurSpacing.related),
+                                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control)) {
                                 if(account!=null) AccountMark(account,34.dp)
                                 else LajurIcon(LajurGlyph.Wallet,s.muted)
                                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
@@ -100,12 +100,12 @@ private fun TemplatesList(session:Session,ledger:Ledger,model:LabModel){
                                 ledger.catalog.tags(template.tagIds).joinToString(", "){it.name}.takeIf { it.isNotBlank() })
                             if (info.isNotEmpty()) Label(info.joinToString(" · "),13,color=s.muted)
                             if(template.note.isNotBlank()) Row(Modifier.padding(bottom=8.dp),
-                                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
                                 LajurIcon(LajurGlyph.List,s.muted,Modifier.size(16.dp))
                                 Label(template.note,13)
                             }
                             if(!valid)Label(s("Periksa kembali rincian template ini.","Check these template details."),13,color=s.red)
-                            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
                                 Action(s("Ubah","Edit"),Modifier.weight(1f).fillMaxHeight().testTag("template-edit-${template.id}")) {
                                     model.update{startTemplateEdit(template.id,fromCurrent=false)}
                                 }
@@ -118,7 +118,7 @@ private fun TemplatesList(session:Session,ledger:Ledger,model:LabModel){
             }
         }
     },footer={
-        Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+        Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.compact)){
             if(!canSave)Label(s("Isi nominal, kategori, penerima, tag atau catatan untuk menyimpan template.",
                 "Enter an amount, category, payee, tag or note to save a template."),12,color=s.muted)
             if(applied!=null)Action(s("Perbarui template aktif","Update active template"),
@@ -185,7 +185,7 @@ private fun TemplateEditor(session:Session,ledger:Ledger,model:LabModel){
             model.update{if(panel==Panel.TemplateEditor)copy(panel=Panel.TemplateDelete)else this}
         }
     },footer={
-        Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+        Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.compact)){
             val message=when(issue){
                 TemplateIssue.Name -> s("Nama wajib diisi (maksimal 100 karakter).","Enter a name (up to 100 characters).")
                 TemplateIssue.Duplicate -> s("Nama template sudah dipakai.","Template name already exists.")

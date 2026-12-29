@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.dp
                         if (i>0) SheetRule()
                         val valid=ledger.validRule(r)
                         key(r.id) {
-                            Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(LajurSpacing.item),verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
                                 Label(r.name,15,true)
                                 Label(if (valid) r.conditions.size.toString()+s(" kondisi · "," conditions · ")+
                                     r.actions.size+s(" tindakan"," actions") else s("Periksa isi aturan.","Review the rule first."),

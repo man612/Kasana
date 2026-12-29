@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -41,12 +44,12 @@ import kotlinx.coroutines.launch
 internal val popupShade = Color.Black
 
 @Composable
-internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing: Boolean = false, onClosed: () -> Unit = {}) {
+internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing: Boolean = false, onClosed: () -> Unit = {}): Unit = LajurSlot(UiPart.Overlay) {
     val original=style
     val panel=requireNotNull(session.panel)
     if(panel==Panel.Lab){
         DesignLabEnvironment { OverlayBody(session,ledger,model,closing,onClosed,false){} }
-        return
+        return@LajurSlot
     }
     val switchable=panel==Panel.OAuthCallbackLab || (panel==Panel.OAuthConsent && !session.freeBeta)
     var language by remember(panel){mutableStateOf<Boolean?>(null)}
@@ -68,7 +71,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable private fun OverlayBody(session:Session,ledger:Ledger,model:LabModel,closing:Boolean,
-    onClosed:()->Unit,switchable:Boolean,changeLanguage:()->Unit){
+    onClosed:()->Unit,switchable:Boolean,changeLanguage:()->Unit): Unit = LajurSlot(UiPart.Page) {
     val s = style
     val panel = requireNotNull(session.panel)
     // Keep the lab slider and its portable JSON range independent of the book preference.
@@ -162,14 +165,14 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
             Panel.VehicleCreate,Panel.VehicleEdit,Panel.VehicleDelete)) {
         if (closing) {
             LaunchedEffect(Unit) { onClosed() }
-            return
+            return@LajurSlot
         }
         CompositionLocalProvider(LocalPage provides true, LocalGlassSource provides null, LocalSheetContent provides false) {
             GaragePage(session, ledger, model) {
                 if (!session.saving && edits?.requestExit() != true) navigate()
             }
         }
-        return
+        return@LajurSlot
     }
     val destination: @Composable ColumnScope.() -> Unit = {
         val content: @Composable ColumnScope.() -> Unit = {
@@ -255,14 +258,14 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     Panel.Trial -> BalanceTrial(s.dark,s.english) { balance,input,valid,applied,edit,submit ->
                         FormWithPinnedAction(body={
                             Card {
-                                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
                                     Badge(LajurGlyph.Wallet,s.green)
                                     Column(Modifier.weight(1f)) {
                                         Label(s("Saldo latihan","Practice balance"),12,color=s.muted)
                                         Label(balance,26,true,modifier=Modifier.testTag("trial-balance"))
                                     }
                                 }
-                                Spacer(Modifier.height(5.dp))
+                                Spacer(Modifier.height(LajurSpacing.space(5)))
                                 Label(s("Simulasi ini tidak mengubah saldo rekeningmu.","This exercise leaves your accounts unchanged."),13,color=s.muted)
                             }
                             Label(s("Nominal pengeluaran","Expense amount"),14,true)
@@ -384,7 +387,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
         }
         }
         if(split) {
-            Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(14.dp)){
+            Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.content)){
                 SectionMenu(session,model,true,if(panel==Panel.Report) rememberScrollState() else settingsScroll)
                 Box(Modifier.fillMaxHeight().width(1.dp).background(s.field))
                 Column(Modifier.weight(1f).fillMaxHeight().testTag("section-content"),content=content)
@@ -396,7 +399,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
             SheetSaveWarning(model, session)
             CompositionLocalProvider(LocalReveal provides contentReveal) { destination() }
         }
-        return
+        return@LajurSlot
     }
     // Keep gesture, presentation and model lifecycles separate. Keyboard insets
     // are platform-owned; visual clocks are read inside layer/draw callbacks.
@@ -527,7 +530,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 }
                 if (!alert) {
                     Column(handle.fillMaxWidth().then(if(chrome == null) Modifier else Modifier.revealAt(chrome,0,6f,.48f)), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(LajurSpacing.related))
                         Box(Modifier.size(36.dp, 4.dp).background(s.muted.copy(.42f), CircleShape))
                         Spacer(Modifier.height(LajurSpacing.caption))
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -577,7 +580,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             }
                         }
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(LajurSpacing.control))
                 }
                 if(!alert && !closing)SheetSaveWarning(model,session)
                 CompositionLocalProvider(LocalReveal provides contentReveal, LocalSheetContent provides true,

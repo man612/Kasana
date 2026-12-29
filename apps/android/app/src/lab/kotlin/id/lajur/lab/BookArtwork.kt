@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -125,7 +128,7 @@ private fun DrawScope.member(scene:BookScene) {
 }
 
 @Composable
-internal fun BookArt(scene:BookScene, modifier:Modifier=Modifier) {
+internal fun BookArt(scene:BookScene, modifier:Modifier=Modifier): Unit = LajurSlot(UiPart.Artwork) {
     val s=style
     val ring=s.text.copy(if(s.dark).09f else .11f)
     val clock = LocalReveal.current ?: LocalIconProgress.current ?: rememberReveal(scene, Motion.ChartDuration)

@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
@@ -30,7 +33,7 @@ internal fun LajurIconButton(
     keepRound: Boolean = false,
     toolbar: Boolean = false,
     glyph: @Composable () -> Unit
-) {
+): Unit = LajurSlot(UiPart.IconButton) {
     val reduced = LocalReducedMotion.current
     val energy = androidx.compose.runtime.remember(enabled,reduced) { androidx.compose.animation.core.Animatable(0f) }
     val target = modifier.size(LajurSpacing.touchTarget)
@@ -52,7 +55,7 @@ internal fun LajurIconButton(
 internal fun PeriodStep(next:Boolean, label:String, modifier:Modifier=Modifier,
     enabled:Boolean=true, grouped:Boolean=false,
     pressure:androidx.compose.animation.core.Animatable<Float,androidx.compose.animation.core.AnimationVector1D>?=null,
-    onClick:()->Unit) {
+    onClick:()->Unit): Unit = LajurSlot(UiPart.IconButton) {
     val target=modifier.size(LajurSpacing.touchTarget)
     Box((if(pressure==null) target.motionClick(enabled=enabled,onClick=onClick)
         else target.motionIconClick(pressure,enabled,onClick))
@@ -72,7 +75,7 @@ internal fun LajurIconAction(title:String,glyph:LajurGlyph,modifier:Modifier=Mod
         contentAlignment=Alignment.Center) {
         Row(Modifier.controlFace(s.field,LajurSpacing.iconFace / 2).heightIn(min=LajurSpacing.iconFace)
             .padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,
-            horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            horizontalArrangement=Arrangement.spacedBy(LajurSpacing.compact)) {
             LajurIcon(glyph,s.blue,Modifier.size(20.dp))
             Label(title,13,true,s.text)
         }

@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import id.lajur.mobile.*
 import java.time.ZoneOffset
 
@@ -44,14 +43,14 @@ internal fun sampleBank(ledger:Ledger)=SampleBankConnection("sample-bank","Bank 
     var disconnect by remember{mutableStateOf(false)}
     var error by remember{mutableStateOf(false)}
     Card{
-        Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
             Badge(LajurGlyph.Link)
             Column(Modifier.weight(1f)) {
                 Label(s("Simulasi lokal","Local simulation"),12,color=s.muted)
                 Label(connection.name,20,true)
             }
         }
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(LajurSpacing.space(5)))
         Label(when(state){
             BankConnectionState.Ready->s("Izin akses contoh aktif","Scenario: consent valid")
             BankConnectionState.ConsentExpired->s("Izin akses contoh berakhir","Scenario: consent expired")

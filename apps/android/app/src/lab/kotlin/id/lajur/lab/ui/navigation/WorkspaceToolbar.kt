@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -15,7 +18,7 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun WorkspaceToolbar(tab: Tab, state: WorkspaceState, model: LabModel, period: @Composable () -> Unit,
-    activity:Boolean, toggleActivity:()->Unit) {
+    activity:Boolean, toggleActivity:()->Unit): Unit = LajurSlot(UiPart.Toolbar) {
     val s = style
     val page = changePhase(activity)
     val monthly = state.filters.monthOnly
@@ -30,7 +33,7 @@ internal fun WorkspaceToolbar(tab: Tab, state: WorkspaceState, model: LabModel, 
         Tab.Journal -> if(activity) s("Aktivitas","Activity") else s("Jurnal","Journal")
         else -> s.tab(tab)
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().testTag("toolbar").padding(vertical = 4.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().testTag("toolbar").padding(vertical = LajurSpacing.caption)) {
         val scale = LocalDensity.current.fontScale
         val reserve = when (tab) {
             Tab.Dashboard -> 122
@@ -116,7 +119,7 @@ internal fun PeriodRail(month: MonthView, offset: Int, last: Int, open: () -> Un
 internal fun BookPeriodRail(identity: Any, title: String, tag: String,
     backLabel: String, nextLabel: String, canBack: Boolean, canNext: Boolean,
     open: () -> Unit, previous: () -> Unit, next: () -> Unit, wide: Boolean = false,
-    toolbar: Boolean = false) {
+    toolbar: Boolean = false): Unit = LajurSlot(UiPart.Period) {
     // Each hit target owns its press. The shared face follows the strongest active contact.
     val reduced=LocalReducedMotion.current
     val contacts=if(toolbar && !reduced) remember { List(3){ androidx.compose.animation.core.Animatable(0f) } } else null
@@ -138,7 +141,7 @@ internal fun BookPeriodRail(identity: Any, title: String, tag: String,
                 .then(if(contacts==null) Modifier.motionClick(onClick=open) else Modifier.motionIconClick(contacts[1],true,open)).testTag(tag), contentAlignment = Alignment.Center) {
                 val reveal = changePhase(identity, Motion.ChoiceDuration)
                 Row(verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    horizontalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
                     val roomy = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 390 &&
                         LocalDensity.current.fontScale <= 1f
                     if (roomy && !wide) LajurIcon(LajurGlyph.Calendar, style.blue, Modifier.size(15.dp))

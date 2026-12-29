@@ -30,12 +30,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
         session.panel==Panel.CsvImport && session.csv.stage==CsvStage.Done ||
         session.panel==Panel.PortfolioImport && session.portfolioImport.stage==CsvStage.Done)return
     val arrival = rememberReveal(status, Motion.FilterChipDuration)
-    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("sheet-save-warning")
+    Row(Modifier.fillMaxWidth().heightIn(min=LajurSpacing.touchTarget).testTag("sheet-save-warning")
         .revealAt(arrival, 0, travel = 4f, initialAlpha = .85f)
         .semantics{liveRegion=LiveRegionMode.Polite}
         .background(s.red.copy(.085f),RoundedCornerShape(16.dp))
         .padding(horizontal=9.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically,
-        horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
         Label(text,13,true,s.red,Modifier.weight(1f))
         if(status==DiskStatus.WriteFailed){
             Action(s("Coba lagi","Retry save"),Modifier.testTag("sheet-save-retry"),enabled=!session.saving){

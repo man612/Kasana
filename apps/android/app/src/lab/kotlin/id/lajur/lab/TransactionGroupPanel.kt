@@ -31,7 +31,7 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
             val sorted=remember(ledger,query,order) {
                 ledger.sortedTransactionGroups(order,query)
             }
-            RevealItem(0) { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
+            RevealItem(0) { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related),verticalAlignment=Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)){SearchEntry(query,s("Cari grup","Find group"),"group-search"){query=it.take(100)}}
                 Action(s("Buat","Create"),Modifier.testTag("group-create"),true){navigate(Panel.GroupCreate,null)}
             } }
@@ -59,13 +59,13 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
             RevealItem(0){Card{
                 PanelHeading(group.symbol.glyph,group.name,rows.size.toString()+s(" dari 50 anggota"," of 50 members"),group.color?.let{pigment(it)} ?: symbolColor(group.symbol.glyph))
                 if(group.note.isNotBlank()) Label(group.note,13,color=s.muted)
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(LajurSpacing.caption))
                 Label(s("Total bersih","Net total"),12,color=s.muted)
                 FittedRollingMoney(rows.groupTotal(),30)
                 val incoming=rows.filter{it.signed>0}.groupTotal()
                 val outgoing=-rows.filter{it.signed<0}.groupTotal()
                 AdaptiveMoneyPair(s("Masuk","Income"),s.money(incoming),s("Keluar","Expense"),s.money(outgoing),s.green,s.red){
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
                         Column(Modifier.weight(1f)){Label(s("Masuk","Income"),12,color=s.muted);FittedRollingMoney(incoming,18,s.green)}
                         Column(Modifier.weight(1f)){Label(s("Keluar","Expense"),12,color=s.muted);FittedRollingMoney(outgoing,18,s.red)}
                     }
@@ -142,8 +142,8 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
                     val enabled=available&&(active || (ids.none{it in alreadyGrouped} && members+ids.count{it !in selected}<=50))
                     Row(Modifier.fillMaxWidth().heightIn(min=58.dp).testTag("group-pick-"+row.id)
                         .motionCheckbox(active,enabled){selected=if(active) selected-ids else selected+ids}
-                        .clip(RoundedCornerShape(16.dp)).choiceFill(if(active)s.blue.copy(.16f) else s.field).padding(10.dp),
-                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                        .clip(RoundedCornerShape(16.dp)).choiceFill(if(active)s.blue.copy(.16f) else s.field).padding(LajurSpacing.control),
+                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control)){
                         SelectionGlyph(active,Modifier.size(28.dp),multiple=true)
                         ValuePair(s.money(row.signed,true),Modifier.weight(1f)) {
                             Column {
@@ -163,7 +163,7 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
                 GroupIssue.Size->s("Grup harus berisi 2–50 transaksi.","Groups require 2–50 transactions.")
                 GroupIssue.Dissolve->s("Grup harus dibubarkan dengan konfirmasi.","Dissolving requires confirmation.")
             },13,color=s.red)}
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
                 if(!editing) Label("$members/50 "+s("anggota","members"),12,true,s.muted,
                     modifier=Modifier.weight(1f).testTag("group-count"))
                 Action(if(adding)s("Masukkan ke grup","Add to group")else s("Simpan grup","Save group"),Modifier.weight(if(editing)1f else 1.5f).testTag("group-save"),true,

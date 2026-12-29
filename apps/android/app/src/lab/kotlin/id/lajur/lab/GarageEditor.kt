@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
@@ -28,7 +31,6 @@ import kotlin.math.*
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
@@ -46,7 +48,7 @@ internal fun garageDigits(text:String,english:Boolean):String? {
 }
 
 @Composable internal fun GarageEditor(session:Session,model:LabModel,book:Ledger,p:VehicleProfile,
-    visit:GarageVisit,w:Float,h:Float,mat:Color,blue:Color,up:()->Unit) {
+    visit:GarageVisit,w:Float,h:Float,mat:Color,blue:Color,up:()->Unit): Unit = LajurSlot(UiPart.Editor) {
     val s=style
     val reduced=LocalReducedMotion.current
     val original=book.vehicleBalance(p.id)
@@ -88,7 +90,7 @@ internal fun garageDigits(text:String,english:Boolean):String? {
             .garageSheet(mat,true)
             .padding(horizontal=pad).verticalScroll(rememberScrollState()).padding(top=if(compact)9.dp else 14.dp,bottom=20.dp),
             horizontalAlignment=Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("sheet-handle")
+            Row(Modifier.fillMaxWidth().heightIn(min=LajurSpacing.touchTarget).testTag("sheet-handle")
                 .garageHandle(pull,!session.saving,64.dp,guarded=true,close=up),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
                 GarageRound(R.drawable.garage_undo_2,s("Gunakan nilai awal","Restore value"),
@@ -115,7 +117,7 @@ internal fun garageDigits(text:String,english:Boolean):String? {
             Row(Modifier.fillMaxWidth().heightIn(min=if(compact)59.dp else 76.dp).offset(y=if(compact)0.dp else 4.dp),verticalAlignment=Alignment.CenterVertically,
                 horizontalArrangement=Arrangement.Center) {
                 GarageLabel("Rp ",textSize*.6f,weight=575,numeric=true)
-                BasicTextField(field,{next->
+                LedgerTextInput(field,{next->
                     val clean=garageDigits(next.text,s.english)
                     invalid=clean==null
                     if(clean!=null) {
@@ -125,7 +127,7 @@ internal fun garageDigits(text:String,english:Boolean):String? {
                 },Modifier.width(with(LocalDensity.current){width.toDp()+5.dp}.coerceAtLeast(28.dp))
                     .testTag("vehicle-override-amount").semantics{contentDescription=desc}
                     .pointerInput(Unit){awaitEachGesture{awaitFirstDown(false,PointerEventPass.Initial);replace=false}}
-                    .then(roll.paint),enabled=!session.saving,singleLine=true,textStyle=type,cursorBrush=SolidColor(snow),
+                    .then(roll.paint),enabled=!session.saving,textStyle=type,cursorBrush=SolidColor(snow),
                     visualTransformation=grouping,onTextLayout={roll.layout=it},
                     keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number,showKeyboardOnFocus=false))
             }
@@ -198,10 +200,10 @@ internal fun garageDigits(text:String,english:Boolean):String? {
             Box(Modifier.heightIn(min=if(compact)32.dp else 48.dp).offset(y=(-2).dp),Alignment.Center){
                 GarageLabel(s("Kas tetap","Cash unchanged")+"    ·    "+forecast,11.5f,color=mist,lines=2)
             }
-            Column(Modifier.fillMaxWidth().background(pigment("#0D0E10"),SoftCorner(35.dp)).padding(7.dp),
-                verticalArrangement=Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth().background(pigment("#0D0E10"),SoftCorner(35.dp)).padding(LajurSpacing.space(7)),
+                verticalArrangement=Arrangement.spacedBy(LajurSpacing.compact)) {
                 listOf("1","2","3","4","5","6","7","8","9","000","0","del").chunked(3).forEach{keys->
-                    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.compact)) {
                         keys.forEach{k->
                             val resetLabel=s("Hapus digit","Delete digit")
                             val pressure=remember{MutableInteractionSource()}

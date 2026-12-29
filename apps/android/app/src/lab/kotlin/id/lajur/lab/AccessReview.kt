@@ -55,10 +55,10 @@ internal class RouteReview(private val origin:Session,private val request:Compat
         Column(Modifier.fillMaxWidth().selectableGroup()){
             for(profile in RouteProfile.entries){
                 val selected=profile==review.profile
-                Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("access-"+profile.name)
+                Row(Modifier.fillMaxWidth().heightIn(min=LajurSpacing.touchTarget).testTag("access-"+profile.name)
                     .choiceFill(s.blue.copy(if(selected).14f else 0f))
                     .motionSelect(selected,role=Role.RadioButton){update(review.select(profile))}
-                    .padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
+                    .padding(vertical=LajurSpacing.related),verticalAlignment=Alignment.CenterVertically){
                     Label(s(profile.id,profile.en),14,selected,if(selected)s.blue else s.text,Modifier.weight(1f))
                     SelectionGlyph(selected,Modifier.size(28.dp))
                 }

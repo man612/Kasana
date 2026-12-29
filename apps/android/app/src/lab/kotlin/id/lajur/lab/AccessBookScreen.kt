@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -7,17 +10,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 
 @Composable
-private fun AccessForm(access: ServerAccess) {
+private fun AccessForm(access: ServerAccess): Unit = LajurSlot(UiPart.Form) {
     var register by remember { mutableStateOf(false) }
     var address by remember(access.setupAddress) { mutableStateOf(access.setupAddress) }
     var password by remember { mutableStateOf("") }
     var repeat by remember { mutableStateOf("") }
     val wide = Modifier.fillMaxWidth()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LajurSpacing.space(20)),
+        verticalArrangement = Arrangement.spacedBy(LajurSpacing.content)) {
         PanelHeading(LajurGlyph.Shield,"Lajur. · Server uji","Buku terhubung · IDR")
         Label(if (register) "Daftar akun uji" else "Masuk ke buku", 25, true)
         Label("Hanya akun @example.test dan data buatan. Buku baru memakai rupiah.", 14)
@@ -74,8 +76,8 @@ private fun AccessDevices(access: ServerAccess, done: () -> Unit) {
     }
     val reviewing = deleting || changing || confirm
     BackHandler { if (reviewing) cancelReview() else done() }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LajurSpacing.inset),
+        verticalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
         Label("Keamanan akun uji", 23, true)
         Label("Sesi aktif · " + access.devices, 16, true, modifier = Modifier.testTag("device-count"))
         if (!deleting && !changing && !confirm) {
@@ -83,7 +85,7 @@ private fun AccessDevices(access: ServerAccess, done: () -> Unit) {
             BackHandler(showMethods) { showMethods = false }
             DetailChoice("Metode masuk", if (showMethods) "Tutup" else "Periksa", wide.testTag("device-methods"),
                 expanded=showMethods) { showMethods = !showMethods }
-            if (showMethods) Column(Modifier.pickerSurface().padding(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            if (showMethods) Column(Modifier.pickerSurface().padding(LajurSpacing.related),verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
                 var data by remember { mutableStateOf<LoginOptions?>(null) }
                 var loading by remember { mutableStateOf(true) }
                 LaunchedEffect(access) {
@@ -156,19 +158,19 @@ private fun AccessDevices(access: ServerAccess, done: () -> Unit) {
 }
 
 @Composable
-internal fun AccessBookScreen(access: ServerAccess, model: LabModel) {
+internal fun AccessBookScreen(access: ServerAccess, model: LabModel): Unit = LajurSlot(UiPart.Page) {
     val directory = access.directory
     if (access.busy) {
-        Label("Memeriksa sesi…", 16, modifier = Modifier.padding(24.dp))
-        return
+        Label("Memeriksa sesi…", 16, modifier = Modifier.padding(LajurSpacing.section))
+        return@LajurSlot
     }
     if (directory == null) {
         AccessForm(access)
-        return
+        return@LajurSlot
     }
     if (directory.expired) {
         LaunchedEffect(directory) { access.expired() }
-        return
+        return@LajurSlot
     }
     key(directory) {
         var devices by remember { mutableStateOf(false) }
@@ -182,8 +184,8 @@ internal fun AccessBookScreen(access: ServerAccess, model: LabModel) {
                 val editor = directory[current]
                 val back = { if (editor.editing) editor.cancel() else if (!editor.busy) panel = null }
                 BackHandler { back() }
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LajurSpacing.inset),
+                    verticalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
                     Action("Kembali", Modifier.fillMaxWidth().testTag("directory-back"), enabled = !editor.busy) { back() }
                     DirectoryServerPanel(directory, current)
                 }

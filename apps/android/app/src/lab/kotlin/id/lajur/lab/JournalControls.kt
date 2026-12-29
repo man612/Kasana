@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.*
@@ -94,18 +97,18 @@ private fun Style.criteria(f: JournalFilter, book: Ledger): List<Criterion> = bu
 private fun AppliedFilters(items: List<Criterion>, model: LabModel) {
     val s=style
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-        horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        horizontalArrangement=Arrangement.spacedBy(LajurSpacing.compact)) {
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-            horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            horizontalArrangement=Arrangement.spacedBy(LajurSpacing.compact)) {
             items.forEach { item -> key(item.id) {
                 val reveal=rememberReveal(item.label,Motion.FilterChipDuration)
-                Box(Modifier.heightIn(min=48.dp).testTag("remove-"+item.id)
+                Box(Modifier.heightIn(min=LajurSpacing.touchTarget).testTag("remove-"+item.id)
                     .semantics { contentDescription=s("Lepas filter ","Remove filter ")+item.label }
                     .motionClick { model.update { copy(filters=item.remove(filters)) } }
                     .revealAt(reveal,0,4f),contentAlignment=Alignment.Center) {
                     Row(Modifier.background(s.field,RoundedCornerShape(16.dp))
                         .padding(horizontal=10.dp,vertical=7.dp),verticalAlignment=Alignment.CenterVertically,
-                        horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                        horizontalArrangement=Arrangement.spacedBy(LajurSpacing.space(7))) {
                         Label(item.label,12,true,s.text)
                         LajurIcon(LajurGlyph.Clear,s.muted,Modifier.size(15.dp))
                     }
@@ -123,7 +126,7 @@ internal enum class JournalFold { Closed, Kinds, Periods }
 
 @Composable
 internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:JournalResult,model:LabModel,
-    showUpcoming:Boolean, month:java.time.YearMonth, fold:MutableState<JournalFold>, oldestFirst: MutableState<Boolean>) {
+    showUpcoming:Boolean, month:java.time.YearMonth, fold:MutableState<JournalFold>, oldestFirst: MutableState<Boolean>): Unit = LajurSlot(UiPart.Header) {
     val s=style
     fun edit()=model.update { copy(panel=Panel.Filters) }
     val summary=remember(f,book,s,month) {
@@ -160,11 +163,11 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
             }.background(androidx.compose.ui.graphics.lerp(s.card,s.text,if(layer==1).17f else .09f)))
         }
         Column(Modifier.fillMaxWidth().receiptPaper(s)
-            .padding(horizontal=16.dp,vertical=6.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            .padding(horizontal=16.dp,vertical=6.dp),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
         @Composable fun Net(modifier:Modifier) {
             if(result.count==0 || selectedKind==Kind.Transfer) {
                 Column(modifier.heightIn(min=52.dp).semantics(mergeDescendants=true){}.testTag("journal-context"),
-                    verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                    verticalArrangement=Arrangement.spacedBy(LajurSpacing.space(5))) {
                     if(result.count==0) {
                         Label(s("Hasil jurnal","Journal results"),12,color=s.muted)
                         Label(s("0 catatan","0 entries"),20,true)
@@ -176,8 +179,8 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
                 return
             }
             Column(modifier.heightIn(min=52.dp),
-                verticalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterVertically)) {
-                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                verticalArrangement=Arrangement.spacedBy(LajurSpacing.space(5),Alignment.CenterVertically)) {
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.space(5))) {
                     LajurIcon(LajurGlyph.Activity,s.blue,Modifier.size(18.dp))
                     Label(title,14,true,s.muted,modifier=Modifier.weight(1f))
                     if (!condensed && LocalDensity.current.fontScale <= 1.15f)
@@ -193,8 +196,8 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
         @Composable fun Plans() {
             val next=upcoming.firstOrNull()
             val tag=if(next==null) "journal-planned" else "journal-upcoming"
-            Row(Modifier.fillMaxWidth().testTag(tag).heightIn(min=48.dp).motionClick { model.update { copy(panel=Panel.Planned) } },
-                verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth().testTag(tag).heightIn(min=LajurSpacing.touchTarget).motionClick { model.update { copy(panel=Panel.Planned) } },
+                verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                 Box(Modifier.size(32.dp).background(s.symbolGold.copy(.12f), RoundedCornerShape(10.dp)),
                     contentAlignment = Alignment.Center) {
                     LajurIcon(LajurGlyph.Calendar, s.symbolGold, Modifier.size(18.dp))
@@ -233,14 +236,14 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
                     modifier=Modifier.testTag("journal-transfer-note"))
             }
             if(canExpand) MotionVisibility(showTotals) {
-                Column(Modifier.fillMaxWidth().testTag("journal-breakdown").padding(vertical=8.dp),
-                    verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                Column(Modifier.fillMaxWidth().testTag("journal-breakdown").padding(vertical=LajurSpacing.related),
+                    verticalArrangement=Arrangement.spacedBy(LajurSpacing.space(9))) {
                     Hairline()
                     if(result.income>0L || result.expense>0L)
                         RatioRail(listOf(result.income.toDouble() to s.green,result.expense.toDouble() to s.red))
                     @Composable fun Stat(label:String,amount:Long,ink:androidx.compose.ui.graphics.Color,beat:Int) {
                         Row(Modifier.fillMaxWidth().componentEntrance(beat),verticalAlignment=Alignment.CenterVertically,
-                            horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
                             Box(Modifier.size(7.dp).background(ink,androidx.compose.foundation.shape.CircleShape))
                             Label(label,13,true,s.muted,Modifier.weight(1f))
                             FittedRollingMoney(amount,16,ink,Modifier.weight(1.7f),align=androidx.compose.ui.text.style.TextAlign.End)
@@ -278,7 +281,7 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
                 }
             }
         }
-        if (summary.isNotEmpty()) Box(Modifier.padding(horizontal=10.dp)) { AppliedFilters(summary,model) }
+        if (summary.isNotEmpty()) Box(Modifier.padding(horizontal=LajurSpacing.control)) { AppliedFilters(summary,model) }
         returnTo?.takeIf { it.second==f }?.let { (prior,_) ->
             BareAction(s("Kembali ke hasil sebelumnya","Back to previous results"),
                 Modifier.fillMaxWidth().testTag("journal-return")) {
@@ -288,7 +291,7 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
             }
         }
         MotionVisibility(periods && result.count>0,follow=true) {
-            Box(Modifier.padding(horizontal=10.dp)) {
+            Box(Modifier.padding(horizontal=LajurSpacing.control)) {
                 JournalPeriods(JournalQuery(query,f,month),book,result,model) { scope ->
                     if(scope!=f) returnTo=(returnTo?.first ?: f) to scope
                     fold.value=JournalFold.Closed
@@ -309,7 +312,7 @@ internal fun JournalOption(book:Ledger,field:String,id:String?,title:String,sele
     Row(modifier.fillMaxWidth().heightIn(min=52.dp).clip(RoundedCornerShape(13.dp))
         .then(if(selected==null) Modifier.motionClick(onClick=open) else Modifier.motionSelect(selected,onClick=open))
         .padding(horizontal=8.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,
-        horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+        horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control)) {
         when {
             id==null -> Badge(LajurGlyph.Layers,s.muted)
             field=="account" -> book.accounts.find{it.id==id}?.let { AccountMark(it,36.dp) }
@@ -323,7 +326,7 @@ internal fun JournalOption(book:Ledger,field:String,id:String?,title:String,sele
                 val out=id==Kind.Expense.name
                 val color=if(out)s.red else s.green
                 Canvas(Modifier.size(36.dp).background(color.copy(.13f),RoundedCornerShape(12.dp))
-                    .padding(9.dp).graphicsLayer { rotationZ=if(out)0f else 180f }) {
+                    .padding(LajurSpacing.space(9)).graphicsLayer { rotationZ=if(out)0f else 180f }) {
                     val a=size.width*.17f
                     val b=size.width-a
                     fun line(x:Float,y:Float)=drawLine(color,Offset(b,a),Offset(x,y),2.dp.toPx(),StrokeCap.Round)
@@ -340,7 +343,7 @@ internal fun JournalOption(book:Ledger,field:String,id:String?,title:String,sele
 private class FilterPage(val key:String,val title:String,val subtitle:String,val options:Boolean=false,val body:@Composable ()->Unit)
 
 @Composable
-internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
+internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel): Unit = LajurSlot(UiPart.Filter) {
     val s=style
     val month=ledger.months[session.offset].month
     var draft by remember { mutableStateOf(session.filters) }
@@ -364,7 +367,7 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
                 }
             }
         }
-        return
+        return@LajurSlot
     }
     val count=remember(draft,session.filter,month,ledger) {
         if(!draft.valid) null else ledger.journalResult(JournalQuery(session.filter,draft,month)).count
@@ -457,7 +460,7 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
                         }
                     }
                     if(matches.isEmpty()) item("empty"){
-                        Label(s("Tidak ada hasil","No matches"),13,color=s.muted,modifier=Modifier.padding(12.dp)
+                        Label(s("Tidak ada hasil","No matches"),13,color=s.muted,modifier=Modifier.padding(LajurSpacing.item)
                             .semantics { liveRegion=LiveRegionMode.Polite })
                     }
                 }
@@ -558,7 +561,7 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
                 Label(error,12,color=s.red,modifier=Modifier.padding(bottom=6.dp)
                     .testTag("filter-error").semantics { liveRegion=LiveRegionMode.Polite })
             }
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
                 BareAction(s("Atur ulang","Reset"),Modifier.testTag("filter-reset")) { draft=JournalFilter(); panel="" }
                 CountAction(if(count==null)s("Terapkan","Apply") else s("Lihat $count catatan","Show $count entries"),
                     Modifier.weight(1f).testTag("filter-apply"),count!=null) {
@@ -577,7 +580,7 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
             }
             FilterActions()
         }
-        return
+        return@LajurSlot
     }
     ScrollableFormWithPinnedAction(if(page==null) formScroll else pageScroll,body={
         if(page!=null) {
@@ -620,11 +623,11 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
             details.forEachIndexed { i,item -> if(i>0) SheetRule(); SectionRow(item) }
         }
         CatalogGroup {
-            Row(Modifier.fillMaxWidth().padding(horizontal=14.dp).heightIn(min=54.dp),verticalAlignment=Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal=LajurSpacing.content).heightIn(min=54.dp),verticalAlignment=Alignment.CenterVertically) {
                 Label(s("Hanya transaksi yang memengaruhi arus kas","Only entries affecting cash flow"),13,true,modifier=Modifier.weight(1f))
                 SmallToggle(draft.cashOnly,draft.kind!=Kind.Transfer,"filter-cash",s("Hanya transaksi yang memengaruhi arus kas","Only entries affecting cash flow")) { draft=draft.copy(cashOnly=!draft.cashOnly) }
             }
-            if(ledger.refunds.isNotEmpty() || draft.refundsOnly) Row(Modifier.fillMaxWidth().padding(horizontal=14.dp).heightIn(min=54.dp),verticalAlignment=Alignment.CenterVertically) {
+            if(ledger.refunds.isNotEmpty() || draft.refundsOnly) Row(Modifier.fillMaxWidth().padding(horizontal=LajurSpacing.content).heightIn(min=54.dp),verticalAlignment=Alignment.CenterVertically) {
                 Label(s("Terkait pengembalian","Linked to refunds"),13,true,modifier=Modifier.weight(1f))
                 SmallToggle(draft.refundsOnly,true,"filter-refunds",s("Terkait pengembalian","Linked to refunds")) { draft=draft.copy(refundsOnly=!draft.refundsOnly) }
             }

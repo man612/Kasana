@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -107,7 +110,7 @@ internal fun SimilarEntryBody(review: SimilarEntry, ledger: Ledger) {
 }
 
 @Composable
-internal fun SimilarEntryActions(review: SimilarEntry, model: LabModel, enabled: Boolean, back: () -> Unit) {
+internal fun SimilarEntryActions(review: SimilarEntry, model: LabModel, enabled: Boolean, back: () -> Unit): Unit = LajurSlot(UiPart.Footer) {
     val s = style
     Column(verticalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {
         // Keep the affirmative action away from the previous Save target.
@@ -147,10 +150,10 @@ internal fun JournalChange(model: LabModel, saved: Boolean, canUndo: Boolean) {
     }
     Row(Modifier.fillMaxWidth().padding(top = LajurSpacing.item)
         .background(tone.copy(.09f), RoundedCornerShape(16.dp)).padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        horizontalArrangement = Arrangement.spacedBy(LajurSpacing.control), verticalAlignment = Alignment.CenterVertically) {
         LajurIcon(if (status == DiskStatus.Saved) LajurGlyph.Shield else LajurGlyph.Clock, tone, Modifier.size(20.dp))
         Column(Modifier.weight(1f).testTag("saved").semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-            verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            verticalArrangement = Arrangement.spacedBy(LajurSpacing.space(3))) {
             Label(if (saved) s("Perubahan diterapkan", "Changes applied") else s("Perubahan terakhir", "Last change"), 13, true)
             Label(s.commitMessage(status), 12, color = s.muted)
         }

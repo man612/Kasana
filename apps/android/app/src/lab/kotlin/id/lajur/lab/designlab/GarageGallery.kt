@@ -28,14 +28,14 @@ import java.time.LocalDate
     val palette=remember(base,hidden){Style(true,base.english,base.accent,hidden,base.tone)}
     CompositionLocalProvider(LocalStyle provides palette,LocalReducedMotion provides (quiet||LocalReducedMotion.current)){
         val s=style
-        Column(Modifier.fillMaxWidth().background(garageModalBase,garageGroup).padding(16.dp),
-            verticalArrangement=Arrangement.spacedBy(8.dp)){
+        Column(Modifier.fillMaxWidth().background(garageModalBase,garageGroup).padding(LajurSpacing.inset),
+            verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
             GarageLabel(s("Garasi · contoh lokal","Garage · local example"),18f,weight=730,lines=2)
             GaragePillTabs(listOf(s("Nilai kini","Current"),s("Sejak beli","Change")),tab,"sample-pill-"){tab=it}
             GarageAmount(if(tab==0)saved.toLong() else saved.toLong()-20000000L,28f,snow)
             GarageSetting(s("Samarkan nilai","Hide values"),hidden,"sample-mask"){hidden=!hidden}
             GarageSetting(s("Kurangi gerak","Reduce motion"),quiet,"sample-quiet"){quiet=!quiet}
-            Row(Modifier.heightIn(min=48.dp).fillMaxWidth().testTag("sample-enable").motionCheckbox(enabled){enabled=!enabled},
+            Row(Modifier.heightIn(min=LajurSpacing.touchTarget).fillMaxWidth().testTag("sample-enable").motionCheckbox(enabled){enabled=!enabled},
                 verticalAlignment=Alignment.CenterVertically){
                 GarageCheck(enabled,true)
                 GarageLabel(s("Aktifkan tindakan","Enable actions"),14f,Modifier.padding(start=10.dp),lines=2)
@@ -56,7 +56,7 @@ import java.time.LocalDate
                 issue=if(invalid||text.isEmpty())s("Periksa nilai.","Check amount.")else null){text=it}
             GarageAction(s("Simpan contoh","Save example"),"sample-save",R.drawable.garage_check,
                 enabled&&name.isNotBlank()&&!invalid&&text.isNotEmpty()&&!hidden&&saved!=text){saved=text}
-            GarageAction(s("Atur ulang","Reset"),"sample-reset",enabled=enabled,intent=GarageIntent.Destructive){
+            GarageAction(s("Atur ulang","Reset"),"sample-reset",enabled=enabled,intent=ActionIntent.Destructive){
                 name="Motor kampus";saved="18500000";text=saved;invalid=false;date=through;tab=0;section=""
                 type=VehicleType.Motorcycle;preset=type.defaultPreset()
             }

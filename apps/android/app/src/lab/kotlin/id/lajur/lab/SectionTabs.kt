@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -82,10 +85,10 @@ internal fun Session.switchSection(origin: Panel, target: Panel, expected: Ledge
 }
 
 @Composable
-internal fun SectionTabs(session: Session, model: LabModel, choice:ChoiceMotion = remember { ChoiceMotion() }) {
-    val origin = session.panel ?: return
+internal fun SectionTabs(session: Session, model: LabModel, choice:ChoiceMotion = remember { ChoiceMotion() }): Unit = LajurSlot(UiPart.Tabs) {
+    val origin = session.panel ?: return@LajurSlot
     val links = sectionLinks(origin)
-    if (links.isEmpty()) return
+    if (links.isEmpty()) return@LajurSlot
     val s = style
     val warning = links.any { it.target == Panel.AiModels } &&
         session.aiConfiguration.profiles.any { it.health == AiHealth.Invalid }
@@ -115,7 +118,7 @@ internal fun SectionTabs(session: Session, model: LabModel, choice:ChoiceMotion 
             paneTitle = groupTitle
             collectionInfo = CollectionInfo((links.size + columns - 1) / columns, columns)
         }.clip(RoundedCornerShape(17.dp))
-            .background(s.field).padding(4.dp).then(choice.track(
+            .background(s.field).padding(LajurSpacing.caption).then(choice.track(
                 androidx.compose.ui.graphics.lerp(if(s.dark)s.field else s.card,s.blue,if(s.dark).16f else .085f),13.dp))) {
             for (line in links.chunked(columns)) {
                 Row(Modifier.fillMaxWidth()) {
@@ -126,7 +129,7 @@ internal fun SectionTabs(session: Session, model: LabModel, choice:ChoiceMotion 
                         val ink = animateColorAsState(if(choice.covered(tag, selected)) s.blue else s.text,
                             if(LocalReducedMotion.current) snap() else tween(Motion.FilterChipDuration),
                             label="Section ink")
-                        Box(Modifier.weight(1f).heightIn(min = 48.dp)
+                        Box(Modifier.weight(1f).heightIn(min = LajurSpacing.touchTarget)
                             .clip(RoundedCornerShape(13.dp)).then(choice.field(tag, selected))
                             .testTag(tag).semantics {
                                 collectionItemInfo = CollectionItemInfo(index / columns, 1, index % columns, 1)
@@ -149,7 +152,7 @@ internal fun SectionTabs(session: Session, model: LabModel, choice:ChoiceMotion 
                                 true
                             }.motionSelect(selected, enabled = enabled, role = Role.Tab) {
                                 model.update { switchSection(origin, link.target, session.ledger) }
-                            }.padding(6.dp), contentAlignment = Alignment.Center) {
+                            }.padding(LajurSpacing.compact), contentAlignment = Alignment.Center) {
                             Label(labels.getValue(link.target), 13, selected, ink.value,
                                 align = TextAlign.Center)
                         }
@@ -158,7 +161,7 @@ internal fun SectionTabs(session: Session, model: LabModel, choice:ChoiceMotion 
             }
             if (warning) Label(s("Model · Periksa koneksi yang gagal atau belum diuji.",
                 "Models · Check failed or untested connections."), 13, true, s.red,
-                Modifier.testTag("section-model-warning").semantics { liveRegion = LiveRegionMode.Polite }.padding(8.dp))
+                Modifier.testTag("section-model-warning").semantics { liveRegion = LiveRegionMode.Polite }.padding(LajurSpacing.related))
         }
     }
 }

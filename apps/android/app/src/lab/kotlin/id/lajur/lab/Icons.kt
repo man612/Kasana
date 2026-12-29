@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -22,7 +25,7 @@ import androidx.compose.ui.unit.dp
 // Tab and panel clocks are shared. A settled menu schedules no icon frames.
 internal val LocalIconProgress = staticCompositionLocalOf<State<Float>?> { null }
 internal enum class LajurGlyph { Loan, Layers, Dial, Clock, Gauge, Cards, Activity, Tiles, Repeat, Home, Scan, Plus, Sliders, Calendar, Wallet, List, Chart, Target, Tag, Shield, Gear, Link, Person, Group, Trash, Box, Spark, Transfer, Globe, Vehicle, Motorcycle, Bicycle, Boat, Plane, Mobility, Bell, Search, Clear, Export, Checklist, Banknote, Bookmark }
-@Composable internal fun LajurIcon(glyph: LajurGlyph, ink: Color, modifier: Modifier = Modifier) {
+@Composable internal fun LajurIcon(glyph: LajurGlyph, ink: Color, modifier: Modifier = Modifier): Unit = LajurSlot(UiPart.Icon) {
     val clock = if (LocalReducedMotion.current) null else LocalReveal.current ?: LocalIconProgress.current
     val pressure = LocalIconPressure.current
     val change = changePhase(glyph,Motion.EditorIconDuration)
@@ -172,7 +175,7 @@ internal enum class LajurGlyph { Loan, Layers, Dial, Clock, Gauge, Cards, Activi
 }
 // Stable selection geometry: the icon slot never appears/disappears on tap.
 // A single retargetable spring drives the fill and two-stroke checkmark.
-@Composable internal fun SelectionGlyph(selected:Boolean,modifier:Modifier=Modifier,multiple:Boolean=false){
+@Composable internal fun SelectionGlyph(selected:Boolean,modifier:Modifier=Modifier,multiple:Boolean=false): Unit = LajurSlot(UiPart.Check) {
     val s=style
     val reduced=LocalReducedMotion.current
     val phase=animateFloatAsState(if(selected)1f else 0f,

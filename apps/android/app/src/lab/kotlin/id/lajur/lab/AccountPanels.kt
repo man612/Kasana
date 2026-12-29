@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -34,7 +37,7 @@ import kotlin.math.roundToInt
 import id.lajur.mobile.checkedSum
 
 @Composable
-private fun AccountTwoChoice(left: String, right: String, selected: Boolean, tag: String, enabled: Boolean=true, choose: (Boolean)->Unit) {
+private fun AccountTwoChoice(left: String, right: String, selected: Boolean, tag: String, enabled: Boolean=true, choose: (Boolean)->Unit): Unit = LajurSlot(UiPart.Selector) {
     ChoiceSegments(listOf(left, right), if (selected) 1 else 0, { "$tag-$it" },
         enabled = { enabled }, inverse = true) { choose(it == 1) }
 }
@@ -159,7 +162,7 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
     ScrollableFormWithPinnedAction(mainScroll,body={
     RevealItem(0) { Card {
         Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically,
-            horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+            horizontalArrangement=Arrangement.spacedBy(LajurSpacing.inset)) {
             FolioCard(preview,Modifier.fillMaxWidth(.37f).aspectRatio(1.586f).testTag("account-preview")
                 .graphicsLayer{
                     val p=previewPhase?.let{Motion.reveal(it.value,0)} ?: 1f
@@ -167,7 +170,7 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
                     scaleY=scaleX
                     rotationZ=-3f*(1f-p)
                 })
-            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                 Label(name.trim().ifBlank{s("Akun baru","New account")},18,true)
                 Label(s.accountKind(kind.key)+" · IDR",13,color=s.muted)
             }
@@ -301,21 +304,21 @@ internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
         val balance=ledger.balances.getValue(account)
         RevealItem(0) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.sheetCard)
-                .portfolioWeave(s).padding(LajurSpacing.inset), verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                .portfolioWeave(s).padding(LajurSpacing.inset), verticalArrangement=Arrangement.spacedBy(LajurSpacing.control)) {
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
                 FolioCard(account,Modifier.width(80.dp).aspectRatio(1.586f))
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                     Label(account.name,17,true)
                     Label(account.withProvider(s.accountCaption(ledger,account.id)+" · IDR"),12,color=s.muted)
                 }
                 if(manual && info!=null)BareAction(s("Ubah","Edit"),Modifier.testTag("account-edit")) {model.update{copy(panel=Panel.AccountEdit, saveFailed=false)}}
             }
-            Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                 Label(s("Saldo saat ini","Current balance"),13,color=s.muted)
                 FittedRollingMoney(balance,36,modifier=Modifier.testTag("account-balance"))
                 if((info?.creditLimit ?: 0)>0) Label(s("Limit kredit ","Credit limit ")+s.money(info!!.creditLimit),12,color=s.muted)
             }
-            if(active) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            if(active) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
                 Action(s("Catat transaksi","Record entry"),Modifier.weight(1f).testTag("account-record"),true) {
                     model.update {contextEntry(ledger, Panel.AccountDetail)}
                 }
@@ -376,7 +379,7 @@ internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
             }else{
                 SheetRule()
                 Label(s("Belum ada transaksi di akun ini.","No transactions in this account yet."),13,color=s.muted,
-                    modifier=Modifier.padding(14.dp))
+                    modifier=Modifier.padding(LajurSpacing.content))
             }
         } }
         Label(s("Pengaturan akun","Account settings"),13,true,s.muted)
@@ -389,7 +392,7 @@ internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
                 destination(AccountPage.Manage,s("Saldo awal dan arsip","Opening balance and archive"))
                 SheetRule()
             }
-            Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.padding(LajurSpacing.content),verticalArrangement=Arrangement.spacedBy(LajurSpacing.control)) {
                 ReceiptField(s("Saldo awal","Opening balance"),s.money(account.opening))
                 ReceiptField(s("Pembayaran bawaan","Default payment"),info?.defaultPayment?.let{s.payment(it)} ?: s("Tidak ada","None"))
                 ledger.groupForAccount(account.id)?.let{ReceiptField(s("Grup akun","Account group"),it.name)}
@@ -432,15 +435,15 @@ internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
     val valid=delta!=null&&delta!=0L&&time!=null&&(day!=ledger.asOf||time<=ledger.asOfTime)
     FormWithPinnedAction(body={
     RevealItem(0) { Card {
-        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
             AccountMark(account,42.dp)
-            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                 Label(account.name,15,true)
                 Label(s("Saldo saat ini","Current balance"),12,color=s.muted)
             }
         }
         FittedRollingMoney(current,26,modifier=Modifier.testTag("adjust-before"))
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(LajurSpacing.caption))
         AccountTwoChoice(s("Atur ke","Set to"),s("Ubah sebesar","Adjust by"),byMode,"adjust-mode",enabled){byMode=it}
         if(byMode) {
             AccountTwoChoice(s("Tambah","Increase"),s("Kurangi","Decrease"),subtract,"adjust-direction",enabled){subtract=it}
@@ -465,7 +468,7 @@ internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
         CatalogRow(s("Tanggal efektif","Effective date"),s.day(day)+" "+day.year,glyph=LajurGlyph.Calendar,
             modifier=Modifier.testTag("adjust-date"),mode=RowMode.Disclosure(calendar),open={calendar=!calendar})
         if(calendar) {
-            Column(Modifier.fillMaxWidth().padding(6.dp)) {
+            Column(Modifier.fillMaxWidth().padding(LajurSpacing.compact)) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     PeriodStep(false,s("Bulan sebelumnya","Previous month"),enabled=month.atDay(1)>earliest){month=month.minusMonths(1)}
                     Label(s.month(month),15,true,modifier=Modifier.weight(1f),align=TextAlign.Center)
@@ -518,7 +521,7 @@ internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
                                         val date=month.atDay(n);val allowed=date in earliest..ledger.asOf
                                         Box(Modifier.weight(1f).height(48.dp).testTag("adjust-day-"+date).semantics{contentDescription=date.toString()}
                                             .motionSelect(day==date,enabled&&allowed){day=date;calendar=false}
-                                            .padding(2.dp).clip(CircleShape).background(if(day==date)s.text else androidx.compose.ui.graphics.Color.Transparent),
+                                            .padding(LajurSpacing.space(2)).clip(CircleShape).background(if(day==date)s.text else androidx.compose.ui.graphics.Color.Transparent),
                                             contentAlignment=Alignment.Center) {
                                             Label(n.toString(),13,day==date,if(!allowed)s.muted.copy(.4f) else if(day==date)s.actionText else s.text)
                                         }
@@ -530,7 +533,7 @@ internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
                 }
             }
         }
-        Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(LajurSpacing.control),verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
             Label(s("Jam (HH:mm)","Time (HH:mm)"),13,true,s.muted)
             Field(clock,s("Jam","Time"),"adjust-clock"){if(enabled)clock=it.take(5)}
             Label(s("Catatan","Note"),13,true,s.muted)

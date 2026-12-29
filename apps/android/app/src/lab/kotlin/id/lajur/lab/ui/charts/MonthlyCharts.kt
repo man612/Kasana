@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.*
@@ -113,7 +116,7 @@ internal fun SpendingReport(book:Ledger,month:MonthView,model:LabModel) {
     if(page==0){
         if(!s.masked) Card {
             @Composable fun Focus(m:Modifier){
-                Column(m,verticalArrangement=Arrangement.spacedBy(4.dp)){
+                Column(m,verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)){
                     Label(s("Kategori terbesar","Largest category"),13,color=s.muted)
                     Label(largest.first.name,16,true)
                     FittedRollingMoney(largest.second,18)
@@ -124,7 +127,7 @@ internal fun SpendingReport(book:Ledger,month:MonthView,model:LabModel) {
                 Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
                     SpendingDonut(month,Modifier.size(138.dp),share(largest.second).orEmpty())
                 }
-            }else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
+            }else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.content)){
                 SpendingDonut(month,Modifier.size(118.dp),share(largest.second).orEmpty())
                 Focus(Modifier.weight(1f))
             }
@@ -156,7 +159,7 @@ private fun SpendingDonut(month: MonthView, modifier: Modifier, largestShare:Str
     val progress = rememberReveal(month.month, Motion.SpendingChartDuration)
     val s = style
     Box(modifier, contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize().padding(4.dp)) {
+        Canvas(Modifier.fillMaxSize().padding(LajurSpacing.caption)) {
             val stroke = 11.dp.toPx()
             val diameter = size.minDimension - stroke
             val top = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
@@ -211,10 +214,10 @@ private fun FlowSplit(month:MonthView) {
     val b=percent(total-covered)
     val reveal=rememberReveal(month.month,Motion.ChartDuration)
     Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription="$source. $used $a. $left $b" },
-        verticalArrangement=Arrangement.spacedBy(6.dp)) {
+        verticalArrangement=Arrangement.spacedBy(LajurSpacing.compact)) {
         Label(source,13,true,s.muted)
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-            horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
             Spacer(Modifier.weight(1.6f).height(112.dp).drawWithCache {
                 val w=size.width
                 val rail=5.dp.toPx()
@@ -246,7 +249,7 @@ private fun FlowSplit(month:MonthView) {
                 }
             })
             Column(Modifier.weight(1f).heightIn(min=112.dp),
-                verticalArrangement=Arrangement.spacedBy(12.dp,Alignment.CenterVertically)) {
+                verticalArrangement=Arrangement.spacedBy(LajurSpacing.item,Alignment.CenterVertically)) {
                 Column {
                     Label(used,12,color=s.muted)
                     Label(a,20,true,primary)
@@ -263,7 +266,7 @@ private fun FlowSplit(month:MonthView) {
 internal enum class FlowView { Summary, Bars, Distribution }
 
 @Composable
-internal fun CashFlow(month: MonthView, ledger: Ledger, model: LabModel, view:FlowView=FlowView.Summary) {
+internal fun CashFlow(month: MonthView, ledger: Ledger, model: LabModel, view:FlowView=FlowView.Summary): Unit = LajurSlot(UiPart.Flow) {
     val s=style
     val net=Math.subtractExact(month.income,month.expense)
     Column(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=8.dp),
@@ -272,7 +275,7 @@ internal fun CashFlow(month: MonthView, ledger: Ledger, model: LabModel, view:Fl
             .motionClick { model.update { copy(panel=Panel.Report,report=ReportKind.CashFlow) } },
             verticalAlignment=Alignment.CenterVertically) {
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
-                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.compact)) {
                     LajurIcon(LajurGlyph.Activity,s.blue,Modifier.size(19.dp))
                     Label(s("Arus kas bersih","Net cash flow"),15,true,s.muted,Modifier.weight(1f))
                     if (LocalDensity.current.fontScale <= 1.15f)
@@ -305,7 +308,7 @@ internal fun CashFlow(month: MonthView, ledger: Ledger, model: LabModel, view:Fl
                 model.update { openJournal(JournalFilter(monthOnly=true,kind=kind,cashOnly=true)) }
             }.padding(horizontal=10.dp,vertical=9.dp),
                 verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
-                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.compact)) {
                     Box(Modifier.size(7.dp).background(tone,CircleShape))
                     Label(if(income)s("Pemasukan","Income") else s("Pengeluaran","Expenses"),13,
                         color=s.muted,modifier=Modifier.weight(1f))
@@ -317,7 +320,7 @@ internal fun CashFlow(month: MonthView, ledger: Ledger, model: LabModel, view:Fl
         if(LocalDensity.current.fontScale>1.15f || maxOf(month.income,month.expense)>999999999L) {
             Metric(true,Modifier.fillMaxWidth())
             Metric(false,Modifier.fillMaxWidth())
-        } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
             Metric(true,Modifier.weight(1f).fillMaxHeight())
             Metric(false,Modifier.weight(1f).fillMaxHeight())
         }
@@ -345,7 +348,7 @@ private fun FlowRail(name: String, amount: Long, cap: Long, tint: Color) {
         Label(name, 12, true, modifier = Modifier.weight(1f))
         AmountColumn(s.money(amount))
     }
-    Box(Modifier.fillMaxWidth().padding(vertical = 5.dp).height(6.dp).clip(CircleShape).background(s.field)) {
+    Box(Modifier.fillMaxWidth().padding(vertical = LajurSpacing.space(5)).height(6.dp).clip(CircleShape).background(s.field)) {
         val ratio = (amount.toDouble() / cap).toFloat().coerceIn(0f, 1f)
         val reduced = LocalReducedMotion.current
         val fraction = animateFloatAsState(ratio, if (reduced) snap() else Motion.flowSpring(), label = "Cash flow bar")
@@ -356,11 +359,11 @@ private fun FlowRail(name: String, amount: Long, cap: Long, tint: Color) {
 @Composable
 private fun CategoryLine(category: Category, amount: Long, total: Long) {
     val tone = pigment(category.color)
-    Row(Modifier.fillMaxWidth().heightIn(min = 51.dp).padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 51.dp).padding(vertical = LajurSpacing.caption),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.space(7))) {
         Entity(category)
         ValuePair(style.money(amount), Modifier.weight(1f)) {
-          Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
             Label(category.name, 13, true)
             if (total > 0) Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(style.field)) {
                 Box(Modifier.fillMaxWidth((amount.toDouble() / total).toFloat().coerceIn(0f, 1f)).fillMaxHeight().background(tone))
@@ -378,20 +381,20 @@ private fun AmountColumn(amount: String, ink: Color = style.text) {
 
 @Composable
 internal fun Trend(month: MonthView, modifier: Modifier, selected: Int = month.points.lastIndex,
-    showGuide: Boolean = false, tracking: Boolean = false, foil: Boolean = false) {
+    showGuide: Boolean = false, tracking: Boolean = false, foil: Boolean = false): Unit = LajurSlot(UiPart.Trend) {
     val points = month.points
     val s = style
     val strokeInk=if (foil) lerp(s.blue,s.text,.18f) else s.blue
     val description = s("Saldo akhir hari · ","Closing balance · ")+s.day(points[selected].date)+" "+points[selected].date.year+" · "+s.money(points[selected].value)
     if(s.masked){
         Spacer(modifier.semantics{contentDescription=description})
-        return
+        return@LajurSlot
     }
     val reduced = LocalReducedMotion.current
     val chartReveal = rememberReveal(month.month, Motion.ChartDuration)
     val visualSelection = animateFloatAsState(selected.toFloat(),
         if (reduced || tracking) snap() else Motion.trendSpring(), label = "Trend marker")
-    Spacer(modifier.semantics { contentDescription = description }.padding(6.dp).drawWithCache {
+    Spacer(modifier.semantics { contentDescription = description }.padding(LajurSpacing.compact).drawWithCache {
         val low = points.minOf { it.value }
         val range = points.maxOf { it.value }.toDouble() - low.toDouble()
         val coords = points.mapIndexed { index, point ->

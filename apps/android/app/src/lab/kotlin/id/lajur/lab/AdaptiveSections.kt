@@ -111,7 +111,7 @@ internal fun twoPaneSize(width:Int,height:Int,scale:Float)=width>=840 && height>
             if(compact)contentDescription=title
         }
         .padding(horizontal=12.dp,vertical=10.dp),
-        horizontalArrangement=if(compact)Arrangement.Center else Arrangement.spacedBy(12.dp),
+        horizontalArrangement=if(compact)Arrangement.Center else Arrangement.spacedBy(LajurSpacing.item),
         verticalAlignment=Alignment.CenterVertically){
         val color=if(selected)s.blue else s.text
         if(rail) LajurIcon(icon,color,Modifier.size(20.dp)) else Badge(icon,symbolColor(icon))
@@ -135,16 +135,16 @@ internal fun twoPaneSize(width:Int,height:Int,scale:Float)=width>=840 && height>
     var help by remember { mutableStateOf(false) }
     Column((if(rail) Modifier.width(if(collapsed)64.dp else 232.dp) else Modifier.fillMaxWidth())
         .fillMaxHeight().testTag(if(rail)"section-rail" else "settings-index")
-        .verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(5.dp)){
+        .verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(LajurSpacing.space(5))){
         if(rail){
             val action=if(collapsed)s("Perluas menu","Expand menu") else s("Ringkas menu","Collapse menu")
-            Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("rail-toggle").motionClick(enabled) {
+            Row(Modifier.fillMaxWidth().heightIn(min=LajurSpacing.touchTarget).testTag("rail-toggle").motionClick(enabled) {
                 model.update {
                     if(panel!=origin || ledger!==session.ledger || !sectionReady())this
                     else if(report)copy(reportRailCollapsed=!reportRailCollapsed)
                     else copy(settingsRailCollapsed=!settingsRailCollapsed)
                 }
-            }.semantics{ contentDescription=action }.padding(12.dp),
+            }.semantics{ contentDescription=action }.padding(LajurSpacing.item),
                 horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
                 if(!collapsed)Label(title,16,true,modifier=Modifier.weight(1f))
                 LajurIcon(LajurGlyph.Tiles,s.blue,Modifier.size(20.dp))
@@ -187,14 +187,14 @@ internal fun twoPaneSize(width:Int,height:Int,scale:Float)=width>=840 && height>
         }
         SheetRule()
         val home=s("Ke dasbor","Dashboard")
-        Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("rail-home").motionClick(enabled){
+        Row(Modifier.fillMaxWidth().heightIn(min=LajurSpacing.touchTarget).testTag("rail-home").motionClick(enabled){
             model.update{
                 if(panel!=origin || ledger!==session.ledger || !sectionReady())this
                 else copy(tab=Tab.Dashboard,panel=null,directoryReturn=null,feature=null,settingsIndex=false,settingsPreview=null,
                     sectionTrail=emptyList(),sectionKeyboardFocus=null)
             }
-        }.semantics{contentDescription=home}.padding(12.dp),verticalAlignment=Alignment.CenterVertically,
-            horizontalArrangement=if(collapsed)Arrangement.Center else Arrangement.spacedBy(12.dp)){
+        }.semantics{contentDescription=home}.padding(LajurSpacing.item),verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=if(collapsed)Arrangement.Center else Arrangement.spacedBy(LajurSpacing.item)){
             LajurIcon(LajurGlyph.Wallet,s.blue,Modifier.size(20.dp))
             if(!collapsed)Label(home,14,true,s.blue)
         }
@@ -205,7 +205,7 @@ internal fun twoPaneSize(width:Int,height:Int,scale:Float)=width>=840 && height>
             MotionVisibility(help,follow=true){Label(if(report)s.reportDescription(session.report) else
                 s("Atur tampilan dan bahasa di Pribadi. Buka Ruang kerja untuk kategori, rekening, dan data. Fitur daring memakai contoh lokal.",
                   "Use Personal for display and language. Workspace contains categories, accounts and data. Online features use local examples."),
-                13,color=s.muted,modifier=Modifier.testTag("rail-guide").padding(8.dp))}
+                13,color=s.muted,modifier=Modifier.testTag("rail-guide").padding(LajurSpacing.related))}
         }
     }
 }

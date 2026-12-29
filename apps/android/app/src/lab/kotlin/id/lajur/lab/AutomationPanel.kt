@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -51,7 +54,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
     var search by remember{mutableStateOf("")}
     DetailChoice(title,options.filter{it.first in ids}.joinToString(", "){it.second}.ifBlank{s("Pilih","Choose")},Modifier.testTag(tag),expanded=expanded){picker.value=if(expanded)null else tag}
     MotionVisibility(expanded,follow=true){
-        Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+        Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.compact)){
             SearchEntry(search,s("Cari","Search"),"$tag-search"){search=it.take(100)}
             val matches=options.filter{it.second.contains(search.trim(),true)}
             var limit by remember(search){mutableIntStateOf(12)}
@@ -75,7 +78,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
         }
     }
 }
-@Composable private fun ConditionForm(picker:MutableState<String?>,c:AutoCondition,index:Int,ledger:Ledger,change:(AutoCondition)->Unit){
+@Composable private fun ConditionForm(picker:MutableState<String?>,c:AutoCondition,index:Int,ledger:Ledger,change:(AutoCondition)->Unit): Unit = LajurSlot(UiPart.Form) {
     val s=style;val tag="auto-c-$index"
     AutoChoice(picker,s("Bidang","Field"),c.field,AutoField.entries,s::fieldName,"$tag-field"){change(conditionFor(it))}
     AutoChoice(picker,s("Operator","Operator"),c.op,c.field.operators(),s::opName,"$tag-op"){change(c.copy(op=it))}
@@ -98,7 +101,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
             {if(it==Kind.Income)s("Pemasukan","Income")else s("Pengeluaran","Expense")},"$tag-direction"){change(c.copy(direction=it))}
     }
 }
-@Composable private fun ActionForm(picker:MutableState<String?>,a:AutoAction,index:Int,ledger:Ledger,options:List<AutoActionKind>,change:(AutoAction)->Unit){
+@Composable private fun ActionForm(picker:MutableState<String?>,a:AutoAction,index:Int,ledger:Ledger,options:List<AutoActionKind>,change:(AutoAction)->Unit): Unit = LajurSlot(UiPart.Form) {
     val s=style;val tag="auto-a-$index"
     AutoChoice(picker,s("Aksi","Action"),a.kind,options,s::actionName,"$tag-kind"){change(AutoAction(it))}
     if(a.kind==AutoActionKind.Note){
@@ -181,7 +184,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
                 Label(ruleText,14)
                 Label(s("Lakukan","Then"),12,true,s.muted)
                 Label(r.actions.joinToString(", "){s.actionName(it.kind)}+if(result.isBlank())"" else " · "+result,14)
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.compact),verticalAlignment=Alignment.CenterVertically){
                     if(ledger.catalog.automations.size>1 && visible.size==ledger.catalog.automations.size) {
                         RuleStep(false,i>0,"auto-up-"+r.id){mutate({moveRule(r.id,-1)})}
                         RuleStep(true,i<ledger.catalog.automations.lastIndex,"auto-down-"+r.id){mutate({moveRule(r.id,1)})}
@@ -192,7 +195,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
                     SmallToggle(r.enabled,ledger.validRule(r)&&!session.saving,"auto-toggle-"+r.id,
                         s("Aktifkan ","Enable ")+r.name) { mutate({saveRule(r.copy(enabled=!r.enabled))}) }
                 }
-                Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                Row(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.compact)){
                     Action(s("Cek transaksi lama","Review past entries"),Modifier.weight(1.7f).testTag("auto-history-"+r.id),enabled=ledger.validRule(r)){
                         model.reviewHistory(ledger,Panel.Automations,r.id)
                     }
@@ -257,7 +260,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
                         "Review limited to the latest 5,000 transactions."),13,color=s.muted)
                     if (preview.matches.isEmpty()) Label(s("Tidak ada perubahan untuk diterapkan.",
                         "No changes to apply."),14,true,modifier=Modifier.testTag("history-empty"))
-                    else Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    else Row(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                         Action(s("Pilih semua","Select all"),Modifier.weight(1f).testTag("history-all")){model.update{copy(autoSelected=preview.matches.map{it.id}.toSet())}}
                         Action(s("Kosongkan","Clear"),Modifier.weight(1f).testTag("history-clear")){model.update{copy(autoSelected=emptySet())}}
                     }
@@ -300,7 +303,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
     }
 }
 
-@Composable private fun RuleStep(down:Boolean,enabled:Boolean,tag:String,click:()->Unit) {
+@Composable private fun RuleStep(down:Boolean,enabled:Boolean,tag:String,click:()->Unit): Unit = LajurSlot(UiPart.Row) {
     val s=style
     val label=if(down)s("Turunkan prioritas","Lower priority") else s("Naikkan prioritas","Raise priority")
     Box(Modifier.size(48.dp).testTag(tag).semantics { contentDescription=label;role=Role.Button }

@@ -68,13 +68,13 @@ internal fun Ledger.garageMatches(p:VehicleProfile,query:String,s:Style):Boolean
             LazyColumn(Modifier.weight(1f).testTag("garage-options")){
                 item {
                     GarageSearch(query,s("Cari nama atau model","Find name or model"),"garage-query"){query=it}
-                    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical=8.dp)){
+                    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical=LajurSpacing.related)){
                         GaragePillTabs(listOf(s("Semua","All"),s("Motor","Moto"),s("Mobil","Cars"),s("Mobilitas","Mobility")),
                             filter,"garage-family-",(maxWidth-6.dp)/4,small=true){filter=it}
                     }
                     if(rows.isEmpty()){
-                        GarageLabel(s("Kendaraan tidak ditemukan","No matches"),15f,Modifier.padding(vertical=12.dp),mist,lines=2)
-                        GarageAction(s("Hapus pencarian","Clear search"),"garage-clear",intent=GarageIntent.Secondary){query="";filter=0}
+                        GarageLabel(s("Kendaraan tidak ditemukan","No matches"),15f,Modifier.padding(vertical=LajurSpacing.item),mist,lines=2)
+                        GarageAction(s("Hapus pencarian","Clear search"),"garage-clear",intent=ActionIntent.Secondary){query="";filter=0}
                     }
                 }
                 itemsIndexed(rows,key={_,p->p.id}){i,p->
@@ -83,9 +83,9 @@ internal fun Ledger.garageMatches(p:VehicleProfile,query:String,s:Style):Boolean
                     Column(Modifier.fillMaxWidth().background(fill).testTag("garage-check-"+p.id)
                         .motionCheckbox(checked){chosen=if(checked)chosen-p.id else chosen+p.id}){
                         if(i>0)Box(Modifier.padding(start=68.dp).fillMaxWidth().height(1.dp).background(snow.copy(.08f)))
-                        Row(Modifier.heightIn(min=77.dp).padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
+                        Row(Modifier.heightIn(min=77.dp).padding(vertical=LajurSpacing.related),verticalAlignment=Alignment.CenterVertically){
                             GarageThumb(media,p,Modifier.size(56.dp,48.dp))
-                            Column(Modifier.weight(1f).padding(horizontal=12.dp)){
+                            Column(Modifier.weight(1f).padding(horizontal=LajurSpacing.item)){
                                 GarageLabel(book.vehicleAccount(p.id).name,14.5f,weight=650,lines=2)
                                 GarageLabel(p.make+" "+p.model,11f,Modifier.padding(top=4.dp),mist,lines=2)
                             }
@@ -94,13 +94,13 @@ internal fun Ledger.garageMatches(p:VehicleProfile,query:String,s:Style):Boolean
                     }
                 }
                 item{
-                    Column(Modifier.padding(vertical=12.dp).clip(garageGroup).background(graphite)){
+                    Column(Modifier.padding(vertical=LajurSpacing.item).clip(garageGroup).background(graphite)){
                         GarageSetting(s("Tampilkan grafik","Show chart"),visit.chart,"garage-show-chart"){visit.chart=!visit.chart}
                         GarageSetting(s("Samarkan nilai","Hide amounts"),s.masked,"garage-hide",toggle=eye)
                     }
                 }
             }
-            if(chosen.isNotEmpty())Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
+            if(chosen.isNotEmpty())Row(Modifier.fillMaxWidth().heightIn(min=LajurSpacing.touchTarget),verticalAlignment=Alignment.CenterVertically){
                 GarageLabel(s("Terpilih","Selected")+" · "+chosen.size,13f,Modifier.weight(.4f),mist,lines=2)
                 Box(Modifier.weight(.6f)){GarageAmount(total,19f,snow)}
             }

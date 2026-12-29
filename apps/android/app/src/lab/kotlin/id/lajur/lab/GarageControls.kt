@@ -1,5 +1,10 @@
 package id.lajur.lab
 
+import id.lajur.mobile.ButtonVariant
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.LocalLajurUi
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -8,7 +13,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -38,29 +42,39 @@ internal val garageDanger = pigment("#FF6C70")
 internal val garageError = pigment("#FF8286")
 internal val garageGroup = SoftCorner(35.dp)
 
-internal enum class GarageIntent { Primary, Secondary, Destructive }
-
 @Composable internal fun GarageAction(
     text:String, tag:String, icon:Int?=null, enabled:Boolean=true,
-    intent:GarageIntent=GarageIntent.Primary, compact:Boolean=false, click:()->Unit
+    intent:ActionIntent=ActionIntent.Primary, compact:Boolean=false, click:()->Unit
 ) {
     val fill by garageColor(when {
         !enabled -> pigment("#292B30")
-        intent==GarageIntent.Destructive -> garageDanger
-        intent==GarageIntent.Secondary -> pigment("#303237")
+        intent==ActionIntent.Destructive -> garageDanger
+        intent==ActionIntent.Secondary -> pigment("#303237")
         else -> enamel
     })
     val ink by garageColor(when {
         !enabled -> pigment("#A1A5AD")
-        intent==GarageIntent.Secondary -> snow
+        intent==ActionIntent.Secondary -> snow
         else -> garageModalBase
     })
-    Row(Modifier.fillMaxWidth().heightIn(min=if(compact)52.dp else 56.dp).testTag(tag)
-        .motionClick(enabled,role=Role.Button, onClick=click).background(fill,GarageCapsule)
-        .padding(horizontal=if(compact)10.dp else 18.dp,vertical=10.dp),
-        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center) {
-        if(icon!=null){ GarageIcon(icon,ink,18,Modifier.garageCue(if(enabled && icon==R.drawable.garage_check)Cue.Success else Cue.Icon,enabled)); Spacer(Modifier.width(9.dp)) }
-        GarageLabel(text,15.5f,Modifier.garageCue(Cue.Status,text),ink,730,spacing=-.02f,lines=3)
+    val height = if (compact) LocalLajurUi.current.metrics.fieldHeight else LocalLajurUi.current.metrics.prominentHeight
+    val inset = if (compact) LocalLajurUi.current.metrics.compactInset else LocalLajurUi.current.metrics.prominentInset
+    val cue = if (enabled && icon == R.drawable.garage_check) Cue.Success else Cue.Icon
+    val glyph: (@Composable () -> Unit)? = if (icon == null) null else ({
+        GarageIcon(icon, ink, 18, Modifier.garageCue(cue, enabled))
+    })
+    ActionFace(text, Modifier.fillMaxWidth().testTag(tag), intent, enabled, click, glyph,
+        if (compact) ButtonVariant.Compact else ButtonVariant.Prominent) {
+        Row(Modifier.fillMaxWidth().heightIn(min = height).testTag(tag)
+            .motionClick(enabled, role = Role.Button, onClick = click).background(fill, GarageCapsule)
+            .padding(horizontal = inset, vertical = LocalLajurUi.current.metrics.actionVertical),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+            if (glyph != null) {
+                glyph()
+                Spacer(Modifier.width(LocalLajurUi.current.metrics.iconGap))
+            }
+            GarageLabel(text,15.5f,Modifier.garageCue(Cue.Status,text),ink,730,spacing=-.02f,lines=3)
+        }
     }
 }
 
@@ -68,7 +82,7 @@ internal enum class GarageIntent { Primary, Secondary, Destructive }
     label:String,value:String,hint:String,tag:String,big:Boolean=false,focused:Boolean=false,
     issue:String?=null,money:Boolean=false,keyboard:KeyboardType=KeyboardType.Text,
     enabled:Boolean=true,limit:Int=100,last:Boolean=false,onInvalid:((Boolean)->Unit)?=null,change:(String)->Unit
-) {
+): Unit = LajurSlot(UiPart.TextField) {
     val s=style
     val grouping=remember(s.english){RupiahGrouping(if(s.english)',' else '.')}
     val scale=LocalDensity.current.fontScale
@@ -81,12 +95,12 @@ internal enum class GarageIntent { Primary, Secondary, Destructive }
         fontWeight=FontWeight(if(big)650 else 550))
     Column(Modifier.fillMaxWidth()) {
         if(stacked) GarageLabel(label,13f,Modifier.padding(top=12.dp),mist,lines=3)
-        Row(Modifier.fillMaxWidth().heightIn(min=if(stacked)48.dp else 52.dp),verticalAlignment=Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min=if(stacked)LajurSpacing.touchTarget else LocalLajurUi.current.metrics.fieldHeight),verticalAlignment=Alignment.CenterVertically) {
             if(!big&&!stacked)GarageLabel(label,14f,Modifier.weight(.42f).padding(end=8.dp),mist,lines=3)
             // A masked amount must never reach BasicTextField, the IME or its semantics.
             if(money && s.masked) {
                 GarageLabel("••••••",14f,Modifier.weight(1f).semantics{contentDescription=label},mist)
-            } else BasicTextField(value,{ raw ->
+            } else LedgerTextInput(value,{ raw ->
                 if(money) {
                     val clean=garageDigits(raw,s.english)
                     onInvalid?.invoke(clean==null)
@@ -99,7 +113,7 @@ internal enum class GarageIntent { Primary, Secondary, Destructive }
                     imeAction=if(last)ImeAction.Done else ImeAction.Next),
                 visualTransformation=if(money)grouping else VisualTransformation.None,
                 decorationBox={inner->
-                    Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically,
+                    Row(Modifier.fillMaxWidth().heightIn(min=LajurSpacing.touchTarget),verticalAlignment=Alignment.CenterVertically,
                         horizontalArrangement=if(big||stacked)Arrangement.Start else Arrangement.End) {
                         if(money&&value.isNotEmpty())GarageLabel("Rp ",14f,color=mist)
                         Box(Modifier.weight(1f,!money||value.isEmpty()),if(big||stacked)Alignment.CenterStart else Alignment.CenterEnd) {
@@ -119,19 +133,19 @@ internal enum class GarageIntent { Primary, Secondary, Destructive }
                 if(focus && visible && placed && issue!=null)errorAnchor.bringIntoView()
             }
             GarageLabel(issue.orEmpty(),13f,Modifier.bringIntoViewRequester(errorAnchor)
-                .onPlaced{placed=true}.padding(vertical=8.dp)
+                .onPlaced{placed=true}.padding(vertical=LajurSpacing.related)
                 .garageCue(Cue.Reveal,issue),garageError,lines=3)
         }
     }
 }
 
-@Composable internal fun GarageMenuRow(label:String,value:String,tag:String,expanded:Boolean,calendar:Boolean=false,open:()->Unit) {
+@Composable internal fun GarageMenuRow(label:String,value:String,tag:String,expanded:Boolean,calendar:Boolean=false,open:()->Unit): Unit = LajurSlot(UiPart.Picker) {
     val angle=animateFloatAsState(if(expanded && !calendar)180f else 0f,
         if(LocalReducedMotion.current)snap() else tween(Motion.VehicleReturnDuration,easing=Motion.VehicleEase),label="Menu")
     val stacked=LocalDensity.current.fontScale>1.2f
     Column(Modifier.fillMaxWidth().testTag(tag).disclosureState(expanded,style).motionClick{open()}) {
         if(stacked)GarageLabel(label,13f,Modifier.padding(top=12.dp),mist,lines=3)
-        Row(Modifier.fillMaxWidth().heightIn(min=if(stacked)48.dp else 52.dp),verticalAlignment=Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min=if(stacked)LajurSpacing.touchTarget else LocalLajurUi.current.metrics.fieldHeight),verticalAlignment=Alignment.CenterVertically) {
             if(!stacked)GarageLabel(label,14f,Modifier.weight(.42f).padding(end=8.dp),mist,lines=3)
             Row(Modifier.weight(.58f),verticalAlignment=Alignment.CenterVertically,
                 horizontalArrangement=if(stacked)Arrangement.Start else Arrangement.End){
@@ -143,12 +157,12 @@ internal enum class GarageIntent { Primary, Secondary, Destructive }
     }
 }
 
-@Composable internal fun GarageOption(label:String,tag:String,chosen:Boolean,icon:Int?=null,detail:String?=null,choose:()->Unit) {
+@Composable internal fun GarageOption(label:String,tag:String,chosen:Boolean,icon:Int?=null,detail:String?=null,choose:()->Unit): Unit = LajurSlot(UiPart.Selector) {
     val fill by garageColor(if(chosen)garageSelected else Color.Transparent)
     Row(Modifier.fillMaxWidth().heightIn(min=50.dp).garageFace(fill,if(chosen).13f else 0f,SoftCorner(26.dp))
         .testTag(tag).semantics{selected=chosen}.motionClick(role=Role.RadioButton){choose()}
         .padding(horizontal=14.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
-        if(icon!=null){GarageIcon(icon,if(chosen)snow else mist,18);Spacer(Modifier.width(12.dp))}
+        if(icon!=null){GarageIcon(icon,if(chosen)snow else mist,18);Spacer(Modifier.width(LajurSpacing.item))}
         Column(Modifier.weight(1f).padding(end=8.dp)) {
             GarageLabel(label,14f,color=if(chosen)snow else mist,weight=650,lines=3)
             if(detail!=null)GarageLabel(detail,12f,Modifier.padding(top=4.dp),mist,lines=4)
@@ -157,7 +171,7 @@ internal enum class GarageIntent { Primary, Secondary, Destructive }
         else if(chosen)GarageIcon(R.drawable.garage_check_swatch,snow,18,Modifier.garageChange(chosen))
     }
 }
-@Composable internal fun GarageCheck(checked:Boolean,multiple:Boolean){
+@Composable internal fun GarageCheck(checked:Boolean,multiple:Boolean): Unit = LajurSlot(UiPart.Check) {
     val shape=if(multiple)SoftCorner(10.dp) else CircleShape
     val fill by garageColor(if(checked)enamel else pigment("#25262A"))
     val progress=animateFloatAsState(if(checked)1f else 0f,
@@ -172,7 +186,7 @@ internal enum class GarageIntent { Primary, Secondary, Destructive }
 
 @Composable internal fun GarageCalendar(
     date:LocalDate, through:LocalDate, tag:String, pick:(LocalDate)->Unit
-) {
+): Unit = LajurSlot(UiPart.Calendar) {
     val s=style
     val first=LocalDate.of(1900,1,1)
     val locale=if(s.english)Locale.US else Locale.forLanguageTag("id-ID")
@@ -204,7 +218,7 @@ internal enum class GarageIntent { Primary, Secondary, Destructive }
                     Row {
                         repeat(7){col->
                             val day=week*7+col-offset+1
-                            val cell=Modifier.weight(1f).heightIn(min=48.dp)
+                            val cell=Modifier.weight(1f).heightIn(min=LajurSpacing.touchTarget)
                             if(day !in 1..month.lengthOfMonth()) Spacer(cell)
                             else {
                                 val value=month.atDay(day)
@@ -228,19 +242,19 @@ internal enum class GarageIntent { Primary, Secondary, Destructive }
         issue=if(valid==null)s("Pilih tanggal antara 1900 dan ","Choose a date between 1900 and ")+s.vehicleDate(through) else null){
         typed=it
     }
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(LajurSpacing.control))
     GarageAction(s("Gunakan tanggal","Use date"),"$tag-apply",enabled=valid!=null){valid?.let(pick)}
 }
 
-@Composable internal fun GarageSearch(value:String,hint:String,tag:String,change:(String)->Unit) {
+@Composable internal fun GarageSearch(value:String,hint:String,tag:String,change:(String)->Unit): Unit = LajurSlot(UiPart.Search) {
     val s=style
-    Row(Modifier.fillMaxWidth().heightIn(min=56.dp).background(pigment("#212124"),SoftCorner(23.dp))
+    Row(Modifier.fillMaxWidth().heightIn(min=LocalLajurUi.current.metrics.prominentHeight).background(pigment("#212124"),SoftCorner(23.dp))
         .padding(start=16.dp,end=6.dp),verticalAlignment=Alignment.CenterVertically) {
         GarageIcon(R.drawable.garage_search,mist)
-        BasicTextField(value,change,Modifier.weight(1f).padding(horizontal=10.dp).garageFocus().testTag(tag)
+        LedgerTextInput(value,change,Modifier.weight(1f).padding(horizontal=LajurSpacing.control).garageFocus().testTag(tag)
             .semantics{contentDescription=hint},singleLine=true,textStyle=TextStyle(color=snow,fontSize=15.sp,fontFamily=garageSans),
             cursorBrush=SolidColor(snow),decorationBox={field->
-                Box(Modifier.heightIn(min=48.dp),Alignment.CenterStart){
+                Box(Modifier.heightIn(min=LajurSpacing.touchTarget),Alignment.CenterStart){
                     if(value.isEmpty())GarageLabel(hint,14f,color=mist,lines=2)
                     field()
                 }
@@ -250,7 +264,7 @@ internal enum class GarageIntent { Primary, Secondary, Destructive }
 }
 
 /** Progress is the fraction of catalog entries already verified, never a timer. */
-@Composable internal fun GarageProgress(fraction:Float) {
+@Composable internal fun GarageProgress(fraction:Float): Unit = LajurSlot(UiPart.Feedback) {
     val actual=fraction.coerceIn(0f,1f)
     val shown=animateFloatAsState(actual,if(LocalReducedMotion.current)snap() else Motion.progressSpring(),label="Catalog")
     Box(Modifier.fillMaxWidth().height(4.dp).progressSemantics(actual).clip(GarageCapsule)
@@ -262,7 +276,7 @@ internal enum class GarageIntent { Primary, Secondary, Destructive }
     }
 }
 
-@Composable internal fun GaragePhotoLoading(){
+@Composable internal fun GaragePhotoLoading(): Unit = LajurSlot(UiPart.Photo) {
     val s=style
     Box(Modifier.size(54.dp).background(graphite,CircleShape).progressSemantics()
         .semantics{contentDescription=s("Memuat foto","Loading photo")},Alignment.Center){
@@ -272,16 +286,17 @@ internal enum class GarageIntent { Primary, Secondary, Destructive }
 
 internal val garageFormBase=pigment("#090B0E")
 
-@Composable internal fun GarageHairline(){
+@Composable internal fun GarageHairline(): Unit = LajurSlot(UiPart.Rule) {
     Box(Modifier.fillMaxWidth().height(.65.dp).background(enamel.copy(.09f)))
 }
 
-@Composable internal fun GarageFormCard(modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit){
+@Composable internal fun GarageFormCard(modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit) =
+    LocalLajurUi.current.Card(UiPart.FormCard, modifier, content) {
     Column(modifier.fillMaxWidth().background(garageModalBase,SoftCorner(24.dp))
         .padding(horizontal=16.dp,vertical=4.dp),content=content)
 }
 
-@Composable internal fun GarageFormHeader(title:String,handle:Modifier,short:Boolean,close:()->Unit){
+@Composable internal fun GarageFormHeader(title:String,handle:Modifier,short:Boolean,close:()->Unit): Unit = LajurSlot(UiPart.Header) {
     val s=style
     Row(handle.fillMaxWidth().padding(vertical=if(short)0.dp else 8.dp),
         verticalAlignment=Alignment.CenterVertically){

@@ -40,8 +40,8 @@ internal fun CardInspector(book: Ledger, accounts: List<Account>, initial: Accou
         CompositionLocalProvider(LocalReveal provides show) {
             Box(Modifier.fillMaxSize().background(popupShade.copy(popupDim(alert = true, inspector = true))),contentAlignment=Alignment.Center) {
                 Column(Modifier.widthIn(max=454.dp).fillMaxWidth().verticalScroll(rememberScrollState())
-                    .padding(22.dp),horizontalAlignment=Alignment.CenterHorizontally,
-                    verticalArrangement=Arrangement.spacedBy(16.dp)) {
+                    .padding(LajurSpacing.space(22)),horizontalAlignment=Alignment.CenterHorizontally,
+                    verticalArrangement=Arrangement.spacedBy(LajurSpacing.inset)) {
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                         Label(s("Kartu rekening","Account card"),20,true,modifier=Modifier.weight(1f))
                         // Secure dialog lives in a different window. Match the sheet close
@@ -60,7 +60,7 @@ internal fun CardInspector(book: Ledger, accounts: List<Account>, initial: Accou
                             if(accounts.size>1) PeriodStep(false,s("Kartu sebelumnya","Previous card"),Modifier.testTag("inspect-prev")) {
                                 index=(index+accounts.lastIndex)%accounts.size
                             }
-                            Column(Modifier.weight(1f).padding(horizontal=10.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                            Column(Modifier.weight(1f).padding(horizontal=LajurSpacing.control),horizontalAlignment=Alignment.CenterHorizontally) {
                                 Label(account.name,17,true)
                                 FittedRollingMoney(balance,26,align=androidx.compose.ui.text.style.TextAlign.Center)
                                 Label("${index+1} / ${accounts.size}",13,color=s.muted)
@@ -154,10 +154,10 @@ private fun TurnableCard(account:Account, kind:String, balance:Long, modifier:Mo
         }
         else Column(Modifier.fillMaxSize().graphicsLayer { rotationY=180f }
             .background(s.card).background(Brush.linearGradient(listOf(pigment(account.color).copy(.26f),s.card)))
-            .padding(vertical=14.dp),verticalArrangement=Arrangement.SpaceEvenly) {
+            .padding(vertical=LajurSpacing.content),verticalArrangement=Arrangement.SpaceEvenly) {
             Spacer(Modifier.fillMaxWidth().height(28.dp).background(s.canvas))
-            Row(Modifier.padding(horizontal=20.dp),verticalAlignment=Alignment.CenterVertically,
-                horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.padding(horizontal=LajurSpacing.space(20)),verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
                 AccountMark(account,32.dp,captioned=true)
                 Column(Modifier.weight(1f)) {
                     Label(kind,13,true,lines=1)

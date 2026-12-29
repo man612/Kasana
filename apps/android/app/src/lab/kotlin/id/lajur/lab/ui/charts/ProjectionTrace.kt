@@ -62,7 +62,7 @@ internal fun Style.elapsedMonths(month:Int):String = when {
                 setProgress{select(it)}
             }
         }
-        .padding(6.dp)
+        .padding(LajurSpacing.compact)
         .pointerInput(tag,points){detectTapGestures{select(it.x/size.width.coerceAtLeast(1)*last)}}
         .pointerInput(tag,points){detectHorizontalDragGestures{p,_->
             select(p.position.x/size.width.coerceAtLeast(1)*last)

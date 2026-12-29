@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
@@ -20,7 +23,7 @@ internal enum class GarageModal { History, Profile, Method, Photo }
 @Composable internal fun GarageModalSheet(
     kind:GarageModal,p:VehicleProfile,book:Ledger,media:GarageMedia,mat:Color,failed:Boolean,
     show:(GarageModal?)->Unit,photo:()->Unit,edit:()->Unit
-) {
+): Unit = LajurSlot(UiPart.Sheet) {
     val s=style
     val manual=p.method.preset==VehiclePreset.Manual
     val title=when(kind){
@@ -58,16 +61,16 @@ internal enum class GarageModal { History, Profile, Method, Photo }
             }
             Row(Modifier.fillMaxWidth().padding(top=9.dp,bottom=15.dp),verticalAlignment=Alignment.CenterVertically) {
                 GarageThumb(media,p,Modifier.fillMaxWidth(.3f).height(74.dp))
-                Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(LajurSpacing.content))
                 Column(Modifier.weight(1f)) {
                     GarageLabel((p.make+" "+p.model+" "+p.trim).trim()+" · "+p.year,12f,color=pigment("#A7ACB5"),lines=2)
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(LajurSpacing.compact))
                     GarageLabel(name,18f,weight=650,lines=2,spacing=-.036f)
                 }
             }
             @Composable fun inset(content:@Composable ColumnScope.()->Unit) {
-                Column(Modifier.fillMaxWidth().garageInset().padding(19.dp),content=content)
-                Spacer(Modifier.height(18.dp))
+                Column(Modifier.fillMaxWidth().garageInset().padding(LajurSpacing.space(19)),content=content)
+                Spacer(Modifier.height(LajurSpacing.space(18)))
             }
             @Composable fun pair(key:String,value:String,date:String?=null,first:Boolean=false,last:Boolean=false){
                 val history=kind==GarageModal.History
@@ -75,7 +78,7 @@ internal enum class GarageModal { History, Profile, Method, Photo }
                     if(!first)Box(Modifier.fillMaxWidth().height(1.dp).background(enamel.copy(.078f)))
                     Row(Modifier.fillMaxWidth().padding(top=if(!first)14.dp else if(history)3.dp else 0.dp,
                         bottom=if(last && !history)0.dp else 14.dp),verticalAlignment=Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f).heightIn(min=if(date==null)18.5.dp else 38.5.dp),verticalArrangement=Arrangement.spacedBy(3.dp,Alignment.CenterVertically)) {
+                        Column(Modifier.weight(1f).heightIn(min=if(date==null)18.5.dp else 38.5.dp),verticalArrangement=Arrangement.spacedBy(LajurSpacing.space(3),Alignment.CenterVertically)) {
                             GarageLabel(key,13f,color=pigment("#BABDC3"),lines=2,leading=18.5f,spacing=-.015f)
                             if(date!=null)GarageLabel(date,12f,color=pigment("#A7ACB5"),lines=2,leading=17f)
                         }
@@ -90,18 +93,18 @@ internal enum class GarageModal { History, Profile, Method, Photo }
                     Box(Modifier.size(39.dp).background(pigment("#4F97EF").copy(.098f),SoftCorner(20.dp)),Alignment.Center){
                         GarageIcon(icon,blues[media.tones[p.id] ?: p.studioModel()?.tone ?: 0],19)
                     }
-                    GarageLabel(text,14f,Modifier.padding(horizontal=12.dp).weight(1f),weight=650,lines=2,spacing=-.014f)
+                    GarageLabel(text,14f,Modifier.padding(horizontal=LajurSpacing.item).weight(1f),weight=650,lines=2,spacing=-.014f)
                     GarageIcon(R.drawable.garage_chevron_right,pigment("#A9ACB2"),17)
                 }
             }
             @Composable fun primary(text:String,act:()->Unit) {
                 Spacer(Modifier.height(if(kind==GarageModal.Photo)18.dp else 8.dp))
                 Row(Modifier.fillMaxWidth().heightIn(min=54.dp).background(enamel,GarageCapsule).testTag("garage-modal-action")
-                    .motionClick{act()}.padding(horizontal=14.dp),verticalAlignment=Alignment.CenterVertically,
+                    .motionClick{act()}.padding(horizontal=LajurSpacing.content),verticalAlignment=Alignment.CenterVertically,
                     horizontalArrangement=Arrangement.Center) {
                     if(kind==GarageModal.Photo){
                         GarageIcon(R.drawable.garage_image_plus,carbon,19)
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(LajurSpacing.related))
                     }
                     GarageLabel(text,15f,color=carbon,weight=730,lines=2,spacing=-.013f)
                 }
@@ -110,10 +113,10 @@ internal enum class GarageModal { History, Profile, Method, Photo }
                 GarageModal.History -> {
                     inset{
                         GarageAmount(price,42.51f,snow,Modifier.fillMaxWidth().heightIn(min=52.dp),compact=true)
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(LajurSpacing.related))
                         GarageDelta(price,p.purchasePrice,s("dari harga beli","from purchase"),start=true)
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(LajurSpacing.compact))
                     for((i,anchor) in p.anchors.withIndex().toList().asReversed()){
                         pair(when{
                             i==0->s("Pembelian","Purchase")
@@ -122,7 +125,7 @@ internal enum class GarageModal { History, Profile, Method, Photo }
                             else->s.vehiclePreset(anchor.method.preset)
                         },s.money(anchor.value),s.vehicleDate(anchor.date),first=i==p.anchors.lastIndex)
                     }
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(LajurSpacing.inset))
                 }
                 GarageModal.Method -> {
                     GarageLabel(if(manual)s("Nilai tetap sampai kamu mengubahnya.","This value remains until you change it.")

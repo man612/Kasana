@@ -72,7 +72,7 @@ internal fun SplitPanel(draft: Draft, ledger: Ledger, model: LabModel) {
                         focus.clearFocus()
                         categoryPicker=null
                     }.padding(horizontal=LajurSpacing.inset,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,
-                        horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                        horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control)) {
                         Entity(category)
                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                             Label(category.name,14,true,if (used) s.muted else s.text)
@@ -104,7 +104,7 @@ internal fun SplitPanel(draft: Draft, ledger: Ledger, model: LabModel) {
                 FittedRollingMoney(total,26)
             }
             else Label(s("Isi nominal transaksi dulu","Enter a transaction amount first"),14,true)
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(LajurSpacing.space(3)))
             val primary=pigment(draft.category.color)
             val shares=draft.splits.map { (it.amount?:0L) to (it.category?.let { c->pigment(c.color) } ?: s.blue) }
             Canvas(Modifier.fillMaxWidth().height(9.dp).testTag("split-bar")) {
@@ -121,7 +121,7 @@ internal fun SplitPanel(draft: Draft, ledger: Ledger, model: LabModel) {
                 }
             }
             if(remaining!=null) Row(Modifier.fillMaxWidth().padding(top=7.dp),
-                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
                 if(over) Badge(LajurGlyph.Dial,s.red) else Entity(draft.category)
                 ValuePair(s.money(kotlin.math.abs(remaining)),Modifier.weight(1f).testTag("split-remainder"),
                     if(over)s.red else s.text) {
@@ -148,10 +148,10 @@ internal fun SplitPanel(draft: Draft, ledger: Ledger, model: LabModel) {
             key(row.key) {
                 RevealItem(index+1) { Card {
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-                        horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                        horizontalArrangement=Arrangement.spacedBy(LajurSpacing.compact)) {
                         Row(Modifier.weight(1f).heightIn(min=52.dp).testTag("split-category-$index")
                             .motionClick { focus.clearFocus(); categoryPicker=row.key },
-                            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control)) {
                             row.category?.let { Entity(it) } ?: Box(Modifier.size(40.dp).background(s.field,RoundedCornerShape(13.dp)),
                                 contentAlignment=Alignment.Center) { LajurIcon(LajurGlyph.Tiles,s.muted) }
                             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
@@ -180,9 +180,9 @@ internal fun SplitPanel(draft: Draft, ledger: Ledger, model: LabModel) {
                     var showNote by remember { mutableStateOf(row.note.isNotEmpty()) }
                     if(showNote) Field(row.note,s("Catatan opsional","Optional note"),"split-note-$index") {
                         editRow(row.key) { old -> old.copy(note=it.take(100)) }
-                    } else Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("split-add-note-$index")
+                    } else Row(Modifier.fillMaxWidth().heightIn(min=LajurSpacing.touchTarget).testTag("split-add-note-$index")
                         .motionClick { showNote=true },verticalAlignment=Alignment.CenterVertically,
-                        horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
                         LajurIcon(LajurGlyph.List,s.muted,Modifier.size(18.dp))
                         Label(s("Tambah catatan","Add note"),13,color=s.muted)
                     }

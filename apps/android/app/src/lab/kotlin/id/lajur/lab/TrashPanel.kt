@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
     when(session.panel){
         Panel.Trash->{
             if(ledger.deleted.isEmpty())RevealItem(0){Card{
-                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
                     LajurIcon(LajurGlyph.Trash,s.muted)
                     Column{Label(s("Sampah kosong","Trash is empty"),18,true);Label(s("Transaksi yang dihapus akan muncul di sini.","Deleted transactions appear here."),13,color=s.muted)}
                 }
@@ -62,7 +62,7 @@ import androidx.compose.ui.unit.dp
             if(selected==null)return
             val row=selected.entries.first()
             RevealItem(0){Card{
-                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
                     Entity(row.category)
                     Column(Modifier.weight(1f)){Label(title(selected),18,true);Label(s.day(row.date)+" "+row.date.year,12,color=s.muted)}
                 }
@@ -108,7 +108,7 @@ import androidx.compose.ui.unit.dp
             }
             if(restore && !remember(ledger){ledger.canRestoreRows(entries)}){
                 Column(Modifier.fillMaxWidth().padding(top=16.dp),horizontalAlignment=Alignment.CenterHorizontally,
-                    verticalArrangement=Arrangement.spacedBy(12.dp)){
+                    verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
                     Label(s("Pemulihan diblokir","Restore unavailable"),20,true,
                         modifier=Modifier.semantics { heading() },align=TextAlign.Center)
                     RestoreBlocked()

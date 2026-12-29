@@ -5,7 +5,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 
 internal fun Style.payeeMode(mode:PayeeCategoryMode)=when(mode){
     PayeeCategoryMode.Enforce->invoke("Gunakan kategori penerima","Enforce payee category")
@@ -52,7 +51,7 @@ internal fun Style.payeeMode(mode:PayeeCategoryMode)=when(mode){
         PanelHeading(LajurGlyph.List,s("Nama yang diabaikan","Ignored names"),prefs.ignored.size.toString())
         Label(s("Cegah kecocokan otomatis pada nama berikut; penerima dan catatan lama tetap utuh.","Prevent automatic matches on these names; existing payees and records remain intact."),12,color=s.muted)
         var raw by remember{mutableStateOf("")}
-        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
             Box(Modifier.weight(1f)){Field(raw,s("Nama / alias","Name / alias"),"payee-ignore-name"){raw=it.take(200)}}
             Action(s("Tambah","Add"),Modifier.testTag("payee-ignore-add"),true,raw.isNotBlank()&&!session.saving){
                 val pending=raw;model.changePayeeSettings({ignorePayeeName(pending)});raw=""
@@ -60,7 +59,7 @@ internal fun Style.payeeMode(mode:PayeeCategoryMode)=when(mode){
         }
         if(prefs.ignored.isEmpty())Label(s("Belum ada nama yang diabaikan","No ignored names"),13,color=s.muted)
         prefs.ignored.entries.sortedBy{it.key}.take(500).forEach{(id,name)->
-            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                 Column(Modifier.weight(1f)){Label(name,14,true);if(id!=name)Label(id,12,color=s.muted)}
                 IntentAction(s("Hapus","Remove"),Modifier.testTag("payee-ignore-remove-"+id),ActionIntent.Destructive,true){model.changePayeeSettings({unignorePayeeName(id)})}
             }

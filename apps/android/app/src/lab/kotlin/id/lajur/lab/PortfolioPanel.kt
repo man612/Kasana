@@ -171,7 +171,7 @@ internal class InvestmentVisit(
                 if(p.enabled && !s.masked){
                     Action(if(asset.price==null)s("Isi harga","Add price")else s("Perbarui harga","Update price"),
                         Modifier.fillMaxWidth().testTag("portfolio-mark-"+asset.symbol),true){record(PortfolioEventKind.Price)}
-                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    Row(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                         for(kind in listOf(PortfolioEventKind.Buy,PortfolioEventKind.Sell)){
                             Action(s.eventKind(kind),Modifier.weight(1f).testTag("holding-"+kind.name)){record(kind)}
                         }
@@ -447,7 +447,7 @@ internal class InvestmentVisit(
                     }
                 }
                 @Composable fun input(label:String,body:@Composable ()->Unit){
-                    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)){
                         Label(label,13,true,s.muted)
                         body()
                     }

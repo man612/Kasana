@@ -1,5 +1,7 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LocalLajurUi
+
 import android.app.ActivityManager
 import android.content.ContentResolver
 import android.database.ContentObserver
@@ -29,13 +31,14 @@ internal class MotionClock(val preferences: MotionPreferences = MotionPreference
     var lightweight by mutableStateOf(false)
     var studioSpeed by mutableFloatStateOf(1f)
 
+    var designScale by mutableFloatStateOf(1f)
     override val scaleFactor: Float
         get() = if (lightweight || animator <= 0f || !animator.isFinite()) 0f
         else when (preferences.profile) {
             MotionProfile.Quick -> Motion.QuickScale
             MotionProfile.System -> animator
             MotionProfile.Reduced -> 0f
-        } / studioSpeed.coerceIn(.25f, 2f)
+        } * designScale / studioSpeed.coerceIn(.25f, 2f)
 
     fun read(resolver: ContentResolver) {
         animator = Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
@@ -61,8 +64,12 @@ internal fun MotionEnvironment(lightweight: Boolean, content: @Composable () -> 
         clock.read(resolver)
         onDispose { resolver.unregisterContentObserver(observer) }
     }
-    SideEffect { clock.lightweight = lightweight }
-    val reduced = lightweight || clock.scaleFactor == 0f
+    val scale = LocalLajurUi.current.motion.durationScale
+    SideEffect {
+        clock.lightweight = lightweight
+        clock.designScale = scale
+    }
+    val reduced = lightweight || scale == 0f || clock.scaleFactor == 0f
     CompositionLocalProvider(LocalMotionClock provides clock, LocalReducedMotion provides reduced,
         id.lajur.mobile.LocalAmountMotion provides !reduced, content = content)
 }

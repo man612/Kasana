@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -122,7 +125,7 @@ internal class AddCurrent(private val density:Float) : NestedScrollConnection {
 @Composable
 internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modifier,
     selectBookTab: ((Tab) -> Unit)? = null, addToBook: (() -> Unit)? = null, canAdd: Boolean = true,
-    current:AddCurrent?=null, covered:Boolean=false, navigationStyle:NavigationStyle=NavigationStyle.Clear) {
+    current:AddCurrent?=null, covered:Boolean=false, navigationStyle:NavigationStyle=NavigationStyle.Clear): Unit = LajurSlot(UiPart.Navigation) {
     val choose by rememberUpdatedState<(Tab) -> Unit>({ destination ->
         if (selectBookTab != null) selectBookTab(destination)
         else model.update { copy(tab = destination, saved = false) }
@@ -174,7 +177,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
     }
     val scope = rememberCoroutineScope()
     Row(modifier.widthIn(max = 490.dp).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {
         BoxWithConstraints(Modifier.weight(1f).shadow(if (glass || opaque) 0.dp else 5.dp, CircleShape, clip = false)
             .floatingControl(ControlRole.Dock, source, opaque, navigationStyle, pulse, position)
             .then(if (flow != null) Modifier.waterSurface(s,flow) else Modifier)
@@ -186,7 +189,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                     scope.launch { flow.impact(down.position) }
                 }
             })
-            .padding(5.dp)) {
+            .padding(LajurSpacing.space(5))) {
             val compact = maxWidth < 273.dp || large
             val trackWidth = maxWidth.value
             val slotHeight = if (compact) 52.dp else 50.dp
@@ -371,10 +374,10 @@ internal fun NavigationPreview(navigation: NavigationStyle) {
     Box(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
         .background(s.sheetCard).testTag("navigation-preview")) {
         if(source!=null) NavigationSwatch(Modifier.matchParentSize(), source)
-        Row(Modifier.fillMaxWidth().padding(10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),
+        Row(Modifier.fillMaxWidth().padding(LajurSpacing.control),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related),
             verticalAlignment=Alignment.CenterVertically) {
             Row(Modifier.weight(1f).height(48.dp).floatingControl(ControlRole.Dock,source,flat,navigation)
-                .then(if(water!=null) Modifier.waterSurface(s,water) else Modifier).padding(4.dp),
+                .then(if(water!=null) Modifier.waterSurface(s,water) else Modifier).padding(LajurSpacing.caption),
                 verticalAlignment=Alignment.CenterVertically) {
                 Tab.entries.forEach { tab ->
                     val selected=tab==Tab.Dashboard

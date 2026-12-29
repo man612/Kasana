@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Canvas
@@ -29,15 +32,15 @@ import androidx.compose.ui.unit.dp
 // A detachable stub shares the receipt's paper tint. Perforations are
 // confined to the divider so the controls can reflow independently.
 @Composable
-internal fun JournalSlip(modifier: Modifier=Modifier, content:@Composable ColumnScope.()->Unit) {
+internal fun JournalSlip(modifier: Modifier=Modifier, content:@Composable ColumnScope.()->Unit): Unit = LajurSlot(UiPart.Sheet) {
     val s=style
     val paper=if(LocalSheetContent.current)s.sheetCard else s.card
     Column(modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).resizeForContent()
-        .background(paper).padding(vertical=6.dp),content=content)
+        .background(paper).padding(vertical=LajurSpacing.compact),content=content)
 }
 
 @Composable
-internal fun SlipSeam() {
+internal fun SlipSeam(): Unit = LajurSlot(UiPart.Rule) {
     val s=style
     val background=if(LocalSheetContent.current) s.popup else s.canvas
     Spacer(Modifier.fillMaxWidth().height(12.dp).drawWithCache {
@@ -57,7 +60,7 @@ internal fun SlipStamp(label:String, value:String, glyph:LajurGlyph, tag:String)
     val s=style
     val phase=changePhase(value,Motion.FilterChipDuration)
     Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=6.dp),
-        horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
+        horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item),verticalAlignment=Alignment.CenterVertically) {
         Badge(glyph,symbolColor(glyph))
         Column(Modifier.weight(1f)) {
             Label(label,12,true,s.muted,Modifier.reform(changePhase(label),0))
@@ -79,7 +82,7 @@ internal fun SlipStamp(label:String, value:String, glyph:LajurGlyph, tag:String)
 @Composable
 internal fun JournalSearch(query:String, filterCount:Int, model:LabModel, edit:()->Unit,
     kind:Kind?, count:Int, selecting:Boolean, kindsOpen:Boolean, periodsOpen:Boolean, oldestFirst:MutableState<Boolean>,
-    toggleKinds:()->Unit, togglePeriods:()->Unit) {
+    toggleKinds:()->Unit, togglePeriods:()->Unit): Unit = LajurSlot(UiPart.Search) {
     val s=style
     val focus=androidx.compose.ui.platform.LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
@@ -93,7 +96,7 @@ internal fun JournalSearch(query:String, filterCount:Int, model:LabModel, edit:(
     val search=s("Cari transaksi","Search transactions")
     @Composable fun Tools(modifier:Modifier, explain:Boolean=false) {
         Row(modifier,verticalAlignment=Alignment.CenterVertically,
-            horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+            horizontalArrangement=Arrangement.spacedBy(LajurSpacing.space(3))) {
             val type=kind?.let(s::kind) ?: s("Semua","All")
             val tone=when(kind) {
                 Kind.Expense -> s.red
@@ -101,14 +104,14 @@ internal fun JournalSearch(query:String, filterCount:Int, model:LabModel, edit:(
                 Kind.Transfer -> s.blue
                 null -> s.text
             }
-            Row(Modifier.weight(1f).heightIn(min=48.dp).testTag("journal-kinds").semantics {
+            Row(Modifier.weight(1f).heightIn(min=LajurSpacing.touchTarget).testTag("journal-kinds").semantics {
                 contentDescription=s("Jenis transaksi","Transaction type")
                 stateDescription=type+if(kindsOpen)s(", terbuka",", expanded") else s(", tertutup",", collapsed")
             }.motionClick { focus.clearFocus(); toggleKinds() }
                 .clip(RoundedCornerShape(24.dp)).drawWithCache {
                     onDrawBehind { drawRect(lerp(s.field,tone.copy(.13f).compositeOver(s.field),disclosure.value.coerceIn(0f,1f))) }
-                }.padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically,
-                horizontalArrangement=Arrangement.spacedBy(4.dp,Alignment.CenterHorizontally)) {
+                }.padding(horizontal=LajurSpacing.space(5)),verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(LajurSpacing.caption,Alignment.CenterHorizontally)) {
                 Label(type,13,true,tone,Modifier.weight(1f,fill=false).reform(changePhase(kind),0))
                 Box(Modifier.graphicsLayer { rotationZ=90f-180f*disclosure.value }) { ChoiceChevron() }
             }
@@ -127,7 +130,7 @@ internal fun JournalSearch(query:String, filterCount:Int, model:LabModel, edit:(
                             onDrawBehind { drawRect(lerp(s.field,active,period.value.coerceIn(0f,1f))) }
                         }.padding(horizontal=10.dp,vertical=4.dp),
                         verticalAlignment=Alignment.CenterVertically,
-                        horizontalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterHorizontally)) {
+                        horizontalArrangement=Arrangement.spacedBy(LajurSpacing.space(5),Alignment.CenterHorizontally)) {
                         Box(Modifier.size(22.dp).testTag("journal-period-icon"),contentAlignment=Alignment.Center) {
                             LajurIcon(LajurGlyph.Calendar,lerp(s.text,s.blue,period.value.coerceIn(0f,1f)),Modifier.size(19.dp))
                         }
@@ -145,7 +148,7 @@ internal fun JournalSearch(query:String, filterCount:Int, model:LabModel, edit:(
             }
         }
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=6.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=LajurSpacing.compact)) {
         val scale=LocalDensity.current.fontScale
         val availableWidth=maxWidth
         val stacked=maxWidth<478.dp || scale>1.10f || count>=1000 || (kind!=null && maxWidth<395.dp) || (query.isNotEmpty() && !focused)
@@ -153,7 +156,7 @@ internal fun JournalSearch(query:String, filterCount:Int, model:LabModel, edit:(
         Column {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 LedgerTextInput(query, { input -> model.update { copy(filter=input.take(100)) } },
-                    Modifier.weight(1f).heightIn(min=48.dp).testTag("search")
+                    Modifier.weight(1f).heightIn(min=LajurSpacing.touchTarget).testTag("search")
                         .semantics { contentDescription=search }.onFocusChanged { focused=it.isFocused }
                         .clip(RoundedCornerShape(24.dp)).background(s.field)
                         .drawWithCache {
@@ -169,7 +172,7 @@ internal fun JournalSearch(query:String, filterCount:Int, model:LabModel, edit:(
                         Row(Modifier.fillMaxWidth().padding(start=10.dp,end=3.dp),verticalAlignment=Alignment.CenterVertically) {
                             LajurIcon(LajurGlyph.Search,if(focused || query.isNotEmpty())s.blue else s.muted,
                                 Modifier.size(20.dp).graphicsLayer { rotationZ=-16f*press.value })
-                            Spacer(Modifier.width(4.dp))
+                            Spacer(Modifier.width(LajurSpacing.caption))
                             Box(Modifier.weight(1f)) {
                                 if(query.isEmpty() && (focused || stacked || availableWidth-allocation>=116.dp && scale<=1.05f))
                                     Label(if(stacked || focused) search else s("Cari","Find"),if(focused || stacked)14 else 13,color=s.muted,lines=1)
@@ -182,7 +185,7 @@ internal fun JournalSearch(query:String, filterCount:Int, model:LabModel, edit:(
                                 contentAlignment=Alignment.Center) { LajurIcon(LajurGlyph.Clear,s.text,Modifier.size(20.dp)) }
                         }
                     })
-                Spacer(Modifier.width(3.dp))
+                Spacer(Modifier.width(LajurSpacing.space(3)))
                 Box(Modifier.size(48.dp).testTag("journal-filters").semantics {
                     contentDescription=s("Filter transaksi","Filter transactions")
                     selected=filterCount>0
@@ -194,7 +197,7 @@ internal fun JournalSearch(query:String, filterCount:Int, model:LabModel, edit:(
                         .graphicsLayer { rotationZ=-48f*filterInk.value*(1f-filterInk.value) })
                     if(filterCount>0) Box(Modifier.align(Alignment.TopEnd).reform(changePhase(filterCount),0)
                         .sizeIn(minWidth=17.dp,minHeight=17.dp).background(s.text,RoundedCornerShape(50))
-                        .padding(horizontal=3.dp),contentAlignment=Alignment.Center) {
+                        .padding(horizontal=LajurSpacing.space(3)),contentAlignment=Alignment.Center) {
                         Label(filterCount.toString(),11,true,s.actionText)
                     }
                 }
@@ -204,7 +207,7 @@ internal fun JournalSearch(query:String, filterCount:Int, model:LabModel, edit:(
                     Box(Modifier.heightIn(min = LajurSpacing.touchTarget).testTag("journal-order")
                         .semantics { contentDescription = s("Urutan transaksi","Entry order"); stateDescription = order; onClick(label = next, action = null) }
                         .motionClick { oldestFirst.value = !oldestFirst.value }
-                        .padding(horizontal = 7.dp), contentAlignment = Alignment.Center) {
+                        .padding(horizontal = LajurSpacing.space(7)), contentAlignment = Alignment.Center) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if(scale <= 1.3f) Label(order,13,true,if(oldestFirst.value)s.blue else s.text)
                             Box(Modifier.size(18.dp).graphicsLayer { rotationZ = if(oldestFirst.value) -90f else 90f },

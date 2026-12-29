@@ -1,11 +1,13 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import java.util.UUID
 
 // Work on a separate plan, then validate and publish all changes together.
@@ -179,10 +181,10 @@ internal fun Ledger.validateLayout(before:BudgetPlan,after:BudgetPlan):BudgetPla
     }
 }
 
-@Composable private fun OrderButtons(index:Int,count:Int,tag:String,move:(Int)->Unit){
-    if(count<2)return
+@Composable private fun OrderButtons(index:Int,count:Int,tag:String,move:(Int)->Unit): Unit = LajurSlot(UiPart.Footer) {
+    if(count<2)return@LajurSlot
     val s=style
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
         Action(s("Naik","Move up"),Modifier.weight(1f).testTag(tag+"-up"),enabled=index>0){move(-1)}
         Action(s("Turun","Move down"),Modifier.weight(1f).testTag(tag+"-down"),enabled=index<count-1){move(1)}
     }

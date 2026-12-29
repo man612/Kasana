@@ -104,7 +104,7 @@ internal fun Ledger.billWindow():List<DueItem>{
                     model.update{if(ledger===book && panel==Panel.Report && report==ReportKind.CashFlow &&
                         book.months.getOrNull(offset)===month)openJournal(JournalFilter(monthOnly=true,cashOnly=true,kind=kind))else this}
                 },verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,
-                horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                 ValuePair(s.money(amount),Modifier.weight(1f),if(incoming)s.green else s.red,17){Label(label,15,true)}
                 if(active)ChoiceChevron()
             }
@@ -165,7 +165,7 @@ internal fun Ledger.billWindow():List<DueItem>{
         val a=item.account
         CatalogGroup{
             if (only!=null) Column(Modifier.padding(start=14.dp,end=14.dp,top=14.dp),
-                verticalArrangement=Arrangement.spacedBy(6.dp)){
+                verticalArrangement=Arrangement.spacedBy(LajurSpacing.compact)){
                 Label(s("Perubahan bersih","Net change")+" · "+s.month(month.month),13,true,s.muted)
                 FittedRollingMoney(item.change,30,signed=true,modifier=Modifier.testTag("account-change-total"))
                 SheetRule()
@@ -173,7 +173,7 @@ internal fun Ledger.billWindow():List<DueItem>{
             else CatalogRow(a.name,s.month(month.month),item.change,account=a,modifier=Modifier.testTag("change-"+a.id),
                 mode=RowMode.Disclosure(open==a.id),open={open=if(open==a.id)null else a.id})
             if(open==a.id){
-                Column(Modifier.padding(horizontal=14.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Column(Modifier.padding(horizontal=14.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                     @Composable fun amount(title:String,value:Long){ValuePair(s.money(value)){Label(title,13,color=s.muted)}}
                     amount(s("Saldo sebelumnya","Previous balance"),item.start)
                     if(item.opened!=0L)amount(s("Pembukaan","New balance"),item.opened)

@@ -1,11 +1,14 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.LocalLajurUi
+import id.lajur.mobile.UiPart
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalConfiguration
@@ -24,7 +27,7 @@ import androidx.compose.ui.unit.*
 @Composable internal fun GarageInput(
     label:String, value:String, hint:String, tag:String, modifier:Modifier=Modifier,
     issue:String?=null, unit:String?=null, number:Boolean=false, last:Boolean=false, change:(String)->Unit
-) {
+): Unit = LajurSlot(UiPart.TextField) {
     val interaction=remember {MutableInteractionSource()}
     val focus by interaction.collectIsFocusedAsState()
     val s=style
@@ -38,8 +41,8 @@ import androidx.compose.ui.unit.*
     val shape=SoftCorner(24.dp,3.15f)
     Column(modifier) {
         GarageLabel(label,13f,color=if(focus)snow else mist,weight=600,spacing=-.018f,lines=2)
-        Spacer(Modifier.height(8.dp))
-        BasicTextField(value,change,Modifier.fillMaxWidth().testTag(tag).semantics{
+        Spacer(Modifier.height(LajurSpacing.related))
+        LedgerTextInput(value,change,Modifier.fillMaxWidth().testTag(tag).semantics{
             contentDescription=label
             if(issue!=null)error(issue)
         },singleLine=true,interactionSource=interaction,cursorBrush=SolidColor(identityCursor),
@@ -47,7 +50,7 @@ import androidx.compose.ui.unit.*
             keyboardOptions=KeyboardOptions(keyboardType=if(number)KeyboardType.Number else KeyboardType.Text,
                 imeAction=if(last)ImeAction.Done else ImeAction.Next),
             decorationBox={inner->
-                Row(Modifier.fillMaxWidth().heightIn(min=56.dp)
+                Row(Modifier.fillMaxWidth().heightIn(min=LocalLajurUi.current.metrics.prominentHeight)
                     .background(fill,shape)
                     .border(if(focus||issue!=null)1.35.dp else .8.dp,edge,shape)
                     .padding(start=16.dp,end=if(focus&&!number)4.dp else 16.dp),
@@ -89,28 +92,28 @@ internal data class IdentityTags(
     Column(Modifier.fillMaxWidth().garagePanel(55,tint=identityTint)
         .padding(start=20.dp,end=20.dp,bottom=20.dp)) {
         Column(header.fillMaxWidth()){
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(LajurSpacing.control))
             Box(Modifier.align(Alignment.CenterHorizontally).size(38.dp,4.dp).background(enamel.copy(.21f),GarageCapsule))
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(LajurSpacing.item))
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                 GarageLabel(s("Edit kendaraan","Edit vehicle"),24f,Modifier.weight(1f).semantics{heading()},weight=730,spacing=-.048f,lines=2)
                 GarageRound(R.drawable.garage_x,s("Tutup","Close"),Modifier.testTag("close"),diameter=35,click=close)
             }
         }
         Column(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())){
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(LajurSpacing.item))
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Box(Modifier.size(80.dp).garagePanel(24,grain=false,tint=identityPhotoTint),Alignment.Center){
                     if(photo!=null)Image(photo,null,Modifier.size(79.dp))
                     else GarageIcon(R.drawable.garage_camera,mist,24)
                 }
-                Spacer(Modifier.width(16.dp))
+                Spacer(Modifier.width(LajurSpacing.inset))
                 GarageInput(s("Nama kendaraan","Vehicle name"),name,s("Mis. Motor pagi","E.g. City ride"),tags.name,Modifier.weight(1f),
                     issue=if(name.isBlank())s("Isi nama kendaraan.","Enter a name.")else null,change=rename)
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(LajurSpacing.inset))
             GarageInput(s("Merek dan model","Make and model"),makeModel,"Yamaha Fazzio",tags.model,issue=modelIssue,change=updateModel)
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(LajurSpacing.inset))
             @Composable fun productionYear(mod:Modifier){
                 GarageInput(s("Tahun","Year"),year,"2025",tags.year,mod,
                     issue=yearIssue,number=true){updateYear(it.filter(Char::isDigit).take(4))}
@@ -121,13 +124,13 @@ internal data class IdentityTags(
             }
             if(LocalDensity.current.fontScale>1.2f || LocalConfiguration.current.screenWidthDp<360){
                 productionYear(Modifier)
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(LajurSpacing.inset))
                 distance(Modifier)
-            }else Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){
+            }else Row(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
                 productionYear(Modifier.weight(1f))
                 distance(Modifier.weight(1f))
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(LajurSpacing.section))
         }
         action()
     }

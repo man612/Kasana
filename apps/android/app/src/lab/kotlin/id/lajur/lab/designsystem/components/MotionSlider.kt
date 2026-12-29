@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -17,7 +20,7 @@ import androidx.compose.ui.unit.dp
 // Keep Material detents, keyboard and accessibility progress exact. Only the contact halo lags.
 @Composable
 internal fun MotionSlider(value: Float, onValueChange: (Float) -> Unit, valueRange: ClosedFloatingPointRange<Float>,
-    steps: Int, modifier: Modifier = Modifier, colors: SliderColors = SliderDefaults.colors()) {
+    steps: Int, modifier: Modifier = Modifier, colors: SliderColors = SliderDefaults.colors()): Unit = LajurSlot(UiPart.Slider) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val dragging by source.collectIsDraggedAsState()

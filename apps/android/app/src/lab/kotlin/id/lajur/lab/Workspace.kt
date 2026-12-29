@@ -1,5 +1,9 @@
 package id.lajur.lab
 
+import id.lajur.mobile.ButtonVariant
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -194,7 +198,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                                 RecentActivity(month,ledger,model,if(single.rows>1) 8 else 5)
                             }
                             else -> Row(surface.height(IntrinsicSize.Min),
-                                horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                                horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
                                 row.forEach { placement ->
                                     val pair=LocalConfiguration.current.screenWidthDp<600 && row.size==2 && row.all { it.id==WidgetId.Spending || it.id==WidgetId.Subscriptions }
                                     val tile=Modifier.weight(1f).then(if(pair) Modifier.aspectRatio(1f) else Modifier.fillMaxHeight())
@@ -222,7 +226,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                             Label(if(ledger.catalog.accounts.values.any{it.archived})s("Saldo aktif","Active balance")else s("Saldo bersih","Net balance"), 13, true, s.muted, Modifier.weight(1f))
                             LajurIcon(LajurGlyph.Cards,s.blue,Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(LajurSpacing.compact))
                             Label(balances.size.toString()+s(" akun"," accounts"),12,true,s.blue)
                         }
                         BookBalanceAmount(total, 34)
@@ -257,8 +261,8 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                                 Spacer(Modifier.matchParentSize()
                                     .padding(vertical=(LajurSpacing.touchTarget-LajurSpacing.iconFace)/2).toolbarGlass(sortPress.asState()))
                                 Row(Modifier.heightIn(min=LajurSpacing.touchTarget)
-                                    .padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,
-                                    horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                                    .padding(horizontal=LajurSpacing.item),verticalAlignment=Alignment.CenterVertically,
+                                    horizontalArrangement=Arrangement.spacedBy(LajurSpacing.compact)) {
                                     LajurIcon(LajurGlyph.Sliders,s.text,Modifier.size(16.dp))
                                     val sort = when (session.accountSort) {
                                         AccountSort.Auto -> s("Urutkan", "Sort")
@@ -274,7 +278,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 if (session.walletMode) item("wallet") {
                     WalletDeck(ledger, session.accountSort, model,session.walletHidden,scroll)
                 } else item("account-rows") {
-                    Column(Modifier.reform(mode,2,-1f).ledgerCard().padding(horizontal = 12.dp)) {
+                    Column(Modifier.reform(mode,2,-1f).ledgerCard().padding(horizontal = LajurSpacing.item)) {
                         val sorted=remember(ledger,session.accountSort) { ledger.sortedAccounts(session.accountSort) }
                         val roots=ledger.childAccountGroups(null)
                         @Composable fun GroupRows(group:AccountGroup,depth:Int){
@@ -436,7 +440,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                             else if(index==0) Modifier.clip(RoundedCornerShape(topStart=16.dp,topEnd=16.dp))
                             else Modifier
                         Column(placement.then(surface).fillMaxWidth()) {
-                            Column(Modifier.fillMaxWidth().background(s.card).padding(horizontal=12.dp)) {
+                            Column(Modifier.fillMaxWidth().background(s.card).padding(horizontal=LajurSpacing.item)) {
                                 CompositionLocalProvider(LocalIconProgress provides phase, LocalBeat provides (groupIndex+index).coerceAtMost(5)*2) {
                                     EntryLine(e,model,refunds=ledger.refundIndex,slip=true,
                                         contribution=summary.contributions[e.id]?.takeIf {
@@ -542,10 +546,11 @@ private fun Section(value: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun BareAction(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, action: () -> Unit) {
+internal fun BareAction(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, action: () -> Unit) =
+    ActionFace(text, modifier, ActionIntent.Secondary, enabled, action, variant = ButtonVariant.Bare) {
     Box(modifier.sizeIn(minWidth=LajurSpacing.touchTarget,minHeight=LajurSpacing.touchTarget).componentEntrance(4)
         .clip(RoundedCornerShape(LajurSpacing.buttonRadius))
-        .motionClick(enabled = enabled, onClick = action).padding(horizontal = 8.dp),
+        .motionClick(enabled = enabled, onClick = action).padding(horizontal = LajurSpacing.related),
         contentAlignment = Alignment.Center) {
         Label(text, 13, true, if (enabled) style.text else style.muted, align=androidx.compose.ui.text.style.TextAlign.Center)
     }
@@ -559,6 +564,6 @@ private fun AccountLine(account: Account, balance: Long, info: AccountInfo?, ope
 }
 
 @Composable
-internal fun Hairline() {
+internal fun Hairline(): Unit = LajurSlot(UiPart.Rule) {
     Spacer(Modifier.fillMaxWidth().height(1.dp).background(style.text.copy(alpha = .09f)))
 }

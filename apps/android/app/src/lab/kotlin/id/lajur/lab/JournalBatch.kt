@@ -273,7 +273,7 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
                 13,color=s.muted,modifier=Modifier.testTag("batch-excluded"))
             if(ids.size==100) Label(s("Batas 100 transaksi tercapai.","Limit of 100 entries reached."),12,true,s.blue)
             if(found.isNotEmpty()) {
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control),
                     verticalAlignment=Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Label("${current*8+1}–${current*8+visible.size}"+s(" dari "," of ")+found.size,
@@ -301,7 +301,7 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
                         val mark=androidx.compose.animation.core.animateFloatAsState(if(checked)1f else 0f,
                             if(LocalReducedMotion.current)androidx.compose.animation.core.snap() else Motion.choiceSpec(),
                             label="Selected transaction")
-                        Box(Modifier.padding(vertical=3.dp).reform(listPhase,index).drawBehind {
+                        Box(Modifier.padding(vertical=LajurSpacing.space(3)).reform(listPhase,index).drawBehind {
                             val p=mark.value.coerceIn(0f,1f)
                             if(p>0f) {
                                 val corner=androidx.compose.ui.geometry.CornerRadius(13.dp.toPx())
@@ -321,7 +321,7 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
                 else s("Tidak ada hasil","No matches"),14,true)
             Totals()
         },footer={
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control)) {
                 if(ids.isNotEmpty()) BareAction(s("Bersihkan","Clear"),Modifier.testTag("batch-none")) { update(emptySet()) }
                 else Label(s("Pilih 1–100","Select 1–100"),13,true,s.muted)
                 CountAction(s("Lanjut","Continue")+" · "+ids.size,Modifier.weight(1f).testTag("batch-next"),

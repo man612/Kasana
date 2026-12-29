@@ -1,5 +1,10 @@
 package id.lajur.lab
 
+import id.lajur.mobile.FormVariant
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.LocalLajurUi
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ScrollState
@@ -7,7 +12,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
@@ -45,7 +53,7 @@ internal fun Field(value: String, hint: String, tag: String, numeric: Boolean = 
         TextEntry(value, hint, tag, keyboard = KeyboardOptions(keyboardType = keyboardType), change = change)
     }
     if (!caption && issue == null) input() else {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LocalLajurUi.current.metrics.captionGap)) {
             if (caption) Label(hint, 13, true, s.muted)
             input()
             if (issue != null) Label(issue, 13, color = s.red, modifier = Modifier.reform(validation, 0).semantics {
@@ -83,17 +91,17 @@ internal fun TextEntry(value: String, hint: String, tag: String, lines: Int = 1,
     transformation: VisualTransformation = VisualTransformation.None,
     leading: (@Composable () -> Unit)? = null,
     fieldDescription: String = hint,
-    change: (String) -> Unit) {
+    change: (String) -> Unit): Unit = LajurSlot(UiPart.TextField) {
     val s = style
     val size = 15
     LedgerTextInput(value, change, Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = fieldDescription }
-        .componentEntrance(3).heightIn(min = 52.dp).fieldFace(s),
+        .componentEntrance(3).heightIn(min = LocalLajurUi.current.metrics.fieldHeight).fieldFace(s),
         textStyle = lajurType(size, color = s.text),
         cursorBrush = SolidColor(s.text), singleLine = lines == 1, maxLines = lines,
         keyboardOptions = keyboard, visualTransformation = transformation,
         decorationBox = { editor ->
-            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (leading != null) { leading(); Spacer(Modifier.width(10.dp)) }
+            Row(Modifier.padding(LocalLajurUi.current.metrics.fieldPadding), verticalAlignment = Alignment.CenterVertically) {
+                if (leading != null) { leading(); Spacer(Modifier.width(LocalLajurUi.current.metrics.fieldIconGap)) }
                 Box(Modifier.weight(1f)) {
                     if (value.isEmpty()) Label(hint, size, color = s.muted, lines=1)
                     editor()
@@ -103,10 +111,10 @@ internal fun TextEntry(value: String, hint: String, tag: String, lines: Int = 1,
 }
 
 @Composable
-internal fun MultilineField(value:String,hint:String,tag:String,change:(String)->Unit){
+internal fun MultilineField(value:String,hint:String,tag:String,change:(String)->Unit): Unit = LajurSlot(UiPart.Notes) {
     val s=style
     LedgerTextInput(value,change,Modifier.fillMaxWidth().testTag(tag).semantics{contentDescription=hint}
-        .componentEntrance(3).heightIn(min=110.dp,max=180.dp).fieldFace(s).padding(14.dp),
+        .componentEntrance(3).heightIn(min=110.dp,max=180.dp).fieldFace(s).padding(LajurSpacing.content),
         textStyle=lajurType(13, color=s.text),
         cursorBrush=SolidColor(s.text),singleLine=false,minLines=4,maxLines=8,
         decorationBox={editor->Box{if(value.isEmpty())Label(hint,13,color=s.muted);editor()}})
@@ -128,11 +136,12 @@ internal fun ScrollableFormWithPinnedAction(scroll:ScrollState,body:@Composable 
     val delta = LocalSheetDelta.current
     val page = LocalPage.current
     var bodyHeight by remember { mutableIntStateOf(0) }
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
+    LocalLajurUi.current.Form(FormVariant.Sheet, Modifier.fillMaxWidth(), LajurSpacing.item, body = {
         Column(Modifier.weight(1f,fill=page).onSizeChanged { bodyHeight=it.height }.drawWithContent {
             clipRect(bottom=(size.height + delta()).coerceIn(0f,size.height)) { this@drawWithContent.drawContent() }
         }.then(if(fadeEdges) Modifier.fadedScroll(scroll) else Modifier.verticalScroll(scroll)).fillMaxWidth(),
             verticalArrangement=Arrangement.spacedBy(LajurSpacing.item),content=body)
+    }) {
         Column(Modifier.fillMaxWidth().offset { IntOffset(0,delta().coerceAtLeast(-bodyHeight)) },
             verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) { footer() }
     }
@@ -149,10 +158,25 @@ internal fun LedgerTextInput(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: androidx.compose.foundation.text.KeyboardActions = androidx.compose.foundation.text.KeyboardActions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
+    interactionSource: MutableInteractionSource? = null,
     decorationBox: @Composable (@Composable () -> Unit) -> Unit
 ) {
-    BasicTextField(value, change, modifier, enabled = enabled, textStyle = textStyle,
+    BasicTextField(value, change, modifier, enabled = enabled, textStyle = LocalLajurUi.current.typography(UiPart.TextField, textStyle),
         cursorBrush = cursorBrush, singleLine = singleLine, minLines = minLines, maxLines = maxLines,
-        keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
+        keyboardOptions = keyboardOptions, keyboardActions = keyboardActions, interactionSource = interactionSource,
         visualTransformation = visualTransformation, decorationBox = decorationBox)
+}
+
+// Editors with a custom keypad own the selection, composing region and digit layout.
+// Passing the complete value avoids losing the caret during grouping or a paste.
+@Composable
+internal fun LedgerTextInput(
+    value: TextFieldValue, change: (TextFieldValue) -> Unit, modifier: Modifier,
+    textStyle: androidx.compose.ui.text.TextStyle, cursorBrush: Brush, enabled: Boolean,
+    keyboardOptions: KeyboardOptions, visualTransformation: VisualTransformation,
+    onTextLayout: (TextLayoutResult) -> Unit
+) {
+    BasicTextField(value, change, modifier, enabled = enabled, singleLine = true,
+        textStyle = LocalLajurUi.current.typography(UiPart.TextField, textStyle), cursorBrush = cursorBrush, keyboardOptions = keyboardOptions,
+        visualTransformation = visualTransformation, onTextLayout = onTextLayout)
 }

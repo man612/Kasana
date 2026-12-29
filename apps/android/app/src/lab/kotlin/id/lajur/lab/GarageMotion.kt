@@ -1,5 +1,9 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.LocalLajurUi
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -24,7 +28,7 @@ import kotlinx.coroutines.launch
 // Only the decoration reads progress. No timeline is allowed to delay the input or save callback.
 @Composable
 internal fun Modifier.garageCue(cue: Cue, identity: Any?, entering: Boolean = false): Modifier {
-    if (LocalReducedMotion.current) return this
+    if (LocalReducedMotion.current || !LocalLajurUi.current.motion.vehicleEffects) return this
     if (entering) {
         val elapsed = garageTime(Motion.ReleaseDuration, identity)
         return motionPose(cue, { elapsed.value / Motion.ReleaseDuration }, blur = false)
@@ -122,10 +126,10 @@ internal fun garageColor(target:Color):State<Color> =
 
 /** The exiting layer is decorative. Only the current destination can act or expose semantics. */
 @Composable
-internal fun GarageOverlay(visible:Boolean, modifier:Modifier=Modifier, content:@Composable BoxScope.()->Unit) {
+internal fun GarageOverlay(visible:Boolean, modifier:Modifier=Modifier, content:@Composable BoxScope.()->Unit): Unit = LajurSlot(UiPart.Overlay) {
     if(LocalReducedMotion.current) {
         if(visible) Box(modifier,contentAlignment=Alignment.BottomCenter,content=content)
-        return
+        return@LajurSlot
     }
     val guard=if(visible)Modifier else Modifier.clearAndSetSemantics{}.pointerInput(Unit) {
         awaitPointerEventScope {

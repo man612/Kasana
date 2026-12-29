@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
@@ -47,7 +50,7 @@ internal fun garageScenes(list:List<VehicleProfile>, media:GarageMedia):List<Lis
     return result
 }
 
-@Composable internal fun GarageThumb(media:GarageMedia,p:VehicleProfile,mod:Modifier) {
+@Composable internal fun GarageThumb(media:GarageMedia,p:VehicleProfile,mod:Modifier): Unit = LajurSlot(UiPart.Photo) {
     val image=garageImage(media,p)
     Box(mod,Alignment.Center) {
         if(image!=null && media.art(p)!=null)GarageReflection(image,small=true,bright=media.art(p)==GarageModel.Urbano)
@@ -170,9 +173,9 @@ internal fun garageScenes(list:List<VehicleProfile>, media:GarageMedia):List<Lis
                                     }
                                     Image(image,null,Modifier.fillMaxSize().then(if(art==null)Modifier.clip(SoftCorner(33.dp))else Modifier),alignment=if(art==null)Alignment.Center else Alignment.BottomCenter,filterQuality=FilterQuality.Medium)
                                 } else Column(Modifier.fillMaxSize().graphicsLayer{rotationX=-7f;cameraDistance=420*density}
-                                    .shadow(12.dp,SoftCorner(22.dp)).background(pigment("#343C48")).padding(4.dp)
+                                    .shadow(12.dp,SoftCorner(22.dp)).background(pigment("#343C48")).padding(LajurSpacing.caption)
                                     .clip(SoftCorner(16.dp)).background(Brush.linearGradient(listOf(pigment("#353C47"),pigment("#1D2129"))))
-                                    .weave(300.dp).border(1.5.dp,mist,SoftCorner(16.dp)).padding(8.dp),
+                                    .weave(300.dp).border(1.5.dp,mist,SoftCorner(16.dp)).padding(LajurSpacing.related),
                                     verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
                                     GarageThumb(media,p,Modifier.size(40.dp,32.dp))
                                     GarageLabel((p.make+" "+p.model+" "+p.trim).trim(),width*.057f,weight=650,lines=2)

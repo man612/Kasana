@@ -92,16 +92,16 @@ internal fun MenuGroup(routes: List<FeatureRoute>, model: LabModel) {
     if (routes.isNotEmpty() && routes.all { it.family==FeatureFamily.Assets } && !LocalSheetContent.current) {
         val reveal=LocalIconProgress.current
         val columns=if(LocalDensity.current.fontScale>1.2f)1 else 2
-        Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.control)) {
             routes.chunked(columns).forEachIndexed { i,pair ->
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control)) {
                     pair.forEach { route ->
                         val icon=route.glyph()
                         Column(Modifier.weight(1f).fillMaxHeight()
                             .then(if(reveal==null)Modifier else Modifier.revealAt(reveal,i+2))
                             .clip(RoundedCornerShape(20.dp)).background(s.card)
                             .testTag("feature-"+route.name).motionClick { model.update { openFeature(route) } }
-                            .padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                            .padding(LajurSpacing.content),verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
                             Row(verticalAlignment=Alignment.CenterVertically) {
                                 Badge(icon, s.blue)
                                 Spacer(Modifier.weight(1f))
@@ -128,8 +128,8 @@ internal fun MenuGroup(routes: List<FeatureRoute>, model: LabModel) {
 @Composable
 internal fun CashSummary(month: MonthView) {
     val s = style
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if(LocalSheetContent.current)s.sheetCard else s.card).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if(LocalSheetContent.current)s.sheetCard else s.card).padding(LajurSpacing.content),
+        verticalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {
         Label(s("Arus kas bersih", "Net cash flow"), 12, color = s.muted)
         FittedRollingMoney(month.income - month.expense, 26, signed = true)
         if(!s.masked)RatioRail(listOf(month.income.toDouble() to s.green,month.expense.toDouble() to s.red))
@@ -142,7 +142,7 @@ internal fun CashSummary(month: MonthView) {
         if (LocalDensity.current.fontScale>1.2f || maxOf(month.income,month.expense)>999999999L) {
             Item(s("Pemasukan","Income"),month.income,s.green,Modifier.fillMaxWidth())
             Item(s("Pengeluaran","Expenses"),month.expense,s.red,Modifier.fillMaxWidth())
-        } else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+        } else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control)) {
             Item(s("Pemasukan","Income"),month.income,s.green,Modifier.weight(1f))
             Item(s("Pengeluaran","Expenses"),month.expense,s.red,Modifier.weight(1f))
         }
@@ -237,15 +237,15 @@ internal fun MonthlyBars(ledger: Ledger, month: MonthView, model: LabModel, show
                 val income=s.money(view.income)
                 val expense=s.money(view.expense)
                 val description=title+s(", masuk ",", income ")+income+s(", keluar ",", expenses ")+expense
-                Column(Modifier.weight(1f).heightIn(min=48.dp).testTag("bar-"+view.month)
+                Column(Modifier.weight(1f).heightIn(min=LajurSpacing.touchTarget).testTag("bar-"+view.month)
                     .then(if (showSeries) Modifier else choice.field(view.month, selected)).semantics { contentDescription=description }
                     .motionSelect(selected) {
                         model.update {
                             val index=this.ledger?.months?.indexOfFirst { it.month==view.month } ?: -1
                             if(index>=0 && index!=offset) copy(offset=index) else this
                         }
-                    }.padding(vertical=7.dp),horizontalAlignment=Alignment.CenterHorizontally,
-                    verticalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterVertically)) {
+                    }.padding(vertical=LajurSpacing.space(7)),horizontalAlignment=Alignment.CenterHorizontally,
+                    verticalArrangement=Arrangement.spacedBy(LajurSpacing.space(5),Alignment.CenterVertically)) {
                     if(showSeries || showColumns) Spacer(Modifier.height(118.dp))
                     Box(Modifier.then(if(selected && showSeries) Modifier.background(s.field,RoundedCornerShape(12.dp)) else Modifier)
                         .padding(horizontal=7.dp,vertical=4.dp)) {
@@ -273,9 +273,9 @@ private fun PeriodGrid(session: Session, ledger: Ledger, model: LabModel) {
         PeriodStep(true,s("Tahun berikutnya","Next year"),Modifier.testTag("year-next"),enabled=year<years.lastIndex) { year++ }
     }
     val progress=rememberReveal(focus,Motion.PeriodFocusDuration)
-    Column(Modifier.fillMaxWidth().selectableGroup(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().selectableGroup(),verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
         (1..12).chunked(columns).forEachIndexed { index, group ->
-            Row(Modifier.fillMaxWidth().revealAt(progress,index,6f),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().revealAt(progress,index,6f),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
                 group.forEach { number ->
                     val value=java.time.YearMonth.of(focus,number)
                     val position=lookup[value]
@@ -293,7 +293,7 @@ private fun PeriodGrid(session: Session, ledger: Ledger, model: LabModel) {
                         }.choiceFill(if(selected)s.choiceSurface(s.blue) else s.field,RoundedCornerShape(17.dp)),
                         contentAlignment=Alignment.Center) {
                         Column(horizontalAlignment=Alignment.CenterHorizontally,
-                            verticalArrangement=Arrangement.spacedBy(4.dp)){
+                            verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)){
                             Label(name.substringBefore(' '),14,selected,
                                 if(position==null)s.muted.copy(.5f) else s.text)
                             // Distinct mark, including in monochrome. Keep all labels on the same baseline.

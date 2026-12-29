@@ -1,7 +1,12 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.LocalLajurUi
+import id.lajur.mobile.UiPart
+
 import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.layout.onSizeChanged
 import android.graphics.RuntimeShader
@@ -159,6 +164,7 @@ internal fun Modifier.lensedGlass(
     base: Color, tint: Float, frost: Dp, pressure: State<Float>? = null,
     location: State<Float>? = null
 ): Modifier {
+    if (!LocalLajurUi.current.allowBackdrop) return clip(shape).background(base)
     val status = remember(source, target) { LensStatus() }
     val reduced = LocalReducedMotion.current
     val backing = style.canvas
@@ -324,7 +330,7 @@ internal fun Modifier.alertPerimeter(source: GlassSource, radius: Dp, blur: Dp, 
 
 
 @Composable
-internal fun NavigationSwatch(modifier:Modifier, source:GlassSource) {
+internal fun NavigationSwatch(modifier:Modifier, source:GlassSource): Unit = LajurSlot(UiPart.Artwork) {
     val s=style
     androidx.compose.foundation.Canvas(modifier.captureGlass(source, visible = true)) {
         drawRect(s.sheetCard)
@@ -386,7 +392,7 @@ internal fun Modifier.sheetMaterial(base: Color, settings: SheetStyle): Modifier
 
 // Only workspace toolbars can read the sibling source. Preserve the list slot and its scroll anchor.
 @Composable
-internal fun WorkspaceGlassLayout(header:@Composable ()->Unit,viewport: androidx.compose.foundation.lazy.LazyListState,backdrop:GlassSource?,body:@Composable (Dp)->Unit) {
+internal fun WorkspaceGlassLayout(header:@Composable ()->Unit,viewport: androidx.compose.foundation.lazy.LazyListState,backdrop:GlassSource?,body:@Composable (Dp)->Unit): Unit = LajurSlot(UiPart.Workspace) {
     val s=style
     Box(Modifier.fillMaxSize()) {
         val density=LocalDensity.current

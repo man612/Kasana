@@ -37,7 +37,7 @@ internal fun Palette(color: String, enabled: Boolean, choose: (String) -> Unit) 
     val s = style
     Label(s("Warna", "Color"), 12, true, s.muted)
     val options = if (color in metadataColors) metadataColors else listOf(color) + metadataColors.take(4)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
         options.forEachIndexed { i, value ->
             Box(Modifier.weight(1f).height(48.dp)
                 .testTag("metadata-color-$i").motionSelect(value.equals(color,true), enabled) { choose(value) }
@@ -77,7 +77,7 @@ internal fun MetadataPanel(session: Session, ledger: Ledger, model: LabModel) {
             FormWithPinnedAction(body={
             RevealItem(0) {
                 Card {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
                         Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(pigment(color).copy(.14f)), contentAlignment = Alignment.Center) {
                             if(isPayee) Label(initials.ifBlank { name.take(2).uppercase() }.ifBlank { "?" }, 19, true, pigment(color))
                             else LajurIcon(if(icon == "target") LajurGlyph.Target else if(icon == "spark") LajurGlyph.Spark else LajurGlyph.Tag, pigment(color))
@@ -92,7 +92,7 @@ internal fun MetadataPanel(session: Session, ledger: Ledger, model: LabModel) {
                             }, 12, color=s.muted)
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(LajurSpacing.related))
                     Label(s("Nama", "Name"),12,true,s.muted)
                     if(protected) {
                         Label(name,16,true)
@@ -144,7 +144,7 @@ internal fun MetadataPanel(session: Session, ledger: Ledger, model: LabModel) {
             } else RevealItem(1) {
                 Card {
                     Label(s("Ikon", "Icon"),12,true,s.muted)
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.space(5))) {
                         listOf(null to LajurGlyph.Tag, "target" to LajurGlyph.Target, "spark" to LajurGlyph.Spark).forEachIndexed { index, (value,glyph) ->
                             Box(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(16.dp))
                                 .background(if(icon==value)s.field else s.card)
@@ -197,7 +197,7 @@ internal fun MetadataPanel(session: Session, ledger: Ledger, model: LabModel) {
             RevealItem(2) { CatalogGroup(radioGroup=true){
                 val matches=ledger.catalog.payees.filter{it.id!=source.id && it.name.contains(query.trim(),true)}
                 if(matches.isEmpty())Label(s("Penerima tujuan tidak ditemukan.","No matching destination."),13,
-                    color=s.muted,modifier=Modifier.padding(16.dp))
+                    color=s.muted,modifier=Modifier.padding(LajurSpacing.inset))
                 matches.forEachIndexed{i,item->
                     if(i>0) SheetRule()
                     CatalogRow(item.name,mode=RowMode.Radio(selected==item.id),tint=pigment(item.color),

@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.selection.selectableGroup
@@ -23,7 +26,7 @@ import androidx.compose.ui.unit.dp
 
 // One track for both reports; disabled periods cannot be selected.
 @Composable
-internal fun ComparisonGap(tag: String, selected: Int, available: Int, choose: (Int) -> Unit) {
+internal fun ComparisonGap(tag: String, selected: Int, available: Int, choose: (Int) -> Unit): Unit = LajurSlot(UiPart.Selector) {
     val s=style
     val values = listOf(1,3,6)
     ChoiceSegments(values.map { it.toString()+s(" bln"," mo") }, values.indexOf(selected),
@@ -34,7 +37,7 @@ internal fun ComparisonGap(tag: String, selected: Int, available: Int, choose: (
 internal fun ComparisonLine(title:String,current:Long,prior:Long,modifier:Modifier=Modifier) {
     val s=style
     val delta=Math.subtractExact(current,prior)
-    Column(modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=11.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+    Column(modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=11.dp),verticalArrangement=Arrangement.spacedBy(LajurSpacing.space(5))) {
         ValuePair(s.money(delta,true),Modifier.fillMaxWidth(),size=14) { Label(title,13,true) }
         val peak = maxOf(kotlin.math.abs(current.toDouble()),kotlin.math.abs(prior.toDouble()))
         if (peak > 0.0 && !s.masked) {
@@ -55,7 +58,7 @@ internal fun ComparisonLine(title:String,current:Long,prior:Long,modifier:Modifi
         if(LocalDensity.current.fontScale>1.2f || maxOf(s.money(current).length,s.money(prior).length)>15) {
             Label(s.money(current),12,color=s.text)
             Label(s.money(prior),12,color=s.muted)
-        } else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        } else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
             FittedRollingMoney(current,12,s.muted,modifier=Modifier.weight(1f),minSize=11)
             FittedRollingMoney(prior,12,s.muted,modifier=Modifier.weight(1f),minSize=11,align=TextAlign.End)
         }
@@ -65,7 +68,7 @@ internal fun ComparisonLine(title:String,current:Long,prior:Long,modifier:Modifi
 @Composable
 internal fun ComparisonHeader(current:java.time.YearMonth, previous:java.time.YearMonth, days:Int) {
     val s=style
-    Column(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal=LajurSpacing.related),verticalArrangement=Arrangement.spacedBy(LajurSpacing.space(5))) {
         Label(s("Selisih · tanggal 1–","Change · days 1–")+days,14,true)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
             Label(s.month(current),12,true,color=s.muted)
@@ -80,13 +83,13 @@ internal fun ReportPeriod(ledger: Ledger, month: MonthView, model: LabModel, sec
     val index=ledger.months.indexOfFirst { it.month==month.month }
     val selecting=section.value=="report-period"
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-        horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
         PeriodStep(false,s("Bulan sebelumnya","Previous month"),Modifier.testTag("report-prev"),enabled=index<ledger.months.lastIndex) {
             model.update { copy(offset=(offset+1).coerceAtMost(ledger.months.lastIndex)) }
         }
         Row(Modifier.weight(1f).heightIn(min=LajurSpacing.touchTarget).testTag("report-period")
             .disclosureState(selecting,s).motionClick{section.value=if(selecting)null else "report-period"}.reform(changePhase(month.month),0),
-            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp,Alignment.CenterHorizontally)) {
+            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.space(7),Alignment.CenterHorizontally)) {
             LajurIcon(LajurGlyph.Calendar,s.blue,Modifier.size(18.dp))
             Label(s.month(month.month),15,true,align=TextAlign.Center,modifier=Modifier.weight(1f,fill=false))
             DisclosureArrow(selecting)
@@ -115,7 +118,7 @@ internal fun PivotPanel(ledger:Ledger,month:MonthView,model:LabModel) {
     val compact=LocalDensity.current.fontScale<=1.15f
     val columns=if(compact)4 else 2
     val track = remember { ChoiceMotion() }
-    Column(Modifier.fillMaxWidth().background(s.sheetCard,RoundedCornerShape(17.dp)).padding(4.dp).then(track.track(s.blue.copy(.14f),13.dp))) {
+    Column(Modifier.fillMaxWidth().background(s.sheetCard,RoundedCornerShape(17.dp)).padding(LajurSpacing.caption).then(track.track(s.blue.copy(.14f),13.dp))) {
         for (pair in PivotAxis.entries.chunked(columns)) {
             Row {
                 for (item in pair) {
@@ -129,8 +132,8 @@ internal fun PivotPanel(ledger:Ledger,month:MonthView,model:LabModel) {
                     val ink=if(track.covered(item, active))s.blue else s.muted
                     Column(Modifier.weight(1f).heightIn(min=54.dp).testTag("pivot-"+item.name)
                         .then(track.field(item, active))
-                        .motionSelect(active,true){axis=item}.padding(vertical=6.dp),
-                        horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                        .motionSelect(active,true){axis=item}.padding(vertical=LajurSpacing.compact),
+                        horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                         LajurIcon(icon,ink,Modifier.size(19.dp))
                         Label(label,12,active,ink)
                     }
@@ -146,7 +149,7 @@ internal fun PivotPanel(ledger:Ledger,month:MonthView,model:LabModel) {
         }
         summary to byKey
     }
-    if(rows.isNotEmpty())ValuePair(rows.size.toString()+s(" kelompok"," groups"),Modifier.fillMaxWidth().padding(horizontal=8.dp)){
+    if(rows.isNotEmpty())ValuePair(rows.size.toString()+s(" kelompok"," groups"),Modifier.fillMaxWidth().padding(horizontal=LajurSpacing.related)){
         Label(when(axis){
             PivotAxis.Category->s("Per kategori","By category")
             PivotAxis.Account->s("Per rekening","By account")
@@ -177,9 +180,9 @@ internal fun PivotPanel(ledger:Ledger,month:MonthView,model:LabModel) {
             Column(Modifier.fillMaxWidth().testTag("pivot-row-"+i)
                 .motionClick { expanded=if(expanded==i) -1 else i }
                 .semantics { stateDescription=if(expanded==i) s("Terbuka","Expanded") else s("Tertutup","Collapsed") }
-                .padding(12.dp),
-                verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                .padding(LajurSpacing.item),
+                verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control)) {
                     val category=if(axis==PivotAxis.Category)ledger.categories.find{it.id==line.key} else null
                     val account=if(axis==PivotAxis.Account)ledger.accounts.find{it.id==line.key} else null
                     when {
@@ -204,10 +207,10 @@ internal fun PivotPanel(ledger:Ledger,month:MonthView,model:LabModel) {
               if (expanded==i) {
                 val items=details[line.key].orEmpty()
                 var count by remember(line) { mutableIntStateOf(5) }
-                Column(Modifier.fillMaxWidth().testTag("pivot-detail").background(s.field,RoundedCornerShape(14.dp)).padding(12.dp)) {
+                Column(Modifier.fillMaxWidth().testTag("pivot-detail").background(s.field,RoundedCornerShape(14.dp)).padding(LajurSpacing.item)) {
                     items.take(count).forEachIndexed { index,(row,amount) ->
                         if(index>0) Hairline()
-                        ValuePair(s.money(amount,true),Modifier.fillMaxWidth().padding(vertical=10.dp),
+                        ValuePair(s.money(amount,true),Modifier.fillMaxWidth().padding(vertical=LajurSpacing.control),
                             if(amount>0)s.green else s.text) {
                             Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                                 Label(row.note.ifBlank { row.category.name },13,true)

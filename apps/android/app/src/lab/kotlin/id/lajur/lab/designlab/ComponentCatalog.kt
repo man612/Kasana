@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -9,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
 import id.lajur.mobile.parseLabAmount
 
 internal enum class LabPage(val idTitle:String,val enTitle:String,val glyph:LajurGlyph) {
@@ -75,7 +77,7 @@ internal fun DesignLabEnvironment(content:@Composable ()->Unit){
 }
 
 @Composable
-internal fun ComponentCatalog(tuning:Tuning,opticalPreview:Boolean) {
+internal fun ComponentCatalog(tuning:Tuning,opticalPreview:Boolean): Unit = LajurSlot(UiPart.Catalog) {
     val s=style
     val lab=requireNotNull(LocalDesignLab.current)
     val page=lab.page
@@ -103,7 +105,7 @@ internal fun ComponentCatalog(tuning:Tuning,opticalPreview:Boolean) {
                 glyph=LabPage.Calibration.glyph,modifier=Modifier.testTag("lab-open-Calibration"),
                 open={lab.page=LabPage.Calibration})
         }
-        return
+        return@LajurSlot
     }
     when(page){
         LabPage.Garage->GarageGallery()
@@ -292,7 +294,7 @@ private fun LabPicker(){
             CatalogRow(s("Rincian saldo","Balance details"),mode=RowMode.Disclosure(expanded),
                 modifier=Modifier.testTag("lab-expand"),open={expanded=!expanded})
             MotionVisibility(expanded){
-                Column(Modifier.padding(LajurSpacing.inset),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Column(Modifier.padding(LajurSpacing.inset),verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                     Label(options[account],14,true,modifier=Modifier.testTag("lab-picked"))
                     FittedRollingMoney(listOf(75000L,1250000L,3750000L)[account],23)
                 }

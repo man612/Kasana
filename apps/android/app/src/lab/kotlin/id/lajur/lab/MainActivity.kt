@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import android.os.Bundle
 import android.os.Build
@@ -189,8 +192,8 @@ private fun MotionContent(model: LabModel, session: State<Session>) {
                 if (session.value.creationFailed) CreationInterrupted(model::load)
                 else if (session.value.firstRun) StartBook(model)
                 else if (shell.failed) BookUnavailable(model.storage.state.collectAsStateWithLifecycle().value == DiskStatus.ReadFailed, model::load, model::temporarySample)
-                else Column(Modifier.testTag("book-loading").padding(24.dp),
-                    horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)){
+                else Column(Modifier.testTag("book-loading").padding(LajurSpacing.section),
+                    horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(LajurSpacing.content)){
                     if(!reduced)CircularProgressIndicator(color=theme.blue)
                     Label(theme("Membuka buku…","Opening your book…"),16,true)
                 }
@@ -252,7 +255,7 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
     navigation: BookNavigation? = null, showDock: Boolean = true, canAdd: Boolean = true,
     header: @Composable () -> Unit = {}, overlay: @Composable () -> Unit = {},
     opticalPreview: Boolean = false, edgeToEdgeList: Boolean = false,
-    navigationStyle: NavigationStyle = NavigationStyle.Clear, pageOpen: Boolean = false, content: @Composable (Tab, GlassSource?) -> Unit) {
+    navigationStyle: NavigationStyle = NavigationStyle.Clear, pageOpen: Boolean = false, content: @Composable (Tab, GlassSource?) -> Unit): Unit = LajurSlot(UiPart.Workspace) {
     val theme = style
     val reduced = LocalReducedMotion.current
     val canvas = animateColorAsState(theme.canvas,
@@ -330,8 +333,8 @@ internal fun BookWorkspace(model: LabModel, active: Tab, opaque: Boolean, panelO
 // Separate, non-interactive sibling. Only surface geometry is recorded.
 // No amount, label, logo, editor, or financial display list enters the source.
 @Composable
-internal fun WorkspaceBackdrop(glass: GlassSource?, viewport: androidx.compose.foundation.lazy.LazyListState) {
-    if (glass == null) return
+internal fun WorkspaceBackdrop(glass: GlassSource?, viewport: androidx.compose.foundation.lazy.LazyListState): Unit = LajurSlot(UiPart.Workspace) {
+    if (glass == null) return@LajurSlot
     val s = style
     val density = androidx.compose.ui.platform.LocalDensity.current
     val edge = remember(density) { androidx.compose.ui.graphics.drawscope.Stroke(with(density) { 2.dp.toPx() }) }
@@ -420,7 +423,7 @@ private fun StorageNotice(model: LabModel) {
         DiskStatus.DeleteFailed -> s("Salinan lokal mungkin masih ada.","Local copy may still exist.")
         else -> return
     }
-    Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).heightIn(min=48.dp).testTag("storage-notice")
+    Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).heightIn(min=LajurSpacing.touchTarget).testTag("storage-notice")
         .motionClick { model.update { copy(panel=Panel.General) } }
         .semantics { liveRegion=LiveRegionMode.Polite },verticalAlignment=Alignment.CenterVertically) {
         Label(message,13,true,s.red,Modifier.weight(1f))

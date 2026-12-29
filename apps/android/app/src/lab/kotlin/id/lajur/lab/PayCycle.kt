@@ -38,15 +38,15 @@ internal fun JournalFilter.sincePayday(prefs:GeneralPrefs,today:LocalDate)=
             modifier=Modifier.testTag("payday-choice"),open={show=!show})
         if (show) {
             Column(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),
-                verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                verticalArrangement=Arrangement.spacedBy(LajurSpacing.control)) {
                 Label(s("Pilih tanggal 1–28 agar tersedia setiap bulan. Tidak ada pemasukan otomatis.",
                     "Choose day 1–28 so it exists every month. No income is recorded automatically."),13,color=s.muted)
                 val columns=if (androidx.compose.ui.platform.LocalDensity.current.fontScale>1.4f) 3 else 4
-                Column(Modifier.selectableGroup(),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                    for (days in (1..28).chunked(columns)) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                Column(Modifier.selectableGroup(),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)){
+                    for (days in (1..28).chunked(columns)) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.caption)){
                         for (day in days) {
                             val active=day==prefs.payday
-                            Box(Modifier.weight(1f).heightIn(min=48.dp).clip(RoundedCornerShape(14.dp))
+                            Box(Modifier.weight(1f).heightIn(min=LajurSpacing.touchTarget).clip(RoundedCornerShape(14.dp))
                                 .choiceFill(if(active)s.text else s.field)
                                 .testTag("payday-"+day).motionSelect(active,!session.saving){
                                     model.update{

@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -75,7 +78,7 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                 Create()
             }}
             @Composable fun Rows(rows:List<LoanProfile>,label:String,index:Int){
-                if(rows.isNotEmpty())RevealItem(index){Column(verticalArrangement=Arrangement.spacedBy(7.dp)){
+                if(rows.isNotEmpty())RevealItem(index){Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.space(7))){
                     Label(label,13,true,s.muted)
                     CatalogGroup{rows.forEachIndexed{i,p->
                         if(i>0)SheetRule()
@@ -124,11 +127,11 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
             val projection=remember(loan,outstanding){projectLoan(outstanding,loan.original,loan.annualRate,loan.plannedPayment)}
             val rows=remember(ledger,loan.id){ledger.loanPayments(loan.id)}
             RevealItem(0){Card{
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp),verticalAlignment=Alignment.CenterVertically){
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.space(9)),verticalAlignment=Alignment.CenterVertically){
                     Badge(LajurGlyph.Loan,pigment(account.color))
                     Column(Modifier.weight(1f)){Label(account.name,21,true);Label(s.loanType(loan.type)+" · "+s.loanStatus(loan,outstanding),13,color=s.muted)}
                 }
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(LajurSpacing.caption))
                 ValuePair(s.money(loan.original),ink=s.muted,size=12) {
                     Label(s("Pokok awal","Original principal"),12,color=s.muted)
                 }
@@ -141,7 +144,7 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                 if(outstanding>0&&!loan.archived)ValuePair(s.loanDate(nextLoanPayment(loan.paymentDay,loan.start,ledger.asOf))){
                     Label(s("Jadwal berikutnya","Next scheduled"),13,color=s.muted)
                 }
-                if(!loan.archived)Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                if(!loan.archived)Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                     Action(s("Catat cicilan","Record payment"),Modifier.weight(1.5f).fillMaxHeight().testTag("loan-pay"),true,outstanding>0){model.update{copy(panel=Panel.LoanPay,selectedLoanPaymentId=null,loanIssue=null,principalDraft=null)}}
                     Action(s("Ubah","Edit"),Modifier.weight(1f).fillMaxHeight().testTag("loan-edit")){go(Panel.LoanEdit)}
                 }
@@ -167,7 +170,7 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                         LoanTrajectory.BelowInterest->Label(s("Rencana pembayaran tidak menutup estimasi bunga bulanan.","The planned payment does not cover estimated monthly interest."),13,color=s.red)
                         LoanTrajectory.BeyondHorizon->Label(s("Pelunasan berada di luar batas proyeksi 100 tahun.","Payoff is beyond the 100-year projection horizon."),13,color=s.muted)
                         LoanTrajectory.Amortizing->{
-                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control)){
                                 Column(Modifier.weight(1f)){Label(s("Perkiraan waktu","Estimated time"),12,color=s.muted)
                                     Label(projection.monthsRemaining.toString()+s(" bulan"," months"),19,true)}
                                 Column(Modifier.weight(1f)){Label(s("Estimasi bunga tersisa","Est. remaining interest"),12,color=s.muted)
@@ -311,7 +314,7 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                 Label(s("Pembayaran berasal dari pengeluaran tertaut. Lepas tautan untuk memulihkan kategori asal.","This payment was linked from an expense. Unlink to restore its original category."),13,color=s.muted)
                 IntentAction(s("Lepas tautan","Unlink"),Modifier.fillMaxWidth().testTag("loan-unlink"),ActionIntent.Destructive,!session.saving){go(Panel.LoanUnlink)}
             }}
-            else if(!loan.archived)RevealItem(2){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            else if(!loan.archived)RevealItem(2){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                 Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("loan-payment-edit"),true){go(Panel.LoanPay)}
                 IntentAction(s("Hapus","Delete"),Modifier.weight(1f).testTag("loan-payment-delete"),ActionIntent.Destructive,!session.saving){go(Panel.LoanPaymentDelete)}
             }}
@@ -510,7 +513,7 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
     })
 }
 
-@Composable private fun LoanChart(projection:LoanProjection){
+@Composable private fun LoanChart(projection:LoanProjection): Unit = LajurSlot(UiPart.Trend) {
     val s=style
     val samples=remember(projection,s.english) {
         val end=projection.points.last().month.coerceAtLeast(1)

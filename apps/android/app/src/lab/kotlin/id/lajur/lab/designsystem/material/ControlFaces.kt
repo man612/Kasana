@@ -1,5 +1,7 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LocalLajurUi
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -136,7 +138,7 @@ internal fun Modifier.floatingControl(role: ControlRole, source: GlassSource?, o
     require(role == ControlRole.Dock || role == ControlRole.Add || role == ControlRole.Close)
     val s = style
     val base = if (role == ControlRole.Close) s.field else s.card
-    val flat = opaque || LocalFlatControls.current
+    val flat = opaque || LocalFlatControls.current || !LocalLajurUi.current.allowBackdrop
     val face = clip(CircleShape)
     if (surfaceEffect(role, flat, source != null) != SurfaceEffect.Backdrop) {
         return face.background(base)
@@ -186,7 +188,7 @@ internal fun Modifier.sheetFace(settings: SheetStyle, source: GlassSource?, opaq
     val s = style
     val radius = settings.radius
     val shape = settings.shape
-    val flat = opaque || LocalFlatControls.current
+    val flat = opaque || LocalFlatControls.current || !LocalLajurUi.current.allowBackdrop
     val effect = surfaceEffect(ControlRole.SheetHeader, flat, source != null)
     if (effect != SurfaceEffect.Backdrop)
         return clip(shape).background(s.popup)

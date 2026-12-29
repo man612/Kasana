@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ContentTransform
@@ -46,7 +49,7 @@ internal fun paneTransition(): ContentTransform =
 // Expansion is shared across the settings, budget, account and directory
 // callers. Reduced motion removes transition travel, not the requested state.
 @Composable
-internal fun MotionVisibility(visible: Boolean, follow: Boolean = false, content: @Composable AnimatedVisibilityScope.() -> Unit) {
+internal fun MotionVisibility(visible: Boolean, follow: Boolean = false, content: @Composable AnimatedVisibilityScope.() -> Unit): Unit = LajurSlot(UiPart.Visibility) {
     val reduced = LocalReducedMotion.current
     // Avoid mounting relocation and animation machinery on the first
     // composition of an unopened disclosure. Keep exits once opened.
@@ -55,7 +58,7 @@ internal fun MotionVisibility(visible: Boolean, follow: Boolean = false, content
     visibility.targetState = visible
     if (!visible && !visibility.currentState && visibility.isIdle) {
         SideEffect { before[0] = false }
-        return
+        return@LajurSlot
     }
     val anchor = remember { BringIntoViewRequester() }
     val density = LocalDensity.current
@@ -162,12 +165,12 @@ internal fun Modifier.componentEntrance(beat: Int, emblem: Boolean = false, byRo
 }
 
 @Composable
-internal fun RevealItem(index: Int, content: @Composable () -> Unit) {
+internal fun RevealItem(index: Int, content: @Composable () -> Unit): Unit = LajurSlot(UiPart.Reveal) {
     val progress = LocalReveal.current
     // Reveal clusters are vertical layout, not overlapping children. Intentional
     // overlays must opt in with their own Box. This preserves single-child geometry.
     Column(if (progress == null) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().revealAt(progress, index),
-        verticalArrangement=Arrangement.spacedBy(6.dp)) {
+        verticalArrangement=Arrangement.spacedBy(LajurSpacing.compact)) {
         CompositionLocalProvider(LocalBeat provides (index.coerceIn(0,5) * 2)) { content() }
     }
 }

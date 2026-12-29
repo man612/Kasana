@@ -119,7 +119,7 @@ internal fun BalanceInspector(month: MonthView, selected: Int, model: LabModel, 
             if(!changes) Trend(month,graph,selected,showGuide=true,tracking=tracking,foil=true)
             else {
                 val limit=remember(deltas){deltas.maxOf{kotlin.math.abs(it.toDouble())}.coerceAtLeast(1.0)}
-                androidx.compose.foundation.Canvas(graph.semantics{contentDescription=s.day(point.date)+" · "+s.money(movement,true)}.padding(6.dp)){
+                androidx.compose.foundation.Canvas(graph.semantics{contentDescription=s.day(point.date)+" · "+s.money(movement,true)}.padding(LajurSpacing.compact)){
                     val w=minOf(18.dp.toPx(),size.width/days.size*.66f)
                     val mid=size.height/2
                     drawLine(s.muted,androidx.compose.ui.geometry.Offset(0f,mid),androidx.compose.ui.geometry.Offset(size.width,mid),1.dp.toPx())
@@ -157,7 +157,7 @@ internal fun BalanceInspector(month: MonthView, selected: Int, model: LabModel, 
             if(peak!=low)if(androidx.compose.ui.platform.LocalDensity.current.fontScale>1.18f){
                 Jump(low,false,Modifier.fillMaxWidth())
                 Jump(peak,true,Modifier.fillMaxWidth())
-            } else Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            } else Row(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                 Jump(low,false,Modifier.weight(1f));Jump(peak,true,Modifier.weight(1f))
             }
         }

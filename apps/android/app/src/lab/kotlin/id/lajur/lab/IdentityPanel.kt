@@ -1,5 +1,9 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.LocalLajurUi
+import id.lajur.mobile.UiPart
+
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -58,13 +62,13 @@ internal fun IdentityFlow.sampleRequest(op: IdentityOperation, address: String?,
     return begun.complete(flight.id,response,now)
 }
 
-@Composable internal fun IdentityPasswordField(value:String,hint:String,tag:String,change:(String)->Unit){
+@Composable internal fun IdentityPasswordField(value:String,hint:String,tag:String,change:(String)->Unit): Unit = LajurSlot(UiPart.TextField) {
     val s=style
     var focused by remember{mutableStateOf(false)}
     LedgerTextInput(value,{change(it.take(128))},Modifier.fillMaxWidth().testTag(tag)
         .semantics{contentDescription=hint}.onFocusChanged{focused=it.isFocused}
-        .heightIn(min=52.dp).background(s.field,RoundedCornerShape(17.dp))
-        .border(1.dp,if(focused)s.text.copy(.40f)else Color.Transparent,RoundedCornerShape(17.dp)).padding(14.dp),
+        .heightIn(min=LocalLajurUi.current.metrics.fieldHeight).background(s.field,RoundedCornerShape(17.dp))
+        .border(1.dp,if(focused)s.text.copy(.40f)else Color.Transparent,RoundedCornerShape(17.dp)).padding(LajurSpacing.content),
         textStyle=TextStyle(color=s.text,fontSize=15.sp),cursorBrush=SolidColor(s.text),singleLine=true,
         keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),
         visualTransformation=PasswordVisualTransformation(),
@@ -96,13 +100,13 @@ private fun Style.identityTitle(page:IdentityPage)=when(page){
 
 @Composable
 private fun AccessInput(value:String, hint:String, tag:String, secret:Boolean, last:Boolean, enabled:Boolean,
-    issue:String?, submit:()->Unit, change:(String)->Unit) {
+    issue:String?, submit:()->Unit, change:(String)->Unit): Unit = LajurSlot(UiPart.TextField) {
     val s=style
     val focus=LocalFocusManager.current
     var active by remember { mutableStateOf(false) }
     val shape=RoundedCornerShape(18.dp)
     val accent=when { issue!=null -> s.red; active -> s.green; else -> Color.Transparent }
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(LajurSpacing.compact)) {
         LedgerTextInput(value,{ change(it.take(if(secret)128 else 254)) },
             Modifier.fillMaxWidth().testTag(tag).semantics{
                 contentDescription=hint
@@ -117,9 +121,9 @@ private fun AccessInput(value:String, hint:String, tag:String, secret:Boolean, l
             keyboardActions=KeyboardActions(onNext={focus.moveFocus(FocusDirection.Next)},onDone={if(last && enabled)submit()}),
             visualTransformation=if(secret)PasswordVisualTransformation() else VisualTransformation.None,
             decorationBox={ editor ->
-                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
                     LajurIcon(if(secret)LajurGlyph.Shield else LajurGlyph.Person,if(active)s.green else s.muted,Modifier.size(20.dp))
-                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.space(3))) {
                         if(value.isNotEmpty())Label(hint,12,color=s.muted,modifier=Modifier.clearAndSetSemantics{})
                         Box(contentAlignment=Alignment.CenterStart) {
                             if(value.isEmpty()) Label(hint,15,color=s.muted,modifier=Modifier.clearAndSetSemantics{})
@@ -138,11 +142,11 @@ private fun AccessInput(value:String, hint:String, tag:String, secret:Boolean, l
 }
 
 @Composable private fun AccessLink(text:String,tag:String,action:()->Unit) {
-    Box(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag(tag).motionClick(onClick=action),
+    Box(Modifier.fillMaxWidth().heightIn(min=LajurSpacing.touchTarget).testTag(tag).motionClick(onClick=action),
         contentAlignment=Alignment.Center) { Label(text,14,true,style.blue,align=TextAlign.Center) }
 }
 
-@Composable private fun AccessHeader(page:IdentityPage, tight:Boolean) {
+@Composable private fun AccessHeader(page:IdentityPage, tight:Boolean): Unit = LajurSlot(UiPart.Header) {
     val s=style
     val (scene,detail)=when(page) {
         IdentityPage.SignIn -> BookScene.Pass to s("Gunakan data contoh. Jangan masukkan email atau kata sandi asli.",
@@ -171,14 +175,14 @@ private fun AccessInput(value:String, hint:String, tag:String, secret:Boolean, l
         BookArt(scene,Modifier.fillMaxWidth().height(if(tight)90.dp else if(step==0)120.dp else 146.dp))
         if(step>=0) {
             val progress=s("Langkah ${step+1} dari ${steps.size}","Step ${step+1} of ${steps.size}")
-            Row(Modifier.padding(vertical=12.dp).semantics{contentDescription=progress},horizontalArrangement=Arrangement.spacedBy(5.dp)){
+            Row(Modifier.padding(vertical=LajurSpacing.item).semantics{contentDescription=progress},horizontalArrangement=Arrangement.spacedBy(LajurSpacing.space(5))){
                 repeat(steps.size){i->Box(Modifier.size(if(i==step)26.dp else 12.dp,5.dp)
                     .background(if(i<=step)s.green else s.muted.copy(.35f),RoundedCornerShape(3.dp)))}
             }
-        } else Spacer(Modifier.height(14.dp))
+        } else Spacer(Modifier.height(LajurSpacing.content))
         Label(s.identityTitle(page),if(tight)24 else 28,true,align=TextAlign.Center,
             modifier=Modifier.testTag("identity-title").semantics{heading()})
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(LajurSpacing.related))
         Label(detail,14,color=s.muted,align=TextAlign.Center,modifier=Modifier.widthIn(max=320.dp))
     }
 }
@@ -195,7 +199,7 @@ internal fun Session.leaveIdentity(flow:IdentityFlow):Session{
     return copy(identityLab=null,identityReturn=null,identityEnglish=null,panel=target)
 }
 
-@Composable internal fun IdentityScreen(flow:IdentityFlow,model:LabModel){
+@Composable internal fun IdentityScreen(flow:IdentityFlow,model:LabModel): Unit = LajurSlot(UiPart.Page) {
     val s=style
     val focus=LocalFocusManager.current
     val page=flow.page
@@ -267,10 +271,10 @@ internal fun Session.leaveIdentity(flow:IdentityFlow):Session{
                     }
                     Action(s("Keluar uji","Exit test"),Modifier.testTag("identity-exit")){close()}
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(LajurSpacing.control))
                 AccessHeader(page,tight)
-                Spacer(Modifier.height(16.dp))
-                Column(Modifier.fillMaxWidth().revealAt(reveal,1,8f),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                Spacer(Modifier.height(LajurSpacing.inset))
+                Column(Modifier.fillMaxWidth().revealAt(reveal,1,8f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
                     val issue=flow.issue
                     val message=issue?.let{s.identityIssue(it)}
                     val notice=s("Simulasi lokal","Local simulation")
@@ -284,14 +288,14 @@ internal fun Session.leaveIdentity(flow:IdentityFlow):Session{
                                 if(issue==null)AccessError(s.identityIssue(IdentityIssue.InvalidLink))
                                 Action(s("Minta tautan baru","Request a new link"),Modifier.fillMaxWidth().testTag("identity-new-link"),true){go(IdentityPage.Forgot)}
                             } else {
-                                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control)) {
                                     Label(notice,13,true,s.muted,Modifier.weight(1f))
-                                    Row(Modifier.heightIn(min=48.dp).testTag("identity-fill").motionClick(!waiting){
+                                    Row(Modifier.heightIn(min=LajurSpacing.touchTarget).testTag("identity-fill").motionClick(!waiting){
                                         focus.clearFocus()
                                         address=if(creating)"new@example.invalid" else "demo@example.invalid"
                                         if(!forgot){secret=if(reset)"sample-new" else "sample-only";confirmation=secret}
                                         clear()
-                                    }.padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                                    }.padding(horizontal=LajurSpacing.compact),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.compact)){
                                         LajurIcon(LajurGlyph.Spark,s.blue,Modifier.size(16.dp))
                                         Label(s("Isi contoh","Fill sample"),14,true,s.blue)
                                     }
@@ -346,7 +350,7 @@ internal fun Session.leaveIdentity(flow:IdentityFlow):Session{
                         IdentityPage.NotFound->AccessLink(s("Kembali ke masuk","Return to sign in"),"identity-sign-in"){go(IdentityPage.SignIn)}
                     }
                 }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(LajurSpacing.inset))
             }
         }
     }

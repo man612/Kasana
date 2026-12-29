@@ -161,7 +161,7 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
                         ValuePair(s.money(review.fees)){Label(s("Total biaya","Total fees"),13,color=s.muted)}
                     }
                 }
-                ValuePair(w.selected.size.toString()+" / "+preview.rows.size,modifier=Modifier.padding(horizontal=6.dp)){
+                ValuePair(w.selected.size.toString()+" / "+preview.rows.size,modifier=Modifier.padding(horizontal=LajurSpacing.compact)){
                     Label(s("Transaksi dipilih","Selected trades"),14,true)
                 }
                 if(valid.isNotEmpty())Action(if(all)s("Hapus pilihan","Clear selection")else s("Pilih semua yang valid","Select all valid"),
@@ -197,14 +197,14 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
                         }
                     }else if(blocked!=null){
                         val hint=s("Lihat baris ","Show row ")+blocked.index
-                        Row(feedback.heightIn(min=48.dp).semantics{onClick(label=hint,action=null)}
+                        Row(feedback.heightIn(min=LajurSpacing.touchTarget).semantics{onClick(label=hint,action=null)}
                             .motionClick(enabled=!session.saving){
                                 scope.launch{
                                     rows.scrollToItem(blocked.index-1,-with(density){14.dp.roundToPx()})
                                     scroll.scrollTo(scroll.maxValue)
                                 }
                             }.padding(horizontal=5.dp,vertical=4.dp),
-                            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                             Label(warning,13,true,s.red,Modifier.weight(1f))
                             Label(s("Lihat","Show"),13,true,s.blue)
                             ChoiceChevron()

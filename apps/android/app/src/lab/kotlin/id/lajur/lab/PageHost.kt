@@ -107,7 +107,7 @@ internal fun PageHost(panel: Panel, title: String, split: Boolean, busy: Boolean
                     }, contentAlignment = Alignment.Center) {
                     Box(Modifier.graphicsLayer { rotationZ = 180f; scaleX = 1.6f; scaleY = 1.6f }) { ChoiceChevron() }
                 }
-                Label(visibleTitle, 22, true, modifier = Modifier.weight(1f).padding(vertical = 8.dp)
+                Label(visibleTitle, 22, true, modifier = Modifier.weight(1f).padding(vertical = LajurSpacing.related)
                     .testTag("sheet-title").reform(titleChange, 0).semantics { heading() })
             }
             CompositionLocalProvider(LocalPageHeading provides child, LocalPage provides true, LocalGlassSource provides null,

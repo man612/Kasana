@@ -1,12 +1,13 @@
 package id.lajur.lab
 
+import id.lajur.mobile.UiSpacing
+
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.NumberFormat
 import java.time.LocalDate
@@ -17,19 +18,23 @@ import java.util.Locale
 // Rhythm shared by sheets, form fields, summary cards and list cells.
 // Inset belongs to the surface. Nested content must not add another full inset.
 internal object LajurSpacing {
-    val caption=4.dp
-    val related=8.dp
-    val item=12.dp
-    val inset=16.dp
-    val section=24.dp
-    val cardRadius=24.dp
-    val fieldRadius=16.dp
-    val buttonRadius=18.dp
-    val iconFace=42.dp
-    val rowHeight=64.dp
-    val touchTarget = 48.dp
-    val groupRadius = 22.dp
-    val transactionIndent = 52.dp
+    fun space(steps: Int) = UiSpacing.space(steps)
+    val compact = UiSpacing.compact
+    val control = UiSpacing.control
+    val content = UiSpacing.content
+    val caption = UiSpacing.caption
+    val related = UiSpacing.related
+    val item = UiSpacing.item
+    val inset = UiSpacing.inset
+    val section = UiSpacing.section
+    val cardRadius = UiSpacing.cardRadius
+    val fieldRadius = UiSpacing.fieldRadius
+    val buttonRadius = UiSpacing.buttonRadius
+    val iconFace = UiSpacing.iconFace
+    val rowHeight = UiSpacing.rowHeight
+    val touchTarget = UiSpacing.touchTarget
+    val groupRadius = UiSpacing.groupRadius
+    val transactionIndent = UiSpacing.transactionIndent
 }
 
 internal const val MASKED_AMOUNT = "******"

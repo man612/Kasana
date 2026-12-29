@@ -81,7 +81,7 @@ internal fun Ledger.categorizationFacts():List<CategorizationFacts> =
                 else{
                     if(selected.size>=CATEGORIZATION_RUN_LIMIT)Label(
                         s("Batas pilihan tercapai. Lepas satu transaksi untuk menggantinya.","Selection limit reached. Clear one entry to replace it."),13,color=s.muted)
-                    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    Row(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.compact)){
                         Action(s("Kosongkan pilihan","Clear selection"),Modifier.weight(1f).testTag("ai-cat-clear"),enabled=selected.isNotEmpty()){selected=emptySet()}
                         Action(s("Tinjau semua","Review all"),Modifier.weight(1f).testTag("ai-cat-all"),enabled=candidates.isNotEmpty()){review=CategorizationPick.All}
                     }

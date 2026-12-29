@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import java.math.BigInteger
 import java.math.RoundingMode
 import java.time.LocalDate
@@ -152,7 +151,7 @@ internal fun Style.gridLabel(book:Ledger,by:GridBy,id:String?):String=when(by){
                 Label(s("Total tanpa pengulangan ","Unique total ")+s.grossMoney(grid.unique),14,true,modifier=Modifier.testTag("grid-total"))
                 if(opt.by==GridBy.Tag)Label(s("Catatan dengan beberapa tag muncul di setiap tag.","A record with several tags appears under each one."),13,color=s.muted)
                 Label(period.from.toString()+" – "+period.through,14,true)
-                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                Row(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                     Action(s("Sebelum","Earlier"),Modifier.weight(1f).testTag("grid-prev"),enabled=i>0){i--}
                     Action(s("Berikut","Later"),Modifier.weight(1f).testTag("grid-next"),enabled=i<grid.columns.lastIndex){i++}
                 }

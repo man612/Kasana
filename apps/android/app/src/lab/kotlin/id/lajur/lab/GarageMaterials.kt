@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -149,7 +152,7 @@ internal fun GarageModel.mask(wire:Boolean) = when(this){
 internal val skies=listOf(R.drawable.garage_sky0,R.drawable.garage_sky1,R.drawable.garage_sky2,R.drawable.garage_sky3,R.drawable.garage_sky4)
 internal val blues=listOf("#95CDFF","#ECFF92","#FFD291","#CDBEFF","#EDEAE2").map{pigment(it)}
 
-@Composable internal fun GarageSky(index:Int,tall:Float,x:()->Float,lift:()->Float,time:State<Float>,halo:Boolean){
+@Composable internal fun GarageSky(index:Int,tall:Float,x:()->Float,lift:()->Float,time:State<Float>,halo:Boolean): Unit = LajurSlot(UiPart.Artwork) {
     val reduced=LocalReducedMotion.current
     // Place the new opaque layer below the old one and fade out the old light.
     var previous by remember{mutableIntStateOf(index)}
@@ -179,7 +182,7 @@ internal val blues=listOf("#95CDFF","#ECFF92","#FFD291","#CDBEFF","#EDEAE2").map
     }
 }
 
-@Composable internal fun GarageReflection(bitmap:ImageBitmap,small:Boolean=false,bright:Boolean=false) {
+@Composable internal fun GarageReflection(bitmap:ImageBitmap,small:Boolean=false,bright:Boolean=false): Unit = LajurSlot(UiPart.Artwork) {
     val tint=if(bright)ColorFilter.colorMatrix(ColorMatrix().apply{setToScale(1.32f,1.32f,1.32f,1f)}) else null
     if(LocalMotionEffects.current && android.os.Build.VERSION.SDK_INT>=31){
         Image(bitmap,null,Modifier.fillMaxSize().offset(y=if(small)4.dp else 8.dp)

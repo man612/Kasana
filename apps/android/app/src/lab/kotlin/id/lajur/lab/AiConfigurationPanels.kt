@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import id.lajur.mobile.*
 
 private fun AiProvider.displayName()=when(this){
@@ -90,7 +89,7 @@ private fun Style.resolutionName(result:AiResolution):String=when(result){
             }
             Action(s("Batal","Cancel"),Modifier.fillMaxWidth()){deleting=null}
         }else{
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            Row(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                 Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("ai-profile-edit-"+profile.id)){draft(profile)}
                 Action(s("Duplikat","Duplicate"),Modifier.weight(1f).testTag("ai-profile-duplicate-"+profile.id),enabled=config.profiles.size<20){draft(profile,true)}
             }
@@ -133,7 +132,7 @@ private fun Style.resolutionName(result:AiResolution):String=when(result){
                     CatalogRow(p.name,p.provider.displayName()+" · "+p.model,mode=RowMode.Radio(pick==AiPick.Connection(p.id)),
                         modifier=Modifier.testTag("ai-pick-"+p.id),open={change{choose(f,AiPick.Connection(p.id))};selectedFeature=null})
                 }
-                Label(s("Model server: tidak tersedia di lab","Server model: unavailable in lab"),12,color=s.muted,modifier=Modifier.padding(12.dp))
+                Label(s("Model server: tidak tersedia di lab","Server model: unavailable in lab"),12,color=s.muted,modifier=Modifier.padding(LajurSpacing.item))
             }
         }
     }

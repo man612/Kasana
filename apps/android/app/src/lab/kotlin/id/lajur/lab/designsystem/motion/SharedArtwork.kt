@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -13,7 +16,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 
 // The caller passes geometry from the matching artwork on either leg. Only the live
 // destination is drawn. No outgoing view, financial text, image cache or duplicate semantics.
-@Composable internal fun SharedArtwork(source:Rect?,modifier:Modifier,content:@Composable ()->Unit) {
+@Composable internal fun SharedArtwork(source:Rect?,modifier:Modifier,content:@Composable ()->Unit): Unit = LajurSlot(UiPart.Artwork) {
     val reduced=LocalReducedMotion.current
     val origin = source?.takeUnless { it.isEmpty }
     var destination by remember(origin) { mutableStateOf<Rect?>(null) }

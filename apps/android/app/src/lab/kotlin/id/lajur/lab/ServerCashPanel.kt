@@ -745,7 +745,7 @@ internal fun ServerCashPanel(session: DirectorySession, tab: Tab, model: LabMode
     }
     Column(Modifier.fillMaxSize().padding(bottom = if (openDirectory != null && editor.editing) 0.dp else 104.dp)
         .verticalScroll(scroll).padding(top = 18.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        verticalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
         Label(s("Server uji · IDR", "Test server · IDR"), 13, true, s.muted)
         Label(when {
             editor.creating -> s("Rekening baru", "New account")

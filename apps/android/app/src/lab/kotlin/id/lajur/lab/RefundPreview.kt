@@ -5,7 +5,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.unit.dp
 import id.lajur.mobile.parseLabAmount
 import kotlin.math.abs
 
@@ -26,7 +25,7 @@ internal fun RefundPreview(entry: Entry, ledger: Ledger, session: Session, model
     }
     androidx.activity.compose.BackHandler(task.refund){cancel()}
     val inset=if(!task.refund && links.isNotEmpty())Modifier.padding(LajurSpacing.inset) else Modifier
-    Column(Modifier.fillMaxWidth().then(inset), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().then(inset), verticalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {
         if (links.isNotEmpty() && !open) {
             Label(s("Pengembalian","Refunds"), 15, true,
                 modifier = Modifier.testTag("refund-saved"))
@@ -50,13 +49,13 @@ internal fun RefundPreview(entry: Entry, ledger: Ledger, session: Session, model
                 if (removing == link) {
                     Label(s("Lepas tautan ini? Kedua transaksi tetap ada.",
                         "Unlink this refund? Both records are retained."),14)
-                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
                         Action(s("Batal","Cancel"),Modifier.weight(1f).testTag("refund-cancel"),enabled=enabled){ removing=null }
                         IntentAction(s("Lepas tautan","Unlink"),Modifier.weight(1f).testTag("refund-confirm"),
                             ActionIntent.Destructive,enabled){ model.saveRefund(ledger,entry.id,link,null) }
                     }
                 } else if (!open && removing == null) {
-                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
                         if (active) Action(s("Ubah bagian","Edit share"),Modifier.weight(1f).testTag("refund-edit-"+other.id),
                             enabled=enabled){ editing=link; open=true }
                         Action(s("Lepas","Unlink"),Modifier.weight(1f).testTag("refund-unlink-"+other.id),

@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import id.lajur.mobile.*
 
 internal fun sampleSecurity(oauthOnly:Boolean=false):SecurityContract=SecurityContract(
@@ -33,7 +32,7 @@ private fun Style.methodKind(method:LoginMethod)=when(method.kind){
         PanelHeading(LajurGlyph.Shield,s("Keamanan akun uji","Test account security"))
         Label(s("Metode masuk dan sesi ini hanya untuk simulasi.","Production identity is not connected. Sessions and methods below are synthetic."),13,color=s.muted)
     }
-    Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+    Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
         Action(s("Uji alur autentikasi","Test authentication flow"),Modifier.fillMaxWidth().testTag("identity-open"),primary=true){
             model.update{copy(identityLab=IdentityFlow())}
         }
@@ -155,7 +154,7 @@ private fun Style.methodKind(method:LoginMethod)=when(method.kind){
 @Composable internal fun SecurityPasswordPanel(session:Session,model:LabModel){
     val s=style
     @Composable fun PasswordInput(value:String,label:String,tag:String,change:(String)->Unit){
-        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(LajurSpacing.compact)){
             Label(label,13,true,s.muted)
             IdentityPasswordField(value,label,tag,change)
         }

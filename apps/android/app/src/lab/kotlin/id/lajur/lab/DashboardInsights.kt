@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.*
@@ -60,7 +63,7 @@ internal fun ShareRing(amount:Long,total:Long,modifier:Modifier,tone:Color) {
 }
 
 @Composable
-internal fun DueStamp(day:LocalDate,tone:Color,modifier:Modifier) {
+internal fun DueStamp(day:LocalDate,tone:Color,modifier:Modifier): Unit = LajurSlot(UiPart.Due) {
     val s=style
     val locale=if(s.english)Locale.ENGLISH else Locale.forLanguageTag("id-ID")
     val month=day.month.getDisplayName(TextStyle.SHORT,locale).uppercase(locale)
@@ -150,7 +153,7 @@ private fun Insight(id:String,modifier:Modifier,title:String,amount:Long,period:
         .then(if(LocalInsightTint.current) Modifier.background(Brush.verticalGradient(listOf(tone.copy(if(s.dark).12f else .085f),tone.copy(0f)))) else Modifier)
         .motionClick(onClick=open).padding(if(compact)12.dp else 14.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-            horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            horizontalArrangement=Arrangement.spacedBy(LajurSpacing.compact)) {
             LajurIcon(glyph,tone,Modifier.size(17.dp))
             Label(title,if(compact)13 else 14,true,modifier=Modifier.weight(1f))
             if(!compact) ChoiceChevron()
@@ -158,20 +161,20 @@ private fun Insight(id:String,modifier:Modifier,title:String,amount:Long,period:
         Spacer(Modifier.height(if(compact)6.dp else 8.dp))
         if(unknown) Label(s("Belum diisi","Not set"),18,true)
         else FittedRollingMoney(amount,if(compact)20 else 22)
-        Spacer(Modifier.height(3.dp))
+        Spacer(Modifier.height(LajurSpacing.space(3)))
         Label(period,11,color=s.muted)
         Spacer(Modifier.height(if(compact)5.dp else 7.dp))
         Spacer(Modifier.weight(1f))
         strip()
         Spacer(Modifier.height(if(compact)6.dp else 8.dp))
         Row(Modifier.fillMaxWidth().heightIn(min=(53*scale.coerceAtLeast(1f)).dp).testTag("highlight-$id"),
-            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(if(compact)8.dp else 10.dp)) {
+            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(if(compact) LajurSpacing.related else LajurSpacing.control)) {
             if(detail==null) {
                 Label(empty,12,color=s.muted)
             } else {
                 mark(Modifier.size(visual).testTag("mark-$id"))
                 Column(Modifier.weight(1f).semantics { stateDescription=context },
-                    verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                    verticalArrangement=Arrangement.spacedBy(LajurSpacing.space(3))) {
                     Label(detail,12,true,lines=2)
                     if(value!=null) FittedRollingMoney(value,12,if(urgent)s.red else s.muted,minSize=11)
                     else Label(s("Belum diisi","Not set"),11,color=s.muted)
@@ -197,7 +200,7 @@ internal fun usePairedWidgets():Boolean {
 // Sorted amounts run left to right. Collapse the long tail into a neutral
 // remainder instead of stretching tiny categories into equal-width dots.
 @Composable
-private fun SpendingStrip(parts:List<Pair<Double,Color>>) {
+private fun SpendingStrip(parts:List<Pair<Double,Color>>): Unit = LajurSlot(UiPart.Activity) {
     val s=style
     val total=parts.sumOf { it.first }
     val progress=rememberReveal(parts,Motion.SpendingChartDuration)

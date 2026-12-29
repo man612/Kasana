@@ -1,5 +1,9 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.LocalLajurUi
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
@@ -47,19 +51,19 @@ internal fun Style.percentGarage(value:Double) =
     String.format(if(english) Locale.US else Locale.forLanguageTag("id-ID"),"%.1f%%",value)
 
 @Composable internal fun GarageLabel(text:String, size:Float, modifier:Modifier=Modifier,
-    color:Color=snow, weight:Int=500, numeric:Boolean=false, lines:Int=1, spacing:Float=0f, leading:Float?=null) {
-    BasicText(text,modifier,style=TextStyle(color=color,fontSize=size.sp,
+    color:Color=snow, weight:Int=500, numeric:Boolean=false, lines:Int=1, spacing:Float=0f, leading:Float?=null): Unit = LajurSlot(UiPart.Label) {
+    BasicText(text,modifier,style=LocalLajurUi.current.typography(UiPart.Label, TextStyle(color=color,fontSize=size.sp,
         fontFamily=if(numeric)garageNumbers else garageSans,fontWeight=FontWeight(weight),
-        letterSpacing=spacing.em,lineHeight=leading?.sp ?: TextUnit.Unspecified),maxLines=lines,overflow=TextOverflow.Ellipsis)
+        letterSpacing=spacing.em,lineHeight=leading?.sp ?: TextUnit.Unspecified)),maxLines=lines,overflow=TextOverflow.Ellipsis)
 }
 
-@Composable internal fun GarageIcon(res:Int,color:Color=snow,dp:Int=19,modifier:Modifier=Modifier) {
+@Composable internal fun GarageIcon(res:Int,color:Color=snow,dp:Int=19,modifier:Modifier=Modifier): Unit = LajurSlot(UiPart.Icon) {
     Image(painterResource(res),null,modifier.size(dp.dp),colorFilter=ColorFilter.tint(color))
 }
 
 @Composable internal fun GarageRound(icon:Int,label:String,modifier:Modifier=Modifier,
     ink:Color=snow,face:Color=enamel.copy(.05f),diameter:Int=44,enabled:Boolean=true,
-    iconDp:Int=19,shine:Float=.08f,shift:Float=0f,click:()->Unit) {
+    iconDp:Int=19,shine:Float=.08f,shift:Float=0f,click:()->Unit): Unit = LajurSlot(UiPart.IconButton) {
     val step=icon==R.drawable.garage_minus || icon==R.drawable.garage_plus
     val highlight=when {
         face==Color.Transparent || face==enamel -> 0f
@@ -75,7 +79,7 @@ internal fun Style.percentGarage(value:Double) =
     }
 }
 
-@Composable internal fun GarageAmount(value:Long,size:Float,ink:Color,modifier:Modifier=Modifier,compact:Boolean=false,end:Boolean=false) {
+@Composable internal fun GarageAmount(value:Long,size:Float,ink:Color,modifier:Modifier=Modifier,compact:Boolean=false,end:Boolean=false): Unit = LajurSlot(UiPart.Money) {
     val s=style
     val formatted=s.money(value)
     val digits=formatted.substringAfter("Rp")
@@ -106,7 +110,7 @@ internal fun Style.percentGarage(value:Double) =
                 if(d!=0L) GarageIcon(if(d<0) R.drawable.garage_arrow_down_right else R.drawable.garage_arrow_up_right,tint,if(start)15 else 13)
                 GarageLabel(if(base==0L)"—" else s.percentGarage(abs(d)*100.0/base),if(start)12f else 11.5f,color=tint,weight=600,numeric=true)
             }
-            Spacer(Modifier.width(7.dp))
+            Spacer(Modifier.width(LajurSpacing.space(7)))
             GarageLabel(s.money(abs(d))+" "+label,12f,color=ink,lines=3)
         }
     }
@@ -126,7 +130,7 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
     var direction by mutableIntStateOf(1)
 }
 
-@Composable internal fun GaragePage(session:Session,book:Ledger,model:LabModel,up:()->Unit) {
+@Composable internal fun GaragePage(session:Session,book:Ledger,model:LabModel,up:()->Unit): Unit = LajurSlot(UiPart.Vehicle) {
     val media=model.garageMedia
     val basis=rememberReading("garage-basis"){mutableStateOf(false)}
     val visit=remember(model){ GarageVisit(basis) }
@@ -226,7 +230,7 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
     }
 }
 
-@Composable internal fun GarageEye(onDay:Boolean,toggle:()->Unit) {
+@Composable internal fun GarageEye(onDay:Boolean,toggle:()->Unit): Unit = LajurSlot(UiPart.Privacy) {
     val s=style
     GarageRound(if(s.masked)R.drawable.garage_eye_off else R.drawable.garage_eye,
         if(s.masked)s("Tampilkan nilai","Reveal values") else s("Sembunyikan nilai","Hide values"),
@@ -311,7 +315,7 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
                     .border(1.dp,Brush.verticalGradient(0f to snow.copy(.19f),.54f to Color.Transparent),rim))
             }
             Row(Modifier.fillMaxWidth().padding(horizontal=edge).heightIn(min=53.dp),verticalAlignment=Alignment.CenterVertically) {
-                Row(Modifier.weight(1f).heightIn(min=48.dp).testTag("garage-filter")
+                Row(Modifier.weight(1f).heightIn(min=LajurSpacing.touchTarget).testTag("garage-filter")
                     .semantics{if(!empty)contentDescription=s("Pilih kendaraan dan tampilan","Select vehicles and display")}
                     .motionClick(!empty){filter()},verticalAlignment=Alignment.CenterVertically){
                     GarageLabel("${list.size} "+if(scoped)s("dipilih","selected")else s("kendaraan","vehicles"),
@@ -332,7 +336,7 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
                     else->s("Muat foto contoh · Katalog-Garasi.zip","Load sample images · Katalog-Garasi.zip")
                 },14f,Modifier.padding(horizontal=edge).fillMaxWidth().garageChange(loading to failed).testTag("garage-import")
                     .motionClick(!loading){importer.launch(arrayOf("application/zip","application/x-zip-compressed","application/octet-stream"))}
-                    .padding(vertical=16.dp),pigment("#A3D4FF"),650,lines=3)
+                    .padding(vertical=LajurSpacing.inset),pigment("#A3D4FF"),650,lines=3)
             }
             if(all.size>=6 || visit.search.isNotEmpty())Box(Modifier.padding(horizontal=edge)) {
                 GarageSearch(visit.search,s("Cari nama, model, atau tahun","Find name, model or year"),"garage-search"){visit.search=it}
@@ -356,7 +360,7 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
                 Box(Modifier.weight(1f)) {
                     if(i>0)Box(Modifier.fillMaxWidth().height(1.dp).background(snow.copy(.08f)))
                     @Composable fun name(mod:Modifier) {
-                        Column(mod,verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                        Column(mod,verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                             GarageLabel(book.vehicleAccount(p.id).name,14.5f,weight=650)
                             GarageLabel("${p.make} ${p.model} ${p.trim}".trim()+" · "+p.year,11f,color=mist)
                         }
@@ -372,7 +376,7 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
                                 when {d<0->s(" turun"," down");d>0->s(" naik"," up");else->""},11f,color=mist)
                         }
                     }
-                    if(large)Column(Modifier.fillMaxWidth().padding(vertical=10.dp)){name(Modifier);price()}
+                    if(large)Column(Modifier.fillMaxWidth().padding(vertical=LajurSpacing.control)){name(Modifier);price()}
                     else Row(Modifier.fillMaxWidth().heightIn(min=rowH.dp),verticalAlignment=Alignment.CenterVertically){
                         name(Modifier.weight(1f).padding(end=4.dp));price()
                     }
@@ -381,10 +385,10 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
         }
         item("actions",contentType="actions") {
             Row(Modifier.padding(horizontal=edge).padding(top=max(11f,h-top-stage-61-rowH*vehicles.size-67).dp,bottom=16.dp),
-                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control)) {
                 Row(Modifier.weight(1f).heightIn(min=51.dp).background(enamel,GarageCapsule).testTag("vehicle-create").motionClick{create()},
                     horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) {
-                    GarageIcon(R.drawable.garage_plus,carbon);Spacer(Modifier.width(8.dp))
+                    GarageIcon(R.drawable.garage_plus,carbon);Spacer(Modifier.width(LajurSpacing.related))
                     GarageLabel(s("Tambah kendaraan","Add vehicle"),14f,color=carbon,weight=730,lines=2,spacing=-.014f)
                 }
                 GarageRound(R.drawable.garage_info,s("Tentang Garasi","About Garage"),diameter=49){help=!help}
@@ -422,16 +426,16 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
     }
 }
 
-@Composable private fun BoxScope.GarageDeleteUndo(book:Ledger,visit:GarageVisit,model:LabModel) {
-    val undo=visit.undo?:return
-    if(undo.corrected!==book || book.vehicle(undo.id)!=null)return
+@Composable private fun BoxScope.GarageDeleteUndo(book:Ledger,visit:GarageVisit,model:LabModel): Unit = LajurSlot(UiPart.Feedback) {
+    val undo=visit.undo?:return@LajurSlot
+    if(undo.corrected!==book || book.vehicle(undo.id)!=null)return@LajurSlot
     val s=style
     LaunchedEffect(undo){delay(5500);if(visit.undo===undo)visit.undo=null}
-    Row(Modifier.align(Alignment.BottomCenter).padding(12.dp).garageCue(lajur.motion.Cue.Toast,undo,entering=true)
-        .background(night,GarageCapsule).padding(horizontal=16.dp)
+    Row(Modifier.align(Alignment.BottomCenter).padding(LajurSpacing.item).garageCue(lajur.motion.Cue.Toast,undo,entering=true)
+        .background(night,GarageCapsule).padding(horizontal=LajurSpacing.inset)
         .semantics{liveRegion=LiveRegionMode.Polite},verticalAlignment=Alignment.CenterVertically){
         GarageLabel(s("Kendaraan dihapus","Vehicle deleted"),14f,Modifier.weight(1f),lines=2)
-        Box(Modifier.heightIn(min=48.dp).testTag("garage-restore").motionClick{
+        Box(Modifier.heightIn(min=LajurSpacing.touchTarget).testTag("garage-restore").motionClick{
             model.update {
                 if(ledger!==undo.corrected || panel!=Panel.Inventory)this else {
                     undo.photo?.let{model.garageMedia.photos[undo.id]=it}

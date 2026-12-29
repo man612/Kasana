@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,9 +28,9 @@ import androidx.compose.ui.unit.dp
 // The document is illustrative. Its format and limits are always real text.
 @Composable internal fun ImportDocument(title:String,detail:String) {
     val s=style
-    Row(Modifier.fillMaxWidth().padding(vertical=5.dp),horizontalArrangement=Arrangement.spacedBy(14.dp),
+    Row(Modifier.fillMaxWidth().padding(vertical=LajurSpacing.space(5)),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.content),
         verticalAlignment=Alignment.CenterVertically) {
-        Canvas(Modifier.size(52.dp).background(s.green.copy(alpha=.11f),RoundedCornerShape(16.dp)).padding(10.dp)) {
+        Canvas(Modifier.size(52.dp).background(s.green.copy(alpha=.11f),RoundedCornerShape(16.dp)).padding(LajurSpacing.control)) {
             val u=size.width/32
             val page=Path().apply {
                 moveTo(5*u,5*u);quadraticTo(5*u,2*u,8*u,2*u);lineTo(19*u,2*u)
@@ -39,7 +42,7 @@ import androidx.compose.ui.unit.dp
             line(19,3,19,10);line(19,10,26,10)
             for(y in listOf(15,20,25)){line(10,y,12,y);line(16,y,22,y)}
         }
-        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)){
             Label(title,17,true)
             Label(detail,12,color=s.muted)
         }
@@ -64,8 +67,8 @@ import androidx.compose.ui.unit.dp
     }
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.sheetCard)
         .padding(start=18.dp,end=12.dp,top=14.dp,bottom=14.dp),
-        horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
-        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
+        horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control),verticalAlignment=Alignment.CenterVertically){
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)){
             Label("Register · CSV / TSV",12,true,color=s.green)
             Label(title,18,true,modifier=Modifier.semantics{heading()})
             Label(s("2.000 baris · Maks. 2 MiB","2,000 rows · Up to 2 MiB"),12,color=s.muted)
@@ -111,19 +114,19 @@ import androidx.compose.ui.unit.dp
     var open by remember(text){mutableStateOf(false)}
     val s=style
     Column {
-        Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("import-notes")
+        Row(Modifier.fillMaxWidth().heightIn(min=LajurSpacing.touchTarget).testTag("import-notes")
             .semantics { stateDescription=if(open)s("Terbuka","Expanded") else s("Tertutup","Collapsed") }
             .motionClick(role=Role.Button){open=!open},verticalAlignment=Alignment.CenterVertically) {
             Label(if(open)s("Tutup panduan","Hide guide")else s("Panduan file","File guide"),13,true,
                 modifier=Modifier.weight(1f))
-            Label(if(open)"−" else "+",19,color=s.muted,modifier=Modifier.padding(horizontal=10.dp).clearAndSetSemantics{})
+            Label(if(open)"−" else "+",19,color=s.muted,modifier=Modifier.padding(horizontal=LajurSpacing.control).clearAndSetSemantics{})
         }
         if(open)Label(text,13,color=s.muted,modifier=Modifier.testTag("import-guide"))
     }
 }
 
 @Composable internal fun ImportSelection(labels:List<String>,tags:List<String>,active:Int,enabled:Boolean,
-    spoken:List<String> = labels,source:Boolean=false,select:(Int)->Unit) {
+    spoken:List<String> = labels,source:Boolean=false,select:(Int)->Unit): Unit = LajurSlot(UiPart.Selector) {
     val s=style
     val tone = if (!source) null else if (s.dark) androidx.compose.ui.graphics.Color(0xff404044) else s.card
     ChoiceSegments(labels, active, { tags[it] }, enabled = { enabled }, spoken = spoken,
@@ -142,7 +145,7 @@ import androidx.compose.ui.unit.dp
             Row(Modifier.fillMaxWidth().heightIn(min=52.dp).testTag("date-order-"+order.name)
                 .motionSelect(selected,enabled,Role.RadioButton){select(order)}
                 .padding(horizontal=14.dp,vertical=9.dp),
-                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
                 Canvas(Modifier.size(20.dp)){
                     val unit=size.width/20f
                     drawCircle(if(selected)s.green else s.muted,9f*unit,style=Stroke(1.6f*unit))

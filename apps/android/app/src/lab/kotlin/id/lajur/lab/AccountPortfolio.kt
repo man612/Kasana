@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import id.lajur.mobile.LajurSlot
+import id.lajur.mobile.UiPart
+
 import androidx.compose.animation.core.*
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawWithCache
@@ -95,19 +98,19 @@ internal fun AccountPortfolio(ledger:Ledger, corners:SheetCorners = SheetCorners
     // Preserve the original Soft sleeve. Card art and the pocket have their own geometry.
     val radius = LajurSpacing.cardRadius + (corners.radius - SheetCorners.Soft.radius).dp
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(radius)).background(s.card).portfolioWeave(s,radius)
-        .resizeForContent().padding(horizontal=14.dp)) {
+        .resizeForContent().padding(horizontal=LajurSpacing.content)) {
         Column(Modifier.fillMaxWidth().padding(top=13.dp)) {
             val positive=mix.positive.isNotEmpty()
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Label(if(count==ledger.accounts.size)s("Saldo bersih","Net balance")else s("Saldo aktif","Active balance"),
                     15,true,s.muted,modifier=Modifier.weight(1f))
                 Row(Modifier.background(s.blue.copy(.12f),CircleShape).padding(horizontal=9.dp,vertical=4.dp),
-                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.space(5))) {
                     LajurIcon(LajurGlyph.Cards,s.blue,Modifier.size(16.dp))
                     Label(s("$count akun",if(count==1) "1 account" else "$count accounts"),12,true,s.blue)
                 }
             }
-            Spacer(Modifier.height(5.dp))
+            Spacer(Modifier.height(LajurSpacing.space(5)))
             BookBalanceAmount(mix.net,36)
             val assets = remember(ledger) { balances.keys.any { ledger.vehicle(it.id) != null } }
             val loans = remember(ledger) { balances.keys.any { ledger.loan(it.id) != null } }
@@ -117,18 +120,18 @@ internal fun AccountPortfolio(ledger:Ledger, corners:SheetCorners = SheetCorners
                 else -> s("Termasuk pinjaman","Includes loans")
             },12,color=s.muted)
             if (positive) AccountLayers(mix,Modifier.fillMaxWidth(),expanded)
-            if (!possible) Spacer(Modifier.height(13.dp))
-            if(possible) Spacer(Modifier.height(8.dp))
+            if (!possible) Spacer(Modifier.height(LajurSpacing.space(13)))
+            if(possible) Spacer(Modifier.height(LajurSpacing.related))
             // Keep vertical drags with the list, including drags starting on this control.
             if(possible) Column(Modifier.fillMaxWidth().heightIn(min=LajurSpacing.touchTarget)
                 .testTag("portfolio-summary")
                 .semantics {
                     stateDescription=if(expanded) s("Terbuka","Expanded") else s("Tertutup","Collapsed")
                 }.motionClick { expanded=!expanded }) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(LajurSpacing.compact))
                 Hairline()
                 Row(Modifier.fillMaxWidth().padding(top=10.dp,bottom=13.dp),
-                    horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
+                    horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related),verticalAlignment=Alignment.CenterVertically) {
                     val caption=when {
                         mix.positive.isEmpty() -> s("Rincian saldo negatif","Negative balances")
                         mix.negative.isEmpty() -> s("Komposisi saldo","Balance breakdown")
@@ -147,15 +150,15 @@ internal fun AccountPortfolio(ledger:Ledger, corners:SheetCorners = SheetCorners
             Column {
             @Composable fun SectionRows(title:String,total:BigInteger,rows:List<Map.Entry<Account,Long>>) {
                 if(rows.isEmpty()) return
-                ValuePair(s.grossMoney(total),Modifier.fillMaxWidth().padding(vertical=8.dp),
+                ValuePair(s.grossMoney(total),Modifier.fillMaxWidth().padding(vertical=LajurSpacing.related),
                     ink=if(total.signum()<0) s.red else s.text) { Label(title,12,true,s.muted) }
                 rows.forEachIndexed { row,(account,balance) ->
                     val ratio=mix.share(balance)
                     val share=if(ratio<0.001) s("<0,1%","<0.1%") else percent.format(ratio)
                     Row(Modifier.fillMaxWidth().heightIn(min=50.dp).clip(RoundedCornerShape(12.dp))
                         .componentEntrance(row.coerceAtMost(5)*2).testTag("share-"+account.id).semantics { onClick(label=s("Lihat transaksi","View transactions"),action=null) }
-                        .motionClick { journal(account) }.padding(vertical=5.dp),
-                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        .motionClick { journal(account) }.padding(vertical=LajurSpacing.space(5)),
+                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
                         Box(Modifier.size(9.dp).background(pigment(account.color),CircleShape))
                         ValuePair(s.money(balance),Modifier.weight(1f),size=12) {
                             Column {
@@ -171,7 +174,7 @@ internal fun AccountPortfolio(ledger:Ledger, corners:SheetCorners = SheetCorners
                 modifier=Modifier.padding(top=4.dp,bottom=6.dp))
             SectionRows(s("Saldo positif","Positive balances"),mix.assets,mix.positive)
             SectionRows(s("Saldo negatif","Negative balances"),mix.deductions,mix.negative)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(LajurSpacing.related))
             }
         }
     }
@@ -180,7 +183,7 @@ internal fun AccountPortfolio(ledger:Ledger, corners:SheetCorners = SheetCorners
 // A physical stack of actual positive account shares, not a manufactured
 // bank card or decorative logo. Negative balances remain a separate total.
 @Composable
-internal fun AccountLayers(mix:AccountMix,modifier:Modifier=Modifier,expanded:Boolean=false) {
+internal fun AccountLayers(mix:AccountMix,modifier:Modifier=Modifier,expanded:Boolean=false): Unit = LajurSlot(UiPart.Layers) {
     val s=style
     val reduced=LocalReducedMotion.current
     val entries=remember(mix){mix.positive.take(4).reversed()}
@@ -237,7 +240,7 @@ internal fun AccountLayers(mix:AccountMix,modifier:Modifier=Modifier,expanded:Bo
             }
         })
     }
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(LajurSpacing.content))
     val weights=remember(mix){mix.positive.map{it.value.toDouble() to pigment(it.key.color)}}
     RatioRail(weights,privacy=LocalPrivacyPhase.current)
 }

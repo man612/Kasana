@@ -7,7 +7,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import id.lajur.mobile.InvestmentProjection
 import id.lajur.mobile.InvestmentProjectionParams
 import id.lajur.mobile.projectInvestment
@@ -92,7 +91,7 @@ internal fun InvestmentCalculator(ledger: Ledger,model:LabModel) {
     val resultScroll=rememberScrollState()
     if(showPresets && expanded){
         DetailHeading(s("Contoh imbal hasil","Example rates"),"projection-return-back"){showPresets=false}
-        Column(Modifier.fillMaxWidth().fadedScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
+        Column(Modifier.fillMaxWidth().fadedScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)){
             Label(s("Angka contoh per tahun. Harga pasar tidak diperbarui otomatis.",
                 "Illustrative annual rates. No live market data."),13,color=s.muted)
             CatalogGroup(radioGroup=true){

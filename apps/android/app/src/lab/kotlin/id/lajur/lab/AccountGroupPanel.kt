@@ -95,7 +95,7 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
             val children=ledger.childAccountGroups(group.id)
             val accounts=ledger.accounts.filter{it.id in group.accountIds}
             RevealItem(0){Card{
-                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control)){
                     GroupMark(group)
                     Column(Modifier.weight(1f)) {
                         Label(group.name,19,true)
@@ -104,7 +104,7 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
                 }
                 Label(s("Saldo aktif grup dan subgrup","Active group and subgroup balance"),13,color=s.muted)
                 FittedRollingMoney(ledger.accountGroupBalance(group.id),29,s.text)
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)){
                     Action(s("Pilih rekening","Choose accounts"),Modifier.weight(1f).testTag("ag-link"),true){go(Panel.AccountGroupLink)}
                     Action(s("Buat subgrup","Create subgroup"),Modifier.weight(1f).testTag("ag-subgroup")){model.update{copy(panel=Panel.AccountGroupCreate,accountGroupParentId=group.id,accountGroupIssue=null)}}
                 }
@@ -114,7 +114,7 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
                 CatalogRow(s("Ubah nama & ikon","Rename & icon"),glyph=LajurGlyph.Sliders,modifier=Modifier.testTag("ag-edit"),open={go(Panel.AccountGroupEdit)})
                 SheetRule();CatalogRow(s("Pindahkan grup","Move group"),glyph=LajurGlyph.Transfer,modifier=Modifier.testTag("ag-move"),open={go(Panel.AccountGroupMove)})
             }}
-            if(children.isNotEmpty())RevealItem(2){Column(verticalArrangement=Arrangement.spacedBy(7.dp)){
+            if(children.isNotEmpty())RevealItem(2){Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.space(7))){
                 Label(s("Subgrup","Subgroups"),15,true)
                 CatalogGroup{children.forEachIndexed{i,c->
                     if(i>0)SheetRule()
@@ -122,7 +122,7 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
                         glyph=LajurGlyph.Group,modifier=Modifier.testTag("ag-child-"+c.id),open={model.update{copy(selectedAccountGroupId=c.id,accountGroupIssue=null)}})
                 }}
             }}
-            RevealItem(3){Column(verticalArrangement=Arrangement.spacedBy(7.dp)){
+            RevealItem(3){Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.space(7))){
                 Label(s("Akun dalam grup","Accounts in group"),15,true)
                 if(accounts.isEmpty())Card{Label(s("Belum ada akun langsung","No direct accounts"),13,color=s.muted)}
                 else CatalogGroup{accounts.forEachIndexed{i,a->
@@ -147,7 +147,7 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
             TrackPageChoices(name,initials,color)
             FormWithPinnedAction(body={
                 RevealItem(0){Card{
-                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(LajurSpacing.control)) {
                         GroupMark(color,initials)
                         Column(Modifier.weight(1f)) {
                             Label(name.ifBlank { s("Grup akun","Account group") },16,true,lines=2)
@@ -214,7 +214,7 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
             FormWithPinnedAction(body={
                 PanelHeading(LajurGlyph.Group,group.name,s("Pilih rekening yang sudah ada. Saldo tetap sama.","Choose existing accounts. Balances stay the same."))
                 RevealItem(0){SearchEntry(query,s("Cari akun","Find accounts"),"ag-search"){query=it}}
-                RevealItem(1){Column(verticalArrangement=Arrangement.spacedBy(7.dp)){
+                RevealItem(1){Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.space(7))){
                     Rows(accounts.filter{ledger.groupForAccount(it.id)==null},s("Belum dikelompokkan","Ungrouped"))
                     Rows(accounts.filter{ledger.groupForAccount(it.id)?.let{g->g.id!=group.id}==true},s("Di grup lain","In other groups"))
                     Rows(accounts.filter{ledger.groupForAccount(it.id)?.id==group.id},s("Sudah di grup","Already in group"))
