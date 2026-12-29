@@ -27,7 +27,7 @@ class GarageIntegratedTest {
     private fun node(tag:String)=ui.onNodeWithTag(tag)
     private fun hit(tag:String){node(tag).performClick();ui.waitForIdle()}
     private fun back(){ui.runOnIdle{ui.activity.onBackPressedDispatcher.onBackPressed()};ui.waitForIdle()}
-    private fun start(large:Boolean=false){
+    private fun start(large:Boolean=false,fontScale:Float=if(large)1.5f else 1f){
         ui.waitUntil(20000){model.state.value.firstRun}
         val pack=System.getenv("GARAGE_CATALOG")
         if(pack!=null)File(pack).inputStream().use{installGarageCatalog(ui.activity,it)}
@@ -35,7 +35,9 @@ class GarageIntegratedTest {
         ui.waitUntil(20000){model.state.value.ledger!=null}
         ui.runOnIdle{
             model.update{copy(panel=Panel.Inventory,english=false,general=general.copy(lightweight=large))}
-            if(large)ui.activity.setContent{CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)){LabApp(model)}}
+            if(fontScale!=1f)ui.activity.setContent{
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density,fontScale)){LabApp(model)}
+            }
         }
         if(pack!=null)ui.waitUntil(10000){model.garageMedia.cached("vario")!=null}
         ui.waitForIdle()
@@ -73,11 +75,14 @@ class GarageIntegratedTest {
         node("vehicle-model").assertTextContains("Defender")
         node("vehicle-mileage").performScrollTo().performTextInput("10000001")
         node("vehicle-save").assertIsNotEnabled().assertIsDisplayed()
+        ui.onNodeWithText("Maks. 10.000.000 km.").assertIsDisplayed()
         capture("invalid-$width")
         node("vehicle-mileage").performTextReplacement("12860")
         node("vehicle-date").performScrollTo().assertIsDisplayed().performClick()
         node("vehicle-date-"+book.asOf).performScrollTo().assertIsDisplayed()
+        node("vehicle-new-photo").assertDoesNotExist()
         capture("calendar-$width")
+        if(!large)node("vehicle-date-apply").assertIsDisplayed()
         node("vehicle-date-apply").performScrollTo().assertIsDisplayed()
         back()
         node("vehicle-price").performScrollTo()
@@ -100,6 +105,30 @@ class GarageIntegratedTest {
     @Test @Config(qualifiers="in-rID-w360dp-h800dp-port-night-mdpi") fun largeText(){inspect(360,true)}
     @Test fun standard(){inspect(390)}
     @Test @Config(qualifiers="in-rID-w430dp-h932dp-port-night-mdpi") fun wide(){inspect(430)}
+    @Test @Config(qualifiers="in-rID-w411dp-h914dp-port-night-280dpi")
+    fun smallFont(){
+        start(fontScale=.85f)
+        add()
+        for(tag in listOf("quick-name","quick-model","quick-year","quick-price","quick-value",
+            "quick-full","vehicle-preset","vehicle-date","garage-privacy","quick-save")){
+            node(tag).assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        }
+        capture("add-411")
+        node("quick-name").performTextInput("Motor pagi")
+        node("quick-model").performTextInput("Yamaha Fazzio")
+        node("quick-year").performTextInput("2024")
+        node("quick-price").performScrollTo().performTextInput("22000000")
+        node("quick-save").assertIsDisplayed().assertIsEnabled()
+        capture("cost-411")
+        node("quick-full").performScrollTo().performClick()
+        node("vehicle-make").assertTextContains("Yamaha")
+        node("vehicle-model").assertTextContains("Fazzio")
+        node("vehicle-name").performScrollTo()
+        capture("expanded-411")
+        node("vehicle-type").performScrollTo().performClick()
+        node("vehicle-type-search").assertIsDisplayed()
+        capture("type-411")
+    }
     @Test fun selectAndRestore(){
         start()
         val original=book

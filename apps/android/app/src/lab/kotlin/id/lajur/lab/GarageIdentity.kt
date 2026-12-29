@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,7 +87,7 @@ internal data class IdentityTags(
 ) {
     val s=style
     Column(Modifier.fillMaxWidth().garagePanel(55,tint=identityTint)
-        .padding(start=21.dp,end=21.dp,bottom=20.dp)) {
+        .padding(start=20.dp,end=20.dp,bottom=20.dp)) {
         Column(header.fillMaxWidth()){
             Spacer(Modifier.height(10.dp))
             Box(Modifier.align(Alignment.CenterHorizontally).size(38.dp,4.dp).background(enamel.copy(.21f),GarageCapsule))
@@ -99,28 +100,28 @@ internal data class IdentityTags(
         Column(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())){
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment=Alignment.CenterVertically) {
-                Box(Modifier.size(81.dp).garagePanel(30,tint=identityPhotoTint),Alignment.Center){
+                Box(Modifier.size(80.dp).garagePanel(24,grain=false,tint=identityPhotoTint),Alignment.Center){
                     if(photo!=null)Image(photo,null,Modifier.size(79.dp))
                     else GarageIcon(R.drawable.garage_camera,mist,24)
                 }
-                Spacer(Modifier.width(14.dp))
-                GarageInput(s("Nama kendaraan","Vehicle name"),name,s("Contoh, Motor kampus","Campus scooter"),tags.name,Modifier.weight(1f),
+                Spacer(Modifier.width(16.dp))
+                GarageInput(s("Nama kendaraan","Vehicle name"),name,s("Mis. Motor pagi","E.g. City ride"),tags.name,Modifier.weight(1f),
                     issue=if(name.isBlank())s("Isi nama kendaraan.","Enter a name.")else null,change=rename)
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
             GarageInput(s("Merek dan model","Make and model"),makeModel,"Yamaha Fazzio",tags.model,issue=modelIssue,change=updateModel)
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
             @Composable fun productionYear(mod:Modifier){
-                GarageInput(s("Tahun kendaraan","Model year"),year,"2025",tags.year,mod,
+                GarageInput(s("Tahun","Year"),year,"2025",tags.year,mod,
                     issue=yearIssue,number=true){updateYear(it.filter(Char::isDigit).take(4))}
             }
             @Composable fun distance(mod:Modifier){
                 GarageInput(s("Odometer","Mileage"),mileage,s("Opsional","Optional"),tags.mileage,mod,unit="km",
                     issue=mileageIssue,number=true,last=true){updateKm(it.filter(Char::isDigit).take(8))}
             }
-            if(LocalDensity.current.fontScale>1.2f){
+            if(LocalDensity.current.fontScale>1.2f || LocalConfiguration.current.screenWidthDp<360){
                 productionYear(Modifier)
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(16.dp))
                 distance(Modifier)
             }else Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){
                 productionYear(Modifier.weight(1f))

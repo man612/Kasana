@@ -5,6 +5,8 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -14,6 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
@@ -62,41 +66,43 @@ internal enum class GarageIntent { Primary, Secondary, Destructive }
 @Composable internal fun GarageLine(
     label:String,value:String,hint:String,tag:String,big:Boolean=false,focused:Boolean=false,
     issue:String?=null,money:Boolean=false,keyboard:KeyboardType=KeyboardType.Text,
-    enabled:Boolean=true,limit:Int=100,onInvalid:((Boolean)->Unit)?=null,change:(String)->Unit
+    enabled:Boolean=true,limit:Int=100,last:Boolean=false,onInvalid:((Boolean)->Unit)?=null,change:(String)->Unit
 ) {
     val s=style
     val grouping=remember(s.english){RupiahGrouping(if(s.english)',' else '.')}
-    val stacked=!big && LocalDensity.current.fontScale>1.2f
+    val scale=LocalDensity.current.fontScale
+    // Reserve the full amount width from the start, so a longer value never moves the cursor to a new row.
+    val stacked=!big && (scale>1.2f || money && LocalConfiguration.current.screenWidthDp < 384*scale)
     val interaction=remember{androidx.compose.foundation.interaction.MutableInteractionSource()}
     val focus by interaction.collectIsFocusedAsState()
     val ink=TextStyle(color=snow,fontFamily=if(money)garageNumbers else garageSans,
-        fontSize=if(big)20.sp else 13.sp,textAlign=if(big||stacked)TextAlign.Start else TextAlign.End,
-        fontWeight=FontWeight(if(big)650 else 500))
+        fontSize=if(big)21.sp else 15.sp,textAlign=if(big||stacked)TextAlign.Start else TextAlign.End,
+        fontWeight=FontWeight(if(big)650 else 550))
     Column(Modifier.fillMaxWidth()) {
-        if(stacked) GarageLabel(label,13f,Modifier.padding(top=8.dp),mist,lines=3)
-        Row(Modifier.fillMaxWidth().heightIn(min=54.dp),verticalAlignment=Alignment.CenterVertically) {
-            if(!big&&!stacked)GarageLabel(label,14f,Modifier.weight(.43f),mist,lines=3)
+        if(stacked) GarageLabel(label,13f,Modifier.padding(top=12.dp),mist,lines=3)
+        Row(Modifier.fillMaxWidth().heightIn(min=if(stacked)48.dp else 52.dp),verticalAlignment=Alignment.CenterVertically) {
+            if(!big&&!stacked)GarageLabel(label,14f,Modifier.weight(.42f).padding(end=8.dp),mist,lines=3)
             // A masked amount must never reach BasicTextField, the IME or its semantics.
             if(money && s.masked) {
-                GarageLabel("••••••",14f,Modifier.weight(.57f).semantics{contentDescription=label},mist)
+                GarageLabel("••••••",14f,Modifier.weight(1f).semantics{contentDescription=label},mist)
             } else BasicTextField(value,{ raw ->
                 if(money) {
                     val clean=garageDigits(raw,s.english)
                     onInvalid?.invoke(clean==null)
                     if(clean!=null)change(clean)
                 } else change(raw.take(limit))
-            },Modifier.weight(if(big||stacked)1f else .57f).testTag(tag)
+            },Modifier.weight(if(big||stacked)1f else .58f).testTag(tag)
                 .semantics { contentDescription=label; if(issue!=null)error(issue) },
                 interactionSource=interaction,textStyle=ink,singleLine=true,cursorBrush=SolidColor(snow),enabled=enabled,
                 keyboardOptions=KeyboardOptions(keyboardType=if(money)KeyboardType.Number else keyboard,
-                    imeAction=ImeAction.Next),
+                    imeAction=if(last)ImeAction.Done else ImeAction.Next),
                 visualTransformation=if(money)grouping else VisualTransformation.None,
                 decorationBox={inner->
                     Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically,
                         horizontalArrangement=if(big||stacked)Arrangement.Start else Arrangement.End) {
-                        if(money&&value.isNotEmpty())GarageLabel("Rp ",13f)
+                        if(money&&value.isNotEmpty())GarageLabel("Rp ",14f,color=mist)
                         Box(Modifier.weight(1f,!money||value.isEmpty()),if(big||stacked)Alignment.CenterStart else Alignment.CenterEnd) {
-                            if(value.isEmpty())GarageLabel(hint,if(big)19f else 13f,color=mist.copy(.83f),weight=if(big)650 else 500,lines=2)
+                            if(value.isEmpty())GarageLabel(hint,if(big)20f else 14f,color=mist.copy(.9f),weight=if(big)650 else 500,lines=2)
                             inner()
                         }
                     }
@@ -104,7 +110,16 @@ internal enum class GarageIntent { Primary, Secondary, Destructive }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).garageFocus(issue!=null,focused||focus))
         MotionVisibility(issue!=null){
-            GarageLabel(issue.orEmpty(),12f,Modifier.padding(vertical=4.dp).garageChange(issue),garageError,lines=3)
+            // A focused field can already be at the bottom edge when validation adds a line.
+            val errorAnchor=remember{BringIntoViewRequester()}
+            val visible=transition.currentState==androidx.compose.animation.EnterExitState.Visible
+            var placed by remember{mutableStateOf(false)}
+            LaunchedEffect(focus,visible,placed,issue){
+                if(focus && visible && placed && issue!=null)errorAnchor.bringIntoView()
+            }
+            GarageLabel(issue.orEmpty(),13f,Modifier.bringIntoViewRequester(errorAnchor)
+                .onPlaced{placed=true}.padding(vertical=8.dp)
+                .garageChange(issue),garageError,lines=3)
         }
     }
 }
@@ -112,14 +127,18 @@ internal enum class GarageIntent { Primary, Secondary, Destructive }
 @Composable internal fun GarageMenuRow(label:String,value:String,tag:String,expanded:Boolean,calendar:Boolean=false,open:()->Unit) {
     val angle=animateFloatAsState(if(expanded && !calendar)180f else 0f,
         if(LocalReducedMotion.current)snap() else tween(Motion.VehicleReturnDuration,easing=Motion.VehicleEase),label="Menu")
-    Row(Modifier.fillMaxWidth().heightIn(min=54.dp).testTag(tag).disclosureState(expanded,style)
-        .motionClick{open()},verticalAlignment=Alignment.CenterVertically) {
-        GarageLabel(label,14f,Modifier.weight(1f),mist,lines=3)
-        Box(Modifier.weight(1.12f),Alignment.CenterEnd){
-            GarageLabel(value,13f,Modifier.garageChange(value),snow,650,lines=3)
+    val stacked=LocalDensity.current.fontScale>1.2f
+    Column(Modifier.fillMaxWidth().testTag(tag).disclosureState(expanded,style).motionClick{open()}) {
+        if(stacked)GarageLabel(label,13f,Modifier.padding(top=12.dp),mist,lines=3)
+        Row(Modifier.fillMaxWidth().heightIn(min=if(stacked)48.dp else 52.dp),verticalAlignment=Alignment.CenterVertically) {
+            if(!stacked)GarageLabel(label,14f,Modifier.weight(.42f).padding(end=8.dp),mist,lines=3)
+            Row(Modifier.weight(.58f),verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=if(stacked)Arrangement.Start else Arrangement.End){
+                GarageLabel(value,15f,Modifier.weight(1f,fill=stacked).garageChange(value),snow,550,lines=3)
+                GarageIcon(if(calendar)R.drawable.garage_calendar_days else R.drawable.garage_chevron_down,mist,17,
+                    Modifier.padding(start=8.dp).graphicsLayer{rotationZ=angle.value})
+            }
         }
-        GarageIcon(if(calendar)R.drawable.garage_calendar_days else R.drawable.garage_chevron_down,snow,17,
-            Modifier.padding(start=7.dp).graphicsLayer{rotationZ=angle.value})
     }
 }
 
@@ -204,7 +223,7 @@ internal enum class GarageIntent { Primary, Secondary, Destructive }
             }
         }
     }
-    GarageLine(s("Ketik tanggal","Enter date"),typed,"YYYY-MM-DD","$tag-input",limit=10,
+    GarageLine(s("Ketik tanggal","Enter date"),typed,"YYYY-MM-DD","$tag-input",limit=10,last=true,
         issue=if(valid==null)s("Pilih tanggal antara 1900 dan ","Choose a date between 1900 and ")+s.vehicleDate(through) else null){
         typed=it
     }
@@ -257,20 +276,15 @@ internal val garageFormBase=pigment("#090B0E")
 }
 
 @Composable internal fun GarageFormCard(content:@Composable ColumnScope.()->Unit){
-    Column(Modifier.fillMaxWidth().garagePanel(44).padding(horizontal=17.dp,vertical=18.dp),content=content)
+    Column(Modifier.fillMaxWidth().background(garageModalBase,SoftCorner(24.dp))
+        .padding(horizontal=16.dp,vertical=4.dp),content=content)
 }
 
 @Composable internal fun GarageFormHeader(title:String,handle:Modifier,short:Boolean,close:()->Unit){
     val s=style
-    Row(handle.fillMaxWidth().padding(top=if(short)0.dp else 22.dp,bottom=if(short)4.dp else 20.dp),
+    Row(handle.fillMaxWidth().padding(vertical=if(short)0.dp else 8.dp),
         verticalAlignment=Alignment.CenterVertically){
-        Column(Modifier.weight(1f)){
-            GarageLabel(title,if(short)19f else 27f,Modifier.semantics{heading()},enamel,730,lines=2,spacing=-.048f)
-            if(!short){
-                Spacer(Modifier.height(4.dp))
-                GarageLabel(s("Garasi   /   Data aset","Garage   /   Asset data"),13f,color=pigment("#B4BCC8"),spacing=-.018f)
-            }
-        }
+        GarageLabel(title,if(short)20f else 26f,Modifier.weight(1f).semantics{heading()},enamel,730,lines=3,spacing=-.04f)
         GarageRound(R.drawable.garage_x,s("Tutup","Close"),Modifier.testTag("close"),diameter=35,click=close)
     }
 }

@@ -155,7 +155,8 @@ private fun garageModelText(make:String,series:String)=when{
     }
     BoxWithConstraints(Modifier.fillMaxSize(),Alignment.BottomCenter) {
         val short=maxHeight<470.dp
-        val side=if(maxWidth<360.dp)16.dp else 20.dp
+        val narrow=maxWidth<360.dp
+        val side=if(narrow)16.dp else 20.dp
         val calendar=section=="date"
         val dropdown=section=="preset"
         val types=section=="type"
@@ -172,103 +173,55 @@ private fun garageModelText(make:String,series:String)=when{
         Column(movement.fillMaxSize().background(garageFormBase)
             .then(if(reviewing)Modifier.garageBackdrop().clearAndSetSemantics{} else Modifier)
             .pointerInput(Unit){detectTapGestures{focus.clearFocus()}}
-            .padding(horizontal=side).padding(bottom=if(short)6.dp else 24.dp)){
-            GarageFormHeader(title,header,short,::close)
-            Column(Modifier.weight(1f).verticalScroll(if(calendar||types)key(section){rememberScrollState()} else scroll)){
-                GarageFormCard {
-                    if(types){
-                        GarageMenuRow(s("Jenis kendaraan","Vehicle type"),s.vehicleType(type),"vehicle-type",true){display(null)}
-                        GarageTypePicker(type,::choose)
-                    }else{
-                        Row(verticalAlignment=Alignment.CenterVertically){
-                            Box(Modifier.size(54.dp).garageChange(image!=null).garageFace(enamel.copy(.06f),.15f)
-                                .testTag("vehicle-new-photo").semantics{
-                                    contentDescription=if(photo==null)s("Pilih foto sesi","Select session photo")else s("Hapus foto sesi","Remove session photo")
-                                }.motionClick(!busy && editing){if(photo!=null)photo=null else camera.launch("image/*")},Alignment.Center){
-                                if(busy)GaragePhotoLoading() else if(image==null)GarageIcon(R.drawable.garage_camera,snow,22)
-                                else Image(image,null,Modifier.size(52.dp).clip(CircleShape))
-                                Box(Modifier.align(Alignment.BottomEnd).size(19.dp).background(enamel,CircleShape),Alignment.Center){
-                                    GarageIcon(when{photo!=null->R.drawable.garage_x;image!=null->R.drawable.garage_camera;else->R.drawable.garage_plus},carbon,12)
-                                }
-                            }
-                            Spacer(Modifier.width(14.dp))
-                            Box(Modifier.weight(1f)){
-                                GarageLine(s("Nama","Name"),name,s("Nama kendaraan","Vehicle name"),tag("name"),big=true,limit=200,
-                                    issue=if(name.isBlank() && (name.isNotEmpty()||!creating))s("Isi nama kendaraan.","Enter a name.")else null){name=it}
-                            }
-                        }
-                        if(failed)GarageLabel(s("Foto gagal dibaca.","Could not open photo."),13f,color=garageError)
-                        GarageKinds(type,::choose)
-                        GarageHairline()
-                        if(!calendar){
-                            if(expanded){
-                                GarageMenuRow(s("Jenis kendaraan","Vehicle type"),s.vehicleType(type),"vehicle-type",false){display("type")}
-                                GarageLine(s("Merek","Make"),make,s("Merek kendaraan","Vehicle make"),"vehicle-make"){make=it}
-                                GarageLine(s("Model","Model"),series,s("Model kendaraan","Vehicle model"),"vehicle-model"){series=it}
-                            }else GarageLine(s("Merek dan model","Make and model"),combined,s("Masukkan model","Enter model"),"quick-model",limit=203,
-                                issue=modelIssue,change=::updateModel)
-                            GarageLine(s("Tahun kendaraan","Model year"),year,book.asOf.year.toString(),tag("year"),
-                                keyboard=KeyboardType.Number,limit=4,issue=yearIssue){year=it.filter(Char::isDigit)}
-                            if(expanded || mileageIssue!=null){
-                                GarageLine(s("Varian","Trim"),trim,s("Opsional","Optional"),"vehicle-trim"){trim=it}
-                                GarageLine(s("Pelat nomor","Plate"),plate,s("Opsional","Optional"),"vehicle-plate",limit=32){plate=it}
-                                GarageLine(s("Odometer (km)","Mileage (km)"),mileage,s("Opsional","Optional"),"vehicle-mileage",
-                                    keyboard=KeyboardType.Number,limit=8,issue=mileageIssue){mileage=it.filter(Char::isDigit)}
-                            }
-                            GarageHairline()
-                            GarageMenuRow(s("Metode nilai","Valuation method"),s.vehiclePreset(preset),"vehicle-preset",dropdown){
-                                display(if(dropdown)null else "preset")
+            .padding(horizontal=side).padding(bottom=if(short)6.dp else 16.dp)){
+            val typeTitle=s("Jenis kendaraan","Vehicle type")
+            val dateTitle=s("Tanggal beli","Purchase date")
+            val methodTitle=s("Metode nilai","Valuation method")
+            GarageFormHeader(when{
+                calendar->dateTitle
+                types->typeTitle
+                dropdown->methodTitle
+                else->title
+            },header,short || narrow,::close)
+            // A picker owns its viewport. Returning to the draft restores its original scroll position.
+            val bodyScroll=if(section!=null)key(section){rememberScrollState()} else scroll
+            Column(Modifier.weight(1f).verticalScroll(bodyScroll).garageChange(section)){
+                if(types){
+                    GarageTypePicker(type,::choose)
+                }else if(calendar){
+                    val reveal=garageTime(Motion.VehicleReturnDuration,date)
+                    Column(Modifier.graphicsLayer{
+                        val t=reveal.value.garagePhase(Motion.VehicleReturnDuration)
+                        alpha=t
+                        translationY=10.dp.toPx()*(1f-t)
+                    }.padding(vertical=8.dp)){
+                        GarageCalendar(date,book.asOf,"vehicle-date"){date=it;display(null)}
+                    }
+                }else if(dropdown){
+                    GaragePresets(type,preset){preset=it;display(null)}
+                }else{
+                    Row(verticalAlignment=Alignment.CenterVertically){
+                        Box(Modifier.size(60.dp).garageChange(image!=null).garageFace(enamel.copy(.06f),.15f)
+                            .testTag("vehicle-new-photo").semantics{
+                                contentDescription=if(photo==null)s("Pilih foto sesi","Select session photo")else s("Hapus foto sesi","Remove session photo")
+                            }.motionClick(!busy && editing){if(photo!=null)photo=null else camera.launch("image/*")},Alignment.Center){
+                            if(busy)GaragePhotoLoading() else if(image==null)GarageIcon(R.drawable.garage_camera,snow,22)
+                            else Image(image,null,Modifier.size(58.dp).clip(CircleShape))
+                            Box(Modifier.align(Alignment.BottomEnd).size(19.dp).background(enamel,CircleShape),Alignment.Center){
+                                GarageIcon(when{photo!=null->R.drawable.garage_x;image!=null->R.drawable.garage_camera;else->R.drawable.garage_plus},carbon,12)
                             }
                         }
-                        MotionVisibility(dropdown,follow=true){
-                            Column(Modifier.padding(top=8.dp).garagePanel(35).padding(7.dp)){
-                                GaragePresets(type,preset){preset=it;display(null)}
-                            }
-                        }
-                        if(!dropdown){
-                            if(creating)GarageMenuRow(s("Tanggal beli","Purchase date"),s.vehicleDate(date),"vehicle-date",calendar,true){
-                                display(if(calendar)null else "date")
-                            }
-                            if(calendar){
-                                val reveal=garageTime(Motion.VehicleReturnDuration,date)
-                                Column(Modifier.graphicsLayer{
-                                    val t=reveal.value.garagePhase(Motion.VehicleReturnDuration)
-                                    alpha=t
-                                    translationY=10.dp.toPx()*(1f-t)
-                                }.garagePanel(40).padding(horizontal=8.dp,vertical=12.dp)){
-                                    GarageCalendar(date,book.asOf,"vehicle-date"){date=it;display(null)}
-                                }
-                            }else{
-                                if(preset.hasRate)GarageLine(s("Depresiasi tahunan (%)","Annual depreciation (%)"),rate,"0","vehicle-rate",
-                                    keyboard=KeyboardType.Decimal,limit=7,issue=if(r==null||r !in 0.0..100.0)percentError else null){rate=it}
-                                if(preset!=VehiclePreset.Manual)GarageLine(s("Nilai sisa (%)","Salvage floor (%)"),floor,"10","vehicle-floor",
-                                    keyboard=KeyboardType.Decimal,limit=7,issue=if(f==null||f !in 0.0..100.0)percentError else null){floor=it}
-                                if(creating){
-                                    GarageLine(s("Harga beli","Purchase price"),price,"Rp0",tag("price"),money=true,
-                                        onInvalid={checkAmount("price",it)},issue=when{
-                                            "price" in invalid -> moneyError
-                                            price.isNotBlank()&&cost==null -> s("Harga harus lebih dari Rp0.","Price must be positive.")
-                                            else->null
-                                        }){price=it}
-                                    GarageLine(s("Nilai saat ini","Current value"),now,"Rp0",tag("value","current"),
-                                        money=true,onInvalid={checkAmount("now",it)},issue=if("now" in invalid)moneyError else null){now=it}
-                                }else{
-                                    GarageLabel(s("Pembelian","Purchase")+" · "+s.vehicleDate(date),13f,Modifier.padding(top=14.dp),mist,lines=2)
-                                    GarageAmount(requireNotNull(vehicle).purchasePrice,20f,snow,Modifier.padding(vertical=6.dp),true)
-                                }
-                            }
+                        Spacer(Modifier.width(16.dp))
+                        Column(Modifier.weight(1f)){
+                            GarageLabel(s("Nama kendaraan","Vehicle name"),13f,color=mist,weight=550,lines=2)
+                            GarageLine(s("Nama","Name"),name,s("Mis. Motor pagi","E.g. City ride"),tag("name"),big=true,limit=200,
+                                issue=if(name.isBlank() && (name.isNotEmpty()||!creating))s("Isi nama kendaraan.","Enter a name.")else null){name=it}
                         }
                     }
-                }
-                if(section==null){
-                    Row(Modifier.fillMaxWidth().padding(top=12.dp,start=7.dp).heightIn(min=49.dp),verticalAlignment=Alignment.CenterVertically){
-                        GarageIcon(R.drawable.garage_info,mist,18)
-                        Spacer(Modifier.width(9.dp))
-                        GarageLabel(when{
-                            s.masked && creating->s("Tampilkan nilai untuk mengisi nominal.","Reveal values to enter amounts.")
-                            creating->s("Kas tidak berubah.","Cash stays unchanged.")
-                            else->s("Metode baru dimulai dari nilai hari ini. Riwayat tetap.","A new method starts at today's value. Earlier history remains.")
-                        },13f,Modifier.weight(1f),mist,lines=4,spacing=-.018f)
+                    if(failed)GarageLabel(s("Foto gagal dibaca.","Could not open photo."),13f,color=garageError)
+                    if(!expanded)GarageKinds(type,::choose)
+                    Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
+                        GarageLabel(s("Identitas","Details"),16f,Modifier.weight(1f).semantics{heading()},weight=650,lines=2)
                         if(compact)Box(Modifier.heightIn(min=48.dp).testTag("quick-full").disclosureState(expanded,s).motionClick{
                             if(expanded)combined=garageModelText(make,series)
                             expanded=!expanded
@@ -277,25 +230,108 @@ private fun garageModelText(make:String,series:String)=when{
                                 Modifier.garageChange(expanded),pigment("#A3D4FF"),650,lines=2)
                         }
                     }
+                    GarageFormCard {
+                        if(expanded){
+                            GarageMenuRow(typeTitle,s.vehicleType(type),"vehicle-type",false){display("type")}
+                            GarageHairline()
+                            GarageLine(s("Merek","Make"),make,s("Merek kendaraan","Vehicle make"),"vehicle-make"){make=it}
+                            GarageHairline()
+                            GarageLine(s("Model","Model"),series,s("Model kendaraan","Vehicle model"),"vehicle-model"){series=it}
+                        }else GarageLine(s("Merek dan model","Make and model"),combined,s("Mis. Honda Vario","E.g. Honda Vario"),"quick-model",limit=203,
+                            issue=modelIssue,change=::updateModel)
+                        GarageHairline()
+                        GarageLine(s("Tahun","Year"),year,book.asOf.year.toString(),tag("year"),
+                            keyboard=KeyboardType.Number,limit=4,issue=yearIssue){year=it.filter(Char::isDigit)}
+                        if(expanded || mileageIssue!=null){
+                            GarageHairline()
+                            GarageLine(s("Varian","Trim"),trim,s("Opsional","Optional"),"vehicle-trim"){trim=it}
+                            GarageHairline()
+                            GarageLine(s("Pelat nomor","Plate"),plate,s("Opsional","Optional"),"vehicle-plate",limit=32){plate=it}
+                            GarageHairline()
+                            GarageLine(s("Odometer (km)","Mileage (km)"),mileage,s("Opsional","Optional"),"vehicle-mileage",
+                                keyboard=KeyboardType.Number,limit=8,issue=mileageIssue){mileage=it.filter(Char::isDigit)}
+                        }
+                    }
+                    GarageLabel(s("Pembelian dan nilai","Purchase and value"),16f,
+                        Modifier.padding(top=16.dp,bottom=12.dp).semantics{heading()},weight=650,lines=2)
+                    GarageFormCard {
+                        GarageMenuRow(methodTitle,s.vehiclePreset(preset),"vehicle-preset",false){display("preset")}
+                        if(creating){
+                            GarageHairline()
+                            GarageMenuRow(dateTitle,s.vehicleDate(date),"vehicle-date",false,true){display("date")}
+                        }
+                        if(preset.hasRate){
+                            GarageHairline()
+                            GarageLine(s("Penyusutan per tahun (%)","Annual depreciation (%)"),rate,"0","vehicle-rate",
+                                keyboard=KeyboardType.Decimal,limit=7,issue=if(r==null||r !in 0.0..100.0)percentError else null){rate=it}
+                        }
+                        if(preset!=VehiclePreset.Manual){
+                            GarageHairline()
+                            GarageLine(s("Nilai sisa (%)","Salvage floor (%)"),floor,"10","vehicle-floor",
+                                keyboard=KeyboardType.Decimal,limit=7,last=!creating,issue=if(f==null||f !in 0.0..100.0)percentError else null){floor=it}
+                        }
+                        GarageHairline()
+                        if(creating){
+                            GarageLine(s("Harga beli","Purchase price"),price,"Rp0",tag("price"),money=true,
+                                onInvalid={checkAmount("price",it)},issue=when{
+                                    "price" in invalid -> moneyError
+                                    price.isNotBlank()&&cost==null -> s("Harga harus lebih dari Rp0.","Price must be positive.")
+                                    else->null
+                                }){price=it}
+                            GarageHairline()
+                            GarageLine(s("Nilai saat ini","Current value"),now,s("Opsional","Optional"),tag("value","current"),
+                                money=true,last=true,onInvalid={checkAmount("now",it)},issue=if("now" in invalid)moneyError else null){now=it}
+                        }else{
+                            GarageLabel(s("Pembelian","Purchase")+" · "+s.vehicleDate(date),13f,Modifier.padding(top=14.dp),mist,lines=2)
+                            GarageAmount(requireNotNull(vehicle).purchasePrice,20f,snow,Modifier.padding(vertical=6.dp),true)
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top=4.dp,start=4.dp).heightIn(min=49.dp),verticalAlignment=Alignment.CenterVertically){
+                        GarageIcon(R.drawable.garage_info,mist,18)
+                        Spacer(Modifier.width(9.dp))
+                        GarageLabel(when{
+                            s.masked && creating->s("Tampilkan nilai untuk mengisi nominal.","Reveal values to enter amounts.")
+                            creating->s("Kas tidak berubah.","Cash stays unchanged.")
+                            else->s("Metode baru dimulai dari nilai hari ini. Riwayat tetap.","A new method starts at today's value. Earlier history remains.")
+                        },13f,Modifier.weight(1f),mist,lines=4,spacing=-.018f)
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
             }
-            if(!calendar && !types){
+            if(section==null){
                 GarageHairline()
-                if(!short)Row(Modifier.fillMaxWidth().heightIn(min=67.dp).padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
-                    GarageLabel(s("Nilai kendaraan","Vehicle value"),13f,Modifier.weight(1f),mist,650,lines=2,spacing=-.018f)
-                    if(creating)GarageEye(false,eye)
+                if(!short)Row(Modifier.fillMaxWidth().heightIn(min=68.dp),verticalAlignment=Alignment.CenterVertically){
+                    if(creating){
+                        GarageEye(false,eye)
+                        Spacer(Modifier.width(8.dp))
+                    }
                     val amount=current?:estimate
                     val bad=invalid.isNotEmpty() || price.isNotEmpty() && cost==null
-                    if(bad || amount==null)GarageLabel(if(bad)s("Belum valid","Invalid")else s("Belum diisi","Not set"),
-                        14f,color=if(bad)garageError else mist,weight=650)
-                    else Box(Modifier.weight(1.4f).heightIn(min=48.dp).testTag("garage-review")
-                        .semantics{contentDescription=s("Tinjau perubahan","Review changes")}
-                        .motionClick(valid && section==null){focus.clearFocus();reviewing=true},Alignment.CenterEnd){
-                        GarageAmount(amount,20f,snow,end=true)
+                    val reviewable=valid && !bad && amount!=null
+                    val caption=if(reviewable)s("Tinjau nilai","Review value") else s("Nilai kendaraan","Vehicle value")
+                    val stacked=narrow || LocalDensity.current.fontScale>1.2f
+                    Row(Modifier.weight(1f).heightIn(min=48.dp)
+                        .then(if(amount!=null && !bad)Modifier.testTag("garage-review")
+                            .semantics{contentDescription=s("Tinjau perubahan","Review changes")}
+                            .motionClick(reviewable){focus.clearFocus();reviewing=true} else Modifier),
+                        verticalAlignment=Alignment.CenterVertically){
+                        if(!stacked)GarageLabel(caption,14f,Modifier.weight(1f),mist,550,lines=2)
+                        Column(Modifier.weight(1.65f),horizontalAlignment=Alignment.End){
+                            if(stacked)GarageLabel(caption,13f,color=mist,lines=2)
+                            if(bad || amount==null)GarageLabel(if(bad)s("Belum valid","Invalid")else s("Belum diisi","Not set"),
+                                14f,color=if(bad)garageError else mist,weight=650)
+                            else GarageAmount(amount,20f,snow,end=true)
+                        }
+                        if(reviewable)GarageIcon(R.drawable.garage_chevron_right,mist,16,Modifier.padding(start=4.dp))
                     }
                 }
-                action()
+                if(short && creating){
+                    Row(verticalAlignment=Alignment.CenterVertically){
+                        GarageEye(false,eye)
+                        Spacer(Modifier.width(8.dp))
+                        Column(Modifier.weight(1f)){action()}
+                    }
+                }else action()
             }
         }
         val art:(@Composable ()->Unit)?=if(image==null)null else ({ Image(image,null,Modifier.size(178.dp,124.dp)) })
@@ -318,7 +354,7 @@ private fun garageModelText(make:String,series:String)=when{
     )
     BoxWithConstraints(Modifier.fillMaxWidth()){
         val width=maxWidth
-        Row(Modifier.horizontalScroll(rememberScrollState()).widthIn(min=width).padding(top=20.dp,bottom=16.dp).selectableGroup(),
+        Row(Modifier.horizontalScroll(rememberScrollState()).widthIn(min=width).padding(top=12.dp,bottom=4.dp).selectableGroup(),
             horizontalArrangement=Arrangement.SpaceBetween){
             groups.forEach{(kind,icon,label)->
                 val on=kind==type
@@ -327,9 +363,9 @@ private fun garageModelText(make:String,series:String)=when{
                 val glyph by garageColor(if(on)carbon else pigment("#B7B8BC"))
                 Column(Modifier.widthIn(min=(width/5).coerceIn(48.dp,57.4.dp)).testTag("quick-"+kind.key).semantics{selected=on}
                     .motionClick(role=Role.RadioButton){choose(kind)},horizontalAlignment=Alignment.CenterHorizontally){
-                    Box(Modifier.size(43.dp).graphicsLayer{scaleX=if(on).88f+.12f*pop.value.garagePhase(Motion.DateMark)else 1f;scaleY=scaleX}
+                    Box(Modifier.size(48.dp).graphicsLayer{scaleX=if(on).88f+.12f*pop.value.garagePhase(Motion.DateMark)else 1f;scaleY=scaleX}
                         .garageFace(fill,.07f),Alignment.Center){GarageIcon(icon,glyph,22)}
-                    GarageLabel(label,11f,Modifier.padding(top=6.dp),if(on)snow else mist)
+                    GarageLabel(label,12f,Modifier.padding(top=8.dp),if(on)snow else mist)
                 }
             }
         }
