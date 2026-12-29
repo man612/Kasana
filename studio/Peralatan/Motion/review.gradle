@@ -1,0 +1,4 @@
+gradle.projectsEvaluated {
+  def p = gradle.rootProject.project(':fokus')
+  p.kotlin.sourceSets.desktopTest.kotlin.srcDir(gradle.rootProject.file("build/preview"))
+}

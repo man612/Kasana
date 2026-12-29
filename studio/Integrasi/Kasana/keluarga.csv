@@ -1,0 +1,62 @@
+﻿ID,Simbol,Pemilik,Jalur,Cek kode
+ds.style,Style,designsystem/theme/LajurTheme.kt,theme,OK
+ds.lajur-spacing,LajurSpacing,designsystem/theme/LajurTheme.kt,UiSpacing,OK
+ds.lajur-type,lajurType,designsystem/theme/LajurTheme.kt,typography,OK
+ds.label,Label,Foundation.kt,UiPart.Label,OK
+ds.value-pair,ValuePair,Foundation.kt,UiPart.ValuePair,OK
+ds.card,Card,Foundation.kt,Card,OK
+ds.intent-action,IntentAction,designsystem/components/Actions.kt,Action,OK
+ds.lajur-icon-button,LajurIconButton,designsystem/components/IconButton.kt,UiPart.IconButton,OK
+ds.confirmation,Confirmation,designsystem/components/Confirmation.kt,UiPart.Dialog,OK
+ds.text-entry,TextEntry,designsystem/components/Fields.kt,UiPart.TextField,OK
+ds.multiline-field,MultilineField,designsystem/components/Fields.kt,UiPart.Notes,OK
+ds.scrollable-form-with-pinned-action,ScrollableFormWithPinnedAction,designsystem/components/Fields.kt,Form,OK
+ds.motion-click,motionClick,designsystem/motion/Press.kt,press motion,OK
+ds.motion-icon-click,motionIconClick,designsystem/motion/Press.kt,press motion,OK
+ds.motion-select,motionSelect,designsystem/motion/Press.kt,press motion,OK
+ds.motion-checkbox,motionCheckbox,designsystem/motion/Press.kt,press motion,OK
+ds.reveal-item,RevealItem,designsystem/motion/Entrance.kt,UiPart.Reveal,OK
+ds.motion-visibility,MotionVisibility,designsystem/motion/Entrance.kt,UiPart.Visibility,OK
+ds.floating-control,floatingControl,designsystem/material/ControlFaces.kt,backdrop,OK
+ds.sheet-face,sheetFace,designsystem/material/ControlFaces.kt,backdrop,OK
+ds.lensed-glass,lensedGlass,GlassMaterial.kt,backdrop,OK
+ds.lajur-icon,LajurIcon,Icons.kt,UiPart.Icon,OK
+ds.selection-glyph,SelectionGlyph,Icons.kt,UiPart.Check,OK
+ds.small-toggle,SmallToggle,DetailFields.kt,UiPart.Switch,OK
+ds.kind-track,KindTrack,EntrySheet.kt,UiPart.Selector,OK
+ds.editor,Editor,EntrySheet.kt,UiPart.Editor,OK
+ds.picker,Picker,EntrySheet.kt,UiPart.Picker,OK
+ds.amount-input,AmountInput,SharedEditor.kt,UiPart.AmountField,OK
+ds.remember-digit-roll,rememberDigitRoll,SharedEditor.kt,digit timing,OK
+ds.fitted-rolling-money,FittedRollingMoney,ui/financial/Money.kt,UiPart.Money,OK
+ds.book-balance-amount,BookBalanceAmount,ui/financial/Money.kt,UiPart.Money,OK
+ds.entity,Entity,ui/financial/IdentityMarks.kt,UiPart.Identity,OK
+ds.account-mark,AccountMark,ui/financial/IdentityMarks.kt,UiPart.Identity,OK
+ds.book-account-line,BookAccountLine,BookPresentation.kt,UiPart.Account,OK
+ds.book-journal-row,BookJournalRow,BookPresentation.kt,UiPart.Transaction,OK
+ds.entry-line,EntryLine,ui/financial/TransactionRows.kt,UiPart.Transaction,OK
+ds.journal-day-heading,JournalDayHeading,ui/financial/TransactionRows.kt,UiPart.Day,OK
+ds.journal-header,JournalHeader,JournalControls.kt,UiPart.Header,OK
+ds.filter-panel,FilterPanel,JournalControls.kt,UiPart.Filter,OK
+ds.activity-map,ActivityMap,ActivityMap.kt,UiPart.Activity,OK
+ds.balance-folio,BalanceFolio,ui/dashboard/DashboardCards.kt,UiPart.Balance,OK
+ds.recent-activity,RecentActivity,ui/dashboard/DashboardCards.kt,UiPart.Recent,OK
+ds.due-stamp,DueStamp,DashboardInsights.kt,UiPart.Due,OK
+ds.account-layers,AccountLayers,AccountPortfolio.kt,UiPart.Layers,OK
+ds.wallet-deck,WalletDeck,WalletDeck.kt,UiPart.Wallet,OK
+ds.wallet-visibility,WalletVisibility,WalletDeck.kt,UiPart.Privacy,OK
+ds.edge-response,edgeResponse,SurfaceDetails.kt,edge motion,OK
+ds.ratio-rail,RatioRail,SurfaceDetails.kt,UiPart.Ratio,OK
+ds.trend,Trend,ui/charts/MonthlyCharts.kt,UiPart.Trend,OK
+ds.cash-flow,CashFlow,ui/charts/MonthlyCharts.kt,UiPart.Flow,OK
+ds.meter,Meter,CatalogPanels.kt,UiPart.Meter,OK
+ds.budget-panel,BudgetPanel,BudgetPanel.kt,UiPart.Page,OK
+ds.dock,Dock,Dock.kt,UiPart.Navigation,OK
+ds.book-workspace,BookWorkspace,MainActivity.kt,UiPart.Workspace,OK
+ds.book-period-rail,BookPeriodRail,ui/navigation/WorkspaceToolbar.kt,UiPart.Period,OK
+ds.overlay,Overlay,Overlay.kt,UiPart.Overlay,OK
+ds.section-tabs,SectionTabs,SectionTabs.kt,UiPart.Tabs,OK
+ds.directory-panel,DirectoryPanel,DirectoryPanel.kt,UiPart.Page,OK
+ds.empty-panel,EmptyPanel,BookPanels.kt,UiPart.Empty,OK
+ds.book-art,BookArt,BookArtwork.kt,UiPart.Artwork,OK
+ds.component-catalog,ComponentCatalog,designlab/ComponentCatalog.kt,UiPart.Catalog,OK

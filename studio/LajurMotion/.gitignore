@@ -1,0 +1,9 @@
+tools/
+.gradle/
+.kotlin/
+**/build/
+*.log
+*.apk
+*.b64
+*.zip
+local.properties

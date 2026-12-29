@@ -1,0 +1,76 @@
+Artefak
+b22219a74504631e838348bbbfe7c75e058f81f5ed082b7bffd9f7cb1d64b921  ../Lajur-05/Lajur-Studio-0.5.apk
+9cbe183591dd292012fdf2ba6b7ec287975b59219881f5712dd61d99bfcce769  ../Lajur-05/Lajur-Studio-0.5-KMP.zip
+Verifies
+Verified using v2 scheme (APK Signature Scheme v2): true
+package: name='id.lajur.studio.preview' versionCode='7' versionName='0.5.0' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'
+launchable-activity: name='lajur.studio.MainActivity'  label='' icon=''
+Berkas HTML dan JavaScript dalam APK
+0
+Kelas dan panggilan terpilih dalam DEX APK
+168dea: 7130 6310 1002                         |0005: invoke-static {v0, v1, v2}, Landroidx/activity/compose/ComponentActivityKt;.setContent:(Landroidx/activity/ComponentActivity;Landroidx/compose/runtime/Compositio
+188ce2: 7153 e54a 6027                         |0125: invoke-static {v0, v6, v7, v2, v3}, Llajur/studio/GlassKt;.Crystal:(FLandroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V // method@4ae5
+18e8a2: 770d 9b4d 0000                         |00bf: invoke-static/range {v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12}, Llajur/studio/WalletKt;.WalletDeck:(Ljava/util/List;Ljava/util/List;Landroidx/compos
+  Class descriptor  : 'Llajur/studio/DashboardKt;'
+191178: 770b ed49 0100                         |0016: invoke-static/range {v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11}, Llajur/studio/DashboardKt;.StudioDashboard:(Llajur/studio/DashboardState;Landroidx/compose/ui
+  Class descriptor  : 'Llajur/studio/GlassKt;'
+19aefc: 7153 e54a 1024                         |0006: invoke-static {v0, v1, v4, v2, v3}, Llajur/studio/GlassKt;.Crystal:(FLandroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V // method@4ae5
+19c8c8: 770b ed49 0100                         |0180: invoke-static/range {v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11}, Llajur/studio/DashboardKt;.StudioDashboard:(Llajur/studio/DashboardState;Landroidx/compose/ui
+  Class descriptor  : 'Llajur/studio/MainActivity;'
+19cd14: 7151 1e00 1420                         |0026: invoke-static {v4, v1, v0, v2, v1}, Landroidx/activity/compose/ComponentActivityKt;.setContent$default:(Landroidx/activity/ComponentActivity;Landroidx/compose/ru
+  Class descriptor  : 'Llajur/studio/WalletKt;'
+1b32a8: 770d 9b4d 0100                         |001c: invoke-static/range {v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13}, Llajur/studio/WalletKt;.WalletDeck:(Ljava/util/List;Ljava/util/List;Landroidx/compo
+Plugin KMP dan target modul design
+    kotlin("multiplatform")
+    androidTarget { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8) } }
+    jvm("desktop")
+        iosArm64()
+        iosSimulatorArm64()
+        commonMain.dependencies {
+Kode sumber modul aplikasi
+import androidx.activity.compose.setContent
+class MainActivity : ComponentActivity() {
+        setContent {
+                    StudioDashboard(state,face,painterResource(R.drawable.kiri),painterResource(R.drawable.doodle),painterResource(R.drawable.travel),reduced,
+Sumber UI bersama dalam ZIP
+design/src/commonMain/kotlin/lajur/studio/Cards.kt
+design/src/commonMain/kotlin/lajur/studio/Chart.kt
+design/src/commonMain/kotlin/lajur/studio/Controls.kt
+design/src/commonMain/kotlin/lajur/studio/Dashboard.kt
+design/src/commonMain/kotlin/lajur/studio/Financial.kt
+design/src/commonMain/kotlin/lajur/studio/Foundation.kt
+design/src/commonMain/kotlin/lajur/studio/Glass.kt
+design/src/commonMain/kotlin/lajur/studio/Overview.kt
+design/src/commonMain/kotlin/lajur/studio/Panels.kt
+design/src/commonMain/kotlin/lajur/studio/Records.kt
+design/src/commonMain/kotlin/lajur/studio/Wallet.kt
+Referensi WebView atau WebKit di sumber bersama dan peluncur Android
+0
+Asal gambar di galeri
+images=root/'design/build'
+data={name:"data:image/png;base64,"+base64.b64encode((images/(name+'.png')).read_bytes()).decode() for group in groups.values() for name,_ in group}
+Cara gambar dibuat oleh tes desktop
+        val scene=ImageComposeScene((w*scale).toInt(),(h*scale).toInt(),Density(scale,fontSize)){
+                StudioDashboard(state,fonts,toy,ink,travel,reduced,catalog,blur)
+            return scene.render(clock*1000000)
+            File("build/$name.png").writeBytes(frame().encodeToData()!!.bytes)
+        val dir=File("build/kaca").apply{mkdirs()}
+            if(!reduced)File("build/Motion.png").writeBytes(withMotion)
+
+# Checkpoint Lajur Studio 0.5
+
+Rancangan 02 Lajur.pen memuat 6 halaman, 16 layar dan keadaan, komponen induk dan indeks 61 keluarga. Aplikasi Studio menerapkan sebagian dari rancangan tersebut dengan empat tab, tombol catat terpisah, pilihan tema, penelusuran Analisis ke Jurnal dan transfer contoh. Perubahan KMP tidak tersinkron otomatis ke Pen. Baca SUSUNAN.md dan KASANA.md.
+
+Paket 18 sumber diuji di salinan shared Kasana 51eab03f4 dengan LajurUi.kt identik dari patch. Android dan kompilasi Kotlin iOS arm64 serta simulator arm64 lulus. Ada peringatan nama ganda annotation_commonMain dan collection_commonMain. Framework iOS dan seluruh branch lokal belum diuji. Aplikasi produksi tidak diubah.
+
+14 tes desktop lulus. APK demo di Moto G45 lolos alur Makan, detail, kembali, transfer Rp25.000 dan Urungkan. Build terakhir menambahkan permintaan 120 Hz khusus jendela Android. Mode 120 Hz aktif. Pengujian SurfaceFlinger pada build terakhir memakai dua swipe langsung di muka kartu per mode, 680 ms masing-masing, total ke BCA lalu kembali. Tinta 89,2 dan 109,1 fps. Kaca 96,5 dan 106,4 fps. Sorot 113,1 dan 109,1 fps. Belum stabil di 120 fps. Pengujian singkat ini mencakup gambar pertama tanpa pemanasan. Setelah tes kembali ke Tinta dan Dasbor.
+279e9a8afbf46591c30bce1596ddaed036c60c5a363eafec81bf93d55cf9425d  ../Lajur-05/Lajur-Kasana.zip
+> Task :shared:compileAndroidMain
+> Task :shared:compileKotlinIosArm64
+> Task :shared:compileKotlinIosSimulatorArm64
+> Task :shared:linkReleaseFrameworkIosArm64 SKIPPED
+> Task :shared:linkReleaseFrameworkIosSimulatorArm64 SKIPPED
+> Task :shared:assemble
+BUILD SUCCESSFUL in 2m 23s
+<testsuite name="lajur.studio.BridgeTest" tests="2" skipped="0" failures="0" errors="0
+<testsuite name="lajur.studio.StudioTest" tests="12" skipped="0" failures="0" errors="0

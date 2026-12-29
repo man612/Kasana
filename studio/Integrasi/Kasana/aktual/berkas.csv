@@ -1,0 +1,251 @@
+﻿Berkas,Registri,Pendukung,Garasi dan gerak,Periksa langsung,Isian dasar,Teks dasar,Kontrol dasar,Sentuhan,Gestur,Animasi,Bentuk,Warna,Ukuran,Gulir
+AccessBookScreen.kt,"Label ×18, Action ×11, LajurSpacing ×9, IntentAction ×3, Card ×3, Field ×2, BookWorkspace","LajurSlot ×2, UiPart.Form, UiPart.Page",,Gulir ×3,0,0,0,0,0,0,0,0,0,3
+AccessReview.kt,"Label ×4, Action ×3, LajurSpacing ×2, Card, motionSelect, SelectionGlyph",,,Ukuran,0,0,0,0,0,0,0,0,1,0
+AccountGroupPanel.kt,"Label ×19, RevealItem ×13, Action ×7, LajurSpacing ×7, Card ×4, FormWithPinnedAction ×3, Field ×2, LajurIcon, EmptyPanel, FittedRollingMoney, IntentAction, ValuePair, Confirmation","CatalogRow ×8, CatalogGroup ×6, SheetRule ×6",,"Ukuran ×6, Warna, Bentuk",0,0,0,0,0,0,1,1,6,0
+AccountGroupsNative.kt,,,,,0,0,0,0,0,0,0,0,0,0
+AccountLifecycle.kt,"Label ×9, IntentAction ×2, Action ×2, LajurSpacing, Card","CatalogRow ×2, SheetRule ×2, Motion, CatalogGroup",,,0,0,0,0,0,0,0,0,0,0
+AccountPanels.kt,"Label ×33, LajurSpacing ×21, RevealItem ×12, Field ×6, Action ×6, Card ×6, MotionVisibility ×3, FittedRollingMoney ×3, FormWithPinnedAction ×2, ChoiceSegments, ScrollableFormWithPinnedAction, AccountMark, ValuePair, motionSelect","SheetRule ×15, CatalogRow ×15, CatalogGroup ×11, Motion ×4, BareAction ×2, UiPart.Selector, LajurSlot",,"Ukuran ×13, Bentuk",0,0,0,0,0,0,1,0,13,0
+AccountPortfolio.kt,"LajurSpacing ×14, Label ×9, LajurIcon ×2, motionClick ×2, ValuePair ×2, BookBalanceAmount, AccountLayers, MotionVisibility, RatioRail","Motion ×3, UiPart.Layers, LajurSlot",,"Ukuran ×30, Bentuk ×4, Animasi ×3, Warna ×2",0,0,0,0,0,3,4,2,30,0
+AccountsNative.kt,,,,,0,0,0,0,0,0,0,0,0,0
+ActivityMap.kt,"Label ×11, LajurSpacing ×9, motionClick, LajurIcon, FittedRollingMoney, Action","UiPart.Activity, LajurSlot, Motion",,"Ukuran ×16, Bentuk ×2, Gestur ×2",0,0,0,0,2,0,2,0,16,0
+AdaptiveSections.kt,"LajurSpacing ×8, Label ×6, motionClick ×3, LajurIcon ×3, motionSelect, Action, MotionVisibility","SheetRule ×3, CatalogRow",,"Ukuran ×11, Bentuk, Gulir",0,0,0,0,0,0,1,0,11,1
+AiCategorizationPanel.kt,"Label ×7, Action ×6, Card ×4, FormWithPinnedAction, ChoiceSegments, ValuePair, RatioRail, LajurSpacing","CatalogGroup, SheetRule, CatalogRow",,Ukuran,0,0,0,0,0,0,0,0,1,0
+AiConfigurationPanels.kt,"Label ×19, Action ×10, Card ×5, Field ×2, IntentAction ×2, LajurSpacing ×2, EmptyPanel, MultilineField","CatalogRow ×4, CatalogGroup ×3, SheetRule ×2",,,0,0,0,0,0,0,0,0,0,0
+AssetReview.kt,"Label ×42, ValuePair ×8, LajurSpacing ×5, Card ×4, Action ×3, ChoiceSegments ×2, Field ×2, motionClick, BookBalanceAmount","CatalogRow ×5, SheetRule ×3, CatalogGroup ×3, BareAction",,"Ukuran ×4, Animasi, Bentuk",0,0,0,0,0,1,1,0,4,0
+AutomationNative.kt,,,,,0,0,0,0,0,0,0,0,0,0
+AutomationPanel.kt,"Label ×24, Action ×15, Card ×7, Field ×6, LajurSpacing ×4, MotionVisibility ×2, RevealItem ×2, SmallToggle ×2, FormWithPinnedAction ×2, Confirmation ×2, EmptyPanel, IntentAction, ChoiceSegments, motionClick","CatalogRow ×6, CatalogGroup ×3, SheetRule ×3, LajurSlot ×3, UiPart.Form ×2, UiPart.Row",,Ukuran ×2,0,0,0,0,0,0,0,0,2,0
+BalanceInspector.kt,"Label ×10, LajurSpacing ×3, FittedRollingMoney ×2, ValuePair ×2, ChoiceSegments, Card, Trend, motionClick, Action","CatalogGroup, SheetRule, CatalogRow",,"Ukuran ×11, Gestur ×3",0,0,0,0,3,0,0,0,11,0
+BillBalances.kt,"Label ×10, ChoiceSegments ×2, ValuePair ×2, Card","CatalogRow ×5, CatalogGroup ×2",,,0,0,0,0,0,0,0,0,0,0
+BillPanel.kt,"Label ×69, Card ×16, Action ×14, RevealItem ×14, ValuePair ×13, MotionVisibility ×6, Field ×6, LajurSpacing ×4, ChoiceSegments ×4, FittedRollingMoney ×3, IntentAction ×2, FormWithPinnedAction ×2, EmptyPanel, Confirmation, motionSelect, SelectionGlyph","CatalogRow ×18, SheetRule ×13, CatalogGroup ×10, BareAction ×2",,"Ukuran ×7, Warna",0,0,0,0,0,0,0,1,7,0
+BillsNative.kt,,,,,0,0,0,0,0,0,0,0,0,0
+BookAccountFields.kt,"Label ×10, Field ×5, Action ×3, MotionVisibility","CatalogRow ×4, CatalogGroup ×2",,,0,0,0,0,0,0,0,0,0,0
+BookArtwork.kt,LajurIcon,"Motion ×2, UiPart.Artwork, LajurSlot",,"Warna ×10, Ukuran ×4",0,0,0,0,0,0,0,10,4,0
+BookCheck.kt,,,,,0,0,0,0,0,0,0,0,0,0
+BookDates.kt,,,,,0,0,0,0,0,0,0,0,0,0
+BookFilterFields.kt,"Label ×12, Action ×3, Field ×2, Card","CatalogRow ×6, CatalogGroup ×3, BareAction",,,0,0,0,0,0,0,0,0,0,0
+BookGroups.kt,"Action ×5, Label ×3, Field","CatalogRow ×2, CatalogGroup",,,0,0,0,0,0,0,0,0,0,0
+BookPanels.kt,"Label ×35, LajurSpacing ×30, Action ×15, BookArt ×3, EmptyPanel ×3, LajurIcon ×3, ValuePair ×3, Card, Field, motionClick","Motion ×3, CatalogRow ×2, UiPart.Empty, LajurSlot, CatalogGroup, SheetRule",,"Ukuran ×56, Bentuk ×7, Gulir ×5, Warna ×2",0,0,0,0,0,0,7,2,56,5
+BookPersistence.kt,,,,,0,0,0,0,0,0,0,0,0,0
+BookPresentation.kt,"Label ×31, LajurSpacing ×18, Action ×8, motionClick ×3, Field ×3, ValuePair ×2, RevealItem ×2, LajurIcon ×2, motionCheckbox, FittedRollingMoney, BookJournalRow, SelectionGlyph, BookBalanceAmount, BookPeriodRail","CatalogRow ×4, LajurSlot ×2, CatalogGroup ×2, UiPart.Account, UiPart.Transaction, Motion",,"Ukuran ×12, Bentuk ×2",0,0,0,0,0,0,2,0,12,0
+BudgetLayout.kt,"Action ×16, Label ×13, Card ×2, Field ×2, LajurSpacing","CatalogRow ×6, UiPart.Footer, LajurSlot",,,0,0,0,0,0,0,0,0,0,0
+BudgetNative.kt,,,,,0,0,0,0,0,0,0,0,0,0
+BudgetOutlook.kt,"Label ×12, ValuePair ×3, Action ×2, RatioRail ×2, Card","SheetRule ×2, CatalogGroup, CatalogRow",,,0,0,0,0,0,0,0,0,0,0
+BudgetPanel.kt,"Label ×45, RevealItem ×19, Action ×16, LajurSpacing ×13, Card ×10, FittedRollingMoney ×4, ValuePair ×4, Field ×4, EmptyPanel ×3, MotionVisibility ×2, Meter ×2, IntentAction, FormWithPinnedAction, motionCheckbox, SelectionGlyph, Entity, Confirmation","SheetRule ×12, CatalogRow ×10, CatalogGroup ×8, LajurSlot ×2, UiPart.Section, Motion, UiPart.Page",,Ukuran ×17,0,0,0,0,0,0,0,0,17,0
+CardArtwork.kt,,,,Warna ×64,0,0,0,0,0,0,0,64,0,0
+Catalog.kt,,,,,0,0,0,0,0,0,0,0,0,0
+CatalogPanels.kt,"LajurSpacing ×14, Label ×8, RevealItem ×4, motionClick ×2, SelectionGlyph ×2, Action ×2, AccountMark, ValuePair","CatalogRow ×4, LajurSlot ×3, CatalogGroup ×2, SheetRule ×2, UiPart.Row, motionOption, UiPart.Section, UiPart.Meter",,"Ukuran ×14, Warna ×2, Bentuk, Animasi",0,0,0,0,0,1,1,2,14,0
+CategoriesNative.kt,,,,,0,0,0,0,0,0,0,0,0,0
+CategoryArtwork.kt,,,,Warna,0,0,0,0,0,0,0,1,0,0
+CategoryPanel.kt,"Label ×21, LajurSpacing ×14, RevealItem ×13, Action ×6, Entity ×4, Card ×4, MotionVisibility ×4, motionSelect ×2, SelectionGlyph ×2, IntentAction ×2, FormWithPinnedAction ×2, motionClick, Field, motionCheckbox, SmallToggle","CatalogRow ×10, SheetRule ×9, CatalogGroup ×8",,"Ukuran ×10, Bentuk ×3",0,0,0,0,0,0,3,0,10,0
+CategorySequence.kt,,,,,0,0,0,0,0,0,0,0,0,0
+ConsentPanels.kt,"Label ×22, Action ×12, Card ×8, LajurSpacing ×5, IntentAction ×2, LajurIcon, EmptyPanel","CatalogRow ×6, CatalogGroup ×5, SheetRule ×4",,"Ukuran ×5, Bentuk ×2",0,0,0,0,0,0,2,0,5,0
+ContributionReport.kt,"Label ×7, Card, FittedRollingMoney","CatalogRow ×2, CatalogGroup, SheetRule",,Ukuran,0,0,0,0,0,0,0,0,1,0
+CreditOverview.kt,"Label ×9, RatioRail ×2, Card, BookBalanceAmount","SheetRule ×3, CatalogRow ×2",,,0,0,0,0,0,0,0,0,0,0
+CsvHistoryPanel.kt,"Label ×8, RevealItem ×6, Card ×3, ValuePair ×3, Action ×2, LajurSpacing ×2, FittedRollingMoney ×2, EmptyPanel, IntentAction, Confirmation","SheetRule ×3, CatalogGroup ×2, CatalogRow ×2",,Ukuran,0,0,0,0,0,0,0,0,1,0
+CsvImportNative.kt,,,,,0,0,0,0,0,0,0,0,0,0
+CsvImportPanel.kt,"Label ×39, RevealItem ×11, LajurSpacing ×9, Card ×9, Action ×8, MotionVisibility ×3, FormWithPinnedAction ×3, ValuePair ×3, SmallToggle ×2, FittedRollingMoney ×2, AccountMark ×2, ChoiceSegments, ScrollableFormWithPinnedAction","CatalogRow ×9, SheetRule ×9, CatalogGroup ×7, LajurSlot ×2, UiPart.Selector, UiPart.Picker",,"Ukuran ×4, Animasi",0,0,0,0,0,1,0,0,4,0
+CurrencyPanel.kt,"Label ×9, Action ×3, Card ×2, LajurSpacing","CatalogRow ×2, SheetRule",,Ukuran,0,0,0,0,0,0,0,0,1,0
+DashboardInsights.kt,"Label ×9, LajurSpacing ×5, FittedRollingMoney ×2, DueStamp, motionClick, LajurIcon","Motion ×3, LajurSlot ×2, UiPart.Due, UiPart.Activity",,"Ukuran ×16, Bentuk ×2, Warna ×2, Animasi",0,0,0,0,0,1,2,2,16,0
+DataExportNative.kt,,,,,0,0,0,0,0,0,0,0,0,0
+DataExportPanel.kt,"Label ×29, LajurSpacing ×12, RevealItem ×9, Card ×6, Action ×3, motionSelect ×2, FormWithPinnedAction, FittedRollingMoney, TextEntry, ChoiceSegments","CatalogRow ×13, CatalogGroup ×8, SheetRule ×7, changePhase",,"Ukuran ×13, Bentuk ×2",0,0,0,0,0,0,2,0,13,0
+DebtPanels.kt,"Label ×15, Action ×8, Card ×7, Field ×2","CatalogRow ×18, CatalogGroup",,,0,0,0,0,0,0,0,0,0,0
+DebtPlanning.kt,,,,,0,0,0,0,0,0,0,0,0,0
+DetailFields.kt,"LajurSpacing ×21, Label ×19, Action ×4, RevealItem ×4, motionSelect ×3, LajurIcon ×2, SelectionGlyph ×2, motionClick, FormWithPinnedAction, TextEntry, motionCheckbox","Motion ×3, SheetRule ×2, UiPart.Switch, LajurSlot, motionToggle, changePhase, CatalogRow",,"Ukuran ×34, Bentuk ×8, Warna ×3, Animasi ×2, Gulir",0,0,0,0,0,2,8,3,34,1
+DeviceBook.kt,,,,,0,0,0,0,0,0,0,0,0,0
+DirectoryActions.kt,"Label ×4, Action ×4",CatalogRow ×3,,,0,0,0,0,0,0,0,0,0,0
+DirectoryIndex.kt,,,,,0,0,0,0,0,0,0,0,0,0
+DirectoryPanel.kt,"LajurSpacing ×17, Label ×9, LajurIcon ×4, motionClick ×3, TextEntry, LajurIconButton, EmptyPanel, Action, AccountMark","UiPart.Page, LajurSlot",,"Ukuran ×27, Bentuk ×4, Gulir",0,0,0,0,0,0,4,0,27,1
+DirectoryServerPanel.kt,"Label ×52, Action ×26, Field ×11, LajurSpacing ×4, IntentAction ×3, JournalDayHeading, Card","CatalogRow ×6, CatalogGroup ×5, SheetRule",,"Warna ×2, Ukuran ×2",0,0,0,0,0,0,0,2,2,0
+DisplayPreferences.kt,"Label ×22, LajurSpacing ×15, motionSelect ×2, SelectionGlyph ×2, Card ×2, SmallToggle ×2, FittedRollingMoney, Action, ChoiceSegments","SheetRule ×6, CatalogGroup ×3, UiPart.Selector, LajurSlot, changePhase",,"Ukuran ×18, Warna ×6, Bentuk ×3",0,0,0,0,0,0,3,6,18,0
+Dock.kt,"LajurSpacing ×5, floatingControl ×4, Label, motionIconClick, LajurIcon","Motion ×5, UiPart.Navigation, LajurSlot",,"Ukuran ×29, Animasi ×7, Gestur ×2, Sentuhan, Bentuk",0,0,0,1,2,7,1,0,29,0
+DraftDatePolicy.kt,,,,,0,0,0,0,0,0,0,0,0,0
+EntityDetails.kt,"Label ×19, Action ×7, LajurSpacing ×6, Card ×4, ValuePair ×4, FittedRollingMoney ×3, RevealItem ×3, ChoiceSegments ×3, EntryLine","CatalogRow ×7, CatalogGroup ×5, SheetRule ×3",,"Warna ×4, Ukuran",0,0,0,0,0,0,0,4,1,0
+EntryControls.kt,"LajurSpacing ×4, Label ×3, motionIconClick, LajurIcon, motionCheckbox, SelectionGlyph, Action","UiPart.Footer, LajurSlot",,"Ukuran ×7, Bentuk",0,0,0,0,0,0,1,0,7,0
+EntryDecisions.kt,"Label ×11, Card",CatalogRow ×2,,,0,0,0,0,0,0,0,0,0,0
+EntryReview.kt,"Label ×7, LajurSpacing ×5, Action ×3, Card ×2, FittedRollingMoney, ValuePair, LajurIcon","UiPart.Footer, LajurSlot",,"Ukuran ×6, Bentuk",0,0,0,0,0,0,1,0,6,0
+EntrySheet.kt,"LajurSpacing ×38, Label ×26, LajurIcon ×9, RevealItem ×7, motionClick ×6, Action ×4, AccountMark ×3, Entity ×3, Field ×2, motionSelect ×2, KindTrack, AmountInput, ValuePair, MotionVisibility, SmallToggle, Card, TextEntry, SelectionGlyph","LajurSlot ×6, Motion ×5, changePhase ×3, UiPart.Icon ×2, UiPart.Editor, UiPart.Selector, UiPart.Rule, UiPart.Picker, CatalogGroup, SheetRule",,"Ukuran ×45, Bentuk ×5, Animasi ×4, Gulir ×2",0,0,0,0,0,4,5,0,45,2
+ExampleBook.kt,,,,,0,0,0,0,0,0,0,0,0,0
+FirePanel.kt,"Label ×53, Field ×11, ValuePair ×10, Card ×8, Action ×4, ChoiceSegments ×3, LajurSpacing ×2, ScrollableFormWithPinnedAction, MotionVisibility, FittedRollingMoney, RatioRail","CatalogRow ×6, BareAction ×2, CatalogGroup ×2, SheetRule ×2",,,0,0,0,0,0,0,0,0,0,0
+FireSources.kt,,,,,0,0,0,0,0,0,0,0,0,0
+Foundation.kt,"LajurSpacing ×7, rememberDigitRoll ×2, lajurType ×2, Label ×2, ValuePair ×2, Card","UiPart.Label ×2, LajurSlot ×2, UiPart.ValuePair, UiPart.Card",,"Teks dasar ×2, Ukuran, Animasi, Bentuk",0,2,0,0,0,1,1,0,1,0
+FramePreference.kt,,,,,0,0,0,0,0,0,0,0,0,0
+FreeBeta.kt,"Label ×2, RevealItem, Card, Action",,,,0,0,0,0,0,0,0,0,0,0
+Garage.kt,"LajurSpacing ×10, motionClick ×6, motionIconClick, rememberDigitRoll, Style, MotionVisibility","LajurSlot ×7, Motion ×5, UiPart.Label ×2, UiPart.Icon, UiPart.IconButton, UiPart.Money, UiPart.Vehicle, UiPart.Privacy, UiPart.Feedback, garageCue","GarageLabel ×19, GarageIcon ×5, GarageRound ×3, GarageThumb ×2, GarageAmount ×2, GarageBars, GarageList, GarageDeleteUndo, GarageDetail, GarageOverlay, GarageSelection, GarageVehicleForm, GarageDecision, GarageEye, GarageDelta, GarageStudio, GaragePillTabs, GarageProgress, GarageSearch, Cue.Toast","Ukuran ×27, Warna ×18, Teks dasar ×2, Animasi ×2, Gulir, Bentuk",0,2,0,0,0,2,1,18,27,1
+GarageAdd.kt,"LajurSpacing ×11, motionClick ×4","garageCue ×6, Motion ×5, LajurSlot ×2, garageColor ×2, UiPart.VehicleKind, UiPart.Picker","GarageLabel ×13, GarageLine ×12, GarageHairline ×12, GarageIcon ×5, GarageMenuRow ×3, GarageAmount ×3, GarageFormCard ×2, GarageEye ×2, GarageOption ×2, GarageAction, Cue.Panel, GarageIdentity, GarageFormHeader, Cue.Menu, Cue.Page, GarageTypePicker, GarageCalendar, GaragePresets, Cue.Icon, GaragePhotoLoading, Cue.Badge, GarageKinds, Cue.Status, Cue.Reveal, GarageDecision, Cue.Chip, GarageSearch","Ukuran ×27, Gestur ×6, Warna ×3, Gulir ×2",0,0,0,0,6,0,0,3,27,2
+GarageControls.kt,"LajurSpacing ×9, motionClick ×4, MotionVisibility, Card","LajurSlot ×10, garageCue ×6, garageColor ×4, LedgerTextInput ×2, Motion ×2, ActionFace, UiPart.TextField, UiPart.Picker, UiPart.Selector, UiPart.Check, UiPart.Calendar, UiPart.Search, UiPart.Feedback, UiPart.Photo, UiPart.Rule, UiPart.FormCard, UiPart.Header","GarageLabel ×17, GarageIcon ×6, GarageRound ×4, Cue.Status ×3, Cue.Icon, Cue.Success, Cue.Reveal, GarageCheck, Cue.Page, GarageLine, GarageAction","Ukuran ×35, Warna ×10, Bentuk ×6, Animasi ×4",0,0,0,0,0,4,6,10,35,0
+GarageDecision.kt,LajurSpacing ×6,"Motion ×2, UiPart.Dialog, LajurSlot, garageCue","GarageLabel ×3, GarageAction ×2, Cue.Dialog, GarageIcon","Ukuran ×17, Gestur ×4, Bentuk ×4, Warna ×3, Gulir",0,0,0,0,4,0,4,3,17,1
+GarageDetail.kt,"LajurSpacing ×18, motionClick ×10","Motion ×34, UiPart.VehicleDetail, LajurSlot","GarageLabel ×25, GarageIcon ×7, GarageRound ×7, GarageOverlay ×3, GarageHero, GarageTimeline, GarageAmount, GarageDelta, GarageThumb, GarageAction, GarageEditor, GarageModalSheet, GarageSky, GarageReflection, GarageEye","Ukuran ×58, Warna ×40, Animasi ×16, Gulir ×2, Bentuk ×2, Gestur ×2",0,0,0,0,2,16,2,40,58,2
+GarageEditor.kt,"LajurSpacing ×4, rememberDigitRoll, motionClick","Motion ×3, UiPart.Editor, LajurSlot, LedgerTextInput","GarageLabel ×7, GarageRound ×4, GarageAction ×2, GarageIcon","Ukuran ×29, Warna ×5, Gestur ×4, Animasi ×3, Gulir, Bentuk",0,0,0,0,4,3,1,5,29,1
+GarageIdentity.kt,"LajurSpacing ×10, motionIconClick, MotionVisibility","garageColor ×2, UiPart.TextField, LajurSlot, LedgerTextInput","GarageLabel ×5, GarageInput ×4, GarageIcon ×2, GarageRound","Ukuran ×17, Warna ×8, Bentuk, Gulir",0,0,0,0,0,0,1,8,17,1
+GarageMaterials.kt,,"Motion ×4, UiPart.Artwork ×2, LajurSlot ×2",,"Ukuran ×33, Warna ×21, Bentuk ×4, Animasi ×2",0,0,0,0,0,2,4,21,33,0
+GarageMedia.kt,,,,,0,0,0,0,0,0,0,0,0,0
+GarageModal.kt,"LajurSpacing ×11, motionClick ×2","Motion ×3, UiPart.Sheet, LajurSlot","GarageLabel ×11, GarageIcon ×3, GarageRound, GarageThumb, GarageAmount, GarageDelta","Ukuran ×32, Warna ×6, Gestur ×4, Gulir, Bentuk",0,0,0,0,4,0,1,6,32,1
+GarageMotion.kt,,"Motion ×14, changePhase ×2, UiPart.Overlay, LajurSlot",,"Animasi ×10, Ukuran ×4, Gestur ×2",0,0,0,0,2,10,0,0,4,0
+GarageSelection.kt,"LajurSpacing ×6, SmallToggle, motionCheckbox","Motion ×3, garageColor","GarageLabel ×6, GarageAction ×2, GarageSetting ×2, GarageRound, GarageSearch, GaragePillTabs, GarageThumb, GarageCheck, GarageAmount","Ukuran ×13, Gestur ×4, Warna, Gulir",0,0,0,0,4,0,0,1,13,1
+GarageStudio.kt,"motionClick ×2, LajurSpacing ×2","UiPart.Photo, LajurSlot, motionDeltaMillis","GarageLabel ×2, GarageReflection, GarageIcon, GarageThumb","Ukuran ×13, Bentuk ×5, Warna ×3, Gestur, Animasi",0,0,0,0,1,1,5,3,13,0
+GarageSurface.kt,"LajurSpacing, motionClick","Motion ×3, changePhase","GaragePillTabs, GaragePillTrack, GarageLabel","Ukuran ×9, Animasi ×2, Bentuk",0,0,0,0,0,2,1,0,9,0
+GeneralPanel.kt,"Label ×13, LajurSpacing ×9, RevealItem ×6, Action ×5, Card ×3, MotionVisibility ×2, SmallToggle ×2, IntentAction ×2","CatalogRow ×6, CatalogGroup ×5, SheetRule ×5",,Ukuran ×9,0,0,0,0,0,0,0,0,9,0
+GlassMaterial.kt,,"LajurSlot ×2, UiPart.Artwork, UiPart.Workspace",,Ukuran ×20,0,0,0,0,0,0,0,0,20,0
+GoalPanels.kt,"Label ×11, LajurSpacing ×10, Action ×9, RevealItem ×8, Field ×6, ChoiceSegments ×3, Card ×3, MotionVisibility ×2, Meter, EmptyPanel, IntentAction, motionSelect, Confirmation, FormWithPinnedAction, ValuePair","CatalogRow ×4, CatalogGroup ×3, SheetRule",,"Ukuran ×4, Warna ×3",0,0,0,0,0,0,0,3,4,0
+GoalsNative.kt,,,,,0,0,0,0,0,0,0,0,0,0
+GrantProjection.kt,,,,,0,0,0,0,0,0,0,0,0,0
+HomeSettings.kt,,,,,0,0,0,0,0,0,0,0,0,0
+Icons.kt,,"Motion ×3, LajurSlot ×2, UiPart.Icon, changePhase, UiPart.Check",,"Ukuran ×5, Animasi ×2",0,0,0,0,0,2,0,0,5,0
+IdentityPanel.kt,"LajurSpacing ×17, Label ×11, Action ×10, Card ×3, LajurIcon ×2, motionClick ×2, BookArt","LajurSlot ×4, CatalogRow ×3, UiPart.TextField ×2, LedgerTextInput ×2, Motion ×2, UiPart.Header, UiPart.Page",,"Ukuran ×28, Bentuk ×4, Gulir",0,0,0,0,0,0,4,0,28,1
+ImportEntry.kt,"Label ×17, LajurSpacing ×9, ValuePair ×2, Action ×2, motionClick, ChoiceSegments, motionSelect, MultilineField, Card","UiPart.Selector, LajurSlot",,"Ukuran ×16, Warna ×4, Bentuk ×3",0,0,0,0,0,0,3,4,16,0
+InsightPanels.kt,"Label ×32, ValuePair ×10, LajurSpacing ×8, Card ×5, Action ×3, FittedRollingMoney ×2, motionClick, MotionVisibility, Field, Meter","SheetRule ×5, CatalogRow ×3, CatalogGroup ×2",,"Warna ×2, Ukuran",0,0,0,0,0,0,0,2,1,0
+InstitutionPicker.kt,"Label ×7, LajurSpacing ×5, motionSelect ×2, SelectionGlyph ×2, ChoiceSegments, AccountMark, Action","UiPart.Identity ×4, LajurSlot ×4, CatalogRow ×2, CatalogGroup ×2, SheetRule",,"Warna ×14, Ukuran ×9, Bentuk ×3",0,0,0,0,0,0,3,14,9,0
+Institutions.kt,,,,,0,0,0,0,0,0,0,0,0,0
+InternalRoutePanel.kt,"Label ×6, Action ×5, Card ×2, Field","CatalogGroup, SheetRule, CatalogRow",,,0,0,0,0,0,0,0,0,0,0
+InvestmentCalculator.kt,"Label ×37, ValuePair ×8, Card ×5, ChoiceSegments ×4, Field ×4, Action ×4, LajurSpacing ×2, FittedRollingMoney ×2, ScrollableFormWithPinnedAction, RatioRail","BareAction ×4, CatalogRow ×4, CatalogGroup ×3, SheetRule",,,0,0,0,0,0,0,0,0,0,0
+InvestmentComposition.kt,"Label ×15, LajurSpacing ×8, FittedRollingMoney, ValuePair, motionClick",Motion,,Ukuran ×4,0,0,0,0,0,0,0,0,4,0
+InvestmentHistory.kt,"Label ×7, Action ×2, LajurSpacing, Card, FittedRollingMoney","CatalogGroup, SheetRule, CatalogRow",,,0,0,0,0,0,0,0,0,0,0
+InvestmentReceipt.kt,"Label ×14, LajurSpacing ×4, Action, Confirmation",SheetRule,,Ukuran ×3,0,0,0,0,0,0,0,0,3,0
+InvestmentReturns.kt,,,,,0,0,0,0,0,0,0,0,0,0
+JournalBatch.kt,"Label ×29, LajurSpacing ×8, ScrollableFormWithPinnedAction ×3, ValuePair ×2, Field ×2, Action ×2, EntryLine, CountAction, IntentAction","CatalogGroup ×10, CatalogRow ×8, SheetRule ×5, BareAction ×5, Motion ×4, changePhase ×2, LajurIconAction",,"Ukuran ×3, Animasi",0,0,0,0,0,1,0,0,3,0
+JournalControls.kt,"Label ×25, LajurSpacing ×23, motionClick ×5, LajurIcon ×4, MotionVisibility ×3, FittedRollingMoney ×2, Field ×2, SmallToggle ×2, RatioRail, KindTrack, motionSelect, AccountMark, Entity, SelectionGlyph, LajurIconButton, ChoiceSegments, CountAction, ScrollableFormWithPinnedAction, Card, Action","Motion ×5, CatalogGroup ×5, SheetRule ×3, LajurSlot ×2, BareAction ×2, CatalogRow ×2, UiPart.Header, UiPart.Filter",,"Ukuran ×53, Bentuk ×5, Animasi ×3, Warna ×2, Gulir",0,0,0,0,0,3,5,2,53,1
+JournalQuery.kt,,,,,0,0,0,0,0,0,0,0,0,0
+JournalSlip.kt,"LajurSpacing ×17, Label ×8, LajurIcon ×5, motionClick ×3, motionIconClick ×2, LajurIconButton, lajurType","changePhase ×4, LajurSlot ×3, UiPart.Sheet, UiPart.Rule, Motion, UiPart.Search, LedgerTextInput",,"Ukuran ×43, Bentuk ×5, Animasi",0,0,0,0,0,1,5,0,43,0
+JournalViews.kt,"Label ×11, Action ×6, Field ×2, IntentAction ×2","SheetRule, CatalogRow, LajurIconAction, BareAction",,,0,0,0,0,0,0,0,0,0,0
+LabelRules.kt,"Label ×6, Action ×6, Field ×2, IntentAction",CatalogRow,,,0,0,0,0,0,0,0,0,0,0
+Ledger.kt,,,,,0,0,0,0,0,0,0,0,0,0
+LoanPanel.kt,"Label ×60, RevealItem ×36, Card ×18, Action ×15, Field ×13, ValuePair ×11, FittedRollingMoney ×7, LajurSpacing ×6, MotionVisibility ×3, IntentAction ×3, FormWithPinnedAction ×3, Meter ×2, Confirmation ×2, EmptyPanel, RatioRail","CatalogRow ×25, SheetRule ×15, CatalogGroup ×10, UiPart.Trend, LajurSlot",,"Warna ×2, Ukuran",0,0,0,0,0,0,0,2,1,0
+LoansNative.kt,,,,,0,0,0,0,0,0,0,0,0,0
+LocalBook.kt,,,,,0,0,0,0,0,0,0,0,0,0
+LocalNotices.kt,,,,,0,0,0,0,0,0,0,0,0,0
+MainActivity.kt,"LajurSpacing ×8, Label ×3, Style ×2, BookWorkspace, Dock, Overlay, motionClick","Motion ×4, UiPart.Workspace ×2, LajurSlot ×2",,"Animasi ×6, Ukuran ×5",0,0,0,0,0,6,0,0,5,0
+Metadata.kt,,,,,0,0,0,0,0,0,0,0,0,0
+MetadataPanels.kt,"Label ×17, RevealItem ×9, LajurSpacing ×5, Card ×4, Field ×4, motionSelect ×2, LajurIcon ×2, Action ×2, IntentAction ×2, FormWithPinnedAction, MotionVisibility, Confirmation","CatalogRow ×7, SheetRule ×6, CatalogGroup ×3",,"Warna ×9, Ukuran ×8, Bentuk ×2",0,0,0,0,0,0,2,9,8,0
+Motion.kt,,,,Animasi ×15,0,0,0,0,0,15,0,0,0,0
+Navigation.kt,"LajurSpacing ×14, Label ×9, FittedRollingMoney ×2, motionSelect ×2, motionClick, RatioRail","Motion ×4, CatalogRow ×2, CatalogGroup",,"Ukuran ×27, Bentuk ×5, Animasi ×2, Gulir",0,0,0,0,0,2,5,0,27,1
+NoticePanel.kt,"Label ×8, Action ×6, LajurSpacing, Card","CatalogGroup, CatalogRow",,Gulir,0,0,0,0,0,0,0,0,0,1
+OfxImportNative.kt,,,,,0,0,0,0,0,0,0,0,0,0
+OptimizationNative.kt,,,,,0,0,0,0,0,0,0,0,0,0
+OptimizationPanel.kt,"Label ×33, Action ×9, Card ×8, LajurSpacing ×8, FormWithPinnedAction ×3, RevealItem ×2, Confirmation ×2, Field ×2, ChoiceSegments, IntentAction, ValuePair, AccountMark","CatalogRow ×14, CatalogGroup ×7, SheetRule ×7",,Ukuran ×8,0,0,0,0,0,0,0,0,8,0
+OutsideWallet.kt,"Label ×6, ValuePair ×2, Card, Action",CatalogRow,,,0,0,0,0,0,0,0,0,0,0
+Overlay.kt,"LajurSpacing ×14, Label ×8, Confirmation ×4, Action ×2, floatingControl ×2, Style, SectionTabs, DirectoryPanel, FormWithPinnedAction, Card, Field, Editor, FilterPanel, BudgetPanel, Picker, sheetFace, motionIconClick","Motion ×14, LajurSlot ×2, changePhase ×2, UiPart.Overlay, UiPart.Page, SheetRule",GaragePage,"Ukuran ×25, Animasi ×11, Gestur ×3, Sentuhan",0,0,0,1,3,11,0,0,25,0
+PageHost.kt,"LajurSpacing ×6, Confirmation, motionClick, Label","Motion, changePhase",GarageDecision,"Ukuran ×4, Gulir",0,0,0,0,0,0,0,0,4,1
+PayCycle.kt,"LajurSpacing ×4, Label ×3, motionSelect, Action","CatalogGroup, CatalogRow",,"Ukuran ×3, Bentuk",0,0,0,0,0,0,1,0,3,0
+PayeeManagement.kt,"Label ×7, Action ×7, IntentAction, Field","CatalogRow ×3, CatalogGroup",,,0,0,0,0,0,0,0,0,0,0
+PayeeSettingsNative.kt,,,,,0,0,0,0,0,0,0,0,0,0
+PayeeSettingsPanel.kt,"Label ×10, Card ×3, RevealItem ×3, Action ×2, LajurSpacing ×2, Confirmation, SmallToggle, Field, IntentAction",CatalogRow,,,0,0,0,0,0,0,0,0,0,0
+PeriodGrid.kt,"Label ×6, Action ×4, LajurSpacing","CatalogRow ×8, SheetRule ×2",,,0,0,0,0,0,0,0,0,0,0
+PeriodReports.kt,,,,,0,0,0,0,0,0,0,0,0,0
+PlanReview.kt,"Label ×12, Action ×3, RatioRail","CatalogRow ×5, CatalogGroup",,,0,0,0,0,0,0,0,0,0,0
+PlanningActions.kt,"Label ×19, Action ×7, Card ×5, Field, IntentAction",CatalogRow ×4,,,0,0,0,0,0,0,0,0,0,0
+PlanningInsights.kt,,,,,0,0,0,0,0,0,0,0,0,0
+PortfolioImportNative.kt,,,,,0,0,0,0,0,0,0,0,0,0
+PortfolioImportPanel.kt,"Label ×18, ValuePair ×7, Action ×5, Card ×3, LajurSpacing ×3, FittedRollingMoney ×2, ScrollableFormWithPinnedAction, motionClick, FormWithPinnedAction","CatalogRow ×5, SheetRule ×5, CatalogGroup ×3, BareAction",,"Ukuran ×6, Gulir",0,0,0,0,0,0,0,0,6,1
+PortfolioNative.kt,,,,,0,0,0,0,0,0,0,0,0,0
+PortfolioPanel.kt,"Label ×44, Action ×12, Field ×7, EmptyPanel ×5, Card ×4, RevealItem ×3, ChoiceSegments ×3, LajurSpacing ×2, IntentAction ×2, FittedRollingMoney ×2, FormWithPinnedAction, SmallToggle, Confirmation, ScrollableFormWithPinnedAction, TextEntry","CatalogRow ×11, SheetRule ×8, BareAction ×7, CatalogGroup ×6, Motion",,Ukuran ×6,0,0,0,0,0,0,0,0,6,0
+Presentation.kt,,,,,0,0,0,0,0,0,0,0,0,0
+ProjectionChart.kt,"Label ×4, motionClick, LajurSpacing, FittedRollingMoney",Motion,,"Ukuran ×13, Gestur ×3, Animasi",0,0,0,0,3,1,0,0,13,0
+RangePanel.kt,"Label ×38, Action ×13, ValuePair ×7, Card ×6, MotionVisibility ×2, Field ×2, RatioRail ×2, LajurSpacing, ChoiceSegments","CatalogRow ×18, CatalogGroup ×4, SheetRule ×2, BareAction ×2",,,0,0,0,0,0,0,0,0,0,0
+RangeReport.kt,,,,,0,0,0,0,0,0,0,0,0,0
+ReceiptLinks.kt,,"CatalogRow ×7, SheetRule ×5, CatalogGroup ×2",,,0,0,0,0,0,0,0,0,0,0
+RecordReview.kt,"Label ×6, Action ×5, LajurSpacing","CatalogRow ×2, LajurIconAction, Motion, changePhase, CatalogGroup, SheetRule",,Ukuran,0,0,0,0,0,0,0,0,1,0
+RefundLedger.kt,,,,,0,0,0,0,0,0,0,0,0,0
+RefundPreview.kt,"Label ×23, Action ×7, LajurSpacing ×4, ValuePair ×3, IntentAction, Card, ChoiceSegments, Field","CatalogRow ×2, BareAction, CatalogGroup, SheetRule",,,0,0,0,0,0,0,0,0,0,0
+RegisterImportNative.kt,,,,,0,0,0,0,0,0,0,0,0,0
+RegisterImportPanel.kt,"Label ×20, ValuePair ×7, Card ×6, Action ×5, LajurSpacing ×4, FittedRollingMoney ×2, SmallToggle","SheetRule ×2, CatalogRow",,Ukuran ×3,0,0,0,0,0,0,0,0,3,0
+RegisterReview.kt,"Label ×20, LajurSpacing ×11, ValuePair ×5, motionClick ×3, motionSelect ×2, Card, SelectionGlyph, Action",SheetRule ×2,,"Ukuran ×4, Gulir ×3",0,0,0,0,0,0,0,0,4,3
+ReportDrilldown.kt,"Label ×16, ValuePair ×5, LajurSpacing ×4, Card ×3, Action ×3, motionClick, ChoiceSegments, FittedRollingMoney","SheetRule ×4, CatalogRow ×4, CatalogGroup ×3",,Ukuran ×5,0,0,0,0,0,0,0,0,5,0
+ReportPanels.kt,"Label ×22, LajurSpacing ×18, ValuePair ×4, FittedRollingMoney ×4, Action ×3, motionClick ×2, LajurIcon ×2, ChoiceSegments, MotionVisibility, motionSelect, EmptyPanel, Entity, AccountMark, Card, RatioRail","CatalogRow ×13, SheetRule ×13, CatalogGroup ×7, UiPart.Selector, LajurSlot, Motion, changePhase, BareAction",,"Ukuran ×12, Bentuk ×2",0,0,0,0,0,0,2,0,12,0
+ReportTools.kt,"Label ×5, Action ×5, Field ×2, Card",CatalogRow ×2,,,0,0,0,0,0,0,0,0,0,0
+ReportWindow.kt,,,,,0,0,0,0,0,0,0,0,0,0
+ResourceSharing.kt,"Label ×8, Action ×7, Card ×3, Field",CatalogRow ×2,,,0,0,0,0,0,0,0,0,0,0
+ReturnsPanel.kt,"Label ×20, Field ×3, Card ×3, Action ×3, FittedRollingMoney","CatalogRow ×9, CatalogGroup",,,0,0,0,0,0,0,0,0,0,0
+ReviewMemory.kt,,,,,0,0,0,0,0,0,0,0,0,0
+ReviewedCommands.kt,,,,,0,0,0,0,0,0,0,0,0,0
+ScheduledEntries.kt,"LajurSpacing ×13, Label ×11, FittedRollingMoney ×2, ValuePair ×2, LajurIcon ×2, MotionVisibility ×2, motionSelect, Action, EmptyPanel, RatioRail, LajurIconButton, EntryLine, motionClick","CatalogRow ×3, SheetRule ×2, LajurIconAction, changePhase, BareAction",,"Ukuran ×12, Bentuk ×3",0,0,0,0,0,0,3,0,12,0
+SectionTabs.kt,"LajurSpacing ×4, Label ×2, motionSelect","UiPart.Tabs, LajurSlot, Motion",,"Ukuran ×3, Bentuk ×2, Animasi ×2",0,0,0,0,0,2,2,0,3,0
+SecurityPanels.kt,"Label ×33, Action ×17, Card ×11, IntentAction ×6, LajurSpacing ×2, Field ×2","CatalogRow ×6, SheetRule ×4, CatalogGroup ×2",,,0,0,0,0,0,0,0,0,0,0
+ServerAccess.kt,,,,,0,0,0,0,0,0,0,0,0,0
+ServerCash.kt,,,,,0,0,0,0,0,0,0,0,0,0
+ServerCashPanel.kt,"Label ×128, Action ×32, Field ×10, Card ×6, LajurSpacing ×6, IntentAction ×4, BookBalanceAmount ×2, ValuePair ×2, BookAccountLine, JournalDayHeading","CatalogRow ×14, CatalogGroup ×11, BareAction",,"Ukuran ×4, Gulir",0,0,0,0,0,0,0,0,4,1
+ServerCatalog.kt,,,,,0,0,0,0,0,0,0,0,0,0
+ServiceBoundaryPanels.kt,"Label ×26, Action ×15, Card ×12, Field ×3, LajurSpacing ×2, IntentAction ×2, ChoiceSegments, MultilineField","CatalogRow ×6, CatalogGroup ×4, SheetRule ×2",,,0,0,0,0,0,0,0,0,0,0
+Session.kt,,,,,0,0,0,0,0,0,0,0,0,0
+SharingNative.kt,,,,,0,0,0,0,0,0,0,0,0,0
+SharingPanels.kt,"Label ×27, Action ×17, Card ×8, IntentAction ×3, EmptyPanel ×2, LajurSpacing ×2, Field","CatalogGroup ×2, SheetRule ×2, CatalogRow ×2",,,0,0,0,0,0,0,0,0,0,0
+SheetSaveWarning.kt,"LajurSpacing ×2, Label, Action",Motion,,"Ukuran ×3, Bentuk",0,0,0,0,0,0,1,0,3,0
+SourceImportPanel.kt,"Label ×12, Action ×4, Card, MultilineField",SheetRule,,,0,0,0,0,0,0,0,0,0,0
+SplitContract.kt,,,,,0,0,0,0,0,0,0,0,0,0
+SplitPanel.kt,"Label ×14, LajurSpacing ×12, Action ×5, Entity ×3, motionClick ×3, LajurIcon ×3, FormWithPinnedAction ×2, Card ×2, RevealItem ×2, ValuePair ×2, Field ×2, motionSelect, SelectionGlyph, FittedRollingMoney",CatalogGroup,,"Ukuran ×13, Warna ×2, Animasi, Bentuk",0,0,0,0,0,1,1,2,13,0
+StartGuide.kt,"Label ×3, LajurSpacing ×2, Action","CatalogGroup, CatalogRow",,"Gulir, Ukuran",0,0,0,0,0,0,0,0,1,1
+SurfaceDetails.kt,"LajurSpacing ×7, Label ×5, LajurIcon, ValuePair","LajurSlot ×2, UiPart.Section, UiPart.Ratio, Motion",,"Ukuran ×9, Bentuk ×3, Gulir ×2, Animasi",0,0,0,0,0,1,3,0,9,2
+TagAlertPanel.kt,"Action ×9, Label ×6, Card ×2, Field ×2, IntentAction",CatalogRow ×4,,,0,0,0,0,0,0,0,0,0,0
+TagAlerts.kt,,,,,0,0,0,0,0,0,0,0,0,0
+TrackerLines.kt,"Action ×10, Label ×6, Card ×2, Field ×2",CatalogRow ×2,,,0,0,0,0,0,0,0,0,0,0
+TrackerPanels.kt,"Label ×31, Action ×17, LajurSpacing ×16, RevealItem ×14, Card ×5, ValuePair ×4, ChoiceSegments ×3, ScrollableFormWithPinnedAction ×2, Field ×2, SmallToggle ×2, motionCheckbox ×2, SelectionGlyph ×2, Meter, EmptyPanel, MotionVisibility, IntentAction, FormWithPinnedAction, Confirmation, Entity","CatalogRow ×11, CatalogGroup ×7, SheetRule ×6, BareAction ×2",,"Ukuran ×6, Warna ×5, Bentuk ×2",0,0,0,0,0,0,2,5,6,0
+TrackerSchedule.kt,,,,,0,0,0,0,0,0,0,0,0,0
+TrackersNative.kt,,,,,0,0,0,0,0,0,0,0,0,0
+TransactionDraftActions.kt,,,,,0,0,0,0,0,0,0,0,0,0
+TransactionGroupPanel.kt,"Label ×15, RevealItem ×8, LajurSpacing ×6, Action ×5, Card ×3, FittedRollingMoney ×3, Field ×2, MotionVisibility, EmptyPanel, ChoiceSegments, IntentAction, FormWithPinnedAction, motionCheckbox, SelectionGlyph, ValuePair","CatalogRow ×5, CatalogGroup ×4, SheetRule ×2",,"Ukuran ×3, Warna, Bentuk",0,0,0,0,0,0,1,1,3,0
+TransactionGroups.kt,,,,,0,0,0,0,0,0,0,0,0,0
+TransactionTemplatePanel.kt,"Label ×17, LajurSpacing ×9, Action ×8, Confirmation ×3, FormWithPinnedAction ×3, Card ×2, LajurIcon ×2, Field ×2, EmptyPanel, motionClick, Entity, ValuePair, AccountMark, ChoiceSegments, SmallToggle, MultilineField, IntentAction","CatalogRow, SheetRule",,Ukuran ×4,0,0,0,0,0,0,0,0,4,0
+TransactionTemplates.kt,,,,,0,0,0,0,0,0,0,0,0,0
+TransferJournal.kt,,,,,0,0,0,0,0,0,0,0,0,0
+TransferRecovery.kt,,,,,0,0,0,0,0,0,0,0,0,0
+TransferReview.kt,"Label ×36, LajurSpacing ×18, Card ×9, Action ×7, FittedRollingMoney ×4, ValuePair ×3, AccountMark, FormWithPinnedAction","SheetRule ×10, CatalogRow ×2, UiPart.Footer, LajurSlot, CatalogGroup",,Ukuran ×6,0,0,0,0,0,0,0,0,6,0
+TrashNative.kt,,,,,0,0,0,0,0,0,0,0,0,0
+TrashPanel.kt,"Label ×12, RevealItem ×7, Action ×4, Card ×3, LajurSpacing ×3, IntentAction ×2, LajurIcon, Entity, FittedRollingMoney, Confirmation","CatalogRow ×7, CatalogGroup ×2, SheetRule",,"Warna, Ukuran",0,0,0,0,0,0,0,1,1,0
+TrashSelection.kt,"Action ×7, Label ×7, Card ×2, IntentAction ×2",CatalogRow ×3,,,0,0,0,0,0,0,0,0,0,0
+VehiclePanel.kt,"Label ×14, Card ×4, LajurSpacing ×3, ValuePair ×2, RevealItem, ChoiceSegments","SheetRule ×11, CatalogRow ×3, CatalogGroup ×3, LajurSlot ×2, UiPart.Trend, UiPart.Row","GarageAction ×2, GarageInput","Ukuran ×2, Animasi",0,0,0,0,0,1,0,0,2,0
+VehiclesNative.kt,,,,,0,0,0,0,0,0,0,0,0,0
+VentureNative.kt,,,,,0,0,0,0,0,0,0,0,0,0
+VenturePanel.kt,"Label ×46, Field ×17, Action ×8, Card ×7, LajurSpacing ×6, ValuePair ×4, IntentAction ×3, FormWithPinnedAction ×3, Confirmation ×3, RevealItem ×2, FittedRollingMoney, EmptyPanel, ChoiceSegments","CatalogRow ×20, SheetRule ×13, CatalogGroup ×8, BareAction ×2",,Ukuran,0,0,0,0,0,0,0,0,1,0
+WalletDeck.kt,"LajurSpacing ×20, Label ×13, LajurIcon ×3, AccountMark ×3, motionClick ×3, LajurIconButton ×2, motionSelect ×2, SelectionGlyph ×2","LajurSlot ×5, Motion ×5, UiPart.Wallet ×2, CatalogRow ×2, cardPress, UiPart.Privacy, UiPart.Artwork, UiPart.Icon, CatalogGroup",,"Ukuran ×57, Warna ×30, Animasi ×7, Bentuk ×5, Gestur",0,0,0,0,1,7,5,30,57,0
+WalletTextures.kt,,,,,0,0,0,0,0,0,0,0,0,0
+WidgetCatalog.kt,,,,,0,0,0,0,0,0,0,0,0,0
+WidgetUI.kt,"LajurSpacing ×19, Label ×15, Action ×4, motionClick ×3, RevealItem ×3, ChoiceSegments ×3, LajurIcon ×2, FittedRollingMoney ×2, Trend ×2, RatioRail, ValuePair, IntentAction","Motion ×4, CatalogGroup ×2, CatalogRow ×2",,"Ukuran ×19, Bentuk ×3, Animasi ×3, Warna, Gulir",0,0,0,0,0,3,3,1,19,1
+WindowSeries.kt,"Label ×25, Action ×3, Card ×2, Field ×2, RatioRail","CatalogRow ×4, BareAction, CatalogGroup",,,0,0,0,0,0,0,0,0,0,0
+Workspace.kt,"LajurSpacing ×30, Label ×10, Action ×8, edgeResponse ×7, EmptyPanel ×3, LajurIcon ×2, motionClick ×2, BalanceFolio, RecentActivity, Card, BookBalanceAmount, motionIconClick, WalletDeck, ActivityMap, JournalHeader, JournalDayHeading, EntryLine, CashFlow, BookAccountLine, AccountMark","Motion ×6, CatalogRow ×5, CatalogGroup ×3, changePhase ×2, SheetRule, ActionFace, UiPart.Rule, LajurSlot",,"Ukuran ×21, Bentuk ×3, Animasi ×2, Gulir",0,0,0,0,0,2,3,0,21,1
+WorkspaceSwipe.kt,,,,Gestur,0,0,0,0,1,0,0,0,0,0
+commonMain/AiConfiguration.kt,,,,,0,0,0,0,0,0,0,0,0,0
+commonMain/BookSync.kt,,,,,0,0,0,0,0,0,0,0,0,0
+commonMain/CategorizationContract.kt,,,,,0,0,0,0,0,0,0,0,0,0
+commonMain/ConsentContract.kt,,,,,0,0,0,0,0,0,0,0,0,0
+commonMain/FireProjection.kt,,,,,0,0,0,0,0,0,0,0,0,0
+commonMain/IdentityFlow.kt,,,,,0,0,0,0,0,0,0,0,0,0
+commonMain/ImportPreflight.kt,,,,,0,0,0,0,0,0,0,0,0,0
+commonMain/InternalCompatibilityRoutes.kt,,,,,0,0,0,0,0,0,0,0,0,0
+commonMain/InvestmentProjection.kt,,,,,0,0,0,0,0,0,0,0,0,0
+commonMain/LajurUi.kt,,"UiSpacing ×5, UiPart.Tabs, UiPart.Form",,Ukuran ×10,0,0,0,0,0,0,0,0,10,0
+commonMain/LoanProjection.kt,,,,,0,0,0,0,0,0,0,0,0,0
+commonMain/Rupiah.kt,,,,,0,0,0,0,0,0,0,0,0,0
+commonMain/SecurityContract.kt,,,,,0,0,0,0,0,0,0,0,0,0
+commonMain/ServiceBoundaries.kt,,,,,0,0,0,0,0,0,0,0,0,0
+commonMain/SharedEditor.kt,"rememberDigitRoll, AmountInput","UiPart.AmountField ×2, LajurSlot ×2, UiPart.Workspace, UiSpacing",,"Ukuran ×20, Teks dasar ×11, Warna ×7, Bentuk ×4, Animasi, Isian dasar, Gulir, Sentuhan",1,11,0,1,0,1,4,7,20,1
+commonMain/SharingContract.kt,,,,,0,0,0,0,0,0,0,0,0,0
+designlab/ComponentCatalog.kt,"Label ×20, Card ×8, Action ×5, FittedRollingMoney ×4, LajurSpacing ×3, ChoiceSegments ×2, RevealItem ×2, Style, Confirmation, EmptyPanel, IntentAction, KindTrack, BookJournalRow, SelectionGlyph, Field, LajurIconButton, LajurIcon, RatioRail, SmallToggle, MotionVisibility","CatalogRow ×9, CatalogGroup ×7, SheetRule ×4, BareAction ×2, Motion ×2, UiPart.Catalog, LajurSlot",GarageGallery,,0,0,0,0,0,0,0,0,0,0
+designlab/DesignLab.kt,"Label ×8, Action ×6, ComponentCatalog, LajurSpacing, Field",,,Ukuran,0,0,0,0,0,0,0,0,1,0
+designlab/GarageGallery.kt,"LajurSpacing ×3, MotionVisibility ×2, Style, motionCheckbox",,"GarageLabel ×2, GarageSetting ×2, GarageMenuRow ×2, GarageAction ×2, GaragePillTabs, GarageAmount, GarageCheck, GarageInput, GarageKinds, GarageHairline, GaragePresets, GarageCalendar, GarageLine",Ukuran,0,0,0,0,0,0,0,0,1,0
+designlab/MotionStudio.kt,"Label ×6, Card ×3, Action ×2, RevealItem ×2, ChoiceSegments, LajurIcon, FittedRollingMoney, MotionVisibility","Motion, CatalogGroup, SheetRule, CatalogRow",,"Ukuran ×5, Animasi",0,0,0,0,0,1,0,0,5,0
+designsystem/components/Actions.kt,"LajurSpacing ×2, IntentAction, motionClick, Label, Action","Motion ×2, changePhase ×2, ActionFace",,,0,0,0,0,0,0,0,0,0,0
+designsystem/components/Confirmation.kt,"LajurSpacing ×7, Label ×4, RevealItem ×2, Confirmation, LajurIcon, Action, IntentAction","UiPart.Dialog, LajurSlot, Motion",,"Ukuran ×7, Bentuk",0,0,0,0,0,0,1,0,7,0
+designsystem/components/Fields.kt,"LajurSpacing ×6, Label ×4, lajurType ×2, AmountInput, TextEntry, ScrollableFormWithPinnedAction","Motion ×3, UiPart.TextField ×3, LajurSlot ×2, LedgerTextInput ×2, changePhase, UiPart.Notes",,"Animasi ×2, Ukuran ×2, Isian dasar ×2, Bentuk, Gulir",2,0,0,0,0,2,1,0,2,1
+designsystem/components/IconButton.kt,"LajurSpacing ×7, motionClick ×3, motionIconClick ×2, LajurIcon, Label","UiPart.IconButton ×2, LajurSlot ×2",,Ukuran ×3,0,0,0,0,0,0,0,0,3,0
+designsystem/components/MotionSlider.kt,,"UiPart.Slider, LajurSlot",,Animasi,0,0,0,0,0,1,0,0,0,0
+designsystem/material/ControlFaces.kt,"lensedGlass ×6, LajurSpacing ×2",Motion ×2,,"Ukuran ×19, Bentuk ×6, Animasi ×2",0,0,0,0,0,2,6,0,19,0
+designsystem/motion/ChoiceMotion.kt,"LajurSpacing ×8, Label ×3, motionSelect ×2, SelectionGlyph ×2, motionCheckbox","Motion ×6, SheetRule, UiPart.Check, LajurSlot",,"Ukuran ×23, Animasi ×5, Bentuk ×3",0,0,0,0,0,5,3,0,23,0
+designsystem/motion/Continuity.kt,,"Motion ×4, motionDeltaMillis",,"Animasi ×3, Ukuran ×3",0,0,0,0,0,3,0,0,3,0
+designsystem/motion/DragOffset.kt,,Motion ×2,,"Animasi ×3, Gestur",0,0,0,0,1,3,0,0,0,0
+designsystem/motion/Entrance.kt,LajurSpacing,"Motion ×13, LajurSlot ×2, UiPart.Visibility, UiPart.Reveal",,"Animasi ×10, Ukuran ×5, Gestur",0,0,0,0,1,10,0,0,5,0
+designsystem/motion/MotionEnvironment.kt,"Label ×2, ChoiceSegments",Motion,,,0,0,0,0,0,0,0,0,0,0
+designsystem/motion/Press.kt,"LajurSpacing, motionCheckbox, motionSelect","Motion ×4, changePhase",,"Ukuran ×9, Sentuhan ×8, Animasi ×2, Bentuk",0,0,0,8,0,2,1,0,9,0
+designsystem/motion/SharedArtwork.kt,,"UiPart.Artwork, LajurSlot",,,0,0,0,0,0,0,0,0,0,0
+designsystem/theme/LajurTheme.kt,,UiSpacing ×16,,"Warna ×59, Ukuran",0,0,0,0,0,0,0,59,1,0
+ui/CardInspector.kt,"LajurSpacing ×7, Label ×5, FittedRollingMoney ×2, LajurIconButton, LajurIcon, Action, motionClick, AccountMark","Motion ×4, BareAction",,"Ukuran ×11, Animasi ×3, Gestur ×2, Gulir, Bentuk, Warna",0,0,0,0,2,3,1,1,11,1
+ui/JournalPulse.kt,,"UiPart.Activity, LajurSlot, Motion",,Ukuran ×10,0,0,0,0,0,0,0,0,10,0
+ui/charts/Explorer.kt,"Label ×4, ValuePair ×3, RevealItem ×2, Card",,,,0,0,0,0,0,0,0,0,0,0
+ui/charts/MonthlyCharts.kt,"Label ×28, LajurSpacing ×18, ValuePair ×5, FittedRollingMoney ×4, Card ×3, ChoiceSegments ×2, motionClick ×2, EmptyPanel, LajurIcon, RatioRail, Entity","CatalogGroup ×3, SheetRule ×3, CatalogRow ×3, Motion ×3, LajurSlot ×2, UiPart.Flow, UiPart.Trend",,"Ukuran ×30, Warna ×3, Animasi ×2, Bentuk",0,0,0,0,0,2,1,3,30,0
+ui/charts/ProjectionTrace.kt,"Label ×4, ValuePair, LajurSpacing",,,"Ukuran ×11, Gestur ×3",0,0,0,0,3,0,0,0,11,0
+ui/dashboard/BalancePocket.kt,"LajurSpacing ×3, motionClick ×2, MotionVisibility, AccountMark, Label","Motion ×2, cardPress, BareAction, UiPart.Artwork, LajurSlot",,"Ukuran ×23, Animasi ×3, Gestur, Bentuk",0,0,0,0,1,3,1,0,23,0
+ui/dashboard/DashboardCards.kt,"LajurSpacing ×11, Label ×7, motionClick ×2, EntryLine, Style, FittedRollingMoney, ValuePair","LajurSlot ×2, UiPart.Recent, UiPart.Balance",,Ukuran ×5,0,0,0,0,0,0,0,0,5,0
+ui/financial/IdentityMarks.kt,LajurSpacing,"UiPart.Identity ×2, LajurSlot ×2",,"Ukuran ×7, Warna ×3, Bentuk ×2, Teks dasar",0,1,0,0,0,0,2,3,7,0
+ui/financial/Money.kt,"rememberDigitRoll ×3, lajurType ×3, FittedRollingMoney","LajurSlot ×3, UiPart.Money ×2, UiPart.Privacy",,"Teks dasar ×3, Ukuran ×3",0,3,0,0,0,0,0,0,3,0
+ui/financial/Receipt.kt,"RevealItem ×3, Label ×2, Action ×2, Entity, IntentAction","SheetRule ×2, CatalogGroup, CatalogRow",,,0,0,0,0,0,0,0,0,0,0
+ui/financial/TransactionRows.kt,"Label ×12, LajurSpacing ×8, ValuePair ×2, Entity ×2, BookJournalRow, SelectionGlyph, AccountMark, JournalDayHeading","LajurSlot ×3, UiPart.Day, UiPart.Transaction, Motion, UiPart.Row",,"Ukuran ×37, Bentuk ×4",0,0,0,0,0,0,4,0,37,0
+ui/navigation/PanelTitles.kt,,,,,0,0,0,0,0,0,0,0,0,0
+ui/navigation/WorkspaceToolbar.kt,"LajurSpacing ×4, Label ×2, LajurIcon ×2, WalletVisibility, LajurIconButton, BookPeriodRail, motionClick, motionIconClick","LajurSlot ×2, changePhase ×2, UiPart.Toolbar, UiPart.Period, Motion",,Ukuran ×9,0,0,0,0,0,0,0,0,9,0

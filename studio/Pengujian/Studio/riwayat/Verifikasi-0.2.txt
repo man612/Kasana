@@ -1,0 +1,49 @@
+Artefak
+ab027f98f8fd50bcfca8db190c9cced3b7ab76d91a5e6b29409fee2fb5d1de70  ../Lajur-Dompet/Lajur-Studio-0.2.apk
+c6dd8128a08744749c78a89093258e27beb6c2e021a965b2c5077e3877fcfef9  ../Lajur-Dompet/Lajur-Studio-0.2-KMP.zip
+Verifies
+Verified using v2 scheme (APK Signature Scheme v2): true
+package: name='id.lajur.studio.preview' versionCode='2' versionName='0.2.0' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'
+launchable-activity: name='lajur.studio.MainActivity'  label='' icon=''
+Berkas HTML dan JavaScript dalam APK
+0
+Kelas dan panggilan terpilih dalam DEX APK
+167436: 7130 6310 1002                         |0005: invoke-static {v0, v1, v2}, Landroidx/activity/compose/ComponentActivityKt;.setContent:(Landroidx/activity/ComponentActivity;Landroidx/compose/runtime/Compositio
+188368: 770d 2c4b 0100                         |05d0: invoke-static/range {v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13}, Llajur/studio/WalletKt;.WalletDeck:(Ljava/util/List;Ljava/util/List;Landroidx/compo
+  Class descriptor  : 'Llajur/studio/DashboardKt;'
+1894c6: 770a 5149 0100                         |0013: invoke-static/range {v1, v2, v3, v4, v5, v6, v7, v8, v9, v10}, Llajur/studio/DashboardKt;.StudioDashboard:(Llajur/studio/DashboardState;Landroidx/compose/ui/text
+18fa82: 770a 5149 0000                         |022f: invoke-static/range {v0, v1, v2, v3, v4, v5, v6, v7, v8, v9}, Llajur/studio/DashboardKt;.StudioDashboard:(Llajur/studio/DashboardState;Landroidx/compose/ui/text/
+  Class descriptor  : 'Llajur/studio/MainActivity;'
+18fb44: 7151 1400 1420                         |0026: invoke-static {v4, v1, v0, v2, v1}, Landroidx/activity/compose/ComponentActivityKt;.setContent$default:(Landroidx/activity/ComponentActivity;Landroidx/compose/ru
+  Class descriptor  : 'Llajur/studio/WalletKt;'
+19a750: 770d 2c4b 0100                         |001c: invoke-static/range {v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13}, Llajur/studio/WalletKt;.WalletDeck:(Ljava/util/List;Ljava/util/List;Landroidx/compo
+Plugin KMP dan target modul design
+    kotlin("multiplatform")
+    androidTarget { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8) } }
+    jvm("desktop")
+        iosArm64()
+        iosSimulatorArm64()
+        commonMain.dependencies {
+Kode sumber modul aplikasi
+import androidx.activity.compose.setContent
+class MainActivity : ComponentActivity() {
+        setContent {
+                StudioDashboard(state,face,painterResource(R.drawable.kiri),painterResource(R.drawable.doodle),painterResource(R.drawable.travel),reduced,
+Sumber UI bersama dalam ZIP
+design/src/commonMain/kotlin/lajur/studio/Cards.kt
+design/src/commonMain/kotlin/lajur/studio/Chart.kt
+design/src/commonMain/kotlin/lajur/studio/Dashboard.kt
+design/src/commonMain/kotlin/lajur/studio/Foundation.kt
+design/src/commonMain/kotlin/lajur/studio/Panels.kt
+design/src/commonMain/kotlin/lajur/studio/Wallet.kt
+Referensi WebView atau WebKit di sumber bersama dan peluncur Android
+0
+Asal gambar di galeri
+images=root/'design/build'
+data={name:"data:image/png;base64,"+base64.b64encode((images/(name+'.png')).read_bytes()).decode() for group in groups.values() for name,_ in group}
+Cara gambar dibuat oleh tes desktop
+        val scene=ImageComposeScene((w*scale).toInt(),(h*scale).toInt(),Density(scale,fontSize)){
+            StudioDashboard(state,fonts,toy,ink,travel,reduced,catalog)
+            return scene.render(clock*1000000)
+            File("build/$name.png").writeBytes(frame().encodeToData()!!.bytes)
+            if(!reduced)File("build/Motion.png").writeBytes(withMotion)

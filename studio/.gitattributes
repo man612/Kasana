@@ -1,0 +1,23 @@
+*.pen -text
+*.sf -text
+*.cmd -text
+*.bat -text
+*.csv -text
+*.tsv -text
+*.zip binary
+*.jar binary
+*.webp binary
+*.png binary
+*.ttf binary
+*.kt text eol=lf
+*.kts text eol=lf
+*.sh text eol=lf
+gradlew text eol=lf
+*.py text eol=lf
+# Preserve original exports, patch context and Windows line endings.
+*.csv whitespace=cr-at-eol
+*.glsl -text whitespace=cr-at-eol
+*.cmd whitespace=cr-at-eol
+*.sf whitespace=cr-at-eol
+# Context lines in the supplied unified diff require leading spaces even on empty lines.
+Integrasi/Kasana/Lajur-UI.patch -text -whitespace
