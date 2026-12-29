@@ -17,6 +17,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.*
@@ -102,6 +103,17 @@ class MainActivity : ComponentActivity() {
         motionClock.read(contentResolver)
         val parent = if (host == null) window.decorView.createLifecycleAwareWindowRecomposer(motionClock, lifecycle) else null
         setContent(parent = parent) {
+            // The isolated preview opens a temporary sample, never an existing book.
+            if (host == null && savedInstanceState == null) LaunchedEffect(model) {
+                val initial = model.state.first { it.firstRun || it.ledger != null }
+                if (initial.firstRun && initial.ledger == null && model.storage.state.value == DiskStatus.Off) {
+                    model.exploreSample()
+                    val sample = model.state.first { it.ledger != null || it.firstRun }
+                    if (sample.ledger != null && !sample.startedEmpty && model.storage.state.value == DiskStatus.Off) {
+                        model.update { copy(english = false, panel = Panel.Inventory) }
+                    }
+                }
+            }
             val storage by model.storage.state.collectAsStateWithLifecycle()
             // A capture-enabled demo build must not keep that allowance after
             // a saved book is opened. Keep it secure for this activity lifetime.

@@ -55,6 +55,7 @@ internal val GarageCapsule = SoftCorner(999.dp,2.30f)
 ){
     require(index in labels.indices && (tags==null || tags.size==labels.size))
     val flat=LocalFlatControls.current
+    val pinch=changePhase(index,Motion.ChoiceDuration)
     val shift=animateFloatAsState(index.toFloat(),
         if(LocalReducedMotion.current)snap() else tween(Motion.ChoiceDuration,easing=Motion.VehicleEase),label="Garasi pill")
     BoxWithConstraints(Modifier.height(48.dp).width(cell*labels.size+6.dp).selectableGroup(),Alignment.Center){
@@ -62,6 +63,14 @@ internal val GarageCapsule = SoftCorner(999.dp,2.30f)
         Box(Modifier.fillMaxWidth().height(37.dp).background(night.copy(.55f),CircleShape).padding(3.dp)){
             Box(Modifier.offset{IntOffset((width.toPx()*shift.value).roundToInt(),0)}
                 .size(width,31.dp)
+                .then(if(pinch==null)Modifier else Modifier.graphicsLayer{
+                    // Carry the library's pinch through the moving background only. Labels and hit areas stay still.
+                    val t=pinch.value
+                    val frame=lajur.motion.FilterMotion.frame(t)
+                    val compression=((76f-8f*t-frame.width)/46f).coerceIn(0f,1f)
+                    scaleX=1f-.20f*compression
+                    scaleY=1f-.08f*compression
+                })
                 .then(if(flat)Modifier else Modifier.shadow(2.dp,CircleShape))
                 .garageFace(garageSelected,if(flat)0f else .13f,CircleShape))
         }

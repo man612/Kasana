@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:label="Lajur. Lab">
+    <application android:label="Lajur. Garasi">
+        <activity android:name="lajur.play.MainActivity" android:exported="false" android:label="Lajur Motion" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

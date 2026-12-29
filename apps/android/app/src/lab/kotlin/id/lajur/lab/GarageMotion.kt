@@ -14,9 +14,24 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.*
+import lajur.motion.Cue
+import lajur.motion.motionPose
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+
+// Keep a single live node during changes, especially when masking or correcting financial data.
+// Only the decoration reads progress. No timeline is allowed to delay the input or save callback.
+@Composable
+internal fun Modifier.garageCue(cue: Cue, identity: Any?, entering: Boolean = false): Modifier {
+    if (LocalReducedMotion.current) return this
+    if (entering) {
+        val elapsed = garageTime(Motion.ReleaseDuration, identity)
+        return motionPose(cue, { elapsed.value / Motion.ReleaseDuration }, blur = false)
+    }
+    val phase = changePhase(identity, cue.ms) ?: return this
+    return motionPose(cue, { phase.value }, blur = false)
+}
 
 /** A header owns the drag, never the scrolling body. Keep pixels out of layout. */
 @Stable

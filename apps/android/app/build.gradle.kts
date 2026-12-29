@@ -27,7 +27,7 @@ android {
     namespace = "id.lajur.lab"
     compileSdk = 36
     defaultConfig {
-        applicationId = "id.lajur.lab"
+        applicationId = "id.lajur.lab.garasi.motion57"
         minSdk = 26
         targetSdk = 36
         versionCode = labVersion
@@ -62,6 +62,12 @@ android {
         }
     }
     sourceSets["lab"].assets.srcDir(ledgerAssets)
+    // Local trial branch only. Read KMP sources without running the playground build or publishing a module.
+    val motionRoot = file(providers.gradleProperty("garageMotionDir").get())
+    sourceSets["lab"].java.srcDirs(
+        motionRoot.resolve("motion/src/commonMain/kotlin"),
+        motionRoot.resolve("playground/src/main/kotlin")
+    )
     // Debug and Profile package neither the HTTP transport nor the staging bootstrap.
     if (stagingOrigin != null) sourceSets.maybeCreate("staging").java.srcDir("src/connected/kotlin")
     sourceSets.maybeCreate("testLab").java.srcDir("src/connected/kotlin")

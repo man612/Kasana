@@ -389,6 +389,14 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
                 }
                 GarageRound(R.drawable.garage_info,s("Tentang Garasi","About Garage"),diameter=49){help=!help}
             }
+            Row(Modifier.padding(horizontal=edge).fillMaxWidth().heightIn(min=52.dp)
+                .testTag("garage-motion-catalog").motionClick {
+                    context.startActivity(android.content.Intent(context, lajur.play.MainActivity::class.java))
+                },verticalAlignment=Alignment.CenterVertically){
+                GarageLabel("Lajur Motion",15f,Modifier.weight(1f),snow,650)
+                GarageLabel(s("57 animasi","57 animations"),14f,color=mist)
+                GarageIcon(R.drawable.garage_chevron_right,mist,18,Modifier.padding(start=8.dp))
+            }
             MotionVisibility(help,follow=true) { GarageLabel(s("Foto acuan dari Astra Honda, Hyundai, Yamaha dan Polygon. Tahun dan warna dapat berbeda. Foto pilihanmu hanya untuk sesi ini.",
                 "Reference photos by Astra Honda, Hyundai, Yamaha and Polygon. Year and color may differ. Your photos last for this session."),
                 13f,Modifier.padding(edge),mist,lines=8) }
@@ -419,7 +427,7 @@ internal class GarageVisit(basis:MutableState<Boolean>) {
     if(undo.corrected!==book || book.vehicle(undo.id)!=null)return
     val s=style
     LaunchedEffect(undo){delay(5500);if(visit.undo===undo)visit.undo=null}
-    Row(Modifier.align(Alignment.BottomCenter).padding(12.dp).garageChange(undo)
+    Row(Modifier.align(Alignment.BottomCenter).padding(12.dp).garageCue(lajur.motion.Cue.Toast,undo,entering=true)
         .background(night,GarageCapsule).padding(horizontal=16.dp)
         .semantics{liveRegion=LiveRegionMode.Polite},verticalAlignment=Alignment.CenterVertically){
         GarageLabel(s("Kendaraan dihapus","Vehicle deleted"),14f,Modifier.weight(1f),lines=2)

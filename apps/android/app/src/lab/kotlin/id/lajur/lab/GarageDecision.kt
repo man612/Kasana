@@ -42,10 +42,8 @@ internal enum class Decision { Save, Delete, Discard }
         Box(Modifier.fillMaxSize().graphicsLayer{alpha=enter.value.garagePhase(Motion.Scrim)}.background(popupShade.copy(.54f))
             .pointerInput(active){detectTapGestures{if(active)dismiss()}})
         val shape=SoftCorner(54.dp)
-        Column(Modifier.padding(horizontal=22.dp).widthIn(max=400.dp).fillMaxWidth().graphicsLayer{
-            val p=enter.value.garagePhase(Motion.Scrim)
-            alpha=p;scaleX=.96f+.04f*p;scaleY=scaleX;translationY=(1-p)*9.dp.toPx()
-        }.clip(shape).background(garageModalBase).weave(265.dp,.026f)
+        Column(Modifier.padding(horizontal=22.dp).widthIn(max=400.dp).fillMaxWidth()
+            .garageCue(lajur.motion.Cue.Dialog,kind,entering=true).clip(shape).background(garageModalBase).weave(265.dp,.026f)
             .border(1.dp,Brush.verticalGradient(0f to enamel.copy(.24f),.21f to enamel.copy(.07f),1f to enamel.copy(.095f)),shape)
             .pointerInput(Unit){detectTapGestures{}}
             .verticalScroll(rememberScrollState()).padding(20.dp)){

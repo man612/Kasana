@@ -18,6 +18,8 @@ import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.*
+import lajur.motion.Cue
+import lajur.motion.pose
 import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.launch
@@ -149,9 +151,9 @@ private fun garageModelText(make:String,series:String)=when{
     }
     val header=Modifier.testTag("quick-handle").garageHandle(pull,editing,guarded=true,close=::close)
     val movement=Modifier.graphicsLayer{
-        val t=entry.value.garagePhase(Motion.ReleaseDuration)
-        alpha=.4f+.6f*t
-        translationY=32.dp.toPx()*(1-t)+pull.pixels
+        val pose=Cue.Panel.pose(entry.value/Motion.ReleaseDuration)
+        alpha=pose.opacity
+        translationY=pose.yDp*density+pull.pixels
     }
     BoxWithConstraints(Modifier.fillMaxSize(),Alignment.BottomCenter) {
         val short=maxHeight<470.dp
@@ -185,7 +187,7 @@ private fun garageModelText(make:String,series:String)=when{
             },header,short || narrow,::close)
             // A picker owns its viewport. Returning to the draft restores its original scroll position.
             val bodyScroll=if(section!=null)key(section){rememberScrollState()} else scroll
-            Column(Modifier.weight(1f).verticalScroll(bodyScroll).garageChange(section)){
+            Column(Modifier.weight(1f).verticalScroll(bodyScroll).garageCue(if(dropdown || types)Cue.Menu else Cue.Page,section)){
                 if(types){
                     GarageTypePicker(type,::choose)
                 }else if(calendar){
@@ -201,13 +203,13 @@ private fun garageModelText(make:String,series:String)=when{
                     GaragePresets(type,preset){preset=it;display(null)}
                 }else{
                     Row(verticalAlignment=Alignment.CenterVertically){
-                        Box(Modifier.size(60.dp).garageChange(image!=null).garageFace(enamel.copy(.06f),.15f)
+                        Box(Modifier.size(60.dp).garageCue(Cue.Icon,image!=null).garageFace(enamel.copy(.06f),.15f)
                             .testTag("vehicle-new-photo").semantics{
                                 contentDescription=if(photo==null)s("Pilih foto sesi","Select session photo")else s("Hapus foto sesi","Remove session photo")
                             }.motionClick(!busy && editing){if(photo!=null)photo=null else camera.launch("image/*")},Alignment.Center){
                             if(busy)GaragePhotoLoading() else if(image==null)GarageIcon(R.drawable.garage_camera,snow,22)
                             else Image(image,null,Modifier.size(58.dp).clip(CircleShape))
-                            Box(Modifier.align(Alignment.BottomEnd).size(19.dp).background(enamel,CircleShape),Alignment.Center){
+                            Box(Modifier.align(Alignment.BottomEnd).size(19.dp).garageCue(Cue.Badge,photo!=null).background(enamel,CircleShape),Alignment.Center){
                                 GarageIcon(when{photo!=null->R.drawable.garage_x;image!=null->R.drawable.garage_camera;else->R.drawable.garage_plus},carbon,12)
                             }
                         }
@@ -227,10 +229,10 @@ private fun garageModelText(make:String,series:String)=when{
                             expanded=!expanded
                         },Alignment.Center){
                             GarageLabel(if(expanded)s("Ringkas","Collapse")else s("Rincian tambahan","More details"),13f,
-                                Modifier.garageChange(expanded),pigment("#A3D4FF"),650,lines=2)
+                                Modifier.garageCue(Cue.Status,expanded),pigment("#A3D4FF"),650,lines=2)
                         }
                     }
-                    GarageFormCard {
+                    GarageFormCard(Modifier.garageCue(Cue.Reveal,expanded)) {
                         if(expanded){
                             GarageMenuRow(typeTitle,s.vehicleType(type),"vehicle-type",false){display("type")}
                             GarageHairline()
@@ -358,12 +360,11 @@ private fun garageModelText(make:String,series:String)=when{
             horizontalArrangement=Arrangement.SpaceBetween){
             groups.forEach{(kind,icon,label)->
                 val on=kind==type
-                val pop=garageTime(Motion.DateMark,on)
                 val fill by garageColor(if(on)enamel else pigment("#212124"))
                 val glyph by garageColor(if(on)carbon else pigment("#B7B8BC"))
                 Column(Modifier.widthIn(min=(width/5).coerceIn(48.dp,57.4.dp)).testTag("quick-"+kind.key).semantics{selected=on}
                     .motionClick(role=Role.RadioButton){choose(kind)},horizontalAlignment=Alignment.CenterHorizontally){
-                    Box(Modifier.size(48.dp).graphicsLayer{scaleX=if(on).88f+.12f*pop.value.garagePhase(Motion.DateMark)else 1f;scaleY=scaleX}
+                    Box(Modifier.size(48.dp).garageCue(Cue.Chip,on)
                         .garageFace(fill,.07f),Alignment.Center){GarageIcon(icon,glyph,22)}
                     GarageLabel(label,12f,Modifier.padding(top=8.dp),if(on)snow else mist)
                 }

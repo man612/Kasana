@@ -3,6 +3,8 @@ package id.lajur.lab
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
@@ -308,6 +310,31 @@ class GarageIntegratedTest {
         ui.onNodeWithContentDescription("Memuat foto").assertIsDisplayed()
         ui.onNode(hasProgressBarRangeInfo(androidx.compose.ui.semantics.ProgressBarRangeInfo(progress[18],0f..1f))).assertExists()
         capture("loading")
+    }
+    @Test fun motionCatalogPreview(){
+        start()
+        val before=book
+        node("garage-list").performScrollToNode(hasTestTag("garage-motion-catalog"))
+        node("garage-motion-catalog").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        capture("catalog-launch")
+        hit("garage-motion-catalog")
+        val launch=org.robolectric.Shadows.shadowOf(ui.activity).nextStartedActivity
+        assertEquals(lajur.play.MainActivity::class.java.name,launch.component?.className)
+        assertSame(before,book)
+        val cues=lajur.motion.Cue.entries
+        assertEquals(57,cues.size)
+        val sample=androidx.compose.runtime.mutableStateOf(cues.first())
+        ui.runOnIdle{ui.activity.setContent{
+            lajur.motion.MotionStage(sample.value,Modifier.fillMaxSize(),blur=false){.5f}
+        }}
+        val frames=mutableSetOf<Int>()
+        for(cue in cues){
+            ui.runOnIdle{sample.value=cue}
+            val path="motion/"+cue.name
+            capture(path)
+            val image=File(requireNotNull(System.getProperty("lajur.previews")),"integrated/$path.png")
+            assertTrue("Duplicate frame for "+cue.name,frames.add(image.readBytes().contentHashCode()))
+        }
     }
     @Test fun galleryDoesNotPost(){
         start()

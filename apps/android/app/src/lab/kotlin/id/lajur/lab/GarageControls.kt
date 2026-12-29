@@ -26,6 +26,7 @@ import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import id.lajur.mobile.RupiahGrouping
+import lajur.motion.Cue
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle as DayStyle
@@ -58,8 +59,8 @@ internal enum class GarageIntent { Primary, Secondary, Destructive }
         .motionClick(enabled,role=Role.Button, onClick=click).background(fill,GarageCapsule)
         .padding(horizontal=if(compact)10.dp else 18.dp,vertical=10.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center) {
-        if(icon!=null){ GarageIcon(icon,ink,18); Spacer(Modifier.width(9.dp)) }
-        GarageLabel(text,15.5f,Modifier.garageChange(text),ink,730,spacing=-.02f,lines=3)
+        if(icon!=null){ GarageIcon(icon,ink,18,Modifier.garageCue(if(enabled && icon==R.drawable.garage_check)Cue.Success else Cue.Icon,enabled)); Spacer(Modifier.width(9.dp)) }
+        GarageLabel(text,15.5f,Modifier.garageCue(Cue.Status,text),ink,730,spacing=-.02f,lines=3)
     }
 }
 
@@ -119,7 +120,7 @@ internal enum class GarageIntent { Primary, Secondary, Destructive }
             }
             GarageLabel(issue.orEmpty(),13f,Modifier.bringIntoViewRequester(errorAnchor)
                 .onPlaced{placed=true}.padding(vertical=8.dp)
-                .garageChange(issue),garageError,lines=3)
+                .garageCue(Cue.Reveal,issue),garageError,lines=3)
         }
     }
 }
@@ -134,7 +135,7 @@ internal enum class GarageIntent { Primary, Secondary, Destructive }
             if(!stacked)GarageLabel(label,14f,Modifier.weight(.42f).padding(end=8.dp),mist,lines=3)
             Row(Modifier.weight(.58f),verticalAlignment=Alignment.CenterVertically,
                 horizontalArrangement=if(stacked)Arrangement.Start else Arrangement.End){
-                GarageLabel(value,15f,Modifier.weight(1f,fill=stacked).garageChange(value),snow,550,lines=3)
+                GarageLabel(value,15f,Modifier.weight(1f,fill=stacked).garageCue(Cue.Status,value),snow,550,lines=3)
                 GarageIcon(if(calendar)R.drawable.garage_calendar_days else R.drawable.garage_chevron_down,mist,17,
                     Modifier.padding(start=8.dp).graphicsLayer{rotationZ=angle.value})
             }
@@ -183,7 +184,7 @@ internal enum class GarageIntent { Primary, Secondary, Destructive }
         GarageRound(R.drawable.garage_arrow_left,s("Bulan sebelumnya","Previous month"),
             Modifier.testTag("$tag-prev"),enabled=month>YearMonth.from(first)){month=month.minusMonths(1)}
         Box(Modifier.weight(1f),Alignment.Center){
-            GarageLabel(s.month(month),17f,Modifier.garageChange(month),weight=730,lines=2)
+            GarageLabel(s.month(month),17f,Modifier.garageCue(Cue.Status,month),weight=730,lines=2)
         }
         GarageRound(R.drawable.garage_arrow_right,s("Bulan berikutnya","Next month"),
             Modifier.testTag("$tag-next"),enabled=month<YearMonth.from(through)){month=month.plusMonths(1)}
@@ -193,7 +194,7 @@ internal enum class GarageIntent { Primary, Secondary, Destructive }
         val span=maxWidth
         val weekday=minOf(11f,span.value/7f/2.2f/LocalDensity.current.fontScale)
         Box {
-            Column(Modifier.width(span).selectableGroup().garageChange(month)) {
+            Column(Modifier.width(span).selectableGroup().garageCue(Cue.Page,month)) {
                 Row {
                     for(day in java.time.DayOfWeek.entries)Box(Modifier.weight(1f).heightIn(min=34.dp),Alignment.Center) {
                         GarageLabel(day.getDisplayName(DayStyle.SHORT,locale),weekday,color=mist)
@@ -275,8 +276,8 @@ internal val garageFormBase=pigment("#090B0E")
     Box(Modifier.fillMaxWidth().height(.65.dp).background(enamel.copy(.09f)))
 }
 
-@Composable internal fun GarageFormCard(content:@Composable ColumnScope.()->Unit){
-    Column(Modifier.fillMaxWidth().background(garageModalBase,SoftCorner(24.dp))
+@Composable internal fun GarageFormCard(modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit){
+    Column(modifier.fillMaxWidth().background(garageModalBase,SoftCorner(24.dp))
         .padding(horizontal=16.dp,vertical=4.dp),content=content)
 }
 
