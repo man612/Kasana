@@ -130,3 +130,19 @@ Pengaturan → Zona waktu jurnal disimpan di akun melalui PATCH /user/settings u
 ### Kekayaan bersih
 
 Di Beranda → Analisis pengeluaran → Kekayaan bersih, pilih bulan. Tampilan memakai hari ini untuk bulan berjalan dan hari terakhir untuk bulan yang sudah lewat. Aset dan kewajiban ditampilkan terpisah. Harga manual mengikuti catatan terakhir sampai tanggal tersebut untuk setiap instrumen pada portofolio aktif milik pengguna. Aset manual tidak menambah saldo kas.
+
+## Melanjutkan di Cloud dari akun lain
+
+Akun yang memiliki akses GitHub sendiri dapat membuka branch produk pada environment baru. Ponsel boleh mati. Git menyimpan sumber, aset, lockfile dan panduan. Sesi Cloud, SSH, Windows, database uji, Metro, pairing ADB dan kunci debug tetap lokal. Jangan pindahkan token atau berkas rahasia. Hentikan penulis sebelumnya sebelum akun baru mengubah branch.
+
+Setelah instalasi di atas, `bash scripts/design-skills.sh` memasang referensi Markdown opsional di .agents/skills dari SHA di scripts/design-skills.lock. Tidak ada hook atau skrip dari repository sumber yang dijalankan. Baca sesuai kebutuhan. Dari root, tanpa HP atau server, jalankan perintah berikut.
+
+```sh
+npm -w apps/mobile run typecheck
+npm -w apps/mobile run lint
+npm -w apps/mobile test
+```
+
+Dengan backend uji aktif jalankan `npm -w apps/mobile run test:flow`. Mulai Metro melalui `npm -w apps/mobile start -- --localhost`. Bila Chromium ada di PATH gunakan `CHROMIUM_PATH="$(command -v chromium)" npm -w apps/mobile run test:web`. Ini pengujian tambahan antarmuka Expo. Metro dan server tetap di loopback. Bila lingkungan tidak memiliki Docker, gunakan environment dengan Docker untuk skrip server. Jangan gunakan database bersama.
+
+Build ulang klien Android sekali jika memakai APK sebelum pembaruan expo-blur dan expo-haptics. Periksa ID dan penanda tangan sebelum memperbarui. Jika tanda tangan berbeda jangan copot aplikasi atau hapus data. Gunakan environment penandatangan awal atau emulator terisolasi. Setelah klien cocok, perubahan TSX cukup Fast Refresh. Mengganti environment memerlukan koneksi Windows baru sesuai bagian di atas.

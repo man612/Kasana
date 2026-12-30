@@ -112,7 +112,6 @@ export function Balance({
   const show = (v?: number) => (hidden ? '••••••' : v === undefined ? '—' : money(v));
   const report = (
     <>
-      {' '}
       {!deviceBook && (
         <Choices
           value={analysis}
@@ -246,7 +245,7 @@ export function Balance({
             setAnalysis('expense');
           }}
         >
-          {report}{' '}
+          {report}
         </Sheet>
       )}
     </Enter>

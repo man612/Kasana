@@ -298,17 +298,13 @@ export function Sheet({
     <Modal visible transparent animationType="none" onRequestClose={dismiss}>
       <GestureHandlerRootView style={s.grow}>
         <SafeAreaView style={{ flex: 1, justifyContent: 'flex-end' }}>
-          <Animated.View
-            entering={FadeIn.duration(motion.quick)}
-            style={[StyleSheet.absoluteFill, { backgroundColor: colors.veil }, dim]}
-          >
+          <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.veil }, dim]}>
             <Pressable accessible={false} onPress={dismiss} style={StyleSheet.absoluteFill} />
           </Animated.View>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ maxHeight: '95%' }}>
             <Animated.View
               entering={FadeInUp.withInitialValues({ transform: [{ translateY: 64 }] })
                 .duration(motion.duration)
-                .easing(motion.ease)
                 .reduceMotion(ReduceMotion.System)}
               style={[
                 {

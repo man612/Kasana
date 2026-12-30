@@ -1,6 +1,6 @@
 # Lajur. • 30 Desember 2026
 
-Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-indonesia), branch `product/expo-indonesia`. HEAD kode produk `1909b33bf8da960796c3b2e041b82f667ce8a1e6`. Gunakan `git rev-parse HEAD` untuk revisi termasuk catatan ini. [Cara menjalankan dan menguji](EXPO.md).
+Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-indonesia), branch `product/expo-indonesia`. HEAD kode produk `735ec738b6e14b2c99e92bdeae252c89b0dac6db`. Gunakan `git rev-parse HEAD` untuk revisi termasuk catatan ini. [Cara menjalankan dan menguji](EXPO.md).
 
 ## Mulai dari akun atau komputer baru
 
@@ -9,7 +9,15 @@ Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-in
 3. Gunakan Node dari .nvmrc. Dari root jalankan `bash patches/runtime-dependencies/stage-ci.sh`, `npm ci`, lalu `bash scripts/mobile-dev.sh`. Buka terminal kedua untuk aplikasi. Server uji dan Metro menggunakan loopback 8090 dan 8091. Gunakan akun sintetis baru. Kredensial, isi database, perangkat, kunci tanda tangan, koneksi SSH, APK dan peluncur per lingkungan tidak dibagikan lewat Git.
 4. Sebelum berpindah akun, catat revisi kode, bukti dan batas verifikasi di sini. Commit dan dorong perubahan hanya ke branch produk sesuai izin pemilik. Cocokkan hash di GitHub sebelum beralih. Riwayat lengkap ada di Git.
 
-## Kondisi produk saat ini
+## Redesign aktif
+
+Baca [PRODUCT.md](../PRODUCT.md) dan [DESIGN.md](../DESIGN.md). Baseline sinkronisasi pemilik bf35c7d39. Android SDK Expo 58 dan RN 0.88.2. Build debug arm64 baru terpasang di Moto via pembaruan paket uji. Metro dan API terhubung. Saldo sintetis Rp489.000 terlihat di Dasbor. Analisis dan Oyen tampil di perangkat. Layar melaporkan 120 Hz, performa 120 fps belum terbukti. Kustomisasi Oyen ada di pengaturan, maskot belum disetujui. Pengujian ulang Chromium berlangsung setelah perbaikan text node di panel.
+
+Lanjutkan dompet interaktif dengan rekening aktual, detail dan gerak kartu, penyempurnaan seluruh keluarga fitur, serta periksa navigasi dan popup di Moto. Simpan batas verifikasi setiap kali berpindah akun. Tidak perlu menunggu HP untuk pekerjaan kode. Perintah Cloud dan prosedur sambung ulang ada di EXPO.md.
+
+Font Plus Jakarta Sans diambil dari arsip LAJUR 29a65798c dengan lisensi OFL disertakan di apps/mobile/assets/fonts. Senja adalah komposisi ilustrasi prosedural baru. Oyen berasal dari sprite orisinal buatan AI. Tidak membawa aset bank, kendaraan atau materi dari aplikasi referensi yang haknya tidak jelas.
+
+## Riwayat fondasi sebelum redesign
 
 Keputusan terbaru Yasman di `1909b33bf`. Fokus Android di Moto G45. iOS ditunda hingga tersedia Mac. Web Vue dipensiunkan dari jalur produk. Pertahankan arsip, atribusi, backend dan required checks. Chromium hanya menguji kode Expo. Peluncur Windows terbaru hanya membuka Android. Pemeriksaan `check` dari Downloads di Windows lulus.
 

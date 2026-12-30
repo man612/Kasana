@@ -195,7 +195,7 @@ export function TransactionForm({
             <T face="balance" numberOfLines={1} adjustsFontSizeToFit>
               {money(Number(value))}
             </T>
-            {!planning && past && (
+            {!planning && !!past && (
               <T>
                 {past} · 12.00 {zone}
               </T>
