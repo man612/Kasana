@@ -50,7 +50,7 @@ export function Login() {
           <Enter>
             <Senja>
               <Brand />
-              <Oyen size={88} />
+              <Oyen roam size={82} />
             </Senja>
             {__DEV__ && (
               <T face="caption" tone={colors.muted}>

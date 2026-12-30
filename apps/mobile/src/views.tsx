@@ -74,7 +74,7 @@ export function Balance({
   hidden: boolean;
   toggle: () => void;
 }) {
-  const { coat } = useContext(Companion);
+  const { look } = useContext(Companion);
   const [analysis, setAnalysis] = useState('expense');
   const [expanded, expand] = useState(false);
   const [offset, setOffset] = useState(0);
@@ -177,86 +177,83 @@ export function Balance({
     return <Enter>{accountIds ? report : <T tone={colors.muted}>Tambahkan rekening untuk melihat analisis.</T>}</Enter>;
   return (
     <Enter>
-      <Senja>
-        <View style={[s.row, { gap: space.sm }]}>
-          <T face="button" tone={colors.paper}>
-            Total saldo
+      <View style={{ borderRadius: radius.card, backgroundColor: colors.panel, overflow: 'hidden' }}>
+        <Senja>
+          <View style={s.spread}>
+            <T face="button" tone={colors.paper}>Total saldo</T>
+            <Tap
+              feedback
+              style={s.touch}
+              accessibilityRole="button"
+              accessibilityLabel={hidden ? 'Tampilkan saldo' : 'Sembunyikan saldo'}
+              onPress={toggle}
+            >
+              {hidden ? <EyeOff size={20} color={colors.paper} /> : <Eye size={20} color={colors.paper} />}
+            </Tap>
+          </View>
+          <Amount value={show(total)} large tone={colors.paper} />
+          <T face="label" tone={colors.paper} style={{ marginTop: space.sm }}>
+            RUPIAH / {zone}
           </T>
-          <Tap
-            feedback
-            style={{ padding: 6 }}
-            hitSlop={9}
-            accessibilityRole="button"
-            accessibilityLabel={hidden ? 'Tampilkan saldo' : 'Sembunyikan saldo'}
-            onPress={toggle}
-          >
-            {hidden ? <EyeOff size={18} color={colors.paper} /> : <Eye size={18} color={colors.paper} />}
-          </Tap>
-        </View>
-        <Amount value={show(total)} large tone={colors.paper} />
-        <View style={{ flex: 1, minHeight: 102 }} />
-        {coat !== 'off' && (
-          <View style={{ position: 'absolute', right: space.md, bottom: space.sm, alignItems: 'center' }}>
+          {!look.hidden && (
             <Oyen
-              size={72}
+              roam
+              size={68}
               nap={hidden}
               pending={pending}
               joy={joy}
               lift={accountIds ? () => expand(true) : undefined}
             />
-          </View>
-        )}
-        <T face="label" tone={colors.paper}>
-          RUPIAH / {zone}
-        </T>
-      </Senja>
-      <Card style={{ gap: space.md }}>
-        <MonthNav first={localTime(span.from, zone)} offset={offset} move={setOffset} />
-        <View style={s.row}>
-          {(['income', 'expense'] as const).map((k) => {
-            const income = k === 'income',
-              Icon = income ? ArrowDownLeft : ArrowUpRight,
-              tone = income ? colors.mint : colors.expense;
-            return (
-              <View key={k} style={[s.grow, { gap: space.sm }]}>
-                <View style={[s.row, { gap: space.xs }]}>
-                  <Icon color={tone} size={sizes.smallIcon} />
-                  <T tone={colors.muted} face="caption">
-                    {income ? 'Masuk' : 'Keluar'}
-                  </T>
-                </View>
-                <Amount value={show(accountIds ? summary.data?.[k] : 0)} />
-              </View>
-            );
-          })}
-        </View>
-        {!hidden &&
-          summary.data &&
-          summary.data.income >= 0 &&
-          summary.data.expense >= 0 &&
-          summary.data.income + summary.data.expense > 0 && (
-            <View style={{ flexDirection: 'row', height: 6, gap: 3 }}>
-              <View
-                style={{
-                  flex: summary.data.income / (summary.data.income + summary.data.expense),
-                  backgroundColor: colors.mint,
-                  borderRadius: 4,
-                }}
-              />
-              <View
-                style={{
-                  flex: summary.data.expense / (summary.data.income + summary.data.expense),
-                  backgroundColor: colors.expense,
-                  borderRadius: 4,
-                }}
-              />
-            </View>
           )}
-        <Notice message={summary.error?.message} />
-        {!!accountIds && (
-          <Button title="Analisis pengeluaran" icon={ChartNoAxesCombined} variant="soft" onPress={() => expand(true)} />
-        )}
-      </Card>
+        </Senja>
+        <View style={[s.panel, { gap: space.md, marginTop: -space.xl, paddingTop: space.sm }]}>
+          <MonthNav first={localTime(span.from, zone)} offset={offset} move={setOffset} />
+          <View style={s.row}>
+            {(['income', 'expense'] as const).map((k) => {
+              const income = k === 'income',
+                Icon = income ? ArrowDownLeft : ArrowUpRight,
+                tone = income ? colors.mint : colors.expense;
+              return (
+                <View key={k} style={[s.grow, { gap: space.sm }]}>
+                  <View style={[s.row, { gap: space.xs }]}>
+                    <Icon color={tone} size={sizes.smallIcon} />
+                    <T tone={colors.muted} face="caption">
+                      {income ? 'Masuk' : 'Keluar'}
+                    </T>
+                  </View>
+                  <Amount value={show(accountIds ? summary.data?.[k] : 0)} />
+                </View>
+              );
+            })}
+          </View>
+          {!hidden &&
+            summary.data &&
+            summary.data.income >= 0 &&
+            summary.data.expense >= 0 &&
+            summary.data.income + summary.data.expense > 0 && (
+              <View style={{ flexDirection: 'row', height: 6, gap: 3 }}>
+                <View
+                  style={{
+                    flex: summary.data.income / (summary.data.income + summary.data.expense),
+                    backgroundColor: colors.mint,
+                    borderRadius: 4,
+                  }}
+                />
+                <View
+                  style={{
+                    flex: summary.data.expense / (summary.data.income + summary.data.expense),
+                    backgroundColor: colors.expense,
+                    borderRadius: 4,
+                  }}
+                />
+              </View>
+            )}
+          <Notice message={summary.error?.message} />
+          {!!accountIds && (
+            <Button title="Analisis pengeluaran" icon={ChartNoAxesCombined} variant="link" onPress={() => expand(true)} />
+          )}
+        </View>
+      </View>
       {expanded && (
         <Sheet
           title="Analisis"

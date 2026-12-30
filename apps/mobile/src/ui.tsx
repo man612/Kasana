@@ -12,6 +12,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
   type TextInputProps,
   type TextProps,
@@ -267,6 +268,8 @@ export function Sheet({
   companion?: boolean;
   step?: string;
 }) {
+  const { height } = useWindowDimensions();
+  const peek = companion && height >= 560;
   const [revealed, reveal] = useState(false);
   useEffect(() => {
     if (!concealed) {
@@ -323,53 +326,55 @@ export function Sheet({
               entering={FadeInUp.withInitialValues({ transform: [{ translateY: 64 }] })
                 .duration(motion.duration)
                 .reduceMotion(ReduceMotion.System)}
-              style={[
-                {
+              style={[{ flexShrink: 1 }, shift]}
+            >
+              {peek && <Oyen panel peek review={step === 'review'} size={72} nap={concealed && !revealed} />}
+              <View
+                style={{
                   flexShrink: 1,
                   backgroundColor: colors.bg,
                   borderTopLeftRadius: 28,
                   borderTopRightRadius: 28,
                   borderTopWidth: 1,
                   borderColor: colors.border,
-                },
-                shift,
-              ]}
-            >
-              <GestureDetector gesture={drag}>
-                <View collapsable={false} style={{ paddingHorizontal: space.xl, paddingTop: space.sm }}>
-                  <View
-                    style={{
-                      alignSelf: 'center',
-                      width: 38,
-                      height: 4,
-                      borderRadius: 4,
-                      backgroundColor: colors.border,
-                    }}
-                  />
-                  <View style={s.spread}>
-                    <T face="section" style={s.grow}>
-                      {title}
-                    </T>
-                    {companion && <Oyen panel size={39} nap={concealed && !revealed} />}
-                    <Button title="Tutup" variant="soft" iconOnly icon={X} onPress={dismiss} />
-                  </View>
-                </View>
-              </GestureDetector>
-              <ScrollView
-                key={step}
-                contentContainerStyle={s.body}
-                keyboardShouldPersistTaps="handled"
-                keyboardDismissMode="on-drag"
+                }}
               >
-                {concealed && !revealed ? (
-                  <>
-                    <T tone={colors.muted}>Nominal disembunyikan. Saldo di halaman lain tetap tersembunyi.</T>
-                    <Button title="Tampilkan hanya di sini" onPress={() => reveal(true)} />
-                  </>
-                ) : (
-                  children
-                )}
-              </ScrollView>
+                <GestureDetector gesture={drag}>
+                  <View collapsable={false} style={{ paddingHorizontal: space.xl, paddingTop: space.sm }}>
+                    <View
+                      style={{
+                        alignSelf: 'center',
+                        width: 38,
+                        height: 4,
+                        borderRadius: 4,
+                        backgroundColor: colors.border,
+                      }}
+                    />
+                    <View style={s.spread}>
+                      <T face="section" style={s.grow}>
+                        {title}
+                      </T>
+                      {companion && !peek && <Oyen panel size={39} nap={concealed && !revealed} />}
+                      <Button title="Tutup" variant="soft" iconOnly icon={X} onPress={dismiss} />
+                    </View>
+                  </View>
+                </GestureDetector>
+                <ScrollView
+                  key={step}
+                  contentContainerStyle={s.body}
+                  keyboardShouldPersistTaps="handled"
+                  keyboardDismissMode="on-drag"
+                >
+                  {concealed && !revealed ? (
+                    <>
+                      <T tone={colors.muted}>Nominal disembunyikan. Saldo di halaman lain tetap tersembunyi.</T>
+                      <Button title="Tampilkan hanya di sini" onPress={() => reveal(true)} />
+                    </>
+                  ) : (
+                    children
+                  )}
+                </ScrollView>
+              </View>
             </Animated.View>
           </KeyboardAvoidingView>
         </SafeAreaView>

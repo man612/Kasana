@@ -9,9 +9,10 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { AppState, Image, Platform, View } from 'react-native';
+import { AppState, Image, Keyboard, Platform, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
+  cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
   useReducedMotion,
@@ -23,14 +24,14 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { storage } from './api';
 import { Tap, motion } from './motion';
+import { nextStop, original, readLook, roamingSpace, type Look } from './oyen';
+import { Details, Fur } from './oyen-art';
 
-export const coats = { orange: 'Oren', mocha: 'Moka', silver: 'Perak', off: 'Sembunyikan' };
-export type Coat = keyof typeof coats;
 export const Companion = createContext({
-  coat: 'orange' as Coat,
-  choose: (_v: Coat) => {},
-  lively: true,
-  setLively: (_v: boolean) => {},
+  look: original,
+  update: (_patch: Partial<Look>) => {},
+  ready: false,
+  failed: false,
 });
 // Nested pickers and planning sheets are outside the main screen's overlay state.
 const Panels = createContext({
@@ -43,35 +44,69 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
     setPanels((ids) => [...ids, id]);
     return () => setPanels((ids) => ids.filter((key) => key !== id));
   }, []);
-  const [coat, change] = useState<Coat>('orange');
-  const [lively, set] = useState(true);
+  const [look, change] = useState(original);
+  const [ready, setReady] = useState(false);
+  const [failed, fail] = useState(false);
+  const writes = useRef(Promise.resolve());
+  const touched = useRef(false);
   useEffect(() => {
+    let active = true;
     void storage
       .read('lajur.oyen')
-      .then((value) => {
-        if (!value) return;
-        const [key, mode] = value.split('/');
-        if (Object.hasOwn(coats, key)) change(key as Coat);
-        set(mode !== 'calm');
+      .then((raw) => {
+        if (active) change(readLook(raw));
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (active) fail(true);
+      })
+      .finally(() => {
+        if (active) setReady(true);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
-  function update(next: Coat, active: boolean) {
-    change(next);
-    set(active);
-    void storage.write('lajur.oyen', next + '/' + (active ? 'play' : 'calm')).catch(() => undefined);
+  function update(patch: Partial<Look>) {
+    if (!ready) return;
+    touched.current = true;
+    change((current) => ({ ...current, ...patch }));
   }
+  useEffect(() => {
+    if (!touched.current) return;
+    let active = true;
+    // SecureStore can finish two writes out of order when trying on accessories quickly.
+    writes.current = writes.current
+      .then(() => storage.write('lajur.oyen', JSON.stringify(look)))
+      .then(() => {
+        if (active) fail(false);
+      })
+      .catch(() => {
+        if (active) fail(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [look]);
   return (
-    <Companion.Provider value={{ coat, choose: (v) => update(v, lively), lively, setLively: (v) => update(coat, v) }}>
+    <Companion.Provider value={{ look, update, ready, failed }}>
       <Panels.Provider value={{ front: panels.at(-1), register }}>{children}</Panels.Provider>
     </Companion.Provider>
   );
 }
 
 const art = require('../assets/oyen.png');
+function tint(color: Look['coat']) {
+  if (Platform.OS === 'ios' || color === 'orange') return {};
+  return color === 'silver'
+    ? { filter: [{ grayscale: 1 }] }
+    : { filter: [{ saturate: 0.52 }, { brightness: 0.81 }] };
+}
 export function Oyen({
   size = 42,
   panel = false,
+  roam = false,
+  peek = false,
+  review = false,
   pending = false,
   joy = 0,
   nap = false,
@@ -79,12 +114,16 @@ export function Oyen({
 }: {
   size?: number;
   panel?: boolean;
+  roam?: boolean;
+  peek?: boolean;
+  review?: boolean;
   pending?: boolean;
   joy?: number;
   nap?: boolean;
   lift?: () => void;
 }) {
-  const { coat, lively } = useContext(Companion);
+  const { look, ready } = useContext(Companion);
+  const { coat, lively, hidden } = look;
   const id = useId();
   const { front, register } = useContext(Panels);
   useLayoutEffect(() => {
@@ -97,7 +136,7 @@ export function Oyen({
     blink = useSharedValue(1);
   const [happy, react] = useState(false);
   const [active, setActive] = useState(AppState.currentState !== 'background');
-  const awake = active && visible && coat !== 'off';
+  const awake = active && visible && ready && !hidden;
   const play = awake && !reduced;
   const waiting = pending || nap;
   const previous = useRef(joy);
@@ -105,14 +144,61 @@ export function Oyen({
     const sub = AppState.addEventListener('change', (s) => setActive(s === 'active'));
     return () => sub.remove();
   }, []);
+  const [typing, setTyping] = useState(() => Keyboard.isVisible?.() ?? false);
   useEffect(() => {
-    if (!play || !lively || waiting || happy) return;
-    const timer = setInterval(() => {
-      wag.value = withSequence(withTiming(1, { duration: 450 }), withSpring(0, motion.spring));
-      blink.value = withSequence(withTiming(0.06, { duration: 82 }), withTiming(1, { duration: 96 }));
-    }, 6200);
-    return () => clearInterval(timer);
-  }, [play, lively, waiting, happy, wag, blink]);
+    if (Platform.OS === 'web') return;
+    const show = Keyboard.addListener('keyboardDidShow', () => setTyping(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setTyping(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  const [width, measure] = useState(0);
+  const space = roamingSpace(width, size);
+  const stop = useSharedValue(peek ? (review ? 0.92 : 0.05) : 0.93);
+  const stride = useSharedValue(0);
+  const held = useSharedValue(false);
+  const wander = play && lively && !waiting && !happy && !typing;
+  useEffect(() => {
+    if (peek) {
+      const target = review ? 0.92 : 0.05;
+      stop.value = wander ? withTiming(target, { duration: 520, easing: motion.ease }) : target;
+    }
+    if (!wander) {
+      if (!happy) wag.value = 0;
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout>;
+    function idle() {
+      timer = setTimeout(() => {
+        if (!held.value) {
+          wag.value = withSequence(withTiming(1, { duration: 420 }), withSpring(0, motion.spring));
+          blink.value = withSequence(withTiming(0.06, { duration: 82 }), withTiming(1, { duration: 96 }));
+          if (roam && space > 0) {
+            stop.value = withTiming(nextStop(stop.value, Math.random()), { duration: 1100, easing: motion.ease });
+            stride.value = 0;
+            stride.value = withTiming(1, { duration: 1100, easing: motion.ease });
+          }
+        }
+        idle();
+      }, 8500 + Math.random() * 8500);
+    }
+    idle();
+    return () => {
+      clearTimeout(timer);
+      cancelAnimation(stop);
+      stride.value = 0;
+      blink.value = 1;
+    };
+  }, [wander, peek, review, roam, space, stop, held, stride, wag, blink, happy]);
+  const travel = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: size * 0.25 + stop.value * space },
+      { translateY: -Math.abs(Math.sin(stride.value * Math.PI * 3)) * size * 0.09 },
+      { rotate: Math.sin(stride.value * Math.PI * 6) * 5 + 'deg' },
+    ],
+  }));
   useEffect(() => {
     // A remounted page inherits the book's receipt count. Never replay it.
     if (awake && !waiting && joy > previous.current) react(true);
@@ -149,9 +235,14 @@ export function Oyen({
     else if (!waiting) react(true);
   };
   const drag = Gesture.Pan()
-    .enabled(awake && (canLift || play))
+    .enabled(awake && !peek && (canLift || play))
     .maxPointers(1)
     .minDistance(4)
+    .onBegin(() => {
+      held.value = true;
+      cancelAnimation(stop);
+      stride.value = 0;
+    })
     .onUpdate((e) => {
       if (!play) return;
       dx.value = Math.max(-1, Math.min(1, e.translationX / size));
@@ -159,6 +250,7 @@ export function Oyen({
       wag.value = withSpring(-dx.value * 1.3, { stiffness: 210, damping: 15 });
     })
     .onFinalize((e, ok) => {
+      held.value = false;
       dx.value = withSpring(0, motion.spring);
       dy.value = withSpring(0, motion.spring);
       wag.value = withSpring(0, { stiffness: 180, damping: 11 });
@@ -167,12 +259,16 @@ export function Oyen({
   const pull = useAnimatedStyle(() => ({
     transform: [
       { translateX: dx.value * size * 0.24 },
-      { translateY: dy.value * size * (canLift ? 0.62 : 0.22) - hop.value * size * 0.13 },
+      { translateY: dy.value * size * (canLift ? 0.36 : 0.16) - hop.value * size * 0.13 },
       { rotate: dx.value * 19 + 'deg' },
     ],
   }));
+  const length = { short: 0.78, normal: 1, long: 1.12 }[look.length];
   const tail = useAnimatedStyle(() => ({
-    transform: [{ rotate: (nap ? 45 : pending ? 18 : 32) + Math.max(-1, Math.min(1, wag.value)) * 14 + 'deg' }],
+    transform: [
+      { rotate: (peek ? 49 : nap ? 45 : pending ? 18 : 32) + Math.max(-1, Math.min(1, wag.value)) * 14 + 'deg' },
+      { scaleY: length },
+    ],
   }));
   const face = useAnimatedStyle(() => ({
     transform: [
@@ -182,16 +278,10 @@ export function Oyen({
     ],
   }));
   const eye = useAnimatedStyle(() => ({ opacity: 1 - blink.value, transform: [{ scaleY: 1 - blink.value }] }));
-  if (coat === 'off') return null;
-  if (!visible) return <View style={{ width: Math.max(48, size * 1.25), height: Math.max(48, size * 0.98) }} />;
+  if (hidden || !ready) return null;
   const w = size * 1.45;
-  const tone =
-    coat === 'silver'
-      ? { filter: [{ grayscale: 1 }] }
-      : coat === 'mocha'
-        ? { filter: [{ saturate: 0.52 }, { brightness: 0.81 }] }
-        : {};
-  return (
+  const frame = { width: Math.max(48, size * 1.25), height: Math.max(48, size * 0.98) };
+  const cat = !visible ? <View style={frame} /> : (
     <GestureDetector gesture={drag}>
       <Tap
         accessibilityLabel="Elus Oyen"
@@ -220,7 +310,7 @@ export function Oyen({
                   transformOrigin: 'bottom',
                 },
                 tail,
-                Platform.OS !== 'ios' && tone,
+                tint(look.tail === 'match' ? coat : look.tail),
               ]}
             >
               <Image
@@ -229,23 +319,26 @@ export function Oyen({
                 style={{ width: w, height: w / 1.5, left: -size * 1.01, top: -size * 0.04 }}
               />
             </Animated.View>
-            <Animated.View
-              style={[{ width: size, height: size * 0.98, overflow: 'hidden' }, Platform.OS !== 'ios' && tone]}
-            >
-              <Image accessible={false} source={art} style={{ width: w, height: w / 1.5 }} />
-              {[0.285, 0.72].map((x) => (
+            <View style={{ width: size, height: size * 0.98, overflow: 'hidden' }}>
+              <View style={[{ width: size, height: size * 0.98 }, tint(coat)]}>
+                <Image accessible={false} source={art} style={{ width: w, height: w / 1.5 }} />
+                <Fur size={size} kind={look.texture} />
+              </View>
+              <Details size={size} look={look} />
+              {[0.282, 0.723].map((x) => (
                 <Animated.View
                   key={x}
                   style={[
                     {
                       position: 'absolute',
-                      top: size * 0.43,
+                      top: size * 0.426,
                       left: (x - 0.083) * size,
                       width: size * 0.166,
-                      height: size * 0.195,
+                      height: size * 0.202,
                       backgroundColor: '#EF8527',
                       borderRadius: size,
                     },
+                    tint(coat),
                     happy || nap ? { opacity: 1 } : eye,
                   ]}
                 >
@@ -260,10 +353,25 @@ export function Oyen({
                   />
                 </Animated.View>
               ))}
-            </Animated.View>
+            </View>
           </Animated.View>
         </Animated.View>
       </Tap>
     </GestureDetector>
+  );
+  if (!roam && !peek) return cat;
+  return (
+    <View
+      pointerEvents="box-none"
+      onLayout={({ nativeEvent }) => measure(nativeEvent.layout.width)}
+      style={{
+        height: peek ? 60 : size * 1.6,
+        paddingTop: peek ? 12 : 0,
+        justifyContent: peek ? 'flex-start' : 'center',
+        overflow: 'hidden',
+      }}
+    >
+      <Animated.View style={[frame, travel, { flexShrink: 0 }]}>{cat}</Animated.View>
+    </View>
   );
 }

@@ -8,7 +8,6 @@ import {
 } from '@tanstack/react-query';
 import { BlurTargetView } from 'expo-blur';
 import { CalendarDays, ArrowLeft, Plus, Settings2, ArrowDownToLine } from 'lucide-react-native';
-import { useContext } from 'react';
 import type { ComponentRef } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, Platform, RefreshControl, ScrollView, View } from 'react-native';
@@ -27,7 +26,8 @@ import { AccountForm, ChangeForm, TransactionForm } from '../forms';
 import { ImportReview } from '../import-review';
 import { labels, journalQuery, zones, type Zone, type Account, type Category, type Entry } from '../ledger';
 import { Login } from '../login';
-import { Oyen, Companion, coats, type Coat } from '../mascot';
+import { Oyen } from '../mascot';
+import { OyenStudio } from '../oyen-studio';
 import { Dock, Workspace, tabs, type Tab } from '../navigation';
 import { project } from '../outbox';
 import { Planning } from '../planning';
@@ -95,7 +95,6 @@ type Overlay =
 const pageSize = 25;
 function Book({ id }: { id: string }) {
   const cache = useQueryClient();
-  const cat = useContext(Companion);
   const target = useRef<ComponentRef<typeof View>>(null);
   const [tab, setTab] = useState<Tab | 'plans'>('home');
   const originTab = useRef<Tab>('home');
@@ -285,20 +284,22 @@ function Book({ id }: { id: string }) {
               variant="soft"
               onPress={() => setTab(originTab.current)}
             />
-            <T face="title">Rencana</T>
+            <T face="title" style={{ flexShrink: 1 }}>Rencana</T>
           </>
         ) : home ? (
           <Brand />
         ) : (
-          <T face="title">{tabs[tab].title}</T>
+          <T face="title" style={{ flexShrink: 1 }}>{tabs[tab].title}</T>
         )}
-        <View style={s.grow} />
+        {home && <View style={s.grow} />}
         {home ? (
           <T face="label" tone={colors.muted} style={{ flexShrink: 1, fontSize: 10 }}>
             {deviceBook ? 'UJI OFFLINE' : __DEV__ ? 'SERVER UJI' : ''}
           </T>
         ) : (
-          <Oyen size={43} nap={hidden} pending={!!pending} joy={sync.posted} />
+          <View style={[s.grow, { minWidth: 64 }]}>
+            <Oyen roam size={36} nap={hidden} pending={!!pending} joy={sync.posted} />
+          </View>
         )}
         {tab !== 'plans' && (
           <Button
@@ -492,19 +493,7 @@ function Book({ id }: { id: string }) {
               {deviceBook ? 'UJI OFFLINE' : 'SERVER UJI'} · DATA CONTOH
             </T>
           )}
-          <Card>
-            <View style={s.row}>
-              <Oyen panel size={76} />
-              <T face="section">Oyen</T>
-            </View>
-            <Choices title="Warna bulu" value={cat.coat} select={(v) => cat.choose(v as Coat)} items={coats} />
-            <Choices
-              title="Gerak spontan"
-              items={{ play: 'Aktif', calm: 'Tenang' }}
-              value={cat.lively ? 'play' : 'calm'}
-              select={(v) => cat.setLively(v === 'play')}
-            />
-          </Card>
+          <OyenStudio />
           <Choices
             title="Navigasi"
             items={{ glass: 'Kaca', water: 'Air' }}
