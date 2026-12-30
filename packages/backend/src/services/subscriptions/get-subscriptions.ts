@@ -16,6 +16,7 @@ import { applyCachedLogos, enqueueLogoResolution } from '@services/brand-logos';
 import { col, fn, literal, Op } from 'sequelize';
 
 import { OPEN_STATUSES } from './ensure-next-period';
+import { paymentVersion } from './payment-version';
 import { sortSubscriptions, type SubscriptionSortBy } from './sort-subscriptions';
 import { resolveNextExpectedDate } from './subscription-date.utils';
 import { getSubscriptionTagIds, loadSubscriptionTagIds } from './subscription-tags';
@@ -47,6 +48,7 @@ interface SubscriptionBase extends Pick<
   | 'startDate'
   | 'endDate'
   | 'dueDate'
+  | 'anchorDay'
   | 'accountId'
   | 'categoryId'
   | 'payeeId'
@@ -98,6 +100,7 @@ interface CurrentPeriod {
 interface SubscriptionListItem extends SubscriptionBase {
   linkedTransactionsCount: number;
   /** Earliest open (upcoming or overdue) period, or null for detection-only subs. */
+  paymentVersion: string;
   currentPeriod: CurrentPeriod | null;
   /** Count of periods already paid. Paired with `maxOccurrences` it renders the
    *  "N of M paid" installment progress without fetching the full periods array. */
@@ -278,6 +281,7 @@ export const getSubscriptions = async ({
       ...item,
       tagIds: tagIdsBySubscriptionId.get(item.id) ?? [],
       currentPeriod,
+      paymentVersion: paymentVersion(item, tagIdsBySubscriptionId.get(item.id) ?? []),
       paidPeriodsCount: paidCountBySubscriptionId.get(item.id) ?? 0,
       nextDueDate: resolveNextExpectedDate({
         startDate: item.startDate,

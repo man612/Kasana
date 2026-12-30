@@ -454,7 +454,7 @@ const review = {
   balance: 70000,
   amount: 15000,
   dueDate: firstBill.currentPeriod.dueDate,
-  updatedAt: firstBill.updatedAt,
+  paymentVersion: firstBill.paymentVersion,
 };
 await api(payPath, { createTransaction: true, review: { ...review, balance: 69999 } }, 409);
 await api(payPath, { createTransaction: true, review: { ...review, amount: 15001 } }, 409);
@@ -469,4 +469,39 @@ const nextBill = await readBill();
 assert.equal(nextBill.paidPeriodsCount, 1);
 assert.equal(nextBill.currentPeriod.dueDate, '2027-02-28');
 assert.equal((await accounts()).find((r) => r.id === billAccount.id).currentBalance, 55000);
+// Impor ulang, konflik dan rollback seluruh kelompok.
+const importAccount = await create('Impor', 90000);
+const importedCategory = (await api('/categories')).find((c) => c.key === 'food').id;
+const importedRow = {
+  reference: 'REF-01',
+  time: '2025-01-31T17:00:00.000Z',
+  delta: -20000,
+  note: 'Belanja pasar',
+  categoryId: importedCategory,
+};
+const batch = {
+  operation: 'import',
+  command: randomUUID(),
+  accounts: [{ id: importAccount.id, balance: 90000 }],
+  rows: [],
+  payload: [importedRow, { ...importedRow, reference: 'REF-02', delta: 5000, note: 'Kembalian' }],
+};
+const importRows = (input, status) => api('/transactions/reviewed', input, status);
+const [batchA, batchB] = await Promise.all([importRows(batch), importRows(batch)]);
+assert.deepEqual(batchA, batchB);
+assert.equal(batchA.ids.length, 2);
+const repeated = {
+  ...batch,
+  command: randomUUID(),
+  accounts: [{ id: importAccount.id, balance: 75000 }],
+  payload: [
+    { ...importedRow, reference: 'REF-03' },
+    { ...importedRow, reference: 'ref-01' },
+  ],
+};
+await importRows(repeated, 409);
+assert.equal((await accounts()).find((r) => r.id === importAccount.id).currentBalance, 75000);
+await importRows({ ...repeated, payload: [repeated.payload[0]] });
+assert.equal((await accounts()).find((r) => r.id === importAccount.id).currentBalance, 55000);
+await importRows({ ...repeated, command: randomUUID(), accounts: [{ id: a.id, balance: 55000 }] }, 404);
 console.log('Alur IDR, saldo, duplikasi, refund, rencana dan pemisahan pengguna berhasil.');

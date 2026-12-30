@@ -12,14 +12,16 @@ import { createTransaction } from '@services/transactions/create-transaction';
 import { buildTransactionFromSubscription } from './build-transaction-from-subscription';
 import { ensureNextPeriodExists } from './ensure-next-period';
 import { validateAccountOwnership } from './helpers';
+import { paymentVersion } from './payment-version';
 import { withoutPeriodSettlement } from './period-settlement-context';
 import { stampSubscriptionPayeeAndTags } from './stamp-payee-and-tags';
+import { getSubscriptionTagIds } from './subscription-tags';
 
 interface MarkPeriodPaidParams {
   userId: number;
   subscriptionId: string;
   periodId: string;
-  review?: { accountId: string; balance: number; amount: number; dueDate: string; updatedAt: string };
+  review?: { accountId: string; balance: number; amount: number; dueDate: string; paymentVersion: string };
   /** Link an already-existing transaction. Mutually exclusive with `createTransaction`. */
   transactionId?: string | null;
   notes?: string | null;
@@ -77,7 +79,7 @@ export const markPeriodPaid = withTransaction(
         subscription.expectedCurrencyCode !== 'IDR' ||
         subscription.expectedAmount?.toNumber() !== review.amount ||
         subscription.accountId !== review.accountId ||
-        subscription.updatedAt.toISOString() !== review.updatedAt)
+        paymentVersion(subscription, await getSubscriptionTagIds({ subscriptionId })) !== review.paymentVersion)
     )
       throw changed();
 

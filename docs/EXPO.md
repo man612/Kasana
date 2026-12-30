@@ -106,3 +106,9 @@ Server mengunci portofolio pemilik, memeriksa versi sebelumnya dan mendeteksi pe
 ### Tagihan berulang
 
 Pada buku terhubung, buka Rencana → Tagihan. Atur rekening, nominal rupiah, frekuensi dan tanggal pertama. Tinjau jadwal sebelum mencatat pembayaran yang benar-benar dilakukan. Server mengunci periode dan menolak perubahan saldo, nominal atau jadwal sejak peninjauan. Tidak ada pengiriman uang maupun autodebit. Jika sambungan terputus, muat ulang daftar dan jurnal sebelum mencoba lagi.
+
+### Impor mutasi yang ditinjau
+
+Di Jurnal → Impor mutasi pada buku terhubung, pilih satu rekening. Tempel 1–20 baris sintetis tanpa judul dengan pemisah tab atau titik koma. Contoh `R001;2025-04-21 08:15;-12500;Sarapan`. Gunakan referensi unik dari sumber, tanggal dan jam lokal sesuai zona aktif, rupiah bulat tanpa pemisah ribuan dan catatan. Nilai negatif untuk pengeluaran dan positif untuk pemasukan. Transfer atau refund harus melalui alur masing-masing. Periksa kategori, lewati baris yang tidak diinginkan dan cocokkan saldo sebelum menyimpan.
+
+Satu kelompok disimpan dalam satu transaksi PostgreSQL. Server memeriksa saldo yang ditinjau dan mengunci rekening. ID perintah digunakan ulang jika respons hilang. Setiap referensi hanya dapat dipakai satu kali per rekening dan pengguna, termasuk saat menempel ulang dengan ID perintah baru. Nomor referensi hanya disimpan sebagai hash bersama ID rekening. Konfirmasi impor memerlukan jaringan.

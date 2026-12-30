@@ -47,6 +47,10 @@ export type BookCommand = Reviewed &
     | { operation: 'edit'; payload: { note: string; amount?: number; secondAmount?: number } }
     | { operation: 'visibility'; payload: { amount: number; note: string; exclude: boolean } }
     | { operation: 'confirm'; payload: { amount: number; note: string } }
+    | {
+        operation: 'import';
+        payload: { reference: string; time: string; note: string; categoryId: string; delta: number }[];
+      }
     | { operation: 'post'; payload: Parameters<typeof deserializeCreateTransaction>[0] }
     | { operation: 'adjust'; payload: { targetBalance: number; note?: string; time?: string } }
     | { operation: 'trash' | 'restore' | 'purge' }
@@ -346,6 +350,43 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
       const actual = saved.filter((link) => link.transactionId === id);
       if (!next || next.size !== actual.length || actual.some((link) => !next.has(link.tagId))) throw conflict();
     });
+  } else if (input.operation === 'import') {
+    if (ids.length !== 1 || !accountId || keys.length || !input.payload.length || input.payload.length > 20)
+      throw conflict();
+    result = [];
+    for (const line of input.payload) {
+      if (!Number.isSafeInteger(line.delta) || !line.delta || Math.abs(line.delta) > 999_999_999_999) throw conflict();
+      // A reference identifies a statement line within this account across all batches.
+      // Never persist the raw reference. Conflict rolls back even earlier rows in the batch.
+      const digest = createHash('sha256')
+        .update(JSON.stringify([accountId.toLowerCase(), line.reference]))
+        .digest('hex');
+      const reserved = await database().query<{ actor: number }>(
+        'INSERT INTO "BookImportReferences" (actor,command,digest) VALUES ($actor,$command,$digest) ON CONFLICT DO NOTHING RETURNING actor',
+        { bind: { actor, command, digest }, type: QueryTypes.SELECT },
+      );
+      if (!reserved.length) throw conflict();
+      const [created, twin] = await createTransaction({
+        userId: actor,
+        accountId,
+        categoryIdIsExplicit: true,
+        categoryId: line.categoryId,
+        note: line.note,
+        time: new Date(line.time),
+        transactionType: line.delta < 0 ? TRANSACTION_TYPES.expense : TRANSACTION_TYPES.income,
+        amount: Money.fromDecimal(Math.abs(line.delta)),
+        transferNature: TRANSACTION_TRANSFER_NATURE.not_transfer,
+      });
+      if (
+        twin ||
+        created.accountId !== accountId ||
+        created.amount.toNumber() !== Math.abs(line.delta) ||
+        created.categoryId !== line.categoryId
+      )
+        throw conflict();
+      result.push(created.id);
+      shift(accountId, line.delta);
+    }
   } else if (input.operation === 'post') {
     const body = input.payload;
     const primary = body.accountId;

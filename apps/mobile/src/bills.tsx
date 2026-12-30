@@ -18,7 +18,7 @@ export type Bill = {
   expectedCurrencyCode: string | null;
   expectedAmount: number | null;
   accountId: string | null;
-  updatedAt: string;
+  paymentVersion: string;
   autoRecord: boolean;
   paidPeriodsCount: number;
   transactionType: string;
@@ -53,7 +53,7 @@ export function BillReview({
             balance: source.currentBalance,
             amount: bill.expectedAmount,
             dueDate: bill.currentPeriod.dueDate,
-            updatedAt: bill.updatedAt,
+            paymentVersion: bill.paymentVersion,
           },
         },
       );

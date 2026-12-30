@@ -49,6 +49,29 @@ const body = z.discriminatedUnion('operation', [
     operation: z.literal('confirm'),
     payload: z.strictObject({ amount: rupiah.positive(), note: z.string().max(1000) }),
   }),
+  z.strictObject({
+    ...review,
+    operation: z.literal('import'),
+    payload: z
+      .array(
+        z.strictObject({
+          reference: z
+            .string()
+            .trim()
+            .toUpperCase()
+            .regex(/^[A-Z0-9_.-]{1,64}$/),
+          time: z
+            .string()
+            .datetime()
+            .refine((value) => Number.isFinite(Date.parse(value)) && Date.parse(value) <= Date.now()),
+          note: z.string().trim().min(1).max(160),
+          categoryId: uuid,
+          delta: rupiah.refine((n) => n !== 0),
+        }),
+      )
+      .min(1)
+      .max(20),
+  }),
   z.strictObject({ ...review, operation: z.literal('post'), payload: createTransactionBodySchema }),
   z.strictObject({
     ...review,

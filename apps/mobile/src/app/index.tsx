@@ -23,6 +23,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { api, authClient, ApiError, bootstrap, storage } from '../api';
 import { deviceBook } from '../device-book';
 import { AccountForm, ChangeForm, TransactionForm } from '../forms';
+import { ImportReview } from '../import-review';
 import { labels, journalQuery, zones, type Zone, type Account, type Category, type Entry } from '../ledger';
 import { Login } from '../login';
 import { project } from '../outbox';
@@ -83,6 +84,7 @@ const tabs = {
 };
 type Tab = keyof typeof tabs;
 type Overlay =
+  | 'import'
   | 'repay'
   | 'plan'
   | 'settings'
@@ -317,6 +319,14 @@ function Book({ id }: { id: string }) {
                   select={filterBy}
                   items={{ '': 'Semua', ...Object.fromEntries(all.map((a) => [a.id, a.name])) }}
                 />
+                {!deviceBook && usable.length > 0 && (
+                  <Button
+                    title="Impor mutasi"
+                    variant="link"
+                    disabled={!!pending || sync.blocked}
+                    onPress={() => show('import')}
+                  />
+                )}
                 {filteredAccount && (
                   <BalanceHistory key={filteredAccount.id} account={filteredAccount} zone={zone} hidden={hidden} />
                 )}
@@ -439,6 +449,18 @@ function Book({ id }: { id: string }) {
           zone={zone}
           close={close}
           save={sync.save}
+        />
+      )}
+      {overlay === 'import' && (
+        <ImportReview
+          accounts={usable}
+          categories={categories.data ?? []}
+          initial={usable.some((a) => a.id === filter) ? filter : ''}
+          zone={zone}
+          hidden={hidden}
+          close={close}
+          refresh={refresh}
+          enabled={!pending && !sync.blocked}
         />
       )}
       {(overlay === 'repay' || overlay === 'transaction' || overlay === 'plan' || overlay === 'refund') && (

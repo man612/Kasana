@@ -183,3 +183,34 @@ export function journalQuery(search: string, account: string) {
   if (account) q.set('accountIds', account);
   return q.toString();
 }
+
+// Paste only the four columns needed for review. No file or clipboard access.
+export function parseStatement(text: string, zone: Zone, now = Date.now()) {
+  const rows = text.trim().split(/\r?\n/);
+  if (!text.trim() || rows.length > 20 || text.length > 5500) throw Error('Tempel 1 hingga 20 baris sekaligus.');
+  const refs = new Set<string>();
+  return rows.map((row, i) => {
+    const fields = row.split(/[;\t]/).map((s) => s.trim());
+    const [ref, stamp, value, note] = fields;
+    const reference = ref?.toUpperCase();
+    const bad = () => Error('Periksa format baris ' + (i + 1) + '.');
+    if (
+      fields.length !== 4 ||
+      !reference ||
+      !/^[A-Z0-9_.-]{1,64}$/.test(reference) ||
+      !note ||
+      note.length > 160 ||
+      !/^[+-]?\d{1,12}$/.test(value) ||
+      !Number(value) ||
+      !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(stamp)
+    )
+      throw bad();
+    if (refs.has(reference)) throw Error('Referensi ganda pada baris ' + (i + 1) + '.');
+    refs.add(reference);
+    const date = stamp.replace(' ', 'T');
+    const ms = Date.parse(date + ':00+0' + zones[zone] + ':00');
+    if (!Number.isFinite(ms) || ms > now || localTime(new Date(ms).toISOString(), zone).slice(0, 16) !== date)
+      throw bad();
+    return { reference, time: new Date(ms).toISOString(), delta: Number(value), note };
+  });
+}

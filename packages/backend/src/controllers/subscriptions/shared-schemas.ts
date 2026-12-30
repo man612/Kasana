@@ -64,7 +64,7 @@ export const markPeriodPaidBodySchema = z
         balance: z.number().int(),
         amount: z.number().int().positive().max(999999999999),
         dueDate: dateBound(),
-        updatedAt: z.string().datetime(),
+        paymentVersion: z.string().regex(/^[a-f0-9]{64}$/),
       })
       .strict()
       .optional(),

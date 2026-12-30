@@ -234,6 +234,20 @@ try {
   await p.reload();
   await click('Rekening');
   await p.getByText('Rp430.500', { exact: true }).first().waitFor();
+  await click('Jurnal');
+  await click('Impor mutasi');
+  await fill(
+    'Mutasi rekening',
+    'TF21;2025-05-01 01:15;10000;Setoran pasar\nTF22;2025-05-01 09:15;100;Lewati baris ini',
+  );
+  await click('Periksa mutasi');
+  await p.getByText('Lewati', { exact: true }).last().click();
+  await p.getByText('Setelah impor Rp440.500', { exact: true }).waitFor();
+  await click('Simpan 1 mutasi');
+  await p.getByText('Setoran pasar', { exact: true }).waitFor();
+  await p.reload();
+  await click('Rekening');
+  await p.getByText('Rp440.500', { exact: true }).first().waitFor();
   assert.deepEqual(failures, []);
   console.log('Login ulang, jurnal, kalender, anggaran, konfirmasi, koreksi dan rincian pengeluaran berhasil.');
 } finally {
