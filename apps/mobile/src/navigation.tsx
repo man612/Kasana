@@ -15,7 +15,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { tick } from './motion';
-import { rail, scrub, swipe } from './rail';
+import { rail, scrub, slot, swipe, swipePreview } from './rail';
 import { T, Tap, colors, motion, s, space } from './ui';
 
 export const tabs = {
@@ -48,7 +48,8 @@ export function Workspace({
   const previous = useRef(page);
   const go = (index: number) => select(order[index]);
   useEffect(() => {
-    x.value = reduced ? 0 : (page - previous.current > 0 ? 1 : -1) * space.lg;
+    if (page === previous.current) return;
+    x.value = reduced ? 0 : Math.sign(page - previous.current) * space.lg;
     previous.current = page;
     x.value = withTiming(0, { duration: motion.duration, easing: motion.ease });
   }, [page, reduced, x]);
@@ -59,12 +60,11 @@ export function Workspace({
     .failOffsetY([-10, 10])
     .hitSlop({ left: -62, right: -24 })
     .onUpdate((e) => {
-      const dest = swipe(width, e.absoluteX - e.translationX, e.translationX, e.translationY, page);
-      if (!reduced) x.value = dest === page ? 0 : Math.min(width * 0.2, Math.max(-width * 0.2, e.translationX * 0.36));
+      if (!reduced) x.value = swipePreview(width, e.absoluteX - e.translationX, e.translationX, e.translationY, page);
     })
     .onEnd((e, ok) => {
       const dest = swipe(width, e.absoluteX - e.translationX, e.translationX, e.translationY, page);
-      if (ok && dest !== page && Math.abs(e.translationX) > 100) scheduleOnRN(go, dest);
+      if (ok && dest !== page) scheduleOnRN(go, dest);
     })
     .onFinalize(() => {
       x.value = withSpring(0, motion.spring);
@@ -84,29 +84,31 @@ function Slot({
   width,
   pos,
   selected,
+  previous,
   choose,
 }: {
   index: number;
   width: number;
   pos: SharedValue<number>;
   selected: boolean;
+  previous: boolean;
   choose: () => void;
 }) {
   const { fontScale } = useWindowDimensions();
   const compact = width < 273;
   const { title, icon: Icon } = tabs[order[index]];
-  const { cell, extra } = rail(width);
-  const amount = useDerivedValue(() => Math.max(0, 1 - Math.abs(index - pos.value)));
-  const caption = fontScale <= 1.2 && cell + extra >= (compact ? 66 : 93) * fontScale;
-  const size = useAnimatedStyle(() => ({ width: cell + extra * amount.value }));
+  const reduced = useReducedMotion();
+  const [word, measure] = useState({ width: 0, height: 0 });
+  const caption = fontScale <= 1.2 && (selected || (previous && !reduced));
+  const layout = useDerivedValue(() => slot(width, pos.value, index, caption ? word.width : 0, compact));
+  const size = useAnimatedStyle(() => ({ width: layout.value.size }));
   const glyph = useAnimatedStyle(() => {
-    const p = amount.value,
-      bend = Math.sin(Math.PI * p);
-    const open = caption ? Math.min(1, Math.max(0, (p - 0.38) / 0.42)) : 0;
+    const { phase, open } = layout.value;
+    const bend = reduced ? 0 : Math.sin(Math.PI * phase);
     return {
       transform: [
-        { translateX: compact ? 0 : -open * ({ Dasbor: 23, Akun: 18, Jurnal: 20, Analisis: 24 }[title] ?? 22) },
-        { translateY: (compact ? -open * 8 : 0) - bend * 2 },
+        { translateX: compact ? 0 : (-open * (word.width + 5)) / 2 },
+        { translateY: (compact ? (-open * word.height) / 2 : 0) - bend * 2 },
         { rotate: (pos.value - index) * bend * 12 + 'deg' },
         { scaleX: 1 + 0.085 * bend },
         { scaleY: 1 - 0.115 * bend },
@@ -114,8 +116,16 @@ function Slot({
     };
   });
   const label = useAnimatedStyle(() => {
-    const phase = Math.max(0, (amount.value - 0.65) / 0.35);
-    return { opacity: phase, transform: [{ translateY: (1 - phase) * 3 }, { scale: 0.78 + 0.22 * phase }] };
+    const { alpha, open } = layout.value;
+    return {
+      opacity: alpha,
+      transform: [
+        { translateX: compact ? 0 : 17 + word.width / 2 - (open * (word.width + 5)) / 2 },
+        { translateY: (compact ? 12 + (word.height * (1 - open)) / 2 : 0) + (1 - alpha) * 3 },
+        { scaleX: 0.78 + 0.22 * alpha },
+        { scaleY: 0.84 + 0.16 * alpha },
+      ],
+    };
   });
   return (
     <Animated.View style={size}>
@@ -130,8 +140,15 @@ function Slot({
           <Icon color={selected ? colors.paper : colors.muted} size={24} strokeWidth={1.65} />
         </Animated.View>
         {caption && (
-          <Animated.View pointerEvents="none" style={[nav.caption, compact ? { bottom: 2 } : { left: 46 }, label]}>
-            <T numberOfLines={1} face="button" tone={colors.paper} style={{ fontSize: compact ? 11 : 12 }}>
+          <Animated.View pointerEvents="none" style={[nav.caption, { width }, label]}>
+            <T
+              accessible={false}
+              onLayout={({ nativeEvent }) => measure(nativeEvent.layout)}
+              numberOfLines={1}
+              face="button"
+              tone={colors.paper}
+              style={{ fontSize: compact ? 11 : 12 }}
+            >
               {title}
             </T>
           </Animated.View>
@@ -167,7 +184,12 @@ export function Dock({
   const { cell, extra } = rail(width);
   const drag = useSharedValue(-1);
   const pulse = useSharedValue(0);
-  const last = useRef(0);
+  const last = useRef(-Infinity);
+  const [transition, setTransition] = useState({ from: selected, to: selected });
+  if (transition.to !== selected) setTransition({ from: transition.to, to: selected });
+  useEffect(() => {
+    last.current = -Infinity;
+  }, [selected]);
   const { fontScale } = useWindowDimensions();
   const compact = width < 273 || fontScale > 1.2;
   const dest = useDerivedValue(() => (drag.value < 0 ? selected : drag.value));
@@ -176,19 +198,20 @@ export function Dock({
     water && !reduced ? withSpring(dest.value, { damping: 19, stiffness: 117 }) : pos.value,
   );
   const choose = (i: number, scrubbing = false) => {
-    const now = Date.now();
+    const now = performance.now();
     if (!reduced) tick();
     if (!scrubbing && i === selected) {
       if (now - last.current <= 300) {
-        last.current = 0;
+        last.current = -Infinity;
         top(!reduced);
       } else last.current = now;
       return;
     }
-    last.current = 0;
+    last.current = -Infinity;
     if (selected !== i) select(order[i]);
   };
   const pan = Gesture.Pan()
+    .maxPointers(1)
     .activeOffsetX([-6, 6])
     .failOffsetY([-12, 12])
     .onBegin(() => {
@@ -198,7 +221,7 @@ export function Dock({
       drag.value = scrub(width, e.x);
     })
     .onEnd((e, ok) => {
-      if (ok) scheduleOnRN(choose, Math.round(scrub(width, e.x)), true);
+      if (ok && width > 0 && Number.isFinite(e.x)) scheduleOnRN(choose, Math.round(scrub(width, e.x)), true);
     })
     .onFinalize(() => {
       drag.value = -1;
@@ -255,7 +278,15 @@ export function Dock({
                 </Animated.View>
               )}
               {order.map((key, i) => (
-                <Slot key={key} index={i} width={width} pos={pos} selected={tab === key} choose={() => choose(i)} />
+                <Slot
+                  key={key}
+                  index={i}
+                  width={width}
+                  pos={pos}
+                  selected={tab === key}
+                  previous={transition.from === i}
+                  choose={() => choose(i)}
+                />
               ))}
             </View>
           </GestureDetector>
@@ -296,7 +327,7 @@ const nav = StyleSheet.create({
     backgroundColor: '#12151677',
   },
   slot: { alignItems: 'center', justifyContent: 'center', height: '100%', overflow: 'hidden' },
-  caption: { position: 'absolute' },
+  caption: { position: 'absolute', alignItems: 'center' },
   pill: {
     position: 'absolute',
     top: 0,
