@@ -7,7 +7,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react-native';
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -46,23 +46,29 @@ import { motion, Tap } from './motion';
 export { motion, Tap } from './motion';
 export const colors = {
   bg: '#080808',
-  graphite: '#222221',
-  panel: '#181817',
-  raised: '#282827',
-  border: '#393936',
-  text: '#FAFAF7',
-  muted: '#B7B6B1',
-  orange: '#FF642B',
-  accent: '#F3F1E9',
-  goldWash: '#383734',
-  paper: '#FFFFFB',
-  pulp: '#E7E4DB',
-  mint: '#86D2AF',
-  expense: '#FF9369',
-  lavender: '#C7C2E4',
-  ink: '#121211',
-  veil: '#070705D9',
+  graphite: '#222222',
+  panel: '#181818',
+  raised: '#282828',
+  border: '#393939',
+  text: '#FAFAFA',
+  muted: '#B7B7B7',
+  accent: '#FFFFFF',
+  goldWash: '#383838',
+  paper: '#FFFFFF',
+  pulp: '#ECECEC',
+  mint: '#FFFFFF',
+  expense: '#BDBDBD',
+  alert: '#FF9FAB',
+  lavender: '#D9D9D9',
+  ink: '#121212',
+  veil: '#070707D9',
 };
+// Reserve the optional blue for the dashboard, chart markers and primary add action.
+export const accents = {
+  white: { action: '#FFFFFF', glyph: '#111111', pin: '#111111', edge: '#999999', signal: '#FFFFFF', light: '#FFFFFF' },
+  blue: { action: '#2462DD', glyph: '#FFFFFF', pin: '#1957CF', edge: '#245ECC', signal: '#75AEFF', light: '#6FA4F4' },
+};
+export const Accent = createContext(accents.white);
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 30 };
 export const radius = { control: 14, card: 22, round: 99 };
 export const sizes = { icon: 21, smallIcon: 17, touch: 48 };
@@ -531,10 +537,11 @@ export function Sheet({
   );
 }
 export function Brand() {
+  const accent = useContext(Accent);
   return (
     <View className="flex-row items-center" style={{ gap: space.md }}>
       <Svg width={30} height={30} viewBox="0 0 32 32">
-        <Path d="M2 26L11 6H18L9 26Z M14 26L23 6H30L21 26Z" fill={colors.orange} />
+        <Path d="M2 26L11 6H18L9 26Z M14 26L23 6H30L21 26Z" fill={accent.signal} />
       </Svg>
       <T face="title">
         Lajur
@@ -547,9 +554,9 @@ export function Brand() {
 }
 export function Notice({ message }: { message?: string }) {
   return message ? (
-    <View style={[s.row, { backgroundColor: colors.expense + '10', borderRadius: radius.control, padding: space.md }]}>
-      <CircleAlert color={colors.expense} size={sizes.icon} />
-      <T style={s.grow} accessibilityRole="alert" tone={colors.expense}>
+    <View style={[s.row, { backgroundColor: colors.alert + '10', borderRadius: radius.control, padding: space.md }]}>
+      <CircleAlert color={colors.alert} size={sizes.icon} />
+      <T style={s.grow} accessibilityRole="alert" tone={colors.alert}>
         {message}
       </T>
     </View>

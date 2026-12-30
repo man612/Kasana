@@ -12,7 +12,7 @@ import {
   ReceiptText,
   Layers,
 } from 'lucide-react-native';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import Animated, { LinearTransition, useReducedMotion } from 'react-native-reanimated';
 
@@ -21,7 +21,7 @@ import type { Bill } from './bills';
 import { deviceBook } from './device-book';
 import type { Projection } from './forecast';
 import { money, type Account } from './ledger';
-import { Button, Notice, Sheet, T, Tap, colors, space, s } from './ui';
+import { Button, Notice, Sheet, T, Tap, Accent, colors, space, s } from './ui';
 import {
   catalog,
   dashboardRows,
@@ -42,6 +42,7 @@ export function WidgetEditor({
   save: (layout: Placement[]) => Promise<void>;
   close: () => void;
 }) {
+  const accent = useContext(Accent);
   const [items, set] = useState(initial);
   const { width: screen, fontScale } = useWindowDimensions();
   const narrow = screen / fontScale < 355;
@@ -73,12 +74,16 @@ export function WidgetEditor({
                   style={{
                     flex: id === 'spending-categories' && screen / fontScale >= 375 ? 1.48 : 1,
                     borderRadius: 11,
-                    backgroundColor: wallet ? colors.orange : paper ? colors.accent : colors.raised,
+                    backgroundColor: wallet ? accent.action : paper ? colors.accent : colors.raised,
                     paddingVertical: wallet ? 11 : 5,
                     paddingHorizontal: 8,
                   }}
                 >
-                  <T face="caption" tone={wallet || paper ? colors.ink : colors.text} style={{ textAlign: 'center' }}>
+                  <T
+                    face="caption"
+                    tone={wallet ? accent.glyph : paper ? colors.ink : colors.text}
+                    style={{ textAlign: 'center' }}
+                  >
                     {catalog[id]}
                   </T>
                 </View>

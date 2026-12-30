@@ -1,10 +1,11 @@
 import { ArrowUpRight } from 'lucide-react-native';
+import { useContext } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { share } from './ring';
-import { colors, motion, s, space, T, Tap } from './ui';
+import { Accent, colors, motion, s, space, T, Tap } from './ui';
 
 // Fifty divisions on a half circle. The pin uses the unrounded fraction.
 function point(r: number, f: number) {
@@ -28,6 +29,7 @@ export function CategoryDial({
   open: () => void;
 }) {
   const { width, fontScale } = useWindowDimensions();
+  const accent = useContext(Accent);
   const small = width / fontScale < 375;
   const fraction = total > 0 ? amount / total : 0;
   const cut = Math.round(fraction * 50);
@@ -62,11 +64,11 @@ export function CategoryDial({
           style={{ alignItems: 'center', justifyContent: 'flex-end' }}
         >
           <Svg width="100%" height={small ? 60 : 76} viewBox="0 0 160 84">
-            <Path d={scale.join('')} stroke="#CAC8C0" strokeWidth={2.4} strokeLinecap="round" />
+            <Path d={scale.join('')} stroke="#C7C7C7" strokeWidth={2.4} strokeLinecap="round" />
             {cut > 0 && (
               <Path d={scale.slice(0, cut + 1).join('')} stroke={colors.ink} strokeWidth={2.6} strokeLinecap="round" />
             )}
-            <Circle cx={pin.x} cy={pin.y} r={7.6} fill={colors.orange} stroke={colors.accent} strokeWidth={2.4} />
+            <Circle cx={pin.x} cy={pin.y} r={7.6} fill={accent.pin} stroke={colors.accent} strokeWidth={2.4} />
           </Svg>
           <T
             face="title"

@@ -60,6 +60,7 @@ import {
   s,
   space,
   sizes,
+  Accent,
   colors,
   radius,
   Notice,
@@ -102,6 +103,7 @@ export function Balance({
   hidden: boolean;
   toggle: () => void;
 }) {
+  const accent = useContext(Accent);
   const { look } = useContext(Companion);
   const [analysis, setAnalysis] = useState('expense');
   const [compare, turn] = useState(false);
@@ -244,14 +246,14 @@ export function Balance({
               {(['income', 'expense'] as const).map((k) => {
                 const income = k === 'income',
                   Icon = income ? ArrowDownLeft : ArrowUpRight,
-                  tone = income ? colors.paper : colors.orange;
+                  tone = income ? colors.paper : accent.signal;
                 const canOpen = !!accountIds && (!deviceBook || !income);
                 const style = {
                   ...(!stacked && { flex: 1 }),
                   minHeight: 50,
                   paddingLeft: space.sm,
                   borderLeftWidth: 2,
-                  borderLeftColor: income ? colors.paper : colors.orange,
+                  borderLeftColor: income ? colors.muted : accent.signal,
                   justifyContent: 'center' as const,
                   gap: space.xs,
                 };

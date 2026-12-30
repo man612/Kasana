@@ -33,7 +33,23 @@ import { project } from '../outbox';
 import { OyenStudio } from '../oyen-studio';
 import { Planning } from '../planning';
 import { SyncPanel, useBookSync } from '../sync';
-import { Button, Brand, Card, Choices, Field, Notice, Sheet, T, s, colors, Loading, space } from '../ui';
+import {
+  Tap,
+  Accent,
+  accents,
+  Button,
+  Brand,
+  Card,
+  Choices,
+  Field,
+  Notice,
+  Sheet,
+  T,
+  s,
+  colors,
+  Loading,
+  space,
+} from '../ui';
 import { Balance, BalanceHistory, Detail, Entries } from '../views';
 import { WalletStack } from '../wallet';
 import { WidgetEditor } from '../widget-editor';
@@ -106,6 +122,14 @@ function Book({ id }: { id: string }) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const current = useSharedValue(0);
   const drift = useSharedValue(0);
+  const [blue, setBlue] = useState(false);
+  const accent = blue ? accents.blue : accents.white;
+  const palette = useMutation({
+    networkMode: 'always',
+    scope: { id: 'lajur.accent' },
+    mutationFn: (next: boolean) => storage.write('lajur.accent', next ? 'blue' : null),
+    onSuccess: (_, next) => setBlue(next),
+  });
   const [lights, setLights] = useState(true);
   const lighting = useMutation({
     scope: { id: 'lajur.lights' },
@@ -163,6 +187,7 @@ function Book({ id }: { id: string }) {
     retry: false,
     queryFn: async () => {
       await sync.initialize();
+      setBlue((await storage.read('lajur.accent')) === 'blue');
       setLights((await storage.read('lajur.lights')) !== 'off');
       setWater((await storage.read('lajur.dock')) === 'water');
       setSwipe((await storage.read('lajur.swipe')) !== 'off');
@@ -289,431 +314,475 @@ function Book({ id }: { id: string }) {
   const add = () => show(usable.length ? 'transaction' : 'account');
   const plannedAccounts = project(usable, sync.queue);
   return (
-    <View style={s.screen}>
-      {/* The Android window extends behind the system bars. Only content takes insets. */}
-      {home && lights && (
-        <View
-          testID="window-light"
-          pointerEvents="none"
-          accessible={false}
-          style={{ position: 'absolute', left: 0, right: 0, top: 0, height: top + 280 }}
-        >
-          <Svg width="100%" height="100%">
-            <Defs>
-              <RadialGradient id="windowLight" cx="62%" cy="0%" rx="78%" ry="98%">
-                <Stop offset="0%" stopColor="#FFB888" stopOpacity={0.24} />
-                <Stop offset="62%" stopColor="#EEAC80" stopOpacity={0.075} />
-                <Stop offset="100%" stopColor="#F19756" stopOpacity={0} />
-              </RadialGradient>
-            </Defs>
-            <Rect width="100%" height="100%" fill="url(#windowLight)" />
-          </Svg>
-        </View>
-      )}
-      <SafeAreaView style={s.grow}>
-        <View testID="book-header" style={[s.body, s.spread, { paddingVertical: space.sm }]}>
-          {tab === 'plans' ? (
-            <>
-              <Button
-                iconOnly
-                title="Kembali"
-                icon={ArrowLeft}
-                variant="soft"
-                onPress={() => setTab(originTab.current)}
-              />
-              <T face="title" style={{ flexShrink: 1 }}>
-                Rencana
-              </T>
-            </>
-          ) : home ? (
-            <Brand />
-          ) : (
-            <T face="title" style={{ flexShrink: 1 }}>
-              {tabs[tab].title}
-            </T>
-          )}
-          {home && <View style={s.grow} />}
-          {home ? (
-            <T face="label" tone={colors.muted} style={{ flexShrink: 1, fontSize: 10 }}>
-              {deviceBook ? 'UJI OFFLINE' : __DEV__ ? 'SERVER UJI' : ''}
-            </T>
-          ) : (
-            <View style={[s.grow, { minWidth: 64 }]}>
-              <Oyen roam size={36} nap={hidden} pending={!!pending} joy={sync.posted} />
-            </View>
-          )}
-          {tab !== 'plans' && (
-            <Button
-              title="Rencana"
-              iconOnly
-              icon={CalendarDays}
-              variant="soft"
-              onPress={() => {
-                setPlanKind('budgets');
-                originTab.current = tab;
-                setTab('plans');
-              }}
-            />
-          )}
-          <Button title="Pengaturan" icon={Settings2} iconOnly variant="soft" onPress={() => show('settings')} />
-        </View>
-        <View style={s.grow}>
-          <BlurTargetView ref={target} style={s.grow}>
-            <Workspace
-              tab={tab === 'plans' ? originTab.current : tab}
-              select={selectTab}
-              enabled={tab !== 'plans' && !overlay && swipe}
-            >
-              <Animated.View key={tab} entering={FadeIn.duration(140)} style={s.grow}>
-                <Animated.ScrollView
-                  ref={scroll}
-                  onScroll={water ? onScroll : undefined}
-                  scrollEventThrottle={16}
-                  contentContainerStyle={[s.body, { paddingBottom: tab === 'plans' ? 36 : 102, paddingTop: space.sm }]}
-                  keyboardShouldPersistTaps="handled"
-                  refreshControl={
-                    <RefreshControl refreshing={accounts.isRefetching} tintColor={colors.mint} onRefresh={refresh} />
-                  }
-                >
-                  <Notice message={error?.message} />
-                  {privacy.isError && <Notice message="Pengaturan saldo belum tersimpan. Coba lagi." />}
-                  <SyncPanel sync={sync} accounts={all} hidden={hidden} />
-                  {(home || tab === 'analysis') && (
-                    <Balance
-                      layout={layout}
-                      edit={() => show('widgets')}
-                      plan={(kind) => {
-                        setPlanKind(kind);
-                        originTab.current = 'home';
-                        setTab('plans');
-                      }}
-                      recent={
-                        all.length ? (
-                          <View style={{ gap: space.sm }}>
-                            <View style={s.spread}>
-                              <T face="section" style={s.grow}>
-                                Transaksi terbaru
-                              </T>
-                              <Button title="Lihat semua" variant="link" onPress={() => openJournal()} />
-                            </View>
-                            {journal.isPending ? (
-                              <Loading />
-                            ) : (
-                              <Entries
-                                rows={rows.slice(0, 5)}
-                                accounts={all}
-                                categories={categories.data ?? []}
-                                hidden={hidden}
-                                zone={zone}
-                                select={(row) => {
-                                  setDetail(row);
-                                  show('detail');
-                                }}
-                              />
-                            )}
-                          </View>
-                        ) : null
-                      }
-                      accounts={all}
-                      lights={lights}
-                      openAccount={(accountId) => {
-                        setFrontCard(accountId);
-                        selectTab('accounts');
-                      }}
-                      joy={sync.posted}
-                      pending={!!pending}
-                      standalone={tab === 'analysis'}
-                      categories={categories.data ?? []}
-                      accountIds={all
-                        .filter((a) => !a.excludeFromStats)
-                        .map((a) => a.id)
-                        .join(',')}
-                      total={total}
-                      zone={zone}
-                      hidden={hidden}
-                      toggle={() => {
-                        if (!privacy.isPending) privacy.mutate(!hidden);
-                      }}
-                    />
-                  )}
-                  {tab === 'analysis' ? null : tab === 'plans' ? (
-                    <Planning
-                      initialKind={planKind}
-                      categories={categories.data ?? []}
-                      owner={init.data.id}
-                      balancesReady={accounts.isSuccess && !accounts.isFetching}
-                      accounts={usable}
-                      hidden={hidden}
-                      zone={zone}
-                      repay={
-                        pending || sync.blocked
-                          ? undefined
-                          : (target) => {
-                              setLoan(target);
-                              show('repay');
-                            }
-                      }
-                      confirm={
-                        pending || sync.busy
-                          ? undefined
-                          : (row) => {
-                              setDetail(row);
-                              show('confirm');
-                            }
-                      }
-                      plan={
-                        sync.blocked
-                          ? undefined
-                          : (date) => {
-                              setPlanDate(date);
-                              show('plan');
-                            }
-                      }
-                      refresh={refresh}
-                    />
-                  ) : !all.length ? (
-                    <Card>
-                      <T face="section">Rekening pertama</T>
-                      <T tone={colors.muted}>Mulai dengan saldo tunai, bank, atau e-wallet.</T>
-                      <Button title="Tambah rekening" onPress={create} icon={Plus} />
-                    </Card>
-                  ) : home ? null : tab === 'accounts' ? (
-                    <WalletStack
-                      lights={lights}
-                      accounts={all}
-                      id={frontCard}
-                      choose={setFrontCard}
-                      hidden={hidden}
-                      open={openJournal}
-                      create={create}
-                    />
-                  ) : (
-                    <>
-                      <Field
-                        title="Cari di jurnal"
-                        placeholder="Catatan atau nominal rupiah"
-                        value={search}
-                        onChangeText={setSearch}
-                        maxLength={80}
-                      />
-                      <Choices
-                        value={filter}
-                        select={filterBy}
-                        items={{ '': 'Semua', ...Object.fromEntries(all.map((a) => [a.id, a.name])) }}
-                      />
-                      {!deviceBook && usable.length > 0 && (
-                        <Button
-                          title="Impor mutasi"
-                          icon={ArrowDownToLine}
-                          variant="soft"
-                          disabled={!!pending || sync.blocked}
-                          onPress={() => show('import')}
-                        />
-                      )}
-                      {filteredAccount && (
-                        <BalanceHistory
-                          key={filteredAccount.id}
-                          account={filteredAccount}
-                          zone={zone}
-                          hidden={hidden}
-                        />
-                      )}
-                      {journal.isPending ? (
-                        <Loading />
-                      ) : (
-                        <Entries
-                          rows={rows}
-                          accounts={all}
-                          categories={categories.data ?? []}
-                          hidden={hidden}
-                          zone={zone}
-                          select={(row) => {
-                            setDetail(row);
-                            show('detail');
-                          }}
-                        />
-                      )}
-                      {journal.hasNextPage && (
-                        <Button
-                          variant="soft"
-                          title="Muat lagi"
-                          disabled={journal.isFetchingNextPage}
-                          onPress={() => journal.fetchNextPage()}
-                        />
-                      )}
-                    </>
-                  )}
-                </Animated.ScrollView>
-              </Animated.View>
-            </Workspace>
-          </BlurTargetView>
-          {tab !== 'plans' && (
-            <Dock
-              lights={lights}
-              target={target}
-              tab={tab}
-              select={selectTab}
-              top={(animated) => scroll.current?.scrollTo({ y: 0, animated })}
-              water={water}
-              current={turns}
-              add={add}
-              disabled={sync.blocked}
-              label={usable.length ? 'Tambah transaksi' : 'Buat rekening'}
-            />
-          )}
-        </View>
-        {overlay === 'widgets' && (
-          <WidgetEditor
-            initial={layout}
-            close={close}
-            save={async (next: Placement[]) => {
-              await storage.write(widgetKey, JSON.stringify(next));
-              setLayout(next);
-              close();
-            }}
-          />
+    <Accent.Provider value={accent}>
+      <View style={s.screen}>
+        {/* The Android window extends behind the system bars. Only content takes insets. */}
+        {home && lights && (
+          <View
+            testID="window-light"
+            pointerEvents="none"
+            accessible={false}
+            style={{ position: 'absolute', left: 0, right: 0, top: 0, height: top + 280 }}
+          >
+            <Svg width="100%" height="100%">
+              <Defs>
+                <RadialGradient id="windowLight" cx="62%" cy="0%" rx="78%" ry="98%">
+                  <Stop offset="0%" stopColor={accent.light} stopOpacity={0.18} />
+                  <Stop offset="62%" stopColor={accent.light} stopOpacity={0.055} />
+                  <Stop offset="100%" stopColor={accent.light} stopOpacity={0} />
+                </RadialGradient>
+              </Defs>
+              <Rect width="100%" height="100%" fill="url(#windowLight)" />
+            </Svg>
+          </View>
         )}
-        {overlay === 'settings' && (
-          <Sheet title="Pengaturan" close={close} companion={false}>
-            {(deviceBook || __DEV__) && (
-              <T face="label" tone={colors.muted}>
-                {deviceBook ? 'UJI OFFLINE' : 'SERVER UJI'} · DATA CONTOH
+        <SafeAreaView style={s.grow}>
+          <View testID="book-header" style={[s.body, s.spread, { paddingVertical: space.sm }]}>
+            {tab === 'plans' ? (
+              <>
+                <Button
+                  iconOnly
+                  title="Kembali"
+                  icon={ArrowLeft}
+                  variant="soft"
+                  onPress={() => setTab(originTab.current)}
+                />
+                <T face="title" style={{ flexShrink: 1 }}>
+                  Rencana
+                </T>
+              </>
+            ) : home ? (
+              <Brand />
+            ) : (
+              <T face="title" style={{ flexShrink: 1 }}>
+                {tabs[tab].title}
               </T>
             )}
-            <View style={[s.spread, { minHeight: 48 }]}>
-              <View style={s.grow}>
-                <T face="button">Efek cahaya</T>
-                <T face="caption" tone={colors.muted}>
-                  Pendar dompet dan pantulan kartu
-                </T>
-              </View>
-              <Switch
-                accessibilityLabel="Efek cahaya"
-                value={lights}
-                thumbColor={colors.paper}
-                disabled={lighting.isPending}
-                trackColor={{ false: colors.raised, true: colors.accent }}
-                onValueChange={(value) => lighting.mutate(value)}
-              />
-            </View>
-            {lighting.isError && <Notice message="Pilihan cahaya belum tersimpan. Coba lagi." />}
-            <Button title="Susun widget Dasbor" variant="soft" onPress={() => show('widgets')} />
-            <OyenStudio />
-            <Choices
-              title="Navigasi"
-              items={{ glass: 'Kaca', water: 'Air' }}
-              value={water ? 'water' : 'glass'}
-              select={(v) => {
-                setWater(v === 'water');
-                void storage.write('lajur.dock', v).catch(() => undefined);
-              }}
-            />
-            <Choices
-              title="Geser halaman"
-              items={{ on: 'Aktif', off: 'Nonaktif' }}
-              value={swipe ? 'on' : 'off'}
-              select={(v) => {
-                setSwipe(v === 'on');
-                void storage.write('lajur.swipe', v).catch(() => undefined);
-              }}
-            />
-            <Choices
-              title="Zona waktu jurnal"
-              value={zone}
-              items={Object.fromEntries(Object.keys(zones).map((k) => [k, k]))}
-              select={(k) => {
-                if (!zoneChange.isPending && k !== zone) zoneChange.mutate(k as Zone);
-              }}
-            />
-            <Notice message={zoneChange.error?.message} />
-            <T tone={colors.muted}>
-              {zoneChange.isPending ? 'Menyimpan zona waktu…' : 'Indonesia · Rupiah (IDR) · ' + zone}
-            </T>
-            {deviceBook ? (
-              <T>
-                Data uji tersimpan di HP ini saja. Jangan masukkan data pribadi. Buku ini tidak akan dikirim ke server.
+            {home && <View style={s.grow} />}
+            {home ? (
+              <T face="label" tone={colors.muted} style={{ flexShrink: 1, fontSize: 10 }}>
+                {deviceBook ? 'UJI OFFLINE' : __DEV__ ? 'SERVER UJI' : ''}
               </T>
             ) : (
-              <>
-                <Notice message={logout.error?.message} />
-                <Button
-                  variant="soft"
-                  title="Keluar"
-                  disabled={logout.isPending || sync.busy || zoneChange.isPending}
-                  onPress={() => logout.mutate()}
-                />
-              </>
+              <View style={[s.grow, { minWidth: 64 }]}>
+                <Oyen roam size={36} nap={hidden} pending={!!pending} joy={sync.posted} />
+              </View>
             )}
-          </Sheet>
-        )}
-        {overlay === 'account' && (
-          <AccountForm
-            hidden={hidden}
-            close={close}
-            done={() => {
-              close();
-              void refresh();
-            }}
-          />
-        )}
-        {overlay === 'detail' && detail && (
-          <Sheet title="Detail transaksi" close={close} concealed={hidden}>
-            <Detail
-              entry={detail}
-              visibility={() => show('visibility')}
-              edit={
-                selectedAccount && !pending && detail.reviewVersion && detail.transferNature === 'not_transfer'
-                  ? () => show('edit')
-                  : undefined
-              }
-              zone={zone}
-              refund={() => {
-                if (!pending) show('refund');
+            {tab !== 'plans' && (
+              <Button
+                title="Rencana"
+                iconOnly
+                icon={CalendarDays}
+                variant="soft"
+                onPress={() => {
+                  setPlanKind('budgets');
+                  originTab.current = tab;
+                  setTab('plans');
+                }}
+              />
+            )}
+            <Button title="Pengaturan" icon={Settings2} iconOnly variant="soft" onPress={() => show('settings')} />
+          </View>
+          <View style={s.grow}>
+            <BlurTargetView ref={target} style={s.grow}>
+              <Workspace
+                tab={tab === 'plans' ? originTab.current : tab}
+                select={selectTab}
+                enabled={tab !== 'plans' && !overlay && swipe}
+              >
+                <Animated.View key={tab} entering={FadeIn.duration(140)} style={s.grow}>
+                  <Animated.ScrollView
+                    ref={scroll}
+                    onScroll={water ? onScroll : undefined}
+                    scrollEventThrottle={16}
+                    contentContainerStyle={[
+                      s.body,
+                      { paddingBottom: tab === 'plans' ? 36 : 102, paddingTop: space.sm },
+                    ]}
+                    keyboardShouldPersistTaps="handled"
+                    refreshControl={
+                      <RefreshControl refreshing={accounts.isRefetching} tintColor={colors.mint} onRefresh={refresh} />
+                    }
+                  >
+                    <Notice message={error?.message} />
+                    {privacy.isError && <Notice message="Pengaturan saldo belum tersimpan. Coba lagi." />}
+                    <SyncPanel sync={sync} accounts={all} hidden={hidden} />
+                    {(home || tab === 'analysis') && (
+                      <Balance
+                        layout={layout}
+                        edit={() => show('widgets')}
+                        plan={(kind) => {
+                          setPlanKind(kind);
+                          originTab.current = 'home';
+                          setTab('plans');
+                        }}
+                        recent={
+                          all.length ? (
+                            <View style={{ gap: space.sm }}>
+                              <View style={s.spread}>
+                                <T face="section" style={s.grow}>
+                                  Transaksi terbaru
+                                </T>
+                                <Button title="Lihat semua" variant="link" onPress={() => openJournal()} />
+                              </View>
+                              {journal.isPending ? (
+                                <Loading />
+                              ) : (
+                                <Entries
+                                  rows={rows.slice(0, 5)}
+                                  accounts={all}
+                                  categories={categories.data ?? []}
+                                  hidden={hidden}
+                                  zone={zone}
+                                  select={(row) => {
+                                    setDetail(row);
+                                    show('detail');
+                                  }}
+                                />
+                              )}
+                            </View>
+                          ) : null
+                        }
+                        accounts={all}
+                        lights={lights}
+                        openAccount={(accountId) => {
+                          setFrontCard(accountId);
+                          selectTab('accounts');
+                        }}
+                        joy={sync.posted}
+                        pending={!!pending}
+                        standalone={tab === 'analysis'}
+                        categories={categories.data ?? []}
+                        accountIds={all
+                          .filter((a) => !a.excludeFromStats)
+                          .map((a) => a.id)
+                          .join(',')}
+                        total={total}
+                        zone={zone}
+                        hidden={hidden}
+                        toggle={() => {
+                          if (!privacy.isPending) privacy.mutate(!hidden);
+                        }}
+                      />
+                    )}
+                    {tab === 'analysis' ? null : tab === 'plans' ? (
+                      <Planning
+                        initialKind={planKind}
+                        categories={categories.data ?? []}
+                        owner={init.data.id}
+                        balancesReady={accounts.isSuccess && !accounts.isFetching}
+                        accounts={usable}
+                        hidden={hidden}
+                        zone={zone}
+                        repay={
+                          pending || sync.blocked
+                            ? undefined
+                            : (target) => {
+                                setLoan(target);
+                                show('repay');
+                              }
+                        }
+                        confirm={
+                          pending || sync.busy
+                            ? undefined
+                            : (row) => {
+                                setDetail(row);
+                                show('confirm');
+                              }
+                        }
+                        plan={
+                          sync.blocked
+                            ? undefined
+                            : (date) => {
+                                setPlanDate(date);
+                                show('plan');
+                              }
+                        }
+                        refresh={refresh}
+                      />
+                    ) : !all.length ? (
+                      <Card>
+                        <T face="section">Rekening pertama</T>
+                        <T tone={colors.muted}>Mulai dengan saldo tunai, bank, atau e-wallet.</T>
+                        <Button title="Tambah rekening" onPress={create} icon={Plus} />
+                      </Card>
+                    ) : home ? null : tab === 'accounts' ? (
+                      <WalletStack
+                        lights={lights}
+                        accounts={all}
+                        id={frontCard}
+                        choose={setFrontCard}
+                        hidden={hidden}
+                        open={openJournal}
+                        create={create}
+                      />
+                    ) : (
+                      <>
+                        <Field
+                          title="Cari di jurnal"
+                          placeholder="Catatan atau nominal rupiah"
+                          value={search}
+                          onChangeText={setSearch}
+                          maxLength={80}
+                        />
+                        <Choices
+                          value={filter}
+                          select={filterBy}
+                          items={{ '': 'Semua', ...Object.fromEntries(all.map((a) => [a.id, a.name])) }}
+                        />
+                        {!deviceBook && usable.length > 0 && (
+                          <Button
+                            title="Impor mutasi"
+                            icon={ArrowDownToLine}
+                            variant="soft"
+                            disabled={!!pending || sync.blocked}
+                            onPress={() => show('import')}
+                          />
+                        )}
+                        {filteredAccount && (
+                          <BalanceHistory
+                            key={filteredAccount.id}
+                            account={filteredAccount}
+                            zone={zone}
+                            hidden={hidden}
+                          />
+                        )}
+                        {journal.isPending ? (
+                          <Loading />
+                        ) : (
+                          <Entries
+                            rows={rows}
+                            accounts={all}
+                            categories={categories.data ?? []}
+                            hidden={hidden}
+                            zone={zone}
+                            select={(row) => {
+                              setDetail(row);
+                              show('detail');
+                            }}
+                          />
+                        )}
+                        {journal.hasNextPage && (
+                          <Button
+                            variant="soft"
+                            title="Muat lagi"
+                            disabled={journal.isFetchingNextPage}
+                            onPress={() => journal.fetchNextPage()}
+                          />
+                        )}
+                      </>
+                    )}
+                  </Animated.ScrollView>
+                </Animated.View>
+              </Workspace>
+            </BlurTargetView>
+            {tab !== 'plans' && (
+              <Dock
+                lights={lights}
+                target={target}
+                tab={tab}
+                select={selectTab}
+                top={(animated) => scroll.current?.scrollTo({ y: 0, animated })}
+                water={water}
+                current={turns}
+                add={add}
+                disabled={sync.blocked}
+                label={usable.length ? 'Tambah transaksi' : 'Buat rekening'}
+              />
+            )}
+          </View>
+          {overlay === 'widgets' && (
+            <WidgetEditor
+              initial={layout}
+              close={close}
+              save={async (next: Placement[]) => {
+                await storage.write(widgetKey, JSON.stringify(next));
+                setLayout(next);
+                close();
               }}
             />
-          </Sheet>
-        )}
-        {(overlay === 'edit' || overlay === 'visibility' || overlay === 'confirm') && detail && selectedAccount && (
-          <ChangeForm
-            hidden={hidden}
-            entry={detail}
-            account={selectedAccount}
-            confirm={overlay === 'confirm'}
-            visibility={overlay === 'visibility'}
-            zone={zone}
-            close={close}
-            save={sync.save}
-          />
-        )}
-        {overlay === 'import' && (
-          <ImportReview
-            accounts={usable}
-            categories={categories.data ?? []}
-            initial={usable.some((a) => a.id === filter) ? filter : ''}
-            zone={zone}
-            hidden={hidden}
-            close={close}
-            refresh={refresh}
-            enabled={!pending && !sync.blocked}
-          />
-        )}
-        {(overlay === 'repay' || overlay === 'transaction' || overlay === 'plan' || overlay === 'refund') && (
-          <TransactionForm
-            hidden={hidden}
-            zone={zone}
-            loan={overlay === 'repay' ? loan : undefined}
-            planDate={planDate}
-            planning={overlay === 'plan'}
-            accounts={plannedAccounts}
-            projected={!!pending}
-            categories={categories.data ?? []}
-            initial={usable.some((a) => a.id === filter) ? filter : ''}
-            refund={overlay === 'refund' ? detail : undefined}
-            close={close}
-            save={sync.save}
-          />
-        )}
-      </SafeAreaView>
-    </View>
+          )}
+          {overlay === 'settings' && (
+            <Sheet title="Pengaturan" close={close} companion={false}>
+              {(deviceBook || __DEV__) && (
+                <T face="label" tone={colors.muted}>
+                  {deviceBook ? 'UJI OFFLINE' : 'SERVER UJI'} · DATA CONTOH
+                </T>
+              )}
+              <View style={[s.spread, { minHeight: 48 }]}>
+                <View style={s.grow}>
+                  <T face="button">Efek cahaya</T>
+                  <T face="caption" tone={colors.muted}>
+                    Pendar dompet dan pantulan kartu
+                  </T>
+                </View>
+                <Switch
+                  accessibilityLabel="Efek cahaya"
+                  value={lights}
+                  thumbColor={lights ? accent.glyph : colors.paper}
+                  disabled={lighting.isPending}
+                  trackColor={{ false: colors.raised, true: accent.action }}
+                  onValueChange={(value) => lighting.mutate(value)}
+                />
+              </View>
+              {lighting.isError && <Notice message="Pilihan cahaya belum tersimpan. Coba lagi." />}
+              <View
+                accessibilityRole="radiogroup"
+                accessibilityLabel="Aksen Dasbor"
+                style={[s.spread, { flexWrap: 'wrap' }]}
+              >
+                <T face="button">Aksen Dasbor</T>
+                <View style={s.row}>
+                  {(['white', 'blue'] as const).map((key) => {
+                    const active = key === (blue ? 'blue' : 'white');
+                    const label = key === 'blue' ? 'Biru' : 'Putih';
+                    return (
+                      <Tap
+                        key={key}
+                        accessibilityRole="radio"
+                        accessibilityLabel={'Aksen ' + label}
+                        aria-checked={active}
+                        disabled={palette.isPending}
+                        onPress={() => {
+                          if (!active) palette.mutate(key === 'blue');
+                        }}
+                        style={[
+                          s.touch,
+                          {
+                            borderRadius: 28,
+                            paddingHorizontal: space.md,
+                            backgroundColor: active ? accents[key].action : colors.raised,
+                          },
+                        ]}
+                      >
+                        <T face="button" tone={active ? accents[key].glyph : colors.text}>
+                          {label}
+                        </T>
+                      </Tap>
+                    );
+                  })}
+                </View>
+              </View>
+              {palette.isError && <Notice message="Pilihan aksen belum tersimpan. Coba lagi." />}
+              <Button title="Susun widget Dasbor" variant="soft" onPress={() => show('widgets')} />
+              <OyenStudio />
+              <Choices
+                title="Navigasi"
+                items={{ glass: 'Kaca', water: 'Air' }}
+                value={water ? 'water' : 'glass'}
+                select={(v) => {
+                  setWater(v === 'water');
+                  void storage.write('lajur.dock', v).catch(() => undefined);
+                }}
+              />
+              <Choices
+                title="Geser halaman"
+                items={{ on: 'Aktif', off: 'Nonaktif' }}
+                value={swipe ? 'on' : 'off'}
+                select={(v) => {
+                  setSwipe(v === 'on');
+                  void storage.write('lajur.swipe', v).catch(() => undefined);
+                }}
+              />
+              <Choices
+                title="Zona waktu jurnal"
+                value={zone}
+                items={Object.fromEntries(Object.keys(zones).map((k) => [k, k]))}
+                select={(k) => {
+                  if (!zoneChange.isPending && k !== zone) zoneChange.mutate(k as Zone);
+                }}
+              />
+              <Notice message={zoneChange.error?.message} />
+              <T tone={colors.muted}>
+                {zoneChange.isPending ? 'Menyimpan zona waktu…' : 'Indonesia · Rupiah (IDR) · ' + zone}
+              </T>
+              {deviceBook ? (
+                <T>
+                  Data uji tersimpan di HP ini saja. Jangan masukkan data pribadi. Buku ini tidak akan dikirim ke
+                  server.
+                </T>
+              ) : (
+                <>
+                  <Notice message={logout.error?.message} />
+                  <Button
+                    variant="soft"
+                    title="Keluar"
+                    disabled={logout.isPending || sync.busy || zoneChange.isPending}
+                    onPress={() => logout.mutate()}
+                  />
+                </>
+              )}
+            </Sheet>
+          )}
+          {overlay === 'account' && (
+            <AccountForm
+              hidden={hidden}
+              close={close}
+              done={() => {
+                close();
+                void refresh();
+              }}
+            />
+          )}
+          {overlay === 'detail' && detail && (
+            <Sheet title="Detail transaksi" close={close} concealed={hidden}>
+              <Detail
+                entry={detail}
+                visibility={() => show('visibility')}
+                edit={
+                  selectedAccount && !pending && detail.reviewVersion && detail.transferNature === 'not_transfer'
+                    ? () => show('edit')
+                    : undefined
+                }
+                zone={zone}
+                refund={() => {
+                  if (!pending) show('refund');
+                }}
+              />
+            </Sheet>
+          )}
+          {(overlay === 'edit' || overlay === 'visibility' || overlay === 'confirm') && detail && selectedAccount && (
+            <ChangeForm
+              hidden={hidden}
+              entry={detail}
+              account={selectedAccount}
+              confirm={overlay === 'confirm'}
+              visibility={overlay === 'visibility'}
+              zone={zone}
+              close={close}
+              save={sync.save}
+            />
+          )}
+          {overlay === 'import' && (
+            <ImportReview
+              accounts={usable}
+              categories={categories.data ?? []}
+              initial={usable.some((a) => a.id === filter) ? filter : ''}
+              zone={zone}
+              hidden={hidden}
+              close={close}
+              refresh={refresh}
+              enabled={!pending && !sync.blocked}
+            />
+          )}
+          {(overlay === 'repay' || overlay === 'transaction' || overlay === 'plan' || overlay === 'refund') && (
+            <TransactionForm
+              hidden={hidden}
+              zone={zone}
+              loan={overlay === 'repay' ? loan : undefined}
+              planDate={planDate}
+              planning={overlay === 'plan'}
+              accounts={plannedAccounts}
+              projected={!!pending}
+              categories={categories.data ?? []}
+              initial={usable.some((a) => a.id === filter) ? filter : ''}
+              refund={overlay === 'refund' ? detail : undefined}
+              close={close}
+              save={sync.save}
+            />
+          )}
+        </SafeAreaView>
+      </View>
+    </Accent.Provider>
   );
 }

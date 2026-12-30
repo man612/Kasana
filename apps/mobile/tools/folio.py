@@ -22,7 +22,7 @@ scene.view_settings.view_transform='AgX'
 scene.view_settings.look='AgX - Medium High Contrast'
 world=bpy.data.worlds.new("Studio")
 world.use_nodes=True
-world.node_tree.nodes['Background'].inputs[0].default_value=(0.25,0.245,0.23,1)
+world.node_tree.nodes['Background'].inputs[0].default_value=(0.25,0.25,0.25,1)
 scene.world=world
 bpy.ops.object.camera_add(location=(0,0,12))
 scene.camera=bpy.context.object
@@ -39,10 +39,10 @@ def strip(loc, width, height, power, color):
     light.data.color=color
     light.data.energy=power
 
-strip((-5,5,4),7,1.2,410,(1,.98,.94))
-strip((4,4,1.5),5,.8,440,(1,.94,.90))
-strip((6,-2,2),2,5,225,(1,.86,.74))
-strip((-3,-5,2),6,.55,155,(.97,.94,.91))
+strip((-5,5,4),7,1.2,410,(1,1,1))
+strip((4,4,1.5),5,.8,440,(1,1,1))
+strip((6,-2,2),2,5,225,(1,1,1))
+strip((-3,-5,2),6,.55,155,(1,1,1))
 strip((1,3.8,7),4,.36,125,(1,1,1))
 
 def finish(name,color,metal,rough,grain=0):
@@ -64,12 +64,12 @@ def finish(name,color,metal,rough,grain=0):
         m.node_tree.links.new(bump.outputs['Normal'],bs.inputs['Normal'])
     return m
 
-paper=finish('Uncoated cotton',(.78,.74,.66),.04,.68,.22)
-ink=finish('Inset ink',(.009,.008,.008),.12,.44)
-tangerine=finish('Vermilion',(.99,.101,.004),.13,.32)
+paper=finish('Uncoated cotton',(.93,.93,.93),.04,.68,.22)
+ink=finish('Inset ink',(.009,.009,.009),.12,.44)
+foil=finish('Black foil',(.021,.021,.021),.52,.32)
 leather=finish('Pebble leather',(.006,.006,.006),.09,.58,.66)
-edge=finish('Burnished edge',(.048,.045,.044),.18,.34)
-thread=finish('Waxed thread',(.093,.089,.085),.01,.65,.32)
+edge=finish('Burnished edge',(.046,.046,.046),.18,.34)
+thread=finish('Waxed thread',(.09,.09,.09),.01,.65,.32)
 parts=[]
 def plate(name,points,z,depth,bevel,material):
     mesh=bpy.data.meshes.new(name)
@@ -103,7 +103,7 @@ def render(name,width,height):
 plate('Cotton',[(-5.1,3.3),(5.1,3.3),(5.1,-3.3),(-5.1,-3.3)],0,.1,.02,paper)
 # Offset ink on cotton. A terraced relief crosses the edge of the sun.
 disc=[(3.18+.86*math.cos(i*math.pi/60),1.67-.86*math.sin(i*math.pi/60)) for i in range(120)]
-plate('Sun',disc,.024,.026,.013,tangerine)
+plate('Sun',disc,.024,.026,.013,foil)
 for i in range(12):
     line=[]
     for j in range(90):

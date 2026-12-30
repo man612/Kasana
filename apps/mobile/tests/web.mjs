@@ -213,6 +213,12 @@ try {
   await eye('Angkat kartu Dompet').waitFor();
   await p.getByTestId('pocket-light').waitFor();
   await eye('Pengaturan').click();
+  const white = eye('Aksen Putih'),
+    blue = eye('Aksen Biru');
+  assert.equal(await white.getAttribute('aria-checked'), 'true');
+  await blue.click();
+  await p.getByRole('radio', { name: 'Aksen Biru', checked: true }).waitFor();
+  assert.equal(await white.getAttribute('aria-checked'), 'false');
   const lighting = eye('Efek cahaya');
   assert.equal(await lighting.isChecked(), true);
   await lighting.click();
@@ -221,6 +227,9 @@ try {
   await eye('Tutup').first().click();
   await eye('Pengaturan').click();
   assert.equal(await lighting.isChecked(), false);
+  assert.equal(await blue.getAttribute('aria-checked'), 'true');
+  await white.click();
+  await p.getByRole('radio', { name: 'Aksen Putih', checked: true }).waitFor();
   await lighting.click();
   await p.getByTestId('pocket-light').waitFor();
   await eye('Tutup').first().click();

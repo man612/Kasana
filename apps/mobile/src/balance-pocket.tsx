@@ -18,7 +18,7 @@ import { deckSwipeIndex, pocketSlots, pocketRatio, pocketPose } from './deck';
 import { type Account, kinds, money } from './ledger';
 import { tick } from './motion';
 import { SwipeContext } from './navigation';
-import { colors, motion, s, space, T, Tap } from './ui';
+import { Accent, colors, motion, s, space, T, Tap } from './ui';
 
 export function useCardPress() {
   // On web, releasing inside a Pressable can also emit a click after a pan.
@@ -72,6 +72,7 @@ function PocketCard({
   width: number;
   reduced: boolean;
 }) {
+  const accent = useContext(Accent);
   const position = useSharedValue(side);
   useEffect(() => {
     position.value = reduced ? side : withSpring(side, motion.spring);
@@ -97,9 +98,9 @@ function PocketCard({
           aspectRatio: 1.586,
           borderRadius: 18,
           borderWidth: 1,
-          borderColor: side ? '#FFFFFF30' : '#EFEDE4',
+          borderColor: side ? '#FFFFFF30' : '#FFFFFF',
           overflow: 'hidden',
-          backgroundColor: side ? (side < 0 ? colors.orange : '#696762') : '#E8E6DE',
+          backgroundColor: side ? (side < 0 ? accent.edge : '#515151') : '#EEEEEE',
         },
         move,
       ]}
@@ -145,6 +146,7 @@ export function BalancePocket({
   open: (id: string) => void;
   children: ReactNode;
 }) {
+  const accent = useContext(Accent);
   const [selected, select] = useState<string>();
   const [raised, raise] = useState(false);
   const [measured, measure] = useState(0);
@@ -222,9 +224,9 @@ export function BalancePocket({
           <Svg width="100%" height="100%">
             <Defs>
               <RadialGradient id="pocketLight" cx="50%" cy="50%" rx="50%" ry="50%">
-                <Stop offset="0%" stopColor="#FFEAD3" stopOpacity={0.43} />
-                <Stop offset="68%" stopColor="#F5C7A1" stopOpacity={0.16} />
-                <Stop offset="100%" stopColor="#FFD2A4" stopOpacity={0} />
+                <Stop offset="0%" stopColor={accent.light} stopOpacity={0.43} />
+                <Stop offset="68%" stopColor={accent.light} stopOpacity={0.16} />
+                <Stop offset="100%" stopColor={accent.light} stopOpacity={0} />
               </RadialGradient>
             </Defs>
             <Rect width="100%" height="100%" fill="url(#pocketLight)" />
@@ -247,7 +249,7 @@ export function BalancePocket({
                   right: 0,
                   bottom: -65,
                   height: 80,
-                  backgroundColor: '#353430',
+                  backgroundColor: '#353535',
                   borderTopLeftRadius: 28,
                   borderTopRightRadius: 28,
                 }}

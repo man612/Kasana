@@ -1,6 +1,15 @@
 import { BlurView } from 'expo-blur';
 import { ChartColumnIncreasing, LayoutGrid, NotebookText, Plus, Wallet } from 'lucide-react-native';
-import { type ComponentRef, type RefObject, type ReactNode, useRef, useState, useEffect, createContext } from 'react';
+import {
+  type ComponentRef,
+  type RefObject,
+  type ReactNode,
+  useRef,
+  useContext,
+  useState,
+  useEffect,
+  createContext,
+} from 'react';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -17,7 +26,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { dockFocus } from './kinetik';
 import { tick } from './motion';
 import { rail, scrub, slot, swipe, swipePreview } from './rail';
-import { T, Tap, colors, motion, s, space } from './ui';
+import { Accent, T, Tap, colors, motion, s, space } from './ui';
 
 export const tabs = {
   home: { title: 'Dasbor', icon: LayoutGrid },
@@ -185,6 +194,7 @@ export function Dock({
   current: SharedValue<number>;
 }) {
   const [width, measure] = useState(0);
+  const accent = useContext(Accent);
   const selected = order.indexOf(tab);
   const reduced = useReducedMotion();
   const { cell, extra } = rail(width);
@@ -265,7 +275,7 @@ export function Dock({
       />
     );
   const surface = {
-    backgroundColor: reduced || (!renderEffect && Platform.OS === 'android') ? colors.panel : '#20201FE8',
+    backgroundColor: reduced || (!renderEffect && Platform.OS === 'android') ? colors.panel : '#202020E8',
   };
   return (
     <View style={nav.frame}>
@@ -307,10 +317,10 @@ export function Dock({
           accessibilityRole="button"
           accessibilityLabel={label}
           onPress={add}
-          style={[s.touch, s.grow, { backgroundColor: colors.orange }, { opacity: disabled ? 0.45 : 1 }]}
+          style={[s.touch, s.grow, { backgroundColor: accent.action }, { opacity: disabled ? 0.45 : 1 }]}
         >
           {water && !reduced && <Animated.View style={[nav.bubble, spin]} />}
-          <Plus color={colors.ink} size={29} strokeWidth={1.9} />
+          <Plus color={accent.glyph} size={29} strokeWidth={1.9} />
         </Tap>
       </View>
     </View>
@@ -331,7 +341,7 @@ const nav = StyleSheet.create({
     overflow: 'hidden',
     borderRadius: 36,
     boxShadow: 'inset 0 1px 1px #ffffff61, 0 5px 12px #0004',
-    backgroundColor: '#17171677',
+    backgroundColor: '#17171777',
   },
   slot: { alignItems: 'center', justifyContent: 'center', height: '100%', overflow: 'hidden' },
   caption: { position: 'absolute', alignItems: 'center' },

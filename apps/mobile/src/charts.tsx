@@ -7,7 +7,7 @@ import { money, type MonthlyBalance } from './ledger';
 import { sliceAt, share } from './ring';
 import { Amount, Progress, Tap, space, sizes, colors, motion, s, T } from './ui';
 
-const hues = [colors.expense, colors.accent, colors.lavender, colors.mint, colors.muted];
+const hues = [colors.paper, '#969696', '#D1D1D1', '#777777', '#B9B9B9'];
 export const seriesColor = (index: number) => hues[index % hues.length];
 // Always pair the chart with exact text. No arcs, paths or inferred proportions when masked.
 export function Breakdown({

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { ArrowUpRight } from 'lucide-react-native';
-import { useRef, useState, type ComponentRef } from 'react';
+import { useContext, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
@@ -8,7 +8,7 @@ import { api } from './api';
 import { flowPaths } from './flow-matrix';
 import { MonthBar, InkMarker } from './kinetik-ledger';
 import { localTime, money, period, type Zone } from './ledger';
-import { Loading, Amount, Tap, Card, Enter, Notice, T, s, colors, space, radius, sizes } from './ui';
+import { Loading, Amount, Tap, Card, Enter, Notice, T, s, Accent, colors, space, radius, sizes } from './ui';
 
 type Month = { periodStart: string; income: number; expenses: number; netFlow: number };
 const monthName = (day: string) =>
@@ -52,6 +52,7 @@ export function DotFlow({
   const flow = useFlow(anchor, zone, accountIds);
   const months = flow.data?.periods ?? [];
   const { width, fontScale } = useWindowDimensions();
+  const accent = useContext(Accent);
   const dots = flowPaths(months.map((m) => m.netFlow));
   return (
     <Tap
@@ -85,7 +86,7 @@ export function DotFlow({
           >
             {dots.map((d, i) =>
               d ? (
-                <Path key={i} d={d} opacity={i === 0 ? 0.55 : 1} fill={i === 2 ? colors.orange : colors.paper} />
+                <Path key={i} d={d} opacity={i === 0 ? 0.55 : 1} fill={i === 2 ? accent.signal : colors.paper} />
               ) : null,
             )}
           </Svg>
@@ -185,11 +186,11 @@ export function CompareMonths({
                   gap: space.xs,
                   alignItems: 'flex-end',
                   borderBottomWidth: 1,
-                  borderColor: selected ? colors.muted : '#887C67',
+                  borderColor: selected ? colors.muted : '#787878',
                 }}
               >
-                <MonthBar fraction={m.income / peak} tone={selected ? colors.mint : '#006047'} active={selected} />
-                <MonthBar fraction={m.expenses / peak} tone={selected ? colors.expense : '#9A3D18'} active={selected} />
+                <MonthBar fraction={m.income / peak} tone={selected ? colors.mint : '#151515'} active={selected} />
+                <MonthBar fraction={m.expenses / peak} tone={selected ? colors.expense : '#727272'} active={selected} />
               </View>
               <T face="caption" tone={selected ? colors.paper : colors.ink}>
                 {label}
@@ -199,10 +200,10 @@ export function CompareMonths({
         })}
       </ScrollView>
       <View style={[s.spread, { flexWrap: 'wrap' }]}>
-        <T face={compact ? 'caption' : 'button'} tone="#00513F">
+        <T face={compact ? 'caption' : 'button'} tone="#181818">
           Masuk {money(picked.income)}
         </T>
-        <T face={compact ? 'caption' : 'button'} tone="#862E13">
+        <T face={compact ? 'caption' : 'button'} tone="#474747">
           Keluar {money(picked.expenses)}
         </T>
       </View>
