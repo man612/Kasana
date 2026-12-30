@@ -1,6 +1,6 @@
 # Lajur. • 30 Desember 2026
 
-Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-indonesia), branch `product/expo-indonesia`. HEAD kode produk `f97b9fdbd361d7393d72aaff0b61f9da6709706f`. Gunakan `git rev-parse HEAD` untuk revisi termasuk catatan ini. [Cara menjalankan dan menguji](EXPO.md).
+Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-indonesia), branch `product/expo-indonesia`. HEAD kode produk `aaffc0fce70873510c73869eff27a92bbac97693`. Gunakan `git rev-parse HEAD` untuk revisi termasuk catatan ini. [Cara menjalankan dan menguji](EXPO.md).
 
 ## Mulai dari akun atau komputer baru
 
@@ -8,6 +8,14 @@ Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-in
 2. Baca [AGENTS.md](../AGENTS.md) dan [setup Expo](EXPO.md). Cocokkan `git rev-parse HEAD` dengan `git ls-remote origin refs/heads/product/expo-indonesia`. Pastikan hanya satu penulis Git aktif. Lanjutkan di sini, jangan membuat proyek Expo kedua atau kembali ke branch Compose.
 3. Gunakan Node dari .nvmrc. Dari root jalankan `bash patches/runtime-dependencies/stage-ci.sh`, `npm ci`, lalu `bash scripts/mobile-dev.sh`. Buka terminal kedua untuk aplikasi. Server uji dan Metro menggunakan loopback 8090 dan 8091. Gunakan akun sintetis baru. Kredensial, isi database, perangkat, kunci tanda tangan, koneksi SSH, APK dan peluncur per lingkungan tidak dibagikan lewat Git.
 4. Sebelum berpindah akun, catat revisi kode, bukti dan batas verifikasi di sini. Commit dan dorong perubahan hanya ke branch produk sesuai izin pemilik. Cocokkan hash di GitHub sebelum beralih. Riwayat lengkap ada di Git.
+
+## Kondisi produk saat ini
+
+Android terhubung sudah diuji di Moto G45. iOS baru sampai prebuild dan ekspor. Mulai dari bagian **Berikutnya** di bawah untuk batas pengujian. Beranda menampilkan saldo yang tercatat. Rencana menampilkan proyeksi terpisah.
+
+Di `aaffc0fce`, kalender memakai tanggal lokal dari periode terbuka terdekat tiap tagihan manual. Pilih tanggal dan nama tagihan untuk membayar atau melewati periode. Proyeksi menghitung semua jadwal dan satu periode per tagihan IDR dengan sumber valid. Proyeksi menunggu data saldo dan tagihan selesai diperbarui. Pencatatan otomatis dan tagihan tanpa nominal tidak dimasukkan.
+
+Pada Moto G45, tagihan sintetis Rp32.000 menghasilkan proyeksi Dompet Rp436.000 dari saldo Rp468.000. Melewati periode 30 Desember 2026 menggeser penanda ke 30 Januari 2027 di WITA, WIT dan WIB. Pengaturan uji kembali ke WIB. API mengonfirmasi nol pembayaran, saldo gabungan Rp489.000 dan lima baris jurnal semula. Di Chromium, pembayaran dari kalender menurunkan saldo Rp462.500 menjadi Rp430.500, sementara proyeksi periode berikutnya Rp398.500. Lint, typecheck, 14 tes mobile, alur web dan ekspor dev Android serta iOS berhasil.
 
 ## Asal dan modifikasi
 
