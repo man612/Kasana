@@ -296,7 +296,7 @@ function Book({ id }: { id: string }) {
             {deviceBook ? 'UJI OFFLINE' : __DEV__ ? 'SERVER UJI' : ''}
           </T>
         ) : (
-          <Oyen size={43} nap={hidden} rest={!!overlay} joy={sync.posted} />
+          <Oyen size={43} nap={hidden} pending={!!pending} joy={sync.posted} />
         )}
         {tab !== 'plans' && (
           <Button
@@ -336,7 +336,7 @@ function Book({ id }: { id: string }) {
                 {(home || tab === 'analysis') && (
                   <Balance
                     joy={sync.posted}
-                    covered={!!overlay}
+                    pending={!!pending}
                     standalone={tab === 'analysis'}
                     categories={categories.data ?? []}
                     accountIds={all
@@ -477,7 +477,7 @@ function Book({ id }: { id: string }) {
         )}
       </View>
       {overlay === 'settings' && (
-        <Sheet title="Pengaturan" close={close}>
+        <Sheet title="Pengaturan" close={close} companion={false}>
           {(deviceBook || __DEV__) && (
             <T face="label" tone={colors.muted}>
               {deviceBook ? 'UJI OFFLINE' : 'SERVER UJI'} · DATA CONTOH
@@ -485,7 +485,7 @@ function Book({ id }: { id: string }) {
           )}
           <Card>
             <View style={s.row}>
-              <Oyen size={76} />
+              <Oyen panel size={76} />
               <T face="section">Oyen</T>
             </View>
             <Choices title="Warna bulu" value={cat.coat} select={(v) => cat.choose(v as Coat)} items={coats} />

@@ -104,7 +104,7 @@ export class Outbox {
   // A timeout or failed receipt must leave the head in place, including on restart.
   async drain(
     deliver: (item: Pending, cancel: boolean) => Promise<void>,
-    publish: (rows: Pending[]) => void,
+    publish: (rows: Pending[], posted: boolean) => void,
     one = false,
   ) {
     let rows = await this.read();
@@ -114,7 +114,8 @@ export class Outbox {
       await deliver(item, cancelling);
       rows = rows.slice(1);
       await this.store.write(this.scope, JSON.stringify(rows.map((r) => r.key)));
-      publish(rows);
+      // Signal success only after the last receipt and its durable index update.
+      publish(rows, !cancelling && rows.length === 0);
       await this.store.write(this.path(item.key), null).catch(() => undefined);
       if (cancelling) await this.store.write(this.scope + '.cancel', null).catch(() => undefined);
       if (one || cancelling) break;

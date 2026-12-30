@@ -94,12 +94,13 @@ export function useBookSync(id: string, actor: number | undefined, close: () => 
                 message(cancelled ? 'Permintaan dibatalkan.' : 'Sudah tercatat di server. Periksa jurnal.');
               } else {
                 await submit(item);
-                if (alive.current) celebrate((n) => n + 1);
               }
               acknowledged = true;
             },
-            (rows) => {
-              if (alive.current) setQueue(rows);
+            (rows, posted) => {
+              if (!alive.current) return;
+              setQueue(rows);
+              if (posted) celebrate((n) => n + 1);
             },
             'cancel' in action,
           );

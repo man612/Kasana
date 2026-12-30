@@ -56,7 +56,7 @@ import { Wealth } from './wealth';
 export function Balance({
   standalone,
   joy,
-  covered,
+  pending,
   total,
   zone,
   hidden,
@@ -68,7 +68,7 @@ export function Balance({
   accountIds: string;
   standalone: boolean;
   joy: number;
-  covered: boolean;
+  pending: boolean;
   total: number;
   zone: Zone;
   hidden: boolean;
@@ -200,7 +200,7 @@ export function Balance({
             <Oyen
               size={72}
               nap={hidden}
-              rest={covered || expanded}
+              pending={pending}
               joy={joy}
               lift={accountIds ? () => expand(true) : undefined}
             />

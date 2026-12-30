@@ -175,3 +175,34 @@ test('A remounted session cannot replace the index while a receipt is in flight'
   assert.equal((await fresh.read())[0].key, 'two');
   assert.equal((await other.read())[0].key, 'other');
 });
+
+test('Sinyal berhasil menunggu seluruh antrean tersimpan dan tidak muncul saat batal', async () => {
+  const { store, make, accounts } = setup();
+  const box = new Outbox(store, 'test');
+  const first = make('first', 'expense', 500);
+  await box.append(first);
+  await box.append(make('second', 'expense', 1000, project(accounts, [first])));
+  const events = [];
+  const publish = (rows, posted) => events.push([rows.length, posted]);
+  await assert.rejects(
+    box.drain(async (item) => {
+      if (item.key === 'second') throw Error('putus');
+    }, publish),
+    /putus/,
+  );
+  assert.deepEqual(events, [[1, false]]);
+  const write = store.write;
+  store.write = async (key, value) => {
+    if (key === 'test' && value === '[]') throw Error('indeks gagal');
+    return write(key, value);
+  };
+  await assert.rejects(box.drain(async () => {}, publish), /indeks gagal/);
+  assert.deepEqual(events, [[1, false]]);
+  store.write = write;
+  await box.drain(async () => {}, publish);
+  assert.deepEqual(events, [[1, false], [0, true]]);
+  await box.append(make('third', 'expense', 2000));
+  await box.requestCancellation('third');
+  await box.drain(async () => {}, publish);
+  assert.deepEqual(events.at(-1), [0, false]);
+});

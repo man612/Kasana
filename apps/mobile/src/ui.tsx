@@ -257,11 +257,13 @@ export function Sheet({
   close,
   children,
   concealed = false,
+  companion = true,
 }: {
   title: string;
   close: () => void;
   children: ReactNode;
   concealed?: boolean;
+  companion?: boolean;
 }) {
   const [revealed, reveal] = useState(false);
   useEffect(() => {
@@ -337,7 +339,7 @@ export function Sheet({
                     <T face="section" style={s.grow}>
                       {title}
                     </T>
-                    <Oyen size={39} />
+                    {companion && <Oyen panel size={39} nap={concealed && !revealed} />}
                     <Button title="Tutup" variant="soft" iconOnly icon={X} onPress={dismiss} />
                   </View>
                 </View>
