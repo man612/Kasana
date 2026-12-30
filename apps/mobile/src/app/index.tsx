@@ -237,6 +237,7 @@ function Book({ id }: { id: string }) {
         )}
         {tab === 'plans' ? (
           <Planning
+            owner={init.data.id}
             accounts={usable}
             hidden={hidden}
             zone={zone}

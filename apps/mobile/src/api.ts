@@ -50,7 +50,12 @@ export class ApiError extends Error {
     this.status = status;
   }
 }
-export async function api<T>(path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
+export async function api<T>(
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {},
+  method?: 'PATCH' | 'PUT',
+): Promise<T> {
   if (deviceBook) throw new Error('Buku uji hanya tersimpan di perangkat ini.');
   const cookie = web ? '' : await authClient().getCookie();
   const controller = new AbortController();
@@ -58,7 +63,7 @@ export async function api<T>(path: string, body?: unknown, headers: Record<strin
   try {
     const res = await fetch(url + path, {
       signal: controller.signal,
-      method: body ? 'POST' : 'GET',
+      method: method ?? (body ? 'POST' : 'GET'),
       credentials: web ? 'include' : 'omit',
       headers: {
         ...(cookie ? { Cookie: cookie } : {}),

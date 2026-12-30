@@ -141,6 +141,23 @@ try {
   await p.reload();
   await click('Rekening');
   await p.getByText('Rp463.000', { exact: true }).first().waitFor();
+  await click('Rencana');
+  await click('Garasi');
+  await click('Tambah kendaraan');
+  await fill('Nama', 'Motor keluarga');
+  await fill('Merek', 'Honda');
+  await fill('Model', 'Beat');
+  await fill('Tahun', '2024');
+  await fill('Harga beli (Rp)', '15000000');
+  await click('Simpan');
+  await click('Detail kendaraan');
+  await fill('Odometer (km)', '12520');
+  await click('Simpan kilometer');
+  await p.getByText('12.520 km', { exact: true }).waitFor();
+  await p.reload();
+  await click('Rencana');
+  await click('Garasi');
+  await p.getByText('12.520 km', { exact: true }).waitFor();
   assert.deepEqual(failures, []);
   console.log('Login ulang, jurnal, kalender, anggaran, konfirmasi, koreksi dan rincian pengeluaran berhasil.');
 } finally {

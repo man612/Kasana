@@ -11,7 +11,17 @@ import { Button, Card, Choices, Enter, Field, Notice, Sheet, T, s, colors } from
 
 const names = { vehicles: 'Garasi', loans: 'Pinjaman', portfolios: 'Investasi', budgets: 'Anggaran' };
 type Family = keyof typeof names;
-type Vehicle = { id: string; make: string; model: string; year: number; account: Account };
+type Vehicle = {
+  id: string;
+  make: string;
+  model: string;
+  year: number;
+  account: Account | null;
+  userId: number;
+  purchasePrice: number;
+  purchaseDate: string;
+  currentMileage: number | null;
+};
 type Loan = Account & { paymentsCount: number; loanDetails: { interestRate: number; termMonths: number | null } };
 type Named = { name: string; id: string };
 type Projection = { accountId: string; count: number; plannedDelta: number };
@@ -23,6 +33,7 @@ const paths = {
 };
 const currentDay = (zone: Zone) => localTime(new Date().toISOString(), zone).slice(0, 10);
 export function Planning({
+  owner,
   accounts,
   zone,
   hidden,
@@ -31,6 +42,7 @@ export function Planning({
   repay,
   refresh,
 }: {
+  owner: number;
   accounts: Account[];
   zone: Zone;
   hidden: boolean;
@@ -40,6 +52,7 @@ export function Planning({
   refresh: () => Promise<void>;
 }) {
   const [kind, select] = useState<Family>('budgets');
+  const [vehicle, editVehicle] = useState<Vehicle>();
   const [adding, add] = useState(false);
   const [day, choose] = useState('');
   const schedule = useInfiniteQuery({
@@ -60,7 +73,7 @@ export function Planning({
   const rows = schedule.data?.pages.flat() ?? [];
   const visible = day ? rows.filter((r) => localTime(r.time, zone).slice(0, 10) === day) : rows;
   const show = (n: number) => (hidden ? '••••••' : money(n));
-  const data = useQuery<(Named & { info: string; loan?: Loan })[]>({
+  const data = useQuery<(Named & { info: string; loan?: Loan; vehicle?: Vehicle })[]>({
     enabled: !deviceBook,
     queryKey: ['book', 'family', kind, hidden],
     queryFn: async () => {
@@ -68,6 +81,7 @@ export function Planning({
       if (kind === 'vehicles')
         return (await api<Vehicle[]>(path)).map((v) => ({
           id: v.id,
+          vehicle: v,
           name: v.make + ' ' + v.model + ' · ' + v.year,
           info: v.account ? show(v.account.currentBalance) : 'Belum dinilai',
         }));
@@ -168,6 +182,16 @@ export function Planning({
             <Card key={d.id}>
               <T face="button">{d.name}</T>
               <T tone={colors.muted}>{d.info}</T>
+              {d.vehicle && (
+                <>
+                  <T tone={colors.muted} face="caption">
+                    {d.vehicle.currentMileage === null
+                      ? 'Jarak belum dicatat'
+                      : d.vehicle.currentMileage.toLocaleString('id-ID') + ' km'}
+                  </T>
+                  <Button title="Detail kendaraan" variant="soft" onPress={() => editVehicle(d.vehicle)} />
+                </>
+              )}
               {d.loan && d.loan.currentBalance < 0 && (
                 <Button
                   variant="soft"
@@ -188,6 +212,15 @@ export function Planning({
               }
               icon={Plus}
               onPress={() => add(true)}
+            />
+          )}
+          {vehicle && (
+            <VehicleSheet
+              vehicle={vehicle}
+              hidden={hidden}
+              editable={owner === vehicle.userId}
+              close={() => editVehicle(undefined)}
+              refresh={refresh}
             />
           )}
           {adding && (
@@ -327,6 +360,76 @@ function ResourceForm({
       )}
       <Notice message={save.error?.message} />
       <Button title="Simpan" disabled={!name.trim() || save.isPending} onPress={() => save.mutate()} />
+    </Sheet>
+  );
+}
+
+function VehicleSheet({
+  vehicle,
+  hidden,
+  editable,
+  close,
+  refresh,
+}: {
+  vehicle: Vehicle;
+  hidden: boolean;
+  editable: boolean;
+  close: () => void;
+  refresh: () => Promise<void>;
+}) {
+  const [km, setKm] = useState(vehicle.currentMileage?.toString() ?? '');
+  const update = useMutation({
+    mutationFn: async () => {
+      const currentMileage = amount(km);
+      const saved = await api<Vehicle>('/vehicles/' + vehicle.id, { currentMileage }, {}, 'PATCH');
+      if (saved.id !== vehicle.id || saved.currentMileage !== currentMileage)
+        throw new Error('Kilometer belum terkonfirmasi.');
+    },
+    onSuccess: async () => {
+      await refresh();
+      close();
+    },
+  });
+  const show = (n: number) => (hidden ? '••••••' : money(n));
+  return (
+    <Sheet
+      title="Detail kendaraan"
+      close={() => {
+        if (!update.isPending) close();
+      }}
+    >
+      <T face="section">
+        {vehicle.make} {vehicle.model} · {vehicle.year}
+      </T>
+      <Card>
+        <T tone={colors.muted}>Harga beli · {vehicle.purchaseDate}</T>
+        <T face="section">{show(vehicle.purchasePrice)}</T>
+        {vehicle.account && (
+          <>
+            <View style={s.line} />
+            <T tone={colors.muted}>Estimasi nilai saat ini</T>
+            <T face="section">{show(vehicle.account.currentBalance)}</T>
+            <T>Perubahan nilai · {show(vehicle.account.currentBalance - vehicle.purchasePrice)}</T>
+          </>
+        )}
+      </Card>
+      {editable && (
+        <>
+          <Field
+            title="Odometer (km)"
+            keyboardType="number-pad"
+            maxLength={8}
+            value={km}
+            onChangeText={(v) => setKm(v.replace(/\D/g, ''))}
+          />
+          <Notice message={update.error?.message} />
+          <Button
+            title="Simpan kilometer"
+            disabled={!km || update.isPending || Number(km) === vehicle.currentMileage}
+            onPress={() => update.mutate()}
+          />
+        </>
+      )}
     </Sheet>
   );
 }
