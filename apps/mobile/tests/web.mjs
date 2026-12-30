@@ -78,7 +78,29 @@ try {
   await p.getByText('Tampilkan hanya di sini', { exact: true }).waitFor();
   assert.equal(await p.getByText(/Rp[0-9]/).count(), 0);
   await eye('Tutup').first().click();
+  await click('Analisis pengeluaran');
+  await p.getByText('Pengembalian dana mengurangi', { exact: false }).waitFor();
+  assert.equal(await p.locator('svg[viewBox="0 0 100 100"]').count(), 0);
+  assert.equal(await p.getByText(/Rp[0-9]/).count(), 0);
+  assert.equal(await eye('Elus Oyen').count(), 1);
+  await eye('Tutup').first().click();
+  await p.getByRole('tab', { name: 'Jurnal', exact: true }).click();
+  await click('Impor mutasi');
+  await p.getByText('Tampilkan hanya di sini', { exact: true }).waitFor();
+  assert.equal(await eye('Mutasi rekening').count(), 0);
+  await click('Tampilkan hanya di sini');
+  await fill('Mutasi rekening', 'TF00;2025-05-01 01:15;10000;Uji privasi');
+  await click('Periksa mutasi');
+  await p.getByText('Setelah impor Rp497.500', { exact: true }).waitFor();
+  await eye('Tutup').first().click();
+  await click('Impor mutasi');
+  await p.getByText('Tampilkan hanya di sini', { exact: true }).waitFor();
+  assert.equal(await eye('Mutasi rekening').count(), 0);
+  assert.equal(await p.getByText(/Rp[0-9]/).count(), 0);
+  await eye('Tutup').first().click();
+  await p.getByRole('tab', { name: 'Dasbor', exact: true }).click();
   await p.getByLabel('Pengaturan', { exact: true }).click();
+  assert.equal(await eye('Elus Oyen').count(), 1);
   await p.getByRole('button', { name: 'Keluar', exact: true }).click();
   await fill('Email', email);
   await fill('Kata sandi', password);
@@ -305,6 +327,34 @@ try {
   for (const value of ['Rp440.500', 'Rp18.000', 'Rp15.000.000', '−Rp85.000', 'Rp15.373.500']) {
     await p.getByText(value, { exact: true }).first().waitFor();
   }
+  await eye('Tutup').first().click();
+  await p.setViewportSize({ width: 320, height: 640 });
+  await p.getByRole('tab', { name: 'Akun', exact: true }).click();
+  await click('Tambah');
+  await fill('Nama rekening', 'Saku perjalanan keluarga');
+  await fill('Saldo awal (Rp)', '25000');
+  await click('Simpan rekening');
+  await p.getByText('Rp25.000', { exact: true }).first().waitFor();
+  await eye('Tambah transaksi').click();
+  await click('Transfer');
+  await fill('Nominal (Rp)', '10000');
+  if (!(await eye('Dari, Dompet').count())) {
+    await p.getByRole('button', { name: /^Dari, / }).click();
+    await p.getByRole('radio', { name: 'Dompet', exact: true }).click();
+  }
+  await eye('Ke, Pilih').click();
+  await p.getByRole('radio', { name: 'Saku perjalanan keluarga', exact: true }).click();
+  await p.getByText('Rp430.500', { exact: true }).first().waitFor();
+  await p.getByText('Rp35.000', { exact: true }).first().waitFor();
+  await click('Tukar rekening');
+  await eye('Dari, Saku perjalanan keluarga').waitFor();
+  await eye('Ke, Dompet').waitFor();
+  await click('Periksa transaksi');
+  await p.getByText('Saku perjalanan keluarga · Rp15.000', { exact: true }).waitFor();
+  await p.getByText('Dompet · Rp450.500', { exact: true }).waitFor();
+  await click('Ubah isian');
+  await eye('Dari, Saku perjalanan keluarga').waitFor();
+  await eye('Tutup').first().click();
   assert.deepEqual(failures, []);
   console.log('Login ulang, jurnal, kalender, anggaran, konfirmasi, koreksi dan rincian pengeluaran berhasil.');
 } finally {

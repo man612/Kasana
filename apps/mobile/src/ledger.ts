@@ -96,15 +96,31 @@ export type Draft = {
   planned?: boolean;
   time: string;
 };
+// Simulated balances only. A plan or an outbox item never mutates the account here.
+export function entryBalances({
+  kind,
+  value,
+  source,
+  destination,
+}: Pick<Draft, 'kind' | 'value' | 'source' | 'destination'>) {
+  const from = source.currentBalance + (kind === 'income' ? value : -value);
+  const to = kind === 'transfer' && destination ? destination.currentBalance + value : undefined;
+  let error = '';
+  if (!Number.isSafeInteger(from) || (to !== undefined && !Number.isSafeInteger(to))) error = 'Saldo di luar batas.';
+  else if (to !== undefined && destination?.accountCategory === 'loan' && to > 0)
+    error = 'Pembayaran melebihi sisa pokok pinjaman.';
+  return { source: from, destination: to, valid: !error, error };
+}
 export function command(d: Draft, key: string) {
   const { source, destination, value, kind, refund } = d;
   if (!Number.isSafeInteger(value) || value < 1 || value > 999999999999) throw new Error('Periksa nominal transaksi.');
+  const preview = entryBalances(d);
+  if (preview.error) throw new Error(preview.error);
   const payload = { accountId: source.id, amount: value, note: d.note.trim(), paymentType: d.payment, time: d.time };
   if (kind === 'transfer') {
     if (!destination || destination.id === source.id) throw new Error('Pilih dua rekening berbeda.');
     const loan = destination.accountCategory === 'loan';
-    if (loan && (d.planned || value > -destination.currentBalance))
-      throw new Error('Pembayaran melebihi sisa pokok pinjaman.');
+    if (loan && d.planned) throw new Error('Pembayaran pokok tidak dapat dijadwalkan.');
     return {
       key,
       transfer: true,

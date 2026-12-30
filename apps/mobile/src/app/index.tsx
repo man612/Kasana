@@ -545,6 +545,7 @@ function Book({ id }: { id: string }) {
       )}
       {overlay === 'account' && (
         <AccountForm
+          hidden={hidden}
           close={close}
           done={() => {
             close();

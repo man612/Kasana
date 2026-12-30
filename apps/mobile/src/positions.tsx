@@ -90,7 +90,12 @@ export function Positions({
     }
   };
   return (
-    <Sheet title={edit ? (edit === 'new' ? 'Aset baru' : 'Perbarui harga') : portfolio.name} close={back}>
+    <Sheet
+      key={edit ? 'edit' : 'overview'}
+      concealed={hidden && !!edit}
+      title={edit ? (edit === 'new' ? 'Aset baru' : 'Perbarui harga') : portfolio.name}
+      close={back}
+    >
       <Notice message={list.error?.message} />
       {edit ? (
         <>
@@ -123,7 +128,7 @@ export function Positions({
           ) : (
             <Card>
               <T face="section">{edit.name}</T>
-              <T>Harga terakhir · {show(edit.price)}</T>
+              <T>Harga terakhir · {money(edit.price)}</T>
             </Card>
           )}
           <Field

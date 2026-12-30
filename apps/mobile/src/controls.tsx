@@ -1,6 +1,6 @@
 import { ChevronDown, CalendarDays, Check, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
-import { View, TextInput, useWindowDimensions } from 'react-native';
+import { Keyboard, View, TextInput, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, withSpring } from 'react-native-reanimated';
 
 import { Calendar } from './calendar';
@@ -58,7 +58,10 @@ export function Pick({
   value,
   select,
   inline = false,
-}: { title: string; icon: LucideIcon; inline?: boolean } & Selection) {
+  fullWidth = false,
+}: { title: string; icon: LucideIcon; inline?: boolean; fullWidth?: boolean } & Selection) {
+  const { fontScale } = useWindowDimensions();
+  const horizontal = inline && fontScale <= 1.25;
   const [open, setOpen] = useState(false);
   const [query, search] = useState('');
   const close = () => {
@@ -67,24 +70,31 @@ export function Pick({
   };
   const rows = Object.entries(items).filter(([, name]) => name.toLowerCase().includes(query.trim().toLowerCase()));
   return (
-    <View style={!inline ? s.grow : undefined}>
+    <View style={inline || fullWidth ? undefined : { flexGrow: 1, flexBasis: 128 }}>
       <Tap
         accessibilityRole="button"
         accessibilityLabel={title + ', ' + (items[value] ?? 'Pilih')}
-        onPress={() => setOpen(true)}
-        style={[s.panel, { gap: space.sm, padding: space.md, borderRadius: radius.control }, inline && s.row]}
+        onPress={() => {
+          Keyboard.dismiss();
+          setOpen(true);
+        }}
+        style={[
+          s.panel,
+          { gap: space.sm, padding: space.md, borderRadius: radius.control },
+          horizontal ? s.row : { flexGrow: 1 },
+        ]}
       >
-        <View style={[s.row, { gap: space.sm }, inline && s.grow]}>
+        <View style={[s.row, { gap: space.sm }, horizontal && s.grow]}>
           <Icon size={sizes.smallIcon} color={colors.accent} />
           <T face="caption" tone={colors.muted} style={s.grow}>
             {title}
           </T>
-          {!inline && <ChevronDown size={15} color={colors.muted} />}
+          {!horizontal && <ChevronDown size={15} color={colors.muted} />}
         </View>
-        <T face="button" numberOfLines={1} style={{ flexShrink: 1 }}>
+        <T face="button" style={{ flexShrink: 1 }}>
           {items[value] ?? 'Pilih'}
         </T>
-        {inline && <ChevronDown size={16} color={colors.muted} />}
+        {horizontal && <ChevronDown size={16} color={colors.muted} />}
       </Tap>
       {open && (
         <Sheet title={title} close={close}>
@@ -178,7 +188,10 @@ export function DateControl({
     <View style={{ gap: space.sm }}>
       <Tap
         accessibilityRole="button"
-        onPress={() => setOpen(true)}
+        onPress={() => {
+          Keyboard.dismiss();
+          setOpen(true);
+        }}
         style={[
           s.touch,
           {

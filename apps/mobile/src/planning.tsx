@@ -447,6 +447,7 @@ export function Planning({
           )}
           {adding && (
             <ResourceForm
+              hidden={hidden}
               kind={kind}
               zone={zone}
               accounts={accounts}
@@ -464,12 +465,14 @@ export function Planning({
   );
 }
 function ResourceForm({
+  hidden,
   kind,
   zone,
   accounts,
   done,
   close,
 }: {
+  hidden: boolean;
   kind: Family;
   zone: Zone;
   accounts: Account[];
@@ -547,6 +550,7 @@ function ResourceForm({
   });
   return (
     <Sheet
+      concealed={hidden && (kind === 'loans' || kind === 'subscriptions' || kind === 'vehicles')}
       title={names[kind]}
       close={() => {
         if (!save.isPending) close();

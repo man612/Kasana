@@ -1,8 +1,8 @@
 import { useMutation } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
-import { Wallet, ArrowLeftRight, Tags, CreditCard, ChevronRight } from 'lucide-react-native';
+import { Wallet, ArrowLeftRight, Tags, CreditCard } from 'lucide-react-native';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Keyboard, View, useWindowDimensions } from 'react-native';
 
 import { api } from './api';
 import { DateControl, Pick, RupiahInput, Segment } from './controls';
@@ -12,6 +12,7 @@ import {
   zones,
   type Zone,
   amount,
+  entryBalances,
   categoryName,
   command,
   revise,
@@ -24,10 +25,10 @@ import {
   type Pending,
   type Entry,
 } from './ledger';
-import { Button, Card, Choices, Field, Notice, Sheet, T, colors, s } from './ui';
+import { Button, Card, Choices, Field, Notice, Sheet, T, colors, s, space } from './ui';
 
 const digits = (v: string) => v.replace(/\D/g, '').slice(0, 12);
-export function AccountForm({ done, close }: { done: () => void; close: () => void }) {
+export function AccountForm({ hidden, done, close }: { hidden: boolean; done: () => void; close: () => void }) {
   const [name, setName] = useState('');
   const [start, setStart] = useState('');
   const [kind, setKind] = useState('cash');
@@ -45,6 +46,7 @@ export function AccountForm({ done, close }: { done: () => void; close: () => vo
   });
   return (
     <Sheet
+      concealed={hidden}
       title="Rekening baru"
       close={() => {
         if (!save.isPending) close();
@@ -68,6 +70,18 @@ export function AccountForm({ done, close }: { done: () => void; close: () => vo
       <Notice message={save.error?.message} />
       <Button title="Simpan rekening" disabled={!name.trim() || save.isPending} onPress={() => save.mutate()} />
     </Sheet>
+  );
+}
+function BalanceRow({ label, value }: { label: string; value: number }) {
+  return (
+    <View style={[s.spread, { flexWrap: 'wrap' }]}>
+      <T face="caption" tone={colors.muted}>
+        {label}
+      </T>
+      <T face="button" tone={value < 0 ? colors.expense : colors.text}>
+        {Number.isSafeInteger(value) ? money(value) : 'Di luar batas'}
+      </T>
+    </View>
   );
 }
 export function TransactionForm({
@@ -97,6 +111,7 @@ export function TransactionForm({
   save: (p: Pending) => Promise<void>;
   refund?: Entry;
 }) {
+  const { fontScale } = useWindowDimensions();
   const [planning, setPlanning] = useState(fromPlan);
   const [past, setPast] = useState('');
   const [date, setDate] = useState(
@@ -114,6 +129,7 @@ export function TransactionForm({
   const source = accounts.find((a) => a.id === sourceId);
   const destination = loan ?? accounts.find((a) => a.id === dest);
   const isTransfer = kind === 'transfer';
+  const stacked = fontScale > 1.25 || !!refund || !!loan;
   const options = Object.fromEntries(accounts.map((a) => [a.id, a.name]));
   const cats = Object.fromEntries(categories.filter((c) => !c.parentId).map((c) => [c.id, categoryName(c)]));
   const selected =
@@ -144,6 +160,7 @@ export function TransactionForm({
           localTime(posted.toISOString(), zone).slice(0, 10) !== past)
       )
         throw new Error('Pilih hari ini atau tanggal sebelumnya.');
+      Keyboard.dismiss();
       setReview(
         command(
           {
@@ -166,10 +183,11 @@ export function TransactionForm({
       setError((e as Error).message);
     }
   }
-  const after = source ? source.currentBalance + (kind === 'income' ? 1 : -1) * Number(value) : 0;
+  const preview = source && entryBalances({ kind, value: Number(value), source, destination });
   return (
     <Sheet
       concealed={hidden}
+      step={review ? 'review' : 'input'}
       title={
         loan
           ? 'Bayar pokok pinjaman'
@@ -185,6 +203,7 @@ export function TransactionForm({
         if (!submit.isPending) close();
       }}
     >
+      {planning && <T tone={colors.muted}>Rencana belum mengubah saldo.</T>}
       {projected && <T tone={colors.muted}>Saldo perkiraan sudah memperhitungkan antrean sebelumnya.</T>}
       {review ? (
         <>
@@ -253,8 +272,9 @@ export function TransactionForm({
             change={planning ? setDate : setPast}
             planned={planning}
           />
-          <View style={s.row}>
+          <View style={{ flexDirection: stacked ? 'column' : 'row', flexWrap: 'wrap', gap: space.sm }}>
             <Pick
+              fullWidth={stacked}
               title={isTransfer ? 'Dari' : 'Rekening'}
               icon={Wallet}
               items={refund ? { [refund.accountId]: options[refund.accountId] } : options}
@@ -264,11 +284,11 @@ export function TransactionForm({
                 setDest('');
               }}
             />
-            {!refund && !loan && <ChevronRight color={colors.muted} size={15} />}
             {!loan &&
               !refund &&
               (isTransfer ? (
                 <Pick
+                  fullWidth={stacked}
                   title="Ke"
                   icon={Wallet}
                   items={Object.fromEntries(accounts.filter((a) => a.id !== sourceId).map((a) => [a.id, a.name]))}
@@ -276,18 +296,37 @@ export function TransactionForm({
                   select={setDest}
                 />
               ) : (
-                <Pick title="Kategori" icon={Tags} items={cats} value={selected} select={setCategory} />
+                <Pick
+                  fullWidth={stacked}
+                  title="Kategori"
+                  icon={Tags}
+                  items={cats}
+                  value={selected}
+                  select={setCategory}
+                />
               ))}
           </View>
-          {source && (
-            <View style={s.spread}>
-              <T style={s.grow} face="caption" tone={colors.muted}>
-                {planning ? 'Proyeksi setelah jadwal' : value ? 'Saldo setelah dicatat' : 'Saldo saat ini'}
-              </T>
-              <T face="button" tone={after < 0 ? colors.expense : colors.text}>
-                {Number.isSafeInteger(after) ? money(after) : 'Di luar batas'}
-              </T>
-            </View>
+          {preview && (
+            <Card style={{ gap: space.sm, padding: space.md }}>
+              <BalanceRow
+                label={
+                  planning
+                    ? 'Proyeksi setelah jadwal'
+                    : !value
+                      ? 'Saldo saat ini'
+                      : isTransfer
+                        ? 'Sisa di rekening asal'
+                        : 'Saldo setelah dicatat'
+                }
+                value={preview.source}
+              />
+              {preview.destination !== undefined && !!value && (
+                <BalanceRow
+                  label={loan ? 'Sisa pokok' : 'Saldo tujuan setelah transfer'}
+                  value={loan ? -preview.destination : preview.destination}
+                />
+              )}
+            </Card>
           )}
           {loan ? (
             <Card>
@@ -322,10 +361,10 @@ export function TransactionForm({
               onPress={() => setPlanning(!planning)}
             />
           )}
-          <Notice message={error} />
+          <Notice message={preview?.error || error} />
           <Button
             title="Periksa transaksi"
-            disabled={!source || !Number(value) || (isTransfer && !destination)}
+            disabled={!preview || !preview.valid || !Number(value) || (isTransfer && !destination)}
             onPress={check}
           />
         </>

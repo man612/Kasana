@@ -258,21 +258,32 @@ export function Sheet({
   children,
   concealed = false,
   companion = true,
+  step,
 }: {
   title: string;
   close: () => void;
   children: ReactNode;
   concealed?: boolean;
   companion?: boolean;
+  step?: string;
 }) {
   const [revealed, reveal] = useState(false);
   useEffect(() => {
-    if (!concealed || !revealed) return;
+    if (!concealed) {
+      reveal(false);
+      return;
+    }
+    const mask = () => reveal(false);
     const sub = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') reveal(false);
+      if (state !== 'active') mask();
     });
-    return () => sub.remove();
-  }, [concealed, revealed]);
+    // Android can keep the app active behind the notification shade.
+    const blur = Platform.OS === 'android' ? AppState.addEventListener('blur', mask) : undefined;
+    return () => {
+      sub.remove();
+      blur?.remove();
+    };
+  }, [concealed]);
   const offset = useSharedValue(0);
   const reduced = useReducedMotion();
   function finish() {
@@ -289,13 +300,13 @@ export function Sheet({
     });
   }
   const drag = Gesture.Pan()
-    .enabled(!reduced)
-    .activeOffsetY([-7, 7])
+    .maxPointers(1)
+    .activeOffsetY(7)
     .onUpdate((e) => {
-      offset.value = Math.max(0, e.translationY);
+      if (!reduced) offset.value = Math.max(0, e.translationY);
     })
     .onFinalize((e, ok) => {
-      if (ok && (offset.value > 116 || (offset.value > 16 && e.velocityY > 950))) scheduleOnRN(dismiss);
+      if (ok && (e.translationY > 116 || (e.translationY > 16 && e.velocityY > 950))) scheduleOnRN(dismiss);
       else offset.value = withSpring(0, motion.spring);
     });
   const shift = useAnimatedStyle(() => ({ transform: [{ translateY: offset.value }] }));
@@ -344,7 +355,12 @@ export function Sheet({
                   </View>
                 </View>
               </GestureDetector>
-              <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
+              <ScrollView
+                key={step}
+                contentContainerStyle={s.body}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
+              >
                 {concealed && !revealed ? (
                   <>
                     <T tone={colors.muted}>Nominal disembunyikan. Saldo di halaman lain tetap tersembunyi.</T>

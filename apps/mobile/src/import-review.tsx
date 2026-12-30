@@ -36,7 +36,6 @@ export function ImportReview({
   const [editing, edit] = useState('');
   const source = accounts.find((a) => a.id === id);
   const options = Object.fromEntries(categories.filter((c) => !c.parentId).map((c) => [c.id, categoryName(c)]));
-  const show = (value: number) => (hidden ? '••••••' : money(value));
   const selected = review?.lines.filter((line) => line.include) ?? [];
   const after = selected.reduce((sum, row) => sum + row.delta, review?.source.currentBalance ?? 0);
   function preview() {
@@ -89,6 +88,8 @@ export function ImportReview({
   const conflict = save.error instanceof ApiError && save.error.status === 409;
   return (
     <Sheet
+      concealed={hidden}
+      step={review ? 'review' : 'input'}
       title={review ? 'Tinjau mutasi' : 'Impor mutasi'}
       close={() => {
         if (!save.isPending) close();
@@ -140,7 +141,7 @@ export function ImportReview({
               </T>
               <T>{line.note}</T>
               <T face="section" tone={!line.include ? colors.muted : line.delta < 0 ? colors.expense : colors.mint}>
-                {line.include ? show(line.delta) : 'Dilewati'}
+                {line.include ? money(line.delta) : 'Dilewati'}
               </T>
               {line.include &&
                 !save.isPending &&
@@ -167,8 +168,8 @@ export function ImportReview({
               />
             </Card>
           ))}
-          <T>Saldo awal {show(review.source.currentBalance)}</T>
-          <T face="section">Setelah impor {show(after)}</T>
+          <T>Saldo awal {money(review.source.currentBalance)}</T>
+          <T face="section">Setelah impor {money(after)}</T>
           <Notice
             message={
               conflict
