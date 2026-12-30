@@ -29,6 +29,18 @@ export function period(iso: string, zone: Zone, offset = 0) {
   const end = Date.UTC(local.getUTCFullYear(), local.getUTCMonth() + offset + 1, 1, -zones[zone]) - 1;
   return { from: new Date(start).toISOString(), to: new Date(end).toISOString() };
 }
+// Weeks begin on Monday. Use local calendar values projected onto UTC to avoid the device timezone.
+export function calendarDays(first: string) {
+  const start = new Date(first);
+  const pad = (start.getUTCDay() + 6) % 7;
+  const count = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0)).getUTCDate();
+  return Array.from({ length: Math.ceil((pad + count) / 7) }, (_, week) =>
+    Array.from({ length: 7 }, (_, i) => {
+      const n = week * 7 + i + 1 - pad;
+      return n < 1 || n > count ? '' : first.slice(0, 8) + String(n).padStart(2, '0');
+    }),
+  );
+}
 const fmt = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
 export const money = (n: number) => (n < 0 ? '−' : '') + 'Rp' + fmt.format(Math.abs(n));
 export function amount(s: string) {
@@ -124,7 +136,27 @@ export function command(d: Draft, key: string) {
     },
   };
 }
-export type Pending = ReturnType<typeof command>;
+export function revise(account: Account, row: Entry, key: string, correction?: { amount: number; note: string }) {
+  if (!row.reviewVersion || row.accountId !== account.id || row.transferNature !== 'not_transfer')
+    throw new Error('Transaksi berubah. Buka ulang dari jurnal.');
+  const amount = correction?.amount ?? row.amount;
+  if (!Number.isSafeInteger(amount) || amount < 1 || amount > 999999999999)
+    throw new Error('Periksa nominal transaksi.');
+  const operation = correction ? 'edit' : 'confirm';
+  return {
+    change: true as const,
+    key,
+    transfer: false as const,
+    body: {
+      command: key,
+      operation,
+      accounts: [{ id: account.id, balance: account.currentBalance }],
+      rows: [{ id: row.id, version: row.reviewVersion }],
+      payload: { amount, note: correction ? correction.note.trim() : (row.note ?? '') },
+    },
+  };
+}
+export type Pending = ReturnType<typeof command> | ReturnType<typeof revise>;
 export function journalQuery(search: string, account: string) {
   const q = new URLSearchParams({ isPlanned: 'false' });
   if (search.replaceAll('.', '').length <= 12 && /^[0-9.]+$/.test(search)) {

@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-// The offline test book never acquires a server identity. One append-only entry per
+// The offline test book never acquires a server identity. One journal entry per
 // leg, both legs and the receipt in one commit. Balances derive from the journal.
 import type { Account, Entry, Pending, Summary } from './ledger';
 type DB = Pick<SQLiteDatabase, 'execSync' | 'getAllSync' | 'getFirstSync' | 'runSync' | 'withTransactionSync'>;
@@ -16,7 +16,9 @@ export class LocalBook {
  time TEXT NOT NULL,amount INTEGER NOT NULL CHECK(amount>0),transactionType TEXT NOT NULL CHECK(transactionType IN ('income','expense')),
  transferNature TEXT NOT NULL,note TEXT NOT NULL,paymentType TEXT NOT NULL,categoryId TEXT,
  planned INTEGER NOT NULL CHECK(planned IN (0,1)),refundOf TEXT REFERENCES line(id));
+ CREATE TABLE IF NOT EXISTS revision(lineId TEXT PRIMARY KEY REFERENCES line(id), version TEXT NOT NULL REFERENCES receipt(id));
  CREATE INDEX IF NOT EXISTS by_account ON line(accountId,planned);
+ CREATE INDEX IF NOT EXISTS by_refund ON line(refundOf) WHERE refundOf IS NOT NULL;
  CREATE INDEX IF NOT EXISTS by_time ON line(planned,time);
  CREATE VIEW IF NOT EXISTS journal AS SELECT *,CASE transactionType WHEN 'income' THEN amount ELSE -amount END AS delta FROM line;`);
   }
@@ -38,12 +40,52 @@ export class LocalBook {
         if (prior.intent !== intent) throw new Error('Nomor transaksi sudah dipakai.');
         return;
       }
-      const t = p.body.payload;
+
       const wallets = this.accounts();
       const validate = (id: string, balance: number, delta: number) => {
         if (!Number.isSafeInteger(balance + delta) || wallets.find((a) => a.id === id)?.currentBalance !== balance)
           throw new Error('Saldo berubah. Periksa jurnal.');
       };
+      if ('change' in p) {
+        const { rows, accounts, operation, payload } = p.body;
+        const row = this.db.getFirstSync<Entry & { planned: number; refundOf: string | null }>(
+          `SELECT *,coalesce((SELECT version FROM revision WHERE lineId=j.id),j.id) reviewVersion
+           FROM journal j WHERE id=? AND accountId=? AND transferNature='not_transfer'`,
+          rows[0].id,
+          accounts[0].id,
+        );
+        const confirm = operation === 'confirm';
+        if (
+          !row ||
+          row.reviewVersion !== rows[0].version ||
+          Boolean(row.planned) !== confirm ||
+          !Number.isSafeInteger(payload.amount) ||
+          payload.amount <= 0 ||
+          payload.amount > 999999999999 ||
+          (confirm && (row.amount !== payload.amount || row.note !== payload.note))
+        )
+          throw new Error('Transaksi berubah. Periksa jurnal.');
+        if (row.refundOf || this.db.getFirstSync('SELECT 1 FROM line WHERE refundOf=?', row.id))
+          throw new Error('Transaksi terkait pengembalian dana tidak bisa diubah.');
+        const delta = (row.transactionType === 'income' ? 1 : -1) * (payload.amount - (confirm ? 0 : row.amount));
+        validate(row.accountId, accounts[0].balance, delta);
+        this.db.runSync('INSERT INTO receipt VALUES(?,?)', p.key, intent);
+        const now = new Date().toISOString();
+        this.db.runSync(
+          'UPDATE line SET amount=?,note=?,time=?,planned=0 WHERE id=?',
+          payload.amount,
+          payload.note,
+          confirm && row.time > now ? now : row.time,
+          row.id,
+        );
+        this.db.runSync(
+          'INSERT INTO revision VALUES(?,?) ON CONFLICT(lineId) DO UPDATE SET version=excluded.version',
+          row.id,
+          p.key,
+        );
+        return;
+      }
+      const t = p.body.payload;
       if (!Number.isSafeInteger(t.amount) || t.amount < 1 || t.amount > 999999999999)
         throw new Error('Nominal tidak valid.');
       const ref = 'refundForTxId' in t ? t.refundForTxId : null;
@@ -51,10 +93,11 @@ export class LocalBook {
       if (ref) {
         const original = this.db.getFirstSync<{ remaining: number }>(
           `SELECT amount-coalesce((SELECT sum(amount) FROM line WHERE refundOf=?),0) remaining FROM line
- WHERE id=? AND accountId=? AND transactionType='expense' AND planned=0 AND transferNature='not_transfer'`,
+ WHERE id=? AND accountId=? AND coalesce((SELECT version FROM revision WHERE lineId=line.id),line.id)=? AND transactionType='expense' AND planned=0 AND transferNature='not_transfer'`,
           ref,
           ref,
           t.accountId,
+          p.body.rows?.[0]?.version ?? '',
         );
         if (!original || planned || t.transactionType !== 'income' || original.remaining < t.amount)
           throw new Error('Pengembalian melebihi sisa pengeluaran.');
@@ -96,7 +139,7 @@ export class LocalBook {
       amount = Number(params.get('amountGte'));
     const planned = params.get('isPlanned') === 'true';
     return this.db.getAllSync<Entry>(
-      `SELECT *,id reviewVersion FROM journal WHERE planned=? AND (?='' OR accountId=?)
+      `SELECT *,coalesce((SELECT version FROM revision WHERE lineId=j.id),j.id) reviewVersion FROM journal j WHERE planned=? AND (?='' OR accountId=?)
  AND (?=0 OR amount=?) AND instr(lower(note),lower(?))>0 ORDER BY time ${planned ? 'ASC' : 'DESC'},id DESC LIMIT ? OFFSET ?`,
       Number(planned),
       account,
@@ -111,6 +154,20 @@ export class LocalBook {
   projections() {
     return this.db.getAllSync<{ accountId: string; count: number; plannedDelta: number }>(
       'SELECT accountId,count(*) count,sum(delta) plannedDelta FROM journal WHERE planned=1 GROUP BY accountId',
+    );
+  }
+  spending(from: string, to: string) {
+    // Match category reports: refunds reduce the linked expense in its original period.
+    return Object.fromEntries(
+      this.db
+        .getAllSync<{ categoryId: string; amount: number }>(
+          `SELECT e.categoryId, sum(e.amount - coalesce((SELECT sum(r.amount) FROM line r WHERE r.refundOf=e.id),0)) amount
+       FROM line e WHERE e.planned=0 AND e.transferNature='not_transfer' AND e.transactionType='expense'
+       AND e.time BETWEEN ? AND ? GROUP BY e.categoryId`,
+          from,
+          to,
+        )
+        .map((r) => [r.categoryId, { amount: r.amount, name: 'Lainnya' }]),
     );
   }
   summary(from: string, to: string): Summary {

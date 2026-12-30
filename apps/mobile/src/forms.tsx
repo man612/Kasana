@@ -12,6 +12,7 @@ import {
   amount,
   categoryName,
   command,
+  revise,
   kinds,
   money,
   payments,
@@ -68,6 +69,7 @@ export function AccountForm({ done, close }: { done: () => void; close: () => vo
   );
 }
 export function TransactionForm({
+  planDate,
   planning,
   zone,
   accounts,
@@ -77,6 +79,7 @@ export function TransactionForm({
   save,
   refund,
 }: {
+  planDate?: string;
   planning: boolean;
   zone: Zone;
   accounts: Account[];
@@ -86,7 +89,9 @@ export function TransactionForm({
   save: (p: Pending) => Promise<void>;
   refund?: Entry;
 }) {
-  const [date, setDate] = useState(localTime(new Date(Date.now() + 86400000).toISOString(), zone).slice(0, 10));
+  const [date, setDate] = useState(
+    planDate ?? localTime(new Date(Date.now() + 86400000).toISOString(), zone).slice(0, 10),
+  );
   const [kind, setKind] = useState<Draft['kind']>(refund ? 'income' : 'expense');
   const [sourceId, setSource] = useState(refund?.accountId || initial || accounts[0]?.id);
   const [dest, setDest] = useState('');
@@ -248,6 +253,88 @@ export function TransactionForm({
           />
         </>
       )}
+    </Sheet>
+  );
+}
+
+export function ChangeForm({
+  entry,
+  account,
+  confirm,
+  zone,
+  save,
+  close,
+}: {
+  entry: Entry;
+  account: Account;
+  confirm: boolean;
+  zone: Zone;
+  save: (p: Pending) => Promise<void>;
+  close: () => void;
+}) {
+  // Keep the balance the user actually reviewed even if a background refetch completes.
+  const [before] = useState(account);
+  const [value, setValue] = useState(String(entry.amount));
+  const [note, setNote] = useState(entry.note ?? '');
+  const income = entry.transactionType === 'income';
+  const balance = before.currentBalance + (income ? 1 : -1) * (Number(value) - (confirm ? 0 : entry.amount));
+  const submit = useMutation({
+    mutationFn: async () =>
+      save(revise(before, entry, randomUUID(), confirm ? undefined : { amount: amount(value), note })),
+  });
+  return (
+    <Sheet
+      title={confirm ? 'Konfirmasi jadwal' : 'Ubah transaksi'}
+      close={() => {
+        if (!submit.isPending) close();
+      }}
+    >
+      <T tone={colors.muted}>
+        {before.name} · {localTime(entry.time, zone).slice(0, 10)} {zone}
+      </T>
+      {confirm ? (
+        <>
+          <T face="title">{money(entry.amount)}</T>
+          <T>{entry.note || (income ? 'Pemasukan' : 'Pengeluaran')}</T>
+          <T tone={colors.muted}>
+            {income ? 'Konfirmasi jika uang sudah diterima.' : 'Konfirmasi jika sudah dibayar.'} Jadwal mendatang akan
+            dicatat hari ini.
+          </T>
+        </>
+      ) : (
+        <>
+          <Field
+            title="Nominal (Rp)"
+            value={value}
+            onChangeText={(v) => setValue(digits(v))}
+            keyboardType="number-pad"
+          />
+          <Field
+            title="Catatan"
+            value={note}
+            onChangeText={setNote}
+            maxLength={Math.max(160, entry.note?.length ?? 0)}
+          />
+        </>
+      )}
+      <Card>
+        <T face="caption" tone={colors.muted}>
+          Saldo {before.name}
+        </T>
+        <T>
+          {money(before.currentBalance)} → {money(balance)}
+        </T>
+      </Card>
+      <Notice message={submit.error?.message} />
+      <Button
+        title={submit.isPending ? 'Menyimpan…' : confirm ? 'Catat sekarang' : 'Simpan perubahan'}
+        disabled={
+          submit.isPending ||
+          !Number(value) ||
+          (!confirm && Number(value) === entry.amount && note.trim() === (entry.note ?? ''))
+        }
+        onPress={() => submit.mutate()}
+      />
     </Sheet>
   );
 }

@@ -45,6 +45,7 @@ export type BookCommand = Reviewed &
     | { operation: 'configure'; payload: { before: Settings; after: Settings } }
     | { operation: 'tags'; payload: { tag: string; name: string; add: boolean; prior: string[][] } }
     | { operation: 'edit'; payload: { note: string; amount?: number; secondAmount?: number } }
+    | { operation: 'confirm'; payload: { amount: number; note: string } }
     | { operation: 'post'; payload: Parameters<typeof deserializeCreateTransaction>[0] }
     | { operation: 'adjust'; payload: { targetBalance: number; note?: string; time?: string } }
     | { operation: 'trash' | 'restore' | 'purge' }
@@ -155,7 +156,7 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
       !ids.includes(row.accountId) ||
       row.currencyCode !== 'IDR' ||
       row.externalData?.balanceAdjustment ||
-      row.isPlanned ||
+      Boolean(row.isPlanned) !== (operation === 'confirm') ||
       Boolean(row.deletedAt) !== trash ||
       (trash && row.deletionReason !== 'trash') ||
       !Number.isSafeInteger(row.amount.toNumber()) ||
@@ -406,6 +407,27 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
         throw conflict();
     }
     result = [created.id];
+  } else if (input.operation === 'confirm') {
+    if (
+      !first ||
+      keys.length !== 1 ||
+      ids.length !== 1 ||
+      first.transferId ||
+      first.refundLinked ||
+      first.amount.toNumber() !== input.payload.amount ||
+      (first.note ?? '') !== input.payload.note
+    )
+      throw conflict();
+    // Settle the existing plan through the transaction service, including any subscription period.
+    const now = new Date();
+    const [confirmed, other] = await updateTransaction({
+      id: first.id,
+      userId: actor,
+      isPlanned: false,
+      ...(first.time > now ? { time: now } : {}),
+    });
+    if (!confirmed || other || confirmed.id !== first.id || confirmed.isPlanned) throw conflict();
+    shift(first.accountId, signed(first));
   } else if (input.operation === 'adjust') {
     if (keys.length || ids.length !== 1 || !accountId) throw conflict();
     const { targetBalance, note, time } = input.payload;

@@ -77,7 +77,8 @@ export const getExpensesHistory = async ({
     // other members' plans into this caller's numbers.
     planned: excludePlanned ? 'exclude' : { visibleTo: userId },
     refunds: 'ignore',
-    window: { from, to },
+    // Date bounds preserve exact instants. Plain calendar days keep inclusive report semantics.
+    window: { from: from?.includes('T') ? new Date(from) : from, to: to?.includes('T') ? new Date(to) : to },
     where: {
       [Op.and]: [
         { transactionType },

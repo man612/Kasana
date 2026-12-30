@@ -7,7 +7,6 @@ import {
   Eye,
   EyeOff,
   ChevronRight,
-  ChevronLeft,
   Landmark,
   Plus,
 } from 'lucide-react-native';
@@ -16,6 +15,7 @@ import { View, Pressable } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { api } from './api';
+import { MonthNav } from './calendar';
 import { deviceBook } from './device-book';
 import {
   categoryName,
@@ -30,7 +30,7 @@ import {
   type Entry,
   type Summary,
 } from './ledger';
-import { Button, Card, Enter, T, s, space, sizes, colors, radius, Notice } from './ui';
+import { Button, Card, Enter, Sheet, T, s, space, sizes, colors, radius, Notice } from './ui';
 
 export function Balance({
   total,
@@ -38,20 +38,18 @@ export function Balance({
   hidden,
   toggle,
   accountIds,
+  categories,
 }: {
+  categories: Category[];
   accountIds: string;
   total: number;
   zone: Zone;
   hidden: boolean;
   toggle: () => void;
 }) {
+  const [expanded, expand] = useState(false);
   const [offset, setOffset] = useState(0);
   const span = period(new Date().toISOString(), zone, offset);
-  const month = new Date(localTime(span.from, zone)).toLocaleString('id-ID', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
   const summary = useQuery({
     queryKey: ['book', 'summary', span, accountIds],
     enabled: !!accountIds,
@@ -69,6 +67,21 @@ export function Balance({
               }),
           ),
   });
+  const breakdown = useQuery({
+    queryKey: ['book', 'breakdown', accountIds, span],
+    enabled: expanded && !!accountIds,
+    queryFn: async (): Promise<Record<string, { name: string; amount: number }>> =>
+      deviceBook
+        ? deviceBook.spending(span.from, span.to)
+        : api(
+            '/stats/spendings-by-categories?' +
+              new URLSearchParams({ ...span, accountIds, type: 'expense', excludePlanned: 'true' }),
+          ),
+  });
+  const spending = Object.entries(breakdown.data ?? {})
+    .filter(([, r]) => r.amount > 0)
+    .sort(([, a], [, b]) => b.amount - a.amount);
+  const totalSpent = spending.reduce((sum, [, r]) => sum + r.amount, 0);
   const show = (v?: number) => (hidden ? '••••••' : v === undefined ? '—' : money(v));
   return (
     <Enter>
@@ -118,26 +131,7 @@ export function Balance({
           RUPIAH / {zone}
         </T>
       </Card>
-      <View style={s.spread}>
-        <T face="section">{month}</T>
-        <View style={s.row}>
-          <Button
-            title="Bulan sebelumnya"
-            icon={ChevronLeft}
-            iconOnly
-            variant="soft"
-            onPress={() => setOffset(offset - 1)}
-          />
-          <Button
-            title="Bulan sesudahnya"
-            icon={ChevronRight}
-            iconOnly
-            variant="soft"
-            disabled={offset === 0}
-            onPress={() => setOffset(offset + 1)}
-          />
-        </View>
-      </View>
+      <MonthNav first={localTime(span.from, zone)} offset={offset} move={setOffset} />
       <View style={s.row}>
         {(['income', 'expense'] as const).map((k) => {
           const income = k === 'income',
@@ -159,6 +153,53 @@ export function Balance({
         })}
       </View>
       <Notice message={summary.error?.message} />
+      {!!accountIds && <Button title="Analisis pengeluaran" variant="soft" onPress={() => expand(true)} />}
+      {expanded && (
+        <Sheet title="Pengeluaran bersih" close={() => expand(false)}>
+          <MonthNav first={localTime(span.from, zone)} offset={offset} move={setOffset} />
+          <Notice message={breakdown.error?.message} />
+          {breakdown.isPending && <T tone={colors.muted}>Memuat kategori…</T>}
+          {breakdown.data && (
+            <>
+              <T face="title">{show(totalSpent)}</T>
+              <T tone={colors.muted}>
+                Pengembalian dana mengurangi pengeluaran pada bulan asalnya. Transfer dan jadwal yang belum dibayar
+                tidak dihitung.
+              </T>
+              {!spending.length && <T>Belum ada pengeluaran di bulan ini.</T>}
+              {spending.map(([id, row], index) => {
+                const category = categories.find((c) => c.id === id);
+                const percentage = (100 * row.amount) / totalSpent;
+                return (
+                  <View key={id} style={s.compact}>
+                    <View style={s.spread}>
+                      <T style={s.grow}>{category ? categoryName(category) : row.name}</T>
+                      <T face="button">{show(row.amount)}</T>
+                    </View>
+                    {!hidden && (
+                      <View style={s.row}>
+                        <View style={[s.grow, { backgroundColor: colors.raised, borderRadius: radius.round }]}>
+                          <View
+                            style={{
+                              width: `${percentage}%`,
+                              height: space.sm,
+                              borderRadius: radius.round,
+                              backgroundColor: index === 0 ? colors.expense : colors.lavender,
+                            }}
+                          />
+                        </View>
+                        <T face="caption" tone={colors.muted}>
+                          {Math.round(percentage)}%
+                        </T>
+                      </View>
+                    )}
+                  </View>
+                );
+              })}
+            </>
+          )}
+        </Sheet>
+      )}
     </Enter>
   );
 }
@@ -270,7 +311,17 @@ export function Entries({
     </View>
   );
 }
-export function Detail({ entry, zone, refund }: { entry: Entry; zone: Zone; refund: () => void }) {
+export function Detail({
+  entry,
+  zone,
+  refund,
+  edit,
+}: {
+  edit?: () => void;
+  entry: Entry;
+  zone: Zone;
+  refund: () => void;
+}) {
   return (
     <Card>
       <T face="title">{money(entry.amount)}</T>
@@ -279,6 +330,7 @@ export function Detail({ entry, zone, refund }: { entry: Entry; zone: Zone; refu
         {localTime(entry.time, zone).slice(0, 16).replace('T', ' ')} {zone} ·{' '}
         {payments[entry.paymentType as keyof typeof payments] ?? 'Lainnya'}
       </T>
+      {edit && <Button title="Ubah transaksi" variant="soft" onPress={edit} />}
       {entry.transactionType === 'expense' && entry.transferNature === 'not_transfer' && (
         <Button title="Catat pengembalian dana" onPress={refund} />
       )}

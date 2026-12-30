@@ -21,6 +21,15 @@ Gunakan satu perangkat uji terotorisasi. Build biasa memakai id.lajur.mobile.dev
 
 Aplikasi menggunakan Better Auth 1.7.27, jalur /api/v1/auth, scheme lajur-dev dan awalan cookie bt_auth. Origin HTTP hanya diizinkan untuk loopback dalam development. Untuk server pengembangan lain tetapkan EXPO_PUBLIC_API_ORIGIN ke origin HTTPS tepercaya, cocokkan BETTER_AUTH_URL dan gunakan akun sintetis. Jangan masukkan rahasia dalam EXPO_PUBLIC. Scheme uji hanya dipercaya backend development. Tidak ada konfigurasi rilis produksi.
 
+### Uji online di Android melalui Windows
+
+Satu HP yang sudah mengizinkan USB debugging cukup untuk membuka Expo web yang terhubung ke API di browser. APK uji tanpa jaringan tetap terpasang dan tidak mengirim data lokal. Gunakan akun sintetis. Koneksi hanya untuk pengembangan dan memerlukan Cloud aktif, server, Metro, Windows dengan internet, dan kabel USB.
+
+1. Pastikan layanan berjalan sesuai panduan di atas. Dari Cloud verifikasi portal SSH aktif dan ID environment aktual. Buat peluncur di luar Git dengan `node scripts/mobile-windows.mjs "$ENV_ID" "$(id -un)" /workspace/Hubungkan-Lajur.cmd`. Ganti ENV_ID dengan ID dari status Cloud. Generator hanya membaca kunci publik host. Buat ulang jika identitas atau kunci host berganti.
+2. Di komputer Windows pribadi gunakan Codex CLI yang sudah masuk atau buat profil bernama `lajur` dari rincian environment Codex melalui **Set up SSH**. Windows memerlukan OpenSSH Client, curl dan ADB. Peluncur mencari adb.exe di PATH dan lokasi umum platform-tools.
+3. Sambungkan satu HP via USB dan jalankan berkas CMD. Peluncur memverifikasi identitas host, meneruskan port 8090 dan 8091 melalui SSH di loopback, memeriksa layanan, lalu menggunakan ADB reverse tanpa menimpa penerusan yang ada. Browser HP membuka http://127.0.0.1:8091/ setelah kedua layanan siap. Untuk development client yang sudah terpasang secara terpisah gunakan argumen `native`. Jangan menambahkan izin internet ke slot offline.
+4. Biarkan kedua jendela terbuka selama pengujian. Selesai menguji, tekan tombol di jendela pertama untuk melepas penerusan USB, lalu tutup jendela SSH. Jika port sudah terpakai, tutup sesi uji sebelumnya. Jangan membuka port ADB atau Metro ke jaringan umum dan jangan membagikan token.
+
 ### Slot uji Android Windows
 
 Slot id.lajur.lab.preview menerima APK offline saja. Aplikasi memakai layar produk yang sama, berlabel UJI OFFLINE. SQLite menyimpan rekening, transaksi, transfer, refund dan jadwal di perangkat. Buku uji tidak ditautkan ke pengguna server dan tidak pernah diunggah. Gunakan data sintetis. Hanya build terhubung menyediakan login, akses server, pengelolaan anggaran, pinjaman, Garasi dan portofolio.

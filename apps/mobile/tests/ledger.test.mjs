@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { amount, period, localTime, journalQuery, command } from '../src/ledger.ts';
+import { calendarDays, amount, period, localTime, journalQuery, command } from '../src/ledger.ts';
 test('Midnight in each Indonesian zone and the year boundary', () => {
   for (const [zone, hour] of Object.entries({ WIB: 17, WITA: 16, WIT: 15 })) {
     const edge = '2026-12-31T' + hour + ':00:00.000Z';
@@ -9,6 +9,13 @@ test('Midnight in each Indonesian zone and the year boundary', () => {
     assert.equal(period(edge, zone).from, edge);
     assert.equal(period(edge, zone, -1).to, new Date(Date.parse(edge) - 1).toISOString());
   }
+});
+test('Kalender Senin sampai Minggu, termasuk Februari kabisat', () => {
+  const grid = calendarDays('2028-02-01T00:00:00.000Z').flat();
+  assert.equal(grid[0], '');
+  assert.equal(grid[1], '2028-02-01');
+  assert.equal(grid.filter(Boolean).at(-1), '2028-02-29');
+  assert.equal(calendarDays('2027-02-01').length, 4);
 });
 test('Nominal rupiah dan pencarian tanpa float', () => {
   assert.equal(amount('12500'), 12500);

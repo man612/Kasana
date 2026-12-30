@@ -15,7 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { api, authClient, ApiError, bootstrap, storage, submit } from '../api';
 import { deviceBook } from '../device-book';
-import { AccountForm, TransactionForm } from '../forms';
+import { AccountForm, ChangeForm, TransactionForm } from '../forms';
 import {
   labels,
   journalQuery,
@@ -70,12 +70,13 @@ const tabs = {
   plans: { title: 'Rencana', icon: CalendarDays },
 };
 type Tab = keyof typeof tabs;
-type Overlay = 'plan' | 'settings' | 'account' | 'transaction' | 'detail' | 'refund';
+type Overlay = 'plan' | 'settings' | 'account' | 'transaction' | 'detail' | 'refund' | 'edit' | 'confirm';
 const pageSize = 25;
 function Book({ id }: { id: string }) {
   const cache = useQueryClient();
   const [tab, setTab] = useState<Tab>('home');
   const [overlay, show] = useState<Overlay>();
+  const [planDate, setPlanDate] = useState<string>();
   const [detail, setDetail] = useState<Entry>();
   const [filter, filterBy] = useState('');
   const [search, setSearch] = useState('');
@@ -216,6 +217,7 @@ function Book({ id }: { id: string }) {
     filterBy(a);
     setTab('journal');
   };
+  const selectedAccount = usable.find((a) => a.id === detail?.accountId);
   const home = tab === 'home';
   const create = () => show('account');
   const add = () => show(usable.length ? 'transaction' : 'account');
@@ -257,6 +259,7 @@ function Book({ id }: { id: string }) {
         )}
         {home && (
           <Balance
+            categories={categories.data ?? []}
             accountIds={all
               .filter((a) => !a.excludeFromStats)
               .map((a) => a.id)
@@ -272,7 +275,22 @@ function Book({ id }: { id: string }) {
             accounts={usable}
             hidden={hidden}
             zone={zone}
-            plan={pending ? undefined : () => show('plan')}
+            confirm={
+              pending || save.isPending
+                ? undefined
+                : (row) => {
+                    setDetail(row);
+                    show('confirm');
+                  }
+            }
+            plan={
+              pending
+                ? undefined
+                : (date) => {
+                    setPlanDate(date);
+                    show('plan');
+                  }
+            }
             refresh={refresh}
           />
         ) : !all.length ? (
@@ -401,6 +419,11 @@ function Book({ id }: { id: string }) {
         <Sheet title="Detail transaksi" close={close}>
           <Detail
             entry={detail}
+            edit={
+              selectedAccount && !pending && detail.reviewVersion && detail.transferNature === 'not_transfer'
+                ? () => show('edit')
+                : undefined
+            }
             zone={zone}
             refund={() => {
               if (!pending) show('refund');
@@ -408,9 +431,20 @@ function Book({ id }: { id: string }) {
           />
         </Sheet>
       )}
+      {(overlay === 'edit' || overlay === 'confirm') && detail && selectedAccount && (
+        <ChangeForm
+          entry={detail}
+          account={selectedAccount}
+          confirm={overlay === 'confirm'}
+          zone={zone}
+          close={close}
+          save={(p) => save.mutateAsync(p)}
+        />
+      )}
       {(overlay === 'transaction' || overlay === 'plan' || overlay === 'refund') && (
         <TransactionForm
           zone={zone}
+          planDate={planDate}
           planning={overlay === 'plan'}
           accounts={usable}
           categories={categories.data ?? []}

@@ -39,6 +39,11 @@ const body = z.discriminatedUnion('operation', [
       prior: z.array(z.array(uuid).max(20)).min(1).max(20),
     }),
   }),
+  z.strictObject({
+    ...review,
+    operation: z.literal('confirm'),
+    payload: z.strictObject({ amount: rupiah.positive(), note: z.string().max(1000) }),
+  }),
   z.strictObject({ ...review, operation: z.literal('post'), payload: createTransactionBodySchema }),
   z.strictObject({
     ...review,

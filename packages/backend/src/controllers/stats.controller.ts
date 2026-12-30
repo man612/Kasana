@@ -11,6 +11,7 @@ import {
 } from '@bt/shared/types';
 import {
   booleanQuery,
+  dateBound,
   dateRange,
   optionalCommaSeparatedIds,
   recordId,
@@ -63,10 +64,14 @@ export const getTotalBalance = createController(totalBalanceSchema, async ({ use
   data: await getTotalBalanceReport({ userId: user.id, date: query.date }),
 }));
 
+// Existing reports send calendar days. Mobile sends exact UTC instants derived
+// from the selected Indonesian timezone, including the final millisecond.
+const categoryBound = z.union([dateBound(), dateBound({ precision: 'datetime' })]).optional();
 const spendingsByCategoriesSchema = z.object({
   query: withDateOrder(
     z.object({
-      ...dateRange(),
+      from: categoryBound,
+      to: categoryBound,
       accountId: z.string().optional(),
       ...statsScopeQuery,
       type: z.enum(Object.values(TRANSACTION_TYPES)).optional(),

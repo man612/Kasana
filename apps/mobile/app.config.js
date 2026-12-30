@@ -3,7 +3,10 @@
 module.exports = ({ config }) => {
   if (process.env.LAJUR_PREVIEW_SLOT === '1') {
     config.android.package = 'id.lajur.lab.preview';
-    config.android.versionCode = 2;
+    config.android.versionCode = 3;
+    config.plugins = config.plugins.map((plugin) =>
+      plugin === 'expo-dev-client' ? [plugin, { addGeneratedScheme: false }] : plugin,
+    );
     config.android.allowBackup = false;
     config.android.blockedPermissions = [
       'SYSTEM_ALERT_WINDOW',

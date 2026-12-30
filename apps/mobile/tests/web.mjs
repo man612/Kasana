@@ -31,13 +31,19 @@ try {
   await click('Simpan transaksi');
   await p.getByText('Rp487.500', { exact: true }).first().waitFor();
   await click('Rencana');
+  await p.getByLabel('Bulan sesudahnya', { exact: true }).click();
+  await click('15');
   await click('Jadwalkan');
+  const day = await p.getByLabel('Tanggal (YYYY-MM-DD) · 12.00 WIB', { exact: true }).inputValue();
+  assert.equal(day.slice(-2), '15');
   await fill('Nominal (Rp)', '10000');
   await fill('Catatan', 'Jadwal uji');
   await click('Periksa transaksi');
   await click('Simpan transaksi');
   await p.getByText('Jadwal uji', { exact: true }).waitFor();
   await p.getByText('Rp477.500', { exact: true }).waitFor();
+  await p.getByLabel(day + ', ada jadwal', { exact: true }).click();
+  await p.getByText('Jadwal uji', { exact: true }).waitFor();
   await click('Tambah anggaran');
   await fill('Nama', 'Rutin');
   await click('Simpan');
@@ -52,8 +58,25 @@ try {
   await fill('Kata sandi', password);
   await click('Masuk');
   await p.getByText('Rp487.500', { exact: true }).first().waitFor();
+  await click('Rencana');
+  await click('Jadwal uji');
+  await click('Catat sekarang');
+  await p.getByText('Belum ada rencana.', { exact: false }).waitFor();
+  await click('Jurnal');
+  await click('Jadwal uji');
+  await click('Ubah transaksi');
+  await fill('Nominal (Rp)', '8000');
+  await fill('Catatan', 'Jadwal lunas');
+  await click('Simpan perubahan');
+  await p.getByText('Jadwal lunas', { exact: true }).waitFor();
+  await p.reload();
+  await p.getByText('Rp479.500', { exact: true }).first().waitFor();
+  await click('Analisis pengeluaran');
+  await p.getByText('Rp20.500', { exact: true }).first().waitFor();
+  await p.getByText('100%', { exact: true }).first().waitFor();
+  await p.getByLabel('Tutup', { exact: true }).first().click();
   assert.deepEqual(failures, []);
-  console.log('Login, rekening, pengeluaran, jurnal, rencana, anggaran dan login ulang berhasil.');
+  console.log('Login ulang, jurnal, kalender, anggaran, konfirmasi, koreksi dan rincian pengeluaran berhasil.');
 } finally {
   await b.close();
 }

@@ -1,9 +1,10 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
 import { CalendarPlus, Plus } from 'lucide-react-native';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { api } from './api';
+import { Calendar } from './calendar';
 import { deviceBook } from './device-book';
 import { amount, localTime, money, type Zone, type Account, type Entry } from './ledger';
 import { Button, Card, Choices, Enter, Field, Notice, Sheet, T, s, colors } from './ui';
@@ -26,26 +27,36 @@ export function Planning({
   zone,
   hidden,
   plan,
+  confirm,
   refresh,
 }: {
   accounts: Account[];
   zone: Zone;
   hidden: boolean;
-  plan?: () => void;
+  plan?: (day?: string) => void;
+  confirm?: (row: Entry) => void;
   refresh: () => Promise<void>;
 }) {
   const [kind, select] = useState<Family>('budgets');
   const [adding, add] = useState(false);
-  const schedule = useQuery({
+  const [day, choose] = useState('');
+  const schedule = useInfiniteQuery({
     queryKey: ['book', 'planned'],
-    queryFn: async () =>
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }) =>
       deviceBook
-        ? { rows: deviceBook.entries('isPlanned=true', 100, 0), totals: deviceBook.projections() }
-        : {
-            rows: await api<Entry[]>('/transactions?isPlanned=true&order=ASC&limit=100'),
-            totals: await api<Projection[]>('/transactions/planned-summary'),
-          },
+        ? deviceBook.entries('isPlanned=true', 100, pageParam)
+        : api<Entry[]>('/transactions?isPlanned=true&order=ASC&limit=100&offset=' + pageParam, undefined, {
+            'X-Lajur-Review': '1',
+          }),
+    getNextPageParam: (last, pages) => (last.length === 100 ? pages.length * 100 : undefined),
   });
+  const projections = useQuery({
+    queryKey: ['book', 'projection'],
+    queryFn: async () => (deviceBook ? deviceBook.projections() : api<Projection[]>('/transactions/planned-summary')),
+  });
+  const rows = schedule.data?.pages.flat() ?? [];
+  const visible = day ? rows.filter((r) => localTime(r.time, zone).slice(0, 10) === day) : rows;
   const show = (n: number) => (hidden ? '••••••' : money(n));
   const data = useQuery({
     enabled: !deviceBook,
@@ -80,28 +91,46 @@ export function Planning({
           title="Jadwalkan"
           variant="link"
           icon={CalendarPlus}
-          disabled={!accounts.length || !plan}
-          onPress={() => plan?.()}
+          disabled={!accounts.length || !plan || (!!day && day <= currentDay(zone))}
+          onPress={() => {
+            plan?.(day || undefined);
+            choose('');
+          }}
         />
       </View>
-      <Notice message={schedule.error?.message} />
-      {schedule.data?.totals.map((p) => {
+      <Calendar zone={zone} rows={rows} day={day} choose={choose} />
+      <Notice message={schedule.error?.message ?? projections.error?.message} />
+      {projections.data?.map((p) => {
         const a = accounts.find((x) => x.id === p.accountId);
         if (!a) return null;
         return (
           <Card key={a.id}>
             <T face="caption" tone={colors.muted}>
-              Proyeksi {a.name} · {p.count} rencana
+              Proyeksi semua jadwal · {a.name} · {p.count} rencana
             </T>
             <T face="section">{show(a.currentBalance + p.plannedDelta)}</T>
           </Card>
         );
       })}
-      {schedule.data?.rows.length === 0 && (
-        <T tone={colors.muted}>Belum ada rencana. Saldo baru berubah saat transaksi dicatat.</T>
+      {schedule.data && visible.length === 0 && !schedule.hasNextPage && (
+        <T tone={colors.muted}>
+          {day ? 'Tidak ada jadwal pada tanggal ini.' : 'Belum ada rencana. Saldo baru berubah saat transaksi dicatat.'}
+        </T>
       )}
-      {schedule.data?.rows.map((r) => (
-        <View key={r.id} style={s.spread}>
+      {visible.map((r) => (
+        <Pressable
+          key={r.id}
+          accessibilityRole="button"
+          accessibilityLabel={'Periksa jadwal ' + (r.note || 'transaksi')}
+          disabled={
+            !confirm ||
+            !r.reviewVersion ||
+            r.transferNature !== 'not_transfer' ||
+            !accounts.some((a) => a.id === r.accountId)
+          }
+          onPress={() => confirm?.(r)}
+          style={s.spread}
+        >
           <View style={s.grow}>
             <T>{r.note || accounts.find((a) => a.id === r.accountId)?.name || 'Rencana'}</T>
             <T tone={colors.muted} face="caption">
@@ -109,9 +138,17 @@ export function Planning({
             </T>
           </View>
           <T>{show((r.transactionType === 'income' ? 1 : -1) * r.amount)}</T>
-        </View>
+          <T tone={colors.mint}>›</T>
+        </Pressable>
       ))}
-      {schedule.data?.rows.length === 100 && <T tone={colors.muted}>Menampilkan 100 jadwal pertama.</T>}
+      {schedule.hasNextPage && (
+        <Button
+          title="Muat jadwal berikutnya"
+          variant="soft"
+          disabled={schedule.isFetchingNextPage}
+          onPress={() => void schedule.fetchNextPage()}
+        />
+      )}
       <View style={s.line} />
       {!deviceBook && (
         <>

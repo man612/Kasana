@@ -1,0 +1,137 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+
+import { calendarDays, localTime, period, type Zone, type Entry } from './ledger';
+import { Button, Card, T, s, colors, radius, space } from './ui';
+
+export function MonthNav({
+  first,
+  offset,
+  move,
+  future = false,
+}: {
+  first: string;
+  offset: number;
+  move: (n: number) => void;
+  future?: boolean;
+}) {
+  const label = new Date(first).toLocaleString('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  return (
+    <View style={s.spread}>
+      <T face="section" style={s.grow}>
+        {label}
+      </T>
+      <View style={s.row}>
+        <Button
+          title="Bulan sebelumnya"
+          icon={ChevronLeft}
+          iconOnly
+          variant="soft"
+          disabled={first.slice(0, 7) <= '2000-01'}
+          onPress={() => move(offset - 1)}
+        />
+        <Button
+          title="Bulan sesudahnya"
+          icon={ChevronRight}
+          iconOnly
+          variant="soft"
+          disabled={!future && offset === 0}
+          onPress={() => move(offset + 1)}
+        />
+      </View>
+    </View>
+  );
+}
+
+export function Calendar({
+  zone,
+  rows,
+  day,
+  choose,
+}: {
+  zone: Zone;
+  rows: Entry[];
+  day: string;
+  choose: (date: string) => void;
+}) {
+  const [offset, move] = useState(0);
+  const now = new Date().toISOString();
+  const today = localTime(now, zone).slice(0, 10);
+  const first = localTime(period(now, zone, offset).from, zone);
+  const slots = calendarDays(first);
+  const marked = new Set(rows.map((r) => localTime(r.time, zone).slice(0, 10)));
+  return (
+    <Card style={{ gap: space.sm }}>
+      <MonthNav
+        first={first}
+        offset={offset}
+        move={(n) => {
+          move(n);
+          choose('');
+        }}
+        future
+      />
+      <View style={{ flexDirection: 'row' }}>
+        {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((d) => (
+          <T key={d} style={[s.grow, { textAlign: 'center' }]} face="caption" tone={colors.muted}>
+            {d}
+          </T>
+        ))}
+      </View>
+      {slots.map((week, i) => (
+        <View key={i} style={{ flexDirection: 'row' }}>
+          {week.map((date, j) => {
+            if (!date) return <View key={j} style={s.grow} />;
+            const active = day === date;
+            const hasPlan = marked.has(date);
+            return (
+              <Pressable
+                key={date}
+                accessibilityLabel={date + (hasPlan ? ', ada jadwal' : '')}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                style={[
+                  s.grow,
+                  {
+                    minHeight: 38,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: radius.control,
+                    backgroundColor: active ? colors.mint : today === date ? colors.raised : undefined,
+                  },
+                ]}
+                onPress={() => choose(active ? '' : date)}
+              >
+                <T tone={active ? colors.ink : date === today ? colors.mint : colors.text}>{Number(date.slice(-2))}</T>
+                <View
+                  style={{
+                    width: space.xs,
+                    height: space.xs,
+                    borderRadius: radius.round,
+                    backgroundColor: hasPlan ? (active ? colors.ink : colors.mint) : 'transparent',
+                  }}
+                />
+              </Pressable>
+            );
+          })}
+        </View>
+      ))}
+      <View style={s.spread}>
+        <T face="caption" tone={colors.muted}>
+          {day || 'Titik menandai jadwal'}
+        </T>
+        {(!!day || offset !== 0) && (
+          <Button
+            title="Semua jadwal"
+            variant="link"
+            onPress={() => {
+              move(0);
+              choose('');
+            }}
+          />
+        )}
+      </View>
+    </Card>
+  );
+}

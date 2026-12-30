@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+
+import { period } from '../src/ledger.ts';
 const base = 'http://127.0.0.1:8090/api/v1';
 let cookie = '';
 async function api(path, body, status = 200, headers = {}) {
@@ -110,6 +112,41 @@ const plan = {
 };
 await api('/transactions/reviewed', plan);
 assert.equal((await accounts()).find((r) => r.id === a.id).currentBalance, 480000);
+const [scheduled] = await api('/transactions?isPlanned=true', undefined, 200, { 'X-Lajur-Review': '1' });
+const confirm = {
+  command: randomUUID(),
+  operation: 'confirm',
+  accounts: plan.accounts,
+  rows: [{ id: scheduled.id, version: scheduled.reviewVersion }],
+  payload: { amount: scheduled.amount, note: scheduled.note },
+};
+await api(
+  '/transactions/reviewed',
+  { ...confirm, command: randomUUID(), payload: { ...confirm.payload, amount: 1 } },
+  409,
+);
+const settle = () => api('/transactions/reviewed', confirm);
+const [left, right] = await Promise.all([settle(), settle()]);
+assert.deepEqual(left, right);
+assert.deepEqual(left.ids, [scheduled.id]);
+assert.equal((await accounts()).find((r) => r.id === a.id).currentBalance, 467500);
+assert.equal((await api('/transactions?isPlanned=true')).length, 0);
+const [actual] = await api('/transactions?limit=1', undefined, 200, { 'X-Lajur-Review': '1' });
+assert.equal(actual.id, scheduled.id);
+assert.ok(Date.parse(actual.time) <= Date.now());
+const changed = {
+  ...confirm,
+  command: randomUUID(),
+  operation: 'edit',
+  accounts: [{ id: a.id, balance: 467500 }],
+  rows: [{ id: actual.id, version: actual.reviewVersion }],
+  payload: { amount: 10000, note: 'Jadwal dikoreksi' },
+};
+await api('/transactions/reviewed', { ...changed, operation: 'confirm' }, 409);
+await api('/transactions/reviewed', changed);
+await api('/transactions/reviewed', changed);
+assert.equal((await accounts()).find((r) => r.id === a.id).currentBalance, 470000);
+await api('/transactions/reviewed', { ...plan, command: randomUUID(), accounts: [{ id: a.id, balance: 470000 }] });
 const day = new Date().toISOString().slice(0, 10);
 await api(
   '/vehicles',
@@ -164,6 +201,36 @@ for (const path of [
   if (path === '/transactions/planned-summary') assert.equal(result[0].plannedDelta, -12500);
 }
 assert.equal((await api('/transactions?isPlanned=true&order=ASC&limit=100')).length, 1);
+// Only one entry is in the selected month, even when the device and server clocks use another zone.
+for (const zone of ['WIB', 'WITA', 'WIT']) {
+  const account = await create('Batas ' + zone, 10000);
+  const range = period('2025-01-15T12:00:00.000Z', zone);
+  let balance = 10000;
+  for (const [time, amount] of [
+    [new Date(Date.parse(range.from) - 1).toISOString(), 10],
+    [range.to, 20],
+    [new Date(Date.parse(range.to) + 1).toISOString(), 30],
+  ]) {
+    await api('/transactions/reviewed', {
+      ...expense,
+      command: randomUUID(),
+      accounts: [{ id: account.id, balance }],
+      payload: { ...expense.payload, accountId: account.id, time, amount },
+    });
+    balance -= amount;
+  }
+  const query = new URLSearchParams({ ...range, accountIds: account.id, type: 'expense', excludePlanned: 'true' });
+  const result = await api('/stats/spendings-by-categories?' + query);
+  assert.equal(
+    Object.values(result).reduce((total, item) => total + item.amount, 0),
+    20,
+    zone,
+  );
+  const summary = await api(
+    '/transactions/summary?' + new URLSearchParams({ ...range, accountIds: account.id, isPlanned: 'false' }),
+  );
+  assert.equal(summary.expense, 20, zone);
+}
 cookie = '';
 await api('/auth/sign-up/email', {
   email: randomUUID() + '@example.test',
@@ -173,5 +240,6 @@ await api('/auth/sign-up/email', {
 await api('/user/currencies/base', { currencyCode: 'IDR' });
 await api('/transactions/transfer-receipt', undefined, 404, key);
 await api('/transactions/reviewed', expense, 404);
+await api('/transactions/reviewed', confirm, 404);
 assert.equal((await accounts()).length, 0);
 console.log('Alur IDR, saldo, duplikasi, refund, rencana dan pemisahan pengguna berhasil.');

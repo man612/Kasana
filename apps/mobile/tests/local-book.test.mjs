@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 
-import { command, journalQuery } from '../src/ledger.ts';
+import { command, journalQuery, revise } from '../src/ledger.ts';
 import { LocalBook } from '../src/local-book.ts';
 function open(path) {
   const db = new DatabaseSync(path);
@@ -70,8 +70,28 @@ test('Buku uji SQLite tetap konsisten setelah ditutup, dibuka dan dikirimi perin
     assert.throws(() => restored.post(command({ ...refund, source: restored.accounts()[0] }, 'over')));
     restored.post(command({ ...draft, source: restored.accounts()[0], planned: true }, 'plan'));
     assert.equal(restored.projections()[0].plannedDelta, -12500);
+    assert.equal(restored.spending('2026-12-01', '2027-01-01').food.amount, 0);
     assert.equal(restored.summary('2026-12-01', '2027-01-01').net, 0);
     assert.equal(restored.accounts()[0].currentBalance, 480000);
+    const [future] = restored.entries('isPlanned=true', 10, 0);
+    const confirm = revise(restored.accounts()[0], future, 'confirm');
+    restored.post(confirm);
+    restored.post(confirm);
+    assert.equal(restored.accounts()[0].currentBalance, 467500);
+    assert.equal(restored.projections().length, 0);
+    assert.throws(() => restored.post(revise(restored.accounts()[0], future, 'another')));
+    const actual = restored.entries('', 10, 0).find((r) => r.id === future.id);
+    const edit = revise(restored.accounts()[0], actual, 'edit', { note: 'Koreksi', amount: 10000 });
+    restored.post(edit);
+    restored.post(edit);
+    assert.equal(restored.accounts()[0].currentBalance, 470000);
+    assert.throws(() =>
+      restored.post(revise(restored.accounts()[0], actual, 'stale-edit', { note: 'Ulang', amount: 10000 })),
+    );
+    assert.throws(() =>
+      restored.post(revise(restored.accounts()[0], results[0], 'edit-refund', { note: 'Ulang', amount: 11000 })),
+    );
+    assert.equal(restored.entries(journalQuery('Koreksi', 'A'), 10, 0)[0].amount, 10000);
   } finally {
     second.close();
   }
