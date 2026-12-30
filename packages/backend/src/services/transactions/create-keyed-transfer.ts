@@ -1,4 +1,4 @@
-import { ACCOUNT_TYPES, TRANSACTION_TRANSFER_NATURE, TRANSACTION_TYPES } from '@bt/shared/types';
+import { ACCOUNT_CATEGORIES, ACCOUNT_TYPES, TRANSACTION_TRANSFER_NATURE, TRANSACTION_TYPES } from '@bt/shared/types';
 import { ConflictError, NotFoundError, ValidationError } from '@js/errors';
 import Accounts from '@models/accounts.model';
 import { countTransactions, findTransactions } from '@models/transactions-query';
@@ -19,7 +19,7 @@ const transferRead = (actor: number) => ({
   access: { creator: actor },
   planned: 'exclude' as const,
   balanceAdjustments: 'exclude' as const,
-  transfers: { natures: [TRANSACTION_TRANSFER_NATURE.common_transfer] },
+  transfers: { natures: [TRANSACTION_TRANSFER_NATURE.common_transfer, TRANSACTION_TRANSFER_NATURE.transfer_to_loan] },
   completeness: 'all' as const,
 });
 const conflict = () => new ConflictError({ message: 'Transfer command or receipt has changed. Review the ledger.' });
@@ -51,9 +51,10 @@ export const createKeyedTransfer = withTransaction(
     review?: { source: number; destination: number };
   }) => {
     const to = body.destinationAccountId;
+    const loan = body.transferNature === TRANSACTION_TRANSFER_NATURE.transfer_to_loan;
     if (
       !z.string().uuid().safeParse(key).success ||
-      body.transferNature !== TRANSACTION_TRANSFER_NATURE.common_transfer ||
+      (loan ? !review : body.transferNature !== TRANSACTION_TRANSFER_NATURE.common_transfer) ||
       body.transactionType !== TRANSACTION_TYPES.expense ||
       !to ||
       body.accountId === to ||
@@ -109,6 +110,13 @@ export const createKeyedTransfer = withTransaction(
       (!source || !destination || accounts.some((a) => a.status !== 'active' || a.type !== ACCOUNT_TYPES.system))
     )
       throw conflict();
+    // A loan is a liability. Only its reviewed principal payment may use this route.
+    if (
+      source?.accountCategory === ACCOUNT_CATEGORIES.loan ||
+      loan !== (destination?.accountCategory === ACCOUNT_CATEGORIES.loan) ||
+      (loan && (!review || review.destination + body.amount > 0))
+    )
+      throw conflict();
     let { debit, credit } = record;
     if (inserted.length) {
       if (
@@ -145,6 +153,8 @@ export const createKeyedTransfer = withTransaction(
     if (
       !fromRow ||
       !toRow ||
+      fromRow.transferNature !== body.transferNature ||
+      toRow.transferNature !== body.transferNature ||
       fromRow.accountId !== body.accountId ||
       toRow.accountId !== to ||
       !fromRow.transferId ||
@@ -207,6 +217,9 @@ export const getTransferReceipt = withTransaction(async ({ actor, key }: { actor
     !from.transferId ||
     from.transferId !== to.transferId ||
     from.accountId === to.accountId ||
+    from.transferNature !== to.transferNature ||
+    (from.transferNature === TRANSACTION_TRANSFER_NATURE.transfer_to_loan) !==
+      (accounts.find((account) => account.id === to.accountId)?.accountCategory === ACCOUNT_CATEGORIES.loan) ||
     !rows.every((row) => accounts.some((account) => account.id === row.accountId)) ||
     from.transactionType !== TRANSACTION_TYPES.expense ||
     to.transactionType !== TRANSACTION_TYPES.income ||

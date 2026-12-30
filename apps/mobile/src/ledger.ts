@@ -102,6 +102,9 @@ export function command(d: Draft, key: string) {
   const payload = { accountId: source.id, amount: value, note: d.note.trim(), paymentType: d.payment, time: d.time };
   if (kind === 'transfer') {
     if (!destination || destination.id === source.id) throw new Error('Pilih dua rekening berbeda.');
+    const loan = destination.accountCategory === 'loan';
+    if (loan && (d.planned || value > -destination.currentBalance))
+      throw new Error('Pembayaran melebihi sisa pokok pinjaman.');
     return {
       key,
       transfer: true,
@@ -110,7 +113,7 @@ export function command(d: Draft, key: string) {
         payload: {
           ...payload,
           transactionType: 'expense',
-          transferNature: 'transfer_between_user_accounts',
+          transferNature: loan ? 'transfer_to_loan' : 'transfer_between_user_accounts',
           destinationAccountId: destination.id,
           destinationAmount: value,
         },

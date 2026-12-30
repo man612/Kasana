@@ -70,6 +70,7 @@ export function AccountForm({ done, close }: { done: () => void; close: () => vo
 }
 export function TransactionForm({
   projected,
+  loan,
   planDate,
   planning,
   zone,
@@ -81,6 +82,7 @@ export function TransactionForm({
   refund,
 }: {
   projected: boolean;
+  loan?: Account;
   planDate?: string;
   planning: boolean;
   zone: Zone;
@@ -94,17 +96,17 @@ export function TransactionForm({
   const [date, setDate] = useState(
     planDate ?? localTime(new Date(Date.now() + 86400000).toISOString(), zone).slice(0, 10),
   );
-  const [kind, setKind] = useState<Draft['kind']>(refund ? 'income' : 'expense');
+  const [kind, setKind] = useState<Draft['kind']>(loan ? 'transfer' : refund ? 'income' : 'expense');
   const [sourceId, setSource] = useState(refund?.accountId || initial || accounts[0]?.id);
   const [dest, setDest] = useState('');
   const [value, setValue] = useState(refund ? String(refund.amount) : '');
-  const [payment, setPayment] = useState('qris');
+  const [payment, setPayment] = useState(loan ? 'bankTransfer' : 'qris');
   const [category, setCategory] = useState(refund?.categoryId || '');
-  const [note, setNote] = useState(refund ? 'Pengembalian dana' : '');
+  const [note, setNote] = useState(loan ? 'Bayar pokok ' + loan.name : refund ? 'Pengembalian dana' : '');
   const [review, setReview] = useState<Pending>();
   const [error, setError] = useState('');
   const source = accounts.find((a) => a.id === sourceId);
-  const destination = accounts.find((a) => a.id === dest);
+  const destination = loan ?? accounts.find((a) => a.id === dest);
   const isTransfer = kind === 'transfer';
   const options = Object.fromEntries(accounts.map((a) => [a.id, a.name]));
   const cats = Object.fromEntries(categories.filter((c) => !c.parentId).map((c) => [c.id, categoryName(c)]));
@@ -152,13 +154,15 @@ export function TransactionForm({
   return (
     <Sheet
       title={
-        planning
-          ? 'Jadwalkan transaksi'
-          : refund
-            ? 'Pengembalian dana'
-            : review
-              ? 'Periksa transaksi'
-              : 'Catat transaksi'
+        loan
+          ? 'Bayar pokok pinjaman'
+          : planning
+            ? 'Jadwalkan transaksi'
+            : refund
+              ? 'Pengembalian dana'
+              : review
+                ? 'Periksa transaksi'
+                : 'Catat transaksi'
       }
       close={() => {
         if (!submit.isPending) close();
@@ -168,7 +172,9 @@ export function TransactionForm({
       {review ? (
         <>
           <Card>
-            <T tone={colors.muted}>{isTransfer ? 'Transfer' : kind === 'expense' ? 'Pengeluaran' : 'Pemasukan'}</T>
+            <T tone={colors.muted}>
+              {loan ? 'Pembayaran pokok' : isTransfer ? 'Transfer' : kind === 'expense' ? 'Pengeluaran' : 'Pemasukan'}
+            </T>
             <T face="title">{money(Number(value))}</T>
             <T>
               {source?.name}
@@ -186,7 +192,8 @@ export function TransactionForm({
                   {source?.name} · {money(review.body.review!.source - Number(value))}
                 </T>
                 <T>
-                  {destination?.name} · {money(review.body.review!.destination + Number(value))}
+                  {loan ? 'Sisa pokok' : destination?.name} ·{' '}
+                  {money((loan ? -1 : 1) * (review.body.review!.destination + Number(value)))}
                 </T>
               </>
             ) : (
@@ -203,7 +210,7 @@ export function TransactionForm({
         </>
       ) : (
         <>
-          {!refund && (
+          {!refund && !loan && (
             <Choices
               items={{ expense: 'Keluar', income: 'Masuk', ...(!planning ? { transfer: 'Transfer' } : {}) }}
               value={kind}
@@ -232,7 +239,16 @@ export function TransactionForm({
             }}
           />
           {source && <T tone={colors.muted}>Saldo {money(source.currentBalance)}</T>}
-          {isTransfer ? (
+          {loan ? (
+            <Card>
+              <T face="button">
+                {loan.name} · {money(-loan.currentBalance)}
+              </T>
+              <T tone={colors.muted}>
+                Masukkan pokok yang sudah dibayar. Catat bunga atau biaya sebagai pengeluaran terpisah.
+              </T>
+            </Card>
+          ) : isTransfer ? (
             accounts.length < 2 ? (
               <T tone={colors.expense}>Tambahkan rekening kedua untuk transfer.</T>
             ) : (

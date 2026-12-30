@@ -88,3 +88,7 @@ Pada Linux x86_64 dengan Android SDK dan ruang cukup gunakan emulator resmi deng
 ### Statistik dan saldo
 
 Di jurnal, buka transaksi biasa, pilih **Keluarkan dari statistik**, lalu konfirmasi. Gunakan **Sertakan dalam statistik** untuk membatalkan. Untuk pengembalian dana, ubah transaksi pengeluaran asal. Pasangannya mengikuti di ringkasan dan kategori. Saldo dan riwayat transaksi tetap mencerminkan uang yang berpindah. Perintah memakai versi transaksi dan saldo yang dilihat sebelum konfirmasi. Filter grup diadaptasi dari MoneyMatter 7ab3a6dc53 (AGPL-3.0-only) dengan alias SQL terbatas dan validasi perintah Lajur.
+
+### Rekening dan pinjaman
+
+Buka **Rekening**, pilih rekening lalu **Riwayat saldo**. Saldo harian mengikuti zona waktu jurnal. Di **Rencana → Pinjaman**, pilih **Bayar pokok**, periksa nominal dan rekening sumber, lalu konfirmasi setelah pembayaran terjadi. Pencatatan tidak mengirim uang ke bank. Bunga dan biaya dicatat sebagai pengeluaran terpisah. Server memeriksa sisa pokok, kedua saldo dan dua sisi transfer. Penolakan atas kelebihan bayar tidak memotong saldo.

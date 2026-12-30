@@ -126,6 +126,21 @@ try {
   await p.getByText('Saldo awal Rp500.000', { exact: true }).waitFor();
   await p.getByText('−Rp22.000', { exact: true }).first().waitFor();
   await p.getByLabel('Tutup', { exact: true }).first().click();
+  await click('Rencana');
+  await click('Pinjaman');
+  await click('Tambah pinjaman');
+  await fill('Nama', 'Cicilan motor');
+  await fill('Pokok pinjaman baru (Rp)', '100000');
+  await click('Simpan');
+  await click('Bayar pokok');
+  await fill('Nominal (Rp)', '15000');
+  await click('Periksa transaksi');
+  await p.getByText('Sisa pokok · Rp85.000', { exact: true }).waitFor();
+  await click('Simpan transaksi');
+  await p.getByText(/Rp85.000 · .*1 pembayaran/).waitFor();
+  await p.reload();
+  await click('Rekening');
+  await p.getByText('Rp463.000', { exact: true }).first().waitFor();
   assert.deepEqual(failures, []);
   console.log('Login ulang, jurnal, kalender, anggaran, konfirmasi, koreksi dan rincian pengeluaran berhasil.');
 } finally {

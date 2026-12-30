@@ -257,6 +257,44 @@ for (const path of [
   if (path === '/transactions/planned-summary') assert.equal(result[0].plannedDelta, -12500);
 }
 assert.equal((await api('/transactions?isPlanned=true&order=ASC&limit=100')).length, 1);
+const [debt] = await api('/loans');
+assert.equal(debt.currentBalance, -100000);
+const loanKey = { 'Idempotency-Key': randomUUID() };
+const loanPayment = {
+  review: { source: 470000, destination: -100000 },
+  payload: {
+    accountId: a.id,
+    destinationAccountId: debt.id,
+    amount: 15000,
+    destinationAmount: 15000,
+    transactionType: 'expense',
+    transferNature: 'transfer_to_loan',
+    time: new Date().toISOString(),
+    note: 'Cicilan uji',
+    paymentType: 'bankTransfer',
+  },
+};
+const repay = () => api('/transactions/reviewed/transfer', loanPayment, 200, loanKey);
+const [firstPayment, replayPayment] = await Promise.all([repay(), repay()]);
+assert.deepEqual(firstPayment, replayPayment);
+const proof = await api('/transactions/transfer-receipt', undefined, 200, loanKey);
+assert.deepEqual(
+  proof.legs.map((leg) => leg.signedRupiah),
+  [-15000, 15000],
+);
+assert.equal((await api('/loans'))[0].currentBalance, -85000);
+assert.equal((await accounts()).find((r) => r.id === a.id).currentBalance, 455000);
+await api(
+  '/transactions/reviewed/transfer',
+  {
+    review: { source: 455000, destination: -85000 },
+    payload: { ...loanPayment.payload, amount: 85001, destinationAmount: 85001 },
+  },
+  409,
+  { 'Idempotency-Key': randomUUID() },
+);
+assert.equal((await api('/loans'))[0].currentBalance, -85000);
+assert.equal((await accounts()).find((r) => r.id === a.id).currentBalance, 455000);
 // Only one entry is in the selected month, even when the device and server clocks use another zone.
 for (const zone of ['WIB', 'WITA', 'WIT']) {
   const account = await create('Batas ' + zone, 10000);

@@ -12,7 +12,7 @@ import { Button, Card, Choices, Enter, Field, Notice, Sheet, T, s, colors } from
 const names = { vehicles: 'Garasi', loans: 'Pinjaman', portfolios: 'Investasi', budgets: 'Anggaran' };
 type Family = keyof typeof names;
 type Vehicle = { id: string; make: string; model: string; year: number; account: Account };
-type Loan = Account & { loanDetails: { interestRate: number; termMonths: number | null } };
+type Loan = Account & { paymentsCount: number; loanDetails: { interestRate: number; termMonths: number | null } };
 type Named = { name: string; id: string };
 type Projection = { accountId: string; count: number; plannedDelta: number };
 const paths = {
@@ -28,12 +28,14 @@ export function Planning({
   hidden,
   plan,
   confirm,
+  repay,
   refresh,
 }: {
   accounts: Account[];
   zone: Zone;
   hidden: boolean;
   plan?: (day?: string) => void;
+  repay?: (loan: Account) => void;
   confirm?: (row: Entry) => void;
   refresh: () => Promise<void>;
 }) {
@@ -58,7 +60,7 @@ export function Planning({
   const rows = schedule.data?.pages.flat() ?? [];
   const visible = day ? rows.filter((r) => localTime(r.time, zone).slice(0, 10) === day) : rows;
   const show = (n: number) => (hidden ? '••••••' : money(n));
-  const data = useQuery({
+  const data = useQuery<(Named & { info: string; loan?: Loan })[]>({
     enabled: !deviceBook,
     queryKey: ['book', 'family', kind, hidden],
     queryFn: async () => {
@@ -73,7 +75,14 @@ export function Planning({
         return (await api<Loan[]>(path)).map((l) => ({
           id: l.id,
           name: l.name,
-          info: show(Math.abs(l.currentBalance)) + ' · ' + l.loanDetails.interestRate + '% per tahun',
+          loan: l,
+          info:
+            (l.currentBalance === 0 ? 'Lunas' : show(Math.abs(l.currentBalance))) +
+            ' · ' +
+            l.loanDetails.interestRate +
+            '% per tahun · ' +
+            l.paymentsCount +
+            ' pembayaran',
         }));
       if (kind === 'portfolios')
         return (await api<{ data: Named[] }>(path)).data.map((p) => ({ ...p, info: 'Portofolio · IDR' }));
@@ -159,6 +168,14 @@ export function Planning({
             <Card key={d.id}>
               <T face="button">{d.name}</T>
               <T tone={colors.muted}>{d.info}</T>
+              {d.loan && d.loan.currentBalance < 0 && (
+                <Button
+                  variant="soft"
+                  title="Bayar pokok"
+                  disabled={!repay || !accounts.length}
+                  onPress={() => d.loan && repay?.(d.loan)}
+                />
+              )}
             </Card>
           ))}
           {kind === 'budgets' && !accounts.length ? (

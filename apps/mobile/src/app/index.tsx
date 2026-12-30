@@ -16,7 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { api, authClient, ApiError, bootstrap, storage } from '../api';
 import { deviceBook } from '../device-book';
 import { AccountForm, ChangeForm, TransactionForm } from '../forms';
-import { labels, journalQuery, money, zones, type Zone, type Account, type Category, type Entry } from '../ledger';
+import { labels, journalQuery, zones, type Zone, type Account, type Category, type Entry } from '../ledger';
 import { Login } from '../login';
 import { project } from '../outbox';
 import { Planning } from '../planning';
@@ -63,6 +63,7 @@ const tabs = {
 };
 type Tab = keyof typeof tabs;
 type Overlay =
+  | 'repay'
   | 'plan'
   | 'settings'
   | 'account'
@@ -78,6 +79,7 @@ function Book({ id }: { id: string }) {
   const [tab, setTab] = useState<Tab>('home');
   const [overlay, show] = useState<Overlay>();
   const [planDate, setPlanDate] = useState<string>();
+  const [loan, setLoan] = useState<Account>();
   const [detail, setDetail] = useState<Entry>();
   const [filter, filterBy] = useState('');
   const [search, setSearch] = useState('');
@@ -238,6 +240,14 @@ function Book({ id }: { id: string }) {
             accounts={usable}
             hidden={hidden}
             zone={zone}
+            repay={
+              pending || sync.blocked
+                ? undefined
+                : (target) => {
+                    setLoan(target);
+                    show('repay');
+                  }
+            }
             confirm={
               pending || sync.busy
                 ? undefined
@@ -409,9 +419,10 @@ function Book({ id }: { id: string }) {
           save={sync.save}
         />
       )}
-      {(overlay === 'transaction' || overlay === 'plan' || overlay === 'refund') && (
+      {(overlay === 'repay' || overlay === 'transaction' || overlay === 'plan' || overlay === 'refund') && (
         <TransactionForm
           zone={zone}
+          loan={overlay === 'repay' ? loan : undefined}
           planDate={planDate}
           planning={overlay === 'plan'}
           accounts={plannedAccounts}
