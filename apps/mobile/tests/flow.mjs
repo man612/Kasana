@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { period } from '../src/ledger.ts';
+import { localTime, period } from '../src/ledger.ts';
 const base = 'http://127.0.0.1:8090/api/v1';
 let cookie = '';
 async function api(path, body, status = 200, headers = {}, method) {
@@ -281,6 +281,16 @@ await api(snapshots, { ...quote, version: randomUUID(), previous: quote.version,
 assert.equal((await api(snapshots)).length, 1);
 assert.equal((await api(investments + '/summary')).unrealizedGainValue, '4000.00');
 assert.equal((await api(investments + '/summary?date=' + encodeURIComponent(at))).totalPortfolioValue, '15002.00');
+const todayWib = localTime(new Date().toISOString(), 'WIB').slice(0, 10);
+const beforeWib = localTime(new Date(Date.now() - 86400000).toISOString(), 'WIB').slice(0, 10);
+const valueWindow = '?from=' + beforeWib + '&to=' + todayWib;
+const assetHistory = await api('/stats/combined-balance-history' + valueWindow);
+assert.deepEqual(
+  assetHistory.map((day) => day.portfoliosBalance),
+  [0, 18000],
+);
+const wealth = await api('/stats/net-worth-history' + valueWindow + '&granularity=monthly');
+assert.equal(wealth.points.at(-1).assets.investments, 18000);
 const [debt] = await api('/loans');
 assert.equal(debt.currentBalance, -100000);
 const loanKey = { 'Idempotency-Key': randomUUID() };
@@ -373,6 +383,7 @@ await api('/accounts/' + a.id + '/monthly-balance?month=2025-01&zone=WIB', undef
 await api('/transactions/reviewed', expense, 404);
 await api(snapshots, undefined, 404);
 await api(snapshots, quote, 404);
+assert.equal((await api('/stats/combined-balance-history' + valueWindow)).at(-1)?.portfoliosBalance ?? 0, 0);
 await api('/transactions/reviewed', confirm, 404);
 await api('/transactions/reviewed/settle', { command: key['Idempotency-Key'], source: a.id, destination: b.id }, 404);
 assert.equal((await accounts()).length, 0);

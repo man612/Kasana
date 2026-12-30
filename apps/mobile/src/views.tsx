@@ -34,7 +34,7 @@ import {
   type Summary,
 } from './ledger';
 import { Button, Card, Choices, Enter, Sheet, T, s, space, sizes, colors, radius, Notice } from './ui';
-
+import { Wealth } from './wealth';
 export function Balance({
   total,
   zone,
@@ -172,11 +172,13 @@ export function Balance({
             <Choices
               value={analysis}
               select={setAnalysis}
-              items={{ expense: 'Pengeluaran bersih', cash: 'Arus kas' }}
+              items={{ expense: 'Pengeluaran bersih', cash: 'Arus kas', wealth: 'Kekayaan bersih' }}
             />
           )}
           <MonthNav first={localTime(span.from, zone)} offset={offset} move={setOffset} />
-          {analysis === 'cash' ? (
+          {analysis === 'wealth' ? (
+            <Wealth end={span.to} zone={zone} hidden={hidden} />
+          ) : analysis === 'cash' ? (
             <CashFlow key={span.from} anchor={span.from} zone={zone} accountIds={accountIds} hidden={hidden} />
           ) : (
             <>

@@ -19,6 +19,7 @@ export const getCombinedBalanceHistoryReport = async ({
     userId,
     from,
     to,
+    zone: settings.timezone ?? 'WIB',
     includeCreditLimit: settings.includeCreditLimitInStats,
   });
 

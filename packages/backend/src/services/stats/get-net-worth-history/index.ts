@@ -5,6 +5,7 @@ import {
   type NetWorthHistoryGranularity,
   asCents,
 } from '@bt/shared/types';
+import type { IndonesiaZone } from '@common/utils/indonesia-zone';
 import { t } from '@i18n/index';
 import { UnexpectedError, ValidationError } from '@js/errors';
 import { logger } from '@js/utils';
@@ -161,12 +162,14 @@ export const getNetWorthHistory = async ({
   from,
   to,
   granularity,
+  zone = 'WIB',
   includeCreditLimit = false,
 }: {
   userId: number;
   from: string;
   to: string;
   granularity: NetWorthHistoryGranularity;
+  zone?: IndonesiaZone;
   includeCreditLimit?: boolean;
 }): Promise<NetWorthHistoryResultCents> => {
   // Weekly buckets follow ISO weeks (Monday start) — the shared spec every stats
@@ -252,7 +255,7 @@ export const getNetWorthHistory = async ({
         };
       })(),
       calculateVehiclesBalanceHistory({ userId, maxDate, uniqueDates: snapshotDates, userBaseCurrencyPromise }),
-      calculatePortfolioValueByDate({ userId, snapshotDates, denseDates, userBaseCurrencyPromise }),
+      calculatePortfolioValueByDate({ zone, userId, snapshotDates, denseDates, userBaseCurrencyPromise }),
       calculateVentureBalanceHistory({ userId, minDate, maxDate, uniqueDates: snapshotDates, userBaseCurrencyPromise }),
       includeCreditLimit ? getCreditLimitCentsByAccount({ userId, accountScope: 'owned' }) : new Map<string, Cents>(),
     ]);

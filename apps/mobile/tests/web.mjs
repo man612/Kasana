@@ -256,6 +256,11 @@ try {
   await p.getByText('Indonesia · Rupiah (IDR) · WITA', { exact: true }).waitFor();
   await p.reload();
   await p.getByText('RUPIAH / WITA', { exact: true }).waitFor();
+  await click('Analisis pengeluaran');
+  await click('Kekayaan bersih');
+  for (const value of ['Rp440.500', 'Rp18.000', 'Rp15.000.000', '−Rp85.000', 'Rp15.373.500']) {
+    await p.getByText(value, { exact: true }).first().waitFor();
+  }
   assert.deepEqual(failures, []);
   console.log('Login ulang, jurnal, kalender, anggaran, konfirmasi, koreksi dan rincian pengeluaran berhasil.');
 } finally {

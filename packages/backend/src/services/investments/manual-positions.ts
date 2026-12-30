@@ -16,7 +16,7 @@ export type Quote = {
   price: number;
 };
 type Snapshot = Quote & { recordedAt: Date };
-const db = () => {
+export const portfolioDatabase = () => {
   if (!Portfolios.sequelize) throw new Error('Portfolio storage unavailable');
   return Portfolios.sequelize;
 };
@@ -32,7 +32,7 @@ export function marketValue(units: number, price: number) {
 }
 
 export async function latestPositions({ userId, portfolioId, date }: Owner & { date?: Date }) {
-  const rows = await db().query<Snapshot>(
+  const rows = await portfolioDatabase().query<Snapshot>(
     `
    SELECT DISTINCT ON (m.symbol) m.* FROM "ManualPositions" m
    JOIN "Portfolios" p ON p.id=m."portfolioId"
@@ -56,7 +56,7 @@ export const recordPosition = withTransaction(async (owner: Owner, quote: Quote)
   await requireOwner(owner, true);
   marketValue(quote.units, quote.price);
   const bind = { portfolioId: owner.portfolioId, ...quote };
-  const prior = await db().query<Snapshot>(
+  const prior = await portfolioDatabase().query<Snapshot>(
     `SELECT * FROM "ManualPositions"
    WHERE "portfolioId"=$portfolioId AND (version=$version OR symbol=$symbol)
    ORDER BY (version=$version) DESC,"recordedAt" DESC LIMIT 1`,
@@ -73,7 +73,7 @@ export const recordPosition = withTransaction(async (owner: Owner, quote: Quote)
     (current && (quote.units !== current.units || quote.name !== current.name || quote.cost !== current.cost))
   )
     throw conflict();
-  await db().query(
+  await portfolioDatabase().query(
     `INSERT INTO "ManualPositions" ("portfolioId",version,previous,symbol,name,units,cost,price)
    VALUES ($portfolioId,$version,$previous,$symbol,$name,$units,$cost,$price)`,
     { bind },

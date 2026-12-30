@@ -116,3 +116,7 @@ Satu kelompok disimpan dalam satu transaksi PostgreSQL. Server memeriksa saldo y
 ### Kalender dan arus kas
 
 Pengaturan → Zona waktu jurnal disimpan di akun melalui PATCH /user/settings untuk buku terhubung. Buku lokal menyimpan pilihan di perangkat. WIB menjadi pilihan awal. Di Beranda → Analisis pengeluaran → Arus kas, sentuh salah satu dari enam bulan untuk melihat nilai bersih. Batas bulan dihitung menurut zona akun. API laporan menerima X-Timezone untuk WIB, WITA atau WIT dan nama zona IANA masing-masing. Rentang instan UTC yang diberikan secara eksplisit tidak digeser ulang. Perubahan ini mengadaptasi MoneyMatter a5ae725f61 dan e6427a4163 untuk cakupan Indonesia.
+
+### Kekayaan bersih
+
+Di Beranda → Analisis pengeluaran → Kekayaan bersih, pilih bulan. Tampilan memakai hari ini untuk bulan berjalan dan hari terakhir untuk bulan yang sudah lewat. Aset dan kewajiban ditampilkan terpisah. Harga manual mengikuti catatan terakhir sampai tanggal tersebut untuk setiap instrumen pada portofolio aktif milik pengguna. Aset manual tidak menambah saldo kas.

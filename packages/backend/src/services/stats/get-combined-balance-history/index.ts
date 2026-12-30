@@ -1,11 +1,13 @@
 import { ACCOUNT_CATEGORIES } from '@bt/shared/types';
 import { Money } from '@common/types/money';
+import { calendarDay, type IndonesiaZone } from '@common/utils/indonesia-zone';
 import { logger } from '@js/utils';
 import Accounts from '@models/accounts.model';
 import Portfolios from '@models/investments/portfolios.model';
 import Securities from '@models/investments/securities.model';
 import UsersCurrencies from '@models/users-currencies.model';
 import { withTransaction } from '@services/common/with-transaction';
+import { manualHistory } from '@services/investments/manual-history';
 import { buildUsdRateLookup } from '@services/stats/build-usd-rate-lookup';
 import { calculateVehiclesBalanceHistory } from '@services/stats/calculate-vehicles-balance-history';
 import { calculateVentureBalanceHistory } from '@services/stats/calculate-venture-balance-history';
@@ -31,12 +33,14 @@ export type { CombinedBalanceHistoryItem } from './types';
  * balance calculation; the orchestrator merges the per-date values back in.
  */
 const calculatePortfolioBalanceHistory = async ({
+  zone = 'WIB',
   userId,
   minDate,
   maxDate,
   uniqueDates,
   userBaseCurrencyPromise,
 }: {
+  zone?: IndonesiaZone;
   userId: number;
   minDate: string;
   maxDate: string;
@@ -62,7 +66,7 @@ const calculatePortfolioBalanceHistory = async ({
   // `computePortfolioCashByDate` anchors on current stored cash and needs
   // every delta through today (see its doc) — otherwise post-window deltas
   // smear a constant offset across every historical day.
-  const todayKey = format(new Date(), 'yyyy-MM-dd');
+  const todayKey = calendarDay(zone);
   const cashFetchMaxDate = maxDate > todayKey ? maxDate : todayKey;
 
   const [transactions, portfolioTransfers, currentBalances] = await loadPortfolioReplayInputs({
@@ -73,7 +77,10 @@ const calculatePortfolioBalanceHistory = async ({
   });
 
   // A user with portfolios but no trades, transfers, or stored cash has nothing to chart.
+  const manual =
+    userBaseCurrency.currencyCode === 'IDR' ? await manualHistory({ userId, zone, dates: uniqueDates }) : null;
   if (transactions.length === 0 && portfolioTransfers.length === 0 && currentBalances.length === 0) {
+    if (manual?.size) return manual;
     return null;
   }
 
@@ -188,7 +195,13 @@ const calculatePortfolioBalanceHistory = async ({
   for (const dateStr of uniqueDates) {
     const holdingsForDate = holdingsValueByDate.get(dateStr) ?? 0;
     const cashForDate = cashInBaseByDate.get(dateStr) ?? 0;
-    portfolioValuesByDate.set(dateStr, Money.fromDecimal(holdingsForDate + cashForDate).toCents());
+    portfolioValuesByDate.set(
+      dateStr,
+      Money.fromDecimal(holdingsForDate)
+        .add(Money.fromDecimal(cashForDate))
+        .add(Money.fromCents(manual?.get(dateStr) ?? 0))
+        .toCents(),
+    );
   }
 
   // Error (not warn) so the fallback reaches Sentry: silent 1:1 conversion is
@@ -241,16 +254,18 @@ export const getCombinedBalanceHistory = async ({
   userId,
   from,
   to,
+  zone = 'WIB',
   includeCreditLimit = false,
 }: {
   userId: number;
   from?: string;
   to?: string;
+  zone?: IndonesiaZone;
   includeCreditLimit?: boolean;
 }): Promise<CombinedBalanceHistoryItem[]> => {
   try {
-    const maxDate = to || format(new Date(), 'yyyy-MM-dd');
-    const minDate = from ?? (await resolveOldestEventDate({ userId, fallback: maxDate }));
+    const maxDate = to || calendarDay(zone);
+    const minDate = from ?? (await resolveOldestEventDate({ zone, userId, fallback: maxDate }));
 
     const uniqueDates = eachDayOfInterval({
       start: parseISO(minDate),
@@ -313,7 +328,7 @@ export const getCombinedBalanceHistory = async ({
           });
         })(),
         calculateVehiclesBalanceHistory({ userId, maxDate, uniqueDates, userBaseCurrencyPromise }),
-        calculatePortfolioBalanceHistory({ userId, minDate, maxDate, uniqueDates, userBaseCurrencyPromise }),
+        calculatePortfolioBalanceHistory({ zone, userId, minDate, maxDate, uniqueDates, userBaseCurrencyPromise }),
         calculateVentureBalanceHistory({ userId, minDate, maxDate, uniqueDates, userBaseCurrencyPromise }),
         includeCreditLimit ? getCreditLimitAdjustment({ userId, accountScope: 'owned' }) : Promise.resolve(0),
       ]);

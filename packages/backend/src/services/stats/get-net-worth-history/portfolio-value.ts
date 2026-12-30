@@ -1,8 +1,10 @@
 import type { Cents, NetWorthHistoryUnpricedSecurity } from '@bt/shared/types';
 import { Money } from '@common/types/money';
+import { calendarDay, type IndonesiaZone } from '@common/utils/indonesia-zone';
 import { logger } from '@js/utils';
 import Securities from '@models/investments/securities.model';
 import UsersCurrencies from '@models/users-currencies.model';
+import { manualHistory } from '@services/investments/manual-history';
 import { buildUsdRateLookup } from '@services/stats/build-usd-rate-lookup';
 import { getScopedEnabledPortfolios } from '@services/stats/utils';
 import { format, parseISO, subDays } from 'date-fns';
@@ -62,11 +64,13 @@ const NOTHING_TO_VALUE: PortfolioValuation = { valuesByDate: null, unpricedSecur
  * `denseDates` and the caller reads the snapshot days back out.
  */
 export const calculatePortfolioValueByDate = async ({
+  zone = 'WIB',
   userId,
   snapshotDates,
   denseDates,
   userBaseCurrencyPromise,
 }: {
+  zone?: IndonesiaZone;
   userId: number;
   snapshotDates: string[];
   denseDates: string[];
@@ -96,7 +100,7 @@ export const calculatePortfolioValueByDate = async ({
   // Cash rows must reach through end-of-TODAY even when the window ends earlier:
   // `computePortfolioCashByDate` anchors on stored cash and back-subtracts every
   // delta through today (see its doc), so a narrower fetch offsets every day.
-  const todayKey = format(new Date(), 'yyyy-MM-dd');
+  const todayKey = calendarDay(zone);
   const cashFetchMaxDate = maxDate > todayKey ? maxDate : todayKey;
 
   const [transactions, portfolioTransfers, currentBalances] = await loadPortfolioReplayInputs({
@@ -106,7 +110,10 @@ export const calculatePortfolioValueByDate = async ({
     includeFees: false,
   });
 
+  const manual =
+    userBaseCurrency.currencyCode === 'IDR' ? await manualHistory({ userId, zone, dates: snapshotDates }) : null;
   if (transactions.length === 0 && portfolioTransfers.length === 0 && currentBalances.length === 0) {
+    if (manual?.size) return { ...NOTHING_TO_VALUE, valuesByDate: manual };
     return NOTHING_TO_VALUE;
   }
 
@@ -254,7 +261,13 @@ export const calculatePortfolioValueByDate = async ({
   for (const dateStr of snapshotDates) {
     const holdingsForDate = holdingsValueByDate.get(dateStr) ?? 0;
     const cashForDate = cashInBaseByDate.get(dateStr) ?? 0;
-    portfolioValueByDate.set(dateStr, Money.fromDecimal(holdingsForDate).add(Money.fromDecimal(cashForDate)).toCents());
+    portfolioValueByDate.set(
+      dateStr,
+      Money.fromDecimal(holdingsForDate)
+        .add(Money.fromDecimal(cashForDate))
+        .add(Money.fromCents(manual?.get(dateStr) ?? 0))
+        .toCents(),
+    );
   }
 
   return {

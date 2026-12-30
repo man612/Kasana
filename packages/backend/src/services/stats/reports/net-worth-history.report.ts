@@ -11,6 +11,7 @@ export const getNetWorthHistoryReport = async (params: NetWorthHistoryParams) =>
 
   const result = await getNetWorthHistory({
     ...params,
+    zone: settings.timezone ?? 'WIB',
     includeCreditLimit: settings.includeCreditLimitInStats,
   });
 
