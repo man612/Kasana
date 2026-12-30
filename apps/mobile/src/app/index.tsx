@@ -123,6 +123,8 @@ function Book({ id }: { id: string }) {
   const [loan, setLoan] = useState<Account>();
   const [detail, setDetail] = useState<Entry>();
   const [filter, filterBy] = useState('');
+  // A card is presentation state for this book, never the selected transaction source.
+  const [frontCard, setFrontCard] = useState<string>();
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [hidden, hide] = useState(true);
@@ -392,7 +394,14 @@ function Book({ id }: { id: string }) {
                     <Button title="Tambah rekening" onPress={create} icon={Plus} />
                   </Card>
                 ) : tab === 'accounts' ? (
-                  <WalletStack accounts={all} hidden={hidden} open={openJournal} create={create} />
+                  <WalletStack
+                    accounts={all}
+                    id={frontCard}
+                    choose={setFrontCard}
+                    hidden={hidden}
+                    open={openJournal}
+                    create={create}
+                  />
                 ) : (
                   <>
                     {home ? (

@@ -11,7 +11,7 @@ import {
   ArrowLeft,
 } from 'lucide-react-native';
 import { memo, useContext, useState, useEffect } from 'react';
-import { View, StyleSheet, BackHandler } from 'react-native';
+import { View, StyleSheet, BackHandler, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   useSharedValue,
@@ -25,6 +25,7 @@ import Animated, {
 import Svg, { Defs, LinearGradient, Stop, Rect, Path, Circle } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { deckPeek, deckSwipeIndex } from './deck';
 import { type Account, kinds, money } from './ledger';
 import { tick } from './motion';
 import { SwipeContext } from './navigation';
@@ -107,17 +108,23 @@ function Mark({ account, index }: { account: Account; index: number }) {
 }
 export function WalletStack({
   accounts,
+  id,
+  choose,
   hidden,
   open,
   create,
 }: {
   accounts: Account[];
+  id?: string;
+  choose: (id: string) => void;
   hidden: boolean;
   open: (id: string) => void;
   create: () => void;
 }) {
   const parent = useContext(SwipeContext);
-  const [id, choose] = useState(accounts[0]?.id);
+  const { width, fontScale } = useWindowDimensions();
+  const [measured, measure] = useState(0);
+  const peek = deckPeek(measured || Math.min(width, 560) - 2 * space.xl, fontScale);
   const [list, setList] = useState(false);
   const [inspect, setInspect] = useState(false);
   const index = Math.max(
@@ -131,46 +138,47 @@ export function WalletStack({
   );
   const share =
     total > 0 && !account.excludeFromStats && account.currentBalance > 0 ? account.currentBalance / total : 0;
-  const x = useSharedValue(0),
-    y = useSharedValue(0);
+  const x = useSharedValue(0);
   const reduced = useReducedMotion();
+  const layout = reduced ? undefined : travel;
   const show = (a: Account) => (hidden ? '••••••' : money(a.currentBalance));
-  const change = (by: number) => {
-    choose(accounts[(index + by + accounts.length) % accounts.length].id);
+  const change = (next: number) => {
+    choose(accounts[next].id);
     if (!reduced) tick();
   };
   const count = accounts.length;
   const pan = Gesture.Pan()
-    .enabled(!list)
+    .enabled(!list && count > 1)
     .maxPointers(1)
     .activeOffsetX([-9, 9])
     .failOffsetY([-14, 14])
-    .onUpdate((e) => {
-      if (!reduced) {
-        x.value = e.translationX * 0.88;
-        y.value = Math.min(28, Math.max(-35, e.translationY * 0.55));
-      }
+    .onStart(() => {
+      x.value = 0;
+    })
+    .onChange((e) => {
+      x.value = Math.min(112, Math.max(-112, x.value + e.changeX));
     })
     .onFinalize((e, ok) => {
-      const projected = e.translationX + e.velocityX * 0.08;
-      if (ok && count > 1 && Math.abs(projected) > 74) {
-        scheduleOnRN(change, projected < 0 ? 1 : -1);
-      }
-      x.value = withSpring(0, motion.spring);
-      y.value = withSpring(0, motion.spring);
+      const next = ok ? deckSwipeIndex(index, count, x.value, e.velocityX) : null;
+      if (next !== null) scheduleOnRN(change, next);
+      x.value = reduced ? 0 : withSpring(0, motion.spring);
     });
   if (parent) pan.blocksExternalGesture(parent);
-  const move = useAnimatedStyle(() => ({
-    transform: [
-      { perspective: 920 },
-      { translateX: x.value },
-      { translateY: y.value },
-      { rotateY: Math.min(16, Math.max(-16, -x.value * 0.12)) + 'deg' },
-      { rotateZ: x.value * 0.04 + 'deg' },
-    ],
-  }));
+  const move = useAnimatedStyle(() => {
+    const distance = reduced ? 0 : x.value;
+    const pull = distance / 112;
+    return {
+      transform: [
+        { perspective: 1000 },
+        { translateX: distance },
+        { translateY: -11 * Math.abs(pull) },
+        { rotateY: -15 * pull + 'deg' },
+        { rotateZ: 7 * pull + 'deg' },
+      ],
+    };
+  });
   const glint = useAnimatedStyle(() => ({
-    opacity: Math.min(0.19, Math.abs(x.value) * 0.002),
+    opacity: reduced ? 0 : Math.min(0.19, Math.abs(x.value) * 0.002),
     transform: [{ translateX: x.value * 1.6 }, { rotate: '24deg' }],
   }));
   useEffect(() => {
@@ -183,7 +191,7 @@ export function WalletStack({
   }, [inspect]);
   const depth = Math.min(2, accounts.length - 1);
   return (
-    <View style={s.stack}>
+    <View style={s.stack} onLayout={(e) => measure(e.nativeEvent.layout.width)}>
       <View style={s.spread}>
         <Button title="Tambah" icon={Plus} variant="link" onPress={create} />
         <Button
@@ -196,39 +204,50 @@ export function WalletStack({
           }}
         />
       </View>
-      <Animated.View layout={travel} style={s.stack}>
+      <Animated.View layout={layout} style={s.stack}>
         {!list && (
-          <Animated.View layout={travel} style={{ paddingTop: inspect ? 0 : depth * 30 }}>
+          <Animated.View layout={layout} style={{ paddingTop: inspect ? 0 : depth * peek }}>
             {!inspect &&
               Array.from({ length: depth }, (_, k) => depth - k).map((d) => {
                 const i = (index + d) % accounts.length,
                   a = accounts[i];
                 return (
                   <Animated.View
-                    key={d}
-                    entering={FadeInUp.duration(motion.duration)}
+                    key={a.id}
+                    layout={layout}
+                    entering={reduced ? undefined : FadeInUp.duration(motion.duration)}
                     style={[
                       w.behind,
-                      { top: 30 * (depth - d), left: 11 * d, right: 11 * d, backgroundColor: material[i % 4][1] },
+                      {
+                        top: peek * (depth - d),
+                        height: peek + radius.card,
+                        left: 11 * d,
+                        right: 11 * d,
+                        backgroundColor: material[i % material.length][0],
+                      },
                     ]}
                   >
                     <Tap
-                      onPress={() => change(d)}
+                      onPress={() => change(i)}
                       accessibilityRole="button"
                       accessibilityLabel={'Pilih ' + a.name}
-                      style={{ height: 52, paddingHorizontal: space.lg, paddingTop: 6 }}
+                      style={[s.row, { height: peek, paddingHorizontal: space.lg }]}
                     >
-                      <T face="caption" numberOfLines={1}>
+                      <Mark account={a} index={i} />
+                      <T face="button" style={s.grow} numberOfLines={2}>
                         {a.name}
                       </T>
+                      <ChevronRight size={16} color={colors.paper} />
                     </Tap>
                   </Animated.View>
                 );
               })}
             <GestureDetector gesture={pan}>
-              <Animated.View style={move}>
+              <Animated.View layout={layout} style={move}>
                 <Animated.View
-                  entering={ZoomIn.withInitialValues({ transform: [{ scale: 0.96 }] }).duration(motion.duration)}
+                  entering={
+                    reduced ? undefined : ZoomIn.withInitialValues({ transform: [{ scale: 0.96 }] }).duration(motion.duration)
+                  }
                   style={w.card}
                 >
                   {material.slice(0, Math.min(4, count)).map((_, i) => (
@@ -240,13 +259,14 @@ export function WalletStack({
                   <View style={w.content}>
                     <Tap
                       accessibilityRole="button"
+                      accessibilityLabel={'Buka jurnal ' + account.name}
                       onPress={() => open(account.id)}
                       style={{ width: '67%', gap: space.xs }}
                     >
                       <T face="label" tone={colors.paper}>
                         {typeOf(account).toUpperCase()} / IDR
                       </T>
-                      <T face="section" numberOfLines={1}>
+                      <T face="section" numberOfLines={2}>
                         {account.name}
                       </T>
                     </Tap>
@@ -265,14 +285,14 @@ export function WalletStack({
                 </Animated.View>
               </Animated.View>
             </GestureDetector>
-            <View style={[s.spread, { marginTop: space.sm }]}>
+            <View style={[s.spread, { marginTop: space.sm, flexWrap: 'wrap' }]}>
               <Button
                 title="Kartu sebelumnya"
                 iconOnly
                 icon={ChevronLeft}
                 variant="soft"
                 disabled={accounts.length < 2}
-                onPress={() => change(-1)}
+                onPress={() => change((index + count - 1) % count)}
               />
               <T face="label" tone={colors.muted}>
                 {index + 1} / {accounts.length}
@@ -289,13 +309,16 @@ export function WalletStack({
                 icon={ChevronRight}
                 variant="soft"
                 disabled={accounts.length < 2}
-                onPress={() => change(1)}
+                onPress={() => change((index + 1) % count)}
               />
             </View>
           </Animated.View>
         )}
         {inspect ? (
-          <Animated.View entering={FadeInUp.duration(motion.duration)} style={s.panel}>
+          <Animated.View
+            entering={reduced ? undefined : FadeInUp.duration(motion.duration)}
+            style={s.panel}
+          >
             <T face="section">{account.name}</T>
             <T tone={colors.muted}>
               {account.excludeFromStats ? 'Tidak masuk statistik' : 'Masuk statistik'} · {typeOf(account)}
@@ -312,10 +335,10 @@ export function WalletStack({
             <Button title="Buka jurnal rekening" icon={ArrowUpRight} onPress={() => open(account.id)} />
           </Animated.View>
         ) : (
-          <Animated.View layout={travel} style={s.stack}>
+          <Animated.View layout={layout} style={s.stack}>
             <T face="section">Rekening saya</T>
             {accounts.map((a, i) => (
-              <Animated.View layout={travel} key={a.id}>
+              <Animated.View layout={layout} key={a.id}>
                 <Tap accessibilityRole="button" style={[s.row, { minHeight: 56 }]} onPress={() => open(a.id)}>
                   <Mark account={a} index={i} />
                   <View style={[s.grow, s.compact]}>
@@ -342,7 +365,6 @@ export function WalletStack({
 const w = StyleSheet.create({
   behind: {
     position: 'absolute',
-    height: 70,
     borderTopWidth: 1,
     borderColor: '#FFFFFF44',
     borderRadius: radius.card,
