@@ -79,9 +79,9 @@ export function BillReview({
       if (!error) close();
     },
   });
-  const show = (n: number) => (hidden ? '••••••' : money(n));
   return (
     <Sheet
+      concealed={hidden}
       title={skip ? 'Lewati periode ini?' : 'Tinjau pembayaran'}
       close={() => {
         if (!payment.isPending) close();
@@ -91,12 +91,12 @@ export function BillReview({
         <T face="button">{bill.name}</T>
         <T tone={colors.muted}>Jatuh tempo {bill.currentPeriod?.dueDate}</T>
         <T face="title" tone={colors.expense}>
-          {show(-(bill.expectedAmount ?? 0))}
+          {money(-(bill.expectedAmount ?? 0))}
         </T>
         <T>
-          {source.name} · {show(source.currentBalance)}
+          {source.name} · {money(source.currentBalance)}
         </T>
-        {!skip && <T>Sisa saldo {show(source.currentBalance - (bill.expectedAmount ?? 0))}</T>}
+        {!skip && <T>Sisa saldo {money(source.currentBalance - (bill.expectedAmount ?? 0))}</T>}
       </Card>
       <T tone={colors.muted}>
         {skip

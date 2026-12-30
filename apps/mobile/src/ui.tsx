@@ -1,6 +1,7 @@
 import { X, type LucideIcon } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
+  AppState,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -228,7 +229,25 @@ export function Choices({
     </View>
   );
 }
-export function Sheet({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+export function Sheet({
+  title,
+  close,
+  children,
+  concealed = false,
+}: {
+  title: string;
+  close: () => void;
+  children: ReactNode;
+  concealed?: boolean;
+}) {
+  const [revealed, reveal] = useState(false);
+  useEffect(() => {
+    if (!concealed || !revealed) return;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') reveal(false);
+    });
+    return () => sub.remove();
+  }, [concealed, revealed]);
   return (
     <Modal visible transparent animationType="none" onRequestClose={close}>
       <SafeAreaView style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: colors.veil }}>
@@ -247,7 +266,14 @@ export function Sheet({ title, close, children }: { title: string; close: () => 
                 <T face="section">{title}</T>
                 <Button title="Tutup" variant="soft" iconOnly icon={X} onPress={close} />
               </View>
-              {children}
+              {concealed && !revealed ? (
+                <>
+                  <T tone={colors.muted}>Nominal disembunyikan. Saldo di halaman lain tetap tersembunyi.</T>
+                  <Button title="Tampilkan hanya di sini" onPress={() => reveal(true)} />
+                </>
+              ) : (
+                children
+              )}
             </ScrollView>
           </Animated.View>
         </KeyboardAvoidingView>

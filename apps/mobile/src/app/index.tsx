@@ -20,7 +20,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { api, authClient, ApiError, bootstrap, storage } from '../api';
+import { api, authClient, ApiError, bootstrap, origin, storage } from '../api';
 import { deviceBook } from '../device-book';
 import { AccountForm, ChangeForm, TransactionForm } from '../forms';
 import { ImportReview } from '../import-review';
@@ -106,12 +106,22 @@ function Book({ id }: { id: string }) {
   const [filter, filterBy] = useState('');
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
-  const [hidden, hide] = useState(false);
+  const [hidden, hide] = useState(true);
   const [zone, setZone] = useState<Zone>('WIB');
   const [actor, setActor] = useState<number>();
   const sync = useBookSync(id, actor, () => show(undefined));
   const pending = sync.head;
   const key = 'lajur.' + id + '.pending';
+  const privacyKey = 'lajur.' + encodeURIComponent(origin).replace(/%/g, '_') + '.' + id + '.hidden';
+  const privacy = useMutation({
+    networkMode: 'always',
+    scope: { id: privacyKey },
+    mutationFn: (next: boolean) => storage.write(privacyKey, next ? '1' : null),
+    onMutate: (next) => {
+      if (next) hide(true);
+    },
+    onSuccess: (_, next) => hide(next),
+  });
   const init = useQuery({
     queryKey: ['user', id],
     staleTime: Infinity,
@@ -119,6 +129,7 @@ function Book({ id }: { id: string }) {
     retry: false,
     queryFn: async () => {
       await sync.initialize();
+      hide((await storage.read(privacyKey)) !== null);
       const [profile, tz] = deviceBook
         ? ([{ id: 0 }, await storage.read(key + '.zone')] as const)
         : await Promise.all([
@@ -259,6 +270,7 @@ function Book({ id }: { id: string }) {
         }
       >
         <Notice message={error?.message} />
+        {privacy.isError && <Notice message="Pengaturan saldo belum tersimpan. Coba lagi." />}
         <SyncPanel sync={sync} accounts={all} hidden={hidden} />
         {home && (
           <Balance
@@ -270,7 +282,9 @@ function Book({ id }: { id: string }) {
             total={total}
             zone={zone}
             hidden={hidden}
-            toggle={() => hide(!hidden)}
+            toggle={() => {
+              if (!privacy.isPending) privacy.mutate(!hidden);
+            }}
           />
         )}
         {tab === 'plans' ? (
@@ -444,7 +458,7 @@ function Book({ id }: { id: string }) {
         />
       )}
       {overlay === 'detail' && detail && (
-        <Sheet title="Detail transaksi" close={close}>
+        <Sheet title="Detail transaksi" close={close} concealed={hidden}>
           <Detail
             entry={detail}
             visibility={() => show('visibility')}
@@ -462,6 +476,7 @@ function Book({ id }: { id: string }) {
       )}
       {(overlay === 'edit' || overlay === 'visibility' || overlay === 'confirm') && detail && selectedAccount && (
         <ChangeForm
+          hidden={hidden}
           entry={detail}
           account={selectedAccount}
           confirm={overlay === 'confirm'}
@@ -485,6 +500,7 @@ function Book({ id }: { id: string }) {
       )}
       {(overlay === 'repay' || overlay === 'transaction' || overlay === 'plan' || overlay === 'refund') && (
         <TransactionForm
+          hidden={hidden}
           zone={zone}
           loan={overlay === 'repay' ? loan : undefined}
           planDate={planDate}

@@ -69,6 +69,7 @@ export function AccountForm({ done, close }: { done: () => void; close: () => vo
   );
 }
 export function TransactionForm({
+  hidden,
   projected,
   loan,
   planDate,
@@ -81,6 +82,7 @@ export function TransactionForm({
   save,
   refund,
 }: {
+  hidden: boolean;
   projected: boolean;
   loan?: Account;
   planDate?: string;
@@ -153,6 +155,7 @@ export function TransactionForm({
   }
   return (
     <Sheet
+      concealed={hidden}
       title={
         loan
           ? 'Bayar pokok pinjaman'
@@ -277,6 +280,7 @@ export function TransactionForm({
 }
 
 export function ChangeForm({
+  hidden,
   entry,
   account,
   confirm,
@@ -285,6 +289,7 @@ export function ChangeForm({
   save,
   close,
 }: {
+  hidden: boolean;
   entry: Entry;
   account: Account;
   confirm: boolean;
@@ -316,6 +321,7 @@ export function ChangeForm({
   });
   return (
     <Sheet
+      concealed={hidden}
       title={visibility ? action : confirm ? 'Konfirmasi jadwal' : 'Ubah transaksi'}
       close={() => {
         if (!submit.isPending) close();

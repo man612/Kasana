@@ -78,6 +78,8 @@ export function BudgetSheet({
     : '';
   return (
     <Sheet
+      key={edit ? 'edit' : 'overview'}
+      concealed={hidden && !!edit}
       title={edit ? 'Batas pengeluaran' : 'Rincian anggaran'}
       close={() => {
         if (!busy) {
