@@ -114,6 +114,20 @@ try {
   await click('Aksesori');
   await eye('Jepit telinga, Pita ceri').click();
   await eye('Posisi jepit, Kanan').click();
+  await eye('Telinga kiri, Mint').click();
+  await eye('Telinga kanan, Ungu').click();
+  await click('Wajah');
+  await eye('Hidung, Plum').click();
+  await eye('Pipi, Hati').click();
+  await eye('Mulut, Melet').click();
+  await click('Ekor');
+  await eye('Hiasan ekor, Bintang').click();
+  await eye('Panjang ekor, Panjang').click();
+  await eye('Gaya berikutnya').click();
+  await p.getByText('MELATI', { exact: true }).waitFor();
+  assert.equal(await eye('Hiasan ekor, Lepas').getAttribute('aria-checked'), 'true');
+  await eye('Batalkan perubahan gaya').click();
+  assert.equal(await eye('Hiasan ekor, Bintang').getAttribute('aria-checked'), 'true');
   await eye('Sembunyikan Oyen').click();
   assert.equal(await eye('Elus Oyen').count(), 0);
   await click('Tampilkan Oyen');
@@ -124,10 +138,19 @@ try {
   assert.equal(await eye('Mata kiri, Giok').getAttribute('aria-checked'), 'true');
   assert.equal(await eye('Mata kanan, Langit').getAttribute('aria-checked'), 'true');
   await click('Aksesori');
+  assert.equal(await eye('Telinga kiri, Mint').getAttribute('aria-checked'), 'true');
+  assert.equal(await eye('Telinga kanan, Ungu').getAttribute('aria-checked'), 'true');
   assert.equal(await eye('Posisi jepit, Kanan').getAttribute('aria-checked'), 'true');
   await eye('Jepit telinga, Lepas').click();
   assert.equal(await eye('Posisi jepit, Kanan').count(), 0);
+  await click('Wajah');
+  for (const part of ['Hidung, Plum', 'Pipi, Hati', 'Mulut, Melet']) {
+    assert.equal(await eye(part).getAttribute('aria-checked'), 'true');
+  }
+  await click('Ekor');
+  assert.equal(await eye('Hiasan ekor, Bintang').getAttribute('aria-checked'), 'true');
   await eye('Kembalikan gaya awal').click();
+  assert.equal(await eye('Hiasan ekor, Lepas').getAttribute('aria-checked'), 'true');
   await click('Bulu');
   assert.equal(await fabric('Beludru').getAttribute('aria-checked'), 'true');
   assert.equal(await fabric('Rajut').getAttribute('aria-checked'), 'false');
@@ -234,6 +257,13 @@ try {
   await p.reload();
   await p.getByRole('tab', { name: 'Akun', exact: true }).click();
   await p.getByText('Rp463.000', { exact: true }).first().waitFor();
+  // Purchase and value the vehicle on the same civil day. At 23:00 WIB it is
+  // already tomorrow in WITA, so switching after purchase adds a day of depreciation.
+  await p.getByLabel('Pengaturan', { exact: true }).click();
+  await click('WITA');
+  await p.getByText('Indonesia · Rupiah (IDR) · WITA', { exact: true }).waitFor();
+  await p.reload();
+  await p.getByText('RUPIAH / WITA', { exact: true }).waitFor();
   await p.getByRole('button', { name: 'Rencana', exact: true }).click();
   await click('Garasi');
   await click('Tambah kendaraan');
@@ -347,10 +377,7 @@ try {
   await p.reload();
   await p.getByRole('tab', { name: 'Akun', exact: true }).click();
   await p.getByText('Rp440.500', { exact: true }).first().waitFor();
-  await p.getByLabel('Pengaturan', { exact: true }).click();
-  await click('WITA');
-  await p.getByText('Indonesia · Rupiah (IDR) · WITA', { exact: true }).waitFor();
-  await p.reload();
+  await p.getByRole('tab', { name: 'Dasbor', exact: true }).click();
   await p.getByText('RUPIAH / WITA', { exact: true }).waitFor();
   await click('Analisis pengeluaran');
   await click('Kekayaan bersih');

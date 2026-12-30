@@ -1,5 +1,7 @@
 export const coats = { orange: 'Oren', mocha: 'Moka', silver: 'Perak' };
 export const eyes = { cocoa: 'Cokelat', jade: 'Giok', sky: 'Langit', honey: 'Madu' };
+const ears = { natural: 'Asli', rose: 'Mawar', lilac: 'Ungu', mint: 'Mint' };
+const pins = { none: 'Lepas', bow: 'Pita ceri', blossom: 'Melati', star: 'Bintang' };
 export const styles = {
   coat: coats,
   texture: { plush: 'Beludru', knit: 'Rajut', fleck: 'Bintik' },
@@ -8,7 +10,13 @@ export const styles = {
   whiskers: { plain: 'Polos', cream: 'Krem', dark: 'Gelap' },
   tail: { match: 'Ikuti bulu', ...coats },
   length: { short: 'Pendek', normal: 'Sedang', long: 'Panjang' },
-  pin: { none: 'Lepas', bow: 'Pita ceri', blossom: 'Melati', star: 'Bintang' },
+  earLeft: ears,
+  earRight: ears,
+  nose: { cocoa: 'Cokelat', rose: 'Mawar', plum: 'Plum' },
+  cheeks: { plain: 'Polos', freckles: 'Bintik', glint: 'Kilau', heart: 'Hati' },
+  mouth: { smile: 'Senyum', tongue: 'Melet', surprised: 'Takjub' },
+  pin: pins,
+  tie: pins,
   side: { left: 'Kiri', right: 'Kanan' },
 };
 export type Part = keyof typeof styles;
@@ -22,11 +30,69 @@ export const original: Look = {
   whiskers: 'plain',
   tail: 'match',
   length: 'normal',
+  earLeft: 'natural',
+  earRight: 'natural',
+  nose: 'cocoa',
+  cheeks: 'plain',
+  mouth: 'smile',
   pin: 'none',
+  tie: 'none',
   side: 'left',
   lively: true,
   hidden: false,
 };
+
+// Presets change only the drawing. Visibility and movement are personal preferences.
+export const collection = [
+  {
+    name: 'Melati',
+    parts: {
+      coat: 'silver',
+      left: 'jade',
+      right: 'sky',
+      earLeft: 'mint',
+      earRight: 'lilac',
+      nose: 'rose',
+      cheeks: 'glint',
+      pin: 'blossom',
+      tail: 'mocha',
+      length: 'long',
+    },
+  },
+  {
+    name: 'Kopi susu',
+    parts: {
+      coat: 'mocha',
+      texture: 'knit',
+      left: 'honey',
+      right: 'honey',
+      whiskers: 'cream',
+      cheeks: 'freckles',
+      tie: 'bow',
+      tail: 'orange',
+      mouth: 'tongue',
+    },
+  },
+  {
+    name: 'Kembang api',
+    parts: {
+      texture: 'fleck',
+      earLeft: 'rose',
+      earRight: 'rose',
+      pin: 'star',
+      side: 'right',
+      tie: 'blossom',
+      cheeks: 'heart',
+      nose: 'plum',
+      mouth: 'surprised',
+      length: 'long',
+    },
+  },
+] as const satisfies readonly { name: string; parts: Partial<Omit<Look, 'lively' | 'hidden'>> }[];
+
+export function dress(look: Look, parts: Partial<Look>): Look {
+  return { ...original, ...parts, lively: look.lively, hidden: look.hidden };
+}
 
 export function readLook(raw: string | null): Look {
   const result = { ...original };

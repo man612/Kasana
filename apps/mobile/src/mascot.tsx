@@ -25,7 +25,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { storage } from './api';
 import { Tap, motion } from './motion';
 import { nextStop, original, readLook, roamingSpace, type Look } from './oyen';
-import { Details, Fur } from './oyen-art';
+import { Details, Fur, TailTie } from './oyen-art';
 
 export const Companion = createContext({
   look: original,
@@ -36,7 +36,9 @@ export const Companion = createContext({
 // Nested pickers and planning sheets are outside the main screen's overlay state.
 const Panels = createContext({
   front: undefined as string | undefined,
-  register: (_id: string): (() => void) => () => {},
+  register:
+    (_id: string): (() => void) =>
+    () => {},
 });
 export function CompanionProvider({ children }: { children: ReactNode }) {
   const [panels, setPanels] = useState<string[]>([]);
@@ -97,9 +99,9 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
 const art = require('../assets/oyen.png');
 function tint(color: Look['coat']) {
   if (Platform.OS === 'ios' || color === 'orange') return {};
-  return color === 'silver'
-    ? { filter: [{ grayscale: 1 }] }
-    : { filter: [{ saturate: 0.52 }, { brightness: 0.81 }] };
+  // RN Web passes filters to CSS verbatim, unlike Android's FilterPrimitive array.
+  if (Platform.OS === 'web') return { filter: color === 'silver' ? 'grayscale(1)' : 'saturate(0.52) brightness(0.81)' };
+  return color === 'silver' ? { filter: [{ grayscale: 1 }] } : { filter: [{ saturate: 0.52 }, { brightness: 0.81 }] };
 }
 export function Oyen({
   size = 42,
@@ -140,6 +142,17 @@ export function Oyen({
   const play = awake && !reduced;
   const waiting = pending || nap;
   const previous = useRef(joy);
+  const priorLook = useRef(look);
+  useEffect(() => {
+    const last = priorLook.current;
+    priorLook.current = look;
+    if (!play || !lively || waiting || last === look || last.hidden || !last.lively) return;
+    const changedTail = last.tie !== look.tie || last.length !== look.length || last.tail !== look.tail;
+    wag.value = withSequence(
+      withTiming(changedTail ? 1 : -0.6, { duration: motion.quick }),
+      withSpring(0, motion.spring),
+    );
+  }, [look, play, lively, waiting, wag]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => setActive(s === 'active'));
     return () => sub.remove();
@@ -171,18 +184,21 @@ export function Oyen({
     }
     let timer: ReturnType<typeof setTimeout>;
     function idle() {
-      timer = setTimeout(() => {
-        if (!held.value) {
-          wag.value = withSequence(withTiming(1, { duration: 420 }), withSpring(0, motion.spring));
-          blink.value = withSequence(withTiming(0.06, { duration: 82 }), withTiming(1, { duration: 96 }));
-          if (roam && space > 0) {
-            stop.value = withTiming(nextStop(stop.value, Math.random()), { duration: 1100, easing: motion.ease });
-            stride.value = 0;
-            stride.value = withTiming(1, { duration: 1100, easing: motion.ease });
+      timer = setTimeout(
+        () => {
+          if (!held.value) {
+            wag.value = withSequence(withTiming(1, { duration: 420 }), withSpring(0, motion.spring));
+            blink.value = withSequence(withTiming(0.06, { duration: 82 }), withTiming(1, { duration: 96 }));
+            if (roam && space > 0) {
+              stop.value = withTiming(nextStop(stop.value, Math.random()), { duration: 1100, easing: motion.ease });
+              stride.value = 0;
+              stride.value = withTiming(1, { duration: 1100, easing: motion.ease });
+            }
           }
-        }
-        idle();
-      }, 8500 + Math.random() * 8500);
+          idle();
+        },
+        8500 + Math.random() * 8500,
+      );
     }
     idle();
     return () => {
@@ -281,7 +297,9 @@ export function Oyen({
   if (hidden || !ready) return null;
   const w = size * 1.45;
   const frame = { width: Math.max(48, size * 1.25), height: Math.max(48, size * 0.98) };
-  const cat = !visible ? <View style={frame} /> : (
+  const cat = !visible ? (
+    <View style={frame} />
+  ) : (
     <GestureDetector gesture={drag}>
       <Tap
         accessibilityLabel="Elus Oyen"
@@ -310,14 +328,18 @@ export function Oyen({
                   transformOrigin: 'bottom',
                 },
                 tail,
-                tint(look.tail === 'match' ? coat : look.tail),
               ]}
             >
-              <Image
-                accessible={false}
-                source={art}
-                style={{ width: w, height: w / 1.5, left: -size * 1.01, top: -size * 0.04 }}
-              />
+              <View
+                style={[{ width: size * 0.44, height: size * 0.92 }, tint(look.tail === 'match' ? coat : look.tail)]}
+              >
+                <Image
+                  accessible={false}
+                  source={art}
+                  style={{ width: w, height: w / 1.5, left: -size * 1.01, top: -size * 0.04 }}
+                />
+              </View>
+              <TailTie kind={look.tie} size={size} />
             </Animated.View>
             <View style={{ width: size, height: size * 0.98, overflow: 'hidden' }}>
               <View style={[{ width: size, height: size * 0.98 }, tint(coat)]}>
