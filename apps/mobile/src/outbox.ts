@@ -39,7 +39,9 @@ export function project(accounts: Account[], queue: Pending[]) {
 export class Outbox {
   private store: Store;
   private scope: string;
-  private busy = false;
+  // An old session can still be awaiting a receipt when its screen remounts.
+  // Coordinate writers by backing store and user/server scope across instances.
+  private static writers = new WeakMap<Store, Set<string>>();
   constructor(store: Store, scope: string) {
     this.store = store;
     this.scope = scope;
@@ -62,12 +64,14 @@ export class Outbox {
     );
   }
   async exclusive<T>(run: () => Promise<T>): Promise<T> {
-    if (this.busy) throw Error('Sinkronisasi masih berjalan.');
-    this.busy = true;
+    const active = Outbox.writers.get(this.store) ?? new Set<string>();
+    if (active.has(this.scope)) throw Error('Sinkronisasi masih berjalan.');
+    active.add(this.scope);
+    Outbox.writers.set(this.store, active);
     try {
       return await run();
     } finally {
-      this.busy = false;
+      active.delete(this.scope);
     }
   }
   async append(p: Pending) {

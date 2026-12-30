@@ -48,6 +48,13 @@ export function useBookSync(id: string, actor: number | undefined, close: () => 
       }
     });
   }
+  async function refreshBook() {
+    if (!alive.current) return;
+    // A pending first GET can predate a recovered payment. Invalidation
+    // alone reuses that promise when there is no cached data yet.
+    await cache.cancelQueries({ queryKey: ['book'] });
+    if (alive.current) await cache.invalidateQueries({ queryKey: ['book'] });
+  }
   const sync = useMutation({
     networkMode: 'always',
     mutationFn: (action: Action) =>
@@ -69,33 +76,37 @@ export function useBookSync(id: string, actor: number | undefined, close: () => 
           await box.requestCancellation(action.cancel);
           cancelKey(action.cancel);
         }
-        // Always bind the drain to the authenticated profile that owns this queue.
-        if ((await api<{ id: number }>('/user')).id !== actor) throw Error('Sesi berubah. Masuk ulang ke akun semula.');
-        await box.drain(
-          async (item, cancel) => {
-            if (!alive.current) throw Error('Buku sudah ditutup.');
-            if (cancel) {
-              const cancelled = await resolvePending(item);
-              message(cancelled ? 'Permintaan dibatalkan.' : 'Sudah tercatat di server. Periksa jurnal.');
-            } else await submit(item);
-          },
-          (rows) => {
-            if (alive.current) setQueue(rows);
-          },
-          'cancel' in action,
-        );
+        // Keep track of confirmed receipts separately from the result of the
+        // last delivery. A later timeout must not hide earlier payments.
+        let acknowledged = false;
+        try {
+          // Always bind the drain to the authenticated profile that owns this queue.
+          if ((await api<{ id: number }>('/user')).id !== actor)
+            throw Error('Sesi berubah. Masuk ulang ke akun semula.');
+          await box.drain(
+            async (item, cancel) => {
+              if (!alive.current) throw Error('Buku sudah ditutup.');
+              if (cancel) {
+                const cancelled = await resolvePending(item);
+                message(cancelled ? 'Permintaan dibatalkan.' : 'Sudah tercatat di server. Periksa jurnal.');
+              } else await submit(item);
+              acknowledged = true;
+            },
+            (rows) => {
+              if (alive.current) setQueue(rows);
+            },
+            'cancel' in action,
+          );
+        } catch (error) {
+          if (acknowledged && !(error instanceof ApiError)) await refreshBook();
+          throw error;
+        }
       }),
+    onSuccess: refreshBook,
     onError: (error) => {
       if (error instanceof ApiError && error.status === 401) void cache.invalidateQueries({ queryKey: ['user', id] });
       report(error.message);
-    },
-    onSettled: async (_, error) => {
-      if (alive.current && (!error || error instanceof ApiError || deviceBook)) {
-        // A pending first GET can predate a recovered payment. Invalidation
-        // alone reuses that promise when there is no cached data yet.
-        await cache.cancelQueries({ queryKey: ['book'] });
-        if (alive.current) await cache.invalidateQueries({ queryKey: ['book'] });
-      }
+      if (error instanceof ApiError || deviceBook) return refreshBook();
     },
   });
   const head = queue[0];

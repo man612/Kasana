@@ -152,3 +152,26 @@ test('Cancellation intent survives a network failure and takes precedence over p
   assert.equal(await reopened.cancellation(), null);
   assert.deepEqual(await reopened.read(), []);
 });
+test('A remounted session cannot replace the index while a receipt is in flight', async () => {
+  const { store, make } = setup();
+  const old = new Outbox(store, 'u');
+  const fresh = new Outbox(store, 'u');
+  const other = new Outbox(store, 'v');
+  await old.append(make('one', 'expense', 250));
+  await old.exclusive(() =>
+    old.drain(
+      async () => {
+        await assert.rejects(
+          fresh.exclusive(() => fresh.append(make('two', 'income', 300))),
+          /berjalan/,
+        );
+        await other.exclusive(() => other.append(make('other', 'income', 100)));
+      },
+      () => {},
+    ),
+  );
+  assert.deepEqual(await fresh.read(), []);
+  await fresh.exclusive(() => fresh.append(make('two', 'income', 300)));
+  assert.equal((await fresh.read())[0].key, 'two');
+  assert.equal((await other.read())[0].key, 'other');
+});

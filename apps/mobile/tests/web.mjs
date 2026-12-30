@@ -120,11 +120,11 @@ try {
   // second payment is entered before the connection is restored.
   const path = '**/api/v1/transactions/reviewed';
   const attempts = [];
-  let disconnected = true;
+  let connection = 'offline';
   await p.route(path, async (route) => {
     const key = route.request().postDataJSON().command;
     attempts.push(key);
-    if (!disconnected) return route.continue();
+    if (connection === 'online' || (connection === 'partial' && key === attempts[0])) return route.continue();
     if (attempts.length === 1) {
       const accepted = await route.fetch();
       assert.equal(accepted.status(), 200);
@@ -142,7 +142,15 @@ try {
   await addExpense('500', 'Percobaan pertama');
   await addExpense('1000', 'Percobaan kedua');
   await p.getByText('2 transaksi menunggu', { exact: true }).waitFor();
-  disconnected = false;
+  // Recover the receipt for the first entry, then lose the link on the second.
+  // The server balance and journal must reflect the acknowledged payment now.
+  connection = 'partial';
+  await click('Kirim ulang');
+  await p.getByText('1 transaksi menunggu', { exact: true }).waitFor();
+  await p.getByText('Rp479.000', { exact: true }).first().waitFor({ timeout: 8000 });
+  await p.getByText('Percobaan pertama', { exact: true }).waitFor();
+  assert.equal(await p.getByText('Percobaan kedua', { exact: true }).count(), 0);
+  connection = 'online';
   await click('Kirim ulang');
   await p.getByText('Rp478.000', { exact: true }).first().waitFor();
   await p.getByText('Kirim ulang', { exact: true }).waitFor({ state: 'hidden' });
