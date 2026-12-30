@@ -1,6 +1,6 @@
 # Lajur. • 30 Desember 2026
 
-Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-indonesia), branch `product/expo-indonesia`. HEAD kode produk `582e0bb17729b3dd55f25b65705556057632bce5`. Gunakan `git rev-parse HEAD` untuk revisi termasuk catatan ini. [Cara menjalankan dan menguji](EXPO.md).
+Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-indonesia), branch `product/expo-indonesia`. HEAD kode produk `f97b9fdbd361d7393d72aaff0b61f9da6709706f`. Gunakan `git rev-parse HEAD` untuk revisi termasuk catatan ini. [Cara menjalankan dan menguji](EXPO.md).
 
 ## Mulai dari akun atau komputer baru
 
@@ -49,7 +49,9 @@ Di `ac1412c3c`, 16 suite integrasi sintetis lulus pada skema baru, termasuk sald
 
 **Moto G45 5G Android 15, API 35**. ADB langsung melalui Windows dan USB terotorisasi. APK ARM64 `id.lajur.mobile.dev` terpasang setelah SHA-256 cocok. Sambungan privat SSH terverifikasi ke API dan Metro di loopback, tanpa membuka port publik. Pengujian memakai komponen dan callback aplikasi via React Native DevTools, bukan seluruhnya ketukan fisik. Akun sintetis masuk melalui Better Auth. Rp500.000 − Rp12.500 + Rp3.000 menghasilkan Rp490.500. Setelah menambah rekening Rp1.000 dan mentransfer Rp20.000, kedua saldo Rp470.500 dan Rp21.000. Fast Refresh menampilkan SERVER UJI dengan PID dan penanda runtime tetap sama. Setelah jalur API diputus, parkir Rp2.500 tersimpan dalam antrean. Jalur dipulihkan dan proses aplikasi dimulai ulang. Sesi pulih dengan PID baru. Jurnal dan pemeriksaan API melalui sesi kedua mengonfirmasi lima baris termasuk dua sisi transfer dan satu parkir. Saldo Rp468.000 dan Rp21.000, total Rp489.000.
 
-**Menyambung kembali**. Baca [panduan Windows](EXPO.md#uji-online-di-android-melalui-windows). Peluncur lokal di Downloads bernama Hubungkan-Lajur-Moto.cmd. Mode `check` lulus pada Windows. Penerusan dan peluncuran native diuji melalui perintah langsung. Klik ganda peluncur lengkap belum diuji. Buat ulang peluncur saat lingkungan atau kunci host berubah. Jangan commit berkas khusus komputer ini. Pada `582e0bb17`, typecheck, lint dan 11 tes mobile, alur web dengan Chromium lokal dan ekspor Android/iOS lulus.
+**Pencarian dan analisis di Moto G45**. Sebelumnya pencarian Rp12.500 tidak menemukan transaksi. Di `f97b9fdbd`, pencarian Rp12.500 dan −Rp2.500 masing-masing mengembalikan satu baris yang benar. Analisis pengeluaran menunjukkan Rp12.000 bersih setelah refund, tanpa menghitung transfer. Kekayaan bersih Rp489.000. Lint, typecheck dan 12 tes mobile termasuk pencarian di SQLite lulus.
+
+**Menyambung kembali**. Baca [panduan Windows](EXPO.md#uji-online-di-android-melalui-windows). Peluncur lokal di Downloads bernama Hubungkan-Lajur-Moto.cmd. Mode `check` lulus pada Windows. Penerusan dan peluncuran native diuji melalui perintah langsung. Yasman membuka CMD saat kedua port sudah dipakai oleh sesi SSH awal. Tidak ada sesi kedua. Memulai lewat klik ganda dari kondisi terputus belum diuji. Buat ulang peluncur saat lingkungan atau kunci host berubah. Jangan commit berkas khusus komputer ini. Pada `582e0bb17`, typecheck, lint dan 11 tes mobile, alur web dengan Chromium lokal dan ekspor Android/iOS lulus.
 
 **Konflik Android**. Matikan penerusan API emulator sementara, antrekan pengeluaran Rp500 dan hentikan proses klien. Sesi kedua mencatat Rp1.000. Setelah API dipulihkan dan aplikasi dibuka ulang, pengeluaran Rp500 ditolak HTTP 409. Pembatalan dari antrean menyisakan satu transaksi sesi kedua. Dompet Rp467.000 dan total Rp488.000 cocok dengan API.
 
