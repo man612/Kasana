@@ -57,7 +57,7 @@
     "glob@>=9 <14.0.6": "14.0.6",
     "jest-config@30.5.0": "file:patches/dev-jest-packages/jest-config-30.5.0.tgz",
     "jest-runtime@30.5.0": "file:patches/dev-jest-packages/jest-runtime-30.5.0.tgz",
-    "minimatch@>=7 <11.0.8": "11.0.10",
+    "minimatch@>=7 <11.0.25": "11.0.31",
     "oxfmt": {
       "tinypool": "2.2.0"
     },
