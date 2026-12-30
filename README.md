@@ -15,6 +15,12 @@ Open-source, self-hosted personal finance with an Indonesia-first experience.
 
 </div>
 
+## Mulai di branch Expo Indonesia
+
+Aplikasi utama ada di [apps/mobile](apps/mobile). Gunakan branch `product/expo-indonesia` untuk pengembangan Android dan iOS. Aplikasi memakai rupiah, Bahasa Indonesia dan zona WIB, WITA atau WIT. Alur web di bawah ini tetap tersedia sebagai referensi proyek terdahulu.
+
+Baca [panduan tim](AGENTS.md), [cara menjalankan Expo dan API](docs/EXPO.md), lalu [hasil pengujian dan pekerjaan tersisa](docs/EXPO-HANDOFF.md). Gunakan data sintetis dan satu penulis Git.
+
 The app display name is **Lajur.** (including the period). The historical GitHub repository path remains `man612/Kasana` to preserve existing links. Brand assets are maintained using the [branding guide](docs/BRANDING.md); upstream copyright and AGPL-3.0 obligations remain intact.
 
 ## Overview
@@ -84,13 +90,13 @@ These scripts generate local configuration, build Lajur. from source, and perfor
 
 ## Repository structure
 
-| Path                                  | Purpose                                                        |
-| ------------------------------------- | -------------------------------------------------------------- |
-| `packages/frontend/`                  | Vue 3, TypeScript, Vite, application UI                        |
-| `packages/backend/`                   | Node.js API, authentication, and financial services            |
-| `packages/shared/`                    | Shared types and utilities                                     |
-| `self-hosting/`                       | Docker Compose configuration and build files                   |
-| `docs/` | [Engineering, product and operational documentation](docs/README.md) |
+| Path                 | Purpose                                                              |
+| -------------------- | -------------------------------------------------------------------- |
+| `packages/frontend/` | Vue 3, TypeScript, Vite, application UI                              |
+| `packages/backend/`  | Node.js API, authentication, and financial services                  |
+| `packages/shared/`   | Shared types and utilities                                           |
+| `self-hosting/`      | Docker Compose configuration and build files                         |
+| `docs/`              | [Engineering, product and operational documentation](docs/README.md) |
 
 ## Development status
 
@@ -98,15 +104,15 @@ These scripts generate local configuration, build Lajur. from source, and perfor
 
 Start with the [documentation index](docs/README.md). Dated audit reports are evidence of their stated revisions, not current release instructions.
 
-| Topic | Reference |
-| --- | --- |
-| Current trial baseline and integration | [4 December source integration](docs/MAIN-INTEGRATION-2026-12-04.md) |
-| Private trial operations | [InstaBox trial guide](docs/INSTABOX-TRIAL-ID.md) |
-| Repository cleanup boundaries | [Repository hygiene](docs/REPOSITORY-HYGIENE.md) |
-| Maintenance scope and design-system preparation | [Maintenance priorities](docs/MAINTENANCE-PRIORITIES.md) |
-| Current security maintenance | [4 December dependency review](docs/security/2026-12-04-dependency-maintenance.md) |
-| Public release gates | [Clean-bootstrap gates](docs/security/2026-11-17-public-clean-bootstrap-gates.md) and [release tracking](https://github.com/man612/Kasana/issues/49) |
-| Dependency review | [Security tracking](https://github.com/man612/Kasana/issues/25) |
+| Topic                                           | Reference                                                                                                                                            |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Current trial baseline and integration          | [4 December source integration](docs/MAIN-INTEGRATION-2026-12-04.md)                                                                                 |
+| Private trial operations                        | [InstaBox trial guide](docs/INSTABOX-TRIAL-ID.md)                                                                                                    |
+| Repository cleanup boundaries                   | [Repository hygiene](docs/REPOSITORY-HYGIENE.md)                                                                                                     |
+| Maintenance scope and design-system preparation | [Maintenance priorities](docs/MAINTENANCE-PRIORITIES.md)                                                                                             |
+| Current security maintenance                    | [4 December dependency review](docs/security/2026-12-04-dependency-maintenance.md)                                                                   |
+| Public release gates                            | [Clean-bootstrap gates](docs/security/2026-11-17-public-clean-bootstrap-gates.md) and [release tracking](https://github.com/man612/Kasana/issues/49) |
+| Dependency review                               | [Security tracking](https://github.com/man612/Kasana/issues/25)                                                                                      |
 
 Main contains the consolidated trial source. New changes should use focused pull requests against main; preserve the deployed source tag, historical evidence, migrations and rollback artifacts. The trial is not a public release.
 

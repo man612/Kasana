@@ -1,6 +1,6 @@
 # Lajur. • 30 Desember 2026
 
-Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-indonesia), branch `product/expo-indonesia`. HEAD kode produk `9c939c1de7711128af4ac208a99b9209edde9e33`. Gunakan `git rev-parse HEAD` untuk revisi termasuk catatan ini. [Cara menjalankan dan menguji](EXPO.md).
+Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-indonesia), branch `product/expo-indonesia`. HEAD kode produk `52b092c265f4c6222b55b32931d264be9701f6f9`. Gunakan `git rev-parse HEAD` untuk revisi termasuk catatan ini. [Cara menjalankan dan menguji](EXPO.md).
 
 ## Mulai dari akun atau komputer baru
 
@@ -35,7 +35,9 @@ Pengujian SQLite memakai Node dengan berkas yang dibuka ulang. Pengujian UI mema
 
 Pemeriksaan revisi sebelumnya meliputi typecheck workspace dan 309 tes unit backend. Lima puluh kasus parser MS Money dilewati karena sampel opsional tidak tersedia. CI GitHub belum dijalankan untuk branch ini.
 
-Pemeriksaan mencakup lint dengan peringatan, 11 tes mobile, 342 tes integrasi backend serta alur API dan layar Expo web. Pada tiap zona, tiga transaksi di sekitar awal dan akhir Januari 2025 memastikan hanya Rp20 dalam rentang, baik di ringkasan maupun rincian kategori. Chromium menguji pemilihan tanggal 15 bulan berikutnya, konfirmasi Rp10.000, koreksi menjadi Rp8.000 serta pemuatan ulang. Pengeluaran bersih Rp20.500 dan saldo Rp479.500 sesuai. Uji lanjutan mengecualikan Rp8.000, memutus respons setelah penyimpanan server, lalu mengirim ulang dua transaksi. Saldo Rp478.000 dan perubahan harian −Rp22.000 sesuai. Pembayaran Rp15.000 menyisakan Rp85.000 dan saldo sumber Rp463.000 setelah muat ulang. Uji API serentak membuktikan satu pembayaran, pembayaran berlebih ditolak.
+Setelah pembaruan dependensi di `52b092c26`, typecheck workspace, lint dengan peringatan, 11 tes mobile, 353 tes integrasi backend dalam 18 suite, alur API dan layar Expo web serta ekspor Android dan iOS berhasil. Audit npm masih melaporkan delapan temuan (dua tinggi pada css-select dan domutils transitif, enam sedang). Hindari SVG/CSS tak tepercaya dan verifikasi kompatibilitas React Native sebelum mengganti versi mayor. Salinan baru dari GitHub diuji dengan staging dependensi dan simulasi npm ci.
+
+Uji fungsional berikut dilakukan pada jalur produk ini. Pada tiap zona, tiga transaksi di sekitar awal dan akhir Januari 2025 memastikan hanya Rp20 dalam rentang, baik di ringkasan maupun rincian kategori. Chromium menguji pemilihan tanggal 15 bulan berikutnya, konfirmasi Rp10.000, koreksi menjadi Rp8.000 serta pemuatan ulang. Pengeluaran bersih Rp20.500 dan saldo Rp479.500 sesuai. Uji lanjutan mengecualikan Rp8.000, memutus respons setelah penyimpanan server, lalu mengirim ulang dua transaksi. Saldo Rp478.000 dan perubahan harian −Rp22.000 sesuai. Pembayaran Rp15.000 menyisakan Rp85.000 dan saldo sumber Rp463.000 setelah muat ulang. Uji API serentak membuktikan satu pembayaran, pembayaran berlebih ditolak.
 
 Di `ac1412c3c`, 16 suite integrasi sintetis lulus pada skema baru, termasuk saldo gabungan, kekayaan bersih, pengaturan, arus kas, pivot dan pembayaran. Lulus pula 87 tes unit statistik dan 17 pemeriksaan sesi, cookie aman dan proxy. Dengan 496 baris transaksi sintetis, EXPLAIN ANALYZE baca-saja memilih indeks transactions_user_id_time_idx, transactions_transfer_id_idx dan transactions_account_id_time_idx masing-masing untuk pembacaan jurnal, pencarian pasangan transfer dan agregasi rekening. Angka tersebut tidak mengukur beban produksi.
 
@@ -47,4 +49,4 @@ Di `ac1412c3c`, 16 suite integrasi sintetis lulus pada skema baru, termasuk sald
 
 **Konflik Android**. Matikan penerusan API emulator sementara, antrekan pengeluaran Rp500 dan hentikan proses klien. Sesi kedua mencatat Rp1.000. Setelah API dipulihkan dan aplikasi dibuka ulang, pengeluaran Rp500 ditolak HTTP 409. Pembatalan dari antrean menyisakan satu transaksi sesi kedua. Dompet Rp467.000 dan total Rp488.000 cocok dengan API.
 
-**Berikutnya**. Pengujian native pada Moto G45 terhubung memerlukan jalur privat ke Metro dan API yang diotorisasi. iOS memerlukan Mac atau perangkat yang disetujui. Lanjutkan zona waktu pada laporan, saldo historis lintas aset, keamanan, pengukuran query dan tampilan analitik. Mode terhubung memerlukan server saat mulai sesi. Jangan menganggap hasil web sebagai hasil perangkat.
+**Berikutnya**. Windows mengenali Moto G45 5G melalui USB dengan status ADB device. Verifikasi jalur privat ke Metro dan API sebelum menguji aplikasi terhubung di HP. iOS memerlukan Mac atau perangkat yang disetujui. Lanjutkan zona waktu pada laporan, saldo historis lintas aset, keamanan, pengukuran query dan tampilan analitik. Mode terhubung memerlukan server saat mulai sesi. Jangan menganggap hasil web sebagai hasil perangkat.
