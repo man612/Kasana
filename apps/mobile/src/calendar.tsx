@@ -10,13 +10,19 @@ export function MonthNav({
   offset,
   move,
   future = false,
+  compact = false,
 }: {
   first: string;
   offset: number;
   move: (n: number) => void;
   future?: boolean;
+  compact?: boolean;
 }) {
-  const label = new Date(first).toLocaleString('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const label = new Date(first).toLocaleString('id-ID', {
+    month: compact ? 'short' : 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
   return (
     <View style={s.spread}>
       <T face="section" style={s.grow}>

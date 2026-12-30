@@ -75,6 +75,8 @@ try {
   const total = p.getByText('Rp487.500', { exact: true }).first();
   const eye = (label) => p.getByLabel(label, { exact: true });
   await eye('Sembunyikan saldo').click();
+  await eye('Tampilkan saldo').waitFor();
+  assert.equal(await eye('Bandingkan enam bulan').count(), 0);
   await p.getByTestId('oyen-asleep').waitFor();
   await total.waitFor({ state: 'hidden' });
   await click('Makan siang');
@@ -202,6 +204,18 @@ try {
   await p.getByText('Jadwal lunas', { exact: true }).waitFor();
   await p.reload();
   await p.getByText('Rp479.500', { exact: true }).first().waitFor();
+  await eye('Bandingkan enam bulan').click();
+  const months = p.getByRole('button', { name: /^Bandingkan .+ [0-9]{4}, masuk/ });
+  await months.last().waitFor();
+  assert.equal(await months.count(), 6);
+  assert.equal(await months.last().getAttribute('aria-selected'), 'true');
+  await months.first().click();
+  assert.equal(await months.first().getAttribute('aria-selected'), 'true');
+  assert.equal(await months.last().getAttribute('aria-selected'), 'false');
+  await months.last().click();
+  await p.getByText('Keluar Rp20.500', { exact: true }).waitFor();
+  await eye('Kembali ke ringkasan').click();
+  assert.equal(await months.count(), 0);
   await p.getByRole('button', { name: /^Masuk, Rp0$/ }).click();
   await p.getByText('Keluar bersih', { exact: true }).waitFor();
   await eye('Tutup').first().click();

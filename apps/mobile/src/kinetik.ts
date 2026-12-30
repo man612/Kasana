@@ -1,5 +1,7 @@
 // Adapted for LAJUR from Kinetik UI's DockSlot and WalletStack.
 // https://kinetik-ui.dev/r/dock-bar.json and https://kinetik-ui.dev/r/wallet-stack.json
+// Also covers the adaptations in kinetik-ledger.tsx from https://kinetik-ui.dev/r/flip-ledger.json
+// https://kinetik-ui.dev/r/glide-radio.json and https://kinetik-ui.dev/r/month-bars.json.
 // Keep the Kotlin hit targets fixed. Apply Kinetik's falloff only to the glyphs.
 // The wallet's spring is driven by the deck pull instead of an open/close button.
 /*

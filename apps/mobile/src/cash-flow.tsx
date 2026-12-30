@@ -1,29 +1,21 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
-import { View } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { ScrollView, View, useWindowDimensions } from 'react-native';
 
 import { api } from './api';
+import { MonthBar, InkMarker } from './kinetik-ledger';
 import { localTime, money, period, type Zone } from './ledger';
 import { Loading, Amount, Tap, Card, Enter, Notice, T, s, colors, space, radius, sizes } from './ui';
 
 type Month = { periodStart: string; income: number; expenses: number; netFlow: number };
 const monthName = (day: string) =>
   new Date(day + 'T12:00:00Z').toLocaleDateString('id-ID', { month: 'short', timeZone: 'UTC' });
-export function CashFlow({
-  anchor,
-  zone,
-  accountIds,
-  hidden,
-}: {
-  anchor: string;
-  zone: Zone;
-  accountIds: string;
-  hidden: boolean;
-}) {
+function useFlow(anchor: string, zone: Zone, accountIds: string, enabled = true) {
   const from = localTime(period(anchor, zone, -5).from, zone).slice(0, 10);
   const to = localTime(period(anchor, zone).to, zone).slice(0, 10);
-  const [index, choose] = useState(5);
-  const flow = useQuery({
+
+  return useQuery({
+    enabled,
     queryKey: ['book', 'cash-flow', zone, accountIds, from, to],
     queryFn: async () =>
       api<{ periods: Month[] }>(
@@ -40,6 +32,132 @@ export function CashFlow({
         { 'X-Timezone': zone },
       ),
   });
+}
+
+export function CompareMonths({
+  anchor,
+  zone,
+  accountIds,
+  active,
+}: {
+  anchor: string;
+  zone: Zone;
+  accountIds: string;
+  active: boolean;
+}) {
+  const { width, fontScale } = useWindowDimensions();
+  const strip = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [index, choose] = useState(5);
+  const [step, setStep] = useState(0);
+  const flow = useFlow(anchor, zone, accountIds, active);
+  const months = flow.data?.periods ?? [];
+  const picked = months[index];
+  const peak = Math.max(1, ...months.flatMap((row) => [row.income, row.expenses]));
+  const compact = width < 360 || fontScale > 1.12;
+  if (!picked)
+    return (
+      <View style={{ minHeight: 132, justifyContent: 'center' }}>
+        <T tone={colors.ink}>
+          {flow.error?.message ?? (flow.isPending ? 'Memuat arus kas…' : 'Belum ada data bulan ini.')}
+        </T>
+      </View>
+    );
+  return (
+    <View style={s.compact}>
+      <View style={[s.spread, { flexWrap: 'wrap' }]}>
+        <T tone={colors.ink} face="caption">
+          {monthName(picked.periodStart)} {picked.periodStart.slice(0, 4)} · {zone}
+        </T>
+        <T tone={colors.ink} face="section" accessibilityLiveRegion="polite">
+          {picked.netFlow > 0 ? '+' : ''}
+          {money(picked.netFlow)}
+        </T>
+      </View>
+      <ScrollView
+        horizontal
+        ref={strip}
+        style={width < 352 ? { marginHorizontal: -space.md } : undefined}
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: space.sm }}
+        showsHorizontalScrollIndicator={false}
+        onContentSizeChange={(w) => {
+          setStep(w / months.length);
+          if (index === months.length - 1) strip.current?.scrollToEnd({ animated: false });
+        }}
+      >
+        <InkMarker step={step} index={index} tone={colors.ink} />
+        {months.map((m, i) => {
+          const selected = index === i;
+          const label = monthName(m.periodStart);
+          return (
+            <Tap
+              feedback
+              key={m.periodStart}
+              accessibilityRole="button"
+              aria-selected={selected}
+              accessibilityLabel={
+                'Bandingkan ' +
+                label +
+                ' ' +
+                m.periodStart.slice(0, 4) +
+                ', masuk ' +
+                money(m.income) +
+                ', keluar ' +
+                money(m.expenses)
+              }
+              onPress={() => choose(i)}
+              style={{
+                flex: 1,
+                minWidth: Math.max(sizes.touch, 38 * fontScale),
+                alignItems: 'center',
+                paddingVertical: space.xs,
+                borderRadius: radius.control,
+                backgroundColor: selected ? colors.ink : 'transparent',
+                gap: space.xs,
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  gap: space.xs,
+                  alignItems: 'flex-end',
+                  borderBottomWidth: 1,
+                  borderColor: selected ? colors.muted : '#887C67',
+                }}
+              >
+                <MonthBar fraction={m.income / peak} tone={selected ? colors.mint : '#006047'} active={selected} />
+                <MonthBar fraction={m.expenses / peak} tone={selected ? colors.expense : '#A53214'} active={selected} />
+              </View>
+              <T face="caption" tone={selected ? colors.paper : colors.ink}>
+                {label}
+              </T>
+            </Tap>
+          );
+        })}
+      </ScrollView>
+      <View style={[s.spread, { flexWrap: 'wrap' }]}>
+        <T face={compact ? 'caption' : 'button'} tone="#00513F">
+          Masuk {money(picked.income)}
+        </T>
+        <T face={compact ? 'caption' : 'button'} tone="#8C2D17">
+          Keluar {money(picked.expenses)}
+        </T>
+      </View>
+    </View>
+  );
+}
+export function CashFlow({
+  anchor,
+  zone,
+  accountIds,
+  hidden,
+}: {
+  anchor: string;
+  zone: Zone;
+  accountIds: string;
+  hidden: boolean;
+}) {
+  const [index, choose] = useState(5);
+  const flow = useFlow(anchor, zone, accountIds);
   const rows = flow.data?.periods ?? [];
   const selected = rows[index];
   const peak = Math.max(1, ...rows.flatMap((m) => [m.income, m.expenses]));

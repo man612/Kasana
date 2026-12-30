@@ -56,6 +56,7 @@ export const colors = {
   accent: '#FFC26A',
   goldWash: '#3D3122',
   paper: '#FFF8E9',
+  pulp: '#FFE6B8',
   mint: '#73D9B1',
   expense: '#FF9C80',
   lavender: '#96C8EB',
