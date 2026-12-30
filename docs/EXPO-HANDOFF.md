@@ -1,6 +1,6 @@
 # Lajur. • 30 Desember 2026
 
-Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-indonesia), branch `product/expo-indonesia`. HEAD kode produk `bfdda0fc4095e22840ed799b801c3457c58266e9`. Gunakan `git rev-parse HEAD` untuk revisi termasuk catatan ini. [Cara menjalankan dan menguji](EXPO.md).
+Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-indonesia), branch `product/expo-indonesia`. HEAD kode produk `7da13ff0ba9f3326b90d7ef3ff5d182ecac6c7f2`. Gunakan `git rev-parse HEAD` untuk revisi termasuk catatan ini. [Cara menjalankan dan menguji](EXPO.md).
 
 ## Mulai dari akun atau komputer baru
 
@@ -9,7 +9,15 @@ Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-in
 3. Gunakan Node dari .nvmrc. Dari root jalankan `bash patches/runtime-dependencies/stage-ci.sh`, `npm ci`, lalu `bash scripts/mobile-dev.sh`. Buka terminal kedua untuk aplikasi. Server uji dan Metro menggunakan loopback 8090 dan 8091. Gunakan akun sintetis baru. Kredensial, isi database, perangkat, kunci tanda tangan, koneksi SSH, APK dan peluncur per lingkungan tidak dibagikan lewat Git.
 4. Sebelum berpindah akun, catat revisi kode, bukti dan batas verifikasi di sini. Commit dan dorong perubahan hanya ke branch produk sesuai izin pemilik. Cocokkan hash di GitHub sebelum beralih. Riwayat lengkap ada di Git.
 
-## Iterasi terbaru dari 4d5234d7e
+## Iterasi terbaru dari 7a585bf75
+
+- `7da13ff0b` menerapkan arahan baru di [DESIGN.md](../DESIGN.md). Pengaturan → Gaya Oyen mengatur warna dan tekstur bulu, kumis, tiap mata, warna dan panjang ekor, jepit serta sisinya. Gaya tersimpan lokal dengan kunci lama `lajur.oyen`. Web hanya memakai memori. Tombol sembunyikan mempertahankan pilihan. Aset dasar dan nama tetap draf. Tidak ada pustaka, aset pihak ketiga atau layanan berbayar baru.
+- Oyen punya jalur di pemandangan Dasbor dan layar masuk serta ruang bebas di judul halaman lain. Pada layar yang cukup tinggi, Oyen mengintip di balik panel teratas dan bergeser saat beralih ke tinjauan transaksi atau impor. Layar pendek memakai versi kecil di samping judul. Mode tenang, reduced motion, privasi, antrean, keyboard dan aplikasi di latar menghentikan gerak spontan.
+- **Bukti Cloud** 28 dari 28 tes Node mobile lulus, termasuk preferensi lama, pilihan per bagian, batas gerak, SQLite buka ulang dan antrean. Transformasi Babel dan pemeriksaan sintaks 33 berkas sumber, `node --check apps/mobile/tests/web.mjs`, tautan lokal dan `git diff --check` lulus. Render statis terisolasi di Chromium dengan pengganti komponen native memeriksa empat variasi dan dua posisi mengintip. Ujung ekor yang terpotong pada draf awal sudah disesuaikan.
+- **Belum diuji di aplikasi** VPN Cloud tetap gagal tersambung dan registry npm mengembalikan HTTP 503. Typecheck, lint dan alur Expo web tidak dapat dimulai tanpa tsc, oxlint dan Playwright proyek. Belum ada hasil API, build Android, pengukuran frame atau Moto baru. Riset via GitHub mencakup Impeccable, Emil Kowalski, Oneko, VS Code Pets dan materi publik Cashew. Threads dan galeri web eksternal belum terbaca di sesi ini.
+- **Berikutnya** Pulihkan koneksi dan dependensi sesuai [panduan](EXPO.md). Jalankan ulang pemeriksaan workspace, tes API dan Chromium. Cek pergantian bagian cepat lalu buka ulang aplikasi native, keterbacaan pada teks besar, mata saat privasi, mode tenang, gerak terputus saat disentuh, tarik ke Analisis, jepit dan ekor panjang saat menengok, keyboard, Back dan pemilih bertingkat. Ukur pada Moto G45 dengan interval yang sama dan minta penilaian Yasman untuk desain akhir.
+
+## Iterasi sebelumnya dari 4d5234d7e
 
 - `46569fed7` memisahkan ambang pratinjau usapan dari keputusan saat lepas sesuai WorkspaceSwipe.kt. Rel mengukur teks sebelum membuka label dan menjaga lebar saat pegas melewati tepi.
 - `9bbb9e83a` memberi giliran Oyen kepada panel teratas, menyatukan gerak pangkal ekor dengan kepala dan mencegah pengulangan perayaan saat tab dibuka kembali. Sinyal berhasil menunggu bukti terakhir dan penyimpanan indeks antrean kosong. Pembatalan tidak memicunya.
@@ -17,7 +25,7 @@ Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-in
 - `bfdda0fc4` mengikuti ambang WalletDeck.kt, 64 dp atau minimal 20 dp dengan kecepatan minimal 950 dp/detik. Kartu yang mengintip punya area sentuh tersendiri. Kartu aktif bertahan sepanjang sesi buku, terpisah dari filter jurnal dan sumber transaksi.
 - **Bukti Cloud pada bfdda0fc4** Node 24.22.1, 25 dari 25 tes mobile lulus termasuk SQLite buka ulang, antrean putus dan batal, saldo saat ditukar, rel dan kartu. Pemeriksaan sintaks lewat transformasi Babel atas 30 berkas TS/TSX, `node --check apps/mobile/tests/web.mjs`, `git diff --check` dan pemeriksaan tautan lokal lulus. Git tree awal cocok dengan GitHub. Keempat commit sudah diverifikasi pada branch produk.
 - **Belum terverifikasi** VPN Cloud gagal tersambung, Git langsung dan registry npm mengembalikan HTTP 503. Sinkronisasi memakai konektor GitHub. Staging dependensi gagal dan `npm ci` dihentikan setelah permintaan berulang gagal. Lint, typecheck dan Chromium tidak dapat dimulai karena paket belum tersedia. API uji di 8090 menolak koneksi. Belum ada hasil baru untuk bundle, emulator, Moto G45 atau frame time. Bukti perangkat di bawah berasal dari revisi terdahulu.
-- **Langkah berikutnya** Setelah akses npm pulih, ulangi staging dan instalasi dari root. Jalankan lint, typecheck, alur API dengan server terisolasi dan `npm -w apps/mobile run test:web` dengan Metro. Skenario Chromium baru mencakup privasi grafik, impor dan panel, pergantian kartu lintas tab serta tukar rekening pada lebar 320. Di Moto uji sentuhan dan batal, teks besar, keyboard, Back, membuka tirai notifikasi saat panel terbuka, satu Oyen pada pemilih bertingkat, antrean parsial, reduced motion dan profil non-debug dengan interval sama. Paritas visual, desain Oyen dan target 120 fps masih terbuka.
+- **Verifikasi lanjutan iterasi sebelumnya** Setelah akses npm pulih, ulangi staging dan instalasi dari root. Jalankan lint, typecheck, alur API dengan server terisolasi dan `npm -w apps/mobile run test:web` dengan Metro. Skenario Chromium baru mencakup privasi grafik, impor dan panel, pergantian kartu lintas tab serta tukar rekening pada lebar 320. Di Moto uji sentuhan dan batal, teks besar, keyboard, Back, membuka tirai notifikasi saat panel terbuka, satu Oyen pada pemilih bertingkat, antrean parsial, reduced motion dan profil non-debug dengan interval sama. Paritas visual, desain Oyen dan target 120 fps masih terbuka.
 
 ## Redesign aktif
 
