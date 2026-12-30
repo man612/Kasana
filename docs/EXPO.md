@@ -25,7 +25,7 @@ Aplikasi menggunakan Better Auth 1.7.27, jalur /api/v1/auth, scheme lajur-dev da
 
 Slot id.lajur.lab.preview menerima APK offline saja. Aplikasi memakai layar produk yang sama, berlabel UJI OFFLINE. SQLite menyimpan rekening, transaksi, transfer, refund dan jadwal di perangkat. Buku uji tidak ditautkan ke pengguna server dan tidak pernah diunggah. Gunakan data sintetis. Hanya build terhubung menyediakan login, akses server, pengelolaan anggaran, pinjaman, Garasi dan portofolio.
 
-Gunakan direktori native hasil generator dengan kunci debug uji lama di ANDROID_USER_HOME. Template Android dibuat ulang saat identitas berubah. Simpan perubahan native dalam plugin Expo. Varian menggunakan bundel Hermes bawaan APK, ditandatangani kunci debug. Tidak ada publikasi.
+Gunakan direktori native hasil generator dengan kunci debug uji lama di ANDROID_USER_HOME. Template Android dibuat ulang saat identitas berubah. Simpan perubahan native dalam plugin Expo. Konfigurasi preview.gradle mengubah varian release menjadi APK uji debuggable dengan bundel Hermes bawaan dan kunci debug. Varian ini khusus pengujian lokal di perangkat ARM64. Tidak ada publikasi.
 
 ```sh
 cd apps/mobile

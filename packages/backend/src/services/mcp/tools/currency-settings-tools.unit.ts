@@ -87,6 +87,22 @@ describe('get_user_currencies', () => {
 describe('list_supported_currencies', () => {
   const tool = captureTools({ register: listSupportedCurrenciesTool })[0]!;
 
+  it('returns only rupiah from the full catalogue in IDR mode', async () => {
+    const previous = process.env.LAJUR_IDR_ONLY_BETA;
+    process.env.LAJUR_IDR_ONLY_BETA = '1';
+    try {
+      systemCurrencies.mockResolvedValueOnce([
+        { code: 'USD', currency: 'US Dollar', digits: 2 },
+        { code: 'IDR', currency: 'Rupiah', digits: 2 },
+      ] as never);
+      const result = await tool.handler(makeExtra({ scopes: ['finance:read'], readOnly: true }));
+      expect(parseToolResult({ result })).toEqual([{ code: 'IDR', name: 'Rupiah', decimals: 2 }]);
+    } finally {
+      if (previous === undefined) delete process.env.LAJUR_IDR_ONLY_BETA;
+      else process.env.LAJUR_IDR_ONLY_BETA = previous;
+    }
+  });
+
   it('lists code, name and decimals of every ISO currency the app supports', async () => {
     systemCurrencies.mockResolvedValueOnce([
       { code: 'USD', currency: 'US Dollar', digits: 2, number: 840, isCustom: false, symbol: null, isDisabled: false },

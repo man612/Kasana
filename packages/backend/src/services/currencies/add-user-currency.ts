@@ -4,6 +4,7 @@ import { connection } from '@models/connection';
 import * as UsersCurrencies from '@models/users-currencies.model';
 
 import { withTransaction } from '../common/with-transaction';
+import { enforceBetaIdrCurrency } from './idr-beta-policy';
 
 export const addUserCurrencies = withTransaction(
   async (
@@ -17,6 +18,9 @@ export const addUserCurrencies = withTransaction(
     if (!currencies.length || !currencies[0]) {
       throw new ValidationError({ message: t({ key: 'currencies.listIsEmpty' }) });
     }
+
+    // Importers and holdings can call this service without a REST schema.
+    for (const currency of currencies) enforceBetaIdrCurrency(currency.currencyCode);
 
     // ponytail: no unique index on (userId, currencyCode); a unique index + dedupe migration would make this lock unnecessary
     await connection.sequelize.query(`SELECT pg_advisory_xact_lock(hashtext('users-currencies'), :userId)`, {

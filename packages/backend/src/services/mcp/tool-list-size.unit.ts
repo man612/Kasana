@@ -39,6 +39,31 @@ async function listTools({ toolsets }: { toolsets: readonly McpOptionalToolset[]
 }
 
 describe('MCP tools/list', () => {
+  it('keeps bank connectors and currency changes unavailable even with every scope in IDR mode', async () => {
+    const previous = process.env.LAJUR_IDR_ONLY_BETA;
+    process.env.LAJUR_IDR_ONLY_BETA = '1';
+    try {
+      const { getToolNamesByToolset } = await import('./toolsets');
+      const result = await listTools({ toolsets: MCP_OPTIONAL_TOOLSETS });
+      const names = result.tools.map((tool) => tool.name).toSorted();
+      const consent = getToolNamesByToolset();
+      expect(names).toEqual(Object.values(consent).flat().toSorted());
+      expect(consent.currencies.toSorted()).toEqual(['get_user_currencies', 'list_supported_currencies']);
+      expect(names).toContain('create_account');
+      for (const tool of [
+        'exchange_portfolio_currency',
+        'list_bank_connections',
+        'get_bank_sync_status',
+        'unlink_account_from_bank_connection',
+      ]) {
+        expect(names).not.toContain(tool);
+      }
+    } finally {
+      if (previous === undefined) delete process.env.LAJUR_IDR_ONLY_BETA;
+      else process.env.LAJUR_IDR_ONLY_BETA = previous;
+    }
+  });
+
   it('keeps core within the budget', async () => {
     const result = await listTools({ toolsets: [] });
 

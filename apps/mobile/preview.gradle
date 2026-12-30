@@ -8,6 +8,12 @@ gradle.beforeProject { p ->
                 throw new GradleException('Expected the Lajur Expo development package')
             }
             if (System.getenv('EXPO_PUBLIC_LOCAL_BOOK') != '1') throw new GradleException('Offline test book required')
+            // The isolated Windows slot requires an actual debuggable APK.
+            // Use the bundled variant so this test build can start without Metro.
+            def offline = dsl.buildTypes.getByName('release')
+            offline.debuggable = true
+            offline.minifyEnabled = false
+            offline.shrinkResources = false
             def key = new File(System.getenv('ANDROID_USER_HOME'), 'debug.keystore')
             if (!key.isFile()) throw new GradleException('Missing original Android debug keystore')
             dsl.signingConfigs.getByName('debug').storeFile = key

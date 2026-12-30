@@ -28,6 +28,9 @@ assert.deepEqual(
   ['IDR'],
 );
 await api('/user/currencies/base', { currencyCode: 'IDR' });
+await api('/bank-data-providers', undefined, 404);
+await api('/currencies/rates', undefined, 404);
+await api('/user/currencies', { currencies: [{ currencyCode: 'USD' }] }, 404);
 const accounts = () => api('/accounts');
 const create = (name, initialBalance) =>
   api('/accounts', { name, initialBalance, accountCategory: 'cash', currencyCode: 'IDR' });

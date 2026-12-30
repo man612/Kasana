@@ -226,10 +226,12 @@ export function setupRoutes(app: Express) {
   app.use('/mcp', mcpRoutes);
   app.use(`${API_PREFIX}/import`, csvImportExportRoutes);
   app.use(`${API_PREFIX}/import`, statementParserRoutes);
-  app.use(`${API_PREFIX}/import`, ynabImportRoutes);
-  app.use(`${API_PREFIX}/import`, budgetBakersWalletImportRoutes);
-  app.use(`${API_PREFIX}/import`, msMoneyImportRoutes);
-  app.use(`${API_PREFIX}/import`, ofxImportRoutes);
+  if (!isIdrOnlyBetaEnabled()) {
+    app.use(`${API_PREFIX}/import`, ynabImportRoutes);
+    app.use(`${API_PREFIX}/import`, budgetBakersWalletImportRoutes);
+    app.use(`${API_PREFIX}/import`, msMoneyImportRoutes);
+    app.use(`${API_PREFIX}/import`, ofxImportRoutes);
+  }
   app.use(`${API_PREFIX}/import`, batchesRoutes);
   app.use(`${API_PREFIX}/import`, aiMappingRoutes);
   app.use(`${API_PREFIX}/resource-leases`, resourceLeasesRoutes);

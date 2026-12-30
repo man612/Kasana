@@ -1,6 +1,7 @@
 import { MCP_CORE_TOOLSET, MCP_OPTIONAL_TOOLSETS, type McpOptionalToolset, type McpToolset } from '@bt/shared/types';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
+import { isIdrOnlyBetaEnabled } from '../currencies/idr-beta-policy';
 import { registerDefinedTool, type ToolDef } from './define-tool';
 import { acceptSubscriptionCandidateTool } from './tools/accept-subscription-candidate';
 import { acceptTrackerSuggestionsTool } from './tools/accept-tracker-suggestions';
@@ -507,6 +508,18 @@ export const TOOLS_BY_TOOLSET = Object.fromEntries(
   ]),
 ) as Record<McpToolset, ToolDef[]>;
 
+// Keep the upstream catalogue intact while filtering both consent counts and live registration.
+function available(def: ToolDef): boolean {
+  if (!isIdrOnlyBetaEnabled()) return true;
+  if (def.toolset === 'currencies') return def === getUserCurrenciesTool || def === listSupportedCurrenciesTool;
+  return (
+    def !== exchangePortfolioCurrencyTool &&
+    def !== listBankConnectionsTool &&
+    def !== getBankSyncStatusTool &&
+    def !== unlinkAccountFromBankConnectionTool
+  );
+}
+
 /** Registers `core` and then each given toolset, in that order. */
 export function registerToolsets({
   server,
@@ -516,12 +529,12 @@ export function registerToolsets({
   toolsets: readonly McpOptionalToolset[];
 }): void {
   for (const toolset of [MCP_CORE_TOOLSET, ...toolsets]) {
-    for (const def of TOOLS_BY_TOOLSET[toolset]) registerDefinedTool({ server, def });
+    for (const def of TOOLS_BY_TOOLSET[toolset].filter(available)) registerDefinedTool({ server, def });
   }
 }
 
 export function getToolNamesByToolset(): Record<McpToolset, string[]> {
   return Object.fromEntries(
-    Object.entries(TOOLS_BY_TOOLSET).map(([toolset, defs]) => [toolset, defs.map((def) => def.name)]),
+    Object.entries(TOOLS_BY_TOOLSET).map(([toolset, defs]) => [toolset, defs.filter(available).map((def) => def.name)]),
   ) as Record<McpToolset, string[]>;
 }
