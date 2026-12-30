@@ -1,6 +1,8 @@
-import { X, type LucideIcon } from 'lucide-react-native';
+import { CircleAlert, Search, X, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
+  ActivityIndicator,
+  Image,
   AppState,
   KeyboardAvoidingView,
   Modal,
@@ -15,35 +17,52 @@ import {
   type TextProps,
   type ViewProps,
 } from 'react-native';
-import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import Animated, {
+  FadeIn,
+  FadeInUp,
+  ReduceMotion,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
+import { scheduleOnRN } from 'react-native-worklets';
 
+import { Oyen } from './mascot';
+import { motion, Tap } from './motion';
+export { motion, Tap } from './motion';
 export const colors = {
-  bg: '#0C1016',
-  panel: '#161C25',
-  raised: '#212A37',
-  border: '#2B3542',
-  text: '#F2F6FB',
-  muted: '#A1ACBE',
-  mint: '#7DECC0',
-  expense: '#FF9B8D',
-  lavender: '#BBB3FF',
-  ink: '#0A201B',
-  veil: '#030609AB',
+  bg: '#101214',
+  panel: '#1B1F22',
+  raised: '#282E32',
+  border: '#373D40',
+  text: '#F8F6EF',
+  muted: '#ACB4B8',
+  accent: '#FFC26A',
+  goldWash: '#3D3122',
+  paper: '#FFF8E9',
+  mint: '#73D9B1',
+  expense: '#FF9C80',
+  lavender: '#96C8EB',
+  ink: '#251909',
+  veil: '#040608AD',
 };
-export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 22, xxl: 30 };
+export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 30 };
 export const radius = { control: 14, card: 22, round: 99 };
-export const sizes = { icon: 21, smallIcon: 17, touch: 46 };
-export const motion = { duration: 240, step: 38, damping: 20, stiffness: 190 };
+export const sizes = { icon: 21, smallIcon: 17, touch: 48 };
+
 const faces = StyleSheet.create({
-  title: { fontSize: 28, letterSpacing: -1, fontWeight: '700' },
-  balance: { fontSize: 35, letterSpacing: -1.4, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  section: { fontWeight: '600', fontSize: 18, letterSpacing: -0.35 },
-  body: { fontSize: 15, lineHeight: 21 },
-  button: { fontSize: 15, fontWeight: '600' },
-  caption: { fontSize: 13, lineHeight: 18 },
-  label: { fontSize: 11, fontWeight: '600', letterSpacing: 1.3 },
+  title: { fontSize: 28, letterSpacing: -1, fontFamily: 'JakartaBold' },
+  balance: { fontSize: 37, letterSpacing: -1.4, fontFamily: 'JakartaBold', fontVariant: ['tabular-nums'] },
+  section: { fontFamily: 'JakartaSemi', fontSize: 18, letterSpacing: -0.35 },
+  body: { fontFamily: 'Jakarta', fontSize: 15, lineHeight: 21 },
+  button: { fontSize: 15, fontFamily: 'JakartaSemi' },
+  caption: { fontFamily: 'Jakarta', fontSize: 13, lineHeight: 18 },
+  label: { fontSize: 11, fontFamily: 'JakartaSemi', letterSpacing: 1.3 },
 });
 export const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
@@ -65,8 +84,6 @@ export const s = StyleSheet.create({
     gap: space.lg,
     backgroundColor: colors.panel,
     borderRadius: radius.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
   },
   field: {
     color: colors.text,
@@ -75,6 +92,7 @@ export const s = StyleSheet.create({
     borderRadius: radius.control,
     backgroundColor: colors.panel,
     fontSize: 16,
+    fontFamily: 'Jakarta',
     padding: space.md,
     minHeight: 50,
   },
@@ -96,14 +114,6 @@ export const s = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.raised,
   },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 54, gap: space.xs },
-  dock: {
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-    borderTopColor: colors.border,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    backgroundColor: colors.bg,
-  },
 });
 export function T({
   face = 'body',
@@ -111,7 +121,7 @@ export function T({
   style,
   ...props
 }: TextProps & { face?: keyof typeof faces; tone?: string }) {
-  return <Text {...props} style={[faces[face], { color: tone }, style]} />;
+  return <Text {...props} style={[faces[face], { fontVariant: ['tabular-nums'] }, { color: tone }, style]} />;
 }
 export function Card({ style, ...props }: ViewProps) {
   return <View {...props} style={[s.panel, style]} />;
@@ -119,7 +129,7 @@ export function Card({ style, ...props }: ViewProps) {
 export function Enter({ children, i = 0 }: { children: ReactNode; i?: number }) {
   return (
     <Animated.View
-      entering={FadeInDown.duration(motion.duration)
+      entering={FadeIn.duration(motion.duration)
         .delay(i * motion.step)
         .reduceMotion(ReduceMotion.System)}
       style={s.stack}
@@ -143,45 +153,56 @@ export function Button({
   disabled?: boolean;
   iconOnly?: boolean;
 }) {
-  const tone = variant === 'primary' ? colors.ink : variant === 'soft' ? colors.text : colors.mint;
+  const tone = variant === 'primary' ? colors.ink : variant === 'soft' ? colors.text : colors.accent;
   return (
-    <Pressable
+    <Tap
+      feedback
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={title}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         s.touch,
         {
+          borderRadius: iconOnly ? radius.round : radius.control,
           paddingHorizontal: iconOnly || variant === 'link' ? 0 : space.lg,
-          backgroundColor: variant === 'primary' ? colors.mint : variant === 'soft' ? colors.raised : 'transparent',
-          opacity: disabled ? 0.45 : pressed ? 0.65 : 1,
+          backgroundColor: variant === 'primary' ? colors.accent : variant === 'soft' ? colors.raised : 'transparent',
+          opacity: disabled ? 0.45 : 1,
         },
       ]}
     >
       {Icon && <Icon size={sizes.icon} color={tone} />}
       {!iconOnly && (
-        <T face="button" tone={tone}>
+        <T face="button" tone={tone} style={{ flexShrink: 1, textAlign: 'center' }}>
           {title}
         </T>
       )}
-    </Pressable>
+    </Tap>
   );
 }
 export function Field({ title, style, ...props }: TextInputProps & { title: string }) {
+  const [focus, setFocus] = useState(false);
+  const search = title === 'Cari di jurnal';
   return (
     <View style={{ gap: space.sm }}>
       <T face="caption" tone={colors.muted}>
         {title}
       </T>
-      <TextInput
-        accessibilityLabel={title}
-        placeholderTextColor={colors.muted}
-        selectionColor={colors.mint}
-        keyboardAppearance="dark"
-        {...props}
-        style={[s.field, style]}
-      />
+      <View>
+        {search && (
+          <Search color={colors.muted} style={{ position: 'absolute', top: 15, left: 14, zIndex: 1 }} size={20} />
+        )}
+        <TextInput
+          onFocus={() => setFocus(true)}
+          onBlur={() => setFocus(false)}
+          accessibilityLabel={title}
+          placeholderTextColor={colors.muted}
+          selectionColor={colors.accent}
+          keyboardAppearance="dark"
+          {...props}
+          style={[s.field, search && { paddingLeft: 44 }, focus && { borderColor: colors.accent }, style]}
+        />
+      </View>
     </View>
   );
 }
@@ -205,7 +226,8 @@ export function Choices({
       )}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
         {Object.entries(items).map(([key, label]) => (
-          <Pressable
+          <Tap
+            feedback
             key={key}
             accessibilityRole="radio"
             accessibilityState={{ checked: value === key }}
@@ -213,17 +235,18 @@ export function Choices({
             style={[
               s.touch,
               {
-                minHeight: 40,
+                minHeight: sizes.touch,
+                maxWidth: '100%',
                 paddingHorizontal: space.md,
                 borderRadius: radius.round,
-                backgroundColor: key === value ? colors.mint : colors.raised,
+                backgroundColor: key === value ? colors.goldWash : colors.raised,
               },
             ]}
           >
-            <T face="caption" tone={value === key ? colors.ink : colors.text}>
+            <T face="caption" tone={value === key ? colors.accent : colors.text}>
               {label}
             </T>
-          </Pressable>
+          </Tap>
         ))}
       </View>
     </View>
@@ -248,36 +271,91 @@ export function Sheet({
     });
     return () => sub.remove();
   }, [concealed, revealed]);
+  const offset = useSharedValue(0);
+  const reduced = useReducedMotion();
+  function dismiss() {
+    if (reduced || Platform.OS === 'web') {
+      close();
+      return;
+    }
+    offset.value = withTiming(1100, { duration: motion.quick }, (done) => {
+      if (done) scheduleOnRN(close);
+    });
+  }
+  const drag = Gesture.Pan()
+    .enabled(!reduced)
+    .activeOffsetY([-7, 7])
+    .onUpdate((e) => {
+      offset.value = Math.max(0, e.translationY);
+    })
+    .onFinalize((e, ok) => {
+      if (ok && (offset.value > 116 || (offset.value > 16 && e.velocityY > 950))) scheduleOnRN(dismiss);
+      else offset.value = withSpring(0, motion.spring);
+    });
+  const shift = useAnimatedStyle(() => ({ transform: [{ translateY: offset.value }] }));
+  const dim = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - offset.value / 480) }));
   return (
-    <Modal visible transparent animationType="none" onRequestClose={close}>
-      <SafeAreaView style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: colors.veil }}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ maxHeight: '95%' }}>
+    <Modal visible transparent animationType="none" onRequestClose={dismiss}>
+      <GestureHandlerRootView style={s.grow}>
+        <SafeAreaView style={{ flex: 1, justifyContent: 'flex-end' }}>
           <Animated.View
-            entering={FadeInDown.duration(motion.duration).reduceMotion(ReduceMotion.System)}
-            style={{
-              flexShrink: 1,
-              backgroundColor: colors.bg,
-              borderTopLeftRadius: radius.card,
-              borderTopRightRadius: radius.card,
-            }}
+            entering={FadeIn.duration(motion.quick)}
+            style={[StyleSheet.absoluteFill, { backgroundColor: colors.veil }, dim]}
           >
-            <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
-              <View style={s.spread}>
-                <T face="section">{title}</T>
-                <Button title="Tutup" variant="soft" iconOnly icon={X} onPress={close} />
-              </View>
-              {concealed && !revealed ? (
-                <>
-                  <T tone={colors.muted}>Nominal disembunyikan. Saldo di halaman lain tetap tersembunyi.</T>
-                  <Button title="Tampilkan hanya di sini" onPress={() => reveal(true)} />
-                </>
-              ) : (
-                children
-              )}
-            </ScrollView>
+            <Pressable accessible={false} onPress={dismiss} style={StyleSheet.absoluteFill} />
           </Animated.View>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ maxHeight: '95%' }}>
+            <Animated.View
+              entering={FadeInUp.withInitialValues({ transform: [{ translateY: 64 }] })
+                .duration(motion.duration)
+                .easing(motion.ease)
+                .reduceMotion(ReduceMotion.System)}
+              style={[
+                {
+                  flexShrink: 1,
+                  backgroundColor: colors.bg,
+                  borderTopLeftRadius: 28,
+                  borderTopRightRadius: 28,
+                  borderTopWidth: 1,
+                  borderColor: colors.border,
+                },
+                shift,
+              ]}
+            >
+              <GestureDetector gesture={drag}>
+                <View collapsable={false} style={{ paddingHorizontal: space.xl, paddingTop: space.sm }}>
+                  <View
+                    style={{
+                      alignSelf: 'center',
+                      width: 38,
+                      height: 4,
+                      borderRadius: 4,
+                      backgroundColor: colors.border,
+                    }}
+                  />
+                  <View style={s.spread}>
+                    <T face="section" style={s.grow}>
+                      {title}
+                    </T>
+                    <Oyen size={39} />
+                    <Button title="Tutup" variant="soft" iconOnly icon={X} onPress={dismiss} />
+                  </View>
+                </View>
+              </GestureDetector>
+              <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
+                {concealed && !revealed ? (
+                  <>
+                    <T tone={colors.muted}>Nominal disembunyikan. Saldo di halaman lain tetap tersembunyi.</T>
+                    <Button title="Tampilkan hanya di sini" onPress={() => reveal(true)} />
+                  </>
+                ) : (
+                  children
+                )}
+              </ScrollView>
+            </Animated.View>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
@@ -285,11 +363,11 @@ export function Brand() {
   return (
     <View className="flex-row items-center" style={{ gap: space.md }}>
       <Svg width={30} height={30} viewBox="0 0 32 32">
-        <Path d="M2 26L11 6H18L9 26Z M14 26L23 6H30L21 26Z" fill={colors.mint} />
+        <Path d="M2 26L11 6H18L9 26Z M14 26L23 6H30L21 26Z" fill={colors.accent} />
       </Svg>
       <T face="title">
         Lajur
-        <T face="title" tone={colors.mint}>
+        <T face="title" tone={colors.accent}>
           .
         </T>
       </T>
@@ -298,8 +376,75 @@ export function Brand() {
 }
 export function Notice({ message }: { message?: string }) {
   return message ? (
-    <T accessibilityRole="alert" tone={colors.expense}>
-      {message}
-    </T>
+    <View style={[s.row, { backgroundColor: colors.expense + '10', borderRadius: radius.control, padding: space.md }]}>
+      <CircleAlert color={colors.expense} size={sizes.icon} />
+      <T style={s.grow} accessibilityRole="alert" tone={colors.expense}>
+        {message}
+      </T>
+    </View>
   ) : null;
+}
+
+export function Senja({ children }: { children: ReactNode }) {
+  return (
+    <View style={{ minHeight: 204, overflow: 'hidden', borderRadius: radius.card, backgroundColor: colors.panel }}>
+      <Image
+        accessible={false}
+        source={require('../assets/senja.jpg')}
+        style={{ ...StyleSheet.absoluteFill, width: '100%', height: '100%' }}
+      />
+      <View style={[s.grow, { padding: space.lg }]}>{children}</View>
+    </View>
+  );
+}
+
+export function Amount({
+  value,
+  large = false,
+  tone = colors.text,
+}: {
+  value: string;
+  large?: boolean;
+  tone?: string;
+}) {
+  return (
+    <Animated.View key={value} entering={FadeInUp.duration(motion.quick).reduceMotion(ReduceMotion.System)}>
+      <T face={large ? 'balance' : 'section'} adjustsFontSizeToFit numberOfLines={1} tone={tone}>
+        {value}
+      </T>
+    </Animated.View>
+  );
+}
+export function Progress({ fraction, tone = colors.accent }: { fraction: number; tone?: string }) {
+  const bar = useAnimatedStyle(() => ({
+    width: withTiming((Math.min(1, Math.max(0, fraction)) * 100 + '%') as `${number}%`, {
+      duration: motion.duration,
+      easing: motion.ease,
+    }),
+  }));
+  return (
+    <View style={{ height: 6, backgroundColor: colors.border, overflow: 'hidden', borderRadius: radius.round }}>
+      <Animated.View style={[{ height: '100%', borderRadius: radius.round, backgroundColor: tone }, bar]} />
+    </View>
+  );
+}
+export function Loading({ label }: { label?: string }) {
+  return (
+    <View style={[s.row, { justifyContent: 'center', minHeight: sizes.touch }]}>
+      <ActivityIndicator accessibilityLabel="Memuat" color={colors.accent} />
+      {label && <T tone={colors.muted}>{label}</T>}
+    </View>
+  );
+}
+export function Empty({ title, icon: Icon }: { title: string; icon: LucideIcon }) {
+  return (
+    <View style={[s.row, { paddingVertical: space.md }]}>
+      <View style={s.icon}>
+        <Icon size={sizes.icon} color={colors.muted} />
+      </View>
+      <T tone={colors.muted} style={s.grow}>
+        {title}
+      </T>
+    </View>
+  );
 }

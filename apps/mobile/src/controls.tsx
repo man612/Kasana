@@ -1,0 +1,218 @@
+import { ChevronDown, CalendarDays, Check, type LucideIcon } from 'lucide-react-native';
+import { useState } from 'react';
+import { View, TextInput, useWindowDimensions } from 'react-native';
+import Animated, { useAnimatedStyle, withSpring } from 'react-native-reanimated';
+
+import { Calendar } from './calendar';
+import { localTime, money, type Zone } from './ledger';
+import { colors, radius, s, sizes, space, motion, Tap, Field, T, Sheet } from './ui';
+
+type Selection = { items: Record<string, string>; value: string; select: (value: string) => void };
+export function Segment({ items, value, select }: Selection) {
+  const [width, measure] = useState(0);
+  const keys = Object.keys(items);
+  const w = width / keys.length;
+  const active = useAnimatedStyle(() => ({
+    transform: [{ translateX: withSpring(w * keys.indexOf(value), motion.spring) }],
+  }));
+  return (
+    <View style={{ padding: 4, borderRadius: radius.round, backgroundColor: colors.panel }}>
+      <View style={{ flexDirection: 'row' }} onLayout={(e) => measure(e.nativeEvent.layout.width)}>
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: 'absolute',
+              width: w,
+              top: 0,
+              bottom: 0,
+              borderRadius: radius.round,
+              backgroundColor: colors.raised,
+            },
+            active,
+          ]}
+        />
+        {keys.map((k) => (
+          <Tap
+            key={k}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: k === value }}
+            feedback
+            style={[s.grow, s.touch]}
+            onPress={() => select(k)}
+          >
+            <T adjustsFontSizeToFit numberOfLines={1} face="button" tone={k === value ? colors.accent : colors.muted}>
+              {items[k]}
+            </T>
+          </Tap>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+export function Pick({
+  title,
+  icon: Icon,
+  items,
+  value,
+  select,
+  inline = false,
+}: { title: string; icon: LucideIcon; inline?: boolean } & Selection) {
+  const [open, setOpen] = useState(false);
+  const [query, search] = useState('');
+  const close = () => {
+    setOpen(false);
+    search('');
+  };
+  const rows = Object.entries(items).filter(([, name]) => name.toLowerCase().includes(query.trim().toLowerCase()));
+  return (
+    <View style={!inline ? s.grow : undefined}>
+      <Tap
+        accessibilityRole="button"
+        accessibilityLabel={title + ', ' + (items[value] ?? 'Pilih')}
+        onPress={() => setOpen(true)}
+        style={[s.panel, { gap: space.sm, padding: space.md, borderRadius: radius.control }, inline && s.row]}
+      >
+        <View style={[s.row, { gap: space.sm }, inline && s.grow]}>
+          <Icon size={sizes.smallIcon} color={colors.accent} />
+          <T face="caption" tone={colors.muted} style={s.grow}>
+            {title}
+          </T>
+          {!inline && <ChevronDown size={15} color={colors.muted} />}
+        </View>
+        <T face="button" numberOfLines={1} style={{ flexShrink: 1 }}>
+          {items[value] ?? 'Pilih'}
+        </T>
+        {inline && <ChevronDown size={16} color={colors.muted} />}
+      </Tap>
+      {open && (
+        <Sheet title={title} close={close}>
+          {Object.keys(items).length > 7 && (
+            <Field title={'Cari ' + title.toLowerCase()} value={query} onChangeText={search} />
+          )}
+          {!rows.length && <T tone={colors.muted}>Pilihan tidak ditemukan.</T>}
+          {rows.map(([key, name]) => (
+            <Tap
+              feedback
+              accessibilityRole="radio"
+              accessibilityState={{ checked: key === value }}
+              key={key}
+              style={[s.row, { minHeight: sizes.touch }]}
+              onPress={() => {
+                select(key);
+                close();
+              }}
+            >
+              <Icon color={key === value ? colors.accent : colors.muted} size={sizes.icon} />
+              <T style={s.grow}>{name}</T>
+              {key === value && <Check color={colors.accent} size={sizes.icon} />}
+            </Tap>
+          ))}
+        </Sheet>
+      )}
+    </View>
+  );
+}
+
+export function RupiahInput({
+  value,
+  change,
+  title = 'Nominal (Rp)',
+}: {
+  value: string;
+  change: (s: string) => void;
+  title?: string;
+}) {
+  const { width } = useWindowDimensions();
+  const points = Math.min(38, Math.max(21, (width - 96) / (0.66 * (money(Number(value)).length + 1))));
+  return (
+    <View style={[s.row, { justifyContent: 'center', gap: space.xs }]}>
+      <T face="section" tone={colors.accent}>
+        Rp
+      </T>
+      <TextInput
+        accessibilityLabel={title}
+        value={value ? money(Number(value)).slice(2) : ''}
+        onChangeText={(v) => change(v.replace(/\./g, ''))}
+        placeholder="0"
+        placeholderTextColor={colors.muted}
+        keyboardType="number-pad"
+        selectionColor={colors.accent}
+        keyboardAppearance="dark"
+        style={{
+          fontFamily: 'JakartaBold',
+          fontSize: points,
+          color: colors.text,
+          textAlign: 'center',
+          minHeight: 54,
+          minWidth: 38,
+          maxWidth: '88%',
+          fontVariant: ['tabular-nums'],
+          padding: 0,
+        }}
+      />
+    </View>
+  );
+}
+
+export function DateControl({
+  value,
+  change,
+  zone,
+  planned,
+}: {
+  value: string;
+  change: (date: string) => void;
+  zone: Zone;
+  planned: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const stamp = localTime(new Date().toISOString(), zone);
+  const day = value || stamp.slice(0, 10);
+  const parsed = new Date(day + 'T00:00:00Z');
+  const display = Number.isFinite(parsed.getTime())
+    ? parsed.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+    : 'Pilih tanggal';
+  return (
+    <View style={{ gap: space.sm }}>
+      <Tap
+        accessibilityRole="button"
+        onPress={() => setOpen(true)}
+        style={[
+          s.touch,
+          {
+            alignSelf: 'center',
+            paddingHorizontal: space.md,
+            backgroundColor: colors.panel,
+            borderRadius: radius.round,
+          },
+        ]}
+      >
+        <CalendarDays size={17} color={colors.accent} />
+        <T face="caption">
+          {display} · {value ? '12.00' : 'Sekarang'} {zone}
+        </T>
+        <ChevronDown size={15} color={colors.muted} />
+      </Tap>
+      {planned && <Field title={'Tanggal (YYYY-MM-DD) · 12.00 ' + zone} value={value} onChangeText={change} />}
+      {open && (
+        <Sheet title="Tanggal transaksi" close={() => setOpen(false)}>
+          <Calendar
+            zone={zone}
+            day={day}
+            rows={[]}
+            dueDates={[]}
+            choose={(d) => {
+              if (d) {
+                change(!planned && d === stamp.slice(0, 10) ? '' : d);
+                setOpen(false);
+              }
+            }}
+          />
+          <T tone={colors.muted}>{planned ? 'Pilih tanggal mendatang.' : 'Pilih hari ini atau tanggal sebelumnya.'}</T>
+        </Sheet>
+      )}
+    </View>
+  );
+}

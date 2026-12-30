@@ -1,0 +1,321 @@
+import { BlurView } from 'expo-blur';
+import { ChartColumnIncreasing, LayoutGrid, NotebookText, Plus, Wallet } from 'lucide-react-native';
+import { type ComponentRef, type RefObject, type ReactNode, useRef, useState, useEffect, createContext } from 'react';
+import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  useAnimatedStyle,
+  useDerivedValue,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+
+import { tick } from './motion';
+import { rail, scrub, swipe } from './rail';
+import { T, Tap, colors, motion, s, space } from './ui';
+
+export const tabs = {
+  home: { title: 'Dasbor', icon: LayoutGrid },
+  accounts: { title: 'Akun', icon: Wallet },
+  journal: { title: 'Jurnal', icon: NotebookText },
+  analysis: { title: 'Analisis', icon: ChartColumnIncreasing },
+};
+export type Tab = keyof typeof tabs;
+const order = Object.keys(tabs) as Tab[];
+const travel = { damping: 22, stiffness: 156 };
+const renderEffect = Platform.OS === 'android' && Number(Platform.Version) >= 31;
+export const SwipeContext = createContext<ReturnType<typeof Gesture.Pan> | null>(null);
+
+export function Workspace({
+  tab,
+  select,
+  children,
+  enabled,
+}: {
+  tab: Tab;
+  select: (key: Tab) => void;
+  children: ReactNode;
+  enabled: boolean;
+}) {
+  const { width } = useWindowDimensions();
+  const reduced = useReducedMotion();
+  const x = useSharedValue(0);
+  const page = order.indexOf(tab);
+  const previous = useRef(page);
+  const go = (index: number) => select(order[index]);
+  useEffect(() => {
+    x.value = reduced ? 0 : (page - previous.current > 0 ? 1 : -1) * space.lg;
+    previous.current = page;
+    x.value = withTiming(0, { duration: motion.duration, easing: motion.ease });
+  }, [page, reduced, x]);
+  const pan = Gesture.Pan()
+    .enabled(enabled)
+    .maxPointers(1)
+    .activeOffsetX([-12, 12])
+    .failOffsetY([-10, 10])
+    .hitSlop({ left: -62, right: -24 })
+    .onUpdate((e) => {
+      const dest = swipe(width, e.absoluteX - e.translationX, e.translationX, e.translationY, page);
+      if (!reduced) x.value = dest === page ? 0 : Math.min(width * 0.2, Math.max(-width * 0.2, e.translationX * 0.36));
+    })
+    .onEnd((e, ok) => {
+      const dest = swipe(width, e.absoluteX - e.translationX, e.translationX, e.translationY, page);
+      if (ok && dest !== page && Math.abs(e.translationX) > 100) scheduleOnRN(go, dest);
+    })
+    .onFinalize(() => {
+      x.value = withSpring(0, motion.spring);
+    });
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+  return (
+    <SwipeContext.Provider value={pan}>
+      <GestureDetector gesture={pan}>
+        <Animated.View style={[s.grow, slide]}>{children}</Animated.View>
+      </GestureDetector>
+    </SwipeContext.Provider>
+  );
+}
+
+function Slot({
+  index,
+  width,
+  pos,
+  selected,
+  choose,
+}: {
+  index: number;
+  width: number;
+  pos: SharedValue<number>;
+  selected: boolean;
+  choose: () => void;
+}) {
+  const { fontScale } = useWindowDimensions();
+  const compact = width < 273;
+  const { title, icon: Icon } = tabs[order[index]];
+  const { cell, extra } = rail(width);
+  const amount = useDerivedValue(() => Math.max(0, 1 - Math.abs(index - pos.value)));
+  const caption = fontScale <= 1.2 && cell + extra >= (compact ? 66 : 93) * fontScale;
+  const size = useAnimatedStyle(() => ({ width: cell + extra * amount.value }));
+  const glyph = useAnimatedStyle(() => {
+    const p = amount.value,
+      bend = Math.sin(Math.PI * p);
+    const open = caption ? Math.min(1, Math.max(0, (p - 0.38) / 0.42)) : 0;
+    return {
+      transform: [
+        { translateX: compact ? 0 : -open * ({ Dasbor: 23, Akun: 18, Jurnal: 20, Analisis: 24 }[title] ?? 22) },
+        { translateY: (compact ? -open * 8 : 0) - bend * 2 },
+        { rotate: (pos.value - index) * bend * 12 + 'deg' },
+        { scaleX: 1 + 0.085 * bend },
+        { scaleY: 1 - 0.115 * bend },
+      ],
+    };
+  });
+  const label = useAnimatedStyle(() => {
+    const phase = Math.max(0, (amount.value - 0.65) / 0.35);
+    return { opacity: phase, transform: [{ translateY: (1 - phase) * 3 }, { scale: 0.78 + 0.22 * phase }] };
+  });
+  return (
+    <Animated.View style={size}>
+      <Tap
+        style={nav.slot}
+        accessibilityRole="tab"
+        accessibilityState={{ selected }}
+        accessibilityLabel={title}
+        onPress={choose}
+      >
+        <Animated.View style={glyph}>
+          <Icon color={selected ? colors.paper : colors.muted} size={24} strokeWidth={1.65} />
+        </Animated.View>
+        {caption && (
+          <Animated.View pointerEvents="none" style={[nav.caption, compact ? { bottom: 2 } : { left: 46 }, label]}>
+            <T numberOfLines={1} face="button" tone={colors.paper} style={{ fontSize: compact ? 11 : 12 }}>
+              {title}
+            </T>
+          </Animated.View>
+        )}
+      </Tap>
+    </Animated.View>
+  );
+}
+export function Dock({
+  target,
+  tab,
+  select,
+  add,
+  label,
+  disabled,
+  top,
+  water,
+  current,
+}: {
+  target: RefObject<ComponentRef<typeof View> | null>;
+  tab: Tab;
+  select: (tab: Tab) => void;
+  add: () => void;
+  label: string;
+  disabled: boolean;
+  top: (animated: boolean) => void;
+  water: boolean;
+  current: SharedValue<number>;
+}) {
+  const [width, measure] = useState(0);
+  const selected = order.indexOf(tab);
+  const reduced = useReducedMotion();
+  const { cell, extra } = rail(width);
+  const drag = useSharedValue(-1);
+  const pulse = useSharedValue(0);
+  const last = useRef(0);
+  const { fontScale } = useWindowDimensions();
+  const compact = width < 273 || fontScale > 1.2;
+  const dest = useDerivedValue(() => (drag.value < 0 ? selected : drag.value));
+  const pos = useDerivedValue(() => (drag.value >= 0 || reduced ? dest.value : withSpring(dest.value, travel)));
+  const fluid = useDerivedValue(() =>
+    water && !reduced ? withSpring(dest.value, { damping: 19, stiffness: 117 }) : pos.value,
+  );
+  const choose = (i: number, scrubbing = false) => {
+    const now = Date.now();
+    if (!reduced) tick();
+    if (!scrubbing && i === selected) {
+      if (now - last.current <= 300) {
+        last.current = 0;
+        top(!reduced);
+      } else last.current = now;
+      return;
+    }
+    last.current = 0;
+    if (selected !== i) select(order[i]);
+  };
+  const pan = Gesture.Pan()
+    .activeOffsetX([-6, 6])
+    .failOffsetY([-12, 12])
+    .onBegin(() => {
+      if (!reduced) pulse.value = withSpring(1, motion.spring);
+    })
+    .onUpdate((e) => {
+      drag.value = scrub(width, e.x);
+    })
+    .onEnd((e, ok) => {
+      if (ok) scheduleOnRN(choose, Math.round(scrub(width, e.x)), true);
+    })
+    .onFinalize(() => {
+      drag.value = -1;
+      pulse.value = withSpring(0, motion.spring);
+    });
+  const active = useAnimatedStyle(() => {
+    const x = Math.max(0, Math.min(3, pos.value)),
+      delta = water ? (x - fluid.value) * 0.5 : x - Math.round(x);
+    const bend = reduced ? 0 : Math.sin(Math.abs(delta) * Math.PI);
+    return {
+      transform: [
+        { translateX: x * cell },
+        { scaleX: 1 + 0.115 * bend + 0.024 * pulse.value },
+        { scaleY: 1 - 0.085 * bend + 0.036 * pulse.value },
+        { rotate: delta * bend * (water ? 4 : 1.6) + 'deg' },
+      ],
+    };
+  });
+  const gleam = useAnimatedStyle(() => {
+    const speed = Math.min(1, Math.abs(pos.value - dest.value));
+    return { transform: [{ scaleX: 1 + speed * 1.8 }], ...(renderEffect ? { filter: [{ blur: speed * 3 }] } : {}) };
+  });
+  const spin = useAnimatedStyle(() => ({
+    transform: [{ rotate: (reduced ? 0 : current.value * 360 + fluid.value * 90) + 'deg' }],
+  }));
+  const glass = () =>
+    !reduced && (
+      <BlurView
+        pointerEvents="none"
+        blurTarget={target}
+        blurMethod="dimezisBlurViewSdk31Plus"
+        intensity={48}
+        tint="dark"
+        style={StyleSheet.absoluteFill}
+      />
+    );
+  const surface = {
+    backgroundColor: reduced || (!renderEffect && Platform.OS === 'android') ? colors.panel : '#191F23D9',
+  };
+  return (
+    <View style={nav.frame}>
+      <View style={[nav.lens, s.grow]}>
+        {glass()}
+        <View style={[surface, { padding: 5 }]}>
+          <GestureDetector gesture={pan}>
+            <View
+              collapsable={false}
+              style={[s.row, { gap: 0, height: compact ? 52 : 50 }]}
+              onLayout={(e) => measure(e.nativeEvent.layout.width)}
+            >
+              {!!width && (
+                <Animated.View pointerEvents="none" style={[nav.pill, { width: cell + extra }, active]}>
+                  <Animated.View style={[nav.highlight, gleam]} />
+                </Animated.View>
+              )}
+              {order.map((key, i) => (
+                <Slot key={key} index={i} width={width} pos={pos} selected={tab === key} choose={() => choose(i)} />
+              ))}
+            </View>
+          </GestureDetector>
+        </View>
+      </View>
+      <View style={[nav.lens, { width: 60, height: 60 }]}>
+        {glass()}
+        <Tap
+          feedback
+          disabled={disabled}
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          onPress={add}
+          style={[s.touch, s.grow, surface, { opacity: disabled ? 0.45 : 1 }]}
+        >
+          {water && !reduced && <Animated.View style={[nav.bubble, spin]} />}
+          <Plus color={colors.paper} size={29} strokeWidth={1.9} />
+        </Tap>
+      </View>
+    </View>
+  );
+}
+const nav = StyleSheet.create({
+  frame: {
+    ...s.row,
+    gap: 8,
+    position: 'absolute',
+    bottom: 8,
+    width: '100%',
+    maxWidth: 490,
+    alignSelf: 'center',
+    paddingHorizontal: 12,
+  },
+  lens: {
+    overflow: 'hidden',
+    borderRadius: 36,
+    boxShadow: 'inset 0 1px 1px #ffffff61, 0 5px 12px #0004',
+    backgroundColor: '#12151677',
+  },
+  slot: { alignItems: 'center', justifyContent: 'center', height: '100%', overflow: 'hidden' },
+  caption: { position: 'absolute' },
+  pill: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    backgroundColor: '#FFCA762E',
+    borderRadius: 30,
+    alignItems: 'center',
+    borderColor: '#FFE0AA38',
+    borderWidth: 1,
+  },
+  highlight: { height: 1.5, width: 27, borderRadius: 2, backgroundColor: colors.accent },
+  bubble: {
+    position: 'absolute',
+    width: 56,
+    height: 56,
+    borderRadius: 30,
+    borderWidth: 2,
+    borderColor: 'transparent',
+    borderTopColor: colors.accent,
+    borderRightColor: '#FFC26A42',
+  },
+});

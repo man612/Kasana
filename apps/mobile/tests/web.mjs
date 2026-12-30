@@ -30,7 +30,7 @@ try {
   await click('Periksa transaksi');
   await click('Simpan transaksi');
   await p.getByText('Rp487.500', { exact: true }).first().waitFor();
-  await click('Rencana');
+  await p.getByRole('button', { name: 'Rencana', exact: true }).click();
   await p.getByLabel('Bulan sesudahnya', { exact: true }).click();
   await click('15');
   await click('Jadwalkan');
@@ -57,7 +57,8 @@ try {
   await click('Simpan batas');
   await p.getByText('Sisa Rp87.500', { exact: true }).waitFor();
   await p.getByLabel('Tutup', { exact: true }).first().click();
-  await click('Jurnal');
+  await p.getByLabel('Kembali', { exact: true }).click();
+  await p.getByRole('tab', { name: 'Jurnal', exact: true }).click();
   await p.getByText('Makan siang').waitFor();
   await p.reload();
   await p.getByText('Rp487.500', { exact: true }).first().waitFor();
@@ -86,11 +87,12 @@ try {
   assert.equal(await total.count(), 0);
   await eye('Tampilkan saldo').click();
   await p.getByText('Rp487.500', { exact: true }).first().waitFor();
-  await click('Rencana');
+  await p.getByRole('button', { name: 'Rencana', exact: true }).click();
   await click('Jadwal uji');
   await click('Catat sekarang');
   await p.getByText('Belum ada rencana.', { exact: false }).waitFor();
-  await click('Jurnal');
+  await p.getByLabel('Kembali', { exact: true }).click();
+  await p.getByRole('tab', { name: 'Jurnal', exact: true }).click();
   await click('Jadwal uji');
   await click('Ubah transaksi');
   await fill('Nominal (Rp)', '8000');
@@ -106,7 +108,7 @@ try {
   await p.getByText('Keluar bersih', { exact: true }).waitFor();
   await p.getByText('−Rp20.500', { exact: true }).first().waitFor();
   await p.getByLabel('Tutup', { exact: true }).first().click();
-  await click('Jurnal');
+  await p.getByRole('tab', { name: 'Jurnal', exact: true }).click();
   await click('Jadwal lunas');
   await click('Keluarkan dari statistik');
   await p.getByRole('button', { name: 'Keluarkan dari statistik', exact: true }).click();
@@ -156,16 +158,16 @@ try {
   await p.getByText('Kirim ulang', { exact: true }).waitFor({ state: 'hidden' });
   assert.equal(new Set(attempts).size, 2);
   assert.equal(attempts[0], attempts[1]);
-  await click('Jurnal');
+  await p.getByRole('tab', { name: 'Jurnal', exact: true }).click();
   await p.getByText('Percobaan kedua', { exact: true }).waitFor();
   assert.equal(await p.getByText('Percobaan pertama', { exact: true }).count(), 1);
-  await click('Rekening');
+  await p.getByRole('tab', { name: 'Akun', exact: true }).click();
   await click('Dompet');
   await click('Riwayat saldo');
   await p.getByText('Saldo awal Rp500.000', { exact: true }).waitFor();
   await p.getByText('−Rp22.000', { exact: true }).first().waitFor();
   await p.getByLabel('Tutup', { exact: true }).first().click();
-  await click('Rencana');
+  await p.getByRole('button', { name: 'Rencana', exact: true }).click();
   await click('Pinjaman');
   await click('Tambah pinjaman');
   await fill('Nama', 'Cicilan motor');
@@ -178,9 +180,9 @@ try {
   await click('Simpan transaksi');
   await p.getByText(/Rp85.000 · .*1 pembayaran/).waitFor();
   await p.reload();
-  await click('Rekening');
+  await p.getByRole('tab', { name: 'Akun', exact: true }).click();
   await p.getByText('Rp463.000', { exact: true }).first().waitFor();
-  await click('Rencana');
+  await p.getByRole('button', { name: 'Rencana', exact: true }).click();
   await click('Garasi');
   await click('Tambah kendaraan');
   await fill('Nama', 'Motor keluarga');
@@ -194,7 +196,7 @@ try {
   await click('Simpan kilometer');
   await p.getByText('12.520 km', { exact: true }).waitFor();
   await p.reload();
-  await click('Rencana');
+  await p.getByRole('button', { name: 'Rencana', exact: true }).click();
   await click('Garasi');
   await p.getByText('12.520 km', { exact: true }).waitFor();
   await click('Investasi');
@@ -217,7 +219,8 @@ try {
   await p.getByLabel('Tutup', { exact: true }).first().click();
   // A first journal GET may predate a payment. Hold that empty response until
   // the payment commits and verify that a fresh read can supersede it.
-  await click('Jurnal');
+  await p.getByLabel('Kembali', { exact: true }).click();
+  await p.getByRole('tab', { name: 'Jurnal', exact: true }).click();
   const pendingRead = Promise.withResolvers();
   const releaseRead = Promise.withResolvers();
   let reads = 0;
@@ -247,11 +250,11 @@ try {
   } finally {
     releaseRead.resolve();
   }
-  await click('Rekening');
+  await p.getByRole('tab', { name: 'Akun', exact: true }).click();
   await p.getByText('Rp462.500', { exact: true }).first().waitFor();
-  await click('Jurnal');
+  await p.getByRole('tab', { name: 'Jurnal', exact: true }).click();
   await p.getByText('Jeda transaksi', { exact: true }).waitFor();
-  await click('Rencana');
+  await p.getByRole('button', { name: 'Rencana', exact: true }).click();
   await click('Tagihan');
   await click('Tambah tagihan');
   await fill('Nama', 'Internet rumah');
@@ -276,9 +279,9 @@ try {
   await due.waitFor();
   assert.notEqual(await due.textContent(), beforeSkip);
   await p.reload();
-  await click('Rekening');
+  await p.getByRole('tab', { name: 'Akun', exact: true }).click();
   await p.getByText('Rp430.500', { exact: true }).first().waitFor();
-  await click('Jurnal');
+  await p.getByRole('tab', { name: 'Jurnal', exact: true }).click();
   await click('Impor mutasi');
   await fill(
     'Mutasi rekening',
@@ -290,7 +293,7 @@ try {
   await click('Simpan 1 mutasi');
   await p.getByText('Setoran pasar', { exact: true }).waitFor();
   await p.reload();
-  await click('Rekening');
+  await p.getByRole('tab', { name: 'Akun', exact: true }).click();
   await p.getByText('Rp440.500', { exact: true }).first().waitFor();
   await p.getByLabel('Pengaturan', { exact: true }).click();
   await click('WITA');

@@ -1,0 +1,8 @@
+# LAJUR. · Keputusan desain Yasman
+
+- Android gelap. Grafit, cahaya senja, Plus Jakarta Sans, angka tabular. Satu aksen madu untuk tindakan. Hijau, koral dan biru untuk makna finansial. Pertahankan keterbacaan dan nominal asli. Jangan membuat rekening, kurva atau saldo contoh di UI.
+- **Navigasi mengikuti Kotlin** pada `29a65798c`, khususnya Dock.kt, WorkspaceSwipe.kt dan LajurTheme.kt. Dasbor, Akun, Jurnal, Analisis dari kiri ke kanan. Rel bawah, hanya label aktif, tombol + bulat 60 dp terpisah di kanan. Lebar maksimal 490 dp, tepi 12, bawah 8, jarak 8. Ketuk, usap halaman, seret kapsul lalu lepas, batal kembali, ketuk dua kali untuk ke atas. Kaca atau Air. Rencana adalah halaman turunan. Uji pada Moto sebelum menyatakan paritas.
+- **Susunan tambah transaksi** mengikuti EntrySheet.kt. Jenis, nominal, tanggal, pasangan rekening dengan kategori atau tujuan, saldo setelahnya, tukar rekening, pembayaran, catatan, penjadwalan, periksa dan simpan. Pertahankan pemeriksaan saldo dan idempotensi.
+- **Maskot masih draf**. Kepala kucing langsung menyambung ekor, respons sentuhan dan emosi menyatu dengan tugas. Kustomisasi ringan. Hindari ilustrasi vektor generik. Meowny hanya contoh perilaku. Pemilik memutuskan desain final.
+- Target layar 120 Hz memberi anggaran sekitar 8,33 ms per frame. Efek blur gerak terbatas pada kilau. Hindari efek sepanjang waktu. Jaga reduced motion, keyboard, Back dan privasi pada setiap transisi.
+- Pertahankan pola di `apps/mobile/src/ui.tsx`, `motion.tsx`, `controls.tsx`, `navigation.tsx`. Uniwind untuk struktur, warna dan ukuran dari token bersama. Simpan koreksi pemilik di sini dan terapkan pada seluruh konsumen.

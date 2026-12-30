@@ -3,6 +3,8 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   ArrowLeftRight,
+  ChartNoAxesCombined,
+  BookOpen,
   Wallet,
   Eye,
   EyeOff,
@@ -12,7 +14,6 @@ import {
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { View, Pressable } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 
 import { api } from './api';
 import { MonthNav } from './calendar';
@@ -33,9 +34,28 @@ import {
   type Entry,
   type Summary,
 } from './ledger';
-import { Button, Card, Choices, Enter, Sheet, T, s, space, sizes, colors, radius, Notice } from './ui';
+import {
+  Amount,
+  Empty,
+  Progress,
+  Senja,
+  Tap,
+  Button,
+  Card,
+  Choices,
+  Enter,
+  Sheet,
+  T,
+  s,
+  space,
+  sizes,
+  colors,
+  radius,
+  Notice,
+} from './ui';
 import { Wealth } from './wealth';
 export function Balance({
+  standalone,
   total,
   zone,
   hidden,
@@ -45,6 +65,7 @@ export function Balance({
 }: {
   categories: Category[];
   accountIds: string;
+  standalone: boolean;
   total: number;
   zone: Zone;
   hidden: boolean;
@@ -73,7 +94,7 @@ export function Balance({
   });
   const breakdown = useQuery({
     queryKey: ['book', 'breakdown', accountIds, span],
-    enabled: expanded && analysis === 'expense' && !!accountIds,
+    enabled: (expanded || standalone) && analysis === 'expense' && !!accountIds,
     queryFn: async (): Promise<Record<string, { name: string; amount: number }>> =>
       deviceBook
         ? deviceBook.spending(span.from, span.to)
@@ -89,77 +110,134 @@ export function Balance({
     .sort(([, a], [, b]) => b.amount - a.amount);
   const totalSpent = spending.reduce((sum, [, r]) => sum + r.amount, 0);
   const show = (v?: number) => (hidden ? '••••••' : v === undefined ? '—' : money(v));
+  const report = (
+    <>
+      {' '}
+      {!deviceBook && (
+        <Choices
+          value={analysis}
+          select={setAnalysis}
+          items={{ expense: 'Pengeluaran bersih', cash: 'Arus kas', wealth: 'Kekayaan bersih' }}
+        />
+      )}
+      <MonthNav first={localTime(span.from, zone)} offset={offset} move={setOffset} />
+      {analysis === 'wealth' ? (
+        <Wealth end={span.to} zone={zone} hidden={hidden} />
+      ) : analysis === 'cash' ? (
+        <CashFlow key={span.from} anchor={span.from} zone={zone} accountIds={accountIds} hidden={hidden} />
+      ) : (
+        <>
+          <Notice message={breakdown.error?.message} />
+          {breakdown.isPending && <T tone={colors.muted}>Memuat kategori…</T>}
+          {breakdown.data && (
+            <>
+              <T face="title">{show(totalSpent)}</T>
+              <T tone={colors.muted}>
+                Pengembalian dana mengurangi pengeluaran pada bulan asalnya. Transfer dan jadwal yang belum dibayar
+                tidak dihitung.
+              </T>
+              {!spending.length && <T>Belum ada pengeluaran di bulan ini.</T>}
+              {spending.map(([id, row], index) => {
+                const category = categories.find((c) => c.id === id);
+                const percentage = (100 * row.amount) / totalSpent;
+                return (
+                  <View key={id} style={s.compact}>
+                    <View style={s.spread}>
+                      <T style={s.grow}>{category ? categoryName(category) : row.name}</T>
+                      <T face="button">{show(row.amount)}</T>
+                    </View>
+                    {!hidden && (
+                      <View style={s.row}>
+                        <View style={s.grow}>
+                          <Progress fraction={percentage / 100} tone={index === 0 ? colors.expense : colors.lavender} />
+                        </View>
+                        <T face="caption" tone={colors.muted}>
+                          {Math.round(percentage)}%
+                        </T>
+                      </View>
+                    )}
+                  </View>
+                );
+              })}
+            </>
+          )}
+        </>
+      )}
+    </>
+  );
+  if (standalone)
+    return <Enter>{accountIds ? report : <T tone={colors.muted}>Tambahkan rekening untuk melihat analisis.</T>}</Enter>;
   return (
     <Enter>
-      <Card
-        style={{ backgroundColor: colors.mint, borderWidth: 0, overflow: 'hidden', gap: space.xs, padding: space.xl }}
-      >
-        <View
-          pointerEvents="none"
-          style={{ position: 'absolute', right: -55, top: -65, transform: [{ rotate: '-16deg' }] }}
-        >
-          <Svg width={260} height={245} viewBox="0 0 260 245">
-            {Array.from({ length: 19 }, (_, i) => (
-              <Path
-                key={i}
-                d={`M ${45 + i * 7} -20 Q ${210 + i * 7} 84 ${93 + i * 7} 119 T ${115 + i * 7} 270`}
-                stroke={colors.ink}
-                opacity={0.19}
-                strokeWidth={1.2}
-                fill="none"
-              />
-            ))}
-          </Svg>
-        </View>
-        <View style={s.spread}>
-          <T face="button" tone={colors.ink}>
+      <Senja>
+        <View style={[s.row, { gap: space.sm }]}>
+          <T face="button" tone={colors.paper}>
             Total saldo
           </T>
-          <Pressable
-            hitSlop={12}
+          <Tap
+            feedback
+            style={{ padding: 6 }}
+            hitSlop={9}
             accessibilityRole="button"
             accessibilityLabel={hidden ? 'Tampilkan saldo' : 'Sembunyikan saldo'}
             onPress={toggle}
           >
-            {hidden ? <EyeOff color={colors.ink} size={sizes.icon} /> : <Eye color={colors.ink} size={sizes.icon} />}
-          </Pressable>
+            {hidden ? <EyeOff size={18} color={colors.paper} /> : <Eye size={18} color={colors.paper} />}
+          </Tap>
         </View>
-        <T
-          face="balance"
-          adjustsFontSizeToFit
-          numberOfLines={1}
-          tone={colors.ink}
-          style={{ marginTop: space.sm, marginBottom: space.xl }}
-        >
-          {show(total)}
-        </T>
-        <T tone={colors.ink} face="label">
+        <Amount value={show(total)} large tone={colors.paper} />
+        <View style={{ flex: 1, minHeight: 80 }} />
+        <T face="label" tone={colors.paper}>
           RUPIAH / {zone}
         </T>
-      </Card>
-      <MonthNav first={localTime(span.from, zone)} offset={offset} move={setOffset} />
-      <View style={s.row}>
-        {(['income', 'expense'] as const).map((k) => {
-          const income = k === 'income',
-            Icon = income ? ArrowDownLeft : ArrowUpRight,
-            tone = income ? colors.mint : colors.expense;
-          return (
-            <Card key={k} style={[s.grow, { padding: space.md, gap: space.sm }]}>
-              <View style={[s.row, { gap: space.xs }]}>
-                <Icon color={tone} size={sizes.smallIcon} />
-                <T tone={colors.muted} face="caption">
-                  {income ? 'Masuk' : 'Keluar'}
-                </T>
+      </Senja>
+      <Card style={{ gap: space.md }}>
+        <MonthNav first={localTime(span.from, zone)} offset={offset} move={setOffset} />
+        <View style={s.row}>
+          {(['income', 'expense'] as const).map((k) => {
+            const income = k === 'income',
+              Icon = income ? ArrowDownLeft : ArrowUpRight,
+              tone = income ? colors.mint : colors.expense;
+            return (
+              <View key={k} style={[s.grow, { gap: space.sm }]}>
+                <View style={[s.row, { gap: space.xs }]}>
+                  <Icon color={tone} size={sizes.smallIcon} />
+                  <T tone={colors.muted} face="caption">
+                    {income ? 'Masuk' : 'Keluar'}
+                  </T>
+                </View>
+                <Amount value={show(accountIds ? summary.data?.[k] : 0)} />
               </View>
-              <T numberOfLines={1} adjustsFontSizeToFit face="section">
-                {show(accountIds ? summary.data?.[k] : 0)}
-              </T>
-            </Card>
-          );
-        })}
-      </View>
-      <Notice message={summary.error?.message} />
-      {!!accountIds && <Button title="Analisis pengeluaran" variant="soft" onPress={() => expand(true)} />}
+            );
+          })}
+        </View>
+        {!hidden &&
+          summary.data &&
+          summary.data.income >= 0 &&
+          summary.data.expense >= 0 &&
+          summary.data.income + summary.data.expense > 0 && (
+            <View style={{ flexDirection: 'row', height: 6, gap: 3 }}>
+              <View
+                style={{
+                  flex: summary.data.income / (summary.data.income + summary.data.expense),
+                  backgroundColor: colors.mint,
+                  borderRadius: 4,
+                }}
+              />
+              <View
+                style={{
+                  flex: summary.data.expense / (summary.data.income + summary.data.expense),
+                  backgroundColor: colors.expense,
+                  borderRadius: 4,
+                }}
+              />
+            </View>
+          )}
+        <Notice message={summary.error?.message} />
+        {!!accountIds && (
+          <Button title="Analisis pengeluaran" icon={ChartNoAxesCombined} variant="soft" onPress={() => expand(true)} />
+        )}
+      </Card>
       {expanded && (
         <Sheet
           title="Analisis"
@@ -168,63 +246,7 @@ export function Balance({
             setAnalysis('expense');
           }}
         >
-          {!deviceBook && (
-            <Choices
-              value={analysis}
-              select={setAnalysis}
-              items={{ expense: 'Pengeluaran bersih', cash: 'Arus kas', wealth: 'Kekayaan bersih' }}
-            />
-          )}
-          <MonthNav first={localTime(span.from, zone)} offset={offset} move={setOffset} />
-          {analysis === 'wealth' ? (
-            <Wealth end={span.to} zone={zone} hidden={hidden} />
-          ) : analysis === 'cash' ? (
-            <CashFlow key={span.from} anchor={span.from} zone={zone} accountIds={accountIds} hidden={hidden} />
-          ) : (
-            <>
-              <Notice message={breakdown.error?.message} />
-              {breakdown.isPending && <T tone={colors.muted}>Memuat kategori…</T>}
-              {breakdown.data && (
-                <>
-                  <T face="title">{show(totalSpent)}</T>
-                  <T tone={colors.muted}>
-                    Pengembalian dana mengurangi pengeluaran pada bulan asalnya. Transfer dan jadwal yang belum dibayar
-                    tidak dihitung.
-                  </T>
-                  {!spending.length && <T>Belum ada pengeluaran di bulan ini.</T>}
-                  {spending.map(([id, row], index) => {
-                    const category = categories.find((c) => c.id === id);
-                    const percentage = (100 * row.amount) / totalSpent;
-                    return (
-                      <View key={id} style={s.compact}>
-                        <View style={s.spread}>
-                          <T style={s.grow}>{category ? categoryName(category) : row.name}</T>
-                          <T face="button">{show(row.amount)}</T>
-                        </View>
-                        {!hidden && (
-                          <View style={s.row}>
-                            <View style={[s.grow, { backgroundColor: colors.raised, borderRadius: radius.round }]}>
-                              <View
-                                style={{
-                                  width: `${percentage}%`,
-                                  height: space.sm,
-                                  borderRadius: radius.round,
-                                  backgroundColor: index === 0 ? colors.expense : colors.lavender,
-                                }}
-                              />
-                            </View>
-                            <T face="caption" tone={colors.muted}>
-                              {Math.round(percentage)}%
-                            </T>
-                          </View>
-                        )}
-                      </View>
-                    );
-                  })}
-                </>
-              )}
-            </>
-          )}
+          {report}{' '}
         </Sheet>
       )}
     </Enter>
@@ -288,11 +310,7 @@ export function Entries({
   let day = '';
   return (
     <View style={s.stack}>
-      {rows.length === 0 && (
-        <Card>
-          <T tone={colors.muted}>Belum ada transaksi.</T>
-        </Card>
-      )}
+      {rows.length === 0 && <Empty title="Belum ada transaksi." icon={BookOpen} />}
       {rows.map((row) => {
         const time = localTime(row.time, zone),
           date = time.slice(0, 10),
@@ -316,7 +334,7 @@ export function Entries({
                 })}
               </T>
             )}
-            <Pressable accessibilityRole="button" onPress={() => select(row)} style={s.row}>
+            <Tap feedback accessibilityRole="button" onPress={() => select(row)} style={[s.row, { minHeight: 54 }]}>
               <View style={[s.icon, { borderRadius: radius.round, backgroundColor: tone + '18' }]}>
                 <Icon size={sizes.icon} color={tone} />
               </View>
@@ -332,7 +350,7 @@ export function Entries({
               <T tone={tone} face="button">
                 {hidden ? '••••••' : (incoming ? '+' : '−') + money(row.amount)}
               </T>
-            </Pressable>
+            </Tap>
           </View>
         );
       })}

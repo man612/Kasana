@@ -1,9 +1,11 @@
 import { useMutation } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
+import { Wallet, ArrowLeftRight, Tags, CreditCard, ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from './api';
+import { DateControl, Pick, RupiahInput, Segment } from './controls';
 import { deviceBook } from './device-book';
 import {
   localTime,
@@ -73,7 +75,7 @@ export function TransactionForm({
   projected,
   loan,
   planDate,
-  planning,
+  planning: fromPlan,
   zone,
   accounts,
   categories,
@@ -95,6 +97,8 @@ export function TransactionForm({
   save: (p: Pending) => Promise<void>;
   refund?: Entry;
 }) {
+  const [planning, setPlanning] = useState(fromPlan);
+  const [past, setPast] = useState('');
   const [date, setDate] = useState(
     planDate ?? localTime(new Date(Date.now() + 86400000).toISOString(), zone).slice(0, 10),
   );
@@ -131,6 +135,15 @@ export function TransactionForm({
           scheduled.getTime() <= Date.now())
       )
         throw new Error('Pilih tanggal yang akan datang.');
+      const posted = past ? new Date(past + 'T12:00:00+0' + zones[zone] + ':00') : new Date();
+      if (
+        !planning &&
+        past &&
+        (!Number.isFinite(posted.getTime()) ||
+          posted.getTime() > Date.now() ||
+          localTime(posted.toISOString(), zone).slice(0, 10) !== past)
+      )
+        throw new Error('Pilih hari ini atau tanggal sebelumnya.');
       setReview(
         command(
           {
@@ -142,7 +155,7 @@ export function TransactionForm({
             categoryId: selected,
             payment,
             planned: planning,
-            time: planning ? scheduled.toISOString() : new Date().toISOString(),
+            time: planning ? scheduled.toISOString() : posted.toISOString(),
             refund,
           },
           randomUUID(),
@@ -153,6 +166,7 @@ export function TransactionForm({
       setError((e as Error).message);
     }
   }
+  const after = source ? source.currentBalance + (kind === 'income' ? 1 : -1) * Number(value) : 0;
   return (
     <Sheet
       concealed={hidden}
@@ -178,7 +192,14 @@ export function TransactionForm({
             <T tone={colors.muted}>
               {loan ? 'Pembayaran pokok' : isTransfer ? 'Transfer' : kind === 'expense' ? 'Pengeluaran' : 'Pemasukan'}
             </T>
-            <T face="title">{money(Number(value))}</T>
+            <T face="balance" numberOfLines={1} adjustsFontSizeToFit>
+              {money(Number(value))}
+            </T>
+            {!planning && past && (
+              <T>
+                {past} · 12.00 {zone}
+              </T>
+            )}
             <T>
               {source?.name}
               {isTransfer ? ' → ' + destination?.name : ' • ' + (cats[selected] ?? 'Pengembalian')}
@@ -214,59 +235,93 @@ export function TransactionForm({
       ) : (
         <>
           {!refund && !loan && (
-            <Choices
+            <Segment
               items={{ expense: 'Keluar', income: 'Masuk', ...(!planning ? { transfer: 'Transfer' } : {}) }}
               value={kind}
               select={(v) => {
                 setKind(v as Draft['kind']);
                 setCategory('');
+                setDest('');
                 setPayment(v === 'transfer' ? 'bankTransfer' : 'qris');
               }}
             />
           )}
-          {planning && <Field title={'Tanggal (YYYY-MM-DD) · 12.00 ' + zone} value={date} onChangeText={setDate} />}
-          <Field
-            title="Nominal (Rp)"
-            placeholder="0"
-            keyboardType="number-pad"
-            value={value}
-            onChangeText={(v) => setValue(digits(v))}
+          <RupiahInput value={value} change={(v) => setValue(digits(v))} />
+          <DateControl
+            zone={zone}
+            value={planning ? date : past}
+            change={planning ? setDate : setPast}
+            planned={planning}
           />
-          <Choices
-            title="Rekening"
-            items={refund ? { [refund.accountId]: options[refund.accountId] } : options}
-            value={sourceId}
-            select={(v) => {
-              setSource(v);
-              setDest('');
-            }}
-          />
-          {source && <T tone={colors.muted}>Saldo {money(source.currentBalance)}</T>}
+          <View style={s.row}>
+            <Pick
+              title={isTransfer ? 'Dari' : 'Rekening'}
+              icon={Wallet}
+              items={refund ? { [refund.accountId]: options[refund.accountId] } : options}
+              value={sourceId}
+              select={(v) => {
+                setSource(v);
+                setDest('');
+              }}
+            />
+            {!refund && !loan && <ChevronRight color={colors.muted} size={15} />}
+            {!loan &&
+              !refund &&
+              (isTransfer ? (
+                <Pick
+                  title="Ke"
+                  icon={Wallet}
+                  items={Object.fromEntries(accounts.filter((a) => a.id !== sourceId).map((a) => [a.id, a.name]))}
+                  value={dest}
+                  select={setDest}
+                />
+              ) : (
+                <Pick title="Kategori" icon={Tags} items={cats} value={selected} select={setCategory} />
+              ))}
+          </View>
+          {source && (
+            <View style={s.spread}>
+              <T style={s.grow} face="caption" tone={colors.muted}>
+                {planning ? 'Proyeksi setelah jadwal' : value ? 'Saldo setelah dicatat' : 'Saldo saat ini'}
+              </T>
+              <T face="button" tone={after < 0 ? colors.expense : colors.text}>
+                {Number.isSafeInteger(after) ? money(after) : 'Di luar batas'}
+              </T>
+            </View>
+          )}
           {loan ? (
             <Card>
               <T face="button">
                 {loan.name} · {money(-loan.currentBalance)}
               </T>
-              <T tone={colors.muted}>
-                Masukkan pokok yang sudah dibayar. Catat bunga atau biaya sebagai pengeluaran terpisah.
-              </T>
+              <T tone={colors.muted}>Catat bunga atau biaya sebagai pengeluaran terpisah.</T>
             </Card>
-          ) : isTransfer ? (
-            accounts.length < 2 ? (
-              <T tone={colors.expense}>Tambahkan rekening kedua untuk transfer.</T>
-            ) : (
-              <Choices
-                title="Tujuan"
-                items={Object.fromEntries(accounts.filter((a) => a !== source).map((a) => [a.id, a.name]))}
-                value={dest}
-                select={setDest}
-              />
-            )
           ) : (
-            !refund && <Choices title="Kategori" items={cats} value={selected} select={setCategory} />
+            isTransfer &&
+            (accounts.length < 2 ? (
+              <Notice message="Tambahkan rekening kedua untuk transfer." />
+            ) : (
+              <Button
+                title="Tukar rekening"
+                icon={ArrowLeftRight}
+                variant="link"
+                disabled={!destination}
+                onPress={() => {
+                  setSource(dest);
+                  setDest(sourceId);
+                }}
+              />
+            ))
           )}
-          <Choices title="Pembayaran" items={payments} value={payment} select={setPayment} />
+          <Pick title="Pembayaran" icon={CreditCard} inline items={payments} value={payment} select={setPayment} />
           <Field title="Catatan" placeholder="Opsional" maxLength={160} value={note} onChangeText={setNote} />
+          {!isTransfer && !refund && !fromPlan && (
+            <Button
+              title={planning ? 'Batalkan jadwal' : 'Jadwalkan untuk nanti'}
+              variant="link"
+              onPress={() => setPlanning(!planning)}
+            />
+          )}
           <Notice message={error} />
           <Button
             title="Periksa transaksi"

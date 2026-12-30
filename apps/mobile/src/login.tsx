@@ -1,10 +1,11 @@
 import { ArrowRight } from 'lucide-react-native';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { authClient } from './api';
-import { Brand, Button, Field, Enter, Notice, T, s, space, colors } from './ui';
+import { Oyen } from './mascot';
+import { Senja, Brand, Button, Field, Enter, Notice, T, s, colors } from './ui';
 
 export function Login() {
   const [signup, setSignup] = useState(false);
@@ -47,13 +48,16 @@ export function Login() {
           contentContainerStyle={[s.body, { flexGrow: 1, justifyContent: 'center' }]}
         >
           <Enter>
-            <Brand />
+            <Senja>
+              <Brand />
+              <Oyen size={88} />
+            </Senja>
             {__DEV__ && (
               <T face="caption" tone={colors.muted}>
                 Server uji · Gunakan data contoh saja.
               </T>
             )}
-            <View style={{ height: space.xl }} />
+
             <T face="title">{signup ? 'Buat akun' : 'Selamat datang'}</T>
             <T tone={colors.muted}>
               {signup ? 'Satu akun untuk seluruh rekeningmu.' : 'Masuk untuk melihat saldo dan jurnalmu.'}

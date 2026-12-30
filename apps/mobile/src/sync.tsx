@@ -19,6 +19,7 @@ export function useBookSync(id: string, actor: number | undefined, close: () => 
   const [ready, setReady] = useState(!!deviceBook);
   const [cancelling, cancelKey] = useState<string | null>(null);
   const [problem, report] = useState('');
+  const [posted, celebrate] = useState(0);
   const [result, message] = useState('');
   const alive = useRef(true);
   useEffect(() => {
@@ -64,6 +65,7 @@ export function useBookSync(id: string, actor: number | undefined, close: () => 
         if ('add' in action) {
           if (deviceBook) {
             deviceBook.post(action.add);
+            celebrate((n) => n + 1);
             close();
             return;
           }
@@ -89,7 +91,10 @@ export function useBookSync(id: string, actor: number | undefined, close: () => 
               if (cancel) {
                 const cancelled = await resolvePending(item);
                 message(cancelled ? 'Permintaan dibatalkan.' : 'Sudah tercatat di server. Periksa jurnal.');
-              } else await submit(item);
+              } else {
+                await submit(item);
+                if (alive.current) celebrate((n) => n + 1);
+              }
               acknowledged = true;
             },
             (rows) => {
@@ -133,6 +138,7 @@ export function useBookSync(id: string, actor: number | undefined, close: () => 
     head,
     problem,
     result,
+    posted,
     busy: sync.isPending,
     cancelling: !!head && head.key === cancelling,
     blocked:

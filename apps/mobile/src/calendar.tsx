@@ -1,9 +1,9 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { calendarDays, localTime, period, type Zone, type Entry } from './ledger';
-import { Button, Card, T, s, colors, radius, space } from './ui';
+import { Tap, Button, Card, T, s, colors, radius, space } from './ui';
 
 export function MonthNav({
   first,
@@ -90,7 +90,8 @@ export function Calendar({
             const hasPlan = marked.has(date);
             const hasBill = bills.has(date);
             return (
-              <Pressable
+              <Tap
+                feedback
                 key={date}
                 accessibilityLabel={date + (hasPlan ? ', ada jadwal' : '') + (hasBill ? ', ada tagihan' : '')}
                 accessibilityRole="button"
@@ -98,25 +99,27 @@ export function Calendar({
                 style={[
                   s.grow,
                   {
-                    minHeight: 38,
+                    minHeight: 44,
                     alignItems: 'center',
                     justifyContent: 'center',
                     borderRadius: radius.control,
-                    backgroundColor: active ? colors.mint : today === date ? colors.raised : undefined,
+                    backgroundColor: active ? colors.accent : today === date ? colors.raised : undefined,
                   },
                 ]}
                 onPress={() => choose(active ? '' : date)}
               >
-                <T tone={active ? colors.ink : date === today ? colors.mint : colors.text}>{Number(date.slice(-2))}</T>
+                <T tone={active ? colors.ink : date === today ? colors.accent : colors.text}>
+                  {Number(date.slice(-2))}
+                </T>
                 <View
                   style={{
                     width: space.xs,
                     height: space.xs,
                     borderRadius: radius.round,
-                    backgroundColor: hasPlan || hasBill ? (active ? colors.ink : colors.mint) : 'transparent',
+                    backgroundColor: hasPlan || hasBill ? (active ? colors.ink : colors.accent) : 'transparent',
                   }}
                 />
-              </Pressable>
+              </Tap>
             );
           })}
         </View>
