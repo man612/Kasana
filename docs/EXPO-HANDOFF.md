@@ -1,13 +1,14 @@
 # Lajur. • 30 Desember 2026
 
-Branch lokal `product/expo-indonesia`. HEAD kode produk `313e49291d99b192419cc60a171482dfca214e66`. Gunakan `git rev-parse HEAD` untuk revisi termasuk catatan ini. [Cara menjalankan dan menguji](EXPO.md).
+Branch lokal `product/expo-indonesia`. HEAD kode produk `fca42ae7e6928ac6aee219f2a6e28dd75deefa78`. Gunakan `git rev-parse HEAD` untuk revisi termasuk catatan ini. [Cara menjalankan dan menguji](EXPO.md).
 
 ## Asal dan modifikasi
 
 - Basis main terverifikasi `86d901d39f03668ab4f02100f0aa4dfbcd6d1d56`. Riwayat Compose tetap di arsip lokal. Dari 25 jalur backend yang berbeda terhadap lab/aturan-komponen `29a65798c`, adaptasi terarah meliputi validasi saldo dan versi sebelum pencatatan, penguncian, idempotensi, bukti dua sisi transfer, penerima pembayaran dan tes terkait.
 - Lajur. memodifikasi MoneyMatter di bawah AGPL-3.0-only. Pertahankan atribusi dan lisensi di root. Tag stabil yang ditemukan v0.37.2 `4088c6fed2`, ujung upstream diperiksa sampai `1a4ad1b075`. Indeks transfer, statistik dan tren mengacu pada `50ddeecb15`, `3e383a12ff`, `a287a93db8`. Pembulatan histori investasi mengacu pada `151bed905e` dan acuan tanggal rekomendasi refund pada `eafb2fbcfc`. Tidak ada merge upstream. Skema transaksi Lajur belum memiliki penanda pengecualian per transaksi.
-- Aplikasi Expo dan API `6ce3ac261` memakai Better Auth, SecureStore, React Query, Uniwind dan Reanimated. Beranda, rekening, jurnal, pencarian, pengeluaran, pemasukan, transfer, pengembalian dan rencana berbagi token serta komponen. Kalender berupa daftar jadwal dengan proyeksi. Anggaran bulanan, Garasi, pinjaman dan portofolio baru mendukung pembuatan serta daftar di versi terhubung.
+- Aplikasi Expo dan API `6ce3ac261` memakai Better Auth, SecureStore, React Query, Uniwind dan Reanimated. Beranda, rekening, jurnal, pencarian, pengeluaran, pemasukan, transfer, pengembalian dan rencana berbagi token serta komponen. Anggaran bulanan, Garasi, pinjaman dan portofolio baru mendukung pembuatan serta daftar di versi terhubung.
 - Buku SQLite `b27525d8a` khusus data sintetis di HP. Pengetatan IDR dan build uji `14f2a8dcf` membatasi konektor bank, kurs, impor aplikasi asing dan akses MCP. Mesin kurs internal dipertahankan.
+- Revisi `fca42ae7e` menambahkan kalender interaktif, proyeksi, konfirmasi satu jadwal, koreksi nominal dan catatan transaksi biasa serta analisis pengeluaran per kategori. Perintah konfirmasi meninjau versi baris dan saldo, lalu memperbarui jadwal yang sama. Buku SQLite memakai tabel revisi tambahan tanpa mereset rekening. Transfer dan transaksi terkait refund dibatasi saat mengedit. Rentang tanggal kategori dapat menerima batas UTC presisi untuk WIB, WITA dan WIT.
 
 ## Verifikasi
 
@@ -15,11 +16,15 @@ PostgreSQL 16 dan Redis 7 terisolasi. Database baru menjalankan 180 migrasi. Pen
 
 Pengujian SQLite memakai Node dengan berkas yang dibuka ulang. Pengujian UI memakai Expo web Chromium 393 × 852. Bundel dev Android dan iOS berhasil diekspor. APK development client ARM64 id.lajur.mobile.dev berhasil dibangun. Tidak ada build native iOS di Linux.
 
-Pemeriksaan lokal yang berhasil meliputi typecheck workspace, lint dengan peringatan, empat pengujian mobile, 309 tes unit backend dan 101 tes integrasi backend. Lima puluh kasus parser MS Money dilewati karena sampel opsional tidak tersedia. CI GitHub belum dijalankan untuk branch ini.
+Pemeriksaan revisi sebelumnya meliputi typecheck workspace dan 309 tes unit backend. Lima puluh kasus parser MS Money dilewati karena sampel opsional tidak tersedia. CI GitHub belum dijalankan untuk branch ini.
+
+Uji revisi saat ini mencakup typecheck backend dan mobile, lint dengan peringatan, lima tes mobile, 101 tes integrasi backend serta alur API dan layar Expo web. Pada tiap zona, tiga transaksi di sekitar awal dan akhir Januari 2025 memastikan hanya Rp20 dalam rentang, baik di ringkasan maupun rincian kategori. Chromium menguji pemilihan tanggal 15 bulan berikutnya, konfirmasi Rp10.000, koreksi menjadi Rp8.000 serta pemuatan ulang. Pengeluaran bersih Rp20.500 dan saldo Rp479.500 sesuai.
 
 ## Perangkat dan kelanjutan
 
-Bridge Windows mengonfirmasi pemasangan dan peluncuran paket id.lajur.lab.preview versi kode 2, ARM64, SHA-256 `521b760e2c4854df47df171b46c251f3d52e23606da4f43f1a7669e164b570a1`. Hash cocok dengan APK yang diperiksa. Build dari sumber lokal yang dicatat di atas. Bridge tidak melaporkan commit. Peluncuran Activity tidak memverifikasi render React Native atau interaksi pengguna. Belum ada uji langsung login native di HP.
+Yasman mengonfirmasi bahwa versi kode 2 tampil pada HP. Bridge Windows mengonfirmasi pembaruan dan peluncuran Activity kode 3 ARM64 untuk paket id.lajur.lab.preview dengan SHA-256 `6b6f2c5817d9ef045f95cc7431db85ae519e979a8ead3df1d3c9e3cfb6d7feea`. Hash cocok dengan APK hasil build lokal. Bridge tidak mengembalikan commit dan tidak menyediakan verifikasi layar versi 3.
+
+Peluncur Windows untuk uji online melalui browser HP tersedia dari scripts/mobile-windows.mjs. Pembuatan berkas, kunci publik dan pengaturan port SSH diperiksa di Linux. Belum diuji di Windows atau melalui login native pada HP.
 
 Windows menerima hanya paket pengujian lama id.lajur.lab.preview yang debuggable, tanpa jaringan dan menggunakan sertifikat uji yang sama. Kode Expo memakai slot tersebut melalui konfigurasi terpisah. HTTP dan backup dinonaktifkan. Jangan hapus data atau mengganti izin bridge. Tidak ada akses ADB langsung dari Cloud, logcat, tampilan layar atau emulator dengan KVM.
 
