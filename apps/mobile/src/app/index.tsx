@@ -277,6 +277,7 @@ function Book({ id }: { id: string }) {
           <Planning
             categories={categories.data ?? []}
             owner={init.data.id}
+            balancesReady={accounts.isSuccess && !accounts.isFetching}
             accounts={usable}
             hidden={hidden}
             zone={zone}

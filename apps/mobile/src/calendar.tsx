@@ -47,11 +47,13 @@ export function MonthNav({
 export function Calendar({
   zone,
   rows,
+  dueDates,
   day,
   choose,
 }: {
   zone: Zone;
   rows: Entry[];
+  dueDates: string[];
   day: string;
   choose: (date: string) => void;
 }) {
@@ -61,6 +63,7 @@ export function Calendar({
   const first = localTime(period(now, zone, offset).from, zone);
   const slots = calendarDays(first);
   const marked = new Set(rows.map((r) => localTime(r.time, zone).slice(0, 10)));
+  const bills = new Set(dueDates);
   return (
     <Card style={{ gap: space.sm }}>
       <MonthNav
@@ -85,10 +88,11 @@ export function Calendar({
             if (!date) return <View key={j} style={s.grow} />;
             const active = day === date;
             const hasPlan = marked.has(date);
+            const hasBill = bills.has(date);
             return (
               <Pressable
                 key={date}
-                accessibilityLabel={date + (hasPlan ? ', ada jadwal' : '')}
+                accessibilityLabel={date + (hasPlan ? ', ada jadwal' : '') + (hasBill ? ', ada tagihan' : '')}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
                 style={[
@@ -109,7 +113,7 @@ export function Calendar({
                     width: space.xs,
                     height: space.xs,
                     borderRadius: radius.round,
-                    backgroundColor: hasPlan ? (active ? colors.ink : colors.mint) : 'transparent',
+                    backgroundColor: hasPlan || hasBill ? (active ? colors.ink : colors.mint) : 'transparent',
                   }}
                 />
               </Pressable>
@@ -119,7 +123,7 @@ export function Calendar({
       ))}
       <View style={s.spread}>
         <T face="caption" tone={colors.muted}>
-          {day || 'Titik menandai jadwal'}
+          {day || (bills.size ? 'Jadwal dan tagihan' : 'Titik menandai jadwal')}
         </T>
         {(!!day || offset !== 0) && (
           <Button

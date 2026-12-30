@@ -8,6 +8,7 @@ import { BillReview, frequencies, type Bill } from './bills';
 import { BudgetSheet } from './budget';
 import { Calendar } from './calendar';
 import { deviceBook } from './device-book';
+import { forecast, manualBill, upcomingBills, type Projection } from './forecast';
 import { amount, localTime, money, type Category, type Zone, type Account, type Entry } from './ledger';
 import { Positions } from './positions';
 import { Button, Card, Choices, Enter, Field, Notice, Sheet, T, s, colors } from './ui';
@@ -33,7 +34,7 @@ type Vehicle = {
 };
 type Loan = Account & { paymentsCount: number; loanDetails: { interestRate: number; termMonths: number | null } };
 type Named = { name: string; id: string };
-type Projection = { accountId: string; count: number; plannedDelta: number };
+type ResourceRow = Named & { info: string; bill?: Bill; loan?: Loan; vehicle?: Vehicle };
 const paths = {
   subscriptions: '/subscriptions',
   vehicles: '/vehicles',
@@ -45,6 +46,7 @@ const currentDay = (zone: Zone) => localTime(new Date().toISOString(), zone).sli
 export function Planning({
   categories,
   owner,
+  balancesReady,
   accounts,
   zone,
   hidden,
@@ -55,6 +57,7 @@ export function Planning({
 }: {
   categories: Category[];
   owner: number;
+  balancesReady: boolean;
   accounts: Account[];
   zone: Zone;
   hidden: boolean;
@@ -88,24 +91,26 @@ export function Planning({
   const rows = schedule.data?.pages.flat() ?? [];
   const visible = day ? rows.filter((r) => localTime(r.time, zone).slice(0, 10) === day) : rows;
   const show = (n: number) => (hidden ? '••••••' : money(n));
-  const data = useQuery<(Named & { info: string; bill?: Bill; loan?: Loan; vehicle?: Vehicle })[]>({
+  const subscriptions = useQuery({
     enabled: !deviceBook,
+    queryKey: ['book', 'subscriptions', 'active'],
+    queryFn: () => api<Bill[]>(paths.subscriptions + '?isActive=true&sortBy=dueDate'),
+  });
+  const due = upcomingBills(accounts, subscriptions.data ?? []);
+  const visibleBills = day ? due.filter((row) => row.day === day) : due;
+  // Refetches after a payment settle independently. Do not subtract an old bill
+  // from a newly posted balance or publish a forecast missing an open charge.
+  const ready =
+    balancesReady &&
+    projections.isSuccess &&
+    !projections.isFetching &&
+    (!!deviceBook || (subscriptions.isSuccess && !subscriptions.isFetching));
+  const balances = ready ? forecast(accounts, projections.data ?? [], due) : [];
+  const data = useQuery<ResourceRow[]>({
+    enabled: !deviceBook && kind !== 'subscriptions',
     queryKey: ['book', 'family', kind, hidden],
     queryFn: async () => {
       const path = paths[kind];
-      if (kind === 'subscriptions')
-        return (await api<Bill[]>(path + '?isActive=true&sortBy=dueDate')).map((bill) => ({
-          id: bill.id,
-          name: bill.name,
-          bill,
-          info: [
-            frequencies[bill.frequency],
-            bill.expectedAmount !== null && bill.expectedCurrencyCode === 'IDR'
-              ? show(bill.expectedAmount)
-              : 'Nominal belum diatur',
-            bill.paidPeriodsCount + ' kali dibayar',
-          ].join(' · '),
-        }));
       if (kind === 'vehicles')
         return (await api<Vehicle[]>(path)).map((v) => ({
           id: v.id,
@@ -134,6 +139,21 @@ export function Planning({
       }));
     },
   });
+  const resources: ResourceRow[] | undefined =
+    kind === 'subscriptions'
+      ? subscriptions.data?.map((bill) => ({
+          id: bill.id,
+          name: bill.name,
+          bill,
+          info: [
+            frequencies[bill.frequency],
+            bill.expectedAmount !== null && bill.expectedCurrencyCode === 'IDR'
+              ? show(bill.expectedAmount)
+              : 'Nominal belum diatur',
+            bill.paidPeriodsCount + ' kali dibayar',
+          ].join(' · '),
+        }))
+      : data.data;
   return (
     <Enter>
       <View style={s.spread}>
@@ -149,21 +169,53 @@ export function Planning({
           }}
         />
       </View>
-      <Calendar zone={zone} rows={rows} day={day} choose={choose} />
-      <Notice message={schedule.error?.message ?? projections.error?.message} />
-      {projections.data?.map((p) => {
-        const a = accounts.find((x) => x.id === p.accountId);
-        if (!a) return null;
-        return (
-          <Card key={a.id}>
-            <T face="caption" tone={colors.muted}>
-              Proyeksi semua jadwal · {a.name} · {p.count} rencana
+      <Calendar zone={zone} rows={rows} dueDates={due.map((item) => item.day)} day={day} choose={choose} />
+      <Notice message={schedule.error?.message ?? projections.error?.message ?? subscriptions.error?.message} />
+      {(subscriptions.isFetching || projections.isFetching) && (
+        <T face="caption" tone={colors.muted}>
+          Memperbarui proyeksi…
+        </T>
+      )}
+      {balances.map(({ account, plans, bills, balance }) => (
+        <Card key={account.id}>
+          <T face="caption" tone={colors.muted}>
+            Proyeksi · {account.name} · {plans} rencana{bills > 0 ? ' · ' + bills + ' tagihan' : ''}
+          </T>
+          {balance === null ? (
+            <Notice message="Saldo proyeksi di luar batas." />
+          ) : (
+            <T face="section" tone={!hidden && balance < 0 ? colors.expense : colors.text}>
+              {show(balance)}
             </T>
-            <T face="section">{show(a.currentBalance + p.plannedDelta)}</T>
-          </Card>
-        );
-      })}
-      {schedule.data && visible.length === 0 && !schedule.hasNextPage && (
+          )}
+        </Card>
+      ))}
+      {ready && due.length > 0 && (
+        <T face="caption" tone={colors.muted}>
+          Proyeksi menghitung semua rencana dan jatuh tempo terdekat tiap tagihan manual. Pilihan tanggal hanya
+          menyaring daftar.
+        </T>
+      )}
+      {visibleBills.map(({ day: dueDate, source, bill }) => (
+        <Pressable
+          key={bill.id}
+          accessibilityRole="button"
+          accessibilityLabel={'Tinjau tagihan ' + bill.name}
+          disabled={!repay}
+          onPress={() => reviewBill({ bill, source })}
+          style={s.spread}
+        >
+          <View style={s.grow}>
+            <T>{bill.name}</T>
+            <T tone={colors.muted} face="caption">
+              {dueDate} · {source.name} · {dueDate < currentDay(zone) ? 'Terlambat' : 'Tagihan'}
+            </T>
+          </View>
+          <T>{show(-bill.expectedAmount)}</T>
+          <T tone={colors.mint}>›</T>
+        </Pressable>
+      ))}
+      {ready && schedule.data && !visibleBills.length && visible.length === 0 && !schedule.hasNextPage && (
         <T tone={colors.muted}>
           {day ? 'Tidak ada jadwal pada tanggal ini.' : 'Belum ada rencana. Saldo baru berubah saat transaksi dicatat.'}
         </T>
@@ -206,7 +258,7 @@ export function Planning({
           <T face="section">Kelola keuangan</T>
           <Choices items={names} value={kind} select={(k) => select(k as Family)} />
           <Notice message={data.error?.message} />
-          {data.data?.map((d) => (
+          {resources?.map((d) => (
             <Card key={d.id}>
               <T face="button">{d.name}</T>
               <T tone={colors.muted}>{d.info}</T>
@@ -228,11 +280,7 @@ export function Planning({
                   {d.bill.autoRecord ? (
                     <T>Pencatatan otomatis</T>
                   ) : (
-                    d.bill.currentPeriod &&
-                    d.bill.transactionType === 'expense' &&
-                    d.bill.expectedCurrencyCode === 'IDR' &&
-                    Number.isSafeInteger(d.bill.expectedAmount) &&
-                    (d.bill.expectedAmount ?? 0) > 0 && (
+                    manualBill(d.bill) && (
                       <Button
                         title="Tinjau tagihan"
                         variant="soft"

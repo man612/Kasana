@@ -229,11 +229,17 @@ try {
   await click('Tambah tagihan');
   await fill('Nama', 'Internet rumah');
   await fill('Nominal tagihan (Rp)', '32000');
+  const firstDue = await p.getByLabel('Jatuh tempo pertama (YYYY-MM-DD)', { exact: true }).inputValue();
   await click('Simpan');
-  await click('Tinjau tagihan');
+  const firstMarker = p.getByLabel(firstDue + ', ada tagihan', { exact: true });
+  await firstMarker.click();
+  await p.getByText('Rp430.500', { exact: true }).first().waitFor();
+  await p.getByLabel('Tinjau tagihan Internet rumah', { exact: true }).click();
   await p.getByText('Sisa saldo Rp430.500', { exact: true }).waitFor();
   await click('Catat pembayaran');
   await p.getByText(/1 kali dibayar/).waitFor();
+  await firstMarker.waitFor({ state: 'hidden' });
+  await p.getByText('Rp398.500', { exact: true }).first().waitFor();
   const due = p.getByText(/^Jatuh tempo \d/).first();
   const beforeSkip = await due.textContent();
   await click('Tinjau tagihan');
