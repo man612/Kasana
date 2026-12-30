@@ -48,6 +48,11 @@ export function Login() {
         >
           <Enter>
             <Brand />
+            {__DEV__ && (
+              <T face="caption" tone={colors.muted}>
+                Server uji · Gunakan data contoh saja.
+              </T>
+            )}
             <View style={{ height: space.xl }} />
             <T face="title">{signup ? 'Buat akun' : 'Selamat datang'}</T>
             <T tone={colors.muted}>

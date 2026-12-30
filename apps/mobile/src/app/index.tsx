@@ -243,9 +243,9 @@ function Book({ id }: { id: string }) {
     <SafeAreaView style={s.screen}>
       <View style={[s.body, s.spread]}>
         {home ? <Brand /> : <T face="title">{tabs[tab].title}</T>}
-        {deviceBook && (
+        {(deviceBook || __DEV__) && (
           <T face="label" tone={colors.muted}>
-            UJI OFFLINE
+            {deviceBook ? 'UJI OFFLINE' : 'SERVER UJI'}
           </T>
         )}
         <Button title="Pengaturan" icon={Settings2} iconOnly variant="soft" onPress={() => show('settings')} />
@@ -382,6 +382,7 @@ function Book({ id }: { id: string }) {
             <Pressable
               key={k}
               accessibilityRole="tab"
+              accessibilityLabel={title}
               accessibilityState={{ selected: k === tab }}
               style={s.tab}
               onPress={() => (k === 'journal' ? openJournal() : setTab(k))}
