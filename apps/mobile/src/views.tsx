@@ -15,7 +15,7 @@ import { View } from 'react-native';
 import { api } from './api';
 import { MonthNav } from './calendar';
 import { CashFlow } from './cash-flow';
-import { Breakdown, HistoryLine, seriesColor } from './charts';
+import { Spending, HistoryLine } from './charts';
 import { deviceBook } from './device-book';
 import {
   categoryName,
@@ -36,7 +36,6 @@ import { Loading } from './ui';
 import {
   Amount,
   Empty,
-  Progress,
   Senja,
   Tap,
   Button,
@@ -112,7 +111,6 @@ export function Balance({
   const spending = Object.entries(breakdown.data ?? {})
     .filter(([, r]) => r.amount > 0)
     .sort(([, a], [, b]) => b.amount - a.amount);
-  const totalSpent = spending.reduce((sum, [, r]) => sum + r.amount, 0);
   const show = (v?: number) => (hidden ? '••••••' : v === undefined ? '—' : money(v));
   const report = (
     <>
@@ -133,41 +131,14 @@ export function Balance({
           <Notice message={breakdown.error?.message} />
           {breakdown.isPending && <Loading label="Memuat kategori…" />}
           {breakdown.data && (
-            <>
-              <Breakdown
-                label="Pengeluaran bersih"
-                amount={show(totalSpent)}
-                hidden={hidden}
-                values={spending.map(([, r]) => r.amount)}
-              />
-              <T tone={colors.muted}>
-                Pengembalian dana mengurangi pengeluaran pada bulan asalnya. Transfer dan jadwal yang belum dibayar
-                tidak dihitung.
-              </T>
-              {!spending.length && <T>Belum ada pengeluaran di bulan ini.</T>}
-              {spending.map(([id, row], index) => {
+            <Spending
+              key={span.from + String(hidden)}
+              hidden={hidden}
+              rows={spending.map(([id, row]) => {
                 const category = categories.find((c) => c.id === id);
-                const percentage = (100 * row.amount) / totalSpent;
-                return (
-                  <View key={id} style={s.compact}>
-                    <View style={s.spread}>
-                      <T style={s.grow}>{category ? categoryName(category) : row.name}</T>
-                      <T face="button">{show(row.amount)}</T>
-                    </View>
-                    {!hidden && (
-                      <View style={s.row}>
-                        <View style={s.grow}>
-                          <Progress fraction={percentage / 100} tone={seriesColor(index)} />
-                        </View>
-                        <T face="caption" tone={colors.muted}>
-                          {Math.round(percentage)}%
-                        </T>
-                      </View>
-                    )}
-                  </View>
-                );
+                return { id, amount: row.amount, name: category ? categoryName(category) : row.name };
               })}
-            </>
+            />
           )}
         </>
       )}

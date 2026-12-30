@@ -11,7 +11,7 @@ import {
   ArrowLeft,
 } from 'lucide-react-native';
 import { memo, useContext, useState, useEffect } from 'react';
-import { View, StyleSheet, BackHandler, useWindowDimensions } from 'react-native';
+import { View, StyleSheet, BackHandler, Platform, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   useSharedValue,
@@ -182,7 +182,7 @@ export function WalletStack({
     transform: [{ translateX: x.value * 1.6 }, { rotate: '24deg' }],
   }));
   useEffect(() => {
-    if (!inspect) return;
+    if (!inspect || Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       setInspect(false);
       return true;
@@ -246,7 +246,9 @@ export function WalletStack({
               <Animated.View layout={layout} style={move}>
                 <Animated.View
                   entering={
-                    reduced ? undefined : ZoomIn.withInitialValues({ transform: [{ scale: 0.96 }] }).duration(motion.duration)
+                    reduced
+                      ? undefined
+                      : ZoomIn.withInitialValues({ transform: [{ scale: 0.96 }] }).duration(motion.duration)
                   }
                   style={w.card}
                 >
@@ -315,10 +317,7 @@ export function WalletStack({
           </Animated.View>
         )}
         {inspect ? (
-          <Animated.View
-            entering={reduced ? undefined : FadeInUp.duration(motion.duration)}
-            style={s.panel}
-          >
+          <Animated.View entering={reduced ? undefined : FadeInUp.duration(motion.duration)} style={s.panel}>
             <T face="section">{account.name}</T>
             <T tone={colors.muted}>
               {account.excludeFromStats ? 'Tidak masuk statistik' : 'Masuk statistik'} · {typeOf(account)}

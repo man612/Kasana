@@ -24,6 +24,8 @@ Keputusan berikut mengikat semua akun sampai pemilik mengubahnya. Arah grafit, m
 
 ## Referensi dan penerapan
 
+- Yasman meminta penelusuran langsung karya Dribbble dan komunitas, percobaan interaksi dan penerapan ke alur nyata. [Catatan riset visual Expo](docs/EXPO-RISET-VISUAL.md) menghubungkan setiap temuan dengan percobaan di Gaya Oyen, Dasbor, tinjauan transaksi atau Analisis. Keputusan visual akhir tetap pada Yasman.
+
 - [Impeccable, layout](https://github.com/pbakaus/impeccable/blob/98b3a9d307d5e2477bac5fba66b557c8728bf3ad/.agents/skills/impeccable/reference/layout.md) membahas urutan baca dan pengelompokan tugas. Di Dasbor, saldo dan ringkasan satu bulan menyatu di batas pemandangan. [Gerak Expo](https://github.com/emilkowalski/skills/blob/3ee2f065beba5b627beba0217d79d17b9c2a8423/skills/animate-expo/SKILL.md) dan [gestur](https://github.com/emilkowalski/skills/blob/3ee2f065beba5b627beba0217d79d17b9c2a8423/skills/gestures/SKILL.md) menginformasikan cara sentuhan mengambil alih gerak. [Oneko](https://github.com/adryd325/oneko.js) dan [VS Code Pets](https://github.com/tonybaloney/vscode-pets) memberi contoh pemisahan perilaku diam, bermain dan berjalan. Gunakan prinsipnya saja. Aset dan kode karakter tetap milik proyek masing-masing.
 
 - Materi publik [Cashew](https://github.com/jameskokoska/Cashew/blob/main/promotional/play-store-feature/play-store-feature.png) menunjukkan bagaimana karakter di tepi komposisi memberi ruang untuk grafik. Pada LAJUR, jalur kucing di bagian bawah pemandangan dipisahkan dari angka dan tombol.

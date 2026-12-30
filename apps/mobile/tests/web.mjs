@@ -92,6 +92,8 @@ try {
   await click('Analisis pengeluaran');
   await p.getByText('Pengembalian dana mengurangi', { exact: false }).waitFor();
   assert.equal(await p.locator('svg[viewBox="0 0 100 100"]').count(), 0);
+  assert.equal(await eye('Sorot kategori terbesar').count(), 0);
+  assert.equal(await p.getByText(/Porsi terbesar/).count(), 0);
   assert.equal(await p.getByText(/Rp[0-9]/).count(), 0);
   assert.equal(await eye('Elus Oyen').count(), 1);
   await eye('Tutup').first().click();
@@ -190,6 +192,12 @@ try {
   await click('Analisis pengeluaran');
   await p.getByText('Rp20.500', { exact: true }).first().waitFor();
   await p.getByText('100%', { exact: true }).first().waitFor();
+  await eye('Sorot kategori terbesar').click();
+  await p.getByText(/100% dari Rp20.500/).waitFor();
+  await eye('Lihat semua kategori').click();
+  await p.getByText(/Porsi terbesar/).waitFor();
+  await p.getByRole('button', { name: /^Sorot .+Rp20.500, 100%$/ }).click();
+  await eye('Lihat semua kategori').waitFor();
   await click('Arus kas');
   await p.getByText('Keluar bersih', { exact: true }).waitFor();
   await p.getByText('−Rp20.500', { exact: true }).first().waitFor();
@@ -219,16 +227,20 @@ try {
     }
     await route.abort('connectionfailed');
   });
-  const addExpense = async (value, note) => {
+  const addExpense = async (value, note, category) => {
     await p.getByLabel('Tambah transaksi', { exact: true }).click();
     await fill('Nominal (Rp)', value);
+    if (category) {
+      await p.getByRole('button', { name: /^Kategori, / }).click();
+      await p.getByRole('radio', { name: category, exact: true }).click();
+    }
     await fill('Catatan', note);
     await click('Periksa transaksi');
     await click('Simpan transaksi');
     await p.getByText('Kirim ulang', { exact: true }).waitFor();
   };
   await addExpense('500', 'Percobaan pertama');
-  await addExpense('1000', 'Percobaan kedua');
+  await addExpense('1000', 'Percobaan kedua', 'Transportasi');
   await p.getByText('2 transaksi menunggu', { exact: true }).waitFor();
   await p.getByTestId('oyen-waiting').waitFor();
   await eye('Elus Oyen').click();
@@ -247,6 +259,14 @@ try {
   await p.getByText('Kirim ulang', { exact: true }).waitFor({ state: 'hidden' });
   assert.equal(new Set(attempts).size, 2);
   assert.equal(attempts[0], attempts[1]);
+  await click('Analisis pengeluaran');
+  await p.getByText('Rp14.000', { exact: true }).first().waitFor();
+  // The final 7% arc is just left of noon. A centre fallback would select food instead.
+  await eye('Sorot kategori terbesar').click({ position: { x: 41, y: 7 } });
+  await p.getByText('Transportasi · 7% dari Rp14.000', { exact: true }).waitFor();
+  await eye('Lihat semua kategori').click();
+  await eye('Sorot kategori terbesar').waitFor();
+  await eye('Tutup').first().click();
   await p.getByRole('tab', { name: 'Jurnal', exact: true }).click();
   await p.getByText('Percobaan kedua', { exact: true }).waitFor();
   assert.equal(await p.getByText('Percobaan pertama', { exact: true }).count(), 1);
