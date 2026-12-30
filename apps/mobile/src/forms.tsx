@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from './api';
+import { deviceBook } from './device-book';
 import {
   localTime,
   zones,
@@ -28,13 +29,15 @@ export function AccountForm({ done, close }: { done: () => void; close: () => vo
   const [start, setStart] = useState('');
   const [kind, setKind] = useState('cash');
   const save = useMutation({
-    mutationFn: () =>
-      api('/accounts', {
-        currencyCode: 'IDR',
-        name: name.trim(),
-        initialBalance: amount(start || '0'),
-        accountCategory: kind,
-      }),
+    mutationFn: async () =>
+      deviceBook
+        ? deviceBook.create(randomUUID(), name.trim(), kind, amount(start || '0'))
+        : api('/accounts', {
+            currencyCode: 'IDR',
+            name: name.trim(),
+            initialBalance: amount(start || '0'),
+            accountCategory: kind,
+          }),
     onSuccess: done,
   });
   return (

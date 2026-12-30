@@ -3,26 +3,34 @@ import { createAuthClient } from 'better-auth/react';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
+import { deviceBook } from './device-book';
 import type { Pending } from './ledger';
 
 const web = Platform.OS === 'web';
 const origin = process.env.EXPO_PUBLIC_API_ORIGIN ?? 'http://127.0.0.1:8090';
-if (!/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(origin) && !(__DEV__ && origin === 'http://127.0.0.1:8090'))
+if (!deviceBook && !/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(origin) && !(__DEV__ && origin === 'http://127.0.0.1:8090'))
   throw new Error('Server Lajur memerlukan HTTPS.');
 const url = origin + '/api/v1';
-export const auth = createAuthClient({
-  baseURL: url + '/auth',
-  basePath: '/api/v1/auth',
-  plugins: [
-    expoClient({
-      scheme: 'lajur-dev',
-      storagePrefix: 'lajur.dev.' + encodeURIComponent(origin).replace(/%/g, '_'),
-      cookiePrefix: 'bt_auth',
-      storage: SecureStore,
-      disableCache: true,
-    }),
-  ],
-});
+function makeClient() {
+  return createAuthClient({
+    baseURL: url + '/auth',
+    basePath: '/api/v1/auth',
+    plugins: [
+      expoClient({
+        scheme: 'lajur-dev',
+        storagePrefix: 'lajur.dev.' + encodeURIComponent(origin).replace(/%/g, '_'),
+        cookiePrefix: 'bt_auth',
+        storage: SecureStore,
+        disableCache: true,
+      }),
+    ],
+  });
+}
+let sessionClient: ReturnType<typeof makeClient> | undefined;
+export function authClient() {
+  if (deviceBook) throw new Error('Buku uji tidak terhubung ke server.');
+  return (sessionClient ??= makeClient());
+}
 export class ApiError extends Error {
   status: number;
   constructor(status: number) {
@@ -43,7 +51,8 @@ export class ApiError extends Error {
   }
 }
 export async function api<T>(path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
-  const cookie = web ? '' : await auth.getCookie();
+  if (deviceBook) throw new Error('Buku uji hanya tersimpan di perangkat ini.');
+  const cookie = web ? '' : await authClient().getCookie();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 20000);
   try {

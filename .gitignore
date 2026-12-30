@@ -181,3 +181,4 @@ packages/backend/.e2e-template-cache/
 /apps/mobile/dist/
 /apps/mobile/.env.local
 /.expo-lajur/
+/apps/mobile/uniwind-types.d.ts

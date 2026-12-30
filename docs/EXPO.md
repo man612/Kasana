@@ -23,16 +23,22 @@ Aplikasi menggunakan Better Auth 1.7.27, jalur /api/v1/auth, scheme lajur-dev da
 
 ### Slot uji Android Windows
 
-Hanya jika perangkat sudah memakai id.lajur.lab.preview dan kunci debug yang sama tersedia di ANDROID_USER_HOME, gunakan varian berikut. Launcher Android mengikuti kontrak bridge dan tetap menjalankan Expo.
+Slot id.lajur.lab.preview menerima APK offline saja. Aplikasi memakai layar produk yang sama, berlabel UJI OFFLINE. SQLite menyimpan rekening, transaksi, transfer, refund dan jadwal di perangkat. Buku uji tidak ditautkan ke pengguna server dan tidak pernah diunggah. Gunakan data sintetis. Hanya build terhubung menyediakan login, akses server, pengelolaan anggaran, pinjaman, Garasi dan portofolio.
+
+Gunakan direktori native hasil generator dengan kunci debug uji lama di ANDROID_USER_HOME. Template Android dibuat ulang saat identitas berubah. Simpan perubahan native dalam plugin Expo. Varian menggunakan bundel Hermes bawaan APK, ditandatangani kunci debug. Tidak ada publikasi.
 
 ```sh
 cd apps/mobile
-LAJUR_PREVIEW_SLOT=1 npx expo prebuild --platform android --no-install
+export LAJUR_PREVIEW_SLOT=1 EXPO_PUBLIC_LOCAL_BOOK=1
+npx expo prebuild --platform android --no-install
 cd android
-./gradlew --init-script ../preview.gradle :app:assembleDebug -PreactNativeArchitectures=arm64-v8a --max-workers=3
+NODE_ENV=production ./gradlew --init-script ../preview.gradle :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --max-workers=3
+cd ../../..
+bash scripts/check-mobile-preview.sh
+unset LAJUR_PREVIEW_SLOT EXPO_PUBLIC_LOCAL_BOOK
 ```
 
-Periksa applicationId, versi, ukuran, sertifikat, dan checksum APK sebelum pemasangan. Bridge hanya memasang APK dan membuka aplikasi. Metro dan API harus terjangkau di sisi ADB. Jika berada pada komputer terpisah, teruskan kedua port melalui koneksi privat terautentikasi sebelum memakai adb reverse. Jangan membuka ADB ke internet. Jangan mencopot aplikasi jika sertifikat berbeda.
+Cocokkan sertifikat dengan APK uji sebelumnya dan periksa status bridge sebelum memasang. Jangan hapus instalasi atau data. Ketika kembali ke development client, jalankan ulang prebuild dengan kedua variabel kosong. Periksa ID id.lajur.mobile.dev sebelum memasang. Backend dan Metro harus terjangkau di sisi ADB. Gunakan koneksi privat terautentikasi untuk dua port jika berada di komputer terpisah. Jangan membuka ADB ke internet.
 
 ### Verifikasi
 

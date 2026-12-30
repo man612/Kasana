@@ -13,9 +13,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { api, auth, ApiError, bootstrap, storage, submit } from '../api';
+import { api, authClient, ApiError, bootstrap, storage, submit } from '../api';
+import { deviceBook } from '../device-book';
 import { AccountForm, TransactionForm } from '../forms';
 import {
+  labels,
   journalQuery,
   money,
   zones,
@@ -48,7 +50,10 @@ function Wait({ error, retry }: { error?: string; retry?: () => void }) {
   );
 }
 export default function Index() {
-  const session = auth.useSession();
+  return deviceBook ? <Book id="local-v1" /> : <ConnectedBook />;
+}
+function ConnectedBook() {
+  const session = authClient().useSession();
   const id = session.data?.user.id;
   const cache = useQueryClient();
   useEffect(() => {
@@ -89,18 +94,21 @@ function Book({ id }: { id: string }) {
       if (p) setPending(JSON.parse(p));
       const tz = await storage.read(key + '.zone');
       if (tz && Object.hasOwn(zones, tz)) setZone(tz as Zone);
-      return bootstrap();
+      return deviceBook ? { id: 0 } : bootstrap();
     },
   });
   const enabled = !!init.data;
   const accounts = useQuery({
     queryKey: ['book', id, 'accounts'],
-    queryFn: () => api<Account[]>('/accounts'),
+    queryFn: async () => (deviceBook ? deviceBook.accounts() : api<Account[]>('/accounts')),
     enabled,
   });
   const categories = useQuery({
     queryKey: ['book', id, 'categories'],
-    queryFn: () => api<Category[]>('/categories'),
+    queryFn: async () =>
+      deviceBook
+        ? Object.entries(labels).map(([key, name]) => ({ id: key, name, key, parentId: null }))
+        : api<Category[]>('/categories'),
     enabled,
   });
   const list = journalQuery(tab === 'journal' ? query : '', tab === 'journal' ? filter : '');
@@ -108,10 +116,12 @@ function Book({ id }: { id: string }) {
     queryKey: ['book', id, 'journal', list],
     enabled: enabled && (tab === 'home' || tab === 'journal'),
     initialPageParam: 0,
-    queryFn: ({ pageParam }) =>
-      api<Entry[]>('/transactions?' + list + '&limit=' + pageSize + '&offset=' + pageParam, undefined, {
-        'X-Lajur-Review': '1',
-      }),
+    queryFn: async ({ pageParam }) =>
+      deviceBook
+        ? deviceBook.entries(list, pageSize, pageParam)
+        : api<Entry[]>('/transactions?' + list + '&limit=' + pageSize + '&offset=' + pageParam, undefined, {
+            'X-Lajur-Review': '1',
+          }),
     getNextPageParam: (last, pages) => (last.length === pageSize ? pages.length * pageSize : undefined),
   });
   function refresh() {
@@ -125,7 +135,7 @@ function Book({ id }: { id: string }) {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         void cache.invalidateQueries({ queryKey: ['book'] });
-        void auth.getSession();
+        if (!deviceBook) void authClient().getSession();
       }
     });
     return () => sub.remove();
@@ -144,6 +154,11 @@ function Book({ id }: { id: string }) {
       if (lock.current || (pending && p.key !== pending.key)) throw new Error('Selesaikan transaksi sebelumnya.');
       lock.current = true;
       try {
+        if (deviceBook) {
+          deviceBook.post(p);
+          show(undefined);
+          return;
+        }
         await storage.write(key, JSON.stringify(p));
         setPending(p);
         show(undefined);
@@ -164,13 +179,13 @@ function Book({ id }: { id: string }) {
   });
   const logout = useMutation({
     mutationFn: async () => {
-      const result = await auth.signOut();
+      const result = await authClient().signOut();
       if (result.error) throw new Error('Keluar gagal. Coba lagi.');
     },
   });
   const error = init.error ?? accounts.error ?? categories.error ?? journal.error;
   useEffect(() => {
-    if (error instanceof ApiError && error.status === 401) void auth.signOut();
+    if (error instanceof ApiError && error.status === 401) void authClient().signOut();
   }, [error, cache]);
   if (init.error || (!accounts.data && accounts.error))
     return (
@@ -209,6 +224,11 @@ function Book({ id }: { id: string }) {
     <SafeAreaView style={s.screen}>
       <View style={[s.body, s.spread]}>
         {home ? <Brand /> : <T face="title">{tabs[tab].title}</T>}
+        {deviceBook && (
+          <T face="label" tone={colors.muted}>
+            UJI OFFLINE
+          </T>
+        )}
         <Button title="Pengaturan" icon={Settings2} iconOnly variant="soft" onPress={() => show('settings')} />
       </View>
       <ScrollView
@@ -351,13 +371,21 @@ function Book({ id }: { id: string }) {
             }}
           />
           <T tone={colors.muted}>Indonesia · Rupiah (IDR)</T>
-          <Notice message={logout.error?.message} />
-          <Button
-            variant="soft"
-            title="Keluar"
-            disabled={logout.isPending || save.isPending}
-            onPress={() => logout.mutate()}
-          />
+          {deviceBook ? (
+            <T>
+              Data uji tersimpan di HP ini saja. Jangan masukkan data pribadi. Buku ini tidak akan dikirim ke server.
+            </T>
+          ) : (
+            <>
+              <Notice message={logout.error?.message} />
+              <Button
+                variant="soft"
+                title="Keluar"
+                disabled={logout.isPending || save.isPending}
+                onPress={() => logout.mutate()}
+              />
+            </>
+          )}
         </Sheet>
       )}
       {overlay === 'account' && (

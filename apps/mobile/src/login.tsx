@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { auth } from './api';
+import { authClient } from './api';
 import { Brand, Button, Field, Enter, Notice, T, s, space, colors } from './ui';
 
 export function Login() {
@@ -18,7 +18,9 @@ export function Login() {
     setError('');
     try {
       const input = { email: email.trim(), password };
-      const result = signup ? await auth.signUp.email({ ...input, name: name.trim() }) : await auth.signIn.email(input);
+      const result = signup
+        ? await authClient().signUp.email({ ...input, name: name.trim() })
+        : await authClient().signIn.email(input);
       if (result.error) {
         setError(
           signup

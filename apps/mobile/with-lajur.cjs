@@ -15,6 +15,7 @@ module.exports = (config) => {
   config = withMainActivity(config, (mod) => {
     const main = mod.modResults;
     const prefix = 'package id.lajur.lab.preview';
+    if (main.contents.startsWith('package id.lajur.lab\n')) return mod;
     if (!main.contents.includes(prefix)) throw new Error('Unexpected preview namespace');
     main.contents = main.contents.replace(
       prefix,
@@ -23,7 +24,9 @@ module.exports = (config) => {
     return mod;
   });
   return withAndroidManifest(config, (mod) => {
-    const main = mod.modResults.manifest.application[0].activity.find((a) => a.$['android:name'] === '.MainActivity');
+    const main = mod.modResults.manifest.application[0].activity.find((a) =>
+      ['.MainActivity', 'id.lajur.lab.MainActivity'].includes(a.$['android:name']),
+    );
     if (!main) throw new Error('Expo launcher missing');
     main.$['android:name'] = 'id.lajur.lab.MainActivity';
     return mod;

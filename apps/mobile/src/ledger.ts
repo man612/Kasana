@@ -57,7 +57,7 @@ export const kinds = {
   'credit-card': 'Kartu kredit',
   general: 'Lainnya',
 };
-const labels: Record<string, string> = {
+export const labels: Record<string, string> = {
   food: 'Makan & minum',
   shopping: 'Belanja',
   housing: 'Rumah',

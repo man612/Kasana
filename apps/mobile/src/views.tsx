@@ -16,6 +16,7 @@ import { View, Pressable } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { api } from './api';
+import { deviceBook } from './device-book';
 import {
   categoryName,
   money,
@@ -54,17 +55,19 @@ export function Balance({
   const summary = useQuery({
     queryKey: ['book', 'summary', span, accountIds],
     enabled: !!accountIds,
-    queryFn: () =>
-      api<Summary>(
-        '/transactions/summary?' +
-          new URLSearchParams({
-            ...span,
-            accountIds,
-            excludeTransfer: 'true',
-            isPlanned: 'false',
-            excludeBalanceAdjustments: 'true',
-          }),
-      ),
+    queryFn: async () =>
+      deviceBook
+        ? deviceBook.summary(span.from, span.to)
+        : api<Summary>(
+            '/transactions/summary?' +
+              new URLSearchParams({
+                ...span,
+                accountIds,
+                excludeTransfer: 'true',
+                isPlanned: 'false',
+                excludeBalanceAdjustments: 'true',
+              }),
+          ),
   });
   const show = (v?: number) => (hidden ? '••••••' : v === undefined ? '—' : money(v));
   return (

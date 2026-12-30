@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from './api';
+import { deviceBook } from './device-book';
 import { amount, localTime, money, type Zone, type Account, type Entry } from './ledger';
 import { Button, Card, Choices, Enter, Field, Notice, Sheet, T, s, colors } from './ui';
 
@@ -37,13 +38,17 @@ export function Planning({
   const [adding, add] = useState(false);
   const schedule = useQuery({
     queryKey: ['book', 'planned'],
-    queryFn: async () => ({
-      rows: await api<Entry[]>('/transactions?isPlanned=true&order=ASC&limit=100'),
-      totals: await api<Projection[]>('/transactions/planned-summary'),
-    }),
+    queryFn: async () =>
+      deviceBook
+        ? { rows: deviceBook.entries('isPlanned=true', 100, 0), totals: deviceBook.projections() }
+        : {
+            rows: await api<Entry[]>('/transactions?isPlanned=true&order=ASC&limit=100'),
+            totals: await api<Projection[]>('/transactions/planned-summary'),
+          },
   });
   const show = (n: number) => (hidden ? '••••••' : money(n));
   const data = useQuery({
+    enabled: !deviceBook,
     queryKey: ['book', 'family', kind, hidden],
     queryFn: async () => {
       const path = paths[kind];
@@ -108,38 +113,42 @@ export function Planning({
       ))}
       {schedule.data?.rows.length === 100 && <T tone={colors.muted}>Menampilkan 100 jadwal pertama.</T>}
       <View style={s.line} />
-      <T face="section">Kelola keuangan</T>
-      <Choices items={names} value={kind} select={(k) => select(k as Family)} />
-      <Notice message={data.error?.message} />
-      {data.data?.map((d) => (
-        <Card key={d.id}>
-          <T face="button">{d.name}</T>
-          <T tone={colors.muted}>{d.info}</T>
-        </Card>
-      ))}
-      {kind === 'budgets' && !accounts.length ? (
-        <T>Tambahkan rekening untuk membuat anggaran.</T>
-      ) : (
-        <Button
-          title={
-            'Tambah ' +
-            (kind === 'vehicles' ? 'kendaraan' : kind === 'portfolios' ? 'portofolio' : names[kind].toLowerCase())
-          }
-          icon={Plus}
-          onPress={() => add(true)}
-        />
-      )}
-      {adding && (
-        <ResourceForm
-          kind={kind}
-          zone={zone}
-          accounts={accounts}
-          close={() => add(false)}
-          done={() => {
-            add(false);
-            void refresh();
-          }}
-        />
+      {!deviceBook && (
+        <>
+          <T face="section">Kelola keuangan</T>
+          <Choices items={names} value={kind} select={(k) => select(k as Family)} />
+          <Notice message={data.error?.message} />
+          {data.data?.map((d) => (
+            <Card key={d.id}>
+              <T face="button">{d.name}</T>
+              <T tone={colors.muted}>{d.info}</T>
+            </Card>
+          ))}
+          {kind === 'budgets' && !accounts.length ? (
+            <T>Tambahkan rekening untuk membuat anggaran.</T>
+          ) : (
+            <Button
+              title={
+                'Tambah ' +
+                (kind === 'vehicles' ? 'kendaraan' : kind === 'portfolios' ? 'portofolio' : names[kind].toLowerCase())
+              }
+              icon={Plus}
+              onPress={() => add(true)}
+            />
+          )}
+          {adding && (
+            <ResourceForm
+              kind={kind}
+              zone={zone}
+              accounts={accounts}
+              close={() => add(false)}
+              done={() => {
+                add(false);
+                void refresh();
+              }}
+            />
+          )}
+        </>
       )}
     </Enter>
   );
