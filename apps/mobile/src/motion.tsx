@@ -34,8 +34,9 @@ export function Tap({
 }: Omit<PressableProps, 'style'> & { style?: StyleProp<ViewStyle>; feedback?: boolean }) {
   const reduced = useReducedMotion();
   const down = useSharedValue(0);
+  const disabled = props.disabled;
   const response = useAnimatedStyle(() => ({
-    opacity: 1 - down.value * 0.24,
+    opacity: disabled ? 0.46 : 1 - down.value * 0.24,
     transform: [{ scale: 1 - down.value * (reduced ? 0 : 0.039) }],
   }));
   return (

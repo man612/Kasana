@@ -5,15 +5,11 @@ import {
   ArrowLeftRight,
   ChartNoAxesCombined,
   BookOpen,
-  Wallet,
   Eye,
   EyeOff,
-  ChevronRight,
-  Landmark,
-  Plus,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { View, Pressable } from 'react-native';
+import { View } from 'react-native';
 
 import { api } from './api';
 import { MonthNav } from './calendar';
@@ -22,7 +18,6 @@ import { deviceBook } from './device-book';
 import {
   categoryName,
   money,
-  kinds,
   payments,
   localTime,
   period,
@@ -248,46 +243,6 @@ export function Balance({
           {report}
         </Sheet>
       )}
-    </Enter>
-  );
-}
-export function AccountList({
-  accounts,
-  hidden,
-  open,
-  create,
-}: {
-  accounts: Account[];
-  hidden: boolean;
-  open: (id: string) => void;
-  create: () => void;
-}) {
-  return (
-    <Enter i={1}>
-      <View style={s.spread}>
-        <T face="section">Rekening saya</T>
-        <Button title="Tambah" onPress={create} icon={Plus} variant="link" />
-      </View>
-      {accounts.map((a) => {
-        const Icon = a.accountCategory === 'current-account' ? Landmark : Wallet;
-        return (
-          <Pressable key={a.id} accessibilityRole="button" onPress={() => open(a.id)}>
-            <Card style={s.row}>
-              <View style={s.icon}>
-                <Icon size={sizes.icon} color={colors.lavender} />
-              </View>
-              <View style={[s.grow, s.compact]}>
-                <T face="button">{a.name}</T>
-                <T tone={colors.muted} face="caption">
-                  {kinds[a.accountCategory as keyof typeof kinds] ?? 'Aset'}
-                </T>
-              </View>
-              <T face="button">{hidden ? '••••••' : money(a.currentBalance)}</T>
-              <ChevronRight size={sizes.smallIcon} color={colors.muted} />
-            </Card>
-          </Pressable>
-        );
-      })}
     </Enter>
   );
 }

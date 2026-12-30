@@ -33,7 +33,8 @@ import { project } from '../outbox';
 import { Planning } from '../planning';
 import { SyncPanel, useBookSync } from '../sync';
 import { Button, Brand, Card, Choices, Field, Notice, Sheet, T, s, colors, Loading, space } from '../ui';
-import { Balance, BalanceHistory, AccountList, Detail, Entries } from '../views';
+import { Balance, BalanceHistory, Detail, Entries } from '../views';
+import { WalletStack } from '../wallet';
 
 function Wait({ error, retry }: { error?: string; retry?: () => void }) {
   return (
@@ -383,7 +384,7 @@ function Book({ id }: { id: string }) {
                     <Button title="Tambah rekening" onPress={create} icon={Plus} />
                   </Card>
                 ) : tab === 'accounts' ? (
-                  <AccountList accounts={all} hidden={hidden} open={openJournal} create={create} />
+                  <WalletStack accounts={all} hidden={hidden} open={openJournal} create={create} />
                 ) : (
                   <>
                     {home ? (

@@ -273,13 +273,17 @@ export function Sheet({
   }, [concealed, revealed]);
   const offset = useSharedValue(0);
   const reduced = useReducedMotion();
+  function finish() {
+    close();
+    offset.value = 0;
+  }
   function dismiss() {
     if (reduced || Platform.OS === 'web') {
       close();
       return;
     }
     offset.value = withTiming(1100, { duration: motion.quick }, (done) => {
-      if (done) scheduleOnRN(close);
+      if (done) scheduleOnRN(finish);
     });
   }
   const drag = Gesture.Pan()
