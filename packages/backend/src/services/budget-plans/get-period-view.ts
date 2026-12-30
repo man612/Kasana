@@ -29,6 +29,7 @@ import { assignmentCents } from './fold/resolve-assigned';
 import { goalSpecToApi, toGoalSpec } from './line-goals';
 import { loadGroups } from './line-groups';
 import { ensurePeriods, loadLines } from './periods/ensure-periods';
+import { planDay } from './plan-zone';
 import { ownerCategories } from './validate-line-categories';
 
 const poolToApi = ({ pool }: { pool: BudgetPlanPool }): BudgetPlanPool => ({
@@ -338,7 +339,7 @@ export const getPeriodView = async ({
 }): Promise<BudgetPlanPeriodView> => {
   const plan = await findPlan({ planId, userId });
 
-  const today = toUtcDateString(new Date());
+  const today = planDay(plan.zone);
   const [foldInput, goals, groups] = await Promise.all([
     loadFoldInput({ plan, today }),
     loadGoals({ planId: plan.id }),

@@ -1,6 +1,8 @@
 import { type BudgetPlanCadence } from '@bt/shared/types';
 import { toUtcDateString } from '@common/utils/date';
 
+import { planDay, type PlanZone } from '../plan-zone';
+
 /**
  * Never date-fns here: it works in the server's local time, so `addDays` across
  * a DST change yields a 6-day week and `addMonths` from the 31st skips April.
@@ -13,6 +15,7 @@ export const FUTURE_PERIODS = 12;
 export const MAX_PLAN_PERIODS = 10_000;
 
 export type PeriodCadenceConfig = {
+  zone?: PlanZone | null;
   cadence: BudgetPlanCadence;
   intervalN: number;
   anchorDate: string;
@@ -82,7 +85,7 @@ export const boundaryAtOrBefore = ({ plan, date }: { plan: PeriodCadenceConfig; 
   nextBoundary({ plan, after: date, steps: 0 });
 
 export const currentPeriodStart = ({ plan }: { plan: PeriodCadenceConfig }): string =>
-  boundaryAtOrBefore({ plan, date: toUtcDateString(new Date()) });
+  boundaryAtOrBefore({ plan, date: planDay(plan.zone) });
 
 /** Boundaries crossed from `from` to `to`; for two period starts, the periods between them. */
 export const countPeriodsBetween = ({

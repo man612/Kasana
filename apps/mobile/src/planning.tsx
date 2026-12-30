@@ -4,9 +4,10 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { api } from './api';
+import { BudgetSheet } from './budget';
 import { Calendar } from './calendar';
 import { deviceBook } from './device-book';
-import { amount, localTime, money, type Zone, type Account, type Entry } from './ledger';
+import { amount, localTime, money, type Category, type Zone, type Account, type Entry } from './ledger';
 import { Button, Card, Choices, Enter, Field, Notice, Sheet, T, s, colors } from './ui';
 
 const names = { vehicles: 'Garasi', loans: 'Pinjaman', portfolios: 'Investasi', budgets: 'Anggaran' };
@@ -33,6 +34,7 @@ const paths = {
 };
 const currentDay = (zone: Zone) => localTime(new Date().toISOString(), zone).slice(0, 10);
 export function Planning({
+  categories,
   owner,
   accounts,
   zone,
@@ -42,6 +44,7 @@ export function Planning({
   repay,
   refresh,
 }: {
+  categories: Category[];
   owner: number;
   accounts: Account[];
   zone: Zone;
@@ -52,6 +55,7 @@ export function Planning({
   refresh: () => Promise<void>;
 }) {
   const [kind, select] = useState<Family>('budgets');
+  const [budget, openBudget] = useState('');
   const [vehicle, editVehicle] = useState<Vehicle>();
   const [adding, add] = useState(false);
   const [day, choose] = useState('');
@@ -100,9 +104,9 @@ export function Planning({
         }));
       if (kind === 'portfolios')
         return (await api<{ data: Named[] }>(path)).data.map((p) => ({ ...p, info: 'Portofolio · IDR' }));
-      return (await api<(Named & { anchorDate: string })[]>(path)).map((p) => ({
+      return (await api<(Named & { anchorDate: string; zone: Zone })[]>(path)).map((p) => ({
         ...p,
-        info: 'Bulanan · mulai ' + p.anchorDate,
+        info: 'Bulanan · mulai ' + p.anchorDate + ' · ' + (p.zone ?? 'WIB'),
       }));
     },
   });
@@ -182,6 +186,7 @@ export function Planning({
             <Card key={d.id}>
               <T face="button">{d.name}</T>
               <T tone={colors.muted}>{d.info}</T>
+              {kind === 'budgets' && <Button variant="soft" title="Kelola anggaran" onPress={() => openBudget(d.id)} />}
               {d.vehicle && (
                 <>
                   <T tone={colors.muted} face="caption">
@@ -202,7 +207,8 @@ export function Planning({
               )}
             </Card>
           ))}
-          {kind === 'budgets' && !accounts.length ? (
+          {!!budget && <BudgetSheet id={budget} categories={categories} hidden={hidden} close={() => openBudget('')} />}
+          {kind === 'budgets' && data.data?.length ? null : kind === 'budgets' && !accounts.length ? (
             <T>Tambahkan rekening untuk membuat anggaran.</T>
           ) : (
             <Button
@@ -273,6 +279,7 @@ function ResourceForm({
           accountIds: [accountId],
           anchorDate: currentDay(zone).slice(0, 8) + '01',
           type: 'category_caps',
+          zone,
           cadence: 'months',
           intervalN: 1,
         });

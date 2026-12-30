@@ -5,8 +5,8 @@ import { connection } from '@models/connection';
 import { excludeFromStatsSql } from '@models/transactions-query/stats-visibility';
 import { QueryTypes } from 'sequelize';
 
-import { utcInstant } from '../date-ranges';
 import { FoldActivityRow } from '../fold/fold-plan';
+import { planMidnight, planZones } from '../plan-zone';
 
 interface RawActivityRow {
   periodId: RecordId;
@@ -124,8 +124,8 @@ export const getPlanActivity = async ({
     FROM attributed x
     JOIN "BudgetPeriods" p
       ON p."planId" = :planId
-     AND x."time" >= (p."startDate"::timestamp AT TIME ZONE 'UTC')
-     AND x."time" <  (p."endDate"::timestamp   AT TIME ZONE 'UTC')
+     AND x."time" >= (p."startDate"::timestamp AT TIME ZONE :timezone)
+     AND x."time" <  (p."endDate"::timestamp   AT TIME ZONE :timezone)
     -- A NULL :poolFromUtc makes the comparison NULL, which keeps the row out.
     WHERE x."categoryId" IS NOT NULL OR x."time" >= :poolFromUtc
     GROUP BY p.id, x."categoryId"
@@ -134,10 +134,11 @@ export const getPlanActivity = async ({
       type: QueryTypes.SELECT,
       replacements: {
         planId: plan.id,
+        timezone: plan.zone ? planZones[plan.zone] : 'UTC',
         ownerId: plan.userId,
-        fromUtc: utcInstant({ date: plan.epochDate }),
-        toUtc: utcInstant({ date: lastEnd }),
-        poolFromUtc: plan.poolFrom ? utcInstant({ date: plan.poolFrom }) : null,
+        fromUtc: planMidnight(plan.zone, plan.epochDate),
+        toUtc: planMidnight(plan.zone, lastEnd),
+        poolFromUtc: plan.poolFrom ? planMidnight(plan.zone, plan.poolFrom) : null,
       },
     },
   );

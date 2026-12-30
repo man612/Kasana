@@ -24,6 +24,7 @@ export const createPlanBodyFields = {
   cadence: z.enum(BUDGET_PLAN_CADENCES),
   intervalN: z.number().int().min(1).optional(),
   anchorDate: dateBound(),
+  zone: z.enum(['WIB', 'WITA', 'WIT']).optional(),
   secondAnchorDay: z.number().int().min(1).max(31).optional(),
   epochDate: dateBound().optional(),
   accountIds: uniqueRecordIds({ min: 1 }),

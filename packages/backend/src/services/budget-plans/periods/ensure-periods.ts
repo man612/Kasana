@@ -5,6 +5,7 @@ import BudgetLines from '@models/budget-lines.model';
 import BudgetPeriods from '@models/budget-periods.model';
 import BudgetPlans from '@models/budget-plans.model';
 
+import { planDay } from '../plan-zone';
 import { FUTURE_PERIODS, MAX_PLAN_PERIODS, boundaryAtOrBefore, nextBoundary } from './period-enumerator';
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -83,7 +84,7 @@ export const ensureCurrentPeriods = async ({
 }: {
   plan: BudgetPlans;
 }): Promise<{ periods: BudgetPeriods[]; startsThroughCurrent: string[]; currentStart: string }> => {
-  const today = toUtcDateString(new Date());
+  const today = planDay(plan.zone);
   const periods = await ensurePeriods({ plan, today });
   const currentStart = boundaryAtOrBefore({ plan, date: today });
   const startsThroughCurrent = periods

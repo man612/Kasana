@@ -4,9 +4,9 @@ import { randomUUID } from 'node:crypto';
 import { period } from '../src/ledger.ts';
 const base = 'http://127.0.0.1:8090/api/v1';
 let cookie = '';
-async function api(path, body, status = 200, headers = {}) {
+async function api(path, body, status = 200, headers = {}, method) {
   const res = await fetch(base + path, {
-    method: body ? 'POST' : 'GET',
+    method: method ?? (body ? 'POST' : 'GET'),
     body: body && JSON.stringify(body),
     headers: { 'Content-Type': 'application/json', 'expo-origin': 'lajur-dev://', cookie, ...headers },
   });
@@ -350,4 +350,58 @@ await api('/transactions/reviewed', expense, 404);
 await api('/transactions/reviewed', confirm, 404);
 await api('/transactions/reviewed/settle', { command: key['Idempotency-Key'], source: a.id, destination: b.id }, 404);
 assert.equal((await accounts()).length, 0);
+// A monthly cap must use the plan's local midnight, even in an earlier month.
+for (const zone of ['WIB', 'WITA', 'WIT']) {
+  cookie = '';
+  await api('/auth/sign-up/email', {
+    email: randomUUID() + '@example.test',
+    password: randomUUID(),
+    name: 'Uji anggaran',
+  });
+  await api('/user/currencies/base', { currencyCode: 'IDR' });
+  const wallet = await create('Tunai', 100000);
+  const food = (await api('/categories')).find((c) => c.key === 'food');
+  const range = period('2025-01-15T00:00:00Z', zone);
+  const { plan } = await api(
+    '/budget-plans',
+    {
+      name: 'Batas ' + zone,
+      zone,
+      type: 'category_caps',
+      cadence: 'months',
+      intervalN: 1,
+      anchorDate: '2025-01-01',
+      epochDate: '2025-01-01',
+      accountIds: [wallet.id],
+    },
+    201,
+  );
+  assert.equal(plan.zone, zone);
+  const path = '/budget-plans/' + plan.id;
+  const line = await api(path + '/lines', { name: 'Makan', categoryIds: [food.id], activeFrom: '2025-01-01' }, 201);
+  const periods = await api(path + '/periods');
+  const month = path + '/periods/' + periods.find((p) => p.startDate === '2025-01-01').id;
+  await api(month + '/lines/' + line.id + '/assignment', { amount: 1000, scope: 'this_period' }, 200, {}, 'PUT');
+  let balance = 100000;
+  for (const [time, amt] of [
+    [new Date(Date.parse(range.from) - 1).toISOString(), 5],
+    [range.from, 10],
+    [range.to, 20],
+    [new Date(Date.parse(range.to) + 1).toISOString(), 40],
+  ]) {
+    await api('/transactions/reviewed', {
+      ...expense,
+      command: randomUUID(),
+      accounts: [{ id: wallet.id, balance }],
+      payload: { ...expense.payload, accountId: wallet.id, categoryId: food.id, time, amount: amt },
+    });
+    balance -= amt;
+  }
+  const view = await api(month);
+  assert.equal(view.lines[0].activity, -30, zone);
+  assert.equal(view.lines[0].available, 970, zone);
+  const item = (await reviewedRows()).find((r) => r.amount === 20);
+  await api('/transactions/reviewed', { ...hide(item), accounts: [{ id: wallet.id, balance }] });
+  assert.equal((await api(month)).lines[0].available, 990, zone);
+}
 console.log('Alur IDR, saldo, duplikasi, refund, rencana dan pemisahan pengguna berhasil.');

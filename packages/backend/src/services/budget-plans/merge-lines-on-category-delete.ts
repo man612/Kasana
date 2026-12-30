@@ -16,6 +16,7 @@ import { MergeWrite, mergeLineAmounts } from './fold/merge-line-amounts';
 import { AssignmentAmounts, assignmentCents } from './fold/resolve-assigned';
 import { ensurePeriods, loadPeriods } from './periods/ensure-periods';
 import { boundaryAtOrBefore } from './periods/period-enumerator';
+import { planDay } from './plan-zone';
 import { ownerCategories } from './validate-line-categories';
 import { writeAssignment } from './write-assignment';
 
@@ -51,7 +52,7 @@ const mergePlanLines = async ({
   const membership = await BudgetLineCategories.findAll({ where: { lineId: { [Op.in]: lineIds } } });
   if (!membership.some((row) => row.categoryId === categoryId)) return;
 
-  const today = toUtcDateString(new Date());
+  const today = planDay(plan.zone);
   // A soft-deleted plan gets no new periods: what is stored is its whole world.
   const periods = plan.deletedAt ? await loadPeriods({ planId: plan.id }) : await ensurePeriods({ plan, today });
   // The period today falls into, which a trashed plan may not have stored.

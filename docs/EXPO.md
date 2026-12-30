@@ -92,3 +92,7 @@ Di jurnal, buka transaksi biasa, pilih **Keluarkan dari statistik**, lalu konfir
 ### Rekening dan pinjaman
 
 Buka **Rekening**, pilih rekening lalu **Riwayat saldo**. Saldo harian mengikuti zona waktu jurnal. Di **Rencana → Pinjaman**, pilih **Bayar pokok**, periksa nominal dan rekening sumber, lalu konfirmasi setelah pembayaran terjadi. Pencatatan tidak mengirim uang ke bank. Bunga dan biaya dicatat sebagai pengeluaran terpisah. Server memeriksa sisa pokok, kedua saldo dan dua sisi transfer. Penolakan atas kelebihan bayar tidak memotong saldo.
+
+### Anggaran bulanan
+
+Di **Rencana**, buat satu anggaran aktif untuk rekening pilihan. Zona jurnal saat pembuatan menjadi zona tetap anggaran. Anggaran IDR pengembangan yang dibuat sebelum pemilihan zona menggunakan WIB. **Kelola anggaran** membuka periode berjalan beserta pengeluaran yang belum memiliki pos. Pilih kategori, tambahkan pos, lalu atur batas khusus bulan itu atau batas rutin mulai bulan itu. Batas khusus memiliki prioritas. Nilai tersisa berasal dari perhitungan backend.

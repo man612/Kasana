@@ -1,13 +1,13 @@
 import { RecordId } from '@bt/shared/types';
 import { BudgetPlanTrends } from '@bt/shared/types';
 import { centsToApiDecimal } from '@common/types/money';
-import { toUtcDateString } from '@common/utils/date';
 import { t } from '@i18n/index';
 import { NotFoundError } from '@js/errors';
 
 import { findPlan } from './find-plan';
 import { foldPlan } from './fold/fold-plan';
 import { loadFoldInput } from './get-period-view';
+import { planDay } from './plan-zone';
 
 /** `count` periods ending at `until` (default: the current one), from the same fold the period view reads. */
 export const getTrends = async ({
@@ -23,7 +23,7 @@ export const getTrends = async ({
 }): Promise<BudgetPlanTrends> => {
   const plan = await findPlan({ planId, userId });
 
-  const today = toUtcDateString(new Date());
+  const today = planDay(plan.zone);
   const views = foldPlan(await loadFoldInput({ plan, today }));
 
   const last = until

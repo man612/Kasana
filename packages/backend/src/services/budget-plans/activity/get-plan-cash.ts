@@ -9,7 +9,7 @@ import { getCreditLimitCentsByAccount } from '@services/stats/get-credit-limit-a
 import { resolveCustomRate } from '@services/user-exchange-rate/get-exchange-rate.service';
 import { QueryTypes } from 'sequelize';
 
-import { utcInstant } from '../date-ranges';
+import { planMidnight } from '../plan-zone';
 
 interface CashRow {
   accountId: RecordId;
@@ -69,7 +69,7 @@ export const getPlanCash = async ({
   opening: string;
   closing: string;
 }): Promise<{ opening: number; closing: number }> => {
-  const openingUtc = utcInstant({ date: opening });
+  const openingUtc = planMidnight(plan.zone, opening);
   const [limits, baseCurrency, rows] = await Promise.all([
     getCreditLimitCentsByAccount({ userId: plan.userId, accountScope: 'owned' }),
     getBaseCurrency({ userId: plan.userId }),
@@ -99,7 +99,7 @@ export const getPlanCash = async ({
           planId: plan.id,
           ownerId: plan.userId,
           openingUtc,
-          closingUtc: utcInstant({ date: closing }),
+          closingUtc: planMidnight(plan.zone, closing),
         },
       },
     ) as Promise<CashRow[]>,

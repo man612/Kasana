@@ -6,7 +6,6 @@ import {
   CreateBudgetPlanResponse,
   BudgetPlanTypeKey,
 } from '@bt/shared/types';
-import { toUtcDateString } from '@common/utils/date';
 import { t } from '@i18n/index';
 import { ConflictError, ValidationError } from '@js/errors';
 import { logger } from '@js/utils/logger';
@@ -16,6 +15,7 @@ import BudgetPlans from '@models/budget-plans.model';
 import { getBaseCurrency } from '@models/users-currencies.model';
 import Users from '@models/users.model';
 import { withTransaction } from '@services/common/with-transaction';
+import { isIdrOnlyBetaEnabled } from '@services/currencies/idr-beta-policy';
 import { UniqueConstraintError } from 'sequelize';
 
 import { getPlan } from './get-plan';
@@ -25,6 +25,7 @@ import {
   boundaryAtOrBefore,
   countPeriodsBetween,
 } from './periods/period-enumerator';
+import { planDay, type PlanZone } from './plan-zone';
 import { assertAccountsAttachable } from './set-plan-accounts';
 import { addSuggestedLines } from './suggested-lines';
 import { validateCadence } from './validate-cadence';
@@ -60,6 +61,7 @@ interface CreatePlanParams {
   cadence: BudgetPlanCadence;
   intervalN?: number;
   anchorDate: string;
+  zone?: PlanZone;
   secondAnchorDay?: number | null;
   epochDate?: string;
   accountIds: RecordId[];
@@ -77,6 +79,7 @@ const createPlanImpl = async ({
   cadence,
   intervalN = 1,
   anchorDate,
+  zone = isIdrOnlyBetaEnabled() ? 'WIB' : undefined,
   secondAnchorDay = null,
   epochDate,
   accountIds,
@@ -87,7 +90,7 @@ const createPlanImpl = async ({
   const cadenceConfig: PeriodCadenceConfig = { cadence, intervalN, anchorDate, secondAnchorDay };
   validateCadence(cadenceConfig);
 
-  const today = toUtcDateString(new Date());
+  const today = planDay(zone);
   if (epochDate && epochDate > today) {
     throw new ValidationError({ message: t({ key: 'budgetPlans.epochInFuture' }) });
   }
@@ -108,6 +111,7 @@ const createPlanImpl = async ({
       name,
       type,
       currencyCode,
+      zone,
       cadence,
       intervalN,
       anchorDate,

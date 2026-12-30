@@ -17,10 +17,10 @@ import { calculateRefAmount } from '@services/calculate-ref-amount.service';
 import { paymentDatesInRange, scheduleInclude } from '@services/subscriptions/get-upcoming-payments';
 import { Op } from 'sequelize';
 
-import { utcInstant } from './date-ranges';
 import { findPlan } from './find-plan';
 import { lineOwnerResolver, periodMembership } from './fold/fold-plan';
 import { ensurePeriods, loadLines } from './periods/ensure-periods';
+import { planDay, planMidnight } from './plan-zone';
 import { ownerCategories } from './validate-line-categories';
 
 const EMPTY: BudgetPlanScheduled = {
@@ -55,7 +55,7 @@ export const getScheduled = async ({
 }): Promise<BudgetPlanScheduled> => {
   const plan = await findPlan({ planId, userId });
 
-  const today = toUtcDateString(new Date());
+  const today = planDay(plan.zone);
   const period = (await ensurePeriods({ plan, today })).find((entry) => entry.id === periodId);
   if (!period) throw new NotFoundError({ message: t({ key: 'budgetPlans.periodNotFound' }) });
 
@@ -103,7 +103,7 @@ export const getScheduled = async ({
       where: {
         [Op.and]: [excludeFromStatsWhere],
         accountId: { [Op.in]: accountIds },
-        time: { [Op.gte]: utcInstant({ date: from }), [Op.lt]: utcInstant({ date: until }) },
+        time: { [Op.gte]: planMidnight(plan.zone, from), [Op.lt]: planMidnight(plan.zone, until) },
       },
       include: [{ model: Payees, attributes: ['name'] }],
     }),
@@ -114,7 +114,7 @@ export const getScheduled = async ({
         where: { transactionId: { [Op.in]: planned.map((tx) => tx.id) }, status: SUBSCRIPTION_LINK_STATUS.active },
       })
     : [];
-  const plannedDateById = new Map(planned.map((tx) => [tx.id, toUtcDateString(tx.time)]));
+  const plannedDateById = new Map(planned.map((tx) => [tx.id, planDay(plan.zone, tx.time)]));
   // A planned row linked to a subscription stands in for that day's occurrence.
   const coveredOccurrences = new Set(
     plannedLinks.map((link) => `${link.subscriptionId}:${plannedDateById.get(link.transactionId)}`),

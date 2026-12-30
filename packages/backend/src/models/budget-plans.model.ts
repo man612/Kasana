@@ -47,6 +47,9 @@ export default class BudgetPlans
   @Column({ type: DataType.STRING(20), allowNull: false })
   cadence!: BudgetPlanCadence;
 
+  @Column({ type: DataType.STRING(4), allowNull: true })
+  zone!: 'WIB' | 'WITA' | 'WIT' | null;
+
   @Column({ type: DataType.INTEGER, allowNull: false, defaultValue: 1 })
   intervalN!: number;
 

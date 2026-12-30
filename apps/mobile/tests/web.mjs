@@ -48,6 +48,15 @@ try {
   await fill('Nama', 'Rutin');
   await click('Simpan');
   await p.getByText('Rutin', { exact: true }).waitFor();
+  await click('Kelola anggaran');
+  await p.getByText('Kategori pos baru', { exact: true }).waitFor();
+  await p.getByText('Makan & minum', { exact: true }).last().click();
+  await click('Tambah pos');
+  await click('Atur batas');
+  await fill('Batas (Rp)', '100000');
+  await click('Simpan batas');
+  await p.getByText('Sisa Rp87.500', { exact: true }).waitFor();
+  await p.getByLabel('Tutup', { exact: true }).first().click();
   await click('Jurnal');
   await p.getByText('Makan siang').waitFor();
   await p.reload();
