@@ -60,3 +60,11 @@ docker-compose*.yml
 **/playwright-report
 **/*.sql.gz
 **/*.tar.gz
+
+# Isolated Expo environment and local native build output
+.expo-lajur
+apps/mobile/node_modules
+apps/mobile/android
+apps/mobile/ios
+apps/mobile/.expo
+apps/mobile/.env*

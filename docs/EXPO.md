@@ -1,0 +1,61 @@
+# Menjalankan Lajur.
+
+Gunakan Git, Node sesuai .nvmrc, npm, Bash, Python 3, OpenSSL, Docker, JDK 17 dan Android SDK 37. Siapkan Xcode di macOS untuk iOS. Gunakan dua terminal dari root. Tidak memerlukan EAS.
+
+```sh
+bash patches/runtime-dependencies/stage-ci.sh
+npm ci
+bash scripts/mobile-dev.sh
+```
+
+Skrip membuat kredensial acak lokal di .expo-lajur/env dan memulai kontainer berlabel khusus PostgreSQL 16 di 127.0.0.1:55439 dan Redis 7 di 127.0.0.1:6379. Keduanya harus tersedia saat pertama kali dijalankan. Data tetap di kontainer. Migrasi berjalan sebelum API di 127.0.0.1:8090. Hentikan API dengan Ctrl+C. Hentikan layanan dengan `docker stop lajur-expo-dev-pg lajur-expo-dev-redis`. Jangan gunakan ulang layanan bersama.
+
+```sh
+adb devices -l
+adb reverse tcp:8090 tcp:8090
+adb reverse tcp:8091 tcp:8091
+npm -w apps/mobile run android
+```
+
+Gunakan satu perangkat uji terotorisasi. Build biasa memakai id.lajur.mobile.dev. Pada Mac jalankan `npm -w apps/mobile run ios` untuk simulator. Untuk iterasi berikutnya gunakan `npm -w apps/mobile start -- --localhost` dan buka development client. Perubahan modul native atau konfigurasi memerlukan build ulang. Expo Go tidak mencakup seluruh dependensi. Layar yang sama bisa diuji lewat `http://127.0.0.1:8091` saat Metro berjalan. Penyimpanan SecureStore hanya tersedia pada native.
+
+Aplikasi menggunakan Better Auth 1.7.27, jalur /api/v1/auth, scheme lajur-dev dan awalan cookie bt_auth. Origin HTTP hanya diizinkan untuk loopback dalam development. Untuk server pengembangan lain tetapkan EXPO_PUBLIC_API_ORIGIN ke origin HTTPS tepercaya, cocokkan BETTER_AUTH_URL dan gunakan akun sintetis. Jangan masukkan rahasia dalam EXPO_PUBLIC. Scheme uji hanya dipercaya backend development. Tidak ada konfigurasi rilis produksi.
+
+### Slot uji Android Windows
+
+Hanya jika perangkat sudah memakai id.lajur.lab.preview dan kunci debug yang sama tersedia di ANDROID_USER_HOME, gunakan varian berikut. Launcher Android mengikuti kontrak bridge dan tetap menjalankan Expo.
+
+```sh
+cd apps/mobile
+LAJUR_PREVIEW_SLOT=1 npx expo prebuild --platform android --no-install
+cd android
+./gradlew --init-script ../preview.gradle :app:assembleDebug -PreactNativeArchitectures=arm64-v8a --max-workers=3
+```
+
+Periksa applicationId, versi, ukuran, sertifikat, dan checksum APK sebelum pemasangan. Bridge hanya memasang APK dan membuka aplikasi. Metro dan API harus terjangkau di sisi ADB. Jika berada pada komputer terpisah, teruskan kedua port melalui koneksi privat terautentikasi sebelum memakai adb reverse. Jangan membuka ADB ke internet. Jangan mencopot aplikasi jika sertifikat berbeda.
+
+### Verifikasi
+
+```sh
+npm -w apps/mobile test
+bash scripts/mobile-integration.sh
+npm -w apps/mobile run test:flow
+# Saat Metro aktif dan Chromium Playwright terpasang.
+npm -w apps/mobile run test:web
+npm run typecheck
+npm run lint
+git diff --check
+cd apps/mobile
+npx expo install --check
+npx expo export --dev --platform android --platform ios
+```
+
+Skrip integrasi membuat database template baru dan satu database pekerja di kontainer uji, memakai provider tiruan dan mempertahankan database pengembangan.
+
+test:flow membuat akun sintetis di loopback dan memasukkan data permanen di database pengembangan. Uji transaksi menggunakan ulang UUID yang sama, mencocokkan saldo, bukti transfer, refund serta akses pengguna lain. Pada native satu transaksi yang sudah dikonfirmasi disimpan sebelum pengiriman di SecureStore. Kirim ulang hanya memakai UUID dan payload yang sama. Ketika server menolak saldo lama, muat ulang dan periksa jurnal. Cache Query tidak menyediakan pencatatan offline penuh.
+
+### Alat
+
+Expo 58.1.5, React Native 0.88.2 dan Uniwind 1.14.1 dipin dengan npm. Gunakan ast-grep 0.51.4 dari workspace. Agent Device 0.22.21 dapat dijalankan dengan `npx --yes agent-device@0.22.21 devices`. Gunakan DevTools dari Metro saat klien tersambung. Simpan log lokal, tampilkan bagian relevan dan pertahankan exit code. Tidak ada hook tambahan.
+
+Referensi yang diperiksa di luar bundle mencakup expo/skills 759923e (expo-native-ui, expo-dev-client), callstackincubator/agent-skills 59e9d17 (react-native-best-practices) dan vercel-labs/agent-skills 18e8440 (react-native-skills). Gunakan instruksi MIT yang relevan saja. Kinetik UI menjadi referensi motion. Aplikasi menggunakan Reanimated langsung. Tidak ada layanan berbayar yang diperlukan.

@@ -1,4 +1,4 @@
-import type { TRANSACTION_TYPES } from '@bt/shared/types';
+import { SORT_DIRECTIONS, type TRANSACTION_TYPES } from '@bt/shared/types';
 import { Money } from '@common/types/money';
 import { getTransactionById } from '@models/transactions.model';
 import { getTransactions } from '@services/transactions/get-transactions';
@@ -7,6 +7,7 @@ import {
   findFormRecommendationAccount,
   oppositeRecommendationType,
 } from '@services/transactions/recommendation-origin';
+import { addMilliseconds, addMonths, endOfDay, startOfDay, subMonths } from 'date-fns';
 
 // ±50 in base currency for refund recommendations
 const RECOMMENDATION_REF_AMOUNT_RANGE = 5000;
@@ -63,6 +64,7 @@ export async function getRefundRecommendations({
 }: GetRefundRecommendationsParams) {
   let searchTransactionType: TRANSACTION_TYPES;
   let refAmountCenter: Money;
+  let anchor = new Date();
 
   if (transactionId) {
     // Fetch the transaction and derive parameters
@@ -78,6 +80,7 @@ export async function getRefundRecommendations({
     // Search for opposite transaction type
     searchTransactionType = oppositeRecommendationType(transaction.transactionType);
 
+    anchor = transaction.time;
     refAmountCenter = transaction.refAmount;
   } else {
     // Use form data - need to calculate refAmount
@@ -105,24 +108,47 @@ export async function getRefundRecommendations({
   const refAmountGte = Money.fromCents(Math.max(0, centerCents - RECOMMENDATION_REF_AMOUNT_RANGE));
   const refAmountLte = Money.fromCents(centerCents + RECOMMENDATION_REF_AMOUNT_RANGE);
 
-  // Calculate date range (last 6 months)
-  const endDate = new Date();
-  const startDate = new Date();
-  startDate.setMonth(startDate.getMonth() - RECOMMENDATION_MONTHS_RANGE);
+  // The pivot bounds carry the live form date, which may differ from the saved one.
+  const dayStart = refundPivotFrom ? new Date(refundPivotFrom) : startOfDay(anchor);
+  const dayEnd = refundPivotTo ? new Date(refundPivotTo) : endOfDay(anchor);
+  const linkabilityFilters = buildLinkabilityFilters({ refundRole, refundPivotFrom, refundPivotTo, transactionId });
 
-  return getTransactions({
-    userId,
-    from: 0,
-    limit: RECOMMENDATION_LIMIT,
-    transactionType: searchTransactionType,
-    excludeTransfer: true,
-    // Planned rows can't be refund-linked, so they are not valid candidates either.
-    isPlanned: false,
-    includeRefundedAmount,
-    startDate: startDate.toISOString(),
-    endDate: endDate.toISOString(),
-    refAmountGte,
-    refAmountLte,
-    ...buildLinkabilityFilters({ refundRole, refundPivotFrom, refundPivotTo, transactionId }),
-  });
+  const findCandidates = ({ from, to, order }: { from: Date; to: Date; order: SORT_DIRECTIONS }) =>
+    getTransactions({
+      userId,
+      from: 0,
+      limit: RECOMMENDATION_LIMIT,
+      order,
+      transactionType: searchTransactionType,
+      excludeTransfer: true,
+      // Planned rows can't be refund-linked, so they are not valid candidates either.
+      isPlanned: false,
+      includeRefundedAmount,
+      startDate: from.toISOString(),
+      endDate: to.toISOString(),
+      refAmountGte,
+      refAmountLte,
+      ...linkabilityFilters,
+    });
+
+  const earliest = subMonths(dayStart, RECOMMENDATION_MONTHS_RANGE);
+  const latest = addMonths(dayEnd, RECOMMENDATION_MONTHS_RANGE);
+
+  // An explicit role keeps one side of the day: earlier rows as originals, later rows as refunds.
+  if (refundRole === 'refund') return findCandidates({ from: earliest, to: dayEnd, order: SORT_DIRECTIONS.desc });
+  if (refundRole === 'original') return findCandidates({ from: dayStart, to: latest, order: SORT_DIRECTIONS.asc });
+
+  // Each side is limited on its own: one query sorted by time would fill the limit with the rows
+  // furthest from the requested day.
+  const [earlier, later] = await Promise.all([
+    findCandidates({ from: earliest, to: dayEnd, order: SORT_DIRECTIONS.desc }),
+    findCandidates({ from: addMilliseconds(dayEnd, 1), to: latest, order: SORT_DIRECTIONS.asc }),
+  ]);
+
+  const distanceFromDay = ({ time }: { time: Date }) =>
+    Math.max(0, dayStart.getTime() - time.getTime(), time.getTime() - dayEnd.getTime());
+
+  return [...earlier, ...later]
+    .toSorted((a, b) => distanceFromDay(a) - distanceFromDay(b))
+    .slice(0, RECOMMENDATION_LIMIT);
 }

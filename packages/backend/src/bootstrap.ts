@@ -7,7 +7,7 @@ import path from 'path';
 
 // Load environment variables first
 const envPath = path.join(__dirname, `../../../.env.${process.env.NODE_ENV}`);
-dotenv.config({ path: envPath });
+if (process.env.NODE_ENV !== 'development' || !process.env.LAJUR_DEV_BIND) dotenv.config({ path: envPath });
 
 // Initialize monitoring services early (after env vars are loaded)
 // Note: imports are hoisted, but these function calls execute after dotenv.config()

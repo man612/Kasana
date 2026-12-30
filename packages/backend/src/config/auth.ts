@@ -107,6 +107,7 @@ export const auth = betterAuth({
       .map((o) => o.trim())
       .filter(Boolean),
     ...DEV_TRUSTED_ORIGINS,
+    ...(process.env.NODE_ENV === 'development' ? ['lajur-dev://'] : []),
     // Do not trust the original project's native callback scheme on independent Lajur. instances.
     // Apple posts the OAuth callback (response_mode=form_post) from its own origin.
     ...(appleClientSecret ? ['https://appleid.apple.com'] : []),

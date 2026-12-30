@@ -1,0 +1,139 @@
+import type { AccountApiResponse } from '@bt/shared/types/accounts';
+import type { TransactionModel, TransactionsSummaryResponse } from '@bt/shared/types/transactions/transactions';
+export type Account = Pick<
+  AccountApiResponse,
+  | 'name'
+  | 'id'
+  | 'status'
+  | 'currentBalance'
+  | 'currencyCode'
+  | 'accountCategory'
+  | 'userId'
+  | 'type'
+  | 'excludeFromStats'
+>;
+export type Entry = Pick<
+  TransactionModel,
+  'id' | 'note' | 'amount' | 'transactionType' | 'accountId' | 'categoryId' | 'transferNature' | 'paymentType'
+> & { time: string; reviewVersion: string };
+export type Summary = TransactionsSummaryResponse;
+export type Category = { id: string; key: string; name: string; parentId: string | null };
+export const zones = { WIB: 7, WITA: 8, WIT: 9 };
+export type Zone = keyof typeof zones;
+export function localTime(iso: string, zone: Zone) {
+  return new Date(Date.parse(iso) + zones[zone] * 3600000).toISOString();
+}
+export function period(iso: string, zone: Zone, offset = 0) {
+  const local = new Date(localTime(iso, zone));
+  const start = Date.UTC(local.getUTCFullYear(), local.getUTCMonth() + offset, 1, -zones[zone]);
+  const end = Date.UTC(local.getUTCFullYear(), local.getUTCMonth() + offset + 1, 1, -zones[zone]) - 1;
+  return { from: new Date(start).toISOString(), to: new Date(end).toISOString() };
+}
+const fmt = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
+export const money = (n: number) => (n < 0 ? '−' : '') + 'Rp' + fmt.format(Math.abs(n));
+export function amount(s: string) {
+  const value = Number(s);
+  if (!/^\d{1,12}$/.test(s) || !Number.isSafeInteger(value))
+    throw new Error('Masukkan rupiah bulat, maksimal 12 digit.');
+  return value;
+}
+export const payments = {
+  qris: 'QRIS',
+  cash: 'Tunai',
+  eWallet: 'E-wallet',
+  bankTransfer: 'Transfer bank',
+  virtualAccount: 'Virtual account',
+  emoneyCard: 'Kartu e-money',
+  payLater: 'PayLater',
+  debitCard: 'Debit',
+  creditCard: 'Kredit',
+  autoDebit: 'Autodebit',
+};
+export const kinds = {
+  cash: 'Tunai',
+  'current-account': 'Bank',
+  'digital-wallet': 'E-wallet',
+  saving: 'Tabungan',
+  'credit-card': 'Kartu kredit',
+  general: 'Lainnya',
+};
+const labels: Record<string, string> = {
+  food: 'Makan & minum',
+  shopping: 'Belanja',
+  housing: 'Rumah',
+  transportation: 'Transportasi',
+  vehicle: 'Kendaraan',
+  life: 'Gaya hidup',
+  communication: 'Komunikasi',
+  'financial-expenses': 'Biaya keuangan',
+  investments: 'Investasi',
+  income: 'Pendapatan',
+  other: 'Lainnya',
+};
+export const categoryName = (c?: Category) => (c ? (labels[c.key] ?? c.name) : 'Lainnya');
+export type Draft = {
+  kind: 'expense' | 'income' | 'transfer';
+  value: number;
+  note: string;
+  categoryId: string;
+  payment: string;
+  source: Account;
+  destination?: Account;
+  refund?: Entry;
+  planned?: boolean;
+  time: string;
+};
+export function command(d: Draft, key: string) {
+  const { source, destination, value, kind, refund } = d;
+  if (!Number.isSafeInteger(value) || value < 1 || value > 999999999999) throw new Error('Periksa nominal transaksi.');
+  const payload = { accountId: source.id, amount: value, note: d.note.trim(), paymentType: d.payment, time: d.time };
+  if (kind === 'transfer') {
+    if (!destination || destination.id === source.id) throw new Error('Pilih dua rekening berbeda.');
+    return {
+      key,
+      transfer: true,
+      body: {
+        review: { source: source.currentBalance, destination: destination.currentBalance },
+        payload: {
+          ...payload,
+          transactionType: 'expense',
+          transferNature: 'transfer_between_user_accounts',
+          destinationAccountId: destination.id,
+          destinationAmount: value,
+        },
+      },
+    };
+  }
+  if (!d.categoryId) throw new Error('Pilih kategori.');
+  return {
+    key,
+    transfer: false,
+    body: {
+      command: key,
+      operation: 'post',
+      accounts: [{ id: source.id, balance: source.currentBalance }],
+      rows: refund ? [{ id: refund.id, version: refund.reviewVersion }] : [],
+      payload: {
+        ...payload,
+        transactionType: kind,
+        categoryId: d.categoryId,
+        transferNature: 'not_transfer',
+        isPlanned: d.planned ?? false,
+        refundForTxId: refund?.id,
+      },
+    },
+  };
+}
+export type Pending = ReturnType<typeof command>;
+export function journalQuery(search: string, account: string) {
+  const q = new URLSearchParams({ isPlanned: 'false' });
+  if (search.replaceAll('.', '').length <= 12 && /^[0-9.]+$/.test(search)) {
+    const n = Number(search.replaceAll('.', ''));
+    if (n) {
+      q.set('amountGte', String(n));
+      q.set('amountLte', String(n));
+    }
+  } else if (search.trim()) q.set('noteSearch', search.trim());
+  if (account) q.set('accountIds', account);
+  return q.toString();
+}

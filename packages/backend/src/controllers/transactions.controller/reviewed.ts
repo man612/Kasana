@@ -1,0 +1,99 @@
+import { ACCOUNT_CATEGORIES, PAYMENT_TYPES } from '@bt/shared/types';
+import { createController } from '@controllers/helpers/controller-factory';
+import { ValidationError } from '@js/errors';
+import { createKeyedTransfer } from '@services/transactions/create-keyed-transfer';
+import { readBookReceipt, runBookCommand, settleBookCommand } from '@services/transactions/reviewed-command';
+import { z } from 'zod';
+
+import { createTransactionBodySchema } from './schemas';
+
+const uuid = z.string().uuid();
+const rupiah = z.number().int().min(-999_999_999_999).max(999_999_999_999);
+const review = {
+  command: uuid,
+  accounts: z
+    .array(z.strictObject({ id: uuid, balance: z.number().int() }))
+    .min(1)
+    .max(1000),
+  rows: z.array(z.strictObject({ id: uuid, version: uuid })).max(1000),
+};
+const settings = z.strictObject({
+  opening: rupiah,
+  credit: rupiah.nonnegative(),
+  kind: z.enum(ACCOUNT_CATEGORIES),
+  payment: z.enum(PAYMENT_TYPES).nullable(),
+});
+const body = z.discriminatedUnion('operation', [
+  z.strictObject({
+    ...review,
+    operation: z.literal('configure'),
+    payload: z.strictObject({ before: settings, after: settings }),
+  }),
+  z.strictObject({
+    ...review,
+    operation: z.literal('tags'),
+    payload: z.strictObject({
+      tag: uuid,
+      name: z.string().min(1).max(255),
+      add: z.boolean(),
+      prior: z.array(z.array(uuid).max(20)).min(1).max(20),
+    }),
+  }),
+  z.strictObject({ ...review, operation: z.literal('post'), payload: createTransactionBodySchema }),
+  z.strictObject({
+    ...review,
+    operation: z.literal('adjust'),
+    payload: z.strictObject({
+      targetBalance: rupiah,
+      note: z.string().max(1000).optional(),
+      time: z.string().datetime().optional(),
+    }),
+  }),
+  z.strictObject({
+    ...review,
+    operation: z.literal('edit'),
+    payload: z.strictObject({
+      note: z.string().max(1000),
+      amount: rupiah.positive().optional(),
+      secondAmount: rupiah.positive().optional(),
+    }),
+  }),
+  z.strictObject({ ...review, operation: z.enum(['trash', 'restore', 'purge']) }),
+]);
+
+export const reviewed = createController(z.object({ body }), async ({ user, body }) => ({
+  data: await runBookCommand(user.id, body),
+}));
+
+export const receipt = createController(z.object({}), async ({ user, req, res }) => {
+  res.set('Cache-Control', 'private, no-store');
+  const key = uuid.safeParse(req.get('Idempotency-Key'));
+  if (!key.success) throw new ValidationError({ message: 'Expected a command UUID.' });
+  return { data: await readBookReceipt(user.id, key.data) };
+});
+
+export const settle = createController(
+  z.object({ body: z.strictObject({ command: uuid, source: uuid }) }),
+  async ({ user, body, res }) => {
+    res.set('Cache-Control', 'private, no-store');
+    return { data: await settleBookCommand(user.id, body.command, body.source) };
+  },
+);
+
+const safeBalance = z.number().int().min(Number.MIN_SAFE_INTEGER).max(Number.MAX_SAFE_INTEGER);
+export const reviewedTransfer = createController(
+  z.object({
+    body: z.strictObject({
+      review: z.strictObject({ source: safeBalance, destination: safeBalance }),
+      payload: createTransactionBodySchema,
+    }),
+  }),
+  async ({ user, body, req }) => ({
+    data: await createKeyedTransfer({
+      actor: user.id,
+      key: req.get('Idempotency-Key') ?? '',
+      body: body.payload,
+      review: body.review,
+    }),
+  }),
+);

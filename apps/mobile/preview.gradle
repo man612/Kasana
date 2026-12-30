@@ -1,0 +1,15 @@
+// Optional Windows bridge slot. Use only with the original local debug keystore.
+// Does not change the source namespace or touch application data.
+gradle.beforeProject { p ->
+    if (p.path != ':app') return
+    p.pluginManager.withPlugin('com.android.application') {
+        p.extensions.getByName('androidComponents').finalizeDsl { dsl ->
+            if (dsl.defaultConfig.applicationId != 'id.lajur.lab.preview') {
+                throw new GradleException('Expected the Lajur Expo development package')
+            }
+            def key = new File(System.getenv('ANDROID_USER_HOME'), 'debug.keystore')
+            if (!key.isFile()) throw new GradleException('Missing original Android debug keystore')
+            dsl.signingConfigs.getByName('debug').storeFile = key
+        }
+    }
+}

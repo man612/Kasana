@@ -11,6 +11,7 @@ import {
   BUDGET_SUGGESTION_TRANSPORT,
 } from '@bt/shared/types';
 import { Money } from '@common/types/money';
+import { isIdrOnlyBetaEnabled } from '@services/currencies/idr-beta-policy';
 import cc from 'currency-codes';
 import { z } from 'zod';
 
@@ -103,6 +104,7 @@ export const currencyCode = () =>
     .trim()
     .toUpperCase()
     .length(3)
+    .refine((code) => !isIdrOnlyBetaEnabled() || code === 'IDR', { message: 'Lajur hanya mendukung IDR.' })
     .refine((code) => cc.code(code) !== undefined, {
       message: 'Invalid currency code. Use an ISO 4217 code, e.g. "USD".',
     });

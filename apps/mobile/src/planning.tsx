@@ -1,0 +1,269 @@
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { CalendarPlus, Plus } from 'lucide-react-native';
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { api } from './api';
+import { amount, localTime, money, type Zone, type Account, type Entry } from './ledger';
+import { Button, Card, Choices, Enter, Field, Notice, Sheet, T, s, colors } from './ui';
+
+const names = { vehicles: 'Garasi', loans: 'Pinjaman', portfolios: 'Investasi', budgets: 'Anggaran' };
+type Family = keyof typeof names;
+type Vehicle = { id: string; make: string; model: string; year: number; account: Account };
+type Loan = Account & { loanDetails: { interestRate: number; termMonths: number | null } };
+type Named = { name: string; id: string };
+type Projection = { accountId: string; count: number; plannedDelta: number };
+const paths = {
+  vehicles: '/vehicles',
+  loans: '/loans',
+  portfolios: '/investments/portfolios',
+  budgets: '/budget-plans',
+};
+const currentDay = (zone: Zone) => localTime(new Date().toISOString(), zone).slice(0, 10);
+export function Planning({
+  accounts,
+  zone,
+  hidden,
+  plan,
+  refresh,
+}: {
+  accounts: Account[];
+  zone: Zone;
+  hidden: boolean;
+  plan?: () => void;
+  refresh: () => Promise<void>;
+}) {
+  const [kind, select] = useState<Family>('budgets');
+  const [adding, add] = useState(false);
+  const schedule = useQuery({
+    queryKey: ['book', 'planned'],
+    queryFn: async () => ({
+      rows: await api<Entry[]>('/transactions?isPlanned=true&order=ASC&limit=100'),
+      totals: await api<Projection[]>('/transactions/planned-summary'),
+    }),
+  });
+  const show = (n: number) => (hidden ? '••••••' : money(n));
+  const data = useQuery({
+    queryKey: ['book', 'family', kind, hidden],
+    queryFn: async () => {
+      const path = paths[kind];
+      if (kind === 'vehicles')
+        return (await api<Vehicle[]>(path)).map((v) => ({
+          id: v.id,
+          name: v.make + ' ' + v.model + ' · ' + v.year,
+          info: v.account ? show(v.account.currentBalance) : 'Belum dinilai',
+        }));
+      if (kind === 'loans')
+        return (await api<Loan[]>(path)).map((l) => ({
+          id: l.id,
+          name: l.name,
+          info: show(Math.abs(l.currentBalance)) + ' · ' + l.loanDetails.interestRate + '% per tahun',
+        }));
+      if (kind === 'portfolios')
+        return (await api<{ data: Named[] }>(path)).data.map((p) => ({ ...p, info: 'Portofolio · IDR' }));
+      return (await api<(Named & { anchorDate: string })[]>(path)).map((p) => ({
+        ...p,
+        info: 'Bulanan · mulai ' + p.anchorDate,
+      }));
+    },
+  });
+  return (
+    <Enter>
+      <View style={s.spread}>
+        <T face="section">Kalender</T>
+        <Button
+          title="Jadwalkan"
+          variant="link"
+          icon={CalendarPlus}
+          disabled={!accounts.length || !plan}
+          onPress={() => plan?.()}
+        />
+      </View>
+      <Notice message={schedule.error?.message} />
+      {schedule.data?.totals.map((p) => {
+        const a = accounts.find((x) => x.id === p.accountId);
+        if (!a) return null;
+        return (
+          <Card key={a.id}>
+            <T face="caption" tone={colors.muted}>
+              Proyeksi {a.name} · {p.count} rencana
+            </T>
+            <T face="section">{show(a.currentBalance + p.plannedDelta)}</T>
+          </Card>
+        );
+      })}
+      {schedule.data?.rows.length === 0 && (
+        <T tone={colors.muted}>Belum ada rencana. Saldo baru berubah saat transaksi dicatat.</T>
+      )}
+      {schedule.data?.rows.map((r) => (
+        <View key={r.id} style={s.spread}>
+          <View style={s.grow}>
+            <T>{r.note || accounts.find((a) => a.id === r.accountId)?.name || 'Rencana'}</T>
+            <T tone={colors.muted} face="caption">
+              {localTime(r.time, zone).slice(0, 10)} · {zone}
+            </T>
+          </View>
+          <T>{show((r.transactionType === 'income' ? 1 : -1) * r.amount)}</T>
+        </View>
+      ))}
+      {schedule.data?.rows.length === 100 && <T tone={colors.muted}>Menampilkan 100 jadwal pertama.</T>}
+      <View style={s.line} />
+      <T face="section">Kelola keuangan</T>
+      <Choices items={names} value={kind} select={(k) => select(k as Family)} />
+      <Notice message={data.error?.message} />
+      {data.data?.map((d) => (
+        <Card key={d.id}>
+          <T face="button">{d.name}</T>
+          <T tone={colors.muted}>{d.info}</T>
+        </Card>
+      ))}
+      {kind === 'budgets' && !accounts.length ? (
+        <T>Tambahkan rekening untuk membuat anggaran.</T>
+      ) : (
+        <Button
+          title={
+            'Tambah ' +
+            (kind === 'vehicles' ? 'kendaraan' : kind === 'portfolios' ? 'portofolio' : names[kind].toLowerCase())
+          }
+          icon={Plus}
+          onPress={() => add(true)}
+        />
+      )}
+      {adding && (
+        <ResourceForm
+          kind={kind}
+          zone={zone}
+          accounts={accounts}
+          close={() => add(false)}
+          done={() => {
+            add(false);
+            void refresh();
+          }}
+        />
+      )}
+    </Enter>
+  );
+}
+function ResourceForm({
+  kind,
+  zone,
+  accounts,
+  done,
+  close,
+}: {
+  kind: Family;
+  zone: Zone;
+  accounts: Account[];
+  done: () => void;
+  close: () => void;
+}) {
+  const [name, setName] = useState('');
+  const [accountId, setAccount] = useState(accounts[0]?.id ?? '');
+  const [price, setPrice] = useState('');
+  const [make, setMake] = useState('');
+  const [model, setModel] = useState('');
+  const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [vehicleClass, setClass] = useState('motorcycle');
+  const [date, setDate] = useState(currentDay(zone));
+  const [months, setMonths] = useState('12');
+  const [interest, setInterest] = useState('0');
+  const save = useMutation({
+    mutationFn: async () => {
+      const common = { name: name.trim(), currencyCode: 'IDR' };
+      if (kind === 'portfolios') return api(paths[kind], { name: common.name, displayCurrencyCode: 'IDR' });
+      if (kind === 'budgets')
+        return api(paths[kind], {
+          name: common.name,
+          accountIds: [accountId],
+          anchorDate: currentDay(zone).slice(0, 8) + '01',
+          type: 'category_caps',
+          cadence: 'months',
+          intervalN: 1,
+        });
+      const value = amount(price);
+      if (
+        !value ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+        !Number.isFinite(Date.parse(date)) ||
+        new Date(date).toISOString().slice(0, 10) !== date ||
+        date > currentDay(zone)
+      )
+        throw new Error('Periksa tanggal dan nominal.');
+      if (kind === 'vehicles')
+        return api(paths[kind], {
+          ...common,
+          make,
+          model,
+          year: amount(year),
+          vehicleClass,
+          purchaseDate: date,
+          purchasePrice: value,
+        });
+      if (!/^\d{1,2}([.,]\d{1,4})?$/.test(interest)) throw new Error('Masukkan suku bunga tahunan.');
+      return api(paths[kind], {
+        ...common,
+        loanType: 'personal',
+        originalPrincipal: value,
+        initialBalance: value,
+        interestRate: Number(interest.replace(',', '.')),
+        startDate: date,
+        termMonths: amount(months),
+      });
+    },
+    onSuccess: done,
+  });
+  return (
+    <Sheet
+      title={names[kind]}
+      close={() => {
+        if (!save.isPending) close();
+      }}
+    >
+      <Field title="Nama" onChangeText={setName} value={name} maxLength={60} />
+      {kind === 'budgets' && (
+        <Choices
+          title="Rekening anggaran bulanan"
+          items={Object.fromEntries(accounts.map((a) => [a.id, a.name]))}
+          value={accountId}
+          select={setAccount}
+        />
+      )}
+      {kind === 'vehicles' && (
+        <>
+          <Choices
+            title="Jenis"
+            items={{ motorcycle: 'Motor', sedan: 'Sedan', suv: 'SUV', ev: 'Listrik', other: 'Lainnya' }}
+            value={vehicleClass}
+            select={setClass}
+          />
+          <Field title="Merek" value={make} onChangeText={setMake} />
+          <Field title="Model" value={model} onChangeText={setModel} />
+          <Field title="Tahun" value={year} onChangeText={setYear} keyboardType="number-pad" maxLength={4} />
+        </>
+      )}
+      {(kind === 'vehicles' || kind === 'loans') && (
+        <>
+          <Field
+            title={kind === 'vehicles' ? 'Harga beli (Rp)' : 'Pokok pinjaman baru (Rp)'}
+            value={price}
+            onChangeText={setPrice}
+            keyboardType="number-pad"
+          />
+          <Field
+            title={(kind === 'vehicles' ? 'Tanggal beli' : 'Tanggal mulai') + ' (YYYY-MM-DD)'}
+            value={date}
+            onChangeText={setDate}
+          />
+        </>
+      )}
+      {kind === 'loans' && (
+        <>
+          <Field title="Bunga per tahun (%)" keyboardType="decimal-pad" value={interest} onChangeText={setInterest} />
+          <Field title="Jangka waktu (bulan)" keyboardType="number-pad" value={months} onChangeText={setMonths} />
+        </>
+      )}
+      <Notice message={save.error?.message} />
+      <Button title="Simpan" disabled={!name.trim() || save.isPending} onPress={() => save.mutate()} />
+    </Sheet>
+  );
+}

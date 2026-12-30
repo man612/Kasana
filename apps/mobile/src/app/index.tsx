@@ -1,0 +1,397 @@
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { BookOpen, House, CalendarDays, Plus, Settings2, Wallet } from 'lucide-react-native';
+import { useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  AppState,
+  BackHandler,
+  Platform,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { api, auth, ApiError, bootstrap, storage, submit } from '../api';
+import { AccountForm, TransactionForm } from '../forms';
+import {
+  journalQuery,
+  money,
+  zones,
+  type Zone,
+  type Account,
+  type Category,
+  type Entry,
+  type Pending,
+} from '../ledger';
+import { Login } from '../login';
+import { Planning } from '../planning';
+import { Button, Brand, Card, Choices, Field, Notice, Sheet, T, s, colors, sizes } from '../ui';
+import { Balance, AccountList, Detail, Entries } from '../views';
+
+function Wait({ error, retry }: { error?: string; retry?: () => void }) {
+  return (
+    <SafeAreaView style={[s.screen, { justifyContent: 'center' }]}>
+      <View style={s.body}>
+        <Brand />
+        {error ? (
+          <>
+            <Notice message={error} />
+            {retry && <Button title="Coba lagi" onPress={retry} />}
+          </>
+        ) : (
+          <ActivityIndicator color={colors.mint} />
+        )}
+      </View>
+    </SafeAreaView>
+  );
+}
+export default function Index() {
+  const session = auth.useSession();
+  const id = session.data?.user.id;
+  const cache = useQueryClient();
+  useEffect(() => {
+    if (!id) cache.clear();
+  }, [id, cache]);
+  if (session.isPending) return <Wait />;
+  if (session.error && !id) return <Wait error="Server Lajur tidak terhubung." retry={() => session.refetch()} />;
+  return id ? <Book key={id} id={id} /> : <Login />;
+}
+const tabs = {
+  home: { title: 'Beranda', icon: House },
+  accounts: { title: 'Rekening', icon: Wallet },
+  journal: { title: 'Jurnal', icon: BookOpen },
+  plans: { title: 'Rencana', icon: CalendarDays },
+};
+type Tab = keyof typeof tabs;
+type Overlay = 'plan' | 'settings' | 'account' | 'transaction' | 'detail' | 'refund';
+const pageSize = 25;
+function Book({ id }: { id: string }) {
+  const cache = useQueryClient();
+  const [tab, setTab] = useState<Tab>('home');
+  const [overlay, show] = useState<Overlay>();
+  const [detail, setDetail] = useState<Entry>();
+  const [filter, filterBy] = useState('');
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+  const [hidden, hide] = useState(false);
+  const [zone, setZone] = useState<Zone>('WIB');
+  const [pending, setPending] = useState<Pending>();
+  const lock = useRef(false);
+  const key = 'lajur.' + id + '.pending';
+  const init = useQuery({
+    queryKey: ['user', id],
+    staleTime: Infinity,
+    retry: false,
+    queryFn: async () => {
+      const p = await storage.read(key);
+      if (p) setPending(JSON.parse(p));
+      const tz = await storage.read(key + '.zone');
+      if (tz && Object.hasOwn(zones, tz)) setZone(tz as Zone);
+      return bootstrap();
+    },
+  });
+  const enabled = !!init.data;
+  const accounts = useQuery({
+    queryKey: ['book', id, 'accounts'],
+    queryFn: () => api<Account[]>('/accounts'),
+    enabled,
+  });
+  const categories = useQuery({
+    queryKey: ['book', id, 'categories'],
+    queryFn: () => api<Category[]>('/categories'),
+    enabled,
+  });
+  const list = journalQuery(tab === 'journal' ? query : '', tab === 'journal' ? filter : '');
+  const journal = useInfiniteQuery({
+    queryKey: ['book', id, 'journal', list],
+    enabled: enabled && (tab === 'home' || tab === 'journal'),
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
+      api<Entry[]>('/transactions?' + list + '&limit=' + pageSize + '&offset=' + pageParam, undefined, {
+        'X-Lajur-Review': '1',
+      }),
+    getNextPageParam: (last, pages) => (last.length === pageSize ? pages.length * pageSize : undefined),
+  });
+  function refresh() {
+    return cache.invalidateQueries({ queryKey: ['book'] });
+  }
+  useEffect(() => {
+    const t = setTimeout(() => setQuery(search), 280);
+    return () => clearTimeout(t);
+  }, [search]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        void cache.invalidateQueries({ queryKey: ['book'] });
+        void auth.getSession();
+      }
+    });
+    return () => sub.remove();
+  }, [cache]);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (tab === 'home') return false;
+      setTab('home');
+      return true;
+    });
+    return () => sub.remove();
+  }, [tab]);
+  const save = useMutation({
+    mutationFn: async (p: Pending) => {
+      if (lock.current || (pending && p.key !== pending.key)) throw new Error('Selesaikan transaksi sebelumnya.');
+      lock.current = true;
+      try {
+        await storage.write(key, JSON.stringify(p));
+        setPending(p);
+        show(undefined);
+        await submit(p);
+        await storage.write(key, null);
+        setPending(undefined);
+      } catch (e) {
+        if (e instanceof ApiError && [400, 409, 422].includes(e.status)) {
+          await storage.write(key, null);
+          setPending(undefined);
+        }
+        throw e;
+      } finally {
+        lock.current = false;
+      }
+    },
+    onSettled: refresh,
+  });
+  const logout = useMutation({
+    mutationFn: async () => {
+      const result = await auth.signOut();
+      if (result.error) throw new Error('Keluar gagal. Coba lagi.');
+    },
+  });
+  const error = init.error ?? accounts.error ?? categories.error ?? journal.error;
+  useEffect(() => {
+    if (error instanceof ApiError && error.status === 401) void auth.signOut();
+  }, [error, cache]);
+  if (init.error || (!accounts.data && accounts.error))
+    return (
+      <Wait
+        error={error?.message}
+        retry={() => {
+          void init.refetch();
+          void refresh();
+        }}
+      />
+    );
+  if (!init.data || !accounts.data) return <Wait />;
+  const all = accounts.data.filter(
+    (a) => a.userId === init.data.id && a.status === 'active' && a.currencyCode === 'IDR',
+  );
+  const usable = all.filter(
+    (a) =>
+      a.type === 'system' &&
+      !['loan', 'vehicle', 'investment'].includes(a.accountCategory) &&
+      Number.isSafeInteger(a.currentBalance),
+  );
+  const total = all.filter((a) => !a.excludeFromStats).reduce((sum, a) => sum + a.currentBalance, 0);
+  const rows = journal.data?.pages.flat() ?? [];
+  const close = () => show(undefined);
+  const openJournal = (a = '') => {
+    setSearch('');
+    setQuery('');
+    filterBy(a);
+    setTab('journal');
+  };
+  const home = tab === 'home';
+  const create = () => show('account');
+  const add = () => show(usable.length ? 'transaction' : 'account');
+  const pendingError = save.error?.message;
+  return (
+    <SafeAreaView style={s.screen}>
+      <View style={[s.body, s.spread]}>
+        {home ? <Brand /> : <T face="title">{tabs[tab].title}</T>}
+        <Button title="Pengaturan" icon={Settings2} iconOnly variant="soft" onPress={() => show('settings')} />
+      </View>
+      <ScrollView
+        key={tab}
+        contentContainerStyle={s.body}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl refreshing={accounts.isRefetching} tintColor={colors.mint} onRefresh={refresh} />
+        }
+      >
+        <Notice message={error?.message} />
+        <Notice message={pendingError} />
+        {pending && (
+          <Card>
+            <T face="button">{save.isPending ? 'Menyimpan…' : 'Belum terkonfirmasi'}</T>
+            <T>
+              {money(pending.body.payload.amount)} · {pending.body.payload.note || 'Transaksi'}
+            </T>
+            {!save.isPending && (
+              <>
+                <T tone={colors.muted}>Periksa jurnal. Mencoba lagi memakai nomor transaksi yang sama.</T>
+                <Button title="Kirim ulang" onPress={() => save.mutate(pending)} />
+              </>
+            )}
+          </Card>
+        )}
+        {home && (
+          <Balance
+            accountIds={all
+              .filter((a) => !a.excludeFromStats)
+              .map((a) => a.id)
+              .join(',')}
+            total={total}
+            zone={zone}
+            hidden={hidden}
+            toggle={() => hide(!hidden)}
+          />
+        )}
+        {tab === 'plans' ? (
+          <Planning
+            accounts={usable}
+            hidden={hidden}
+            zone={zone}
+            plan={pending ? undefined : () => show('plan')}
+            refresh={refresh}
+          />
+        ) : !all.length ? (
+          <Card>
+            <T face="section">Rekening pertama</T>
+            <T tone={colors.muted}>Mulai dengan saldo tunai, bank, atau e-wallet.</T>
+            <Button title="Tambah rekening" onPress={create} icon={Plus} />
+          </Card>
+        ) : tab === 'accounts' ? (
+          <AccountList accounts={all} hidden={hidden} open={openJournal} create={create} />
+        ) : (
+          <>
+            {home ? (
+              <View style={s.spread}>
+                <T face="section">Transaksi terbaru</T>
+                <Button title="Lihat semua" variant="link" onPress={() => openJournal()} />
+              </View>
+            ) : (
+              <>
+                <Field
+                  title="Cari di jurnal"
+                  placeholder="Catatan atau nominal rupiah"
+                  value={search}
+                  onChangeText={setSearch}
+                  maxLength={80}
+                />
+                <Choices
+                  value={filter}
+                  select={filterBy}
+                  items={{ '': 'Semua', ...Object.fromEntries(all.map((a) => [a.id, a.name])) }}
+                />
+              </>
+            )}
+            {journal.isPending ? (
+              <ActivityIndicator color={colors.mint} />
+            ) : (
+              <Entries
+                rows={home ? rows.slice(0, 5) : rows}
+                accounts={all}
+                categories={categories.data ?? []}
+                hidden={hidden}
+                zone={zone}
+                select={(row) => {
+                  setDetail(row);
+                  show('detail');
+                }}
+              />
+            )}
+            {!home && journal.hasNextPage && (
+              <Button
+                variant="soft"
+                title="Muat lagi"
+                disabled={journal.isFetchingNextPage}
+                onPress={() => journal.fetchNextPage()}
+              />
+            )}
+          </>
+        )}
+      </ScrollView>
+      <View style={[s.body, s.row, s.dock]}>
+        {(Object.keys(tabs) as Tab[]).map((k) => {
+          const { icon: Icon, title } = tabs[k],
+            tone = k === tab ? colors.mint : colors.muted;
+          return (
+            <Pressable
+              key={k}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: k === tab }}
+              style={s.tab}
+              onPress={() => (k === 'journal' ? openJournal() : setTab(k))}
+            >
+              <Icon size={sizes.icon} color={tone} />
+              <T face="caption" tone={tone}>
+                {title}
+              </T>
+            </Pressable>
+          );
+        })}
+        <Button
+          iconOnly
+          title={usable.length ? 'Tambah transaksi' : 'Buat rekening'}
+          icon={Plus}
+          disabled={!!pending || save.isPending}
+          onPress={add}
+        />
+      </View>
+      {overlay === 'settings' && (
+        <Sheet title="Pengaturan" close={close}>
+          <Choices
+            title="Zona waktu jurnal"
+            value={zone}
+            items={Object.fromEntries(Object.keys(zones).map((k) => [k, k]))}
+            select={(k) => {
+              setZone(k as Zone);
+              void storage.write(key + '.zone', k);
+            }}
+          />
+          <T tone={colors.muted}>Indonesia · Rupiah (IDR)</T>
+          <Notice message={logout.error?.message} />
+          <Button
+            variant="soft"
+            title="Keluar"
+            disabled={logout.isPending || save.isPending}
+            onPress={() => logout.mutate()}
+          />
+        </Sheet>
+      )}
+      {overlay === 'account' && (
+        <AccountForm
+          close={close}
+          done={() => {
+            close();
+            void refresh();
+          }}
+        />
+      )}
+      {overlay === 'detail' && detail && (
+        <Sheet title="Detail transaksi" close={close}>
+          <Detail
+            entry={detail}
+            zone={zone}
+            refund={() => {
+              if (!pending) show('refund');
+            }}
+          />
+        </Sheet>
+      )}
+      {(overlay === 'transaction' || overlay === 'plan' || overlay === 'refund') && (
+        <TransactionForm
+          zone={zone}
+          planning={overlay === 'plan'}
+          accounts={usable}
+          categories={categories.data ?? []}
+          initial={usable.some((a) => a.id === filter) ? filter : ''}
+          refund={overlay === 'refund' ? detail : undefined}
+          close={close}
+          save={(p) => save.mutateAsync(p)}
+        />
+      )}
+    </SafeAreaView>
+  );
+}

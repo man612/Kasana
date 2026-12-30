@@ -77,7 +77,7 @@ if (isTest) {
   // Dev: use HTTPS if local certs exist, otherwise fall back to HTTP
   const certPath = path.join(__dirname, '../../../docker/dev/certs/cert.pem');
   const keyPath = path.join(__dirname, '../../../docker/dev/certs/key.pem');
-  const certsExist = fs.existsSync(certPath) && fs.existsSync(keyPath);
+  const certsExist = !process.env.LAJUR_DEV_BIND && fs.existsSync(certPath) && fs.existsSync(keyPath);
 
   if (certsExist) {
     const httpsOptions = {
@@ -91,7 +91,9 @@ if (isTest) {
     logger.info(`SSL certificates not found at ${certPath} and ${keyPath}`);
     logger.info('Running in HTTP mode. For HTTPS, run: cd docker/dev/certs && mkcert localhost 127.0.0.1 ::1');
 
-    serverInstance = app.listen(app.get('port'), () => onServerReady({ protocol: 'http' }));
+    serverInstance = app.listen(app.get('port'), process.env.LAJUR_DEV_BIND || '0.0.0.0', () =>
+      onServerReady({ protocol: 'http' }),
+    );
   }
 }
 

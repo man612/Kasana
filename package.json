@@ -7,12 +7,13 @@
   "workspaces": [
     "packages/backend",
     "packages/frontend",
-    "packages/shared"
+    "packages/shared",
+    "apps/mobile"
   ],
   "scripts": {
-    "lint": "npm -w budget-tracker-be run lint && npm -w budget-tracker-fe run lint",
-    "typecheck": "npm -w budget-tracker-be run typecheck && npm -w budget-tracker-fe run typecheck",
-    "test": "cross-env NODE_ENV=test npm -w packages/backend run test && npm -w packages/frontend run test",
+    "lint": "npm -w budget-tracker-be run lint && npm -w budget-tracker-fe run lint && npm -w apps/mobile run lint",
+    "typecheck": "npm -w budget-tracker-be run typecheck && npm -w budget-tracker-fe run typecheck && npm -w apps/mobile run typecheck",
+    "test": "cross-env NODE_ENV=test npm -w packages/backend run test && npm -w packages/frontend run test && npm -w apps/mobile test",
     "generate-ssl-certs": "chmod +x ./scripts/generate-ssl-certs.sh && ./scripts/generate-ssl-certs.sh",
     "release:bump": "npm version -w packages/frontend --no-git-tag-version",
     "docker:dev": "bash ./scripts/docker-dev.sh up",
@@ -51,18 +52,18 @@
     "typescript": "^5.9.3"
   },
   "overrides": {
+    "@jest/reporters@30.5.0": "file:patches/dev-jest-packages/jest-reporters-30.5.0.tgz",
     "decode-uri-component": "0.5.1",
+    "glob@>=9 <14.0.6": "14.0.6",
+    "jest-config@30.5.0": "file:patches/dev-jest-packages/jest-config-30.5.0.tgz",
+    "jest-runtime@30.5.0": "file:patches/dev-jest-packages/jest-runtime-30.5.0.tgz",
+    "minimatch@>=7 <11.0.8": "11.0.10",
     "oxfmt": {
       "tinypool": "2.2.0"
     },
     "sequelize": {
       "uuid": "^11.1.1"
     },
-    "glob@>=9 <14.0.6": "14.0.6",
-    "minimatch@>=7 <11.0.8": "11.0.10",
-    "jest-config@30.5.0": "file:patches/dev-jest-packages/jest-config-30.5.0.tgz",
-    "@jest/reporters@30.5.0": "file:patches/dev-jest-packages/jest-reporters-30.5.0.tgz",
-    "jest-runtime@30.5.0": "file:patches/dev-jest-packages/jest-runtime-30.5.0.tgz",
     "test-exclude@7.0.2": "file:patches/dev-jest-packages/test-exclude-7.0.2.tgz"
   },
   "volta": {

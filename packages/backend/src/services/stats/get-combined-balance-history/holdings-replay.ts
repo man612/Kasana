@@ -126,7 +126,8 @@ export const computeHoldingsValueByDate = ({
         if (currentPrice !== null) {
           const marketValueInSecurityCurrency = effectiveQuantity * currentPrice;
           const exchangeRate = getExchangeRate(holding.currencyCode, dateStr);
-          const marketValueInBaseCurrency = Math.floor(marketValueInSecurityCurrency * exchangeRate);
+          // The caller converts the combined cash and holdings to minor units once.
+          const marketValueInBaseCurrency = marketValueInSecurityCurrency * exchangeRate;
           totalValueForDate += marketValueInBaseCurrency;
         } else {
           // No price for this day — value the holding at cost basis so the line

@@ -204,10 +204,6 @@ if (isPerfDebugEnabled) {
   registerPerfQueryHooks(sequelize);
 }
 
-if (process.env.NODE_ENV === 'development') {
-  console.log('DBConfig', DBConfig);
-}
-
 connection.sequelize = sequelize;
 connection.Sequelize = Sequelize;
 

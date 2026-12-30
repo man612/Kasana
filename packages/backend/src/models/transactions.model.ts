@@ -40,17 +40,14 @@ import {
 } from '@models/transactions-balance-hooks';
 import { trashedWhere } from '@models/transactions-query/deletion-where';
 import { HAS_ATTACHMENTS_SQL, buildOrderClause } from '@models/transactions-query/filter-expressions';
-import { type FindWithFiltersWhereOptions, buildFindWithFiltersWhere } from '@models/transactions-query/find-with-filters-where';
+import {
+  type FindWithFiltersWhereOptions,
+  buildFindWithFiltersWhere,
+} from '@models/transactions-query/find-with-filters-where';
 import { CompletenessPolicy, ExcludedAccountsPolicy } from '@models/transactions-query/policies';
 import { callerFrame, capPolicy, completenessToPagination } from '@models/transactions-query/where-builders';
 import Users from '@models/users.model';
-import {
-  Op,
-  FindAttributeOptions,
-  Includeable,
-  ProjectionAlias,
-  literal,
-} from 'sequelize';
+import { Op, FindAttributeOptions, Includeable, ProjectionAlias, literal } from 'sequelize';
 import {
   Table,
   BeforeCreate,
@@ -204,6 +201,9 @@ export type PaymentLinkSnapshot = PaymentLinkFields & { tagIds: string[] };
 export default class Transactions extends Model {
   @Column(IdColumn())
   declare id: RecordId;
+
+  @Column({ type: DataType.UUID, allowNull: false, defaultValue: DataType.UUIDV4 })
+  declare reviewVersion: string;
 
   @MoneyField({ storage: 'cents' })
   declare amount: Money;

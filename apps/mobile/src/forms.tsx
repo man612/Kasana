@@ -1,0 +1,250 @@
+import { useMutation } from '@tanstack/react-query';
+import { randomUUID } from 'expo-crypto';
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { api } from './api';
+import {
+  localTime,
+  zones,
+  type Zone,
+  amount,
+  categoryName,
+  command,
+  kinds,
+  money,
+  payments,
+  type Account,
+  type Category,
+  type Draft,
+  type Pending,
+  type Entry,
+} from './ledger';
+import { Button, Card, Choices, Field, Notice, Sheet, T, colors, s } from './ui';
+
+const digits = (v: string) => v.replace(/\D/g, '').slice(0, 12);
+export function AccountForm({ done, close }: { done: () => void; close: () => void }) {
+  const [name, setName] = useState('');
+  const [start, setStart] = useState('');
+  const [kind, setKind] = useState('cash');
+  const save = useMutation({
+    mutationFn: () =>
+      api('/accounts', {
+        currencyCode: 'IDR',
+        name: name.trim(),
+        initialBalance: amount(start || '0'),
+        accountCategory: kind,
+      }),
+    onSuccess: done,
+  });
+  return (
+    <Sheet
+      title="Rekening baru"
+      close={() => {
+        if (!save.isPending) close();
+      }}
+    >
+      <Field
+        title="Nama rekening"
+        value={name}
+        onChangeText={setName}
+        maxLength={60}
+        placeholder="Misalnya, BCA Harian"
+      />
+      <Choices title="Jenis rekening" value={kind} select={setKind} items={kinds} />
+      <Field
+        title="Saldo awal (Rp)"
+        value={start}
+        keyboardType="number-pad"
+        onChangeText={(v) => setStart(digits(v))}
+        placeholder="0"
+      />
+      <Notice message={save.error?.message} />
+      <Button title="Simpan rekening" disabled={!name.trim() || save.isPending} onPress={() => save.mutate()} />
+    </Sheet>
+  );
+}
+export function TransactionForm({
+  planning,
+  zone,
+  accounts,
+  categories,
+  initial,
+  close,
+  save,
+  refund,
+}: {
+  planning: boolean;
+  zone: Zone;
+  accounts: Account[];
+  categories: Category[];
+  initial: string;
+  close: () => void;
+  save: (p: Pending) => Promise<void>;
+  refund?: Entry;
+}) {
+  const [date, setDate] = useState(localTime(new Date(Date.now() + 86400000).toISOString(), zone).slice(0, 10));
+  const [kind, setKind] = useState<Draft['kind']>(refund ? 'income' : 'expense');
+  const [sourceId, setSource] = useState(refund?.accountId || initial || accounts[0]?.id);
+  const [dest, setDest] = useState('');
+  const [value, setValue] = useState(refund ? String(refund.amount) : '');
+  const [payment, setPayment] = useState('qris');
+  const [category, setCategory] = useState(refund?.categoryId || '');
+  const [note, setNote] = useState(refund ? 'Pengembalian dana' : '');
+  const [review, setReview] = useState<Pending>();
+  const [error, setError] = useState('');
+  const source = accounts.find((a) => a.id === sourceId);
+  const destination = accounts.find((a) => a.id === dest);
+  const isTransfer = kind === 'transfer';
+  const options = Object.fromEntries(accounts.map((a) => [a.id, a.name]));
+  const cats = Object.fromEntries(categories.filter((c) => !c.parentId).map((c) => [c.id, categoryName(c)]));
+  const selected =
+    category ||
+    (kind === 'income'
+      ? categories.find((c) => c.key === 'income')?.id
+      : categories.find((c) => c.key === 'food')?.id) ||
+    Object.keys(cats)[0] ||
+    '';
+  const submit = useMutation({ mutationFn: save });
+  function check() {
+    if (!source) return;
+    try {
+      const scheduled = new Date(date + 'T12:00:00+0' + zones[zone] + ':00');
+      if (
+        planning &&
+        (!Number.isFinite(scheduled.getTime()) ||
+          localTime(scheduled.toISOString(), zone).slice(0, 10) !== date ||
+          scheduled.getTime() <= Date.now())
+      )
+        throw new Error('Pilih tanggal yang akan datang.');
+      setReview(
+        command(
+          {
+            kind,
+            value: amount(value),
+            note,
+            source,
+            destination,
+            categoryId: selected,
+            payment,
+            planned: planning,
+            time: planning ? scheduled.toISOString() : new Date().toISOString(),
+            refund,
+          },
+          randomUUID(),
+        ),
+      );
+      setError('');
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+  return (
+    <Sheet
+      title={
+        planning
+          ? 'Jadwalkan transaksi'
+          : refund
+            ? 'Pengembalian dana'
+            : review
+              ? 'Periksa transaksi'
+              : 'Catat transaksi'
+      }
+      close={() => {
+        if (!submit.isPending) close();
+      }}
+    >
+      {review ? (
+        <>
+          <Card>
+            <T tone={colors.muted}>{isTransfer ? 'Transfer' : kind === 'expense' ? 'Pengeluaran' : 'Pemasukan'}</T>
+            <T face="title">{money(Number(value))}</T>
+            <T>
+              {source?.name}
+              {isTransfer ? ' → ' + destination?.name : ' • ' + (cats[selected] ?? 'Pengembalian')}
+            </T>
+            <T tone={colors.muted}>
+              {payments[payment as keyof typeof payments]}
+              {note ? ' · ' + note : ''}
+            </T>
+            <View style={s.line} />
+            <T>{planning ? 'Proyeksi pada ' + date : 'Saldo sesudahnya'}</T>
+            {review.transfer && 'review' in review.body ? (
+              <>
+                <T>
+                  {source?.name} · {money(review.body.review!.source - Number(value))}
+                </T>
+                <T>
+                  {destination?.name} · {money(review.body.review!.destination + Number(value))}
+                </T>
+              </>
+            ) : (
+              <T>{money(review.body.accounts![0].balance + (kind === 'expense' ? -1 : 1) * Number(value))}</T>
+            )}
+          </Card>
+          <Notice message={submit.error?.message} />
+          <Button
+            title={submit.isPending ? 'Menyimpan…' : 'Simpan transaksi'}
+            disabled={submit.isPending}
+            onPress={() => submit.mutate(review)}
+          />
+          <Button title="Ubah isian" variant="link" disabled={submit.isPending} onPress={() => setReview(undefined)} />
+        </>
+      ) : (
+        <>
+          {!refund && (
+            <Choices
+              items={{ expense: 'Keluar', income: 'Masuk', ...(!planning ? { transfer: 'Transfer' } : {}) }}
+              value={kind}
+              select={(v) => {
+                setKind(v as Draft['kind']);
+                setCategory('');
+                setPayment(v === 'transfer' ? 'bankTransfer' : 'qris');
+              }}
+            />
+          )}
+          {planning && <Field title={'Tanggal (YYYY-MM-DD) · 12.00 ' + zone} value={date} onChangeText={setDate} />}
+          <Field
+            title="Nominal (Rp)"
+            placeholder="0"
+            keyboardType="number-pad"
+            value={value}
+            onChangeText={(v) => setValue(digits(v))}
+          />
+          <Choices
+            title="Rekening"
+            items={refund ? { [refund.accountId]: options[refund.accountId] } : options}
+            value={sourceId}
+            select={(v) => {
+              setSource(v);
+              setDest('');
+            }}
+          />
+          {source && <T tone={colors.muted}>Saldo {money(source.currentBalance)}</T>}
+          {isTransfer ? (
+            accounts.length < 2 ? (
+              <T tone={colors.expense}>Tambahkan rekening kedua untuk transfer.</T>
+            ) : (
+              <Choices
+                title="Tujuan"
+                items={Object.fromEntries(accounts.filter((a) => a !== source).map((a) => [a.id, a.name]))}
+                value={dest}
+                select={setDest}
+              />
+            )
+          ) : (
+            !refund && <Choices title="Kategori" items={cats} value={selected} select={setCategory} />
+          )}
+          <Choices title="Pembayaran" items={payments} value={payment} select={setPayment} />
+          <Field title="Catatan" placeholder="Opsional" maxLength={160} value={note} onChangeText={setNote} />
+          <Notice message={error} />
+          <Button
+            title="Periksa transaksi"
+            disabled={!source || !Number(value) || (isTransfer && !destination)}
+            onPress={check}
+          />
+        </>
+      )}
+    </Sheet>
+  );
+}

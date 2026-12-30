@@ -24,7 +24,7 @@ runs:
         path: '**/node_modules'
         # Installed native modules are only reusable for this OS, architecture,
         # Node version and exact dependency/install inputs. No partial restores.
-        key: ${{ runner.os }}-${{ runner.arch }}-node-modules-v3-${{ hashFiles('.nvmrc', 'package.json', 'packages/*/package.json', 'package-lock.json', 'patches/**', 'post-install.sh', 'scripts/check-provider-runtime.cjs') }}
+        key: ${{ runner.os }}-${{ runner.arch }}-node-modules-v3-${{ hashFiles('.nvmrc', 'package.json', 'packages/*/package.json', 'apps/mobile/package.json', 'package-lock.json', 'patches/**', 'post-install.sh', 'scripts/check-provider-runtime.cjs') }}
     - name: Verify and stage public npm inputs (also needed by Docker consumers on cache hits)
       shell: bash
       run: bash patches/runtime-dependencies/stage-ci.sh

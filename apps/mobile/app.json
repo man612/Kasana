@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "Lajur.",
+    "slug": "lajur-dev",
+    "scheme": "lajur-dev",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "android": {
+      "package": "id.lajur.mobile.dev"
+    },
+    "ios": {
+      "bundleIdentifier": "id.lajur.mobile.dev"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-sqlite",
+      "expo-dev-client",
+      "expo-web-browser",
+      "expo-status-bar",
+      "./with-lajur.cjs"
+    ]
+  }
+}

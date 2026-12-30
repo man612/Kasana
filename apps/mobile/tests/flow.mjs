@@ -1,0 +1,174 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+const base = 'http://127.0.0.1:8090/api/v1';
+let cookie = '';
+async function api(path, body, status = 200, headers = {}) {
+  const res = await fetch(base + path, {
+    method: body ? 'POST' : 'GET',
+    body: body && JSON.stringify(body),
+    headers: { 'Content-Type': 'application/json', 'expo-origin': 'lajur-dev://', cookie, ...headers },
+  });
+  const data = await res.json();
+  assert.equal(res.status, status, path + ' ' + res.status + ' ' + (res.ok ? '' : JSON.stringify(data).slice(0, 270)));
+  if (path.startsWith('/auth/') && res.headers.has('set-cookie'))
+    cookie = res.headers
+      .getSetCookie()
+      .map((c) => c.split(';')[0])
+      .join('; ');
+  return data.status === 'success' ? data.response : data;
+}
+const profile = { email: randomUUID() + '@example.test', password: randomUUID() };
+await api('/auth/sign-up/email', { ...profile, name: 'Penguji' });
+cookie = '';
+await api('/auth/sign-in/email', profile);
+assert.match(cookie, /bt_auth.session_token/);
+assert.equal(await api('/user/currencies/base'), null);
+assert.deepEqual(
+  (await api('/models/currencies')).map((c) => c.code),
+  ['IDR'],
+);
+await api('/user/currencies/base', { currencyCode: 'IDR' });
+const accounts = () => api('/accounts');
+const create = (name, initialBalance) =>
+  api('/accounts', { name, initialBalance, accountCategory: 'cash', currencyCode: 'IDR' });
+const a = await create('Utama', 500000);
+const b = await create('Saku', 1000);
+const cats = await api('/categories');
+await api('/accounts', { name: 'Asing', currencyCode: 'USD' }, 422);
+const expense = {
+  command: randomUUID(),
+  operation: 'post',
+  accounts: [{ id: a.id, balance: 500000 }],
+  rows: [],
+  payload: {
+    accountId: a.id,
+    amount: 12500,
+    transactionType: 'expense',
+    transferNature: 'not_transfer',
+    categoryId: cats[0].id,
+    paymentType: 'qris',
+    note: 'Makan siang',
+  },
+};
+const post = () => api('/transactions/reviewed', expense);
+const [one, two] = await Promise.all([post(), post()]);
+assert.deepEqual(one, two);
+const list = await api('/transactions?amountGte=12500&amountLte=12500');
+assert.equal(list.length, 1);
+assert.equal(list[0].id, one.ids[0]);
+const key = { 'Idempotency-Key': randomUUID() };
+const transfer = () =>
+  api(
+    '/transactions/reviewed/transfer',
+    {
+      review: { source: 487500, destination: 1000 },
+      payload: {
+        accountId: a.id,
+        destinationAccountId: b.id,
+        amount: 20000,
+        destinationAmount: 20000,
+        transactionType: 'expense',
+        transferNature: 'transfer_between_user_accounts',
+      },
+    },
+    200,
+    key,
+  );
+const [x, y] = await Promise.all([transfer(), transfer()]);
+assert.deepEqual(x, y);
+cookie = '';
+await api('/auth/sign-in/email', profile);
+const rows = await accounts();
+assert.equal(rows.find((r) => r.id === a.id).currentBalance, 467500);
+assert.equal(rows.find((r) => r.id === b.id).currentBalance, 21000);
+const receipt = await api('/transactions/transfer-receipt', undefined, 200, key);
+assert.equal(receipt.command, key['Idempotency-Key']);
+assert.deepEqual(
+  receipt.legs.map((l) => l.signedRupiah),
+  [-20000, 20000],
+);
+const [orig] = await api('/transactions?amountGte=12500&amountLte=12500', undefined, 200, { 'X-Lajur-Review': '1' });
+assert.ok(orig.reviewVersion);
+const refund = {
+  ...expense,
+  command: randomUUID(),
+  accounts: [{ id: a.id, balance: 467500 }],
+  rows: [{ id: orig.id, version: orig.reviewVersion }],
+  payload: { ...expense.payload, transactionType: 'income', refundForTxId: orig.id },
+};
+await api('/transactions/reviewed', refund);
+assert.equal((await accounts()).find((r) => r.id === a.id).currentBalance, 480000);
+await api('/transactions/reviewed', { ...expense, command: randomUUID() }, 409);
+const plan = {
+  ...expense,
+  command: randomUUID(),
+  accounts: [{ id: a.id, balance: 480000 }],
+  payload: { ...expense.payload, isPlanned: true, time: new Date(Date.now() + 86400000).toISOString() },
+};
+await api('/transactions/reviewed', plan);
+assert.equal((await accounts()).find((r) => r.id === a.id).currentBalance, 480000);
+const day = new Date().toISOString().slice(0, 10);
+await api(
+  '/vehicles',
+  {
+    make: 'Honda',
+    model: 'Beat',
+    name: 'Motor',
+    year: 2024,
+    vehicleClass: 'motorcycle',
+    currencyCode: 'IDR',
+    purchasePrice: 15000000,
+    purchaseDate: day,
+  },
+  201,
+);
+await api(
+  '/loans',
+  {
+    name: 'Pinjaman',
+    currencyCode: 'IDR',
+    loanType: 'personal',
+    originalPrincipal: 100000,
+    initialBalance: 100000,
+    interestRate: 0,
+    termMonths: 10,
+    startDate: day,
+  },
+  201,
+);
+await api('/investments/portfolios', { name: 'Tabungan', displayCurrencyCode: 'IDR' });
+await api(
+  '/budget-plans',
+  {
+    name: 'Bulanan',
+    type: 'category_caps',
+    cadence: 'months',
+    intervalN: 1,
+    anchorDate: day.slice(0, 8) + '01',
+    accountIds: [a.id],
+  },
+  201,
+);
+for (const path of [
+  '/vehicles',
+  '/loans',
+  '/investments/portfolios',
+  '/budget-plans',
+  '/transactions/planned-summary',
+]) {
+  const result = await api(path);
+  assert.equal((result.data ?? result).length, 1, path);
+  if (path === '/transactions/planned-summary') assert.equal(result[0].plannedDelta, -12500);
+}
+assert.equal((await api('/transactions?isPlanned=true&order=ASC&limit=100')).length, 1);
+cookie = '';
+await api('/auth/sign-up/email', {
+  email: randomUUID() + '@example.test',
+  password: randomUUID(),
+  name: 'Penguji lain',
+});
+await api('/user/currencies/base', { currencyCode: 'IDR' });
+await api('/transactions/transfer-receipt', undefined, 404, key);
+await api('/transactions/reviewed', expense, 404);
+assert.equal((await accounts()).length, 0);
+console.log('Alur IDR, saldo, duplikasi, refund, rencana dan pemisahan pengguna berhasil.');

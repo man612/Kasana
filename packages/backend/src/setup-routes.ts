@@ -3,6 +3,7 @@ import { requestContext } from '@common/request-context';
 import { logger } from '@js/utils/logger';
 import { Sentry } from '@js/utils/sentry';
 import { oauthClientInfoRateLimit } from '@middlewares/rate-limit';
+import { isIdrOnlyBetaEnabled } from '@services/currencies/idr-beta-policy';
 import { toNodeHandler } from 'better-auth/node';
 import { Express, Request, Response } from 'express';
 import http from 'node:http';
@@ -64,6 +65,25 @@ export function setupRoutes(app: Express) {
   app.get('/health', (_req: Request, res: Response) => {
     res.json({ status: 'ok' });
   });
+
+  if (isIdrOnlyBetaEnabled()) {
+    const unavailable = (_req: Request, res: Response) => {
+      res.status(404).json({ status: 'error', message: 'Fitur tidak tersedia di Lajur.' });
+    };
+    for (const path of [
+      '/bank-data-providers',
+      '/currencies/rates',
+      '/user/currency',
+      '/user/currencies/rates',
+      '/demo',
+      '/investments/portfolios/:id/exchange-currency',
+      '/user/currencies/change-base',
+      '/accounts/:id/link',
+      '/accounts/:id/unlink',
+    ])
+      app.use(API_PREFIX + path, unavailable);
+    app.post(API_PREFIX + '/user/currencies', unavailable);
+  }
 
   // Better-auth extensions (wraps server-side only APIs like setPassword)
   // Must be mounted BEFORE better-auth handler to take precedence

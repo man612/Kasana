@@ -10,6 +10,7 @@ import { logger } from '@js/utils';
 import Holdings from '@models/investments/holdings.model';
 import Portfolios from '@models/investments/portfolios.model';
 import Securities from '@models/investments/securities.model';
+import { isIdrOnlyBetaEnabled } from '@services/currencies/idr-beta-policy';
 
 import { dataProviderFactory } from '../data-providers';
 import { securityIdentityKey } from './identity';
@@ -66,7 +67,10 @@ export const searchSecurities = async ({
     //   2. Honour the UI filter (post-filter is defense in depth – composite already
     //      skips the irrelevant provider, but some providers return mixed-class hits).
     const supportedResults = searchResults.filter(
-      (r) => SUPPORTED_ASSET_CLASSES.includes(r.assetClass) && (!assetClass || r.assetClass === assetClass),
+      (r) =>
+        (!isIdrOnlyBetaEnabled() || r.currencyCode === 'IDR') &&
+        SUPPORTED_ASSET_CLASSES.includes(r.assetClass) &&
+        (!assetClass || r.assetClass === assetClass),
     );
 
     // Apply limit if specified

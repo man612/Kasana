@@ -132,7 +132,12 @@ self-hosting/.env
 
 # Local development assistant configuration
 /.claude/
-/.agents/
+/.agents/*
+!/.agents/skills/
+/.agents/skills/*
+!/.agents/skills/lajur-ui-impact/
+/.agents/skills/lajur-ui-impact/*
+!/.agents/skills/lajur-ui-impact/SKILL.md
 /.cursor/
 /.sisyphus/
 /stitch-export/
@@ -165,3 +170,14 @@ __pycache__/
 
 # Cached pg_dump of the migrated e2e template DB (packages/backend/src/tests/setup-e2e-tests.sh)
 packages/backend/.e2e-template-cache/
+
+# Native build output (including caches left by the archived checkout)
+/apps/android/.gradle/
+/apps/android/**/build/
+/apps/android/.kotlin/
+/apps/mobile/.expo/
+/apps/mobile/android/
+/apps/mobile/ios/
+/apps/mobile/dist/
+/apps/mobile/.env.local
+/.expo-lajur/

@@ -15,6 +15,7 @@ import getPortfolioLink from '@controllers/transactions.controller/get-portfolio
 import getTransactions from '@controllers/transactions.controller/get-transaction';
 import getTransactionsByIds from '@controllers/transactions.controller/get-transactions-by-ids';
 import getTransactionsSummary from '@controllers/transactions.controller/get-transactions-summary';
+import getTransferReceipt from '@controllers/transactions.controller/get-transfer-receipt';
 import getVentureLink from '@controllers/transactions.controller/get-venture-link';
 import linkToPortfolio from '@controllers/transactions.controller/link-to-portfolio';
 import matchInvoice from '@controllers/transactions.controller/match-invoice';
@@ -26,6 +27,7 @@ import getRefundRecommendations from '@controllers/transactions.controller/refun
 import getRefunds from '@controllers/transactions.controller/refunds/get-refunds';
 import getRefundsForTransactionById from '@controllers/transactions.controller/refunds/get-refunds-for-transaction-by-id';
 import rematchInvoice from '@controllers/transactions.controller/rematch-invoice';
+import { receipt, reviewed, reviewedTransfer, settle } from '@controllers/transactions.controller/reviewed';
 import deleteSplit from '@controllers/transactions.controller/splits/delete-split';
 import bulkScanTransferRecommendations from '@controllers/transactions.controller/transfer-linking/bulk-scan-transfer-recommendations';
 import dismissTransferSuggestion from '@controllers/transactions.controller/transfer-linking/dismiss-transfer-suggestion';
@@ -63,6 +65,11 @@ router.get('/refunds', getRefunds);
 router.get('/refund-recommendations', getRefundRecommendations);
 router.get('/planned-summary', getPlannedSummary);
 router.get('/summary', getTransactionsSummary);
+router.get('/transfer-receipt', getTransferReceipt);
+router.post('/reviewed', checkBaseCurrencyLock, reviewed);
+router.post('/reviewed/transfer', checkBaseCurrencyLock, reviewedTransfer);
+router.get('/reviewed/receipt', receipt);
+router.post('/reviewed/settle', settle);
 router.get('/transfer-recommendations', getTransferRecommendations);
 router.post('/transfer-recommendations/bulk-scan', checkBaseCurrencyLock, bulkScanTransferRecommendations);
 router.post('/transfer-recommendations/dismiss', checkBaseCurrencyLock, dismissTransferSuggestion);

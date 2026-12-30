@@ -1,4 +1,5 @@
 import { ASSET_CLASS, SECURITY_PROVIDER, SecuritySearchResult } from '@bt/shared/types/investments';
+import { currencyCode } from '@common/lib/zod/custom-types';
 import { z } from 'zod';
 
 /** A search hit as `POST /investments/holding` takes it; `search_securities` returns items that satisfy it. */
@@ -12,7 +13,7 @@ export const SecuritySearchResultSchema = z.object({
   exchangeAcronym: z.string().optional(),
   exchangeMic: z.string().optional(),
   exchangeName: z.string().optional(),
-  currencyCode: z.string(),
+  currencyCode: currencyCode(),
   cryptoCurrencyCode: z.string().optional(),
   cusip: z.string().optional(),
   isin: z.string().optional(),

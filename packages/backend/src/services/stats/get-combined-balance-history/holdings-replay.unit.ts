@@ -56,6 +56,21 @@ const securityMap = (...rows: SecurityRow[]): Map<string, SecurityRow> => new Ma
 const noopRate = () => 1;
 
 describe('computeHoldingsValueByDate', () => {
+  it('preserves fractional value until the combined total is rounded', () => {
+    const date = '2026-12-30';
+    const values = computeHoldingsValueByDate({
+      uniqueDates: [date],
+      portfolioIds: ['p1'],
+      transactionsByPortfolio: groupByPortfolio([
+        tx({ category: INVESTMENT_TRANSACTION_CATEGORY.buy, date, quantity: 3.7, refAmount: 500 }),
+      ]),
+      securitiesById: securityMap(stockSecurity('sec-1')),
+      findPriceForDate: () => 123.45,
+      getExchangeRate: () => 3.6725,
+    });
+    expect(values.get(date)).toBeCloseTo(3.7 * 123.45 * 3.6725, 7);
+  });
+
   it('returns an empty map when uniqueDates is empty', () => {
     const result = computeHoldingsValueByDate({
       uniqueDates: [],
