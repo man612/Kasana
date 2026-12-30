@@ -227,3 +227,33 @@ export const getTransferReceipt = withTransaction(async ({ actor, key }: { actor
     ],
   };
 });
+
+// A missing receipt alone says nothing about a delayed POST. Reserve the same
+// primary key first. The losing writer can never create either transfer leg.
+export const settleTransfer = withTransaction(
+  async ({ actor, key, source, destination }: { actor: number; key: string; source: string; destination: string }) => {
+    const db = Transactions.sequelize;
+    if (!db) throw new Error('Transfer storage unavailable');
+    const marker = 'x'.repeat(64);
+    const bind = { actor, key, marker };
+    await db.query(
+      'INSERT INTO "TransferCommands" (actor,command,intent) VALUES ($actor,$key,$marker) ON CONFLICT (actor,command) DO NOTHING',
+      { bind },
+    );
+    const [row] = await db.query<Command>(
+      'SELECT intent, debit, credit, receipt FROM "TransferCommands" WHERE actor=$actor AND command=$key FOR UPDATE',
+      { bind, type: QueryTypes.SELECT },
+    );
+    if (!row) throw conflict();
+    const accounts = await Accounts.findAll({
+      where: { id: [source, destination], userId: actor, currencyCode: 'IDR' },
+      order: [['id', 'ASC']],
+      lock: true,
+    });
+    if (accounts.length !== 2) throw new NotFoundError({ message: 'Transfer accounts unavailable.' });
+    if (row.intent === marker && !row.receipt) return { command: key, operation: 'cancelled' as const };
+    const receipt = await getTransferReceipt({ actor, key });
+    if (receipt.legs[0]?.account !== source || receipt.legs[1]?.account !== destination) throw conflict();
+    return { ...receipt, operation: 'transfer' as const };
+  },
+);

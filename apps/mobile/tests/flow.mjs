@@ -92,6 +92,31 @@ assert.deepEqual(
   receipt.legs.map((l) => l.signedRupiah),
   [-20000, 20000],
 );
+const settleTransfer = (command, destination = b.id) =>
+  api('/transactions/reviewed/settle', { command, source: a.id, destination });
+const posted = await settleTransfer(key['Idempotency-Key']);
+assert.equal(posted.operation, 'transfer');
+assert.deepEqual(posted.legs, receipt.legs);
+const cancelledKey = randomUUID();
+assert.equal((await settleTransfer(cancelledKey)).operation, 'cancelled');
+assert.equal((await settleTransfer(cancelledKey)).operation, 'cancelled');
+await api(
+  '/transactions/reviewed/transfer',
+  {
+    review: { source: 467500, destination: 21000 },
+    payload: {
+      accountId: a.id,
+      destinationAccountId: b.id,
+      amount: 1,
+      destinationAmount: 1,
+      transactionType: 'expense',
+      transferNature: 'transfer_between_user_accounts',
+    },
+  },
+  409,
+  { 'Idempotency-Key': cancelledKey },
+);
+assert.equal((await accounts()).find((r) => r.id === a.id).currentBalance, 467500);
 const [orig] = await api('/transactions?amountGte=12500&amountLte=12500', undefined, 200, { 'X-Lajur-Review': '1' });
 assert.ok(orig.reviewVersion);
 const refund = {
@@ -241,5 +266,6 @@ await api('/user/currencies/base', { currencyCode: 'IDR' });
 await api('/transactions/transfer-receipt', undefined, 404, key);
 await api('/transactions/reviewed', expense, 404);
 await api('/transactions/reviewed', confirm, 404);
+await api('/transactions/reviewed/settle', { command: key['Idempotency-Key'], source: a.id, destination: b.id }, 404);
 assert.equal((await accounts()).length, 0);
 console.log('Alur IDR, saldo, duplikasi, refund, rencana dan pemisahan pengguna berhasil.');

@@ -1,7 +1,7 @@
 import { ACCOUNT_CATEGORIES, PAYMENT_TYPES } from '@bt/shared/types';
 import { createController } from '@controllers/helpers/controller-factory';
 import { ValidationError } from '@js/errors';
-import { createKeyedTransfer } from '@services/transactions/create-keyed-transfer';
+import { createKeyedTransfer, settleTransfer } from '@services/transactions/create-keyed-transfer';
 import { readBookReceipt, runBookCommand, settleBookCommand } from '@services/transactions/reviewed-command';
 import { z } from 'zod';
 
@@ -78,9 +78,18 @@ export const receipt = createController(z.object({}), async ({ user, req, res })
 });
 
 export const settle = createController(
-  z.object({ body: z.strictObject({ command: uuid, source: uuid }) }),
+  z.object({ body: z.strictObject({ command: uuid, source: uuid, destination: uuid.optional() }) }),
   async ({ user, body, res }) => {
     res.set('Cache-Control', 'private, no-store');
+    if (body.destination)
+      return {
+        data: await settleTransfer({
+          actor: user.id,
+          key: body.command,
+          source: body.source,
+          destination: body.destination,
+        }),
+      };
     return { data: await settleBookCommand(user.id, body.command, body.source) };
   },
 );

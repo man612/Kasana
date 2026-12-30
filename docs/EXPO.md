@@ -74,3 +74,13 @@ test:flow membuat akun sintetis di loopback dan memasukkan data permanen di data
 Expo 58.1.5, React Native 0.88.2 dan Uniwind 1.14.1 dipin dengan npm. Gunakan ast-grep 0.51.4 dari workspace. Agent Device 0.22.21 dapat dijalankan dengan `npx --yes agent-device@0.22.21 devices`. Gunakan DevTools dari Metro saat klien tersambung. Simpan log lokal, tampilkan bagian relevan dan pertahankan exit code. Tidak ada hook tambahan.
 
 Referensi yang diperiksa di luar bundle mencakup expo/skills 759923e (expo-native-ui, expo-dev-client), callstackincubator/agent-skills 59e9d17 (react-native-best-practices) dan vercel-labs/agent-skills 18e8440 (react-native-skills). Gunakan instruksi MIT yang relevan saja. Kinetik UI menjadi referensi motion. Aplikasi menggunakan Reanimated langsung. Tidak ada layanan berbayar yang diperlukan.
+
+### Antrean native terhubung
+
+Setelah masuk dan memuat rekening, pengguna dapat mengantrekan hingga 24 transaksi saat koneksi terganggu. Setiap perintah dan urutan ID disimpan terpisah di SecureStore menurut server dan akun Better Auth. Antrean dibaca kembali setelah pengguna yang sama masuk. Tanpa sesi yang terverifikasi aplikasi tidak membuka rekening server. Di web antrean hanya hidup di tab aktif. Buku uji lokal di slot Windows tetap terpisah.
+
+Beranda memuat saldo terkonfirmasi. Form berikutnya memakai proyeksi antrean. Pengiriman memakai UUID dan isi yang telah diperiksa, satu per satu, dan berhenti pada konflik. Ketika tersambung kembali tekan **Kirim ulang** atau buka kembali aplikasi. Saat aplikasi aktif koneksi yang putus dicoba lagi setelah 30 detik. Buka **Lihat antrean** untuk menyelesaikan perintah pertama yang ditolak. Pembatalan disimpan sebelum permintaan ke server. Server mengunci nomor perintah atau mengembalikan bukti yang sudah tercatat. Jangan menghapus data aplikasi untuk menyelesaikan konflik.
+
+### Pengujian native tanpa KVM
+
+Pada Linux x86_64 dengan Android SDK dan ruang cukup gunakan emulator resmi dengan system image x86_64 API 30. SDK Manager 24 memakai nama paket `system-images/android-30/default/x86_64`. Buat AVD terpisah dengan avdmanager, pilih satu serial emulator di ADB dan jalankan tanpa snapshot atau reset. Pada emulator 37.3.10 hanya untuk mesin tanpa KVM gunakan opsi resmi `ANDROID_I_WANT_MY_TCG=yes emulator -avd lajur_api30 -no-window -no-audio -no-snapshot -no-boot-anim -no-metrics -gpu swiftshader_indirect -accel off -cores 2 -memory 2048`. Startup dapat memerlukan beberapa menit. Tunggu `adb -s emulator-5554 shell getprop sys.boot_completed` menghasilkan 1. Gunakan prebuild biasa tanpa variabel slot offline, development build x86_64, dan penerusan ADB untuk kedua port. Pilih serial yang benar sebelum menjalankan perintah.

@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, House, CalendarDays, Plus, Settings2, Wallet } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   AppState,
@@ -13,22 +13,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { api, authClient, ApiError, bootstrap, storage, submit } from '../api';
+import { api, authClient, ApiError, bootstrap, storage } from '../api';
 import { deviceBook } from '../device-book';
 import { AccountForm, ChangeForm, TransactionForm } from '../forms';
-import {
-  labels,
-  journalQuery,
-  money,
-  zones,
-  type Zone,
-  type Account,
-  type Category,
-  type Entry,
-  type Pending,
-} from '../ledger';
+import { labels, journalQuery, money, zones, type Zone, type Account, type Category, type Entry } from '../ledger';
 import { Login } from '../login';
+import { project } from '../outbox';
 import { Planning } from '../planning';
+import { SyncPanel, useBookSync } from '../sync';
 import { Button, Brand, Card, Choices, Field, Notice, Sheet, T, s, colors, sizes } from '../ui';
 import { Balance, AccountList, Detail, Entries } from '../views';
 
@@ -83,19 +75,22 @@ function Book({ id }: { id: string }) {
   const [query, setQuery] = useState('');
   const [hidden, hide] = useState(false);
   const [zone, setZone] = useState<Zone>('WIB');
-  const [pending, setPending] = useState<Pending>();
-  const lock = useRef(false);
+  const [actor, setActor] = useState<number>();
+  const sync = useBookSync(id, actor, () => show(undefined));
+  const pending = sync.head;
   const key = 'lajur.' + id + '.pending';
   const init = useQuery({
     queryKey: ['user', id],
     staleTime: Infinity,
+    gcTime: 0,
     retry: false,
     queryFn: async () => {
-      const p = await storage.read(key);
-      if (p) setPending(JSON.parse(p));
+      await sync.initialize();
       const tz = await storage.read(key + '.zone');
       if (tz && Object.hasOwn(zones, tz)) setZone(tz as Zone);
-      return deviceBook ? { id: 0 } : bootstrap();
+      const profile = deviceBook ? { id: 0 } : await bootstrap();
+      setActor(profile.id);
+      return profile;
     },
   });
   const enabled = !!init.data;
@@ -150,34 +145,6 @@ function Book({ id }: { id: string }) {
     });
     return () => sub.remove();
   }, [tab]);
-  const save = useMutation({
-    mutationFn: async (p: Pending) => {
-      if (lock.current || (pending && p.key !== pending.key)) throw new Error('Selesaikan transaksi sebelumnya.');
-      lock.current = true;
-      try {
-        if (deviceBook) {
-          deviceBook.post(p);
-          show(undefined);
-          return;
-        }
-        await storage.write(key, JSON.stringify(p));
-        setPending(p);
-        show(undefined);
-        await submit(p);
-        await storage.write(key, null);
-        setPending(undefined);
-      } catch (e) {
-        if (e instanceof ApiError && [400, 409, 422].includes(e.status)) {
-          await storage.write(key, null);
-          setPending(undefined);
-        }
-        throw e;
-      } finally {
-        lock.current = false;
-      }
-    },
-    onSettled: refresh,
-  });
   const logout = useMutation({
     mutationFn: async () => {
       const result = await authClient().signOut();
@@ -221,7 +188,7 @@ function Book({ id }: { id: string }) {
   const home = tab === 'home';
   const create = () => show('account');
   const add = () => show(usable.length ? 'transaction' : 'account');
-  const pendingError = save.error?.message;
+  const plannedAccounts = project(usable, sync.queue);
   return (
     <SafeAreaView style={s.screen}>
       <View style={[s.body, s.spread]}>
@@ -242,21 +209,7 @@ function Book({ id }: { id: string }) {
         }
       >
         <Notice message={error?.message} />
-        <Notice message={pendingError} />
-        {pending && (
-          <Card>
-            <T face="button">{save.isPending ? 'Menyimpan…' : 'Belum terkonfirmasi'}</T>
-            <T>
-              {money(pending.body.payload.amount)} · {pending.body.payload.note || 'Transaksi'}
-            </T>
-            {!save.isPending && (
-              <>
-                <T tone={colors.muted}>Periksa jurnal. Mencoba lagi memakai nomor transaksi yang sama.</T>
-                <Button title="Kirim ulang" onPress={() => save.mutate(pending)} />
-              </>
-            )}
-          </Card>
-        )}
+        <SyncPanel sync={sync} accounts={all} hidden={hidden} />
         {home && (
           <Balance
             categories={categories.data ?? []}
@@ -276,7 +229,7 @@ function Book({ id }: { id: string }) {
             hidden={hidden}
             zone={zone}
             confirm={
-              pending || save.isPending
+              pending || sync.busy
                 ? undefined
                 : (row) => {
                     setDetail(row);
@@ -284,7 +237,7 @@ function Book({ id }: { id: string }) {
                   }
             }
             plan={
-              pending
+              sync.blocked
                 ? undefined
                 : (date) => {
                     setPlanDate(date);
@@ -373,7 +326,7 @@ function Book({ id }: { id: string }) {
           iconOnly
           title={usable.length ? 'Tambah transaksi' : 'Buat rekening'}
           icon={Plus}
-          disabled={!!pending || save.isPending}
+          disabled={sync.blocked}
           onPress={add}
         />
       </View>
@@ -399,7 +352,7 @@ function Book({ id }: { id: string }) {
               <Button
                 variant="soft"
                 title="Keluar"
-                disabled={logout.isPending || save.isPending}
+                disabled={logout.isPending || sync.busy}
                 onPress={() => logout.mutate()}
               />
             </>
@@ -438,7 +391,7 @@ function Book({ id }: { id: string }) {
           confirm={overlay === 'confirm'}
           zone={zone}
           close={close}
-          save={(p) => save.mutateAsync(p)}
+          save={sync.save}
         />
       )}
       {(overlay === 'transaction' || overlay === 'plan' || overlay === 'refund') && (
@@ -446,12 +399,13 @@ function Book({ id }: { id: string }) {
           zone={zone}
           planDate={planDate}
           planning={overlay === 'plan'}
-          accounts={usable}
+          accounts={plannedAccounts}
+          projected={!!pending}
           categories={categories.data ?? []}
           initial={usable.some((a) => a.id === filter) ? filter : ''}
           refund={overlay === 'refund' ? detail : undefined}
           close={close}
-          save={(p) => save.mutateAsync(p)}
+          save={sync.save}
         />
       )}
     </SafeAreaView>

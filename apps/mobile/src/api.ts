@@ -7,7 +7,7 @@ import { deviceBook } from './device-book';
 import type { Pending } from './ledger';
 
 const web = Platform.OS === 'web';
-const origin = process.env.EXPO_PUBLIC_API_ORIGIN ?? 'http://127.0.0.1:8090';
+export const origin = process.env.EXPO_PUBLIC_API_ORIGIN ?? 'http://127.0.0.1:8090';
 if (!deviceBook && !/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(origin) && !(__DEV__ && origin === 'http://127.0.0.1:8090'))
   throw new Error('Server Lajur memerlukan HTTPS.');
 const url = origin + '/api/v1';
@@ -109,10 +109,38 @@ export async function submit(p: Pending) {
   const result = await api<{ command: string }>('/transactions/reviewed', p.body, headers);
   if (result.command !== p.key) throw new Error('Bukti transaksi belum cocok.');
 }
+// Cancelling is a server operation. A committed entry remains in the journal,
+// while a cancelled command is fenced against a delayed retry.
+export async function resolvePending(p: Pending) {
+  const tx = p.body.payload;
+  const source = 'accountId' in tx ? tx.accountId : p.body.accounts?.[0].id;
+  const destination = 'destinationAccountId' in tx ? tx.destinationAccountId : undefined;
+  if (!source || Boolean(destination) !== p.transfer) throw Error('Rekening tidak sesuai.');
+  const result = await api<{ command: string; operation: string; legs?: { signedRupiah: number }[] }>(
+    '/transactions/reviewed/settle',
+    { command: p.key, source, destination },
+  );
+  if (
+    result.command !== p.key ||
+    (result.operation !== 'cancelled' &&
+      (p.transfer
+        ? result.operation !== 'transfer' ||
+          result.legs?.[0]?.signedRupiah !== -tx.amount ||
+          result.legs?.[1]?.signedRupiah !== tx.amount
+        : result.operation !== p.body.operation))
+  )
+    throw Error('Bukti transaksi belum cocok.');
+  return result.operation === 'cancelled';
+}
+const ephemeral = new Map<string, string>();
 export const storage = {
-  read: async (key: string) => (web ? null : SecureStore.getItemAsync(key)),
+  read: async (key: string) => (web ? (ephemeral.get(key) ?? null) : SecureStore.getItemAsync(key)),
   write: async (key: string, value: string | null) => {
-    if (web) return;
+    if (web) {
+      if (value === null) ephemeral.delete(key);
+      else ephemeral.set(key, value);
+      return;
+    }
     if (value === null) await SecureStore.deleteItemAsync(key);
     else await SecureStore.setItemAsync(key, value, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
   },

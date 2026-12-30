@@ -75,6 +75,41 @@ try {
   await p.getByText('Rp20.500', { exact: true }).first().waitFor();
   await p.getByText('100%', { exact: true }).first().waitFor();
   await p.getByLabel('Tutup', { exact: true }).first().click();
+  // First the server commits but the client misses the response. Then a
+  // second payment is entered before the connection is restored.
+  const path = '**/api/v1/transactions/reviewed';
+  const attempts = [];
+  let disconnected = true;
+  await p.route(path, async (route) => {
+    const key = route.request().postDataJSON().command;
+    attempts.push(key);
+    if (!disconnected) return route.continue();
+    if (attempts.length === 1) {
+      const accepted = await route.fetch();
+      assert.equal(accepted.status(), 200);
+    }
+    await route.abort('connectionfailed');
+  });
+  const addExpense = async (value, note) => {
+    await p.getByLabel('Tambah transaksi', { exact: true }).click();
+    await fill('Nominal (Rp)', value);
+    await fill('Catatan', note);
+    await click('Periksa transaksi');
+    await click('Simpan transaksi');
+    await p.getByText('Kirim ulang', { exact: true }).waitFor();
+  };
+  await addExpense('500', 'Percobaan pertama');
+  await addExpense('1000', 'Percobaan kedua');
+  await p.getByText('2 transaksi menunggu', { exact: true }).waitFor();
+  disconnected = false;
+  await click('Kirim ulang');
+  await p.getByText('Rp478.000', { exact: true }).first().waitFor();
+  await p.getByText('Kirim ulang', { exact: true }).waitFor({ state: 'hidden' });
+  assert.equal(new Set(attempts).size, 2);
+  assert.equal(attempts[0], attempts[1]);
+  await click('Jurnal');
+  await p.getByText('Percobaan kedua', { exact: true }).waitFor();
+  assert.equal(await p.getByText('Percobaan pertama', { exact: true }).count(), 1);
   assert.deepEqual(failures, []);
   console.log('Login ulang, jurnal, kalender, anggaran, konfirmasi, koreksi dan rincian pengeluaran berhasil.');
 } finally {

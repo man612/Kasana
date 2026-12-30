@@ -69,6 +69,7 @@ export function AccountForm({ done, close }: { done: () => void; close: () => vo
   );
 }
 export function TransactionForm({
+  projected,
   planDate,
   planning,
   zone,
@@ -79,6 +80,7 @@ export function TransactionForm({
   save,
   refund,
 }: {
+  projected: boolean;
   planDate?: string;
   planning: boolean;
   zone: Zone;
@@ -113,7 +115,7 @@ export function TransactionForm({
       : categories.find((c) => c.key === 'food')?.id) ||
     Object.keys(cats)[0] ||
     '';
-  const submit = useMutation({ mutationFn: save });
+  const submit = useMutation({ mutationFn: save, networkMode: 'always' });
   function check() {
     if (!source) return;
     try {
@@ -162,6 +164,7 @@ export function TransactionForm({
         if (!submit.isPending) close();
       }}
     >
+      {projected && <T tone={colors.muted}>Saldo perkiraan sudah memperhitungkan antrean sebelumnya.</T>}
       {review ? (
         <>
           <Card>
