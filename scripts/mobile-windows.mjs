@@ -9,16 +9,13 @@ const script = String.raw`@echo off
 setlocal EnableExtensions DisableDelayedExpansion
 title Lajur - Uji online di HP
 set "known="
-set "native="
 set "PATH=%PATH%;%LOCALAPPDATA%\Android\Sdk\platform-tools;%USERPROFILE%\platform-tools;%USERPROFILE%\Downloads\platform-tools"
 where adb.exe >nul 2>&1 || (echo Taruh berkas ini di folder platform-tools yang berisi adb.exe dan buka kembali. & goto fail)
 where ssh.exe >nul 2>&1 || (echo OpenSSH Client Windows belum tersedia. & goto fail)
 where curl.exe >nul 2>&1 || (echo curl.exe Windows belum tersedia. & goto fail)
 adb.exe -d get-state | findstr /x device >nul || (echo Sambungkan satu HP lewat USB dan izinkan debugging pada komputer sendiri. & goto fail)
-if /i not "%~1"=="web" (
-  adb.exe -d shell pm path id.lajur.mobile.dev | findstr /b "package:" >nul && set "native=1"
-)
-if /i "%~1"=="native" if not defined native (echo Pasang APK development id.lajur.mobile.dev lebih dahulu. & goto fail)
+if /i "%~1"=="web" (echo Gunakan aplikasi Android Lajur. & goto fail)
+adb.exe -d shell pm path id.lajur.mobile.dev | findstr /b "package:" >nul || (echo Pasang APK development id.lajur.mobile.dev lebih dahulu. & goto fail)
 set "known=%TEMP%\lajur-%RANDOM%-%RANDOM%.pub"
 > "%known%" echo lajur-cloud ${type} ${key}
 if errorlevel 1 goto fail
@@ -27,7 +24,7 @@ set "ports=-L 127.0.0.1:8090:127.0.0.1:8090 -L 127.0.0.1:8091:127.0.0.1:8091"
 set "opts=-N -T -o HostKeyAlias=lajur-cloud -o StrictHostKeyChecking=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=5 -o ServerAliveCountMax=3"
 if /i "%~1"=="check" goto connect
 for %%P in (8090 8091) do (
-  curl.exe -q -s --noproxy "*" --max-time 2 http://127.0.0.1:%%P/ -o NUL && (echo Port %%P sudah terpakai. Tutup sambungan sebelumnya. & goto fail)
+  curl.exe -q -s --noproxy "*" --max-time 2 http://127.0.0.1:%%P/ -o NUL && (echo Port %%P sedang digunakan. Jika SERVER UJI sudah terbuka dan terhubung, biarkan sesi itu berjalan. & goto busy)
 )
 :connect
 echo Memeriksa jalur SSH privat.
@@ -61,10 +58,10 @@ goto fail
 curl.exe -qfsS --noproxy "*" --max-time 5 http://127.0.0.1:8090/api/v1/models/currencies | findstr IDR >nul || (echo Server rupiah belum siap. & goto fail)
 adb.exe -d reverse --no-rebind tcp:8090 tcp:8090 || (echo Port HP 8090 sudah dipakai. & goto fail)
 adb.exe -d reverse --no-rebind tcp:8091 tcp:8091 || (adb.exe -d reverse --remove tcp:8090 & goto fail)
-if defined native (
-  adb.exe -d shell am start -a android.intent.action.VIEW -d "lajur-dev://expo-development-client/?url=http://127.0.0.1:8091" -p id.lajur.mobile.dev
-) else (
-  adb.exe -d shell am start -a android.intent.action.VIEW -d http://127.0.0.1:8091/
+adb.exe -d shell am start -a android.intent.action.VIEW -d "lajur-dev://expo-development-client/?url=http://127.0.0.1:8091" -p id.lajur.mobile.dev || (
+  adb.exe -d reverse --remove tcp:8091
+  adb.exe -d reverse --remove tcp:8090
+  goto fail
 )
 echo Gunakan data uji saja. Saat selesai, tekan tombol di sini lalu tutup jendela SSH.
 pause
@@ -72,6 +69,10 @@ adb.exe -d reverse --remove tcp:8091
 adb.exe -d reverse --remove tcp:8090
 del "%known%"
 exit /b 0
+:busy
+del "%known%"
+pause
+exit /b 1
 :fail
 if defined known del "%known%" 2>nul
 if /i "%~1"=="check" exit /b 1

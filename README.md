@@ -6,22 +6,25 @@
 
 **A clearer view of your money.**
 
-Open-source, self-hosted personal finance with an Indonesia-first experience.
+Keuangan pribadi untuk Indonesia di Android. Semua nominal dalam rupiah.
 
-[![CI](https://github.com/man612/Kasana/actions/workflows/check-source-code.yml/badge.svg?branch=main)](https://github.com/man612/Kasana/actions/workflows/check-source-code.yml)
+[![CI main](https://github.com/man612/Kasana/actions/workflows/check-source-code.yml/badge.svg?branch=main)](https://github.com/man612/Kasana/actions/workflows/check-source-code.yml)
 [![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 
-[Get started](#getting-started) · [Self-hosting](self-hosting/README.md) · [Contribute](CONTRIBUTING.md) · [Issues](https://github.com/man612/Kasana/issues) · [Security](.github/SECURITY.md)
+[Jalankan Android](docs/EXPO.md) · [Status aplikasi](docs/EXPO-HANDOFF.md) · [Contribute](CONTRIBUTING.md) · [Issues](https://github.com/man612/Kasana/issues) · [Security](.github/SECURITY.md)
 
 </div>
 
 ## Mulai di branch Expo Indonesia
 
-Aplikasi utama ada di [apps/mobile](apps/mobile). Gunakan branch `product/expo-indonesia` untuk pengembangan Android dan iOS. Aplikasi memakai rupiah, Bahasa Indonesia dan zona WIB, WITA atau WIT. Alur web di bawah ini tetap tersedia sebagai referensi proyek terdahulu.
+Aplikasi utama ada di [apps/mobile](apps/mobile). Gunakan branch `product/expo-indonesia` untuk pengembangan Android dengan Expo dan backend TypeScript. Pengujian iOS ditunda. Aplikasi memakai rupiah, Bahasa Indonesia dan zona WIB, WITA atau WIT. Lajur web lama sudah dipensiunkan dari jalur produk ini. Kode Vue disimpan untuk referensi dan pemeriksaan lama.
 
 Baca [panduan tim](AGENTS.md), [cara menjalankan Expo dan API](docs/EXPO.md), lalu [hasil pengujian dan pekerjaan tersisa](docs/EXPO-HANDOFF.md). Gunakan data sintetis dan satu penulis Git.
 
 The app display name is **Lajur.** (including the period). The historical GitHub repository path remains `man612/Kasana` to preserve existing links. Brand assets are maintained using the [branding guide](docs/BRANDING.md); upstream copyright and AGPL-3.0 obligations remain intact.
+
+<details>
+<summary>Arsip web terdahulu · fitur, instalasi dan dokumentasi pemeliharaan lama</summary>
 
 ## Overview
 
@@ -119,6 +122,8 @@ Main contains the consolidated trial source. New changes should use focused pull
 Lajur. is **under active development**. A passing build does not establish data integrity, safe backups, or production readiness. Check [open pull requests](https://github.com/man612/Kasana/pulls), [CI runs](https://github.com/man612/Kasana/actions), and [tracking issues](https://github.com/man612/Kasana/issues) for the latest status.
 
 Internal package names such as `budget-tracker-*` and the Docker Compose project name `moneymatter-private` are kept for compatibility. **Renaming the Compose project without a migration may make existing database volumes appear missing.** A public GitHub name does not need to match internal identifiers.
+
+</details>
 
 ## Contributing and security
 

@@ -1,6 +1,6 @@
 # Menjalankan Lajur.
 
-Gunakan Git, Node sesuai .nvmrc, npm, Bash, Python 3, OpenSSL, Docker, JDK 17 dan Android SDK 37. Siapkan Xcode di macOS untuk iOS. Gunakan dua terminal dari root. Tidak memerlukan EAS.
+Gunakan Git, Node sesuai .nvmrc, npm, Bash, Python 3, OpenSSL, Docker, JDK 17 dan Android SDK 37. Fokus saat ini Android. Pengujian iOS ditunda sampai tersedia Mac dengan Xcode. Gunakan dua terminal dari root. Tidak memerlukan EAS.
 
 ```sh
 bash patches/runtime-dependencies/stage-ci.sh
@@ -17,7 +17,7 @@ adb reverse --no-rebind tcp:8091 tcp:8091
 npm -w apps/mobile run android
 ```
 
-Gunakan satu perangkat uji terotorisasi. Build biasa memakai id.lajur.mobile.dev. Pada Mac jalankan `npm -w apps/mobile run ios` untuk simulator. Untuk iterasi berikutnya gunakan `npm -w apps/mobile start -- --localhost` dan buka development client. Perubahan modul native atau konfigurasi memerlukan build ulang. Expo Go tidak mencakup seluruh dependensi. Layar yang sama bisa diuji lewat `http://127.0.0.1:8091` saat Metro berjalan. Penyimpanan SecureStore hanya tersedia pada native.
+Gunakan satu perangkat uji terotorisasi. Build biasa memakai id.lajur.mobile.dev. Untuk iterasi berikutnya gunakan `npm -w apps/mobile start -- --localhost` dan buka development client. Perubahan modul native atau konfigurasi memerlukan build ulang. Expo Go tidak mencakup seluruh dependensi. Chromium di loopback hanya untuk uji komponen Expo. Web Vue lama tidak menjadi bagian alur produk Android. Penyimpanan SecureStore hanya tersedia pada native.
 
 Aplikasi menggunakan Better Auth 1.7.27, jalur /api/v1/auth, scheme lajur-dev dan awalan cookie bt_auth. Origin HTTP hanya diizinkan untuk loopback dalam development. Untuk server pengembangan lain tetapkan EXPO_PUBLIC_API_ORIGIN ke origin HTTPS tepercaya, cocokkan BETTER_AUTH_URL dan gunakan akun sintetis. Jangan masukkan rahasia dalam EXPO_PUBLIC. Scheme uji hanya dipercaya backend development. Tidak ada konfigurasi rilis produksi.
 
@@ -27,8 +27,8 @@ Gunakan satu HP yang sudah mengizinkan USB debugging. Untuk Moto G45 buka **Down
 
 1. Pastikan layanan berjalan sesuai panduan di atas. Dari Cloud verifikasi portal SSH aktif dan ID environment aktual. Buat peluncur di luar Git dengan `node scripts/mobile-windows.mjs "$ENV_ID" "$(id -un)" /workspace/Hubungkan-Lajur.cmd`. Ganti ENV_ID dengan ID dari status Cloud. Generator hanya membaca kunci publik host. Buat ulang jika identitas atau kunci host berganti.
 2. Di komputer Windows pribadi gunakan aplikasi Codex yang sudah masuk (diuji dengan CLI bawaan 0.180.0-alpha.5.1), Codex CLI dengan dukungan `tcp-tunnel --environment-id` atau buat profil bernama `lajur` dari rincian environment Codex melalui **Set up SSH**. Windows memerlukan OpenSSH Client, curl dan ADB. Peluncur mencari adb.exe di PATH dan lokasi umum platform-tools.
-3. Sambungkan satu HP via USB dan jalankan berkas CMD. Peluncur memverifikasi identitas host, meneruskan port 8090 dan 8091 melalui SSH di loopback, memeriksa layanan, lalu menggunakan ADB reverse tanpa menimpa penerusan yang ada. Jika klien `id.lajur.mobile.dev` terpasang, peluncur membukanya. Jika belum, browser HP membuka http://127.0.0.1:8091/. Argumen `native` mewajibkan aplikasi, `web` memilih browser, dan `check` memeriksa ADB serta kedua layanan melalui SSH tanpa membuat penerusan USB. Jangan menambahkan izin internet ke slot offline.
-4. Biarkan kedua jendela terbuka selama pengujian. Selesai menguji, tekan tombol di jendela pertama untuk melepas penerusan USB, lalu tutup jendela SSH. Jika port sudah terpakai, tutup sesi uji sebelumnya. Jika jendela sudah tertutup tetapi penerusan USB tertinggal, cabut dan sambungkan kembali kabel HP uji. Jangan membuka port ADB atau Metro ke jaringan umum dan jangan membagikan token.
+3. Sambungkan satu HP via USB dan jalankan berkas CMD. Peluncur memverifikasi identitas host, meneruskan port 8090 dan 8091 melalui SSH di loopback, memeriksa layanan, lalu menggunakan ADB reverse tanpa menimpa penerusan yang ada. Peluncur hanya membuka aplikasi Android `id.lajur.mobile.dev`. Jika belum terpasang, pasang klien development terlebih dahulu. Argumen `check` memeriksa ADB, paket serta kedua layanan melalui SSH tanpa membuat penerusan USB. Jangan menambahkan izin internet ke slot offline.
+4. Biarkan kedua jendela terbuka selama pengujian. Selesai menguji, tekan tombol di jendela pertama untuk melepas penerusan USB, lalu tutup jendela SSH. Jika port sudah terpakai dan koneksi berfungsi, gunakan sesi yang sudah berjalan. Jika jendela sudah tertutup tetapi penerusan USB tertinggal, cabut dan sambungkan kembali kabel HP uji. Jangan membuka port ADB atau Metro ke jaringan umum dan jangan membagikan token.
 
 ### Pemeriksaan perangkat setelah pemasangan
 
@@ -63,15 +63,17 @@ Cocokkan sertifikat dengan APK uji sebelumnya dan periksa status bridge sebelum 
 npm -w apps/mobile test
 bash scripts/mobile-integration.sh
 npm -w apps/mobile run test:flow
-# Saat Metro aktif dan Chromium Playwright terpasang.
+# Uji tambahan Expo saat Metro aktif dan Chromium Playwright terpasang.
 npm -w apps/mobile run test:web
 npm run typecheck
 npm run lint
 git diff --check
 cd apps/mobile
 npx expo install --check
-npx expo export --dev --platform android --platform ios
+npx expo export --dev --platform android
 ```
+
+Jika Chromium sudah tersedia di Linux, gunakan `CHROMIUM_PATH=/usr/bin/chromium npm -w apps/mobile run test:web`. Saat iOS dilanjutkan, gunakan `npm -w apps/mobile run ios` di Mac. Ulangi alur perangkat pada simulator.
 
 Skrip integrasi membuat database template baru dan satu database pekerja di kontainer uji, memakai provider tiruan dan mempertahankan database pengembangan.
 
