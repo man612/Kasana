@@ -1,6 +1,6 @@
 # Lajur. • 30 Desember 2026
 
-Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-indonesia), branch `product/expo-indonesia`. HEAD kode produk `735ec738b6e14b2c99e92bdeae252c89b0dac6db`. Gunakan `git rev-parse HEAD` untuk revisi termasuk catatan ini. [Cara menjalankan dan menguji](EXPO.md).
+Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-indonesia), branch `product/expo-indonesia`. HEAD kode produk `3d05b990a9cce4befae6805f8aaa6abe0002cbce`. Gunakan `git rev-parse HEAD` untuk revisi termasuk catatan ini. [Cara menjalankan dan menguji](EXPO.md).
 
 ## Mulai dari akun atau komputer baru
 
@@ -11,9 +11,13 @@ Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-in
 
 ## Redesign aktif
 
-Baca [PRODUCT.md](../PRODUCT.md) dan [DESIGN.md](../DESIGN.md). Baseline sinkronisasi pemilik bf35c7d39. Android SDK Expo 58 dan RN 0.88.2. Build debug arm64 baru terpasang di Moto via pembaruan paket uji. Metro dan API terhubung. Saldo sintetis Rp489.000 terlihat di Dasbor. Analisis dan Oyen tampil di perangkat. Layar melaporkan 120 Hz, performa 120 fps belum terbukti. Kustomisasi Oyen ada di pengaturan, maskot belum disetujui. Pengujian ulang Chromium berlangsung setelah perbaikan text node di panel.
+**Prioritas untuk akun berikutnya** Baca [PRODUCT.md](../PRODUCT.md) serta [DESIGN.md](../DESIGN.md), terutama koreksi pemilik, keputusan yang ditolak dan seluruh tautan inspirasi termasuk Meowny. Jangan mulai ulang fondasi atau membuat lab. Yasman meminta desain menyenangkan untuk seluruh produk, pengujian terarah dan push berkala. Satu penulis Git. HP mati tidak membatalkan commit GitHub. Tanpa HP lanjutkan kode dan tes Cloud. Akses akun, perangkat, proses dan database lokal tidak berpindah lewat Git. Lihat [setup lintas akun](EXPO.md).
 
-Lanjutkan dompet interaktif dengan rekening aktual, detail dan gerak kartu, penyempurnaan seluruh keluarga fitur, serta periksa navigasi dan popup di Moto. Simpan batas verifikasi setiap kali berpindah akun. Tidak perlu menunggu HP untuk pekerjaan kode. Perintah Cloud dan prosedur sambung ulang ada di EXPO.md.
+- Basis audit bf35c7d39. Paket 735ec738b mencakup navigasi Kotlin versi Expo, input transaksi, tema dan Oyen. 604c9cdb9 berisi bootstrap referensi, petunjuk dan perbaikan panel. 5adf2f91e menambah tumpukan dan inspeksi kartu. 3d05b990a menambah analisis kategori, riwayat saldo, anggaran, investasi, pinjaman, Garasi, perencanaan, tagihan, impor, antrean dan respons Oyen. Lihat perbedaan dengan `git diff --stat bf35c7d39..HEAD -- apps/mobile`.
+- Android fisik Moto G45, development build arm64 Expo 58 RN 0.88.2, paket id.lajur.mobile.dev diperbarui tanpa menghapus data. Dashboard Rp489.000. Geser kartu dari Saku Android Rp21.000 ke Dompet uji Rp468.000, buka popup lewat + kanan, tutup dengan tarik, geser rel ke Analisis. Tarik Oyen ke atas dari Dasbor membuka Analisis. Rencana lewat ikon kalender. Pengaturan memuat warna dan gerak Oyen, Kaca atau Air dan usap halaman.
+- Performa **belum mencapai bukti 120 fps**. Layar melaporkan 120 Hz. Gfxinfo sesi debug menunjukkan persentil ke-50 sekitar 12–13 ms dan ke-90 sekitar 22–24 ms. Pada dua sampel singkat saat geser kartu, penghitung jank naik 28 dari 85 frame dan 37 dari 90 frame. Pengukuran ini mencakup kerja lain selama sesi. Jangan menyimpulkan perbaikan dari perubahan cache. Profilkan build non-debug, ukur ulang dengan dan tanpa blur, amati SVG dan render kartu sebelum menambah efek. Belum ada bukti emulator atau iOS untuk paket ini.
+- Node dan API uji terisolasi berhasil untuk IDR, saldo, duplikasi, refund, rencana dan pemisahan pengguna. Chromium Expo berhasil menjalankan alur dari login sampai koreksi, anggaran, pinjaman, kendaraan, aset, tagihan, antrean, impor dan kekayaan bersih selama iterasi. Peringatan properti SVG web saat pengujian ditangani dengan transform rotasi. Verifikasi ulang seluruh alur setelah perubahan berikutnya. Chromium bukan bukti performa Android.
+- Sisa kerja nyata meliputi paritas Kotlin per gestur dan layout, inspeksi dan kesinambungan tumpukan, tipografi besar, keyboard, pengujian privasi grafik dan sesi, pengujian fisik semua keluarga, kepribadian maskot yang disetujui, ilustrasi kendaraan final dan ikon penerbit berizin. Jangan menyebut seluruh redesign selesai. Riwayat di bawah adalah hasil paket fondasi terdahulu.
 
 Font Plus Jakarta Sans diambil dari arsip LAJUR 29a65798c dengan lisensi OFL disertakan di apps/mobile/assets/fonts. Senja adalah komposisi ilustrasi prosedural baru. Oyen berasal dari sprite orisinal buatan AI. Tidak membawa aset bank, kendaraan atau materi dari aplikasi referensi yang haknya tidak jelas.
 
