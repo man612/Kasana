@@ -1,6 +1,6 @@
 # Lajur. • 30 Desember 2026
 
-Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-indonesia), branch `product/expo-indonesia`. HEAD kode produk `aaffc0fce70873510c73869eff27a92bbac97693`. Gunakan `git rev-parse HEAD` untuk revisi termasuk catatan ini. [Cara menjalankan dan menguji](EXPO.md).
+Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-indonesia), branch `product/expo-indonesia`. HEAD kode produk `2f5ad2634e79b1a4c620da533d172d62f10e76ae`. Gunakan `git rev-parse HEAD` untuk revisi termasuk catatan ini. [Cara menjalankan dan menguji](EXPO.md).
 
 ## Mulai dari akun atau komputer baru
 
@@ -12,6 +12,8 @@ Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-in
 ## Kondisi produk saat ini
 
 Android terhubung sudah diuji di Moto G45. iOS baru sampai prebuild dan ekspor. Mulai dari bagian **Berikutnya** di bawah untuk batas pengujian. Beranda menampilkan saldo yang tercatat. Rencana menampilkan proyeksi terpisah.
+
+Di `2f5ad2634`, tombol mata menyimpan preferensi per server dan akun di SecureStore pada native. Pada web, preferensi hanya di memori. Panel detail, transaksi, tagihan dan edit batas anggaran dapat menampilkan nominal sementara. Fitur ini membantu privasi tampilan dan tidak menggantikan autentikasi. Pada Moto G45, panel parkir membuka Rp2.500 tanpa membuka total. Preferensi bertahan setelah penghentian dan pembukaan ulang proses aplikasi. Setelah uji, saldo ditampilkan kembali dan tetap Rp489.000. Uji web memeriksa panel ditutup dan dibuka lagi serta keluar dan masuk dalam tab yang sama. Typecheck dan lint mobile, 14 tes mobile, alur web dan ekspor Android/iOS lulus.
 
 Di `aaffc0fce`, kalender memakai tanggal lokal dari periode terbuka terdekat tiap tagihan manual. Pilih tanggal dan nama tagihan untuk membayar atau melewati periode. Proyeksi menghitung semua jadwal dan satu periode per tagihan IDR dengan sumber valid. Proyeksi menunggu data saldo dan tagihan selesai diperbarui. Pencatatan otomatis dan tagihan tanpa nominal tidak dimasukkan.
 
