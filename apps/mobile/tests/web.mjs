@@ -74,11 +74,13 @@ try {
   await p.getByText('Rp487.500', { exact: true }).first().waitFor();
   const total = p.getByText('Rp487.500', { exact: true }).first();
   const eye = (label) => p.getByLabel(label, { exact: true });
+  await p.getByTestId('widget-spending-categories').getByText('100%', { exact: true }).waitFor();
   await eye('Angkat kartu Dompet').click();
   await eye('Buka rekening Dompet, Rp487.500').waitFor();
   await eye('Sembunyikan saldo').click();
   await eye('Tampilkan saldo').waitFor();
   assert.equal(await eye('Bandingkan enam bulan').count(), 0);
+  assert.equal(await p.getByTestId('widget-spending-categories').getByText(/%/).count(), 0);
   assert.equal(await p.getByTestId('pocket-light').count(), 0);
   assert.equal(await eye('Buka rekening Dompet, Rp487.500').count(), 0);
   await p.getByTestId('oyen-asleep').waitFor();
@@ -95,7 +97,7 @@ try {
   await p.getByText('Tampilkan hanya di sini', { exact: true }).waitFor();
   assert.equal(await p.getByText(/Rp[0-9]/).count(), 0);
   await eye('Tutup').first().click();
-  await click('Analisis pengeluaran');
+  await eye('Analisis pengeluaran').click();
   await p.getByText('Pengembalian dana mengurangi', { exact: false }).waitFor();
   assert.equal(await p.locator('svg[viewBox="0 0 100 100"]').count(), 0);
   assert.equal(await eye('Sorot kategori terbesar').count(), 0);
@@ -290,7 +292,7 @@ try {
   await p.getByText('Di luar statistik', { exact: false }).first().waitFor();
   await p.reload();
   await p.getByText('Rp479.500', { exact: true }).first().waitFor();
-  await click('Analisis pengeluaran');
+  await eye('Analisis pengeluaran').click();
   await p.getByText('Rp12.500', { exact: true }).first().waitFor();
   await p.getByLabel('Tutup', { exact: true }).first().click();
   // First the server commits but the client misses the response. Then a
@@ -340,7 +342,7 @@ try {
   await p.getByText('Kirim ulang', { exact: true }).waitFor({ state: 'hidden' });
   assert.equal(new Set(attempts).size, 2);
   assert.equal(attempts[0], attempts[1]);
-  await click('Analisis pengeluaran');
+  await eye('Analisis pengeluaran').click();
   await p.getByText('Rp14.000', { exact: true }).first().waitFor();
   // The final 7% arc is just left of noon. A centre fallback would select food instead.
   await eye('Sorot kategori terbesar').click({ position: { x: 41, y: 7 } });
@@ -525,7 +527,7 @@ try {
   await clearance();
   await eye('Tutup dompet').click();
   await pocket.waitFor();
-  await click('Analisis pengeluaran');
+  await eye('Analisis pengeluaran').click();
   await click('Kekayaan bersih');
   for (const value of ['Rp440.500', 'Rp18.000', 'Rp15.000.000', '−Rp85.000', 'Rp15.373.500']) {
     await p.getByText(value, { exact: true }).first().waitFor();

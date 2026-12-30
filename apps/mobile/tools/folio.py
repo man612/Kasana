@@ -104,13 +104,13 @@ plate('Cotton',[(-5.1,3.3),(5.1,3.3),(5.1,-3.3),(-5.1,-3.3)],0,.1,.02,paper)
 # Offset ink on cotton. A terraced relief crosses the edge of the sun.
 disc=[(3.18+.86*math.cos(i*math.pi/60),1.67-.86*math.sin(i*math.pi/60)) for i in range(120)]
 plate('Sun',disc,.024,.026,.013,tangerine)
-for i in range(28):
+for i in range(12):
     line=[]
     for j in range(90):
         t=j/89
-        y=-1.52+3.12*t+.22*math.sin(t*7.8)+.091*math.sin(17*t+i*.115)-.123*i
-        line.append((.4+4.92*t,y))
-    plate('Contour',line+[(x,y-.044) for x,y in reversed(line)],.044,.022,.006,ink)
+        y=.53+1.18*t+.26*math.sin(t*7.8)+.054*math.sin(17*t+i*.115)-.076*i
+        line.append((.82+4.5*t,y))
+    plate('Contour',line+[(x,y-.025) for x,y in reversed(line)],.044,.022,.003,ink)
 render("cotton",864,544)
 
 # The mouth follows the lip of the native touch surface. The centre is left clear.

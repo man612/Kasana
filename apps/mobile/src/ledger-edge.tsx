@@ -1,40 +1,88 @@
-import { useId } from 'react';
+import { ArrowUpRight } from 'lucide-react-native';
+import { View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
-import Svg, { ClipPath, Defs, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 
-import { motion } from './motion';
+import { share } from './ring';
+import { colors, motion, s, space, T, Tap } from './ui';
 
-// Slanted like the pair of strokes in Lajur's mark. Clip at the exact split.
-const marks = Array.from({ length: 16 }, (_, i) => 'M' + (12 + 18 * i) + ' 2l-7 13').join(' ');
-export function FlowStrip({
-  income,
-  expense,
-  mint,
-  coral,
+// Fifty divisions on a half circle. The pin uses the unrounded fraction.
+function point(r: number, f: number) {
+  const a = Math.PI * f;
+  return { x: 80 - r * Math.cos(a), y: 79 - r * Math.sin(a) };
+}
+const scale = Array.from({ length: 51 }, (_, i) => {
+  const a = point(i % 5 === 0 ? 51 : 56, i / 50),
+    b = point(71, i / 50);
+  return 'M' + a.x + ' ' + a.y + 'L' + b.x + ' ' + b.y;
+});
+export function CategoryDial({
+  label,
+  amount,
+  total,
+  open,
 }: {
-  income: number;
-  expense: number;
-  mint: string;
-  coral: string;
+  label: string;
+  amount: number;
+  total: number;
+  open: () => void;
 }) {
-  const id = 'flow' + useId().replace(/[^a-zA-Z0-9]/g, '');
+  const { width, fontScale } = useWindowDimensions();
+  const small = width / fontScale < 375;
+  const fraction = total > 0 ? amount / total : 0;
+  const cut = Math.round(fraction * 50);
+  const pin = point(65, fraction);
+  const text = share(amount, total);
   return (
-    <Animated.View
-      entering={FadeIn.duration(motion.duration).reduceMotion(ReduceMotion.System)}
-      pointerEvents="none"
-      accessible={false}
+    <Tap
+      accessibilityRole="button"
+      accessibilityLabel="Analisis pengeluaran"
+      accessibilityValue={{ text: total > 0 ? label + ', ' + text : label }}
+      feedback
+      onPress={open}
+      style={{
+        flexGrow: 1,
+        borderRadius: 26,
+        backgroundColor: colors.accent,
+        paddingHorizontal: space.md,
+        paddingVertical: space.md,
+        gap: space.xs,
+        justifyContent: 'space-between',
+      }}
     >
-      <Svg width="100%" height={17} viewBox="0 0 288 17" preserveAspectRatio="none">
-        <Defs>
-          <ClipPath id={id}>
-            <Rect width={(288 * income) / (income + expense)} height={17} />
-          </ClipPath>
-        </Defs>
-        <Path d={marks} stroke={coral} strokeWidth={6} strokeLinecap="round" />
-        {income > 0 && (
-          <Path d={marks} stroke={mint} strokeWidth={6} strokeLinecap="round" clipPath={'url(#' + id + ')'} />
-        )}
-      </Svg>
-    </Animated.View>
+      <View style={[s.spread, { gap: 2 }]}>
+        <T face="button" style={{ fontSize: 13, flexShrink: 1 }} tone={colors.ink}>
+          {small ? 'Pengeluaran' : 'Analisis pengeluaran'}
+        </T>
+        <ArrowUpRight color={colors.ink} size={17} />
+      </View>
+      {total > 0 && (
+        <Animated.View
+          entering={FadeIn.duration(motion.duration).reduceMotion(ReduceMotion.System)}
+          style={{ alignItems: 'center', justifyContent: 'flex-end' }}
+        >
+          <Svg width="100%" height={small ? 60 : 76} viewBox="0 0 160 84">
+            <Path d={scale.join('')} stroke="#CAC8C0" strokeWidth={2.4} strokeLinecap="round" />
+            {cut > 0 && (
+              <Path d={scale.slice(0, cut + 1).join('')} stroke={colors.ink} strokeWidth={2.6} strokeLinecap="round" />
+            )}
+            <Circle cx={pin.x} cy={pin.y} r={7.6} fill={colors.orange} stroke={colors.accent} strokeWidth={2.4} />
+          </Svg>
+          <T
+            face="title"
+            tone={colors.ink}
+            style={{
+              position: fontScale > 1.18 ? 'relative' : 'absolute',
+              fontSize: small || text.length > 3 ? 19 : 24,
+            }}
+          >
+            {text}
+          </T>
+        </Animated.View>
+      )}
+      <T face="caption" tone={colors.ink} numberOfLines={2} style={{ textAlign: 'center' }}>
+        {label}
+      </T>
+    </Tap>
   );
 }

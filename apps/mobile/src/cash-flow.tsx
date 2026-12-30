@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { ArrowUpRight } from 'lucide-react-native';
 import { useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -59,34 +60,40 @@ export function DotFlow({
       accessibilityLabel="Bandingkan enam bulan"
       accessibilityHint="Lihat selisih tiap bulan. Titik di atas garis berarti surplus, di bawah berarti defisit."
       onPress={flip}
-      style={[
-        s.row,
-        {
-          flexGrow: 1,
-          justifyContent: 'center',
-          backgroundColor: colors.graphite,
-          padding: space.sm,
-          borderRadius: 22,
-          minHeight: 72,
-          gap: space.sm,
-        },
-      ]}
+      style={{
+        flexGrow: 1,
+        justifyContent: 'space-between',
+        backgroundColor: colors.graphite,
+        padding: space.md,
+        borderRadius: 26,
+        gap: space.xs,
+      }}
     >
-      {months.length > 0 && (
-        <Svg width={width / fontScale < 380 ? 36 : 44} height={50} viewBox="0 0 84 92">
-          {dots.map((d, i) =>
-            d ? (
-              <Path key={i} d={d} opacity={i === 0 ? 0.36 : 1} fill={i === 2 ? colors.orange : colors.paper} />
-            ) : null,
-          )}
-        </Svg>
-      )}
-      <View style={{ flexShrink: 1 }}>
-        <T face="caption" tone={colors.accent}>
-          Tren
+      <View style={s.spread}>
+        <T face="button" style={{ fontSize: 13, flexShrink: 1 }}>
+          Tren kas
         </T>
-        <T face="button">6 bulan</T>
+        <ArrowUpRight size={16} color={colors.muted} />
       </View>
+      {months.length > 0 && (
+        <View style={{ alignItems: 'center' }}>
+          <Svg
+            width={width / fontScale < 380 ? 86 : 104}
+            height={width / fontScale < 375 ? 60 : 76}
+            viewBox="0 0 126 92"
+            preserveAspectRatio="none"
+          >
+            {dots.map((d, i) =>
+              d ? (
+                <Path key={i} d={d} opacity={i === 0 ? 0.55 : 1} fill={i === 2 ? colors.orange : colors.paper} />
+              ) : null,
+            )}
+          </Svg>
+        </View>
+      )}
+      <T face="caption" style={{ textAlign: 'center' }} tone={colors.muted}>
+        {flow.isError ? 'Gagal memuat' : flow.isPending ? 'Memuat…' : '6 bulan'}
+      </T>
     </Tap>
   );
 }

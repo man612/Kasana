@@ -28,12 +28,12 @@ export function MonthNav({
       <T face="section" style={s.grow}>
         {label}
       </T>
-      <View style={s.row}>
+      <View style={[s.row, { gap: 0, backgroundColor: colors.panel, borderRadius: radius.round }]}>
         <Button
           title="Bulan sebelumnya"
           icon={ChevronLeft}
           iconOnly
-          variant="soft"
+          variant="link"
           disabled={first.slice(0, 7) <= '2000-01'}
           onPress={() => move(offset - 1)}
         />
@@ -41,7 +41,7 @@ export function MonthNav({
           title="Bulan sesudahnya"
           icon={ChevronRight}
           iconOnly
-          variant="soft"
+          variant="link"
           disabled={!future && offset === 0}
           onPress={() => move(offset + 1)}
         />

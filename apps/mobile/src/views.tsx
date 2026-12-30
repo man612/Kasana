@@ -15,7 +15,6 @@ import {
   type LucideIcon,
   ArrowUpRight,
   ArrowLeftRight,
-  ChartNoAxesCombined,
   LayoutDashboard,
   BookOpen,
   Eye,
@@ -45,7 +44,7 @@ import {
   type Entry,
   type Summary,
 } from './ledger';
-import { FlowStrip } from './ledger-edge';
+import { CategoryDial } from './ledger-edge';
 import { Oyen, Companion } from './mascot';
 import { Loading } from './ui';
 import {
@@ -129,7 +128,10 @@ export function Balance({
   });
   const breakdown = useQuery({
     queryKey: ['book', 'breakdown', accountIds, span],
-    enabled: (expanded || standalone) && analysis === 'expense' && !!accountIds,
+    enabled:
+      !!accountIds &&
+      (((expanded || standalone) && analysis === 'expense') ||
+        (!standalone && !hidden && layout.some((item) => item.id === 'spending-categories'))),
     queryFn: async (): Promise<Record<string, { name: string; amount: number }>> =>
       deviceBook
         ? deviceBook.spending(span.from, span.to)
@@ -143,13 +145,17 @@ export function Balance({
   const spending = Object.entries(breakdown.data ?? {})
     .filter(([, r]) => r.amount > 0)
     .sort(([, a], [, b]) => b.amount - a.amount);
+  const slices = spending.map(([id, row]) => {
+    const category = categories.find((c) => c.id === id);
+    return { id, amount: row.amount, name: category ? categoryName(category) : row.name };
+  });
   const show = (v?: number) => (hidden ? '••••••' : v === undefined ? '—' : money(v));
   const { width, fontScale } = useWindowDimensions();
   const narrow = width / fontScale < 375;
   const compareAvailable = !!accountIds && !hidden && !deviceBook;
   const stacked =
     Math.max(show(summary.data?.income).length, show(summary.data?.expense).length, 7) * 11 * fontScale >
-    (Math.min(width, 560) - 48) * 0.58 - 32;
+    (Math.min(width, 560) - 48) * 0.5 - 16;
   const report = (
     <>
       {!deviceBook && (
@@ -168,16 +174,7 @@ export function Balance({
         <>
           <Notice message={breakdown.error?.message} />
           {breakdown.isPending && <Loading label="Memuat kategori…" />}
-          {breakdown.data && (
-            <Spending
-              key={span.from + String(hidden)}
-              hidden={hidden}
-              rows={spending.map(([id, row]) => {
-                const category = categories.find((c) => c.id === id);
-                return { id, amount: row.amount, name: category ? categoryName(category) : row.name };
-              })}
-            />
-          )}
+          {breakdown.data && <Spending key={span.from + String(hidden)} hidden={hidden} rows={slices} />}
         </>
       )}
     </>
@@ -240,21 +237,22 @@ export function Balance({
             <View
               style={{
                 flexDirection: stacked ? 'column' : 'row',
-                gap: space.sm,
-                backgroundColor: colors.panel,
-                borderRadius: 24,
-                padding: space.md,
+                gap: space.md,
+                paddingBottom: space.xs,
               }}
             >
               {(['income', 'expense'] as const).map((k) => {
                 const income = k === 'income',
                   Icon = income ? ArrowDownLeft : ArrowUpRight,
-                  tone = income ? colors.mint : colors.expense;
+                  tone = income ? colors.paper : colors.orange;
                 const canOpen = !!accountIds && (!deviceBook || !income);
                 const style = {
                   ...(!stacked && { flex: 1 }),
-                  minHeight: 52,
-                  paddingHorizontal: space.xs,
+                  minHeight: 50,
+                  paddingLeft: space.sm,
+                  borderLeftWidth: 2,
+                  borderLeftColor: income ? colors.paper : colors.orange,
+                  justifyContent: 'center' as const,
                   gap: space.xs,
                 };
                 const content = (
@@ -295,44 +293,27 @@ export function Balance({
             <Notice message={summary.error?.message} />
           </View>
         );
-      case 'spending-categories':
+      case 'spending-categories': {
+        const top = hidden ? undefined : slices[0];
+        const caption = hidden
+          ? 'Saldo disembunyikan'
+          : breakdown.isError
+            ? 'Gagal memuat'
+            : breakdown.isPending
+              ? 'Memuat…'
+              : 'Belum ada pengeluaran';
         return (
-          <Tap
-            feedback
-            accessibilityRole="button"
-            accessibilityLabel="Analisis pengeluaran"
-            onPress={() => expand(true)}
-            style={{
-              flexGrow: 1,
-              backgroundColor: colors.graphite,
-              borderRadius: 22,
-              gap: space.sm,
-              padding: space.md,
-              minHeight: 72,
-              justifyContent: 'center',
+          <CategoryDial
+            label={top?.name ?? caption}
+            amount={top?.amount ?? 0}
+            total={top ? slices.reduce((sum, row) => sum + row.amount, 0) : 0}
+            open={() => {
+              setAnalysis('expense');
+              expand(true);
             }}
-          >
-            <View style={[s.row, { gap: space.sm }]}>
-              <ChartNoAxesCombined size={18} color={colors.accent} />
-              <T face="caption" style={{ flexShrink: 1 }}>
-                {narrow ? 'Rincian' : 'Analisis pengeluaran'}
-              </T>
-            </View>
-            {!hidden &&
-              summary.data &&
-              summary.data.income >= 0 &&
-              summary.data.expense >= 0 &&
-              summary.data.income + summary.data.expense > 0 && (
-                <FlowStrip
-                  key={span.from}
-                  income={summary.data.income}
-                  expense={summary.data.expense}
-                  mint={colors.accent}
-                  coral={colors.orange}
-                />
-              )}
-          </Tap>
+          />
         );
+      }
       case 'net-flow':
         return <DotFlow anchor={span.from} accountIds={accountIds} zone={zone} flip={() => turn(true)} />;
       case 'latest-records':

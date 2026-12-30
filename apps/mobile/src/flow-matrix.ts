@@ -13,7 +13,7 @@ export function flowPaths(net: number[]) {
       const lit = row > 0 ? row <= steps : row < 0 && row >= steps;
       const kind = lit ? 2 : row === 0 ? 1 : 0;
       const r = [1.6, 2.35, 4.15][kind];
-      const x = 7 + column * 14;
+      const x = 10.5 + column * 21;
       const y = 46 - row * 10;
       dots[kind] += `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
     }

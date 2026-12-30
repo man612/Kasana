@@ -207,6 +207,8 @@ export function BalancePocket({
         width: '100%',
         maxWidth: 460,
         overflow: 'hidden',
+        borderTopLeftRadius: !front || hidden ? 26 : 0,
+        borderTopRightRadius: !front || hidden ? 26 : 0,
         borderBottomLeftRadius: 26,
         borderBottomRightRadius: 26,
       }}
@@ -293,7 +295,13 @@ export function BalancePocket({
           </Animated.View>
         </GestureDetector>
       )}
-      <View style={{ paddingHorizontal: space.xl, paddingTop: expanded ? 46 : 26, paddingBottom: space.lg }}>
+      <View
+        style={{
+          paddingHorizontal: space.xl,
+          paddingTop: expanded ? 46 : 26,
+          paddingBottom: width < 320 ? space.sm : space.lg,
+        }}
+      >
         <Sleeve />
         {expanded && (
           <Tap

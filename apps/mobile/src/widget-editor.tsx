@@ -13,7 +13,7 @@ import {
   Layers,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import Animated, { LinearTransition, useReducedMotion } from 'react-native-reanimated';
 
 import { api } from './api';
@@ -22,7 +22,16 @@ import { deviceBook } from './device-book';
 import type { Projection } from './forecast';
 import { money, type Account } from './ledger';
 import { Button, Notice, Sheet, T, Tap, colors, space, s } from './ui';
-import { catalog, widgets, placement, available, resizable, defaultWidgets, type Placement } from './widgets';
+import {
+  catalog,
+  dashboardRows,
+  widgets,
+  placement,
+  available,
+  resizable,
+  defaultWidgets,
+  type Placement,
+} from './widgets';
 
 export function WidgetEditor({
   initial,
@@ -34,6 +43,9 @@ export function WidgetEditor({
   close: () => void;
 }) {
   const [items, set] = useState(initial);
+  const { width: screen, fontScale } = useWindowDimensions();
+  const narrow = screen / fontScale < 355;
+  const rows = dashboardRows(items, screen / fontScale >= 313);
   const reduced = useReducedMotion();
   const commit = useMutation({ mutationFn: save, networkMode: 'always' });
   function move(i: number, step: number) {
@@ -49,26 +61,60 @@ export function WidgetEditor({
         if (!commit.isPending) close();
       }}
     >
-      <T tone={colors.muted}>Urutkan dari atas. Dua widget ringkas yang bersebelahan bisa berbagi baris.</T>
-      <View style={{ gap: space.sm }}>
+      <View accessible={false} aria-hidden importantForAccessibility="no-hide-descendants" style={{ gap: 4 }}>
+        {rows.map((row) => (
+          <View key={row[0].id} style={[s.row, { gap: 4 }]}>
+            {row.map(({ id }) => {
+              const wallet = id === 'balance-trend',
+                paper = id === 'spending-categories';
+              return (
+                <View
+                  key={id}
+                  style={{
+                    flex: id === 'spending-categories' && screen / fontScale >= 375 ? 1.48 : 1,
+                    borderRadius: 11,
+                    backgroundColor: wallet ? colors.orange : paper ? colors.accent : colors.raised,
+                    paddingVertical: wallet ? 11 : 5,
+                    paddingHorizontal: 8,
+                  }}
+                >
+                  <T face="caption" tone={wallet || paper ? colors.ink : colors.text} style={{ textAlign: 'center' }}>
+                    {catalog[id]}
+                  </T>
+                </View>
+              );
+            })}
+          </View>
+        ))}
+      </View>
+      <T face="caption" tone={colors.muted}>
+        Dua widget ringkas yang bersebelahan bisa berbagi baris.
+      </T>
+      <View>
         {items.map(({ id, width }, i) => (
           <Animated.View
             key={id}
             layout={reduced ? undefined : LinearTransition.duration(190)}
-            style={[s.panel, { padding: space.sm, gap: space.xs }]}
+            style={{
+              flexDirection: narrow ? 'column' : 'row',
+              alignItems: narrow ? 'stretch' : 'center',
+              paddingVertical: space.sm,
+              borderTopWidth: 1,
+              borderColor: colors.border,
+            }}
           >
-            <View style={[s.spread, { paddingHorizontal: space.sm }]}>
-              <T face="button" style={s.grow}>
+            <View style={narrow ? s.spread : [s.grow, s.compact]}>
+              <T face="button" style={{ flexShrink: 1 }}>
                 {catalog[id]}
               </T>
               <T face="caption" tone={colors.muted}>
                 {width === 1 ? 'Ringkas' : 'Penuh'}
               </T>
             </View>
-            <View style={s.spread}>
+            <View style={narrow ? s.spread : [s.row, { gap: 0 }]}>
               <Button
                 title={'Naikkan ' + catalog[id]}
-                variant="soft"
+                variant="link"
                 iconOnly
                 icon={ArrowUp}
                 disabled={!i || commit.isPending}
@@ -76,7 +122,7 @@ export function WidgetEditor({
               />
               <Button
                 title={'Turunkan ' + catalog[id]}
-                variant="soft"
+                variant="link"
                 iconOnly
                 icon={ArrowDown}
                 disabled={i === items.length - 1 || commit.isPending}
@@ -85,7 +131,7 @@ export function WidgetEditor({
               {resizable(id) && (
                 <Button
                   title={(width === 1 ? 'Lebarkan ' : 'Ringkas ') + catalog[id]}
-                  variant="soft"
+                  variant="link"
                   iconOnly
                   icon={width === 1 ? RectangleHorizontal : Columns2}
                   disabled={commit.isPending}
@@ -104,6 +150,8 @@ export function WidgetEditor({
           </Animated.View>
         ))}
       </View>
+      {commit.isError && <Notice message="Susunan belum tersimpan. Coba lagi." />}
+      <Button title="Simpan susunan" disabled={commit.isPending} onPress={() => commit.mutate(items)} />
       <View style={{ gap: space.sm }}>
         {widgets
           .filter((id) => available(id, !!deviceBook) && !items.some((item) => item.id === id))
@@ -118,8 +166,6 @@ export function WidgetEditor({
             />
           ))}
       </View>
-      {commit.isError && <Notice message="Susunan belum tersimpan. Coba lagi." />}
-      <Button title="Simpan susunan" disabled={commit.isPending} onPress={() => commit.mutate(items)} />
       <Button
         title="Susunan awal"
         variant="link"
