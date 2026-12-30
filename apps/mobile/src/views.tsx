@@ -300,7 +300,7 @@ export function Entries({
                   {row.note || (transfer ? 'Transfer' : categoryName(categories.find((c) => c.id === row.categoryId)))}
                 </T>
                 <T tone={colors.muted} numberOfLines={1} face="caption">
-                  {account?.name} · {time.slice(11, 16)}
+                  {account?.name} · {time.slice(11, 16)} {zone}
                   {row.excludeFromStats ? ' · Di luar statistik' : ''}
                 </T>
               </View>

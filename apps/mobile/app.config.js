@@ -3,7 +3,7 @@
 module.exports = ({ config }) => {
   if (process.env.LAJUR_PREVIEW_SLOT === '1') {
     config.android.package = 'id.lajur.lab.preview';
-    config.android.versionCode = 3;
+    config.android.versionCode = 4;
     config.plugins = config.plugins.map((plugin) =>
       plugin === 'expo-dev-client' ? [plugin, { addGeneratedScheme: false }] : plugin,
     );
