@@ -12,8 +12,8 @@ Skrip membuat kredensial acak lokal di .expo-lajur/env dan memulai kontainer ber
 
 ```sh
 adb devices -l
-adb reverse tcp:8090 tcp:8090
-adb reverse tcp:8091 tcp:8091
+adb reverse --no-rebind tcp:8090 tcp:8090
+adb reverse --no-rebind tcp:8091 tcp:8091
 npm -w apps/mobile run android
 ```
 
@@ -23,12 +23,20 @@ Aplikasi menggunakan Better Auth 1.7.27, jalur /api/v1/auth, scheme lajur-dev da
 
 ### Uji online di Android melalui Windows
 
-Satu HP yang sudah mengizinkan USB debugging cukup untuk membuka Expo web yang terhubung ke API di browser. APK uji tanpa jaringan tetap terpasang dan tidak mengirim data lokal. Gunakan akun sintetis. Koneksi hanya untuk pengembangan dan memerlukan Cloud aktif, server, Metro, Windows dengan internet, dan kabel USB.
+Gunakan satu HP yang sudah mengizinkan USB debugging. Untuk Moto G45 buka **Downloads → Hubungkan-Lajur-Moto.cmd** di Windows saat perlu memulai sesi baru. Jika koneksi masih berjalan, tidak perlu membuka lagi. APK uji tanpa jaringan tetap terpasang dan tidak mengirim data lokal. Gunakan akun sintetis. Koneksi hanya untuk pengembangan dan memerlukan Cloud aktif, server, Metro, Windows dengan internet, dan kabel USB.
 
 1. Pastikan layanan berjalan sesuai panduan di atas. Dari Cloud verifikasi portal SSH aktif dan ID environment aktual. Buat peluncur di luar Git dengan `node scripts/mobile-windows.mjs "$ENV_ID" "$(id -un)" /workspace/Hubungkan-Lajur.cmd`. Ganti ENV_ID dengan ID dari status Cloud. Generator hanya membaca kunci publik host. Buat ulang jika identitas atau kunci host berganti.
-2. Di komputer Windows pribadi gunakan Codex CLI yang sudah masuk atau buat profil bernama `lajur` dari rincian environment Codex melalui **Set up SSH**. Windows memerlukan OpenSSH Client, curl dan ADB. Peluncur mencari adb.exe di PATH dan lokasi umum platform-tools.
-3. Sambungkan satu HP via USB dan jalankan berkas CMD. Peluncur memverifikasi identitas host, meneruskan port 8090 dan 8091 melalui SSH di loopback, memeriksa layanan, lalu menggunakan ADB reverse tanpa menimpa penerusan yang ada. Browser HP membuka http://127.0.0.1:8091/ setelah kedua layanan siap. Untuk development client yang sudah terpasang secara terpisah gunakan argumen `native`. Jangan menambahkan izin internet ke slot offline.
-4. Biarkan kedua jendela terbuka selama pengujian. Selesai menguji, tekan tombol di jendela pertama untuk melepas penerusan USB, lalu tutup jendela SSH. Jika port sudah terpakai, tutup sesi uji sebelumnya. Jangan membuka port ADB atau Metro ke jaringan umum dan jangan membagikan token.
+2. Di komputer Windows pribadi gunakan aplikasi Codex yang sudah masuk (diuji dengan CLI bawaan 0.180.0-alpha.5.1), Codex CLI dengan dukungan `tcp-tunnel --environment-id` atau buat profil bernama `lajur` dari rincian environment Codex melalui **Set up SSH**. Windows memerlukan OpenSSH Client, curl dan ADB. Peluncur mencari adb.exe di PATH dan lokasi umum platform-tools.
+3. Sambungkan satu HP via USB dan jalankan berkas CMD. Peluncur memverifikasi identitas host, meneruskan port 8090 dan 8091 melalui SSH di loopback, memeriksa layanan, lalu menggunakan ADB reverse tanpa menimpa penerusan yang ada. Jika klien `id.lajur.mobile.dev` terpasang, peluncur membukanya. Jika belum, browser HP membuka http://127.0.0.1:8091/. Argumen `native` mewajibkan aplikasi, `web` memilih browser, dan `check` memeriksa ADB serta kedua layanan melalui SSH tanpa membuat penerusan USB. Jangan menambahkan izin internet ke slot offline.
+4. Biarkan kedua jendela terbuka selama pengujian. Selesai menguji, tekan tombol di jendela pertama untuk melepas penerusan USB, lalu tutup jendela SSH. Jika port sudah terpakai, tutup sesi uji sebelumnya. Jika jendela sudah tertutup tetapi penerusan USB tertinggal, cabut dan sambungkan kembali kabel HP uji. Jangan membuka port ADB atau Metro ke jaringan umum dan jangan membagikan token.
+
+### Pemeriksaan perangkat setelah pemasangan
+
+1. Pastikan aplikasi menunjukkan **SERVER UJI** sesudah masuk. Gunakan akun sintetis kosong. Jangan mengetik data keuangan pribadi. Jika terbaca **UJI OFFLINE**, itu buku uji terpisah.
+2. Buat Dompet Rp500.000. Catat makan siang Rp12.500. Di jurnal buka transaksi lalu kembalikan Rp3.000. Saldo Dompet seharusnya Rp490.500.
+3. Buat Saku Rp1.000. Transfer Rp20.000 dari Dompet ke Saku. Periksa saldo Rp470.500 serta Rp21.000 dan total Rp491.500.
+4. Khusus ponsel uji dengan penerusan milik sesi ini, hentikan sementara API dengan `adb -d reverse --remove tcp:8090`. Biarkan Metro berjalan. Catat parkir Rp2.500 dari Dompet. Setelah indikator antrean muncul, tutup proses klien uji, pulihkan dengan `adb -d reverse --no-rebind tcp:8090 tcp:8090` lalu buka lagi klien. Jangan hapus data. Di iOS Simulator lakukan gangguan setara hanya pada API lokal yang terisolasi.
+5. Cek bahwa sesi pulih, antrean kosong, jurnal hanya memuat satu parkir dan total Rp489.000. Cocokkan saldo di API. Untuk Fast Refresh ubah teks yang terlihat dan pastikan layar serta state bertahan. Catat platform, revisi dan hasil di handoff.
 
 ### Slot uji Android Windows
 
