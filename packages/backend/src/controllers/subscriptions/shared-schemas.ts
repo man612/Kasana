@@ -58,6 +58,16 @@ export const markPeriodPaidBodySchema = z
     // Create the expense transaction from the subscription instead of linking
     // an existing one. Mutually exclusive with `transactionId`.
     createTransaction: z.boolean().optional(),
+    review: z
+      .object({
+        accountId: recordId(),
+        balance: z.number().int(),
+        amount: z.number().int().positive().max(999999999999),
+        dueDate: dateBound(),
+        updatedAt: z.string().datetime(),
+      })
+      .strict()
+      .optional(),
     // Decimal amount override for the created transaction. Falls back to the
     // subscription's expectedAmount when omitted.
     amount: z.number().positive().optional(),

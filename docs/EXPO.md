@@ -102,3 +102,7 @@ Di **Rencana**, buat satu anggaran aktif untuk rekening pilihan. Zona jurnal saa
 Pilih **Rencana → Investasi**, buka portofolio IDR, lalu pilih **Lihat aset**. Isi kode yang unik di portofolio, jumlah unit hingga enam angka desimal, modal total, dan harga satu unit dalam rupiah. **Perbarui harga** mencatat penilaian baru. Perubahan nilai tidak mendebit rekening atau kas portofolio. Catatan ini untuk kepemilikan yang sudah ada. Hindari memasukkan aset yang juga tercatat di daftar efek bursa.
 
 Server mengunci portofolio pemilik, memeriksa versi sebelumnya dan mendeteksi pengiriman ulang dengan ID yang sama. Perhitungan menggunakan unit dalam sepersejuta, harga bulat IDR dan pembulatan sekali ke rupiah terdekat. Ringkasan portofolio memperhitungkan harga terakhir pada saat yang diminta. Pemisahan aset privat dan harga manual mengacu pada MoneyMatter f3f04c61 (AGPL-3.0-only). Lajur menyimpan riwayat terpisah dari katalog efek bersama.
+
+### Tagihan berulang
+
+Pada buku terhubung, buka Rencana → Tagihan. Atur rekening, nominal rupiah, frekuensi dan tanggal pertama. Tinjau jadwal sebelum mencatat pembayaran yang benar-benar dilakukan. Server mengunci periode dan menolak perubahan saldo, nominal atau jadwal sejak peninjauan. Tidak ada pengiriman uang maupun autodebit. Jika sambungan terputus, muat ulang daftar dan jurnal sebelum mencoba lagi.

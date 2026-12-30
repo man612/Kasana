@@ -1,15 +1,17 @@
-import { SUBSCRIPTION_PERIOD_STATUSES } from '@bt/shared/types';
+import { ACCOUNT_TYPES, TRANSACTION_TYPES, SUBSCRIPTION_PERIOD_STATUSES } from '@bt/shared/types';
 import { findOrThrowNotFound } from '@common/utils/find-or-throw-not-found';
 import { t } from '@i18n/index';
 import { ConflictError, ValidationError } from '@js/errors';
+import Accounts from '@models/accounts.model';
 import SubscriptionPeriods from '@models/subscription-periods.model';
+import Subscriptions from '@models/subscriptions.model';
 import { findOneTransaction } from '@models/transactions-query';
 import { withTransaction } from '@services/common/with-transaction';
 import { createTransaction } from '@services/transactions/create-transaction';
 
 import { buildTransactionFromSubscription } from './build-transaction-from-subscription';
 import { ensureNextPeriodExists } from './ensure-next-period';
-import { findSubscriptionOrThrow, validateAccountOwnership } from './helpers';
+import { validateAccountOwnership } from './helpers';
 import { withoutPeriodSettlement } from './period-settlement-context';
 import { stampSubscriptionPayeeAndTags } from './stamp-payee-and-tags';
 
@@ -17,6 +19,7 @@ interface MarkPeriodPaidParams {
   userId: number;
   subscriptionId: string;
   periodId: string;
+  review?: { accountId: string; balance: number; amount: number; dueDate: string; updatedAt: string };
   /** Link an already-existing transaction. Mutually exclusive with `createTransaction`. */
   transactionId?: string | null;
   notes?: string | null;
@@ -40,6 +43,7 @@ export const markPeriodPaid = withTransaction(
     userId,
     subscriptionId,
     periodId,
+    review,
     transactionId = null,
     notes = null,
     createTransaction: shouldCreateTransaction = false,
@@ -47,15 +51,45 @@ export const markPeriodPaid = withTransaction(
     time,
     accountId,
   }: MarkPeriodPaidParams) => {
-    const subscription = await findSubscriptionOrThrow({ id: subscriptionId, userId });
+    const changed = () => new ConflictError({ message: 'Periksa kembali saldo dan tagihan.' });
+    if (review) {
+      if (!shouldCreateTransaction || transactionId || amount != null || time || accountId) throw changed();
+      const source = await Accounts.findOne({
+        where: { id: review.accountId, userId, type: ACCOUNT_TYPES.system, currencyCode: 'IDR', status: 'active' },
+        lock: true,
+      });
+      if (
+        !source ||
+        source.currentBalance.toNumber() !== review.balance ||
+        !Number.isSafeInteger(review.balance - review.amount)
+      )
+        throw changed();
+    }
+    const subscription = await findOrThrowNotFound({
+      query: Subscriptions.findOne({ where: { id: subscriptionId, userId }, lock: true }),
+      message: 'Subscription not found.',
+    });
+    if (
+      review &&
+      (!subscription.isActive ||
+        subscription.autoRecord ||
+        subscription.transactionType !== TRANSACTION_TYPES.expense ||
+        subscription.expectedCurrencyCode !== 'IDR' ||
+        subscription.expectedAmount?.toNumber() !== review.amount ||
+        subscription.accountId !== review.accountId ||
+        subscription.updatedAt.toISOString() !== review.updatedAt)
+    )
+      throw changed();
 
     const period = await findOrThrowNotFound({
       query: SubscriptionPeriods.findOne({
         where: { id: periodId, subscriptionId },
+        lock: true,
       }),
       message: 'Subscription period not found.',
     });
 
+    if (review && period.dueDate !== review.dueDate) throw changed();
     if (period.status === SUBSCRIPTION_PERIOD_STATUSES.paid) {
       throw new ConflictError({ message: 'This period is already paid.' });
     }

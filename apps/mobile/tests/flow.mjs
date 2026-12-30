@@ -430,4 +430,43 @@ for (const zone of ['WIB', 'WITA', 'WIT']) {
   await api('/transactions/reviewed', { ...hide(item), accounts: [{ id: wallet.id, balance }] });
   assert.equal((await api(month)).lines[0].available, 990, zone);
 }
+// Tagihan bulanan dan penolakan pembayaran ganda.
+const billAccount = await create('Tagihan', 70000);
+const billInput = {
+  name: 'Internet rumah',
+  expectedAmount: 15000,
+  expectedCurrencyCode: 'IDR',
+  accountId: billAccount.id,
+  frequency: 'monthly',
+  startDate: '2027-01-31',
+  dueDate: '2027-01-31',
+  autoRecord: false,
+  notifyEmail: false,
+};
+await api('/subscriptions', { ...billInput, expectedCurrencyCode: 'USD' }, 422);
+const bill = await api('/subscriptions', billInput, 201);
+const readBill = async () => (await api('/subscriptions')).find((s) => s.id === bill.id);
+const firstBill = await readBill();
+assert.equal(firstBill.currentPeriod.dueDate, '2027-01-31');
+const payPath = '/subscriptions/' + bill.id + '/periods/' + firstBill.currentPeriod.id + '/pay';
+const review = {
+  accountId: billAccount.id,
+  balance: 70000,
+  amount: 15000,
+  dueDate: firstBill.currentPeriod.dueDate,
+  updatedAt: firstBill.updatedAt,
+};
+await api(payPath, { createTransaction: true, review: { ...review, balance: 69999 } }, 409);
+await api(payPath, { createTransaction: true, review: { ...review, amount: 15001 } }, 409);
+const payOnce = () =>
+  fetch(base + payPath, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'expo-origin': 'lajur-dev://', cookie },
+    body: JSON.stringify({ createTransaction: true, review }),
+  }).then((r) => r.status);
+assert.deepEqual((await Promise.all([payOnce(), payOnce()])).sort(), [200, 409]);
+const nextBill = await readBill();
+assert.equal(nextBill.paidPeriodsCount, 1);
+assert.equal(nextBill.currentPeriod.dueDate, '2027-02-28');
+assert.equal((await accounts()).find((r) => r.id === billAccount.id).currentBalance, 55000);
 console.log('Alur IDR, saldo, duplikasi, refund, rencana dan pemisahan pengguna berhasil.');

@@ -21,6 +21,7 @@ export default createController(schema, async ({ user, params, body }) => {
     transactionId: body?.transactionId,
     notes: body?.notes,
     createTransaction: body?.createTransaction,
+    review: body?.review,
     amount: body?.amount,
     time: body?.time,
     accountId: body?.accountId,

@@ -221,6 +221,19 @@ try {
   await p.getByText('Rp462.500', { exact: true }).first().waitFor();
   await click('Jurnal');
   await p.getByText('Jeda transaksi', { exact: true }).waitFor();
+  await click('Rencana');
+  await click('Tagihan');
+  await click('Tambah tagihan');
+  await fill('Nama', 'Internet rumah');
+  await fill('Nominal tagihan (Rp)', '32000');
+  await click('Simpan');
+  await click('Tinjau tagihan');
+  await p.getByText('Sisa saldo Rp430.500', { exact: true }).waitFor();
+  await click('Catat pembayaran');
+  await p.getByText(/1 kali dibayar/).waitFor();
+  await p.reload();
+  await click('Rekening');
+  await p.getByText('Rp430.500', { exact: true }).first().waitFor();
   assert.deepEqual(failures, []);
   console.log('Login ulang, jurnal, kalender, anggaran, konfirmasi, koreksi dan rincian pengeluaran berhasil.');
 } finally {

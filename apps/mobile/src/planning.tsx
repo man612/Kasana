@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { api } from './api';
+import { BillReview, frequencies, type Bill } from './bills';
 import { BudgetSheet } from './budget';
 import { Calendar } from './calendar';
 import { deviceBook } from './device-book';
@@ -11,7 +12,13 @@ import { amount, localTime, money, type Category, type Zone, type Account, type 
 import { Positions } from './positions';
 import { Button, Card, Choices, Enter, Field, Notice, Sheet, T, s, colors } from './ui';
 
-const names = { vehicles: 'Garasi', loans: 'Pinjaman', portfolios: 'Investasi', budgets: 'Anggaran' };
+const names = {
+  vehicles: 'Garasi',
+  loans: 'Pinjaman',
+  portfolios: 'Investasi',
+  budgets: 'Anggaran',
+  subscriptions: 'Tagihan',
+};
 type Family = keyof typeof names;
 type Vehicle = {
   id: string;
@@ -28,6 +35,7 @@ type Loan = Account & { paymentsCount: number; loanDetails: { interestRate: numb
 type Named = { name: string; id: string };
 type Projection = { accountId: string; count: number; plannedDelta: number };
 const paths = {
+  subscriptions: '/subscriptions',
   vehicles: '/vehicles',
   loans: '/loans',
   portfolios: '/investments/portfolios',
@@ -57,6 +65,7 @@ export function Planning({
 }) {
   const [kind, select] = useState<Family>('budgets');
   const [portfolio, openPortfolio] = useState<Named>();
+  const [payment, reviewBill] = useState<{ bill: Bill; source: Account }>();
   const [budget, openBudget] = useState('');
   const [vehicle, editVehicle] = useState<Vehicle>();
   const [adding, add] = useState(false);
@@ -79,11 +88,24 @@ export function Planning({
   const rows = schedule.data?.pages.flat() ?? [];
   const visible = day ? rows.filter((r) => localTime(r.time, zone).slice(0, 10) === day) : rows;
   const show = (n: number) => (hidden ? '••••••' : money(n));
-  const data = useQuery<(Named & { info: string; loan?: Loan; vehicle?: Vehicle })[]>({
+  const data = useQuery<(Named & { info: string; bill?: Bill; loan?: Loan; vehicle?: Vehicle })[]>({
     enabled: !deviceBook,
     queryKey: ['book', 'family', kind, hidden],
     queryFn: async () => {
       const path = paths[kind];
+      if (kind === 'subscriptions')
+        return (await api<Bill[]>(path + '?isActive=true&sortBy=dueDate')).map((bill) => ({
+          id: bill.id,
+          name: bill.name,
+          bill,
+          info: [
+            frequencies[bill.frequency],
+            bill.expectedAmount !== null && bill.expectedCurrencyCode === 'IDR'
+              ? show(bill.expectedAmount)
+              : 'Nominal belum diatur',
+            bill.paidPeriodsCount + ' kali dibayar',
+          ].join(' · '),
+        }));
       if (kind === 'vehicles')
         return (await api<Vehicle[]>(path)).map((v) => ({
           id: v.id,
@@ -200,6 +222,30 @@ export function Planning({
                   <Button title="Detail kendaraan" variant="soft" onPress={() => editVehicle(d.vehicle)} />
                 </>
               )}
+              {d.bill && (
+                <>
+                  <T>{d.bill.currentPeriod ? 'Jatuh tempo ' + d.bill.currentPeriod.dueDate : 'Tanpa jadwal aktif'}</T>
+                  {d.bill.autoRecord ? (
+                    <T>Pencatatan otomatis</T>
+                  ) : (
+                    d.bill.currentPeriod &&
+                    d.bill.transactionType === 'expense' &&
+                    d.bill.expectedCurrencyCode === 'IDR' &&
+                    Number.isSafeInteger(d.bill.expectedAmount) &&
+                    (d.bill.expectedAmount ?? 0) > 0 && (
+                      <Button
+                        title="Tinjau tagihan"
+                        variant="soft"
+                        disabled={!repay || !accounts.some((a) => a.id === d.bill?.accountId)}
+                        onPress={() => {
+                          const source = accounts.find((a) => a.id === d.bill?.accountId);
+                          if (source && d.bill) reviewBill({ bill: d.bill, source });
+                        }}
+                      />
+                    )
+                  )}
+                </>
+              )}
               {d.loan && d.loan.currentBalance < 0 && (
                 <Button
                   variant="soft"
@@ -210,12 +256,22 @@ export function Planning({
               )}
             </Card>
           ))}
+          {payment && (
+            <BillReview
+              {...payment}
+              hidden={hidden}
+              refresh={refresh}
+              enabled={!!repay}
+              close={() => reviewBill(undefined)}
+            />
+          )}
           {portfolio && (
             <Positions portfolio={portfolio} hidden={hidden} zone={zone} close={() => openPortfolio(undefined)} />
           )}
           {!!budget && <BudgetSheet id={budget} categories={categories} hidden={hidden} close={() => openBudget('')} />}
-          {kind === 'budgets' && data.data?.length ? null : kind === 'budgets' && !accounts.length ? (
-            <T>Tambahkan rekening untuk membuat anggaran.</T>
+          {kind === 'budgets' && data.data?.length ? null : (kind === 'subscriptions' || kind === 'budgets') &&
+            !accounts.length ? (
+            <T>Tambahkan rekening terlebih dahulu.</T>
           ) : (
             <Button
               title={
@@ -273,6 +329,7 @@ function ResourceForm({
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [vehicleClass, setClass] = useState('motorcycle');
   const [date, setDate] = useState(currentDay(zone));
+  const [frequency, setFrequency] = useState('monthly');
   const [months, setMonths] = useState('12');
   const [interest, setInterest] = useState('0');
   const save = useMutation({
@@ -295,9 +352,21 @@ function ResourceForm({
         !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
         !Number.isFinite(Date.parse(date)) ||
         new Date(date).toISOString().slice(0, 10) !== date ||
-        date > currentDay(zone)
+        (kind !== 'subscriptions' && date > currentDay(zone))
       )
         throw new Error('Periksa tanggal dan nominal.');
+      if (kind === 'subscriptions')
+        return api(paths[kind], {
+          name: common.name,
+          expectedAmount: value,
+          expectedCurrencyCode: 'IDR',
+          frequency,
+          accountId,
+          startDate: date,
+          dueDate: date,
+          autoRecord: false,
+          notifyEmail: false,
+        });
       if (kind === 'vehicles')
         return api(paths[kind], {
           ...common,
@@ -329,9 +398,17 @@ function ResourceForm({
       }}
     >
       <Field title="Nama" onChangeText={setName} value={name} maxLength={60} />
-      {kind === 'budgets' && (
+      {kind === 'subscriptions' && (
+        <>
+          <Choices title="Frekuensi" items={frequencies} value={frequency} select={setFrequency} />
+          <Field title="Nominal tagihan (Rp)" keyboardType="number-pad" value={price} onChangeText={setPrice} />
+          <Field title="Jatuh tempo pertama (YYYY-MM-DD)" value={date} onChangeText={setDate} />
+          <T tone={colors.muted}>Saldo berubah saat kamu mencatat pembayaran.</T>
+        </>
+      )}
+      {(kind === 'subscriptions' || kind === 'budgets') && (
         <Choices
-          title="Rekening anggaran bulanan"
+          title={kind === 'subscriptions' ? 'Bayar dari' : 'Rekening anggaran bulanan'}
           items={Object.fromEntries(accounts.map((a) => [a.id, a.name]))}
           value={accountId}
           select={setAccount}
