@@ -257,6 +257,30 @@ for (const path of [
   if (path === '/transactions/planned-summary') assert.equal(result[0].plannedDelta, -12500);
 }
 assert.equal((await api('/transactions?isPlanned=true&order=ASC&limit=100')).length, 1);
+const [portfolio] = (await api('/investments/portfolios')).data;
+const investments = '/investments/portfolios/' + portfolio.id;
+const snapshots = investments + '/positions';
+const quote = {
+  symbol: 'EMAS',
+  name: 'Emas keluarga',
+  units: 1500000,
+  price: 10001,
+  cost: 14000,
+  version: randomUUID(),
+  previous: null,
+};
+const [saved, again] = await Promise.all([api(snapshots, quote), api(snapshots, quote)]);
+assert.deepEqual(saved, again);
+assert.equal((await api(snapshots))[0].value, 15002);
+assert.equal((await api(investments + '/summary')).totalPortfolioValue, '15002.00');
+const at = new Date().toISOString();
+await api(snapshots, { ...quote, price: 0 }, 409);
+await api(snapshots, { ...quote, version: randomUUID() }, 409);
+await api(snapshots, { ...quote, version: randomUUID(), previous: quote.version, price: 12000 });
+await api(snapshots, { ...quote, version: randomUUID(), previous: quote.version, price: 13000 }, 409);
+assert.equal((await api(snapshots)).length, 1);
+assert.equal((await api(investments + '/summary')).unrealizedGainValue, '4000.00');
+assert.equal((await api(investments + '/summary?date=' + encodeURIComponent(at))).totalPortfolioValue, '15002.00');
 const [debt] = await api('/loans');
 assert.equal(debt.currentBalance, -100000);
 const loanKey = { 'Idempotency-Key': randomUUID() };
@@ -347,6 +371,8 @@ await api('/user/currencies/base', { currencyCode: 'IDR' });
 await api('/transactions/transfer-receipt', undefined, 404, key);
 await api('/accounts/' + a.id + '/monthly-balance?month=2025-01&zone=WIB', undefined, 404);
 await api('/transactions/reviewed', expense, 404);
+await api(snapshots, undefined, 404);
+await api(snapshots, quote, 404);
 await api('/transactions/reviewed', confirm, 404);
 await api('/transactions/reviewed/settle', { command: key['Idempotency-Key'], source: a.id, destination: b.id }, 404);
 assert.equal((await accounts()).length, 0);

@@ -8,6 +8,7 @@ import { BudgetSheet } from './budget';
 import { Calendar } from './calendar';
 import { deviceBook } from './device-book';
 import { amount, localTime, money, type Category, type Zone, type Account, type Entry } from './ledger';
+import { Positions } from './positions';
 import { Button, Card, Choices, Enter, Field, Notice, Sheet, T, s, colors } from './ui';
 
 const names = { vehicles: 'Garasi', loans: 'Pinjaman', portfolios: 'Investasi', budgets: 'Anggaran' };
@@ -55,6 +56,7 @@ export function Planning({
   refresh: () => Promise<void>;
 }) {
   const [kind, select] = useState<Family>('budgets');
+  const [portfolio, openPortfolio] = useState<Named>();
   const [budget, openBudget] = useState('');
   const [vehicle, editVehicle] = useState<Vehicle>();
   const [adding, add] = useState(false);
@@ -186,6 +188,7 @@ export function Planning({
             <Card key={d.id}>
               <T face="button">{d.name}</T>
               <T tone={colors.muted}>{d.info}</T>
+              {kind === 'portfolios' && <Button title="Lihat aset" variant="soft" onPress={() => openPortfolio(d)} />}
               {kind === 'budgets' && <Button variant="soft" title="Kelola anggaran" onPress={() => openBudget(d.id)} />}
               {d.vehicle && (
                 <>
@@ -207,6 +210,9 @@ export function Planning({
               )}
             </Card>
           ))}
+          {portfolio && (
+            <Positions portfolio={portfolio} hidden={hidden} zone={zone} close={() => openPortfolio(undefined)} />
+          )}
           {!!budget && <BudgetSheet id={budget} categories={categories} hidden={hidden} close={() => openBudget('')} />}
           {kind === 'budgets' && data.data?.length ? null : kind === 'budgets' && !accounts.length ? (
             <T>Tambahkan rekening untuk membuat anggaran.</T>

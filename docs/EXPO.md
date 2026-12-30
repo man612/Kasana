@@ -96,3 +96,9 @@ Buka **Rekening**, pilih rekening lalu **Riwayat saldo**. Saldo harian mengikuti
 ### Anggaran bulanan
 
 Di **Rencana**, buat satu anggaran aktif untuk rekening pilihan. Zona jurnal saat pembuatan menjadi zona tetap anggaran. Anggaran IDR pengembangan yang dibuat sebelum pemilihan zona menggunakan WIB. **Kelola anggaran** membuka periode berjalan beserta pengeluaran yang belum memiliki pos. Pilih kategori, tambahkan pos, lalu atur batas khusus bulan itu atau batas rutin mulai bulan itu. Batas khusus memiliki prioritas. Nilai tersisa berasal dari perhitungan backend.
+
+### Investasi dengan harga manual
+
+Pilih **Rencana → Investasi**, buka portofolio IDR, lalu pilih **Lihat aset**. Isi kode yang unik di portofolio, jumlah unit hingga enam angka desimal, modal total, dan harga satu unit dalam rupiah. **Perbarui harga** mencatat penilaian baru. Perubahan nilai tidak mendebit rekening atau kas portofolio. Catatan ini untuk kepemilikan yang sudah ada. Hindari memasukkan aset yang juga tercatat di daftar efek bursa.
+
+Server mengunci portofolio pemilik, memeriksa versi sebelumnya dan mendeteksi pengiriman ulang dengan ID yang sama. Perhitungan menggunakan unit dalam sepersejuta, harga bulat IDR dan pembulatan sekali ke rupiah terdekat. Ringkasan portofolio memperhitungkan harga terakhir pada saat yang diminta. Pemisahan aset privat dan harga manual mengacu pada MoneyMatter f3f04c61 (AGPL-3.0-only). Lajur menyimpan riwayat terpisah dari katalog efek bersama.

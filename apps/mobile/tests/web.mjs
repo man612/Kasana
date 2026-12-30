@@ -167,6 +167,24 @@ try {
   await click('Rencana');
   await click('Garasi');
   await p.getByText('12.520 km', { exact: true }).waitFor();
+  await click('Investasi');
+  await click('Tambah portofolio');
+  await fill('Nama', 'Aset pribadi');
+  await click('Simpan');
+  await click('Lihat aset');
+  await click('Tambah aset');
+  await fill('Nama aset', 'Emas batangan');
+  await fill('Kode aset', 'Emas');
+  await fill('Jumlah unit', '1,5');
+  await fill('Total modal (Rp)', '14000');
+  await fill('Harga per unit (Rp)', '10001');
+  await click('Simpan aset');
+  await p.getByText('Selisih · Rp1.002', { exact: true }).waitFor();
+  await click('Perbarui harga');
+  await fill('Harga per unit (Rp)', '12000');
+  await click('Simpan harga');
+  await p.getByText('Selisih · Rp4.000', { exact: true }).waitFor();
+  await p.getByLabel('Tutup', { exact: true }).first().click();
   // A first journal GET may predate a payment. Hold that empty response until
   // the payment commits and verify that a fresh read can supersede it.
   await click('Jurnal');

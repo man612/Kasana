@@ -9,6 +9,7 @@ import {
   deleteHoldingController,
   getHoldingsController,
 } from '@controllers/investments/holdings';
+import { getPositions, postPosition } from '@controllers/investments/manual-positions';
 import accountToPortfolioTransferController from '@controllers/investments/portfolios/account-to-portfolio-transfer';
 import createPortfolioController from '@controllers/investments/portfolios/create-portfolio';
 import createPortfolioTransferController from '@controllers/investments/portfolios/create-portfolio-transfer';
@@ -54,6 +55,8 @@ router.use(authenticateSession);
 
 // Portfolio routes
 router.get('/portfolios', listPortfoliosController);
+router.get('/portfolios/:portfolioId/positions', getPositions);
+router.post('/portfolios/:portfolioId/positions', checkBaseCurrencyLock, postPosition);
 
 // Static paths — must be registered before `/portfolios/:id` so they aren't
 // swallowed as `:id = "annualized-returns"` / `:id = "summaries"`.

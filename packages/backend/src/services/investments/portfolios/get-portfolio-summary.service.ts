@@ -10,6 +10,7 @@ import { calculateRefAmountFromParams } from '@services/calculate-ref-amount.ser
 import { withTransaction } from '@services/common/with-transaction';
 import { addUserCurrencies } from '@services/currencies/add-user-currency';
 import { getHoldingValues } from '@services/investments/holdings/get-holding-values.service';
+import { latestPositions } from '@services/investments/manual-positions';
 import * as userExchangeRateService from '@services/user-exchange-rate';
 
 interface GetPortfolioSummaryParams {
@@ -111,7 +112,8 @@ const getPortfolioSummaryImpl = async ({
   // Get all holdings with their gain/loss calculations
   const holdings = await getHoldingValues({ portfolioId, date, userId });
 
-  if (holdings.length === 0) {
+  const positions = baseCurrencyCode === 'IDR' ? await latestPositions({ userId, portfolioId, date }) : [];
+  if (holdings.length === 0 && !positions.length) {
     // Return zero values for holdings but include cash
     return {
       portfolioId,
@@ -137,6 +139,14 @@ const getPortfolioSummaryImpl = async ({
   let totalCostBasisInBase = Money.zero();
   let totalUnrealizedGainInBase = Money.zero();
   let totalRealizedGainInBase = Money.zero();
+
+  for (const position of positions) {
+    const value = Money.fromDecimal(position.value);
+    const cost = Money.fromDecimal(position.cost);
+    totalCurrentValueInBase = totalCurrentValueInBase.add(value);
+    totalCostBasisInBase = totalCostBasisInBase.add(cost);
+    totalUnrealizedGainInBase = totalUnrealizedGainInBase.add(value.subtract(cost));
+  }
 
   // One rate lookup per distinct holding currency: every lookup queries the user's
   // currency connection before any cache, so a per-holding call is an N+1.
