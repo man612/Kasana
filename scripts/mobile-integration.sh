@@ -16,4 +16,11 @@ docker exec lajur-expo-dev-pg createdb -U lajur "$APPLICATION_DB_DATABASE-templa
 cd packages/backend
 npx --no-install ts-node src/tests/run-template-migrations.ts
 docker exec lajur-expo-dev-pg createdb -U lajur -T "$APPLICATION_DB_DATABASE-template" "$APPLICATION_DB_DATABASE-1"
-npx --no-install jest -c jest.config.e2e.ts --runInBand 'reviewed-command|refund-recommendations|signup-flow|transfer-pair-mutation|payees.e2e|get-spendings-by-categories.e2e|period-view-numbers.e2e|subscription-mark-paid.e2e|subscription-period-actions.e2e|get-combined-balance-history.e2e|get-net-worth-history.e2e|get-cash-flow.e2e|get-cumulative-data.e2e|get-pivot.e2e|patch-settings.e2e'
+suites=(
+  reviewed-command refund-recommendations signup-flow auth.controller.e2e list-auth-sessions.e2e
+  transfer-pair-mutation payees.e2e get-spendings-by-categories.e2e period-view-numbers.e2e
+  subscription-mark-paid.e2e subscription-period-actions.e2e get-combined-balance-history.e2e
+  get-net-worth-history.e2e get-cash-flow.e2e get-cumulative-data.e2e get-pivot.e2e patch-settings.e2e
+)
+pattern=$(IFS='|'; printf '%s' "${suites[*]}")
+npx --no-install jest -c jest.config.e2e.ts --runInBand "$pattern"

@@ -1,5 +1,4 @@
 import { API_ERROR_CODES, API_RESPONSE_STATUS, ATTACHMENT_UPLOAD_TOKEN_HEADER } from '@bt/shared/types';
-import { getCurrentSessionId } from '@common/lib/cls/session-id';
 import { logger } from '@js/utils/logger';
 import { captureException, setSentryUser } from '@js/utils/sentry';
 import { authenticateSession, findAppUser } from '@middlewares/better-auth';
@@ -30,7 +29,7 @@ export const authenticateSessionOrUploadToken = async (req: Request, res: Respon
     }
 
     req.user = user;
-    setSentryUser({ userId: user.id, username: user.username, sessionId: getCurrentSessionId() });
+    setSentryUser({ userId: user.id });
   } catch (error) {
     logger.error({ message: 'Upload token authentication failed', error: error as Error });
     captureException({ error });

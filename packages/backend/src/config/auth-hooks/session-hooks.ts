@@ -6,7 +6,7 @@
  */
 import { USER_ROLES } from '@bt/shared/types';
 import { logger } from '@js/utils/logger';
-import { type LoginMethod, identifyUser, trackLogin } from '@js/utils/posthog';
+import { type LoginMethod, identifyUser, isPostHogEnabled, trackLogin } from '@js/utils/posthog';
 import type { Pool } from 'pg';
 
 /**
@@ -18,6 +18,7 @@ export function createSessionHooks({ pool }: { pool: Pool }) {
     create: {
       // Identify user in PostHog on login (ensures old users get identified)
       after: async (session: { id: string; userId: string }) => {
+        if (!isPostHogEnabled()) return;
         // Fire and forget - don't block login
         (async () => {
           try {
@@ -30,16 +31,10 @@ export function createSessionHooks({ pool }: { pool: Pool }) {
               return;
             }
 
-            // Get email and login method in parallel
-            const [userResult, accountResult] = await Promise.all([
-              pool.query('SELECT email FROM ba_user WHERE id = $1', [session.userId]),
-              // Get the most recently used account to determine login method
-              pool.query('SELECT "providerId" FROM ba_account WHERE "userId" = $1 ORDER BY "updatedAt" DESC LIMIT 1', [
-                session.userId,
-              ]),
-            ]);
-
-            const email = userResult.rows[0]?.email;
+            const accountResult = await pool.query(
+              'SELECT "providerId" FROM ba_account WHERE "userId" = $1 ORDER BY "updatedAt" DESC LIMIT 1',
+              [session.userId],
+            );
             const providerId = accountResult.rows[0]?.providerId as string | undefined;
 
             // Map providerId to LoginMethod
@@ -59,8 +54,6 @@ export function createSessionHooks({ pool }: { pool: Pool }) {
             identifyUser({
               userId: appUser.id,
               properties: {
-                email,
-                username: appUser.username,
                 is_demo: isDemo,
                 user_role: appUser.role,
               },
@@ -70,7 +63,6 @@ export function createSessionHooks({ pool }: { pool: Pool }) {
             trackLogin({
               userId: appUser.id,
               method,
-              sessionId: session.id,
             });
           } catch (error) {
             logger.error({ message: 'Failed to track login in PostHog', error: error as Error });

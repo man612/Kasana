@@ -15,7 +15,11 @@ jest.mock('@services/demo/cleanup-demo-users.service', () => ({
   cleanupDemoUser: jest.fn(),
 }));
 jest.mock('@js/utils/logger', () => ({ logger: { info: jest.fn(), error: jest.fn() } }));
-jest.mock('@js/utils/posthog', () => ({ identifyUser: jest.fn(), trackLogin: jest.fn() }));
+jest.mock('@js/utils/posthog', () => ({
+  identifyUser: jest.fn(),
+  isPostHogEnabled: () => false,
+  trackLogin: jest.fn(),
+}));
 
 const findUser = jest.mocked(Users.findOne) as unknown as jest.Mock<
   (options: {
@@ -81,4 +85,12 @@ describe('session deletion hook demo cleanup', () => {
     expect(cleanup).toHaveBeenCalledWith({ userId: appUserId });
     expect(logger.error).toHaveBeenCalledWith({ message: 'Failed to cleanup demo user on signout', error });
   });
+});
+
+it('does not query login analytics when tracking is disabled', async () => {
+  const query = jest.fn();
+  await createSessionHooks({ pool: { query } as unknown as Pool }).create.after({ id: 'fixture', userId: 'synthetic' });
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  expect(query).not.toHaveBeenCalled();
+  expect(logger.error).not.toHaveBeenCalled();
 });

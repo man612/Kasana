@@ -3,7 +3,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 jest.mock('@sentry/node', () => ({}));
 
 // eslint-disable-next-line import/first
-import { IGNORED_SPAN_PATTERNS, isUntracedPollingTransaction, resolveTracesSampleRate } from './sentry';
+import { minimizeEvent, IGNORED_SPAN_PATTERNS, isUntracedPollingTransaction, resolveTracesSampleRate } from './sentry';
 
 // Mirrors the SDK's `ignoreSpans` matching for RegExp patterns: `pattern.test(description)`.
 const isIgnored = (description: string) => IGNORED_SPAN_PATTERNS.some((pattern) => pattern.test(description));
@@ -107,4 +107,19 @@ describe('IGNORED_SPAN_PATTERNS', () => {
   ])('keeps %p', (description) => {
     expect(isIgnored(description)).toBe(false);
   });
+});
+
+it('keeps only the opaque user ID and HTTP method from sensitive fields', () => {
+  const event = minimizeEvent({
+    user: { id: '10', email: 'test@example.test', username: 'test' },
+    request: {
+      url: 'https://example.test/path?note=private',
+      method: 'POST',
+      headers: { cookie: 'synthetic' },
+      data: { amount: 500 },
+    },
+    extra: { note: 'private' },
+    breadcrumbs: [{ message: 'private' }],
+  });
+  expect(event).toEqual({ user: { id: '10' }, request: { method: 'POST' } });
 });

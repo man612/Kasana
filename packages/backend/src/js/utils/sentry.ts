@@ -56,6 +56,15 @@ export function isSentryEnabled(): boolean {
   return isProduction && hasDsn;
 }
 
+// MoneyMatter 76fe808d, further restricted for the Lajur mobile API.
+export function minimizeEvent<T extends Sentry.Event>(event: T): T {
+  if (event.user) event.user = { id: event.user.id };
+  if (event.request) event.request = { method: event.request.method };
+  delete event.extra;
+  delete event.breadcrumbs;
+  return event;
+}
+
 /**
  * Initialize Sentry error tracking.
  * Should be called very early in app initialization (in bootstrap.ts).
@@ -69,6 +78,10 @@ export function initSentry(): void {
 
   Sentry.init({
     dsn: SENTRY_DSN,
+    // Keep financial request payloads, search terms and credentials out of reports.
+    sendDefaultPii: false,
+    beforeSend: minimizeEvent,
+    beforeSendTransaction: minimizeEvent,
     release: process.env.SENTRY_RELEASE,
     environment: process.env.NODE_ENV,
     debug: process.env.SENTRY_DEBUG === 'true',
@@ -90,31 +103,12 @@ export function initSentry(): void {
  * Set user context for error tracking.
  * Call this in authentication middleware.
  */
-export function setSentryUser({
-  userId,
-  email,
-  username,
-  sessionId,
-}: {
-  userId: string | number;
-  email?: string;
-  username?: string;
-  sessionId?: string | null;
-}): void {
+export function setSentryUser({ userId }: { userId: string | number }): void {
   if (!isSentryEnabled()) {
     return;
   }
 
-  Sentry.setUser({
-    id: String(userId),
-    email,
-    username,
-  });
-
-  // Add sessionId as a tag for easier filtering
-  if (sessionId) {
-    Sentry.setTag('sessionId', sessionId);
-  }
+  Sentry.setUser({ id: String(userId) });
 }
 
 /**
@@ -128,7 +122,7 @@ export function captureException({
 }: {
   error: Error | unknown;
   context?: Record<string, unknown>;
-  user?: { id: string | number; email?: string; username?: string };
+  user?: { id: string | number };
 }): void {
   if (!isSentryEnabled()) {
     return;
@@ -139,11 +133,7 @@ export function captureException({
       scope.setExtras(context);
     }
     if (user) {
-      scope.setUser({
-        id: String(user.id),
-        email: user.email,
-        username: user.username,
-      });
+      scope.setUser({ id: String(user.id) });
     }
     Sentry.captureException(error);
   });
