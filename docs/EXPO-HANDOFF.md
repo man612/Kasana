@@ -1,6 +1,6 @@
 # Lajur. • 30 Desember 2026
 
-Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-indonesia), branch `product/expo-indonesia`. HEAD kode produk `2f5ad2634e79b1a4c620da533d172d62f10e76ae`. Gunakan `git rev-parse HEAD` untuk revisi termasuk catatan ini. [Cara menjalankan dan menguji](EXPO.md).
+Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-indonesia), branch `product/expo-indonesia`. HEAD kode produk `1909b33bf8da960796c3b2e041b82f667ce8a1e6`. Gunakan `git rev-parse HEAD` untuk revisi termasuk catatan ini. [Cara menjalankan dan menguji](EXPO.md).
 
 ## Mulai dari akun atau komputer baru
 
@@ -11,7 +11,11 @@ Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-in
 
 ## Kondisi produk saat ini
 
-Android terhubung sudah diuji di Moto G45. iOS baru sampai prebuild dan ekspor. Mulai dari bagian **Berikutnya** di bawah untuk batas pengujian. Beranda menampilkan saldo yang tercatat. Rencana menampilkan proyeksi terpisah.
+Keputusan terbaru Yasman di `1909b33bf`. Fokus Android di Moto G45. iOS ditunda hingga tersedia Mac. Web Vue dipensiunkan dari jalur produk. Pertahankan arsip, atribusi, backend dan required checks. Chromium hanya menguji kode Expo. Peluncur Windows terbaru hanya membuka Android. Pemeriksaan `check` dari Downloads di Windows lulus.
+
+Di `a74808db3`, jika pengiriman berikutnya gagal, jurnal dan saldo memuat ulang transaksi yang telah dikonfirmasi. Penulis antrean memakai satu kunci per server dan profil ketika layar dimuat ulang. Kasus dua pengeluaran di Chromium sebelumnya gagal menampilkan saldo antara Rp479.000. Setelah koreksi, saldo Rp479.500 menjadi Rp479.000 lalu Rp478.000 setelah kirim ulang, masing-masing satu kali.
+
+Di Moto G45, simulasi gangguan hanya pada dua transfer sintetis Rp5.000 berlawanan arah. Setelah transfer pertama saja diterima, saldo tampil Rp463.000 dan Rp26.000. Setelah kirim ulang, saldo Rp468.000 dan Rp21.000. API sesi kedua memeriksa tepat dua baris per transfer dengan satu debit dan satu kredit, sembilan baris jurnal keseluruhan dan saldo total Rp489.000. Simulasi dilepas. Pemeriksaan akhir lulus untuk typecheck dan lint workspace, 15 tes mobile, alur API finansial, alur Expo di Chromium dan ekspor development Android. Hasil backend sebelumnya tetap tercatat di bawah.
 
 Di `2f5ad2634`, tombol mata menyimpan preferensi per server dan akun di SecureStore pada native. Pada web, preferensi hanya di memori. Panel detail, transaksi, tagihan dan edit batas anggaran dapat menampilkan nominal sementara. Fitur ini membantu privasi tampilan dan tidak menggantikan autentikasi. Pada Moto G45, panel parkir membuka Rp2.500 tanpa membuka total. Preferensi bertahan setelah penghentian dan pembukaan ulang proses aplikasi. Setelah uji, saldo ditampilkan kembali dan tetap Rp489.000. Uji web memeriksa panel ditutup dan dibuka lagi serta keluar dan masuk dalam tab yang sama. Typecheck dan lint mobile, 14 tes mobile, alur web dan ekspor Android/iOS lulus.
 
@@ -65,4 +69,4 @@ Di `ac1412c3c`, 16 suite integrasi sintetis lulus pada skema baru, termasuk sald
 
 **Konflik Android**. Matikan penerusan API emulator sementara, antrekan pengeluaran Rp500 dan hentikan proses klien. Sesi kedua mencatat Rp1.000. Setelah API dipulihkan dan aplikasi dibuka ulang, pengeluaran Rp500 ditolak HTTP 409. Pembatalan dari antrean menyisakan satu transaksi sesi kedua. Dompet Rp467.000 dan total Rp488.000 cocok dengan API.
 
-**Berikutnya**. Yasman belum memiliki Mac. Pengujian native iOS menunggu akses ke macOS dan Xcode. Jalankan alur perangkat di [panduan](EXPO.md#pemeriksaan-perangkat-setelah-pemasangan) pada simulator setelah tersedia. Jangan mengklaim uji perangkat iOS dari prebuild atau ekspor. Koneksi online Android saat ini untuk pengembangan dengan USB dan Cloud aktif. Mode terhubung memerlukan server saat memulai sesi. Tinjau kembali dependensi yang masih dilaporkan audit dan uji fitur lanjutan pada perangkat.
+**Berikutnya**. Fondasi Android siap untuk iterasi desain layar produk melalui Fast Refresh. Gunakan [panduan perangkat](EXPO.md#pemeriksaan-perangkat-setelah-pemasangan). Koneksi development memerlukan USB, Windows, Cloud dan Metro aktif. Sesi baru memerlukan server. Prioritaskan pengujian sentuhan, keyboard dan aksesibilitas saat layar berubah. Periksa ulang temuan dependensi sebelum rilis. Belum ada rilis produksi atau uji perangkat iOS. Jangan mengaktifkan ulang web atau menjadikan akses Mac syarat pekerjaan Android.
