@@ -25,6 +25,15 @@ test('Nominal rupiah dan pencarian tanpa float', () => {
   assert.equal(query.get('amountLte'), '12500');
   assert.equal(new URLSearchParams(journalQuery('makan', '')).get('noteSearch'), 'makan');
 });
+test('Journal recognizes displayed rupiah and preserves non-amount notes', () => {
+  const expected = journalQuery('12500', 'A');
+  for (const text of [' Rp12.500 ', 'rp 12500', 'Rp\u00a012.500', '−Rp12.500', '+Rp12.500']) {
+    assert.equal(journalQuery(text, 'A'), expected);
+  }
+  for (const text of ['12.50', 'Rp12.500 makan', '0', '...', '1.000.000.000.000']) {
+    assert.equal(new URLSearchParams(journalQuery(text, '')).get('noteSearch'), text);
+  }
+});
 test('Both reviewed balances and the request UUID survive serialization', () => {
   const source = { id: 's', currentBalance: 50000 };
   const payload = {

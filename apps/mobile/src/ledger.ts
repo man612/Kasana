@@ -173,13 +173,14 @@ export function revise(
 export type Pending = ReturnType<typeof command> | ReturnType<typeof revise>;
 export function journalQuery(search: string, account: string) {
   const q = new URLSearchParams({ isPlanned: 'false' });
-  if (search.replaceAll('.', '').length <= 12 && /^[0-9.]+$/.test(search)) {
-    const n = Number(search.replaceAll('.', ''));
-    if (n) {
-      q.set('amountGte', String(n));
-      q.set('amountLte', String(n));
-    }
-  } else if (search.trim()) q.set('noteSearch', search.trim());
+  const text = search.trim();
+  // Match the magnitude of a copied journal amount, including its displayed sign.
+  const match = /^(?:[+−-]?Rp\s*)?(\d{1,12}|\d{1,3}(?:\.\d{3}){1,3})$/i.exec(text);
+  const value = match && Number(match[1].replaceAll('.', ''));
+  if (value) {
+    q.set('amountGte', String(value));
+    q.set('amountLte', String(value));
+  } else if (text) q.set('noteSearch', text);
   if (account) q.set('accountIds', account);
   return q.toString();
 }

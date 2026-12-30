@@ -65,6 +65,7 @@ test('Buku uji SQLite tetap konsisten setelah ditutup, dibuka dan dikirimi perin
     );
     const results = restored.entries(journalQuery('12.500', 'A'), 10, 0);
     assert.equal(results.length, 1);
+    assert.deepEqual(restored.entries(journalQuery('−Rp12.500', 'A'), 10, 0), results);
     const refund = { ...draft, kind: 'income', source: restored.accounts()[0], refund: results[0] };
     restored.post(command(refund, 'refund'));
     assert.throws(() => restored.post(command({ ...refund, source: restored.accounts()[0] }, 'over')));
