@@ -83,6 +83,9 @@ try {
   await click('Analisis pengeluaran');
   await p.getByText('Rp20.500', { exact: true }).first().waitFor();
   await p.getByText('100%', { exact: true }).first().waitFor();
+  await click('Arus kas');
+  await p.getByText('Keluar bersih', { exact: true }).waitFor();
+  await p.getByText('−Rp20.500', { exact: true }).first().waitFor();
   await p.getByLabel('Tutup', { exact: true }).first().click();
   await click('Jurnal');
   await click('Jadwal lunas');
@@ -248,6 +251,11 @@ try {
   await p.reload();
   await click('Rekening');
   await p.getByText('Rp440.500', { exact: true }).first().waitFor();
+  await p.getByLabel('Pengaturan', { exact: true }).click();
+  await click('WITA');
+  await p.getByText('Indonesia · Rupiah (IDR) · WITA', { exact: true }).waitFor();
+  await p.reload();
+  await p.getByText('RUPIAH / WITA', { exact: true }).waitFor();
   assert.deepEqual(failures, []);
   console.log('Login ulang, jurnal, kalender, anggaran, konfirmasi, koreksi dan rincian pengeluaran berhasil.');
 } finally {

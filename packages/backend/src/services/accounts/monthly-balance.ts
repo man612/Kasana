@@ -1,9 +1,8 @@
 import { centsToApiDecimal } from '@common/types/money';
+import { hours as offsets } from '@common/utils/indonesia-zone';
 import { NotFoundError } from '@js/errors';
 import { connection } from '@models/connection';
 import { QueryTypes } from 'sequelize';
-
-const offsets = { WIB: 7, WITA: 8, WIT: 9 };
 
 // One snapshot, even if a second device posts while the journal is open.
 // Reverse all later real movements in the wallet, including refunds, transfers

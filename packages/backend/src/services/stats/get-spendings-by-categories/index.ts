@@ -5,6 +5,7 @@ import {
   type RecordId,
   TRANSACTION_TYPES,
 } from '@bt/shared/types';
+import { type IndonesiaZone } from '@common/utils/indonesia-zone';
 import {
   expandCategoryIdsWithDescendants,
   getRootCategoryId as resolveRootCategoryId,
@@ -23,6 +24,7 @@ import { findBucketIndex, generatePeriodBuckets } from '../utils';
 
 interface GetSpendingsByCategoriesParams extends StatsScopeFilters {
   userId: number;
+  timezone?: IndonesiaZone;
   from?: string;
   to?: string;
   categoryIds?: string[];
@@ -91,7 +93,7 @@ const getMonthlySpendingsByCategories = withTransaction(
     const byBucket = buckets.map((): CategoryAllocations => ({ base: [], refunds: [] }));
     for (const side of ['base', 'refunds'] as const) {
       for (const leg of allocations[side]) {
-        byBucket[findBucketIndex({ transactionTime: leg.time, buckets })]?.[side].push(leg);
+        byBucket[findBucketIndex({ transactionTime: leg.time, buckets, timezone: params.timezone })]?.[side].push(leg);
       }
     }
 

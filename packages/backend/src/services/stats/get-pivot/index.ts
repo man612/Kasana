@@ -5,6 +5,7 @@ import {
   type PivotRowDimension,
   TRANSACTION_TYPES,
 } from '@bt/shared/types';
+import { type IndonesiaZone } from '@common/utils/indonesia-zone';
 import { getBaseCurrency } from '@models/users-currencies.model';
 import { createRootCategoryResolver, expandCategoryIdsWithDescendants } from '@services/categories/category-hierarchy';
 import {
@@ -24,6 +25,7 @@ export type { PivotReportResultCents } from './rows';
 
 interface GetPivotReportParams {
   userId: number;
+  timezone?: IndonesiaZone;
   from: string;
   to: string;
   granularity: PivotGranularity;
@@ -47,6 +49,7 @@ interface GetPivotReportParams {
  */
 export const getPivotReport = async ({
   userId,
+  timezone,
   from,
   to,
   granularity,
@@ -87,7 +90,7 @@ export const getPivotReport = async ({
     planned: 'exclude',
     refunds: 'ignore',
     transfers: includeTransfers ? 'include' : 'exclude',
-    window: { from, to },
+    window: { from, to, timezone },
     where: {
       transactionType: side,
       ...(accountIds && accountIds.length > 0 ? { accountId: { [Op.in]: accountIds } } : {}),
@@ -121,7 +124,7 @@ export const getPivotReport = async ({
     columns.set(columnKey, (columns.get(columnKey) ?? 0) + cents);
   };
 
-  const bucketIndexForTime = (time: Date): number => findBucketIndex({ transactionTime: time, buckets });
+  const bucketIndexForTime = (time: Date): number => findBucketIndex({ transactionTime: time, buckets, timezone });
 
   await strategy.aggregate({
     transactions,

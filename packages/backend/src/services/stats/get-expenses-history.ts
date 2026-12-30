@@ -1,4 +1,5 @@
 import { TRANSACTION_TYPES } from '@bt/shared/types';
+import { type IndonesiaZone } from '@common/utils/indonesia-zone';
 import * as Transactions from '@models/transactions.model';
 import { type StatsScopeFilters, buildStatsScopeWhere } from '@services/stats/stats-scope-filters';
 import { statsTransactions } from '@services/stats/stats-transactions';
@@ -19,6 +20,7 @@ type GetExpensesHistoryResponseSchema = Pick<
 
 interface GetExpensesHistoryParams extends StatsScopeFilters {
   userId: number;
+  timezone?: IndonesiaZone;
   from?: string;
   to?: string;
   transactionType?: TRANSACTION_TYPES;
@@ -46,6 +48,7 @@ interface GetExpensesHistoryParams extends StatsScopeFilters {
  */
 export const getExpensesHistory = async ({
   userId,
+  timezone,
   from,
   to,
   accountId,
@@ -78,7 +81,7 @@ export const getExpensesHistory = async ({
     planned: excludePlanned ? 'exclude' : { visibleTo: userId },
     refunds: 'ignore',
     // Date bounds preserve exact instants. Plain calendar days keep inclusive report semantics.
-    window: { from: from?.includes('T') ? new Date(from) : from, to: to?.includes('T') ? new Date(to) : to },
+    window: { timezone, from: from?.includes('T') ? new Date(from) : from, to: to?.includes('T') ? new Date(to) : to },
     where: {
       [Op.and]: [
         { transactionType },

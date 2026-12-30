@@ -1,4 +1,5 @@
 import { TRANSACTION_TRANSFER_NATURE, TRANSACTION_TYPES } from '@bt/shared/types';
+import { type IndonesiaZone, midnight } from '@common/utils/indonesia-zone';
 import Accounts from '@models/accounts.model';
 import { AccessPolicy, PlannedPolicy, findTransactions } from '@models/transactions-query';
 import { excludeFromStatsWhere } from '@models/transactions-query/stats-visibility';
@@ -27,6 +28,7 @@ type StatsRefundsPolicy =
   | 'ignore'; // refunds are counted like any other row
 
 interface StatsWindow {
+  timezone?: IndonesiaZone;
   /** `yyyy-MM-dd` (start of that day) or an exact Date bound. Omit for an open start. */
   from?: string | Date;
   /**
@@ -75,13 +77,16 @@ const windowWhere = ({ window }: { window: StatsWindow }): WhereOptions | null =
 
   const bounds: { [Op.gte]?: Date; [Op.lte]?: Date } = {};
 
-  if (window.from) bounds[Op.gte] = new Date(window.from);
-
-  if (window.to) {
-    const closesRange = typeof window.to === 'string' && Boolean(window.from);
-    bounds[Op.lte] = closesRange ? endOfDay(new Date(window.to)) : new Date(window.to);
+  const { from, to, timezone } = window;
+  const instant = (value: string | Date) =>
+    typeof value === 'string' && timezone ? midnight(timezone, value) : new Date(value);
+  if (from) bounds[Op.gte] = instant(from);
+  if (to) {
+    const end = instant(to);
+    if (typeof to === 'string' && from)
+      bounds[Op.lte] = timezone ? new Date(end.getTime() + 86400000 - 1) : endOfDay(end);
+    else bounds[Op.lte] = end;
   }
-
   return { time: bounds };
 };
 

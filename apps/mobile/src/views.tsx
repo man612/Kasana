@@ -16,6 +16,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { api } from './api';
 import { MonthNav } from './calendar';
+import { CashFlow } from './cash-flow';
 import { deviceBook } from './device-book';
 import {
   categoryName,
@@ -32,7 +33,7 @@ import {
   type Entry,
   type Summary,
 } from './ledger';
-import { Button, Card, Enter, Sheet, T, s, space, sizes, colors, radius, Notice } from './ui';
+import { Button, Card, Choices, Enter, Sheet, T, s, space, sizes, colors, radius, Notice } from './ui';
 
 export function Balance({
   total,
@@ -49,6 +50,7 @@ export function Balance({
   hidden: boolean;
   toggle: () => void;
 }) {
+  const [analysis, setAnalysis] = useState('expense');
   const [expanded, expand] = useState(false);
   const [offset, setOffset] = useState(0);
   const span = period(new Date().toISOString(), zone, offset);
@@ -71,13 +73,15 @@ export function Balance({
   });
   const breakdown = useQuery({
     queryKey: ['book', 'breakdown', accountIds, span],
-    enabled: expanded && !!accountIds,
+    enabled: expanded && analysis === 'expense' && !!accountIds,
     queryFn: async (): Promise<Record<string, { name: string; amount: number }>> =>
       deviceBook
         ? deviceBook.spending(span.from, span.to)
         : api(
             '/stats/spendings-by-categories?' +
               new URLSearchParams({ ...span, accountIds, type: 'expense', excludePlanned: 'true' }),
+            undefined,
+            { 'X-Timezone': zone },
           ),
   });
   const spending = Object.entries(breakdown.data ?? {})
@@ -157,47 +161,66 @@ export function Balance({
       <Notice message={summary.error?.message} />
       {!!accountIds && <Button title="Analisis pengeluaran" variant="soft" onPress={() => expand(true)} />}
       {expanded && (
-        <Sheet title="Pengeluaran bersih" close={() => expand(false)}>
+        <Sheet
+          title="Analisis"
+          close={() => {
+            expand(false);
+            setAnalysis('expense');
+          }}
+        >
+          {!deviceBook && (
+            <Choices
+              value={analysis}
+              select={setAnalysis}
+              items={{ expense: 'Pengeluaran bersih', cash: 'Arus kas' }}
+            />
+          )}
           <MonthNav first={localTime(span.from, zone)} offset={offset} move={setOffset} />
-          <Notice message={breakdown.error?.message} />
-          {breakdown.isPending && <T tone={colors.muted}>Memuat kategori…</T>}
-          {breakdown.data && (
+          {analysis === 'cash' ? (
+            <CashFlow key={span.from} anchor={span.from} zone={zone} accountIds={accountIds} hidden={hidden} />
+          ) : (
             <>
-              <T face="title">{show(totalSpent)}</T>
-              <T tone={colors.muted}>
-                Pengembalian dana mengurangi pengeluaran pada bulan asalnya. Transfer dan jadwal yang belum dibayar
-                tidak dihitung.
-              </T>
-              {!spending.length && <T>Belum ada pengeluaran di bulan ini.</T>}
-              {spending.map(([id, row], index) => {
-                const category = categories.find((c) => c.id === id);
-                const percentage = (100 * row.amount) / totalSpent;
-                return (
-                  <View key={id} style={s.compact}>
-                    <View style={s.spread}>
-                      <T style={s.grow}>{category ? categoryName(category) : row.name}</T>
-                      <T face="button">{show(row.amount)}</T>
-                    </View>
-                    {!hidden && (
-                      <View style={s.row}>
-                        <View style={[s.grow, { backgroundColor: colors.raised, borderRadius: radius.round }]}>
-                          <View
-                            style={{
-                              width: `${percentage}%`,
-                              height: space.sm,
-                              borderRadius: radius.round,
-                              backgroundColor: index === 0 ? colors.expense : colors.lavender,
-                            }}
-                          />
+              <Notice message={breakdown.error?.message} />
+              {breakdown.isPending && <T tone={colors.muted}>Memuat kategori…</T>}
+              {breakdown.data && (
+                <>
+                  <T face="title">{show(totalSpent)}</T>
+                  <T tone={colors.muted}>
+                    Pengembalian dana mengurangi pengeluaran pada bulan asalnya. Transfer dan jadwal yang belum dibayar
+                    tidak dihitung.
+                  </T>
+                  {!spending.length && <T>Belum ada pengeluaran di bulan ini.</T>}
+                  {spending.map(([id, row], index) => {
+                    const category = categories.find((c) => c.id === id);
+                    const percentage = (100 * row.amount) / totalSpent;
+                    return (
+                      <View key={id} style={s.compact}>
+                        <View style={s.spread}>
+                          <T style={s.grow}>{category ? categoryName(category) : row.name}</T>
+                          <T face="button">{show(row.amount)}</T>
                         </View>
-                        <T face="caption" tone={colors.muted}>
-                          {Math.round(percentage)}%
-                        </T>
+                        {!hidden && (
+                          <View style={s.row}>
+                            <View style={[s.grow, { backgroundColor: colors.raised, borderRadius: radius.round }]}>
+                              <View
+                                style={{
+                                  width: `${percentage}%`,
+                                  height: space.sm,
+                                  borderRadius: radius.round,
+                                  backgroundColor: index === 0 ? colors.expense : colors.lavender,
+                                }}
+                              />
+                            </View>
+                            <T face="caption" tone={colors.muted}>
+                              {Math.round(percentage)}%
+                            </T>
+                          </View>
+                        )}
                       </View>
-                    )}
-                  </View>
-                );
-              })}
+                    );
+                  })}
+                </>
+              )}
             </>
           )}
         </Sheet>

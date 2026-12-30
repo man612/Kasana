@@ -5,6 +5,7 @@ import {
   type GetCumulativeResponse,
   TRANSACTION_TYPES,
 } from '@bt/shared/types';
+import { type IndonesiaZone, wallClock } from '@common/utils/indonesia-zone';
 import { expandCategoryIdsWithDescendants } from '@services/categories/category-hierarchy';
 import { getAccessibleCategoryMap } from '@services/categories/get-accessible-category-map.service';
 import { refundLegs } from '@services/stats/category-allocation';
@@ -27,6 +28,7 @@ import { Op } from 'sequelize';
 
 interface GetCumulativeDataParams extends StatsScopeFilters {
   userId: number;
+  timezone?: IndonesiaZone;
   from: string;
   to: string;
   metric: CumulativeMetric;
@@ -50,6 +52,7 @@ const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'S
  */
 export const getCumulativeData = async ({
   userId,
+  timezone,
   from,
   to,
   metric,
@@ -101,9 +104,9 @@ export const getCumulativeData = async ({
     excludeCategoryIds,
   };
 
-  const currentPeriodData = await getPeriodData({ userId, from, to, metric, ...scope });
+  const currentPeriodData = await getPeriodData({ userId, from, to, metric, timezone, ...scope });
 
-  const previousPeriodData = await getPeriodData({ userId, from: prevFrom, to: prevTo, metric, ...scope });
+  const previousPeriodData = await getPeriodData({ userId, from: prevFrom, to: prevTo, metric, timezone, ...scope });
 
   // Calculate period-over-period percent change
   let percentChange = 0;
@@ -129,6 +132,7 @@ const monthKeyFor = ({ time }: { time: Date }) => `${getYear(time)}-${getMonth(t
 
 async function getPeriodData({
   userId,
+  timezone,
   from,
   to,
   metric,
@@ -144,7 +148,7 @@ async function getPeriodData({
   // Use parseISO for consistent date parsing (treats dates as local time, not UTC)
   const fromDate = parseISO(from);
   const toDate = parseISO(to);
-  const now = new Date();
+  const now = wallClock(new Date(), timezone);
 
   // Limit 'to' date to current month if it's in the future
   const effectiveToDate = toDate > now ? endOfMonth(now) : toDate;
@@ -154,7 +158,7 @@ async function getPeriodData({
     access: { accessibleTo: userId },
     planned: 'exclude',
     refunds: 'net',
-    window: { from, to: effectiveTo },
+    window: { from, to: effectiveTo, timezone },
     // ponytail: query-level category filter ignores split legs; route through computeCategoryAllocations if totals must match cash-flow exactly
     where: {
       [Op.and]: [
@@ -174,7 +178,7 @@ async function getPeriodData({
 
   // Aggregate transactions into months
   for (const tx of transactions) {
-    const monthKey = monthKeyFor({ time: new Date(tx.time) });
+    const monthKey = monthKeyFor({ time: wallClock(new Date(tx.time), timezone) });
 
     if (!monthlyDataMap.has(monthKey)) {
       monthlyDataMap.set(monthKey, { income: 0, expenses: 0 });
@@ -191,10 +195,10 @@ async function getPeriodData({
 
   // Refunded money was neither spent nor earned. An in-scope side's own tx already filled its month.
   for (const leg of refundLegs({ pairs: refundPairs, side: TRANSACTION_TYPES.expense })) {
-    monthlyDataMap.get(monthKeyFor({ time: leg.time }))!.expenses += leg.cents;
+    monthlyDataMap.get(monthKeyFor({ time: wallClock(leg.time, timezone) }))!.expenses += leg.cents;
   }
   for (const leg of refundLegs({ pairs: refundPairs, side: TRANSACTION_TYPES.income })) {
-    monthlyDataMap.get(monthKeyFor({ time: leg.time }))!.income += leg.cents;
+    monthlyDataMap.get(monthKeyFor({ time: wallClock(leg.time, timezone) }))!.income += leg.cents;
   }
 
   // Build cumulative data based on metric

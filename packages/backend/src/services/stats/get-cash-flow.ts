@@ -5,6 +5,7 @@ import {
   type RecordId,
   TRANSACTION_TYPES,
 } from '@bt/shared/types';
+import { type IndonesiaZone } from '@common/utils/indonesia-zone';
 import { t } from '@i18n/index';
 import { ValidationError } from '@js/errors';
 import { expandCategoryIdsWithDescendants, getRootCategoryId } from '@services/categories/category-hierarchy';
@@ -26,6 +27,7 @@ const MAX_DAILY_BUCKETS = 366;
 
 interface GetCashFlowParams extends StatsScopeFilters {
   userId: number;
+  timezone?: IndonesiaZone;
   from: string;
   to: string;
   granularity: CashFlowGranularity;
@@ -112,6 +114,7 @@ const getAggregationCategoryId = ({
 export const getCashFlow = withTransaction(
   async ({
     userId,
+    timezone,
     from,
     to,
     granularity,
@@ -176,7 +179,7 @@ export const getCashFlow = withTransaction(
       // forecast. A plan is an intention of whoever recorded it.
       planned: excludePlanned ? 'exclude' : { visibleTo: userId },
       refunds: 'net',
-      window: { from, to },
+      window: { from, to, timezone },
       where: {
         [Op.and]: [
           {
@@ -257,7 +260,7 @@ export const getCashFlow = withTransaction(
         : null;
       if (categoryId && aggregationCategoryId === null) return;
 
-      const bucketIndex = findBucketIndex({ transactionTime: time, buckets });
+      const bucketIndex = findBucketIndex({ transactionTime: time, buckets, timezone });
       if (bucketIndex === -1) return;
 
       const periodData = periodDataMap.get(bucketIndex)!;

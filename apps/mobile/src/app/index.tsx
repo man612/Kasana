@@ -119,9 +119,14 @@ function Book({ id }: { id: string }) {
     retry: false,
     queryFn: async () => {
       await sync.initialize();
-      const tz = await storage.read(key + '.zone');
+      const [profile, tz] = deviceBook
+        ? ([{ id: 0 }, await storage.read(key + '.zone')] as const)
+        : await Promise.all([
+            bootstrap(),
+            api<{ timezone?: Zone }>('/user/settings').then((settings) => settings.timezone),
+          ]);
       if (tz && Object.hasOwn(zones, tz)) setZone(tz as Zone);
-      const profile = deviceBook ? { id: 0 } : await bootstrap();
+
       setActor(profile.id);
       return profile;
     },
@@ -178,6 +183,17 @@ function Book({ id }: { id: string }) {
     });
     return () => sub.remove();
   }, [tab]);
+  const zoneChange = useMutation({
+    mutationFn: async (timezone: Zone) => {
+      if (deviceBook) await storage.write(key + '.zone', timezone);
+      else {
+        const saved = await api<{ timezone: Zone }>('/user/settings', { timezone }, {}, 'PATCH');
+        if (saved.timezone !== timezone) throw Error('Zona waktu belum tersimpan.');
+      }
+      return timezone;
+    },
+    onSuccess: setZone,
+  });
   const logout = useMutation({
     mutationFn: async () => {
       const result = await authClient().signOut();
@@ -392,11 +408,13 @@ function Book({ id }: { id: string }) {
             value={zone}
             items={Object.fromEntries(Object.keys(zones).map((k) => [k, k]))}
             select={(k) => {
-              setZone(k as Zone);
-              void storage.write(key + '.zone', k);
+              if (!zoneChange.isPending && k !== zone) zoneChange.mutate(k as Zone);
             }}
           />
-          <T tone={colors.muted}>Indonesia · Rupiah (IDR)</T>
+          <Notice message={zoneChange.error?.message} />
+          <T tone={colors.muted}>
+            {zoneChange.isPending ? 'Menyimpan zona waktu…' : 'Indonesia · Rupiah (IDR) · ' + zone}
+          </T>
           {deviceBook ? (
             <T>
               Data uji tersimpan di HP ini saja. Jangan masukkan data pribadi. Buku ini tidak akan dikirim ke server.
@@ -407,7 +425,7 @@ function Book({ id }: { id: string }) {
               <Button
                 variant="soft"
                 title="Keluar"
-                disabled={logout.isPending || sync.busy}
+                disabled={logout.isPending || sync.busy || zoneChange.isPending}
                 onPress={() => logout.mutate()}
               />
             </>

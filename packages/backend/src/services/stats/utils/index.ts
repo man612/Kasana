@@ -1,4 +1,5 @@
 import type { CashFlowGranularity, NetWorthHistoryGranularity, PivotGranularity } from '@bt/shared/types';
+import { type IndonesiaZone, wallClock } from '@common/utils/indonesia-zone';
 import {
   addDays,
   addMonths,
@@ -12,6 +13,7 @@ import {
   endOfYear,
   getDate,
   isBefore,
+  parseISO,
   max,
   min,
   setDate,
@@ -126,8 +128,8 @@ export const generatePeriodBuckets = ({
 }): PeriodBucket[] => {
   const spec = granularity === 'monthly' && payday !== 1 ? getPayMonthSpec(payday) : GRANULARITY_SPECS[granularity];
   const buckets: PeriodBucket[] = [];
-  const startDate = new Date(from);
-  const endDate = endOfDay(new Date(to));
+  const startDate = parseISO(from);
+  const endDate = endOfDay(parseISO(to));
 
   const withinRange = (date: Date): boolean => isBefore(date, endDate) || date.getTime() === endDate.getTime();
 
@@ -146,11 +148,13 @@ export const generatePeriodBuckets = ({
  */
 export const findBucketIndex = ({
   transactionTime,
+  timezone,
   buckets,
 }: {
   transactionTime: Date;
+  timezone?: IndonesiaZone;
   buckets: PeriodBucket[];
 }): number => {
-  const txTime = transactionTime.getTime();
+  const txTime = wallClock(transactionTime, timezone).getTime();
   return buckets.findIndex((bucket) => txTime >= bucket.periodStart.getTime() && txTime <= bucket.periodEnd.getTime());
 };

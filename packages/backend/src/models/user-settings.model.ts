@@ -352,6 +352,7 @@ const ZodUnrealizedLossAlertsSchema = z.object({
 });
 
 export const ZodSettingsSchema = z.object({
+  timezone: z.enum(['WIB', 'WITA', 'WIT']).optional(),
   locale: z.enum(SUPPORTED_LOCALES).default(SUPPORTED_LOCALES.ENGLISH),
   ai: ZodAiSettingsSchema.optional(),
   notifications: ZodNotificationPreferencesSchema.optional(),
@@ -422,6 +423,7 @@ export type StoredAiSettings = NonNullable<SettingsSchema['ai']>;
  * with empty ones. Arrays stay non-partial because the merge replaces them wholesale.
  */
 export const ZodSettingsPatchSchema = z.object({
+  timezone: z.enum(['WIB', 'WITA', 'WIT']).optional(),
   locale: z.enum(SUPPORTED_LOCALES).optional(),
   ai: z
     .object({

@@ -423,6 +423,39 @@ for (const zone of ['WIB', 'WITA', 'WIT']) {
     });
     balance -= amt;
   }
+  // Indonesian midnight boundaries across analytics.
+  await api('/user/settings', { timezone: 'PST' }, 422, {}, 'PATCH');
+  assert.equal((await api('/user/settings', { timezone: zone }, 200, {}, 'PATCH')).timezone, zone);
+  assert.equal((await api('/user/settings')).timezone, zone);
+  const header = { 'X-Timezone': zone };
+  const rangeQuery = '?from=2025-01-01&to=2025-01-31';
+  const dayReport = await api('/stats/cash-flow' + rangeQuery + '&granularity=daily', undefined, 200, header);
+  assert.equal(dayReport.totals.expenses, 30, zone);
+  const savedReport = await api('/stats/cash-flow' + rangeQuery + '&granularity=daily');
+  assert.deepEqual(savedReport, dayReport);
+  assert.deepEqual(
+    dayReport.periods.filter((d) => d.expenses).map((d) => [d.periodStart, d.expenses]),
+    [
+      ['2025-01-01', 10],
+      ['2025-01-31', 20],
+    ],
+    zone,
+  );
+  const monthReport = await api('/stats/spendings-by-categories/monthly' + rangeQuery, undefined, 200, header);
+  assert.equal(monthReport[0].categories[food.id].expense, 30, zone);
+  const table = await api(
+    '/stats/pivot' + rangeQuery + '&granularity=monthly&measure=expense&rowDimension=category',
+    undefined,
+    200,
+    header,
+  );
+  assert.equal(table.grandTotal, 30, zone);
+  const cumulative = await api('/stats/cumulative' + rangeQuery + '&metric=expenses', undefined, 200, header);
+  assert.equal(cumulative.currentPeriod.total, 30, zone);
+  if (zone === 'WIB')
+    await api('/stats/cash-flow' + rangeQuery + '&granularity=daily', undefined, 422, {
+      'X-Timezone': 'Europe/London',
+    });
   const view = await api(month);
   assert.equal(view.lines[0].activity, -30, zone);
   assert.equal(view.lines[0].available, 970, zone);
