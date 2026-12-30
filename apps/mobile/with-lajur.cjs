@@ -24,11 +24,15 @@ module.exports = (config) => {
     return mod;
   });
   return withAndroidManifest(config, (mod) => {
-    const main = mod.modResults.manifest.application[0].activity.find((a) =>
-      ['.MainActivity', 'id.lajur.lab.MainActivity'].includes(a.$['android:name']),
-    );
+    const app = mod.modResults.manifest.application[0];
+    app.$['android:usesCleartextTraffic'] = 'false';
+    const main = app.activity.find((a) => ['.MainActivity', 'id.lajur.lab.MainActivity'].includes(a.$['android:name']));
     if (!main) throw new Error('Expo launcher missing');
     main.$['android:name'] = 'id.lajur.lab.MainActivity';
+    // The offline slot has no authentication callback or external routes.
+    main['intent-filter'] = main['intent-filter'].filter((filter) =>
+      filter.action?.some((action) => action.$['android:name'] === 'android.intent.action.MAIN'),
+    );
     return mod;
   });
 };

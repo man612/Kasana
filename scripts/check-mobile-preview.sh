@@ -10,6 +10,10 @@ tools="${ANDROID_HOME:?Set ANDROID_HOME}/build-tools/37.0.0"
 badging=$("$tools/aapt2" dump badging "$apk")
 grep -Fq "launchable-activity: name='id.lajur.lab.MainActivity'" <<<"$badging"
 grep -Fq 'application-debuggable' <<<"$badging"
+manifest=$("$tools/aapt2" dump xmltree --file AndroidManifest.xml "$apk")
+for flag in allowBackup usesCleartextTraffic; do
+  grep -Eq "android:$flag[(]0x[0-9a-f]+[)]=false$" <<<"$manifest"
+done
 perms=$("$tools/aapt2" dump permissions "$apk")
 if grep -Ev "^(package: id[.]lajur[.]lab[.]preview|permission: id[.]lajur[.]lab[.]preview[.]DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION|uses-permission: name='id[.]lajur[.]lab[.]preview[.]DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION')$" <<<"$perms"; then
   echo 'Unexpected permission in offline APK' >&2
