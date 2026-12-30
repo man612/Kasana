@@ -41,27 +41,27 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { Edge } from './ledger-edge';
 import { Oyen, useFieldAttention } from './mascot';
 import { motion, Tap } from './motion';
 export { motion, Tap } from './motion';
 export const colors = {
-  bg: '#101214',
-  depth: '#1D2225',
-  panel: '#1B1F22',
-  raised: '#282E32',
-  border: '#373D40',
-  text: '#F8F6EF',
-  muted: '#ACB4B8',
-  accent: '#FFC26A',
-  goldWash: '#3D3122',
-  paper: '#FFF8E9',
-  pulp: '#FFE6B8',
-  mint: '#73D9B1',
-  expense: '#FF9C80',
-  lavender: '#96C8EB',
-  ink: '#251909',
-  veil: '#040608AD',
+  bg: '#080808',
+  graphite: '#222221',
+  panel: '#181817',
+  raised: '#282827',
+  border: '#393936',
+  text: '#FAFAF7',
+  muted: '#B7B6B1',
+  orange: '#FF642B',
+  accent: '#F3F1E9',
+  goldWash: '#383734',
+  paper: '#FFFFFB',
+  pulp: '#E7E4DB',
+  mint: '#86D2AF',
+  expense: '#FF9369',
+  lavender: '#C7C2E4',
+  ink: '#121211',
+  veil: '#070705D9',
 };
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 30 };
 export const radius = { control: 14, card: 22, round: 99 };
@@ -69,7 +69,7 @@ export const sizes = { icon: 21, smallIcon: 17, touch: 48 };
 
 const faces = StyleSheet.create({
   title: { fontSize: 28, letterSpacing: -1, fontFamily: 'JakartaBold' },
-  balance: { fontSize: 37, letterSpacing: -1.4, fontFamily: 'JakartaBold', fontVariant: ['tabular-nums'] },
+  balance: { fontSize: 34, letterSpacing: -1.2, fontFamily: 'JakartaBold', fontVariant: ['tabular-nums'] },
   section: { fontFamily: 'JakartaSemi', fontSize: 18, letterSpacing: -0.35 },
   body: { fontFamily: 'Jakarta', fontSize: 15, lineHeight: 21 },
   button: { fontSize: 15, fontFamily: 'JakartaSemi' },
@@ -317,6 +317,7 @@ export function Sheet({
   concealed = false,
   companion = true,
   step,
+  print,
   pending = false,
 }: {
   title: string;
@@ -325,9 +326,10 @@ export function Sheet({
   concealed?: boolean;
   companion?: boolean;
   step?: string;
+  print?: { word: string; tone: string };
   pending?: boolean;
 }) {
-  const { height } = useWindowDimensions();
+  const { height, width } = useWindowDimensions();
   const peek = companion && height >= 560;
   const [revealed, reveal] = useState(false);
   useEffect(() => {
@@ -371,6 +373,15 @@ export function Sheet({
       if (ok && (e.translationY > 116 || (e.translationY > 16 && e.velocityY > 950))) scheduleOnRN(dismiss);
       else offset.value = withSpring(0, motion.spring);
     });
+  // The large type is printed on the layer behind the moving header.
+  const parallax = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: reduced ? 0 : -Math.min(64, offset.value * 0.45) },
+      { translateX: reduced ? 0 : Math.min(18, offset.value * 0.13) },
+      { rotate: '-5deg' },
+      { skewX: '-9deg' },
+    ],
+  }));
   const shift = useAnimatedStyle(() => ({ transform: [{ translateY: offset.value }] }));
   const dim = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - offset.value / 480) }));
   return (
@@ -387,31 +398,82 @@ export function Sheet({
                 .reduceMotion(ReduceMotion.System)}
               style={[{ flexShrink: 1 }, shift]}
             >
+              {peek && print && !(concealed && !revealed) && (
+                <Animated.View
+                  key={print.word}
+                  pointerEvents="none"
+                  aria-hidden
+                  importantForAccessibility="no-hide-descendants"
+                  entering={FadeIn.duration(motion.quick).reduceMotion(ReduceMotion.System)}
+                  style={[
+                    { position: 'absolute', top: 20, ...(step === 'review' ? { left: 18 } : { right: 18 }) },
+                    parallax,
+                  ]}
+                >
+                  <T
+                    face="title"
+                    allowFontScaling={false}
+                    tone={print.tone}
+                    style={{ fontSize: Math.min(44, (width - 156) / (print.word.length * 0.67)), letterSpacing: -1.6 }}
+                  >
+                    {print.word}
+                  </T>
+                </Animated.View>
+              )}
               {peek && (
                 <Oyen panel peek pending={pending} review={step === 'review'} size={72} nap={concealed && !revealed} />
               )}
               <View
                 style={{
                   flexShrink: 1,
-                  overflow: 'hidden',
+                  gap: space.xs,
                 }}
               >
-                <Edge shape="sheet" base={colors.bg} />
+                <View
+                  pointerEvents="none"
+                  style={{
+                    position: 'absolute',
+                    top: 32,
+                    bottom: 0,
+                    left: 0,
+                    right: 0,
+                    backgroundColor: '#090B0E',
+                    borderTopLeftRadius: 36,
+                    borderTopRightRadius: 36,
+                  }}
+                />
                 <GestureDetector gesture={drag}>
                   <View
                     collapsable={false}
-                    style={{ paddingHorizontal: space.xl, paddingTop: space.sm, gap: space.sm }}
+                    testID="sheet-handle"
+                    style={{ paddingHorizontal: space.sm, flexDirection: 'row', alignItems: 'stretch', gap: space.xs }}
                   >
                     <View
-                      style={{
-                        alignSelf: 'center',
-                        width: 38,
-                        height: 4,
-                        borderRadius: 4,
-                        backgroundColor: colors.muted,
-                      }}
-                    />
-                    <View style={s.spread}>
+                      style={[
+                        s.spread,
+                        {
+                          flex: 1,
+                          paddingHorizontal: space.lg,
+                          paddingBottom: space.sm,
+                          paddingTop: space.lg,
+                          minHeight: 60,
+                          borderRadius: 30,
+                          backgroundColor: colors.raised,
+                        },
+                      ]}
+                    >
+                      <View
+                        style={{
+                          position: 'absolute',
+                          top: 8,
+                          left: '50%',
+                          marginLeft: -17,
+                          height: 4,
+                          width: 34,
+                          borderRadius: 2,
+                          backgroundColor: colors.muted,
+                        }}
+                      />
                       <T face="section" style={s.grow}>
                         {title}
                       </T>
@@ -424,12 +486,29 @@ export function Sheet({
                           nap={concealed && !revealed}
                         />
                       )}
-                      <Button title="Tutup" variant="soft" iconOnly icon={X} onPress={dismiss} />
                     </View>
+                    <Tap
+                      accessibilityRole="button"
+                      accessibilityLabel="Tutup"
+                      feedback
+                      onPress={dismiss}
+                      style={[
+                        s.touch,
+                        { alignSelf: 'center', width: 60, height: 60, borderRadius: 30, backgroundColor: colors.text },
+                      ]}
+                    >
+                      <X size={23} color={colors.bg} />
+                    </Tap>
                   </View>
                 </GestureDetector>
                 <ScrollView
                   key={step}
+                  style={{
+                    backgroundColor: colors.bg,
+                    borderTopLeftRadius: 32,
+                    borderTopRightRadius: 32,
+                    overflow: 'hidden',
+                  }}
                   contentContainerStyle={s.body}
                   keyboardShouldPersistTaps="handled"
                   keyboardDismissMode="on-drag"
@@ -455,7 +534,7 @@ export function Brand() {
   return (
     <View className="flex-row items-center" style={{ gap: space.md }}>
       <Svg width={30} height={30} viewBox="0 0 32 32">
-        <Path d="M2 26L11 6H18L9 26Z M14 26L23 6H30L21 26Z" fill={colors.accent} />
+        <Path d="M2 26L11 6H18L9 26Z M14 26L23 6H30L21 26Z" fill={colors.orange} />
       </Svg>
       <T face="title">
         Lajur
@@ -493,10 +572,12 @@ export function Senja({ children }: { children: ReactNode }) {
 export function Amount({
   value,
   large = false,
+  center = false,
   tone = colors.text,
 }: {
   value: string;
   large?: boolean;
+  center?: boolean;
   tone?: string;
 }) {
   const [width, measure] = useState(0);
@@ -508,6 +589,7 @@ export function Amount({
   return (
     <Animated.View
       key={value}
+      style={center ? { alignSelf: 'stretch' } : undefined}
       onLayout={Platform.OS === 'web' ? (e) => measure(e.nativeEvent.layout.width) : undefined}
       entering={FadeInUp.duration(motion.quick).reduceMotion(ReduceMotion.System)}
     >
@@ -516,7 +598,10 @@ export function Amount({
         adjustsFontSizeToFit
         numberOfLines={1}
         tone={tone}
-        style={fit ? { fontSize: fit, letterSpacing: fit > 24 ? -1 : 0 } : undefined}
+        style={[
+          center && { textAlign: 'center' },
+          fit ? { fontSize: fit, letterSpacing: fit > 24 ? -1 : 0 } : undefined,
+        ]}
       >
         {value}
       </T>

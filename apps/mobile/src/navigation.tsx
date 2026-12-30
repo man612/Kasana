@@ -162,6 +162,7 @@ function Slot({
   );
 }
 export function Dock({
+  lights,
   target,
   tab,
   select,
@@ -172,6 +173,7 @@ export function Dock({
   water,
   current,
 }: {
+  lights: boolean;
   target: RefObject<ComponentRef<typeof View> | null>;
   tab: Tab;
   select: (tab: Tab) => void;
@@ -263,7 +265,7 @@ export function Dock({
       />
     );
   const surface = {
-    backgroundColor: reduced || (!renderEffect && Platform.OS === 'android') ? colors.panel : '#191F23D9',
+    backgroundColor: reduced || (!renderEffect && Platform.OS === 'android') ? colors.panel : '#20201FE8',
   };
   return (
     <View style={nav.frame}>
@@ -278,7 +280,7 @@ export function Dock({
             >
               {!!width && (
                 <Animated.View pointerEvents="none" style={[nav.pill, { width: cell + extra }, active]}>
-                  <Animated.View style={[nav.highlight, gleam]} />
+                  {lights && <Animated.View style={[nav.highlight, gleam]} />}
                 </Animated.View>
               )}
               {order.map((key, i) => (
@@ -305,10 +307,10 @@ export function Dock({
           accessibilityRole="button"
           accessibilityLabel={label}
           onPress={add}
-          style={[s.touch, s.grow, surface, { opacity: disabled ? 0.45 : 1 }]}
+          style={[s.touch, s.grow, { backgroundColor: colors.orange }, { opacity: disabled ? 0.45 : 1 }]}
         >
           {water && !reduced && <Animated.View style={[nav.bubble, spin]} />}
-          <Plus color={colors.paper} size={29} strokeWidth={1.9} />
+          <Plus color={colors.ink} size={29} strokeWidth={1.9} />
         </Tap>
       </View>
     </View>
@@ -329,7 +331,7 @@ const nav = StyleSheet.create({
     overflow: 'hidden',
     borderRadius: 36,
     boxShadow: 'inset 0 1px 1px #ffffff61, 0 5px 12px #0004',
-    backgroundColor: '#12151677',
+    backgroundColor: '#17171677',
   },
   slot: { alignItems: 'center', justifyContent: 'center', height: '100%', overflow: 'hidden' },
   caption: { position: 'absolute', alignItems: 'center' },
@@ -337,10 +339,10 @@ const nav = StyleSheet.create({
     position: 'absolute',
     top: 0,
     bottom: 0,
-    backgroundColor: '#FFCA762E',
+    backgroundColor: '#FFFFFF22',
     borderRadius: 30,
     alignItems: 'center',
-    borderColor: '#FFE0AA38',
+    borderColor: '#FFFFFF2A',
     borderWidth: 1,
   },
   highlight: { height: 1.5, width: 27, borderRadius: 2, backgroundColor: colors.accent },
@@ -352,6 +354,6 @@ const nav = StyleSheet.create({
     borderWidth: 2,
     borderColor: 'transparent',
     borderTopColor: colors.accent,
-    borderRightColor: '#FFC26A42',
+    borderRightColor: '#FFFFFF42',
   },
 });

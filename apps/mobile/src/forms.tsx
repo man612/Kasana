@@ -25,7 +25,21 @@ import {
   type Pending,
   type Entry,
 } from './ledger';
-import { EntryHeading, Perforation, Button, Card, Choices, Field, Notice, Sheet, T, colors, s, space } from './ui';
+import {
+  Amount,
+  EntryHeading,
+  Perforation,
+  Button,
+  Card,
+  Choices,
+  Field,
+  Notice,
+  Sheet,
+  T,
+  colors,
+  s,
+  space,
+} from './ui';
 
 const digits = (v: string) => v.replace(/\D/g, '').slice(0, 12);
 export function AccountForm({ hidden, done, close }: { hidden: boolean; done: () => void; close: () => void }) {
@@ -189,6 +203,10 @@ export function TransactionForm({
       concealed={hidden}
       pending={projected || submit.isPending}
       step={review ? 'review' : 'input'}
+      print={{
+        word: review ? 'TINJAU' : isTransfer ? 'TRANSFER' : kind === 'expense' ? 'KELUAR' : 'MASUK',
+        tone: review ? colors.paper : colors.accent,
+      }}
       title={
         loan
           ? 'Bayar pokok pinjaman'
@@ -215,9 +233,7 @@ export function TransactionForm({
                 loan ? 'Pembayaran pokok' : isTransfer ? 'Transfer' : kind === 'expense' ? 'Pengeluaran' : 'Pemasukan'
               }
             />
-            <T face="balance" numberOfLines={1} adjustsFontSizeToFit>
-              {money(review.body.payload.amount)}
-            </T>
+            <Amount large value={money(review.body.payload.amount)} />
             <T face="caption" tone={colors.muted}>
               {localTime(review.body.payload.time, zone).slice(0, 16).replace('T', ' · ').replace(':', '.')} {zone}
             </T>

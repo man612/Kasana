@@ -86,6 +86,7 @@ const paths = {
 };
 const currentDay = (zone: Zone) => localTime(new Date().toISOString(), zone).slice(0, 10);
 export function Planning({
+  initialKind,
   categories,
   owner,
   balancesReady,
@@ -97,6 +98,7 @@ export function Planning({
   repay,
   refresh,
 }: {
+  initialKind: Family;
   categories: Category[];
   owner: number;
   balancesReady: boolean;
@@ -108,7 +110,7 @@ export function Planning({
   confirm?: (row: Entry) => void;
   refresh: () => Promise<void>;
 }) {
-  const [kind, select] = useState<Family>('budgets');
+  const [kind, select] = useState<Family>(initialKind);
   const [portfolio, openPortfolio] = useState<Named>();
   const [payment, reviewBill] = useState<{ bill: Bill; source: Account }>();
   const [budget, openBudget] = useState('');

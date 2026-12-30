@@ -16,6 +16,7 @@ export function Segment({ items, value, select }: Selection) {
   const stacked = screen / fontScale < 285;
   const icons = screen / fontScale >= 385;
   const w = width / keys.length;
+  const selected = colors.paper;
   const active = useAnimatedStyle(() => ({
     transform: [{ translateX: withSpring(w * keys.indexOf(value), motion.spring) }],
   }));
@@ -36,14 +37,14 @@ export function Segment({ items, value, select }: Selection) {
                 top: 0,
                 bottom: 0,
                 borderRadius: radius.round,
-                backgroundColor: colors.raised,
+                backgroundColor: selected,
               },
               active,
             ]}
           />
         )}
         {keys.map((k) => {
-          const { icon: Icon, tone } = entryStyle[k as keyof typeof entryStyle];
+          const { icon: Icon } = entryStyle[k as keyof typeof entryStyle];
           return (
             <Tap
               key={k}
@@ -54,12 +55,12 @@ export function Segment({ items, value, select }: Selection) {
                 !stacked && s.grow,
                 s.touch,
                 { gap: space.xs },
-                stacked && k === value && { backgroundColor: colors.raised },
+                stacked && k === value && { backgroundColor: selected, borderRadius: radius.control },
               ]}
               onPress={() => select(k)}
             >
-              {(icons || stacked) && <Icon size={sizes.smallIcon} color={k === value ? tone : colors.muted} />}
-              <T face="button" tone={k === value ? tone : colors.muted}>
+              {(icons || stacked) && <Icon size={sizes.smallIcon} color={k === value ? colors.ink : colors.muted} />}
+              <T face="button" tone={k === value ? colors.ink : colors.muted}>
                 {items[k]}
               </T>
             </Tap>
@@ -99,7 +100,12 @@ export function Pick({
         }}
         style={[
           s.panel,
-          { gap: space.sm, padding: space.md, borderRadius: radius.control },
+          {
+            gap: space.sm,
+            padding: space.md,
+            borderRadius: horizontal ? radius.round : radius.card,
+            backgroundColor: horizontal ? colors.panel : colors.raised,
+          },
           horizontal ? s.row : { flexGrow: 1 },
         ]}
       >
@@ -155,7 +161,7 @@ export function RupiahInput({
 }) {
   const { width } = useWindowDimensions();
   const attention = useFieldAttention();
-  const points = Math.min(38, Math.max(21, (width - 96) / (0.66 * (money(Number(value)).length + 1))));
+  const points = Math.min(32, Math.max(21, (width - 96) / (0.66 * (money(Number(value)).length + 1))));
   return (
     <View style={[s.row, { justifyContent: 'center', gap: space.xs }]}>
       <T face="section" tone={colors.accent}>
@@ -174,6 +180,7 @@ export function RupiahInput({
         style={{
           fontFamily: 'JakartaBold',
           fontSize: points,
+          borderRadius: radius.control,
           color: colors.text,
           textAlign: 'center',
           minHeight: 54,

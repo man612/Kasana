@@ -10,7 +10,7 @@ import {
   Landmark,
   ArrowLeft,
 } from 'lucide-react-native';
-import { memo, useContext, useState, useEffect } from 'react';
+import { useContext, useState, useEffect } from 'react';
 import { View, StyleSheet, BackHandler, Platform, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -23,9 +23,9 @@ import Animated, {
   FadeInUp,
   ZoomIn,
 } from 'react-native-reanimated';
-import Svg, { Defs, LinearGradient, Stop, Rect, Path, Circle } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { CardStock, useCardPress } from './balance-pocket';
 import { deckPeek, deckSwipeIndex } from './deck';
 import { fanCard } from './kinetik';
 import { type Account, kinds, money } from './ledger';
@@ -33,71 +33,16 @@ import { tick } from './motion';
 import { SwipeContext } from './navigation';
 import { Amount, Button, Progress, T, Tap, colors, s, space, motion, radius } from './ui';
 
-// Engraving belongs to Lajur. Issuer names are plain text, never inferred account numbers or logos.
-const material = [
-  ['#163E43', '#388081', '#9DDFCA'],
-  ['#3C2822', '#8C5036', '#FFD58F'],
-  ['#232B46', '#49617E', '#B5D9FF'],
-  ['#412933', '#884759', '#FFB89F'],
-];
 const typeOf = (a: Account) => kinds[a.accountCategory as keyof typeof kinds] ?? 'Aset';
-const intaglio = Array.from(
-  { length: 36 },
-  (_, i) =>
-    'M ' +
-    (104 + i * 3) +
-    ' 241 C ' +
-    (154 + i * 3) +
-    ' ' +
-    (130 + i * 1.6) +
-    ' ' +
-    (372 - i * 2) +
-    ' ' +
-    (214 - i * 3.6) +
-    ' ' +
-    (330 + i * 2) +
-    ' 80 S ' +
-    (213 + i * 5) +
-    ' 2 ' +
-    (249 + i * 4) +
-    ' -57',
-).join(' ');
-const Etching = memo(function Etching({ index }: { index: number }) {
-  const [ink, light, foil] = material[index % material.length];
-  return (
-    <View renderToHardwareTextureAndroid style={StyleSheet.absoluteFill} pointerEvents="none">
-      <Svg width="100%" height="100%" viewBox="0 0 360 214" preserveAspectRatio="none">
-        <Defs>
-          <LinearGradient id="body" x1="0%" y1="90%" x2="90%" y2="0%">
-            <Stop stopColor={ink} offset="0%" />
-            <Stop stopColor={light} offset="72%" />
-            <Stop stopColor={ink} offset="100%" />
-          </LinearGradient>
-          <LinearGradient id="foil" x1="0%" y1="0%" x2="85%" y2="100%">
-            <Stop stopColor="#FFF6D9" offset="0%" />
-            <Stop stopColor={foil} offset="48%" />
-            <Stop stopColor={ink} offset="100%" />
-          </LinearGradient>
-        </Defs>
-        <Rect width="360" height="214" fill="url(#body)" />
-        <Circle cx="300" cy="70" r="49" fill="url(#foil)" />
-        <Circle cx="300" cy="70" r="55" fill="none" stroke={foil} strokeWidth=".6" />
-        <Path d="M110 214Q234 60 279 97Q341 139 360 36V214Z" fill={ink} opacity={0.67} />
-        <Path d={intaglio} stroke={foil} strokeWidth=".66" opacity={0.64} fill="none" />
-        <Path d="M286 86L299 54H307L294 86Z M300 86L313 54H321L308 86Z" fill={ink} />
-      </Svg>
-    </View>
-  );
-});
 const travel = LinearTransition.springify().damping(24).stiffness(255);
-function Mark({ account, index }: { account: Account; index: number }) {
+function Mark({ account }: { account: Account }) {
   const issuer = account.name.match(
     /\b(BCA|BRI|BNI|BSI|BTN|Mandiri|Jago|DANA|GoPay|OVO|Jenius|LinkAja|ShopeePay)\b/i,
   )?.[0];
   const Icon = account.accountCategory === 'current-account' ? Landmark : Wallet;
-  const [ink, , foil] = material[index % material.length];
+  const foil = colors.paper;
   return (
-    <View style={[s.icon, { backgroundColor: ink }]}>
+    <View style={[s.icon, { backgroundColor: colors.panel }]}>
       {issuer ? (
         <T numberOfLines={1} adjustsFontSizeToFit tone={foil} face="button" style={{ paddingHorizontal: 4 }}>
           {issuer.slice(0, 3).toUpperCase()}
@@ -109,6 +54,7 @@ function Mark({ account, index }: { account: Account; index: number }) {
   );
 }
 export function WalletStack({
+  lights,
   accounts,
   id,
   choose,
@@ -116,6 +62,7 @@ export function WalletStack({
   open,
   create,
 }: {
+  lights: boolean;
   accounts: Account[];
   id?: string;
   choose: (id: string) => void;
@@ -148,19 +95,25 @@ export function WalletStack({
     choose(accounts[next].id);
     if (!reduced) tick();
   };
+  const { tap, suppressUntil } = useCardPress();
   const count = accounts.length;
   const pan = Gesture.Pan()
     .enabled(!list && count > 1)
     .maxPointers(1)
     .activeOffsetX([-9, 9])
     .failOffsetY([-14, 14])
+    .onBegin(() => {
+      suppressUntil.value = 0;
+    })
     .onStart(() => {
+      suppressUntil.value = Number.MAX_SAFE_INTEGER;
       x.value = 0;
     })
     .onChange((e) => {
       x.value = Math.min(112, Math.max(-112, x.value + e.changeX));
     })
     .onFinalize((e, ok) => {
+      if (suppressUntil.value) suppressUntil.value = Date.now() + 180;
       const next = ok ? deckSwipeIndex(index, count, x.value, e.velocityX) : null;
       if (next !== null) scheduleOnRN(change, next);
       x.value = reduced ? 0 : withSpring(0, motion.spring);
@@ -228,7 +181,7 @@ export function WalletStack({
                         height: peek + radius.card,
                         left: 11 * d,
                         right: 11 * d,
-                        backgroundColor: material[i % material.length][0],
+                        backgroundColor: d === 1 ? colors.raised : colors.border,
                       },
                     ]}
                   >
@@ -238,7 +191,7 @@ export function WalletStack({
                       accessibilityLabel={'Pilih ' + a.name}
                       style={[s.row, { height: peek, paddingHorizontal: space.lg }]}
                     >
-                      <Mark account={a} index={i} />
+                      <Mark account={a} />
                       <T face="button" style={s.grow} numberOfLines={2}>
                         {a.name}
                       </T>
@@ -257,23 +210,19 @@ export function WalletStack({
                   }
                   style={w.card}
                 >
-                  {material.slice(0, Math.min(4, count)).map((_, i) => (
-                    <View key={i} style={[StyleSheet.absoluteFill, { opacity: index % 4 === i ? 1 : 0 }]}>
-                      <Etching index={i} />
-                    </View>
-                  ))}
-                  <Animated.View pointerEvents="none" style={[w.glint, glint]} />
+                  <CardStock />
+                  {lights && <Animated.View pointerEvents="none" style={[w.glint, glint]} />}
                   <View style={w.content}>
                     <Tap
                       accessibilityRole="button"
                       accessibilityLabel={'Buka jurnal ' + account.name}
-                      onPress={() => open(account.id)}
-                      style={{ width: '67%', gap: space.xs }}
+                      onPress={tap(() => open(account.id))}
+                      style={{ width: '67%', minHeight: 48, gap: space.xs }}
                     >
-                      <T face="label" tone={colors.paper}>
+                      <T face="label" tone={colors.ink}>
                         {typeOf(account).toUpperCase()} / IDR
                       </T>
-                      <T face="section" numberOfLines={2}>
+                      <T face="section" tone={colors.ink} numberOfLines={2}>
                         {account.name}
                       </T>
                     </Tap>
@@ -281,12 +230,12 @@ export function WalletStack({
                       feedback
                       accessibilityRole="button"
                       accessibilityLabel={inspect ? 'Kembalikan kartu' : 'Periksa kartu'}
-                      onPress={() => setInspect(!inspect)}
+                      onPress={tap(() => setInspect(!inspect))}
                     >
-                      <T face="caption" tone={colors.paper}>
+                      <T face="caption" tone={colors.ink}>
                         Saldo rekening
                       </T>
-                      <Amount value={show(account)} large />
+                      <Amount tone={colors.ink} value={show(account)} large />
                     </Tap>
                   </View>
                 </Animated.View>
@@ -341,10 +290,10 @@ export function WalletStack({
         ) : (
           <Animated.View layout={layout} style={s.stack}>
             <T face="section">Rekening saya</T>
-            {accounts.map((a, i) => (
+            {accounts.map((a) => (
               <Animated.View layout={layout} key={a.id}>
                 <Tap accessibilityRole="button" style={[s.row, { minHeight: 56 }]} onPress={() => open(a.id)}>
-                  <Mark account={a} index={i} />
+                  <Mark account={a} />
                   <View style={[s.grow, s.compact]}>
                     <T face="button" numberOfLines={1}>
                       {a.name}
@@ -377,7 +326,7 @@ const w = StyleSheet.create({
   card: {
     overflow: 'hidden',
     borderRadius: radius.card,
-    backgroundColor: colors.panel,
+    backgroundColor: colors.pulp,
     boxShadow: '0 9px 17px #0004',
     borderColor: '#FFFFFF30',
     borderWidth: 1,

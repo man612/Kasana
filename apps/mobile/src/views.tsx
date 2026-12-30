@@ -16,18 +16,18 @@ import {
   ArrowUpRight,
   ArrowLeftRight,
   ChartNoAxesCombined,
-  ChevronRight,
+  LayoutDashboard,
   BookOpen,
   Eye,
   EyeOff,
 } from 'lucide-react-native';
-import { useContext } from 'react';
-import { useState } from 'react';
+import { useContext, useState, type ReactNode } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 
 import { api } from './api';
+import { BalancePocket } from './balance-pocket';
 import { MonthNav } from './calendar';
-import { CashFlow, CompareMonths } from './cash-flow';
+import { CashFlow, CompareMonths, DotFlow } from './cash-flow';
 import { Spending, HistoryLine } from './charts';
 import { deviceBook } from './device-book';
 import { FlipLedger } from './kinetik-ledger';
@@ -45,7 +45,7 @@ import {
   type Entry,
   type Summary,
 } from './ledger';
-import { Edge, FlowStrip } from './ledger-edge';
+import { FlowStrip } from './ledger-edge';
 import { Oyen, Companion } from './mascot';
 import { Loading } from './ui';
 import {
@@ -66,7 +66,16 @@ import {
   Notice,
 } from './ui';
 import { Wealth } from './wealth';
+import { SummaryTile } from './widget-editor';
+import { dashboardRows, type Placement, type WidgetId } from './widgets';
 export function Balance({
+  layout,
+  recent,
+  edit,
+  plan,
+  accounts,
+  lights,
+  openAccount,
   standalone,
   joy,
   pending,
@@ -77,6 +86,13 @@ export function Balance({
   accountIds,
   categories,
 }: {
+  layout: Placement[];
+  recent: ReactNode;
+  edit: () => void;
+  plan: (kind: 'subscriptions' | 'budgets') => void;
+  accounts: Account[];
+  lights: boolean;
+  openAccount: (id: string) => void;
   categories: Category[];
   accountIds: string;
   standalone: boolean;
@@ -130,9 +146,10 @@ export function Balance({
   const show = (v?: number) => (hidden ? '••••••' : v === undefined ? '—' : money(v));
   const { width, fontScale } = useWindowDimensions();
   const narrow = width / fontScale < 375;
+  const compareAvailable = !!accountIds && !hidden && !deviceBook;
   const stacked =
     Math.max(show(summary.data?.income).length, show(summary.data?.expense).length, 7) * 11 * fontScale >
-    (Math.min(width, 560) - 84) / 2;
+    (Math.min(width, 560) - 48) * 0.58 - 32;
   const report = (
     <>
       {!deviceBook && (
@@ -167,199 +184,249 @@ export function Balance({
   );
   if (standalone)
     return <Enter>{accountIds ? report : <T tone={colors.muted}>Tambahkan rekening untuk melihat analisis.</T>}</Enter>;
-  return (
-    <Enter>
-      <View style={{ borderRadius: radius.card, overflow: 'hidden', marginHorizontal: width < 352 ? -space.xs : 0 }}>
-        <View style={{ paddingBottom: space.lg }}>
-          <View style={s.spread}>
-            <View style={[s.row, { gap: space.xs }]}>
-              <T face="button" tone={colors.muted}>
-                Total saldo
-              </T>
-              <Tap
-                feedback
-                style={s.touch}
-                accessibilityRole="button"
-                accessibilityLabel={hidden ? 'Tampilkan saldo' : 'Sembunyikan saldo'}
-                onPress={() => {
-                  turn(false);
-                  toggle();
-                }}
-              >
-                {hidden ? <EyeOff size={20} color={colors.paper} /> : <Eye size={20} color={colors.paper} />}
-              </Tap>
-            </View>
-            {!look.hidden && (
-              <View style={s.grow}>
-                <Oyen
-                  roam
-                  size={42}
-                  empty={!accountIds}
-                  nap={hidden}
-                  pending={pending}
-                  joy={joy}
-                  lift={accountIds ? () => expand(true) : undefined}
-                />
+  const visible = layout.filter(
+    ({ id }) =>
+      (id !== 'net-flow' || compareAvailable) &&
+      (id !== 'latest-records' || !!recent) &&
+      (id !== 'spending-categories' || !!accountIds),
+  );
+  function widget(id: WidgetId) {
+    switch (id) {
+      case 'balance-trend':
+        return (
+          <BalancePocket accounts={accounts} lights={lights} hidden={hidden} open={openAccount}>
+            <View style={s.spread}>
+              <View style={[s.row, { gap: space.xs }]}>
+                <T face="button" tone={colors.muted}>
+                  Saldo gabungan
+                </T>
+                <Tap
+                  feedback
+                  style={s.touch}
+                  accessibilityRole="button"
+                  accessibilityLabel={hidden ? 'Tampilkan saldo' : 'Sembunyikan saldo'}
+                  onPress={() => {
+                    turn(false);
+                    toggle();
+                  }}
+                >
+                  {hidden ? <EyeOff size={20} color={colors.paper} /> : <Eye size={20} color={colors.paper} />}
+                </Tap>
               </View>
-            )}
-          </View>
-          <Amount value={show(total)} large tone={colors.paper} />
-          <T face="label" tone={colors.muted} style={{ marginTop: space.sm }}>
-            RUPIAH / {zone}
-          </T>
-        </View>
-        <FlipLedger
-          flipped={comparing}
-          back={
-            !hidden &&
-            !!accountIds &&
-            !deviceBook && (
-              <View
-                style={{
-                  overflow: 'hidden',
-                  paddingTop: space.xs,
-                  paddingHorizontal: space.md,
-                  paddingBottom: space.md,
-                  borderRadius: radius.card,
-                  minHeight: 222,
-                }}
-              >
-                <Edge shape="month" base={colors.pulp} />
-                <View style={[s.spread, { marginBottom: space.md }]}>
-                  <T face="section" tone={colors.ink} style={s.grow}>
-                    Arus 6 bulan
-                  </T>
-                  <Tap
-                    feedback
-                    accessibilityRole="button"
-                    accessibilityLabel="Kembali ke ringkasan"
-                    style={s.touch}
-                    onPress={() => turn(false)}
-                  >
-                    <FlipHorizontal2 size={20} color={colors.accent} />
-                    <T face="button" tone={colors.accent}>
-                      Kembali
-                    </T>
-                  </Tap>
-                </View>
-                <CompareMonths
-                  key={span.from}
-                  anchor={span.from}
-                  zone={zone}
-                  accountIds={accountIds}
-                  active={comparing}
-                />
-              </View>
-            )
-          }
-          front={
-            <View
-              style={{
-                gap: space.md,
-                paddingHorizontal: space.lg,
-                paddingTop: space.xs,
-                paddingBottom: space.sm,
-                borderRadius: radius.card,
-                overflow: 'hidden',
-              }}
-            >
-              <Edge shape="month" base={colors.depth} />
-              <MonthNav compact={narrow} first={localTime(span.from, zone)} offset={offset} move={setOffset} />
-              <View style={[stacked ? { gap: space.md } : s.row, { paddingTop: space.md }]}>
-                {(['income', 'expense'] as const).map((k) => {
-                  const income = k === 'income',
-                    Icon = income ? ArrowDownLeft : ArrowUpRight,
-                    tone = income ? colors.mint : colors.expense;
-                  const canOpen = !!accountIds && (!deviceBook || !income);
-                  const style = [stacked ? { gap: space.xs } : [s.grow, { gap: space.sm }], { minHeight: 48 }];
-                  const content = (
-                    <>
-                      <View style={[s.row, { gap: space.xs }]}>
-                        <View style={{ padding: space.xs, borderRadius: radius.round, backgroundColor: tone + '20' }}>
-                          <Icon color={tone} size={sizes.smallIcon} />
-                        </View>
-                        <T tone={colors.muted} face="caption">
-                          {income ? 'Masuk' : 'Keluar'}
-                        </T>
-                        {canOpen && <ChevronRight color={colors.muted} size={13} />}
-                      </View>
-                      <Amount value={show(accountIds ? summary.data?.[k] : 0)} />
-                    </>
-                  );
-                  if (!canOpen)
-                    return (
-                      <View key={k} style={style}>
-                        {content}
-                      </View>
-                    );
-                  return (
-                    <Tap
-                      key={k}
-                      feedback
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        (income ? 'Masuk' : 'Keluar') + ', ' + show(accountIds ? summary.data?.[k] : 0)
-                      }
-                      accessibilityHint={income ? 'Lihat arus kas' : 'Lihat pengeluaran bersih'}
-                      onPress={() => {
-                        setAnalysis(income ? 'cash' : 'expense');
-                        expand(true);
-                      }}
-                      style={style}
-                    >
-                      {content}
-                    </Tap>
-                  );
-                })}
-              </View>
-              {!hidden &&
-                summary.data &&
-                summary.data.income >= 0 &&
-                summary.data.expense >= 0 &&
-                summary.data.income + summary.data.expense > 0 && (
-                  <FlowStrip
-                    key={span.from}
-                    income={summary.data.income}
-                    expense={summary.data.expense}
-                    mint={colors.mint}
-                    coral={colors.expense}
+              {!look.hidden && (
+                <View style={s.grow}>
+                  <Oyen
+                    roam
+                    size={35}
+                    empty={!accountIds}
+                    nap={hidden}
+                    pending={pending}
+                    joy={joy}
+                    lift={accountIds ? () => expand(true) : undefined}
                   />
-                )}
-              <Notice message={summary.error?.message} />
-              {!!accountIds && (
-                <View style={[s.spread, { flexWrap: 'wrap' }]}>
-                  <Button
-                    title={narrow ? 'Rincian' : 'Analisis pengeluaran'}
-                    icon={ChartNoAxesCombined}
-                    variant="link"
-                    onPress={() => expand(true)}
-                  />
-                  {!hidden && !deviceBook && (
-                    <Tap
-                      feedback
-                      accessibilityRole="button"
-                      accessibilityLabel="Bandingkan enam bulan"
-                      onPress={() => turn(true)}
-                      style={[
-                        s.touch,
-                        { paddingHorizontal: space.md, backgroundColor: colors.pulp, borderRadius: radius.round },
-                      ]}
-                    >
-                      <FlipHorizontal2 size={17} color={colors.ink} />
-                      <T face="button" tone={colors.ink}>
-                        6 bulan
-                      </T>
-                    </Tap>
-                  )}
                 </View>
               )}
             </View>
-          }
-        />
+            <Amount value={show(total)} large tone={colors.paper} />
+            <T face="label" tone={colors.muted} style={{ marginTop: space.xs }}>
+              RUPIAH / {zone}
+            </T>
+          </BalancePocket>
+        );
+      case 'cash-flow':
+        return (
+          <View style={{ gap: space.sm }}>
+            <MonthNav compact={narrow} first={localTime(span.from, zone)} offset={offset} move={setOffset} />
+            <View
+              style={{
+                flexDirection: stacked ? 'column' : 'row',
+                gap: space.sm,
+                backgroundColor: colors.panel,
+                borderRadius: 24,
+                padding: space.md,
+              }}
+            >
+              {(['income', 'expense'] as const).map((k) => {
+                const income = k === 'income',
+                  Icon = income ? ArrowDownLeft : ArrowUpRight,
+                  tone = income ? colors.mint : colors.expense;
+                const canOpen = !!accountIds && (!deviceBook || !income);
+                const style = {
+                  ...(!stacked && { flex: 1 }),
+                  minHeight: 52,
+                  paddingHorizontal: space.xs,
+                  gap: space.xs,
+                };
+                const content = (
+                  <>
+                    <View style={[s.row, { gap: space.xs }]}>
+                      <Icon color={tone} size={16} />
+                      <T face="caption" tone={colors.muted}>
+                        {income ? 'Masuk' : 'Keluar'}
+                      </T>
+                    </View>
+                    <Amount value={show(accountIds ? summary.data?.[k] : 0)} tone={colors.paper} />
+                  </>
+                );
+                if (!canOpen)
+                  return (
+                    <View key={k} style={style}>
+                      {content}
+                    </View>
+                  );
+                return (
+                  <Tap
+                    key={k}
+                    feedback
+                    accessibilityRole="button"
+                    accessibilityLabel={(income ? 'Masuk' : 'Keluar') + ', ' + show(accountIds ? summary.data?.[k] : 0)}
+                    accessibilityHint={income ? 'Lihat arus kas' : 'Lihat pengeluaran bersih'}
+                    onPress={() => {
+                      setAnalysis(income ? 'cash' : 'expense');
+                      expand(true);
+                    }}
+                    style={style}
+                  >
+                    {content}
+                  </Tap>
+                );
+              })}
+            </View>
+            <Notice message={summary.error?.message} />
+          </View>
+        );
+      case 'spending-categories':
+        return (
+          <Tap
+            feedback
+            accessibilityRole="button"
+            accessibilityLabel="Analisis pengeluaran"
+            onPress={() => expand(true)}
+            style={{
+              flexGrow: 1,
+              backgroundColor: colors.graphite,
+              borderRadius: 22,
+              gap: space.sm,
+              padding: space.md,
+              minHeight: 72,
+              justifyContent: 'center',
+            }}
+          >
+            <View style={[s.row, { gap: space.sm }]}>
+              <ChartNoAxesCombined size={18} color={colors.accent} />
+              <T face="caption" style={{ flexShrink: 1 }}>
+                {narrow ? 'Rincian' : 'Analisis pengeluaran'}
+              </T>
+            </View>
+            {!hidden &&
+              summary.data &&
+              summary.data.income >= 0 &&
+              summary.data.expense >= 0 &&
+              summary.data.income + summary.data.expense > 0 && (
+                <FlowStrip
+                  key={span.from}
+                  income={summary.data.income}
+                  expense={summary.data.expense}
+                  mint={colors.accent}
+                  coral={colors.orange}
+                />
+              )}
+          </Tap>
+        );
+      case 'net-flow':
+        return <DotFlow anchor={span.from} accountIds={accountIds} zone={zone} flip={() => turn(true)} />;
+      case 'latest-records':
+        return recent;
+      case 'net-worth':
+        return <Wealth end={span.to} zone={zone} hidden={hidden} />;
+      default:
+        return (
+          <SummaryTile
+            id={id}
+            accounts={accounts}
+            hidden={hidden}
+            open={() => {
+              if (id === 'assets-liabilities' || id === 'cash-accounts') openAccount(accounts[0]?.id);
+              else plan(id === 'subscriptions-overview' ? 'subscriptions' : 'budgets');
+            }}
+          />
+        );
+    }
+  }
+  const comparison = (
+    <View
+      style={{
+        overflow: 'hidden',
+        paddingTop: space.xs,
+        paddingHorizontal: space.md,
+        paddingBottom: space.md,
+        borderRadius: radius.card,
+
+        minHeight: 218,
+        backgroundColor: colors.pulp,
+      }}
+    >
+      <View style={[s.spread, { marginBottom: space.md }]}>
+        <T face="section" tone={colors.ink} style={s.grow}>
+          Arus 6 bulan
+        </T>
+        <Tap
+          feedback
+          accessibilityRole="button"
+          accessibilityLabel="Kembali ke ringkasan"
+          style={s.touch}
+          onPress={() => turn(false)}
+        >
+          <FlipHorizontal2 size={20} color={colors.ink} />
+          <T face="button" tone={colors.ink}>
+            Kembali
+          </T>
+        </Tap>
+      </View>
+      <CompareMonths key={span.from} anchor={span.from} zone={zone} accountIds={accountIds} active={comparing} />
+    </View>
+  );
+  return (
+    <Enter>
+      <View style={{ marginHorizontal: width < 352 ? -space.xs : 0, gap: space.md }}>
+        {!layout.some((item) => item.id === 'balance-trend') && (
+          <Button
+            title={hidden ? 'Tampilkan saldo' : 'Sembunyikan saldo'}
+            icon={hidden ? EyeOff : Eye}
+            variant="link"
+            onPress={() => {
+              turn(false);
+              toggle();
+            }}
+          />
+        )}
+        {dashboardRows(visible, width / fontScale >= 313).map((row) => {
+          const key = row.map((item) => item.id).join('/');
+          const cells = (
+            <View style={{ flexDirection: 'row', gap: space.sm }}>
+              {row.map(({ id }) => (
+                <View
+                  key={id}
+                  testID={'widget-' + id}
+                  style={{ flex: row.length > 1 && !narrow && id === 'spending-categories' ? 1.48 : 1 }}
+                >
+                  {widget(id)}
+                </View>
+              ))}
+            </View>
+          );
+          return row.some((item) => item.id === 'net-flow') ? (
+            <FlipLedger key={key} flipped={comparing} front={cells} back={comparison} />
+          ) : (
+            <View key={key}>{cells}</View>
+          );
+        })}
+        {!!accounts.length && <Button title="Atur Dasbor" icon={LayoutDashboard} variant="link" onPress={edit} />}
       </View>
       {expanded && (
         <Sheet
           title="Analisis"
+          print={{ word: localTime(span.from, zone).slice(0, 7).split('-').reverse().join('/'), tone: colors.accent }}
           close={() => {
             expand(false);
             setAnalysis('expense');
@@ -422,7 +489,7 @@ export function Entries({
         const signed = hidden ? '••••••' : (incoming ? '+' : '−') + money(row.amount);
         const stacked = (Math.min(width, 560) - 128) / fontScale < signed.length * 9 + 145;
         const amount = (
-          <T tone={tone} face="button" adjustsFontSizeToFit numberOfLines={1}>
+          <T tone={incoming ? tone : colors.text} face="button" adjustsFontSizeToFit numberOfLines={1}>
             {signed}
           </T>
         );
@@ -440,8 +507,8 @@ export function Entries({
               </T>
             )}
             <Tap feedback accessibilityRole="button" onPress={() => select(row)} style={[s.row, { minHeight: 54 }]}>
-              <View style={[s.icon, { borderRadius: radius.round, backgroundColor: tone + '18' }]}>
-                <Icon size={sizes.icon} color={tone} />
+              <View style={[s.icon, { borderRadius: radius.round, backgroundColor: colors.panel }]}>
+                <Icon size={sizes.icon} color={incoming ? tone : colors.paper} />
               </View>
               <View style={[s.grow, s.compact]}>
                 <T numberOfLines={stacked ? 2 : 1} face="button">

@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import { api } from './api';
+import { flowPaths } from './flow-matrix';
 import { MonthBar, InkMarker } from './kinetik-ledger';
 import { localTime, money, period, type Zone } from './ledger';
 import { Loading, Amount, Tap, Card, Enter, Notice, T, s, colors, space, radius, sizes } from './ui';
@@ -32,6 +34,61 @@ function useFlow(anchor: string, zone: Zone, accountIds: string, enabled = true)
         { 'X-Timezone': zone },
       ),
   });
+}
+
+// Each column is one civil month. Zero sits on the centre line.
+export function DotFlow({
+  anchor,
+  zone,
+  accountIds,
+  flip,
+}: {
+  anchor: string;
+  zone: Zone;
+  accountIds: string;
+  flip: () => void;
+}) {
+  const flow = useFlow(anchor, zone, accountIds);
+  const months = flow.data?.periods ?? [];
+  const { width, fontScale } = useWindowDimensions();
+  const dots = flowPaths(months.map((m) => m.netFlow));
+  return (
+    <Tap
+      feedback
+      accessibilityRole="button"
+      accessibilityLabel="Bandingkan enam bulan"
+      accessibilityHint="Lihat selisih tiap bulan. Titik di atas garis berarti surplus, di bawah berarti defisit."
+      onPress={flip}
+      style={[
+        s.row,
+        {
+          flexGrow: 1,
+          justifyContent: 'center',
+          backgroundColor: colors.graphite,
+          padding: space.sm,
+          borderRadius: 22,
+          minHeight: 72,
+          gap: space.sm,
+        },
+      ]}
+    >
+      {months.length > 0 && (
+        <Svg width={width / fontScale < 380 ? 36 : 44} height={50} viewBox="0 0 84 92">
+          {dots.map((d, i) =>
+            d ? (
+              <Path key={i} d={d} opacity={i === 0 ? 0.36 : 1} fill={i === 2 ? colors.orange : colors.paper} />
+            ) : null,
+          )}
+        </Svg>
+      )}
+      <View style={{ flexShrink: 1 }}>
+        <T face="caption" tone={colors.accent}>
+          Tren
+        </T>
+        <T face="button">6 bulan</T>
+      </View>
+    </Tap>
+  );
 }
 
 export function CompareMonths({
@@ -125,7 +182,7 @@ export function CompareMonths({
                 }}
               >
                 <MonthBar fraction={m.income / peak} tone={selected ? colors.mint : '#006047'} active={selected} />
-                <MonthBar fraction={m.expenses / peak} tone={selected ? colors.expense : '#A53214'} active={selected} />
+                <MonthBar fraction={m.expenses / peak} tone={selected ? colors.expense : '#9A3D18'} active={selected} />
               </View>
               <T face="caption" tone={selected ? colors.paper : colors.ink}>
                 {label}
@@ -138,7 +195,7 @@ export function CompareMonths({
         <T face={compact ? 'caption' : 'button'} tone="#00513F">
           Masuk {money(picked.income)}
         </T>
-        <T face={compact ? 'caption' : 'button'} tone="#8C2D17">
+        <T face={compact ? 'caption' : 'button'} tone="#862E13">
           Keluar {money(picked.expenses)}
         </T>
       </View>

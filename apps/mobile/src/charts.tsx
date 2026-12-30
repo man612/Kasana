@@ -83,7 +83,7 @@ export function Breakdown({
         <T face="caption" tone={colors.muted}>
           {label}
         </T>
-        <Amount value={amount} large />
+        <Amount value={amount} large center={stacked} />
       </View>
     </View>
   );
