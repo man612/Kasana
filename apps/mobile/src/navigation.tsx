@@ -132,7 +132,7 @@ function Slot({
       <Tap
         style={nav.slot}
         accessibilityRole="tab"
-        accessibilityState={{ selected }}
+        aria-selected={selected}
         accessibilityLabel={title}
         onPress={choose}
       >

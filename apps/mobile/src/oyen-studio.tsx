@@ -32,7 +32,11 @@ export function OyenStudio() {
         <T face="caption" tone={colors.muted}>
           {label}
         </T>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        <View
+          accessibilityRole="radiogroup"
+          accessibilityLabel={label}
+          style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}
+        >
           {Object.entries(styles[part]).map(([key, name]) => {
             const selected = look[part] === key;
             return (
@@ -41,7 +45,7 @@ export function OyenStudio() {
                 feedback
                 accessibilityRole="radio"
                 accessibilityLabel={label + ', ' + name}
-                accessibilityState={{ checked: selected }}
+                aria-checked={selected}
                 onPress={() => update({ [part]: key })}
                 style={[
                   s.touch,
@@ -57,7 +61,9 @@ export function OyenStudio() {
                 {!!swatches[key] && (
                   <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: swatches[key] }} />
                 )}
-                <T face="caption" tone={selected ? colors.accent : colors.text}>{name}</T>
+                <T face="caption" tone={selected ? colors.accent : colors.text}>
+                  {name}
+                </T>
               </Tap>
             );
           })}
@@ -102,7 +108,7 @@ export function OyenStudio() {
               <Tap
                 key={key}
                 accessibilityRole="tab"
-                accessibilityState={{ selected: section === key }}
+                aria-selected={section === key}
                 feedback
                 onPress={() => select(key as keyof typeof sections)}
                 style={[

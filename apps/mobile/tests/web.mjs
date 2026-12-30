@@ -101,8 +101,14 @@ try {
   await p.getByRole('tab', { name: 'Dasbor', exact: true }).click();
   await p.getByLabel('Pengaturan', { exact: true }).click();
   assert.equal(await eye('Elus Oyen').count(), 1);
-  await eye('Tekstur, Rajut').click();
+  const texture = p.getByRole('radiogroup', { name: 'Tekstur', exact: true });
+  const fabric = (name) => texture.getByRole('radio', { name: 'Tekstur, ' + name, exact: true });
+  assert.equal(await fabric('Rajut').getAttribute('aria-checked'), 'false');
+  await fabric('Rajut').click();
+  assert.equal(await fabric('Beludru').getAttribute('aria-checked'), 'false');
+  assert.equal(await texture.getByRole('radio', { checked: true }).count(), 1);
   await click('Mata');
+  assert.equal(await p.getByRole('tab', { name: 'Mata', selected: true }).count(), 1);
   await eye('Mata kiri, Giok').click();
   await eye('Mata kanan, Langit').click();
   await click('Aksesori');
@@ -122,6 +128,9 @@ try {
   await eye('Jepit telinga, Lepas').click();
   assert.equal(await eye('Posisi jepit, Kanan').count(), 0);
   await eye('Kembalikan gaya awal').click();
+  await click('Bulu');
+  assert.equal(await fabric('Beludru').getAttribute('aria-checked'), 'true');
+  assert.equal(await fabric('Rajut').getAttribute('aria-checked'), 'false');
   await p.getByRole('button', { name: 'Keluar', exact: true }).click();
   await fill('Email', email);
   await fill('Kata sandi', password);

@@ -36,7 +36,7 @@ export function Segment({ items, value, select }: Selection) {
           <Tap
             key={k}
             accessibilityRole="radio"
-            accessibilityState={{ checked: k === value }}
+            aria-checked={k === value}
             feedback
             style={[s.grow, s.touch]}
             onPress={() => select(k)}
@@ -106,7 +106,7 @@ export function Pick({
             <Tap
               feedback
               accessibilityRole="radio"
-              accessibilityState={{ checked: key === value }}
+              aria-checked={key === value}
               key={key}
               style={[s.row, { minHeight: sizes.touch }]}
               onPress={() => {

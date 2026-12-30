@@ -231,7 +231,7 @@ export function Choices({
             feedback
             key={key}
             accessibilityRole="radio"
-            accessibilityState={{ checked: value === key }}
+            aria-checked={value === key}
             onPress={() => select(key)}
             style={[
               s.touch,
