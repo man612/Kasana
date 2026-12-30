@@ -24,6 +24,8 @@ import {
   payments,
   localTime,
   period,
+  zones,
+  type MonthlyBalance,
   type Zone,
   type Account,
   type Category,
@@ -345,5 +347,84 @@ export function Detail({
         <Button title="Catat pengembalian dana" onPress={refund} />
       )}
     </Card>
+  );
+}
+
+export function BalanceHistory({ account, zone, hidden }: { account: Account; zone: Zone; hidden: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [offset, move] = useState(0);
+  const { from, to } = period(new Date().toISOString(), zone, offset);
+  const first = localTime(from, zone).slice(0, 10);
+  const month = first.slice(0, 7);
+  const history = useQuery({
+    queryKey: ['book', 'balance-history', account.id, zone, month],
+    enabled: open,
+    queryFn: async () =>
+      deviceBook
+        ? deviceBook.history(account.id, from, to, zones[zone])
+        : api<MonthlyBalance>(`/accounts/${account.id}/monthly-balance?month=${month}&zone=${zone}`),
+  });
+  const report = history.data;
+  const show = (n: number) => (hidden ? '••••••' : money(n));
+  return (
+    <>
+      <Button title="Riwayat saldo" variant="soft" onPress={() => setOpen(true)} />
+      {open && (
+        <Sheet title="Riwayat saldo" close={() => setOpen(false)}>
+          <T tone={colors.muted}>
+            {account.name} · {zone}
+          </T>
+          <MonthNav first={first} offset={offset} move={move} />
+          <Notice message={history.error?.message} />
+          {history.isPending && <T>Memuat saldo…</T>}
+          {report && (
+            <>
+              <Card>
+                <T face="caption" tone={colors.muted}>
+                  {offset ? 'Saldo akhir bulan' : 'Saldo bulan ini'}
+                </T>
+                <T face="title">{show(report.days[0]?.balance ?? report.opening)}</T>
+                <T tone={colors.muted}>Saldo awal {show(report.opening)}</T>
+              </Card>
+              {report.days.length === 0 ? (
+                <T>Tidak ada transaksi bulan ini.</T>
+              ) : (
+                <>
+                  <T face="caption" tone={colors.muted}>
+                    Perubahan dan saldo pada akhir setiap hari transaksi
+                  </T>
+                  {report.days.map(({ day, delta, balance }) => (
+                    <View key={day} style={s.spread}>
+                      <View style={s.compact}>
+                        <T>
+                          {new Date(day).toLocaleDateString('id-ID', {
+                            day: 'numeric',
+                            month: 'short',
+                            weekday: 'short',
+                            timeZone: 'UTC',
+                          })}
+                        </T>
+                        <T
+                          face="caption"
+                          tone={hidden || !delta ? colors.muted : delta > 0 ? colors.mint : colors.expense}
+                        >
+                          {!hidden && delta > 0 ? '+' : ''}
+                          {show(delta)}
+                        </T>
+                      </View>
+                      <T face="button">{show(balance)}</T>
+                    </View>
+                  ))}
+                </>
+              )}
+              <T tone={colors.muted} face="caption">
+                Termasuk transfer dan transaksi yang dikecualikan dari statistik. Jadwal yang belum dibayar tidak
+                dihitung.
+              </T>
+            </>
+          )}
+        </Sheet>
+      )}
+    </>
   );
 }

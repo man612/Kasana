@@ -16,6 +16,7 @@ export type Entry = Pick<
   TransactionModel,
   'id' | 'note' | 'amount' | 'transactionType' | 'accountId' | 'categoryId' | 'transferNature' | 'paymentType'
 > & { time: string; reviewVersion: string; excludeFromStats?: boolean; refundLinked?: boolean };
+export type MonthlyBalance = { opening: number; days: { day: string; delta: number; balance: number }[] };
 export type Summary = TransactionsSummaryResponse;
 export type Category = { id: string; key: string; name: string; parentId: string | null };
 export const zones = { WIB: 7, WITA: 8, WIT: 9 };

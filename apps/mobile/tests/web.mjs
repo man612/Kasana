@@ -120,6 +120,12 @@ try {
   await click('Jurnal');
   await p.getByText('Percobaan kedua', { exact: true }).waitFor();
   assert.equal(await p.getByText('Percobaan pertama', { exact: true }).count(), 1);
+  await click('Rekening');
+  await click('Dompet');
+  await click('Riwayat saldo');
+  await p.getByText('Saldo awal Rp500.000', { exact: true }).waitFor();
+  await p.getByText('−Rp22.000', { exact: true }).first().waitFor();
+  await p.getByLabel('Tutup', { exact: true }).first().click();
   assert.deepEqual(failures, []);
   console.log('Login ulang, jurnal, kalender, anggaran, konfirmasi, koreksi dan rincian pengeluaran berhasil.');
 } finally {

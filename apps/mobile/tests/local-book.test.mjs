@@ -84,6 +84,10 @@ test('Buku uji SQLite tetap konsisten setelah ditutup, dibuka dan dikirimi perin
     assert.throws(() => restored.post(revise(restored.accounts()[0], results[0], 'stale', undefined, false)));
     restored.post(revise(restored.accounts()[0], hidden, 'show', undefined, false));
     assert.equal(restored.summary('2026-12-01', '2027-01-01').count, 2);
+    assert.deepEqual(restored.history('A', '2026-11-30T17:00:00.000Z', '2026-12-31T16:59:59.999Z', 7), {
+      opening: 500000,
+      days: [{ day: '2026-12-30', delta: -20000, balance: 480000 }],
+    });
     const [future] = restored.entries('isPlanned=true', 10, 0);
     const confirm = revise(restored.accounts()[0], future, 'confirm');
     restored.post(confirm);

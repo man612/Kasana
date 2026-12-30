@@ -2,7 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 // The offline test book never acquires a server identity. One journal entry per
 // leg, both legs and the receipt in one commit. Balances derive from the journal.
-import type { Account, Entry, Pending, Summary } from './ledger';
+import type { Account, Entry, Pending, MonthlyBalance, Summary } from './ledger';
 type DB = Pick<SQLiteDatabase, 'execSync' | 'getAllSync' | 'getFirstSync' | 'runSync' | 'withTransactionSync'>;
 export class LocalBook {
   private db: DB;
@@ -177,6 +177,33 @@ export class LocalBook {
       limit,
       offset,
     );
+  }
+  history(id: string, from: string, to: string, hours: number): MonthlyBalance {
+    const start = this.db.getFirstSync<{ balance: number }>(
+      `
+      SELECT opening + coalesce((SELECT sum(delta) FROM journal WHERE accountId=? AND planned=0 AND time<?),0) balance
+      FROM wallet WHERE id=?`,
+      id,
+      from,
+      id,
+    );
+    if (!start) throw new Error('Rekening tidak tersedia.');
+    const changes = this.db.getAllSync<{ day: string; delta: number }>(
+      `
+      SELECT date(time,?) day,sum(delta) delta FROM journal
+      WHERE accountId=? AND planned=0 AND time BETWEEN ? AND ? GROUP BY day ORDER BY day`,
+      '+' + hours + ' hours',
+      id,
+      from,
+      to,
+    );
+    let balance = start.balance;
+    const days = changes.map(({ day, delta }) => {
+      balance += delta;
+      if (!Number.isSafeInteger(balance)) throw new Error('Saldo di luar batas aman.');
+      return { day, delta, balance };
+    });
+    return { opening: start.balance, days: days.reverse() };
   }
   projections() {
     return this.db.getAllSync<{ accountId: string; count: number; plannedDelta: number }>(

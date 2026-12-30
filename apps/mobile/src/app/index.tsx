@@ -22,7 +22,7 @@ import { project } from '../outbox';
 import { Planning } from '../planning';
 import { SyncPanel, useBookSync } from '../sync';
 import { Button, Brand, Card, Choices, Field, Notice, Sheet, T, s, colors, sizes } from '../ui';
-import { Balance, AccountList, Detail, Entries } from '../views';
+import { Balance, BalanceHistory, AccountList, Detail, Entries } from '../views';
 
 function Wait({ error, retry }: { error?: string; retry?: () => void }) {
   return (
@@ -193,6 +193,7 @@ function Book({ id }: { id: string }) {
     filterBy(a);
     setTab('journal');
   };
+  const filteredAccount = usable.find((a) => a.id === filter);
   const selectedAccount = usable.find((a) => a.id === detail?.accountId);
   const home = tab === 'home';
   const create = () => show('account');
@@ -284,6 +285,9 @@ function Book({ id }: { id: string }) {
                   select={filterBy}
                   items={{ '': 'Semua', ...Object.fromEntries(all.map((a) => [a.id, a.name])) }}
                 />
+                {filteredAccount && (
+                  <BalanceHistory key={filteredAccount.id} account={filteredAccount} zone={zone} hidden={hidden} />
+                )}
               </>
             )}
             {journal.isPending ? (

@@ -288,6 +288,10 @@ for (const zone of ['WIB', 'WITA', 'WIT']) {
   assert.equal(summary.expense, 20, zone);
   const row = (await reviewedRows()).find((r) => r.accountId === account.id && r.amount === 20);
   await api('/transactions/reviewed', { ...hide(row), accounts: [{ id: account.id, balance }] });
+  const monthly = await api('/accounts/' + account.id + '/monthly-balance?month=2025-01&zone=' + zone);
+  assert.deepEqual(monthly, { opening: 9990, days: [{ day: '2025-01-31', delta: -20, balance: 9970 }] });
+  const noChanges = await api('/accounts/' + account.id + '/monthly-balance?month=2025-03&zone=' + zone);
+  assert.deepEqual(noChanges, { opening: 9940, days: [] });
   const hiddenStats = await api('/stats/spendings-by-categories?' + query);
   assert.equal(
     Object.values(hiddenStats).reduce((total, item) => total + item.amount, 0),
@@ -303,6 +307,7 @@ await api('/auth/sign-up/email', {
 });
 await api('/user/currencies/base', { currencyCode: 'IDR' });
 await api('/transactions/transfer-receipt', undefined, 404, key);
+await api('/accounts/' + a.id + '/monthly-balance?month=2025-01&zone=WIB', undefined, 404);
 await api('/transactions/reviewed', expense, 404);
 await api('/transactions/reviewed', confirm, 404);
 await api('/transactions/reviewed/settle', { command: key['Idempotency-Key'], source: a.id, destination: b.id }, 404);
