@@ -1,6 +1,6 @@
 # Lajur. • 30 Desember 2026
 
-Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-indonesia), branch `product/expo-indonesia`. HEAD kode produk `3d05b990a9cce4befae6805f8aaa6abe0002cbce`. Gunakan `git rev-parse HEAD` untuk revisi termasuk catatan ini. [Cara menjalankan dan menguji](EXPO.md).
+Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-indonesia), branch `product/expo-indonesia`. HEAD kode produk `bfdda0fc4095e22840ed799b801c3457c58266e9`. Gunakan `git rev-parse HEAD` untuk revisi termasuk catatan ini. [Cara menjalankan dan menguji](EXPO.md).
 
 ## Mulai dari akun atau komputer baru
 
@@ -8,6 +8,16 @@ Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-in
 2. Baca [AGENTS.md](../AGENTS.md) dan [setup Expo](EXPO.md). Cocokkan `git rev-parse HEAD` dengan `git ls-remote origin refs/heads/product/expo-indonesia`. Pastikan hanya satu penulis Git aktif. Lanjutkan di sini, jangan membuat proyek Expo kedua atau kembali ke branch Compose.
 3. Gunakan Node dari .nvmrc. Dari root jalankan `bash patches/runtime-dependencies/stage-ci.sh`, `npm ci`, lalu `bash scripts/mobile-dev.sh`. Buka terminal kedua untuk aplikasi. Server uji dan Metro menggunakan loopback 8090 dan 8091. Gunakan akun sintetis baru. Kredensial, isi database, perangkat, kunci tanda tangan, koneksi SSH, APK dan peluncur per lingkungan tidak dibagikan lewat Git.
 4. Sebelum berpindah akun, catat revisi kode, bukti dan batas verifikasi di sini. Commit dan dorong perubahan hanya ke branch produk sesuai izin pemilik. Cocokkan hash di GitHub sebelum beralih. Riwayat lengkap ada di Git.
+
+## Iterasi terbaru dari 4d5234d7e
+
+- `46569fed7` memisahkan ambang pratinjau usapan dari keputusan saat lepas sesuai WorkspaceSwipe.kt. Rel mengukur teks sebelum membuka label dan menjaga lebar saat pegas melewati tepi.
+- `9bbb9e83a` memberi giliran Oyen kepada panel teratas, menyatukan gerak pangkal ekor dengan kepala dan mencegah pengulangan perayaan saat tab dibuka kembali. Sinyal berhasil menunggu bukti terakhir dan penyimpanan indeks antrean kosong. Pembatalan tidak memicunya.
+- `e77ff017b` memperlihatkan dua saldo saat menyusun transfer, membedakan proyeksi jadwal, menata ulang pemilih saat teks besar dan menutup keyboard sebelum tinjauan. Privasi meliputi teks mentah impor, saldo awal, input nominal Rencana dan harga aset. Pembukaan sementara ditutup saat aplikasi kehilangan fokus di Android.
+- `bfdda0fc4` mengikuti ambang WalletDeck.kt, 64 dp atau minimal 20 dp dengan kecepatan minimal 950 dp/detik. Kartu yang mengintip punya area sentuh tersendiri. Kartu aktif bertahan sepanjang sesi buku, terpisah dari filter jurnal dan sumber transaksi.
+- **Bukti Cloud pada bfdda0fc4** Node 24.22.1, 25 dari 25 tes mobile lulus termasuk SQLite buka ulang, antrean putus dan batal, saldo saat ditukar, rel dan kartu. Pemeriksaan sintaks lewat transformasi Babel atas 30 berkas TS/TSX, `node --check apps/mobile/tests/web.mjs`, `git diff --check` dan pemeriksaan tautan lokal lulus. Git tree awal cocok dengan GitHub. Keempat commit sudah diverifikasi pada branch produk.
+- **Belum terverifikasi** VPN Cloud gagal tersambung, Git langsung dan registry npm mengembalikan HTTP 503. Sinkronisasi memakai konektor GitHub. Staging dependensi gagal dan `npm ci` dihentikan setelah permintaan berulang gagal. Lint, typecheck dan Chromium tidak dapat dimulai karena paket belum tersedia. API uji di 8090 menolak koneksi. Belum ada hasil baru untuk bundle, emulator, Moto G45 atau frame time. Bukti perangkat di bawah berasal dari revisi terdahulu.
+- **Langkah berikutnya** Setelah akses npm pulih, ulangi staging dan instalasi dari root. Jalankan lint, typecheck, alur API dengan server terisolasi dan `npm -w apps/mobile run test:web` dengan Metro. Skenario Chromium baru mencakup privasi grafik, impor dan panel, pergantian kartu lintas tab serta tukar rekening pada lebar 320. Di Moto uji sentuhan dan batal, teks besar, keyboard, Back, membuka tirai notifikasi saat panel terbuka, satu Oyen pada pemilih bertingkat, antrean parsial, reduced motion dan profil non-debug dengan interval sama. Paritas visual, desain Oyen dan target 120 fps masih terbuka.
 
 ## Redesign aktif
 
