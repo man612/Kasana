@@ -90,8 +90,12 @@ export function useBookSync(id: string, actor: number | undefined, close: () => 
       report(error.message);
     },
     onSettled: async (_, error) => {
-      if (alive.current && (!error || error instanceof ApiError || deviceBook))
-        await cache.invalidateQueries({ queryKey: ['book'] });
+      if (alive.current && (!error || error instanceof ApiError || deviceBook)) {
+        // A pending first GET can predate a recovered payment. Invalidation
+        // alone reuses that promise when there is no cached data yet.
+        await cache.cancelQueries({ queryKey: ['book'] });
+        if (alive.current) await cache.invalidateQueries({ queryKey: ['book'] });
+      }
     },
   });
   const head = queue[0];

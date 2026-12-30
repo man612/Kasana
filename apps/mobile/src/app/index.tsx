@@ -1,4 +1,11 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { BookOpen, House, CalendarDays, Plus, Settings2, Wallet } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import {
@@ -42,18 +49,31 @@ function Wait({ error, retry }: { error?: string; retry?: () => void }) {
   );
 }
 export default function Index() {
-  return deviceBook ? <Book id="local-v1" /> : <ConnectedBook />;
+  return deviceBook ? <BookSession id="local-v1" /> : <ConnectedBook />;
 }
 function ConnectedBook() {
   const session = authClient().useSession();
   const id = session.data?.user.id;
-  const cache = useQueryClient();
-  useEffect(() => {
-    if (!id) cache.clear();
-  }, [id, cache]);
   if (session.isPending) return <Wait />;
   if (session.error && !id) return <Wait error="Server Lajur tidak terhubung." retry={() => session.refetch()} />;
-  return id ? <Book key={id} id={id} /> : <Login />;
+  return id ? <BookSession key={id} id={id} /> : <Login />;
+}
+
+// Keep a single cache for the lifetime of this authenticated book. A session
+// change unmounts it. Clearing a shared cache while observers are mounted can
+// leave the account and journal displaying data from before a recovered POST.
+function BookSession({ id }: { id: string }) {
+  const [client] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { retry: 1, staleTime: 15000 }, mutations: { retry: false } },
+      }),
+  );
+  return (
+    <QueryClientProvider client={client}>
+      <Book id={id} />
+    </QueryClientProvider>
+  );
 }
 const tabs = {
   home: { title: 'Beranda', icon: House },

@@ -167,6 +167,42 @@ try {
   await click('Rencana');
   await click('Garasi');
   await p.getByText('12.520 km', { exact: true }).waitFor();
+  // A first journal GET may predate a payment. Hold that empty response until
+  // the payment commits and verify that a fresh read can supersede it.
+  await click('Jurnal');
+  const pendingRead = Promise.withResolvers();
+  const releaseRead = Promise.withResolvers();
+  let reads = 0;
+  await p.route('**/api/v1/transactions?**', async (route) => {
+    if (new URL(route.request().url()).searchParams.get('noteSearch') !== 'Jeda' || ++reads > 1)
+      return route.continue();
+    const response = await route.fetch();
+    pendingRead.resolve();
+    await releaseRead.promise;
+    await route.fulfill({ response });
+  });
+  await fill('Cari di jurnal', 'Jeda');
+  await Promise.race([
+    pendingRead.promise,
+    p.waitForTimeout(10000).then(() => {
+      throw Error('Jurnal tidak dimuat');
+    }),
+  ]);
+  try {
+    await p.getByLabel('Tambah transaksi', { exact: true }).click();
+    await fill('Nominal (Rp)', '500');
+    await fill('Catatan', 'Jeda transaksi');
+    await click('Periksa transaksi');
+    await click('Simpan transaksi');
+    await p.getByText('Jeda transaksi', { exact: true }).waitFor();
+    assert.ok(reads >= 2);
+  } finally {
+    releaseRead.resolve();
+  }
+  await click('Rekening');
+  await p.getByText('Rp462.500', { exact: true }).first().waitFor();
+  await click('Jurnal');
+  await p.getByText('Jeda transaksi', { exact: true }).waitFor();
   assert.deepEqual(failures, []);
   console.log('Login ulang, jurnal, kalender, anggaran, konfirmasi, koreksi dan rincian pengeluaran berhasil.');
 } finally {
