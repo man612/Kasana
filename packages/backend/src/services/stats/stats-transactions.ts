@@ -1,6 +1,7 @@
 import { TRANSACTION_TRANSFER_NATURE, TRANSACTION_TYPES } from '@bt/shared/types';
 import Accounts from '@models/accounts.model';
 import { AccessPolicy, PlannedPolicy, findTransactions } from '@models/transactions-query';
+import { excludeFromStatsWhere } from '@models/transactions-query/stats-visibility';
 import Transactions from '@models/transactions.model';
 import { endOfDay } from 'date-fns';
 import { FindAttributeOptions, Includeable, Op, Order, WhereOptions } from 'sequelize';
@@ -107,6 +108,7 @@ export const statsTransactions = async ({
     ...(refunds === 'exclude-refund-rows' ? [{ refundLinked: false }] : []),
     ...(where ? [where] : []),
     ...(transfers === 'exclude' ? [moneyMovementWhere] : []),
+    excludeFromStatsWhere,
   ];
 
   const rows = await findTransactions({

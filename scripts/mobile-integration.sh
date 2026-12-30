@@ -16,4 +16,4 @@ docker exec lajur-expo-dev-pg createdb -U lajur "$APPLICATION_DB_DATABASE-templa
 cd packages/backend
 npx --no-install ts-node src/tests/run-template-migrations.ts
 docker exec lajur-expo-dev-pg createdb -U lajur -T "$APPLICATION_DB_DATABASE-template" "$APPLICATION_DB_DATABASE-1"
-npx --no-install jest -c jest.config.e2e.ts --runInBand 'reviewed-command|refund-recommendations|signup-flow|transfer-pair-mutation|payees.e2e'
+npx --no-install jest -c jest.config.e2e.ts --runInBand 'reviewed-command|refund-recommendations|signup-flow|transfer-pair-mutation|payees.e2e|get-spendings-by-categories.e2e|period-view-numbers.e2e'

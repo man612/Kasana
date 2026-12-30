@@ -84,3 +84,7 @@ Beranda memuat saldo terkonfirmasi. Form berikutnya memakai proyeksi antrean. Pe
 ### Pengujian native tanpa KVM
 
 Pada Linux x86_64 dengan Android SDK dan ruang cukup gunakan emulator resmi dengan system image x86_64 API 30. SDK Manager 24 memakai nama paket `system-images/android-30/default/x86_64`. Buat AVD terpisah dengan avdmanager, pilih satu serial emulator di ADB dan jalankan tanpa snapshot atau reset. Pada emulator 37.3.10 hanya untuk mesin tanpa KVM gunakan opsi resmi `ANDROID_I_WANT_MY_TCG=yes emulator -avd lajur_api30 -no-window -no-audio -no-snapshot -no-boot-anim -no-metrics -gpu swiftshader_indirect -accel off -cores 2 -memory 2048`. Startup dapat memerlukan beberapa menit. Tunggu `adb -s emulator-5554 shell getprop sys.boot_completed` menghasilkan 1. Gunakan prebuild biasa tanpa variabel slot offline, development build x86_64, dan penerusan ADB untuk kedua port. Pilih serial yang benar sebelum menjalankan perintah.
+
+### Statistik dan saldo
+
+Di jurnal, buka transaksi biasa, pilih **Keluarkan dari statistik**, lalu konfirmasi. Gunakan **Sertakan dalam statistik** untuk membatalkan. Untuk pengembalian dana, ubah transaksi pengeluaran asal. Pasangannya mengikuti di ringkasan dan kategori. Saldo dan riwayat transaksi tetap mencerminkan uang yang berpindah. Perintah memakai versi transaksi dan saldo yang dilihat sebelum konfirmasi. Filter grup diadaptasi dari MoneyMatter 7ab3a6dc53 (AGPL-3.0-only) dengan alias SQL terbatas dan validasi perintah Lajur.

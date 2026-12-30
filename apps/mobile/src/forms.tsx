@@ -264,6 +264,7 @@ export function ChangeForm({
   entry,
   account,
   confirm,
+  visibility,
   zone,
   save,
   close,
@@ -271,6 +272,7 @@ export function ChangeForm({
   entry: Entry;
   account: Account;
   confirm: boolean;
+  visibility: boolean;
   zone: Zone;
   save: (p: Pending) => Promise<void>;
   close: () => void;
@@ -280,14 +282,25 @@ export function ChangeForm({
   const [value, setValue] = useState(String(entry.amount));
   const [note, setNote] = useState(entry.note ?? '');
   const income = entry.transactionType === 'income';
-  const balance = before.currentBalance + (income ? 1 : -1) * (Number(value) - (confirm ? 0 : entry.amount));
+  const action = entry.excludeFromStats ? 'Sertakan dalam statistik' : 'Keluarkan dari statistik';
+  const balance = visibility
+    ? before.currentBalance
+    : before.currentBalance + (income ? 1 : -1) * (Number(value) - (confirm ? 0 : entry.amount));
   const submit = useMutation({
     mutationFn: async () =>
-      save(revise(before, entry, randomUUID(), confirm ? undefined : { amount: amount(value), note })),
+      save(
+        revise(
+          before,
+          entry,
+          randomUUID(),
+          confirm || visibility ? undefined : { amount: amount(value), note },
+          visibility ? !entry.excludeFromStats : undefined,
+        ),
+      ),
   });
   return (
     <Sheet
-      title={confirm ? 'Konfirmasi jadwal' : 'Ubah transaksi'}
+      title={visibility ? action : confirm ? 'Konfirmasi jadwal' : 'Ubah transaksi'}
       close={() => {
         if (!submit.isPending) close();
       }}
@@ -295,13 +308,19 @@ export function ChangeForm({
       <T tone={colors.muted}>
         {before.name} · {localTime(entry.time, zone).slice(0, 10)} {zone}
       </T>
-      {confirm ? (
+      {confirm || visibility ? (
         <>
           <T face="title">{money(entry.amount)}</T>
           <T>{entry.note || (income ? 'Pemasukan' : 'Pengeluaran')}</T>
           <T tone={colors.muted}>
-            {income ? 'Konfirmasi jika uang sudah diterima.' : 'Konfirmasi jika sudah dibayar.'} Jadwal mendatang akan
-            dicatat hari ini.
+            {visibility ? (
+              'Saldo dan jurnal tetap sama. Pengaturan ini juga berlaku untuk pengembalian dana terkait.'
+            ) : (
+              <>
+                {income ? 'Konfirmasi jika uang sudah diterima.' : 'Konfirmasi jika sudah dibayar.'} Jadwal mendatang
+                akan dicatat hari ini.
+              </>
+            )}
           </T>
         </>
       ) : (
@@ -330,11 +349,11 @@ export function ChangeForm({
       </Card>
       <Notice message={submit.error?.message} />
       <Button
-        title={submit.isPending ? 'Menyimpan…' : confirm ? 'Catat sekarang' : 'Simpan perubahan'}
+        title={submit.isPending ? 'Menyimpan…' : visibility ? action : confirm ? 'Catat sekarang' : 'Simpan perubahan'}
         disabled={
           submit.isPending ||
           !Number(value) ||
-          (!confirm && Number(value) === entry.amount && note.trim() === (entry.note ?? ''))
+          (!confirm && !visibility && Number(value) === entry.amount && note.trim() === (entry.note ?? ''))
         }
         onPress={() => submit.mutate()}
       />

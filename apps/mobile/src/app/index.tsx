@@ -62,7 +62,16 @@ const tabs = {
   plans: { title: 'Rencana', icon: CalendarDays },
 };
 type Tab = keyof typeof tabs;
-type Overlay = 'plan' | 'settings' | 'account' | 'transaction' | 'detail' | 'refund' | 'edit' | 'confirm';
+type Overlay =
+  | 'plan'
+  | 'settings'
+  | 'account'
+  | 'transaction'
+  | 'detail'
+  | 'refund'
+  | 'edit'
+  | 'confirm'
+  | 'visibility';
 const pageSize = 25;
 function Book({ id }: { id: string }) {
   const cache = useQueryClient();
@@ -372,6 +381,7 @@ function Book({ id }: { id: string }) {
         <Sheet title="Detail transaksi" close={close}>
           <Detail
             entry={detail}
+            visibility={() => show('visibility')}
             edit={
               selectedAccount && !pending && detail.reviewVersion && detail.transferNature === 'not_transfer'
                 ? () => show('edit')
@@ -384,11 +394,12 @@ function Book({ id }: { id: string }) {
           />
         </Sheet>
       )}
-      {(overlay === 'edit' || overlay === 'confirm') && detail && selectedAccount && (
+      {(overlay === 'edit' || overlay === 'visibility' || overlay === 'confirm') && detail && selectedAccount && (
         <ChangeForm
           entry={detail}
           account={selectedAccount}
           confirm={overlay === 'confirm'}
+          visibility={overlay === 'visibility'}
           zone={zone}
           close={close}
           save={sync.save}

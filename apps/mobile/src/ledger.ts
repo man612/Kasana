@@ -15,7 +15,7 @@ export type Account = Pick<
 export type Entry = Pick<
   TransactionModel,
   'id' | 'note' | 'amount' | 'transactionType' | 'accountId' | 'categoryId' | 'transferNature' | 'paymentType'
-> & { time: string; reviewVersion: string };
+> & { time: string; reviewVersion: string; excludeFromStats?: boolean; refundLinked?: boolean };
 export type Summary = TransactionsSummaryResponse;
 export type Category = { id: string; key: string; name: string; parentId: string | null };
 export const zones = { WIB: 7, WITA: 8, WIT: 9 };
@@ -136,13 +136,19 @@ export function command(d: Draft, key: string) {
     },
   };
 }
-export function revise(account: Account, row: Entry, key: string, correction?: { amount: number; note: string }) {
+export function revise(
+  account: Account,
+  row: Entry,
+  key: string,
+  correction?: { amount: number; note: string },
+  exclude?: boolean,
+) {
   if (!row.reviewVersion || row.accountId !== account.id || row.transferNature !== 'not_transfer')
     throw new Error('Transaksi berubah. Buka ulang dari jurnal.');
   const amount = correction?.amount ?? row.amount;
   if (!Number.isSafeInteger(amount) || amount < 1 || amount > 999999999999)
     throw new Error('Periksa nominal transaksi.');
-  const operation = correction ? 'edit' : 'confirm';
+  const operation = exclude !== undefined ? 'visibility' : correction ? 'edit' : 'confirm';
   return {
     change: true as const,
     key,
@@ -152,7 +158,11 @@ export function revise(account: Account, row: Entry, key: string, correction?: {
       operation,
       accounts: [{ id: account.id, balance: account.currentBalance }],
       rows: [{ id: row.id, version: row.reviewVersion }],
-      payload: { amount, note: correction ? correction.note.trim() : (row.note ?? '') },
+      payload: {
+        amount,
+        ...(exclude === undefined ? {} : { exclude }),
+        note: correction ? correction.note.trim() : (row.note ?? ''),
+      },
     },
   };
 }

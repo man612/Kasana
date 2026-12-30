@@ -45,6 +45,7 @@ export type BookCommand = Reviewed &
     | { operation: 'configure'; payload: { before: Settings; after: Settings } }
     | { operation: 'tags'; payload: { tag: string; name: string; add: boolean; prior: string[][] } }
     | { operation: 'edit'; payload: { note: string; amount?: number; secondAmount?: number } }
+    | { operation: 'visibility'; payload: { amount: number; note: string; exclude: boolean } }
     | { operation: 'confirm'; payload: { amount: number; note: string } }
     | { operation: 'post'; payload: Parameters<typeof deserializeCreateTransaction>[0] }
     | { operation: 'adjust'; payload: { targetBalance: number; note?: string; time?: string } }
@@ -407,6 +408,20 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
         throw conflict();
     }
     result = [created.id];
+  } else if (input.operation === 'visibility') {
+    const { amount, note, exclude } = input.payload;
+    if (
+      !first ||
+      keys.length !== 1 ||
+      ids.length !== 1 ||
+      first.transferId ||
+      (first.refundLinked && first.transactionType !== TRANSACTION_TYPES.expense) ||
+      first.amount.toNumber() !== amount ||
+      (first.note ?? '') !== note ||
+      first.excludeFromStats === exclude
+    )
+      throw conflict();
+    await first.update({ excludeFromStats: exclude });
   } else if (input.operation === 'confirm') {
     if (
       !first ||

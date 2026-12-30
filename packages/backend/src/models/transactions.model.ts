@@ -45,6 +45,7 @@ import {
   buildFindWithFiltersWhere,
 } from '@models/transactions-query/find-with-filters-where';
 import { CompletenessPolicy, ExcludedAccountsPolicy } from '@models/transactions-query/policies';
+import { excludeFromStatsWhere } from '@models/transactions-query/stats-visibility';
 import { callerFrame, capPolicy, completenessToPagination } from '@models/transactions-query/where-builders';
 import Users from '@models/users.model';
 import { Op, FindAttributeOptions, Includeable, ProjectionAlias, literal } from 'sequelize';
@@ -204,6 +205,9 @@ export default class Transactions extends Model {
 
   @Column({ type: DataType.UUID, allowNull: false, defaultValue: DataType.UUIDV4 })
   declare reviewVersion: string;
+
+  @Column({ type: DataType.BOOLEAN, allowNull: false, defaultValue: false })
+  declare excludeFromStats: boolean;
 
   @MoneyField({ storage: 'cents' })
   declare amount: Money;
@@ -650,6 +654,7 @@ export const findWithFilters = async ({
   access,
   completeness,
   balanceAdjustments,
+  statsOnly = false,
   excludedAccounts = 'include',
   accountType,
   accountIds,
@@ -692,6 +697,7 @@ export const findWithFilters = async ({
   /** Result completeness. No default: every caller states whether it needs the full set. */
   completeness: CompletenessPolicy;
   /** `'exclude'` INNER JOINs Accounts to drop rows on accounts flagged `excludeFromStats`. */
+  statsOnly?: boolean;
   excludedAccounts?: ExcludedAccountsPolicy;
   order?: SORT_DIRECTIONS;
   /** Sort field; defaults to `time`. Name-based fields sort via correlated subqueries. */
@@ -769,7 +775,7 @@ export const findWithFilters = async ({
 
   const transactions = await Transactions.findAll({
     include: queryInclude,
-    where: whereClause,
+    where: statsOnly ? { [Op.and]: [whereClause, excludeFromStatsWhere] } : whereClause,
     offset,
     limit,
     order: buildOrderClause({ sortBy, order }),

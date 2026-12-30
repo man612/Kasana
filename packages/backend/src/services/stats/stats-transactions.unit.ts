@@ -8,8 +8,9 @@ jest.mock('@models/transactions.model', () => ({ __esModule: true, default: { na
 jest.mock('@models/transactions-query', () => ({ __esModule: true, findTransactions: jest.fn() }));
 jest.mock('./category-allocation', () => ({ __esModule: true, resolveRefundPairs: jest.fn() }));
 
-/* eslint-disable import/first */
 import { findTransactions } from '@models/transactions-query';
+/* eslint-disable import/first */
+import { excludeFromStatsWhere } from '@models/transactions-query/stats-visibility';
 
 import { statsTransactions } from './stats-transactions';
 /* eslint-enable import/first */
@@ -63,9 +64,10 @@ describe('statsTransactions window bounds', () => {
     expect(bounds[Op.lte]).toBeUndefined();
   });
 
-  it('states only the money-movement clause for an unbounded window', async () => {
+  it('requires both money movement and group visibility for an unbounded window', async () => {
     await statsTransactions({ access: { creator: 7 }, planned: 'exclude', refunds: 'ignore', window: {} });
 
-    expect(lastWhere()![Op.and]).toHaveLength(1);
+    expect(lastWhere()![Op.and]).toHaveLength(2);
+    expect(lastWhere()![Op.and]).toContain(excludeFromStatsWhere);
   });
 });

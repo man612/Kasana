@@ -48,7 +48,9 @@ export default createController(schema, async ({ user, query, req }) => {
   const reviewed = req.get('X-Lajur-Review') === '1';
   const data = transactions.map((transaction) => {
     const row = serializeTransaction(transaction, { groupViewerId: user.id });
-    return reviewed ? { ...row, reviewVersion: transaction.reviewVersion } : row;
+    return reviewed
+      ? { ...row, reviewVersion: transaction.reviewVersion, excludeFromStats: transaction.excludeFromStats }
+      : row;
   });
   return { data };
 });

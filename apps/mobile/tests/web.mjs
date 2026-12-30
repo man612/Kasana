@@ -75,6 +75,16 @@ try {
   await p.getByText('Rp20.500', { exact: true }).first().waitFor();
   await p.getByText('100%', { exact: true }).first().waitFor();
   await p.getByLabel('Tutup', { exact: true }).first().click();
+  await click('Jurnal');
+  await click('Jadwal lunas');
+  await click('Keluarkan dari statistik');
+  await p.getByRole('button', { name: 'Keluarkan dari statistik', exact: true }).click();
+  await p.getByText('Di luar statistik', { exact: false }).first().waitFor();
+  await p.reload();
+  await p.getByText('Rp479.500', { exact: true }).first().waitFor();
+  await click('Analisis pengeluaran');
+  await p.getByText('Rp12.500', { exact: true }).first().waitFor();
+  await p.getByLabel('Tutup', { exact: true }).first().click();
   // First the server commits but the client misses the response. Then a
   // second payment is entered before the connection is restored.
   const path = '**/api/v1/transactions/reviewed';

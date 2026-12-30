@@ -8,7 +8,6 @@ import { budgetPlansPurgeCron } from './crons/budget-plans-purge';
 import { cryptoPricesSyncCron } from './crons/crypto-prices-sync';
 import { demoCleanupCron } from './crons/demo-cleanup';
 import { demoTemplateRefreshCron } from './crons/demo-template-refresh';
-import { loadCurrencyRatesJob } from './crons/exchange-rates';
 import { goalsReachedCheckCron } from './crons/goals-reached-check';
 import { purgeDeletedPortfoliosCron } from './crons/purge-deleted-portfolios';
 import { securitiesDailySyncCron } from './crons/securities-daily-sync';
@@ -22,7 +21,6 @@ import { tagRemindersCron } from './crons/tag-reminders-check';
 import { trackerRulesSyncCron } from './crons/tracker-rules-sync';
 import { trackerSmartScanCron } from './crons/tracker-smart-scan';
 import { transactionsTrashPurgeCron } from './crons/transactions-trash-purge';
-import { initializeHistoricalRates } from './services/exchange-rates/initialize-historical-rates.service';
 
 const allEnvCrons = [demoCleanupCron, demoTemplateRefreshCron];
 
@@ -56,10 +54,7 @@ export function initializeBackgroundJobs() {
     return;
   }
 
-  // Initialize historical exchange rates on startup (non-blocking)
-  initializeHistoricalRates();
-
-  loadCurrencyRatesJob.start();
+  // IDR only. Retain the internal conversion engine without polling external FX providers.
 
   for (const cron of allEnvCrons) cron.startCron();
 
@@ -70,7 +65,6 @@ export function initializeBackgroundJobs() {
 
 export async function shutdownBackgroundJobs() {
   for (const cron of [...allEnvCrons, ...prodOnlyCrons]) cron.stopCron();
-  loadCurrencyRatesJob.stop();
   // Flush remaining PostHog events before exit
   await shutdownPostHog();
 }

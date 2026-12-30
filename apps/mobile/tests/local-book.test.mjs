@@ -73,6 +73,17 @@ test('Buku uji SQLite tetap konsisten setelah ditutup, dibuka dan dikirimi perin
     assert.equal(restored.spending('2026-12-01', '2027-01-01').food.amount, 0);
     assert.equal(restored.summary('2026-12-01', '2027-01-01').net, 0);
     assert.equal(restored.accounts()[0].currentBalance, 480000);
+    const exclude = revise(restored.accounts()[0], results[0], 'hide', undefined, true);
+    restored.post(exclude);
+    restored.post(exclude);
+    assert.equal(restored.summary('2026-12-01', '2027-01-01').count, 0);
+    assert.deepEqual(restored.spending('2026-12-01', '2027-01-01'), {});
+    const hidden = restored.entries('', 10, 0).find((r) => r.id === results[0].id);
+    assert.ok(hidden.excludeFromStats);
+    assert.equal(restored.accounts()[0].currentBalance, 480000);
+    assert.throws(() => restored.post(revise(restored.accounts()[0], results[0], 'stale', undefined, false)));
+    restored.post(revise(restored.accounts()[0], hidden, 'show', undefined, false));
+    assert.equal(restored.summary('2026-12-01', '2027-01-01').count, 2);
     const [future] = restored.entries('isPlanned=true', 10, 0);
     const confirm = revise(restored.accounts()[0], future, 'confirm');
     restored.post(confirm);

@@ -299,6 +299,7 @@ export function Entries({
                 </T>
                 <T tone={colors.muted} numberOfLines={1} face="caption">
                   {account?.name} · {time.slice(11, 16)}
+                  {row.excludeFromStats ? ' · Di luar statistik' : ''}
                 </T>
               </View>
               <T tone={tone} face="button">
@@ -315,8 +316,10 @@ export function Detail({
   entry,
   zone,
   refund,
+  visibility,
   edit,
 }: {
+  visibility: () => void;
   edit?: () => void;
   entry: Entry;
   zone: Zone;
@@ -330,7 +333,14 @@ export function Detail({
         {localTime(entry.time, zone).slice(0, 16).replace('T', ' ')} {zone} ·{' '}
         {payments[entry.paymentType as keyof typeof payments] ?? 'Lainnya'}
       </T>
-      {edit && <Button title="Ubah transaksi" variant="soft" onPress={edit} />}
+      {edit && !(entry.transactionType === 'income' && entry.refundLinked) && (
+        <Button
+          variant="soft"
+          title={entry.excludeFromStats ? 'Sertakan dalam statistik' : 'Keluarkan dari statistik'}
+          onPress={visibility}
+        />
+      )}
+      {edit && !entry.refundLinked && <Button title="Ubah transaksi" variant="soft" onPress={edit} />}
       {entry.transactionType === 'expense' && entry.transferNature === 'not_transfer' && (
         <Button title="Catat pengembalian dana" onPress={refund} />
       )}

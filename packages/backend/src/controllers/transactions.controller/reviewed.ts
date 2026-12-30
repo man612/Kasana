@@ -41,6 +41,11 @@ const body = z.discriminatedUnion('operation', [
   }),
   z.strictObject({
     ...review,
+    operation: z.literal('visibility'),
+    payload: z.strictObject({ amount: rupiah.positive(), note: z.string().max(1000), exclude: z.boolean() }),
+  }),
+  z.strictObject({
+    ...review,
     operation: z.literal('confirm'),
     payload: z.strictObject({ amount: rupiah.positive(), note: z.string().max(1000) }),
   }),

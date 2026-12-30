@@ -75,7 +75,7 @@ const scopeToCategories = async ({
 };
 
 export const getTransactionsSummary = async (filters: ListFilters): Promise<TransactionsSummaryResponse> => {
-  const rows = dedupeTransferLegs(await findMatchingRows(filters));
+  const rows = dedupeTransferLegs(await findMatchingRows({ ...filters, statsOnly: true }));
   const totals = sumTransactionTotals(await scopeToCategories({ rows, categoryIds: filters.categoryIds }));
 
   return {

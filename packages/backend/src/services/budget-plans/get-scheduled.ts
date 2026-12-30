@@ -12,6 +12,7 @@ import Payees from '@models/payees.model';
 import SubscriptionTransactions from '@models/subscription-transactions.model';
 import Subscriptions from '@models/subscriptions.model';
 import { findTransactions } from '@models/transactions-query';
+import { excludeFromStatsWhere } from '@models/transactions-query/stats-visibility';
 import { calculateRefAmount } from '@services/calculate-ref-amount.service';
 import { paymentDatesInRange, scheduleInclude } from '@services/subscriptions/get-upcoming-payments';
 import { Op } from 'sequelize';
@@ -100,6 +101,7 @@ export const getScheduled = async ({
       transfers: 'exclude',
       completeness: 'all',
       where: {
+        [Op.and]: [excludeFromStatsWhere],
         accountId: { [Op.in]: accountIds },
         time: { [Op.gte]: utcInstant({ date: from }), [Op.lt]: utcInstant({ date: until }) },
       },

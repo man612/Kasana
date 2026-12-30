@@ -16,6 +16,7 @@ export class LocalBook {
  time TEXT NOT NULL,amount INTEGER NOT NULL CHECK(amount>0),transactionType TEXT NOT NULL CHECK(transactionType IN ('income','expense')),
  transferNature TEXT NOT NULL,note TEXT NOT NULL,paymentType TEXT NOT NULL,categoryId TEXT,
  planned INTEGER NOT NULL CHECK(planned IN (0,1)),refundOf TEXT REFERENCES line(id));
+ CREATE TABLE IF NOT EXISTS excluded(lineId TEXT PRIMARY KEY REFERENCES line(id));
  CREATE TABLE IF NOT EXISTS revision(lineId TEXT PRIMARY KEY REFERENCES line(id), version TEXT NOT NULL REFERENCES receipt(id));
  CREATE INDEX IF NOT EXISTS by_account ON line(accountId,planned);
  CREATE INDEX IF NOT EXISTS by_refund ON line(refundOf) WHERE refundOf IS NOT NULL;
@@ -65,6 +66,29 @@ export class LocalBook {
           (confirm && (row.amount !== payload.amount || row.note !== payload.note))
         )
           throw new Error('Transaksi berubah. Periksa jurnal.');
+        if (operation === 'visibility') {
+          const prior = !!this.db.getFirstSync('SELECT 1 FROM excluded WHERE lineId=?', row.id);
+          if (
+            row.refundOf ||
+            typeof payload.exclude !== 'boolean' ||
+            prior === payload.exclude ||
+            row.amount !== payload.amount ||
+            row.note !== payload.note
+          )
+            throw new Error('Periksa transaksi asal di jurnal.');
+          validate(row.accountId, accounts[0].balance, 0);
+          this.db.runSync('INSERT INTO receipt VALUES(?,?)', p.key, intent);
+          this.db.runSync(
+            payload.exclude ? 'INSERT INTO excluded VALUES(?)' : 'DELETE FROM excluded WHERE lineId=?',
+            row.id,
+          );
+          this.db.runSync(
+            'INSERT INTO revision VALUES(?,?) ON CONFLICT(lineId) DO UPDATE SET version=excluded.version',
+            row.id,
+            p.key,
+          );
+          return;
+        }
         if (row.refundOf || this.db.getFirstSync('SELECT 1 FROM line WHERE refundOf=?', row.id))
           throw new Error('Transaksi terkait pengembalian dana tidak bisa diubah.');
         const delta = (row.transactionType === 'income' ? 1 : -1) * (payload.amount - (confirm ? 0 : row.amount));
@@ -139,7 +163,10 @@ export class LocalBook {
       amount = Number(params.get('amountGte'));
     const planned = params.get('isPlanned') === 'true';
     return this.db.getAllSync<Entry>(
-      `SELECT *,coalesce((SELECT version FROM revision WHERE lineId=j.id),j.id) reviewVersion FROM journal j WHERE planned=? AND (?='' OR accountId=?)
+      `SELECT *,coalesce((SELECT version FROM revision WHERE lineId=j.id),j.id) reviewVersion,
+        EXISTS(SELECT 1 FROM excluded WHERE lineId=j.id) excludeFromStats,
+        (j.refundOf IS NOT NULL OR EXISTS(SELECT 1 FROM line WHERE refundOf=j.id)) refundLinked
+        FROM journal j WHERE planned=? AND (?='' OR accountId=?)
  AND (?=0 OR amount=?) AND instr(lower(note),lower(?))>0 ORDER BY time ${planned ? 'ASC' : 'DESC'},id DESC LIMIT ? OFFSET ?`,
       Number(planned),
       account,
@@ -163,7 +190,7 @@ export class LocalBook {
         .getAllSync<{ categoryId: string; amount: number }>(
           `SELECT e.categoryId, sum(e.amount - coalesce((SELECT sum(r.amount) FROM line r WHERE r.refundOf=e.id),0)) amount
        FROM line e WHERE e.planned=0 AND e.transferNature='not_transfer' AND e.transactionType='expense'
-       AND e.time BETWEEN ? AND ? GROUP BY e.categoryId`,
+       AND NOT EXISTS(SELECT 1 FROM excluded WHERE lineId=e.id) AND e.time BETWEEN ? AND ? GROUP BY e.categoryId`,
           from,
           to,
         )
@@ -174,7 +201,7 @@ export class LocalBook {
     const sums = this.db.getFirstSync<{ income: number; expense: number; count: number }>(
       `SELECT
  coalesce(sum(CASE WHEN delta>0 THEN amount END),0) income,coalesce(sum(CASE WHEN delta<0 THEN amount END),0) expense,
- count(*) count FROM journal WHERE planned=0 AND transferNature='not_transfer' AND time BETWEEN ? AND ?`,
+ count(*) count FROM journal j WHERE NOT EXISTS(SELECT 1 FROM excluded WHERE lineId=coalesce(j.refundOf,j.id)) AND planned=0 AND transferNature='not_transfer' AND time BETWEEN ? AND ?`,
       from,
       to,
     )!;

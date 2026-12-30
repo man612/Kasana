@@ -171,6 +171,37 @@ await api('/transactions/reviewed', { ...changed, operation: 'confirm' }, 409);
 await api('/transactions/reviewed', changed);
 await api('/transactions/reviewed', changed);
 assert.equal((await accounts()).find((r) => r.id === a.id).currentBalance, 470000);
+const reviewedRows = () => api('/transactions?isPlanned=false', undefined, 200, { 'X-Lajur-Review': '1' });
+const summaryForA = () => api('/transactions/summary?isPlanned=false&accountIds=' + a.id);
+const hide = (row, exclude = true) => ({
+  command: randomUUID(),
+  operation: 'visibility',
+  accounts: [{ id: a.id, balance: 470000 }],
+  rows: [{ id: row.id, version: row.reviewVersion }],
+  payload: { amount: row.amount, note: row.note ?? '', exclude },
+});
+const beforeStats = await summaryForA();
+for (const [id, delta, count] of [
+  [actual.id, 10000, 1],
+  [orig.id, 12500, 2],
+]) {
+  const command = hide((await reviewedRows()).find((r) => r.id === id));
+  await api('/transactions/reviewed', command);
+  await api('/transactions/reviewed', command);
+  await api(
+    '/transactions/reviewed',
+    { ...command, command: randomUUID(), payload: { ...command.payload, exclude: false } },
+    409,
+  );
+  const hidden = (await reviewedRows()).find((r) => r.id === id);
+  assert.equal(hidden.excludeFromStats, true);
+  const after = await summaryForA();
+  assert.equal(after.expense, beforeStats.expense - delta);
+  assert.equal(after.count, beforeStats.count - count);
+  assert.equal((await accounts()).find((r) => r.id === a.id).currentBalance, 470000);
+  await api('/transactions/reviewed', hide(hidden, false));
+  assert.deepEqual(await summaryForA(), beforeStats);
+}
 await api('/transactions/reviewed', { ...plan, command: randomUUID(), accounts: [{ id: a.id, balance: 470000 }] });
 const day = new Date().toISOString().slice(0, 10);
 await api(
@@ -255,6 +286,14 @@ for (const zone of ['WIB', 'WITA', 'WIT']) {
     '/transactions/summary?' + new URLSearchParams({ ...range, accountIds: account.id, isPlanned: 'false' }),
   );
   assert.equal(summary.expense, 20, zone);
+  const row = (await reviewedRows()).find((r) => r.accountId === account.id && r.amount === 20);
+  await api('/transactions/reviewed', { ...hide(row), accounts: [{ id: account.id, balance }] });
+  const hiddenStats = await api('/stats/spendings-by-categories?' + query);
+  assert.equal(
+    Object.values(hiddenStats).reduce((total, item) => total + item.amount, 0),
+    0,
+    zone,
+  );
 }
 cookie = '';
 await api('/auth/sign-up/email', {
