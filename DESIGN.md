@@ -22,6 +22,11 @@ Keputusan berikut mengikat semua akun sampai pemilik mengubahnya. Arah grafit, m
 - Setiap bagian kucing bisa dikustomisasi secara terpisah, termasuk tekstur, mata, ekor dan tempat memasang aksesori. Pertahankan pilihan saat kucing berpindah halaman atau berganti ekspresi. Kucing berkeliaran di aplikasi dan bisa mengintip setengah badan dari balik permukaan modal. Sisakan ruang gerak yang aman. Hentikan gerak spontan ketika tidak terlihat, saat input butuh fokus atau ketika pengguna memilih mode tenang.
 - Hindari susunan generik. Rancang tiap layar dari tindakan yang paling sering dilakukan, ruang untuk angka dan cara karakter berinteraksi dengan permukaan. Perluas riset dari referensi pemilik ke karya komunitas dan unggahan publik, termasuk Threads bila dapat diakses. Bedakan inspirasi, temuan yang benar-benar ditinjau dan keputusan visual final pemilik.
 
+## Urutan pengerjaan · 31 Desember 2026
+
+- Yasman menunda pematangan maskot. Dahulukan susunan halaman, alur tugas, keterbacaan, warna dan gerak antarlayar. Semua tampilan saat ini masih draf. Pertahankan keputusan navigasi dan urutan tambah transaksi Kotlin yang sudah ditetapkan.
+- Pertahankan prototipe Oyen yang sudah berfungsi. Pematangan karakter tetap masuk tahap berikutnya, termasuk integrasi gerak nyata dengan sentuhan dan konteks aplikasi. Jangan menganggap prototipe, nama, aset, racikan atau palet sudah disetujui sebagai versi final.
+
 ## Referensi dan penerapan
 
 - Yasman meminta penelusuran langsung karya Dribbble dan komunitas, percobaan interaksi dan penerapan ke alur nyata. [Catatan riset visual Expo](docs/EXPO-RISET-VISUAL.md) menghubungkan setiap temuan dengan percobaan di Gaya Oyen, Dasbor, tinjauan transaksi atau Analisis. Keputusan visual akhir tetap pada Yasman.

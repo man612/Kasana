@@ -94,29 +94,65 @@ export function dress(look: Look, parts: Partial<Look>): Look {
   return { ...original, ...parts, lively: look.lively, hidden: look.hidden };
 }
 
-export function readLook(raw: string | null): Look {
-  const result = { ...original };
-  if (!raw) return result;
+export const albumLimit = 3;
+export type Outfit = Pick<Look, Part>;
+const parts = Object.keys(styles) as Part[];
+export function sameOutfit(a: Outfit, b: Outfit) {
+  return parts.every((key) => a[key] === b[key]);
+}
+
+// The album contains only appearance. Never restore old privacy or movement preferences.
+export function toggleFavorite(album: Outfit[], look: Look): Outfit[] {
+  const index = album.findIndex((item) => sameOutfit(item, look));
+  if (index >= 0) return album.filter((_, i) => i !== index);
+  if (album.length >= albumLimit) return album;
+  const { hidden: _hidden, lively: _lively, ...outfit } = look;
+  return [...album, outfit];
+}
+
+export function readWardrobe(raw: string | null) {
+  const look = { ...original };
+  const favorites: Outfit[] = [];
+  const wardrobe = { look, favorites };
+  if (!raw) return wardrobe;
   if (!raw.startsWith('{')) {
     // Older Expo installs saved only "coat/motion".
     const [coat, mode] = raw.split('/');
-    if (Object.hasOwn(coats, coat)) result.coat = coat as Look['coat'];
-    result.hidden = coat === 'off';
-    result.lively = mode !== 'calm';
-    return result;
+    if (Object.hasOwn(coats, coat)) look.coat = coat as Look['coat'];
+    look.hidden = coat === 'off';
+    look.lively = mode !== 'calm';
+    return wardrobe;
   }
   try {
     const saved = JSON.parse(raw);
-    for (const key of Object.keys(styles) as Part[]) {
+    for (const key of parts) {
       const value = saved[key];
-      if (typeof value === 'string' && Object.hasOwn(styles[key], value)) Object.assign(result, { [key]: value });
+      if (typeof value === 'string' && Object.hasOwn(styles[key], value)) Object.assign(look, { [key]: value });
     }
-    if (typeof saved.lively === 'boolean') result.lively = saved.lively;
-    if (typeof saved.hidden === 'boolean') result.hidden = saved.hidden;
+    if (typeof saved.lively === 'boolean') look.lively = saved.lively;
+    if (typeof saved.hidden === 'boolean') look.hidden = saved.hidden;
+    if (Array.isArray(saved.favorites)) {
+      for (const item of saved.favorites) {
+        if (!item || typeof item !== 'object') continue;
+        const outfit = {} as Outfit;
+        for (const key of parts) {
+          const value = item[key];
+          if (typeof value === 'string' && Object.hasOwn(styles[key], value)) Object.assign(outfit, { [key]: value });
+        }
+        if (Object.keys(outfit).length === parts.length && !favorites.some((other) => sameOutfit(other, outfit))) {
+          favorites.push(outfit);
+          if (favorites.length === albumLimit) break;
+        }
+      }
+    }
   } catch {
-    return { ...original };
+    // A malformed record leaves the original look available.
   }
-  return result;
+  return wardrobe;
+}
+
+export function readLook(raw: string | null) {
+  return readWardrobe(raw).look;
 }
 
 // Keep space for the longest tail on both sides, even on the smallest phone.

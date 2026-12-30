@@ -1,7 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { expression, collection, dress, styles, original, readLook, nextStop, roamingSpace } from '../src/oyen.ts';
+import {
+  readWardrobe,
+  toggleFavorite,
+  sameOutfit,
+  expression,
+  collection,
+  dress,
+  styles,
+  original,
+  readLook,
+  nextStop,
+  roamingSpace,
+} from '../src/oyen.ts';
 
 test('Pilihan lama tetap berlaku, termasuk tenang dan sembunyikan', () => {
   assert.deepEqual(readLook('silver/calm'), { ...original, coat: 'silver', lively: false });
@@ -62,4 +74,31 @@ test('Privasi dan antrean mendahului rasa penasaran, fokus, tinjauan dan istirah
   assert.equal(expression({ ...state, pending: true, attention: 'field', review: true }), 'waiting');
   assert.equal(expression({ ...state, pending: true, attention: 'private' }), 'asleep');
   assert.equal(expression({ ...state, pending: true, privateMode: true }), 'asleep');
+});
+
+test('Album menyimpan tiga gaya tanpa menimpa, termasuk kombinasi yang hanya berbeda pada ekor', () => {
+  const looks = ['none', 'bow', 'star', 'blossom'].map((tie) => ({ ...original, hidden: true, lively: false, tie }));
+  const favorites = looks.reduce(toggleFavorite, []);
+  assert.deepEqual(
+    favorites.map((f) => f.tie),
+    ['none', 'bow', 'star'],
+  );
+  assert.equal('hidden' in favorites[0], false);
+  assert.equal('lively' in favorites[0], false);
+  const raw = JSON.stringify({ ...looks[3], favorites });
+  assert.ok(Buffer.byteLength(raw) < 2048);
+  assert.deepEqual(readWardrobe(raw), { look: looks[3], favorites });
+  assert.deepEqual(readLook(raw), looks[3]);
+  assert.deepEqual(toggleFavorite(favorites, original), favorites.slice(1));
+  assert.ok(sameOutfit(favorites[0], original));
+  assert.deepEqual(dress(original, favorites[1]), { ...original, tie: 'bow' });
+});
+
+test('Album lama, duplikat atau entri rusak tidak mengubah gaya aktif', () => {
+  assert.deepEqual(readWardrobe('silver/calm').favorites, []);
+  const raw = JSON.stringify({
+    ...original,
+    favorites: [null, {}, { ...original, pin: '__proto__' }, { ...original, hidden: true, secret: 'x' }, original],
+  });
+  assert.deepEqual(readWardrobe(raw), { look: original, favorites: toggleFavorite([], original) });
 });

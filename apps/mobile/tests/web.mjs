@@ -136,7 +136,12 @@ try {
   await click('Ekor');
   await eye('Hiasan ekor, Bintang').click();
   await eye('Panjang ekor, Panjang').click();
+  const favorite = p.getByRole('checkbox', { name: 'Gaya favorit' });
+  assert.equal(await favorite.isChecked(), false);
+  await favorite.click();
+  assert.equal(await favorite.isChecked(), true);
   await eye('Gaya berikutnya').click();
+  assert.equal(await favorite.isChecked(), false);
   await p.getByText('MELATI', { exact: true }).waitFor();
   assert.equal(await eye('Hiasan ekor, Lepas').getAttribute('aria-checked'), 'true');
   await eye('Batalkan perubahan gaya').click();
@@ -167,6 +172,14 @@ try {
   await click('Bulu');
   assert.equal(await fabric('Beludru').getAttribute('aria-checked'), 'true');
   assert.equal(await fabric('Rajut').getAttribute('aria-checked'), 'false');
+  await p.getByRole('button', { name: /^Pakai favorit 1,/ }).click();
+  assert.equal(await fabric('Rajut').isChecked(), true);
+  assert.equal(await favorite.isChecked(), true);
+  assert.equal(await eye('Elus Oyen').count(), 1);
+  await favorite.click();
+  assert.equal(await p.getByRole('button', { name: /^Pakai favorit/ }).count(), 0);
+  await eye('Batalkan perubahan gaya').click();
+  assert.equal(await fabric('Beludru').isChecked(), true);
   await p.getByRole('button', { name: 'Keluar', exact: true }).click();
   await fill('Email', email);
   await fill('Kata sandi', password);

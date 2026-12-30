@@ -1,9 +1,9 @@
-import { Check, ChevronLeft, ChevronRight, Eye, EyeOff, RotateCcw, Undo2 } from 'lucide-react-native';
+import { Check, ChevronLeft, ChevronRight, Eye, EyeOff, Heart, RotateCcw, Undo2 } from 'lucide-react-native';
 import { useContext, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 
-import { Companion, Oyen } from './mascot';
-import { collection, dress, original, styles, type Look, type Part } from './oyen';
+import { Companion, Oyen, Portrait } from './mascot';
+import { albumLimit, collection, dress, sameOutfit, original, styles, type Look, type Part } from './oyen';
 import { earColors, noseColors, PinSample } from './oyen-art';
 import { Hoop } from './oyen-hoop';
 import { Button, Choices, Notice, T, Tap, colors, radius, s, space } from './ui';
@@ -28,17 +28,16 @@ const swatches: Record<string, string> = {
 };
 
 export function OyenStudio() {
-  const { look, update, ready, failed } = useContext(Companion);
+  const { look, favorites, favorite, update, ready, failed, retry } = useContext(Companion);
   const { width, fontScale } = useWindowDimensions();
   const [section, select] = useState<keyof typeof sections>('fur');
-  const [saved, remember] = useState<Look>();
-  const matches = (parts: Partial<Look>) => {
-    const candidate = dress(look, parts);
-    return (Object.keys(styles) as Part[]).every((key) => look[key] === candidate[key]);
-  };
+  const [saved, remember] = useState<{ look: Look; cycling?: boolean }>();
+  const matches = (parts: Partial<Look>) => sameOutfit(look, dress(look, parts));
+  const active = favorites.findIndex((item) => sameOutfit(item, look));
+  const full = favorites.length === albumLimit && active < 0;
   const preset = collection.findIndex(({ parts }) => matches(parts));
   function tryOn(step: number) {
-    remember(saved ?? look);
+    if (!saved?.cycling) remember({ look, cycling: true });
     const next =
       preset < 0 ? (step > 0 ? 0 : collection.length - 1) : (preset + step + collection.length) % collection.length;
     update(dress(look, collection[next].parts));
@@ -79,7 +78,10 @@ export function OyenStudio() {
                 accessibilityRole="radio"
                 accessibilityLabel={label + ', ' + name}
                 aria-checked={selected}
-                onPress={() => update({ [part]: key })}
+                onPress={() => {
+                  if (!selected) remember({ look });
+                  update({ [part]: key });
+                }}
                 style={[
                   s.touch,
                   {
@@ -135,7 +137,7 @@ export function OyenStudio() {
             variant="link"
             icon={Undo2}
             onPress={() => {
-              update(dress(look, saved));
+              update(dress(look, saved.look));
               remember(undefined);
             }}
           />
@@ -147,7 +149,7 @@ export function OyenStudio() {
           icon={RotateCcw}
           disabled={!ready}
           onPress={() => {
-            remember(saved ?? look);
+            remember({ look });
             update(dress(look, original));
           }}
         />
@@ -195,13 +197,93 @@ export function OyenStudio() {
           </View>
         )}
       </View>
-      {failed && <Notice message="Gaya Oyen belum tersimpan. Coba pilih lagi." />}
+      {failed && (
+        <>
+          <Notice message={ready ? 'Gaya Oyen belum tersimpan.' : 'Gaya Oyen belum bisa dibaca.'} />
+          <Button title="Coba lagi" variant="soft" onPress={retry} />
+        </>
+      )}
       {!look.hidden && ready && (
         <>
           <View style={s.compact}>
-            <T face="label" tone={colors.accent} accessibilityLiveRegion="polite" style={{ textAlign: 'center' }}>
-              {(collection[preset]?.name ?? (matches(original) ? 'Oyen asli' : 'Racikan sendiri')).toUpperCase()}
-            </T>
+            <View style={s.spread}>
+              <T face="label" tone={colors.accent} accessibilityLiveRegion="polite" style={s.grow}>
+                {(collection[preset]?.name ?? (matches(original) ? 'Oyen asli' : 'Racikan sendiri')).toUpperCase()}
+              </T>
+              <Tap
+                feedback
+                accessibilityRole="checkbox"
+                aria-checked={active >= 0}
+                accessibilityLabel="Gaya favorit"
+                accessibilityHint={
+                  full
+                    ? 'Tiga gaya tersimpan. Pilih satu untuk melepasnya.'
+                    : active >= 0
+                      ? 'Lepas gaya ini dari favorit'
+                      : 'Simpan gaya ini di perangkat'
+                }
+                onPress={favorite}
+                disabled={full}
+                style={[
+                  s.touch,
+                  {
+                    flexDirection: 'row',
+                    gap: space.sm,
+                    paddingHorizontal: space.md,
+                    borderRadius: radius.round,
+                    backgroundColor: active >= 0 ? colors.goldWash : colors.panel,
+                  },
+                ]}
+              >
+                <Heart size={19} color={colors.accent} fill={active >= 0 ? colors.accent : 'none'} />
+                <T face="caption">
+                  {favorites.length}/{albumLimit}
+                </T>
+              </Tap>
+            </View>
+            {favorites.length > 0 && (
+              <View style={[s.row, { justifyContent: 'center', gap: space.sm, flexWrap: 'wrap' }]}>
+                {favorites.map((item, i) => (
+                  <Tap
+                    key={JSON.stringify(item)}
+                    feedback
+                    accessibilityRole="button"
+                    aria-selected={active === i}
+                    accessibilityLabel={
+                      'Pakai favorit ' + (i + 1) + ', ' + styles.coat[item.coat] + ', ' + styles.texture[item.texture]
+                    }
+                    onPress={() => {
+                      if (active === i) return;
+                      remember({ look });
+                      update(dress(look, item));
+                    }}
+                    style={[
+                      s.touch,
+                      {
+                        width: 62,
+                        height: 54,
+                        borderRadius: radius.control,
+                        backgroundColor: active === i ? colors.goldWash : colors.panel,
+                        borderColor: active === i ? colors.accent : colors.border,
+                        borderWidth: 1,
+                      },
+                    ]}
+                  >
+                    <Portrait outfit={item} />
+                    {active === i && (
+                      <View style={{ position: 'absolute', right: space.xs, bottom: space.xs }}>
+                        <Check size={13} strokeWidth={3} color={colors.accent} />
+                      </View>
+                    )}
+                  </Tap>
+                ))}
+              </View>
+            )}
+            {full && (
+              <T face="caption" tone={colors.muted}>
+                Favorit penuh. Pilih satu gaya lalu ketuk hati untuk melepasnya.
+              </T>
+            )}
             <View
               accessibilityRole="tablist"
               accessibilityLabel="Bagian Oyen"

@@ -7,8 +7,10 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  memo,
   type ReactNode,
   type ComponentRef,
+  type ComponentProps,
 } from 'react';
 import { AppState, Dimensions, Image, Keyboard, Platform, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -25,14 +27,27 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { storage } from './api';
 import { Tap, motion } from './motion';
-import { expression, type Attention, nextStop, original, readLook, roamingSpace, type Look } from './oyen';
+import {
+  expression,
+  type Attention,
+  nextStop,
+  original,
+  readWardrobe,
+  toggleFavorite,
+  type Outfit,
+  roamingSpace,
+  type Look,
+} from './oyen';
 import { Details, Fur, TailTie, Ripples, Signal } from './oyen-art';
 
 export const Companion = createContext({
   look: original,
+  favorites: [] as Outfit[],
+  favorite: () => {},
   update: (_patch: Partial<Look>) => {},
   ready: false,
   failed: false,
+  retry: () => {},
 });
 // Nested pickers and planning sheets are outside the main screen's overlay state.
 const Panels = createContext({
@@ -64,27 +79,40 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
     return () => setPanels((ids) => ids.filter((key) => key !== id));
   }, []);
   const [look, change] = useState(original);
+  const [favorites, setFavorites] = useState<Outfit[]>([]);
   const [ready, setReady] = useState(false);
   const [failed, fail] = useState(false);
+  const [attempt, retryRead] = useState(0);
   const writes = useRef(Promise.resolve());
   const touched = useRef(false);
   useEffect(() => {
     let active = true;
+    fail(false);
     void storage
       .read('lajur.oyen')
       .then((raw) => {
-        if (active) change(readLook(raw));
+        if (!active) return;
+        const wardrobe = readWardrobe(raw);
+        change(wardrobe.look);
+        setFavorites(wardrobe.favorites);
+        setReady(true);
       })
       .catch(() => {
         if (active) fail(true);
-      })
-      .finally(() => {
-        if (active) setReady(true);
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt]);
+  function retry() {
+    if (ready) change((current) => ({ ...current }));
+    else retryRead((count) => count + 1);
+  }
+  function favorite() {
+    if (!ready) return;
+    touched.current = true;
+    setFavorites((album) => toggleFavorite(album, look));
+  }
   function update(patch: Partial<Look>) {
     if (!ready) return;
     touched.current = true;
@@ -95,7 +123,7 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
     let active = true;
     // SecureStore can finish two writes out of order when trying on accessories quickly.
     writes.current = writes.current
-      .then(() => storage.write('lajur.oyen', JSON.stringify(look)))
+      .then(() => storage.write('lajur.oyen', JSON.stringify({ ...look, favorites })))
       .then(() => {
         if (active) fail(false);
       })
@@ -105,9 +133,9 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [look]);
+  }, [look, favorites]);
   return (
-    <Companion.Provider value={{ look, update, ready, failed }}>
+    <Companion.Provider value={{ look, favorites, favorite, update, ready, failed, retry }}>
       <Panels.Provider value={{ front: panels.at(-1), register }}>
         <FocusEvent.Provider value={input}>
           <AttentionState.Provider value={field?.kind ?? 'none'}>{children}</AttentionState.Provider>
@@ -124,6 +152,72 @@ function tint(color: Look['coat']) {
   if (Platform.OS === 'web') return { filter: color === 'silver' ? 'grayscale(1)' : 'saturate(0.52) brightness(0.81)' };
   return color === 'silver' ? { filter: [{ grayscale: 1 }] } : { filter: [{ saturate: 0.52 }, { brightness: 0.81 }] };
 }
+const tailLengths = { short: 0.78, normal: 1, long: 1.12 };
+function Drawing({
+  look,
+  size,
+  tailStyle,
+  children,
+}: {
+  look: Look;
+  size: number;
+  tailStyle: ComponentProps<typeof Animated.View>['style'];
+  children?: ReactNode;
+}) {
+  const { coat } = look;
+  const w = size * 1.45;
+  return (
+    <>
+      {/* The pivot stays inside the cheek, even during a tug or a spring overshoot. */}
+      <Animated.View
+        style={[
+          {
+            position: 'absolute',
+            overflow: 'hidden',
+            width: size * 0.44,
+            height: size * 0.92,
+            left: size * 0.49,
+            bottom: size * 0.24,
+            transformOrigin: 'bottom',
+          },
+          tailStyle,
+        ]}
+      >
+        <View style={[{ width: size * 0.44, height: size * 0.92 }, tint(look.tail === 'match' ? coat : look.tail)]}>
+          <Image
+            accessible={false}
+            source={art}
+            style={{ width: w, height: w / 1.5, left: -size * 1.01, top: -size * 0.04 }}
+          />
+        </View>
+        <TailTie kind={look.tie} size={size} />
+      </Animated.View>
+      <View style={{ width: size, height: size * 0.98, overflow: 'hidden' }}>
+        <View style={[{ width: size, height: size * 0.98 }, tint(coat)]}>
+          <Image accessible={false} source={art} style={{ width: w, height: w / 1.5 }} />
+          <Fur size={size} kind={look.texture} />
+        </View>
+        <Details size={size} look={look} />
+        {children}
+      </View>
+    </>
+  );
+}
+
+// No panel registration, blinking, listeners or gesture recognizers in album portraits.
+export const Portrait = memo(function Portrait({ outfit }: { outfit: Outfit }) {
+  const size = 34;
+  return (
+    <View pointerEvents="none" style={{ width: size * 1.25, height: size, marginTop: size * 0.16 }}>
+      <Drawing
+        size={size}
+        look={{ ...original, ...outfit }}
+        tailStyle={{ transform: [{ rotate: '32deg' }, { scaleY: tailLengths[outfit.length] }] }}
+      />
+    </View>
+  );
+});
+
 export function Oyen({
   size = 42,
   panel = false,
@@ -331,7 +425,7 @@ export function Oyen({
       { rotate: dx.value * 19 + 'deg' },
     ],
   }));
-  const length = { short: 0.78, normal: 1, long: 1.12 }[look.length];
+  const length = tailLengths[look.length];
   const tail = useAnimatedStyle(() => ({
     transform: [
       { rotate: (peek ? 49 : sleeping ? 45 : pending ? 18 : 32) + Math.max(-1, Math.min(1, wag.value)) * 14 + 'deg' },
@@ -348,7 +442,7 @@ export function Oyen({
   }));
   const eye = useAnimatedStyle(() => ({ opacity: 1 - blink.value, transform: [{ scaleY: 1 - blink.value }] }));
   if (hidden || !ready) return null;
-  const w = size * 1.45;
+
   const frame = { width: Math.max(48, size * 1.25), height: Math.max(48, size * 0.98) };
   const cat = !visible ? (
     <View style={frame} />
@@ -370,38 +464,7 @@ export function Oyen({
         <Animated.View pointerEvents="none" style={[{ width: size * 1.25, height: size * 0.98 }, pull]}>
           {roam && size >= 64 && <Ripples size={size} />}
           <Animated.View style={[{ width: size, height: size * 0.98 }, face]}>
-            {/* The pivot stays inside the cheek, even during a tug or a spring overshoot. */}
-            <Animated.View
-              style={[
-                {
-                  position: 'absolute',
-                  overflow: 'hidden',
-                  width: size * 0.44,
-                  height: size * 0.92,
-                  left: size * 0.49,
-                  bottom: size * 0.24,
-                  transformOrigin: 'bottom',
-                },
-                tail,
-              ]}
-            >
-              <View
-                style={[{ width: size * 0.44, height: size * 0.92 }, tint(look.tail === 'match' ? coat : look.tail)]}
-              >
-                <Image
-                  accessible={false}
-                  source={art}
-                  style={{ width: w, height: w / 1.5, left: -size * 1.01, top: -size * 0.04 }}
-                />
-              </View>
-              <TailTie kind={look.tie} size={size} />
-            </Animated.View>
-            <View style={{ width: size, height: size * 0.98, overflow: 'hidden' }}>
-              <View style={[{ width: size, height: size * 0.98 }, tint(coat)]}>
-                <Image accessible={false} source={art} style={{ width: w, height: w / 1.5 }} />
-                <Fur size={size} kind={look.texture} />
-              </View>
-              <Details size={size} look={look} />
+            <Drawing look={look} size={size} tailStyle={tail}>
               {[0.282, 0.723].map((x) => (
                 <Animated.View
                   key={x}
@@ -431,7 +494,7 @@ export function Oyen({
                   />
                 </Animated.View>
               ))}
-            </View>
+            </Drawing>
           </Animated.View>
           {size >= 60 && !happy && <Signal size={size} mood={mood} />}
         </Animated.View>
