@@ -291,7 +291,13 @@ function Book({ id }: { id: string }) {
           <T face="title">{tabs[tab].title}</T>
         )}
         <View style={s.grow} />
-        <Oyen size={43} rest={!!overlay} joy={sync.posted} />
+        {home ? (
+          <T face="label" tone={colors.muted} style={{ flexShrink: 1, fontSize: 10 }}>
+            {deviceBook ? 'UJI OFFLINE' : __DEV__ ? 'SERVER UJI' : ''}
+          </T>
+        ) : (
+          <Oyen size={43} nap={hidden} rest={!!overlay} joy={sync.posted} />
+        )}
         {tab !== 'plans' && (
           <Button
             title="Rencana"
@@ -329,6 +335,8 @@ function Book({ id }: { id: string }) {
                 <SyncPanel sync={sync} accounts={all} hidden={hidden} />
                 {(home || tab === 'analysis') && (
                   <Balance
+                    joy={sync.posted}
+                    covered={!!overlay}
                     standalone={tab === 'analysis'}
                     categories={categories.data ?? []}
                     accountIds={all

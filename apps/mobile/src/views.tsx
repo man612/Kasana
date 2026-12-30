@@ -8,12 +8,14 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-react-native';
+import { useContext } from 'react';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from './api';
 import { MonthNav } from './calendar';
 import { CashFlow } from './cash-flow';
+import { Breakdown, HistoryLine, seriesColor } from './charts';
 import { deviceBook } from './device-book';
 import {
   categoryName,
@@ -29,6 +31,8 @@ import {
   type Entry,
   type Summary,
 } from './ledger';
+import { Oyen, Companion } from './mascot';
+import { Loading } from './ui';
 import {
   Amount,
   Empty,
@@ -51,6 +55,8 @@ import {
 import { Wealth } from './wealth';
 export function Balance({
   standalone,
+  joy,
+  covered,
   total,
   zone,
   hidden,
@@ -61,11 +67,14 @@ export function Balance({
   categories: Category[];
   accountIds: string;
   standalone: boolean;
+  joy: number;
+  covered: boolean;
   total: number;
   zone: Zone;
   hidden: boolean;
   toggle: () => void;
 }) {
+  const { coat } = useContext(Companion);
   const [analysis, setAnalysis] = useState('expense');
   const [expanded, expand] = useState(false);
   const [offset, setOffset] = useState(0);
@@ -122,10 +131,15 @@ export function Balance({
       ) : (
         <>
           <Notice message={breakdown.error?.message} />
-          {breakdown.isPending && <T tone={colors.muted}>Memuat kategori…</T>}
+          {breakdown.isPending && <Loading label="Memuat kategori…" />}
           {breakdown.data && (
             <>
-              <T face="title">{show(totalSpent)}</T>
+              <Breakdown
+                label="Pengeluaran bersih"
+                amount={show(totalSpent)}
+                hidden={hidden}
+                values={spending.map(([, r]) => r.amount)}
+              />
               <T tone={colors.muted}>
                 Pengembalian dana mengurangi pengeluaran pada bulan asalnya. Transfer dan jadwal yang belum dibayar
                 tidak dihitung.
@@ -143,7 +157,7 @@ export function Balance({
                     {!hidden && (
                       <View style={s.row}>
                         <View style={s.grow}>
-                          <Progress fraction={percentage / 100} tone={index === 0 ? colors.expense : colors.lavender} />
+                          <Progress fraction={percentage / 100} tone={seriesColor(index)} />
                         </View>
                         <T face="caption" tone={colors.muted}>
                           {Math.round(percentage)}%
@@ -180,7 +194,18 @@ export function Balance({
           </Tap>
         </View>
         <Amount value={show(total)} large tone={colors.paper} />
-        <View style={{ flex: 1, minHeight: 80 }} />
+        <View style={{ flex: 1, minHeight: 102 }} />
+        {coat !== 'off' && (
+          <View style={{ position: 'absolute', right: space.md, bottom: space.sm, alignItems: 'center' }}>
+            <Oyen
+              size={72}
+              nap={hidden}
+              rest={covered || expanded}
+              joy={joy}
+              lift={accountIds ? () => expand(true) : undefined}
+            />
+          </View>
+        )}
         <T face="label" tone={colors.paper}>
           RUPIAH / {zone}
         </T>
@@ -326,7 +351,17 @@ export function Detail({
 }) {
   return (
     <Card>
-      <T face="title">{money(entry.amount)}</T>
+      <Amount
+        large
+        value={money(entry.amount)}
+        tone={
+          entry.transferNature !== 'not_transfer'
+            ? colors.lavender
+            : entry.transactionType === 'income'
+              ? colors.mint
+              : colors.expense
+        }
+      />
       <T>{entry.note || 'Tanpa catatan'}</T>
       <T tone={colors.muted}>
         {localTime(entry.time, zone).slice(0, 16).replace('T', ' ')} {zone} ·{' '}
@@ -373,14 +408,15 @@ export function BalanceHistory({ account, zone, hidden }: { account: Account; zo
           </T>
           <MonthNav first={first} offset={offset} move={move} />
           <Notice message={history.error?.message} />
-          {history.isPending && <T>Memuat saldo…</T>}
+          {history.isPending && <Loading label="Memuat saldo…" />}
           {report && (
             <>
               <Card>
                 <T face="caption" tone={colors.muted}>
                   {offset ? 'Saldo akhir bulan' : 'Saldo bulan ini'}
                 </T>
-                <T face="title">{show(report.days[0]?.balance ?? report.opening)}</T>
+                <Amount value={show(report.days[0]?.balance ?? report.opening)} large />
+                {!hidden && <HistoryLine report={report} />}
                 <T tone={colors.muted}>Saldo awal {show(report.opening)}</T>
               </Card>
               {report.days.length === 0 ? (

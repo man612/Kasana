@@ -1,8 +1,10 @@
 import { useMutation } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
+import { Wallet } from 'lucide-react-native';
 import { useState } from 'react';
 
 import { api, ApiError } from './api';
+import { Pick } from './controls';
 import { categoryName, localTime, money, parseStatement, type Account, type Category, type Zone } from './ledger';
 import { Button, Card, Choices, Field, Notice, Sheet, T, colors, sizes } from './ui';
 
@@ -94,7 +96,9 @@ export function ImportReview({
     >
       {!review ? (
         <>
-          <Choices
+          <Pick
+            inline
+            icon={Wallet}
             title="Rekening tujuan"
             value={id}
             select={setId}
@@ -123,7 +127,14 @@ export function ImportReview({
             {review.source.name} · {zone}
           </T>
           {review.lines.map((line) => (
-            <Card key={line.reference}>
+            <Card
+              key={line.reference}
+              style={{
+                backgroundColor: line.include ? colors.panel : colors.bg,
+                borderLeftWidth: 3,
+                borderLeftColor: !line.include ? colors.border : line.delta < 0 ? colors.expense : colors.mint,
+              }}
+            >
               <T tone={colors.muted} face="caption">
                 {line.reference} · {localTime(line.time, zone).slice(0, 16).replace('T', ' ')}
               </T>

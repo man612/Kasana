@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { api } from './api';
 import { localTime, money, period, type Zone } from './ledger';
-import { Card, Enter, Notice, T, s, colors, space, radius, sizes } from './ui';
+import { Loading, Amount, Tap, Card, Enter, Notice, T, s, colors, space, radius, sizes } from './ui';
 
 type Month = { periodStart: string; income: number; expenses: number; netFlow: number };
 const monthName = (day: string) =>
@@ -44,18 +44,20 @@ export function CashFlow({
   const selected = rows[index];
   const peak = Math.max(1, ...rows.flatMap((m) => [m.income, m.expenses]));
   const show = (value: number) => (hidden ? '••••••' : money(value));
-  if (!selected) return <Notice message={flow.error?.message ?? 'Memuat arus kas…'} />;
+  if (flow.isPending) return <Loading label="Memuat arus kas…" />;
+  if (!selected) return <Notice message={flow.error?.message ?? 'Belum ada data bulan ini.'} />;
   return (
     <Enter>
       <Card>
         <T face="caption" tone={colors.muted}>
           SELISIH BERSIH · {monthName(selected.periodStart).toUpperCase()} {selected.periodStart.slice(0, 4)} · {zone}
         </T>
-        <T face="title">{show(selected.netFlow)}</T>
+        <Amount large value={show(selected.netFlow)} />
         {!hidden && (
           <View style={{ flexDirection: 'row' }}>
             {rows.map((m, i) => (
-              <Pressable
+              <Tap
+                feedback
                 key={m.periodStart}
                 accessibilityRole="button"
                 accessibilityState={{ selected: i === index }}
@@ -96,7 +98,7 @@ export function CashFlow({
                 <T face="caption" tone={i === index ? colors.text : colors.muted}>
                   {monthName(m.periodStart)}
                 </T>
-              </Pressable>
+              </Tap>
             ))}
           </View>
         )}

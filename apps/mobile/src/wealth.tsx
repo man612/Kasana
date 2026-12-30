@@ -3,7 +3,9 @@ import { useQuery } from '@tanstack/react-query';
 import { View } from 'react-native';
 
 import { api } from './api';
+import { Breakdown } from './charts';
 import { localTime, money, type Zone } from './ledger';
+import { Loading } from './ui';
 import { Card, Enter, Notice, T, colors, s } from './ui';
 
 export function Wealth({ end, zone, hidden }: { end: string; zone: Zone; hidden: boolean }) {
@@ -19,6 +21,7 @@ export function Wealth({ end, zone, hidden }: { end: string; zone: Zone; hidden:
   });
   const point = report.data?.points[0];
   const show = (n: number) => (hidden ? '••••••' : money(n));
+  if (report.isPending) return <Loading label="Menghitung aset…" />;
   if (!point)
     return (
       <Notice message={report.error?.message ?? (report.isPending ? 'Menghitung aset…' : 'Belum ada data aset.')} />
@@ -37,7 +40,12 @@ export function Wealth({ end, zone, hidden }: { end: string; zone: Zone; hidden:
         <T face="caption" tone={colors.muted}>
           KEKAYAAN BERSIH · {point.date} · {zone}
         </T>
-        <T face="title">{show(point.netWorth)}</T>
+        <Breakdown
+          label="Aset dan kewajiban"
+          amount={show(point.netWorth)}
+          hidden={hidden}
+          values={[Math.abs(point.liabilitiesTotal), point.assetsTotal]}
+        />
         <View style={s.line} />
         <T tone={colors.mint} face="button">
           Aset · {show(point.assetsTotal)}

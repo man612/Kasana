@@ -4,8 +4,9 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from './api';
+import { Breakdown, seriesColor } from './charts';
 import { amount, money, localTime, type Zone } from './ledger';
-import { Button, Card, Field, Notice, Sheet, T, colors, s } from './ui';
+import { Loading, Button, Card, Field, Notice, Sheet, T, colors, s } from './ui';
 
 type Position = {
   symbol: string;
@@ -144,24 +145,30 @@ export function Positions({
         </>
       ) : (
         <>
-          {list.isPending && <T>Memuat portofolio…</T>}
+          {list.isPending && <Loading label="Memuat portofolio…" />}
           {list.data && (
             <Card>
-              <T tone={colors.muted}>Nilai aset manual</T>
-              <T face="title">{show(value)}</T>
+              <Breakdown
+                label="Nilai aset manual"
+                amount={show(value)}
+                hidden={hidden}
+                values={list.data.map((r) => r.value)}
+              />
               <T>Modal · {show(capital)}</T>
               <T tone={hidden ? colors.muted : value >= capital ? colors.mint : colors.expense}>
                 Selisih · {show(value - capital)}
               </T>
             </Card>
           )}
-          {list.data?.map((row) => (
+          {list.data?.map((row, i) => (
             <Card key={row.symbol}>
               <View style={s.spread}>
                 <T style={s.grow} face="button">
                   {row.name}
                 </T>
-                <T>{row.symbol}</T>
+                <T tone={seriesColor(i)} face="label">
+                  {row.symbol}
+                </T>
               </View>
               <T face="section">{show(row.value)}</T>
               <T tone={colors.muted}>

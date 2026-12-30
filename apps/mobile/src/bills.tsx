@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import { api } from './api';
 import { money, type Account } from './ledger';
-import { Button, Card, Notice, Sheet, T, colors } from './ui';
+import { Amount, Button, Card, Notice, Sheet, T, colors } from './ui';
 
 export const frequencies = {
   weekly: 'Mingguan',
@@ -90,9 +90,7 @@ export function BillReview({
       <Card>
         <T face="button">{bill.name}</T>
         <T tone={colors.muted}>Jatuh tempo {bill.currentPeriod?.dueDate}</T>
-        <T face="title" tone={colors.expense}>
-          {money(-(bill.expectedAmount ?? 0))}
-        </T>
+        <Amount large tone={colors.expense} value={money(-(bill.expectedAmount ?? 0))} />
         <T>
           {source.name} · {money(source.currentBalance)}
         </T>

@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { CloudUpload, RefreshCw } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform, View } from 'react-native';
 
@@ -176,13 +177,16 @@ export function SyncPanel({
   const name = (id: string) => accounts.find((a) => a.id === id)?.name ?? 'Rekening';
   return (
     <Card>
-      <T face="button">
-        {busy
-          ? 'Menyinkronkan…'
-          : sync.cancelling
-            ? 'Pembatalan menunggu server'
-            : queue.length + ' transaksi menunggu'}
-      </T>
+      <View style={s.row}>
+        <CloudUpload color={colors.accent} size={24} />
+        <T face="button" style={s.grow}>
+          {busy
+            ? 'Menyinkronkan…'
+            : sync.cancelling
+              ? 'Pembatalan menunggu server'
+              : queue.length + ' transaksi menunggu'}
+        </T>
+      </View>
       <T tone={colors.muted}>
         Saldo utama mengikuti server.{' '}
         {Platform.OS === 'web'
@@ -191,7 +195,7 @@ export function SyncPanel({
       </T>
       <Notice message={problem} />
       <Button title="Lihat antrean" variant="soft" onPress={() => select(head.key)} />
-      {!busy && <Button title="Kirim ulang" onPress={sync.retry} />}
+      {!busy && <Button icon={RefreshCw} title="Kirim ulang" onPress={sync.retry} />}
       {!!review && (
         <Sheet title="Antrean transaksi" close={() => select('')}>
           {queue.map((item, i) => (

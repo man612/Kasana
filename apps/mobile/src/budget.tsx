@@ -6,7 +6,7 @@ import { View } from 'react-native';
 
 import { api } from './api';
 import { amount, categoryName, money, type Category } from './ledger';
-import { Button, Card, Choices, Field, Notice, Sheet, T, colors, s } from './ui';
+import { Amount, Progress, Loading, Button, Card, Choices, Field, Notice, Sheet, T, colors, s } from './ui';
 
 export function BudgetSheet({
   id,
@@ -114,7 +114,7 @@ export function BudgetSheet({
         )}
       </View>
       <Notice message={periods.error?.message ?? view.error?.message} />
-      {periods.isPending || (period && view.isPending) ? <T>Memuat anggaran…</T> : null}
+      {periods.isPending || (period && view.isPending) ? <Loading label="Memuat anggaran…" /> : null}
       {edit ? (
         <>
           <T face="button">{edit.name}</T>
@@ -139,13 +139,19 @@ export function BudgetSheet({
           <>
             <Card>
               <T tone={colors.muted}>Sisa anggaran</T>
-              <T face="title">{show(report.header.totalAvailable)}</T>
+              <Amount large value={show(report.header.totalAvailable)} />
               <T>Alokasi · {show(report.header.totalAssigned)}</T>
               <T>Pengeluaran bersih · {show(-report.header.totalActivity)}</T>
             </Card>
             {report.lines.map((line) => (
               <Card key={line.lineId}>
                 <T face="button">{line.name}</T>
+                {!hidden && line.assigned > 0 && (
+                  <Progress
+                    fraction={-line.activity / line.assigned}
+                    tone={line.available < 0 ? colors.expense : colors.accent}
+                  />
+                )}
                 <T>
                   {show(-line.activity)} dari {show(line.assigned)}
                 </T>

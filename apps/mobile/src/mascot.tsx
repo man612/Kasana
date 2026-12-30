@@ -49,7 +49,19 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
 }
 
 const art = require('../assets/oyen.png');
-export function Oyen({ size = 42, rest = false, joy = 0 }: { size?: number; rest?: boolean; joy?: number }) {
+export function Oyen({
+  size = 42,
+  rest = false,
+  joy = 0,
+  nap = false,
+  lift,
+}: {
+  size?: number;
+  rest?: boolean;
+  joy?: number;
+  nap?: boolean;
+  lift?: () => void;
+}) {
   const { coat, lively } = useContext(Companion);
   const reduced = useReducedMotion();
   const hop = useSharedValue(0),
@@ -92,7 +104,11 @@ export function Oyen({ size = 42, rest = false, joy = 0 }: { size?: number; rest
   }, [happy, play, wag, hop]);
   const dx = useSharedValue(0),
     dy = useSharedValue(0);
-  const stroke = () => react(true);
+  const canLift = !!lift;
+  const stroke = (up: boolean) => {
+    if (up) lift?.();
+    else react(true);
+  };
   const drag = Gesture.Pan()
     .enabled(play)
     .minDistance(4)
@@ -101,16 +117,16 @@ export function Oyen({ size = 42, rest = false, joy = 0 }: { size?: number; rest
       dy.value = Math.max(-1, Math.min(1, e.translationY / size));
       wag.value = withSpring(-dx.value * 1.3, { stiffness: 210, damping: 15 });
     })
-    .onFinalize((_, ok) => {
+    .onFinalize((e, ok) => {
       dx.value = withSpring(0, motion.spring);
       dy.value = withSpring(0, motion.spring);
       wag.value = withSpring(0, { stiffness: 180, damping: 11 });
-      if (ok) scheduleOnRN(stroke);
+      if (ok) scheduleOnRN(stroke, canLift && e.translationY < -40 && Math.abs(e.translationX) < 60);
     });
   const pull = useAnimatedStyle(() => ({
     transform: [
       { translateX: dx.value * size * 0.24 },
-      { translateY: dy.value * size * 0.22 - hop.value * size * 0.13 },
+      { translateY: dy.value * size * (canLift ? 0.62 : 0.22) - hop.value * size * 0.13 },
       { rotate: dx.value * 19 + 'deg' },
     ],
   }));
@@ -135,6 +151,7 @@ export function Oyen({ size = 42, rest = false, joy = 0 }: { size?: number; rest
     <GestureDetector gesture={drag}>
       <Tap
         accessibilityLabel="Elus Oyen"
+        accessibilityHint={canLift ? 'Tarik ke atas untuk membuka analisis' : undefined}
         accessibilityRole="button"
         feedback
         onPress={() => react(true)}
@@ -179,7 +196,7 @@ export function Oyen({ size = 42, rest = false, joy = 0 }: { size?: number; rest
                     backgroundColor: '#EF8527',
                     borderRadius: size,
                   },
-                  happy ? { opacity: 1 } : eye,
+                  happy || nap ? { opacity: 1 } : eye,
                 ]}
               >
                 <View

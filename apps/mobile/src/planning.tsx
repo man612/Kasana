@@ -1,7 +1,23 @@
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
-import { CalendarPlus, Plus } from 'lucide-react-native';
+import {
+  CalendarPlus,
+  Plus,
+  CarFront,
+  ChartNoAxesCombined,
+  Landmark,
+  PieChart,
+  ReceiptText,
+} from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  useReducedMotion,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { api } from './api';
 import { BillReview, frequencies, type Bill } from './bills';
@@ -10,9 +26,34 @@ import { Calendar } from './calendar';
 import { deviceBook } from './device-book';
 import { forecast, manualBill, upcomingBills, type Projection } from './forecast';
 import { amount, localTime, money, type Category, type Zone, type Account, type Entry } from './ledger';
+import { motion } from './motion';
 import { Positions } from './positions';
-import { Button, Card, Choices, Enter, Field, Notice, Sheet, T, s, colors } from './ui';
+import {
+  Tap,
+  Loading,
+  Empty,
+  Amount,
+  radius,
+  space,
+  Button,
+  Card,
+  Choices,
+  Enter,
+  Field,
+  Notice,
+  Sheet,
+  T,
+  s,
+  colors,
+} from './ui';
 
+const symbols = {
+  vehicles: CarFront,
+  loans: Landmark,
+  portfolios: ChartNoAxesCombined,
+  budgets: PieChart,
+  subscriptions: ReceiptText,
+};
 const names = {
   vehicles: 'Garasi',
   loans: 'Pinjaman',
@@ -23,6 +64,7 @@ const names = {
 type Family = keyof typeof names;
 type Vehicle = {
   id: string;
+  vehicleClass?: string;
   make: string;
   model: string;
   year: number;
@@ -154,8 +196,47 @@ export function Planning({
           ].join(' · '),
         }))
       : data.data;
-  return (
-    <Enter>
+  const [focus, focusFamily] = useState(false);
+  const Symbol = symbols[kind];
+  const directory = !deviceBook && (
+    <View style={[s.row, { gap: space.xs }]}>
+      {(Object.keys(names) as Family[]).map((key) => {
+        const Icon = symbols[key],
+          selected = focus && kind === key;
+        return (
+          <Tap
+            feedback
+            key={key}
+            accessibilityRole="button"
+            accessibilityLabel={names[key]}
+            accessibilityState={{ selected }}
+            onPress={() => {
+              select(key);
+              focusFamily(!selected);
+            }}
+            style={[s.grow, { alignItems: 'center', gap: space.sm }]}
+          >
+            <View
+              style={[s.icon, { borderRadius: radius.round, backgroundColor: selected ? colors.accent : colors.panel }]}
+            >
+              <Icon color={selected ? colors.ink : colors.accent} size={21} />
+            </View>
+            <T
+              face="caption"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={{ fontSize: 12 }}
+              tone={selected ? colors.accent : colors.text}
+            >
+              {names[key]}
+            </T>
+          </Tap>
+        );
+      })}
+    </View>
+  );
+  const calendar = (
+    <>
       <View style={s.spread}>
         <T face="section">Kalender</T>
         <Button
@@ -184,9 +265,7 @@ export function Planning({
           {balance === null ? (
             <Notice message="Saldo proyeksi di luar batas." />
           ) : (
-            <T face="section" tone={!hidden && balance < 0 ? colors.expense : colors.text}>
-              {show(balance)}
-            </T>
+            <Amount tone={!hidden && balance < 0 ? colors.expense : colors.text} value={show(balance)} />
           )}
         </Card>
       ))}
@@ -197,7 +276,8 @@ export function Planning({
         </T>
       )}
       {visibleBills.map(({ day: dueDate, source, bill }) => (
-        <Pressable
+        <Tap
+          feedback
           key={bill.id}
           accessibilityRole="button"
           accessibilityLabel={'Tinjau tagihan ' + bill.name}
@@ -212,8 +292,8 @@ export function Planning({
             </T>
           </View>
           <T>{show(-bill.expectedAmount)}</T>
-          <T tone={colors.mint}>›</T>
-        </Pressable>
+          <T tone={colors.accent}>›</T>
+        </Tap>
       ))}
       {ready && schedule.data && !visibleBills.length && visible.length === 0 && !schedule.hasNextPage && (
         <T tone={colors.muted}>
@@ -221,7 +301,8 @@ export function Planning({
         </T>
       )}
       {visible.map((r) => (
-        <Pressable
+        <Tap
+          feedback
           key={r.id}
           accessibilityRole="button"
           accessibilityLabel={'Periksa jadwal ' + (r.note || 'transaksi')}
@@ -241,8 +322,8 @@ export function Planning({
             </T>
           </View>
           <T>{show((r.transactionType === 'income' ? 1 : -1) * r.amount)}</T>
-          <T tone={colors.mint}>›</T>
-        </Pressable>
+          <T tone={colors.accent}>›</T>
+        </Tap>
       ))}
       {schedule.hasNextPage && (
         <Button
@@ -252,25 +333,50 @@ export function Planning({
           onPress={() => void schedule.fetchNextPage()}
         />
       )}
-      <View style={s.line} />
+    </>
+  );
+  return (
+    <Enter>
+      {directory}
+      {!focus && calendar}
       {!deviceBook && (
         <>
-          <T face="section">Kelola keuangan</T>
-          <Choices items={names} value={kind} select={(k) => select(k as Family)} />
+          <View style={s.line} />
+          <View style={s.spread}>
+            <T face="section">{names[kind]}</T>
+            {focus && <Button title="Ke kalender" variant="link" onPress={() => focusFamily(false)} />}
+          </View>
+
+          {!resources && data.isFetching && <Loading />}
+          {resources?.length === 0 && (
+            <Empty
+              icon={Symbol}
+              title={
+                {
+                  budgets: 'Belum ada anggaran.',
+                  vehicles: 'Belum ada kendaraan.',
+                  subscriptions: 'Belum ada tagihan.',
+                  loans: 'Belum ada pinjaman.',
+                  portfolios: 'Belum ada portofolio.',
+                }[kind]
+              }
+            />
+          )}
           <Notice message={data.error?.message} />
           {resources?.map((d) => (
             <Card key={d.id}>
-              <T face="button">{d.name}</T>
+              {d.vehicle && <GarageLane vehicle={d.vehicle} />}
+              <View style={s.row}>
+                <Symbol color={colors.accent} size={21} />
+                <T style={s.grow} face="section">
+                  {d.name}
+                </T>
+              </View>
               <T tone={colors.muted}>{d.info}</T>
               {kind === 'portfolios' && <Button title="Lihat aset" variant="soft" onPress={() => openPortfolio(d)} />}
               {kind === 'budgets' && <Button variant="soft" title="Kelola anggaran" onPress={() => openBudget(d.id)} />}
               {d.vehicle && (
                 <>
-                  <T tone={colors.muted} face="caption">
-                    {d.vehicle.currentMileage === null
-                      ? 'Jarak belum dicatat'
-                      : d.vehicle.currentMileage.toLocaleString('id-ID') + ' km'}
-                  </T>
                   <Button title="Detail kendaraan" variant="soft" onPress={() => editVehicle(d.vehicle)} />
                 </>
               )}
@@ -353,6 +459,7 @@ export function Planning({
           )}
         </>
       )}
+      {focus && calendar}
     </Enter>
   );
 }
@@ -536,6 +643,7 @@ function VehicleSheet({
         if (!update.isPending) close();
       }}
     >
+      <GarageLane vehicle={vehicle} />
       <T face="section">
         {vehicle.make} {vehicle.model} · {vehicle.year}
       </T>
@@ -569,5 +677,42 @@ function VehicleSheet({
         </>
       )}
     </Sheet>
+  );
+}
+
+// A physical garage marker, not a picture of the user's exact vehicle.
+function GarageLane({ vehicle }: { vehicle: Vehicle }) {
+  const reduced = useReducedMotion();
+  const offset = useSharedValue(0);
+  const slide = useAnimatedStyle(() => ({
+    transform: [{ translateX: offset.value }, { rotate: offset.value * 0.06 + 'deg' }],
+  }));
+  return (
+    <Tap
+      feedback
+      accessibilityLabel="Gerakkan kendaraan"
+      accessibilityRole="button"
+      onPress={() => {
+        if (!reduced) offset.value = withSequence(withTiming(54, { duration: 380 }), withSpring(0, motion.spring));
+      }}
+      style={{ borderRadius: radius.control, overflow: 'hidden', backgroundColor: colors.bg, padding: space.md }}
+    >
+      <View style={[s.spread, { minHeight: 68 }]}>
+        <Animated.View style={slide}>
+          <T style={{ fontSize: 46, lineHeight: 62 }}>
+            {vehicle.vehicleClass === 'motorcycle' ? '🛵' : vehicle.vehicleClass === 'suv' ? '🚙' : '🚗'}
+          </T>
+        </Animated.View>
+        <View style={s.compact}>
+          <T face="label" tone={colors.accent}>
+            ODOMETER
+          </T>
+          <T face="section">
+            {vehicle.currentMileage === null ? '—' : vehicle.currentMileage.toLocaleString('id-ID') + ' km'}
+          </T>
+        </View>
+      </View>
+      <View style={{ borderColor: colors.muted, borderTopWidth: 1, borderStyle: 'dashed' }} />
+    </Tap>
   );
 }
