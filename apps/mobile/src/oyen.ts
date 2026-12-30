@@ -127,3 +127,27 @@ export function roamingSpace(width: number, size: number) {
 export function nextStop(current: number, seed: number) {
   return current > 0.5 ? 0.05 + seed * 0.32 : 0.63 + seed * 0.32;
 }
+
+export type Attention = 'field' | 'private' | 'none';
+export function expression({
+  privateMode,
+  pending,
+  attention,
+  review,
+  empty,
+  resting,
+}: {
+  privateMode: boolean;
+  pending: boolean;
+  attention: Attention;
+  review: boolean;
+  empty: boolean;
+  resting: boolean;
+}) {
+  if (privateMode || attention === 'private') return 'asleep';
+  if (pending) return 'waiting';
+  if (attention === 'field') return 'focused';
+  if (review) return 'checking';
+  if (resting) return 'asleep';
+  return empty ? 'curious' : 'idle';
+}

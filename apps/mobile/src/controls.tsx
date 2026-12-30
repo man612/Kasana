@@ -5,47 +5,66 @@ import Animated, { useAnimatedStyle, withSpring } from 'react-native-reanimated'
 
 import { Calendar } from './calendar';
 import { localTime, money, type Zone } from './ledger';
-import { colors, radius, s, sizes, space, motion, Tap, Field, T, Sheet } from './ui';
+import { useFieldAttention } from './mascot';
+import { entryStyle, colors, radius, s, sizes, space, motion, Tap, Field, T, Sheet } from './ui';
 
 type Selection = { items: Record<string, string>; value: string; select: (value: string) => void };
 export function Segment({ items, value, select }: Selection) {
   const [width, measure] = useState(0);
   const keys = Object.keys(items);
+  const { width: screen, fontScale } = useWindowDimensions();
+  const stacked = screen / fontScale < 285;
+  const icons = screen / fontScale >= 385;
   const w = width / keys.length;
   const active = useAnimatedStyle(() => ({
     transform: [{ translateX: withSpring(w * keys.indexOf(value), motion.spring) }],
   }));
   return (
-    <View style={{ padding: 4, borderRadius: radius.round, backgroundColor: colors.panel }}>
-      <View style={{ flexDirection: 'row' }} onLayout={(e) => measure(e.nativeEvent.layout.width)}>
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            {
-              position: 'absolute',
-              width: w,
-              top: 0,
-              bottom: 0,
-              borderRadius: radius.round,
-              backgroundColor: colors.raised,
-            },
-            active,
-          ]}
-        />
-        {keys.map((k) => (
-          <Tap
-            key={k}
-            accessibilityRole="radio"
-            aria-checked={k === value}
-            feedback
-            style={[s.grow, s.touch]}
-            onPress={() => select(k)}
-          >
-            <T adjustsFontSizeToFit numberOfLines={1} face="button" tone={k === value ? colors.accent : colors.muted}>
-              {items[k]}
-            </T>
-          </Tap>
-        ))}
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel="Jenis transaksi"
+      style={{ padding: 4, borderRadius: stacked ? radius.control : radius.round, backgroundColor: colors.panel }}
+    >
+      <View style={{ flexDirection: stacked ? 'column' : 'row' }} onLayout={(e) => measure(e.nativeEvent.layout.width)}>
+        {!stacked && (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              {
+                position: 'absolute',
+                width: w,
+                top: 0,
+                bottom: 0,
+                borderRadius: radius.round,
+                backgroundColor: colors.raised,
+              },
+              active,
+            ]}
+          />
+        )}
+        {keys.map((k) => {
+          const { icon: Icon, tone } = entryStyle[k as keyof typeof entryStyle];
+          return (
+            <Tap
+              key={k}
+              accessibilityRole="radio"
+              aria-checked={k === value}
+              feedback
+              style={[
+                !stacked && s.grow,
+                s.touch,
+                { gap: space.xs },
+                stacked && k === value && { backgroundColor: colors.raised },
+              ]}
+              onPress={() => select(k)}
+            >
+              {(icons || stacked) && <Icon size={sizes.smallIcon} color={k === value ? tone : colors.muted} />}
+              <T face="button" tone={k === value ? tone : colors.muted}>
+                {items[k]}
+              </T>
+            </Tap>
+          );
+        })}
       </View>
     </View>
   );
@@ -135,6 +154,7 @@ export function RupiahInput({
   title?: string;
 }) {
   const { width } = useWindowDimensions();
+  const attention = useFieldAttention();
   const points = Math.min(38, Math.max(21, (width - 96) / (0.66 * (money(Number(value)).length + 1))));
   return (
     <View style={[s.row, { justifyContent: 'center', gap: space.xs }]}>
@@ -142,6 +162,7 @@ export function RupiahInput({
         Rp
       </T>
       <TextInput
+        {...attention}
         accessibilityLabel={title}
         value={value ? money(Number(value)).slice(2) : ''}
         onChangeText={(v) => change(v.replace(/\./g, ''))}

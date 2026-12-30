@@ -25,7 +25,7 @@ import {
   type Pending,
   type Entry,
 } from './ledger';
-import { Button, Card, Choices, Field, Notice, Sheet, T, colors, s, space } from './ui';
+import { EntryHeading, Perforation, Button, Card, Choices, Field, Notice, Sheet, T, colors, s, space } from './ui';
 
 const digits = (v: string) => v.replace(/\D/g, '').slice(0, 12);
 export function AccountForm({ hidden, done, close }: { hidden: boolean; done: () => void; close: () => void }) {
@@ -124,7 +124,7 @@ export function TransactionForm({
   const [payment, setPayment] = useState(loan ? 'bankTransfer' : 'qris');
   const [category, setCategory] = useState(refund?.categoryId || '');
   const [note, setNote] = useState(loan ? 'Bayar pokok ' + loan.name : refund ? 'Pengembalian dana' : '');
-  const [review, setReview] = useState<Pending>();
+  const [review, setReview] = useState<ReturnType<typeof command>>();
   const [error, setError] = useState('');
   const source = accounts.find((a) => a.id === sourceId);
   const destination = loan ?? accounts.find((a) => a.id === dest);
@@ -187,6 +187,7 @@ export function TransactionForm({
   return (
     <Sheet
       concealed={hidden}
+      pending={projected || submit.isPending}
       step={review ? 'review' : 'input'}
       title={
         loan
@@ -207,18 +208,19 @@ export function TransactionForm({
       {projected && <T tone={colors.muted}>Saldo perkiraan sudah memperhitungkan antrean sebelumnya.</T>}
       {review ? (
         <>
-          <Card>
-            <T tone={colors.muted}>
-              {loan ? 'Pembayaran pokok' : isTransfer ? 'Transfer' : kind === 'expense' ? 'Pengeluaran' : 'Pemasukan'}
-            </T>
+          <Card style={{ overflow: 'hidden', gap: space.md }}>
+            <EntryHeading
+              kind={kind}
+              label={
+                loan ? 'Pembayaran pokok' : isTransfer ? 'Transfer' : kind === 'expense' ? 'Pengeluaran' : 'Pemasukan'
+              }
+            />
             <T face="balance" numberOfLines={1} adjustsFontSizeToFit>
-              {money(Number(value))}
+              {money(review.body.payload.amount)}
             </T>
-            {!planning && !!past && (
-              <T>
-                {past} · 12.00 {zone}
-              </T>
-            )}
+            <T face="caption" tone={colors.muted}>
+              {localTime(review.body.payload.time, zone).slice(0, 16).replace('T', ' · ').replace(':', '.')} {zone}
+            </T>
             <T>
               {source?.name}
               {isTransfer ? ' → ' + destination?.name : ' • ' + (cats[selected] ?? 'Pengembalian')}
@@ -227,8 +229,10 @@ export function TransactionForm({
               {payments[payment as keyof typeof payments]}
               {note ? ' · ' + note : ''}
             </T>
-            <View style={s.line} />
-            <T>{planning ? 'Proyeksi pada ' + date : 'Saldo sesudahnya'}</T>
+            <Perforation />
+            <T tone={colors.muted} face="caption">
+              {planning ? 'Proyeksi pada ' + date : 'Saldo sesudahnya'}
+            </T>
             {review.transfer && 'review' in review.body ? (
               <>
                 <T>
@@ -240,7 +244,9 @@ export function TransactionForm({
                 </T>
               </>
             ) : (
-              <T>{money(review.body.accounts![0].balance + (kind === 'expense' ? -1 : 1) * Number(value))}</T>
+              <T face="section">
+                {money(review.body.accounts![0].balance + (kind === 'expense' ? -1 : 1) * Number(value))}
+              </T>
             )}
           </Card>
           <Notice message={submit.error?.message} />

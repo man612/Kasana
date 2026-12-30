@@ -19,7 +19,7 @@ const petals = Array.from({ length: 15 }, (_, col) =>
 export const Hoop = memo(function Hoop() {
   return (
     <Svg
-      accessible={false}
+      aria-hidden
       pointerEvents="none"
       width="100%"
       height={192}

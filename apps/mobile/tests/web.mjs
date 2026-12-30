@@ -18,7 +18,9 @@ try {
     password = crypto.randomUUID();
   await fill('Email', email);
   await fill('Kata sandi', password);
+  await p.getByTestId('oyen-asleep').waitFor();
   await click('Daftar');
+  await p.getByTestId('oyen-curious').waitFor();
   await click('Tambah rekening');
   await fill('Nama rekening', 'Dompet');
   await fill('Saldo awal (Rp)', '500000');
@@ -26,7 +28,15 @@ try {
   await p.getByText('Rp500.000', { exact: true }).first().waitFor();
   await p.getByLabel('Tambah transaksi', { exact: true }).click();
   await fill('Nominal (Rp)', '12500');
+  await p.getByTestId('oyen-focused').waitFor();
+  assert.equal(await p.getByRole('radio', { name: 'Keluar', exact: true }).getAttribute('aria-checked'), 'true');
   await fill('Catatan', 'Makan siang');
+  await click('Periksa transaksi');
+  await p.getByTestId('oyen-checking').waitFor();
+  await p.getByText('DRAF', { exact: true }).waitFor();
+  await p.getByText(/^\d{4}-\d{2}-\d{2} · \d{2}\.\d{2} WIB$/).waitFor();
+  await click('Ubah isian');
+  assert.equal(await p.getByLabel('Nominal (Rp)', { exact: true }).inputValue(), '12.500');
   await click('Periksa transaksi');
   await click('Simpan transaksi');
   await p.getByText('Rp487.500', { exact: true }).first().waitFor();
@@ -65,6 +75,7 @@ try {
   const total = p.getByText('Rp487.500', { exact: true }).first();
   const eye = (label) => p.getByLabel(label, { exact: true });
   await eye('Sembunyikan saldo').click();
+  await p.getByTestId('oyen-asleep').waitFor();
   await total.waitFor({ state: 'hidden' });
   await click('Makan siang');
   await click('Tampilkan hanya di sini');
@@ -219,6 +230,9 @@ try {
   await addExpense('500', 'Percobaan pertama');
   await addExpense('1000', 'Percobaan kedua');
   await p.getByText('2 transaksi menunggu', { exact: true }).waitFor();
+  await p.getByTestId('oyen-waiting').waitFor();
+  await eye('Elus Oyen').click();
+  assert.equal(await p.getByTestId('oyen-happy').count(), 0);
   // Recover the receipt for the first entry, then lose the link on the second.
   // The server balance and journal must reflect the acknowledged payment now.
   connection = 'partial';
@@ -392,11 +406,26 @@ try {
   await fill('Saldo awal (Rp)', '25000');
   await click('Simpan rekening');
   await p.getByText('Rp25.000', { exact: true }).first().waitFor();
-  const front = p.getByRole('button', { name: /^Buka jurnal (Dompet|Saku perjalanan keluarga)$/ });
+  // Garasi and Pinjaman also create accounts. Visit the whole deck regardless of API order.
+  const front = p.getByRole('button', { name: /^Buka jurnal .+/ });
   const before = await front.getAttribute('aria-label');
+  const position = p.getByText(/^\d+ \/ \d+$/);
+  const [start, count] = (await position.innerText()).split(' / ').map(Number);
+  const seen = new Set();
+  for (let i = 0; i < count; i++) {
+    const label = await front.getAttribute('aria-label');
+    assert.ok(!seen.has(label));
+    seen.add(label);
+    await eye('Kartu berikutnya').click();
+    await p.getByText(((start + i) % count) + 1 + ' / ' + count, { exact: true }).waitFor();
+  }
+  assert.ok(seen.has('Buka jurnal Dompet'));
+  assert.ok(seen.has('Buka jurnal Saku perjalanan keluarga'));
+  await eye(before).waitFor();
   await eye('Kartu berikutnya').click();
-  const next = before === 'Buka jurnal Dompet' ? 'Buka jurnal Saku perjalanan keluarga' : 'Buka jurnal Dompet';
-  await eye(next).waitFor();
+  await p.getByText((start % count) + 1 + ' / ' + count, { exact: true }).waitFor();
+  const next = await front.getAttribute('aria-label');
+  assert.notEqual(next, before);
   await p.getByRole('tab', { name: 'Jurnal', exact: true }).click();
   await eye('Cari di jurnal').waitFor();
   await p.getByRole('tab', { name: 'Akun', exact: true }).click();

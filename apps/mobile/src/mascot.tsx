@@ -8,8 +8,9 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type ComponentRef,
 } from 'react';
-import { AppState, Image, Keyboard, Platform, View } from 'react-native';
+import { AppState, Dimensions, Image, Keyboard, Platform, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
@@ -24,8 +25,8 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { storage } from './api';
 import { Tap, motion } from './motion';
-import { nextStop, original, readLook, roamingSpace, type Look } from './oyen';
-import { Details, Fur, TailTie } from './oyen-art';
+import { expression, type Attention, nextStop, original, readLook, roamingSpace, type Look } from './oyen';
+import { Details, Fur, TailTie, Ripples, Signal } from './oyen-art';
 
 export const Companion = createContext({
   look: original,
@@ -40,7 +41,23 @@ const Panels = createContext({
     (_id: string): (() => void) =>
     () => {},
 });
+// Only a focus token crosses into the companion, never the contents of an input.
+const AttentionState = createContext<Attention>('none');
+const FocusEvent = createContext((_id: string, _kind: Attention) => {});
+export function useFieldAttention(secret = false) {
+  const id = useId();
+  const send = useContext(FocusEvent);
+  useEffect(() => () => send(id, 'none'), [send, id]);
+  return {
+    onFocus: () => send(id, secret ? 'private' : 'field'),
+    onBlur: () => send(id, 'none'),
+  };
+}
 export function CompanionProvider({ children }: { children: ReactNode }) {
+  const [field, setField] = useState<{ id: string; kind: Attention }>();
+  const input = useCallback((id: string, kind: Attention) => {
+    setField((current) => (kind === 'none' ? (current?.id === id ? undefined : current) : { id, kind }));
+  }, []);
   const [panels, setPanels] = useState<string[]>([]);
   const register = useCallback((id: string) => {
     setPanels((ids) => [...ids, id]);
@@ -91,7 +108,11 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
   }, [look]);
   return (
     <Companion.Provider value={{ look, update, ready, failed }}>
-      <Panels.Provider value={{ front: panels.at(-1), register }}>{children}</Panels.Provider>
+      <Panels.Provider value={{ front: panels.at(-1), register }}>
+        <FocusEvent.Provider value={input}>
+          <AttentionState.Provider value={field?.kind ?? 'none'}>{children}</AttentionState.Provider>
+        </FocusEvent.Provider>
+      </Panels.Provider>
     </Companion.Provider>
   );
 }
@@ -112,6 +133,7 @@ export function Oyen({
   pending = false,
   joy = 0,
   nap = false,
+  empty = false,
   lift,
 }: {
   size?: number;
@@ -122,6 +144,7 @@ export function Oyen({
   pending?: boolean;
   joy?: number;
   nap?: boolean;
+  empty?: boolean;
   lift?: () => void;
 }) {
   const { look, ready } = useContext(Companion);
@@ -140,7 +163,13 @@ export function Oyen({
   const [active, setActive] = useState(AppState.currentState !== 'background');
   const awake = active && visible && ready && !hidden;
   const play = awake && !reduced;
-  const waiting = pending || nap;
+  const [resting, rest] = useState(false);
+  const field = useContext(AttentionState);
+  const [typing, setTyping] = useState(() => Keyboard.isVisible?.() ?? false);
+  const attention = field === 'none' && typing ? 'field' : field;
+  const mood = expression({ privateMode: nap, pending, attention, review, empty, resting });
+  const sleeping = mood === 'asleep';
+  const waiting = pending || nap || attention !== 'none';
   const previous = useRef(joy);
   const priorLook = useRef(look);
   useEffect(() => {
@@ -157,7 +186,6 @@ export function Oyen({
     const sub = AppState.addEventListener('change', (s) => setActive(s === 'active'));
     return () => sub.remove();
   }, []);
-  const [typing, setTyping] = useState(() => Keyboard.isVisible?.() ?? false);
   useEffect(() => {
     if (Platform.OS === 'web') return;
     const show = Keyboard.addListener('keyboardDidShow', () => setTyping(true));
@@ -172,7 +200,8 @@ export function Oyen({
   const stop = useSharedValue(peek ? (review ? 0.92 : 0.05) : 0.93);
   const stride = useSharedValue(0);
   const held = useSharedValue(false);
-  const wander = play && lively && !waiting && !happy && !typing;
+  const lane = useRef<ComponentRef<typeof View>>(null);
+  const wander = play && lively && !waiting && !happy;
   useEffect(() => {
     if (peek) {
       const target = review ? 0.92 : 0.05;
@@ -183,18 +212,33 @@ export function Oyen({
       return;
     }
     let timer: ReturnType<typeof setTimeout>;
+    let cancelled = false;
+    let turns = 0;
+    function move() {
+      if (cancelled || held.value) return;
+      turns++;
+      if (roam && turns % 4 === 0) {
+        rest(true);
+        return;
+      }
+      rest(false);
+      wag.value = withSequence(withTiming(1, { duration: 420 }), withSpring(0, motion.spring));
+      blink.value = withSequence(withTiming(0.06, { duration: 82 }), withTiming(1, { duration: 96 }));
+      if (roam && space > 0) {
+        stop.value = withTiming(nextStop(stop.value, Math.random()), { duration: 1100, easing: motion.ease });
+        stride.value = 0;
+        stride.value = withTiming(1, { duration: 1100, easing: motion.ease });
+      }
+    }
     function idle() {
       timer = setTimeout(
         () => {
-          if (!held.value) {
-            wag.value = withSequence(withTiming(1, { duration: 420 }), withSpring(0, motion.spring));
-            blink.value = withSequence(withTiming(0.06, { duration: 82 }), withTiming(1, { duration: 96 }));
-            if (roam && space > 0) {
-              stop.value = withTiming(nextStop(stop.value, Math.random()), { duration: 1100, easing: motion.ease });
-              stride.value = 0;
-              stride.value = withTiming(1, { duration: 1100, easing: motion.ease });
-            }
-          }
+          // Check at the start of a walk, without sending scroll frames to JS.
+          if (lane.current)
+            lane.current.measureInWindow((_x, y, _width, height) => {
+              if (y + height > 0 && y < Dimensions.get('window').height) move();
+            });
+          else move();
           idle();
         },
         8500 + Math.random() * 8500,
@@ -202,6 +246,8 @@ export function Oyen({
     }
     idle();
     return () => {
+      cancelled = true;
+      rest(false);
       clearTimeout(timer);
       cancelAnimation(stop);
       stride.value = 0;
@@ -245,6 +291,8 @@ export function Oyen({
   }, [happy, play, waiting, awake, wag, hop]);
   const dx = useSharedValue(0),
     dy = useSharedValue(0);
+  const startX = useSharedValue(0),
+    startY = useSharedValue(0);
   const canLift = !!lift;
   const stroke = (up: boolean) => {
     if (up) lift?.();
@@ -256,14 +304,18 @@ export function Oyen({
     .minDistance(4)
     .onBegin(() => {
       held.value = true;
+      cancelAnimation(dx);
+      cancelAnimation(dy);
+      startX.value = dx.value;
+      startY.value = dy.value;
       cancelAnimation(stop);
       stride.value = 0;
     })
     .onUpdate((e) => {
-      if (!play) return;
-      dx.value = Math.max(-1, Math.min(1, e.translationX / size));
-      dy.value = Math.max(-1, Math.min(1, e.translationY / size));
-      wag.value = withSpring(-dx.value * 1.3, { stiffness: 210, damping: 15 });
+      if (!play || waiting) return;
+      dx.value = Math.max(-1, Math.min(1, startX.value + e.translationX / size));
+      dy.value = Math.max(-1, Math.min(1, startY.value + e.translationY / size));
+      wag.value = -dx.value * 1.3;
     })
     .onFinalize((e, ok) => {
       held.value = false;
@@ -282,14 +334,15 @@ export function Oyen({
   const length = { short: 0.78, normal: 1, long: 1.12 }[look.length];
   const tail = useAnimatedStyle(() => ({
     transform: [
-      { rotate: (peek ? 49 : nap ? 45 : pending ? 18 : 32) + Math.max(-1, Math.min(1, wag.value)) * 14 + 'deg' },
+      { rotate: (peek ? 49 : sleeping ? 45 : pending ? 18 : 32) + Math.max(-1, Math.min(1, wag.value)) * 14 + 'deg' },
       { scaleY: length },
     ],
   }));
+  const tilt = { asleep: 5, waiting: -9, focused: 8, checking: -5, curious: -8, idle: 0 }[mood];
   const face = useAnimatedStyle(() => ({
     transform: [
-      { translateY: -hop.value * size * 0.025 },
-      { rotate: (pending && !nap ? -9 : 0) - hop.value * 11 + wag.value * 4 + 'deg' },
+      { translateY: (mood === 'focused' ? size * 0.055 : 0) - hop.value * size * 0.025 },
+      { rotate: tilt - hop.value * 11 + wag.value * 4 + 'deg' },
       { scaleY: 1 + 0.08 * hop.value },
     ],
   }));
@@ -302,6 +355,7 @@ export function Oyen({
   ) : (
     <GestureDetector gesture={drag}>
       <Tap
+        testID={'oyen-' + (happy && !waiting ? 'happy' : mood)}
         accessibilityLabel="Elus Oyen"
         accessibilityHint={canLift ? 'Tarik ke atas untuk membuka analisis' : undefined}
         accessibilityRole="button"
@@ -314,6 +368,7 @@ export function Oyen({
         style={{ minWidth: 48, minHeight: 48, justifyContent: 'center', alignItems: 'center' }}
       >
         <Animated.View pointerEvents="none" style={[{ width: size * 1.25, height: size * 0.98 }, pull]}>
+          {roam && size >= 64 && <Ripples size={size} />}
           <Animated.View style={[{ width: size, height: size * 0.98 }, face]}>
             {/* The pivot stays inside the cheek, even during a tug or a spring overshoot. */}
             <Animated.View
@@ -361,12 +416,13 @@ export function Oyen({
                       borderRadius: size,
                     },
                     tint(coat),
-                    happy || nap ? { opacity: 1 } : eye,
+                    happy || sleeping ? { opacity: 1 } : eye,
                   ]}
                 >
                   <View
                     style={{
-                      marginTop: size * 0.07,
+                      transform: [{ rotate: sleeping ? '180deg' : '0deg' }],
+                      marginTop: size * (sleeping ? -0.025 : 0.07),
                       borderTopWidth: Math.max(1, size * 0.022),
                       borderColor: '#422210',
                       borderRadius: size,
@@ -377,6 +433,7 @@ export function Oyen({
               ))}
             </View>
           </Animated.View>
+          {size >= 60 && !happy && <Signal size={size} mood={mood} />}
         </Animated.View>
       </Tap>
     </GestureDetector>
@@ -384,6 +441,7 @@ export function Oyen({
   if (!roam && !peek) return cat;
   return (
     <View
+      ref={lane}
       pointerEvents="box-none"
       onLayout={({ nativeEvent }) => measure(nativeEvent.layout.width)}
       style={{

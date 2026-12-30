@@ -128,7 +128,7 @@ function Slot({
     };
   });
   return (
-    <Animated.View style={size}>
+    <Animated.View style={[size, { height: '100%' }]}>
       <Tap
         style={nav.slot}
         accessibilityRole="tab"

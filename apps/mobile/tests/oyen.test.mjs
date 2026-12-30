@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { collection, dress, styles, original, readLook, nextStop, roamingSpace } from '../src/oyen.ts';
+import { expression, collection, dress, styles, original, readLook, nextStop, roamingSpace } from '../src/oyen.ts';
 
 test('Pilihan lama tetap berlaku, termasuk tenang dan sembunyikan', () => {
   assert.deepEqual(readLook('silver/calm'), { ...original, coat: 'silver', lively: false });
@@ -50,4 +50,16 @@ test('Gaya siap pakai menjaga preferensi dan bisa dibatalkan setelah migrasi', (
     assert.deepEqual(dress(next, old), old);
     assert.deepEqual(dress({ ...next, lively: true }, old), { ...old, lively: true });
   }
+});
+
+test('Privasi dan antrean mendahului rasa penasaran, fokus, tinjauan dan istirahat', () => {
+  const state = { privateMode: false, attention: 'none', pending: false, review: false, empty: true, resting: false };
+  assert.equal(expression(state), 'curious');
+  assert.equal(expression({ ...state, resting: true }), 'asleep');
+  assert.equal(expression({ ...state, empty: false }), 'idle');
+  assert.equal(expression({ ...state, review: true }), 'checking');
+  assert.equal(expression({ ...state, attention: 'field', review: true }), 'focused');
+  assert.equal(expression({ ...state, pending: true, attention: 'field', review: true }), 'waiting');
+  assert.equal(expression({ ...state, pending: true, attention: 'private' }), 'asleep');
+  assert.equal(expression({ ...state, pending: true, privateMode: true }), 'asleep');
 });

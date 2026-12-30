@@ -253,3 +253,59 @@ export const Details = memo(function Details({ size, look }: { size: number; loo
     </Svg>
   );
 });
+
+// Keep these cues inside the gesture frame and clear of the tail on the right.
+export function Signal({ mood, size }: { mood: ReturnType<typeof import('./oyen').expression>; size: number }) {
+  if (mood === 'idle' || mood === 'focused' || mood === 'checking') return null;
+  return (
+    <Svg
+      width={size * 0.32}
+      height={size * 0.32}
+      viewBox="0 0 32 32"
+      style={{ position: 'absolute', left: -size * 0.12, top: -size * 0.09 }}
+    >
+      {mood === 'waiting' ? (
+        <G fill="#FFE4A5" stroke="#4A2E27" strokeWidth={1.3}>
+          <Circle cx={6} cy={16} r={3.5} />
+          <Circle cx={16} cy={16} r={3.5} />
+          <Circle cx={26} cy={16} r={3.5} />
+        </G>
+      ) : mood === 'curious' ? (
+        <G fill="#FFE4A5">
+          <Path d="M11 1Q12 12 21 13Q12 15 11 25Q10 15 1 13Q10 12 11 1M24 15L26 21L31 23L26 25L24 31L22 25L17 23L22 21Z" />
+        </G>
+      ) : (
+        <Path
+          d="M16 20H23L16 28H23M3 4H15L3 16H15"
+          fill="none"
+          stroke="#FFEFCE"
+          strokeWidth={3}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      )}
+    </Svg>
+  );
+}
+
+export const Ripples = memo(function Ripples({ size }: { size: number }) {
+  return (
+    <Svg
+      width={size * 1.42}
+      height={size * 0.25}
+      viewBox="0 0 142 25"
+      style={{ position: 'absolute', left: -size * 0.2, top: size * 0.78 }}
+    >
+      <Ellipse cx={70} cy={10} rx={45} ry={6} fill="#06181F" opacity={0.58} />
+      <Path
+        d="M8 10Q2 14 34 16M117 7Q145 11 116 15M44 21Q75 24 97 21"
+        stroke="#FFE2AA"
+        opacity={0.75}
+        strokeWidth={2}
+        fill="none"
+        strokeLinecap="round"
+      />
+      <Path d="M24 11Q54 19 106 13" stroke="#FAFAE8" opacity={0.5} strokeWidth={1.5} fill="none" />
+    </Svg>
+  );
+});

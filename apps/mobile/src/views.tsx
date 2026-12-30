@@ -180,7 +180,9 @@ export function Balance({
       <View style={{ borderRadius: radius.card, backgroundColor: colors.panel, overflow: 'hidden' }}>
         <Senja>
           <View style={s.spread}>
-            <T face="button" tone={colors.paper}>Total saldo</T>
+            <T face="button" tone={colors.paper}>
+              Total saldo
+            </T>
             <Tap
               feedback
               style={s.touch}
@@ -199,6 +201,7 @@ export function Balance({
             <Oyen
               roam
               size={68}
+              empty={!accountIds}
               nap={hidden}
               pending={pending}
               joy={joy}
@@ -250,7 +253,12 @@ export function Balance({
             )}
           <Notice message={summary.error?.message} />
           {!!accountIds && (
-            <Button title="Analisis pengeluaran" icon={ChartNoAxesCombined} variant="link" onPress={() => expand(true)} />
+            <Button
+              title="Analisis pengeluaran"
+              icon={ChartNoAxesCombined}
+              variant="link"
+              onPress={() => expand(true)}
+            />
           )}
         </View>
       </View>

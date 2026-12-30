@@ -1,4 +1,12 @@
-import { CircleAlert, Search, X, type LucideIcon } from 'lucide-react-native';
+import {
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowUpRight,
+  CircleAlert,
+  Search,
+  X,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -33,7 +41,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { Oyen } from './mascot';
+import { Oyen, useFieldAttention } from './mascot';
 import { motion, Tap } from './motion';
 export { motion, Tap } from './motion';
 export const colors = {
@@ -124,6 +132,43 @@ export function T({
 }: TextProps & { face?: keyof typeof faces; tone?: string }) {
   return <Text {...props} style={[faces[face], { fontVariant: ['tabular-nums'] }, { color: tone }, style]} />;
 }
+export const entryStyle = {
+  income: { tone: colors.mint, icon: ArrowDownLeft },
+  expense: { tone: colors.expense, icon: ArrowUpRight },
+  transfer: { tone: colors.lavender, icon: ArrowLeftRight },
+};
+
+export function EntryHeading({ kind, label }: { kind: keyof typeof entryStyle; label: string }) {
+  const { tone, icon: Icon } = entryStyle[kind];
+  return (
+    <View style={[s.spread, { flexWrap: 'wrap' }]}>
+      <View style={[s.row, { gap: space.xs }]}>
+        <Icon color={tone} size={sizes.icon} />
+        <T face="button" tone={tone}>
+          {label}
+        </T>
+      </View>
+      <T face="label" tone={colors.muted}>
+        DRAF
+      </T>
+    </View>
+  );
+}
+
+export function Perforation() {
+  return (
+    <View accessible={false} style={[s.row, { marginHorizontal: -space.lg, gap: space.sm }]}>
+      <View style={{ width: 16, height: 16, borderRadius: 8, marginLeft: -8, backgroundColor: colors.bg }} />
+      <View style={s.grow}>
+        <Svg width="100%" height={2}>
+          <Path d="M0 1H560" stroke={colors.muted} strokeOpacity={0.55} strokeDasharray="4 5" strokeWidth={1} />
+        </Svg>
+      </View>
+      <View style={{ width: 16, height: 16, borderRadius: 8, marginRight: -8, backgroundColor: colors.bg }} />
+    </View>
+  );
+}
+
 export function Card({ style, ...props }: ViewProps) {
   return <View {...props} style={[s.panel, style]} />;
 }
@@ -182,6 +227,7 @@ export function Button({
   );
 }
 export function Field({ title, style, ...props }: TextInputProps & { title: string }) {
+  const attention = useFieldAttention(props.secureTextEntry);
   const [focus, setFocus] = useState(false);
   const search = title === 'Cari di jurnal';
   return (
@@ -194,13 +240,21 @@ export function Field({ title, style, ...props }: TextInputProps & { title: stri
           <Search color={colors.muted} style={{ position: 'absolute', top: 15, left: 14, zIndex: 1 }} size={20} />
         )}
         <TextInput
-          onFocus={() => setFocus(true)}
-          onBlur={() => setFocus(false)}
           accessibilityLabel={title}
           placeholderTextColor={colors.muted}
           selectionColor={colors.accent}
           keyboardAppearance="dark"
           {...props}
+          onFocus={(event) => {
+            setFocus(true);
+            attention.onFocus();
+            props.onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            setFocus(false);
+            attention.onBlur();
+            props.onBlur?.(event);
+          }}
           style={[s.field, search && { paddingLeft: 44 }, focus && { borderColor: colors.accent }, style]}
         />
       </View>
@@ -260,6 +314,7 @@ export function Sheet({
   concealed = false,
   companion = true,
   step,
+  pending = false,
 }: {
   title: string;
   close: () => void;
@@ -267,6 +322,7 @@ export function Sheet({
   concealed?: boolean;
   companion?: boolean;
   step?: string;
+  pending?: boolean;
 }) {
   const { height } = useWindowDimensions();
   const peek = companion && height >= 560;
@@ -328,7 +384,9 @@ export function Sheet({
                 .reduceMotion(ReduceMotion.System)}
               style={[{ flexShrink: 1 }, shift]}
             >
-              {peek && <Oyen panel peek review={step === 'review'} size={72} nap={concealed && !revealed} />}
+              {peek && (
+                <Oyen panel peek pending={pending} review={step === 'review'} size={72} nap={concealed && !revealed} />
+              )}
               <View
                 style={{
                   flexShrink: 1,
@@ -354,7 +412,15 @@ export function Sheet({
                       <T face="section" style={s.grow}>
                         {title}
                       </T>
-                      {companion && !peek && <Oyen panel size={39} nap={concealed && !revealed} />}
+                      {companion && !peek && (
+                        <Oyen
+                          panel
+                          pending={pending}
+                          review={step === 'review'}
+                          size={39}
+                          nap={concealed && !revealed}
+                        />
+                      )}
                       <Button title="Tutup" variant="soft" iconOnly icon={X} onPress={dismiss} />
                     </View>
                   </View>
