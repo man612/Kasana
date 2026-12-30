@@ -19,6 +19,7 @@ import Animated, {
   useReducedMotion,
   withSpring,
   LinearTransition,
+  FadeIn,
   FadeInUp,
   ZoomIn,
 } from 'react-native-reanimated';
@@ -26,6 +27,7 @@ import Svg, { Defs, LinearGradient, Stop, Rect, Path, Circle } from 'react-nativ
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { deckPeek, deckSwipeIndex } from './deck';
+import { fanCard } from './kinetik';
 import { type Account, kinds, money } from './ledger';
 import { tick } from './motion';
 import { SwipeContext } from './navigation';
@@ -177,6 +179,9 @@ export function WalletStack({
       ],
     };
   });
+  const depth = Math.min(2, accounts.length - 1);
+  const fanFront = useAnimatedStyle(() => fanCard(reduced ? 0 : x.value, 1, depth + 1));
+  const fanBack = useAnimatedStyle(() => fanCard(reduced ? 0 : x.value, 2, depth + 1));
   const glint = useAnimatedStyle(() => ({
     opacity: reduced ? 0 : Math.min(0.19, Math.abs(x.value) * 0.002),
     transform: [{ translateX: x.value * 1.6 }, { rotate: '24deg' }],
@@ -189,7 +194,6 @@ export function WalletStack({
     });
     return () => sub.remove();
   }, [inspect]);
-  const depth = Math.min(2, accounts.length - 1);
   return (
     <View style={s.stack} onLayout={(e) => measure(e.nativeEvent.layout.width)}>
       <View style={s.spread}>
@@ -215,9 +219,10 @@ export function WalletStack({
                   <Animated.View
                     key={a.id}
                     layout={layout}
-                    entering={reduced ? undefined : FadeInUp.duration(motion.duration)}
+                    entering={reduced ? undefined : FadeIn.duration(motion.duration)}
                     style={[
                       w.behind,
+                      d === 1 ? fanFront : fanBack,
                       {
                         top: peek * (depth - d),
                         height: peek + radius.card,

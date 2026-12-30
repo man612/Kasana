@@ -4,13 +4,14 @@ import {
   ArrowUpRight,
   ArrowLeftRight,
   ChartNoAxesCombined,
+  ChevronRight,
   BookOpen,
   Eye,
   EyeOff,
 } from 'lucide-react-native';
 import { useContext } from 'react';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 
 import { api } from './api';
 import { MonthNav } from './calendar';
@@ -31,12 +32,12 @@ import {
   type Entry,
   type Summary,
 } from './ledger';
+import { Edge, FlowStrip } from './ledger-edge';
 import { Oyen, Companion } from './mascot';
 import { Loading } from './ui';
 import {
   Amount,
   Empty,
-  Senja,
   Tap,
   Button,
   Card,
@@ -112,6 +113,10 @@ export function Balance({
     .filter(([, r]) => r.amount > 0)
     .sort(([, a], [, b]) => b.amount - a.amount);
   const show = (v?: number) => (hidden ? '••••••' : v === undefined ? '—' : money(v));
+  const { width, fontScale } = useWindowDimensions();
+  const stacked =
+    Math.max(show(summary.data?.income).length, show(summary.data?.expense).length, 7) * 11 * fontScale >
+    (Math.min(width, 560) - 84) / 2;
   const report = (
     <>
       {!deviceBook && (
@@ -148,55 +153,96 @@ export function Balance({
     return <Enter>{accountIds ? report : <T tone={colors.muted}>Tambahkan rekening untuk melihat analisis.</T>}</Enter>;
   return (
     <Enter>
-      <View style={{ borderRadius: radius.card, backgroundColor: colors.panel, overflow: 'hidden' }}>
-        <Senja>
+      <View style={{ borderRadius: radius.card, overflow: 'hidden' }}>
+        <View style={{ paddingBottom: space.lg }}>
           <View style={s.spread}>
-            <T face="button" tone={colors.paper}>
-              Total saldo
-            </T>
-            <Tap
-              feedback
-              style={s.touch}
-              accessibilityRole="button"
-              accessibilityLabel={hidden ? 'Tampilkan saldo' : 'Sembunyikan saldo'}
-              onPress={toggle}
-            >
-              {hidden ? <EyeOff size={20} color={colors.paper} /> : <Eye size={20} color={colors.paper} />}
-            </Tap>
+            <View style={[s.row, { gap: space.xs }]}>
+              <T face="button" tone={colors.muted}>
+                Total saldo
+              </T>
+              <Tap
+                feedback
+                style={s.touch}
+                accessibilityRole="button"
+                accessibilityLabel={hidden ? 'Tampilkan saldo' : 'Sembunyikan saldo'}
+                onPress={toggle}
+              >
+                {hidden ? <EyeOff size={20} color={colors.paper} /> : <Eye size={20} color={colors.paper} />}
+              </Tap>
+            </View>
+            {!look.hidden && (
+              <View style={s.grow}>
+                <Oyen
+                  roam
+                  size={42}
+                  empty={!accountIds}
+                  nap={hidden}
+                  pending={pending}
+                  joy={joy}
+                  lift={accountIds ? () => expand(true) : undefined}
+                />
+              </View>
+            )}
           </View>
           <Amount value={show(total)} large tone={colors.paper} />
-          <T face="label" tone={colors.paper} style={{ marginTop: space.sm }}>
+          <T face="label" tone={colors.muted} style={{ marginTop: space.sm }}>
             RUPIAH / {zone}
           </T>
-          {!look.hidden && (
-            <Oyen
-              roam
-              size={68}
-              empty={!accountIds}
-              nap={hidden}
-              pending={pending}
-              joy={joy}
-              lift={accountIds ? () => expand(true) : undefined}
-            />
-          )}
-        </Senja>
-        <View style={[s.panel, { gap: space.md, marginTop: -space.xl, paddingTop: space.sm }]}>
+        </View>
+        <View
+          style={{
+            gap: space.md,
+            paddingHorizontal: space.lg,
+            paddingTop: space.xs,
+            paddingBottom: space.sm,
+            borderRadius: radius.card,
+            overflow: 'hidden',
+          }}
+        >
+          <Edge shape="month" base={colors.depth} />
           <MonthNav first={localTime(span.from, zone)} offset={offset} move={setOffset} />
-          <View style={s.row}>
+          <View style={[stacked ? { gap: space.md } : s.row, { paddingTop: space.md }]}>
             {(['income', 'expense'] as const).map((k) => {
               const income = k === 'income',
                 Icon = income ? ArrowDownLeft : ArrowUpRight,
                 tone = income ? colors.mint : colors.expense;
-              return (
-                <View key={k} style={[s.grow, { gap: space.sm }]}>
+              const canOpen = !!accountIds && (!deviceBook || !income);
+              const style = [stacked ? { gap: space.xs } : [s.grow, { gap: space.sm }], { minHeight: 48 }];
+              const content = (
+                <>
                   <View style={[s.row, { gap: space.xs }]}>
-                    <Icon color={tone} size={sizes.smallIcon} />
+                    <View style={{ padding: space.xs, borderRadius: radius.round, backgroundColor: tone + '20' }}>
+                      <Icon color={tone} size={sizes.smallIcon} />
+                    </View>
                     <T tone={colors.muted} face="caption">
                       {income ? 'Masuk' : 'Keluar'}
                     </T>
+                    {canOpen && <ChevronRight color={colors.muted} size={13} />}
                   </View>
                   <Amount value={show(accountIds ? summary.data?.[k] : 0)} />
-                </View>
+                </>
+              );
+              if (!canOpen)
+                return (
+                  <View key={k} style={style}>
+                    {content}
+                  </View>
+                );
+              return (
+                <Tap
+                  key={k}
+                  feedback
+                  accessibilityRole="button"
+                  accessibilityLabel={(income ? 'Masuk' : 'Keluar') + ', ' + show(accountIds ? summary.data?.[k] : 0)}
+                  accessibilityHint={income ? 'Lihat arus kas' : 'Lihat pengeluaran bersih'}
+                  onPress={() => {
+                    setAnalysis(income ? 'cash' : 'expense');
+                    expand(true);
+                  }}
+                  style={style}
+                >
+                  {content}
+                </Tap>
               );
             })}
           </View>
@@ -205,22 +251,13 @@ export function Balance({
             summary.data.income >= 0 &&
             summary.data.expense >= 0 &&
             summary.data.income + summary.data.expense > 0 && (
-              <View style={{ flexDirection: 'row', height: 6, gap: 3 }}>
-                <View
-                  style={{
-                    flex: summary.data.income / (summary.data.income + summary.data.expense),
-                    backgroundColor: colors.mint,
-                    borderRadius: 4,
-                  }}
-                />
-                <View
-                  style={{
-                    flex: summary.data.expense / (summary.data.income + summary.data.expense),
-                    backgroundColor: colors.expense,
-                    borderRadius: 4,
-                  }}
-                />
-              </View>
+              <FlowStrip
+                key={span.from}
+                income={summary.data.income}
+                expense={summary.data.expense}
+                mint={colors.mint}
+                coral={colors.expense}
+              />
             )}
           <Notice message={summary.error?.message} />
           {!!accountIds && (
@@ -262,6 +299,7 @@ export function Entries({
   hidden: boolean;
   select: (tx: Entry) => void;
 }) {
+  const { width, fontScale } = useWindowDimensions();
   let day = '';
   return (
     <View style={s.stack}>
@@ -276,6 +314,13 @@ export function Entries({
         const Icon = transfer ? ArrowLeftRight : incoming ? ArrowDownLeft : ArrowUpRight;
         const tone = transfer ? colors.lavender : incoming ? colors.mint : colors.expense;
         const account = accounts.find((a) => a.id === row.accountId);
+        const signed = hidden ? '••••••' : (incoming ? '+' : '−') + money(row.amount);
+        const stacked = (Math.min(width, 560) - 128) / fontScale < signed.length * 9 + 145;
+        const amount = (
+          <T tone={tone} face="button" adjustsFontSizeToFit numberOfLines={1}>
+            {signed}
+          </T>
+        );
         return (
           <View key={row.id} style={s.stack}>
             {newDay && (
@@ -294,17 +339,16 @@ export function Entries({
                 <Icon size={sizes.icon} color={tone} />
               </View>
               <View style={[s.grow, s.compact]}>
-                <T numberOfLines={1} face="button">
+                <T numberOfLines={stacked ? 2 : 1} face="button">
                   {row.note || (transfer ? 'Transfer' : categoryName(categories.find((c) => c.id === row.categoryId)))}
                 </T>
-                <T tone={colors.muted} numberOfLines={1} face="caption">
+                <T tone={colors.muted} face="caption">
                   {account?.name} · {time.slice(11, 16)} {zone}
                   {row.excludeFromStats ? ' · Di luar statistik' : ''}
                 </T>
+                {stacked && amount}
               </View>
-              <T tone={tone} face="button">
-                {hidden ? '••••••' : (incoming ? '+' : '−') + money(row.amount)}
-              </T>
+              {!stacked && amount}
             </Tap>
           </View>
         );

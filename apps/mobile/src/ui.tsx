@@ -41,11 +41,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { Edge } from './ledger-edge';
 import { Oyen, useFieldAttention } from './mascot';
 import { motion, Tap } from './motion';
 export { motion, Tap } from './motion';
 export const colors = {
   bg: '#101214',
+  depth: '#1D2225',
   panel: '#1B1F22',
   raised: '#282E32',
   border: '#373D40',
@@ -390,22 +392,22 @@ export function Sheet({
               <View
                 style={{
                   flexShrink: 1,
-                  backgroundColor: colors.bg,
-                  borderTopLeftRadius: 28,
-                  borderTopRightRadius: 28,
-                  borderTopWidth: 1,
-                  borderColor: colors.border,
+                  overflow: 'hidden',
                 }}
               >
+                <Edge shape="sheet" base={colors.bg} />
                 <GestureDetector gesture={drag}>
-                  <View collapsable={false} style={{ paddingHorizontal: space.xl, paddingTop: space.sm }}>
+                  <View
+                    collapsable={false}
+                    style={{ paddingHorizontal: space.xl, paddingTop: space.sm, gap: space.sm }}
+                  >
                     <View
                       style={{
                         alignSelf: 'center',
                         width: 38,
                         height: 4,
                         borderRadius: 4,
-                        backgroundColor: colors.border,
+                        backgroundColor: colors.muted,
                       }}
                     />
                     <View style={s.spread}>
@@ -496,9 +498,25 @@ export function Amount({
   large?: boolean;
   tone?: string;
 }) {
+  const [width, measure] = useState(0);
+  // Android fits the native glyphs. RN Web ignores adjustsFontSizeToFit.
+  const fit =
+    Platform.OS === 'web' && width > 0 && value.length > 4
+      ? Math.min(large ? faces.balance.fontSize : faces.section.fontSize, Math.floor(width / (value.length * 0.6)))
+      : undefined;
   return (
-    <Animated.View key={value} entering={FadeInUp.duration(motion.quick).reduceMotion(ReduceMotion.System)}>
-      <T face={large ? 'balance' : 'section'} adjustsFontSizeToFit numberOfLines={1} tone={tone}>
+    <Animated.View
+      key={value}
+      onLayout={Platform.OS === 'web' ? (e) => measure(e.nativeEvent.layout.width) : undefined}
+      entering={FadeInUp.duration(motion.quick).reduceMotion(ReduceMotion.System)}
+    >
+      <T
+        face={large ? 'balance' : 'section'}
+        adjustsFontSizeToFit
+        numberOfLines={1}
+        tone={tone}
+        style={fit ? { fontSize: fit, letterSpacing: fit > 24 ? -1 : 0 } : undefined}
+      >
         {value}
       </T>
     </Animated.View>

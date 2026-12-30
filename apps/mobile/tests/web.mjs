@@ -202,7 +202,10 @@ try {
   await p.getByText('Jadwal lunas', { exact: true }).waitFor();
   await p.reload();
   await p.getByText('Rp479.500', { exact: true }).first().waitFor();
-  await click('Analisis pengeluaran');
+  await p.getByRole('button', { name: /^Masuk, Rp0$/ }).click();
+  await p.getByText('Keluar bersih', { exact: true }).waitFor();
+  await eye('Tutup').first().click();
+  await p.getByRole('button', { name: 'Keluar, Rp20.500', exact: true }).click();
   await p.getByText('Rp20.500', { exact: true }).first().waitFor();
   await p.getByText('100%', { exact: true }).first().waitFor();
   await eye('Sorot kategori terbesar').click();
@@ -487,6 +490,32 @@ try {
   await click('Ubah isian');
   await eye('Dari, Saku perjalanan keluarga').waitFor();
   await eye('Tutup').first().click();
+  await p.getByRole('tab', { name: 'Dasbor', exact: true }).click();
+  await eye('Tambah transaksi').click();
+  await p.getByRole('radio', { name: 'Masuk', exact: true }).click();
+  await fill('Nominal (Rp)', '123456789012');
+  await fill('Catatan', 'Pendapatan toko keluarga');
+  await click('Periksa transaksi');
+  await click('Simpan transaksi');
+  const note = p.getByText('Pendapatan toko keluarga', { exact: true }).first();
+  await note.waitFor();
+  const fits = async (locator) => {
+    await locator.waitFor();
+    assert.equal(
+      await locator.evaluate(
+        (el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= window.innerWidth,
+      ),
+      true,
+    );
+  };
+  await fits(note);
+  await fits(p.getByText('+Rp123.456.789.012', { exact: true }).first());
+  await fits(p.getByText(/^Rp123\.45[0-9]\.[0-9]{3}\.[0-9]{3}$/).first());
+  await click('Lihat semua');
+  await eye('Cari di jurnal').waitFor();
+  await fits(note);
+  await note.click();
+  await fits(p.getByText('Rp123.456.789.012', { exact: true }).last());
   assert.deepEqual(failures, []);
   console.log('Login ulang, jurnal, kalender, anggaran, konfirmasi, koreksi dan rincian pengeluaran berhasil.');
 } finally {

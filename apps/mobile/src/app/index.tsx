@@ -27,9 +27,9 @@ import { ImportReview } from '../import-review';
 import { labels, journalQuery, zones, type Zone, type Account, type Category, type Entry } from '../ledger';
 import { Login } from '../login';
 import { Oyen } from '../mascot';
-import { OyenStudio } from '../oyen-studio';
 import { Dock, Workspace, tabs, type Tab } from '../navigation';
 import { project } from '../outbox';
+import { OyenStudio } from '../oyen-studio';
 import { Planning } from '../planning';
 import { SyncPanel, useBookSync } from '../sync';
 import { Button, Brand, Card, Choices, Field, Notice, Sheet, T, s, colors, Loading, space } from '../ui';
@@ -284,12 +284,16 @@ function Book({ id }: { id: string }) {
               variant="soft"
               onPress={() => setTab(originTab.current)}
             />
-            <T face="title" style={{ flexShrink: 1 }}>Rencana</T>
+            <T face="title" style={{ flexShrink: 1 }}>
+              Rencana
+            </T>
           </>
         ) : home ? (
           <Brand />
         ) : (
-          <T face="title" style={{ flexShrink: 1 }}>{tabs[tab].title}</T>
+          <T face="title" style={{ flexShrink: 1 }}>
+            {tabs[tab].title}
+          </T>
         )}
         {home && <View style={s.grow} />}
         {home ? (
@@ -405,12 +409,7 @@ function Book({ id }: { id: string }) {
                   />
                 ) : (
                   <>
-                    {home ? (
-                      <View style={s.spread}>
-                        <T face="section">Transaksi terbaru</T>
-                        <Button title="Lihat semua" variant="link" onPress={() => openJournal()} />
-                      </View>
-                    ) : (
+                    {!home && (
                       <>
                         <Field
                           title="Cari di jurnal"
@@ -442,6 +441,14 @@ function Book({ id }: { id: string }) {
                           />
                         )}
                       </>
+                    )}
+                    {home && (
+                      <View style={s.spread}>
+                        <T face="section" style={s.grow}>
+                          Transaksi terbaru
+                        </T>
+                        <Button title="Lihat semua" variant="link" onPress={() => openJournal()} />
+                      </View>
                     )}
                     {journal.isPending ? (
                       <Loading />

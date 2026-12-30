@@ -14,6 +14,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { dockFocus } from './kinetik';
 import { tick } from './motion';
 import { rail, scrub, slot, swipe, swipePreview } from './rail';
 import { T, Tap, colors, motion, s, space } from './ui';
@@ -83,6 +84,7 @@ function Slot({
   index,
   width,
   pos,
+  drag,
   selected,
   previous,
   choose,
@@ -90,6 +92,7 @@ function Slot({
   index: number;
   width: number;
   pos: SharedValue<number>;
+  drag: SharedValue<number>;
   selected: boolean;
   previous: boolean;
   choose: () => void;
@@ -105,13 +108,14 @@ function Slot({
   const glyph = useAnimatedStyle(() => {
     const { phase, open } = layout.value;
     const bend = reduced ? 0 : Math.sin(Math.PI * phase);
+    const focus = reduced || drag.value < 0 ? undefined : dockFocus(drag.value, index, compact);
     return {
       transform: [
-        { translateX: compact ? 0 : (-open * (word.width + 5)) / 2 },
-        { translateY: (compact ? (-open * word.height) / 2 : 0) - bend * 2 },
+        { translateX: (compact ? 0 : (-open * (word.width + 5)) / 2) + (focus?.push ?? 0) },
+        { translateY: (compact ? (-open * word.height) / 2 : 0) - bend * 2 + (focus?.lift ?? 0) },
         { rotate: (pos.value - index) * bend * 12 + 'deg' },
-        { scaleX: 1 + 0.085 * bend },
-        { scaleY: 1 - 0.115 * bend },
+        { scaleX: (focus?.scale ?? 1) + 0.085 * bend },
+        { scaleY: (focus?.scale ?? 1) - 0.115 * bend },
       ],
     };
   });
@@ -283,6 +287,7 @@ export function Dock({
                   index={i}
                   width={width}
                   pos={pos}
+                  drag={drag}
                   selected={tab === key}
                   previous={transition.from === i}
                   choose={() => choose(i)}
