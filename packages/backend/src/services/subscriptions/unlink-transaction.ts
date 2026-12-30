@@ -17,6 +17,7 @@ export const unlinkTransaction = withTransaction(
     const period = await findOrThrowNotFound({
       query: SubscriptionPeriods.findOne({
         where: { id: periodId, subscriptionId },
+        lock: true,
       }),
       message: 'Subscription period not found.',
     });

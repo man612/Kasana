@@ -513,6 +513,31 @@ const nextBill = await readBill();
 assert.equal(nextBill.paidPeriodsCount, 1);
 assert.equal(nextBill.currentPeriod.dueDate, '2027-02-28');
 assert.equal((await accounts()).find((r) => r.id === billAccount.id).currentBalance, 55000);
+const skipPath = '/subscriptions/' + bill.id + '/periods/' + nextBill.currentPeriod.id + '/skip';
+const skipBody = { review: { dueDate: nextBill.currentPeriod.dueDate, paymentVersion: nextBill.paymentVersion } };
+await api(skipPath, { review: { ...skipBody.review, dueDate: '2027-02-27' } }, 409);
+assert.equal((await api(skipPath, skipBody)).status, 'skipped');
+await api(skipPath, skipBody, 409);
+const marchBill = await readBill();
+assert.equal(marchBill.currentPeriod.dueDate, '2027-03-31');
+assert.equal(marchBill.paidPeriodsCount, 1);
+assert.equal((await accounts()).find((r) => r.id === billAccount.id).currentBalance, 55000);
+// A skip and payment racing for the same period cannot both succeed.
+const marchPath = '/subscriptions/' + bill.id + '/periods/' + marchBill.currentPeriod.id;
+const marchReview = { paymentVersion: marchBill.paymentVersion, dueDate: marchBill.currentPeriod.dueDate };
+const contest = (action, body) =>
+  fetch(base + marchPath + '/' + action, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'expo-origin': 'lajur-dev://', cookie },
+    body: JSON.stringify(body),
+  }).then((r) => r.status);
+const race = await Promise.all([
+  contest('skip', { review: marchReview }),
+  contest('pay', { createTransaction: true, review: { ...review, ...marchReview, balance: 55000 } }),
+]);
+assert.deepEqual([...race].sort(), [200, 409]);
+assert.equal((await accounts()).find((r) => r.id === billAccount.id).currentBalance, race[1] === 200 ? 40000 : 55000);
+assert.equal((await readBill()).currentPeriod.dueDate, '2027-04-30');
 // Impor ulang, konflik dan rollback seluruh kelompok.
 const importAccount = await create('Impor', 90000);
 const importedCategory = (await api('/categories')).find((c) => c.key === 'food').id;

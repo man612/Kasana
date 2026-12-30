@@ -234,6 +234,14 @@ try {
   await p.getByText('Sisa saldo Rp430.500', { exact: true }).waitFor();
   await click('Catat pembayaran');
   await p.getByText(/1 kali dibayar/).waitFor();
+  const due = p.getByText(/^Jatuh tempo \d/).first();
+  const beforeSkip = await due.textContent();
+  await click('Tinjau tagihan');
+  await click('Lewati periode');
+  await click('Ya, lewati periode');
+  await p.getByText(beforeSkip, { exact: true }).first().waitFor({ state: 'hidden' });
+  await due.waitFor();
+  assert.notEqual(await due.textContent(), beforeSkip);
   await p.reload();
   await click('Rekening');
   await p.getByText('Rp430.500', { exact: true }).first().waitFor();

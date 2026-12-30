@@ -1,4 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
+import { useState } from 'react';
 
 import { api } from './api';
 import { money, type Account } from './ledger';
@@ -41,9 +42,21 @@ export function BillReview({
   close: () => void;
   enabled: boolean;
 }) {
+  const [skip, setSkip] = useState(false);
   const payment = useMutation({
     mutationFn: async () => {
       if (!bill.currentPeriod || !enabled) throw new Error('Periksa kembali jadwal.');
+      if (skip) {
+        const result = await api<{ id: string; status: string }>(
+          `/subscriptions/${bill.id}/periods/${bill.currentPeriod.id}/skip`,
+          {
+            review: { dueDate: bill.currentPeriod.dueDate, paymentVersion: bill.paymentVersion },
+          },
+        );
+        if (result.id !== bill.currentPeriod.id || result.status !== 'skipped')
+          throw Error('Periksa jadwal sebelum melanjutkan.');
+        return;
+      }
       const period = await api<{ id: string; status: string; transactionId: string }>(
         `/subscriptions/${bill.id}/periods/${bill.currentPeriod.id}/pay`,
         {
@@ -69,7 +82,7 @@ export function BillReview({
   const show = (n: number) => (hidden ? '••••••' : money(n));
   return (
     <Sheet
-      title="Tinjau pembayaran"
+      title={skip ? 'Lewati periode ini?' : 'Tinjau pembayaran'}
       close={() => {
         if (!payment.isPending) close();
       }}
@@ -83,14 +96,30 @@ export function BillReview({
         <T>
           {source.name} · {show(source.currentBalance)}
         </T>
-        <T>Sisa saldo {show(source.currentBalance - (bill.expectedAmount ?? 0))}</T>
+        {!skip && <T>Sisa saldo {show(source.currentBalance - (bill.expectedAmount ?? 0))}</T>}
       </Card>
-      <T tone={colors.muted}>Catat hanya jika sudah dibayar. Uang tidak dikirim ke penyedia tagihan.</T>
+      <T tone={colors.muted}>
+        {skip
+          ? 'Jadwal maju ke periode berikutnya. Saldo tidak berubah dan tidak ada transaksi baru.'
+          : 'Catat hanya jika sudah dibayar. Uang tidak dikirim ke penyedia tagihan.'}
+      </T>
       <Notice message={payment.error?.message} />
       {payment.isError ? (
         <Button title="Kembali ke daftar" onPress={close} />
       ) : (
-        <Button title="Catat pembayaran" disabled={!enabled || payment.isPending} onPress={() => payment.mutate()} />
+        <>
+          <Button
+            title={skip ? 'Ya, lewati periode' : 'Catat pembayaran'}
+            disabled={!enabled || payment.isPending}
+            onPress={() => payment.mutate()}
+          />
+          <Button
+            title={skip ? 'Kembali' : 'Lewati periode'}
+            variant="link"
+            disabled={payment.isPending}
+            onPress={() => setSkip(!skip)}
+          />
+        </>
       )}
     </Sheet>
   );

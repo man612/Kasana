@@ -6,23 +6,35 @@ import { withTransaction } from '@services/common/with-transaction';
 
 import { ensureNextPeriodExists } from './ensure-next-period';
 import { findSubscriptionOrThrow } from './helpers';
+import { paymentVersion } from './payment-version';
+import { getSubscriptionTagIds } from './subscription-tags';
 
 interface SkipPeriodParams {
   userId: number;
   subscriptionId: string;
   periodId: string;
+  review?: { dueDate: string; paymentVersion: string };
 }
 
-export const skipPeriod = withTransaction(async ({ userId, subscriptionId, periodId }: SkipPeriodParams) => {
-  const subscription = await findSubscriptionOrThrow({ id: subscriptionId, userId });
+export const skipPeriod = withTransaction(async ({ userId, subscriptionId, periodId, review }: SkipPeriodParams) => {
+  const subscription = await findSubscriptionOrThrow({ id: subscriptionId, userId, lock: true });
 
   const period = await findOrThrowNotFound({
     query: SubscriptionPeriods.findOne({
       where: { id: periodId, subscriptionId },
+      lock: true,
     }),
     message: 'Subscription period not found.',
   });
 
+  if (
+    review &&
+    (!subscription.isActive ||
+      subscription.autoRecord ||
+      period.dueDate !== review.dueDate ||
+      paymentVersion(subscription, await getSubscriptionTagIds({ subscriptionId })) !== review.paymentVersion)
+  )
+    throw new ConflictError({ message: 'Periksa kembali jadwal tagihan.' });
   if (period.status === SUBSCRIPTION_PERIOD_STATUSES.paid) {
     throw new ConflictError({ message: 'Cannot skip a paid period — revert it first.' });
   }

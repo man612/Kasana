@@ -34,9 +34,17 @@ export const assertAmountCurrencyConsistent = ({
   }
 };
 
-export const findSubscriptionOrThrow = async ({ id, userId }: { id: string; userId: number }) => {
+export const findSubscriptionOrThrow = async ({
+  id,
+  userId,
+  lock = false,
+}: {
+  id: string;
+  userId: number;
+  lock?: boolean;
+}) => {
   return findOrThrowNotFound({
-    query: Subscriptions.findOne({ where: { id, userId } }),
+    query: Subscriptions.findOne({ where: { id, userId }, lock }),
     message: 'Subscription not found.',
   });
 };

@@ -17,7 +17,10 @@ export function paymentVersion(
     | 'maxOccurrences'
     | 'categoryId'
     | 'payeeId'
-  >,
+    | 'accountId'
+    | 'expectedCurrencyCode'
+    | 'transactionType'
+  > & { expectedAmount: Subscriptions['expectedAmount'] | number },
   tags: string[],
 ) {
   return createHash('sha256')
@@ -34,6 +37,10 @@ export function paymentVersion(
         s.maxOccurrences,
         s.categoryId,
         s.payeeId,
+        s.accountId,
+        s.expectedCurrencyCode,
+        s.transactionType,
+        typeof s.expectedAmount === 'number' ? s.expectedAmount : s.expectedAmount?.toNumber(),
         [...tags].sort(),
       ]),
     )

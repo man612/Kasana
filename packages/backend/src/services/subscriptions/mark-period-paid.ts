@@ -4,14 +4,13 @@ import { t } from '@i18n/index';
 import { ConflictError, ValidationError } from '@js/errors';
 import Accounts from '@models/accounts.model';
 import SubscriptionPeriods from '@models/subscription-periods.model';
-import Subscriptions from '@models/subscriptions.model';
 import { findOneTransaction } from '@models/transactions-query';
 import { withTransaction } from '@services/common/with-transaction';
 import { createTransaction } from '@services/transactions/create-transaction';
 
 import { buildTransactionFromSubscription } from './build-transaction-from-subscription';
 import { ensureNextPeriodExists } from './ensure-next-period';
-import { validateAccountOwnership } from './helpers';
+import { findSubscriptionOrThrow, validateAccountOwnership } from './helpers';
 import { paymentVersion } from './payment-version';
 import { withoutPeriodSettlement } from './period-settlement-context';
 import { stampSubscriptionPayeeAndTags } from './stamp-payee-and-tags';
@@ -67,10 +66,7 @@ export const markPeriodPaid = withTransaction(
       )
         throw changed();
     }
-    const subscription = await findOrThrowNotFound({
-      query: Subscriptions.findOne({ where: { id: subscriptionId, userId }, lock: true }),
-      message: 'Subscription not found.',
-    });
+    const subscription = await findSubscriptionOrThrow({ id: subscriptionId, userId, lock: true });
     if (
       review &&
       (!subscription.isActive ||
