@@ -91,7 +91,9 @@ export function WalletStack({
     total > 0 && !account.excludeFromStats && account.currentBalance > 0 ? account.currentBalance / total : 0;
   const x = useSharedValue(0);
   const reduced = useReducedMotion();
-  const layout = reduced ? undefined : travel;
+  // The web layout transition also writes a CSS transform. Combining it
+  // with the gesture can leave the press target behind the inspection panel.
+  const layout = reduced || Platform.OS === 'web' ? undefined : travel;
   const show = (a: Account) => (hidden ? '••••••' : money(a.currentBalance));
   const change = (next: number) => {
     choose(accounts[next].id);
@@ -204,7 +206,7 @@ export function WalletStack({
                 );
               })}
             <GestureDetector gesture={pan}>
-              <Animated.View layout={layout} style={move}>
+              <Animated.View style={move}>
                 <Animated.View
                   entering={
                     reduced

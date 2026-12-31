@@ -3,7 +3,14 @@
 // no hidden amounts in the accessibility tree and no animated financial values.
 import { useEffect, type ReactNode } from 'react';
 import { View } from 'react-native';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, {
+  Easing,
+  withTiming,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
 
 import { motion } from './motion';
 
@@ -69,30 +76,63 @@ export function MonthBar({ fraction, tone, active }: { fraction: number; tone: s
   );
 }
 
-// Glide Radio's two springs drive the ends of a single horizontal ink stroke.
-// Keep the selected label fixed and legible while the marker catches up.
+// One sliding selection for the whole column, with the same bezier as the
+// graph. The adjacent text changes immediately so no intermediate totals appear.
 export function InkMarker({ index, step, tone }: { index: number; step: number; tone: string }) {
   const reduced = useReducedMotion();
-  const lead = useSharedValue(index);
-  const tail = useSharedValue(index);
+  const column = useSharedValue(index);
   useEffect(() => {
-    lead.value = reduced ? index : withSpring(index, { ...motion.spring, overshootClamping: true });
-    tail.value = reduced ? index : withSpring(index, { ...motion.spring, stiffness: 205, overshootClamping: true });
-  }, [lead, tail, reduced, index]);
+    column.set(reduced ? index : withTiming(index, { duration: 250, easing: Easing.bezier(0.22, 1, 0.36, 1) }));
+  }, [index, reduced, column]);
   const mark = useAnimatedStyle(() => ({
     opacity: step ? 1 : 0,
-    transform: [
-      { translateX: ((lead.value + tail.value + 1) / 2) * step - 7 },
-      { scaleX: 1 + (Math.abs(lead.value - tail.value) * step) / 14 },
-    ],
+    transform: [{ translateX: step * column.get() }],
   }));
   return (
     <Animated.View
       pointerEvents="none"
       style={[
-        { position: 'absolute', left: 0, bottom: 1, height: 3, width: 14, borderRadius: 2, backgroundColor: tone },
+        {
+          position: 'absolute',
+          left: 0,
+          top: 0,
+          bottom: 7,
+          width: step,
+          borderRadius: 14,
+          backgroundColor: '#FFFFFF1C',
+          justifyContent: 'flex-end',
+          alignItems: 'center',
+        },
         mark,
       ]}
-    />
+    >
+      <View style={{ width: 14, height: 3, borderRadius: 2, bottom: -5, backgroundColor: tone }} />
+    </Animated.View>
+  );
+}
+// Discrete comparative scale, both columns share one maximum. Only reveal the
+// actual filled length; never interpolate the rupiah labels.
+const ticks = Array.from({ length: 26 }, (_, i) => i);
+export function CashTicks({ fraction, tone }: { fraction: number; tone: string }) {
+  const reduced = useReducedMotion();
+  const progress = useSharedValue(0);
+  useEffect(() => {
+    progress.set(reduced ? fraction : withTiming(fraction, { duration: 400, easing: Easing.bezier(0.22, 1, 0.36, 1) }));
+  }, [fraction, reduced, progress]);
+  const mask = useAnimatedStyle(() => ({ width: ((1 - progress.get()) * 100 + '%') as `${number}%` }));
+  const strip = (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: '100%' }}>
+      {ticks.map((i) => (
+        <View key={i} style={{ backgroundColor: tone, width: 3, height: 10, borderRadius: 2 }} />
+      ))}
+    </View>
+  );
+  return (
+    <View pointerEvents="none" aria-hidden style={{ height: 10 }}>
+      {strip}
+      <Animated.View
+        style={[{ position: 'absolute', height: 10, top: 0, right: 0, backgroundColor: '#080808BD' }, mask]}
+      />
+    </View>
   );
 }

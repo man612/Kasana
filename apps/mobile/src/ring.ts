@@ -17,3 +17,50 @@ export function share(amount: number, total: number) {
   if (percentage === 100 && amount < total) return '>99%';
   return percentage + '%';
 }
+
+// Rounded corners follow the slice angle. Cap the gap and the corner on small
+// slices so that a very small expense still has a visible arc.
+export function dialPath(start: number, part: number) {
+  const turn = 2 * Math.PI;
+  const span = turn * part;
+  const gap = Math.min(0.042, span * 0.08);
+  const r = Math.min(3.6, span * 5);
+  const a = start * turn + gap;
+  const b = start * turn + span - gap;
+  function point(t: number, radius: number) {
+    return (50 + radius * Math.sin(t)).toFixed(4) + ' ' + (50 - radius * Math.cos(t)).toFixed(4);
+  }
+  function arc(radius: number, clockwise: boolean) {
+    const size = b - a - (2 * r) / radius > Math.PI ? 1 : 0;
+    return 'A' + radius + ' ' + radius + ' 0 ' + size + ' ' + (clockwise ? 1 : 0) + ' ';
+  }
+  return (
+    'M' +
+    point(a + r / 46, 46) +
+    arc(46, true) +
+    point(b - r / 46, 46) +
+    'Q' +
+    point(b, 46) +
+    ' ' +
+    point(b, 46 - r) +
+    'L' +
+    point(b, 31 + r) +
+    'Q' +
+    point(b, 31) +
+    ' ' +
+    point(b - r / 31, 31) +
+    arc(31, false) +
+    point(a + r / 31, 31) +
+    'Q' +
+    point(a, 31) +
+    ' ' +
+    point(a, 31 + r) +
+    'L' +
+    point(a, 46 - r) +
+    'Q' +
+    point(a, 46) +
+    ' ' +
+    point(a + r / 46, 46) +
+    'Z'
+  );
+}

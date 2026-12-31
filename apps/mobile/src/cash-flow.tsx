@@ -23,6 +23,8 @@ import {
   colors,
   space,
   radius,
+  tileShape,
+  widgetTone,
   sizes,
 } from './ui';
 
@@ -74,7 +76,7 @@ export function DotFlow({
   const dots = flowPaths(net);
   const focus = flowFocus(net);
   const last = months.at(-1);
-  const tone = vivid ? ink.income : accent.signal;
+  const tone = vivid ? '#6289FF' : accent.signal;
   return (
     <Tap
       feedback
@@ -86,23 +88,22 @@ export function DotFlow({
       style={{
         flexGrow: 1,
         justifyContent: 'space-between',
-        backgroundColor: vivid ? '#132524' : colors.graphite,
-        boxShadow: 'inset 0 1px 1px #ffffff12',
-        padding: 15,
-        minHeight: 177,
-        borderRadius: 23,
+        ...tileShape,
+        backgroundColor: widgetTone('net-flow'),
+        minHeight: 171,
+        paddingTop: 18,
         gap: space.xs,
       }}
     >
       <View style={s.spread}>
         <T face="button" style={{ fontSize: 13, flexShrink: 1 }}>
-          Tren kas
+          Tren 6 bulan
         </T>
-        <ArrowUpRight size={16} color={vivid ? ink.income : colors.muted} />
+        <ArrowUpRight size={16} color={colors.muted} />
       </View>
       {months.length > 0 && (
         <View style={{ alignItems: 'center' }}>
-          <Svg width={width / fontScale < 380 ? 102 : 118} height={92} viewBox="0 -4 126 100">
+          <Svg width={width / fontScale < 380 ? 106 : 128} height={86} viewBox="0 -4 126 100">
             <Path d={matrixBacking(months.length)} fill="#FFFFFF" opacity={0.19} />
             {dots.map((d, i) =>
               d ? <Path key={i} d={d} opacity={[0.26, 0.65, 1][i]} fill={i === 2 ? '#F5FCFB' : '#CBDBD9'} /> : null,
@@ -116,15 +117,23 @@ export function DotFlow({
           </Svg>
         </View>
       )}
-      <T face="caption" style={{ textAlign: 'center' }} tone={vivid ? '#ACC9C3' : colors.muted}>
-        {flow.isError
-          ? 'Gagal memuat'
-          : flow.isPending
-            ? 'Memuat…'
-            : last
-              ? monthName(months[0].periodStart) + ' – ' + monthName(last.periodStart)
-              : 'Belum ada data'}
-      </T>
+      <View style={{ alignItems: 'center', gap: 2 }}>
+        <T face="caption" style={{ textAlign: 'center' }} tone={colors.muted}>
+          {flow.isError
+            ? 'Gagal memuat'
+            : flow.isPending
+              ? 'Memuat…'
+              : last
+                ? 'Bersih · ' + monthName(last.periodStart)
+                : 'Belum ada data'}
+        </T>
+        {last && (
+          <T face="button" style={{ fontSize: 15 }}>
+            {last.netFlow > 0 ? '+' : ''}
+            {money(last.netFlow)}
+          </T>
+        )}
+      </View>
     </Tap>
   );
 }
@@ -140,6 +149,7 @@ export function CompareMonths({
   accountIds: string;
   active: boolean;
 }) {
+  const vivid = useContext(Accent) === accents.vivid;
   const { width, fontScale } = useWindowDimensions();
   const strip = useRef<ComponentRef<typeof ScrollView>>(null);
   const [index, choose] = useState(5);
@@ -152,7 +162,7 @@ export function CompareMonths({
   if (!picked)
     return (
       <View style={{ minHeight: 132, justifyContent: 'center' }}>
-        <T tone={colors.ink}>
+        <T tone={colors.text}>
           {flow.error?.message ?? (flow.isPending ? 'Memuat arus kas…' : 'Belum ada data bulan ini.')}
         </T>
       </View>
@@ -160,10 +170,10 @@ export function CompareMonths({
   return (
     <View style={s.compact}>
       <View style={[s.spread, { flexWrap: 'wrap' }]}>
-        <T tone={colors.ink} face="caption">
+        <T tone={colors.text} face="caption">
           {monthName(picked.periodStart)} {picked.periodStart.slice(0, 4)} · {zone}
         </T>
-        <T tone={colors.ink} face="section" accessibilityLiveRegion="polite">
+        <T tone={colors.text} face="section" accessibilityLiveRegion="polite">
           {picked.netFlow > 0 ? '+' : ''}
           {money(picked.netFlow)}
         </T>
@@ -179,7 +189,7 @@ export function CompareMonths({
           if (index === months.length - 1) strip.current?.scrollToEnd({ animated: false });
         }}
       >
-        <InkMarker step={step} index={index} tone={colors.ink} />
+        <InkMarker step={step} index={index} tone={colors.text} />
         {months.map((m, i) => {
           const selected = index === i;
           const label = monthName(m.periodStart);
@@ -206,7 +216,6 @@ export function CompareMonths({
                 alignItems: 'center',
                 paddingVertical: space.xs,
                 borderRadius: radius.control,
-                backgroundColor: selected ? colors.ink : 'transparent',
                 gap: space.xs,
               }}
             >
@@ -219,10 +228,10 @@ export function CompareMonths({
                   borderColor: selected ? colors.muted : '#787878',
                 }}
               >
-                <MonthBar fraction={m.income / peak} tone={selected ? colors.mint : '#151515'} active={selected} />
-                <MonthBar fraction={m.expenses / peak} tone={selected ? colors.expense : '#727272'} active={selected} />
+                <MonthBar fraction={m.income / peak} tone={vivid ? ink.income : colors.paper} active={selected} />
+                <MonthBar fraction={m.expenses / peak} tone={vivid ? ink.expense : colors.muted} active={selected} />
               </View>
-              <T face="caption" tone={selected ? colors.paper : colors.ink}>
+              <T face="caption" tone={selected ? colors.paper : colors.muted}>
                 {label}
               </T>
             </Tap>
@@ -230,10 +239,10 @@ export function CompareMonths({
         })}
       </ScrollView>
       <View style={[s.spread, { flexWrap: 'wrap' }]}>
-        <T face={compact ? 'caption' : 'button'} tone="#181818">
+        <T face={compact ? 'caption' : 'button'} tone={vivid ? ink.income : colors.paper}>
           Masuk {money(picked.income)}
         </T>
-        <T face={compact ? 'caption' : 'button'} tone="#474747">
+        <T face={compact ? 'caption' : 'button'} tone={vivid ? ink.expense : colors.muted}>
           Keluar {money(picked.expenses)}
         </T>
       </View>

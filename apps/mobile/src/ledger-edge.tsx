@@ -1,23 +1,26 @@
-import { ArrowUpRight, ChartPie } from 'lucide-react-native';
+import { ArrowUpRight } from 'lucide-react-native';
 import { useContext, useState } from 'react';
-import { View, useWindowDimensions } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import Animated, { useAnimatedStyle, useReducedMotion, withTiming, Easing, FadeIn } from 'react-native-reanimated';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 import { money } from './ledger';
-import { share } from './ring';
-import { Accent, accents, colors, s, T, Tap } from './ui';
+import { share, dialPath, sliceAt } from './ring';
+import { Accent, accents, colors, tileShape, widgetTone, s, T, Tap } from './ui';
+
+type Slice = { id: string; name: string; amount: number; tone?: string };
 
 export function CategoryDial({
   label,
-  amount,
+  loading,
   total,
   slices,
   open,
 }: {
   label: string;
-  amount: number;
+  loading: boolean;
   total: number;
-  slices: { id: string; amount: number; tone?: string }[];
+  slices: Slice[];
   open: () => void;
 }) {
   const accent = useContext(Accent);
@@ -25,84 +28,140 @@ export function CategoryDial({
   const { fontScale } = useWindowDimensions();
   const [width, setWidth] = useState(0);
   const wide = width / fontScale > 232;
-  const text = share(amount, total);
-  const hue = vivid ? (slices[0]?.tone ?? '#8ABDF8') : accent.signal;
-  const perim = 2 * Math.PI * 42;
-  let offset = 0;
-  const dial =
-    total > 0 ? (
-      <View style={{ alignItems: 'center', justifyContent: 'center' }}>
-        <Svg width={82} height={82} viewBox="0 0 100 100">
-          {slices.map((slice, i) => {
-            const len = (perim * slice.amount) / total;
-            const start = offset;
-            offset += len;
-            const gap = slices.length > 1 ? Math.min(4, len * 0.08) : 0;
-            return (
-              <Circle
-                key={slice.id}
-                cx={50}
-                cy={50}
-                r={42}
-                fill="none"
-                stroke={vivid ? (slice.tone ?? '#56677F') : accent.signal}
-                strokeOpacity={vivid || !i ? 1 : 0.28}
-                strokeWidth={i === 0 ? 13 : 10}
-                strokeDasharray={[len - gap, perim - len + gap]}
-                strokeDashoffset={-start - gap / 2}
-                transform="rotate(-90 50 50)"
-              />
-            );
-          })}
-        </Svg>
-        <T
-          face="button"
-          style={{ position: fontScale <= 1.16 ? 'absolute' : 'relative', fontSize: text.length > 3 ? 15 : 17 }}
-        >
-          {text}
-        </T>
-      </View>
-    ) : null;
+  const [selected, pick] = useState<string>();
+  const index = Math.max(
+    0,
+    slices.findIndex((item) => item.id === selected),
+  );
+  const current = slices[index];
+  const text = share(current?.amount ?? 0, total);
+  const reduced = useReducedMotion();
+  const diameter = width && width < 155 ? 88 : 96;
+  const values = slices.map((x) => x.amount);
+  let sum = 0;
+  const arcs = slices.map((item, i) => {
+    const start = sum / total;
+    sum += item.amount;
+    const part = item.amount / total;
+    return {
+      id: item.id,
+      fill: vivid ? item.tone : accent.signal,
+      angle: (start + part / 2) * Math.PI * 2,
+      d: dialPath(start, part),
+      alpha: i === index ? 1 : vivid ? 0.9 : 0.35,
+    };
+  });
+  const angle = arcs[index]?.angle ?? 0;
+  const lift = useAnimatedStyle(() => {
+    const config = { duration: reduced ? 0 : 250, easing: Easing.bezier(0.22, 1, 0.36, 1) };
+    return {
+      transform: [
+        { translateX: withTiming(Math.sin(angle) * 3, config) },
+        { translateY: withTiming(-Math.cos(angle) * 3, config) },
+      ],
+    };
+  });
+  function choose(n: number) {
+    pick(slices[(n + slices.length) % slices.length]?.id);
+  }
+  const value = current ? current.name + ', ' + text + ', ' + money(current.amount) : label;
+  function layer(active: boolean) {
+    return (
+      <Svg width={diameter} height={diameter} viewBox="0 0 100 100">
+        {arcs.length === 1
+          ? !active && <Circle cx={50} cy={50} r={38.5} fill="none" stroke={arcs[0].fill} strokeWidth={15} />
+          : arcs.map((a, i) =>
+              active === (index === i) ? <Path key={a.id} fill={a.fill} opacity={a.alpha} d={a.d} /> : null,
+            )}
+      </Svg>
+    );
+  }
   return (
-    <Tap
+    <View
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-      accessibilityRole="button"
-      accessibilityLabel="Analisis pengeluaran"
-      accessibilityValue={{ text: total > 0 ? label + ', ' + text + ', ' + money(amount) : label }}
-      feedback
-      onPress={open}
       style={{
+        ...tileShape,
         flexGrow: 1,
-        borderRadius: 23,
-        padding: 15,
-        gap: 9,
-        backgroundColor: vivid ? '#142135' : accent === accents.blue ? '#10233a' : '#212126',
-        boxShadow: 'inset 0 1px 1px #ffffff17',
+        paddingHorizontal: width < 155 ? 11 : 14,
+        paddingVertical: 7,
+        minHeight: !wide && loading ? diameter + 103 : undefined,
+        backgroundColor: widgetTone('spending-categories'),
         justifyContent: 'space-between',
       }}
     >
-      <View style={[s.spread, { gap: 4 }]}>
-        <View style={[s.row, { gap: 6, flexShrink: 1 }]}>
-          <ChartPie size={16} color={hue} />
-          <T face="button" style={{ fontSize: 13, flexShrink: 1 }}>
-            {total ? 'Terbesar' : 'Pengeluaran'}
-          </T>
-        </View>
+      <Tap
+        accessibilityRole="button"
+        accessibilityLabel="Analisis pengeluaran"
+        accessibilityValue={{ text: value }}
+        feedback
+        onPress={open}
+        style={[s.spread, { minHeight: 48, marginTop: -7, gap: 2 }]}
+      >
+        <T face="button" style={{ fontSize: 13, flexShrink: 1 }}>
+          {current ? 'Kategori' : 'Pengeluaran'}
+        </T>
         <ArrowUpRight size={16} color={colors.muted} />
-      </View>
-      <View style={{ alignItems: 'center', flexDirection: wide ? 'row' : 'column', gap: wide ? 16 : 7 }}>
-        {dial}
-        <View style={{ alignItems: wide ? 'flex-start' : 'center', gap: 2, flexShrink: 1 }}>
-          <T face="button" style={{ fontSize: 13, textAlign: wide ? 'left' : 'center' }}>
-            {label}
-          </T>
-          {total > 0 && (
-            <T face="button" tone={hue} style={{ fontSize: 14 }}>
-              {money(amount)}
+      </Tap>
+      <View style={{ flexDirection: wide ? 'row' : 'column', alignItems: 'center', gap: wide ? 18 : 0 }}>
+        {current && (
+          <Tap
+            feedback
+            accessibilityRole={slices.length > 1 ? 'adjustable' : 'button'}
+            accessibilityLabel="Porsi kategori"
+            accessibilityValue={{ text: value }}
+            accessibilityHint={
+              slices.length > 1
+                ? 'Pilih irisan atau ketuk tengah untuk kategori berikutnya'
+                : 'Buka analisis pengeluaran'
+            }
+            accessibilityActions={slices.length > 1 ? [{ name: 'increment' }, { name: 'decrement' }] : []}
+            onAccessibilityAction={(e) => choose(index + (e.nativeEvent.actionName === 'increment' ? 1 : -1))}
+            onPress={(e) => {
+              if (slices.length < 2) {
+                open();
+                return;
+              }
+              const { locationX, locationY } = e.nativeEvent;
+              const n = sliceAt(values, (100 * locationX) / diameter, (100 * locationY) / diameter);
+              choose(n < 0 ? index + 1 : n);
+            }}
+            style={{ alignItems: 'center', justifyContent: 'center', width: diameter, height: diameter }}
+          >
+            <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+              {layer(false)}
+              {arcs.length > 1 && <Animated.View style={[StyleSheet.absoluteFill, lift]}>{layer(true)}</Animated.View>}
+            </View>
+            {fontScale <= 1.25 && (
+              <T pointerEvents="none" face="button" style={{ fontSize: text.length > 3 ? 14 : 17 }}>
+                {text}
+              </T>
+            )}
+          </Tap>
+        )}
+        <Tap
+          accessibilityRole="button"
+          accessibilityLabel={current ? 'Rincian ' + current.name : label}
+          feedback
+          onPress={open}
+          style={{ minHeight: 48, justifyContent: 'center', alignItems: wide ? 'flex-start' : 'center', flexShrink: 1 }}
+        >
+          <Animated.View
+            key={current?.id}
+            entering={reduced ? undefined : FadeIn.duration(150)}
+            style={{ alignItems: wide ? 'flex-start' : 'center', gap: 1 }}
+          >
+            <T face="caption" style={{ textAlign: wide ? 'left' : 'center' }}>
+              {current?.name ?? label}
             </T>
-          )}
-        </View>
+            {current && (
+              <T face="button" style={{ fontSize: 15 }}>
+                {fontScale > 1.25 ? text + ' · ' : ''}
+                {money(current.amount)}
+              </T>
+            )}
+          </Animated.View>
+        </Tap>
       </View>
-    </Tap>
+    </View>
   );
 }

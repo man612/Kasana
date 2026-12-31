@@ -64,3 +64,14 @@ test('Semua sudut bebas dari batas atas, kiri dan kanan saat diangkat, bergeser 
         }
   }
 });
+
+test('Kartu depan terangkat tegak dan tetangganya turun tanpa menyalip', () => {
+  for (const width of [280, 288, 353, 460]) {
+    const pose = (side, lift) => pocketPose(width, side, lift, 0, true, false);
+    assert.ok(pose(0, 1).y < pose(0, 0).y);
+    assert.equal(pose(0, 1).angle, 0);
+    assert.equal(pose(0, 1).x, 0);
+    assert.ok(pose(1, 1).y > pose(1, 0).y);
+    assert.ok(pose(0, 1).scale > pose(1, 1).scale);
+  }
+});

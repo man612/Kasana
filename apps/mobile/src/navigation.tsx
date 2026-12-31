@@ -26,7 +26,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { dockFocus } from './kinetik';
 import { tick } from './motion';
 import { rail, scrub, slot, swipe, swipePreview } from './rail';
-import { Accent, accents, glass as material, TabSurface, T, Tap, colors, motion, s, space } from './ui';
+import { Accent, accents, dashboardBlue, glass as material, TabSurface, T, Tap, colors, motion, s, space } from './ui';
 
 export const tabs = {
   home: { title: 'Dasbor', icon: LayoutGrid },
@@ -336,7 +336,7 @@ export function Dock({
             s.touch,
             s.grow,
             {
-              backgroundColor: accent === accents.vivid ? '#345B88A6' : accent.action,
+              backgroundColor: accent === accents.vivid ? dashboardBlue : accent.action,
               borderRadius: 30,
               boxShadow: material.rim,
             },

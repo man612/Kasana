@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { sliceAt, share } from '../src/ring.ts';
+import { sliceAt, share, dialPath } from '../src/ring.ts';
 
 test('Sentuh cincin dari atas searah jarum jam, tanpa memilih sudut kotak atau ruang tengah', () => {
   const quarters = [1, 1, 1, 1];
@@ -28,4 +28,13 @@ test('Kategori kecil tetap berbeda dari nol dan satu kategori penuh', () => {
   assert.equal(share(999, 1000), '>99%');
   assert.equal(share(40, 40), '100%');
   assert.equal(share(2, 3), '67%');
+});
+
+test('Sudut irisan tetap bulat dari kategori kecil hingga mayoritas', () => {
+  for (const p of [0.0001, 0.01, 0.5, 0.55, 0.99]) {
+    const path = dialPath(1 - p, p);
+    assert.doesNotMatch(path, /NaN|Infinity/);
+    assert.equal(path.match(/Q/g).length, 4);
+    assert.match(path, /Z$/);
+  }
 });

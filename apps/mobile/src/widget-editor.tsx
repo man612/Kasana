@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   ArrowDown,
+  ArrowUpRight,
   ArrowUp,
   Columns2,
   Minus,
@@ -21,7 +22,7 @@ import type { Bill } from './bills';
 import { deviceBook } from './device-book';
 import type { Projection } from './forecast';
 import { money, type Account } from './ledger';
-import { Button, Notice, Sheet, T, Tap, Accent, colors, space, s } from './ui';
+import { Button, Notice, Sheet, T, Tap, Accent, colors, space, s, widgetTone, tileShape, accents, ink } from './ui';
 import {
   catalog,
   dashboardRows,
@@ -42,11 +43,10 @@ export function WidgetEditor({
   save: (layout: Placement[]) => Promise<void>;
   close: () => void;
 }) {
-  const accent = useContext(Accent);
   const [items, set] = useState(initial);
   const { width: screen, fontScale } = useWindowDimensions();
   const narrow = screen / fontScale < 355;
-  const rows = dashboardRows(items, screen / fontScale >= 350);
+  const rows = dashboardRows(items, screen / fontScale >= 320);
   const reduced = useReducedMotion();
   const commit = useMutation({ mutationFn: save, networkMode: 'always' });
   function move(i: number, step: number) {
@@ -66,24 +66,19 @@ export function WidgetEditor({
         {rows.map((row) => (
           <View key={row[0].id} style={[s.row, { gap: 4 }]}>
             {row.map(({ id }) => {
-              const wallet = id === 'balance-trend',
-                paper = id === 'spending-categories';
+              const wallet = id === 'balance-trend';
               return (
                 <View
                   key={id}
                   style={{
-                    flex: id === 'spending-categories' && screen / fontScale >= 375 ? 1.32 : 1,
+                    flex: id === 'spending-categories' && screen / fontScale >= 375 ? 1.09 : 1,
                     borderRadius: 11,
-                    backgroundColor: wallet ? accent.action : paper ? colors.accent : colors.raised,
+                    backgroundColor: widgetTone(id),
                     paddingVertical: wallet ? 11 : 5,
                     paddingHorizontal: 8,
                   }}
                 >
-                  <T
-                    face="caption"
-                    tone={wallet ? accent.glyph : paper ? colors.ink : colors.text}
-                    style={{ textAlign: 'center' }}
-                  >
+                  <T face="caption" tone={colors.text} style={{ textAlign: 'center' }}>
                     {catalog[id]}
                   </T>
                 </View>
@@ -201,6 +196,17 @@ export function SummaryTile({
   open: () => void;
 }) {
   const Icon = symbols[id];
+  const accent = useContext(Accent);
+  const tone =
+    accent !== accents.vivid
+      ? accent.signal
+      : id === 'cash-accounts'
+        ? ink.income
+        : id === 'budget'
+          ? ink.expense
+          : id === 'assets-liabilities'
+            ? ink.transfer
+            : '#BFB5DC';
   const summary = useQuery({
     queryKey: ['book', 'projection'],
     enabled: !hidden && id === 'planned-overview',
@@ -236,12 +242,33 @@ export function SummaryTile({
     );
   }
   return (
-    <Tap accessibilityRole="button" feedback onPress={open} style={[s.panel, { flexGrow: 1, gap: space.sm }]}>
-      <Icon size={19} color={colors.accent} />
-      <T face="caption" tone={colors.muted}>
-        {catalog[id]}
-      </T>
-      <T face="button">{value()}</T>
+    <Tap
+      accessibilityRole="button"
+      feedback
+      onPress={open}
+      style={[
+        tileShape,
+        {
+          backgroundColor: widgetTone(id),
+          flexGrow: 1,
+          gap: space.sm,
+          minHeight: 113,
+          justifyContent: 'space-between',
+        },
+      ]}
+    >
+      <View style={s.spread}>
+        <View style={{ padding: 8, borderRadius: 18, backgroundColor: tone + '20' }}>
+          <Icon size={19} color={tone} />
+        </View>
+        <ArrowUpRight color={colors.muted} size={16} />
+      </View>
+      <View style={s.compact}>
+        <T face="caption" tone={colors.muted}>
+          {catalog[id]}
+        </T>
+        <T face={id === 'assets-liabilities' ? 'button' : 'section'}>{value()}</T>
+      </View>
     </Tap>
   );
 }

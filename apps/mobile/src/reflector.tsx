@@ -41,7 +41,7 @@ half4 main(float2 coord){
      +rim*(.09-.038*phase)*mix(float3(.9,.91,.94),float3(.32,.4,.89),blue);
   reflected+=float3((.009+.019*diffuse)*g);
   reflected+=float3(.24*exp(-coord.y*1.65)*diffuse);
-  float3 rgb=clamp(reflected*mask,0.,1.);
+  float3 rgb=clamp(reflected*mask*.43,0.,1.);
   return half4(rgb,max(max(rgb.r,rgb.g),rgb.b));
 }`);
 const lamps = { dashboard: [0.045, 0.49, 0.97], mono: [0.2, 0.5, 1] };

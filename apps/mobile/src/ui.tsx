@@ -73,7 +73,14 @@ export const accents = {
 };
 export const Accent = createContext(accents.vivid);
 export const ink = { income: '#6AD3BB', expense: '#8ABDF8', transfer: '#B4C5DC' };
-export const spendingScale = [ink.expense, '#5477A4', '#354E70', '#99A9BD', '#667989'];
+// Use the same surfaces for the dashboard and its layout preview.
+export function widgetTone(id: string) {
+  if (id === 'balance-trend') return '#17253B';
+  return ['net-flow', 'spending-categories'].includes(id) ? '#242424' : '#1D1D1F';
+}
+export const tileShape = { borderRadius: 20, padding: 14 };
+export const dashboardBlue = '#496BF2';
+export const spendingScale = ['#407BFF', '#CE79F1', '#35BBEF', '#3BC675', '#F0C34B', '#9298B5'];
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 30 };
 export const radius = { control: 14, card: 22, round: 99 };
 export const sizes = { icon: 21, smallIcon: 17, touch: 48 };
@@ -225,7 +232,7 @@ export function Button({
       style={[
         s.touch,
         {
-          borderRadius: iconOnly ? radius.round : radius.control,
+          borderRadius: iconOnly || variant === 'primary' ? radius.round : radius.control,
           paddingHorizontal: iconOnly || variant === 'link' ? 0 : space.lg,
           backgroundColor: variant === 'primary' ? colors.accent : variant === 'soft' ? colors.raised : 'transparent',
           opacity: disabled ? 0.45 : 1,

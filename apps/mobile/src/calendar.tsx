@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
+import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 
 import { calendarDays, localTime, period, type Zone, type Entry } from './ledger';
 import { Tap, Button, Card, T, s, colors, radius, space } from './ui';
@@ -25,9 +26,9 @@ export function MonthNav({
   });
   return (
     <View style={s.spread}>
-      <T face="section" style={s.grow}>
-        {label}
-      </T>
+      <Animated.View key={first} style={s.grow} entering={FadeInDown.duration(150).reduceMotion(ReduceMotion.System)}>
+        <T face="section">{label}</T>
+      </Animated.View>
       <View style={[s.row, { gap: 0, backgroundColor: colors.panel, borderRadius: radius.round }]}>
         <Button
           title="Bulan sebelumnya"
