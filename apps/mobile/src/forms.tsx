@@ -1,8 +1,18 @@
 import { useMutation } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
-import { Wallet, ArrowLeftRight, Tags, CreditCard } from 'lucide-react-native';
-import { useState } from 'react';
-import { Keyboard, View, useWindowDimensions } from 'react-native';
+import {
+  type LucideIcon,
+  Wallet,
+  ArrowLeftRight,
+  Tags,
+  CreditCard,
+  CalendarClock,
+  ArrowRight,
+  Check,
+  NotebookPen,
+} from 'lucide-react-native';
+import { useContext, useState } from 'react';
+import { Keyboard, Switch, TextInput, View, useWindowDimensions } from 'react-native';
 
 import { api } from './api';
 import { DateControl, Pick, RupiahInput, Segment } from './controls';
@@ -25,7 +35,11 @@ import {
   type Pending,
   type Entry,
 } from './ledger';
+import { useFieldAttention } from './mascot';
 import {
+  Accent,
+  entrySurface,
+  Tap,
   Amount,
   EntryHeading,
   Perforation,
@@ -37,6 +51,7 @@ import {
   Sheet,
   T,
   colors,
+  radius,
   s,
   space,
 } from './ui';
@@ -98,7 +113,59 @@ function BalanceRow({ label, value }: { label: string; value: number }) {
     </View>
   );
 }
+function ReviewRow({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value?: string }) {
+  return (
+    <View style={[s.spread, { flexWrap: 'wrap', minHeight: 26 }]}>
+      <View style={s.row}>
+        <Icon size={18} color={entrySurface.subtle} />
+        <T tone={entrySurface.subtle}>{label}</T>
+      </View>
+      <T face="button" style={{ flexShrink: 1 }}>
+        {value}
+      </T>
+    </View>
+  );
+}
+
+function NoteRow({ note, setNote }: { note: string; setNote: (v: string) => void }) {
+  const attention = useFieldAttention();
+  const { fontScale } = useWindowDimensions();
+  return (
+    <View
+      style={[
+        s.row,
+        { paddingHorizontal: space.lg, minHeight: 52, flexWrap: fontScale > 1.25 ? 'wrap' : 'nowrap', gap: space.sm },
+      ]}
+    >
+      <NotebookPen size={17} color={entrySurface.subtle} />
+      <T>Catatan</T>
+      <TextInput
+        {...attention}
+        accessibilityLabel="Catatan"
+        placeholder="Opsional"
+        placeholderTextColor={colors.muted}
+        maxLength={160}
+        value={note}
+        onChangeText={setNote}
+        keyboardAppearance="dark"
+        selectionColor={colors.text}
+        style={{
+          fontFamily: 'Jakarta',
+          color: colors.text,
+          minHeight: 48,
+          fontSize: 15,
+          flexGrow: 1,
+          minWidth: 0,
+          flexShrink: 1,
+          flexBasis: fontScale > 1.25 ? '100%' : 90,
+          textAlign: fontScale > 1.25 ? 'left' : 'right',
+        }}
+      />
+    </View>
+  );
+}
 export function TransactionForm({
+  lights,
   hidden,
   projected,
   loan,
@@ -113,6 +180,7 @@ export function TransactionForm({
   refund,
 }: {
   hidden: boolean;
+  lights: boolean;
   projected: boolean;
   loan?: Account;
   planDate?: string;
@@ -125,7 +193,7 @@ export function TransactionForm({
   save: (p: Pending) => Promise<void>;
   refund?: Entry;
 }) {
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, height, width } = useWindowDimensions();
   const [planning, setPlanning] = useState(fromPlan);
   const [past, setPast] = useState('');
   const [date, setDate] = useState(
@@ -198,15 +266,47 @@ export function TransactionForm({
     }
   }
   const preview = source && entryBalances({ kind, value: Number(value), source, destination });
+  const accent = useContext(Accent);
+  const edit = () => {
+    if (!submit.isPending) setReview(undefined);
+  };
+  const disabled = review ? submit.isPending : !preview?.valid || !Number(value) || (isTransfer && !destination);
+  const action = review ? (submit.isPending ? 'Menyimpan…' : 'Simpan transaksi') : 'Periksa transaksi';
+  const ActionIcon = review ? Check : ArrowRight;
+  const actions = (
+    <View style={{ flexDirection: fontScale > 1.18 ? 'column' : 'row', gap: space.md, alignItems: 'stretch' }}>
+      {review && <Button title="Ubah isian" variant="link" disabled={submit.isPending} onPress={edit} />}
+      <Tap
+        feedback
+        accessibilityLabel={action}
+        accessibilityRole="button"
+        disabled={disabled}
+        onPress={() => (review ? submit.mutate(review) : check())}
+        style={[
+          s.touch,
+          fontScale <= 1.18 && s.grow,
+          {
+            minHeight: 54,
+            backgroundColor: colors.paper,
+            borderRadius: radius.round,
+            paddingHorizontal: space.md,
+            paddingVertical: space.sm,
+          },
+        ]}
+      >
+        <T face="button" tone={colors.ink} style={{ flexShrink: 1, textAlign: 'center' }}>
+          {action}
+        </T>
+        <ActionIcon size={19} color={colors.ink} />
+      </Tap>
+    </View>
+  );
   return (
     <Sheet
+      entry={{ lights, actions, onBack: review ? edit : undefined }}
       concealed={hidden}
       pending={projected || submit.isPending}
       step={review ? 'review' : 'input'}
-      print={{
-        word: review ? 'TINJAU' : isTransfer ? 'TRANSFER' : kind === 'expense' ? 'KELUAR' : 'MASUK',
-        tone: review ? colors.paper : colors.accent,
-      }}
       title={
         loan
           ? 'Bayar pokok pinjaman'
@@ -226,29 +326,33 @@ export function TransactionForm({
       {projected && <T tone={colors.muted}>Saldo perkiraan sudah memperhitungkan antrean sebelumnya.</T>}
       {review ? (
         <>
-          <Card style={{ overflow: 'hidden', gap: space.md }}>
+          <View style={{ gap: space.sm }}>
             <EntryHeading
               kind={kind}
               label={
                 loan ? 'Pembayaran pokok' : isTransfer ? 'Transfer' : kind === 'expense' ? 'Pengeluaran' : 'Pemasukan'
               }
             />
-            <Amount large value={money(review.body.payload.amount)} />
-            <T face="caption" tone={colors.muted}>
+            <Amount center large value={money(review.body.payload.amount)} />
+            <T face="caption" style={{ textAlign: 'center' }} tone={entrySurface.subtle}>
               {localTime(review.body.payload.time, zone).slice(0, 16).replace('T', ' · ').replace(':', '.')} {zone}
             </T>
-            <T>
-              {source?.name}
-              {isTransfer ? ' → ' + destination?.name : ' • ' + (cats[selected] ?? 'Pengembalian')}
-            </T>
-            <T tone={colors.muted}>
-              {payments[payment as keyof typeof payments]}
-              {note ? ' · ' + note : ''}
-            </T>
-            <Perforation />
-            <T tone={colors.muted} face="caption">
-              {planning ? 'Proyeksi pada ' + date : 'Saldo sesudahnya'}
-            </T>
+          </View>
+          <Card style={{ overflow: 'hidden', gap: space.md, backgroundColor: entrySurface.group, borderRadius: 20 }}>
+            <ReviewRow icon={Wallet} label={isTransfer ? 'Dari' : 'Rekening'} value={source?.name} />
+            <ReviewRow
+              icon={isTransfer ? Wallet : Tags}
+              label={isTransfer ? 'Ke' : 'Kategori'}
+              value={isTransfer ? destination?.name : (cats[selected] ?? 'Pengembalian')}
+            />
+            <ReviewRow icon={CreditCard} label="Pembayaran" value={payments[payment as keyof typeof payments]} />
+            {!!note && <T tone={entrySurface.subtle}>{note}</T>}
+            <Perforation background={entrySurface.base} />
+            {review.transfer && (
+              <T tone={entrySurface.subtle} face="caption">
+                Saldo sesudahnya
+              </T>
+            )}
             {review.transfer && 'review' in review.body ? (
               <>
                 <T>
@@ -260,18 +364,25 @@ export function TransactionForm({
                 </T>
               </>
             ) : (
-              <T face="section">
-                {money(review.body.accounts![0].balance + (kind === 'expense' ? -1 : 1) * Number(value))}
-              </T>
+              <View style={[s.spread, { flexWrap: 'wrap', gap: space.md }]}>
+                <View style={{ gap: space.xs, maxWidth: '100%' }}>
+                  <T face="caption" tone={colors.muted}>
+                    Saldo awal
+                  </T>
+                  <T face="section">{money(review.body.accounts![0].balance)}</T>
+                </View>
+                <View style={{ gap: space.xs, maxWidth: '100%' }}>
+                  <T face="caption" tone={colors.muted}>
+                    {planning ? 'Proyeksi pada ' + date : 'Saldo sesudahnya'}
+                  </T>
+                  <T face="section" tone={accent.signal}>
+                    {money(review.body.accounts![0].balance + (kind === 'expense' ? -1 : 1) * Number(value))}
+                  </T>
+                </View>
+              </View>
             )}
           </Card>
           <Notice message={submit.error?.message} />
-          <Button
-            title={submit.isPending ? 'Menyimpan…' : 'Simpan transaksi'}
-            disabled={submit.isPending}
-            onPress={() => submit.mutate(review)}
-          />
-          <Button title="Ubah isian" variant="link" disabled={submit.isPending} onPress={() => setReview(undefined)} />
         </>
       ) : (
         <>
@@ -287,15 +398,18 @@ export function TransactionForm({
               }}
             />
           )}
-          <RupiahInput value={value} change={(v) => setValue(digits(v))} />
-          <DateControl
-            zone={zone}
-            value={planning ? date : past}
-            change={planning ? setDate : setPast}
-            planned={planning}
-          />
+          <View style={{ gap: space.xs, paddingVertical: height >= 770 && width >= 350 ? space.sm : 0 }}>
+            <RupiahInput value={value} change={(v) => setValue(digits(v))} />
+            <DateControl
+              zone={zone}
+              value={planning ? date : past}
+              change={planning ? setDate : setPast}
+              planned={planning}
+            />
+          </View>
           <View style={{ flexDirection: stacked ? 'column' : 'row', flexWrap: 'wrap', gap: space.sm }}>
             <Pick
+              entry
               fullWidth={stacked}
               title={isTransfer ? 'Dari' : 'Rekening'}
               icon={Wallet}
@@ -310,6 +424,7 @@ export function TransactionForm({
               !refund &&
               (isTransfer ? (
                 <Pick
+                  entry
                   fullWidth={stacked}
                   title="Ke"
                   icon={Wallet}
@@ -319,6 +434,7 @@ export function TransactionForm({
                 />
               ) : (
                 <Pick
+                  entry
                   fullWidth={stacked}
                   title="Kategori"
                   icon={Tags}
@@ -329,7 +445,7 @@ export function TransactionForm({
               ))}
           </View>
           {preview && (
-            <Card style={{ gap: space.sm, padding: space.md }}>
+            <View style={{ gap: space.sm, paddingHorizontal: space.sm }}>
               <BalanceRow
                 label={
                   planning
@@ -348,7 +464,7 @@ export function TransactionForm({
                   value={loan ? -preview.destination : preview.destination}
                 />
               )}
-            </Card>
+            </View>
           )}
           {loan ? (
             <Card>
@@ -374,21 +490,46 @@ export function TransactionForm({
               />
             ))
           )}
-          <Pick title="Pembayaran" icon={CreditCard} inline items={payments} value={payment} select={setPayment} />
-          <Field title="Catatan" placeholder="Opsional" maxLength={160} value={note} onChangeText={setNote} />
-          {!isTransfer && !refund && !fromPlan && (
-            <Button
-              title={planning ? 'Batalkan jadwal' : 'Jadwalkan untuk nanti'}
-              variant="link"
-              onPress={() => setPlanning(!planning)}
+          <View style={{ borderRadius: 20, backgroundColor: entrySurface.group, overflow: 'hidden' }}>
+            <Pick
+              entry
+              title="Pembayaran"
+              icon={CreditCard}
+              inline
+              items={payments}
+              value={payment}
+              select={setPayment}
             />
-          )}
+            <View style={[s.line, { marginLeft: 41, marginRight: space.lg }]} />
+            <NoteRow note={note} setNote={setNote} />
+            {!isTransfer && !refund && !fromPlan && (
+              <>
+                <View style={[s.line, { marginLeft: 41, marginRight: space.lg }]} />
+                <Tap
+                  feedback
+                  accessibilityRole="switch"
+                  aria-checked={planning}
+                  accessibilityLabel="Jadwalkan untuk nanti"
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setPlanning(!planning);
+                  }}
+                  style={[s.row, { paddingHorizontal: space.lg, minHeight: 52, gap: space.sm }]}
+                >
+                  <CalendarClock size={17} color={entrySurface.subtle} />
+                  <T style={s.grow}>Jadwalkan untuk nanti</T>
+                  <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
+                    <Switch
+                      value={planning}
+                      thumbColor={planning ? accent.glyph : colors.paper}
+                      trackColor={{ false: colors.border, true: accent.action }}
+                    />
+                  </View>
+                </Tap>
+              </>
+            )}
+          </View>
           <Notice message={preview?.error || error} />
-          <Button
-            title="Periksa transaksi"
-            disabled={!preview || !preview.valid || !Number(value) || (isTransfer && !destination)}
-            onPress={check}
-          />
         </>
       )}
     </Sheet>

@@ -6,7 +6,7 @@ import Animated, { useAnimatedStyle, withSpring } from 'react-native-reanimated'
 import { Calendar } from './calendar';
 import { localTime, money, type Zone } from './ledger';
 import { useFieldAttention } from './mascot';
-import { entryStyle, colors, radius, s, sizes, space, motion, Tap, Field, T, Sheet } from './ui';
+import { entrySurface, entryStyle, colors, radius, s, sizes, space, motion, Tap, Field, T, Sheet } from './ui';
 
 type Selection = { items: Record<string, string>; value: string; select: (value: string) => void };
 export function Segment({ items, value, select }: Selection) {
@@ -16,7 +16,7 @@ export function Segment({ items, value, select }: Selection) {
   const stacked = screen / fontScale < 285;
   const icons = screen / fontScale >= 385;
   const w = width / keys.length;
-  const selected = colors.paper;
+  const selected = entrySurface.focus;
   const active = useAnimatedStyle(() => ({
     transform: [{ translateX: withSpring(w * keys.indexOf(value), motion.spring) }],
   }));
@@ -24,7 +24,7 @@ export function Segment({ items, value, select }: Selection) {
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel="Jenis transaksi"
-      style={{ padding: 4, borderRadius: stacked ? radius.control : radius.round, backgroundColor: colors.panel }}
+      style={{ padding: 3, borderRadius: stacked ? radius.control : radius.round, backgroundColor: entrySurface.track }}
     >
       <View style={{ flexDirection: stacked ? 'column' : 'row' }} onLayout={(e) => measure(e.nativeEvent.layout.width)}>
         {!stacked && (
@@ -38,6 +38,8 @@ export function Segment({ items, value, select }: Selection) {
                 bottom: 0,
                 borderRadius: radius.round,
                 backgroundColor: selected,
+                borderTopWidth: 1,
+                borderTopColor: entrySurface.rim,
               },
               active,
             ]}
@@ -59,8 +61,10 @@ export function Segment({ items, value, select }: Selection) {
               ]}
               onPress={() => select(k)}
             >
-              {(icons || stacked) && <Icon size={sizes.smallIcon} color={k === value ? colors.ink : colors.muted} />}
-              <T face="button" tone={k === value ? colors.ink : colors.muted}>
+              {(icons || stacked) && (
+                <Icon size={sizes.smallIcon} color={k === value ? colors.text : entrySurface.subtle} />
+              )}
+              <T face="button" tone={k === value ? colors.text : entrySurface.subtle}>
                 {items[k]}
               </T>
             </Tap>
@@ -78,9 +82,10 @@ export function Pick({
   value,
   select,
   inline = false,
+  entry = false,
   fullWidth = false,
-}: { title: string; icon: LucideIcon; inline?: boolean; fullWidth?: boolean } & Selection) {
-  const { fontScale } = useWindowDimensions();
+}: { title: string; icon: LucideIcon; inline?: boolean; entry?: boolean; fullWidth?: boolean } & Selection) {
+  const { fontScale, width } = useWindowDimensions();
   const horizontal = inline && fontScale <= 1.25;
   const [open, setOpen] = useState(false);
   const [query, search] = useState('');
@@ -107,11 +112,23 @@ export function Pick({
             backgroundColor: horizontal ? colors.panel : colors.raised,
           },
           horizontal ? s.row : { flexGrow: 1 },
+          entry && {
+            minHeight: inline ? sizes.touch : 74,
+            justifyContent: 'center',
+            borderRadius: inline ? 0 : 18,
+            backgroundColor: inline ? 'transparent' : entrySurface.choice,
+            paddingHorizontal: width < 350 && !inline ? space.md : space.lg,
+            gap: space.sm,
+          },
         ]}
       >
         <View style={[s.row, { gap: space.sm }, horizontal && s.grow]}>
-          <Icon size={sizes.smallIcon} color={colors.accent} />
-          <T face="caption" tone={colors.muted} style={s.grow}>
+          <Icon size={sizes.smallIcon} color={entry ? entrySurface.subtle : colors.accent} />
+          <T
+            face={entry && horizontal ? 'body' : 'caption'}
+            tone={entry ? (horizontal ? colors.text : entrySurface.subtle) : colors.muted}
+            style={s.grow}
+          >
             {title}
           </T>
           {!horizontal && <ChevronDown size={15} color={colors.muted} />}
@@ -159,18 +176,19 @@ export function RupiahInput({
   change: (s: string) => void;
   title?: string;
 }) {
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const attention = useFieldAttention();
-  const points = Math.min(32, Math.max(21, (width - 96) / (0.66 * (money(Number(value)).length + 1))));
+  const text = value ? money(Number(value)).slice(2) : '';
+  const points = Math.max(18, Math.min(width < 350 ? 36 : 42, (width - 88) / (0.67 * fontScale * (text.length + 1))));
   return (
-    <View style={[s.row, { justifyContent: 'center', gap: space.xs }]}>
-      <T face="section" tone={colors.accent}>
+    <View style={[s.row, { justifyContent: 'center', alignItems: 'baseline', gap: space.xs }]}>
+      <T face="section" style={{ fontSize: Math.max(17, points * 0.57) }} tone={colors.accent}>
         Rp
       </T>
       <TextInput
         {...attention}
         accessibilityLabel={title}
-        value={value ? money(Number(value)).slice(2) : ''}
+        value={text}
         onChangeText={(v) => change(v.replace(/\./g, ''))}
         placeholder="0"
         placeholderTextColor={colors.muted}
@@ -184,7 +202,10 @@ export function RupiahInput({
           color: colors.text,
           textAlign: 'center',
           minHeight: 54,
-          minWidth: 38,
+          width: Math.max(
+            48,
+            Math.ceil(points * fontScale * (value.length * 0.65 + (text.length - value.length) * 0.32 + 0.12)),
+          ),
           maxWidth: '88%',
           fontVariant: ['tabular-nums'],
           padding: 0,
@@ -220,21 +241,27 @@ export function DateControl({
           Keyboard.dismiss();
           setOpen(true);
         }}
-        style={[
-          s.touch,
-          {
-            alignSelf: 'center',
-            paddingHorizontal: space.md,
-            backgroundColor: colors.panel,
-            borderRadius: radius.round,
-          },
-        ]}
+        style={[s.touch, { alignSelf: 'center', maxWidth: '100%' }]}
       >
-        <CalendarDays size={17} color={colors.accent} />
-        <T face="caption">
-          {display} · {value ? '12.00' : 'Sekarang'} {zone}
-        </T>
-        <ChevronDown size={15} color={colors.muted} />
+        <View
+          style={[
+            s.row,
+            {
+              gap: space.sm,
+              maxWidth: '100%',
+              paddingHorizontal: 14,
+              paddingVertical: 10,
+              borderRadius: radius.round,
+              backgroundColor: entrySurface.track,
+            },
+          ]}
+        >
+          <CalendarDays size={17} color={colors.accent} />
+          <T face="caption" style={{ flexShrink: 1, textAlign: 'center' }}>
+            {display} · {value ? '12.00' : 'Sekarang'} {zone}
+          </T>
+          <ChevronDown size={15} color={colors.muted} />
+        </View>
       </Tap>
       {planned && <Field title={'Tanggal (YYYY-MM-DD) · 12.00 ' + zone} value={value} onChangeText={change} />}
       {open && (

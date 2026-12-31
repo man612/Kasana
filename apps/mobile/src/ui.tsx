@@ -28,12 +28,15 @@ import {
 } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
+  cancelAnimation,
+  Easing,
   FadeIn,
   FadeInUp,
   ReduceMotion,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withRepeat,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
@@ -164,16 +167,16 @@ export function EntryHeading({ kind, label }: { kind: keyof typeof entryStyle; l
   );
 }
 
-export function Perforation() {
+export function Perforation({ background = colors.bg }: { background?: string } = {}) {
   return (
     <View accessible={false} style={[s.row, { marginHorizontal: -space.lg, gap: space.sm }]}>
-      <View style={{ width: 16, height: 16, borderRadius: 8, marginLeft: -8, backgroundColor: colors.bg }} />
+      <View style={{ width: 16, height: 16, borderRadius: 8, marginLeft: -8, backgroundColor: background }} />
       <View style={s.grow}>
         <Svg width="100%" height={2}>
           <Path d="M0 1H560" stroke={colors.muted} strokeOpacity={0.55} strokeDasharray="4 5" strokeWidth={1} />
         </Svg>
       </View>
-      <View style={{ width: 16, height: 16, borderRadius: 8, marginRight: -8, backgroundColor: colors.bg }} />
+      <View style={{ width: 16, height: 16, borderRadius: 8, marginRight: -8, backgroundColor: background }} />
     </View>
   );
 }
@@ -316,12 +319,56 @@ export function Choices({
     </View>
   );
 }
+// Transaction materials stay local to the entry flow, including its review.
+export const entrySurface = {
+  base: '#141316',
+  group: '#212024',
+  choice: '#2C2B30',
+  track: '#FFFFFF13',
+  focus: '#FFFFFF32',
+  rim: '#FFFFFF21',
+  subtle: '#C2C0C8',
+};
+
+function EntryLight() {
+  const reduced = useReducedMotion();
+  const intensity = useSharedValue(0.74);
+  useEffect(() => {
+    const sync = (state: string) => {
+      cancelAnimation(intensity);
+      intensity.value = 0.74;
+      if (state === 'active' && !reduced) {
+        // One fixed softbox, no translation or per-frame JS. Stop after two cycles.
+        intensity.value = withRepeat(withTiming(0.42, { duration: 5800, easing: Easing.inOut(Easing.sin) }), 4, true);
+      }
+    };
+    sync(AppState.currentState ?? 'active');
+    const listener = AppState.addEventListener('change', sync);
+    return () => {
+      listener.remove();
+      cancelAnimation(intensity);
+    };
+  }, [intensity, reduced]);
+  const style = useAnimatedStyle(() => ({ opacity: intensity.value }));
+  return (
+    <Animated.Image
+      source={require('../assets/entry-light.png')}
+      resizeMode="stretch"
+      testID="entry-light"
+      accessible={false}
+      pointerEvents="none"
+      style={[{ position: 'absolute', top: 0, width: '100%', height: 260 }, style]}
+    />
+  );
+}
+
 export function Sheet({
   title,
   close,
   children,
   concealed = false,
   companion = true,
+  entry,
   step,
   print,
   pending = false,
@@ -331,12 +378,15 @@ export function Sheet({
   children: ReactNode;
   concealed?: boolean;
   companion?: boolean;
+  entry?: { lights: boolean; actions: ReactNode; onBack?: () => void };
   step?: string;
   print?: { word: string; tone: string };
   pending?: boolean;
 }) {
-  const { height, width } = useWindowDimensions();
-  const peek = companion && height >= 560;
+  const { height, width, fontScale } = useWindowDimensions();
+  const peek = companion && !entry && height >= 560;
+  const compact = height < 740 || width < 350;
+  const pin = entry && height / fontScale >= 530;
   const [revealed, reveal] = useState(false);
   useEffect(() => {
     if (!concealed) {
@@ -391,7 +441,7 @@ export function Sheet({
   const shift = useAnimatedStyle(() => ({ transform: [{ translateY: offset.value }] }));
   const dim = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - offset.value / 480) }));
   return (
-    <Modal visible transparent animationType="none" onRequestClose={dismiss}>
+    <Modal visible transparent animationType="none" onRequestClose={entry?.onBack ?? dismiss}>
       <GestureHandlerRootView style={s.grow}>
         <SafeAreaView style={{ flex: 1, justifyContent: 'flex-end' }}>
           <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.veil }, dim]}>
@@ -430,69 +480,120 @@ export function Sheet({
                 <Oyen panel peek pending={pending} review={step === 'review'} size={72} nap={concealed && !revealed} />
               )}
               <View
-                style={{
-                  flexShrink: 1,
-                  gap: space.xs,
-                }}
+                style={
+                  entry
+                    ? {
+                        flexShrink: 1,
+                        overflow: 'hidden',
+                        borderTopLeftRadius: 32,
+                        borderTopRightRadius: 32,
+                        backgroundColor: entrySurface.base,
+                      }
+                    : { flexShrink: 1, gap: space.xs }
+                }
               >
-                <View
-                  pointerEvents="none"
-                  style={{
-                    position: 'absolute',
-                    top: 32,
-                    bottom: 0,
-                    left: 0,
-                    right: 0,
-                    backgroundColor: '#090B0E',
-                    borderTopLeftRadius: 36,
-                    borderTopRightRadius: 36,
-                  }}
-                />
+                {entry ? (
+                  entry.lights && <EntryLight />
+                ) : (
+                  <View
+                    pointerEvents="none"
+                    style={{
+                      position: 'absolute',
+                      top: 32,
+                      bottom: 0,
+                      left: 0,
+                      right: 0,
+                      backgroundColor: '#090B0E',
+                      borderTopLeftRadius: 36,
+                      borderTopRightRadius: 36,
+                    }}
+                  />
+                )}
                 <GestureDetector gesture={drag}>
                   <View
                     collapsable={false}
                     testID="sheet-handle"
                     style={{ paddingHorizontal: space.sm, flexDirection: 'row', alignItems: 'stretch', gap: space.xs }}
                   >
-                    <View
-                      style={[
-                        s.spread,
-                        {
-                          flex: 1,
-                          paddingHorizontal: space.lg,
-                          paddingBottom: space.sm,
-                          paddingTop: space.lg,
-                          minHeight: 60,
-                          borderRadius: 30,
-                          backgroundColor: colors.raised,
-                        },
-                      ]}
-                    >
+                    {entry ? (
+                      <>
+                        <View style={{ width: 48, justifyContent: 'center' }}>
+                          <Oyen
+                            panel
+                            pending={pending}
+                            review={step === 'review'}
+                            size={31}
+                            nap={concealed && !revealed}
+                          />
+                        </View>
+                        <View
+                          style={[
+                            s.grow,
+                            {
+                              justifyContent: 'center',
+                              alignItems: 'center',
+                              paddingTop: space.lg,
+                              paddingBottom: space.sm,
+                              minHeight: compact ? 62 : 76,
+                            },
+                          ]}
+                        >
+                          <View
+                            style={{
+                              position: 'absolute',
+                              top: 9,
+                              width: 34,
+                              height: 4,
+                              borderRadius: 2,
+                              backgroundColor: '#FFFFFF55',
+                            }}
+                          />
+                          <T face="section" accessibilityRole="header" style={{ textAlign: 'center', fontSize: 17 }}>
+                            {title}
+                          </T>
+                        </View>
+                      </>
+                    ) : (
                       <View
-                        style={{
-                          position: 'absolute',
-                          top: 8,
-                          left: '50%',
-                          marginLeft: -17,
-                          height: 4,
-                          width: 34,
-                          borderRadius: 2,
-                          backgroundColor: colors.muted,
-                        }}
-                      />
-                      <T face="section" style={s.grow}>
-                        {title}
-                      </T>
-                      {companion && !peek && (
-                        <Oyen
-                          panel
-                          pending={pending}
-                          review={step === 'review'}
-                          size={39}
-                          nap={concealed && !revealed}
+                        style={[
+                          s.spread,
+                          {
+                            flex: 1,
+                            paddingHorizontal: space.lg,
+                            paddingBottom: space.sm,
+                            paddingTop: space.lg,
+                            minHeight: 60,
+                            borderRadius: 30,
+                            backgroundColor: colors.raised,
+                          },
+                        ]}
+                      >
+                        <View
+                          style={{
+                            position: 'absolute',
+                            top: 8,
+                            left: '50%',
+                            marginLeft: -17,
+                            height: 4,
+                            width: 34,
+                            borderRadius: 2,
+                            backgroundColor: colors.muted,
+                          }}
                         />
-                      )}
-                    </View>
+                        <T face="section" style={s.grow}>
+                          {title}
+                        </T>
+                        {companion && !peek && (
+                          <Oyen
+                            panel
+                            pending={pending}
+                            review={step === 'review'}
+                            size={39}
+                            nap={concealed && !revealed}
+                          />
+                        )}
+                      </View>
+                    )}
                     <Tap
                       accessibilityRole="button"
                       accessibilityLabel="Tutup"
@@ -500,22 +601,51 @@ export function Sheet({
                       onPress={dismiss}
                       style={[
                         s.touch,
-                        { alignSelf: 'center', width: 60, height: 60, borderRadius: 30, backgroundColor: colors.text },
+                        !entry && {
+                          alignSelf: 'center',
+                          width: 60,
+                          height: 60,
+                          borderRadius: 30,
+                          backgroundColor: colors.text,
+                        },
                       ]}
                     >
-                      <X size={23} color={colors.bg} />
+                      {entry ? (
+                        <View
+                          style={[
+                            s.icon,
+                            { width: 36, height: 36, borderRadius: 18, backgroundColor: entrySurface.track },
+                          ]}
+                        >
+                          <X size={20} color={colors.text} />
+                        </View>
+                      ) : (
+                        <X size={23} color={colors.bg} />
+                      )}
                     </Tap>
                   </View>
                 </GestureDetector>
                 <ScrollView
                   key={step}
-                  style={{
-                    backgroundColor: colors.bg,
-                    borderTopLeftRadius: 32,
-                    borderTopRightRadius: 32,
-                    overflow: 'hidden',
-                  }}
-                  contentContainerStyle={s.body}
+                  style={
+                    entry
+                      ? { flexShrink: 1 }
+                      : {
+                          backgroundColor: colors.bg,
+                          borderTopLeftRadius: 32,
+                          borderTopRightRadius: 32,
+                          overflow: 'hidden',
+                        }
+                  }
+                  contentContainerStyle={[
+                    s.body,
+                    entry && {
+                      paddingHorizontal: compact ? space.lg : space.xl,
+                      paddingTop: 0,
+                      paddingBottom: pin ? space.sm : space.lg,
+                      gap: compact ? space.md : space.xl,
+                    },
+                  ]}
                   keyboardShouldPersistTaps="handled"
                   keyboardDismissMode="on-drag"
                 >
@@ -525,9 +655,23 @@ export function Sheet({
                       <Button title="Tampilkan hanya di sini" onPress={() => reveal(true)} />
                     </>
                   ) : (
-                    children
+                    <>
+                      {children}
+                      {entry && !pin && entry.actions}
+                    </>
                   )}
                 </ScrollView>
+                {entry && pin && (!concealed || revealed) && (
+                  <View
+                    style={{
+                      paddingHorizontal: compact ? space.lg : space.xl,
+                      paddingTop: space.sm,
+                      paddingBottom: compact ? space.md : space.xl,
+                    }}
+                  >
+                    {entry.actions}
+                  </View>
+                )}
               </View>
             </Animated.View>
           </KeyboardAvoidingView>

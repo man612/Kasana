@@ -767,6 +767,7 @@ function Book({ id }: { id: string }) {
           )}
           {(overlay === 'repay' || overlay === 'transaction' || overlay === 'plan' || overlay === 'refund') && (
             <TransactionForm
+              lights={lights}
               hidden={hidden}
               zone={zone}
               loan={overlay === 'repay' ? loan : undefined}

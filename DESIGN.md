@@ -57,3 +57,8 @@ Keputusan berikut mengikat semua akun sampai pemilik mengubahnya. Arah grafit, m
 
 - Koreksi terakhir Yasman memilih putih total atau biru untuk menggantikan aksen jingga. Dasar hitam tetap berlaku. Pengaturan → Aksen Dasbor menyediakan kedua pilihan. Putih sebagai bawaan adalah keputusan implementasi sementara. Cahaya diatur terpisah. Warna bulu dan aksesoris tetap pilihan pengguna.
 - Yasman meminta kritik yang jujur, bukti visual, catatan keterbatasan dan prompt pembuka untuk peninjau lain. Gunakan [prompt](docs/PROMPT-DESAIN.md), [layar aktual dan kritik](docs/review-expo/README.md) serta [riset](docs/EXPO-RISET-VISUAL.md). Arsip draf terdahulu hanya untuk membandingkan. Sistem desain masih terbuka untuk koreksi.
+
+## Modal transaksi · eksplorasi React Native dari f2e22b17d
+
+- Yasman meminta eksplorasi dilanjutkan langsung di React Native. Prototipe HTML tidak mewakili komponen, gestur, keyboard atau performa aplikasi. Pemilihan bentuk mengikuti fungsi. Pada rujukan Screeny, penanda pilihan menyatu dengan jalur, bidang isi lebih tenang, warna pekat hanya di area kecil. Hindari panel mencolok, bentuk kapsul pada semua bidang dan sorot yang menyapu layar.
+- Uji pada Catat dan Periksa. Posisi pantulan tetap pada material grafit, intensitas berubah perlahan. Sentuhan dan pilihan tetap cepat. Hormati Efek cahaya, mode gerak dikurangi, pilihan Oyen, nilai asli, zona waktu dan privasi. Status visual masih draf. Empat tab, posisi rel dan urutan isian tetap.

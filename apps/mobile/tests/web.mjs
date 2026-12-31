@@ -29,12 +29,15 @@ try {
   await p.getByLabel('Tambah transaksi', { exact: true }).click();
   await fill('Nominal (Rp)', '12500');
   await p.getByTestId('oyen-focused').waitFor();
+  await p.getByTestId('entry-light').waitFor();
   assert.equal(await p.getByRole('radio', { name: 'Keluar', exact: true }).getAttribute('aria-checked'), 'true');
   await fill('Catatan', 'Makan siang');
   await click('Periksa transaksi');
   await p.getByTestId('oyen-checking').waitFor();
   await p.getByText('DRAF', { exact: true }).waitFor();
   await p.getByText(/^\d{4}-\d{2}-\d{2} · \d{2}\.\d{2} WIB$/).waitFor();
+  await p.getByText('Saldo sesudahnya', { exact: true }).waitFor();
+  await p.getByText('Rp487.500', { exact: true }).first().waitFor();
   await click('Ubah isian');
   assert.equal(await p.getByLabel('Nominal (Rp)', { exact: true }).inputValue(), '12.500');
   await click('Periksa transaksi');
@@ -96,6 +99,7 @@ try {
   await eye('Tambah transaksi').click();
   await p.getByText('Tampilkan hanya di sini', { exact: true }).waitFor();
   assert.equal(await p.getByText(/Rp[0-9]/).count(), 0);
+  assert.equal(await eye('Periksa transaksi').count(), 0);
   await eye('Tutup').first().click();
   await eye('Analisis pengeluaran').click();
   await p.getByText('Pengembalian dana mengurangi', { exact: false }).waitFor();
@@ -224,6 +228,10 @@ try {
   await lighting.click();
   await p.getByTestId('pocket-light').waitFor({ state: 'detached' });
   await p.getByTestId('window-light').waitFor({ state: 'detached' });
+  await eye('Tutup').first().click();
+  await eye('Tambah transaksi').click();
+  await eye('Nominal (Rp)').waitFor();
+  assert.equal(await p.getByTestId('entry-light').count(), 0);
   await eye('Tutup').first().click();
   await eye('Pengaturan').click();
   assert.equal(await lighting.isChecked(), false);
