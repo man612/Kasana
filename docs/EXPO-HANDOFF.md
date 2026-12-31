@@ -1,6 +1,14 @@
 # Lajur. • 31 Desember 2026 WIB
 
-## Draf lokal · 31 Desember 2026 WIB
+## Draf lipatan saldo · 31 Desember 2026 WIB
+
+Branch lokal `design/transaksi-grafit`, basis `6d9dbb6e74633d46a082d741185aa4d2d22bc9ee`, aplikasi `d8811a92c77d8a9eaa4932568f407deeccaa3de0`. Gunakan HEAD lokal untuk dokumentasi dan media. Belum disetujui. Jangan push, merge, kirim atau rilis. Pekerjaan arang dan Pena di bawah adalah riwayat.
+
+- [Audit terbaru](review-expo/lipat/README.md), [galeri](review-expo/lipat/index.html), [inventaris](review-expo/lipat/inventaris.csv). Tiga rekaman dan 54 gambar baru. Chromium Expo, 320 × 640 dan 393 × 852 pada 1×, tanpa zoom, data sintetis. Draf ini menyatukan header dengan saldo di posisi pertama, memisahkan rekening, memperkecil huruf dan memakai satu bentuk serta respons Oyen pada Dasbor, Catat dan Periksa.
+- Lulus typecheck dan lint mobile, 48 tes unit, alur API terisolasi, web dengan ketukan Simpan ganda serta nominal 12 digit dan ekspor Android pengembangan. Simulasi 422 menghasilkan satu antrean. Gerak dikurangi dan masuk ulang diperiksa. Belum ada pengujian Android fisik atau emulator. Lanjutkan dengan TalkBack, Back, keyboard, sentuhan tepi, performa dan bar sistem saat tersedia.
+- Sembilan gambar kartu tetap, tidak ada paket atau layanan baru. Privasi nominal tetap menampilkan judul dan tanggal. Tidak ada aset 3D atau rig lengkap. Rancangan visual belum final.
+
+## Arsip Pena · 31 Desember 2026 WIB
 
 Branch lokal `design/transaksi-grafit` dimulai dari `6d9dbb6e74633d46a082d741185aa4d2d22bc9ee`. Kode `f11d49f999da64cfd02f5c9d4b200c7e4c5c787c`. Status draf menunggu penilaian pemilik. Jangan push, gabungkan atau rilis. Saat melanjutkan, pilih worktree branch lokal tersebut dan cocokkan HEAD dengan commit dokumentasi. Bagian sinkronisasi di bawah adalah riwayat.
 
