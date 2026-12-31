@@ -30,7 +30,7 @@ export function EntryAction({
   failed: boolean;
   onPress: () => void;
 }) {
-  const { fontScale } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const accent = useContext(Accent),
     blue = accent === accents.blue;
   const reduced = useReducedMotion();
@@ -50,7 +50,7 @@ export function EntryAction({
   }));
   const Icon = failed ? RotateCcw : review ? ArrowUpRight : ArrowRight;
   const vivid = accent === accents.vivid;
-  const dark = blue;
+  const dark = blue || vivid;
   const text = accent.glyph;
   return (
     <Pressable
@@ -71,12 +71,12 @@ export function EntryAction({
           s.spread,
           {
             flexGrow: 1,
-            paddingLeft: 19,
+            paddingLeft: review && width < 350 ? 10 : 18,
+            gap: 4,
             paddingRight: 6,
             paddingVertical: 6,
             borderRadius: 29,
             backgroundColor: accent.action,
-            boxShadow: 'inset 0 1px 1px #ffffff47, 0 3px 8px #0003',
           },
           shell,
         ]}
@@ -87,10 +87,10 @@ export function EntryAction({
         <Animated.View
           style={[
             {
-              width: 44,
-              height: 44,
+              width: review && width < 350 ? 36 : 44,
+              height: review && width < 350 ? 36 : 44,
               borderRadius: 22,
-              backgroundColor: vivid ? '#0c1728' : dark ? '#FFFFFF23' : '#222226',
+              backgroundColor: dark ? colors.paper : colors.ink,
               alignItems: 'center',
               justifyContent: 'center',
             },
@@ -99,12 +99,12 @@ export function EntryAction({
         >
           {busy ? (
             reduced ? (
-              <View style={{ width: 12, height: 2, backgroundColor: colors.paper }} />
+              <View style={{ width: 12, height: 2, backgroundColor: dark ? accent.action : colors.paper }} />
             ) : (
-              <ActivityIndicator color={colors.paper} />
+              <ActivityIndicator color={dark ? accent.action : colors.paper} />
             )
           ) : (
-            <Icon size={20} color={colors.paper} strokeWidth={2.2} />
+            <Icon size={20} color={dark ? accent.action : colors.paper} strokeWidth={2.2} />
           )}
         </Animated.View>
       </Animated.View>

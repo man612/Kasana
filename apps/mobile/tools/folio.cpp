@@ -65,6 +65,7 @@ int main(){
         double light=9+8*key+6*bounce+sun*(12+12*key)+spec*(32+118*key)+fill*(18+58*bounce)
             -8*exp(-sq((d-7)/2))-5*exp(-sq((d-3.5)/.9))+2*noise(x*.51,y*.51)+thread(x,y,d);
         double dye=(.8+.3*key+.25*bounce)*(.6+.4*smooth(d/3));
-        write(light*.83);write(light*.95+10*dye);write(light*1.09+25*dye);write(255);
+        double charcoal=light*.93+10*dye;
+        write(charcoal);write(charcoal);write(charcoal);write(255);
     }
 }

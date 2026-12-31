@@ -27,13 +27,19 @@ export function Wealth({ end, zone, hidden, open }: { end: string; zone: Zone; h
     return (
       <Notice message={report.error?.message ?? (report.isPending ? 'Menghitung aset…' : 'Belum ada data aset.')} />
     );
+  const date = new Date(point.date).toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
   if (open)
     return (
       <Tap
         feedback
         accessibilityRole="button"
         onPress={open}
-        style={[tileShape, { backgroundColor: '#1D1D20', gap: 10 }]}
+        style={[tileShape, { backgroundColor: colors.panel, gap: 8 }]}
       >
         <View style={s.spread}>
           <T face="button">Kekayaan bersih</T>
@@ -41,7 +47,7 @@ export function Wealth({ end, zone, hidden, open }: { end: string; zone: Zone; h
         </View>
         <Amount value={show(point.netWorth)} />
         <T face="caption" tone={colors.muted}>
-          {point.date} · {zone}
+          {date} · {zone}
           {report.data?.degraded ? ' · Sebagian harga acuan' : ''}
         </T>
       </Tap>
@@ -58,7 +64,7 @@ export function Wealth({ end, zone, hidden, open }: { end: string; zone: Zone; h
     <Enter>
       <Card>
         <T face="caption" tone={colors.muted}>
-          KEKAYAAN BERSIH · {point.date} · {zone}
+          KEKAYAAN BERSIH · {date} · {zone}
         </T>
         <Breakdown
           label="Aset dan kewajiban"

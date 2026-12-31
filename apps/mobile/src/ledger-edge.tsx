@@ -6,18 +6,20 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { money } from './ledger';
 import { share, dialPath, sliceAt } from './ring';
-import { Accent, accents, colors, tileShape, widgetTone, s, T, Tap } from './ui';
+import { Accent, accents, colors, tileShape, widgetTone, space, s, T, Tap } from './ui';
 
 type Slice = { id: string; name: string; amount: number; tone?: string };
 
 export function CategoryDial({
   label,
+  square,
   loading,
   total,
   slices,
   open,
 }: {
   label: string;
+  square?: number;
   loading: boolean;
   total: number;
   slices: Slice[];
@@ -36,7 +38,10 @@ export function CategoryDial({
   const current = slices[index];
   const text = share(current?.amount ?? 0, total);
   const reduced = useReducedMotion();
-  const diameter = width && width < 155 ? 88 : 96;
+  const diameter = square ? Math.max(72, Math.min(104, square - 72)) : 96;
+  // Keep edge taps on the dial, including the arc above the central 48 dp band.
+  const overlap = square && current ? (diameter - square + 96) / 2 : 0;
+  const inner = diameter < 84 ? 37 : 32;
   const values = slices.map((x) => x.amount);
   let sum = 0;
   const arcs = slices.map((item, i) => {
@@ -47,8 +52,8 @@ export function CategoryDial({
       id: item.id,
       fill: vivid ? item.tone : accent.signal,
       angle: (start + part / 2) * Math.PI * 2,
-      d: dialPath(start, part),
-      alpha: i === index ? 1 : vivid ? 0.9 : 0.35,
+      d: dialPath(start, part, inner),
+      alpha: i === index || vivid ? 1 : 0.35,
     };
   });
   const angle = arcs[index]?.angle ?? 0;
@@ -69,7 +74,9 @@ export function CategoryDial({
     return (
       <Svg width={diameter} height={diameter} viewBox="0 0 100 100">
         {arcs.length === 1
-          ? !active && <Circle cx={50} cy={50} r={38.5} fill="none" stroke={arcs[0].fill} strokeWidth={15} />
+          ? !active && (
+              <Circle cx={50} cy={50} r={(46 + inner) / 2} fill="none" stroke={arcs[0].fill} strokeWidth={46 - inner} />
+            )
           : arcs.map((a, i) =>
               active === (index === i) ? <Path key={a.id} fill={a.fill} opacity={a.alpha} d={a.d} /> : null,
             )}
@@ -82,11 +89,10 @@ export function CategoryDial({
       style={{
         ...tileShape,
         flexGrow: 1,
-        paddingHorizontal: width < 155 ? 11 : 14,
-        paddingVertical: 7,
-        minHeight: !wide && loading ? diameter + 103 : undefined,
+        paddingVertical: 0,
+        minHeight: square ?? (loading ? 146 : undefined),
         backgroundColor: widgetTone('spending-categories'),
-        justifyContent: 'space-between',
+        justifyContent: current ? 'space-between' : 'flex-start',
       }}
     >
       <Tap
@@ -95,14 +101,22 @@ export function CategoryDial({
         accessibilityValue={{ text: value }}
         feedback
         onPress={open}
-        style={[s.spread, { minHeight: 48, marginTop: -7, gap: 2 }]}
+        style={[s.spread, { minHeight: 48, paddingBottom: space.md, gap: 2 }]}
       >
-        <T face="button" style={{ fontSize: 13, flexShrink: 1 }}>
+        <T face="tile" style={{ flexShrink: 1 }}>
           {current ? 'Kategori' : 'Pengeluaran'}
         </T>
         <ArrowUpRight size={16} color={colors.muted} />
       </Tap>
-      <View style={{ flexDirection: wide ? 'row' : 'column', alignItems: 'center', gap: wide ? 18 : 0 }}>
+      <View
+        style={{
+          flexDirection: wide ? 'row' : 'column',
+          alignItems: 'center',
+          gap: wide ? 18 : 0,
+          marginTop: current ? (square ? -overlap - 5 : 0) : space.xs,
+          paddingBottom: wide ? 12 : 0,
+        }}
+      >
         {current && (
           <Tap
             feedback
@@ -125,9 +139,24 @@ export function CategoryDial({
               const n = sliceAt(values, (100 * locationX) / diameter, (100 * locationY) / diameter);
               choose(n < 0 ? index + 1 : n);
             }}
-            style={{ alignItems: 'center', justifyContent: 'center', width: diameter, height: diameter }}
+            style={{
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: diameter,
+              height: diameter,
+              marginBottom: square ? 5 - overlap : 0,
+              zIndex: 1,
+            }}
           >
-            <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                width: diameter,
+                height: diameter,
+                top: 0,
+              }}
+            >
               {layer(false)}
               {arcs.length > 1 && <Animated.View style={[StyleSheet.absoluteFill, lift]}>{layer(true)}</Animated.View>}
             </View>
@@ -143,14 +172,20 @@ export function CategoryDial({
           accessibilityLabel={current ? 'Rincian ' + current.name : label}
           feedback
           onPress={open}
-          style={{ minHeight: 48, justifyContent: 'center', alignItems: wide ? 'flex-start' : 'center', flexShrink: 1 }}
+          style={{
+            minHeight: 48,
+            paddingBottom: space.xs,
+            justifyContent: 'center',
+            alignItems: wide ? 'flex-start' : 'center',
+            flexShrink: 1,
+          }}
         >
           <Animated.View
             key={current?.id}
             entering={reduced ? undefined : FadeIn.duration(150)}
-            style={{ alignItems: wide ? 'flex-start' : 'center', gap: 1 }}
+            style={{ alignItems: wide ? 'flex-start' : 'center', gap: 0 }}
           >
-            <T face="caption" style={{ textAlign: wide ? 'left' : 'center' }}>
+            <T face="caption" tone={colors.muted} style={{ textAlign: wide ? 'left' : 'center' }}>
               {current?.name ?? label}
             </T>
             {current && (

@@ -150,7 +150,7 @@ function Slot({
         onPress={choose}
       >
         <Animated.View style={glyph}>
-          <Icon color={selected ? colors.paper : '#D1CED6'} size={24} strokeWidth={1.65} />
+          <Icon color={selected ? colors.ink : colors.muted} size={24} strokeWidth={1.65} />
         </Animated.View>
         {caption && (
           <Animated.View pointerEvents="none" style={[nav.caption, { width }, label]}>
@@ -159,7 +159,7 @@ function Slot({
               onLayout={({ nativeEvent }) => measure(nativeEvent.layout)}
               numberOfLines={1}
               face="button"
-              tone={colors.paper}
+              tone={selected ? colors.ink : colors.paper}
               style={{ fontSize: compact ? 11 : 12 }}
             >
               {title}
@@ -282,6 +282,10 @@ export function Dock({
   const bleed = 5 - material.inset;
   return (
     <View style={nav.frame}>
+      <View
+        pointerEvents="none"
+        style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: -8, backgroundColor: colors.bg }}
+      />
       <View style={s.grow}>
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, nav.blur]}>
           {glass()}
@@ -365,7 +369,7 @@ const nav = StyleSheet.create({
   lens: {
     overflow: 'hidden',
     borderRadius: 36,
-    boxShadow: 'inset 0 1px 1px #ffffff61, 0 5px 12px #0004',
+    boxShadow: '0 5px 12px #0004',
     backgroundColor: '#17171777',
   },
   slot: { alignItems: 'center', justifyContent: 'center', height: '100%', overflow: 'hidden' },

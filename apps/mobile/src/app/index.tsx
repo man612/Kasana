@@ -7,7 +7,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { BlurTargetView } from 'expo-blur';
-import { CalendarDays, ArrowLeft, Plus, Settings2, ArrowDownToLine } from 'lucide-react-native';
+import { CalendarDays, Check, ArrowLeft, Plus, Settings2, ArrowDownToLine } from 'lucide-react-native';
 import type { ComponentRef } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, Platform, RefreshControl, ScrollView, Switch, View } from 'react-native';
@@ -18,12 +18,11 @@ import Animated, {
   useAnimatedScrollHandler,
   withTiming,
 } from 'react-native-reanimated';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { api, authClient, ApiError, bootstrap, origin, storage } from '../api';
 import { deviceBook } from '../device-book';
 import { AccountForm, ChangeForm, TransactionForm } from '../forms';
-import Illumination from '../illumination';
 import { ImportReview } from '../import-review';
 import { labels, journalQuery, zones, type Zone, type Account, type Category, type Entry } from '../ledger';
 import { Login } from '../login';
@@ -33,6 +32,7 @@ import { project } from '../outbox';
 import { OyenStudio } from '../oyen-studio';
 import { Planning } from '../planning';
 import { SyncPanel, useBookSync } from '../sync';
+import { panelShape } from '../ui';
 import {
   Tap,
   Accent,
@@ -114,7 +114,6 @@ type Overlay =
   | 'visibility';
 const pageSize = 25;
 function Book({ id }: { id: string }) {
-  const { top } = useSafeAreaInsets();
   const cache = useQueryClient();
   const target = useRef<ComponentRef<typeof View>>(null);
   const [tab, setTab] = useState<Tab | 'plans'>('home');
@@ -318,22 +317,19 @@ function Book({ id }: { id: string }) {
     <Accent.Provider value={accent}>
       <View style={s.screen}>
         {/* The Android window extends behind the system bars. Only content takes insets. */}
-        {home && lights && (
-          <View
-            testID="window-light"
-            pointerEvents="none"
-            accessible={false}
-            style={{ position: 'absolute', left: 0, right: 0, top: 0, height: top + 280 }}
-          >
-            <Illumination
-              blue={scheme !== 'white'}
-              tint={scheme === 'vivid' ? 'dashboard' : undefined}
-              paused={!!overlay}
-            />
-          </View>
-        )}
         <SafeAreaView style={s.grow}>
-          <View testID="book-header" style={[s.body, s.spread, { paddingVertical: space.sm }]}>
+          <View
+            testID="book-header"
+            style={[
+              s.body,
+              s.spread,
+              {
+                paddingHorizontal: home ? space.lg : space.xl,
+                paddingVertical: home ? space.xs : space.sm,
+                gap: home ? space.xs : space.sm,
+              },
+            ]}
+          >
             {tab === 'plans' ? (
               <>
                 <Button
@@ -356,7 +352,11 @@ function Book({ id }: { id: string }) {
             )}
             {home && <View style={s.grow} />}
             {home ? (
-              <T face="label" tone={colors.muted} style={{ flexShrink: 1, fontSize: 10 }}>
+              <T
+                face="label"
+                tone={colors.muted}
+                style={{ flexShrink: 1, fontSize: 10, letterSpacing: 0.4, marginRight: space.xs }}
+              >
                 {deviceBook ? 'UJI OFFLINE' : __DEV__ ? 'SERVER UJI' : ''}
               </T>
             ) : (
@@ -393,7 +393,7 @@ function Book({ id }: { id: string }) {
                     scrollEventThrottle={16}
                     contentContainerStyle={[
                       s.body,
-                      { paddingBottom: tab === 'plans' ? 36 : 102, paddingTop: space.sm },
+                      { paddingBottom: tab === 'plans' ? 36 : 102, paddingTop: home ? space.xs : space.sm },
                     ]}
                     keyboardShouldPersistTaps="handled"
                     refreshControl={
@@ -414,12 +414,35 @@ function Book({ id }: { id: string }) {
                         }}
                         recent={
                           all.length ? (
-                            <View style={{ gap: space.sm }}>
-                              <View style={s.spread}>
-                                <T face="section" style={s.grow}>
-                                  Transaksi terbaru
-                                </T>
-                                <Button title="Lihat semua" variant="link" onPress={() => openJournal()} />
+                            <View style={{ ...panelShape, backgroundColor: colors.panel }}>
+                              <View style={[s.spread, { paddingHorizontal: space.md, minHeight: 64 }]}>
+                                <View style={s.grow}>
+                                  <T face="section">Transaksi terbaru</T>
+                                  <T face="caption" tone={colors.muted}>
+                                    Semua waktu
+                                  </T>
+                                </View>
+                                <Tap
+                                  feedback
+                                  accessibilityRole="button"
+                                  accessibilityLabel="Lihat semua"
+                                  onPress={() => openJournal()}
+                                  style={s.touch}
+                                >
+                                  <View
+                                    style={{
+                                      minHeight: 36,
+                                      justifyContent: 'center',
+                                      paddingHorizontal: space.md,
+                                      backgroundColor: colors.paper,
+                                      borderRadius: 24,
+                                    }}
+                                  >
+                                    <T face="tile" tone={colors.ink}>
+                                      Lihat semua
+                                    </T>
+                                  </View>
+                                </Tap>
                               </View>
                               {journal.isPending ? (
                                 <Loading />
@@ -498,7 +521,7 @@ function Book({ id }: { id: string }) {
                         refresh={refresh}
                       />
                     ) : !all.length ? (
-                      <Card>
+                      <Card style={panelShape}>
                         <T face="section">Rekening pertama</T>
                         <T tone={colors.muted}>Mulai dengan saldo tunai, bank, atau e-wallet.</T>
                         <Button title="Tambah rekening" onPress={create} icon={Plus} />
@@ -610,7 +633,7 @@ function Book({ id }: { id: string }) {
                 <View style={s.grow}>
                   <T face="button">Efek cahaya</T>
                   <T face="caption" tone={colors.muted}>
-                    Pendar dompet dan pantulan kartu
+                    Pantulan kartu saat bergerak
                   </T>
                 </View>
                 <Switch
@@ -652,6 +675,7 @@ function Book({ id }: { id: string }) {
                           },
                         ]}
                       >
+                        {active && <Check size={16} color={accents[key].glyph} />}
                         <T face="button" tone={active ? accents[key].glyph : colors.text}>
                           {label}
                         </T>
@@ -722,9 +746,11 @@ function Book({ id }: { id: string }) {
             />
           )}
           {overlay === 'detail' && detail && (
-            <Sheet title="Detail transaksi" close={close} concealed={hidden}>
+            <Sheet title="Detail transaksi" close={close} concealed={hidden} companion={false}>
               <Detail
                 entry={detail}
+                account={selectedAccount}
+                category={categories.data?.find((c) => c.id === detail.categoryId)}
                 visibility={() => show('visibility')}
                 edit={
                   selectedAccount && !pending && detail.reviewVersion && detail.transferNature === 'not_transfer'

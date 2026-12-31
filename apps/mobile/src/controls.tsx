@@ -1,15 +1,31 @@
 import { ChevronDown, CalendarDays, Check, type LucideIcon } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { Keyboard, View, TextInput, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, useReducedMotion, withSpring } from 'react-native-reanimated';
 
 import { Calendar } from './calendar';
 import { localTime, money, type Zone } from './ledger';
 import { useFieldAttention } from './mascot';
-import { glass, TabSurface, entrySurface, colors, radius, s, sizes, space, Tap, Field, T, Sheet } from './ui';
+import {
+  Accent,
+  accents,
+  selectedBlue,
+  glass,
+  TabSurface,
+  entrySurface,
+  colors,
+  radius,
+  s,
+  sizes,
+  space,
+  Tap,
+  Field,
+  T,
+  Sheet,
+} from './ui';
 
 type Selection = { items: Record<string, string>; value: string; select: (value: string) => void };
-export function Segment({ items, value, select }: Selection) {
+export function Segment({ items, value, select, label = 'Jenis transaksi' }: Selection & { label?: string }) {
   const keys = Object.keys(items);
   const { width: screen, height, fontScale } = useWindowDimensions();
   const stacked = screen / fontScale < 285;
@@ -27,13 +43,13 @@ export function Segment({ items, value, select }: Selection) {
   const pill = useAnimatedStyle(() => ({ transform: [{ translateX: position.get() * stride }] }));
 
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel="Jenis transaksi" style={{ padding: glass.inset }}>
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ padding: glass.inset }}>
       <TabSurface />
       <View onLayout={(e) => measure(e.nativeEvent.layout.width)} style={{ flexDirection: stacked ? 'column' : 'row' }}>
         {!stacked && stride > 0 && (
           <Animated.View
             pointerEvents="none"
-            testID="kind-pill"
+            testID={label === 'Jenis transaksi' ? 'kind-pill' : undefined}
             style={[{ position: 'absolute', left: 0, top: 0, bottom: 0, width: stride }, pill]}
           >
             <TabSurface selected />
@@ -53,7 +69,7 @@ export function Segment({ items, value, select }: Selection) {
             {stacked && k === value && <TabSurface selected />}
             <T
               face="body"
-              tone={k === value ? colors.paper : glass.label}
+              tone={k === value ? colors.ink : glass.label}
               style={{ fontSize: tall ? 17 : 16, flexShrink: 1, textAlign: 'center' }}
             >
               {items[k]}
@@ -76,6 +92,8 @@ export function Pick({
   fullWidth = false,
 }: { title: string; icon: LucideIcon; inline?: boolean; entry?: boolean; fullWidth?: boolean } & Selection) {
   const { fontScale, width } = useWindowDimensions();
+  const accent = useContext(Accent);
+  const selectedFill = accent === accents.vivid ? selectedBlue : accent.action;
   const horizontal = inline && fontScale <= 1.25;
   const [open, setOpen] = useState(false);
   const [query, search] = useState('');
@@ -117,7 +135,7 @@ export function Pick({
           <T
             face={entry && horizontal ? 'body' : 'caption'}
             tone={entry ? (horizontal ? colors.text : entrySurface.subtle) : colors.muted}
-            style={s.grow}
+            style={[s.grow, entry && !horizontal && { fontSize: 14 }]}
           >
             {title}
           </T>
@@ -134,23 +152,38 @@ export function Pick({
             <Field title={'Cari ' + title.toLowerCase()} value={query} onChangeText={search} />
           )}
           {!rows.length && <T tone={colors.muted}>Pilihan tidak ditemukan.</T>}
-          {rows.map(([key, name]) => (
-            <Tap
-              feedback
-              accessibilityRole="radio"
-              aria-checked={key === value}
-              key={key}
-              style={[s.row, { minHeight: sizes.touch }]}
-              onPress={() => {
-                select(key);
-                close();
-              }}
-            >
-              <Icon color={key === value ? colors.accent : colors.muted} size={sizes.icon} />
-              <T style={s.grow}>{name}</T>
-              {key === value && <Check color={colors.accent} size={sizes.icon} />}
-            </Tap>
-          ))}
+          {!!rows.length && (
+            <View style={{ padding: space.xs, gap: space.xs, borderRadius: 22, backgroundColor: colors.panel }}>
+              {rows.map(([key, name]) => (
+                <Tap
+                  feedback
+                  accessibilityRole="radio"
+                  aria-checked={key === value}
+                  key={key}
+                  style={[
+                    s.row,
+                    {
+                      minHeight: sizes.touch,
+                      paddingHorizontal: space.md,
+                      paddingVertical: space.sm,
+                      borderRadius: 18,
+                      backgroundColor: key === value ? selectedFill : colors.panel,
+                    },
+                  ]}
+                  onPress={() => {
+                    select(key);
+                    close();
+                  }}
+                >
+                  <Icon color={key === value ? accent.glyph : colors.muted} size={sizes.icon} />
+                  <T style={s.grow} tone={key === value ? accent.glyph : colors.text}>
+                    {name}
+                  </T>
+                  {key === value && <Check color={accent.glyph} size={sizes.icon} />}
+                </Tap>
+              ))}
+            </View>
+          )}
         </Sheet>
       )}
     </View>
@@ -247,7 +280,7 @@ export function DateControl({
           ]}
         >
           <CalendarDays size={17} color={colors.accent} />
-          <T face="caption" style={{ flexShrink: 1, textAlign: 'center' }}>
+          <T face="caption" style={{ flexShrink: 1, fontSize: 14, textAlign: 'center' }}>
             {display} · {value ? '12.00' : 'Sekarang'} {zone}
           </T>
           <ChevronDown size={15} color={colors.muted} />
@@ -255,10 +288,11 @@ export function DateControl({
       </Tap>
       {planned && <Field title={'Tanggal (YYYY-MM-DD) · 12.00 ' + zone} value={value} onChangeText={change} />}
       {open && (
-        <Sheet title="Tanggal transaksi" close={() => setOpen(false)}>
+        <Sheet title="Tanggal transaksi" companion={false} close={() => setOpen(false)}>
           <Calendar
             zone={zone}
             day={day}
+            mode={planned ? 'plan' : 'post'}
             rows={[]}
             dueDates={[]}
             choose={(d) => {
@@ -268,7 +302,6 @@ export function DateControl({
               }
             }}
           />
-          <T tone={colors.muted}>{planned ? 'Pilih tanggal mendatang.' : 'Pilih hari ini atau tanggal sebelumnya.'}</T>
         </Sheet>
       )}
     </View>

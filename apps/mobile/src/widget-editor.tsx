@@ -22,7 +22,23 @@ import type { Bill } from './bills';
 import { deviceBook } from './device-book';
 import type { Projection } from './forecast';
 import { money, type Account } from './ledger';
-import { Button, Notice, Sheet, T, Tap, Accent, colors, space, s, widgetTone, tileShape, accents, ink } from './ui';
+import {
+  Button,
+  Notice,
+  Sheet,
+  T,
+  Tap,
+  Accent,
+  colors,
+  space,
+  s,
+  widgetTone,
+  tileShape,
+  accents,
+  ink,
+  amber,
+  dataBlue,
+} from './ui';
 import {
   catalog,
   dashboardRows,
@@ -71,7 +87,7 @@ export function WidgetEditor({
                 <View
                   key={id}
                   style={{
-                    flex: id === 'spending-categories' && screen / fontScale >= 375 ? 1.09 : 1,
+                    flex: 1,
                     borderRadius: 11,
                     backgroundColor: widgetTone(id),
                     paddingVertical: wallet ? 11 : 5,
@@ -203,10 +219,10 @@ export function SummaryTile({
       : id === 'cash-accounts'
         ? ink.income
         : id === 'budget'
-          ? ink.expense
+          ? dataBlue
           : id === 'assets-liabilities'
             ? ink.transfer
-            : '#BFB5DC';
+            : amber;
   const summary = useQuery({
     queryKey: ['book', 'projection'],
     enabled: !hidden && id === 'planned-overview',
@@ -258,8 +274,17 @@ export function SummaryTile({
       ]}
     >
       <View style={s.spread}>
-        <View style={{ padding: 8, borderRadius: 18, backgroundColor: tone + '20' }}>
-          <Icon size={19} color={tone} />
+        <View
+          style={{
+            width: 36,
+            height: 36,
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderRadius: 18,
+            backgroundColor: tone + '22',
+          }}
+        >
+          <Icon size={19} strokeWidth={1.8} color={tone} />
         </View>
         <ArrowUpRight color={colors.muted} size={16} />
       </View>

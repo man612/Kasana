@@ -1,15 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
-import {
-  type LucideIcon,
-  Wallet,
-  ArrowLeftRight,
-  Tags,
-  CreditCard,
-  CalendarClock,
-  ArrowRight,
-  NotebookPen,
-} from 'lucide-react-native';
+import { Wallet, ArrowLeftRight, Tags, CreditCard, CalendarClock, ArrowRight, NotebookPen } from 'lucide-react-native';
 import { useContext, useState } from 'react';
 import { Keyboard, Switch, TextInput, View, useWindowDimensions } from 'react-native';
 
@@ -39,13 +30,14 @@ import {
 import { useFieldAttention } from './mascot';
 import {
   Accent,
-  accents,
   ink,
+  radius,
   entrySurface,
   Tap,
   Amount,
   EntryHeading,
   Perforation,
+  ReviewRow,
   Button,
   Card,
   Choices,
@@ -115,20 +107,6 @@ function BalanceRow({ label, value }: { label: string; value: number }) {
     </View>
   );
 }
-function ReviewRow({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value?: string }) {
-  return (
-    <View style={[s.spread, { flexWrap: 'wrap', minHeight: 26 }]}>
-      <View style={s.row}>
-        <Icon size={18} color={entrySurface.subtle} />
-        <T tone={entrySurface.subtle}>{label}</T>
-      </View>
-      <T face="button" style={{ flexShrink: 1 }}>
-        {value}
-      </T>
-    </View>
-  );
-}
-
 function NoteRow({ note, setNote }: { note: string; setNote: (v: string) => void }) {
   const attention = useFieldAttention();
   const { fontScale } = useWindowDimensions();
@@ -276,9 +254,25 @@ export function TransactionForm({
   const disabled = review ? submit.isPending : !preview?.valid || !Number(value) || (isTransfer && !destination);
   const action = review ? (submit.isPending ? 'Menyimpan…' : 'Simpan transaksi') : 'Periksa transaksi';
 
+  const reviewedBalance =
+    review && !review.transfer ? review.body.accounts![0].balance + (kind === 'expense' ? -1 : 1) * Number(value) : 0;
   const actions = (
-    <View style={{ flexDirection: fontScale > 1.18 ? 'column' : 'row', gap: space.md, alignItems: 'stretch' }}>
-      {review && <Button title="Ubah isian" variant="link" disabled={submit.isPending} onPress={edit} />}
+    <View style={{ flexDirection: fontScale > 1.18 ? 'column' : 'row', gap: space.sm, alignItems: 'stretch' }}>
+      {review && (
+        <Tap
+          feedback
+          accessibilityRole="button"
+          accessibilityLabel="Ubah isian"
+          onPress={edit}
+          disabled={submit.isPending}
+          style={[
+            s.touch,
+            { minHeight: 56, paddingHorizontal: space.md, borderRadius: radius.round, backgroundColor: colors.raised },
+          ]}
+        >
+          <T face="button">Ubah isian</T>
+        </Tap>
+      )}
       <EntryAction
         review={!!review}
         busy={submit.isPending}
@@ -322,7 +316,7 @@ export function TransactionForm({
               }
             />
             <Amount center large value={money(review.body.payload.amount)} />
-            <T face="caption" style={{ textAlign: 'center' }} tone={entrySurface.subtle}>
+            <T face="caption" style={{ textAlign: 'center', fontSize: 14 }} tone={entrySurface.subtle}>
               {new Date(localTime(review.body.payload.time, zone)).toLocaleDateString('id-ID', {
                 day: 'numeric',
                 month: 'short',
@@ -360,7 +354,7 @@ export function TransactionForm({
             ) : (
               <View style={[s.spread, { flexWrap: 'wrap', gap: space.md }]}>
                 <View style={{ gap: space.xs, maxWidth: '100%' }}>
-                  <T face="caption" tone={colors.muted}>
+                  <T face="caption" style={{ fontSize: 14 }} tone={colors.muted}>
                     Saldo awal
                   </T>
                   <T face="section">{money(review.body.accounts![0].balance)}</T>
@@ -369,11 +363,11 @@ export function TransactionForm({
                   <ArrowRight color={colors.muted} size={17} />
                 )}
                 <View style={{ gap: space.xs, maxWidth: '100%' }}>
-                  <T face="caption" tone={colors.muted}>
-                    {planning ? 'Proyeksi pada ' + date : 'Saldo sesudahnya'}
+                  <T face="caption" style={{ fontSize: 14 }} tone={colors.muted}>
+                    {planning ? 'Proyeksi saldo' : 'Saldo sesudahnya'}
                   </T>
-                  <T face="section" tone={accent === accents.vivid ? ink[kind] : accent.signal}>
-                    {money(review.body.accounts![0].balance + (kind === 'expense' ? -1 : 1) * Number(value))}
+                  <T face="section" tone={reviewedBalance < 0 ? ink.expense : accent.signal}>
+                    {money(reviewedBalance)}
                   </T>
                 </View>
               </View>
@@ -411,7 +405,6 @@ export function TransactionForm({
               borderRadius: 20,
               overflow: 'hidden',
               backgroundColor: entrySurface.choice,
-              boxShadow: 'inset 0 1px 1px #ffffff14',
             }}
           >
             <Pick

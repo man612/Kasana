@@ -20,7 +20,7 @@ export function share(amount: number, total: number) {
 
 // Rounded corners follow the slice angle. Cap the gap and the corner on small
 // slices so that a very small expense still has a visible arc.
-export function dialPath(start: number, part: number) {
+export function dialPath(start: number, part: number, inner = 31) {
   const turn = 2 * Math.PI;
   const span = turn * part;
   const gap = Math.min(0.042, span * 0.08);
@@ -44,17 +44,17 @@ export function dialPath(start: number, part: number) {
     ' ' +
     point(b, 46 - r) +
     'L' +
-    point(b, 31 + r) +
+    point(b, inner + r) +
     'Q' +
-    point(b, 31) +
+    point(b, inner) +
     ' ' +
-    point(b - r / 31, 31) +
-    arc(31, false) +
-    point(a + r / 31, 31) +
+    point(b - r / inner, inner) +
+    arc(inner, false) +
+    point(a + r / inner, inner) +
     'Q' +
-    point(a, 31) +
+    point(a, inner) +
     ' ' +
-    point(a, 31 + r) +
+    point(a, inner + r) +
     'L' +
     point(a, 46 - r) +
     'Q' +

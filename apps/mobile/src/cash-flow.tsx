@@ -1,13 +1,22 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowUpRight } from 'lucide-react-native';
-import { useContext, useRef, useState, type ComponentRef } from 'react';
+import { ArrowUpRight, ArrowDownLeft } from 'lucide-react-native';
+import { useContext, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
-import Svg, { Path, Circle } from 'react-native-svg';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  FadeIn,
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { api } from './api';
-import { flowPaths, flowFocus, matrixBacking } from './flow-matrix';
 import { MonthBar, InkMarker } from './kinetik-ledger';
 import { localTime, money, period, type Zone } from './ledger';
+import { SwipeContext } from './navigation';
 import {
   Loading,
   Amount,
@@ -20,6 +29,8 @@ import {
   Accent,
   accents,
   ink,
+  dataBlue,
+  cashTone,
   colors,
   space,
   radius,
@@ -55,86 +66,207 @@ function useFlow(anchor: string, zone: Zone, accountIds: string, enabled = true)
   });
 }
 
-// Each column is one civil month. Zero sits on the centre line.
-export function DotFlow({
+// Zero is shared by all six bars. A drag selects data, never a fabricated in-between value.
+function NetBar({ value, active, tone, zero }: { zero: number; value: number; active: boolean; tone: string }) {
+  const reduced = useReducedMotion();
+  const height = useSharedValue(reduced ? Math.abs(value) : 0);
+  useEffect(() => {
+    height.set(
+      reduced
+        ? Math.abs(value)
+        : withTiming(Math.abs(value), { duration: 400, easing: Easing.bezier(0.22, 1, 0.36, 1) }),
+    );
+  }, [height, value, reduced]);
+  const motion = useAnimatedStyle(() => ({
+    height: height.get(),
+    transform: [{ scaleX: withTiming(active ? 1 : 0.88, { duration: reduced ? 0 : 150 }) }],
+  }));
+  return (
+    <Animated.View
+      style={[
+        { width: '72%', maxWidth: 21, backgroundColor: tone, borderRadius: 5, position: 'absolute' },
+        value < 0 ? { top: zero } : { bottom: zero },
+        motion,
+      ]}
+    />
+  );
+}
+
+type MonthSelection = { index: number; choose: (i: number) => void };
+export function TrendBars({
   anchor,
   zone,
   accountIds,
   flip,
-}: {
+  square,
+  index,
+  choose,
+}: MonthSelection & {
   anchor: string;
   zone: Zone;
   accountIds: string;
   flip: () => void;
+  square?: number;
 }) {
   const flow = useFlow(anchor, zone, accountIds);
   const months = flow.data?.periods ?? [];
-  const { width, fontScale } = useWindowDimensions();
   const accent = useContext(Accent);
   const vivid = accent === accents.vivid;
-  const net = months.map((m) => m.netFlow);
-  const dots = flowPaths(net);
-  const focus = flowFocus(net);
-  const last = months.at(-1);
-  const tone = vivid ? '#6289FF' : accent.signal;
+  const reduced = useReducedMotion();
+  const [width, measure] = useState(0);
+  const parent = useContext(SwipeContext);
+  const selected = months[index];
+  const high = Math.max(0, ...months.map((m) => m.netFlow));
+  const low = Math.min(0, ...months.map((m) => m.netFlow));
+  const count = months.length;
+  const empty = count > 0 && months.every((m) => !m.income && !m.expenses && !m.netFlow);
+  const step = width / Math.max(1, count);
+  const height = square ? square - 96 : 84;
+  // Preserve a single scale for positive and negative flows, even when only one side is populated.
+  const scale = (height + 4) / Math.max(1, high - low);
+  const zero = high === low ? height / 2 : high * scale - 5;
+  const marker = useAnimatedStyle(() => ({
+    width: step,
+    transform: [
+      {
+        translateX: withTiming(step * index, { duration: reduced ? 0 : 250, easing: Easing.bezier(0.22, 1, 0.36, 1) }),
+      },
+    ],
+  }));
+  const pick = (n: number) => {
+    if (n !== index) choose(n);
+  };
+  const selectAt = (x: number) => {
+    'worklet';
+    return Math.max(0, Math.min(count - 1, Math.floor(x / step)));
+  };
+  const column = useSharedValue(index);
+  const pan = Gesture.Pan()
+    .enabled(step > 0)
+    .activeOffsetX([-5, 5])
+    .failOffsetY([-10, 10])
+    .onStart((e) => {
+      column.set(selectAt(e.x));
+      scheduleOnRN(choose, column.get());
+    })
+    .onUpdate((e) => {
+      const n = selectAt(e.x);
+      if (column.get() !== n) {
+        column.set(n);
+        scheduleOnRN(choose, n);
+      }
+    });
+  if (parent) pan.blocksExternalGesture(parent);
+  const tap = Gesture.Tap()
+    .enabled(step > 0)
+    .onEnd((e, ok) => {
+      if (ok) scheduleOnRN(pick, selectAt(e.x));
+    });
+  const label = selected ? monthName(selected.periodStart) + ' ' + selected.periodStart.slice(0, 4) : '';
   return (
-    <Tap
-      feedback
-      accessibilityRole="button"
-      accessibilityLabel="Bandingkan enam bulan"
-      accessibilityValue={last ? { text: monthName(last.periodStart) + ', ' + money(last.netFlow) } : undefined}
-      accessibilityHint="Lihat selisih tiap bulan. Titik di atas garis berarti surplus, di bawah berarti defisit."
-      onPress={flip}
-      style={{
-        flexGrow: 1,
-        justifyContent: 'space-between',
-        ...tileShape,
-        backgroundColor: widgetTone('net-flow'),
-        minHeight: 171,
-        paddingTop: 18,
-        gap: space.xs,
-      }}
+    <View
+      style={[
+        tileShape,
+        { paddingVertical: 0, flexGrow: 1, backgroundColor: widgetTone('net-flow'), minHeight: square ?? 180 },
+      ]}
     >
-      <View style={s.spread}>
-        <T face="button" style={{ fontSize: 13, flexShrink: 1 }}>
+      <Tap
+        feedback
+        accessibilityRole="button"
+        accessibilityLabel="Bandingkan enam bulan"
+        onPress={flip}
+        style={[s.spread, { minHeight: 48, paddingBottom: space.md, gap: 2 }]}
+      >
+        <T face="tile" style={{ flexShrink: 1 }}>
           Tren 6 bulan
         </T>
         <ArrowUpRight size={16} color={colors.muted} />
-      </View>
-      {months.length > 0 && (
-        <View style={{ alignItems: 'center' }}>
-          <Svg width={width / fontScale < 380 ? 106 : 128} height={86} viewBox="0 -4 126 100">
-            <Path d={matrixBacking(months.length)} fill="#FFFFFF" opacity={0.19} />
-            {dots.map((d, i) =>
-              d ? <Path key={i} d={d} opacity={[0.26, 0.65, 1][i]} fill={i === 2 ? '#F5FCFB' : '#CBDBD9'} /> : null,
-            )}
-            {focus && (
-              <>
-                <Circle cx={focus.x} cy={focus.y} r={10} fill={tone} opacity={0.14} />
-                <Circle cx={focus.x} cy={focus.y} r={6} fill={tone} />
-              </>
-            )}
-          </Svg>
-        </View>
-      )}
-      <View style={{ alignItems: 'center', gap: 2 }}>
-        <T face="caption" style={{ textAlign: 'center' }} tone={colors.muted}>
-          {flow.isError
-            ? 'Gagal memuat'
-            : flow.isPending
-              ? 'Memuat…'
-              : last
-                ? 'Bersih · ' + monthName(last.periodStart)
-                : 'Belum ada data'}
+      </Tap>
+      {selected && !empty ? (
+        <>
+          <GestureDetector gesture={Gesture.Race(pan, tap)}>
+            <Animated.View
+              testID="trend-bars"
+              accessible
+              accessibilityRole="adjustable"
+              accessibilityLabel="Arus bersih per bulan"
+              accessibilityHint="Geser mendatar untuk memilih bulan"
+              aria-valuemin={1}
+              aria-valuemax={count}
+              aria-valuenow={index + 1}
+              aria-valuetext={label + ', ' + money(selected.netFlow)}
+              accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+              onAccessibilityAction={(e) =>
+                pick(Math.min(count - 1, Math.max(0, index + (e.nativeEvent.actionName === 'increment' ? 1 : -1))))
+              }
+              onLayout={(e) => measure(e.nativeEvent.layout.width)}
+              style={{ height, flexDirection: 'row' }}
+            >
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  { position: 'absolute', top: -11, bottom: -1, borderRadius: 8, backgroundColor: colors.border },
+                  marker,
+                ]}
+              >
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: -2,
+                    alignSelf: 'center',
+                    width: 12,
+                    height: 3,
+                    borderRadius: 2,
+                    backgroundColor: colors.paper,
+                  }}
+                />
+              </Animated.View>
+              <View
+                pointerEvents="none"
+                style={{ position: 'absolute', top: zero, left: 0, right: 0, height: 1, backgroundColor: '#5D6677' }}
+              />
+              {months.map((m, i) => (
+                <View key={i} pointerEvents="none" style={{ flex: 1, alignItems: 'center' }}>
+                  <NetBar
+                    zero={m.netFlow < 0 ? zero : height - zero}
+                    value={m.netFlow * scale}
+                    active={i === index}
+                    tone={vivid ? (m.netFlow < 0 ? ink.expense : dataBlue) : accent.signal}
+                  />
+                </View>
+              ))}
+            </Animated.View>
+          </GestureDetector>
+          <Tap
+            accessibilityRole="button"
+            accessibilityLabel={'Rincian ' + label + ', ' + money(selected.netFlow)}
+            onPress={flip}
+            style={{ minHeight: 48, paddingBottom: space.xs, justifyContent: 'center' }}
+          >
+            <Animated.View
+              key={label}
+              entering={reduced ? undefined : FadeIn.duration(150)}
+              style={{ alignItems: 'center' }}
+            >
+              <T face="caption" tone={colors.muted}>
+                Bersih · {monthName(selected.periodStart)}
+              </T>
+              <T
+                face="button"
+                tone={vivid && selected.netFlow ? (selected.netFlow < 0 ? ink.expense : ink.income) : colors.text}
+              >
+                {selected.netFlow > 0 ? '+' : ''}
+                {money(selected.netFlow)}
+              </T>
+            </Animated.View>
+          </Tap>
+        </>
+      ) : (
+        <T face="caption" style={{ textAlign: 'center', marginTop: space.md }} tone={colors.muted}>
+          {flow.isError ? 'Gagal memuat' : flow.isPending ? 'Memuat…' : 'Belum ada transaksi'}
         </T>
-        {last && (
-          <T face="button" style={{ fontSize: 15 }}>
-            {last.netFlow > 0 ? '+' : ''}
-            {money(last.netFlow)}
-          </T>
-        )}
-      </View>
-    </Tap>
+      )}
+    </View>
   );
 }
 
@@ -143,7 +275,9 @@ export function CompareMonths({
   zone,
   accountIds,
   active,
-}: {
+  index,
+  choose,
+}: MonthSelection & {
   anchor: string;
   zone: Zone;
   accountIds: string;
@@ -152,13 +286,12 @@ export function CompareMonths({
   const vivid = useContext(Accent) === accents.vivid;
   const { width, fontScale } = useWindowDimensions();
   const strip = useRef<ComponentRef<typeof ScrollView>>(null);
-  const [index, choose] = useState(5);
   const [step, setStep] = useState(0);
   const flow = useFlow(anchor, zone, accountIds, active);
   const months = flow.data?.periods ?? [];
   const picked = months[index];
   const peak = Math.max(1, ...months.flatMap((row) => [row.income, row.expenses]));
-  const compact = width < 360 || fontScale > 1.12;
+  const reduced = useReducedMotion();
   if (!picked)
     return (
       <View style={{ minHeight: 132, justifyContent: 'center' }}>
@@ -167,22 +300,29 @@ export function CompareMonths({
         </T>
       </View>
     );
+  const stacked =
+    fontScale * Math.max(money(picked.income).length, money(picked.expenses).length) * 10 >
+    (Math.min(560, width) - 88) / 2;
   return (
-    <View style={s.compact}>
-      <View style={[s.spread, { flexWrap: 'wrap' }]}>
-        <T tone={colors.text} face="caption">
-          {monthName(picked.periodStart)} {picked.periodStart.slice(0, 4)} · {zone}
+    <View style={{ gap: space.sm }}>
+      <Animated.View
+        key={picked.periodStart}
+        entering={reduced ? undefined : FadeIn.duration(150)}
+        style={{ paddingHorizontal: space.xs, gap: 2 }}
+      >
+        <T tone={colors.muted} style={{ fontSize: 14 }}>
+          Bersih · {monthName(picked.periodStart)} {picked.periodStart.slice(0, 4)} · {zone}
         </T>
-        <T tone={colors.text} face="section" accessibilityLiveRegion="polite">
+        <T tone={colors.paper} face="title" accessibilityLiveRegion="polite" adjustsFontSizeToFit numberOfLines={1}>
           {picked.netFlow > 0 ? '+' : ''}
           {money(picked.netFlow)}
         </T>
-      </View>
+      </Animated.View>
       <ScrollView
         horizontal
         ref={strip}
-        style={width < 352 ? { marginHorizontal: -space.md } : undefined}
-        contentContainerStyle={{ flexGrow: 1, paddingBottom: space.sm }}
+        style={width < 352 ? { marginHorizontal: -space.sm } : undefined}
+        contentContainerStyle={{ flexGrow: 1 }}
         showsHorizontalScrollIndicator={false}
         onContentSizeChange={(w) => {
           setStep(w / months.length);
@@ -214,9 +354,10 @@ export function CompareMonths({
                 flex: 1,
                 minWidth: Math.max(sizes.touch, 38 * fontScale),
                 alignItems: 'center',
-                paddingVertical: space.xs,
+                paddingTop: 12,
+                paddingBottom: space.xs,
                 borderRadius: radius.control,
-                gap: space.xs,
+                gap: space.sm,
               }}
             >
               <View
@@ -224,27 +365,67 @@ export function CompareMonths({
                   flexDirection: 'row',
                   gap: space.xs,
                   alignItems: 'flex-end',
-                  borderBottomWidth: 1,
-                  borderColor: selected ? colors.muted : '#787878',
                 }}
               >
                 <MonthBar fraction={m.income / peak} tone={vivid ? ink.income : colors.paper} active={selected} />
-                <MonthBar fraction={m.expenses / peak} tone={vivid ? ink.expense : colors.muted} active={selected} />
+                <MonthBar fraction={m.expenses / peak} tone={vivid ? dataBlue : colors.muted} active={selected} />
               </View>
-              <T face="caption" tone={selected ? colors.paper : colors.muted}>
-                {label}
-              </T>
+              <View
+                style={{
+                  borderRadius: radius.round,
+                  minWidth: 40,
+                  minHeight: 28,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: selected ? colors.paper : 'transparent',
+                }}
+              >
+                <T face="tile" tone={selected ? colors.ink : colors.muted}>
+                  {label}
+                </T>
+              </View>
             </Tap>
           );
         })}
       </ScrollView>
-      <View style={[s.spread, { flexWrap: 'wrap' }]}>
-        <T face={compact ? 'caption' : 'button'} tone={vivid ? ink.income : colors.paper}>
-          Masuk {money(picked.income)}
-        </T>
-        <T face={compact ? 'caption' : 'button'} tone={vivid ? ink.expense : colors.muted}>
-          Keluar {money(picked.expenses)}
-        </T>
+      <View
+        style={{
+          flexDirection: stacked ? 'column' : 'row',
+          gap: space.xs,
+          marginHorizontal: -space.xs,
+          borderRadius: radius.card,
+          overflow: 'hidden',
+        }}
+      >
+        {(['income', 'expense'] as const).map((k) => {
+          const incoming = k === 'income';
+          const label = incoming ? 'Masuk' : 'Keluar';
+          const Icon = incoming ? ArrowDownLeft : ArrowUpRight;
+          const value = money(incoming ? picked.income : picked.expenses);
+          const tone = vivid ? cashTone[k] : { surface: colors.raised, ink: colors.paper };
+          return (
+            <View
+              key={k}
+              accessible
+              accessibilityLabel={label + ' ' + value}
+              style={{
+                flex: stacked ? undefined : 1,
+                padding: space.md,
+                gap: space.xs,
+                backgroundColor: tone.surface,
+                borderRadius: radius.control,
+              }}
+            >
+              <View style={[s.row, { gap: space.xs }]}>
+                <Icon size={18} color={tone.ink} />
+                <T face="button" tone={tone.ink}>
+                  {label}
+                </T>
+              </View>
+              <Amount value={value} />
+            </View>
+          );
+        })}
       </View>
     </View>
   );

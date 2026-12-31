@@ -22,7 +22,7 @@ export function pocketSlots(index: number, count: number) {
 
 // Bound the rotated rectangle, including during an interrupted spring. The
 // lower edge slides inside the sleeve. The other three edges must stay free.
-export const pocketRatio = 0.756;
+export const pocketRatio = 0.735;
 export function pocketPose(
   width: number,
   position: number,
@@ -38,7 +38,7 @@ export function pocketPose(
   const lift = Math.min(1, Math.max(0, raised));
   const toward = pair ? Math.abs(side * pull) : Math.max(0, -side * pull);
   const angle = side * (8 + 3 * Math.abs(pull)) + (pull * 8 - (single ? 2 : 5) * (1 - lift)) * (1 - depth);
-  const scale = 1 - depth * 0.12 + lift * 0.065 * (1 - depth);
+  const scale = 1 - depth * 0.12 + lift * 0.1 * (1 - depth);
   const w = width * pocketRatio;
   const h = w / 1.586;
   const radians = (Math.abs(angle) * Math.PI) / 180;
@@ -47,17 +47,17 @@ export function pocketPose(
   const limit = Math.max(0, (width - (w * c + h * s) * scale) / 2 - 8);
   const top = ((w * s + h * c) * scale) / 2 + 9;
   const bias = pair ? -0.062 * (1 - lift) * (1 - depth) : 0;
-  const x = width * (bias + side * 0.157 - toward * side * 0.047) + drag * (1 - depth);
+  const x = width * (bias + side * 0.157 - toward * side * 0.047) + pull * width * 0.22 * (1 - depth);
   // A neighbour settles deeper into the pocket as the held card rises.
-  const rest = single ? 0.068 : 0.11;
+  const rest = single ? 0.068 : 0.182;
   const y =
     h / 2 +
     width *
       ((rest * (1 - lift) + 0.025 * lift) * (1 - depth) +
-        depth * (0.055 + 0.102 * lift) -
+        depth * (0.064 + 0.16 * lift) -
         toward * 0.054 +
         0.062 * Math.sin(depth * Math.PI) +
-        0.068 * Math.abs(pull) * (1 - depth));
+        0.119 * Math.abs(pull) * (1 - depth));
 
   return { x: Math.max(-limit, Math.min(limit, x)), y: Math.max(y, top) - h / 2, angle, scale };
 }

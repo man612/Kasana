@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { Check, type LucideIcon } from 'lucide-react-native';
+import { type ReactNode, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { money, type MonthlyBalance } from './ledger';
-import { sliceAt, share } from './ring';
+import { sliceAt, share, dialPath } from './ring';
 import { Amount, Progress, Tap, space, sizes, colors, motion, s, T } from './ui';
 
 const hues = [colors.paper, '#969696', '#D1D1D1', '#777777', '#B9B9B9'];
@@ -26,7 +27,9 @@ export function Breakdown({
   selection?: { index: number; select: (index: number) => void };
 }) {
   const { width, fontScale } = useWindowDimensions();
-  const stacked = width / fontScale < 365 || amount.length > 10;
+  const stacked = selection
+    ? width / fontScale < 320 || amount.length > 11
+    : width / fontScale < 365 || amount.length > 10;
   const index = selection?.index ?? -1;
   const sum = values.reduce((acc, v) => acc + v, 0);
   let offset = 0;
@@ -38,6 +41,17 @@ export function Breakdown({
           <View pointerEvents="none">
             <Svg width={100} height={100} viewBox="0 0 100 100">
               {values.map((v, i) => {
+                if (selection && values.length > 1) {
+                  const start = offset;
+                  offset += v / sum;
+                  return (
+                    <Path
+                      key={i}
+                      d={dialPath(start, v / sum, i === index ? 29 : 34)}
+                      fill={tones?.[i] ?? seriesColor(i)}
+                    />
+                  );
+                }
                 const length = (circumference * v) / sum;
                 const start = offset;
                 offset += length;
@@ -74,11 +88,7 @@ export function Breakdown({
               }}
               style={{ position: 'absolute', width: 100, height: 100, alignItems: 'center', justifyContent: 'center' }}
             >
-              <T
-                pointerEvents="none"
-                face="button"
-                tone={index < 0 ? colors.muted : (tones?.[index] ?? seriesColor(index))}
-              >
+              <T pointerEvents="none" face="button" tone={index < 0 ? colors.muted : colors.paper}>
                 {index < 0 ? 'Semua' : share(values[index], sum)}
               </T>
             </Tap>
@@ -86,16 +96,34 @@ export function Breakdown({
         </Animated.View>
       )}
       <View style={[stacked ? { width: '100%', alignItems: 'center' } : s.grow, s.compact]}>
-        <T face="caption" tone={colors.muted}>
+        <T face={selection ? 'button' : 'caption'} tone={colors.muted}>
           {label}
         </T>
-        <Amount value={amount} large center={stacked} />
+        {selection && !stacked ? (
+          <T face="title" numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: width < 365 ? 20 : 25 }}>
+            {amount}
+          </T>
+        ) : (
+          <Amount value={amount} large center={stacked} />
+        )}
       </View>
     </View>
   );
 }
-type Slice = { tone?: string; id: string; name: string; amount: number };
-export function Spending({ rows, hidden }: { rows: Slice[]; hidden: boolean }) {
+type Slice = { tone?: string; id: string; name: string; amount: number; icon: LucideIcon };
+export function Spending({
+  rows,
+  hidden,
+  filter,
+  income,
+  ready,
+}: {
+  rows: Slice[];
+  hidden: boolean;
+  filter: ReactNode;
+  income: boolean;
+  ready: boolean;
+}) {
   const [focus, choose] = useState<string>();
   const index = hidden ? -1 : rows.findIndex((row) => row.id === focus);
   const selected = rows[index];
@@ -103,66 +131,91 @@ export function Spending({ rows, hidden }: { rows: Slice[]; hidden: boolean }) {
   const top = rows[0];
   return (
     <>
-      <Breakdown
-        label={selected?.name ?? 'Pengeluaran bersih'}
-        amount={hidden ? '••••••' : money(selected?.amount ?? total)}
-        hidden={hidden}
-        tones={rows.map((r) => r.tone)}
-        values={rows.map((row) => row.amount)}
-        selection={{ index, select: (i) => choose(rows[i]?.id) }}
-      />
+      {ready && (
+        <Breakdown
+          label={selected?.name ?? (income ? 'Pemasukan' : 'Pengeluaran bersih')}
+          amount={hidden ? '••••••' : money(selected?.amount ?? total)}
+          hidden={hidden}
+          tones={rows.map((r) => r.tone)}
+          values={rows.map((row) => row.amount)}
+          selection={{ index, select: (i) => choose(rows[i]?.id) }}
+        />
+      )}
+      {filter}
       {!hidden && top && (
-        <T accessibilityLiveRegion="polite" tone={colors.muted}>
+        <T accessibilityLiveRegion="polite" tone={colors.muted} style={{ fontSize: 14, textAlign: 'center' }}>
           {selected
             ? selected.name + ' · ' + share(selected.amount, total) + ' dari ' + money(total)
             : 'Porsi terbesar · ' + top.name + ' (' + share(top.amount, total) + ')'}
         </T>
       )}
-      {!rows.length && <T>Belum ada pengeluaran di bulan ini.</T>}
-      {rows.map((row, i) => {
-        const active = i === index;
-        const tone = row.tone ?? seriesColor(i);
-        const label = (
-          <View style={[s.spread, { flexWrap: 'wrap' }]}>
-            <T style={{ flexShrink: 1 }} tone={active ? tone : colors.text}>
-              {row.name}
-            </T>
-            <T face="button">{hidden ? '••••••' : money(row.amount)}</T>
-          </View>
-        );
-        if (hidden) return <View key={row.id}>{label}</View>;
-        return (
-          <Tap
-            key={row.id}
-            feedback
-            accessibilityRole="button"
-            accessibilityLabel={
-              (active ? 'Lepas sorotan ' : 'Sorot ') +
-              row.name +
-              ', ' +
-              money(row.amount) +
-              ', ' +
-              share(row.amount, total)
-            }
-            onPress={() => choose(active ? undefined : row.id)}
-            style={[s.compact, { minHeight: sizes.touch, justifyContent: 'center' }]}
-          >
-            {label}
-            <View style={s.row}>
-              <View style={s.grow}>
-                <Progress fraction={row.amount / total} tone={tone} />
-              </View>
-              <T face="caption" tone={active ? tone : colors.muted}>
-                {share(row.amount, total)}
-              </T>
-            </View>
-          </Tap>
-        );
-      })}
-      <T face="caption" tone={colors.muted}>
-        Pengembalian dana mengurangi pengeluaran pada bulan asalnya. Transfer dan jadwal yang belum dibayar tidak
-        dihitung.
-      </T>
+      {ready && !rows.length && <T>Belum ada {income ? 'pemasukan' : 'pengeluaran'} di bulan ini.</T>}
+      {!!rows.length && (
+        <View style={{ backgroundColor: colors.raised, borderRadius: 20 }}>
+          {rows.map((row, i) => {
+            const active = i === index;
+            const tone = row.tone ?? seriesColor(i);
+            const Icon = row.icon;
+            if (hidden)
+              return (
+                <View key={row.id} style={[s.spread, { padding: space.md }]}>
+                  <T style={{ flexShrink: 1 }}>{row.name}</T>
+                  <T>••••••</T>
+                </View>
+              );
+            return (
+              <Tap
+                key={row.id}
+                feedback
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={
+                  (active ? 'Lepas sorotan ' : 'Sorot ') +
+                  row.name +
+                  ', ' +
+                  money(row.amount) +
+                  ', ' +
+                  share(row.amount, total)
+                }
+                onPress={() => choose(active ? undefined : row.id)}
+                style={[
+                  s.row,
+                  {
+                    minHeight: sizes.touch,
+                    paddingHorizontal: space.md,
+                    paddingVertical: space.sm,
+                    gap: space.sm,
+                    borderRadius: 18,
+                    backgroundColor: active ? colors.border : 'transparent',
+                  },
+                ]}
+              >
+                <View style={[s.icon, { width: 36, height: 36, backgroundColor: active ? colors.paper : tone + '26' }]}>
+                  {active ? <Check color={colors.ink} size={20} /> : <Icon color={colors.paper} size={19} />}
+                </View>
+                <View style={[s.grow, { gap: space.xs }]}>
+                  <View style={[s.spread, { flexWrap: 'wrap', gap: space.xs }]}>
+                    <T face="button" style={{ flexShrink: 1 }}>
+                      {row.name}
+                    </T>
+                    <T tone={colors.muted} face="tile">
+                      {share(row.amount, total)}
+                    </T>
+                  </View>
+                  <Progress fraction={row.amount / total} tone={tone} />
+                  <T face="body">{money(row.amount)}</T>
+                </View>
+              </Tap>
+            );
+          })}
+        </View>
+      )}
+      {!income && (
+        <T face="caption" tone={colors.muted}>
+          Pengembalian dana mengurangi pengeluaran pada bulan asalnya. Transfer dan jadwal yang belum dibayar tidak
+          dihitung.
+        </T>
+      )}
     </>
   );
 }

@@ -11,6 +11,7 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
+import Svg, { Path } from 'react-native-svg';
 
 import { motion } from './motion';
 
@@ -21,21 +22,18 @@ export function FlipLedger({ flipped, front, back }: { flipped: boolean; front: 
     const target = flipped ? 1 : 0;
     progress.value = reduced ? target : withSpring(target, { ...motion.spring, overshootClamping: true });
   }, [flipped, reduced, progress]);
-  const sheet = useAnimatedStyle(() => ({
-    transform: [{ scale: 1 + (reduced ? 0 : Math.sin(progress.value * Math.PI) * 0.022) }],
+  const overview = useAnimatedStyle(() => ({
+    opacity: 1 - progress.value,
+    transform: [{ scale: 1 - 0.04 * progress.value }],
   }));
-  const frontStyle = useAnimatedStyle(() => ({
-    opacity: progress.value < 0.5 ? 1 : 0,
-    transform: [{ perspective: 1200 }, { rotateY: progress.value * 180 + 'deg' }],
+  const details = useAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [{ translateY: 12 * (1 - progress.value) }, { scale: 0.94 + 0.06 * progress.value }],
   }));
-  const backStyle = useAnimatedStyle(() => ({
-    opacity: progress.value >= 0.5 ? 1 : 0,
-    transform: [{ perspective: 1200 }, { rotateY: progress.value * 180 - 180 + 'deg' }],
-  }));
-  if (reduced || !back) return <>{flipped && back ? back : front}</>;
+  if (reduced) return <>{flipped ? back : front}</>;
   return (
-    <Animated.View style={[sheet, { flexGrow: 1 }]}>
-      {[front, back].map((node, i) => {
+    <View>
+      {[front, back].map((content, i) => {
         const inactive = flipped !== (i === 1);
         return (
           <Animated.View
@@ -43,35 +41,36 @@ export function FlipLedger({ flipped, front, back }: { flipped: boolean; front: 
             pointerEvents={inactive ? 'none' : 'auto'}
             aria-hidden={inactive}
             importantForAccessibility={inactive ? 'no-hide-descendants' : 'auto'}
-            style={[
-              !inactive && { flexGrow: 1 },
-              inactive && { position: 'absolute', top: 0, left: 0, right: 0 },
-              i === 0 ? frontStyle : backStyle,
-            ]}
+            style={[inactive && { position: 'absolute', top: 0, left: 0, right: 0 }, i === 0 ? overview : details]}
           >
-            {node}
+            {content}
           </Animated.View>
         );
       })}
-    </Animated.View>
+    </View>
   );
 }
+
 export function MonthBar({ fraction, tone, active }: { fraction: number; tone: string; active: boolean }) {
   const reduced = useReducedMotion();
-  const height = 58 * Math.min(1, Math.max(0, fraction));
-  const grown = useSharedValue(height);
+  const height = 92 * Math.min(1, Math.max(0, fraction));
+  const grown = useSharedValue(reduced ? height : 0);
   useEffect(() => {
-    grown.value = reduced ? height : withSpring(height, { ...motion.spring, overshootClamping: true });
+    grown.value = reduced ? height : withTiming(height, { duration: 400, easing: Easing.bezier(0.22, 1, 0.36, 1) });
   }, [height, reduced, grown]);
-  const rise = useAnimatedStyle(() => ({ transform: [{ scaleY: Math.max(0, grown.value) / 58 }] }));
+  const rise = useAnimatedStyle(() => ({ height: grown.value }));
   return (
-    <View style={{ height: 58, width: 9, justifyContent: 'flex-end' }}>
-      <Animated.View
-        style={[
-          { height: 58, borderRadius: 5, transformOrigin: 'bottom', backgroundColor: tone, opacity: active ? 1 : 0.54 },
-          rise,
-        ]}
-      />
+    <View
+      style={{
+        height: 92,
+        width: 14,
+        borderRadius: 7,
+        backgroundColor: '#303030',
+        alignItems: 'center',
+        justifyContent: 'flex-end',
+      }}
+    >
+      <Animated.View style={[{ borderRadius: 7, backgroundColor: tone, width: active ? 14 : 13 }, rise]} />
     </View>
   );
 }
@@ -96,42 +95,38 @@ export function InkMarker({ index, step, tone }: { index: number; step: number; 
           position: 'absolute',
           left: 0,
           top: 0,
-          bottom: 7,
+          bottom: 0,
           width: step,
-          borderRadius: 14,
-          backgroundColor: '#FFFFFF1C',
+          borderRadius: 20,
+          backgroundColor: '#FFFFFF12',
           justifyContent: 'flex-end',
           alignItems: 'center',
         },
         mark,
       ]}
     >
-      <View style={{ width: 14, height: 3, borderRadius: 2, bottom: -5, backgroundColor: tone }} />
+      <View style={{ width: 16, height: 3, borderRadius: 2, position: 'absolute', top: 4, backgroundColor: tone }} />
     </Animated.View>
   );
 }
-// Discrete comparative scale, both columns share one maximum. Only reveal the
-// actual filled length; never interpolate the rupiah labels.
-const ticks = Array.from({ length: 26 }, (_, i) => i);
-export function CashTicks({ fraction, tone }: { fraction: number; tone: string }) {
+// Measure a shared, linear width, independent of the length of the ink path.
+// The two rails use the larger actual flow as their common denominator.
+const sweep = 'M0 5 Q18 2 48 2.6 T96 2 Q109 1 120 3 L120 7 Q96 6 82 8 Q64 9 44 8 Q22 7 0 9Z';
+export function CashStroke({ fraction, tone, surface }: { fraction: number; tone: string; surface: string }) {
   const reduced = useReducedMotion();
-  const progress = useSharedValue(0);
+  const value = Math.max(0, Math.min(1, fraction));
+  const progress = useSharedValue(reduced ? value : 0);
   useEffect(() => {
-    progress.set(reduced ? fraction : withTiming(fraction, { duration: 400, easing: Easing.bezier(0.22, 1, 0.36, 1) }));
-  }, [fraction, reduced, progress]);
+    progress.set(reduced ? value : withTiming(value, { duration: 400, easing: Easing.bezier(0.22, 1, 0.36, 1) }));
+  }, [value, reduced, progress]);
   const mask = useAnimatedStyle(() => ({ width: ((1 - progress.get()) * 100 + '%') as `${number}%` }));
-  const strip = (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: '100%' }}>
-      {ticks.map((i) => (
-        <View key={i} style={{ backgroundColor: tone, width: 3, height: 10, borderRadius: 2 }} />
-      ))}
-    </View>
-  );
   return (
-    <View pointerEvents="none" aria-hidden style={{ height: 10 }}>
-      {strip}
+    <View pointerEvents="none" aria-hidden style={{ height: 10, overflow: 'hidden', borderRadius: 4 }}>
+      <Svg width="100%" height={10} viewBox="0 0 120 10" preserveAspectRatio="none">
+        <Path d={sweep} fill={tone} />
+      </Svg>
       <Animated.View
-        style={[{ position: 'absolute', height: 10, top: 0, right: 0, backgroundColor: '#080808BD' }, mask]}
+        style={[{ position: 'absolute', height: 10, top: 0, right: 0, backgroundColor: surface + 'B8' }, mask]}
       />
     </View>
   );

@@ -4,6 +4,7 @@ import {
   ArrowLeftRight,
   ArrowUpRight,
   CircleAlert,
+  Check,
   Search,
   X,
   type LucideIcon,
@@ -47,13 +48,13 @@ import { Oyen, useFieldAttention } from './mascot';
 import { motion, Tap } from './motion';
 export { motion, Tap } from './motion';
 export const colors = {
-  bg: '#080808',
-  graphite: '#222222',
-  panel: '#181818',
-  raised: '#282828',
-  border: '#393939',
+  bg: '#121212',
+  graphite: '#181818',
+  panel: '#1D1D1D',
+  raised: '#262626',
+  border: '#303030',
   text: '#FAFAFA',
-  muted: '#B7B7B7',
+  muted: '#BEBEBE',
   accent: '#FFFFFF',
   goldWash: '#383838',
   paper: '#FFFFFF',
@@ -67,22 +68,47 @@ export const colors = {
 };
 // Keep action colour independent of transaction direction. Explicit blue and white selections stay available.
 export const accents = {
-  vivid: { action: '#78B5FC', glyph: '#031D31', pin: '#275D98', edge: '#2C77CA', signal: '#82BBFE', light: '#408BF3' },
+  vivid: { action: '#456AEE', glyph: '#FFFFFF', pin: '#275D98', edge: '#2C77CA', signal: '#82BBFE', light: '#408BF3' },
   white: { action: '#FFFFFF', glyph: '#111111', pin: '#111111', edge: '#999999', signal: '#FFFFFF', light: '#FFFFFF' },
   blue: { action: '#2462DD', glyph: '#FFFFFF', pin: '#1957CF', edge: '#245ECC', signal: '#75AEFF', light: '#6FA4F4' },
 };
 export const Accent = createContext(accents.vivid);
-export const ink = { income: '#6AD3BB', expense: '#8ABDF8', transfer: '#B4C5DC' };
-// Use the same surfaces for the dashboard and its layout preview.
-export function widgetTone(id: string) {
-  if (id === 'balance-trend') return '#17253B';
-  return ['net-flow', 'spending-categories'].includes(id) ? '#242424' : '#1D1D1F';
+export const ink = { income: '#24D6A3', expense: '#FF5B69', transfer: '#ADB8C9' };
+// Small type needs more luminance than a filled bar or arc.
+export const dataBlue = '#407BFF';
+export const blueLabel = '#6091FF';
+export const amber = '#FFB423';
+// Inset metric groups share the direction, order and scale of the paired bars.
+export const selectedBlue = '#3159D9';
+export const cashTone = {
+  income: { surface: '#103D34', ink: '#48E7B8' },
+  expense: { surface: selectedBlue, ink: '#FFFFFF' },
+};
+export const dashboardBlue = '#456AEE';
+// A category keeps its hue when sorting by a different month's totals.
+export function categoryInk(key?: string) {
+  switch (key) {
+    case 'food':
+    case 'housing':
+      return dataBlue;
+    case 'shopping':
+    case 'life':
+      return amber;
+    case 'income':
+    case 'vehicle':
+    case 'transportation':
+      return ink.income;
+    default:
+      return '#A1AEC6';
+  }
 }
-export const tileShape = { borderRadius: 20, padding: 14 };
-export const dashboardBlue = '#496BF2';
-export const spendingScale = ['#407BFF', '#CE79F1', '#35BBEF', '#3BC675', '#F0C34B', '#9298B5'];
+export function widgetTone(id: string) {
+  return id === 'balance-trend' ? colors.graphite : colors.panel;
+}
+export const panelShape = { borderRadius: 26 };
+export const tileShape = { borderRadius: 22, padding: 12 };
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 30 };
-export const radius = { control: 14, card: 22, round: 99 };
+export const radius = { control: 12, card: 20, round: 99 };
 export const sizes = { icon: 21, smallIcon: 17, touch: 48 };
 
 const faces = StyleSheet.create({
@@ -91,6 +117,7 @@ const faces = StyleSheet.create({
   section: { fontFamily: 'JakartaSemi', fontSize: 18, letterSpacing: -0.35 },
   body: { fontFamily: 'Jakarta', fontSize: 15, lineHeight: 21 },
   button: { fontSize: 15, fontFamily: 'JakartaSemi' },
+  tile: { fontFamily: 'JakartaSemi', fontSize: 13, lineHeight: 18 },
   caption: { fontFamily: 'Jakarta', fontSize: 13, lineHeight: 18 },
   label: { fontSize: 11, fontFamily: 'JakartaSemi', letterSpacing: 1.3 },
 });
@@ -118,9 +145,9 @@ export const s = StyleSheet.create({
   field: {
     color: colors.text,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: 'transparent',
     borderRadius: radius.control,
-    backgroundColor: colors.panel,
+    backgroundColor: colors.raised,
     fontSize: 16,
     fontFamily: 'Jakarta',
     padding: space.md,
@@ -161,7 +188,8 @@ export const entryStyle = {
 
 export function EntryHeading({ kind, label }: { kind: keyof typeof entryStyle; label: string }) {
   const { icon: Icon } = entryStyle[kind];
-  const tone = useContext(Accent) === accents.vivid ? ink[kind] : entryStyle[kind].tone;
+  const tone =
+    useContext(Accent) === accents.vivid ? (kind === 'expense' ? blueLabel : ink[kind]) : entryStyle[kind].tone;
   return (
     <View style={[s.spread, { flexWrap: 'wrap' }]}>
       <View style={[s.row, { gap: space.xs }]}>
@@ -211,17 +239,19 @@ export function Button({
   icon: Icon,
   onPress,
   variant = 'primary',
+  tint,
   disabled = false,
   iconOnly = false,
 }: {
   title: string;
   icon?: LucideIcon;
   onPress: () => void;
+  tint?: string;
   variant?: 'primary' | 'soft' | 'link';
   disabled?: boolean;
   iconOnly?: boolean;
 }) {
-  const tone = variant === 'primary' ? colors.ink : variant === 'soft' ? colors.text : colors.accent;
+  const tone = tint ?? (variant === 'primary' ? colors.ink : colors.text);
   return (
     <Tap
       feedback
@@ -278,18 +308,20 @@ export function Field({ title, style, ...props }: TextInputProps & { title: stri
             attention.onBlur();
             props.onBlur?.(event);
           }}
-          style={[s.field, search && { paddingLeft: 44 }, focus && { borderColor: colors.accent }, style]}
+          style={[s.field, search && { paddingLeft: 44 }, focus && { borderColor: accents.vivid.signal }, style]}
         />
       </View>
     </View>
   );
 }
 export function Choices({
+  compact = false,
   title,
   items,
   value,
   select,
 }: {
+  compact?: boolean;
   title?: string;
   items: Record<string, string>;
   value: string;
@@ -302,7 +334,7 @@ export function Choices({
           {title}
         </T>
       )}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: compact ? space.xs : space.sm }}>
         {Object.entries(items).map(([key, label]) => (
           <Tap
             feedback
@@ -315,13 +347,15 @@ export function Choices({
               {
                 minHeight: sizes.touch,
                 maxWidth: '100%',
-                paddingHorizontal: space.md,
+                paddingHorizontal: compact ? 7 : space.md,
+                gap: compact ? 3 : space.sm,
                 borderRadius: radius.round,
-                backgroundColor: key === value ? colors.goldWash : colors.raised,
+                backgroundColor: key === value ? colors.paper : colors.raised,
               },
             ]}
           >
-            <T face="caption" tone={value === key ? colors.accent : colors.text}>
+            {value === key && <Check size={16} color={colors.ink} />}
+            <T face="caption" tone={value === key ? colors.ink : colors.text}>
               {label}
             </T>
           </Tap>
@@ -333,14 +367,11 @@ export function Choices({
 // Screeny reference, seen straight on. The lighting on the action keys is separate.
 export const glass = {
   inset: 2.5,
-  track: '#47444AF2',
-  selected: '#F5EEF940',
-  label: '#F5F3F8',
-  rim: 'inset 0 1px 1px #FFFFFF35, inset 0 -1px 1px #FFFFFF0C, 0 2px 5px #00000021',
-  key: {
-    backgroundColor: '#FFFFFF15',
-    boxShadow: 'inset 0 1px 1px #FFFFFF4A, inset 0 -1px 1px #FFFFFF13, 0 3px 10px #0002',
-  },
+  track: '#2C2C2CF5',
+  selected: colors.text,
+  label: '#FFFFFF',
+  rim: '0 2px 5px #00000021',
+  key: { backgroundColor: colors.raised },
 };
 // Only layout changes rebuild the path. Reanimated moves the whole surface on the UI thread.
 export function TabSurface({ selected = false }: { selected?: boolean }) {
@@ -378,11 +409,25 @@ export function TabSurface({ selected = false }: { selected?: boolean }) {
 
 // Transaction materials stay local to the entry flow, including its review.
 export const entrySurface = {
-  base: '#211E22',
-  group: '#2D2A2F',
-  choice: '#343136',
-  subtle: '#C2C0C8',
+  base: colors.panel,
+  group: colors.raised,
+  choice: colors.raised,
+  subtle: colors.muted,
 };
+
+export function ReviewRow({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value?: string }) {
+  return (
+    <View style={[s.spread, { flexWrap: 'wrap', minHeight: 26 }]}>
+      <View style={s.row}>
+        <Icon size={18} color={entrySurface.subtle} />
+        <T tone={entrySurface.subtle}>{label}</T>
+      </View>
+      <T face="button" style={{ flexShrink: 1 }}>
+        {value}
+      </T>
+    </View>
+  );
+}
 
 function EntryLight() {
   return (
@@ -390,7 +435,7 @@ function EntryLight() {
       pointerEvents="none"
       accessible={false}
       testID="entry-light"
-      style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 270, opacity: 0.63 }}
+      style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 270, opacity: 0.2 }}
     >
       <Illumination blue={false} />
     </View>
@@ -519,36 +564,15 @@ export function Sheet({
                 <Oyen panel peek pending={pending} review={step === 'review'} size={72} nap={concealed && !revealed} />
               )}
               <View
-                style={
-                  entry
-                    ? {
-                        flexShrink: 1,
-                        overflow: 'hidden',
-                        borderTopLeftRadius: 32,
-                        borderTopRightRadius: 32,
-                        boxShadow: 'inset 0 1px 1px #ffffff29',
-                        backgroundColor: entrySurface.base,
-                      }
-                    : { flexShrink: 1, gap: space.xs }
-                }
+                style={{
+                  flexShrink: 1,
+                  overflow: 'hidden',
+                  borderTopLeftRadius: 32,
+                  borderTopRightRadius: 32,
+                  backgroundColor: entry ? entrySurface.base : colors.bg,
+                }}
               >
-                {entry ? (
-                  entry.lights && <EntryLight />
-                ) : (
-                  <View
-                    pointerEvents="none"
-                    style={{
-                      position: 'absolute',
-                      top: 32,
-                      bottom: 0,
-                      left: 0,
-                      right: 0,
-                      backgroundColor: '#090B0E',
-                      borderTopLeftRadius: 36,
-                      borderTopRightRadius: 36,
-                    }}
-                  />
-                )}
+                {entry?.lights && <EntryLight />}
                 <GestureDetector gesture={drag}>
                   <View
                     collapsable={false}
@@ -603,8 +627,7 @@ export function Sheet({
                             paddingBottom: space.sm,
                             paddingTop: space.lg,
                             minHeight: 60,
-                            borderRadius: 30,
-                            backgroundColor: colors.raised,
+                            backgroundColor: colors.bg,
                           },
                         ]}
                       >
@@ -643,9 +666,9 @@ export function Sheet({
                         s.touch,
                         !entry && {
                           alignSelf: 'center',
-                          width: 60,
-                          height: 60,
-                          borderRadius: 30,
+                          width: 48,
+                          height: 48,
+                          borderRadius: 24,
                           backgroundColor: colors.text,
                         },
                       ]}

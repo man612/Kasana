@@ -82,7 +82,11 @@ try {
   await click('Simpan transaksi');
   await p.getByText('Jadwal uji', { exact: true }).waitFor();
   await p.getByText('Rp477.500', { exact: true }).waitFor();
-  await p.getByLabel(day + ', ada jadwal', { exact: true }).click();
+  const savedDay = p.getByTestId('day-' + day);
+  assert.match(await savedDay.getAttribute('aria-label'), /, ada jadwal/);
+  const dayBox = await savedDay.boundingBox();
+  assert.ok(dayBox.width >= 48 && dayBox.height >= 48);
+  await savedDay.click();
   await p.getByText('Jadwal uji', { exact: true }).waitFor();
   await click('Tambah anggaran');
   await fill('Nama', 'Rutin');
@@ -107,6 +111,50 @@ try {
   const eye = (label) => p.getByLabel(label, { exact: true });
   await p.getByTestId('widget-spending-categories').getByText('100%', { exact: true }).waitFor();
   await p.getByTestId('recent-list').getByText('Makan siang', { exact: true }).waitFor();
+  // One accessible plot, with a separate set of 48 dp month buttons in detail.
+  const bars = p.getByTestId('trend-bars');
+  await bars.waitFor();
+  const checkCharts = async () => {
+    for (const id of ['net-flow', 'spending-categories']) {
+      const box = await p.getByTestId('widget-' + id).boundingBox();
+      assert.ok(Math.abs(box.width - box.height) < 1, id + ' should be square');
+    }
+    for (const target of [
+      bars,
+      eye('Bulan sebelumnya'),
+      eye('Bulan sesudahnya'),
+      eye('Porsi kategori'),
+      eye('Sembunyikan saldo'),
+    ]) {
+      const box = await target.boundingBox();
+      assert.ok(box.height >= 48 && box.width >= 48);
+    }
+  };
+  await checkCharts();
+  await p.setViewportSize({ width: 320, height: 640 });
+  await p.waitForFunction(
+    () => document.querySelector('[data-testid="widget-net-flow"]')?.getBoundingClientRect().width === 144,
+  );
+  await checkCharts();
+  const frame = await bars.boundingBox();
+  await p.touchscreen.tap(frame.x + 5, frame.y + 24);
+  await p.waitForFunction(
+    () => document.querySelector('[data-testid="trend-bars"]')?.getAttribute('aria-valuenow') === '1',
+  );
+  await p.mouse.move(frame.x + 6, frame.y + 24);
+  await p.mouse.down();
+  await p.mouse.move(frame.x + frame.width - 4, frame.y + 24, { steps: 12 });
+  await p.mouse.up();
+  await p.waitForFunction(
+    () => document.querySelector('[data-testid="trend-bars"]')?.getAttribute('aria-valuenow') === '6',
+  );
+  await p.getByRole('button', { name: /^Pilih bulan,/ }).click();
+  await eye('Tahun sebelumnya').click();
+  await eye('Bulan ini').click();
+  await eye('Bulan sebelumnya').click();
+  await eye('Bulan sesudahnya').click();
+  await p.setViewportSize({ width: 393, height: 852 });
+  await bars.waitFor();
   await eye('Angkat kartu Dompet').click();
   await eye('Buka rekening Dompet, Rp487.500').waitFor();
   await eye('Sembunyikan saldo').click();
@@ -119,7 +167,10 @@ try {
   await total.waitFor({ state: 'hidden' });
   await click('Makan siang');
   await click('Tampilkan hanya di sini');
-  await p.getByText('Rp12.500', { exact: true }).first().waitFor();
+  const detail = p.getByTestId('transaction-detail');
+  await detail.getByText('−Rp12.500', { exact: true }).waitFor();
+  await detail.getByText('Dompet', { exact: true }).waitFor();
+  await detail.getByText('Makan siang', { exact: true }).waitFor();
   await eye('Tutup').first().click();
   await click('Makan siang');
   await p.getByText('Tampilkan hanya di sini', { exact: true }).waitFor();
@@ -312,7 +363,7 @@ try {
   assert.equal(await months.first().getAttribute('aria-selected'), 'true');
   assert.equal(await months.last().getAttribute('aria-selected'), 'false');
   await months.last().click();
-  await p.getByText('Keluar Rp20.500', { exact: true }).waitFor();
+  await eye('Keluar Rp20.500').getByText('Rp20.500', { exact: true }).waitFor();
   await eye('Kembali ke ringkasan').click();
   assert.equal(await months.count(), 0);
   await p.getByRole('button', { name: /^Masuk, Rp0$/ }).click();
@@ -508,7 +559,7 @@ try {
   await fill('Nominal tagihan (Rp)', '32000');
   const firstDue = await p.getByLabel('Jatuh tempo pertama (YYYY-MM-DD)', { exact: true }).inputValue();
   await click('Simpan');
-  const firstMarker = p.getByLabel(firstDue + ', ada tagihan', { exact: true });
+  const firstMarker = p.getByTestId('day-' + firstDue).and(p.getByLabel(/, ada tagihan$/));
   await firstMarker.click();
   await p.getByText('Rp430.500', { exact: true }).first().waitFor();
   await p.getByLabel('Tinjau tagihan Internet rumah', { exact: true }).click();
@@ -672,7 +723,7 @@ try {
   await eye('Cari di jurnal').waitFor();
   await fits(note);
   await note.click();
-  await fits(p.getByText('Rp123.456.789.012', { exact: true }).last());
+  await fits(detail.getByText('+Rp123.456.789.012', { exact: true }));
   assert.deepEqual(failures, []);
   console.log('Login ulang, jurnal, kalender, anggaran, konfirmasi, koreksi dan rincian pengeluaran berhasil.');
 } finally {

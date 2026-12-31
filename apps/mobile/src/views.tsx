@@ -1,7 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowDownLeft,
-  FlipHorizontal2,
+  Wallet,
+  Tags,
+  CreditCard,
+  ChevronLeft,
   ChevronRight,
   Utensils,
   ShoppingBag,
@@ -27,11 +30,12 @@ import { View, useWindowDimensions } from 'react-native';
 import { api } from './api';
 import { BalancePocket } from './balance-pocket';
 import { MonthNav } from './calendar';
-import { CashFlow, CompareMonths, DotFlow } from './cash-flow';
+import { CashFlow, CompareMonths, TrendBars } from './cash-flow';
 import { Spending, HistoryLine } from './charts';
+import { Segment } from './controls';
 import { deviceBook } from './device-book';
 import { FlipLedger } from './kinetik-ledger';
-import { CashTicks } from './kinetik-ledger';
+import { CashStroke } from './kinetik-ledger';
 import {
   categoryName,
   money,
@@ -48,10 +52,14 @@ import {
 } from './ledger';
 import { CategoryDial } from './ledger-edge';
 import { Oyen, Companion } from './mascot';
-import { accents, ink, spendingScale, widgetTone } from './ui';
+import { accents, ink, dataBlue, categoryInk, panelShape, widgetTone } from './ui';
 import { Loading } from './ui';
 import {
   Amount,
+  ReviewRow,
+  entryStyle,
+  blueLabel,
+  cashTone,
   Empty,
   Tap,
   Button,
@@ -110,6 +118,11 @@ export function Balance({
   const { look } = useContext(Companion);
   const [analysis, setAnalysis] = useState('expense');
   const [compare, turn] = useState(false);
+  const [month, chooseMonth] = useState(5);
+  const changeMonth = (next: number) => {
+    chooseMonth(5);
+    setOffset(next);
+  };
   const comparing = compare && !hidden && !!accountIds && !deviceBook;
   const [expanded, expand] = useState(false);
   const [offset, setOffset] = useState(0);
@@ -147,21 +160,42 @@ export function Balance({
             { 'X-Timezone': zone },
           ),
   });
-  const spending = Object.entries(breakdown.data ?? {})
-    .filter(([, r]) => r.amount > 0)
-    .sort(([, a], [, b]) => b.amount - a.amount);
-  const slices = spending.map(([id, row], i) => {
-    const category = categories.find((c) => c.id === id);
-    return {
-      id,
-      tone: accent === accents.vivid ? spendingScale[i % spendingScale.length] : undefined,
-      amount: row.amount,
-      name: category ? categoryName(category) : row.name,
-    };
+  // The dashboard always shows expenses. Switching the report must not overwrite that query.
+  const [incomeReport, setIncomeReport] = useState(false);
+  const incomeBreakdown = useQuery({
+    queryKey: ['book', 'breakdown', accountIds, span, 'income'],
+    enabled: !deviceBook && !!accountIds && (standalone || expanded) && analysis === 'expense' && incomeReport,
+    queryFn: () =>
+      api<Record<string, { name: string; amount: number }>>(
+        '/stats/spendings-by-categories?' +
+          new URLSearchParams({ ...span, accountIds, type: 'income', excludePlanned: 'true' }),
+        undefined,
+        { 'X-Timezone': zone },
+      ),
   });
+  function categoryRows(data?: Record<string, { name: string; amount: number }>) {
+    return Object.entries(data ?? {})
+      .filter(([, r]) => r.amount > 0)
+      .sort(([, a], [, b]) => b.amount - a.amount)
+      .map(([id, row]) => {
+        const category = categories.find((c) => c.id === id);
+        const key = categories.find((c) => c.id === category?.parentId)?.key ?? category?.key;
+        return {
+          id,
+          tone: accent === accents.vivid ? categoryInk(key) : undefined,
+          amount: row.amount,
+          name: category ? categoryName(category) : row.name,
+          icon: categoryIcons[key ?? ''] ?? ReceiptText,
+        };
+      });
+  }
+  const slices = categoryRows(breakdown.data);
+  const reportData = incomeReport ? incomeBreakdown : breakdown;
   const show = (v?: number) => (hidden ? '••••••' : v === undefined ? '—' : money(v));
   const { width, fontScale } = useWindowDimensions();
-  const narrow = width / fontScale < 375;
+  const narrow = width < 352;
+  const columns = width / fontScale >= 320;
+  const side = (Math.min(width, 560) - (narrow ? 24 : 40) - space.sm) / 2;
   const compareAvailable = !!accountIds && !hidden && !deviceBook;
   const stacked =
     Math.max(show(summary.data?.income).length, show(summary.data?.expense).length, 7) * 11 * fontScale >
@@ -170,22 +204,39 @@ export function Balance({
     <>
       {!deviceBook && (
         <Choices
+          compact={narrow}
           value={analysis}
           select={setAnalysis}
-          items={{ expense: 'Pengeluaran bersih', cash: 'Arus kas', wealth: 'Kekayaan bersih' }}
+          items={{ expense: 'Kategori', cash: 'Arus kas', wealth: 'Kekayaan bersih' }}
         />
       )}
-      <MonthNav first={localTime(span.from, zone)} offset={offset} move={setOffset} />
+      <MonthNav first={localTime(span.from, zone)} offset={offset} move={changeMonth} />
       {analysis === 'wealth' ? (
         <Wealth end={span.to} zone={zone} hidden={hidden} />
       ) : analysis === 'cash' ? (
         <CashFlow key={span.from} anchor={span.from} zone={zone} accountIds={accountIds} hidden={hidden} />
       ) : (
-        <>
-          <Notice message={breakdown.error?.message} />
-          {breakdown.isPending && <Loading label="Memuat kategori…" />}
-          {breakdown.data && <Spending key={span.from + String(hidden)} hidden={hidden} rows={slices} />}
-        </>
+        <Card testID="category-report" style={{ gap: space.md, padding: space.md, ...panelShape }}>
+          <Notice message={reportData.error?.message} />
+          {reportData.isPending && <Loading label="Memuat kategori…" />}
+          <Spending
+            key={span.from + String(hidden) + String(incomeReport)}
+            hidden={hidden}
+            income={incomeReport}
+            ready={!!reportData.data}
+            rows={incomeReport ? categoryRows(incomeBreakdown.data) : slices}
+            filter={
+              !deviceBook && (
+                <Segment
+                  label="Jenis laporan kategori"
+                  value={incomeReport ? 'income' : 'expense'}
+                  select={(kind) => setIncomeReport(kind === 'income')}
+                  items={{ expense: 'Pengeluaran', income: 'Pemasukan' }}
+                />
+              )
+            }
+          />
+        </Card>
       )}
     </>
   );
@@ -197,7 +248,7 @@ export function Balance({
       (id !== 'latest-records' || !!recent) &&
       (id !== 'spending-categories' || !!accountIds),
   );
-  function widget(id: WidgetId) {
+  function widget(id: WidgetId, square?: number) {
     switch (id) {
       case 'balance-trend':
         return (
@@ -241,50 +292,44 @@ export function Balance({
         );
       case 'cash-flow':
         return (
-          <View style={{ gap: 2 }}>
-            <MonthNav compact={narrow} first={localTime(span.from, zone)} offset={offset} move={setOffset} />
+          <View style={{ ...panelShape, backgroundColor: colors.panel }}>
+            <MonthNav
+              compact={narrow}
+              dashboard
+              first={localTime(span.from, zone)}
+              offset={offset}
+              move={changeMonth}
+            />
             <View
               style={{
                 flexDirection: stacked ? 'column' : 'row',
-                gap: space.md,
-                paddingBottom: 2,
+                gap: space.xs,
+                borderRadius: 22,
+                overflow: 'hidden',
               }}
             >
               {(['income', 'expense'] as const).map((k) => {
                 const income = k === 'income',
                   Icon = income ? ArrowDownLeft : ArrowUpRight,
-                  tone =
-                    accent === accents.vivid
-                      ? income
-                        ? ink.income
-                        : '#8DAAFF'
-                      : income
-                        ? colors.paper
-                        : accent.signal;
+                  { surface, ink: tone } =
+                    accent === accents.vivid && !!accountIds && !hidden
+                      ? cashTone[k]
+                      : { surface: colors.raised, ink: income ? colors.paper : accent.signal };
                 const canOpen = !!accountIds && (!deviceBook || !income);
                 const style = {
                   ...(!stacked && { flex: 1 }),
-                  minHeight: 54,
-                  paddingHorizontal: space.xs,
+                  backgroundColor: surface,
+                  borderRadius: radius.control,
+                  padding: space.md,
+                  minHeight: 80,
                   justifyContent: 'center' as const,
                   gap: space.xs,
                 };
                 const content = (
                   <>
                     <View style={[s.row, { gap: space.xs }]}>
-                      <View
-                        style={{
-                          width: 23,
-                          height: 23,
-                          backgroundColor: tone + '1e',
-                          borderRadius: 12,
-                          justifyContent: 'center',
-                          alignItems: 'center',
-                        }}
-                      >
-                        <Icon color={tone} size={15} />
-                      </View>
-                      <T face="caption" tone={colors.muted}>
+                      <Icon color={tone} size={18} strokeWidth={1.9} />
+                      <T face="button" tone={tone}>
                         {income ? 'Masuk' : 'Keluar'}
                       </T>
                     </View>
@@ -296,9 +341,10 @@ export function Balance({
                       summary.data.income >= 0 &&
                       summary.data.expense >= 0 && (
                         <View style={{ marginTop: 3 }}>
-                          <CashTicks
+                          <CashStroke
                             fraction={summary.data[k] / Math.max(summary.data.income, summary.data.expense)}
                             tone={tone}
+                            surface={surface}
                           />
                         </View>
                       )}
@@ -342,6 +388,7 @@ export function Balance({
               : 'Belum ada pengeluaran';
         return (
           <CategoryDial
+            square={square}
             loading={!hidden && breakdown.isPending}
             slices={hidden ? [] : slices}
             label={top?.name ?? caption}
@@ -355,7 +402,17 @@ export function Balance({
         );
       }
       case 'net-flow':
-        return <DotFlow anchor={span.from} accountIds={accountIds} zone={zone} flip={() => turn(true)} />;
+        return (
+          <TrendBars
+            index={month}
+            choose={chooseMonth}
+            square={square}
+            anchor={span.from}
+            accountIds={accountIds}
+            zone={zone}
+            flip={() => turn(true)}
+          />
+        );
       case 'latest-records':
         return recent;
       case 'net-worth':
@@ -388,16 +445,15 @@ export function Balance({
     <View
       style={{
         overflow: 'hidden',
-        paddingTop: space.xs,
+        paddingTop: space.sm,
         paddingHorizontal: space.md,
-        paddingBottom: space.md,
-        borderRadius: radius.card,
-
+        paddingBottom: space.sm,
+        ...panelShape,
         minHeight: 218,
         backgroundColor: widgetTone('net-flow'),
       }}
     >
-      <View style={[s.spread, { marginBottom: space.md }]}>
+      <View style={[s.spread, { paddingLeft: space.xs }]}>
         <T face="section" tone={colors.text} style={s.grow}>
           Arus 6 bulan
         </T>
@@ -408,18 +464,52 @@ export function Balance({
           style={s.touch}
           onPress={() => turn(false)}
         >
-          <FlipHorizontal2 size={20} color={colors.text} />
-          <T face="button" tone={colors.text}>
-            Kembali
-          </T>
+          <View
+            style={[
+              s.row,
+              {
+                backgroundColor: colors.border,
+                borderRadius: radius.round,
+                paddingLeft: 6,
+                paddingRight: 12,
+                gap: 2,
+                minHeight: 36,
+              },
+            ]}
+          >
+            <ChevronLeft size={18} color={colors.text} />
+            <T face="tile">Kembali</T>
+          </View>
         </Tap>
       </View>
-      <CompareMonths key={span.from} anchor={span.from} zone={zone} accountIds={accountIds} active={comparing} />
+      <CompareMonths
+        index={month}
+        choose={chooseMonth}
+        key={span.from}
+        anchor={span.from}
+        zone={zone}
+        accountIds={accountIds}
+        active={comparing}
+      />
+    </View>
+  );
+  // The expanded chart already contains both totals for its selected month.
+  // Flip the adjacent summary with it, without moving a customised widget.
+  const rows = dashboardRows(visible, columns);
+  const trendRow = rows.findIndex((row) => row.some(({ id }) => id === 'net-flow'));
+  const joined = trendRow > 0 && rows[trendRow - 1][0].id === 'cash-flow';
+  const renderRow = (row: Placement[]) => (
+    <View style={{ flexDirection: 'row', gap: space.sm }}>
+      {row.map(({ id }) => (
+        <View key={id} testID={'widget-' + id} style={{ flex: 1, minHeight: row.length === 2 ? side : undefined }}>
+          {widget(id, row.length === 2 ? side : undefined)}
+        </View>
+      ))}
     </View>
   );
   return (
     <Enter>
-      <View style={{ marginHorizontal: width < 352 ? -space.xs : 0, gap: 9 }}>
+      <View style={{ marginHorizontal: narrow ? -space.sm : 0, gap: space.sm }}>
         {!layout.some((item) => item.id === 'balance-trend') && (
           <Button
             title={hidden ? 'Tampilkan saldo' : 'Sembunyikan saldo'}
@@ -431,42 +521,29 @@ export function Balance({
             }}
           />
         )}
-        {dashboardRows(visible, width / fontScale >= 320).map((row) => {
+        {rows.map((row, i) => {
+          if (joined && i === trendRow - 1) return null;
           const key = row.map((item) => item.id).join('/');
-          const isComparing = comparing && row.some((it) => it.id === 'net-flow');
-          const cells = (
-            <View style={{ flexDirection: isComparing ? 'column' : 'row', gap: space.sm }}>
-              {row
-                .filter(({ id }) => !isComparing || id === 'net-flow')
-                .map(({ id }) => (
-                  <View
-                    key={id}
-                    testID={'widget-' + id}
-                    style={
-                      isComparing
-                        ? undefined
-                        : { flex: row.length > 1 && !narrow && id === 'spending-categories' ? 1.09 : 1 }
-                    }
-                  >
-                    {id === 'net-flow' ? (
-                      <FlipLedger flipped={isComparing} front={widget(id)} back={comparison} />
-                    ) : (
-                      widget(id)
-                    )}
-                  </View>
-                ))}
+          if (i !== trendRow) return <View key={key}>{renderRow(row)}</View>;
+          const overview = joined ? (
+            <View style={{ gap: space.sm }}>
+              {renderRow(rows[i - 1])}
+              {renderRow(row)}
             </View>
+          ) : (
+            renderRow(row)
           );
-          return <View key={key}>{cells}</View>;
+          return <FlipLedger key={key} flipped={comparing} front={overview} back={comparison} />;
         })}
         {!!accounts.length && <Button title="Atur Dasbor" icon={LayoutDashboard} variant="link" onPress={edit} />}
       </View>
       {expanded && (
         <Sheet
           title="Analisis"
-          print={{ word: localTime(span.from, zone).slice(0, 7).split('-').reverse().join('/'), tone: colors.accent }}
+          companion={hidden}
           close={() => {
             expand(false);
+            setIncomeReport(false);
             setAnalysis('expense');
           }}
         >
@@ -515,17 +592,17 @@ export function Entries({
       style={
         recent
           ? {
-              backgroundColor: '#202020',
-              borderRadius: 23,
+              backgroundColor: colors.raised,
+              borderRadius: 22,
               overflow: 'hidden',
-              paddingHorizontal: compactList ? 10 : 14,
-              paddingVertical: 3,
+              paddingHorizontal: space.md,
+              paddingVertical: space.xs,
             }
           : s.stack
       }
     >
       {rows.length === 0 && <Empty title="Belum ada transaksi." icon={BookOpen} />}
-      {rows.map((row, index) => {
+      {rows.map((row) => {
         const time = localTime(row.time, zone),
           date = time.slice(0, 10),
           newDay = date !== day;
@@ -544,7 +621,7 @@ export function Entries({
             ? ink.transfer
             : incoming
               ? ink.income
-              : ink.expense
+              : dataBlue
           : transfer
             ? colors.lavender
             : incoming
@@ -561,19 +638,10 @@ export function Entries({
           month: 'short',
           year: 'numeric',
         });
-        const badge = incoming
-          ? ink.income
-          : transfer
-            ? ink.transfer
-            : Icon === Utensils
-              ? '#D8C1A3'
-              : Icon === ShoppingBag
-                ? '#C4BADC'
-                : ink.expense;
-
+        const badge = transfer ? ink.transfer : incoming ? ink.income : categoryInk(parent?.key ?? category?.key);
         const amount = (
           <T
-            tone={incoming ? tone : colors.text}
+            tone={incoming && !hidden ? tone : colors.text}
             face="button"
             style={recent ? { fontSize: compactList ? 14 : 15, fontFamily: 'JakartaDemi' } : undefined}
             adjustsFontSizeToFit
@@ -584,9 +652,6 @@ export function Entries({
         );
         return (
           <View key={row.id} style={recent ? undefined : s.stack}>
-            {recent && index > 0 && (
-              <View style={[s.line, { marginLeft: compactList ? 40 : 47, backgroundColor: '#FFFFFF16' }]} />
-            )}
             {!recent && newDay && (
               <T face="caption" tone={colors.muted}>
                 {new Date(time).toLocaleDateString('id-ID', {
@@ -603,25 +668,33 @@ export function Entries({
               accessibilityRole="button"
               accessibilityHint={recent && !hidden ? [account?.name, time.slice(11, 16), zone].join(' ') : undefined}
               onPress={() => select(row)}
-              style={[
-                s.row,
-                recent ? { minHeight: 61, gap: compactList ? 6 : 9, paddingVertical: 7 } : { minHeight: 54 },
-              ]}
+              style={[s.row, recent ? { minHeight: 64, gap: 10, paddingVertical: 6 } : { minHeight: 54 }]}
             >
               <View
                 style={[
                   s.icon,
                   { borderRadius: radius.round, backgroundColor: vivid ? tone + '24' : colors.panel },
                   recent && {
-                    width: compactList ? 34 : 38,
-                    height: compactList ? 34 : 38,
-                    backgroundColor: vivid ? badge + '25' : '#FFFFFF13',
+                    width: 40,
+                    height: 40,
+                    backgroundColor: vivid && !hidden ? badge + '36' : '#FFFFFF13',
                   },
                 ]}
               >
                 <Icon
-                  size={recent ? 19 : sizes.icon}
-                  color={recent && vivid ? badge : vivid || incoming ? tone : colors.paper}
+                  strokeWidth={1.8}
+                  size={sizes.icon}
+                  color={
+                    recent && vivid
+                      ? hidden
+                        ? colors.muted
+                        : badge === dataBlue
+                          ? '#7CA8FF'
+                          : badge
+                      : vivid || incoming
+                        ? tone
+                        : colors.paper
+                  }
                 />
               </View>
               <View style={[s.grow, s.compact]}>
@@ -630,7 +703,11 @@ export function Entries({
                   face="button"
                   style={
                     recent
-                      ? { fontSize: compactList ? 14 : 16, lineHeight: compactList ? 20 : 24, fontFamily: 'Jakarta' }
+                      ? {
+                          fontSize: compactList ? 15 : 16,
+                          lineHeight: compactList ? 20 : 22,
+                          fontFamily: 'JakartaDemi',
+                        }
                       : undefined
                   }
                 >
@@ -666,6 +743,8 @@ export function Entries({
 }
 export function Detail({
   entry,
+  account,
+  category,
   zone,
   refund,
   visibility,
@@ -674,39 +753,71 @@ export function Detail({
   visibility: () => void;
   edit?: () => void;
   entry: Entry;
+  account?: Account;
+  category?: Category;
   zone: Zone;
   refund: () => void;
 }) {
+  const incoming = entry.transactionType === 'income';
+  const transfer = entry.transferNature !== 'not_transfer';
+  const time = localTime(entry.time, zone);
+  const date = new Date(time).toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  const title = entry.note?.trim() || (transfer ? 'Transfer' : categoryName(category));
+  const direction = transfer
+    ? incoming
+      ? 'Transfer masuk'
+      : 'Transfer keluar'
+    : incoming
+      ? 'Pemasukan'
+      : 'Pengeluaran';
+  const { icon: Icon } = entryStyle[transfer ? 'transfer' : incoming ? 'income' : 'expense'];
+  const accent = useContext(Accent);
+  const tone = accent !== accents.vivid ? accent.signal : transfer ? ink.transfer : incoming ? ink.income : blueLabel;
+  const { width } = useWindowDimensions();
   return (
-    <Card>
-      <Amount
-        large
-        value={money(entry.amount)}
-        tone={
-          entry.transferNature !== 'not_transfer'
-            ? colors.lavender
-            : entry.transactionType === 'income'
-              ? colors.mint
-              : colors.expense
-        }
-      />
-      <T>{entry.note || 'Tanpa catatan'}</T>
-      <T tone={colors.muted}>
-        {localTime(entry.time, zone).slice(0, 16).replace('T', ' ')} {zone} ·{' '}
-        {payments[entry.paymentType as keyof typeof payments] ?? 'Lainnya'}
-      </T>
-      {edit && !(entry.transactionType === 'income' && entry.refundLinked) && (
-        <Button
-          variant="soft"
-          title={entry.excludeFromStats ? 'Sertakan dalam statistik' : 'Keluarkan dari statistik'}
-          onPress={visibility}
+    <View testID="transaction-detail" style={{ gap: space.lg }}>
+      <View style={{ alignItems: 'center', gap: space.xs }}>
+        <T face="section" style={{ textAlign: 'center' }}>
+          {title}
+        </T>
+        <T tone={colors.muted} style={{ fontSize: 14 }}>
+          {date} · {time.slice(11, 16).replace(':', '.')} {zone}
+        </T>
+        <Amount center large value={(incoming ? '+' : '−') + money(entry.amount)} />
+        <View style={[s.row, { gap: space.xs }]}>
+          <Icon size={18} color={tone} />
+          <T tone={tone} face="button">
+            {direction}
+          </T>
+        </View>
+      </View>
+      <Card style={{ gap: space.md, paddingHorizontal: width < 350 ? space.md : space.lg }}>
+        <ReviewRow icon={Wallet} label="Rekening" value={account?.name ?? 'Tidak tersedia'} />
+        {!transfer && <ReviewRow icon={Tags} label="Kategori" value={categoryName(category)} />}
+        <ReviewRow
+          icon={CreditCard}
+          label="Pembayaran"
+          value={payments[entry.paymentType as keyof typeof payments] ?? 'Lainnya'}
         />
-      )}
-      {edit && !entry.refundLinked && <Button title="Ubah transaksi" variant="soft" onPress={edit} />}
-      {entry.transactionType === 'expense' && entry.transferNature === 'not_transfer' && (
-        <Button title="Catat pengembalian dana" onPress={refund} />
-      )}
-    </Card>
+        {entry.excludeFromStats && <T tone={colors.muted}>Di luar statistik</T>}
+      </Card>
+      <View style={{ gap: space.sm }}>
+        {edit && !entry.refundLinked && <Button title="Ubah transaksi" onPress={edit} />}
+        {!incoming && !transfer && <Button title="Catat pengembalian dana" variant="soft" onPress={refund} />}
+        {edit && !(incoming && entry.refundLinked) && (
+          <Button
+            variant="link"
+            title={entry.excludeFromStats ? 'Sertakan dalam statistik' : 'Keluarkan dari statistik'}
+            onPress={visibility}
+          />
+        )}
+      </View>
+    </View>
   );
 }
 

@@ -309,7 +309,7 @@ export function OyenStudio() {
                   {section === key && <TabSurface selected />}
                   <T
                     face={width / fontScale < 375 ? 'caption' : 'body'}
-                    tone={section === key ? colors.paper : glass.label}
+                    tone={section === key ? colors.ink : glass.label}
                   >
                     {name}
                   </T>

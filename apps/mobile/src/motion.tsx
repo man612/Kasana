@@ -36,17 +36,17 @@ export function Tap({
   const down = useSharedValue(0);
   const disabled = props.disabled;
   const response = useAnimatedStyle(() => ({
-    opacity: disabled ? 0.46 : 1 - down.value * 0.24,
-    transform: [{ scale: 1 - down.value * (reduced ? 0 : 0.039) }],
+    opacity: disabled ? 0.46 : 1 - down.value * 0.15,
+    transform: [{ translateY: reduced ? 0 : down.value * 1.4 }, { scale: 1 - down.value * (reduced ? 0 : 0.055) }],
   }));
   return (
     <Touch
       {...props}
       onPressIn={() => {
-        down.value = withTiming(1, { duration: 76 });
+        down.value = reduced ? 1 : withTiming(1, { duration: 68 });
       }}
       onPressOut={() => {
-        down.value = withSpring(0, motion.spring);
+        down.value = reduced ? 0 : withSpring(0, { ...motion.spring, damping: 19 });
       }}
       onPress={(event) => {
         if (feedback && !reduced) tick();
