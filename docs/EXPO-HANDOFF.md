@@ -1,6 +1,6 @@
 # Lajur. • 31 Desember 2026 WIB
 
-Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-indonesia), branch `product/expo-indonesia`. Kode komponen draf `2f77e831b998866c7936ad533d604757ca6924b6` di atas `6bbc8e16505e4939870e9650fb9cbca8b3ea5d20`. Gunakan `git rev-parse HEAD` untuk revisi termasuk catatan ini. [Cara menjalankan dan menguji](EXPO.md).
+Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-indonesia), branch `product/expo-indonesia`. Kode draf `d1ab75fa2cceb1a3fda9dc3b8cef40b5a923be2d` di atas `43f66811301ea30a7d9d58199bd4b6a0ec6c4a75`. Gunakan `git rev-parse HEAD` untuk revisi termasuk catatan ini. [Cara menjalankan dan menguji](EXPO.md).
 
 ## Mulai dari akun atau komputer baru
 
@@ -8,6 +8,13 @@ Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-in
 2. Baca [AGENTS.md](../AGENTS.md) dan [setup Expo](EXPO.md). Cocokkan `git rev-parse HEAD` dengan `git ls-remote origin refs/heads/product/expo-indonesia`. Pastikan hanya satu penulis Git aktif. Lanjutkan di sini, jangan membuat proyek Expo kedua atau kembali ke branch Compose.
 3. Gunakan Node dari .nvmrc. Dari root jalankan `bash patches/runtime-dependencies/stage-ci.sh`, `npm ci`, lalu `bash scripts/mobile-dev.sh`. Buka terminal kedua untuk aplikasi. Server uji dan Metro menggunakan loopback 8090 dan 8091. Gunakan akun sintetis baru. Kredensial, isi database, perangkat, kunci tanda tangan, koneksi SSH, APK dan peluncur per lingkungan tidak dibagikan lewat Git.
 4. Sebelum berpindah akun, catat revisi kode, bukti dan batas verifikasi di sini. Commit dan dorong perubahan hanya ke branch produk sesuai izin pemilik. Cocokkan hash di GitHub sebelum beralih. Riwayat lengkap ada di Git.
+
+## Dompet dan Dasbor grafit · 31 Desember 2026 WIB
+
+- Draf di atas 43f668113. Kode dompet dan sebelas widget 75edad45c, perbaikan tinggi kartu Akun dan uji regresi d1ab75fa2. [Rekaman 32 detik dan bukti](review-expo/dompet/README.md), [catatan desain](../DESIGN.md). Aset bank di apps/mobile/assets/cards tetap. Relief kulit indigo dibuat offline dengan [perender kecil](../apps/mobile/tools/folio.cpp). Tidak ada dependensi native baru.
+- [BalancePocket](../apps/mobile/src/balance-pocket.tsx) memisahkan saldo rekening dan total, memakai tumpukan dengan tinggi tetap antarbank serta aksi menuju Akun. [Kategori](../apps/mobile/src/ledger-edge.tsx) bisa disentuh atau diubah lewat aksi aksesibilitas. [Tren](../apps/mobile/src/cash-flow.tsx) membuka perbandingan enam bulan. [Editor](../apps/mobile/src/widget-editor.tsx) mengikuti grid yang sama. Cek ulang warna grafik di Analisis karena memakai palet bersama. Aksi utama Button kini kapsul, sedangkan rel dan mekanisme navigasi tetap.
+- Chromium Expo, data sintetis. Gestur, privasi, grafik, enam widget opsional, pemasangan ulang susunan awal, 393 × 852 dan 320 × 640 diperiksa. Di lebar 320 perlu menggulir agar grafik terlihat sepenuhnya. Akun BCA pada pengeluaran dipilih di formulir. Simpan Rp32.500 menghasilkan total Rp7.415.500 dan Makan & minum Rp221.000. Login baru dengan gerak dikurangi memberi nilai sama. Saat uji Akun, tampilan masuk ZoomIn sempat meninggalkan wadah setinggi nol di web. Peralihan skala kini dilakukan pada transformasi kartu. Empat siklus periksa dan kembali pada BCA berhasil.
+- Uji mobile 48 lulus, lint, typecheck, alur API terisolasi, alur Expo Chromium, git diff --check dan ekspor bundle pengembangan Android. Tidak ada uji zoom dalam putaran ini. Belum ada pengujian emulator atau perangkat fisik. Verifikasi di Moto G45 untuk TalkBack, Back, haptik, penanganan geser cepat beruntun, penekanan saat gerak, status bar, keyboard, huruf besar dan waktu bingkai. Belum ada persetujuan visual atau rilis.
 
 ## Tab dan latar grafit · 31 Desember 2026 WIB
 
