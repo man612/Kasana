@@ -1,6 +1,6 @@
 # Lajur. • 31 Desember 2026 WIB
 
-Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-indonesia), branch `product/expo-indonesia`. HEAD kode produk `66d50d59e5673594e7a08965702dc229c83f249c`. Gunakan `git rev-parse HEAD` untuk revisi termasuk catatan ini. [Cara menjalankan dan menguji](EXPO.md).
+Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-indonesia), branch `product/expo-indonesia`. Kode modal draf `35e8daa1875a490c89aced7bbde169cb03e6e382` berbasis `f2e22b17d`. Gunakan `git rev-parse HEAD` untuk revisi termasuk catatan ini. [Cara menjalankan dan menguji](EXPO.md).
 
 ## Mulai dari akun atau komputer baru
 
@@ -9,7 +9,14 @@ Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-in
 3. Gunakan Node dari .nvmrc. Dari root jalankan `bash patches/runtime-dependencies/stage-ci.sh`, `npm ci`, lalu `bash scripts/mobile-dev.sh`. Buka terminal kedua untuk aplikasi. Server uji dan Metro menggunakan loopback 8090 dan 8091. Gunakan akun sintetis baru. Kredensial, isi database, perangkat, kunci tanda tangan, koneksi SSH, APK dan peluncur per lingkungan tidak dibagikan lewat Git.
 4. Sebelum berpindah akun, catat revisi kode, bukti dan batas verifikasi di sini. Commit dan dorong perubahan hanya ke branch produk sesuai izin pemilik. Cocokkan hash di GitHub sebelum beralih. Riwayat lengkap ada di Git.
 
-## Iterasi terbaru dari 3a7c5680f · LAJUR Expo Android
+## Draf modal transaksi · 31 Desember 2026 WIB
+
+- Eksplorasi React Native di `apps/mobile` sesudah audit. Status desain belum disetujui. Bandingkan dengan `docs/review-expo/layar/isian.png` dan `periksa.png` yang masih memperlihatkan versi lama. Tidak ada dependensi baru. Header tunggal, penanda jenis transaksi bergerak di jalurnya, pemilih dengan radius 18 dp, grup isian dan ringkasan beradius 20 dp. Oyen tetap mengikuti preferensi. Tinjauan memperlihatkan saldo sebelum dan sesudah untuk transaksi satu rekening. Tombol aksi berada di bawah saat ruang cukup, ikut gulir pada tinggi efektif di bawah 530 dp. Back modal Android dari tinjauan diarahkan ke isian. X dan tarik turun tetap menutup panel.
+- Pantulan berasal dari sumber area Blender pada grafit. Buat ulang dengan `blender -b -t 3 -P apps/mobile/tools/entry_light.py`. Reanimated mengubah opasitas di posisi tetap selama dua siklus 11,6 detik. Gerak dikurangi menahan opasitas tetap. Efek cahaya mati melepas gambarnya. Perubahan tidak menyentuh rel, data, sumber transaksi atau kontrak simpan.
+- Rp0, akun sintetis terisolasi. 42 tes Node, test:flow, test:web, lint, typecheck mobile dan ekspor Android development lulus. Lint repo masih memiliki peringatan di luar mobile. Chromium Expo 393 × 852 dan 320 × 640 dengan gerak dikurangi serta rekaman 393 × 852 dengan gerak aktif. Contoh Dompet Rp537.500 → QRIS Makan & minum Rp12.500 → Ubah isian → Periksa → Simpan → saldo Rp525.000 dan kategori 100%. Uji tambahan memeriksa cahaya, privasi dan saldo di draf.
+- Belum ada pembuktian Android native. Uji di Moto G45 dengan keyboard, Back, TalkBack, font 130–200%, 12 digit, privasi saat aplikasi ditinggalkan, perubahan tinggi panel dan frame timing. Risiko dari audit yang belum diubah meliputi filter Jurnal yang masih dapat mengisi sumber + di Dasbor dan hilangnya draf saat ditutup. Riwayat audit dan keputusan visual sebelumnya tetap tersedia di bawah.
+
+## Iterasi sebelumnya dari 3a7c5680f · LAJUR Expo Android
 
 - Branch produk lokal dan GitHub sama saat mulai. Perubahan di atas riwayat sebelumnya. Panduan di atas tetap berlaku. Di Cloud ini jalankan `source ~/.local/share/lajur/env.sh` pada shell baru. Untuk Gradle dan pengelola SDK gunakan juga `source ~/.local/share/lajur/android-env.sh`. Jangan salin konfigurasi rahasia ke Git.
 - `f4812dd9a` memperbaiki radio dan tab React Native 0.88.2 serta RN Web 0.21.4. Chromium sebelumnya menghasilkan `null !== 'true'` pada Tekstur, Rajut. Periksa status aktif, nonaktif, hanya satu yang dipilih, sembunyikan, tampilkan, buka ulang dan reset. Pilihan lama tetap dimigrasikan oleh `readLook`.
