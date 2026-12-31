@@ -1,4 +1,8 @@
-# Lajur. • 31 Desember 2026 WIB
+# Lajur. • 1 Januari 2027 WIB
+
+## Oyen dan saku 2D · draf untuk penilaian
+
+Branch lokal `design/transaksi-grafit`. [Bukti, biaya aset dan batas pengujian](review-expo/tinta-2d/README.md). Kode gerak `9640d65b0`, cek ulang `cd417b651`. Pemilik meminta ilustrasi 2D atau 2,5D yang ringan. Jangan pakai prototipe Blender. Aset bank tidak diubah. Empat WebP, tanpa paket baru. Chromium 320 dan 393 tanpa zoom, 51 tes Node, lint, typecheck, flow, web dan ekspor Android dev lulus. Tinjau kelanjutan gaya khusus dan ukur memori di Android kelas bawah sebelum menyimpulkan performa. Belum disetujui. Jangan push, kirim atau rilis.
 
 ## Dompet, tarikan dan struk · 31 Desember 2026 WIB
 
