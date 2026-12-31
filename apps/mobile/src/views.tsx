@@ -685,7 +685,6 @@ export function Entries({
           year: 'numeric',
         });
         const ledgerKey = transfer ? 'transfer' : (parent?.key ?? category?.key ?? '');
-        const badge = transfer ? ink.transfer : incoming ? ink.income : categoryInk(parent?.key ?? category?.key);
         const amount = (
           <T
             tone={incoming && !hidden ? tone : colors.text}
@@ -731,24 +730,14 @@ export function Entries({
                       width: 40,
                       height: 40,
                       borderRadius: 20,
-                      backgroundColor: vivid && !hidden ? badge + '2B' : '#FFFFFF13',
+                      backgroundColor: '#FFFFFF13',
                     },
                   ]}
                 >
                   <Icon
                     strokeWidth={1.8}
                     size={sizes.icon}
-                    color={
-                      recent && vivid
-                        ? hidden
-                          ? colors.muted
-                          : badge === dataBlue
-                            ? '#7CA8FF'
-                            : badge
-                        : vivid || incoming
-                          ? tone
-                          : colors.paper
-                    }
+                    color={recent && vivid ? colors.muted : vivid || incoming ? tone : colors.paper}
                   />
                 </View>
               )}

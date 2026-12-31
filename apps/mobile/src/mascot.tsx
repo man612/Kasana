@@ -181,7 +181,7 @@ function Drawing({
             height: size * 0.92,
             left: size * 0.49,
             bottom: size * 0.24,
-            transformOrigin: '50% 90%',
+            transformOrigin: 'bottom',
           },
           tailStyle,
         ]}
