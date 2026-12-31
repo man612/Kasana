@@ -1,6 +1,6 @@
 # Lajur. • 31 Desember 2026 WIB
 
-Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-indonesia), branch `product/expo-indonesia`. Kode komponen draf `d99e594b46f652e64cb0bad918adf8da790b828a` di atas `f2e22b17d9e591aac60b68261cb6f5bfad80597f`. Gunakan `git rev-parse HEAD` untuk revisi termasuk catatan ini. [Cara menjalankan dan menguji](EXPO.md).
+Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-indonesia), branch `product/expo-indonesia`. Kode komponen draf `2f77e831b998866c7936ad533d604757ca6924b6` di atas `6bbc8e16505e4939870e9650fb9cbca8b3ea5d20`. Gunakan `git rev-parse HEAD` untuk revisi termasuk catatan ini. [Cara menjalankan dan menguji](EXPO.md).
 
 ## Mulai dari akun atau komputer baru
 
@@ -8,6 +8,13 @@ Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-in
 2. Baca [AGENTS.md](../AGENTS.md) dan [setup Expo](EXPO.md). Cocokkan `git rev-parse HEAD` dengan `git ls-remote origin refs/heads/product/expo-indonesia`. Pastikan hanya satu penulis Git aktif. Lanjutkan di sini, jangan membuat proyek Expo kedua atau kembali ke branch Compose.
 3. Gunakan Node dari .nvmrc. Dari root jalankan `bash patches/runtime-dependencies/stage-ci.sh`, `npm ci`, lalu `bash scripts/mobile-dev.sh`. Buka terminal kedua untuk aplikasi. Server uji dan Metro menggunakan loopback 8090 dan 8091. Gunakan akun sintetis baru. Kredensial, isi database, perangkat, kunci tanda tangan, koneksi SSH, APK dan peluncur per lingkungan tidak dibagikan lewat Git.
 4. Sebelum berpindah akun, catat revisi kode, bukti dan batas verifikasi di sini. Commit dan dorong perubahan hanya ke branch produk sesuai izin pemilik. Cocokkan hash di GitHub sebelum beralih. Riwayat lengkap ada di Git.
+
+## Tab dan latar grafit · 31 Desember 2026 WIB
+
+- `2f77e831b` menerapkan arahan Yasman dari gambar Screeny pada [jenis transaksi](review-expo/layar/lajur-middle.png), [rel bawah](review-expo/layar/lajur-rail.png) dan bagian Oyen. Penanda dan jalur satu baris membulat penuh. Catat dan Periksa memakai grafit netral. Aksen tombol dan mekanisme Kotlin tetap. Lihat [keputusan desain](../DESIGN.md).
+- Instal ulang dependensi sesuai setup di atas untuk mendapatkan `figma-squircle` 1.1.0, MIT, tanpa dependensi runtime baru lainnya. Pustaka menghasilkan kurva saat layout berubah, memakai react-native-svg yang sudah tersedia. Warna dan kurva adalah perkiraan visual dari foto miring. Tidak ada bukti pustaka yang dipakai Screeny.
+- Chromium Expo dengan data sintetis. Di 393 × 852 penanda Masuk berukuran 116 × 54, di [320 × 640](review-expo/layar/lajur-320Transfer.png) penanda Transfer sekitar 94 × 48. Sampel penanda tengah #706D73 dengan dan tanpa cahaya. Mode gerak dikurangi mempertahankan pusat penanda dalam toleransi 1 piksel CSS pada empat tab utama dan tiga pilihan transaksi. Susunan vertikal diperiksa pada lebar 270.
+- Lulus 46 tes Node mobile, alur API terisolasi, alur Expo di Chromium termasuk uji posisi penanda, typecheck dan lint workspace, git diff --check dan ekspor bundle pengembangan Android. Belum diuji di Moto G45 atau emulator. Periksa tampilan dan ketajaman ujung kapsul pada layar fisik, teks besar, TalkBack, keyboard, Back, seret dan batal. Pengukuran 120 fps dan persetujuan visual tetap terbuka. Tidak ada rilis.
 
 ## Komponen Dasbor, Catat dan Periksa · 31 Desember 2026 WIB
 
