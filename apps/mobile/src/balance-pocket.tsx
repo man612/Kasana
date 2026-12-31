@@ -52,9 +52,7 @@ function PageDot({ active }: { active: boolean }) {
     width: reduced ? (active ? 14 : 5) : withSpring(active ? 14 : 5, { duration: 260, dampingRatio: 1 }),
   }));
   return (
-    <Animated.View
-      style={[{ height: 5, borderRadius: 3, backgroundColor: active ? colors.paper : '#ADBDFA' }, shape]}
-    />
+    <Animated.View style={[{ height: 5, borderRadius: 3, backgroundColor: active ? colors.ink : '#989898' }, shape]} />
   );
 }
 
@@ -160,6 +158,7 @@ export function BalancePocket({
   children,
   flush,
   companion,
+  wideValue,
 }: {
   lights: boolean;
   accounts: Account[];
@@ -167,14 +166,15 @@ export function BalancePocket({
   open: (id: string) => void;
   children: ReactNode;
   flush: boolean;
-  companion: { pending: boolean; empty: boolean; joy: number; lift?: () => void; stacked: boolean };
+  wideValue: boolean;
+  companion: { pending: boolean; empty: boolean; joy: number; lift?: () => void };
 }) {
   const [selected, select] = useState<string>();
   const [raised, raise] = useState(false);
   const [measured, measure] = useState(0);
   const { width: screen, fontScale } = useWindowDimensions();
   const width = measured || Math.min(screen - (screen < 352 ? 24 : 40), 460);
-  const deckWidth = Math.max(144, Math.min(190, Math.round(width * 0.45)));
+  const deckWidth = Math.max(144, Math.min(190, Math.round(width * 0.44)));
   const reduced = useReducedMotion();
   const parent = useContext(SwipeContext);
   const lift = useSharedValue(0);
@@ -197,7 +197,7 @@ export function BalancePocket({
   const gap = Math.max(78, Math.round(deckWidth * 0.5));
   const edge = Math.max(48, deckWidth * 0.245);
   // All slots share one layout, including when a longer name slides into view.
-  const spaceForName = width - deckWidth - 48 - 4 - (screen < 352 ? 12 : 16);
+  const spaceForName = width - deckWidth - 48 - 10 - (screen < 352 ? 16 : 20);
   const stacked =
     fontScale > 1.12 ||
     accounts.some(
@@ -257,10 +257,11 @@ export function BalancePocket({
         paddingHorizontal: 0,
         overflow: 'hidden',
         borderRadius: 28,
+        ...(flush && { borderTopLeftRadius: 0, borderTopRightRadius: 0 }),
         backgroundColor: colors.raised,
       }}
     >
-      <Fold {...companion} hidden={hidden} liftProgress={lift} drag={drag}>
+      <Fold {...companion} wideValue={wideValue} hidden={hidden} liftProgress={lift} drag={drag}>
         {children}
       </Fold>
       {!!front && !hidden && (
@@ -270,7 +271,7 @@ export function BalancePocket({
               alignItems: 'center',
               flexDirection: stacked ? 'column' : 'row-reverse',
               minHeight: gap,
-              paddingRight: stacked ? 0 : 4,
+              paddingRight: stacked ? 0 : 10,
               borderTopLeftRadius: panelShape.borderRadius,
               borderTopRightRadius: panelShape.borderRadius,
             }}
@@ -355,7 +356,7 @@ export function BalancePocket({
                 style={[
                   s.row,
                   {
-                    backgroundColor: '#393939',
+                    backgroundColor: colors.paper,
                     borderRadius: 20,
                     gap: 3,
                     width: 40,
@@ -373,12 +374,12 @@ export function BalancePocket({
                       ))}
                     </View>
                   ) : (
-                    <T face="caption">
+                    <T face="caption" tone={colors.ink}>
                       {index + 1}/{count}
                     </T>
                   ))}
                 <Animated.View style={caret}>
-                  <ChevronUp size={17} color={colors.paper} />
+                  <ChevronUp size={19} color={colors.ink} />
                 </Animated.View>
               </View>
             </Tap>
@@ -391,7 +392,7 @@ export function BalancePocket({
                       paddingBottom: space.lg,
                       paddingRight: 70,
                     }
-                  : { flex: 1, paddingLeft: screen < 352 ? 12 : space.lg },
+                  : { flex: 1, paddingLeft: screen < 352 ? 16 : 20 },
                 link,
               ]}
             >
@@ -409,7 +410,7 @@ export function BalancePocket({
                     </T>
                   </View>
                   {(count > 1 || front.excludeFromStats) && (
-                    <T face="section" style={{ fontSize: screen < 352 ? 14 : 16 }}>
+                    <T face="section" style={{ fontSize: screen < 352 ? 15 : 17 }}>
                       {money(front.currentBalance)}
                     </T>
                   )}

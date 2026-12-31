@@ -257,16 +257,16 @@ export function Balance({
             lights={lights}
             hidden={hidden}
             open={openAccount}
+            wideValue={show(total).length > 11}
             companion={{
               pending,
               joy,
               empty: !accountIds,
               lift: accountIds ? () => expand(true) : undefined,
-              stacked: show(total).length * 15 * fontScale > Math.min(width, 500) - (narrow ? 118 : 145),
             }}
           >
-            <View style={s.spread}>
-              <View style={[s.row, { gap: space.xs, flexShrink: 1 }]}>
+            <View style={{ alignItems: 'flex-start' }}>
+              <View style={[s.row, { gap: 0 }]}>
                 <T face="button" tone={colors.paper}>
                   Saldo gabungan
                 </T>
@@ -284,16 +284,14 @@ export function Balance({
                 </Tap>
               </View>
             </View>
-            <View style={{ marginTop: -7 }}>
+            <View style={{ marginTop: -8 }}>
               <Amount value={show(total)} large display tone={colors.paper} />
             </View>
           </BalancePocket>
         );
       case 'cash-flow':
         return (
-          <View
-            style={{ gap: 0, backgroundColor: colors.panel, paddingHorizontal: 4, paddingTop: 4, borderRadius: 24 }}
-          >
+          <View style={{ gap: 2, backgroundColor: colors.bg }}>
             <MonthNav
               compact={width < 320}
               dashboard
@@ -304,8 +302,8 @@ export function Balance({
             <View
               style={{
                 flexDirection: stacked ? 'column' : 'row',
-                gap: 0,
-                backgroundColor: colors.panel,
+                gap: space.sm,
+                backgroundColor: colors.bg,
                 borderRadius: 22,
                 overflow: 'hidden',
               }}
@@ -313,7 +311,12 @@ export function Balance({
               {(['income', 'expense'] as const).map((k) => {
                 const income = k === 'income',
                   Icon = income ? ArrowDownLeft : ArrowUpRight,
-                  surface = colors.panel,
+                  surface =
+                    accent === accents.vivid && !hidden && accountIds
+                      ? income
+                        ? '#123D34'
+                        : '#223362'
+                      : colors.raised,
                   tone =
                     accent === accents.vivid && !!accountIds && !hidden
                       ? income
@@ -326,8 +329,8 @@ export function Balance({
                   backgroundColor: surface,
                   borderRadius: 20,
                   paddingHorizontal: narrow ? 12 : 16,
-                  paddingVertical: 5,
-                  minHeight: 66,
+                  paddingVertical: 10,
+                  minHeight: 76,
                   justifyContent: 'center' as const,
                   gap: space.xs,
                 };
@@ -346,7 +349,7 @@ export function Balance({
                       >
                         <Icon color={colors.ink} size={16} strokeWidth={2.5} />
                       </View>
-                      <T face="button" tone={colors.muted}>
+                      <T face="tile" tone={colors.text}>
                         {income ? 'Masuk' : 'Keluar'}
                       </T>
                     </View>
@@ -555,7 +558,12 @@ export function Balance({
         {rows.map((row, i) => {
           if (joined && i === trendRow - 1) return null;
           const key = row.map((item) => item.id).join('/');
-          if (i !== trendRow) return <View key={key}>{renderRow(row)}</View>;
+          if (i !== trendRow)
+            return (
+              <View key={key} style={flush && i === 0 ? { marginHorizontal: narrow ? -12 : -20 } : undefined}>
+                {renderRow(row)}
+              </View>
+            );
           const overview = joined ? (
             <View
               style={
@@ -629,7 +637,7 @@ export function Entries({
       style={
         recent
           ? {
-              backgroundColor: colors.raised,
+              backgroundColor: colors.panel,
               borderRadius: 24,
               overflow: 'hidden',
               paddingHorizontal: space.md,
@@ -705,16 +713,19 @@ export function Entries({
               accessibilityRole="button"
               accessibilityHint={recent && !hidden ? [account?.name, time.slice(11, 16), zone].join(' ') : undefined}
               onPress={() => select(row)}
-              style={[s.row, recent ? { minHeight: 60, gap: 12, paddingVertical: 6 } : { minHeight: 54 }]}
+              style={[
+                s.row,
+                recent ? { minHeight: 60, gap: 12, paddingVertical: 7, paddingHorizontal: 4 } : { minHeight: 54 },
+              ]}
             >
               <View
                 style={[
                   s.icon,
                   { borderRadius: radius.round, backgroundColor: vivid ? tone + '24' : colors.panel },
                   recent && {
-                    width: 38,
-                    height: 38,
-                    borderRadius: 13,
+                    width: 40,
+                    height: 40,
+                    borderRadius: 20,
                     backgroundColor: vivid && !hidden ? badge + '2B' : '#FFFFFF13',
                   },
                 ]}

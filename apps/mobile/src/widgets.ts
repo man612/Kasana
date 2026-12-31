@@ -25,11 +25,14 @@ export function available(id: WidgetId, local: boolean) {
 export function placement(id: WidgetId, full = false): Placement {
   return { id, width: full || !resizable(id) ? 2 : 1 };
 }
-export function defaultWidgets(local: boolean) {
+// Only choose a suggested order when opening a book without a saved layout.
+// The unfiltered list sits outside the period-controlled group in both cases.
+export function defaultWidgets(local: boolean, recentFirst = false) {
   const home: WidgetId[] = ['balance-trend', 'cash-flow', 'net-flow', 'spending-categories', 'latest-records'];
-  return home.filter((id) => available(id, local)).map((id) => placement(id, true));
+  if (recentFirst) home.splice(1, 0, ...home.splice(4, 1));
+  return home.filter((id) => available(id, local)).map((id) => placement(id, local));
 }
-export function readWidgets(value: string | null, local: boolean): Placement[] {
+export function readWidgets(value: string | null, local: boolean, recentFirst = false): Placement[] {
   if (value)
     try {
       const data: unknown = JSON.parse(value);
@@ -46,7 +49,7 @@ export function readWidgets(value: string | null, local: boolean): Placement[] {
     } catch {
       /* Keep the saved value until the owner explicitly saves a layout. */
     }
-  return defaultWidgets(local);
+  return defaultWidgets(local, recentFirst);
 }
 
 export function dashboardRows(items: Placement[], paired: boolean) {

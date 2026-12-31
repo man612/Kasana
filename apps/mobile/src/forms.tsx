@@ -265,7 +265,6 @@ export function TransactionForm({
   }
   const preview = source && entryBalances({ kind, value: Number(value), source, destination });
   const accent = useContext(Accent);
-  const longValue = money(Number(value)).length * fontScale > (width < 350 ? 13 : 16);
   const edit = () => {
     if (!submit.isPending) setReview(undefined);
   };
@@ -333,7 +332,7 @@ export function TransactionForm({
               kind={kind}
               failed={!!submit.error}
               pending={projected || submit.isPending}
-              stacked={longValue}
+              wideValue={money(Number(value)).length > 10 || (loan && width < 355)}
             >
               <EntryHeading
                 kind={kind}
@@ -420,7 +419,7 @@ export function TransactionForm({
             />
           )}
           <View style={{ backgroundColor: entrySurface.group, borderRadius: 24, overflow: 'hidden' }}>
-            <Fold panel kind={kind} beat={editBeat} pending={projected} stacked={longValue}>
+            <Fold panel kind={kind} beat={editBeat} pending={projected} wideValue={money(Number(value)).length > 10}>
               <RupiahInput
                 value={value}
                 change={(v) => {

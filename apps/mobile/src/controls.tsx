@@ -242,6 +242,7 @@ export function RupiahInput({
           flex: 1,
           minWidth: 0,
           outlineWidth: 0,
+          outlineStyle: 'solid',
           fontFamily: 'JakartaBold',
           fontSize: points,
           color: colors.ink,
@@ -257,11 +258,11 @@ export function RupiahInput({
           style={{
             position: 'absolute',
             left: 0,
-            bottom: 0,
-            width: 26,
+            bottom: 4,
+            right: 0,
             height: 3,
             borderRadius: 2,
-            backgroundColor: colors.ink,
+            backgroundColor: selectedBlue,
           }}
         />
       )}

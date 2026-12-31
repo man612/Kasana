@@ -84,6 +84,10 @@ export const cashTone = {
   income: { surface: '#103D34', ink: '#48E7B8' },
   expense: { surface: selectedBlue, ink: '#FFFFFF' },
 };
+// Shared between the inset above the status bar, the wallet and the entry cradle.
+export function pocketTone(accent: typeof accents.vivid) {
+  return accent === accents.white ? '#353535' : accent === accents.vivid ? '#3B5FDF' : accent.action;
+}
 export const dashboardBlue = '#456AEE';
 // A category keeps its hue when sorting by a different month's totals.
 export function categoryInk(key?: string) {

@@ -55,7 +55,7 @@ export function MonthNav({
   if (dashboard) {
     return (
       <>
-        <View style={[s.spread, { paddingLeft: 12, minHeight: 48 }]}>
+        <View style={[s.spread, { paddingLeft: 4, minHeight: 48 }]}>
           <Tap
             accessibilityRole="button"
             accessibilityLabel={'Pilih bulan, ' + label}
@@ -72,7 +72,7 @@ export function MonthNav({
               <ChevronDown color={colors.muted} size={17} />
             </Animated.View>
           </Tap>
-          <View style={[s.row, { gap: 0, backgroundColor: colors.panel, borderRadius: radius.round }]}>
+          <View style={[s.row, { gap: 0 }]}>
             {[-1, 1].map((delta) => {
               const Icon = delta < 0 ? ChevronLeft : ChevronRight;
               const disabled = delta < 0 ? monthNumber <= 2000 * 12 : offset >= 0;
@@ -94,7 +94,7 @@ export function MonthNav({
                       borderRadius: 18,
                       alignItems: 'center',
                       justifyContent: 'center',
-                      backgroundColor: disabled ? colors.panel : colors.raised,
+                      backgroundColor: disabled ? colors.bg : colors.raised,
                     }}
                   >
                     <Icon size={19} color={disabled ? '#858585' : colors.paper} />

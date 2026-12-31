@@ -52,10 +52,12 @@ import {
 
 export function WidgetEditor({
   initial,
+  recentFirst,
   save,
   close,
 }: {
   initial: Placement[];
+  recentFirst: boolean;
   save: (layout: Placement[]) => Promise<void>;
   close: () => void;
 }) {
@@ -186,7 +188,7 @@ export function WidgetEditor({
         title="Susunan awal"
         variant="link"
         disabled={commit.isPending}
-        onPress={() => set(defaultWidgets(!!deviceBook))}
+        onPress={() => set(defaultWidgets(!!deviceBook, recentFirst))}
       />
     </Sheet>
   );

@@ -51,6 +51,8 @@ try {
   await fill('Nominal (Rp)', '12500');
   const entryFold = p.getByTestId('entry-fold');
   await entryFold.getByTestId('oyen-focused').waitFor();
+  assert.equal(await p.getByTestId('balance-fold').getByTestId('pocket-paws').count(), 0);
+  assert.equal(await entryFold.getByTestId('pocket-paws').count(), 1);
   const field = await entryFold.getByLabel('Nominal (Rp)').boundingBox();
   assert.ok(field.height >= 48);
   assert.ok(field.x + field.width <= (await entryFold.getByTestId('oyen-focused').boundingBox()).x);
@@ -132,7 +134,8 @@ try {
 
     for (const id of ['net-flow', 'spending-categories']) {
       const box = await p.getByTestId('widget-' + id).boundingBox();
-      assert.equal(box.width, (await p.getByTestId('folio').boundingBox()).width, id + ' should use the full width');
+      assert.ok(Math.abs(box.width - box.height) < 1, id + ' should be square');
+      assert.ok(Math.abs(box.width - (p.viewportSize().width === 320 ? 144 : 172.5)) < 1);
     }
     for (const target of [
       bars,
@@ -148,9 +151,41 @@ try {
   await checkCharts();
   await p.setViewportSize({ width: 320, height: 640 });
   await p.waitForFunction(
-    () => document.querySelector('[data-testid="widget-net-flow"]')?.getBoundingClientRect().width === 296,
+    () => document.querySelector('[data-testid="widget-net-flow"]')?.getBoundingClientRect().width === 144,
   );
   await checkCharts();
+  // A short pull springs back. A complete pull takes the seam and both paws
+  // with it and opens the same report as the alternative button.
+  const grip = p.getByTestId('pocket-grip');
+  const paws = p.getByTestId('pocket-paws');
+  const zone = await p.getByTestId('money-zone').first().boundingBox();
+  const gripStart = await grip.boundingBox();
+  const rest = await paws.boundingBox();
+  const pull = async (distance) => {
+    await p.mouse.move(gripStart.x + 40, gripStart.y + 40);
+    await p.mouse.down();
+    await p.mouse.move(gripStart.x + 40, gripStart.y + 40 - distance, { steps: 14 });
+  };
+  await pull(22);
+  await p.mouse.up();
+  await p.waitForFunction(
+    (y) => Math.abs(document.querySelector('[data-testid="pocket-paws"]').getBoundingClientRect().y - y) < 0.5,
+    rest.y,
+  );
+  assert.equal(await eye('Tutup').count(), 0);
+  await pull(52);
+  await p.waitForFunction(
+    (y) => Math.abs(document.querySelector('[data-testid="pocket-paws"]').getBoundingClientRect().y - y) < 0.5,
+    rest.y - 17,
+  );
+  assert.ok((await p.getByTestId('pocket-head').boundingBox()).x >= zone.x + zone.width);
+  assert.ok(Math.abs((await grip.boundingBox()).y - gripStart.y + 17) < 0.5);
+  await p.mouse.up();
+  await p.getByTestId('category-report').waitFor();
+  await eye('Tutup').first().click();
+  await eye('Buka analisis').click();
+  await p.getByTestId('category-report').waitFor();
+  await eye('Tutup').first().click();
   const frame = await bars.boundingBox();
   await p.touchscreen.tap(frame.x + 5, frame.y + 24);
   await p.waitForFunction(
@@ -342,6 +377,15 @@ try {
     await click('Susun widget Dasbor');
     await eye('Turunkan Dompet').waitFor();
   };
+  await editor();
+  await eye('Lebarkan Tren enam bulan').click();
+  await eye('Lebarkan Analisis pengeluaran').click();
+  await click('Simpan susunan');
+  await p.setViewportSize({ width: 320, height: 640 });
+  await p.waitForFunction(
+    () => document.querySelector('[data-testid="widget-net-flow"]')?.getBoundingClientRect().width === 296,
+  );
+  assert.equal((await widget('spending-categories').boundingBox()).width, 296);
   await editor();
   await eye('Turunkan Dompet').click();
   await eye('Turunkan Tren enam bulan').click();

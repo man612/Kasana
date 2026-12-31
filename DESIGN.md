@@ -108,3 +108,10 @@ Yasman menolak draf `d8811a92c`. Ia masih melihat susunan lama dan huruf terlalu
 - Kategori mendapat ruang untuk menghubungkan irisan, nilai dan panjang bar. Warna mengikuti kategori, angka dan penanda pilihan tetap perlu. Biru dan putih untuk aksi, arang untuk lapisan, mint untuk masuk, koral untuk defisit, amber terbatas untuk data. Tanpa bingkai panel atau cahaya tambahan.
 - Ringkas tetap tersedia sebagai pasangan 1:1. Jangan migrasikan susunan tersimpan untuk memaksa tampilan baru. Catat dan Periksa berbagi kepala struk terang dengan nominal gelap. Status DRAF hanya di Periksa. Metadata dan aksi punya latar sendiri.
 - [Bukti dan batas uji](docs/review-expo/orbit/README.md). Semua pengukuran tampilan dari Chromium Expo. Perangkat Android masih perlu dinilai terpisah.
+
+## Usulan lokal setelah uji tarikan · 31 Desember 2026 WIB
+
+- Draf sebelumnya ditolak. Untuk dompet paling atas, satukan bilah atas dan bidang total. Bilah kembali ke arang ketika digulir sejauh 112 dp. Pertahankan angka 25/28, kartu grafit di bawahnya, artwork bank asli, dan target minimal 48 dp. Jangan menambah cahaya.
+- Sediakan ruang tersendiri di kanan total untuk Oyen. Posisi akhir gestur menentukan pembukaan Analisis. Kepala, kaki dan tepi saku mengikuti satu tarikan dengan perpindahan maksimal 17 dp. Animasi napas kepala tetap independen. Di bawah modal yang menampilkan Oyen, sembunyikan juga kaki. Tombol Analisis bisa dipakai tanpa gestur dan saat Oyen dimatikan.
+- Untuk buku yang belum memiliki tata letak, gunakan tinggi awal di bawah 790 dp untuk mendahulukan Transaksi terbaru sesudah Dompet. Pertahankan label Semua waktu. Periode tetap bersama Masuk dan Keluar, diikuti dua ringkasan persegi jika muat. Hormati susunan tersimpan dan opsi Lebarkan. Ini keputusan uji, masih menunggu penilaian Yasman.
+- Di Catat dan Periksa, kelompokkan nominal pendek dalam bidang putih di samping karakter. Beri baris tersendiri untuk angka panjang. Tetap pisahkan DRAF dari status setelah penyimpanan. Pertahankan alur dan rekening sumber yang diperiksa pengguna.

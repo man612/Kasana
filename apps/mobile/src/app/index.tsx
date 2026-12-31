@@ -25,6 +25,8 @@ import Animated, {
   useSharedValue,
   useDerivedValue,
   useAnimatedScrollHandler,
+  useAnimatedStyle,
+  interpolateColor,
   withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -41,7 +43,7 @@ import { project } from '../outbox';
 import { OyenStudio } from '../oyen-studio';
 import { Planning } from '../planning';
 import { SyncPanel, useBookSync } from '../sync';
-import { panelShape } from '../ui';
+import { panelShape, pocketTone } from '../ui';
 import {
   Tap,
   Accent,
@@ -128,6 +130,7 @@ function Book({ id }: { id: string }) {
   const [tab, setTab] = useState<Tab | 'plans'>('home');
   const originTab = useRef<Tab>('home');
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const depth = useSharedValue(0);
   const current = useSharedValue(0);
   const drift = useSharedValue(0);
   const [scheme, setScheme] = useState<keyof typeof accents>('vivid');
@@ -146,10 +149,12 @@ function Book({ id }: { id: string }) {
   });
   const [water, setWater] = useState(false);
   const [swipe, setSwipe] = useState(true);
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const [recentFirst] = useState(windowHeight < 790);
 
   const onScroll = useAnimatedScrollHandler({
     onScroll: (e) => {
+      depth.value = Math.max(0, Math.min(1, e.contentOffset.y / 112));
       if (water) current.value = e.contentOffset.y / 1250;
     },
     onMomentumEnd: () => {
@@ -157,6 +162,9 @@ function Book({ id }: { id: string }) {
     },
   });
   const turns = useDerivedValue(() => current.value + drift.value);
+  useEffect(() => {
+    if (tab === 'home') depth.set(0);
+  }, [tab, depth]);
   const selectTab = (next: Tab) => {
     if (next !== tab && water) drift.value = withTiming(drift.value + 1, { duration: 4380 });
     setTab(next);
@@ -179,7 +187,7 @@ function Book({ id }: { id: string }) {
   const key = 'lajur.' + id + '.pending';
   const privacyKey = 'lajur.' + encodeURIComponent(origin).replace(/%/g, '_') + '.' + id + '.hidden';
   const widgetKey = privacyKey.replace(/hidden$/, 'widgets');
-  const [layout, setLayout] = useState(() => defaultWidgets(!!deviceBook));
+  const [layout, setLayout] = useState(() => defaultWidgets(!!deviceBook, recentFirst));
   const [planKind, setPlanKind] = useState<'budgets' | 'subscriptions'>('budgets');
   const privacy = useMutation({
     networkMode: 'always',
@@ -202,7 +210,7 @@ function Book({ id }: { id: string }) {
       setLights((await storage.read('lajur.lights')) !== 'off');
       setWater((await storage.read('lajur.dock')) === 'water');
       setSwipe((await storage.read('lajur.swipe')) !== 'off');
-      setLayout(readWidgets(await storage.read(widgetKey), !!deviceBook));
+      setLayout(readWidgets(await storage.read(widgetKey), !!deviceBook, recentFirst));
       hide((await storage.read(privacyKey)) !== null);
       const [profile, tz] = deviceBook
         ? ([{ id: 0 }, await storage.read(key + '.zone')] as const)
@@ -289,6 +297,13 @@ function Book({ id }: { id: string }) {
   useEffect(() => {
     if (error instanceof ApiError && error.status === 401) void authClient().signOut();
   }, [error, cache]);
+  const home = tab === 'home';
+  const flush =
+    home && windowWidth <= 560 && layout[0]?.id === 'balance-trend' && !error && !privacy.isError && !pending;
+  const blueField = pocketTone(accent);
+  const crown = useAnimatedStyle(() => ({
+    backgroundColor: flush ? interpolateColor(depth.value, [0, 1], [blueField, colors.bg]) : colors.bg,
+  }));
   if (init.error || (!accounts.data && accounts.error))
     return (
       <Wait
@@ -320,9 +335,6 @@ function Book({ id }: { id: string }) {
   };
   const filteredAccount = usable.find((a) => a.id === filter);
   const selectedAccount = usable.find((a) => a.id === detail?.accountId);
-  const home = tab === 'home';
-  const flush =
-    home && windowWidth <= 560 && layout[0]?.id === 'balance-trend' && !error && !privacy.isError && !pending;
   const create = () => show('account');
   const add = () => show(usable.length ? 'transaction' : 'account');
   const plannedAccounts = project(usable, sync.queue);
@@ -331,6 +343,10 @@ function Book({ id }: { id: string }) {
       <View style={s.screen}>
         {/* The Android window extends behind the system bars. Only content takes insets. */}
         <SafeAreaView style={s.grow}>
+          <Animated.View
+            pointerEvents="none"
+            style={[{ position: 'absolute', left: 0, right: 0, top: 0, height: '50%' }, crown]}
+          />
           <View
             testID="book-header"
             style={[
@@ -367,7 +383,7 @@ function Book({ id }: { id: string }) {
             {home ? (
               <T
                 face="label"
-                tone={colors.muted}
+                tone={flush ? colors.text : colors.muted}
                 style={{ flexShrink: 1, fontSize: 10, letterSpacing: 0.4, marginRight: space.xs }}
               >
                 {deviceBook ? 'UJI OFFLINE' : __DEV__ ? 'SERVER UJI' : ''}
@@ -387,7 +403,7 @@ function Book({ id }: { id: string }) {
                     right: 1,
                     top: 5,
                     bottom: 5,
-                    backgroundColor: colors.raised,
+                    backgroundColor: flush ? '#00000032' : colors.raised,
                     borderRadius: 24,
                   }}
                 />
@@ -424,11 +440,11 @@ function Book({ id }: { id: string }) {
                 <Animated.View key={tab} entering={FadeIn.duration(140)} style={s.grow}>
                   <Animated.ScrollView
                     ref={scroll}
-                    onScroll={water ? onScroll : undefined}
+                    onScroll={water || home ? onScroll : undefined}
                     scrollEventThrottle={16}
                     contentContainerStyle={[
                       s.body,
-                      { paddingBottom: tab === 'plans' ? 36 : 102, paddingTop: home ? space.xs : space.sm },
+                      { paddingBottom: tab === 'plans' ? 36 : 102, paddingTop: flush ? 0 : home ? space.xs : space.sm },
                     ]}
                     keyboardShouldPersistTaps="handled"
                     refreshControl={
@@ -450,8 +466,8 @@ function Book({ id }: { id: string }) {
                         }}
                         recent={
                           all.length ? (
-                            <View style={{ ...panelShape, backgroundColor: colors.panel }}>
-                              <View style={[s.spread, { paddingHorizontal: space.md, minHeight: 64 }]}>
+                            <View style={{ ...panelShape, backgroundColor: colors.panel, paddingBottom: 4 }}>
+                              <View style={[s.spread, { paddingHorizontal: space.lg, minHeight: 62 }]}>
                                 <View style={s.grow}>
                                   <T face="section">Transaksi terbaru</T>
                                   <T face="caption" tone={colors.muted}>
@@ -470,11 +486,11 @@ function Book({ id }: { id: string }) {
                                       minHeight: 36,
                                       justifyContent: 'center',
                                       paddingHorizontal: space.md,
-                                      backgroundColor: colors.paper,
+                                      backgroundColor: colors.border,
                                       borderRadius: 24,
                                     }}
                                   >
-                                    <T face="tile" tone={colors.ink}>
+                                    <T face="tile" tone={colors.text}>
                                       Lihat semua
                                     </T>
                                   </View>
@@ -650,6 +666,7 @@ function Book({ id }: { id: string }) {
           {overlay === 'widgets' && (
             <WidgetEditor
               initial={layout}
+              recentFirst={recentFirst}
               close={close}
               save={async (next: Placement[]) => {
                 await storage.write(widgetKey, JSON.stringify(next));

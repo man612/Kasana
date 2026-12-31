@@ -38,7 +38,7 @@ export function CategoryDial({
   const current = slices[index];
   const text = share(current?.amount ?? 0, total);
   const reduced = useReducedMotion();
-  const diameter = square ? Math.max(72, Math.min(104, square - 72)) : width >= 340 ? 116 : 100;
+  const diameter = square ? Math.max(76, Math.min(104, square - 72)) : width >= 340 ? 116 : 100;
   // Keep edge taps on the dial, including the arc above the central 48 dp band.
   const overlap = square && current ? (diameter - square + 96) / 2 : 0;
   const inner = diameter < 84 ? 37 : 32;

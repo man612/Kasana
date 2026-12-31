@@ -40,6 +40,7 @@ import {
   type Look,
 } from './oyen';
 import { Details, Fur, TailTie, Ripples, Signal } from './oyen-art';
+import { pocketPull } from './pocket-motion';
 
 export const Companion = createContext({
   look: original,
@@ -280,7 +281,19 @@ function Glance({ x, size, gaze }: { x: number; size: number; gaze: SharedValue<
     </Animated.View>
   );
 }
+// Both sides of a fold must disappear together under a sheet with its own companion.
+export function useOyenLayer(panel: boolean) {
+  const id = useId();
+  const { front, register } = useContext(Panels);
+  useLayoutEffect(() => {
+    if (panel) return register(id);
+  }, [id, panel, register]);
+  return panel ? front === id : front === undefined;
+}
+
 export function Oyen({
+  onTop,
+  tether,
   gaze,
   response,
   size = 42,
@@ -294,6 +307,8 @@ export function Oyen({
   empty = false,
   lift,
 }: {
+  onTop?: boolean;
+  tether?: SharedValue<number>;
   gaze?: SharedValue<number>;
   response?: ComponentProps<typeof Animated.View>['style'];
   size?: number;
@@ -309,12 +324,8 @@ export function Oyen({
 }) {
   const { look, ready } = useContext(Companion);
   const { coat, lively, hidden } = look;
-  const id = useId();
-  const { front, register } = useContext(Panels);
-  useLayoutEffect(() => {
-    if (panel) return register(id);
-  }, [id, panel, register]);
-  const visible = panel ? front === id : front === undefined;
+  const ownLayer = useOyenLayer(panel && onTop === undefined);
+  const visible = onTop ?? ownLayer;
   const reduced = useReducedMotion();
   const hop = useSharedValue(0),
     wag = useSharedValue(0),
@@ -464,12 +475,17 @@ export function Oyen({
   const startX = useSharedValue(0),
     startY = useSharedValue(0);
   const canLift = !!lift;
+  const attached = !!tether;
+  const allowMotion = play && lively && !waiting;
+  useEffect(() => {
+    if (tether && (!allowMotion || !canLift)) tether.set(0);
+  }, [tether, allowMotion, canLift]);
   const stroke = (up: boolean) => {
     if (up) lift?.();
     else if (!waiting) react(true);
   };
   const drag = Gesture.Pan()
-    .enabled(awake && !peek && (canLift || play))
+    .enabled(awake && !peek && (canLift || (!attached && play)))
     .maxPointers(1)
     .minDistance(4)
     .onBegin(() => {
@@ -482,6 +498,10 @@ export function Oyen({
       stride.value = 0;
     })
     .onUpdate((e) => {
+      if (tether) {
+        if (allowMotion) tether.value = pocketPull(e.translationX, e.translationY);
+        return;
+      }
       if (!play || waiting) return;
       dx.value = Math.max(-1, Math.min(1, startX.value + e.translationX / size));
       dy.value = Math.max(-1, Math.min(1, startY.value + e.translationY / size));
@@ -489,18 +509,27 @@ export function Oyen({
     })
     .onFinalize((e, ok) => {
       held.value = false;
+      if (tether) {
+        tether.value = allowMotion ? withSpring(0, { ...motion.spring, overshootClamping: true }) : 0;
+        if (ok && canLift && pocketPull(e.translationX, e.translationY) === 1) scheduleOnRN(stroke, true);
+        return;
+      }
       dx.value = withSpring(0, motion.spring);
       dy.value = withSpring(0, motion.spring);
       wag.value = withSpring(0, { stiffness: 180, damping: 11 });
       if (ok) scheduleOnRN(stroke, canLift && e.translationY < -40 && Math.abs(e.translationX) < 60);
     });
-  const pull = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: dx.value * size * 0.24 },
-      { translateY: dy.value * size * (canLift ? 0.36 : 0.16) - hop.value * size * 0.13 },
-      { rotate: dx.value * 19 + 'deg' },
-    ],
-  }));
+  const pull = useAnimatedStyle(() =>
+    attached
+      ? { transform: [] }
+      : {
+          transform: [
+            { translateX: dx.value * size * 0.24 },
+            { translateY: dy.value * size * (canLift ? 0.36 : 0.16) - hop.value * size * 0.13 },
+            { rotate: dx.value * 19 + 'deg' },
+          ],
+        },
+  );
   const length = tailLengths[look.length];
   const tail = useAnimatedStyle(() => ({
     transform: [
@@ -512,7 +541,7 @@ export function Oyen({
   const face = useAnimatedStyle(() => ({
     transform: [
       { translateY: (mood === 'focused' ? size * 0.055 : 0) - hop.value * size * 0.025 - breath.get() * size * 0.032 },
-      { rotate: tilt - hop.value * 11 + wag.value * 4 + 'deg' },
+      { rotate: (attached ? tilt * 0.5 : tilt) - hop.value * (attached ? 4 : 11) + wag.value * 4 + 'deg' },
       { scaleY: 1 + 0.08 * hop.value },
     ],
   }));
@@ -529,7 +558,7 @@ export function Oyen({
         accessibilityLabel="Elus Oyen"
         accessibilityHint={canLift ? 'Tarik ke atas untuk membuka analisis' : undefined}
         accessibilityRole="button"
-        feedback
+        feedback={!attached}
         accessibilityActions={canLift ? [{ name: 'analysis', label: 'Buka analisis' }] : undefined}
         onAccessibilityAction={(e) => {
           if (e.nativeEvent.actionName === 'analysis') lift?.();
@@ -540,7 +569,10 @@ export function Oyen({
         <Animated.View pointerEvents="none" style={[{ width: size * 1.25, height: size * 0.98 }, pull]}>
           {roam && size >= 64 && <Ripples size={size} />}
           <Animated.View style={response}>
-            <Animated.View style={[{ width: size, height: size * 0.98 }, face]}>
+            <Animated.View
+              testID={attached ? 'pocket-head' : undefined}
+              style={[{ width: size, height: size * 0.98 }, face]}
+            >
               <Drawing look={look} size={size} tailStyle={tail}>
                 {gaze && play && lively && !sleeping && !happy && (
                   <>
