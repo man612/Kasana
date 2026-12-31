@@ -1,105 +1,65 @@
 import { ChevronDown, CalendarDays, Check, type LucideIcon } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
-import { type LayoutChangeEvent, Keyboard, View, TextInput, useWindowDimensions } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Keyboard, View, TextInput, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, useReducedMotion, withSpring } from 'react-native-reanimated';
 
 import { Calendar } from './calendar';
 import { localTime, money, type Zone } from './ledger';
 import { useFieldAttention } from './mascot';
-import { glass, entrySurface, entryStyle, colors, radius, s, sizes, space, Tap, Field, T, Sheet } from './ui';
+import { glass, TabSurface, entrySurface, colors, radius, s, sizes, space, Tap, Field, T, Sheet } from './ui';
 
 type Selection = { items: Record<string, string>; value: string; select: (value: string) => void };
 export function Segment({ items, value, select }: Selection) {
   const keys = Object.keys(items);
-  const { width: screen, fontScale } = useWindowDimensions();
+  const { width: screen, height, fontScale } = useWindowDimensions();
   const stacked = screen / fontScale < 285;
-  const icons = screen / fontScale >= 380;
-  const selected = glass.selected;
   const reduced = useReducedMotion();
+  const index = keys.indexOf(value);
+  const position = useSharedValue(index);
+  const [width, measure] = useState(0);
   // Kinetik Segment Bar by Nurullah Turgut. MIT notice in kinetik.ts.
-  // Retain its measured spring and first placement, plus LAJUR's stacked large text mode.
-  const slots = useRef<Record<string, { x: number; width: number }>>({});
-  const [measured, setMeasured] = useState(0);
-  const x = useSharedValue(0);
-  const w = useSharedValue(0);
-  const placed = useRef(false);
-
+  // Spring between equal slots. A resize changes the stride, never the selected index.
   useEffect(() => {
-    const slot = slots.current[value];
-    if (!slot) return;
-    // The first placement jumps; later ones glide.
-    if (!placed.current || reduced) {
-      x.set(slot.x);
-      w.set(slot.width);
-      placed.current = true;
-      return;
-    }
-    x.set(withSpring(slot.x, { stiffness: 210, damping: 27, mass: 1 }));
-    w.set(withSpring(slot.width, { stiffness: 210, damping: 27, mass: 1 }));
-  }, [value, measured, reduced, x, w]);
-
-  const onSlotLayout = (key: string) => (e: LayoutChangeEvent) => {
-    const { x: sx, width } = e.nativeEvent.layout;
-    slots.current[key] = { x: sx, width };
-    setMeasured((m) => m + 1);
-  };
-
-  const pill = useAnimatedStyle(() => ({
-    width: w.get(),
-    transform: [{ translateX: x.get() }],
-    opacity: w.get() > 0 ? 1 : 0,
-  }));
+    position.set(reduced || stacked ? index : withSpring(index, { stiffness: 210, damping: 27, mass: 1 }));
+  }, [index, reduced, stacked, position]);
+  const stride = width / keys.length;
+  const tall = !stacked && height >= 770 && screen >= 350;
+  const pill = useAnimatedStyle(() => ({ transform: [{ translateX: position.get() * stride }] }));
 
   return (
-    <View
-      accessibilityRole="radiogroup"
-      accessibilityLabel="Jenis transaksi"
-      style={{ padding: 3, borderRadius: stacked ? radius.control : radius.round, backgroundColor: glass.track }}
-    >
-      <View style={{ flexDirection: stacked ? 'column' : 'row' }}>
-        {!stacked && (
+    <View accessibilityRole="radiogroup" accessibilityLabel="Jenis transaksi" style={{ padding: glass.inset }}>
+      <TabSurface />
+      <View onLayout={(e) => measure(e.nativeEvent.layout.width)} style={{ flexDirection: stacked ? 'column' : 'row' }}>
+        {!stacked && stride > 0 && (
           <Animated.View
             pointerEvents="none"
-            style={[
-              {
-                position: 'absolute',
-                left: 0,
-                boxShadow: glass.rim,
-                top: 0,
-                bottom: 0,
-                borderRadius: radius.round,
-                backgroundColor: selected,
-              },
-              pill,
-            ]}
-          />
+            testID="kind-pill"
+            style={[{ position: 'absolute', left: 0, top: 0, bottom: 0, width: stride }, pill]}
+          >
+            <TabSurface selected />
+          </Animated.View>
         )}
-        {keys.map((k) => {
-          const { icon: Icon } = entryStyle[k as keyof typeof entryStyle];
-          return (
-            <Tap
-              key={k}
-              onLayout={onSlotLayout(k)}
-              accessibilityRole="radio"
-              aria-checked={k === value}
-              feedback
-              style={[
-                !stacked && s.grow,
-                s.touch,
-                { gap: space.xs },
-                stacked && k === value && { backgroundColor: selected, borderRadius: radius.control },
-              ]}
-              onPress={() => {
-                if (k !== value) select(k);
-              }}
+        {keys.map((k) => (
+          <Tap
+            key={k}
+            accessibilityRole="radio"
+            aria-checked={k === value}
+            feedback
+            style={[!stacked && s.grow, s.touch, tall && { minHeight: 54 }]}
+            onPress={() => {
+              if (k !== value) select(k);
+            }}
+          >
+            {stacked && k === value && <TabSurface selected />}
+            <T
+              face="body"
+              tone={k === value ? colors.paper : glass.label}
+              style={{ fontSize: tall ? 17 : 16, flexShrink: 1, textAlign: 'center' }}
             >
-              {(icons || stacked) && <Icon size={sizes.smallIcon} color={k === value ? colors.text : '#D5D3DA'} />}
-              <T face="button" tone={k === value ? colors.text : '#D5D3DA'}>
-                {items[k]}
-              </T>
-            </Tap>
-          );
-        })}
+              {items[k]}
+            </T>
+          </Tap>
+        ))}
       </View>
     </View>
   );

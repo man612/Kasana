@@ -6,7 +6,7 @@ import { Companion, Oyen, Portrait } from './mascot';
 import { albumLimit, collection, dress, sameOutfit, original, styles, type Look, type Part } from './oyen';
 import { earColors, noseColors, PinSample } from './oyen-art';
 import { Hoop } from './oyen-hoop';
-import { Button, Choices, Notice, T, Tap, colors, radius, s, space } from './ui';
+import { Button, Choices, Notice, T, Tap, TabSurface, glass, colors, radius, s, space } from './ui';
 
 const sections = {
   fur: 'Bulu',
@@ -287,8 +287,9 @@ export function OyenStudio() {
             <View
               accessibilityRole="tablist"
               accessibilityLabel="Bagian Oyen"
-              style={{ flexDirection: 'row', flexWrap: 'wrap' }}
+              style={{ flexDirection: 'row', flexWrap: 'wrap', padding: glass.inset }}
             >
+              <TabSurface />
               {Object.entries(sections).map(([key, name]) => (
                 <Tap
                   key={key}
@@ -301,15 +302,14 @@ export function OyenStudio() {
                     {
                       flexGrow: 1,
                       paddingHorizontal: space.xs,
-                      borderRadius: 0,
-                      borderBottomWidth: 2,
-                      borderColor: section === key ? colors.accent : colors.border,
+                      maxWidth: '100%',
                     },
                   ]}
                 >
+                  {section === key && <TabSurface selected />}
                   <T
-                    face={width / fontScale < 375 ? 'caption' : 'button'}
-                    tone={section === key ? colors.accent : colors.muted}
+                    face={width / fontScale < 375 ? 'caption' : 'body'}
+                    tone={section === key ? colors.paper : glass.label}
                   >
                     {name}
                   </T>

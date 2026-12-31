@@ -1,3 +1,4 @@
+import { getSvgPath } from 'figma-squircle';
 import {
   ArrowDownLeft,
   ArrowLeftRight,
@@ -322,34 +323,69 @@ export function Choices({
     </View>
   );
 }
-// Transaction materials stay local to the entry flow, including its review.
-// Smoked track and frosted selection shared by the dock and transaction type.
+// Screeny reference, seen straight on. The lighting on the action keys is separate.
 export const glass = {
-  track: '#37363CBE',
-  selected: '#F2F0FC42',
+  inset: 2.5,
+  track: '#47444AF2',
+  selected: '#F5EEF940',
+  label: '#F5F3F8',
   rim: 'inset 0 1px 1px #FFFFFF35, inset 0 -1px 1px #FFFFFF0C, 0 2px 5px #00000021',
   key: {
     backgroundColor: '#FFFFFF15',
     boxShadow: 'inset 0 1px 1px #FFFFFF4A, inset 0 -1px 1px #FFFFFF13, 0 3px 10px #0002',
   },
 };
+// Only layout changes rebuild the path. Reanimated moves the whole surface on the UI thread.
+export function TabSurface({ selected = false }: { selected?: boolean }) {
+  const [path, setPath] = useState('');
+  return (
+    <View
+      pointerEvents="none"
+      accessible={false}
+      style={StyleSheet.absoluteFill}
+      onLayout={(event) => {
+        const { width, height } = event.nativeEvent.layout;
+        // Limit the end caps when a large text setting puts tabs on multiple rows.
+        const span = Math.min(width, height, 62);
+        setPath(
+          span > 0
+            ? getSvgPath({
+                width,
+                height,
+                cornerRadius: span / 2,
+                cornerSmoothing: 0.6,
+                preserveSmoothing: true,
+              })
+            : '',
+        );
+      }}
+    >
+      {path !== '' && (
+        <Svg width="100%" height="100%" pointerEvents="none">
+          <Path d={path} fill={selected ? glass.selected : glass.track} />
+        </Svg>
+      )}
+    </View>
+  );
+}
+
+// Transaction materials stay local to the entry flow, including its review.
 export const entrySurface = {
-  base: '#19181C',
-  group: '#27262B',
-  choice: '#2C2B31',
+  base: '#211E22',
+  group: '#2D2A2F',
+  choice: '#343136',
   subtle: '#C2C0C8',
 };
 
 function EntryLight() {
-  const accent = useContext(Accent);
   return (
     <View
       pointerEvents="none"
       accessible={false}
       testID="entry-light"
-      style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 270 }}
+      style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 270, opacity: 0.63 }}
     >
-      <Illumination blue={accent !== accents.white} tint="sheet" />
+      <Illumination blue={false} />
     </View>
   );
 }

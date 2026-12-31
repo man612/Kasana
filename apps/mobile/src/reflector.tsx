@@ -44,7 +44,7 @@ half4 main(float2 coord){
   float3 rgb=clamp(reflected*mask,0.,1.);
   return half4(rgb,max(max(rgb.r,rgb.g),rgb.b));
 }`);
-const lamps = { dashboard: [0.045, 0.49, 0.97], sheet: [0.24, 0.42, 0.69], mono: [0.2, 0.5, 1] };
+const lamps = { dashboard: [0.045, 0.49, 0.97], mono: [0.2, 0.5, 1] };
 export type LightProps = { blue: boolean; paused?: boolean; tint?: keyof typeof lamps };
 export default function Reflector({ blue, paused, tint = 'mono' }: LightProps) {
   const reduced = useReducedMotion();

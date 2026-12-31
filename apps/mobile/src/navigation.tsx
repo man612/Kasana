@@ -26,7 +26,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { dockFocus } from './kinetik';
 import { tick } from './motion';
 import { rail, scrub, slot, swipe, swipePreview } from './rail';
-import { Accent, accents, glass as material, T, Tap, colors, motion, s, space } from './ui';
+import { Accent, accents, glass as material, TabSurface, T, Tap, colors, motion, s, space } from './ui';
 
 export const tabs = {
   home: { title: 'Dasbor', icon: LayoutGrid },
@@ -150,7 +150,7 @@ function Slot({
         onPress={choose}
       >
         <Animated.View style={glyph}>
-          <Icon color={selected ? colors.paper : colors.muted} size={24} strokeWidth={1.65} />
+          <Icon color={selected ? colors.paper : '#D1CED6'} size={24} strokeWidth={1.65} />
         </Animated.View>
         {caption && (
           <Animated.View pointerEvents="none" style={[nav.caption, { width }, label]}>
@@ -258,7 +258,11 @@ export function Dock({
   });
   const gleam = useAnimatedStyle(() => {
     const speed = Math.min(1, Math.abs(pos.value - dest.value));
-    return { transform: [{ scaleX: 1 + speed * 1.8 }], ...(renderEffect ? { filter: [{ blur: speed * 3 }] } : {}) };
+    return {
+      opacity: speed,
+      transform: [{ scaleX: 1 + speed * 1.8 }],
+      ...(renderEffect ? { filter: [{ blur: speed * 3 }] } : {}),
+    };
   });
   const spin = useAnimatedStyle(() => ({
     transform: [{ rotate: (reduced ? 0 : current.value * 360 + fluid.value * 90) + 'deg' }],
@@ -274,14 +278,16 @@ export function Dock({
         style={StyleSheet.absoluteFill}
       />
     );
-  const surface = {
-    backgroundColor: reduced || (!renderEffect && Platform.OS === 'android') ? colors.panel : '#34333985',
-  };
+  // Keep Kotlin's 5 dp hit layout and expand only the paint towards the track.
+  const bleed = 5 - material.inset;
   return (
     <View style={nav.frame}>
-      <View style={[nav.lens, s.grow]}>
-        {glass()}
-        <View style={[surface, { padding: 5 }]}>
+      <View style={s.grow}>
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, nav.blur]}>
+          {glass()}
+        </View>
+        <TabSurface />
+        <View style={{ padding: 5 }}>
           <GestureDetector gesture={pan}>
             <View
               collapsable={false}
@@ -289,7 +295,16 @@ export function Dock({
               onLayout={(e) => measure(e.nativeEvent.layout.width)}
             >
               {!!width && (
-                <Animated.View pointerEvents="none" style={[nav.pill, { width: cell + extra }, active]}>
+                <Animated.View
+                  pointerEvents="none"
+                  testID="dock-pill"
+                  style={[
+                    nav.pill,
+                    { left: -bleed, top: -bleed, bottom: -bleed, width: cell + extra + 2 * bleed },
+                    active,
+                  ]}
+                >
+                  <TabSurface selected />
                   {lights && <Animated.View style={[nav.highlight, gleam]} />}
                 </Animated.View>
               )}
@@ -346,6 +361,7 @@ const nav = StyleSheet.create({
     alignSelf: 'center',
     paddingHorizontal: 12,
   },
+  blur: { overflow: 'hidden', borderRadius: 32, backgroundColor: colors.panel },
   lens: {
     overflow: 'hidden',
     borderRadius: 36,
@@ -356,11 +372,6 @@ const nav = StyleSheet.create({
   caption: { position: 'absolute', alignItems: 'center' },
   pill: {
     position: 'absolute',
-    top: 0,
-    bottom: 0,
-    backgroundColor: material.selected,
-    boxShadow: material.rim,
-    borderRadius: 30,
     alignItems: 'center',
   },
   highlight: { height: 1, width: 26, borderRadius: 2, backgroundColor: '#FFFFFF44' },

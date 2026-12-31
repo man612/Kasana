@@ -10,6 +10,25 @@ p.on('response', (r) => {
 p.setDefaultTimeout(30000);
 const click = (name) => p.getByText(name, { exact: true }).first().click();
 const fill = (name, value) => p.getByLabel(name, { exact: true }).first().fill(value);
+// Wait for the spring to settle, then check the painted path against the actual touch target.
+const checkPill = (id, target) =>
+  p.waitForFunction(
+    ([id, target]) => {
+      const path = document.querySelector(`[data-testid="${id}"] svg path`);
+      const tab = document.querySelector(target)?.getBoundingClientRect();
+      if (!path || !tab || tab.height < 48) return false;
+      const pill = path.getBoundingClientRect();
+      return (
+        Math.abs(pill.left + pill.width / 2 - tab.left - tab.width / 2) < 1 &&
+        Math.abs(pill.top + pill.height / 2 - tab.top - tab.height / 2) < 1 &&
+        Math.abs(pill.width - tab.width) < 6 &&
+        Math.abs(pill.height - tab.height) < 6
+      );
+    },
+    [id, target],
+  );
+const checkKind = () => checkPill('kind-pill', '[aria-label="Jenis transaksi"] [aria-checked="true"]');
+const checkDock = () => checkPill('dock-pill', '[role="tab"][aria-selected="true"]');
 try {
   await p.goto('http://127.0.0.1:8091', { timeout: 120000 });
   await click('Buat akun baru');
@@ -26,7 +45,9 @@ try {
   await fill('Saldo awal (Rp)', '500000');
   await click('Simpan rekening');
   await p.getByText('Rp500.000', { exact: true }).first().waitFor();
+  await checkDock();
   await p.getByLabel('Tambah transaksi', { exact: true }).click();
+  await checkKind();
   await fill('Nominal (Rp)', '12500');
   await p.getByTestId('oyen-focused').waitFor();
   await p.getByTestId('entry-light').waitFor();
@@ -52,6 +73,7 @@ try {
   await p.getByLabel('Bulan sesudahnya', { exact: true }).click();
   await click('15');
   await click('Jadwalkan');
+  await checkKind();
   const day = await p.getByLabel('Tanggal (YYYY-MM-DD) · 12.00 WIB', { exact: true }).inputValue();
   assert.equal(day.slice(-2), '15');
   await fill('Nominal (Rp)', '10000');
@@ -78,6 +100,7 @@ try {
   await p.getByLabel('Kembali', { exact: true }).click();
   await p.getByRole('tab', { name: 'Jurnal', exact: true }).click();
   await p.getByText('Makan siang').waitFor();
+  await checkDock();
   await p.reload();
   await p.getByText('Rp487.500', { exact: true }).first().waitFor();
   const total = p.getByText('Rp487.500', { exact: true }).first();
@@ -597,6 +620,7 @@ try {
   await eye(next).waitFor();
   await eye('Tambah transaksi').click();
   await click('Transfer');
+  await checkKind();
   await fill('Nominal (Rp)', '10000');
   if (!(await eye('Dari, Dompet').count())) {
     await p.getByRole('button', { name: /^Dari, / }).click();
@@ -618,6 +642,7 @@ try {
   await p.getByRole('tab', { name: 'Dasbor', exact: true }).click();
   await eye('Tambah transaksi').click();
   await p.getByRole('radio', { name: 'Masuk', exact: true }).click();
+  await checkKind();
   await fill('Nominal (Rp)', '123456789012');
   await fill('Catatan', 'Pendapatan toko keluarga');
   await click('Periksa transaksi');
