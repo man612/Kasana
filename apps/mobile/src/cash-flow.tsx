@@ -2,13 +2,29 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowUpRight } from 'lucide-react-native';
 import { useContext, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Path, Circle } from 'react-native-svg';
 
 import { api } from './api';
-import { flowPaths } from './flow-matrix';
+import { flowPaths, flowFocus, matrixBacking } from './flow-matrix';
 import { MonthBar, InkMarker } from './kinetik-ledger';
 import { localTime, money, period, type Zone } from './ledger';
-import { Loading, Amount, Tap, Card, Enter, Notice, T, s, Accent, colors, space, radius, sizes } from './ui';
+import {
+  Loading,
+  Amount,
+  Tap,
+  Card,
+  Enter,
+  Notice,
+  T,
+  s,
+  Accent,
+  accents,
+  ink,
+  colors,
+  space,
+  radius,
+  sizes,
+} from './ui';
 
 type Month = { periodStart: string; income: number; expenses: number; netFlow: number };
 const monthName = (day: string) =>
@@ -53,20 +69,28 @@ export function DotFlow({
   const months = flow.data?.periods ?? [];
   const { width, fontScale } = useWindowDimensions();
   const accent = useContext(Accent);
-  const dots = flowPaths(months.map((m) => m.netFlow));
+  const vivid = accent === accents.vivid;
+  const net = months.map((m) => m.netFlow);
+  const dots = flowPaths(net);
+  const focus = flowFocus(net);
+  const last = months.at(-1);
+  const tone = vivid ? ink.income : accent.signal;
   return (
     <Tap
       feedback
       accessibilityRole="button"
       accessibilityLabel="Bandingkan enam bulan"
+      accessibilityValue={last ? { text: monthName(last.periodStart) + ', ' + money(last.netFlow) } : undefined}
       accessibilityHint="Lihat selisih tiap bulan. Titik di atas garis berarti surplus, di bawah berarti defisit."
       onPress={flip}
       style={{
         flexGrow: 1,
         justifyContent: 'space-between',
-        backgroundColor: colors.graphite,
-        padding: space.md,
-        borderRadius: 26,
+        backgroundColor: vivid ? '#132524' : colors.graphite,
+        boxShadow: 'inset 0 1px 1px #ffffff12',
+        padding: 15,
+        minHeight: 177,
+        borderRadius: 23,
         gap: space.xs,
       }}
     >
@@ -74,26 +98,32 @@ export function DotFlow({
         <T face="button" style={{ fontSize: 13, flexShrink: 1 }}>
           Tren kas
         </T>
-        <ArrowUpRight size={16} color={colors.muted} />
+        <ArrowUpRight size={16} color={vivid ? ink.income : colors.muted} />
       </View>
       {months.length > 0 && (
         <View style={{ alignItems: 'center' }}>
-          <Svg
-            width={width / fontScale < 380 ? 86 : 104}
-            height={width / fontScale < 375 ? 60 : 76}
-            viewBox="0 0 126 92"
-            preserveAspectRatio="none"
-          >
+          <Svg width={width / fontScale < 380 ? 102 : 118} height={92} viewBox="0 -4 126 100">
+            <Path d={matrixBacking(months.length)} fill="#FFFFFF" opacity={0.19} />
             {dots.map((d, i) =>
-              d ? (
-                <Path key={i} d={d} opacity={i === 0 ? 0.55 : 1} fill={i === 2 ? accent.signal : colors.paper} />
-              ) : null,
+              d ? <Path key={i} d={d} opacity={[0.26, 0.65, 1][i]} fill={i === 2 ? '#F5FCFB' : '#CBDBD9'} /> : null,
+            )}
+            {focus && (
+              <>
+                <Circle cx={focus.x} cy={focus.y} r={10} fill={tone} opacity={0.14} />
+                <Circle cx={focus.x} cy={focus.y} r={6} fill={tone} />
+              </>
             )}
           </Svg>
         </View>
       )}
-      <T face="caption" style={{ textAlign: 'center' }} tone={colors.muted}>
-        {flow.isError ? 'Gagal memuat' : flow.isPending ? 'Memuat…' : '6 bulan'}
+      <T face="caption" style={{ textAlign: 'center' }} tone={vivid ? '#ACC9C3' : colors.muted}>
+        {flow.isError
+          ? 'Gagal memuat'
+          : flow.isPending
+            ? 'Memuat…'
+            : last
+              ? monthName(months[0].periodStart) + ' – ' + monthName(last.periodStart)
+              : 'Belum ada data'}
       </T>
     </Tap>
   );

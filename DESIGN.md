@@ -62,3 +62,10 @@ Keputusan berikut mengikat semua akun sampai pemilik mengubahnya. Arah grafit, m
 
 - Yasman meminta eksplorasi dilanjutkan langsung di React Native. Prototipe HTML tidak mewakili komponen, gestur, keyboard atau performa aplikasi. Pemilihan bentuk mengikuti fungsi. Pada rujukan Screeny, penanda pilihan menyatu dengan jalur, bidang isi lebih tenang, warna pekat hanya di area kecil. Hindari panel mencolok, bentuk kapsul pada semua bidang dan sorot yang menyapu layar.
 - Uji pada Catat dan Periksa. Posisi pantulan tetap pada material grafit, intensitas berubah perlahan. Sentuhan dan pilihan tetap cepat. Hormati Efek cahaya, mode gerak dikurangi, pilihan Oyen, nilai asli, zona waktu dan privasi. Status visual masih draf. Empat tab, posisi rel dan urutan isian tetap.
+
+## Koreksi komponen dan warna · 31 Desember 2026
+
+- Yasman meminta sampul kartu bank yang sudah ada di aset Kotlin. Pakai WebP asli. Hindari kartu bank rekaan dan sembunyikan nama serta nomor yang tercetak pada sampel. Pertahankan data rekening yang benar.
+- Dari rujukan Screeny, gunakan kapsul penuh untuk tab terpilih, jalur grafit dan bidang pilihan abu-abu tembus cahaya. Bedakan sudut panel dari kapsul. Beri pantulan tepi tipis pada tombol kaca. Pendar menetap dan berubah sangat lambat. Hormati pilihan mematikan cahaya.
+- Rujukan keuangan mengelompokkan transaksi terbaru dalam satu panel grafit membulat dengan ikon, tanggal, nominal rata kanan dan pemisah tipis. Gunakan satu titik fokus pada matriks dan isi dari pembukuan.
+- Yasman menolak tampilan hitam putih sepenuhnya dan warna pelangi. Uji biru untuk tindakan, hijau kebiruan untuk pemasukan dan warna redup pada ikon. Ini draf. Pertahankan opsi Biru dan Putih. Pertahankan tata letak, gestur rel Kotlin dan urutan transaksi. Fokus peninjauan ini pada skala normal.

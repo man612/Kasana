@@ -8,7 +8,6 @@ import {
   CreditCard,
   CalendarClock,
   ArrowRight,
-  Check,
   NotebookPen,
 } from 'lucide-react-native';
 import { useContext, useState } from 'react';
@@ -17,11 +16,13 @@ import { Keyboard, Switch, TextInput, View, useWindowDimensions } from 'react-na
 import { api } from './api';
 import { DateControl, Pick, RupiahInput, Segment } from './controls';
 import { deviceBook } from './device-book';
+import { EntryAction } from './entry-action';
 import {
   localTime,
   zones,
   type Zone,
   amount,
+  suggestedPayment,
   entryBalances,
   categoryName,
   command,
@@ -38,6 +39,8 @@ import {
 import { useFieldAttention } from './mascot';
 import {
   Accent,
+  accents,
+  ink,
   entrySurface,
   Tap,
   Amount,
@@ -51,7 +54,6 @@ import {
   Sheet,
   T,
   colors,
-  radius,
   s,
   space,
 } from './ui';
@@ -134,7 +136,7 @@ function NoteRow({ note, setNote }: { note: string; setNote: (v: string) => void
     <View
       style={[
         s.row,
-        { paddingHorizontal: space.lg, minHeight: 52, flexWrap: fontScale > 1.25 ? 'wrap' : 'nowrap', gap: space.sm },
+        { paddingHorizontal: space.sm, minHeight: 52, flexWrap: fontScale > 1.25 ? 'wrap' : 'nowrap', gap: space.sm },
       ]}
     >
       <NotebookPen size={17} color={entrySurface.subtle} />
@@ -203,13 +205,14 @@ export function TransactionForm({
   const [sourceId, setSource] = useState(refund?.accountId || initial || accounts[0]?.id);
   const [dest, setDest] = useState('');
   const [value, setValue] = useState(refund ? String(refund.amount) : '');
-  const [payment, setPayment] = useState(loan ? 'bankTransfer' : 'qris');
+  const [chosenPayment, setPayment] = useState<string>();
   const [category, setCategory] = useState(refund?.categoryId || '');
   const [note, setNote] = useState(loan ? 'Bayar pokok ' + loan.name : refund ? 'Pengembalian dana' : '');
   const [review, setReview] = useState<ReturnType<typeof command>>();
   const [error, setError] = useState('');
   const source = accounts.find((a) => a.id === sourceId);
   const destination = loan ?? accounts.find((a) => a.id === dest);
+  const payment = chosenPayment ?? suggestedPayment(kind, source?.accountCategory);
   const isTransfer = kind === 'transfer';
   const stacked = fontScale > 1.25 || !!refund || !!loan;
   const options = Object.fromEntries(accounts.map((a) => [a.id, a.name]));
@@ -272,38 +275,23 @@ export function TransactionForm({
   };
   const disabled = review ? submit.isPending : !preview?.valid || !Number(value) || (isTransfer && !destination);
   const action = review ? (submit.isPending ? 'Menyimpan…' : 'Simpan transaksi') : 'Periksa transaksi';
-  const ActionIcon = review ? Check : ArrowRight;
+
   const actions = (
     <View style={{ flexDirection: fontScale > 1.18 ? 'column' : 'row', gap: space.md, alignItems: 'stretch' }}>
       {review && <Button title="Ubah isian" variant="link" disabled={submit.isPending} onPress={edit} />}
-      <Tap
-        feedback
-        accessibilityLabel={action}
-        accessibilityRole="button"
+      <EntryAction
+        review={!!review}
+        busy={submit.isPending}
         disabled={disabled}
+        action={action}
+        failed={!!submit.error && !!review}
         onPress={() => (review ? submit.mutate(review) : check())}
-        style={[
-          s.touch,
-          fontScale <= 1.18 && s.grow,
-          {
-            minHeight: 54,
-            backgroundColor: colors.paper,
-            borderRadius: radius.round,
-            paddingHorizontal: space.md,
-            paddingVertical: space.sm,
-          },
-        ]}
-      >
-        <T face="button" tone={colors.ink} style={{ flexShrink: 1, textAlign: 'center' }}>
-          {action}
-        </T>
-        <ActionIcon size={19} color={colors.ink} />
-      </Tap>
+      />
     </View>
   );
   return (
     <Sheet
-      entry={{ lights, actions, onBack: review ? edit : undefined }}
+      entry={{ kind, lights, actions, onBack: review ? edit : undefined }}
       concealed={hidden}
       pending={projected || submit.isPending}
       step={review ? 'review' : 'input'}
@@ -335,7 +323,13 @@ export function TransactionForm({
             />
             <Amount center large value={money(review.body.payload.amount)} />
             <T face="caption" style={{ textAlign: 'center' }} tone={entrySurface.subtle}>
-              {localTime(review.body.payload.time, zone).slice(0, 16).replace('T', ' · ').replace(':', '.')} {zone}
+              {new Date(localTime(review.body.payload.time, zone)).toLocaleDateString('id-ID', {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+                timeZone: 'UTC',
+              })}{' '}
+              · {localTime(review.body.payload.time, zone).slice(11, 16).replace(':', '.')} {zone}
             </T>
           </View>
           <Card style={{ overflow: 'hidden', gap: space.md, backgroundColor: entrySurface.group, borderRadius: 20 }}>
@@ -371,11 +365,14 @@ export function TransactionForm({
                   </T>
                   <T face="section">{money(review.body.accounts![0].balance)}</T>
                 </View>
+                {width / fontScale >= 375 && money(review.body.accounts![0].balance).length < 12 && (
+                  <ArrowRight color={colors.muted} size={17} />
+                )}
                 <View style={{ gap: space.xs, maxWidth: '100%' }}>
                   <T face="caption" tone={colors.muted}>
                     {planning ? 'Proyeksi pada ' + date : 'Saldo sesudahnya'}
                   </T>
-                  <T face="section" tone={accent.signal}>
+                  <T face="section" tone={accent === accents.vivid ? ink[kind] : accent.signal}>
                     {money(review.body.accounts![0].balance + (kind === 'expense' ? -1 : 1) * Number(value))}
                   </T>
                 </View>
@@ -394,7 +391,7 @@ export function TransactionForm({
                 setKind(v as Draft['kind']);
                 setCategory('');
                 setDest('');
-                setPayment(v === 'transfer' ? 'bankTransfer' : 'qris');
+                setPayment(undefined);
               }}
             />
           )}
@@ -407,7 +404,16 @@ export function TransactionForm({
               planned={planning}
             />
           </View>
-          <View style={{ flexDirection: stacked ? 'column' : 'row', flexWrap: 'wrap', gap: space.sm }}>
+          <View
+            style={{
+              flexDirection: stacked ? 'column' : 'row',
+              flexWrap: 'wrap',
+              borderRadius: 20,
+              overflow: 'hidden',
+              backgroundColor: entrySurface.choice,
+              boxShadow: 'inset 0 1px 1px #ffffff14',
+            }}
+          >
             <Pick
               entry
               fullWidth={stacked}
@@ -417,9 +423,11 @@ export function TransactionForm({
               value={sourceId}
               select={(v) => {
                 setSource(v);
+                setPayment(undefined);
                 setDest('');
               }}
             />
+            {!stacked && <View style={{ width: 1, marginVertical: 14, backgroundColor: '#FFFFFF19' }} />}
             {!loan &&
               !refund &&
               (isTransfer ? (
@@ -490,7 +498,7 @@ export function TransactionForm({
               />
             ))
           )}
-          <View style={{ borderRadius: 20, backgroundColor: entrySurface.group, overflow: 'hidden' }}>
+          <View style={{ borderTopWidth: 1, borderTopColor: '#ffffff18' }}>
             <Pick
               entry
               title="Pembayaran"
@@ -514,7 +522,7 @@ export function TransactionForm({
                     Keyboard.dismiss();
                     setPlanning(!planning);
                   }}
-                  style={[s.row, { paddingHorizontal: space.lg, minHeight: 52, gap: space.sm }]}
+                  style={[s.row, { paddingHorizontal: space.sm, minHeight: 52, gap: space.sm }]}
                 >
                   <CalendarClock size={17} color={entrySurface.subtle} />
                   <T style={s.grow}>Jadwalkan untuk nanti</T>

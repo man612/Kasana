@@ -28,15 +28,12 @@ import {
 } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
-  cancelAnimation,
-  Easing,
   FadeIn,
   FadeInUp,
   ReduceMotion,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withRepeat,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
@@ -44,6 +41,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import Illumination from './illumination';
 import { Oyen, useFieldAttention } from './mascot';
 import { motion, Tap } from './motion';
 export { motion, Tap } from './motion';
@@ -66,12 +64,15 @@ export const colors = {
   ink: '#121212',
   veil: '#070707D9',
 };
-// Reserve the optional blue for the dashboard, chart markers and primary add action.
+// Keep action colour independent of transaction direction. Explicit blue and white selections stay available.
 export const accents = {
+  vivid: { action: '#78B5FC', glyph: '#031D31', pin: '#275D98', edge: '#2C77CA', signal: '#82BBFE', light: '#408BF3' },
   white: { action: '#FFFFFF', glyph: '#111111', pin: '#111111', edge: '#999999', signal: '#FFFFFF', light: '#FFFFFF' },
   blue: { action: '#2462DD', glyph: '#FFFFFF', pin: '#1957CF', edge: '#245ECC', signal: '#75AEFF', light: '#6FA4F4' },
 };
-export const Accent = createContext(accents.white);
+export const Accent = createContext(accents.vivid);
+export const ink = { income: '#6AD3BB', expense: '#8ABDF8', transfer: '#B4C5DC' };
+export const spendingScale = [ink.expense, '#5477A4', '#354E70', '#99A9BD', '#667989'];
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 30 };
 export const radius = { control: 14, card: 22, round: 99 };
 export const sizes = { icon: 21, smallIcon: 17, touch: 48 };
@@ -151,7 +152,8 @@ export const entryStyle = {
 };
 
 export function EntryHeading({ kind, label }: { kind: keyof typeof entryStyle; label: string }) {
-  const { tone, icon: Icon } = entryStyle[kind];
+  const { icon: Icon } = entryStyle[kind];
+  const tone = useContext(Accent) === accents.vivid ? ink[kind] : entryStyle[kind].tone;
   return (
     <View style={[s.spread, { flexWrap: 'wrap' }]}>
       <View style={[s.row, { gap: space.xs }]}>
@@ -227,6 +229,7 @@ export function Button({
           backgroundColor: variant === 'primary' ? colors.accent : variant === 'soft' ? colors.raised : 'transparent',
           opacity: disabled ? 0.45 : 1,
         },
+        iconOnly && variant === 'soft' && glass.key,
       ]}
     >
       {Icon && <Icon size={sizes.icon} color={tone} />}
@@ -320,45 +323,34 @@ export function Choices({
   );
 }
 // Transaction materials stay local to the entry flow, including its review.
+// Smoked track and frosted selection shared by the dock and transaction type.
+export const glass = {
+  track: '#37363CBE',
+  selected: '#F2F0FC42',
+  rim: 'inset 0 1px 1px #FFFFFF35, inset 0 -1px 1px #FFFFFF0C, 0 2px 5px #00000021',
+  key: {
+    backgroundColor: '#FFFFFF15',
+    boxShadow: 'inset 0 1px 1px #FFFFFF4A, inset 0 -1px 1px #FFFFFF13, 0 3px 10px #0002',
+  },
+};
 export const entrySurface = {
-  base: '#141316',
-  group: '#212024',
-  choice: '#2C2B30',
-  track: '#FFFFFF13',
-  focus: '#FFFFFF32',
-  rim: '#FFFFFF21',
+  base: '#19181C',
+  group: '#27262B',
+  choice: '#2C2B31',
   subtle: '#C2C0C8',
 };
 
 function EntryLight() {
-  const reduced = useReducedMotion();
-  const intensity = useSharedValue(0.74);
-  useEffect(() => {
-    const sync = (state: string) => {
-      cancelAnimation(intensity);
-      intensity.value = 0.74;
-      if (state === 'active' && !reduced) {
-        // One fixed softbox, no translation or per-frame JS. Stop after two cycles.
-        intensity.value = withRepeat(withTiming(0.42, { duration: 5800, easing: Easing.inOut(Easing.sin) }), 4, true);
-      }
-    };
-    sync(AppState.currentState ?? 'active');
-    const listener = AppState.addEventListener('change', sync);
-    return () => {
-      listener.remove();
-      cancelAnimation(intensity);
-    };
-  }, [intensity, reduced]);
-  const style = useAnimatedStyle(() => ({ opacity: intensity.value }));
+  const accent = useContext(Accent);
   return (
-    <Animated.Image
-      source={require('../assets/entry-light.png')}
-      resizeMode="stretch"
-      testID="entry-light"
-      accessible={false}
+    <View
       pointerEvents="none"
-      style={[{ position: 'absolute', top: 0, width: '100%', height: 260 }, style]}
-    />
+      accessible={false}
+      testID="entry-light"
+      style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 270 }}
+    >
+      <Illumination blue={accent !== accents.white} tint="sheet" />
+    </View>
   );
 }
 
@@ -378,7 +370,7 @@ export function Sheet({
   children: ReactNode;
   concealed?: boolean;
   companion?: boolean;
-  entry?: { lights: boolean; actions: ReactNode; onBack?: () => void };
+  entry?: { kind: keyof typeof ink; lights: boolean; actions: ReactNode; onBack?: () => void };
   step?: string;
   print?: { word: string; tone: string };
   pending?: boolean;
@@ -404,8 +396,14 @@ export function Sheet({
       blur?.remove();
     };
   }, [concealed]);
-  const offset = useSharedValue(0);
   const reduced = useReducedMotion();
+  const offset = useSharedValue(0);
+  // Animate paint only. Layout entering animations can pin the sheet to its
+  // first frame on web, leaving a gap underneath when the review gets shorter.
+  const entering = useSharedValue(reduced ? 1 : 0);
+  useEffect(() => {
+    entering.value = reduced ? 1 : withTiming(1, { duration: motion.duration });
+  }, [entering, reduced]);
   function finish() {
     close();
     offset.value = 0;
@@ -438,7 +436,10 @@ export function Sheet({
       { skewX: '-9deg' },
     ],
   }));
-  const shift = useAnimatedStyle(() => ({ transform: [{ translateY: offset.value }] }));
+  const shift = useAnimatedStyle(() => ({
+    opacity: entering.value,
+    transform: [{ translateY: offset.value + (1 - entering.value) * 64 }],
+  }));
   const dim = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - offset.value / 480) }));
   return (
     <Modal visible transparent animationType="none" onRequestClose={entry?.onBack ?? dismiss}>
@@ -448,12 +449,7 @@ export function Sheet({
             <Pressable accessible={false} onPress={dismiss} style={StyleSheet.absoluteFill} />
           </Animated.View>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ maxHeight: '95%' }}>
-            <Animated.View
-              entering={FadeInUp.withInitialValues({ transform: [{ translateY: 64 }] })
-                .duration(motion.duration)
-                .reduceMotion(ReduceMotion.System)}
-              style={[{ flexShrink: 1 }, shift]}
-            >
+            <Animated.View style={[{ flexShrink: 1 }, shift]}>
               {peek && print && !(concealed && !revealed) && (
                 <Animated.View
                   key={print.word}
@@ -487,6 +483,7 @@ export function Sheet({
                         overflow: 'hidden',
                         borderTopLeftRadius: 32,
                         borderTopRightRadius: 32,
+                        boxShadow: 'inset 0 1px 1px #ffffff29',
                         backgroundColor: entrySurface.base,
                       }
                     : { flexShrink: 1, gap: space.xs }
@@ -534,7 +531,7 @@ export function Sheet({
                               alignItems: 'center',
                               paddingTop: space.lg,
                               paddingBottom: space.sm,
-                              minHeight: compact ? 62 : 76,
+                              minHeight: compact ? 62 : 72,
                             },
                           ]}
                         >
@@ -611,12 +608,7 @@ export function Sheet({
                       ]}
                     >
                       {entry ? (
-                        <View
-                          style={[
-                            s.icon,
-                            { width: 36, height: 36, borderRadius: 18, backgroundColor: entrySurface.track },
-                          ]}
-                        >
+                        <View style={[s.icon, { width: 36, height: 36, borderRadius: 18, ...glass.key }]}>
                           <X size={20} color={colors.text} />
                         </View>
                       ) : (
@@ -643,7 +635,7 @@ export function Sheet({
                       paddingHorizontal: compact ? space.lg : space.xl,
                       paddingTop: 0,
                       paddingBottom: pin ? space.sm : space.lg,
-                      gap: compact ? space.md : space.xl,
+                      gap: compact ? space.sm : space.lg,
                     },
                   ]}
                   keyboardShouldPersistTaps="handled"

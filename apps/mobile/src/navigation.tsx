@@ -26,7 +26,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { dockFocus } from './kinetik';
 import { tick } from './motion';
 import { rail, scrub, slot, swipe, swipePreview } from './rail';
-import { Accent, T, Tap, colors, motion, s, space } from './ui';
+import { Accent, accents, glass as material, T, Tap, colors, motion, s, space } from './ui';
 
 export const tabs = {
   home: { title: 'Dasbor', icon: LayoutGrid },
@@ -275,7 +275,7 @@ export function Dock({
       />
     );
   const surface = {
-    backgroundColor: reduced || (!renderEffect && Platform.OS === 'android') ? colors.panel : '#202020E8',
+    backgroundColor: reduced || (!renderEffect && Platform.OS === 'android') ? colors.panel : '#34333985',
   };
   return (
     <View style={nav.frame}>
@@ -317,10 +317,19 @@ export function Dock({
           accessibilityRole="button"
           accessibilityLabel={label}
           onPress={add}
-          style={[s.touch, s.grow, { backgroundColor: accent.action }, { opacity: disabled ? 0.45 : 1 }]}
+          style={[
+            s.touch,
+            s.grow,
+            {
+              backgroundColor: accent === accents.vivid ? '#345B88A6' : accent.action,
+              borderRadius: 30,
+              boxShadow: material.rim,
+            },
+            { opacity: disabled ? 0.45 : 1 },
+          ]}
         >
           {water && !reduced && <Animated.View style={[nav.bubble, spin]} />}
-          <Plus color={accent.glyph} size={29} strokeWidth={1.9} />
+          <Plus color={accent === accents.vivid ? colors.paper : accent.glyph} size={29} strokeWidth={1.9} />
         </Tap>
       </View>
     </View>
@@ -349,13 +358,12 @@ const nav = StyleSheet.create({
     position: 'absolute',
     top: 0,
     bottom: 0,
-    backgroundColor: '#FFFFFF22',
+    backgroundColor: material.selected,
+    boxShadow: material.rim,
     borderRadius: 30,
     alignItems: 'center',
-    borderColor: '#FFFFFF2A',
-    borderWidth: 1,
   },
-  highlight: { height: 1.5, width: 27, borderRadius: 2, backgroundColor: colors.accent },
+  highlight: { height: 1, width: 26, borderRadius: 2, backgroundColor: '#FFFFFF44' },
   bubble: {
     position: 'absolute',
     width: 56,

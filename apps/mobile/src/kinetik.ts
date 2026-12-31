@@ -1,3 +1,5 @@
+// Also covers Segment Bar in controls.tsx and Status Button in entry-action.tsx.
+// https://kinetik-ui.dev/r/segment-bar.json and https://kinetik-ui.dev/r/status-button.json
 // Adapted for LAJUR from Kinetik UI's DockSlot and WalletStack.
 // https://kinetik-ui.dev/r/dock-bar.json and https://kinetik-ui.dev/r/wallet-stack.json
 // Also covers the adaptations in kinetik-ledger.tsx from https://kinetik-ui.dev/r/flip-ledger.json

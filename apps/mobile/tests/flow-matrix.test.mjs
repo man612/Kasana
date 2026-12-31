@@ -15,3 +15,12 @@ test('Enam bulan kosong tidak menghasilkan titik aktif. Surplus di atas dan defi
   assert.match(flowPaths([1])[2], / 6a/);
   assert.match(flowPaths([-1])[2], / 86a/);
 });
+
+import { flowFocus, matrixBacking } from '../src/flow-matrix.ts';
+test('Fokus hanya muncul saat bulan terakhir mempunyai selisih', () => {
+  assert.equal(flowFocus([]), undefined);
+  assert.equal(flowFocus([420, 0]), undefined);
+  assert.deepEqual(flowFocus([1, 2, 3, 4, 5, -20]), { x: 115.5, y: 86 });
+  assert.deepEqual(flowFocus([100, 50]), { x: 31.5, y: 26 });
+  assert.equal(matrixBacking(6).split('M').length - 1, 45);
+});

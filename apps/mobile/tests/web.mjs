@@ -31,11 +31,16 @@ try {
   await p.getByTestId('oyen-focused').waitFor();
   await p.getByTestId('entry-light').waitFor();
   assert.equal(await p.getByRole('radio', { name: 'Keluar', exact: true }).getAttribute('aria-checked'), 'true');
+  await p.getByLabel('Pembayaran, Tunai', { exact: true }).waitFor();
   await fill('Catatan', 'Makan siang');
   await click('Periksa transaksi');
   await p.getByTestId('oyen-checking').waitFor();
   await p.getByText('DRAF', { exact: true }).waitFor();
-  await p.getByText(/^\d{4}-\d{2}-\d{2} · \d{2}\.\d{2} WIB$/).waitFor();
+  await p.waitForFunction(() => {
+    const key = document.querySelector('[aria-label="Simpan transaksi"]');
+    return key && Math.abs(key.getBoundingClientRect().bottom - (window.innerHeight - 20)) < 2;
+  });
+  await p.getByText(/^\d{1,2} \S+ \d{4} · \d{2}\.\d{2} WIB$/).waitFor();
   await p.getByText('Saldo sesudahnya', { exact: true }).waitFor();
   await p.getByText('Rp487.500', { exact: true }).first().waitFor();
   await click('Ubah isian');
@@ -78,6 +83,7 @@ try {
   const total = p.getByText('Rp487.500', { exact: true }).first();
   const eye = (label) => p.getByLabel(label, { exact: true });
   await p.getByTestId('widget-spending-categories').getByText('100%', { exact: true }).waitFor();
+  await p.getByTestId('recent-list').getByText('Makan siang', { exact: true }).waitFor();
   await eye('Angkat kartu Dompet').click();
   await eye('Buka rekening Dompet, Rp487.500').waitFor();
   await eye('Sembunyikan saldo').click();
@@ -219,7 +225,7 @@ try {
   await eye('Pengaturan').click();
   const white = eye('Aksen Putih'),
     blue = eye('Aksen Biru');
-  assert.equal(await white.getAttribute('aria-checked'), 'true');
+  assert.equal(await eye('Aksen Warna').getAttribute('aria-checked'), 'true');
   await blue.click();
   await p.getByRole('radio', { name: 'Aksen Biru', checked: true }).waitFor();
   assert.equal(await white.getAttribute('aria-checked'), 'false');
@@ -397,7 +403,9 @@ try {
   await click('WITA');
   await p.getByText('Indonesia · Rupiah (IDR) · WITA', { exact: true }).waitFor();
   await p.reload();
-  await p.getByText('RUPIAH / WITA', { exact: true }).waitFor();
+  await p.getByLabel('Pengaturan', { exact: true }).click();
+  await p.getByText('Indonesia · Rupiah (IDR) · WITA', { exact: true }).waitFor();
+  await p.getByLabel('Tutup', { exact: true }).first().click();
   await p.getByRole('button', { name: 'Rencana', exact: true }).click();
   await click('Garasi');
   await click('Tambah kendaraan');
@@ -512,7 +520,9 @@ try {
   await p.getByRole('tab', { name: 'Akun', exact: true }).click();
   await p.getByText('Rp440.500', { exact: true }).first().waitFor();
   await p.getByRole('tab', { name: 'Dasbor', exact: true }).click();
-  await p.getByText('RUPIAH / WITA', { exact: true }).waitFor();
+  await p.getByLabel('Pengaturan', { exact: true }).click();
+  await p.getByText('Indonesia · Rupiah (IDR) · WITA', { exact: true }).waitFor();
+  await p.getByLabel('Tutup', { exact: true }).first().click();
   // Releasing a swipe inside the same button must not collapse the pocket.
   const clearance = async () => {
     const wallet = await p.getByTestId('folio').boundingBox();

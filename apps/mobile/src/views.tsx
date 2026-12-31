@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   ArrowDownLeft,
   FlipHorizontal2,
+  ChevronRight,
   Utensils,
   ShoppingBag,
   House,
@@ -46,6 +47,7 @@ import {
 } from './ledger';
 import { CategoryDial } from './ledger-edge';
 import { Oyen, Companion } from './mascot';
+import { accents, ink, spendingScale } from './ui';
 import { Loading } from './ui';
 import {
   Amount,
@@ -147,9 +149,14 @@ export function Balance({
   const spending = Object.entries(breakdown.data ?? {})
     .filter(([, r]) => r.amount > 0)
     .sort(([, a], [, b]) => b.amount - a.amount);
-  const slices = spending.map(([id, row]) => {
+  const slices = spending.map(([id, row], i) => {
     const category = categories.find((c) => c.id === id);
-    return { id, amount: row.amount, name: category ? categoryName(category) : row.name };
+    return {
+      id,
+      tone: accent === accents.vivid ? spendingScale[i % spendingScale.length] : undefined,
+      amount: row.amount,
+      name: category ? categoryName(category) : row.name,
+    };
   });
   const show = (v?: number) => (hidden ? '••••••' : v === undefined ? '—' : money(v));
   const { width, fontScale } = useWindowDimensions();
@@ -195,7 +202,7 @@ export function Balance({
         return (
           <BalancePocket accounts={accounts} lights={lights} hidden={hidden} open={openAccount}>
             <View style={s.spread}>
-              <View style={[s.row, { gap: space.xs }]}>
+              <View style={[s.row, { gap: space.xs, flexShrink: 1 }]}>
                 <T face="button" tone={colors.muted}>
                   Saldo gabungan
                 </T>
@@ -226,10 +233,9 @@ export function Balance({
                 </View>
               )}
             </View>
-            <Amount value={show(total)} large tone={colors.paper} />
-            <T face="label" tone={colors.muted} style={{ marginTop: space.xs }}>
-              RUPIAH / {zone}
-            </T>
+            <View style={{ paddingRight: accounts.length && !hidden ? 34 : 0 }}>
+              <Amount value={show(total)} large tone={colors.paper} />
+            </View>
           </BalancePocket>
         );
       case 'cash-flow':
@@ -246,21 +252,37 @@ export function Balance({
               {(['income', 'expense'] as const).map((k) => {
                 const income = k === 'income',
                   Icon = income ? ArrowDownLeft : ArrowUpRight,
-                  tone = income ? colors.paper : accent.signal;
+                  tone =
+                    accent === accents.vivid
+                      ? income
+                        ? ink.income
+                        : ink.expense
+                      : income
+                        ? colors.paper
+                        : accent.signal;
                 const canOpen = !!accountIds && (!deviceBook || !income);
                 const style = {
                   ...(!stacked && { flex: 1 }),
                   minHeight: 50,
-                  paddingLeft: space.sm,
-                  borderLeftWidth: 2,
-                  borderLeftColor: income ? colors.muted : accent.signal,
+                  paddingLeft: space.xs,
                   justifyContent: 'center' as const,
                   gap: space.xs,
                 };
                 const content = (
                   <>
                     <View style={[s.row, { gap: space.xs }]}>
-                      <Icon color={tone} size={16} />
+                      <View
+                        style={{
+                          width: 23,
+                          height: 23,
+                          backgroundColor: tone + '1e',
+                          borderRadius: 12,
+                          justifyContent: 'center',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Icon color={tone} size={15} />
+                      </View>
                       <T face="caption" tone={colors.muted}>
                         {income ? 'Masuk' : 'Keluar'}
                       </T>
@@ -306,6 +328,7 @@ export function Balance({
               : 'Belum ada pengeluaran';
         return (
           <CategoryDial
+            slices={hidden ? [] : slices}
             label={top?.name ?? caption}
             amount={top?.amount ?? 0}
             total={top ? slices.reduce((sum, row) => sum + row.amount, 0) : 0}
@@ -383,26 +406,31 @@ export function Balance({
             }}
           />
         )}
-        {dashboardRows(visible, width / fontScale >= 313).map((row) => {
+        {dashboardRows(visible, width / fontScale >= 350).map((row) => {
           const key = row.map((item) => item.id).join('/');
+          const isComparing = comparing && row.some((it) => it.id === 'net-flow');
           const cells = (
-            <View style={{ flexDirection: 'row', gap: space.sm }}>
+            <View style={{ flexDirection: isComparing ? 'column' : 'row', gap: space.sm }}>
               {row.map(({ id }) => (
                 <View
                   key={id}
                   testID={'widget-' + id}
-                  style={{ flex: row.length > 1 && !narrow && id === 'spending-categories' ? 1.48 : 1 }}
+                  style={
+                    isComparing
+                      ? undefined
+                      : { flex: row.length > 1 && !narrow && id === 'spending-categories' ? 1.32 : 1 }
+                  }
                 >
-                  {widget(id)}
+                  {id === 'net-flow' ? (
+                    <FlipLedger flipped={isComparing} front={widget(id)} back={comparison} />
+                  ) : (
+                    widget(id)
+                  )}
                 </View>
               ))}
             </View>
           );
-          return row.some((item) => item.id === 'net-flow') ? (
-            <FlipLedger key={key} flipped={comparing} front={cells} back={comparison} />
-          ) : (
-            <View key={key}>{cells}</View>
-          );
+          return <View key={key}>{cells}</View>;
         })}
         {!!accounts.length && <Button title="Atur Dasbor" icon={LayoutDashboard} variant="link" onPress={edit} />}
       </View>
@@ -434,6 +462,7 @@ const categoryIcons: Record<string, LucideIcon> = {
   income: Banknote,
 };
 export function Entries({
+  recent = false,
   rows,
   accounts,
   categories,
@@ -441,6 +470,7 @@ export function Entries({
   hidden,
   select,
 }: {
+  recent?: boolean;
   rows: Entry[];
   accounts: Account[];
   categories: Category[];
@@ -449,11 +479,26 @@ export function Entries({
   select: (tx: Entry) => void;
 }) {
   const { width, fontScale } = useWindowDimensions();
+  const vivid = useContext(Accent) === accents.vivid;
+  const compactList = recent && width < 350;
   let day = '';
   return (
-    <View style={s.stack}>
+    <View
+      testID={recent ? 'recent-list' : undefined}
+      style={
+        recent
+          ? {
+              backgroundColor: '#1D1D20',
+              borderRadius: 23,
+              overflow: 'hidden',
+              paddingHorizontal: compactList ? 10 : 14,
+              paddingVertical: 3,
+            }
+          : s.stack
+      }
+    >
       {rows.length === 0 && <Empty title="Belum ada transaksi." icon={BookOpen} />}
-      {rows.map((row) => {
+      {rows.map((row, index) => {
         const time = localTime(row.time, zone),
           date = time.slice(0, 10),
           newDay = date !== day;
@@ -467,18 +512,55 @@ export function Entries({
           : (categoryIcons[category?.key ?? ''] ??
             categoryIcons[parent?.key ?? ''] ??
             (incoming ? ArrowDownLeft : ArrowUpRight));
-        const tone = transfer ? colors.lavender : incoming ? colors.mint : colors.expense;
+        const tone = vivid
+          ? transfer
+            ? ink.transfer
+            : incoming
+              ? ink.income
+              : ink.expense
+          : transfer
+            ? colors.lavender
+            : incoming
+              ? colors.mint
+              : colors.expense;
         const account = accounts.find((a) => a.id === row.accountId);
         const signed = hidden ? '••••••' : (incoming ? '+' : '−') + money(row.amount);
-        const stacked = (Math.min(width, 560) - 128) / fontScale < signed.length * 9 + 145;
+        const stacked = recent
+          ? (Math.min(width, 560) - 143) / fontScale < signed.length * 8 + 74
+          : (Math.min(width, 560) - 128) / fontScale < signed.length * 9 + 145;
+        const dateLabel = new Date(time).toLocaleDateString('id-ID', {
+          timeZone: 'UTC',
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        });
+        const badge = incoming
+          ? ink.income
+          : transfer
+            ? ink.transfer
+            : Icon === Utensils
+              ? '#D8C1A3'
+              : Icon === ShoppingBag
+                ? '#C4BADC'
+                : ink.expense;
+
         const amount = (
-          <T tone={incoming ? tone : colors.text} face="button" adjustsFontSizeToFit numberOfLines={1}>
+          <T
+            tone={incoming ? tone : colors.text}
+            face="button"
+            style={compactList ? { fontSize: 14 } : undefined}
+            adjustsFontSizeToFit
+            numberOfLines={1}
+          >
             {signed}
           </T>
         );
         return (
-          <View key={row.id} style={s.stack}>
-            {newDay && (
+          <View key={row.id} style={recent ? undefined : s.stack}>
+            {recent && index > 0 && (
+              <View style={[s.line, { marginLeft: compactList ? 40 : 47, backgroundColor: '#FFFFFF16' }]} />
+            )}
+            {!recent && newDay && (
               <T face="caption" tone={colors.muted}>
                 {new Date(time).toLocaleDateString('id-ID', {
                   timeZone: 'UTC',
@@ -489,21 +571,48 @@ export function Entries({
                 })}
               </T>
             )}
-            <Tap feedback accessibilityRole="button" onPress={() => select(row)} style={[s.row, { minHeight: 54 }]}>
-              <View style={[s.icon, { borderRadius: radius.round, backgroundColor: colors.panel }]}>
-                <Icon size={sizes.icon} color={incoming ? tone : colors.paper} />
+            <Tap
+              feedback
+              accessibilityRole="button"
+              accessibilityHint={recent && !hidden ? [account?.name, time.slice(11, 16), zone].join(' ') : undefined}
+              onPress={() => select(row)}
+              style={[
+                s.row,
+                recent ? { minHeight: 62, gap: compactList ? 6 : 9, paddingVertical: 9 } : { minHeight: 54 },
+              ]}
+            >
+              <View
+                style={[
+                  s.icon,
+                  { borderRadius: radius.round, backgroundColor: vivid ? tone + '24' : colors.panel },
+                  recent && {
+                    width: compactList ? 34 : 38,
+                    height: compactList ? 34 : 38,
+                    backgroundColor: vivid ? badge + '25' : '#FFFFFF13',
+                  },
+                ]}
+              >
+                <Icon
+                  size={recent ? 19 : sizes.icon}
+                  color={recent && vivid ? badge : vivid || incoming ? tone : colors.paper}
+                />
               </View>
               <View style={[s.grow, s.compact]}>
-                <T numberOfLines={stacked ? 2 : 1} face="button">
+                <T
+                  numberOfLines={stacked || recent ? 2 : 1}
+                  face="button"
+                  style={compactList ? { fontSize: 14 } : undefined}
+                >
                   {row.note || (transfer ? 'Transfer' : categoryName(category))}
                 </T>
-                <T tone={colors.muted} face="caption">
-                  {account?.name} · {time.slice(11, 16)} {zone}
+                <T tone={colors.muted} face="caption" numberOfLines={recent && !row.excludeFromStats ? 2 : undefined}>
+                  {recent ? dateLabel : account?.name + ' · ' + time.slice(11, 16) + ' ' + zone}
                   {row.excludeFromStats ? ' · Di luar statistik' : ''}
                 </T>
                 {stacked && amount}
               </View>
               {!stacked && amount}
+              {recent && <ChevronRight size={15} color="#A6A5AB" />}
             </Tap>
           </View>
         );

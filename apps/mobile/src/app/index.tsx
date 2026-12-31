@@ -19,11 +19,11 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { api, authClient, ApiError, bootstrap, origin, storage } from '../api';
 import { deviceBook } from '../device-book';
 import { AccountForm, ChangeForm, TransactionForm } from '../forms';
+import Illumination from '../illumination';
 import { ImportReview } from '../import-review';
 import { labels, journalQuery, zones, type Zone, type Account, type Category, type Entry } from '../ledger';
 import { Login } from '../login';
@@ -122,13 +122,13 @@ function Book({ id }: { id: string }) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const current = useSharedValue(0);
   const drift = useSharedValue(0);
-  const [blue, setBlue] = useState(false);
-  const accent = blue ? accents.blue : accents.white;
+  const [scheme, setScheme] = useState<keyof typeof accents>('vivid');
+  const accent = accents[scheme];
   const palette = useMutation({
     networkMode: 'always',
     scope: { id: 'lajur.accent' },
-    mutationFn: (next: boolean) => storage.write('lajur.accent', next ? 'blue' : null),
-    onSuccess: (_, next) => setBlue(next),
+    mutationFn: (next: keyof typeof accents) => storage.write('lajur.accent', next),
+    onSuccess: (_, next) => setScheme(next),
   });
   const [lights, setLights] = useState(true);
   const lighting = useMutation({
@@ -187,7 +187,8 @@ function Book({ id }: { id: string }) {
     retry: false,
     queryFn: async () => {
       await sync.initialize();
-      setBlue((await storage.read('lajur.accent')) === 'blue');
+      const saved = await storage.read('lajur.accent');
+      setScheme(saved === 'white' || saved === 'blue' ? saved : 'vivid');
       setLights((await storage.read('lajur.lights')) !== 'off');
       setWater((await storage.read('lajur.dock')) === 'water');
       setSwipe((await storage.read('lajur.swipe')) !== 'off');
@@ -324,16 +325,11 @@ function Book({ id }: { id: string }) {
             accessible={false}
             style={{ position: 'absolute', left: 0, right: 0, top: 0, height: top + 280 }}
           >
-            <Svg width="100%" height="100%">
-              <Defs>
-                <RadialGradient id="windowLight" cx="62%" cy="0%" rx="78%" ry="98%">
-                  <Stop offset="0%" stopColor={accent.light} stopOpacity={0.18} />
-                  <Stop offset="62%" stopColor={accent.light} stopOpacity={0.055} />
-                  <Stop offset="100%" stopColor={accent.light} stopOpacity={0} />
-                </RadialGradient>
-              </Defs>
-              <Rect width="100%" height="100%" fill="url(#windowLight)" />
-            </Svg>
+            <Illumination
+              blue={scheme !== 'white'}
+              tint={scheme === 'vivid' ? 'dashboard' : undefined}
+              paused={!!overlay}
+            />
           </View>
         )}
         <SafeAreaView style={s.grow}>
@@ -429,6 +425,7 @@ function Book({ id }: { id: string }) {
                                 <Loading />
                               ) : (
                                 <Entries
+                                  recent
                                   rows={rows.slice(0, 5)}
                                   accounts={all}
                                   categories={categories.data ?? []}
@@ -632,10 +629,10 @@ function Book({ id }: { id: string }) {
                 style={[s.spread, { flexWrap: 'wrap' }]}
               >
                 <T face="button">Aksen Dasbor</T>
-                <View style={s.row}>
-                  {(['white', 'blue'] as const).map((key) => {
-                    const active = key === (blue ? 'blue' : 'white');
-                    const label = key === 'blue' ? 'Biru' : 'Putih';
+                <View style={[s.row, { flexWrap: 'wrap' }]}>
+                  {(['vivid', 'blue', 'white'] as const).map((key) => {
+                    const active = key === scheme;
+                    const label = key === 'vivid' ? 'Warna' : key === 'blue' ? 'Biru' : 'Putih';
                     return (
                       <Tap
                         key={key}
@@ -644,7 +641,7 @@ function Book({ id }: { id: string }) {
                         aria-checked={active}
                         disabled={palette.isPending}
                         onPress={() => {
-                          if (!active) palette.mutate(key === 'blue');
+                          if (!active) palette.mutate(key);
                         }}
                         style={[
                           s.touch,
@@ -776,7 +773,7 @@ function Book({ id }: { id: string }) {
               accounts={plannedAccounts}
               projected={!!pending}
               categories={categories.data ?? []}
-              initial={usable.some((a) => a.id === filter) ? filter : ''}
+              initial={tab === 'journal' && usable.some((a) => a.id === filter) ? filter : ''}
               refund={overlay === 'refund' ? detail : undefined}
               close={close}
               save={sync.save}

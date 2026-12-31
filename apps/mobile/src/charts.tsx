@@ -16,7 +16,9 @@ export function Breakdown({
   amount,
   hidden,
   selection,
+  tones,
 }: {
+  tones?: (string | undefined)[];
   values: number[];
   label: string;
   amount: string;
@@ -46,7 +48,7 @@ export function Breakdown({
                     cy={50}
                     r={45}
                     fill="none"
-                    stroke={seriesColor(i)}
+                    stroke={tones?.[i] ?? seriesColor(i)}
                     strokeOpacity={index < 0 || index === i ? 1 : 0.3}
                     strokeWidth={index < 0 || index === i ? 9 : 5}
                     strokeDasharray={[length, Math.max(0, circumference - length)]}
@@ -72,7 +74,11 @@ export function Breakdown({
               }}
               style={{ position: 'absolute', width: 100, height: 100, alignItems: 'center', justifyContent: 'center' }}
             >
-              <T pointerEvents="none" face="button" tone={index < 0 ? colors.muted : seriesColor(index)}>
+              <T
+                pointerEvents="none"
+                face="button"
+                tone={index < 0 ? colors.muted : (tones?.[index] ?? seriesColor(index))}
+              >
                 {index < 0 ? 'Semua' : share(values[index], sum)}
               </T>
             </Tap>
@@ -88,7 +94,7 @@ export function Breakdown({
     </View>
   );
 }
-type Slice = { id: string; name: string; amount: number };
+type Slice = { tone?: string; id: string; name: string; amount: number };
 export function Spending({ rows, hidden }: { rows: Slice[]; hidden: boolean }) {
   const [focus, choose] = useState<string>();
   const index = hidden ? -1 : rows.findIndex((row) => row.id === focus);
@@ -101,6 +107,7 @@ export function Spending({ rows, hidden }: { rows: Slice[]; hidden: boolean }) {
         label={selected?.name ?? 'Pengeluaran bersih'}
         amount={hidden ? '••••••' : money(selected?.amount ?? total)}
         hidden={hidden}
+        tones={rows.map((r) => r.tone)}
         values={rows.map((row) => row.amount)}
         selection={{ index, select: (i) => choose(rows[i]?.id) }}
       />
@@ -114,7 +121,7 @@ export function Spending({ rows, hidden }: { rows: Slice[]; hidden: boolean }) {
       {!rows.length && <T>Belum ada pengeluaran di bulan ini.</T>}
       {rows.map((row, i) => {
         const active = i === index;
-        const tone = seriesColor(i);
+        const tone = row.tone ?? seriesColor(i);
         const label = (
           <View style={[s.spread, { flexWrap: 'wrap' }]}>
             <T style={{ flexShrink: 1 }} tone={active ? tone : colors.text}>

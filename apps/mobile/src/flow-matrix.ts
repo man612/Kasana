@@ -20,3 +20,21 @@ export function flowPaths(net: number[]) {
   });
   return dots;
 }
+
+// Half-step dots give the unlit surface a square pitch. Only full columns
+// represent months. The focus follows the terminal dot of the last month.
+export function flowFocus(net: number[]) {
+  const steps = flowBands(net).at(-1);
+  if (!steps) return undefined;
+  const x = 10.5 + 21 * (net.length - 1),
+    y = 46 - steps * 10;
+  return { x, y };
+}
+export function matrixBacking(count: number) {
+  let path = '';
+  for (let col = 1; col < count; col++) {
+    for (let row = 0; row < 9; row++)
+      path += 'M' + (21 * col - 1.4) + ' ' + (6 + 10 * row) + 'a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0';
+  }
+  return path;
+}

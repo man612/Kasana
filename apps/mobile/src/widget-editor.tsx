@@ -46,7 +46,7 @@ export function WidgetEditor({
   const [items, set] = useState(initial);
   const { width: screen, fontScale } = useWindowDimensions();
   const narrow = screen / fontScale < 355;
-  const rows = dashboardRows(items, screen / fontScale >= 313);
+  const rows = dashboardRows(items, screen / fontScale >= 350);
   const reduced = useReducedMotion();
   const commit = useMutation({ mutationFn: save, networkMode: 'always' });
   function move(i: number, step: number) {
@@ -72,7 +72,7 @@ export function WidgetEditor({
                 <View
                   key={id}
                   style={{
-                    flex: id === 'spending-categories' && screen / fontScale >= 375 ? 1.48 : 1,
+                    flex: id === 'spending-categories' && screen / fontScale >= 375 ? 1.32 : 1,
                     borderRadius: 11,
                     backgroundColor: wallet ? accent.action : paper ? colors.accent : colors.raised,
                     paddingVertical: wallet ? 11 : 5,

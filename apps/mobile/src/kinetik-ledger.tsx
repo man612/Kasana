@@ -27,7 +27,7 @@ export function FlipLedger({ flipped, front, back }: { flipped: boolean; front: 
   }));
   if (reduced || !back) return <>{flipped && back ? back : front}</>;
   return (
-    <Animated.View style={sheet}>
+    <Animated.View style={[sheet, { flexGrow: 1 }]}>
       {[front, back].map((node, i) => {
         const inactive = flipped !== (i === 1);
         return (
@@ -36,7 +36,11 @@ export function FlipLedger({ flipped, front, back }: { flipped: boolean; front: 
             pointerEvents={inactive ? 'none' : 'auto'}
             aria-hidden={inactive}
             importantForAccessibility={inactive ? 'no-hide-descendants' : 'auto'}
-            style={[inactive && { position: 'absolute', top: 0, left: 0, right: 0 }, i === 0 ? frontStyle : backStyle]}
+            style={[
+              !inactive && { flexGrow: 1 },
+              inactive && { position: 'absolute', top: 0, left: 0, right: 0 },
+              i === 0 ? frontStyle : backStyle,
+            ]}
           >
             {node}
           </Animated.View>

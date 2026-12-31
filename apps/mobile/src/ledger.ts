@@ -62,6 +62,12 @@ export const payments = {
   creditCard: 'Kredit',
   autoDebit: 'Autodebit',
 };
+export function suggestedPayment(kind: Draft['kind'], accountCategory?: string) {
+  if (kind === 'transfer') return 'bankTransfer';
+  if (accountCategory === 'cash') return 'cash';
+  if (accountCategory === 'digital-wallet') return 'eWallet';
+  return 'qris';
+}
 export const kinds = {
   cash: 'Tunai',
   'current-account': 'Bank',

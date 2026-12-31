@@ -27,6 +27,8 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { CardStock, useCardPress } from './balance-pocket';
 import { deckPeek, deckSwipeIndex } from './deck';
+import { issuerArt } from './issuer';
+import { Cover } from './issuer-art';
 import { fanCard } from './kinetik';
 import { type Account, kinds, money } from './ledger';
 import { tick } from './motion';
@@ -45,7 +47,7 @@ function Mark({ account }: { account: Account }) {
     <View style={[s.icon, { backgroundColor: colors.panel }]}>
       {issuer ? (
         <T numberOfLines={1} adjustsFontSizeToFit tone={foil} face="button" style={{ paddingHorizontal: 4 }}>
-          {issuer.slice(0, 3).toUpperCase()}
+          {issuer.toLowerCase() === 'mandiri' ? 'M' : issuer.slice(0, 3).toUpperCase()}
         </T>
       ) : (
         <Icon size={20} color={foil} />
@@ -136,8 +138,7 @@ export function WalletStack({
   const fanFront = useAnimatedStyle(() => fanCard(reduced ? 0 : x.value, 1, depth + 1));
   const fanBack = useAnimatedStyle(() => fanCard(reduced ? 0 : x.value, 2, depth + 1));
   const glint = useAnimatedStyle(() => ({
-    opacity: reduced ? 0 : Math.min(0.19, Math.abs(x.value) * 0.002),
-    transform: [{ translateX: x.value * 1.6 }, { rotate: '24deg' }],
+    opacity: reduced ? 0 : Math.min(0.065, Math.abs(x.value) * 0.0006),
   }));
   useEffect(() => {
     if (!inspect || Platform.OS !== 'android') return;
@@ -147,6 +148,8 @@ export function WalletStack({
     });
     return () => sub.remove();
   }, [inspect]);
+  const artwork = issuerArt(account.name, account.accountCategory);
+  const face = artwork ? colors.paper : colors.ink;
   return (
     <View style={s.stack} onLayout={(e) => measure(e.nativeEvent.layout.width)}>
       <View style={s.spread}>
@@ -208,21 +211,40 @@ export function WalletStack({
                       ? undefined
                       : ZoomIn.withInitialValues({ transform: [{ scale: 0.96 }] }).duration(motion.duration)
                   }
-                  style={w.card}
+                  style={[w.card, artwork && { backgroundColor: '#0b182a' }]}
                 >
-                  <CardStock />
+                  {artwork ? (
+                    <View style={{ width: '100%', aspectRatio: 1.586, position: 'absolute' }}>
+                      <Cover account={account} />
+                    </View>
+                  ) : (
+                    <CardStock />
+                  )}
                   {lights && <Animated.View pointerEvents="none" style={[w.glint, glint]} />}
-                  <View style={w.content}>
+                  {artwork && (
+                    <View pointerEvents="none" style={{ width: '100%', aspectRatio: 1.586, marginBottom: '-32%' }} />
+                  )}
+                  <View
+                    style={
+                      artwork
+                        ? {
+                            padding: 16,
+                            gap: 6,
+                            backgroundColor: artwork.startsWith('paspor') ? '#0b182a' : '#08090be8',
+                          }
+                        : w.content
+                    }
+                  >
                     <Tap
                       accessibilityRole="button"
                       accessibilityLabel={'Buka jurnal ' + account.name}
                       onPress={tap(() => open(account.id))}
-                      style={{ width: '67%', minHeight: 48, gap: space.xs }}
+                      style={{ width: artwork ? '100%' : '67%', minHeight: 48, gap: space.xs }}
                     >
-                      <T face="label" tone={colors.ink}>
-                        {typeOf(account).toUpperCase()} / IDR
+                      <T face="label" tone={face}>
+                        {typeOf(account).toUpperCase()} / IDR{artwork ? ' · CONTOH KARTU' : ''}
                       </T>
-                      <T face="section" tone={colors.ink} numberOfLines={2}>
+                      <T face="section" tone={face} numberOfLines={2}>
                         {account.name}
                       </T>
                     </Tap>
@@ -232,10 +254,10 @@ export function WalletStack({
                       accessibilityLabel={inspect ? 'Kembalikan kartu' : 'Periksa kartu'}
                       onPress={tap(() => setInspect(!inspect))}
                     >
-                      <T face="caption" tone={colors.ink}>
+                      <T face="caption" tone={face}>
                         Saldo rekening
                       </T>
-                      <Amount tone={colors.ink} value={show(account)} large />
+                      <Amount tone={face} value={show(account)} large />
                     </Tap>
                   </View>
                 </Animated.View>
@@ -331,6 +353,6 @@ const w = StyleSheet.create({
     borderColor: '#FFFFFF30',
     borderWidth: 1,
   },
-  glint: { position: 'absolute', width: 52, top: -120, bottom: -120, left: '45%', backgroundColor: colors.paper },
+  glint: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: colors.paper },
   content: { minHeight: 218, padding: space.xl, justifyContent: 'space-between', gap: space.xl },
 });

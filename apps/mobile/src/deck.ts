@@ -22,7 +22,7 @@ export function pocketSlots(index: number, count: number) {
 
 // Bound the rotated rectangle, including during an interrupted spring. The
 // lower edge slides inside the sleeve. The other three edges must stay free.
-export const pocketRatio = 0.66;
+export const pocketRatio = 0.76;
 export function pocketPose(width: number, position: number, raised: number, drag: number) {
   'worklet';
   const side = Math.min(1, Math.max(-1, position));
@@ -30,7 +30,7 @@ export function pocketPose(width: number, position: number, raised: number, drag
   const pull = Math.min(1, Math.max(-1, drag / 112));
   const lift = Math.min(1, Math.max(0, raised));
   const toward = Math.max(0, -side * pull);
-  const angle = side * (11 + 2 * Math.abs(pull)) + (pull * 8 - 2 * (1 - lift)) * (1 - depth);
+  const angle = side * (9 + 2 * Math.abs(pull)) + (pull * 8 - 2 * (1 - lift)) * (1 - depth);
   const scale = 1 - depth * 0.09 + lift * 0.04 * (1 - depth);
   const w = width * pocketRatio;
   const h = w / 1.586;
@@ -40,6 +40,6 @@ export function pocketPose(width: number, position: number, raised: number, drag
   const limit = Math.max(0, (width - (w * c + h * s) * scale) / 2 - 8);
   const top = ((w * s + h * c) * scale) / 2 + 9;
   const x = width * (side * 0.145 + pull * (0.12 * (1 - depth) + toward * 0.086));
-  const y = h / 2 + width * (0.05 + depth * (0.083 + lift * 0.08) - toward * 0.04);
+  const y = h / 2 + width * (0.062 + depth * (0.026 + lift * 0.08) - toward * 0.04);
   return { x: Math.max(-limit, Math.min(limit, x)), y: Math.max(y, top) - h / 2, angle, scale };
 }

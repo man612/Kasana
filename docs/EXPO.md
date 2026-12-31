@@ -70,8 +70,10 @@ npm run lint
 git diff --check
 cd apps/mobile
 npx expo install --check
-npx expo export --dev --platform android
+EXPO_PUBLIC_FOLDER=public-native npx expo export --dev --platform android
 ```
+
+Untuk pengembangan, `npm -w apps/mobile start -- --localhost` menjalankan `setup-skia-web public` dari dependensi terpasang. Chromium memakai CanvasKit lokal. Jika memulai Metro secara langsung, jalankan `npx --no-install setup-skia-web public` dari `apps/mobile` sebelum pengujian web. Ekspor Android di atas melewati direktori publik web agar berkas WASM tidak ikut tersalin. Skia memerlukan development client Android yang dibangun ulang sejak dependensi ini ditambahkan.
 
 Jika Chromium sudah tersedia di Linux, gunakan `CHROMIUM_PATH=/usr/bin/chromium npm -w apps/mobile run test:web`. Saat iOS dilanjutkan, gunakan `npm -w apps/mobile run ios` di Mac. Ulangi alur perangkat pada simulator.
 

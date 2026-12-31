@@ -1,47 +1,76 @@
 import { ChevronDown, CalendarDays, Check, type LucideIcon } from 'lucide-react-native';
-import { useState } from 'react';
-import { Keyboard, View, TextInput, useWindowDimensions } from 'react-native';
-import Animated, { useAnimatedStyle, withSpring } from 'react-native-reanimated';
+import { useEffect, useRef, useState } from 'react';
+import { type LayoutChangeEvent, Keyboard, View, TextInput, useWindowDimensions } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, useReducedMotion, withSpring } from 'react-native-reanimated';
 
 import { Calendar } from './calendar';
 import { localTime, money, type Zone } from './ledger';
 import { useFieldAttention } from './mascot';
-import { entrySurface, entryStyle, colors, radius, s, sizes, space, motion, Tap, Field, T, Sheet } from './ui';
+import { glass, entrySurface, entryStyle, colors, radius, s, sizes, space, Tap, Field, T, Sheet } from './ui';
 
 type Selection = { items: Record<string, string>; value: string; select: (value: string) => void };
 export function Segment({ items, value, select }: Selection) {
-  const [width, measure] = useState(0);
   const keys = Object.keys(items);
   const { width: screen, fontScale } = useWindowDimensions();
   const stacked = screen / fontScale < 285;
-  const icons = screen / fontScale >= 385;
-  const w = width / keys.length;
-  const selected = entrySurface.focus;
-  const active = useAnimatedStyle(() => ({
-    transform: [{ translateX: withSpring(w * keys.indexOf(value), motion.spring) }],
+  const icons = screen / fontScale >= 380;
+  const selected = glass.selected;
+  const reduced = useReducedMotion();
+  // Kinetik Segment Bar by Nurullah Turgut. MIT notice in kinetik.ts.
+  // Retain its measured spring and first placement, plus LAJUR's stacked large text mode.
+  const slots = useRef<Record<string, { x: number; width: number }>>({});
+  const [measured, setMeasured] = useState(0);
+  const x = useSharedValue(0);
+  const w = useSharedValue(0);
+  const placed = useRef(false);
+
+  useEffect(() => {
+    const slot = slots.current[value];
+    if (!slot) return;
+    // The first placement jumps; later ones glide.
+    if (!placed.current || reduced) {
+      x.set(slot.x);
+      w.set(slot.width);
+      placed.current = true;
+      return;
+    }
+    x.set(withSpring(slot.x, { stiffness: 210, damping: 27, mass: 1 }));
+    w.set(withSpring(slot.width, { stiffness: 210, damping: 27, mass: 1 }));
+  }, [value, measured, reduced, x, w]);
+
+  const onSlotLayout = (key: string) => (e: LayoutChangeEvent) => {
+    const { x: sx, width } = e.nativeEvent.layout;
+    slots.current[key] = { x: sx, width };
+    setMeasured((m) => m + 1);
+  };
+
+  const pill = useAnimatedStyle(() => ({
+    width: w.get(),
+    transform: [{ translateX: x.get() }],
+    opacity: w.get() > 0 ? 1 : 0,
   }));
+
   return (
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel="Jenis transaksi"
-      style={{ padding: 3, borderRadius: stacked ? radius.control : radius.round, backgroundColor: entrySurface.track }}
+      style={{ padding: 3, borderRadius: stacked ? radius.control : radius.round, backgroundColor: glass.track }}
     >
-      <View style={{ flexDirection: stacked ? 'column' : 'row' }} onLayout={(e) => measure(e.nativeEvent.layout.width)}>
+      <View style={{ flexDirection: stacked ? 'column' : 'row' }}>
         {!stacked && (
           <Animated.View
             pointerEvents="none"
             style={[
               {
                 position: 'absolute',
-                width: w,
+                left: 0,
+                boxShadow: glass.rim,
                 top: 0,
                 bottom: 0,
                 borderRadius: radius.round,
                 backgroundColor: selected,
-                borderTopWidth: 1,
-                borderTopColor: entrySurface.rim,
               },
-              active,
+              pill,
             ]}
           />
         )}
@@ -50,6 +79,7 @@ export function Segment({ items, value, select }: Selection) {
           return (
             <Tap
               key={k}
+              onLayout={onSlotLayout(k)}
               accessibilityRole="radio"
               aria-checked={k === value}
               feedback
@@ -59,12 +89,12 @@ export function Segment({ items, value, select }: Selection) {
                 { gap: space.xs },
                 stacked && k === value && { backgroundColor: selected, borderRadius: radius.control },
               ]}
-              onPress={() => select(k)}
+              onPress={() => {
+                if (k !== value) select(k);
+              }}
             >
-              {(icons || stacked) && (
-                <Icon size={sizes.smallIcon} color={k === value ? colors.text : entrySurface.subtle} />
-              )}
-              <T face="button" tone={k === value ? colors.text : entrySurface.subtle}>
+              {(icons || stacked) && <Icon size={sizes.smallIcon} color={k === value ? colors.text : '#D5D3DA'} />}
+              <T face="button" tone={k === value ? colors.text : '#D5D3DA'}>
                 {items[k]}
               </T>
             </Tap>
@@ -115,9 +145,9 @@ export function Pick({
           entry && {
             minHeight: inline ? sizes.touch : 74,
             justifyContent: 'center',
-            borderRadius: inline ? 0 : 18,
-            backgroundColor: inline ? 'transparent' : entrySurface.choice,
-            paddingHorizontal: width < 350 && !inline ? space.md : space.lg,
+            borderRadius: 0,
+            backgroundColor: 'transparent',
+            paddingHorizontal: inline ? space.sm : width < 350 ? space.md : space.lg,
             gap: space.sm,
           },
         ]}
@@ -179,7 +209,7 @@ export function RupiahInput({
   const { width, fontScale } = useWindowDimensions();
   const attention = useFieldAttention();
   const text = value ? money(Number(value)).slice(2) : '';
-  const points = Math.max(18, Math.min(width < 350 ? 36 : 42, (width - 88) / (0.67 * fontScale * (text.length + 1))));
+  const points = Math.max(18, Math.min(width < 350 ? 40 : 49, (width - 88) / (0.67 * fontScale * (text.length + 1))));
   return (
     <View style={[s.row, { justifyContent: 'center', alignItems: 'baseline', gap: space.xs }]}>
       <T face="section" style={{ fontSize: Math.max(17, points * 0.57) }} tone={colors.accent}>
@@ -252,7 +282,7 @@ export function DateControl({
               paddingHorizontal: 14,
               paddingVertical: 10,
               borderRadius: radius.round,
-              backgroundColor: entrySurface.track,
+              backgroundColor: 'transparent',
             },
           ]}
         >
