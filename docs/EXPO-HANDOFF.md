@@ -1,5 +1,15 @@
 # Lajur. • 31 Desember 2026 WIB
 
+## Draf lokal · 31 Desember 2026 WIB
+
+Branch lokal `design/transaksi-grafit` dimulai dari `6d9dbb6e74633d46a082d741185aa4d2d22bc9ee`. Kode `f11d49f999da64cfd02f5c9d4b200c7e4c5c787c`. Status draf menunggu penilaian pemilik. Jangan push, gabungkan atau rilis. Saat melanjutkan, pilih worktree branch lokal tersebut dan cocokkan HEAD dengan commit dokumentasi. Bagian sinkronisasi di bawah adalah riwayat.
+
+- [Audit dan hasil](review-expo/pena/README.md), [galeri](review-expo/pena/index.html) dan [inventaris](review-expo/pena/inventaris.csv). 51 PNG dan 3 MP4 baru di Chromium Expo, viewport 320 × 640 dan 393 × 852 pada 1× tanpa zoom. Log masuk dan kredensial dikecualikan. Gambar dari dokumen lama tetap arsip.
+- Dompet ringkas, grafik persegi, perbandingan dengan sapuan terukur, bulan, pilihan rekening, metadata dan tanggal berbahasa Indonesia. Kartu asli dan empat tab dipertahankan. Periksa perbedaan sumber dan saldo gabungan, tanggal nonaktif, tampilan satu rekening dan pilihan widget. Batas privasi saat ini masih memperlihatkan judul transaksi.
+- Lulus 48 unit mobile, alur server sintetis, web, typecheck mobile, lint dan ekspor pengembangan Android. Peringatan lint di luar mobile masih ada. Lanjutkan verifikasi Moto G45 bila tersedia, termasuk TalkBack, Back, papan ketik, tepi sistem dan kecepatan. Tanpa bukti perangkat, jangan menyimpulkan FPS. Tidak ada dependensi baru.
+
+## Riwayat sebelum revisi lokal
+
 Repositori [man612/Kasana](https://github.com/man612/Kasana/tree/product/expo-indonesia), branch `product/expo-indonesia`. Kode draf `d1ab75fa2cceb1a3fda9dc3b8cef40b5a923be2d` di atas `43f66811301ea30a7d9d58199bd4b6a0ec6c4a75`. Gunakan `git rev-parse HEAD` untuk revisi termasuk catatan ini. [Cara menjalankan dan menguji](EXPO.md).
 
 ## Mulai dari akun atau komputer baru
