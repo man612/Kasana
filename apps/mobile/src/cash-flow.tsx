@@ -84,7 +84,13 @@ function NetBar({ value, active, tone, zero }: { zero: number; value: number; ac
   return (
     <Animated.View
       style={[
-        { width: '72%', maxWidth: 21, backgroundColor: tone, borderRadius: 5, position: 'absolute' },
+        {
+          width: '72%',
+          maxWidth: 34,
+          backgroundColor: tone,
+          borderRadius: Math.min(10, Math.abs(value) / 3),
+          position: 'absolute',
+        },
         value < 0 ? { top: zero } : { bottom: zero },
         motion,
       ]}
@@ -121,10 +127,10 @@ export function TrendBars({
   const count = months.length;
   const empty = count > 0 && months.every((m) => !m.income && !m.expenses && !m.netFlow);
   const step = width / Math.max(1, count);
-  const height = square ? square - 96 : 84;
+  const height = square ? square - 96 : 78;
   // Preserve a single scale for positive and negative flows, even when only one side is populated.
-  const scale = (height + 4) / Math.max(1, high - low);
-  const zero = high === low ? height / 2 : high * scale - 5;
+  const scale = (height - 8) / Math.max(1, high - low);
+  const zero = high === low ? height / 2 : high * scale + 4;
   const marker = useAnimatedStyle(() => ({
     width: step,
     transform: [
@@ -167,7 +173,12 @@ export function TrendBars({
     <View
       style={[
         tileShape,
-        { paddingVertical: 0, flexGrow: 1, backgroundColor: widgetTone('net-flow'), minHeight: square ?? 180 },
+        {
+          paddingVertical: 0,
+          flexGrow: 1,
+          backgroundColor: widgetTone('net-flow'),
+          minHeight: square ?? (empty ? 100 : 172),
+        },
       ]}
     >
       <Tap
@@ -175,12 +186,52 @@ export function TrendBars({
         accessibilityRole="button"
         accessibilityLabel="Bandingkan enam bulan"
         onPress={flip}
-        style={[s.spread, { minHeight: 48, paddingBottom: space.md, gap: 2 }]}
+        style={[s.spread, { minHeight: square ? 48 : 60, paddingBottom: square ? space.md : 0, gap: 2 }]}
       >
-        <T face="tile" style={{ flexShrink: 1 }}>
-          Tren 6 bulan
-        </T>
-        <ArrowUpRight size={16} color={colors.muted} />
+        {!square && selected && !empty ? (
+          <>
+            <View style={{ flexShrink: 1, paddingLeft: 4 }}>
+              <View style={[s.row, { gap: 4, flexWrap: 'wrap' }]}>
+                <T face="caption" tone={colors.muted}>
+                  Bersih · {monthName(selected.periodStart)}
+                </T>
+                {selected.periodStart.slice(0, 4) !== anchor.slice(0, 4) && (
+                  <T face="caption" tone={colors.muted}>
+                    {selected.periodStart.slice(0, 4)}
+                  </T>
+                )}
+              </View>
+              <Animated.View key={label} entering={reduced ? undefined : FadeIn.duration(150)}>
+                <T
+                  face="section"
+                  style={{ fontSize: 18 }}
+                  tone={vivid && selected.netFlow ? (selected.netFlow < 0 ? '#FF808A' : '#39E0B3') : colors.text}
+                >
+                  {selected.netFlow > 0 ? '+' : ''}
+                  {money(selected.netFlow)}
+                </T>
+              </Animated.View>
+            </View>
+            <View
+              style={[
+                s.row,
+                { gap: 5, borderRadius: 22, backgroundColor: colors.paper, paddingHorizontal: 12, minHeight: 34 },
+              ]}
+            >
+              <T face="tile" tone={colors.ink}>
+                6 bulan
+              </T>
+              <ArrowUpRight size={16} color={colors.ink} />
+            </View>
+          </>
+        ) : (
+          <>
+            <T face="tile" style={{ flexShrink: 1 }}>
+              Tren 6 bulan
+            </T>
+            <ArrowUpRight size={16} color={colors.muted} />
+          </>
+        )}
       </Tap>
       {selected && !empty ? (
         <>
@@ -194,72 +245,116 @@ export function TrendBars({
               aria-valuemin={1}
               aria-valuemax={count}
               aria-valuenow={index + 1}
-              aria-valuetext={label + ', ' + money(selected.netFlow)}
+              aria-valuetext={
+                label +
+                ', ' +
+                (selected.netFlow < 0 ? 'defisit ' : selected.netFlow > 0 ? 'surplus ' : '') +
+                money(Math.abs(selected.netFlow))
+              }
               accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
               onAccessibilityAction={(e) =>
                 pick(Math.min(count - 1, Math.max(0, index + (e.nativeEvent.actionName === 'increment' ? 1 : -1))))
               }
               onLayout={(e) => measure(e.nativeEvent.layout.width)}
-              style={{ height, flexDirection: 'row' }}
+              style={{ height: square ? height : height + 32, marginHorizontal: square ? 0 : -8, flexDirection: 'row' }}
             >
               <Animated.View
                 pointerEvents="none"
                 style={[
-                  { position: 'absolute', top: -11, bottom: -1, borderRadius: 8, backgroundColor: colors.border },
+                  {
+                    position: 'absolute',
+                    top: square ? -9 : 0,
+                    bottom: square ? -1 : 7,
+                    borderRadius: square ? 8 : 17,
+                    backgroundColor: square ? colors.border : '#323232',
+                  },
                   marker,
                 ]}
               >
-                <View
-                  style={{
-                    position: 'absolute',
-                    top: -2,
-                    alignSelf: 'center',
-                    width: 12,
-                    height: 3,
-                    borderRadius: 2,
-                    backgroundColor: colors.paper,
-                  }}
-                />
+                {square ? (
+                  <View
+                    style={{
+                      position: 'absolute',
+                      top: -2,
+                      alignSelf: 'center',
+                      width: 12,
+                      height: 3,
+                      borderRadius: 2,
+                      backgroundColor: colors.paper,
+                    }}
+                  />
+                ) : (
+                  <View
+                    style={{
+                      position: 'absolute',
+                      bottom: 0,
+                      left: 2,
+                      right: 2,
+                      height: 24,
+                      borderRadius: 14,
+                      backgroundColor: vivid ? '#3159D9' : colors.border,
+                    }}
+                  />
+                )}
               </Animated.View>
               <View
                 pointerEvents="none"
                 style={{ position: 'absolute', top: zero, left: 0, right: 0, height: 1, backgroundColor: '#5D6677' }}
               />
               {months.map((m, i) => (
-                <View key={i} pointerEvents="none" style={{ flex: 1, alignItems: 'center' }}>
+                <View key={i} pointerEvents="none" style={{ flex: 1, height, alignItems: 'center' }}>
                   <NetBar
                     zero={m.netFlow < 0 ? zero : height - zero}
                     value={m.netFlow * scale}
                     active={i === index}
-                    tone={vivid ? (m.netFlow < 0 ? ink.expense : dataBlue) : accent.signal}
+                    tone={
+                      vivid
+                        ? m.netFlow < 0
+                          ? ink.expense
+                          : i === index || square
+                            ? dataBlue
+                            : '#A7BFFD'
+                        : accent.signal
+                    }
                   />
+                  {!square && (
+                    <T
+                      face={index === i ? 'tile' : 'caption'}
+                      tone={index === i ? colors.paper : colors.muted}
+                      style={{ position: 'absolute', top: height + 4 }}
+                    >
+                      {monthName(m.periodStart)}
+                    </T>
+                  )}
                 </View>
               ))}
             </Animated.View>
           </GestureDetector>
-          <Tap
-            accessibilityRole="button"
-            accessibilityLabel={'Rincian ' + label + ', ' + money(selected.netFlow)}
-            onPress={flip}
-            style={{ minHeight: 48, paddingBottom: space.xs, justifyContent: 'center' }}
-          >
-            <Animated.View
-              key={label}
-              entering={reduced ? undefined : FadeIn.duration(150)}
-              style={{ alignItems: 'center' }}
+          {square && (
+            <Tap
+              accessibilityRole="button"
+              accessibilityLabel={'Rincian ' + label + ', ' + money(selected.netFlow)}
+              onPress={flip}
+              style={{ minHeight: 48, paddingBottom: space.xs, justifyContent: 'center' }}
             >
-              <T face="caption" tone={colors.muted}>
-                Bersih · {monthName(selected.periodStart)}
-              </T>
-              <T
-                face="button"
-                tone={vivid && selected.netFlow ? (selected.netFlow < 0 ? ink.expense : ink.income) : colors.text}
+              <Animated.View
+                key={label}
+                entering={reduced ? undefined : FadeIn.duration(150)}
+                style={{ alignItems: 'center' }}
               >
-                {selected.netFlow > 0 ? '+' : ''}
-                {money(selected.netFlow)}
-              </T>
-            </Animated.View>
-          </Tap>
+                <T face="caption" tone={colors.muted}>
+                  Bersih · {monthName(selected.periodStart)}
+                </T>
+                <T
+                  face="button"
+                  tone={vivid && selected.netFlow ? (selected.netFlow < 0 ? ink.expense : ink.income) : colors.text}
+                >
+                  {selected.netFlow > 0 ? '+' : ''}
+                  {money(selected.netFlow)}
+                </T>
+              </Animated.View>
+            </Tap>
+          )}
         </>
       ) : (
         <T face="caption" style={{ textAlign: 'center', marginTop: space.md }} tone={colors.muted}>

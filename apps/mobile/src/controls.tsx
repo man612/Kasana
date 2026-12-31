@@ -207,7 +207,7 @@ export function RupiahInput({
   const [focus, setFocus] = useState(false);
   const points = Math.max(
     18,
-    Math.min(width < 350 ? 28 : 32, (available - 8) / (fontScale * (1.1 + text.length * 0.65))),
+    Math.min(width < 350 ? 25 : 28, (available - 8) / (fontScale * (1.1 + text.length * 0.65))),
   );
   return (
     <Pressable
@@ -216,7 +216,7 @@ export function RupiahInput({
       onLayout={(e) => measure(e.nativeEvent.layout.width)}
       style={[s.row, { alignItems: 'baseline', minHeight: 50, gap: space.xs }]}
     >
-      <T face="section" style={{ fontSize: Math.max(15, points * 0.62) }} tone={colors.paper}>
+      <T face="section" style={{ fontSize: Math.max(15, points * 0.62) }} tone={colors.ink}>
         Rp
       </T>
       <TextInput
@@ -233,10 +233,10 @@ export function RupiahInput({
         value={text}
         onChangeText={(v) => change(v.replace(/\./g, ''))}
         placeholder="0"
-        placeholderTextColor="#D4DFFF"
+        placeholderTextColor="#565656"
         keyboardType="number-pad"
-        selectionColor="#FFFFFF85"
-        cursorColor={colors.paper}
+        selectionColor="#4A76FB50"
+        cursorColor={colors.ink}
         keyboardAppearance="dark"
         style={{
           flex: 1,
@@ -244,7 +244,7 @@ export function RupiahInput({
           outlineWidth: 0,
           fontFamily: 'JakartaBold',
           fontSize: points,
-          color: colors.paper,
+          color: colors.ink,
           textAlign: 'left',
           minHeight: 50,
           fontVariant: ['tabular-nums'],
@@ -261,7 +261,7 @@ export function RupiahInput({
             width: 26,
             height: 3,
             borderRadius: 2,
-            backgroundColor: colors.paper,
+            backgroundColor: colors.ink,
           }}
         />
       )}

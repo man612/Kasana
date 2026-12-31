@@ -5,7 +5,6 @@ import {
   Tags,
   CreditCard,
   ChevronLeft,
-  ChevronRight,
   Utensils,
   ShoppingBag,
   House,
@@ -292,7 +291,9 @@ export function Balance({
         );
       case 'cash-flow':
         return (
-          <View style={{ gap: 4 }}>
+          <View
+            style={{ gap: 0, backgroundColor: colors.panel, paddingHorizontal: 4, paddingTop: 4, borderRadius: 24 }}
+          >
             <MonthNav
               compact={width < 320}
               dashboard
@@ -303,8 +304,8 @@ export function Balance({
             <View
               style={{
                 flexDirection: stacked ? 'column' : 'row',
-                gap: space.sm,
-                backgroundColor: 'transparent',
+                gap: 0,
+                backgroundColor: colors.panel,
                 borderRadius: 22,
                 overflow: 'hidden',
               }}
@@ -312,18 +313,21 @@ export function Balance({
               {(['income', 'expense'] as const).map((k) => {
                 const income = k === 'income',
                   Icon = income ? ArrowDownLeft : ArrowUpRight,
-                  { surface, ink: tone } =
+                  surface = colors.panel,
+                  tone =
                     accent === accents.vivid && !!accountIds && !hidden
-                      ? { surface: income ? '#13332C' : '#1D2A4B', ink: income ? '#41E5B5' : '#9BBEFF' }
-                      : { surface: colors.raised, ink: income ? colors.paper : accent.signal };
+                      ? income
+                        ? '#31DAAC'
+                        : '#699AFF'
+                      : accent.signal;
                 const canOpen = !!accountIds && (!deviceBook || !income);
                 const style = {
                   ...(!stacked && { flex: 1 }),
                   backgroundColor: surface,
                   borderRadius: 20,
                   paddingHorizontal: narrow ? 12 : 16,
-                  paddingVertical: 9,
-                  minHeight: 76,
+                  paddingVertical: 5,
+                  minHeight: 66,
                   justifyContent: 'center' as const,
                   gap: space.xs,
                 };
@@ -337,12 +341,12 @@ export function Balance({
                           alignItems: 'center',
                           justifyContent: 'center',
                           borderRadius: 11,
-                          backgroundColor: tone + '26',
+                          backgroundColor: tone,
                         }}
                       >
-                        <Icon color={tone} size={16} strokeWidth={2.2} />
+                        <Icon color={colors.ink} size={16} strokeWidth={2.5} />
                       </View>
-                      <T face="button" tone={tone}>
+                      <T face="button" tone={colors.muted}>
                         {income ? 'Masuk' : 'Keluar'}
                       </T>
                     </View>
@@ -427,7 +431,7 @@ export function Balance({
           />
         );
       case 'latest-records':
-        return <View style={{ paddingTop: narrow ? 16 : 8 }}>{recent}</View>;
+        return recent;
       case 'net-worth':
         return (
           <Wealth
@@ -443,11 +447,16 @@ export function Balance({
       default:
         return (
           <SummaryTile
+            square={square}
             id={id}
             accounts={accounts}
             hidden={hidden}
             open={() => {
-              if (id === 'assets-liabilities' || id === 'cash-accounts') openAccount(accounts[0]?.id);
+              if (id === 'cash-accounts')
+                openAccount(
+                  accounts.find((a) => !a.excludeFromStats && a.accountCategory === 'cash')?.id ?? accounts[0]?.id,
+                );
+              else if (id === 'assets-liabilities') openAccount(accounts[0]?.id);
               else plan(id === 'subscriptions-overview' ? 'subscriptions' : 'budgets');
             }}
           />
@@ -546,28 +555,15 @@ export function Balance({
         {rows.map((row, i) => {
           if (joined && i === trendRow - 1) return null;
           const key = row.map((item) => item.id).join('/');
-          if (i !== trendRow)
-            return (
-              <View
-                key={key}
-                style={
-                  i === 0 && flush
-                    ? {
-                        marginHorizontal: narrow ? -12 : -20,
-                        paddingBottom: 8,
-                        borderBottomLeftRadius: 28,
-                        borderBottomRightRadius: 28,
-                        overflow: 'hidden',
-                        backgroundColor: colors.raised,
-                      }
-                    : undefined
-                }
-              >
-                {renderRow(row)}
-              </View>
-            );
+          if (i !== trendRow) return <View key={key}>{renderRow(row)}</View>;
           const overview = joined ? (
-            <View style={{ gap: space.sm }}>
+            <View
+              style={
+                row.length === 1
+                  ? { borderRadius: 26, backgroundColor: colors.panel, overflow: 'hidden' }
+                  : { gap: space.sm }
+              }
+            >
               {renderRow(rows[i - 1])}
               {renderRow(row)}
             </View>
@@ -633,8 +629,8 @@ export function Entries({
       style={
         recent
           ? {
-              backgroundColor: colors.panel,
-              borderRadius: 22,
+              backgroundColor: colors.raised,
+              borderRadius: 24,
               overflow: 'hidden',
               paddingHorizontal: space.md,
               paddingVertical: space.xs,
@@ -709,16 +705,17 @@ export function Entries({
               accessibilityRole="button"
               accessibilityHint={recent && !hidden ? [account?.name, time.slice(11, 16), zone].join(' ') : undefined}
               onPress={() => select(row)}
-              style={[s.row, recent ? { minHeight: 60, gap: 10, paddingVertical: 6 } : { minHeight: 54 }]}
+              style={[s.row, recent ? { minHeight: 60, gap: 12, paddingVertical: 6 } : { minHeight: 54 }]}
             >
               <View
                 style={[
                   s.icon,
                   { borderRadius: radius.round, backgroundColor: vivid ? tone + '24' : colors.panel },
                   recent && {
-                    width: 40,
-                    height: 40,
-                    backgroundColor: vivid && !hidden ? badge + '36' : '#FFFFFF13',
+                    width: 38,
+                    height: 38,
+                    borderRadius: 13,
+                    backgroundColor: vivid && !hidden ? badge + '2B' : '#FFFFFF13',
                   },
                 ]}
               >
@@ -774,7 +771,6 @@ export function Entries({
                 {stacked && amount}
               </View>
               {!stacked && amount}
-              {recent && <ChevronRight size={15} color="#A6A5AB" />}
             </Tap>
           </View>
         );

@@ -14,8 +14,8 @@ import Svg, { Path } from 'react-native-svg';
 import { Companion, Oyen } from './mascot';
 import { Accent, accents, colors } from './ui';
 
-export function foldTone(accent: typeof accents.vivid) {
-  return accent === accents.white ? '#363636' : accent === accents.vivid ? '#365BDD' : accent.action;
+function foldTone(accent: typeof accents.vivid) {
+  return accent === accents.white ? '#363636' : accent === accents.vivid ? '#3159D9' : accent.action;
 }
 
 // The account and the amount share a fold. Its crest follows the active
@@ -95,24 +95,45 @@ export function Fold({
       { scaleY: reduced ? 1 : 1 + (liftProgress?.get() ?? 0) * 0.24 + pulse.get() * 0.12 },
     ],
   }));
-  const size = panel ? (small ? 49 : 62) : small ? 56 : 64;
+  const size = panel ? (small ? 53 : 63) : small ? 72 : 84;
   const show = !look.hidden;
-  const blue = accent !== accents.white;
+  const right = small ? 10 : 16;
+  const paper = '#F7F5ED';
   return (
     <View
       testID={panel ? 'entry-fold' : 'balance-fold'}
       style={{
-        backgroundColor: foldTone(accent),
+        backgroundColor: panel ? paper : foldTone(accent),
         overflow: 'hidden',
-        paddingHorizontal: panel ? 16 : small ? 20 : 24,
-        minHeight: panel ? undefined : size + 51,
+        paddingHorizontal: 16,
+        minHeight: panel ? undefined : size + 16,
         paddingTop: panel ? 12 : 0,
-        paddingBottom: show && stacked ? size + 12 : panel ? 23 : 26,
+        paddingBottom: show && stacked ? size + 15 : panel ? 17 : 29,
       }}
     >
-      <View style={{ paddingRight: show && !stacked ? size * 1.26 + (small ? 5 : 12) : 0 }}>{children}</View>
+      {!panel && (
+        <Animated.View
+          pointerEvents="none"
+          aria-hidden
+          style={[{ position: 'absolute', right: -20, top: 0, bottom: 0, width: 185 }, slide]}
+        >
+          <Svg viewBox="0 0 185 112" width="100%" height="100%" preserveAspectRatio="none">
+            {Array.from({ length: 19 }, (_, i) => (
+              <Path
+                key={i}
+                d={`M${i * 7} 122 C${74 + i * 3} 65 ${31 + i * 6} ${3 + i * 4} 190 ${i * 5 - 52}`}
+                fill="none"
+                stroke="#FFFFFF"
+                strokeWidth={1}
+                strokeOpacity={0.18}
+              />
+            ))}
+          </Svg>
+        </Animated.View>
+      )}
+      <View style={{ paddingRight: show && !stacked ? size * 1.25 + right - 12 : 0 }}>{children}</View>
       {show && (
-        <View style={{ position: 'absolute', right: small ? 14 : 22, bottom: 2 }}>
+        <View style={{ position: 'absolute', right, bottom: panel ? 4 : 2 }}>
           <Oyen
             response={follow}
             gaze={gaze}
@@ -127,19 +148,21 @@ export function Fold({
           />
         </View>
       )}
-      <Animated.View
+      <View
         pointerEvents="none"
         aria-hidden
-        style={[
-          { position: 'absolute', left: -22, right: -22, bottom: -1, height: 28, transformOrigin: 'bottom' },
-          slide,
-        ]}
+        style={{ position: 'absolute', left: 0, right: 0, bottom: -1, height: panel ? 7 : 23 }}
       >
-        <Svg width="100%" height={28} viewBox="0 0 400 28" preserveAspectRatio="none">
-          <Path fill={blue ? '#96B8FF' : '#959595'} d="M0 24 C79 -5 138 26 216 9 S299 37 400 1 V28 H0Z" />
-          <Path fill={colors.raised} d="M0 25 C79 0 138 28 216 12 S299 39 400 3 V28 H0Z" />
-        </Svg>
-      </Animated.View>
+        {panel ? (
+          <Svg width="100%" height={7} viewBox="0 0 320 9" preserveAspectRatio="none">
+            <Path fill={colors.raised} d={'M0 8' + 'l4 -4 4 4'.repeat(40) + 'V9H0Z'} />
+          </Svg>
+        ) : (
+          <Svg width="100%" height={23} viewBox="0 0 320 23" preserveAspectRatio="none">
+            <Path fill={colors.raised} d="M0 22 C0 -6 38 0 92 8 S205 14 245 9 S320 -8 320 22 V24 H0Z" />
+          </Svg>
+        )}
+      </View>
     </View>
   );
 }

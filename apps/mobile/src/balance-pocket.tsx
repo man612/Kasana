@@ -1,6 +1,6 @@
 // The Dashboard slot, lift and independent selection come from BalancePocket.kt
 // at 29a65798c. Use the same bundled WebP artwork in Expo.
-import { ArrowUpRight, ChevronUp, Landmark, Wallet } from 'lucide-react-native';
+import { ChevronUp, Landmark, Wallet } from 'lucide-react-native';
 import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { Image, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -174,7 +174,7 @@ export function BalancePocket({
   const [measured, measure] = useState(0);
   const { width: screen, fontScale } = useWindowDimensions();
   const width = measured || Math.min(screen - (screen < 352 ? 24 : 40), 460);
-  const deckWidth = Math.max(148, Math.min(190, Math.round(width * 0.45)));
+  const deckWidth = Math.max(144, Math.min(190, Math.round(width * 0.45)));
   const reduced = useReducedMotion();
   const parent = useContext(SwipeContext);
   const lift = useSharedValue(0);
@@ -196,11 +196,15 @@ export function BalancePocket({
   // The sleeve obscures the lower part of a full, unscaled bank card.
   const gap = Math.max(78, Math.round(deckWidth * 0.5));
   const edge = Math.max(48, deckWidth * 0.245);
+  // All slots share one layout, including when a longer name slides into view.
+  const spaceForName = width - deckWidth - 48 - 4 - (screen < 352 ? 12 : 16);
   const stacked =
     fontScale > 1.12 ||
-    (!!front &&
-      (front.name.length * 7.1 > width - deckWidth - 38 ||
-        money(front.currentBalance).length * 11 > width - deckWidth - 12));
+    accounts.some(
+      (a) =>
+        a.name.length * 6.6 * fontScale > spaceForName ||
+        money(a.currentBalance).length * (screen < 352 ? 8 : 8.6) * fontScale > spaceForName,
+    );
   const link = useAnimatedStyle(() => ({
     opacity: reduced ? 1 : 1 - Math.min(0.45, Math.abs(drag.get()) / 220),
     transform: [{ translateX: reduced ? 0 : drag.get() * 0.042 }],
@@ -252,7 +256,7 @@ export function BalancePocket({
         maxWidth: flush ? 560 : 460,
         paddingHorizontal: 0,
         overflow: 'hidden',
-        borderRadius: flush ? 0 : panelShape.borderRadius,
+        borderRadius: 28,
         backgroundColor: colors.raised,
       }}
     >
@@ -260,55 +264,13 @@ export function BalancePocket({
         {children}
       </Fold>
       {!!front && !hidden && (
-        <Tap
-          accessibilityRole="button"
-          accessibilityLabel={expanded ? 'Tutup dompet' : 'Buka dompet'}
-          accessibilityValue={{ text: `Kartu ${index + 1} dari ${count}` }}
-          accessibilityState={{ expanded }}
-          feedback
-          onPress={() => raise(!expanded)}
-          style={{
-            position: 'absolute',
-            top: 0,
-            right: screen < 352 ? 16 : 22,
-            minWidth: 58,
-            minHeight: 48,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <View
-            style={[
-              s.row,
-              { backgroundColor: '#00000033', borderRadius: 18, gap: 5, paddingHorizontal: 10, height: 30 },
-            ]}
-          >
-            {count > 1 &&
-              (count <= 4 ? (
-                <View style={{ flexDirection: 'row', gap: 3 }}>
-                  {accounts.map((a, i) => (
-                    <PageDot key={a.id} active={index === i} />
-                  ))}
-                </View>
-              ) : (
-                <T face="caption">
-                  {index + 1}/{count}
-                </T>
-              ))}
-            <Animated.View style={caret}>
-              <ChevronUp size={17} color={colors.paper} />
-            </Animated.View>
-          </View>
-        </Tap>
-      )}
-      {!!front && !hidden && (
         <GestureDetector gesture={pan}>
           <Animated.View
             style={{
               alignItems: 'center',
-              flexDirection: stacked ? 'column' : 'row',
+              flexDirection: stacked ? 'column' : 'row-reverse',
               minHeight: gap,
-              paddingHorizontal: flush ? 10 : 0,
+              paddingRight: stacked ? 0 : 4,
               borderTopLeftRadius: panelShape.borderRadius,
               borderTopRightRadius: panelShape.borderRadius,
             }}
@@ -374,16 +336,62 @@ export function BalancePocket({
                 />
               )}
             </View>
+            <Tap
+              accessibilityRole="button"
+              accessibilityLabel={expanded ? 'Tutup dompet' : 'Buka dompet'}
+              accessibilityValue={{ text: `Kartu ${index + 1} dari ${count}` }}
+              accessibilityState={{ expanded }}
+              feedback
+              onPress={tap(() => raise(!expanded))}
+              style={{
+                ...(stacked ? ({ position: 'absolute', right: 12, bottom: 20, zIndex: 2 } as const) : {}),
+                minWidth: 48,
+                minHeight: 56,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <View
+                style={[
+                  s.row,
+                  {
+                    backgroundColor: '#393939',
+                    borderRadius: 20,
+                    gap: 3,
+                    width: 40,
+                    minHeight: 40,
+                    flexDirection: 'column-reverse',
+                    justifyContent: 'center',
+                  },
+                ]}
+              >
+                {count > 1 &&
+                  (count <= 4 ? (
+                    <View style={{ flexDirection: 'row', gap: 3 }}>
+                      {accounts.map((a, i) => (
+                        <PageDot key={a.id} active={index === i} />
+                      ))}
+                    </View>
+                  ) : (
+                    <T face="caption">
+                      {index + 1}/{count}
+                    </T>
+                  ))}
+                <Animated.View style={caret}>
+                  <ChevronUp size={17} color={colors.paper} />
+                </Animated.View>
+              </View>
+            </Tap>
             <Animated.View
               style={[
                 stacked
                   ? {
                       width: '100%',
                       paddingHorizontal: space.lg,
-                      backgroundColor: colors.raised,
                       paddingBottom: space.lg,
+                      paddingRight: 70,
                     }
-                  : { flex: 1, paddingLeft: flush ? 8 : 0, paddingRight: space.md },
+                  : { flex: 1, paddingLeft: screen < 352 ? 12 : space.lg },
                 link,
               ]}
             >
@@ -396,24 +404,12 @@ export function BalancePocket({
               >
                 <Animated.View key={front.id} entering={reduced ? undefined : FadeIn.duration(150)} style={{ gap: 3 }}>
                   <View style={[s.spread, { gap: space.xs }]}>
-                    <T face="button" style={{ flexShrink: 1 }} tone={colors.muted}>
+                    <T face="tile" style={{ flexShrink: 1 }} tone={colors.muted}>
                       {front.name}
                     </T>
-                    <View
-                      style={{
-                        width: 26,
-                        height: 26,
-                        borderRadius: 14,
-                        backgroundColor: colors.paper,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <ArrowUpRight color={colors.ink} size={17} />
-                    </View>
                   </View>
                   {(count > 1 || front.excludeFromStats) && (
-                    <T face="section" style={{ fontSize: 16 }}>
+                    <T face="section" style={{ fontSize: screen < 352 ? 14 : 16 }}>
                       {money(front.currentBalance)}
                     </T>
                   )}

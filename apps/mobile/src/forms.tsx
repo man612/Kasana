@@ -342,7 +342,7 @@ export function TransactionForm({
                 }
               />
               <View style={{ marginTop: space.xs }}>
-                <Amount large display value={money(review.body.payload.amount)} />
+                <Amount large display tone={colors.ink} value={money(review.body.payload.amount)} />
               </View>
             </Fold>
             <T face="caption" style={{ textAlign: 'center', fontSize: 14, paddingVertical: 12 }} tone={colors.text}>

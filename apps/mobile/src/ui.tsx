@@ -188,7 +188,7 @@ export const entryStyle = {
 
 export function EntryHeading({ kind, label }: { kind: keyof typeof entryStyle; label: string }) {
   const { icon: Icon } = entryStyle[kind];
-  const tone = colors.paper;
+  const tone = colors.ink;
   return (
     <View style={[s.spread, { flexWrap: 'wrap' }]}>
       <View style={[s.row, { gap: space.xs }]}>
@@ -199,8 +199,8 @@ export function EntryHeading({ kind, label }: { kind: keyof typeof entryStyle; l
       </View>
       <T
         face="label"
-        tone={colors.paper}
-        style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12, backgroundColor: '#00000033' }}
+        tone={colors.ink}
+        style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12, backgroundColor: '#00000012' }}
       >
         DRAF
       </T>
@@ -790,7 +790,7 @@ export function Amount({
 }) {
   const [width, measure] = useState(0);
   const screen = useWindowDimensions();
-  const target = display ? (screen.width < 352 ? 28 : 32) : large ? faces.balance.fontSize : faces.section.fontSize;
+  const target = display ? (screen.width < 352 ? 25 : 28) : large ? faces.balance.fontSize : faces.section.fontSize;
   // Android fits the native glyphs. RN Web ignores adjustsFontSizeToFit.
   const fit =
     Platform.OS === 'web' && width > 0 && value.length > 4

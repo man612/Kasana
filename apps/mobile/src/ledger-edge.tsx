@@ -38,7 +38,7 @@ export function CategoryDial({
   const current = slices[index];
   const text = share(current?.amount ?? 0, total);
   const reduced = useReducedMotion();
-  const diameter = square ? Math.max(72, Math.min(104, square - 72)) : 96;
+  const diameter = square ? Math.max(72, Math.min(104, square - 72)) : width >= 340 ? 116 : 100;
   // Keep edge taps on the dial, including the arc above the central 48 dp band.
   const overlap = square && current ? (diameter - square + 96) / 2 : 0;
   const inner = diameter < 84 ? 37 : 32;
@@ -91,6 +91,7 @@ export function CategoryDial({
         flexGrow: 1,
         paddingVertical: 0,
         minHeight: square ?? (loading ? 146 : undefined),
+        borderRadius: square ? 22 : 26,
         backgroundColor: widgetTone('spending-categories'),
         justifyContent: current ? 'space-between' : 'flex-start',
       }}
@@ -101,18 +102,26 @@ export function CategoryDial({
         accessibilityValue={{ text: value }}
         feedback
         onPress={open}
-        style={[s.spread, { minHeight: 48, paddingBottom: space.md, gap: 2 }]}
+        style={[
+          s.spread,
+          { minHeight: 48, paddingBottom: square ? space.md : 0, paddingHorizontal: square ? 0 : 4, gap: 2 },
+        ]}
       >
-        <T face="tile" style={{ flexShrink: 1 }}>
-          {current ? 'Kategori' : 'Pengeluaran'}
+        <T face={square ? 'tile' : 'section'} style={{ flexShrink: 1 }}>
+          {square && current ? 'Kategori' : 'Pengeluaran'}
         </T>
+        {wide && current && !square && (
+          <T face="button" tone={colors.muted} style={{ marginLeft: 'auto', marginRight: 6, flexShrink: 1 }}>
+            {money(total)}
+          </T>
+        )}
         <ArrowUpRight size={16} color={colors.muted} />
       </Tap>
       <View
         style={{
           flexDirection: wide ? 'row' : 'column',
           alignItems: 'center',
-          gap: wide ? 18 : 0,
+          gap: wide ? 12 : 0,
           marginTop: current ? (square ? -overlap - 5 : 0) : space.xs,
           paddingBottom: wide ? 12 : 0,
         }}
@@ -167,35 +176,83 @@ export function CategoryDial({
             )}
           </Tap>
         )}
-        <Tap
-          accessibilityRole="button"
-          accessibilityLabel={current ? 'Rincian ' + current.name : label}
-          feedback
-          onPress={open}
-          style={{
-            minHeight: 48,
-            paddingBottom: space.xs,
-            justifyContent: 'center',
-            alignItems: wide ? 'flex-start' : 'center',
-            flexShrink: 1,
-          }}
-        >
-          <Animated.View
-            key={current?.id}
-            entering={reduced ? undefined : FadeIn.duration(150)}
-            style={{ alignItems: wide ? 'flex-start' : 'center', gap: 0 }}
+        {wide && current && !square ? (
+          <View style={{ flex: 1, paddingRight: 4 }}>
+            {slices
+              .slice(0, index > 2 ? 2 : 3)
+              .concat(index > 2 ? [current] : [])
+              .map((item) => {
+                const active = item.id === current.id;
+                const tone = vivid ? item.tone : accent.signal;
+                return (
+                  <Tap
+                    key={item.id}
+                    feedback
+                    accessibilityRole="button"
+                    accessibilityLabel={item.name + ', ' + money(item.amount)}
+                    accessibilityState={{ selected: active }}
+                    onPress={() => (active ? open() : pick(item.id))}
+                    style={{ minHeight: 52, justifyContent: 'center', gap: 2 }}
+                  >
+                    <View style={[s.row, { gap: 6 }]}>
+                      <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: tone }} />
+                      <T
+                        face={active ? 'button' : 'caption'}
+                        tone={active ? colors.text : colors.muted}
+                        style={{ flexShrink: 1 }}
+                      >
+                        {item.name}
+                      </T>
+                      {active && <ArrowUpRight size={15} color={colors.text} />}
+                    </View>
+                    <View style={{ marginLeft: 15, gap: 3 }}>
+                      <T face="tile">{money(item.amount)}</T>
+                      <View style={{ height: 4, borderRadius: 4, backgroundColor: colors.border, overflow: 'hidden' }}>
+                        <View
+                          style={{
+                            height: 4,
+                            borderRadius: 4,
+                            width: `${(100 * item.amount) / total}%`,
+                            backgroundColor: tone,
+                          }}
+                        />
+                      </View>
+                    </View>
+                  </Tap>
+                );
+              })}
+          </View>
+        ) : (
+          <Tap
+            accessibilityRole="button"
+            accessibilityLabel={current ? 'Rincian ' + current.name : label}
+            feedback
+            onPress={open}
+            style={{
+              minHeight: 48,
+              paddingBottom: space.xs,
+              justifyContent: 'center',
+              alignItems: wide ? 'flex-start' : 'center',
+              flexShrink: 1,
+            }}
           >
-            <T face="caption" tone={colors.muted} style={{ textAlign: wide ? 'left' : 'center' }}>
-              {current?.name ?? label}
-            </T>
-            {current && (
-              <T face="button" style={{ fontSize: 15 }}>
-                {fontScale > 1.25 ? text + ' · ' : ''}
-                {money(current.amount)}
+            <Animated.View
+              key={current?.id}
+              entering={reduced ? undefined : FadeIn.duration(150)}
+              style={{ alignItems: wide ? 'flex-start' : 'center', gap: 0 }}
+            >
+              <T face="caption" tone={colors.muted} style={{ textAlign: wide ? 'left' : 'center' }}>
+                {current?.name ?? label}
               </T>
-            )}
-          </Animated.View>
-        </Tap>
+              {current && (
+                <T face="button" style={{ fontSize: 15 }}>
+                  {fontScale > 1.25 ? text + ' · ' : ''}
+                  {money(current.amount)}
+                </T>
+              )}
+            </Animated.View>
+          </Tap>
+        )}
       </View>
     </View>
   );

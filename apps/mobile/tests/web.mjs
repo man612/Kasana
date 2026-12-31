@@ -125,13 +125,14 @@ try {
     const handle = await eye('Buka dompet').boundingBox();
     const card = await eye('Angkat kartu Dompet').boundingBox();
     assert.ok(balance.y + balance.height <= card.y);
-    assert.ok(handle.y + handle.height <= mascot.y);
+    assert.ok(handle.x + handle.width <= card.x + 1);
+    assert.ok(handle.y >= mascot.y + mascot.height - 1);
     assert.ok(mascot.y + mascot.height <= card.y + 1);
     for (const box of [handle, mascot, card]) assert.ok(box.width >= 48 && box.height >= 48);
 
     for (const id of ['net-flow', 'spending-categories']) {
       const box = await p.getByTestId('widget-' + id).boundingBox();
-      assert.ok(Math.abs(box.width - box.height) < 1, id + ' should be square');
+      assert.equal(box.width, (await p.getByTestId('folio').boundingBox()).width, id + ' should use the full width');
     }
     for (const target of [
       bars,
@@ -147,7 +148,7 @@ try {
   await checkCharts();
   await p.setViewportSize({ width: 320, height: 640 });
   await p.waitForFunction(
-    () => document.querySelector('[data-testid="widget-net-flow"]')?.getBoundingClientRect().width === 144,
+    () => document.querySelector('[data-testid="widget-net-flow"]')?.getBoundingClientRect().width === 296,
   );
   await checkCharts();
   const frame = await bars.boundingBox();
@@ -343,6 +344,20 @@ try {
   };
   await editor();
   await eye('Turunkan Dompet').click();
+  await eye('Turunkan Tren enam bulan').click();
+  await eye('Ringkas Tren enam bulan').click();
+  await eye('Ringkas Analisis pengeluaran').click();
+  await click('Simpan susunan');
+  await p.setViewportSize({ width: 320, height: 640 });
+  await p.waitForFunction(
+    () => document.querySelector('[data-testid="widget-net-flow"]')?.getBoundingClientRect().width === 144,
+  );
+  for (const id of ['net-flow', 'spending-categories']) {
+    const box = await widget(id).boundingBox();
+    assert.ok(Math.abs(box.width - box.height) < 1, id + ' should be square in a pair');
+  }
+  await p.setViewportSize({ width: 393, height: 852 });
+  await editor();
   await eye('Lebarkan Tren enam bulan').click();
   await click('Tambahkan Transaksi terencana');
   await click('Simpan susunan');

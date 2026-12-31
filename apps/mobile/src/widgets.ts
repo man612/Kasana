@@ -26,10 +26,8 @@ export function placement(id: WidgetId, full = false): Placement {
   return { id, width: full || !resizable(id) ? 2 : 1 };
 }
 export function defaultWidgets(local: boolean) {
-  return widgets
-    .slice(0, 5)
-    .filter((id) => available(id, local))
-    .map((id) => placement(id));
+  const home: WidgetId[] = ['balance-trend', 'cash-flow', 'net-flow', 'spending-categories', 'latest-records'];
+  return home.filter((id) => available(id, local)).map((id) => placement(id, true));
 }
 export function readWidgets(value: string | null, local: boolean): Placement[] {
   if (value)

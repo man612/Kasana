@@ -201,11 +201,13 @@ const symbols = {
 };
 export type SummaryWidget = keyof typeof symbols;
 export function SummaryTile({
+  square,
   id,
   accounts,
   hidden,
   open,
 }: {
+  square?: number;
   id: SummaryWidget;
   accounts: Account[];
   hidden: boolean;
@@ -267,33 +269,39 @@ export function SummaryTile({
         {
           backgroundColor: widgetTone(id),
           flexGrow: 1,
-          gap: space.sm,
-          minHeight: 113,
-          justifyContent: 'space-between',
+          gap: 12,
+          padding: square ? 14 : 16,
+          minHeight: square ?? 94,
+          alignItems: square ? 'stretch' : 'center',
+          flexDirection: square ? 'column' : 'row',
+          justifyContent: square ? 'space-between' : 'flex-start',
         },
       ]}
     >
       <View style={s.spread}>
         <View
           style={{
-            width: 36,
-            height: 36,
-            alignItems: 'center',
+            width: 42,
+            height: 42,
+            borderRadius: 15,
+            backgroundColor: tone + '24',
             justifyContent: 'center',
-            borderRadius: 18,
-            backgroundColor: tone + '22',
+            alignItems: 'center',
           }}
         >
-          <Icon size={19} strokeWidth={1.8} color={tone} />
+          <Icon size={22} strokeWidth={1.9} color={tone === dataBlue ? '#86ACFF' : tone} />
         </View>
-        <ArrowUpRight color={colors.muted} size={16} />
+        {!!square && <ArrowUpRight color={colors.muted} size={17} />}
       </View>
-      <View style={s.compact}>
-        <T face="caption" tone={colors.muted}>
+      <View style={[s.compact, !square && s.grow]}>
+        <T face="button" tone={colors.muted}>
           {catalog[id]}
         </T>
-        <T face={id === 'assets-liabilities' ? 'button' : 'section'}>{value()}</T>
+        <T face="section" style={{ fontSize: id === 'assets-liabilities' ? 15 : 18 }}>
+          {value()}
+        </T>
       </View>
+      {!square && <ArrowUpRight color={colors.muted} size={17} />}
     </Tap>
   );
 }

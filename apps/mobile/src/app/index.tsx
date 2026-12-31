@@ -24,15 +24,13 @@ import Animated, {
   FadeIn,
   useSharedValue,
   useDerivedValue,
-  useAnimatedStyle,
   useAnimatedScrollHandler,
   withTiming,
 } from 'react-native-reanimated';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { api, authClient, ApiError, bootstrap, origin, storage } from '../api';
 import { deviceBook } from '../device-book';
-import { foldTone } from '../fold';
 import { AccountForm, ChangeForm, TransactionForm } from '../forms';
 import { ImportReview } from '../import-review';
 import { labels, journalQuery, zones, type Zone, type Account, type Category, type Entry } from '../ledger';
@@ -149,15 +147,9 @@ function Book({ id }: { id: string }) {
   const [water, setWater] = useState(false);
   const [swipe, setSwipe] = useState(true);
   const { width: windowWidth } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
-  const cover = useSharedValue(0);
-  const shade = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.max(0, 1 - cover.get() / 84)) }));
-  useEffect(() => {
-    cover.set(0);
-  }, [tab, cover]);
+
   const onScroll = useAnimatedScrollHandler({
     onScroll: (e) => {
-      cover.set(e.contentOffset.y);
       if (water) current.value = e.contentOffset.y / 1250;
     },
     onMomentumEnd: () => {
@@ -339,22 +331,6 @@ function Book({ id }: { id: string }) {
       <View style={s.screen}>
         {/* The Android window extends behind the system bars. Only content takes insets. */}
         <SafeAreaView style={s.grow}>
-          {flush && (
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                {
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  height: insets.top + 52,
-                  backgroundColor: foldTone(accent),
-                },
-                shade,
-              ]}
-            />
-          )}
           <View
             testID="book-header"
             style={[
@@ -391,7 +367,7 @@ function Book({ id }: { id: string }) {
             {home ? (
               <T
                 face="label"
-                tone={flush ? colors.paper : colors.muted}
+                tone={colors.muted}
                 style={{ flexShrink: 1, fontSize: 10, letterSpacing: 0.4, marginRight: space.xs }}
               >
                 {deviceBook ? 'UJI OFFLINE' : __DEV__ ? 'SERVER UJI' : ''}
@@ -401,26 +377,42 @@ function Book({ id }: { id: string }) {
                 <Oyen roam size={36} nap={hidden} pending={!!pending} joy={sync.posted} />
               </View>
             )}
-            {tab !== 'plans' && (
+            <View style={[s.row, { gap: 0 }]}>
+              {home && (
+                <View
+                  pointerEvents="none"
+                  style={{
+                    position: 'absolute',
+                    left: 1,
+                    right: 1,
+                    top: 5,
+                    bottom: 5,
+                    backgroundColor: colors.raised,
+                    borderRadius: 24,
+                  }}
+                />
+              )}
+              {tab !== 'plans' && (
+                <Button
+                  title="Rencana"
+                  iconOnly
+                  icon={CalendarDays}
+                  variant={home ? 'link' : 'soft'}
+                  onPress={() => {
+                    setPlanKind('budgets');
+                    originTab.current = tab;
+                    setTab('plans');
+                  }}
+                />
+              )}
               <Button
-                title="Rencana"
+                title="Pengaturan"
+                icon={Settings2}
                 iconOnly
-                icon={CalendarDays}
-                variant={flush ? 'link' : 'soft'}
-                onPress={() => {
-                  setPlanKind('budgets');
-                  originTab.current = tab;
-                  setTab('plans');
-                }}
+                variant={home ? 'link' : 'soft'}
+                onPress={() => show('settings')}
               />
-            )}
-            <Button
-              title="Pengaturan"
-              icon={Settings2}
-              iconOnly
-              variant={flush ? 'link' : 'soft'}
-              onPress={() => show('settings')}
-            />
+            </View>
           </View>
           <View style={[s.grow, { backgroundColor: colors.bg }]}>
             <BlurTargetView ref={target} style={s.grow}>
@@ -432,11 +424,11 @@ function Book({ id }: { id: string }) {
                 <Animated.View key={tab} entering={FadeIn.duration(140)} style={s.grow}>
                   <Animated.ScrollView
                     ref={scroll}
-                    onScroll={water || home ? onScroll : undefined}
+                    onScroll={water ? onScroll : undefined}
                     scrollEventThrottle={16}
                     contentContainerStyle={[
                       s.body,
-                      { paddingBottom: tab === 'plans' ? 36 : 102, paddingTop: flush ? 0 : home ? space.xs : space.sm },
+                      { paddingBottom: tab === 'plans' ? 36 : 102, paddingTop: home ? space.xs : space.sm },
                     ]}
                     keyboardShouldPersistTaps="handled"
                     refreshControl={

@@ -10,7 +10,6 @@ import Animated, {
   ReduceMotion,
 } from 'react-native-reanimated';
 
-import { PeriodStroke } from './kinetik-ledger';
 import { calendarDays, localTime, period, type Zone, type Entry } from './ledger';
 import { accents, Sheet, dashboardBlue, Tap, Button, Card, T, s, colors, radius, space } from './ui';
 
@@ -56,7 +55,7 @@ export function MonthNav({
   if (dashboard) {
     return (
       <>
-        <View style={[s.spread, { paddingLeft: space.sm, minHeight: 48 }]}>
+        <View style={[s.spread, { paddingLeft: 12, minHeight: 48 }]}>
           <Tap
             accessibilityRole="button"
             accessibilityLabel={'Pilih bulan, ' + label}
@@ -69,7 +68,6 @@ export function MonthNav({
                 <T face="section" style={{ flexShrink: 1 }} accessibilityLiveRegion="polite">
                   {label}
                 </T>
-                <PeriodStroke key={monthNumber} />
               </View>
               <ChevronDown color={colors.muted} size={17} />
             </Animated.View>
@@ -96,10 +94,10 @@ export function MonthNav({
                       borderRadius: 18,
                       alignItems: 'center',
                       justifyContent: 'center',
-                      backgroundColor: disabled ? colors.panel : colors.paper,
+                      backgroundColor: disabled ? colors.panel : colors.raised,
                     }}
                   >
-                    <Icon size={19} color={disabled ? colors.text : colors.ink} />
+                    <Icon size={19} color={disabled ? '#858585' : colors.paper} />
                   </View>
                 </Tap>
               );

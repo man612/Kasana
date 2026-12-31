@@ -11,7 +11,6 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
-import Svg, { Path } from 'react-native-svg';
 
 import { motion } from './motion';
 
@@ -110,29 +109,6 @@ export function InkMarker({ index, step, tone }: { index: number; step: number; 
   );
 }
 // Reveal across a measured label, without using path length as a time or money scale.
-export function PeriodStroke() {
-  const reduced = useReducedMotion();
-  const width = useSharedValue(reduced ? 1 : 0);
-  useEffect(() => {
-    width.set(reduced ? 1 : withTiming(1, { duration: 240, easing: Easing.out(Easing.cubic) }));
-  }, [reduced, width]);
-  const reveal = useAnimatedStyle(() => ({ transform: [{ scaleX: width.get() }] }));
-  return (
-    <Animated.View
-      pointerEvents="none"
-      aria-hidden
-      style={[{ position: 'absolute', left: -2, right: -3, bottom: -7, height: 7, transformOrigin: 'left' }, reveal]}
-    >
-      <Svg height={7} width="100%" viewBox="0 0 120 7" preserveAspectRatio="none">
-        <Path d="M1 4C28 1 75 0 115 2L119 3C88 3 37 3 4 6Z" fill="#5A87FF" />
-        <Path d="M12 6Q56 2 96 5Q65 4 12 6" fill="#A4BEFF" />
-      </Svg>
-    </Animated.View>
-  );
-}
-// Measure a shared, linear width, independent of the length of the ink path.
-// The two rails use the larger actual flow as their common denominator.
-const sweep = 'M0 5 Q18 2 48 2.6 T96 2 Q109 1 120 3 L120 7 Q96 6 82 8 Q64 9 44 8 Q22 7 0 9Z';
 export function CashStroke({ fraction, tone, surface }: { fraction: number; tone: string; surface: string }) {
   const reduced = useReducedMotion();
   const value = Math.max(0, Math.min(1, fraction));
@@ -142,10 +118,11 @@ export function CashStroke({ fraction, tone, surface }: { fraction: number; tone
   }, [value, reduced, progress]);
   const mask = useAnimatedStyle(() => ({ width: ((1 - progress.get()) * 100 + '%') as `${number}%` }));
   return (
-    <View pointerEvents="none" aria-hidden style={{ height: 10, overflow: 'hidden', borderRadius: 4 }}>
-      <Svg width="100%" height={10} viewBox="0 0 120 10" preserveAspectRatio="none">
-        <Path d={sweep} fill={tone} />
-      </Svg>
+    <View
+      pointerEvents="none"
+      aria-hidden
+      style={{ height: 5, backgroundColor: tone, overflow: 'hidden', borderRadius: 4 }}
+    >
       <Animated.View
         style={[{ position: 'absolute', height: 10, top: 0, right: 0, backgroundColor: surface + 'B8' }, mask]}
       />
