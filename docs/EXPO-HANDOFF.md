@@ -1,5 +1,13 @@
 # Lajur. • 31 Desember 2026 WIB
 
+## Dompet, tarikan dan struk · 31 Desember 2026 WIB
+
+Kode lokal `8a947660297527d2b27ef1404feec66b06206a39` pada `design/transaksi-grafit`. Draf menunggu penilaian Yasman. Jangan push, gabung, kirim atau rilis. [Catatan dan pembanding](review-expo/tarik/README.md) · [39 layar dan dua video](review-expo/tarik/index.html) · [Inventaris](review-expo/tarik/inventaris.csv).
+
+- Tarik pendek membatalkan, tarik penuh membuka Analisis. Tepi saku dan kaki bergerak bersama dudukan kepala. Hanya lapisan terdepan menampilkan Oyen. Analisis dapat dibuka saat Oyen disembunyikan. Catat dan Periksa berbagi area nominal yang terpisah dari Oyen.
+- Untuk buku tanpa susunan tersimpan dengan tinggi awal di bawah 790 dp, daftar semua waktu mendahului arus dan dua grafik. Pengaturan widget tersimpan tetap berlaku. Tidak ada perubahan backend, aset bank, dependensi atau data pengguna.
+- Lulus 50 tes unit, alur server terisolasi, regresi Expo Chromium, typecheck, lint dan ekspor bundle pengembangan Android. Rekaman 1× tanpa pengujian zoom atau skala huruf. Berikutnya periksa Back, TalkBack, keyboard, inset dan tarikan bersama gulir pada Android. Belum ada hasil perangkat.
+
 ## Draf Dasbor dan struk · 31 Desember 2026 WIB
 
 Aplikasi `6496c397077803b9ac620fe71abf0b9a82e86491`, branch lokal `design/transaksi-grafit`, basis `6d9dbb6e74633d46a082d741185aa4d2d22bc9ee`. Draf sebelumnya ditolak. Revisi ini belum disetujui. Jangan push, merge, kirim atau rilis.
