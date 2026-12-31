@@ -1,13 +1,14 @@
 import { useMutation } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
 import { Wallet, ArrowLeftRight, Tags, CreditCard, CalendarClock, ArrowRight, NotebookPen } from 'lucide-react-native';
-import { useContext, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 import { Keyboard, Switch, TextInput, View, useWindowDimensions } from 'react-native';
 
 import { api } from './api';
 import { DateControl, Pick, RupiahInput, Segment } from './controls';
 import { deviceBook } from './device-book';
 import { EntryAction } from './entry-action';
+import { Fold } from './fold';
 import {
   localTime,
   zones,
@@ -173,7 +174,7 @@ export function TransactionForm({
   save: (p: Pending) => Promise<void>;
   refund?: Entry;
 }) {
-  const { fontScale, height, width } = useWindowDimensions();
+  const { fontScale, width } = useWindowDimensions();
   const [planning, setPlanning] = useState(fromPlan);
   const [past, setPast] = useState('');
   const [date, setDate] = useState(
@@ -182,6 +183,7 @@ export function TransactionForm({
   const [kind, setKind] = useState<Draft['kind']>(loan ? 'transfer' : refund ? 'income' : 'expense');
   const [sourceId, setSource] = useState(refund?.accountId || initial || accounts[0]?.id);
   const [dest, setDest] = useState('');
+  const [editBeat, beat] = useState(0);
   const [value, setValue] = useState(refund ? String(refund.amount) : '');
   const [chosenPayment, setPayment] = useState<string>();
   const [category, setCategory] = useState(refund?.categoryId || '');
@@ -203,6 +205,21 @@ export function TransactionForm({
     Object.keys(cats)[0] ||
     '';
   const submit = useMutation({ mutationFn: save, networkMode: 'always' });
+  const sending = useRef(false);
+  function confirm() {
+    if (!review) {
+      check();
+      return;
+    }
+    // A second tap can arrive before the pending state reaches the button.
+    if (sending.current || submit.isPending) return;
+    sending.current = true;
+    submit.mutate(review, {
+      onSettled: () => {
+        sending.current = false;
+      },
+    });
+  }
   function check() {
     if (!source) return;
     try {
@@ -248,6 +265,7 @@ export function TransactionForm({
   }
   const preview = source && entryBalances({ kind, value: Number(value), source, destination });
   const accent = useContext(Accent);
+  const longValue = money(Number(value)).length * fontScale > (width < 350 ? 13 : 16);
   const edit = () => {
     if (!submit.isPending) setReview(undefined);
   };
@@ -279,7 +297,7 @@ export function TransactionForm({
         disabled={disabled}
         action={action}
         failed={!!submit.error && !!review}
-        onPress={() => (review ? submit.mutate(review) : check())}
+        onPress={confirm}
       />
     </View>
   );
@@ -308,15 +326,26 @@ export function TransactionForm({
       {projected && <T tone={colors.muted}>Saldo perkiraan sudah memperhitungkan antrean sebelumnya.</T>}
       {review ? (
         <>
-          <View style={{ gap: space.sm }}>
-            <EntryHeading
+          <View style={{ backgroundColor: entrySurface.group, borderRadius: 26, overflow: 'hidden' }}>
+            <Fold
+              panel
+              review
               kind={kind}
-              label={
-                loan ? 'Pembayaran pokok' : isTransfer ? 'Transfer' : kind === 'expense' ? 'Pengeluaran' : 'Pemasukan'
-              }
-            />
-            <Amount center large value={money(review.body.payload.amount)} />
-            <T face="caption" style={{ textAlign: 'center', fontSize: 14 }} tone={entrySurface.subtle}>
+              failed={!!submit.error}
+              pending={projected || submit.isPending}
+              stacked={longValue}
+            >
+              <EntryHeading
+                kind={kind}
+                label={
+                  loan ? 'Pembayaran pokok' : isTransfer ? 'Transfer' : kind === 'expense' ? 'Pengeluaran' : 'Pemasukan'
+                }
+              />
+              <View style={{ marginTop: space.xs }}>
+                <Amount large display value={money(review.body.payload.amount)} />
+              </View>
+            </Fold>
+            <T face="caption" style={{ textAlign: 'center', fontSize: 14, paddingVertical: 12 }} tone={colors.text}>
               {new Date(localTime(review.body.payload.time, zone)).toLocaleDateString('id-ID', {
                 day: 'numeric',
                 month: 'short',
@@ -325,54 +354,55 @@ export function TransactionForm({
               })}{' '}
               · {localTime(review.body.payload.time, zone).slice(11, 16).replace(':', '.')} {zone}
             </T>
+            <View style={{ gap: space.md, paddingHorizontal: space.lg, paddingBottom: space.lg }}>
+              <View style={s.line} />
+              <ReviewRow icon={Wallet} label={isTransfer ? 'Dari' : 'Rekening'} value={source?.name} />
+              <ReviewRow
+                icon={isTransfer ? Wallet : Tags}
+                label={isTransfer ? 'Ke' : 'Kategori'}
+                value={isTransfer ? destination?.name : (cats[selected] ?? 'Pengembalian')}
+              />
+              <ReviewRow icon={CreditCard} label="Pembayaran" value={payments[payment as keyof typeof payments]} />
+              {!!note && <T tone={entrySurface.subtle}>{note}</T>}
+              <Perforation background={entrySurface.base} />
+              {review.transfer && (
+                <T tone={entrySurface.subtle} face="caption">
+                  Saldo sesudahnya
+                </T>
+              )}
+              {review.transfer && 'review' in review.body ? (
+                <>
+                  <T>
+                    {source?.name} · {money(review.body.review!.source - Number(value))}
+                  </T>
+                  <T>
+                    {loan ? 'Sisa pokok' : destination?.name} ·{' '}
+                    {money((loan ? -1 : 1) * (review.body.review!.destination + Number(value)))}
+                  </T>
+                </>
+              ) : (
+                <View style={[s.spread, { flexWrap: 'wrap', gap: space.md }]}>
+                  <View style={{ gap: space.xs, maxWidth: '100%' }}>
+                    <T face="caption" style={{ fontSize: 14 }} tone={colors.muted}>
+                      Saldo awal
+                    </T>
+                    <T face="section">{money(review.body.accounts![0].balance)}</T>
+                  </View>
+                  {width / fontScale >= 375 && money(review.body.accounts![0].balance).length < 12 && (
+                    <ArrowRight color={colors.muted} size={17} />
+                  )}
+                  <View style={{ gap: space.xs, maxWidth: '100%' }}>
+                    <T face="caption" style={{ fontSize: 14 }} tone={colors.muted}>
+                      {planning ? 'Proyeksi saldo' : 'Saldo sesudahnya'}
+                    </T>
+                    <T face="section" tone={reviewedBalance < 0 ? ink.expense : accent.signal}>
+                      {money(reviewedBalance)}
+                    </T>
+                  </View>
+                </View>
+              )}
+            </View>
           </View>
-          <Card style={{ overflow: 'hidden', gap: space.md, backgroundColor: entrySurface.group, borderRadius: 20 }}>
-            <ReviewRow icon={Wallet} label={isTransfer ? 'Dari' : 'Rekening'} value={source?.name} />
-            <ReviewRow
-              icon={isTransfer ? Wallet : Tags}
-              label={isTransfer ? 'Ke' : 'Kategori'}
-              value={isTransfer ? destination?.name : (cats[selected] ?? 'Pengembalian')}
-            />
-            <ReviewRow icon={CreditCard} label="Pembayaran" value={payments[payment as keyof typeof payments]} />
-            {!!note && <T tone={entrySurface.subtle}>{note}</T>}
-            <Perforation background={entrySurface.base} />
-            {review.transfer && (
-              <T tone={entrySurface.subtle} face="caption">
-                Saldo sesudahnya
-              </T>
-            )}
-            {review.transfer && 'review' in review.body ? (
-              <>
-                <T>
-                  {source?.name} · {money(review.body.review!.source - Number(value))}
-                </T>
-                <T>
-                  {loan ? 'Sisa pokok' : destination?.name} ·{' '}
-                  {money((loan ? -1 : 1) * (review.body.review!.destination + Number(value)))}
-                </T>
-              </>
-            ) : (
-              <View style={[s.spread, { flexWrap: 'wrap', gap: space.md }]}>
-                <View style={{ gap: space.xs, maxWidth: '100%' }}>
-                  <T face="caption" style={{ fontSize: 14 }} tone={colors.muted}>
-                    Saldo awal
-                  </T>
-                  <T face="section">{money(review.body.accounts![0].balance)}</T>
-                </View>
-                {width / fontScale >= 375 && money(review.body.accounts![0].balance).length < 12 && (
-                  <ArrowRight color={colors.muted} size={17} />
-                )}
-                <View style={{ gap: space.xs, maxWidth: '100%' }}>
-                  <T face="caption" style={{ fontSize: 14 }} tone={colors.muted}>
-                    {planning ? 'Proyeksi saldo' : 'Saldo sesudahnya'}
-                  </T>
-                  <T face="section" tone={reviewedBalance < 0 ? ink.expense : accent.signal}>
-                    {money(reviewedBalance)}
-                  </T>
-                </View>
-              </View>
-            )}
-          </Card>
           <Notice message={submit.error?.message} />
         </>
       ) : (
@@ -389,8 +419,16 @@ export function TransactionForm({
               }}
             />
           )}
-          <View style={{ gap: space.xs, paddingVertical: height >= 770 && width >= 350 ? space.sm : 0 }}>
-            <RupiahInput value={value} change={(v) => setValue(digits(v))} />
+          <View style={{ backgroundColor: entrySurface.group, borderRadius: 24, overflow: 'hidden' }}>
+            <Fold panel kind={kind} beat={editBeat} pending={projected} stacked={longValue}>
+              <RupiahInput
+                value={value}
+                change={(v) => {
+                  setValue(digits(v));
+                  beat((n) => n + 1);
+                }}
+              />
+            </Fold>
             <DateControl
               zone={zone}
               value={planning ? date : past}
@@ -491,7 +529,7 @@ export function TransactionForm({
               />
             ))
           )}
-          <View style={{ borderTopWidth: 1, borderTopColor: '#ffffff18' }}>
+          <View style={{ backgroundColor: colors.panel, borderRadius: 22, paddingHorizontal: space.sm }}>
             <Pick
               entry
               title="Pembayaran"

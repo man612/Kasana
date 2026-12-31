@@ -16,6 +16,7 @@ import { AppState, Dimensions, Image, Keyboard, Platform, View } from 'react-nat
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
+  type SharedValue,
   useAnimatedStyle,
   useSharedValue,
   useReducedMotion,
@@ -218,7 +219,70 @@ export const Portrait = memo(function Portrait({ outfit }: { outfit: Outfit }) {
   );
 });
 
+// The cocoa eyes in the source are baked into the portrait. Replace just the
+// pupils inside their original bounds while tracking, below the existing lids.
+function Glance({ x, size, gaze }: { x: number; size: number; gaze: SharedValue<number> }) {
+  const motion = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.abs(gaze.get()) * 6) }));
+  const iris = useAnimatedStyle(() => ({ transform: [{ translateX: gaze.get() * size * 0.026 }] }));
+  return (
+    <Animated.View
+      style={[
+        {
+          position: 'absolute',
+          left: (x - 0.066) * size,
+          top: size * 0.443,
+          width: size * 0.132,
+          height: size * 0.168,
+          backgroundColor: '#642E17',
+          overflow: 'hidden',
+          borderRadius: size,
+        },
+        motion,
+      ]}
+    >
+      <Animated.View
+        style={[
+          {
+            position: 'absolute',
+            left: size * 0.012,
+            top: 0,
+            borderRadius: size,
+            width: size * 0.11,
+            height: size * 0.15,
+            backgroundColor: '#170D0B',
+          },
+          iris,
+        ]}
+      >
+        <View
+          style={{
+            position: 'absolute',
+            top: size * 0.01,
+            left: size * 0.021,
+            width: size * 0.046,
+            height: size * 0.046,
+            borderRadius: size,
+            backgroundColor: '#FFFEF7',
+          }}
+        />
+        <View
+          style={{
+            position: 'absolute',
+            top: size * 0.086,
+            left: size * 0.076,
+            width: size * 0.018,
+            height: size * 0.018,
+            borderRadius: size,
+            backgroundColor: '#FFFEF7',
+          }}
+        />
+      </Animated.View>
+    </Animated.View>
+  );
+}
 export function Oyen({
+  gaze,
+  response,
   size = 42,
   panel = false,
   roam = false,
@@ -230,6 +294,8 @@ export function Oyen({
   empty = false,
   lift,
 }: {
+  gaze?: SharedValue<number>;
+  response?: ComponentProps<typeof Animated.View>['style'];
   size?: number;
   panel?: boolean;
   roam?: boolean;
@@ -252,6 +318,7 @@ export function Oyen({
   const reduced = useReducedMotion();
   const hop = useSharedValue(0),
     wag = useSharedValue(0),
+    breath = useSharedValue(0),
     blink = useSharedValue(1);
   const [happy, react] = useState(false);
   const [active, setActive] = useState(AppState.currentState !== 'background');
@@ -324,13 +391,21 @@ export function Oyen({
         stride.value = withTiming(1, { duration: 1100, easing: motion.ease });
       }
     }
+    function breathe() {
+      if (cancelled || held.value) return;
+      breath.set(withSequence(withTiming(1, { duration: 1450 }), withTiming(0, { duration: 2100 })));
+    }
+    if (gaze) breathe();
     function idle() {
       timer = setTimeout(
         () => {
           // Check at the start of a walk, without sending scroll frames to JS.
           if (lane.current)
             lane.current.measureInWindow((_x, y, _width, height) => {
-              if (y + height > 0 && y < Dimensions.get('window').height) move();
+              if (y + height > 0 && y < Dimensions.get('window').height) {
+                move();
+                if (gaze) breathe();
+              }
             });
           else move();
           idle();
@@ -343,11 +418,12 @@ export function Oyen({
       cancelled = true;
       rest(false);
       clearTimeout(timer);
+      breath.set(0);
       cancelAnimation(stop);
       stride.value = 0;
       blink.value = 1;
     };
-  }, [wander, peek, review, roam, space, stop, held, stride, wag, blink, happy]);
+  }, [wander, peek, review, roam, space, stop, held, stride, wag, blink, happy, breath, gaze]);
   const travel = useAnimatedStyle(() => ({
     transform: [
       { translateX: size * 0.25 + stop.value * space },
@@ -435,7 +511,7 @@ export function Oyen({
   const tilt = { asleep: 5, waiting: -9, focused: 8, checking: -5, curious: -8, idle: 0 }[mood];
   const face = useAnimatedStyle(() => ({
     transform: [
-      { translateY: (mood === 'focused' ? size * 0.055 : 0) - hop.value * size * 0.025 },
+      { translateY: (mood === 'focused' ? size * 0.055 : 0) - hop.value * size * 0.025 - breath.get() * size * 0.032 },
       { rotate: tilt - hop.value * 11 + wag.value * 4 + 'deg' },
       { scaleY: 1 + 0.08 * hop.value },
     ],
@@ -463,38 +539,46 @@ export function Oyen({
       >
         <Animated.View pointerEvents="none" style={[{ width: size * 1.25, height: size * 0.98 }, pull]}>
           {roam && size >= 64 && <Ripples size={size} />}
-          <Animated.View style={[{ width: size, height: size * 0.98 }, face]}>
-            <Drawing look={look} size={size} tailStyle={tail}>
-              {[0.282, 0.723].map((x) => (
-                <Animated.View
-                  key={x}
-                  style={[
-                    {
-                      position: 'absolute',
-                      top: size * 0.426,
-                      left: (x - 0.083) * size,
-                      width: size * 0.166,
-                      height: size * 0.202,
-                      backgroundColor: '#EF8527',
-                      borderRadius: size,
-                    },
-                    tint(coat),
-                    happy || sleeping ? { opacity: 1 } : eye,
-                  ]}
-                >
-                  <View
-                    style={{
-                      transform: [{ rotate: sleeping ? '180deg' : '0deg' }],
-                      marginTop: size * (sleeping ? -0.025 : 0.07),
-                      borderTopWidth: Math.max(1, size * 0.022),
-                      borderColor: '#422210',
-                      borderRadius: size,
-                      height: size * 0.15,
-                    }}
-                  />
-                </Animated.View>
-              ))}
-            </Drawing>
+          <Animated.View style={response}>
+            <Animated.View style={[{ width: size, height: size * 0.98 }, face]}>
+              <Drawing look={look} size={size} tailStyle={tail}>
+                {gaze && play && lively && !sleeping && !happy && (
+                  <>
+                    {look.left === 'cocoa' && <Glance x={0.282} size={size} gaze={gaze} />}
+                    {look.right === 'cocoa' && <Glance x={0.723} size={size} gaze={gaze} />}
+                  </>
+                )}
+                {[0.282, 0.723].map((x) => (
+                  <Animated.View
+                    key={x}
+                    style={[
+                      {
+                        position: 'absolute',
+                        top: size * 0.426,
+                        left: (x - 0.083) * size,
+                        width: size * 0.166,
+                        height: size * 0.202,
+                        backgroundColor: '#EF8527',
+                        borderRadius: size,
+                      },
+                      tint(coat),
+                      happy || sleeping ? { opacity: 1 } : eye,
+                    ]}
+                  >
+                    <View
+                      style={{
+                        transform: [{ rotate: sleeping ? '180deg' : '0deg' }],
+                        marginTop: size * (sleeping ? -0.025 : 0.07),
+                        borderTopWidth: Math.max(1, size * 0.022),
+                        borderColor: '#422210',
+                        borderRadius: size,
+                        height: size * 0.15,
+                      }}
+                    />
+                  </Animated.View>
+                ))}
+              </Drawing>
+            </Animated.View>
           </Animated.View>
           {size >= 60 && !happy && <Signal size={size} mood={mood} />}
         </Animated.View>

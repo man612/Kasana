@@ -112,11 +112,11 @@ export const radius = { control: 12, card: 20, round: 99 };
 export const sizes = { icon: 21, smallIcon: 17, touch: 48 };
 
 const faces = StyleSheet.create({
-  title: { fontSize: 28, letterSpacing: -1, fontFamily: 'JakartaBold' },
-  balance: { fontSize: 34, letterSpacing: -1.2, fontFamily: 'JakartaBold', fontVariant: ['tabular-nums'] },
-  section: { fontFamily: 'JakartaSemi', fontSize: 18, letterSpacing: -0.35 },
+  title: { fontSize: 23, letterSpacing: -1, fontFamily: 'JakartaBold' },
+  balance: { fontSize: 28, letterSpacing: -1.2, fontFamily: 'JakartaBold', fontVariant: ['tabular-nums'] },
+  section: { fontFamily: 'JakartaSemi', fontSize: 16, letterSpacing: -0.35 },
   body: { fontFamily: 'Jakarta', fontSize: 15, lineHeight: 21 },
-  button: { fontSize: 15, fontFamily: 'JakartaSemi' },
+  button: { fontSize: 14, fontFamily: 'JakartaSemi' },
   tile: { fontFamily: 'JakartaSemi', fontSize: 13, lineHeight: 18 },
   caption: { fontFamily: 'Jakarta', fontSize: 13, lineHeight: 18 },
   label: { fontSize: 11, fontFamily: 'JakartaSemi', letterSpacing: 1.3 },
@@ -188,8 +188,7 @@ export const entryStyle = {
 
 export function EntryHeading({ kind, label }: { kind: keyof typeof entryStyle; label: string }) {
   const { icon: Icon } = entryStyle[kind];
-  const tone =
-    useContext(Accent) === accents.vivid ? (kind === 'expense' ? blueLabel : ink[kind]) : entryStyle[kind].tone;
+  const tone = colors.paper;
   return (
     <View style={[s.spread, { flexWrap: 'wrap' }]}>
       <View style={[s.row, { gap: space.xs }]}>
@@ -198,7 +197,11 @@ export function EntryHeading({ kind, label }: { kind: keyof typeof entryStyle; l
           {label}
         </T>
       </View>
-      <T face="label" tone={colors.muted}>
+      <T
+        face="label"
+        tone={colors.paper}
+        style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12, backgroundColor: '#00000033' }}
+      >
         DRAF
       </T>
     </View>
@@ -409,7 +412,7 @@ export function TabSurface({ selected = false }: { selected?: boolean }) {
 
 // Transaction materials stay local to the entry flow, including its review.
 export const entrySurface = {
-  base: colors.panel,
+  base: colors.bg,
   group: colors.raised,
   choice: colors.raised,
   subtle: colors.muted,
@@ -581,38 +584,32 @@ export function Sheet({
                   >
                     {entry ? (
                       <>
-                        <View style={{ width: 48, justifyContent: 'center' }}>
-                          <Oyen
-                            panel
-                            pending={pending}
-                            review={step === 'review'}
-                            size={31}
-                            nap={concealed && !revealed}
-                          />
-                        </View>
                         <View
                           style={[
                             s.grow,
                             {
                               justifyContent: 'center',
-                              alignItems: 'center',
+                              alignItems: 'flex-start',
+                              paddingLeft: space.md,
                               paddingTop: space.lg,
                               paddingBottom: space.sm,
-                              minHeight: compact ? 62 : 72,
+                              minHeight: compact ? 54 : 64,
                             },
                           ]}
                         >
                           <View
                             style={{
                               position: 'absolute',
-                              top: 9,
+                              top: 8,
+                              left: '50%',
+                              marginLeft: 9,
                               width: 34,
                               height: 4,
                               borderRadius: 2,
                               backgroundColor: '#FFFFFF55',
                             }}
                           />
-                          <T face="section" accessibilityRole="header" style={{ textAlign: 'center', fontSize: 17 }}>
+                          <T face="section" accessibilityRole="header" style={{ fontSize: 17 }}>
                             {title}
                           </T>
                         </View>
@@ -701,7 +698,7 @@ export function Sheet({
                       paddingHorizontal: compact ? space.lg : space.xl,
                       paddingTop: 0,
                       paddingBottom: pin ? space.sm : space.lg,
-                      gap: compact ? space.sm : space.lg,
+                      gap: compact ? space.sm : space.md,
                     },
                   ]}
                   keyboardShouldPersistTaps="handled"
@@ -738,16 +735,16 @@ export function Sheet({
     </Modal>
   );
 }
-export function Brand() {
+export function Brand({ compact = false }: { compact?: boolean } = {}) {
   const accent = useContext(Accent);
   return (
-    <View className="flex-row items-center" style={{ gap: space.md }}>
-      <Svg width={30} height={30} viewBox="0 0 32 32">
-        <Path d="M2 26L11 6H18L9 26Z M14 26L23 6H30L21 26Z" fill={accent.signal} />
+    <View className="flex-row items-center" style={{ gap: compact ? 7 : space.md }}>
+      <Svg width={compact ? 22 : 30} height={compact ? 22 : 30} viewBox="0 0 32 32">
+        <Path d="M2 26L11 6H18L9 26Z M14 26L23 6H30L21 26Z" fill={compact ? colors.paper : accent.signal} />
       </Svg>
-      <T face="title">
+      <T face="title" style={compact && { fontSize: 20, letterSpacing: -0.65 }}>
         Lajur
-        <T face="title" tone={colors.accent}>
+        <T face="title" style={compact && { fontSize: 20 }} tone={colors.accent}>
           .
         </T>
       </T>
@@ -781,19 +778,23 @@ export function Senja({ children }: { children: ReactNode }) {
 export function Amount({
   value,
   large = false,
+  display = false,
   center = false,
   tone = colors.text,
 }: {
   value: string;
   large?: boolean;
+  display?: boolean;
   center?: boolean;
   tone?: string;
 }) {
   const [width, measure] = useState(0);
+  const screen = useWindowDimensions();
+  const target = display ? (screen.width < 352 ? 28 : 32) : large ? faces.balance.fontSize : faces.section.fontSize;
   // Android fits the native glyphs. RN Web ignores adjustsFontSizeToFit.
   const fit =
     Platform.OS === 'web' && width > 0 && value.length > 4
-      ? Math.min(large ? faces.balance.fontSize : faces.section.fontSize, Math.floor(width / (value.length * 0.6)))
+      ? Math.min(target, Math.floor(width / (value.length * 0.58)))
       : undefined;
   return (
     <Animated.View
@@ -808,6 +809,7 @@ export function Amount({
         numberOfLines={1}
         tone={tone}
         style={[
+          display && { fontSize: target },
           center && { textAlign: 'center' },
           fit ? { fontSize: fit, letterSpacing: fit > 24 ? -1 : 0 } : undefined,
         ]}

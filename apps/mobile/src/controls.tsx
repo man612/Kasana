@@ -1,6 +1,6 @@
 import { ChevronDown, CalendarDays, Check, type LucideIcon } from 'lucide-react-native';
-import { useContext, useEffect, useState } from 'react';
-import { Keyboard, View, TextInput, useWindowDimensions } from 'react-native';
+import { useContext, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { Keyboard, Pressable, View, TextInput, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, useReducedMotion, withSpring } from 'react-native-reanimated';
 
 import { Calendar } from './calendar';
@@ -70,7 +70,7 @@ export function Segment({ items, value, select, label = 'Jenis transaksi' }: Sel
             <T
               face="body"
               tone={k === value ? colors.ink : glass.label}
-              style={{ fontSize: tall ? 17 : 16, flexShrink: 1, textAlign: 'center' }}
+              style={{ fontSize: tall ? 15 : 14, flexShrink: 1, textAlign: 'center' }}
             >
               {items[k]}
             </T>
@@ -202,39 +202,70 @@ export function RupiahInput({
   const { width, fontScale } = useWindowDimensions();
   const attention = useFieldAttention();
   const text = value ? money(Number(value)).slice(2) : '';
-  const points = Math.max(18, Math.min(width < 350 ? 40 : 49, (width - 88) / (0.67 * fontScale * (text.length + 1))));
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const [available, measure] = useState(width - 136);
+  const [focus, setFocus] = useState(false);
+  const points = Math.max(
+    18,
+    Math.min(width < 350 ? 28 : 32, (available - 8) / (fontScale * (1.1 + text.length * 0.65))),
+  );
   return (
-    <View style={[s.row, { justifyContent: 'center', alignItems: 'baseline', gap: space.xs }]}>
-      <T face="section" style={{ fontSize: Math.max(17, points * 0.57) }} tone={colors.accent}>
+    <Pressable
+      accessible={false}
+      onPress={() => input.current?.focus()}
+      onLayout={(e) => measure(e.nativeEvent.layout.width)}
+      style={[s.row, { alignItems: 'baseline', minHeight: 50, gap: space.xs }]}
+    >
+      <T face="section" style={{ fontSize: Math.max(15, points * 0.62) }} tone={colors.paper}>
         Rp
       </T>
       <TextInput
-        {...attention}
+        ref={input}
+        onFocus={() => {
+          attention.onFocus();
+          setFocus(true);
+        }}
+        onBlur={() => {
+          attention.onBlur();
+          setFocus(false);
+        }}
         accessibilityLabel={title}
         value={text}
         onChangeText={(v) => change(v.replace(/\./g, ''))}
         placeholder="0"
-        placeholderTextColor={colors.muted}
+        placeholderTextColor="#D4DFFF"
         keyboardType="number-pad"
-        selectionColor={colors.accent}
+        selectionColor="#FFFFFF85"
+        cursorColor={colors.paper}
         keyboardAppearance="dark"
         style={{
+          flex: 1,
+          minWidth: 0,
+          outlineWidth: 0,
           fontFamily: 'JakartaBold',
           fontSize: points,
-          borderRadius: radius.control,
-          color: colors.text,
-          textAlign: 'center',
-          minHeight: 54,
-          width: Math.max(
-            48,
-            Math.ceil(points * fontScale * (value.length * 0.65 + (text.length - value.length) * 0.32 + 0.12)),
-          ),
-          maxWidth: '88%',
+          color: colors.paper,
+          textAlign: 'left',
+          minHeight: 50,
           fontVariant: ['tabular-nums'],
           padding: 0,
         }}
       />
-    </View>
+      {focus && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            left: 0,
+            bottom: 0,
+            width: 26,
+            height: 3,
+            borderRadius: 2,
+            backgroundColor: colors.paper,
+          }}
+        />
+      )}
+    </Pressable>
   );
 }
 

@@ -49,13 +49,17 @@ try {
   await p.getByLabel('Tambah transaksi', { exact: true }).click();
   await checkKind();
   await fill('Nominal (Rp)', '12500');
-  await p.getByTestId('oyen-focused').waitFor();
+  const entryFold = p.getByTestId('entry-fold');
+  await entryFold.getByTestId('oyen-focused').waitFor();
+  const field = await entryFold.getByLabel('Nominal (Rp)').boundingBox();
+  assert.ok(field.height >= 48);
+  assert.ok(field.x + field.width <= (await entryFold.getByTestId('oyen-focused').boundingBox()).x);
   await p.getByTestId('entry-light').waitFor();
   assert.equal(await p.getByRole('radio', { name: 'Keluar', exact: true }).getAttribute('aria-checked'), 'true');
   await p.getByLabel('Pembayaran, Tunai', { exact: true }).waitFor();
   await fill('Catatan', 'Makan siang');
   await click('Periksa transaksi');
-  await p.getByTestId('oyen-checking').waitFor();
+  await entryFold.getByTestId('oyen-checking').waitFor();
   await p.getByText('DRAF', { exact: true }).waitFor();
   await p.waitForFunction(() => {
     const key = document.querySelector('[aria-label="Simpan transaksi"]');
@@ -115,6 +119,16 @@ try {
   const bars = p.getByTestId('trend-bars');
   await bars.waitFor();
   const checkCharts = async () => {
+    const fold = p.getByTestId('balance-fold');
+    const balance = await fold.getByText('Rp487.500', { exact: true }).boundingBox();
+    const mascot = await fold.getByLabel('Elus Oyen', { exact: true }).boundingBox();
+    const handle = await eye('Buka dompet').boundingBox();
+    const card = await eye('Angkat kartu Dompet').boundingBox();
+    assert.ok(balance.y + balance.height <= card.y);
+    assert.ok(handle.y + handle.height <= mascot.y);
+    assert.ok(mascot.y + mascot.height <= card.y + 1);
+    for (const box of [handle, mascot, card]) assert.ok(box.width >= 48 && box.height >= 48);
+
     for (const id of ['net-flow', 'spending-categories']) {
       const box = await p.getByTestId('widget-' + id).boundingBox();
       assert.ok(Math.abs(box.width - box.height) < 1, id + ' should be square');
@@ -416,7 +430,14 @@ try {
     }
     await fill('Catatan', note);
     await click('Periksa transaksi');
-    await click('Simpan transaksi');
+    if (attempts.length === 0) {
+      // A same-turn double tap must not append two commands to the book.
+      await eye('Simpan transaksi').evaluate((button) => {
+        button.click();
+        button.click();
+      });
+      await p.getByText('1 transaksi menunggu', { exact: true }).waitFor();
+    } else await click('Simpan transaksi');
     await p.getByText('Kirim ulang', { exact: true }).waitFor();
   };
   await addExpense('500', 'Percobaan pertama');
@@ -702,6 +723,10 @@ try {
   await p.getByRole('radio', { name: 'Masuk', exact: true }).click();
   await checkKind();
   await fill('Nominal (Rp)', '123456789012');
+  await p.waitForFunction(() => {
+    const field = document.querySelector('[aria-label="Nominal (Rp)"]');
+    return field?.value === '123.456.789.012' && field.scrollWidth <= field.clientWidth + 1;
+  });
   await fill('Catatan', 'Pendapatan toko keluarga');
   await click('Periksa transaksi');
   await click('Simpan transaksi');

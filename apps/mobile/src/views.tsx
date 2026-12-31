@@ -34,8 +34,7 @@ import { CashFlow, CompareMonths, TrendBars } from './cash-flow';
 import { Spending, HistoryLine } from './charts';
 import { Segment } from './controls';
 import { deviceBook } from './device-book';
-import { FlipLedger } from './kinetik-ledger';
-import { CashStroke } from './kinetik-ledger';
+import { FlipLedger, CashStroke } from './kinetik-ledger';
 import {
   categoryName,
   money,
@@ -51,7 +50,7 @@ import {
   type Summary,
 } from './ledger';
 import { CategoryDial } from './ledger-edge';
-import { Oyen, Companion } from './mascot';
+import { Oyen } from './mascot';
 import { accents, ink, dataBlue, categoryInk, panelShape, widgetTone } from './ui';
 import { Loading } from './ui';
 import {
@@ -59,7 +58,6 @@ import {
   ReviewRow,
   entryStyle,
   blueLabel,
-  cashTone,
   Empty,
   Tap,
   Button,
@@ -80,6 +78,7 @@ import { Wealth } from './wealth';
 import { SummaryTile } from './widget-editor';
 import { dashboardRows, type Placement, type WidgetId } from './widgets';
 export function Balance({
+  flush = false,
   layout,
   recent,
   edit,
@@ -97,6 +96,7 @@ export function Balance({
   accountIds,
   categories,
 }: {
+  flush?: boolean;
   layout: Placement[];
   recent: ReactNode;
   edit: () => void;
@@ -115,7 +115,7 @@ export function Balance({
   toggle: () => void;
 }) {
   const accent = useContext(Accent);
-  const { look } = useContext(Companion);
+
   const [analysis, setAnalysis] = useState('expense');
   const [compare, turn] = useState(false);
   const [month, chooseMonth] = useState(5);
@@ -252,10 +252,23 @@ export function Balance({
     switch (id) {
       case 'balance-trend':
         return (
-          <BalancePocket accounts={accounts} lights={lights} hidden={hidden} open={openAccount}>
+          <BalancePocket
+            flush={flush}
+            accounts={accounts}
+            lights={lights}
+            hidden={hidden}
+            open={openAccount}
+            companion={{
+              pending,
+              joy,
+              empty: !accountIds,
+              lift: accountIds ? () => expand(true) : undefined,
+              stacked: show(total).length * 15 * fontScale > Math.min(width, 500) - (narrow ? 118 : 145),
+            }}
+          >
             <View style={s.spread}>
               <View style={[s.row, { gap: space.xs, flexShrink: 1 }]}>
-                <T face="button" tone={colors.muted}>
+                <T face="button" tone={colors.paper}>
                   Saldo gabungan
                 </T>
                 <Tap
@@ -271,30 +284,17 @@ export function Balance({
                   {hidden ? <EyeOff size={20} color={colors.paper} /> : <Eye size={20} color={colors.paper} />}
                 </Tap>
               </View>
-              {!look.hidden && (
-                <View style={s.grow}>
-                  <Oyen
-                    roam
-                    size={35}
-                    empty={!accountIds}
-                    nap={hidden}
-                    pending={pending}
-                    joy={joy}
-                    lift={accountIds ? () => expand(true) : undefined}
-                  />
-                </View>
-              )}
             </View>
-            <View style={{ paddingRight: accounts.length && !hidden ? 34 : 0 }}>
-              <Amount value={show(total)} large tone={colors.paper} />
+            <View style={{ marginTop: -7 }}>
+              <Amount value={show(total)} large display tone={colors.paper} />
             </View>
           </BalancePocket>
         );
       case 'cash-flow':
         return (
-          <View style={{ ...panelShape, backgroundColor: colors.panel }}>
+          <View style={{ gap: 4 }}>
             <MonthNav
-              compact={narrow}
+              compact={width < 320}
               dashboard
               first={localTime(span.from, zone)}
               offset={offset}
@@ -303,7 +303,8 @@ export function Balance({
             <View
               style={{
                 flexDirection: stacked ? 'column' : 'row',
-                gap: space.xs,
+                gap: space.sm,
+                backgroundColor: 'transparent',
                 borderRadius: 22,
                 overflow: 'hidden',
               }}
@@ -313,22 +314,34 @@ export function Balance({
                   Icon = income ? ArrowDownLeft : ArrowUpRight,
                   { surface, ink: tone } =
                     accent === accents.vivid && !!accountIds && !hidden
-                      ? cashTone[k]
+                      ? { surface: income ? '#13332C' : '#1D2A4B', ink: income ? '#41E5B5' : '#9BBEFF' }
                       : { surface: colors.raised, ink: income ? colors.paper : accent.signal };
                 const canOpen = !!accountIds && (!deviceBook || !income);
                 const style = {
                   ...(!stacked && { flex: 1 }),
                   backgroundColor: surface,
-                  borderRadius: radius.control,
-                  padding: space.md,
-                  minHeight: 80,
+                  borderRadius: 20,
+                  paddingHorizontal: narrow ? 12 : 16,
+                  paddingVertical: 9,
+                  minHeight: 76,
                   justifyContent: 'center' as const,
                   gap: space.xs,
                 };
                 const content = (
                   <>
-                    <View style={[s.row, { gap: space.xs }]}>
-                      <Icon color={tone} size={18} strokeWidth={1.9} />
+                    <View style={[s.row, { gap: 6 }]}>
+                      <View
+                        style={{
+                          width: 22,
+                          height: 22,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          borderRadius: 11,
+                          backgroundColor: tone + '26',
+                        }}
+                      >
+                        <Icon color={tone} size={16} strokeWidth={2.2} />
+                      </View>
                       <T face="button" tone={tone}>
                         {income ? 'Masuk' : 'Keluar'}
                       </T>
@@ -343,7 +356,7 @@ export function Balance({
                         <View style={{ marginTop: 3 }}>
                           <CashStroke
                             fraction={summary.data[k] / Math.max(summary.data.income, summary.data.expense)}
-                            tone={tone}
+                            tone={accent === accents.vivid && !income ? '#5989FF' : tone}
                             surface={surface}
                           />
                         </View>
@@ -414,7 +427,7 @@ export function Balance({
           />
         );
       case 'latest-records':
-        return recent;
+        return <View style={{ paddingTop: narrow ? 16 : 8 }}>{recent}</View>;
       case 'net-worth':
         return (
           <Wealth
@@ -511,20 +524,48 @@ export function Balance({
     <Enter>
       <View style={{ marginHorizontal: narrow ? -space.sm : 0, gap: space.sm }}>
         {!layout.some((item) => item.id === 'balance-trend') && (
-          <Button
-            title={hidden ? 'Tampilkan saldo' : 'Sembunyikan saldo'}
-            icon={hidden ? EyeOff : Eye}
-            variant="link"
-            onPress={() => {
-              turn(false);
-              toggle();
-            }}
-          />
+          <View style={s.spread}>
+            <Oyen
+              size={42}
+              pending={pending}
+              nap={hidden}
+              joy={joy}
+              lift={accountIds ? () => expand(true) : undefined}
+            />
+            <Button
+              title={hidden ? 'Tampilkan saldo' : 'Sembunyikan saldo'}
+              icon={hidden ? EyeOff : Eye}
+              variant="link"
+              onPress={() => {
+                turn(false);
+                toggle();
+              }}
+            />
+          </View>
         )}
         {rows.map((row, i) => {
           if (joined && i === trendRow - 1) return null;
           const key = row.map((item) => item.id).join('/');
-          if (i !== trendRow) return <View key={key}>{renderRow(row)}</View>;
+          if (i !== trendRow)
+            return (
+              <View
+                key={key}
+                style={
+                  i === 0 && flush
+                    ? {
+                        marginHorizontal: narrow ? -12 : -20,
+                        paddingBottom: 8,
+                        borderBottomLeftRadius: 28,
+                        borderBottomRightRadius: 28,
+                        overflow: 'hidden',
+                        backgroundColor: colors.raised,
+                      }
+                    : undefined
+                }
+              >
+                {renderRow(row)}
+              </View>
+            );
           const overview = joined ? (
             <View style={{ gap: space.sm }}>
               {renderRow(rows[i - 1])}
@@ -592,7 +633,7 @@ export function Entries({
       style={
         recent
           ? {
-              backgroundColor: colors.raised,
+              backgroundColor: colors.panel,
               borderRadius: 22,
               overflow: 'hidden',
               paddingHorizontal: space.md,
@@ -643,7 +684,7 @@ export function Entries({
           <T
             tone={incoming && !hidden ? tone : colors.text}
             face="button"
-            style={recent ? { fontSize: compactList ? 14 : 15, fontFamily: 'JakartaDemi' } : undefined}
+            style={recent ? { fontSize: 14, fontFamily: 'JakartaDemi' } : undefined}
             adjustsFontSizeToFit
             numberOfLines={1}
           >
@@ -668,7 +709,7 @@ export function Entries({
               accessibilityRole="button"
               accessibilityHint={recent && !hidden ? [account?.name, time.slice(11, 16), zone].join(' ') : undefined}
               onPress={() => select(row)}
-              style={[s.row, recent ? { minHeight: 64, gap: 10, paddingVertical: 6 } : { minHeight: 54 }]}
+              style={[s.row, recent ? { minHeight: 60, gap: 10, paddingVertical: 6 } : { minHeight: 54 }]}
             >
               <View
                 style={[
@@ -704,8 +745,8 @@ export function Entries({
                   style={
                     recent
                       ? {
-                          fontSize: compactList ? 15 : 16,
-                          lineHeight: compactList ? 20 : 22,
+                          fontSize: compactList ? 14 : 15,
+                          lineHeight: compactList ? 19 : 21,
                           fontFamily: 'JakartaDemi',
                         }
                       : undefined

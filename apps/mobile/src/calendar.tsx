@@ -10,6 +10,7 @@ import Animated, {
   ReduceMotion,
 } from 'react-native-reanimated';
 
+import { PeriodStroke } from './kinetik-ledger';
 import { calendarDays, localTime, period, type Zone, type Entry } from './ledger';
 import { accents, Sheet, dashboardBlue, Tap, Button, Card, T, s, colors, radius, space } from './ui';
 
@@ -55,7 +56,7 @@ export function MonthNav({
   if (dashboard) {
     return (
       <>
-        <View style={[s.spread, { paddingLeft: space.lg, paddingRight: space.xs, minHeight: 56 }]}>
+        <View style={[s.spread, { paddingLeft: space.sm, minHeight: 48 }]}>
           <Tap
             accessibilityRole="button"
             accessibilityLabel={'Pilih bulan, ' + label}
@@ -64,13 +65,16 @@ export function MonthNav({
             style={[s.grow, s.row, { minHeight: 48, gap: space.xs }]}
           >
             <Animated.View style={[s.row, { flexShrink: 1, gap: space.xs }, slide]}>
-              <T face="section" style={{ flexShrink: 1 }} accessibilityLiveRegion="polite">
-                {label}
-              </T>
+              <View style={{ flexShrink: 1 }}>
+                <T face="section" style={{ flexShrink: 1 }} accessibilityLiveRegion="polite">
+                  {label}
+                </T>
+                <PeriodStroke key={monthNumber} />
+              </View>
               <ChevronDown color={colors.muted} size={17} />
             </Animated.View>
           </Tap>
-          <View style={[s.row, { gap: 0 }]}>
+          <View style={[s.row, { gap: 0, backgroundColor: colors.panel, borderRadius: radius.round }]}>
             {[-1, 1].map((delta) => {
               const Icon = delta < 0 ? ChevronLeft : ChevronRight;
               const disabled = delta < 0 ? monthNumber <= 2000 * 12 : offset >= 0;
@@ -87,12 +91,12 @@ export function MonthNav({
                 >
                   <View
                     style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: 17,
+                      width: 36,
+                      height: 36,
+                      borderRadius: 18,
                       alignItems: 'center',
                       justifyContent: 'center',
-                      backgroundColor: disabled ? colors.raised : colors.paper,
+                      backgroundColor: disabled ? colors.panel : colors.paper,
                     }}
                   >
                     <Icon size={19} color={disabled ? colors.text : colors.ink} />
