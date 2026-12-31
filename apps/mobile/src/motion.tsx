@@ -29,15 +29,18 @@ const Touch = Animated.createAnimatedComponent(Pressable);
 export function Tap({
   style,
   feedback = false,
+  anchored = false,
   onPress,
   ...props
-}: Omit<PressableProps, 'style'> & { style?: StyleProp<ViewStyle>; feedback?: boolean }) {
+}: Omit<PressableProps, 'style'> & { style?: StyleProp<ViewStyle>; feedback?: boolean; anchored?: boolean }) {
   const reduced = useReducedMotion();
   const down = useSharedValue(0);
   const disabled = props.disabled;
   const response = useAnimatedStyle(() => ({
     opacity: disabled ? 0.46 : 1 - down.value * 0.15,
-    transform: [{ translateY: reduced ? 0 : down.value * 1.4 }, { scale: 1 - down.value * (reduced ? 0 : 0.055) }],
+    transform: anchored
+      ? []
+      : [{ translateY: reduced ? 0 : down.value * 1.4 }, { scale: 1 - down.value * (reduced ? 0 : 0.055) }],
   }));
   return (
     <Touch

@@ -194,7 +194,7 @@ export function BalancePocket({
     if (hidden) raise(false);
   }, [expanded, lift, reduced, hidden]);
   // The sleeve obscures the lower part of a full, unscaled bank card.
-  const gap = Math.max(78, Math.round(deckWidth * 0.5));
+  const gap = Math.max(84, Math.round(deckWidth * 0.56));
   const edge = Math.max(48, deckWidth * 0.245);
   // All slots share one layout, including when a longer name slides into view.
   const spaceForName = width - deckWidth - 48 - 10 - (screen < 352 ? 16 : 20);
@@ -208,6 +208,9 @@ export function BalancePocket({
   const link = useAnimatedStyle(() => ({
     opacity: reduced ? 1 : 1 - Math.min(0.45, Math.abs(drag.get()) / 220),
     transform: [{ translateX: reduced ? 0 : drag.get() * 0.042 }],
+  }));
+  const sleeve = useAnimatedStyle(() => ({
+    transform: [{ translateY: reduced ? 0 : lift.get() * 8 + Math.abs(drag.get()) * 0.026 }],
   }));
   const caret = useAnimatedStyle(() => ({ transform: [{ rotateZ: lift.get() * 180 + 'deg' }] }));
   function change(i: number) {
@@ -298,17 +301,26 @@ export function BalancePocket({
                   />
                 ))}
               </View>
-              <View
+              <Animated.View
                 pointerEvents="none"
-                style={{ position: 'absolute', left: 5, right: 4, bottom: -59, height: 74, overflow: 'hidden' }}
+                style={[
+                  {
+                    position: 'absolute',
+                    left: 0,
+                    bottom: -deckWidth * 0.047,
+                    width: deckWidth,
+                    height: deckWidth / 3,
+                  },
+                  sleeve,
+                ]}
               >
                 <Image
                   accessible={false}
-                  source={require('../assets/folio/indigo.webp')}
-                  resizeMode="stretch"
-                  style={{ width: '100%', height: 74 }}
+                  source={require('../assets/ink/saku.webp')}
+                  fadeDuration={0}
+                  style={{ width: '100%', height: '100%' }}
                 />
-              </View>
+              </Animated.View>
               {count > 2 && (
                 <Tap
                   accessibilityRole="button"

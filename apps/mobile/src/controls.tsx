@@ -4,6 +4,7 @@ import { Keyboard, Pressable, View, TextInput, useWindowDimensions } from 'react
 import Animated, { useAnimatedStyle, useSharedValue, useReducedMotion, withSpring } from 'react-native-reanimated';
 
 import { Calendar } from './calendar';
+import { LedgerInk } from './ink';
 import { localTime, money, type Zone } from './ledger';
 import { useFieldAttention } from './mascot';
 import {
@@ -90,9 +91,18 @@ export function Pick({
   inline = false,
   entry = false,
   fullWidth = false,
-}: { title: string; icon: LucideIcon; inline?: boolean; entry?: boolean; fullWidth?: boolean } & Selection) {
+  categoryKeys,
+}: {
+  title: string;
+  icon: LucideIcon;
+  inline?: boolean;
+  entry?: boolean;
+  fullWidth?: boolean;
+  categoryKeys?: Record<string, string>;
+} & Selection) {
   const { fontScale, width } = useWindowDimensions();
   const accent = useContext(Accent);
+  const illustrated = categoryKeys && accent === accents.vivid;
   const selectedFill = accent === accents.vivid ? selectedBlue : accent.action;
   const horizontal = inline && fontScale <= 1.25;
   const [open, setOpen] = useState(false);
@@ -131,7 +141,11 @@ export function Pick({
         ]}
       >
         <View style={[s.row, { gap: space.sm }, horizontal && s.grow]}>
-          <Icon size={sizes.smallIcon} color={entry ? entrySurface.subtle : colors.accent} />
+          {illustrated ? (
+            <LedgerInk size={20} category={categoryKeys[value]} />
+          ) : (
+            <Icon size={sizes.smallIcon} color={entry ? entrySurface.subtle : colors.accent} />
+          )}
           <T
             face={entry && horizontal ? 'body' : 'caption'}
             tone={entry ? (horizontal ? colors.text : entrySurface.subtle) : colors.muted}
@@ -175,7 +189,11 @@ export function Pick({
                     close();
                   }}
                 >
-                  <Icon color={key === value ? accent.glyph : colors.muted} size={sizes.icon} />
+                  {illustrated ? (
+                    <LedgerInk size={32} category={categoryKeys[key]} />
+                  ) : (
+                    <Icon color={key === value ? accent.glyph : colors.muted} size={sizes.icon} />
+                  )}
                   <T style={s.grow} tone={key === value ? accent.glyph : colors.text}>
                     {name}
                   </T>

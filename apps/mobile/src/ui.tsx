@@ -194,19 +194,10 @@ export function EntryHeading({ kind, label }: { kind: keyof typeof entryStyle; l
   const { icon: Icon } = entryStyle[kind];
   const tone = colors.ink;
   return (
-    <View style={[s.spread, { flexWrap: 'wrap' }]}>
-      <View style={[s.row, { gap: space.xs }]}>
-        <Icon color={tone} size={sizes.icon} />
-        <T face="button" tone={tone}>
-          {label}
-        </T>
-      </View>
-      <T
-        face="label"
-        tone={colors.ink}
-        style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12, backgroundColor: '#00000012' }}
-      >
-        DRAF
+    <View style={[s.row, { gap: space.xs }]}>
+      <Icon color={tone} size={sizes.icon} />
+      <T face="button" tone={tone} style={{ flexShrink: 1 }}>
+        {label}
       </T>
     </View>
   );

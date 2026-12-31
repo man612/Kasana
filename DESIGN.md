@@ -115,3 +115,10 @@ Yasman menolak draf `d8811a92c`. Ia masih melihat susunan lama dan huruf terlalu
 - Sediakan ruang tersendiri di kanan total untuk Oyen. Posisi akhir gestur menentukan pembukaan Analisis. Kepala, kaki dan tepi saku mengikuti satu tarikan dengan perpindahan maksimal 17 dp. Animasi napas kepala tetap independen. Di bawah modal yang menampilkan Oyen, sembunyikan juga kaki. Tombol Analisis bisa dipakai tanpa gestur dan saat Oyen dimatikan.
 - Untuk buku yang belum memiliki tata letak, gunakan tinggi awal di bawah 790 dp untuk mendahulukan Transaksi terbaru sesudah Dompet. Pertahankan label Semua waktu. Periode tetap bersama Masuk dan Keluar, diikuti dua ringkasan persegi jika muat. Hormati susunan tersimpan dan opsi Lebarkan. Ini keputusan uji, masih menunggu penilaian Yasman.
 - Di Catat dan Periksa, kelompokkan nominal pendek dalam bidang putih di samping karakter. Beri baris tersendiri untuk angka panjang. Tetap pisahkan DRAF dari status setelah penyimpanan. Pertahankan alur dan rekening sumber yang diperiksa pengguna.
+
+## Draf 2D untuk Android ringan · 1 Januari 2027 WIB
+
+- Yasman menolak percobaan karakter 3D bermoncong panjang. Arah eksplorasi berikut menggunakan siluet lebar, telinga segitiga dan mata besar. Empat gambar utuh memuat cakar, pipi dan ekspresi. Pertahankan jarak bebas untuk nominal. Belum ada persetujuan desain.
+- Di Dasbor dan Catat, tepi bidang mengikuti cakar. Tatapan merespons kartu atau input. Lambaian dapat dipicu elusan atau konfirmasi penyimpanan. Saat gerak dikurangi, pertahankan fungsi tarik dan tombol Analisis tanpa perpindahan tepi. Jangan mengirim isi kolom ke animasi.
+- Dompet memakai lapisan kain biru di depan gambar kartu asli. Di tema Warna, gambar kategori memakai kosakata visual yang sama di daftar, formulir, dan pemilih. Ikon navigasi dan kontrol tetap Lucide. Di mode privasi, hilangkan ilustrasi kategori dari daftar. DRAF dikelompokkan dengan waktu dan tetap ditulis eksplisit.
+- Editor dan kostum khusus masih memakai komponen lama untuk menjaga kompatibilitas. Cek kemampuan HP Android ringan, keterbacaan di perangkat dan konsistensi editor sebelum menganggap arah ini selesai.

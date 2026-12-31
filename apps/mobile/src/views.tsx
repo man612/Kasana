@@ -33,6 +33,7 @@ import { CashFlow, CompareMonths, TrendBars } from './cash-flow';
 import { Spending, HistoryLine } from './charts';
 import { Segment } from './controls';
 import { deviceBook } from './device-book';
+import { LedgerInk } from './ink';
 import { FlipLedger, CashStroke } from './kinetik-ledger';
 import {
   categoryName,
@@ -683,6 +684,7 @@ export function Entries({
           month: 'short',
           year: 'numeric',
         });
+        const ledgerKey = transfer ? 'transfer' : (parent?.key ?? category?.key ?? '');
         const badge = transfer ? ink.transfer : incoming ? ink.income : categoryInk(parent?.key ?? category?.key);
         const amount = (
           <T
@@ -718,34 +720,38 @@ export function Entries({
                 recent ? { minHeight: 60, gap: 12, paddingVertical: 7, paddingHorizontal: 4 } : { minHeight: 54 },
               ]}
             >
-              <View
-                style={[
-                  s.icon,
-                  { borderRadius: radius.round, backgroundColor: vivid ? tone + '24' : colors.panel },
-                  recent && {
-                    width: 40,
-                    height: 40,
-                    borderRadius: 20,
-                    backgroundColor: vivid && !hidden ? badge + '2B' : '#FFFFFF13',
-                  },
-                ]}
-              >
-                <Icon
-                  strokeWidth={1.8}
-                  size={sizes.icon}
-                  color={
-                    recent && vivid
-                      ? hidden
-                        ? colors.muted
-                        : badge === dataBlue
-                          ? '#7CA8FF'
-                          : badge
-                      : vivid || incoming
-                        ? tone
-                        : colors.paper
-                  }
-                />
-              </View>
+              {!hidden && vivid ? (
+                <LedgerInk category={ledgerKey} />
+              ) : (
+                <View
+                  style={[
+                    s.icon,
+                    { borderRadius: radius.round, backgroundColor: vivid ? tone + '24' : colors.panel },
+                    recent && {
+                      width: 40,
+                      height: 40,
+                      borderRadius: 20,
+                      backgroundColor: vivid && !hidden ? badge + '2B' : '#FFFFFF13',
+                    },
+                  ]}
+                >
+                  <Icon
+                    strokeWidth={1.8}
+                    size={sizes.icon}
+                    color={
+                      recent && vivid
+                        ? hidden
+                          ? colors.muted
+                          : badge === dataBlue
+                            ? '#7CA8FF'
+                            : badge
+                        : vivid || incoming
+                          ? tone
+                          : colors.paper
+                    }
+                  />
+                </View>
+              )}
               <View style={[s.grow, s.compact]}>
                 <T
                   numberOfLines={stacked || recent ? 2 : 1}

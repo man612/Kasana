@@ -185,7 +185,7 @@ export function OyenStudio() {
               disabled={!ready}
               onPress={() => tryOn(-1)}
             />
-            <Oyen panel size={120} />
+            <Oyen panel customize size={120} />
             <Button
               iconOnly
               title="Gaya berikutnya"

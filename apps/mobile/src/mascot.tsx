@@ -27,6 +27,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { storage } from './api';
+import { PocketInk, wearsOriginal } from './ink';
 import { Tap, motion } from './motion';
 import {
   expression,
@@ -180,7 +181,7 @@ function Drawing({
             height: size * 0.92,
             left: size * 0.49,
             bottom: size * 0.24,
-            transformOrigin: 'bottom',
+            transformOrigin: '50% 90%',
           },
           tailStyle,
         ]}
@@ -293,6 +294,7 @@ export function useOyenLayer(panel: boolean) {
 
 export function Oyen({
   onTop,
+  customize = false,
   tether,
   gaze,
   response,
@@ -308,6 +310,7 @@ export function Oyen({
   lift,
 }: {
   onTop?: boolean;
+  customize?: boolean;
   tether?: SharedValue<number>;
   gaze?: SharedValue<number>;
   response?: ComponentProps<typeof Animated.View>['style'];
@@ -373,6 +376,7 @@ export function Oyen({
   const stride = useSharedValue(0);
   const held = useSharedValue(false);
   const lane = useRef<ComponentRef<typeof View>>(null);
+  const ink = !customize && wearsOriginal(look);
   const wander = play && lively && !waiting && !happy;
   useEffect(() => {
     if (peek) {
@@ -455,7 +459,7 @@ export function Oyen({
   }, [joy, awake, waiting, hop, wag, blink]);
   useEffect(() => {
     if (!happy || waiting || !awake) return;
-    if (play) {
+    if (play && lively) {
       hop.value = withSequence(
         withTiming(-0.26, { duration: 74 }),
         withSpring(1, motion.spring),
@@ -469,7 +473,7 @@ export function Oyen({
     }
     const t = setTimeout(() => react(false), 850);
     return () => clearTimeout(t);
-  }, [happy, play, waiting, awake, wag, hop]);
+  }, [happy, play, lively, waiting, awake, wag, hop]);
   const dx = useSharedValue(0),
     dy = useSharedValue(0);
   const startX = useSharedValue(0),
@@ -537,18 +541,28 @@ export function Oyen({
       { scaleY: length },
     ],
   }));
-  const tilt = { asleep: 5, waiting: -9, focused: 8, checking: -5, curious: -8, idle: 0 }[mood];
-  const face = useAnimatedStyle(() => ({
-    transform: [
-      { translateY: (mood === 'focused' ? size * 0.055 : 0) - hop.value * size * 0.025 - breath.get() * size * 0.032 },
-      { rotate: (attached ? tilt * 0.5 : tilt) - hop.value * (attached ? 4 : 11) + wag.value * 4 + 'deg' },
-      { scaleY: 1 + 0.08 * hop.value },
-    ],
-  }));
+  const tilt = ink ? 0 : { asleep: 5, waiting: -9, focused: 8, checking: -5, curious: -8, idle: 0 }[mood];
+  const face = useAnimatedStyle(() =>
+    ink
+      ? {
+          transformOrigin: 'bottom',
+          transform: [{ scaleY: 1 + hop.get() * 0.08 + breath.get() * 0.023 }, { scaleX: 1 - hop.get() * 0.035 }],
+        }
+      : {
+          transform: [
+            {
+              translateY:
+                (mood === 'focused' ? size * 0.055 : 0) - hop.value * size * 0.025 - breath.get() * size * 0.032,
+            },
+            { rotate: (attached ? tilt * 0.5 : tilt) - hop.value * (attached ? 4 : 11) + wag.value * 4 + 'deg' },
+            { scaleY: 1 + 0.08 * hop.value },
+          ],
+        },
+  );
   const eye = useAnimatedStyle(() => ({ opacity: 1 - blink.value, transform: [{ scaleY: 1 - blink.value }] }));
   if (hidden || !ready) return null;
 
-  const frame = { width: Math.max(48, size * 1.25), height: Math.max(48, size * 0.98) };
+  const frame = { width: Math.max(48, size * (ink ? 1.4 : 1.25)), height: Math.max(48, size * 0.98) };
   const cat = !visible ? (
     <View style={frame} />
   ) : (
@@ -559,6 +573,7 @@ export function Oyen({
         accessibilityHint={canLift ? 'Tarik ke atas untuk membuka analisis' : undefined}
         accessibilityRole="button"
         feedback={!attached}
+        anchored={ink && attached}
         accessibilityActions={canLift ? [{ name: 'analysis', label: 'Buka analisis' }] : undefined}
         onAccessibilityAction={(e) => {
           if (e.nativeEvent.actionName === 'analysis') lift?.();
@@ -566,53 +581,73 @@ export function Oyen({
         onPress={() => stroke(false)}
         style={{ minWidth: 48, minHeight: 48, justifyContent: 'center', alignItems: 'center' }}
       >
-        <Animated.View pointerEvents="none" style={[{ width: size * 1.25, height: size * 0.98 }, pull]}>
+        <Animated.View
+          pointerEvents="none"
+          testID={ink && attached ? 'pocket-paws' : undefined}
+          style={[{ width: ink ? Math.round(size * 1.4) : size * 1.25, height: size * 0.98 }, pull]}
+        >
           {roam && size >= 64 && <Ripples size={size} />}
           <Animated.View style={response}>
             <Animated.View
               testID={attached ? 'pocket-head' : undefined}
-              style={[{ width: size, height: size * 0.98 }, face]}
+              style={[
+                { width: ink ? Math.round(size * 1.4) : size, height: size * 0.98, justifyContent: 'flex-end' },
+                face,
+              ]}
             >
-              <Drawing look={look} size={size} tailStyle={tail}>
-                {gaze && play && lively && !sleeping && !happy && (
-                  <>
-                    {look.left === 'cocoa' && <Glance x={0.282} size={size} gaze={gaze} />}
-                    {look.right === 'cocoa' && <Glance x={0.723} size={size} gaze={gaze} />}
-                  </>
-                )}
-                {[0.282, 0.723].map((x) => (
-                  <Animated.View
-                    key={x}
-                    style={[
-                      {
-                        position: 'absolute',
-                        top: size * 0.426,
-                        left: (x - 0.083) * size,
-                        width: size * 0.166,
-                        height: size * 0.202,
-                        backgroundColor: '#EF8527',
-                        borderRadius: size,
-                      },
-                      tint(coat),
-                      happy || sleeping ? { opacity: 1 } : eye,
-                    ]}
-                  >
-                    <View
-                      style={{
-                        transform: [{ rotate: sleeping ? '180deg' : '0deg' }],
-                        marginTop: size * (sleeping ? -0.025 : 0.07),
-                        borderTopWidth: Math.max(1, size * 0.022),
-                        borderColor: '#422210',
-                        borderRadius: size,
-                        height: size * 0.15,
-                      }}
-                    />
-                  </Animated.View>
-                ))}
-              </Drawing>
+              {ink ? (
+                <PocketInk
+                  size={size}
+                  asleep={sleeping}
+                  happy={happy && !waiting}
+                  watching={review || pending || mood === 'focused' || empty}
+                  gaze={gaze}
+                  blink={blink}
+                  tether={tether}
+                  animate={play && lively}
+                />
+              ) : (
+                <Drawing look={look} size={size} tailStyle={tail}>
+                  {gaze && play && lively && !sleeping && !happy && (
+                    <>
+                      {look.left === 'cocoa' && <Glance x={0.282} size={size} gaze={gaze} />}
+                      {look.right === 'cocoa' && <Glance x={0.723} size={size} gaze={gaze} />}
+                    </>
+                  )}
+                  {[0.282, 0.723].map((x) => (
+                    <Animated.View
+                      key={x}
+                      style={[
+                        {
+                          position: 'absolute',
+                          top: size * 0.426,
+                          left: (x - 0.083) * size,
+                          width: size * 0.166,
+                          height: size * 0.202,
+                          backgroundColor: '#EF8527',
+                          borderRadius: size,
+                        },
+                        tint(coat),
+                        happy || sleeping ? { opacity: 1 } : eye,
+                      ]}
+                    >
+                      <View
+                        style={{
+                          transform: [{ rotate: sleeping ? '180deg' : '0deg' }],
+                          marginTop: size * (sleeping ? -0.025 : 0.07),
+                          borderTopWidth: Math.max(1, size * 0.022),
+                          borderColor: '#422210',
+                          borderRadius: size,
+                          height: size * 0.15,
+                        }}
+                      />
+                    </Animated.View>
+                  ))}
+                </Drawing>
+              )}
             </Animated.View>
           </Animated.View>
-          {size >= 60 && !happy && <Signal size={size} mood={mood} />}
+          {!ink && size >= 60 && !happy && <Signal size={size} mood={mood} />}
         </Animated.View>
       </Tap>
     </GestureDetector>
@@ -625,7 +660,7 @@ export function Oyen({
       onLayout={({ nativeEvent }) => measure(nativeEvent.layout.width)}
       style={{
         height: peek ? 60 : size * 1.6,
-        paddingTop: peek ? 12 : 0,
+        paddingTop: peek ? (ink ? 0 : 12) : 0,
         justifyContent: peek ? 'flex-start' : 'center',
         overflow: 'hidden',
       }}

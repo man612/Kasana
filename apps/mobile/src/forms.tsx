@@ -9,6 +9,7 @@ import { DateControl, Pick, RupiahInput, Segment } from './controls';
 import { deviceBook } from './device-book';
 import { EntryAction } from './entry-action';
 import { Fold } from './fold';
+import { LedgerInk } from './ink';
 import {
   localTime,
   zones,
@@ -31,6 +32,7 @@ import {
 import { useFieldAttention } from './mascot';
 import {
   Accent,
+  accents,
   ink,
   radius,
   entrySurface,
@@ -344,15 +346,33 @@ export function TransactionForm({
                 <Amount large display tone={colors.ink} value={money(review.body.payload.amount)} />
               </View>
             </Fold>
-            <T face="caption" style={{ textAlign: 'center', fontSize: 14, paddingVertical: 12 }} tone={colors.text}>
-              {new Date(localTime(review.body.payload.time, zone)).toLocaleDateString('id-ID', {
-                day: 'numeric',
-                month: 'short',
-                year: 'numeric',
-                timeZone: 'UTC',
-              })}{' '}
-              · {localTime(review.body.payload.time, zone).slice(11, 16).replace(':', '.')} {zone}
-            </T>
+            <View
+              style={[
+                s.row,
+                { justifyContent: 'center', flexWrap: 'wrap', gap: 8, paddingHorizontal: 8, paddingVertical: 10 },
+              ]}
+            >
+              <View
+                style={[
+                  s.row,
+                  { backgroundColor: colors.panel, borderRadius: 10, gap: 4, paddingVertical: 4, paddingHorizontal: 8 },
+                ]}
+              >
+                {!hidden && accent === accents.vivid && <LedgerInk category="financial-expenses" size={22} />}
+                <T face="label" tone={colors.text}>
+                  DRAF
+                </T>
+              </View>
+              <T face="caption" style={{ textAlign: 'center', fontSize: 14 }} tone={colors.text}>
+                {new Date(localTime(review.body.payload.time, zone)).toLocaleDateString('id-ID', {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                  timeZone: 'UTC',
+                })}{' '}
+                · {localTime(review.body.payload.time, zone).slice(11, 16).replace(':', '.')} {zone}
+              </T>
+            </View>
             <View style={{ gap: space.md, paddingHorizontal: space.lg, paddingBottom: space.lg }}>
               <View style={s.line} />
               <ReviewRow icon={Wallet} label={isTransfer ? 'Dari' : 'Rekening'} value={source?.name} />
@@ -477,6 +497,7 @@ export function TransactionForm({
                   title="Kategori"
                   icon={Tags}
                   items={cats}
+                  categoryKeys={hidden ? undefined : Object.fromEntries(categories.map((c) => [c.id, c.key]))}
                   value={selected}
                   select={setCategory}
                 />

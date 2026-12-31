@@ -13,6 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Path, Defs, RadialGradient, Stop } from 'react-native-svg';
 
+import { wearsOriginal } from './ink';
 import { Companion, Oyen, useOyenLayer } from './mascot';
 import { pocketSeam } from './pocket-motion';
 import { Accent, colors, pocketTone, s, T, Tap } from './ui';
@@ -114,10 +115,11 @@ export function Fold({
     return Math.max(-1, Math.min(1, (drag?.get() ?? 0) / 84 - (liftProgress?.get() ?? 0) * 0.45));
   });
   const show = !look.hidden;
-  const size = panel ? (small ? 54 : 68) : Math.min(114, Math.round(width * 0.28));
+  const ink = wearsOriginal(look);
+  const size = panel ? (small ? 64 : 76) : Math.min(114, Math.round(width * 0.28));
   const stacked = show && (wideValue || fontScale > 1.16 || width < 284);
-  const graphic = Math.ceil(size * 1.44);
-  const center = width - Math.ceil(size * 0.86);
+  const graphic = Math.ceil(size * (ink ? 1.56 : 1.44));
+  const center = width - Math.ceil(size * (ink ? 0.8 : 0.86));
   const travel = useDerivedValue(() => {
     if (!lively) return 0;
     return 17 * pull.get() + pulse.get() * 3 + (liftProgress?.get() ?? 0) * 3;
@@ -125,7 +127,7 @@ export function Fold({
   const follow = useAnimatedStyle(() => ({
     transform: [
       { translateX: lively && drag ? drag.get() * 0.035 : 0 },
-      { rotate: (lively && drag ? drag.get() / 17 : 0) + directionOfEntry.get() * 4 + 'deg' },
+      { rotate: (lively && drag ? drag.get() / (ink ? 48 : 17) : 0) + directionOfEntry.get() * (ink ? 1 : 4) + 'deg' },
     ],
   }));
   const clasp = useAnimatedStyle(() => ({ transform: [{ translateY: -travel.get() }] }));
@@ -220,7 +222,15 @@ export function Fold({
       {show && (
         <Animated.View
           testID="pocket-grip"
-          style={[{ position: 'absolute', left: center - size / 2, bottom: 11 }, clasp]}
+          style={[
+            {
+              position: 'absolute',
+              left: center - size * (ink ? 0.7 : 0.5),
+              bottom: ink ? 14 - size * 0.105 : 11,
+              zIndex: ink ? 1 : 0,
+            },
+            clasp,
+          ]}
         >
           <Oyen
             onTop={onTop}
@@ -249,7 +259,7 @@ export function Fold({
               <Seam animatedProps={seam} fill={colors.raised} />
             </Svg>
           </View>
-          {onTop && dressed && (
+          {!ink && onTop && dressed && (
             <Animated.View
               testID="pocket-paws"
               pointerEvents="none"
