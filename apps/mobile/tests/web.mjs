@@ -614,9 +614,16 @@ try {
   await eye('Cari di jurnal').waitFor();
   await p.getByRole('tab', { name: 'Akun', exact: true }).click();
   await eye(next).waitFor();
-  await eye('Periksa kartu').click();
-  await eye('Buka jurnal rekening').waitFor();
-  await eye('Kembalikan kartu').click();
+  // Re-entering the tab must not leave the face above a zero-height
+  // gesture wrapper. Check the real hit areas before and after inspection.
+  for (let pass = 0; pass < 2; pass++) {
+    await eye('Periksa kartu').click();
+    await eye('Buka jurnal rekening').waitFor();
+    const face = await eye('Kembalikan kartu').boundingBox();
+    const controls = await eye('Kartu berikutnya').boundingBox();
+    assert.ok(face.y + face.height <= controls.y);
+    await eye('Kembalikan kartu').click();
+  }
   await eye(next).waitFor();
   await eye('Tambah transaksi').click();
   await click('Transfer');

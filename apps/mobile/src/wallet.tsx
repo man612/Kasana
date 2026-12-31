@@ -21,7 +21,7 @@ import Animated, {
   LinearTransition,
   FadeIn,
   FadeInUp,
-  ZoomIn,
+  withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -123,12 +123,19 @@ export function WalletStack({
       x.value = reduced ? 0 : withSpring(0, motion.spring);
     });
   if (parent) pan.blocksExternalGesture(parent);
+  // A transform-only entrance keeps the face in normal layout. ZoomIn on
+  // the nested view could leave it absolutely positioned after a tab switch.
+  const entrance = useSharedValue(reduced ? 1 : 0.96);
+  useEffect(() => {
+    entrance.set(reduced ? 1 : withTiming(1, { duration: motion.duration, easing: motion.ease }));
+  }, [entrance, reduced]);
   const move = useAnimatedStyle(() => {
     const distance = reduced ? 0 : x.value;
     const pull = distance / 112;
     return {
       transform: [
         { perspective: 1000 },
+        { scale: entrance.get() },
         { translateX: distance },
         { translateY: -11 * Math.abs(pull) },
         { rotateY: -15 * pull + 'deg' },
@@ -207,14 +214,7 @@ export function WalletStack({
               })}
             <GestureDetector gesture={pan}>
               <Animated.View style={move}>
-                <Animated.View
-                  entering={
-                    reduced
-                      ? undefined
-                      : ZoomIn.withInitialValues({ transform: [{ scale: 0.96 }] }).duration(motion.duration)
-                  }
-                  style={[w.card, artwork && { backgroundColor: '#0b182a' }]}
-                >
+                <View style={[w.card, artwork && { backgroundColor: '#0b182a' }]}>
                   {artwork ? (
                     <View style={{ width: '100%', aspectRatio: 1.586, position: 'absolute' }}>
                       <Cover account={account} />
@@ -262,7 +262,7 @@ export function WalletStack({
                       <Amount tone={face} value={show(account)} large />
                     </Tap>
                   </View>
-                </Animated.View>
+                </View>
               </Animated.View>
             </GestureDetector>
             <View style={[s.spread, { marginTop: space.sm, flexWrap: 'wrap' }]}>
