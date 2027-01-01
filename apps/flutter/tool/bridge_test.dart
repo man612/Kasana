@@ -117,6 +117,51 @@ void main() {
     await expectLater(sync.receive(bread, 0, 0, 81000), throwsA(anything));
     expect((await sync.db.read()).total, 82000);
     expect(await sync.available(), isEmpty);
+    Future<Json> breadRow() async =>
+        (await sync.server.journal(search: 'Roti')).single;
+    Future<void> edit(int amount) async {
+      await sync.server.submit(
+        sync.server.draft(
+          'edit',
+          a,
+          row: await breadRow(),
+          payload: {'amount': amount, 'note': 'Roti baru'},
+        ),
+      );
+      sync = await bridge();
+    }
+
+    expect((await sync.compare([bread])).values.single.status, CopyStatus.same);
+    await edit(3200);
+    final stale = (await sync.compare([await breadRow()])).values.single;
+    expect(stale.status, CopyStatus.changed);
+    expect(stale.after, 80800);
+    await edit(3300);
+    await expectLater(sync.apply(stale), throwsA(isA<Refusal>()));
+    expect(local.current.total, 82000);
+    final change = (await sync.compare([await breadRow()])).values.single;
+    expect(
+      (await sync.compare([
+        {...await breadRow(), 'accountId': b},
+      ])).values.single.status,
+      CopyStatus.blocked,
+    );
+    await sync.apply(change);
+    await expectLater(sync.apply(change), throwsStateError);
+    expect(local.current.total, 81700);
+    await sync.db.close();
+    local = await open();
+    sync = await bridge();
+    expect(local.current.total, 81700);
+    expect(local.current.lines, hasLength(3));
+    expect(
+      (await sync.db.history(sync.scope, change.old.id)).single.value,
+      -3000,
+    );
+    expect(
+      (await sync.compare([await breadRow()])).values.single.status,
+      CopyStatus.same,
+    );
     final second = session(Memory());
     final email = '${uuid.v4()}@example.test';
     await second.login(email, uuid.v4(), name: 'Dua');
@@ -149,7 +194,7 @@ void main() {
       a,
     );
     expect((await ServerBook.load(second)).accounts, isEmpty);
-    expect((await second.exchange('/accounts/$a'))['currentBalance'], 81000);
+    expect((await second.exchange('/accounts/$a'))['currentBalance'], 80700);
     expect(await (await ServerBook.load(second)).journal(bank: a), isNotEmpty);
     await expectLater(
       second.request(

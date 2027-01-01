@@ -379,14 +379,17 @@ extension _Transactions on _ServerPageState {
 
   Future<void> detail(Json row) async {
     final source = row['accountId'] as String;
+    final copy = copies[row['id']];
     final editable =
         row['transferNature'] == 'not_transfer' &&
         row['reviewVersion'] != null &&
         sources.containsKey(source);
     final actions = [
+      if (copy != null) 'Periksa salinan lokal',
       if (editable && planned) 'Konfirmasi rencana',
       if (editable && !planned) ...[
-        if (bridge?.eligible(row) == true) 'Salin ke buku lokal',
+        if (copy == null && bridge?.eligible(row) == true)
+          'Salin ke buku lokal',
         'Koreksi',
         'Atur tag',
         if (row['transactionType'] == 'expense') 'Refund',
@@ -417,6 +420,9 @@ extension _Transactions on _ServerPageState {
       ],
     );
     if (!mounted || result == null) return;
+    if (result == 'Periksa salinan lokal' && copy != null) {
+      return reviewCopy(copy);
+    }
     if (result == 'Salin ke buku lokal') return receiveRemote(row);
     if (result == 'Atur tag') {
       try {

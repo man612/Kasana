@@ -1,6 +1,14 @@
 # Lajur. • 1 Januari 2027 WIB
 
-## Flutter · pengelolaan dan pemeriksaan mutasi
+## Flutter · koreksi salinan
+
+Lanjutan [6f09dc8f9](https://github.com/man612/Kasana/commit/6f09dc8f960d3ac393694451540ed47c22a0d926). Lihat [alur koreksi](../apps/flutter/README.md), [pengujian lintas buku](../apps/flutter/tool/bridge_test.dart) dan [migrasi SQLite](../apps/flutter/test/protected_test.dart).
+
+- Setiap halaman jurnal server mendeteksi perbedaan nominal dan catatan transaksi tertaut. Setelah konfirmasi, data server dibaca ulang. Perubahan lokal dan riwayatnya masuk satu transaksi SQLite. Uji dua koreksi beruntun menolak nilai usang dan pengulangan, lalu memeriksa saldo Rp81.700 setelah membuka ulang.
+- Skema 3 mempertahankan data versi 1 dan 2. Tautan tanpa asal terverifikasi tidak menerima koreksi. Riwayat berada di perangkat. Perubahan kategori, tanggal, rekening, penghapusan dan transaksi transfer tidak disalin otomatis.
+- [Uji layar sempit](../apps/flutter/test/server_widget_test.dart) mencakup persetujuan koreksi. Tombol utama dapat membungkus teks panjang. Perangkat Android belum terhubung, uji iOS menunggu Mac.
+
+## Arsip · Flutter, pengelolaan dan pemeriksaan mutasi
 
 Lanjutan [357bf8d67](https://github.com/man612/Kasana/commit/357bf8d67c1505d42a6c165604e1706c6172374e) di `product/flutter-indonesia`. [CI dasar](https://github.com/man612/Kasana/actions/runs/53102972879) hijau. Dari Buku server uji, buka **Rencana, aset dan pengaturan**. Lihat [panduan](../apps/flutter/README.md), [menu](../apps/flutter/lib/organizer.dart) dan [matriks](FLUTTER-PARITAS.md).
 

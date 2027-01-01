@@ -25,6 +25,7 @@ void main() {
         await first.configure('private', 1);
         if (legacy) {
           // Recreate the pre-encryption schema for this synthetic fixture only.
+          await first.customStatement('DROP TABLE corrections');
           await first.customStatement('DROP TABLE links');
           await first.customStatement('PRAGMA user_version=1');
         }
@@ -47,6 +48,44 @@ void main() {
       },
     );
   }
+  test(
+    'Migrasi buku v2 mempertahankan tautan dan menolak asal tanpa bukti',
+    () async {
+      final dir = await Directory.systemTemp.createTemp();
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File('${dir.path}/versi2.db');
+      final vault = Memory();
+      final db = await openProtected(file, vault);
+      await db.account(0, const Account('Saku', 5000, 0));
+      final line = Line('Lama', -1000, 0, 0, DateTime.now().toUtc(), 'Tunai');
+      await db.receive('pemilik', 'id', line, 'asal');
+      await db.customStatement('DROP TABLE corrections');
+      await db.customStatement('ALTER TABLE links DROP COLUMN source');
+      await db.customStatement('PRAGMA user_version=2');
+      await db.close();
+      final next = await openProtected(file, vault);
+      addTearDown(next.close);
+      expect((await next.matches('pemilik', ['id']))['id'], (
+        id: line.id,
+        source: null,
+      ));
+      expect(await next.matches('lain', ['id']), isEmpty);
+      await expectLater(
+        next.correct(
+          'pemilik',
+          'id',
+          'asal',
+          line,
+          'Baru',
+          -2000,
+          DateTime.now(),
+        ),
+        throwsStateError,
+      );
+      expect((await next.read()).total, 4000);
+      expect(await next.history('pemilik', line.id), isEmpty);
+    },
+  );
   test('Batas halaman dengan waktu sama dan reservasi bersamaan', () async {
     final dir = await Directory.systemTemp.createTemp();
     addTearDown(() => dir.delete(recursive: true));

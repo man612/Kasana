@@ -48,6 +48,7 @@ class _ServerPageState extends State<ServerPage> {
   int offset = 0;
   bool hasNext = false;
   List<Json> rows = [], pending = [];
+  Map<String, CopyReview> copies = {};
   @override
   void initState() {
     super.initState();
@@ -67,6 +68,7 @@ class _ServerPageState extends State<ServerPage> {
 
   void clear() {
     snapshot = null;
+    copies = {};
     rows = [];
     pending = [];
     bank = null;
@@ -136,6 +138,7 @@ class _ServerPageState extends State<ServerPage> {
               (row) => fresh.accounts.any((a) => a['id'] == row['accountId']),
             )
             .toList();
+        copies = planned ? {} : await bridge?.compare(rows) ?? {};
         hasNext = data.length == pageSize;
         ready = true;
       }
@@ -389,7 +392,7 @@ class _ServerPageState extends State<ServerPage> {
               : row['note'],
         ),
         subtitle: txt(
-          '${dateLabel(localTime(DateTime.parse(row['time']), book.zone))} · ${sources[row['accountId']] ?? 'Rekening terkait'}',
+          "${dateLabel(localTime(DateTime.parse(row['time']), book.zone))} · ${sources[row['accountId']] ?? 'Rekening terkait'}${hidden ? '' : copyLabel(copies[row['id']])}",
           12,
           muted,
         ),

@@ -47,15 +47,66 @@ class BookController extends Notifier<Book> {
     await workspace.store?.record(line);
     state = next;
   });
-  Future<void> receive(String scope, String remote, Line line, int before) =>
-      _enqueue(() async {
-        if (state.balance(line.bank) != before || workspace.store == null) {
-          throw StateError('Saldo lokal berubah');
-        }
-        final next = state.refresh(workspace.clock()).post(line);
-        await workspace.store!.receive(scope, remote, line);
-        state = next;
-      });
+  Future<void> receive(
+    String scope,
+    String remote,
+    Line line,
+    int before,
+    String source,
+  ) => _enqueue(() async {
+    if (state.balance(line.bank) != before || workspace.store == null) {
+      throw StateError('Saldo lokal berubah');
+    }
+    final next = state.refresh(workspace.clock()).post(line);
+    await workspace.store!.receive(scope, remote, line, source);
+    state = next;
+  });
+  Future<void> correct(
+    String scope,
+    String remote,
+    String source,
+    Line old,
+    int before,
+    String title,
+    int value,
+  ) => _enqueue(() async {
+    final index = state.lines.indexOf(old);
+    if (index < 0 ||
+        old.transfer ||
+        value.sign != old.value.sign ||
+        value.abs() > maxValue ||
+        title.trim().isEmpty ||
+        state.balance(old.bank) != before ||
+        workspace.store == null) {
+      throw StateError('Periksa kembali salinan lokal');
+    }
+    final lines = state.lines.toList();
+    lines[index] = Line(
+      title,
+      value,
+      old.category,
+      old.bank,
+      old.at,
+      old.via,
+      id: old.id,
+    );
+    final next = Book(
+      accounts: state.accounts,
+      lines: lines,
+      zone: state.zone,
+      now: workspace.clock(),
+    );
+    await workspace.store!.correct(
+      scope,
+      remote,
+      source,
+      old,
+      title,
+      value,
+      next.now,
+    );
+    state = next;
+  });
   Future<void> add(Account account) => _enqueue(() async {
     final next = state.addAccount(account);
     await workspace.store?.account(state.accounts.length, account);

@@ -5,7 +5,70 @@ extension _Exchange on _ServerPageState {
       ? null
       : BookBridge(widget.local!, book);
   String get pairing =>
-      'Satu kali salin ke buku pilihan. Perubahan selanjutnya tetap terpisah. Buku lokal akan terkait dengan pengguna ${api.owner.actor} di ${api.origin.host}.';
+      'Salin satu kali. Koreksi nominal atau catatan perlu persetujuan terpisah. Buku lokal akan terkait dengan pengguna ${api.owner.actor} di ${api.origin.host}.';
+
+  String copyLabel(CopyReview? copy) => switch (copy?.status) {
+    CopyStatus.same => ' · Tersalin',
+    CopyStatus.changed => ' · Periksa koreksi',
+    CopyStatus.blocked => ' · Tautan terbatas',
+    null => '',
+  };
+
+  Future<void> reviewCopy(CopyReview copy) async {
+    final link = bridge!;
+    final old = copy.old;
+    final history = await link.db.history(copy.scope, old.id);
+    if (!mounted || hidden) return;
+    final canApply = copy.status == CopyStatus.changed;
+    final ok = await sheet<bool>(
+      context,
+      'Salinan lokal',
+      (c) => [
+        info('Rekening', link.book.banks[old.bank]),
+        info('Catatan lokal', old.title),
+        info('Nominal lokal', old.signed),
+        if (canApply) ...[
+          info('Catatan server', copy.title),
+          info('Nominal server', rp(copy.value)),
+          info('Saldo lokal awal', rp(copy.before)),
+          info('Saldo lokal akhir', rp(copy.after)),
+          txt(
+            'Hanya nominal dan catatan lokal yang diperbarui. Tanggal, metode dan kategori lokal tetap.',
+            13,
+            muted,
+          ),
+          gap(14),
+          LajurAction('Terapkan koreksi lokal', () => Navigator.pop(c, true)),
+        ] else
+          txt(
+            copy.status == CopyStatus.same ? 'Nominal dan catatan sudah sama.' : 'Tautan lama, rekening berbeda atau transaksi tidak didukung. Salinan lokal dipertahankan.',
+            13,
+            muted,
+          ),
+        if (history.isNotEmpty) ...[
+          gap(16),
+          txt('Sebelum koreksi · 10 terakhir', 14, mint),
+          for (final h in history)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(h.title),
+              subtitle: Text(
+                '${dateLabel(link.book.local(h.at))} · ${rp(h.value)}',
+              ),
+            ),
+        ],
+      ],
+    );
+    if (!mounted || ok != true || !canApply) return;
+    await run(() async {
+      try {
+        await link.apply(copy);
+        notice = 'Koreksi tersimpan di perangkat.';
+      } on StateError {
+        notice = 'Buku lokal berubah. Periksa kembali sebelum menyimpan.';
+      }
+    });
+  }
 
   Future<void> sendLocal() async {
     final link = bridge!;

@@ -19,8 +19,29 @@ const _payments = {
   'Autodebit': 'autoDebit',
 };
 
-/// Explicit one-time copies. Do not mirror deletes, corrections, opening
-/// balances or permissions. Only verified receipts close outgoing links.
+enum CopyStatus { same, changed, blocked }
+
+class CopyReview {
+  final Line old;
+  final String scope, remote, source, title;
+  final int before, value;
+  final CopyStatus status;
+  final Json _row;
+  CopyReview._(
+    this.scope,
+    this.remote,
+    this.source,
+    this.old,
+    this.before,
+    this.title,
+    this.value,
+    this.status,
+    Json row,
+  ) : _row = Map.unmodifiable(row);
+  int get after => before - old.value + value;
+}
+
+/// Only verified receipts close outgoing links. Correction approval is separate.
 class BookBridge {
   final BookController local;
   final ServerBook server;
@@ -77,7 +98,12 @@ class BookBridge {
       destinationBalance: accounts[destination],
       categoryId: category,
     );
-    final attempt = await db.reserve(scope, line.id, command['key']);
+    final attempt = await db.reserve(
+      scope,
+      line.id,
+      command['key'],
+      source: source,
+    );
     command['key'] = attempt;
     if (!line.transfer) command['body']['command'] = attempt;
     await queue.enqueue({...command, 'local': line.id});
@@ -110,6 +136,24 @@ class BookBridge {
       throw const Refusal(422);
     }
     final id = row['id'] as String;
+    final fresh = await _verified(row, id);
+    final note = (fresh['note'] as String?)?.trim() ?? '';
+    final line = Line(
+      note.isEmpty ? categories[category] : note,
+      rupiah(fresh['amount']) * (category == 3 ? 1 : -1),
+      category,
+      bank,
+      DateTime.parse(fresh['time']).toUtc(),
+      _payments.entries
+              .where((e) => e.value == fresh['paymentType'])
+              .firstOrNull
+              ?.key ??
+          'Lainnya',
+    );
+    await local.receive(scope, id, line, before, fresh['accountId']);
+  }
+
+  Future<Json> _verified(Json row, String id) async {
     final fresh = await server.session.exchange('/transactions/$id');
     if (!eligible(fresh) ||
         [
@@ -125,19 +169,73 @@ class BookBridge {
         ].any((k) => row[k] != fresh[k])) {
       throw const Refusal(409);
     }
-    final note = (fresh['note'] as String?)?.trim() ?? '';
-    final line = Line(
-      note.isEmpty ? categories[category] : note,
-      rupiah(fresh['amount']) * (category == 3 ? 1 : -1),
-      category,
-      bank,
-      DateTime.parse(fresh['time']).toUtc(),
-      _payments.entries
-              .where((e) => e.value == fresh['paymentType'])
-              .firstOrNull
-              ?.key ??
-          'Lainnya',
+    return fresh;
+  }
+
+  Future<Map<String, CopyReview>> compare(List<Json> page) async {
+    final owner = scope;
+    final matches = await db.matches(owner, [
+      for (final r in page) r['id'] as String,
+    ]);
+    if (matches.isEmpty) return {};
+    final ids = matches.values.map((e) => e.id).toSet();
+    final lines = {
+      for (final l in book.lines)
+        if (ids.contains(l.id)) l.id: l,
+    };
+    final result = <String, CopyReview>{};
+    for (final row in page) {
+      final id = row['id'] as String;
+      final link = matches[id];
+      if (link == null) continue;
+      final old = lines[link.id];
+      if (old == null || old.transfer) continue;
+      final source = row['accountId'] as String;
+      final note = (row['note'] as String?)?.trim() ?? '';
+      final title = note.isEmpty ? categories[old.category] : note;
+      final value =
+          rupiah(row['amount']) * (row['transactionType'] == 'income' ? 1 : -1);
+      final allowed =
+          source == link.source &&
+          eligible(row) &&
+          row['reviewVersion'] != null &&
+          old.value.sign == value.sign;
+      final status = !allowed
+          ? CopyStatus.blocked
+          : old.title.trim() == title && old.value == value
+          ? CopyStatus.same
+          : CopyStatus.changed;
+      result[id] = CopyReview._(
+        owner,
+        id,
+        source,
+        old,
+        book.balance(old.bank),
+        title,
+        value,
+        status,
+        row,
+      );
+    }
+    return result;
+  }
+
+  Future<void> apply(CopyReview proposal) async {
+    if (proposal.status != CopyStatus.changed ||
+        scope != proposal.scope ||
+        (await server.session.queue.pending()).isNotEmpty) {
+      throw const Refusal(409);
+    }
+    await _verified(proposal._row, proposal.remote);
+    if (scope != proposal.scope) throw const Refusal(409);
+    await local.correct(
+      scope,
+      proposal.remote,
+      proposal.source,
+      proposal.old,
+      proposal.before,
+      proposal.title,
+      proposal.value,
     );
-    await local.receive(scope, id, line, before);
   }
 }

@@ -10,7 +10,17 @@ class Ledger extends GeneratedDatabase {
   Ledger(super.executor);
   Ledger.open(File file) : super(NativeDatabase.createInBackground(file));
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
+  Future<void> _corrections() async {
+    // Old copies have no verified remote account. Never infer it from a name.
+    await customStatement('ALTER TABLE links ADD COLUMN source TEXT');
+    await customStatement('''CREATE TABLE corrections (
+      uuid TEXT NOT NULL REFERENCES journal(uuid), changed INTEGER NOT NULL,
+      prior_title TEXT NOT NULL, prior_value INTEGER NOT NULL,
+      title TEXT NOT NULL, value INTEGER NOT NULL)''');
+    await customStatement('CREATE INDEX corrections_line ON corrections(uuid)');
+  }
+
   Future<void> _links() => customStatement(
     'CREATE TABLE links (uuid TEXT PRIMARY KEY REFERENCES journal(uuid), scope TEXT NOT NULL, attempt TEXT NOT NULL UNIQUE, remote TEXT, UNIQUE(scope,remote))',
   );
@@ -34,13 +44,18 @@ class Ledger extends GeneratedDatabase {
         'CREATE TABLE prefs (name TEXT PRIMARY KEY, value INTEGER NOT NULL)',
       );
       await _links();
+      await _corrections();
     },
     onUpgrade: (_, from, to) async {
-      if (from != 1 || to != 2) throw StateError('Versi buku belum didukung');
-      // Reverse scan on (instant, rowid) resolves ties without a temporary sort.
-      await customStatement('DROP INDEX IF EXISTS journal_time');
-      await customStatement('CREATE INDEX journal_time ON journal(instant)');
-      await _links();
+      if (from < 1 || from > 2 || to != 3) {
+        throw StateError('Versi buku belum didukung');
+      }
+      if (from == 1) {
+        await customStatement('DROP INDEX IF EXISTS journal_time');
+        await customStatement('CREATE INDEX journal_time ON journal(instant)');
+        await _links();
+      }
+      await _corrections();
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys=ON'),
   );
@@ -91,22 +106,29 @@ class Ledger extends GeneratedDatabase {
     return {for (final row in rows) row.read<String>('uuid')};
   }
 
-  Future<String> reserve(String scope, String id, String attempt) =>
-      transaction(() async {
-        await _checkScope(scope);
-        await customStatement(
-          'INSERT INTO links(uuid,scope,attempt) VALUES(?,?,?) ON CONFLICT(uuid) DO NOTHING',
-          [id, scope, attempt],
-        );
-        final record = await customSelect(
-          'SELECT attempt,remote FROM links WHERE uuid=? AND scope=?',
-          variables: [Variable.withString(id), Variable.withString(scope)],
-        ).getSingle();
-        if (record.readNullable<String>('remote') != null) {
-          throw StateError('Sudah dikirim');
-        }
-        return record.read<String>('attempt');
-      });
+  Future<String> reserve(
+    String scope,
+    String id,
+    String attempt, {
+    String? source,
+  }) => transaction(() async {
+    await _checkScope(scope);
+    await customStatement(
+      'INSERT INTO links(uuid,scope,attempt,source) VALUES(?,?,?,?) ON CONFLICT(uuid) DO NOTHING',
+      [id, scope, attempt, source],
+    );
+    final record = await customSelect(
+      'SELECT attempt,remote,source FROM links WHERE uuid=? AND scope=?',
+      variables: [Variable.withString(id), Variable.withString(scope)],
+    ).getSingle();
+    if (record.readNullable<String>('source') != source) {
+      throw StateError('Rekening tujuan berubah');
+    }
+    if (record.readNullable<String>('remote') != null) {
+      throw StateError('Sudah dikirim');
+    }
+    return record.read<String>('attempt');
+  });
   Future<void> confirm(String scope, String id, String? remote) =>
       transaction(() async {
         if (remote == null) {
@@ -124,12 +146,95 @@ class Ledger extends GeneratedDatabase {
         );
         if (n != 1) throw StateError('Bukti tidak sesuai buku');
       });
-  Future<void> receive(String scope, String remote, Line line) =>
+  Future<void> receive(String scope, String remote, Line line, String source) =>
       transaction(() async {
         await record(line);
-        await reserve(scope, line.id, line.id);
+        await reserve(scope, line.id, line.id, source: source);
         await confirm(scope, line.id, remote);
       });
+
+  // Bound both the SELECT and its output to the visible server page.
+  Future<Map<String, ({String id, String? source})>> matches(
+    String scope,
+    List<String> ids,
+  ) async {
+    if (ids.isEmpty) return {};
+    final rows = await customSelect(
+      'SELECT uuid,remote,source FROM links WHERE scope=? AND remote IN (${List.filled(ids.length, "?").join(",")})',
+      variables: [
+        for (final key in [scope, ...ids]) Variable.withString(key),
+      ],
+    ).get();
+    return {
+      for (final r in rows)
+        r.read<String>('remote'): (
+          id: r.read<String>('uuid'),
+          source: r.readNullable<String>('source'),
+        ),
+    };
+  }
+
+  Future<List<({String title, int value, DateTime at})>> history(
+    String scope,
+    String id,
+  ) async {
+    final rows = await customSelect(
+      '''SELECT prior_title,prior_value,changed FROM corrections c
+      JOIN links l ON c.uuid=l.uuid WHERE l.scope=? AND c.uuid=? ORDER BY c.rowid DESC LIMIT 10''',
+      variables: [Variable.withString(scope), Variable.withString(id)],
+    ).get();
+    return [
+      for (final r in rows)
+        (
+          title: r.read<String>('prior_title'),
+          value: r.read<int>('prior_value'),
+          at: DateTime.fromMicrosecondsSinceEpoch(
+            r.read<int>('changed'),
+            isUtc: true,
+          ),
+        ),
+    ];
+  }
+
+  Future<void> correct(
+    String scope,
+    String remote,
+    String source,
+    Line old,
+    String title,
+    int value,
+    DateTime now,
+  ) => transaction(() async {
+    final n = await customUpdate(
+      '''UPDATE journal SET title=?,value=?
+      WHERE uuid=? AND title=? AND value=? AND bank=? AND category=? AND instant=? AND via=? AND destination IS NULL
+      AND EXISTS(SELECT 1 FROM links WHERE uuid=journal.uuid AND scope=? AND remote=? AND source=?)''',
+      variables: [
+        Variable.withString(title),
+        Variable.withInt(value),
+        Variable.withString(old.id),
+        Variable.withString(old.title),
+        for (final v in [
+          old.value,
+          old.bank,
+          old.category,
+          old.at.microsecondsSinceEpoch,
+        ])
+          Variable.withInt(v),
+        for (final key in [old.via, scope, remote, source])
+          Variable.withString(key),
+      ],
+    );
+    if (n != 1) throw StateError('Salinan sudah berubah');
+    await customStatement('INSERT INTO corrections VALUES (?,?,?,?,?,?)', [
+      old.id,
+      now.microsecondsSinceEpoch,
+      old.title,
+      old.value,
+      title,
+      value,
+    ]);
+  });
 
   Future<void> configure(String key, int value) => customStatement(
     'INSERT OR REPLACE INTO prefs VALUES (?,?)',

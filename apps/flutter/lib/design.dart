@@ -117,7 +117,7 @@ Widget primary(String title, VoidCallback? action) => FilledButton(
   child: Row(
     mainAxisAlignment: MainAxisAlignment.center,
     children: [
-      Text(title),
+      Flexible(child: Text(title, textAlign: TextAlign.center)),
       gap(10),
       const Icon(LucideIcons.arrow_right, size: 17),
     ],

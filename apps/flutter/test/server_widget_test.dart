@@ -22,10 +22,11 @@ class _Fixture implements HttpClientAdapter {
   Json? rule;
   Json? group;
   bool includeRows = false;
+  int price = 1200;
   Json get row => {
     'id': 'from-server',
     'note': 'Nasi',
-    'amount': 1200,
+    'amount': price,
     'userId': 1,
     'currencyCode': 'IDR',
     'accountId': 'a1',
@@ -269,6 +270,18 @@ void main() {
     await tap(find.text('Salin transaksi'));
     expect(local.current.total, 6300);
     expect((await db.read()).total, 6300);
+    fixture.price = 1400;
+    await tap(find.byTooltip('Muat ulang'));
+    expect(find.textContaining('Periksa koreksi'), findsOneWidget);
+    await tap(find.text('Nasi'));
+    expect(find.text('Salin ke buku lokal'), findsNothing);
+    await tap(find.text('Periksa salinan lokal'));
+    expect(local.current.total, 6300);
+    expect(find.text('Rp6.100'), findsOneWidget);
+    await tap(find.text('Terapkan koreksi lokal'));
+    expect(local.current.total, 6100);
+    expect((await db.read()).lines, hasLength(2));
+    expect(find.textContaining('Tersalin'), findsOneWidget);
     await t.pumpWidget(const SizedBox.shrink());
     container.dispose();
     await db.close();
