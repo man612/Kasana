@@ -49,6 +49,8 @@ class ServerOverview {
         rowsOf(data[1])
             .where(
               (b) =>
+                  b['userId'] == api.owner.actor &&
+                  b['isActive'] == true &&
                   b['transactionType'] == 'expense' &&
                   (b['accountId'] == null || own.contains(b['accountId'])) &&
                   b['currentPeriod']?['dueDate'] != null &&

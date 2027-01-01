@@ -1,6 +1,15 @@
 # Lajur. • 1 Januari 2027 WIB
 
-## Flutter · ringkasan server
+## Flutter · tagihan berulang
+
+Lanjutan [bd4c8ac10](https://github.com/man612/Kasana/commit/bd4c8ac10303728d4eb88b920e72945aeb8e443b) di `product/flutter-indonesia`. Gunakan akun sintetis di **Buku server → Rencana, aset dan pengaturan → Tagihan**. [Panduan](../apps/flutter/README.md) dan [daftar migrasi](FLUTTER-PARITAS.md).
+
+- [Detail dan riwayat](../apps/flutter/lib/bills.dart) memuat enam periode per halaman. Tagihan nonaktif hanya membuka riwayat. [Pengingat](../apps/flutter/lib/data/bills.dart) untuk Bayar dan Lewati tetap terpisah dari antrean transaksi. **Periksa hasil tagihan** hanya membaca server. **Tutup pengingat** perlu persetujuan dan tidak membatalkan perintah.
+- [Uji API lokal](../apps/flutter/tool/bills_test.dart) mencakup enam frekuensi, tanggal 31 Januari → 29 Februari → 31 Maret 2028, respons Bayar dan Lewati yang diganti HTTP 503 sesudah server berhasil, pemulihan sesi dan penolakan riwayat lintas pengguna. Dua pemeriksaan menghasilkan satu pengeluaran Rp3.000 dan saldo Rp47.000. Brankas pengujian memakai memori.
+- [Uji 320 dp](../apps/flutter/test/server_widget_test.dart) mencakup privasi, halaman lama dan baru, nominal berbeda dan transaksi di sampah. Uji Flutter dan empat berkas integrasi lokal lulus, total 46 tes. Pemeriksaan inventaris mencocokkan 96 ID rute dan 11 ID widget.
+- Lanjutkan pemeriksaan setelah proses Android dimatikan dengan Keystore, server uji HTTPS dan Moto G45. Belum ada pengingat untuk pembuatan dan penghentian jadwal. APK standar hanya membuka buku lokal. Tidak ada data pengguna, pengiriman dana, perpindahan dari Expo atau rilis.
+
+## Arsip · Flutter, ringkasan server
 
 Lanjutan [f6c7d6ff9](https://github.com/man612/Kasana/commit/f6c7d6ff9a7a6608d8d51df0a6a10cdf652e648b), [CI lulus](https://github.com/man612/Kasana/actions/runs/53105448565). Buka nominal di Buku server lalu pilih **Ringkasan server**. Gunakan akun sintetis. [Panduan](../apps/flutter/README.md) dan [daftar migrasi](FLUTTER-PARITAS.md).
 

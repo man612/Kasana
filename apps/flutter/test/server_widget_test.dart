@@ -19,6 +19,17 @@ import 'reviewed_test.dart' show Memory;
 class _Fixture implements HttpClientAdapter {
   int balance = 50000;
   int posts = 0;
+  int payments = 0;
+  bool trashed = false;
+  Json get paid => {
+    'id': 'jan',
+    'subscriptionId': 'net',
+    'dueDate': '2027-01-04',
+    'status': 'paid',
+    'transactionId': 'from-server',
+    'transactionAutoCreated': true,
+    'transactionInTrash': trashed,
+  };
   final failures = <int>[];
   final commands = <String>[];
   Json? rule;
@@ -140,14 +151,95 @@ class _Fixture implements HttpClientAdapter {
       case '/subscriptions':
         result = [
           {
+            'name': 'Rahasia',
+            'id': 'other',
+            'userId': 2,
+            'isActive': true,
+            'transactionType': 'expense',
+            'currentPeriod': {'dueDate': '2027-01-01'},
+          },
+          {
+            'name': 'Lama',
+            'id': 'old',
+            'userId': 1,
+            'isActive': false,
+            'transactionType': 'expense',
+            'currentPeriod': {'dueDate': '2027-01-02'},
+          },
+          {
             'name': 'Internet',
+            'id': 'net',
+            'userId': 1,
+            'isActive': true,
+            'autoRecord': false,
+            'paymentVersion': 'v1',
+            'frequency': 'quarterly',
             'transactionType': 'expense',
             'accountId': 'a1',
-            'currentPeriod': {'dueDate': '2027-01-04'},
+            'currentPeriod': payments == 0
+                ? {'id': 'jan', 'status': 'upcoming', 'dueDate': '2027-01-04'}
+                : {'id': 'apr', 'status': 'upcoming', 'dueDate': '2027-04-04'},
             'expectedAmount': 2000,
             'expectedCurrencyCode': 'IDR',
           },
         ];
+      case '/subscriptions/old/periods':
+        result = {
+          'total': 1,
+          'periods': [
+            {...paid, 'subscriptionId': 'old'},
+          ],
+        };
+      case '/subscriptions/net/periods':
+        expect(options.method, 'GET');
+        result = {
+          'total': 7,
+          'periods': options.path.endsWith('offset=6')
+              ? [
+                  {
+                    ...paid,
+                    'id': 'old',
+                    'dueDate': '2025-07-04',
+                    'transactionInTrash': true,
+                  },
+                ]
+              : [
+                  {...paid, 'status': 'upcoming', 'transactionId': null},
+                  for (final m in [10, 7, 4, 1, 0])
+                    {
+                      ...paid,
+                      'id': 'old$m',
+                      'status': 'skipped',
+                      'transactionId': null,
+                      'dueDate': m == 0
+                          ? '2025-10-04'
+                          : '2026-${m.toString().padLeft(2, '0')}-04',
+                    },
+                ],
+        };
+      case '/subscriptions/net/periods/jan/pay':
+        expect(options.method, 'POST');
+        expect(options.data, {
+          'createTransaction': true,
+          'review': {
+            'accountId': 'a1',
+            'amount': 2000,
+            'balance': 50000,
+            'paymentVersion': 'v1',
+            'dueDate': '2027-01-04',
+          },
+        });
+        payments++;
+        balance -= 2000;
+        return ResponseBody.fromString('{}', 503);
+      case '/subscriptions/net':
+        expect(options.method, 'GET');
+        result = {
+          'id': 'net',
+          'name': 'Internet',
+          'userId': 1,
+          'periods': [paid],
+        };
       case '/transactions':
         if (options.path.contains('isPlanned=true')) {
           result = [
@@ -205,6 +297,95 @@ class _Fixture implements HttpClientAdapter {
 }
 
 void main() {
+  testWidgets(
+    'Tagihan 320 dp, riwayat dan pemeriksaan sesudah respons hilang',
+    (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(320, 640);
+      addTearDown(t.view.reset);
+      final fixture = _Fixture();
+      final vault = Memory();
+      Future<void> open() async {
+        final api = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          vault,
+          adapter: fixture,
+        );
+        await t.pumpWidget(MaterialApp(home: ServerPage(api, hidden: true)));
+        await t.pumpAndSettle();
+      }
+
+      Future<void> tap(Finder target) async {
+        await t.ensureVisible(target.last);
+        await t.pumpAndSettle();
+        await t.tap(target.last);
+        await t.pumpAndSettle();
+      }
+
+      Future<void> choose(String label) => tap(find.text(label));
+      Future<void> detail() async {
+        await choose('Rencana, aset dan pengaturan');
+        await choose('Tagihan');
+        await choose('Internet');
+      }
+
+      await open();
+      await choose('Masuk');
+      await tap(find.byTooltip('Buka nominal'));
+      await choose('Rencana, aset dan pengaturan');
+      await choose('Tagihan');
+      expect(find.text('Rahasia'), findsNothing);
+      await choose('Lama');
+      expect(find.text('Lunas'), findsOneWidget);
+      expect(find.text('Bayar'), findsNothing);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      await detail();
+      expect(find.text('Setiap 3 bulan'), findsOneWidget);
+      await choose('Riwayat periode');
+      expect(find.text('Dilewati'), findsNWidgets(5));
+      await choose('Lebih lama');
+      expect(find.text('Transaksi di sampah'), findsOneWidget);
+      await choose('Lebih baru');
+      expect(find.text('Belum dibayar'), findsOneWidget);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      await detail();
+      await choose('Bayar');
+      expect(fixture.payments, 0);
+      expect(find.text('Rp48.000'), findsOneWidget);
+      await choose('Bayar');
+      expect(fixture.payments, 1);
+      await t.pumpWidget(const SizedBox());
+      await open();
+      expect(find.text('Periksa hasil tagihan'), findsNothing);
+      await tap(find.byTooltip('Buka nominal'));
+      await detail();
+      expect(find.text('4 Apr 2027'), findsOneWidget);
+      expect(find.text('Bayar'), findsNothing);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      // The first lookup returns a different amount. A matching amount
+      // on an expense in the trash must not count as proof either.
+      await choose('Periksa hasil tagihan');
+      expect(find.textContaining('Hasil belum cocok'), findsOneWidget);
+      await choose('Kembali');
+      fixture.price = 2000;
+      fixture.trashed = true;
+      await choose('Periksa hasil tagihan');
+      expect(find.textContaining('Hasil belum cocok'), findsOneWidget);
+      await choose('Kembali');
+      fixture.trashed = false;
+      await choose('Periksa hasil tagihan');
+      expect(find.text('4 Jan 2027'), findsOneWidget);
+      expect(find.textContaining('Periode lunas'), findsOneWidget);
+      await choose('Tutup pengingat');
+      expect(fixture.payments, 1);
+      expect(find.text('Periksa hasil tagihan'), findsNothing);
+      expect(t.takeException(), isNull);
+    },
+  );
+
   testWidgets('Aturan nonaktif dan kelompok perlu konfirmasi di 320 dp', (
     t,
   ) async {

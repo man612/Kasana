@@ -55,6 +55,14 @@ Secara bawaan tombol server tidak muncul dan aplikasi tetap lokal. Untuk penguji
 - Perintah transaksi masuk antrean sebelum pengiriman. Gunakan Coba lagi dengan UUID tetap atau Minta pembatalan untuk memeriksa hasil di server. Perintah yang sudah dicatat tetap ada di jurnal. Perubahan saldo mengikuti pembacaan server. Pembuatan entitas, pembayaran tagihan dan pemulihan sampah memakai endpoint tersendiri tanpa antrean. Muat ulang jika koneksi terputus sebelum mencoba lagi.
 - **Rencana, aset dan pengaturan** memuat tagihan, pinjaman, kendaraan, target, portofolio, kekayaan bersih, kategori, tag, anggaran dan sampah. Lihat [batas tiap alur](../../docs/FLUTTER-PARITAS.md). Tidak ada replikasi otomatis atau impor data Expo.
 
+### Tagihan berulang
+
+Di **Buku server → Rencana, aset dan pengaturan → Tagihan**, pilih **Tambah** untuk membuat jadwal mingguan, dua mingguan, bulanan, tiga bulanan, enam bulanan atau tahunan. Jadwal mengikuti tanggal dari server. Buka tagihan untuk melihat jatuh tempo, rekening dan nominal. **Riwayat periode** memuat enam periode per halaman. Tagihan nonaktif langsung membuka riwayat.
+
+- **Bayar** mencatat pengeluaran IDR di rekening server setelah konfirmasi. Tidak ada uang yang dikirim ke penyedia layanan. **Lewati** memajukan satu periode tanpa mendebit saldo. **Hentikan** menonaktifkan jadwal.
+- Sebelum Bayar atau Lewati dikirim, aplikasi menyimpan [pengingat pemeriksaan](lib/data/bills.dart) di Secure Storage sesuai server, pengguna dan buku. Respons yang sesuai menghapus pengingat. Jika hasil belum pasti, buka nominal lalu pilih **Periksa hasil tagihan**. Pemeriksaan membaca periode semula serta transaksi terkait untuk pembayaran, tanpa mengirim ulang.
+- Jika bukti belum cocok, pilih **Kembali** agar pengingat tetap ada, lalu periksa jurnal dan riwayat. **Tutup pengingat** mengizinkan tindakan tagihan berikutnya. Menutup pengingat tidak mengubah saldo atau membatalkan permintaan. Pembuatan dan penghentian jadwal belum memiliki pengingat ini.
+
 ### Ringkasan server
 
 Buka nominal lalu pilih **Ringkasan server**. Laporan dibaca saat dibuka, tanpa menambahkan saldo server ke saldo perangkat. Kekayaan bersih mengikuti penjumlahan aset dan kewajiban bertanda pada laporan enam bulan. Warna dan angka menunjukkan arah nilai, sedangkan panjang batang menunjukkan besarnya. Acuan harga yang tidak lengkap ditandai.
@@ -90,6 +98,6 @@ Di **Rencana, aset dan pengaturan**, [menu tambahan](lib/organizer.dart) meminta
 
 ### Uji integrasi terisolasi
 
-Dari root dengan dependensi npm terpasang dan Docker siap, jalankan `bash scripts/mobile-dev.sh`. Setelah API lokal siap, jalankan `flutter test --concurrency=2 test tool/server_test.dart tool/bridge_test.dart tool/organizer_test.dart` dari apps/flutter. Adaptor khusus tes mengarahkan permintaan sintetis ke 127.0.0.1:8090 dengan origin pengembangan, memeriksa pengalihan dinonaktifkan dan menggunakan memori untuk brankas. Tes ini tidak menguji TLS, Android Keystore atau pematian proses OS. Uji tanpa server tetap menggunakan `flutter test`.
+Dari root dengan dependensi npm terpasang dan Docker siap, jalankan `bash scripts/mobile-dev.sh`. Setelah API lokal siap, jalankan `flutter test --concurrency=2 test tool/server_test.dart tool/bridge_test.dart tool/organizer_test.dart tool/bills_test.dart` dari apps/flutter. Adaptor khusus tes mengarahkan permintaan sintetis ke 127.0.0.1:8090 dengan origin pengembangan, memeriksa pengalihan dinonaktifkan dan menggunakan memori untuk brankas. Tes ini tidak menguji TLS, Android Keystore atau pematian proses OS. Uji tanpa server tetap menggunakan `flutter test`.
 
 Jalankan `bash tool/evidence.sh /tmp/lajur-bukti-baru` untuk membuat ulang [bukti](../../docs/review-flutter-indonesia/README.md) dari tes dengan data sintetis. Gunakan direktori baru.

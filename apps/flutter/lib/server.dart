@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import 'book.dart';
 import 'components.dart';
 import 'controller.dart';
+import 'data/bills.dart';
 import 'data/bridge.dart';
 import 'data/organizer.dart';
 import 'data/overview.dart';
@@ -17,6 +18,7 @@ import 'data/server_book.dart';
 
 part 'server_forms.dart';
 part 'resources.dart';
+part 'bills.dart';
 part 'exchange.dart';
 part 'access.dart';
 part 'organizer.dart';
@@ -52,6 +54,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
   int offset = 0;
   bool hasNext = false;
   List<Json> rows = [], pending = [];
+  BillCheck? billCheck;
   Map<String, CopyReview> copies = {};
   @override
   void initState() {
@@ -76,6 +79,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
   void clear() {
     stopRetries();
     snapshot = null;
+    billCheck = null;
     copies = {};
     rows = [];
     pending = [];
@@ -132,6 +136,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
       }
       if (authenticated && mounted) {
         pending = await api.queue.pending();
+        billCheck = await BillCheck.pending(api);
         final fresh = await ServerBook.load(api);
         if (!fresh.usable.any((a) => a['id'] == bank)) bank = null;
         final data = await fresh.journal(
@@ -390,6 +395,18 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
   }
 
   List<Widget> content() => [
+    if (!hidden && billCheck != null) ...[
+      txt('Hasil tagihan belum diperiksa', 15, lemon, 650),
+      txt(
+        'Periksa periode sebelumnya sebelum membayar atau melewati tagihan lain.',
+        13,
+        muted,
+      ),
+      TextButton(
+        onPressed: () => pick(checkBill),
+        child: const Text('Periksa hasil tagihan'),
+      ),
+    ],
     group([
       gap(12),
       txt('Saldo rekening · ${zones[book.zone]}', 12, muted),

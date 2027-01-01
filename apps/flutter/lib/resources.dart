@@ -33,7 +33,7 @@ extension _Resources on _ServerPageState {
     final kind = _Family.values[choice];
     try {
       final pathForList = switch (kind) {
-        _Family.bills => '${kind.path}?isActive=true&sortBy=dueDate',
+        _Family.bills => '${kind.path}?sortBy=dueDate',
         _Family.wealth => wealthRange(book.now),
         _ => kind.path,
       };
@@ -59,7 +59,14 @@ extension _Resources on _ServerPageState {
         );
         return;
       }
-      final items = rowsOf(data is Json ? data['data'] : data);
+      final items = rowsOf(data is Json ? data['data'] : data).where(
+        (row) =>
+            kind != _Family.bills ||
+            (row['userId'] == api.owner.actor &&
+                row['isActive'] is bool &&
+                (row['expectedAmount'] == null ||
+                    row['expectedCurrencyCode'] == 'IDR')),
+      );
       final selected = await sheet<Json>(
         context,
         kind.title,
@@ -80,8 +87,10 @@ extension _Resources on _ServerPageState {
                 switch (kind) {
                   _Family.debts =>
                     'Sisa ${rp(-rupiah(row['currentBalance']))} · ${row['loanDetails']['interestRate']}% per tahun',
+                  _Family.bills when row['isActive'] == false =>
+                    'Nonaktif · Lihat riwayat',
                   _Family.bills =>
-                    '${row['currentPeriod']?['dueDate'] ?? 'Tanpa jadwal'} · ${row['expectedAmount'] == null ? '—' : rp(rupiah(row['expectedAmount']))}',
+                    '${_billDate(row['currentPeriod']?['dueDate'])} · ${row['expectedAmount'] == null ? '—' : rp(rupiah(row['expectedAmount']))}',
                   _Family.goals =>
                     '${row['insights'] == null ? '—' : rp(rupiah(row['insights']['currentValue']))} dari ${rp(rupiah(row['targetAmount']))}',
                   _Family.vehicles =>
@@ -109,7 +118,11 @@ extension _Resources on _ServerPageState {
             await compose(loan: selected);
           }
         case _Family.bills:
-          await bill(selected, path);
+          if (selected['isActive'] == true) {
+            await bill(selected);
+          } else {
+            await periods(selected);
+          }
         case _Family.trash:
           await restoreRow(selected);
         case _Family.investments:
@@ -189,14 +202,7 @@ extension _Resources on _ServerPageState {
         ),
       },
       if (kind == _Family.bills)
-        'frequency': const _Field(
-          'Frekuensi',
-          choices: {
-            'monthly': 'Bulanan',
-            'weekly': 'Mingguan',
-            'annual': 'Tahunan',
-          },
-        ),
+        'frequency': const _Field('Frekuensi', choices: billFrequencies),
       if (const [_Family.bills, _Family.debts, _Family.vehicles].contains(kind))
         'date': _Field(
           kind == _Family.bills
@@ -287,71 +293,6 @@ extension _Resources on _ServerPageState {
         await api.request(kind.path, body: body);
       });
     }
-  }
-
-  Future<void> bill(Json row, String path) async {
-    final period = row['currentPeriod'];
-    final id = row['accountId'];
-    final payable =
-        period != null &&
-        sources.containsKey(id) &&
-        row['expectedAmount'] != null &&
-        row['expectedCurrencyCode'] == 'IDR' &&
-        row['autoRecord'] == false &&
-        row['transactionType'] == 'expense';
-    final actions = [
-      if (payable) ...['Bayar', 'Lewati'],
-      'Hentikan',
-    ];
-    final index = await options(context, row['name'], actions, -1);
-    if (index == null || !mounted) return;
-    final action = actions[index], pay = action == 'Bayar';
-    if (!await _review(context, action, [
-      info('Tagihan', row['name']),
-      if (period != null) info('Jatuh tempo', period['dueDate']),
-      if (pay) ...[
-        info(sources[id]!, rp(rupiah(row['expectedAmount']))),
-        info(
-          'Saldo akhir',
-          rp(
-            rupiah(book.account(id)['currentBalance']) -
-                rupiah(row['expectedAmount']),
-          ),
-        ),
-      ],
-    ], action: action)) {
-      return;
-    }
-    await run(() async {
-      if (action == 'Hentikan') {
-        await api.request(
-          '$path/toggle-active',
-          method: 'PATCH',
-          body: {'isActive': false},
-        );
-        return;
-      }
-      final result = await api.exchange(
-        "$path/periods/${period['id']}/${pay ? 'pay' : 'skip'}",
-        body: {
-          if (pay) 'createTransaction': true,
-          'review': {
-            'dueDate': period['dueDate'],
-            'paymentVersion': row['paymentVersion'],
-            if (pay) ...{
-              'accountId': id,
-              'balance': book.account(id)['currentBalance'],
-              'amount': row['expectedAmount'],
-            },
-          },
-        },
-      );
-      if (result['id'] != period['id'] ||
-          result['status'] != (pay ? 'paid' : 'skipped') ||
-          (pay && result['transactionId'] == null)) {
-        throw const Refusal(502);
-      }
-    });
   }
 
   Future<void> restoreRow(Json item) async {
