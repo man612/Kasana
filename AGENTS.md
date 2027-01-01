@@ -1,5 +1,7 @@
 # Lajur. · man612/Kasana
 
+**Khusus cabang `product/flutter-indonesia`** — mandat terbaru Yasman memakai Flutter di `apps/flutter`. Mulai dari [serah terima paling atas](docs/EXPO-HANDOFF.md) dan [matriks](docs/FLUTTER-PARITAS.md). Arahan historis Expo di bawah tetap berlaku untuk jalur Expo. Jangan memindahkan pekerjaan Flutter ke branch Expo. Hemat token dengan membaca bagian yang relevan, membatasi keluaran log dan memberi laporan singkat. Pertahankan verifikasi dan satu penulis Git. Pekerjaan dijeda atas permintaan pemilik. Lanjutkan hanya setelah diminta.
+
 Keputusan Yasman, 30 Desember 2026. Jalur produk ini berawal dari main. Aturan Kotlin, Compose UI, lab, checkpoint desain lama dan urutan roadmap web bersifat historis. Pertahankan riwayat, lisensi AGPL-3.0-only, pemberitahuan modifikasi, atribusi MoneyMatter, LICENSE, docs/upstream/CLA.md, identitas dan aset asli.
 
 - Fokus aktif Android, acuan Moto G45. Sesuai keputusan Yasman, iOS ditunda hingga ada Mac. Pertahankan kompatibilitas Expo. Aplikasi web Vue dipensiunkan dari jalur produk. Jangan menambahkan fitur produk di packages/frontend atau membukanya sebagai alternatif di HP. Simpan riwayat dan required checks. Chromium hanya untuk pengujian tambahan atas komponen Expo.

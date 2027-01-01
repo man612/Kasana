@@ -69,22 +69,27 @@ export async function sameIncomingEntries(
     boundary.getTime() > Date.now()
   )
     return false;
+  // Consent bounds the feed, not the duplicate check. A matching entry
+  // from before consent cannot have been acknowledged by this feed.
+  // Check only the approved day/direction/amount. Never send its ID back.
   const rows = await findTransactions({
     access: { creator: actor },
     planned: 'exclude',
     balanceAdjustments: 'exclude',
     transfers: 'exclude',
     completeness: { page: { offset: 0, limit: expected.size + 1 } },
-    attributes: ['id', 'reviewVersion'],
+    attributes: ['id', 'reviewVersion', 'createdAt'],
     where: {
       accountId,
       transactionType: entry.transactionType,
       amount: Money.fromDecimal(entry.amount).toCents(),
       time: { [Op.gte]: new Date(start), [Op.lt]: new Date(start + day) },
-      createdAt: { [Op.gt]: boundary },
     },
     order: [['id', 'ASC']],
     lock: true,
   });
-  return rows.length === expected.size && rows.every((row) => expected.get(row.id) === row.reviewVersion);
+  return (
+    rows.length === expected.size &&
+    rows.every((row) => row.createdAt.getTime() > boundary.getTime() && expected.get(row.id) === row.reviewVersion)
+  );
 }

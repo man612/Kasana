@@ -16,9 +16,13 @@ import '../test/reviewed_test.dart' show Memory;
 import 'server_test.dart' show Loopback;
 
 void main() {
-  for (var zone = 0; zone < zones.length; zone++) {
+  for (final (zone, beforeConsent) in [
+    for (var i = 0; i < zones.length; i++) ...[(i, false), (i, true)],
+  ]) {
     test(
-      'Saldo sama, hari ${zones[zone]}, dua sesi dan transaksi tertaut',
+      beforeConsent
+          ? 'Transaksi lama sebelum izin, hari ${zones[zone]}, saldo tetap'
+          : 'Saldo sama, hari ${zones[zone]}, dua sesi dan transaksi tertaut',
       () async {
         final dir = await Directory.systemTemp.createTemp();
         addTearDown(() => dir.delete(recursive: true));
@@ -67,11 +71,6 @@ void main() {
             BookBridge(local, await ServerBook.load(api));
         var sync = await bridge();
         bool active() => true;
-        await sync.enableIncoming(a, 0, active: active);
-        final rule = (await sync.db.rules(sync.scope)).single;
-        await sync.pull(rule, active: active);
-        Future<SendTarget> target() async =>
-            (await sync.db.targets(sync.scope)).single;
         final start = instantOf(DateTime.utc(2025, 8, 18), zone);
         final next = start.add(const Duration(days: 1));
         const tick = Duration(milliseconds: 1);
@@ -92,8 +91,8 @@ void main() {
             source: a,
             delta: value,
             note: title,
-            category: rule.mapping.keys.firstWhere(
-              (id) => rule.mapping[id] == (value < 0 ? 0 : 3),
+            category: sync.incomingCategories.keys.firstWhere(
+              (id) => sync.incomingCategories[id] == (value < 0 ? 0 : 3),
             ),
           );
           command['body']['payload']['time'] = when.toIso8601String();
@@ -118,6 +117,83 @@ void main() {
           await restoreDispatch(sync.db, api.queue);
         }
 
+        if (beforeConsent) {
+          await remote('Lama', -12000, start);
+          await remote('Penyeimbang', 12000, start.add(tick));
+        }
+        await sync.enableIncoming(a, 0, active: active);
+        final rule = (await sync.db.rules(sync.scope)).single;
+        await sync.pull(rule, active: active);
+        Future<SendTarget> target() async =>
+            (await sync.db.targets(sync.scope)).single;
+        if (beforeConsent) {
+          // The feed remains scoped to consent. A server check at POST
+          // rejects an earlier same-day match without copying old data.
+          expect(local.current.lines, isEmpty);
+          await local.postApproved(expense, await target());
+          await expectLater(sync.sendApproved(active: active), stale);
+          await reopen();
+          final pending = (await api.queue.pending()).single;
+          expect(pending['conflict'], true);
+          expect((await sync.server.journal()), hasLength(2));
+          expect(sync.server.total, 100000);
+          expect(local.current.lines, hasLength(1));
+          await expectLater(sync.pull(rule, active: active), stale);
+          await api.queue.requestCancellation(pending['key']);
+          expect(await sync.deliver(), ['cancelled']);
+          expect(await sync.pull(rule, active: active), (added: 0, review: 0));
+          expect(await sync.db.held(rule), isEmpty);
+          expect(local.current.total, 88000);
+          expect((await ServerBook.load(phone)).total, 100000);
+          // An old ID from the journal is not a link made by the feed.
+          final old = (await sync.server.journal()).singleWhere(
+            (t) => t['note'] == 'Lama',
+          );
+          final body = pending['body'] as Json;
+          final approval = body['approval'] as Json;
+          final comparison = approval['comparison'] as Json;
+          final rejected = uuid.v4();
+          await expectLater(
+            api.exchange(
+              '/transactions/reviewed',
+              body: {
+                ...body,
+                'command': rejected,
+                'approval': {
+                  ...approval,
+                  'comparison': {
+                    ...comparison,
+                    'linked': [
+                      {'id': old['id'], 'version': old['reviewVersion']},
+                    ],
+                  },
+                },
+              },
+              key: rejected,
+            ),
+            stale,
+          );
+          // The next local day starts one millisecond later. This is a
+          // separate purchase and must not be blocked by yesterday's one.
+          final valid = uuid.v4();
+          final proof = await api.exchange(
+            '/transactions/reviewed',
+            body: {
+              ...body,
+              'command': valid,
+              'payload': {
+                ...body['payload'] as Json,
+                'time': next.toIso8601String(),
+                'note': 'Hari berikutnya',
+              },
+            },
+            key: valid,
+          );
+          expect(proof['command'], valid);
+          expect((await ServerBook.load(phone)).total, 88000);
+          await sync.db.close();
+          return;
+        }
         await local.postApproved(expense, await target());
         var attempts = 0;
         await expectLater(
