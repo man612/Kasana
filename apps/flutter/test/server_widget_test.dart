@@ -51,6 +51,7 @@ class _Fixture implements HttpClientAdapter {
   bool correction = false;
   int? occurrenceCap;
   bool billAutomatic = false;
+  bool changedPassword = false;
   static const stamp = '2027-01-04T02:10:00.000Z';
   Json get openPeriod => {
     'id': payments == 0 ? 'jan' : 'apr',
@@ -112,7 +113,26 @@ class _Fixture implements HttpClientAdapter {
         },
       );
     }
-    expectSync(options.headers['Cookie'], 'bt_auth.session_token=fixture');
+    expectSync(
+      options.headers['Cookie'],
+      'bt_auth.session_token=${changedPassword ? 'rotated' : 'fixture'}',
+    );
+    if (path == '/auth/change-password') {
+      expectSync(options.data, {
+        'currentPassword': 'fixture-old',
+        'newPassword': 'fixture-new',
+        'revokeOtherSessions': true,
+      });
+      changedPassword = true;
+      return ResponseBody.fromString(
+        '{"token":"rotated","user":{}}',
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+          'set-cookie': ['bt_auth.session_token=rotated; Secure; HttpOnly'],
+        },
+      );
+    }
     final Object? result;
     switch (path) {
       case '/user':
@@ -873,6 +893,55 @@ void main() {
       ]) {
         await (FontLoader(font)..addFont(rootBundle.load(src))).load();
       }
+    });
+    testWidgets('Ganti kata sandi tanpa menyimpan isian di layar 320 dp', (
+      t,
+    ) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(320, 640);
+      addTearDown(t.view.reset);
+      final fixture = _Fixture();
+      final api = ServerSession(
+        Uri.parse('https://synthetic.invalid'),
+        Memory(),
+        adapter: fixture,
+      );
+      addTearDown(api.close);
+      await t.pumpWidget(page(GlobalKey(), ServerPage(api, hidden: false)));
+      await t.pumpAndSettle();
+      Future<void> choose(String label) async {
+        final target = find.text(label).last;
+        await t.ensureVisible(target);
+        await t.pumpAndSettle();
+        await t.tap(target);
+        await t.pumpAndSettle();
+      }
+
+      Future<void> enter(String label, String value) async {
+        final field = find.byWidgetPredicate(
+          (w) => w is TextField && w.decoration?.labelText == label,
+        );
+        expect(t.widget<TextField>(field).obscureText, true);
+        await t.enterText(field, value);
+      }
+
+      await choose('Masuk');
+      await choose('Rekening dan akses');
+      await choose('Ubah kata sandi');
+      await enter('Kata sandi saat ini', 'fixture-old');
+      await enter('Kata sandi baru', 'fixture-new');
+      await enter('Ulangi kata sandi baru', 'berbeda');
+      await choose('Simpan kata sandi');
+      expect(fixture.changedPassword, false);
+      expect(find.text('Kedua kata sandi baru belum sama.'), findsOneWidget);
+      await enter('Ulangi kata sandi baru', 'fixture-new');
+      await choose('Simpan kata sandi');
+      expect(fixture.changedPassword, true);
+      expect(
+        find.text('Kata sandi diperbarui. Sesi lain diakhiri.'),
+        findsOneWidget,
+      );
+      expect(t.takeException(), isNull);
     });
     for (final width in [320, 393]) {
       testWidgets('Periksa catat otomatis untuk jadwal terbatas $width dp', (

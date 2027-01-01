@@ -1,8 +1,7 @@
 // Run only through tool/recovery.sh with its in-process synthetic inbox.
 import 'dart:io';
-import 'dart:typed_data';
 
-import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lajur/data/reviewed.dart';
 import 'package:lajur/data/session.dart';
@@ -11,24 +10,13 @@ import 'package:uuid/uuid.dart';
 import '../test/reviewed_test.dart' show Memory;
 import 'server_test.dart' show Loopback;
 
-class _MailApi extends Loopback {
-  @override
-  Future<ResponseBody> fetch(
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) {
-    expect(options.followRedirects, isFalse);
-    expect(options.uri.origin, 'https://synthetic.invalid');
-    options.baseUrl = 'http://127.0.0.1:8092/api/v1';
-    return delegate.fetch(options, requestStream, cancelFuture);
-  }
-}
-
 void main() {
-  final host = Uri.parse('https://synthetic.invalid');
   test('Email nonaktif tidak mengirim permintaan', () async {
-    final api = ServerSession(host, Memory(), adapter: Loopback());
+    final api = ServerSession(
+      Uri.parse('https://synthetic.invalid'),
+      Memory(),
+      adapter: Loopback(),
+    );
     addTearDown(api.close);
     expect(await api.emailEnabled(), isFalse);
     await expectLater(
@@ -40,11 +28,21 @@ void main() {
     'Pemulihan sekali pakai mencabut kedua sesi dan menolak sandi lama',
     () async {
       final inbox = Platform.environment['LAJUR_TEST_MAIL']!;
+      final origin = Uri.parse(Platform.environment['LAJUR_TEST_ORIGIN']!);
+      expect(origin.origin, 'https://127.0.0.1:8092');
       final email = 'reset-${const Uuid().v4()}@example.invalid';
       final verifyFile = File('$inbox/$email-verify-email');
       final resetFile = File('$inbox/$email-reset-password');
+      final trust = SecurityContext(withTrustedRoots: false)
+        ..setTrustedCertificates('$inbox/cert.pem');
       ServerSession session() {
-        final client = ServerSession(host, Memory(), adapter: _MailApi());
+        final client = ServerSession(
+          origin,
+          Memory(),
+          adapter: IOHttpClientAdapter(
+            createHttpClient: () => HttpClient(context: trust),
+          ),
+        );
         addTearDown(client.close);
         return client;
       }
@@ -72,7 +70,37 @@ void main() {
         );
       }
 
-      await change(old);
+      final browser = Platform.environment['LAJUR_TEST_BROWSER'];
+      if (browser == null || browser.isEmpty) {
+        await change(old);
+      } else {
+        final link = Uri.parse(await verifyFile.readAsString());
+        expect(link.origin, origin.origin);
+        expect(link.path, '/api/v1/auth/verify-email');
+        final pin = Platform.environment['LAJUR_TEST_CERT_PIN']!;
+        final result = await Process.run('node', [
+          '-e',
+          r'''
+const { chromium } = require('playwright');
+const [executablePath, pin, link] = process.argv.slice(1);
+(async () => {
+  const browser = await chromium.launch({ executablePath, args: [`--ignore-certificate-errors-spki-list=${pin}`] });
+  try {
+    const page = await browser.newPage();
+    const reply = page.waitForResponse(link, { timeout: 10000 });
+    await page.goto(link, { waitUntil: 'commit', timeout: 10000 });
+    if ((await reply).status() !== 302) process.exitCode = 1;
+  } finally {
+    await browser.close();
+  }
+})().catch(() => { process.exitCode = 1; });
+''',
+          browser,
+          pin,
+          link.toString(),
+        ]);
+        expect(result.exitCode, 0);
+      }
       await a.login(email, old);
       await b.login(email, old);
       expect(a.owner.actor, b.owner.actor);

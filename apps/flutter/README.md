@@ -86,6 +86,8 @@ Secara bawaan tombol server tidak muncul dan aplikasi tetap lokal. Untuk penguji
 
 ### Pulihkan akses
 
+Untuk mengganti kata sandi saat masuk, buka **Rekening dan akses → Ubah kata sandi**. Simpan dengan kata sandi saat ini. Perangkat ini memulihkan sesi yang baru dan perangkat lain perlu masuk ulang. Antrean buku tetap dapat diperiksa.
+
 Di **Buku server → Lupa sandi atau perlu verifikasi?**, gunakan email akun uji. Jika server mengaktifkan email, pilih kirim ulang verifikasi dan buka tautan verifikasi di browser, atau minta tautan pemulihan. Untuk mengganti sandi, salin tautan pemulihan asli dari email, lalu tempel di aplikasi. Jaga kerahasiaannya karena papan klip dapat dibaca aplikasi lain. Pilih sandi baru minimal 8 karakter dan maksimal 72 bita. Masuk ulang setelah perubahan.
 
 Flutter hanya menerima format tautan Better Auth dari origin HTTPS yang dikonfigurasi dengan tujuan kembali ke /reset-password di origin yang sama. Token dikirim melalui isi POST. Aplikasi tidak membuka URL tempelan dan tidak menyimpan token. [Uji API](tool/recovery_test.dart) dijalankan dari root memakai `bash apps/flutter/tool/recovery.sh` setelah API sintetis lokal aktif. Port 8092 dipakai sementara dengan kotak masuk simulasi. Tanpa kunci pengiriman atau layanan email eksternal.
@@ -189,6 +191,8 @@ Untuk catatan sesudah izin, tunggu pemeriksaan masuk lalu bandingkan transaksi m
 - **Sesi aktif** menampilkan tanggal aktivitas. Akhiri sesi lain mempertahankan sesi saat ini. Uji [salin buku dan pencabutan](tool/bridge_test.dart) memakai dua pengguna sintetis pada server lokal dengan pengiriman email dinonaktifkan.
 
 ### Uji integrasi terisolasi
+
+Setelah API uji siap, jalankan `bash tool/recovery.sh` dari `apps/flutter` untuk memeriksa pemulihan dengan HTTPS dan email simulasi. Tetapkan `LAJUR_TEST_BROWSER=/usr/bin/chromium` bila ingin memeriksa tautan verifikasi di Chromium melalui Playwright proyek.
 
 Dari root dengan dependensi npm terpasang dan Docker siap, jalankan `bash scripts/mobile-dev.sh`. Setelah API lokal siap, jalankan `flutter test --concurrency=2 test tool/server_test.dart tool/bridge_test.dart tool/organizer_test.dart tool/bills_test.dart tool/loans_test.dart` dari apps/flutter. Adaptor khusus tes mengarahkan permintaan sintetis ke 127.0.0.1:8090 dengan origin pengembangan, memeriksa pengalihan dinonaktifkan dan menggunakan memori untuk brankas. Tes ini tidak menguji TLS, Android Keystore atau pematian proses OS. Uji tanpa server tetap menggunakan `flutter test`.
 

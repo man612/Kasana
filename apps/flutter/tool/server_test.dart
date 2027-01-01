@@ -34,6 +34,67 @@ class Loopback implements HttpClientAdapter {
 }
 
 void main() {
+  test('Ganti kata sandi, rotasi sesi dan pertahankan antrean', () async {
+    const uuid = Uuid();
+    final vault = Memory();
+    ServerSession connect(Memory storage) {
+      final client = ServerSession(
+        Uri.parse('https://synthetic.invalid'),
+        storage,
+        adapter: Loopback(),
+      );
+      addTearDown(client.close);
+      return client;
+    }
+
+    final email = '${uuid.v4()}@example.test',
+        old = uuid.v4(),
+        next = uuid.v4();
+    final api = connect(vault), peer = connect(Memory());
+    await api.login(email, old, name: 'Uji penggantian sandi');
+    await peer.login(email, old);
+    final actor = api.owner.actor;
+    final source =
+        (await api.exchange(
+              '/accounts',
+              body: {
+                'name': 'Kas',
+                'initialBalance': 80000,
+                'currencyCode': 'IDR',
+                'accountCategory': 'cash',
+              },
+            ))['id']
+            as String;
+    final book = await ServerBook.load(api);
+    final pending = book.entry(
+      source: source,
+      delta: -1000,
+      note: 'Draf',
+      category: book.categories.first['id'],
+    );
+    await api.queue.enqueue(pending);
+
+    Matcher status(int code) =>
+        throwsA(isA<Refusal>().having((e) => e.status, 'status', code));
+    await expectLater(api.changePassword(old, 'pendek'), throwsFormatException);
+    await expectLater(api.changePassword(uuid.v4(), next), status(400));
+    expect((await peer.exchange('/user'))['id'], actor);
+    await api.changePassword(old, next);
+    await expectLater(peer.exchange('/user'), status(401));
+    api.close();
+    final reopened = connect(vault);
+    expect(await reopened.restore(), true);
+    expect(reopened.owner.actor, actor);
+    expect((await reopened.queue.pending()).single['key'], pending['key']);
+    expect((await ServerBook.load(reopened)).total, 80000);
+    final login = connect(Memory());
+    await expectLater(login.login(email, old), status(401));
+    await login.login(email, next);
+    expect(login.owner.actor, actor);
+    await login.logout();
+    await reopened.logout();
+  });
+
   test(
     'Better Auth, dua pengguna, bukti, konflik, pembatalan dan buka ulang',
     () async {

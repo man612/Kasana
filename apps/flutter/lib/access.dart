@@ -30,6 +30,7 @@ extension _Access on _ServerPageState {
       'Undangan terkirim',
       'Dibagikan kepada saya',
       'Sesi aktif',
+      'Ubah kata sandi',
     ], -1);
     if (i == null || !mounted) return;
     try {
@@ -44,6 +45,8 @@ extension _Access on _ServerPageState {
           await shared();
         case 4:
           await sessions();
+        case 5:
+          await changePassword();
       }
     } catch (e) {
       if (mounted) await run(() => Future.error(e));

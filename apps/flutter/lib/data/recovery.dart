@@ -4,6 +4,15 @@ class VerificationPending implements Exception {
   const VerificationPending();
 }
 
+void validateNewPassword(String password) {
+  // Server bcrypt accepts at most 72 bytes without truncation.
+  if (password.length < 8 || utf8.encode(password).length > 72) {
+    throw const FormatException(
+      'Gunakan minimal 8 karakter dan maksimal 72 bita.',
+    );
+  }
+}
+
 extension AccountRecovery on ServerSession {
   Future<bool> emailEnabled() async {
     if (_cookie != null) throw const Refusal(409);
@@ -59,12 +68,7 @@ extension AccountRecovery on ServerSession {
     if (!RegExp(r'^[a-zA-Z0-9]{24}$').hasMatch(token)) {
       throw const FormatException('Tautan pemulihan tidak valid.');
     }
-    // Server bcrypt accepts at most 72 bytes without truncation.
-    if (password.length < 8 || utf8.encode(password).length > 72) {
-      throw const FormatException(
-        'Gunakan minimal 8 karakter dan maksimal 72 bita.',
-      );
-    }
+    validateNewPassword(password);
     await _send('/auth/reset-password', {
       'token': token,
       'newPassword': password,

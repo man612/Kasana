@@ -108,10 +108,7 @@ class ServerSession {
       name == null ? '/auth/sign-in/email' : '/auth/sign-up/email',
       body: {'email': email.trim(), 'password': password, 'name': ?name},
     );
-    final cookies = (result.headers['set-cookie'] ?? const <String>[])
-        .map((line) => line.split(';').first)
-        .where(_validCookie)
-        .toList();
+    final cookies = _sessionCookies(result.headers);
     if (name != null && cookies.isEmpty && result.data is Json) {
       final data = result.data as Json;
       if (data.containsKey('token') &&
@@ -143,6 +140,48 @@ class ServerSession {
   bool _validCookie(String value) =>
       RegExp(r'^(?:__Secure-)?bt_auth\.session_token=[^\s;,]+$')
           .hasMatch(value);
+
+  List<String> _sessionCookies(Headers headers) =>
+      (headers['set-cookie'] ?? const <String>[])
+          .map((line) => line.split(';').first)
+          .where(_validCookie)
+          .toList();
+
+  Future<void> changePassword(String current, String next) async {
+    final expected = owner;
+    validateNewPassword(next);
+    if (current.isEmpty ||
+        current == next ||
+        utf8.encode(current).length > 72) {
+      throw const FormatException('Gunakan kata sandi baru yang berbeda.');
+    }
+    final result = await _request(
+      '/auth/change-password',
+      body: {
+        'currentPassword': current,
+        'newPassword': next,
+        'revokeOtherSessions': true,
+      },
+    );
+    if (owner.scope != expected.scope) throw const Refusal(409);
+    try {
+      final cookies = _sessionCookies(result.headers);
+      if (result.data case {'token': String token, 'user': Map()}
+          when token.isNotEmpty && cookies.length == 1) {
+        _cookie = cookies.single;
+      } else {
+        throw const Refusal(502);
+      }
+      if ((await exchange('/user'))['id'] != expected.actor) {
+        throw const Refusal(403);
+      }
+      if (owner.scope != expected.scope) throw const Refusal(409);
+      await vault.write('${expected.scope}.session', _cookie);
+    } catch (_) {
+      if (_owner?.scope == expected.scope) await forget();
+      throw const Refusal(401);
+    }
+  }
 
   // Offline display of the destination only. Never authorizes a network call.
   Future<Owner?> cachedOwner() async {

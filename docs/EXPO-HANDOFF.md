@@ -1,5 +1,12 @@
 # Lajur. • 2 Januari 2027 WIB
 
+## Flutter · kata sandi dan HTTPS lokal
+
+Lanjutan dari [a54d9f959](https://github.com/man612/Kasana/commit/a54d9f9591fb32b9c3191f1173aeba1efd6b695b). Perbaikan validasi jadwal itu menolak cicilan tanpa jumlah periode yang sah. Tiga uji jadwal lulus sesudah regresi CI `590f5138d`.
+
+- **Rekening dan akses → Ubah kata sandi** memakai Better Auth. Sesi lain dicabut, perangkat ini menyimpan cookie baru sesudah identitas terverifikasi, dan antrean tetap terkait akun yang sama. Dua uji HTTP dan satu uji widget 320 dp lulus.
+- [Pemulihan](../apps/flutter/tool/recovery.sh) lulus dua kasus dengan HTTPS loopback, sertifikat uji, kotak masuk simulasi dan Chromium. Browser membuka tautan verifikasi, lalu kedua sesi bisa masuk sebelum pemulihan. Percobaan ulang tautan, sandi lama dan sesi lama ditolak. API uji menerima pengalihan ke `/` tanpa frontend. Validasi HTTPS, email dan brankas di Moto masih terbuka.
+
 ## Flutter · jadwal terbatas dan catat otomatis
 
 Lanjutan dari [96cbcf14e](https://github.com/man612/Kasana/commit/96cbcf14ed1663f84c97076abd0067a35ac04e6f). Jadwal manual IDR dapat dibatasi jumlah periodenya. Berhenti dan lanjut mempertahankan periode yang sama. Bayar dan Lewati menghabiskan jatah. Selesai setelah periode terakhir.
