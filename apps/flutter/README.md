@@ -84,6 +84,12 @@ Secara bawaan tombol server tidak muncul dan aplikasi tetap lokal. Untuk penguji
 - Perintah transaksi masuk antrean sebelum pengiriman. Gunakan Coba lagi dengan UUID tetap atau Minta pembatalan untuk memeriksa hasil di server. Perintah yang sudah dicatat tetap ada di jurnal. Perubahan saldo mengikuti pembacaan server. Pembuatan entitas, pembayaran tagihan dan pemulihan sampah memakai endpoint tersendiri tanpa antrean. Muat ulang jika koneksi terputus sebelum mencoba lagi.
 - **Rencana, aset dan pengaturan** memuat tagihan, pinjaman, kendaraan, target, portofolio, kekayaan bersih, kategori, tag, anggaran dan sampah. Lihat [batas tiap alur](../../docs/FLUTTER-PARITAS.md). Salinan transaksi memerlukan izin terpisah. Belum ada impor data Expo.
 
+### Pulihkan akses
+
+Di **Buku server → Lupa sandi atau perlu verifikasi?**, gunakan email akun uji. Jika server mengaktifkan email, pilih kirim ulang verifikasi dan buka tautan verifikasi di browser, atau minta tautan pemulihan. Untuk mengganti sandi, salin tautan pemulihan asli dari email, lalu tempel di aplikasi. Jaga kerahasiaannya karena papan klip dapat dibaca aplikasi lain. Pilih sandi baru minimal 8 karakter dan maksimal 72 bita. Masuk ulang setelah perubahan.
+
+Flutter hanya menerima format tautan Better Auth dari origin HTTPS yang dikonfigurasi dengan tujuan kembali ke /reset-password di origin yang sama. Token dikirim melalui isi POST. Aplikasi tidak membuka URL tempelan dan tidak menyimpan token. [Uji API](tool/recovery_test.dart) dijalankan dari root memakai `bash apps/flutter/tool/recovery.sh` setelah API sintetis lokal aktif. Port 8092 dipakai sementara dengan kotak masuk simulasi. Tanpa kunci pengiriman atau layanan email eksternal.
+
 ### Selaraskan batas kategori
 
 Di Buku server → Rencana, aset dan pengaturan → Anggaran kategori, pilih rencana dan periode lalu **Selaraskan batas**. Pasangkan dulu semua rekening rencana di Salin otomatis. Gunakan rencana kategori IDR satu bulan kalender penuh dengan zona buku lokal. Baris harus berisi satu kategori bawaan yang sama pada semua pasangan.

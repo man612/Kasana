@@ -1,5 +1,13 @@
 # Lajur. • 2 Januari 2027 WIB
 
+## Flutter · pemulihan akses
+
+Lanjut dari [552973128](https://github.com/man612/Kasana/commit/55297312817ddcdd0ee7f6fcbae588267796ebd9) di product/flutter-indonesia. Yasman telah mengizinkan lanjut. Goals aktif di sesi ini. Flutter utama, Rp0, data sintetis, tanpa rilis atau perubahan main.
+
+- [Akses](../apps/flutter/lib/recovery.dart) memeriksa layanan email sebelum permintaan, mendukung kirim ulang verifikasi, membedakan pendaftaran tanpa sesi dan menerima tautan pemulihan asli dari origin aplikasi. Verifikasi lewat browser. Tanpa penyimpanan token atau login otomatis di Flutter.
+- [Uji host](../apps/flutter/test/recovery_test.dart) lulus 3/3 termasuk 320 dan 393 dp, alamat asing dan parameter ganda. Analisis Flutter bersih. [Uji API](../apps/flutter/tool/recovery.sh) lulus 2/2 dengan email nonaktif lalu simulasi lokal. Kedua sesi dicabut, token sekali pakai dan sandi lama ditolak. Perlu uji HTTPS nyata, klien email dan verifikasi via browser.
+- Berikutnya cicilan lama campuran pokok dan bunga, penjadwalan lintas zona, kasus tambahan mutasi ganda dan validasi perangkat Moto termasuk Keystore, TalkBack dan penghentian proses. iOS menunggu Mac.
+
 ## Flutter · batas kategori dua arah
 
 Lanjut di product/flutter-indonesia setelah [ea7a7482c](https://github.com/man612/Kasana/commit/ea7a7482cc7678af7b4df7bff9861de31167bf10) dengan [CI lulus](https://github.com/man612/Kasana/actions/runs/53211987569). Yasman telah mengizinkan lanjut. Goals aktif di sesi ini. Flutter utama, Rp0, data sintetis, tanpa rilis atau perubahan main.

@@ -32,6 +32,7 @@ part 'outgoing.dart';
 part 'match_review.dart';
 part 'copy_report.dart';
 part 'access.dart';
+part 'recovery.dart';
 part 'organizer.dart';
 part 'overview.dart';
 
@@ -338,11 +339,20 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
 
   Future<void> reload() => run(checkPending);
   Future<void> login() => run(() async {
-    await api.login(
-      email.text,
-      password.text,
-      name: register ? name.text.trim() : null,
-    );
+    try {
+      await api.login(
+        email.text,
+        password.text,
+        name: register ? name.text.trim() : null,
+      );
+    } on VerificationPending {
+      if (!mounted) return;
+      register = false;
+      name.clear();
+      password.clear();
+      notice = 'Periksa email untuk verifikasi, lalu masuk kembali.';
+      return;
+    }
     authenticated = true;
     if (mounted) {
       password.clear();
@@ -737,6 +747,11 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
     ),
     gap(20),
     LajurAction(register ? 'Daftar' : 'Masuk', busy ? null : login),
+    if (!register)
+      TextButton(
+        onPressed: busy ? null : recoverAccess,
+        child: const Text('Lupa sandi atau perlu verifikasi?'),
+      ),
     TextButton(
       onPressed: () => setState(() {
         register = !register;

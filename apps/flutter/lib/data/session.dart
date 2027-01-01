@@ -4,6 +4,8 @@ import 'package:dio/dio.dart';
 
 import 'reviewed.dart';
 
+part 'recovery.dart';
+
 /// This client owns exactly one cookie. Only the configured HTTPS origin may
 /// receive it. Each new login creates a fresh client, including after expiry.
 class ServerSession {
@@ -110,6 +112,14 @@ class ServerSession {
         .map((line) => line.split(';').first)
         .where(_validCookie)
         .toList();
+    if (name != null && cookies.isEmpty && result.data is Json) {
+      final data = result.data as Json;
+      if (data.containsKey('token') &&
+          data['token'] == null &&
+          data['user'] is Json) {
+        throw const VerificationPending();
+      }
+    }
     if (cookies.length != 1) throw const Refusal(401);
     _cookie = cookies.single;
     try {
