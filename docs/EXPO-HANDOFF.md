@@ -1,5 +1,13 @@
 # Lajur. • 2 Januari 2027 WIB
 
+## Flutter · batas hari tagihan server
+
+Lanjut dari [1abb534a0](https://github.com/man612/Kasana/commit/1abb534a0efbab731e6166efc3f9c1e77db3bcdf) di product/flutter-indonesia. Yasman telah mengizinkan lanjut. Goals aktif di sesi ini. Flutter utama, Rp0, data sintetis, tanpa rilis atau perubahan main.
+
+- [Zona buku](review-flutter-indonesia/zona/README.md) untuk pembuatan, pembukaan ulang, penerusan periode, penandaan terlambat, pengingat dan catat otomatis. Validasi pengaturan, tanggal dan jadwal di bawah kunci sebelum transaksi. Tidak mengaktifkan catat otomatis pada jadwal manual.
+- Dua suite integrasi PostgreSQL dan Redis terpisah lulus 25 kasus ditambah 1 uji konflik zona atau jadwal nonaktif. 24 uji unit tanggal dan pembukaan ulang, 3 skenario HTTP Flutter di [bills_test](../apps/flutter/tool/bills_test.dart), typecheck dan lint terkait lulus. Pengujian fungsi terjadwal memakai waktu simulasi. Email dan notifikasi eksternal tidak dikirim.
+- CI anggaran dibatalkan saat revisi baru masuk. Periksa CI commit terkini. Lanjutkan cicilan lama campuran pokok dan bunga, pengujian mutasi dari penulis lain dan penyesuaian, kontrol jadwal kompleks, HTTPS, Moto, Keystore, TalkBack dan penghentian proses. iOS menunggu Mac.
+
 ## Flutter · pemulihan akses
 
 Lanjut dari [552973128](https://github.com/man612/Kasana/commit/55297312817ddcdd0ee7f6fcbae588267796ebd9) di product/flutter-indonesia. Yasman telah mengizinkan lanjut. Goals aktif di sesi ini. Flutter utama, Rp0, data sintetis, tanpa rilis atau perubahan main.

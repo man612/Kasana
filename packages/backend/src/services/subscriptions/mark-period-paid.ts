@@ -1,10 +1,12 @@
 import { ACCOUNT_TYPES, TRANSACTION_TYPES, SUBSCRIPTION_PERIOD_STATUSES } from '@bt/shared/types';
 import { findOrThrowNotFound } from '@common/utils/find-or-throw-not-found';
+import { calendarDay, type IndonesiaZone, midnight } from '@common/utils/indonesia-zone';
 import { t } from '@i18n/index';
 import { ConflictError, ValidationError } from '@js/errors';
 import Accounts from '@models/accounts.model';
 import SubscriptionPeriods from '@models/subscription-periods.model';
 import { findOneTransaction } from '@models/transactions-query';
+import UserSettings from '@models/user-settings.model';
 import { withTransaction } from '@services/common/with-transaction';
 import { createTransaction } from '@services/transactions/create-transaction';
 
@@ -20,6 +22,7 @@ interface MarkPeriodPaidParams {
   userId: number;
   subscriptionId: string;
   periodId: string;
+  scheduled?: { zone: IndonesiaZone; dueDate: string };
   review?: {
     accountId: string;
     balance: number;
@@ -53,6 +56,7 @@ export const markPeriodPaid = withTransaction(
     userId,
     subscriptionId,
     periodId,
+    scheduled,
     review,
     transactionId = null,
     notes = null,
@@ -101,6 +105,22 @@ export const markPeriodPaid = withTransaction(
         (review.periodChangedAt != null && period.updatedAt.toISOString() !== review.periodChangedAt))
     )
       throw changed();
+    // A stale scan must not book a cancelled, rescheduled or not-yet-due period.
+    if (scheduled) {
+      const settings = await UserSettings.findOne({ where: { userId }, lock: true });
+      const zone = settings?.settings.timezone ?? 'WIB';
+      if (
+        !subscription.autoRecord ||
+        !subscription.isActive ||
+        subscription.completedAt ||
+        period.status !== SUBSCRIPTION_PERIOD_STATUSES.upcoming ||
+        period.dueDate !== scheduled.dueDate ||
+        zone !== scheduled.zone ||
+        period.dueDate > calendarDay(zone) ||
+        time?.getTime() !== midnight(zone, period.dueDate).getTime()
+      )
+        throw changed();
+    }
     if (period.status === SUBSCRIPTION_PERIOD_STATUSES.paid) {
       throw new ConflictError({ message: 'This period is already paid.' });
     }

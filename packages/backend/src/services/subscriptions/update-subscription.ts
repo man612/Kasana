@@ -200,7 +200,7 @@ export const updateSubscription = withTransaction(
       if (openPeriod) {
         await openPeriod.update({
           dueDate: fields.dueDate,
-          status: resolveOpenPeriodStatus({ dueDate: fields.dueDate }),
+          status: await resolveOpenPeriodStatus({ userId, dueDate: fields.dueDate }),
         });
       } else {
         const existingPeriodCount = await SubscriptionPeriods.count({ where: { subscriptionId: id } });
@@ -209,7 +209,7 @@ export const updateSubscription = withTransaction(
           await SubscriptionPeriods.create({
             subscriptionId: id,
             dueDate: fields.dueDate,
-            status: resolveOpenPeriodStatus({ dueDate: fields.dueDate }),
+            status: await resolveOpenPeriodStatus({ userId, dueDate: fields.dueDate }),
           });
         }
       }

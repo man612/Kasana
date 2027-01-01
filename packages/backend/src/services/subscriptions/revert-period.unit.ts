@@ -23,6 +23,10 @@ jest.mock('@services/transactions/delete-transaction', () => ({
   __esModule: true,
   deleteTransaction: jest.fn(),
 }));
+jest.mock('@models/user-settings.model', () => ({
+  __esModule: true,
+  default: { findAll: async () => [] },
+}));
 jest.mock('./helpers', () => ({
   __esModule: true,
   findSubscriptionOrThrow: jest.fn(),

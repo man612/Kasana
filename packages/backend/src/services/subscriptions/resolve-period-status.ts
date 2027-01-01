@@ -1,17 +1,29 @@
 import { SUBSCRIPTION_PERIOD_STATUSES, type SubscriptionPeriodStatus } from '@bt/shared/types';
+import { calendarDay, type IndonesiaZone } from '@common/utils/indonesia-zone';
+import UserSettings from '@models/user-settings.model';
 
-/**
- * Status a freshly opened period should carry given its due date: `overdue` when
- * the due day has already passed, otherwise `upcoming`.
- *
- * Mirrors the daily `markOverduePeriods` cron (`dueDate < today`) so a period
- * created with a due date already in the past is born `overdue` instead of
- * sitting as `upcoming` — showing "in -1 days" — until the next cron tick.
- *
- * `dueDate` is a DATEONLY 'YYYY-MM-DD' string; lexicographic `<` is chronological
- * for that format, and the due day itself still counts as not-yet-overdue.
- */
-export function resolveOpenPeriodStatus({ dueDate }: { dueDate: string }): SubscriptionPeriodStatus {
-  const today = new Date().toISOString().split('T')[0]!;
-  return dueDate < today ? SUBSCRIPTION_PERIOD_STATUSES.overdue : SUBSCRIPTION_PERIOD_STATUSES.upcoming;
+// One settings read per batch. Unconfigured books follow the same WIB
+// default as the Flutter journal, reports and the settings endpoint.
+export async function bookZones(owners: { userId: number }[]) {
+  const ids = [...new Set(owners.map(({ userId }) => userId))];
+  const zones = new Map<number, IndonesiaZone>();
+  if (ids.length) {
+    const records = await UserSettings.findAll({ attributes: ['userId', 'settings'], where: { userId: ids } });
+    for (const { userId, settings } of records) zones.set(userId, settings.timezone ?? 'WIB');
+  }
+  return (userId: number): IndonesiaZone => zones.get(userId) ?? 'WIB';
+}
+
+// A DATEONLY due day remains open until the following local midnight.
+export async function resolveOpenPeriodStatus({
+  dueDate,
+  userId,
+}: {
+  dueDate: string;
+  userId: number;
+}): Promise<SubscriptionPeriodStatus> {
+  const zone = await bookZones([{ userId }]);
+  return dueDate < calendarDay(zone(userId))
+    ? SUBSCRIPTION_PERIOD_STATUSES.overdue
+    : SUBSCRIPTION_PERIOD_STATUSES.upcoming;
 }

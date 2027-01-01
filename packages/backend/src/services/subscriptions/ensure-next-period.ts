@@ -61,7 +61,7 @@ export async function ensureNextPeriodExists({ subscription }: { subscription: S
   await SubscriptionPeriods.create({
     subscriptionId: subscription.id,
     dueDate: nextDueDate,
-    status: resolveOpenPeriodStatus({ dueDate: nextDueDate }),
+    status: await resolveOpenPeriodStatus({ userId: subscription.userId, dueDate: nextDueDate }),
   });
 }
 

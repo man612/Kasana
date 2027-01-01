@@ -10,6 +10,7 @@ import { deleteTrashed } from '@services/transactions/trash/delete-trashed';
 import { Op } from 'sequelize';
 
 import { findSubscriptionOrThrow } from './helpers';
+import { resolveOpenPeriodStatus } from './resolve-period-status';
 
 interface RevertPeriodParams {
   userId: number;
@@ -48,9 +49,7 @@ export const revertPeriod = withTransaction(
 
     // Determine correct status based on due date: overdue if the due date has
     // already passed (treating the whole due day as valid), otherwise upcoming.
-    const now = new Date();
-    const dueDate = new Date(period.dueDate + 'T23:59:59Z');
-    const newStatus = dueDate < now ? SUBSCRIPTION_PERIOD_STATUSES.overdue : SUBSCRIPTION_PERIOD_STATUSES.upcoming;
+    const newStatus = await resolveOpenPeriodStatus({ dueDate: period.dueDate, userId });
 
     // Remove the auto-created next open period to avoid a duplicate active period
     // once this one is re-opened. That successor belongs to the LATEST consumed

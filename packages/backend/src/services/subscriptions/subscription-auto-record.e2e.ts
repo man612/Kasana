@@ -5,8 +5,9 @@ import {
   SUBSCRIPTION_TYPES,
   TRANSACTION_TYPES,
 } from '@bt/shared/types';
+import { calendarDay, midnight } from '@common/utils/indonesia-zone';
 import { describe, expect, it } from '@jest/globals';
-import { ERROR_CODES } from '@js/errors';
+import { ConflictError, ERROR_CODES } from '@js/errors';
 import SubscriptionPeriods from '@models/subscription-periods.model';
 import Subscriptions from '@models/subscriptions.model';
 import { redisClient } from '@root/redis-client';
@@ -14,9 +15,10 @@ import { buildLockKey } from '@services/currencies/base-currency-lock';
 import * as helpers from '@tests/helpers';
 import { addDays, format, subDays } from 'date-fns';
 
+import { markPeriodPaid } from './mark-period-paid';
 import { processAutoRecordPeriods } from './process-auto-record';
 
-const todayStr = format(new Date(), 'yyyy-MM-dd');
+const todayStr = calendarDay('WIB');
 
 /**
  * Build an auto-record-ready subscription via the API. Uses `dueDate=today` so
@@ -71,6 +73,46 @@ async function countTransactionsForAccount({ accountId }: { accountId: string })
 }
 
 describe('Subscription auto-record cron', () => {
+  it.each(['WIB', 'WITA', 'WIT'] as const)('only books at the owner midnight in %s', async (timezone) => {
+    await helpers.patchUserSettings({ patch: { timezone }, raw: true });
+    const account = await helpers.createAccount({ raw: true });
+    const day = '2024-02-29';
+    await createAutoRecordSubscription({
+      name: 'Batas kalender',
+      accountId: account.id,
+      periodDueDate: day,
+      periodStatus: SUBSCRIPTION_PERIOD_STATUSES.upcoming,
+    });
+    const start = midnight(timezone, day);
+    expect((await processAutoRecordPeriods(new Date(start.getTime() - 1))).booked).toBe(0);
+    expect((await processAutoRecordPeriods(start)).booked).toBe(1);
+    expect((await processAutoRecordPeriods(start)).booked).toBe(0);
+    const txs = await helpers.getTransactions({ accountIds: [account.id], raw: true });
+    expect(txs).toHaveLength(1);
+    expect(new Date(txs[0]!.time)).toEqual(start);
+  });
+  it('rejects a stale zone or cancelled schedule before writing any expense', async () => {
+    const account = await helpers.createAccount({ raw: true });
+    const bill = await createAutoRecordSubscription({ name: 'Ganti zona', accountId: account.id });
+    const sub = await Subscriptions.findByPk(bill.id, { rejectOnEmpty: true });
+    const period = await SubscriptionPeriods.findOne({ where: { subscriptionId: sub.id }, rejectOnEmpty: true });
+    const charge = () =>
+      markPeriodPaid({
+        userId: sub.userId,
+        subscriptionId: sub.id,
+        periodId: period.id,
+        createTransaction: true,
+        scheduled: { zone: 'WIB', dueDate: period.dueDate },
+        time: midnight('WIB', period.dueDate),
+      });
+    await helpers.patchUserSettings({ patch: { timezone: 'WIT' }, raw: true });
+    await expect(charge()).rejects.toBeInstanceOf(ConflictError);
+    await helpers.patchUserSettings({ patch: { timezone: 'WIB' }, raw: true });
+    await sub.update({ autoRecord: false });
+    await expect(charge()).rejects.toBeInstanceOf(ConflictError);
+    expect(await countTransactionsForAccount({ accountId: account.id })).toBe(0);
+    expect((await period.reload()).status).toBe(SUBSCRIPTION_PERIOD_STATUSES.upcoming);
+  });
   describe('happy path', () => {
     it('books a due period, opens the next one, and does not double-book on a second tick', async () => {
       const account = await helpers.createAccount({ raw: true });
@@ -130,7 +172,7 @@ describe('Subscription auto-record cron', () => {
 
     it('dates the booked transaction at the period dueDate, not the current time', async () => {
       const account = await helpers.createAccount({ raw: true });
-      const dueDate = format(subDays(new Date(), 1), 'yyyy-MM-dd');
+      const dueDate = format(subDays(new Date(todayStr), 1), 'yyyy-MM-dd');
 
       await createAutoRecordSubscription({
         name: 'Backdated',
@@ -142,7 +184,7 @@ describe('Subscription auto-record cron', () => {
 
       const txs = await helpers.getTransactions({ accountIds: [account.id], raw: true });
       expect(txs.length).toBe(1);
-      expect(txs[0]!.time.toString().slice(0, 10)).toBe(dueDate);
+      expect(new Date(txs[0]!.time)).toEqual(midnight('WIB', dueDate));
     });
   });
 
@@ -157,14 +199,14 @@ describe('Subscription auto-record cron', () => {
       await createAutoRecordSubscription({
         name: 'Slipped',
         accountId: overdueAccount.id,
-        periodDueDate: format(subDays(new Date(), 5), 'yyyy-MM-dd'),
+        periodDueDate: format(subDays(new Date(todayStr), 5), 'yyyy-MM-dd'),
         periodStatus: SUBSCRIPTION_PERIOD_STATUSES.overdue,
       });
 
       await createAutoRecordSubscription({
         name: 'Future',
         accountId: futureAccount.id,
-        periodDueDate: format(addDays(new Date(), 7), 'yyyy-MM-dd'),
+        periodDueDate: format(addDays(new Date(todayStr), 7), 'yyyy-MM-dd'),
       });
 
       await helpers.createSubscription({

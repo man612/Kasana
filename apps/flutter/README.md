@@ -209,7 +209,7 @@ Di **Buku server**, ketuk zona di samping saldo. Jam di setiap baris menunjukkan
 
 Gunakan API dari revisi yang sama. Flutter mengirim zona yang terakhir dibaca dan pilihan baru melalui `PATCH /user/settings/timezone`. Jika sesi lain sudah mengubahnya, aplikasi memuat ulang pilihan terkini. Bila respons hilang, periksa pilihan yang tersimpan sebelum mencoba lagi. Kontrak Expo tetap tersedia. Bulan transaksi di dekat tengah malam bisa berubah saat berganti zona. Saldo, waktu asli transaksi serta tanggal kalender tagihan tetap.
 
-Label tagihan terbuka mengikuti pergantian hari dan dihitung ulang saat aplikasi aktif kembali. Tanggal jatuh tempo lokal mengaktifkan Catat dan Lewati di detail jadwal. Pergantian hari tidak mencatat pembayaran. Pengingat dan pencatatan otomatis layanan lama di luar cakupan.
+Label tagihan terbuka mengikuti pergantian hari dan dihitung ulang saat aplikasi aktif kembali. Tanggal jatuh tempo lokal mengaktifkan Catat dan Lewati di detail jadwal. Untuk jadwal manual, pergantian hari tidak mencatat pembayaran. Pekerjaan server mengikuti zona pemilik (bawaan WIB). Pencatatan otomatis hanya berlaku pada jadwal dengan autoRecord aktif. Waktu transaksi adalah tengah malam setempat pada tanggal jatuh tempo. Server memeriksa setiap jam dan memproses pengingat setiap dua jam. Tidak ada jaminan pengiriman tepat tengah malam.
 
 Lihat [bukti dan batas](../../docs/review-flutter-indonesia/zona/README.md). Untuk mereproduksi tampilan di host dari `apps/flutter` jalankan
 

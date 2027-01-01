@@ -5,6 +5,7 @@ import {
   SUBSCRIPTION_PERIOD_STATUSES,
 } from '@bt/shared/types';
 import { centsToApiDecimalOrNull } from '@common/types/money';
+import { calendarDay } from '@common/utils/indonesia-zone';
 import { logger } from '@js/utils/logger';
 import SubscriptionPeriodNotifications from '@models/subscription-period-notifications.model';
 import SubscriptionPeriods from '@models/subscription-periods.model';
@@ -13,6 +14,7 @@ import * as notificationsService from '@services/notifications';
 import { Op } from 'sequelize';
 
 import { queueSubscriptionReminderEmail } from './reminder-email-queue';
+import { bookZones } from './resolve-period-status';
 
 interface CheckResult {
   overdueUpdated: number;
@@ -31,10 +33,9 @@ interface CheckResult {
  * Not wrapped in a transaction: `createNotification` manages its own, and the
  * `(periodId, remindBeforePreset)` dedup table keeps re-runs idempotent.
  */
-export async function checkSubscriptionReminders(): Promise<CheckResult> {
-  const today = new Date().toISOString().split('T')[0]!;
-  const overdueUpdated = await markOverduePeriods({ today });
-  const remindersSent = await sendRemindBeforeNotifications({ today });
+export async function checkSubscriptionReminders(tick = new Date()): Promise<CheckResult> {
+  const overdueUpdated = await markOverduePeriods(tick);
+  const remindersSent = await sendRemindBeforeNotifications(tick);
 
   return { overdueUpdated, remindersSent };
 }
@@ -42,16 +43,29 @@ export async function checkSubscriptionReminders(): Promise<CheckResult> {
 /**
  * Find all upcoming periods whose due date has passed and mark them overdue.
  */
-async function markOverduePeriods({ today }: { today: string }): Promise<number> {
-  const [updatedCount] = await SubscriptionPeriods.update(
-    { status: SUBSCRIPTION_PERIOD_STATUSES.overdue },
-    {
-      where: {
-        status: SUBSCRIPTION_PERIOD_STATUSES.upcoming,
-        dueDate: { [Op.lt]: today },
-      },
-    },
-  );
+async function markOverduePeriods(tick: Date): Promise<number> {
+  const due = await SubscriptionPeriods.findAll({
+    attributes: ['id', 'dueDate'],
+    where: { status: SUBSCRIPTION_PERIOD_STATUSES.upcoming, dueDate: { [Op.lt]: calendarDay('WIT', tick) } },
+    include: [{ model: Subscriptions, as: 'subscription', attributes: ['userId'], required: true }],
+  });
+  const zones = await bookZones(due.map((period) => period.subscription));
+  const groups = new Map<string, string[]>();
+  for (const period of due) {
+    const today = calendarDay(zones(period.subscription.userId), tick);
+    if (period.dueDate >= today) continue;
+    const ids = groups.get(today) ?? [];
+    ids.push(period.id);
+    groups.set(today, ids);
+  }
+  let updatedCount = 0;
+  for (const [today, ids] of groups) {
+    const [count] = await SubscriptionPeriods.update(
+      { status: SUBSCRIPTION_PERIOD_STATUSES.overdue },
+      { where: { id: ids, status: SUBSCRIPTION_PERIOD_STATUSES.upcoming, dueDate: { [Op.lt]: today } } },
+    );
+    updatedCount += count;
+  }
 
   if (updatedCount > 0) {
     logger.info(`[Subscription Reminders] Marked ${updatedCount} periods as overdue`);
@@ -80,7 +94,7 @@ async function markOverduePeriods({ today }: { today: string }): Promise<number>
  * email-only retry on a later run: the email is re-queued without re-firing the
  * in-app notification.
  */
-async function sendRemindBeforeNotifications({ today }: { today: string }): Promise<number> {
+async function sendRemindBeforeNotifications(tick: Date): Promise<number> {
   let sent = 0;
 
   const subscriptions = await Subscriptions.findAll({
@@ -100,7 +114,9 @@ async function sendRemindBeforeNotifications({ today }: { today: string }): Prom
     ],
   });
 
+  const zones = await bookZones(subscriptions);
   for (const subscription of subscriptions) {
+    const today = calendarDay(zones(subscription.userId), tick);
     for (const period of subscription.periods) {
       for (const preset of subscription.remindBefore) {
         try {

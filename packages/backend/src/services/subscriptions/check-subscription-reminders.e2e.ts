@@ -5,6 +5,7 @@ import {
   SUBSCRIPTION_PERIOD_STATUSES,
 } from '@bt/shared/types';
 import { until } from '@common/helpers';
+import { calendarDay, midnight } from '@common/utils/indonesia-zone';
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import Notifications from '@models/notifications.model';
 import SubscriptionPeriodNotifications from '@models/subscription-period-notifications.model';
@@ -17,7 +18,7 @@ import { addDays, format, subDays } from 'date-fns';
 import { checkSubscriptionReminders } from './check-subscription-reminders';
 import { subscriptionReminderEmailQueue } from './reminder-email-queue';
 
-const todayStr = format(new Date(), 'yyyy-MM-dd');
+const todayStr = calendarDay('WIB');
 
 /**
  * Creates a scheduled subscription via the API (with today's dueDate so the
@@ -191,7 +192,7 @@ describe('Reminder settings persistence', () => {
 describe('Subscriptions - Check Subscription Reminders (Cron Logic)', () => {
   describe('Overdue marking', () => {
     it('marks a past-due upcoming period as overdue', async () => {
-      const yesterday = format(subDays(new Date(), 1), 'yyyy-MM-dd');
+      const yesterday = format(subDays(new Date(todayStr), 1), 'yyyy-MM-dd');
       const sub = await createSubscriptionWithReminder({
         name: 'Overdue Sub',
         dueDate: yesterday,
@@ -208,7 +209,7 @@ describe('Subscriptions - Check Subscription Reminders (Cron Logic)', () => {
     });
 
     it('does not mark a future period as overdue', async () => {
-      const future = format(addDays(new Date(), 30), 'yyyy-MM-dd');
+      const future = format(addDays(new Date(todayStr), 30), 'yyyy-MM-dd');
       const sub = await createSubscriptionWithReminder({
         name: 'Future Sub',
         dueDate: future,
@@ -224,7 +225,7 @@ describe('Subscriptions - Check Subscription Reminders (Cron Logic)', () => {
   describe('Remind-before notifications', () => {
     it('sends exactly one in-app notification and one dedup row, and stays idempotent across runs', async () => {
       // dueDate = today+3 with a 3_days preset → triggerDate = today, so it fires.
-      const dueDate = format(addDays(new Date(), 3), 'yyyy-MM-dd');
+      const dueDate = format(addDays(new Date(todayStr), 3), 'yyyy-MM-dd');
       const sub = await createSubscriptionWithReminder({
         name: 'Due Soon Sub',
         dueDate,
@@ -250,7 +251,7 @@ describe('Subscriptions - Check Subscription Reminders (Cron Logic)', () => {
       // dueDate = today+5 with a 1_day preset → triggerDate = today+4 (future).
       const tooEarly = await createSubscriptionWithReminder({
         name: 'Too Early Sub',
-        dueDate: format(addDays(new Date(), 5), 'yyyy-MM-dd'),
+        dueDate: format(addDays(new Date(todayStr), 5), 'yyyy-MM-dd'),
         remindBefore: [REMIND_BEFORE_PRESETS.oneDay],
       });
       const inactive = await createSubscriptionWithReminder({
@@ -280,7 +281,7 @@ describe('Subscriptions - Check Subscription Reminders (Cron Logic)', () => {
       // The test user's address is a `@test.local` recipient, so `sendEmail`
       // short-circuits to a no-op (`null`); the worker treats that intentional
       // no-op as delivered and flips emailSent to true.
-      const dueDate = format(addDays(new Date(), 3), 'yyyy-MM-dd');
+      const dueDate = format(addDays(new Date(todayStr), 3), 'yyyy-MM-dd');
       const sub = await createSubscriptionWithReminder({
         name: 'Email Retry Sub',
         dueDate,
@@ -318,7 +319,7 @@ describe('Subscriptions - Check Subscription Reminders (Cron Logic)', () => {
       // with emailSent=false, and enqueues the email. emailSent flips to true only
       // once the worker processes the job — proving the worker, not the cron, is
       // the source of truth for delivery.
-      const dueDate = format(addDays(new Date(), 3), 'yyyy-MM-dd');
+      const dueDate = format(addDays(new Date(todayStr), 3), 'yyyy-MM-dd');
       const sub = await createSubscriptionWithReminder({
         name: 'Worker Delivery Sub',
         dueDate,
@@ -357,7 +358,7 @@ describe('Subscriptions - Check Subscription Reminders (Cron Logic)', () => {
           headers: null,
         } as Awaited<ReturnType<typeof sendEmailModule.sendEmail>>);
 
-        const dueDate = format(addDays(new Date(), 3), 'yyyy-MM-dd');
+        const dueDate = format(addDays(new Date(todayStr), 3), 'yyyy-MM-dd');
         const sub = await createSubscriptionWithReminder({
           name: 'Email Failure Sub',
           dueDate,
@@ -392,7 +393,7 @@ describe('Subscriptions - Check Subscription Reminders (Cron Logic)', () => {
 
       it('records an exhausted email separately from sibling reminder presets', async () => {
         const name = 'Exhausted Email Sub';
-        const dueDate = format(addDays(new Date(), 3), 'yyyy-MM-dd');
+        const dueDate = format(addDays(new Date(todayStr), 3), 'yyyy-MM-dd');
         const sub = await createSubscriptionWithReminder({ name, dueDate });
         const period = await SubscriptionPeriods.findOne({ where: { subscriptionId: sub.id }, rejectOnEmpty: true });
         const exhaustedPreset = REMIND_BEFORE_PRESETS.threeDays;
@@ -454,7 +455,7 @@ describe('Subscriptions - Check Subscription Reminders (Cron Logic)', () => {
       // The period is pre-set to `overdue` with a past due date: this proves the
       // notification pass loads overdue periods too, so the on-due-date preset is
       // not lost when the first run lands after the due date.
-      const yesterday = format(subDays(new Date(), 1), 'yyyy-MM-dd');
+      const yesterday = format(subDays(new Date(todayStr), 1), 'yyyy-MM-dd');
       const sub = await createSubscriptionWithReminder({
         name: 'Overdue On-Due Sub',
         dueDate: yesterday,
@@ -476,3 +477,28 @@ describe('Subscriptions - Check Subscription Reminders (Cron Logic)', () => {
     });
   });
 });
+
+it.each(['WIB', 'WITA', 'WIT'] as const)(
+  'reminds once and marks overdue at local year boundary in %s',
+  async (timezone) => {
+    await helpers.patchUserSettings({ patch: { timezone }, raw: true });
+    await createSubscriptionWithReminder({
+      name: 'Tahun baru',
+      dueDate: '2026-12-31',
+      remindBefore: [REMIND_BEFORE_PRESETS.onDueDate],
+      periodStatus: SUBSCRIPTION_PERIOD_STATUSES.upcoming,
+    });
+    const start = midnight(timezone, '2026-12-31');
+    const end = midnight(timezone, '2027-01-01');
+    expect(await checkSubscriptionReminders(new Date(start.getTime() - 1))).toEqual({
+      overdueUpdated: 0,
+      remindersSent: 0,
+    });
+    expect(await checkSubscriptionReminders(start)).toEqual({ overdueUpdated: 0, remindersSent: 1 });
+    expect(await checkSubscriptionReminders(new Date(end.getTime() - 1))).toEqual({
+      overdueUpdated: 0,
+      remindersSent: 0,
+    });
+    expect(await checkSubscriptionReminders(end)).toEqual({ overdueUpdated: 1, remindersSent: 0 });
+  },
+);

@@ -152,7 +152,7 @@ export const createSubscription = withTransaction(
       await SubscriptionPeriods.create({
         subscriptionId: subscription.id,
         dueDate,
-        status: resolveOpenPeriodStatus({ dueDate }),
+        status: await resolveOpenPeriodStatus({ userId, dueDate }),
       });
     }
 

@@ -152,7 +152,7 @@ export async function applyPeriod(
     // destructive legacy revert path, even for a generated payment.
     await current.destroy();
     await target.update({
-      status: resolveOpenPeriodStatus({ dueDate: due }),
+      status: await resolveOpenPeriodStatus({ userId: actor, dueDate: due }),
       paidAt: null,
       transactionId: null,
       transactionAutoCreated: false,
