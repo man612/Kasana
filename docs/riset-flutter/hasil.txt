@@ -1,0 +1,38 @@
+PROBE glass=GlassQuality.minimal shaderFilterSupported=false
+PROBE glass=GlassQuality.standard shaderFilterSupported=false
+OBS slow drag -55dp/750ms changed=true
+OBS root recreated, back to original total=true
+PROBE 320.0 | privacy y=35.0 | add end=534.0 | amount=Rect.fromLTRB(72.1, 113.0, 275.0, 161.0) | review end=242.0 | IME y=256.0
+PROBE 320.0 | privacy y=31.0 | add end=582.0 | amount=Rect.fromLTRB(72.1, 205.0, 275.0, 253.0) | review end=346.0 | IME y=360.0
+PROBE 393.0 | privacy y=66.0 | add end=808.0 | amount=Rect.fromLTRB(72.1, 266.0, 348.0, 314.0) | review end=513.0 | IME y=527.0
+PROBE 360.0 | privacy y=43.0 | add end=766.0 | amount=Rect.fromLTRB(72.1, 243.0, 315.0, 291.0) | review end=466.0 | IME y=480.0
+00:05 +7: All tests passed!
+Expo distance / velocity / next -55 -73.33 null
+Expo distance / velocity / next -64 -73.33 1
+Expo distance / velocity / next -20 -950 1
+Expo distance / velocity / next -19 -950 null
+✔ Midnight in each Indonesian zone and the year boundary (1.203064ms)
+✔ Kalender Senin sampai Minggu, termasuk Februari kabisat (0.246059ms)
+✔ Nominal rupiah dan pencarian tanpa float (0.689644ms)
+✔ Journal recognizes displayed rupiah and preserves non-amount notes (0.410345ms)
+✔ Both reviewed balances and the request UUID survive serialization (3.929711ms)
+✔ Pratinjau dan tinjauan transfer memakai kedua saldo yang sama saat rekening ditukar (0.250235ms)
+✔ Pembayaran melampaui pokok dan hasil di luar batas rupiah ditolak sebelum konfirmasi (0.488973ms)
+✔ Buku uji SQLite tetap konsisten setelah ditutup, dibuka dan dikirimi perintah yang sama (57.613142ms)
+✔ Lost reply after commit, restart and two queued transfers preserve one debit per key (4.572484ms)
+✔ Stop at conflict, protect active writer and release only the resolved head (0.663645ms)
+✔ Interrupted storage writes never cause a missing head or send an uncommitted entry (0.367742ms)
+✔ Cancellation intent survives a network failure and takes precedence over posting (0.75397ms)
+✔ A remounted session cannot replace the index while a receipt is in flight (0.780951ms)
+✔ Sinyal berhasil menunggu seluruh antrean tersimpan dan tidak muncul saat batal (4.120197ms)
+✔ Kapsul Kotlin mempertahankan empat target dan posisi saat diseret (1.859287ms)
+✔ Geser halaman menghormati area sistem dan daftar vertikal (0.195112ms)
+✔ Pratinjau mengikuti jari, keputusan pindah hanya saat lepas melewati 100 dp (0.307571ms)
+✔ Lebar rel tetap utuh selama pegas melampaui tepi dan label tidak terpotong (2.58195ms)
+✔ Susunan Dasbor mengembalikan urutan, lebar dan bagian yang disembunyikan (2.451745ms)
+✔ Pasangan widget ringkas tetap berdampingan tanpa mendahului bagian penuh (0.510566ms)
+✔ Tarikan Oyen dinilai dari posisi akhir dan menggerakkan tepi saku bersama kaki (0.278548ms)
+✔ Buku tanpa susunan di layar pendek mendahulukan aktivitas, pilihan tersimpan tetap berlaku (0.261031ms)
+ℹ tests 22
+ℹ pass 22
+ℹ fail 0
