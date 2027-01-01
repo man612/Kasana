@@ -187,6 +187,11 @@ Json reviewCommand(
 }
 
 class ReviewedQueue {
+  // v8 did not include a category label in the approved body. A historical
+  // receipt or settlement can close it, but it must never be posted again.
+  static bool requiresNewApproval(Json row) =>
+      row['approvedName'] != null && row['body']['approval'] == null;
+
   final Owner owner;
   final Vault vault;
   ReviewedQueue(this.owner, this.vault);
@@ -316,6 +321,7 @@ class ReviewedQueue {
         if (stopped()) break;
       }
       if (proof == null) {
+        if (!cancel && requiresNewApproval(row)) throw const Refusal(409);
         if (cancel) {
           proof = await send(
             '/transactions/reviewed/settle',

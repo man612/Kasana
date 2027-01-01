@@ -10,6 +10,7 @@ import {
 import { Money } from '@common/types/money';
 import { ConflictError, NotFoundError } from '@js/errors';
 import Accounts from '@models/accounts.model';
+import Categories from '@models/categories.model';
 import LoanDetails from '@models/loan-details.model';
 import Tags from '@models/tags.model';
 import TransactionTags from '@models/transaction-tags.model';
@@ -65,7 +66,11 @@ export type BookCommand = Reviewed &
         operation: 'installment';
         payload: { principal: number; interest: number; categoryId: string; note: string; time: string };
       }
-    | { operation: 'post'; payload: Parameters<typeof deserializeCreateTransaction>[0] }
+    | {
+        operation: 'post';
+        payload: Parameters<typeof deserializeCreateTransaction>[0];
+        approval?: { accountName: string; categoryName: string; categoryKey: string };
+      }
     | { operation: 'adjust'; payload: { targetBalance: number; note?: string; time?: string } }
     | { operation: 'trash' | 'restore' | 'purge' }
   );
@@ -550,6 +555,33 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
       (body.refundForTxId ? keys.length !== 1 || first?.id !== body.refundForTxId : keys.length !== 0)
     )
       throw conflict();
+    // An offline approval is bound to the names shown to the person who
+    // saved it. Check both under row locks, only for a new command. A replay
+    // of an already applied command must still return its historical receipt.
+    if (input.approval) {
+      const expected = input.approval;
+      const source = accounts[0];
+      if (
+        ids.length !== 1 ||
+        !source ||
+        source.name !== expected.accountName ||
+        isDedicatedFlowAccountCategory(source.accountCategory) ||
+        source.accountCategory === ACCOUNT_CATEGORIES.investment ||
+        body.isPlanned ||
+        body.refundForTxId ||
+        body.paymentLegs ||
+        !body.categoryId ||
+        (body.transactionType === TRANSACTION_TYPES.income) !== (expected.categoryKey === 'income')
+      )
+        throw conflict();
+      const category = await Categories.findOne({
+        attributes: ['id', 'key', 'name'],
+        where: { id: body.categoryId, userId: actor },
+        lock: true,
+      });
+      if (!category || category.key !== expected.categoryKey || category.name !== expected.categoryName)
+        throw conflict();
+    }
     // A reviewed two-source expense may only create a fresh manual leg.
     // Never attach an existing transaction or infer a second currency.
     const leg = body.paymentLegs?.[0];

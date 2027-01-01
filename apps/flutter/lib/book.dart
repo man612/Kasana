@@ -67,7 +67,7 @@ DateTime instantOf(DateTime wallTime, int zone) =>
 class SendTarget {
   final String scope, revision, name, source;
   final int bank, balance;
-  final Map<int, String> categories;
+  final Map<int, String> categories, categoryNames;
   SendTarget(
     this.scope,
     this.revision,
@@ -76,7 +76,9 @@ class SendTarget {
     this.bank,
     this.balance,
     Map<int, String> mapping,
-  ) : categories = Map.unmodifiable(mapping);
+    Map<int, String> names,
+  ) : categories = Map.unmodifiable(mapping),
+      categoryNames = Map.unmodifiable(names);
 }
 
 class Account {

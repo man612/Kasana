@@ -220,11 +220,13 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
       ready = false;
     });
     var unconfirmed = false;
+    var changed = false;
     try {
       try {
         await task();
       } catch (e) {
         if (e is Refusal && e.status == 401) rethrow;
+        changed = e is Refusal && e.status == 409;
         unconfirmed =
             e is Refusal && const {0, 408, 503, 504}.contains(e.status);
         notice = explain(e);
@@ -256,6 +258,11 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
         copies = planned ? {} : await bridge?.compare(rows) ?? {};
         hasNext = data.length == pageSize;
         ready = true;
+        if (changed &&
+            pending.isNotEmpty &&
+            approvalConflict(pending.first) != null) {
+          notice = '';
+        }
       }
     } catch (e) {
       notice = explain(e);
@@ -407,6 +414,9 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
 
   Widget pendingPanel() {
     final cancelling = pending.first['cancel'] == true;
+    final legacy = ReviewedQueue.requiresNewApproval(pending.first);
+    final difference = approvalConflict(pending.first);
+    final canRetry = !legacy && difference == null;
     final scheduleName =
         pending.first['scheduleName'] ??
         (pendingSchedule != null
@@ -426,7 +436,11 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
             child: Semantics(
               liveRegion: true,
               child: txt(
-                cancelling ? 'Pembatalan tertunda' : 'Menunggu bukti',
+                cancelling
+                    ? 'Pembatalan tertunda'
+                    : difference != null
+                    ? 'Periksa perubahan'
+                    : 'Menunggu bukti',
                 17,
                 white,
                 650,
@@ -437,8 +451,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
       ),
       gap(8),
       if (pending.first['approvedName'] case final String destination) ...[
-        txt('Dari perangkat · $destination', 14, corn, 620),
-        gap(6),
+        gap(8),
         txt(pending.first['body']['payload']['note'], 15),
         figure(
           rp(
@@ -448,9 +461,25 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
                     ? -1
                     : 1),
           ),
-          20,
+          23,
         ),
-        gap(8),
+        gap(12),
+        group(
+          [
+            info('Tujuan awal', destination, inset: 7),
+            if (pending.first['body']['approval']?['categoryName']
+                case final String category)
+              info('Kategori awal', category, inset: 7),
+            if (difference != null && !cancelling) ...[
+              if (difference.prior case final prior?)
+                info('Saldo acuan', rp(prior), inset: 7),
+              info(difference.label, difference.value, inset: 7, ink: lemon),
+            ],
+          ],
+          color: raised,
+          pad: 12,
+        ),
+        gap(12),
       ],
       if (pendingSchedule case final title?) ...[
         txt(title, 13, muted),
@@ -463,7 +492,19 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
           14,
           muted,
         ),
-      ] else
+      ] else if (legacy && !cancelling)
+        txt(
+          'Izin lama tanpa nama kategori. Jika belum tercatat, minta pembatalan lalu periksa lagi sebelum mengirim manual.',
+          14,
+          lemon,
+        )
+      else if (difference != null && !cancelling)
+        txt(
+          'Periksa apakah transaksi sudah tercatat sebelum meminta pembatalan.',
+          14,
+          muted,
+        )
+      else
         txt(
           cancelling
               ? 'Jika sudah tercatat, transaksi tetap ada di jurnal.'
@@ -478,17 +519,21 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
         Wrap(
           alignment: WrapAlignment.spaceEvenly,
           children: [
-            TextButton(
-              onPressed: () => sync(false),
-              child: const Text('Kirim ulang'),
-            ),
+            if (canRetry)
+              TextButton(
+                onPressed: () => sync(false),
+                child: const Text('Kirim ulang'),
+              ),
             TextButton(
               onPressed: () => sync(true),
               child: const Text('Minta pembatalan'),
             ),
           ],
         ),
-      if (!cancelling && pending.length == 1) ...[gap(8), retryControls()],
+      if (canRetry && !cancelling && pending.length == 1) ...[
+        gap(8),
+        retryControls(),
+      ],
       gap(6),
     ]);
   }

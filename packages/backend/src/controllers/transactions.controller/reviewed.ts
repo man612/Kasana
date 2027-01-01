@@ -121,7 +121,18 @@ const commandSchema = z.discriminatedUnion('operation', [
     operation: z.enum(['voidInstallment', 'restoreInstallment']),
     payload: z.strictObject({ original: uuid }),
   }),
-  z.strictObject({ ...review, operation: z.literal('post'), payload: createTransactionBodySchema }),
+  z.strictObject({
+    ...review,
+    operation: z.literal('post'),
+    payload: createTransactionBodySchema,
+    approval: z
+      .strictObject({
+        accountName: z.string().min(1).max(255),
+        categoryName: z.string().min(1).max(255),
+        categoryKey: z.enum(['food', 'transportation', 'shopping', 'income']),
+      })
+      .optional(),
+  }),
   z.strictObject({
     ...review,
     operation: z.literal('adjust'),

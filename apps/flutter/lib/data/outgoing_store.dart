@@ -5,20 +5,23 @@ typedef ApprovedPost = ({
   String revision,
   String name,
   String category,
+  String? categoryName,
   int before,
   bool blocked,
 });
 
 extension OutgoingStore on Ledger {
   Future<void> _outgoingTables() async {
-    await customStatement('''CREATE TABLE IF NOT EXISTS destinations(
+    await customStatement(
+      '''CREATE TABLE IF NOT EXISTS destinations(
       revision TEXT PRIMARY KEY REFERENCES incoming(revision) ON DELETE CASCADE,
-      name TEXT NOT NULL,balance INTEGER NOT NULL)''');
+      name TEXT NOT NULL,balance INTEGER NOT NULL,names TEXT NOT NULL DEFAULT '{}')''',
+    );
     await customStatement(
       '''CREATE TABLE IF NOT EXISTS approvals(
       uuid TEXT PRIMARY KEY REFERENCES journal(uuid),
       revision TEXT NOT NULL REFERENCES destinations(revision) ON DELETE CASCADE,
-      name TEXT NOT NULL,category TEXT NOT NULL,prior INTEGER NOT NULL,blocked INTEGER NOT NULL DEFAULT 0)''',
+      name TEXT NOT NULL,category TEXT NOT NULL,prior INTEGER NOT NULL,blocked INTEGER NOT NULL DEFAULT 0,category_name TEXT)''',
     );
     // Stored separately from revocable approvals. Once dispatched, only a
     // verified remote outcome can release this reservation.
@@ -28,28 +31,35 @@ extension OutgoingStore on Ledger {
     );
   }
 
-  Future<void> rememberTarget(IncomingRule rule, String name, int balance) =>
-      customStatement(
-        '''INSERT INTO destinations(revision,name,balance)
-    SELECT revision,?,? FROM incoming WHERE revision=? AND scope=? AND source=?
-    ON CONFLICT(revision) DO UPDATE SET name=excluded.name,balance=excluded.balance''',
-        [name, balance, rule.revision, rule.scope, rule.source],
-      );
+  Future<void> rememberTarget(
+    IncomingRule rule,
+    String name,
+    int balance,
+    Map<String, String> names,
+  ) => customStatement(
+    '''INSERT INTO destinations(revision,name,balance,names)
+    SELECT revision,?,?,? FROM incoming WHERE revision=? AND scope=? AND source=?
+    ON CONFLICT(revision) DO UPDATE SET name=excluded.name,balance=excluded.balance,names=excluded.names''',
+    [name, balance, jsonEncode(names), rule.revision, rule.scope, rule.source],
+  );
 
   Future<List<SendTarget>> targets(String scope) async {
     final result = <SendTarget>[];
     final links = await rules(scope);
     for (final link in links) {
       final snapshot = await customSelect(
-        '''SELECT d.name,d.balance FROM destinations d
+        '''SELECT d.name,d.balance,d.names FROM destinations d
          WHERE d.revision=? AND NOT EXISTS(SELECT 1 FROM links WHERE remote IS NULL)''',
         variables: [Variable.withString(link.revision)],
       ).getSingleOrNull();
       if (snapshot == null) continue;
+      final names = Map<String, String>.from(
+        jsonDecode(snapshot.read<String>('names')),
+      );
       // Removing a queued approval invalidates any later projections. Never
       // show an inferred destination balance until that chain is resolved.
       final planned = await customSelect(
-        '''SELECT a.name,a.prior,a.blocked,j.value FROM approvals a
+        '''SELECT a.name,a.prior,a.blocked,a.category,a.category_name,j.value FROM approvals a
            JOIN journal j ON a.uuid=j.uuid WHERE a.revision=? ORDER BY a.rowid''',
         variables: [Variable.withString(link.revision)],
       ).get();
@@ -58,6 +68,8 @@ extension OutgoingStore on Ledger {
       for (final item in planned) {
         if (item.read<int>('blocked') != 0 ||
             item.read<int>('prior') != projected ||
+            item.readNullable<String>('category_name') !=
+                names[item.read<String>('category')] ||
             item.read<String>('name') != snapshot.read<String>('name')) {
           consistent = false;
           break;
@@ -68,8 +80,11 @@ extension OutgoingStore on Ledger {
       final mapping = <int, String>{};
       for (final key in link.mapping.values.toSet()) {
         final ids = link.mapping.entries.where((e) => e.value == key);
-        if (ids.length == 1) mapping[key] = ids.single.key;
+        if (ids.length == 1 && names.containsKey(ids.single.key)) {
+          mapping[key] = ids.single.key;
+        }
       }
+      if (mapping.isEmpty) continue;
       result.add(
         SendTarget(
           scope,
@@ -79,6 +94,7 @@ extension OutgoingStore on Ledger {
           link.bank,
           projected,
           mapping,
+          {for (final entry in mapping.entries) entry.key: names[entry.value]!},
         ),
       );
     }
@@ -90,7 +106,10 @@ extension OutgoingStore on Ledger {
         final saved = (await targets(target.scope))
             .singleWhere((t) => t.revision == target.revision);
         final category = saved.categories[line.category];
+        final categoryName = saved.categoryNames[line.category];
         if (category == null ||
+            categoryName == null ||
+            categoryName != target.categoryNames[line.category] ||
             line.transfer ||
             saved.bank != line.bank ||
             saved.name != target.name ||
@@ -102,8 +121,15 @@ extension OutgoingStore on Ledger {
         }
         await record(line);
         await customStatement(
-          'INSERT INTO approvals(uuid,revision,name,category,prior) VALUES(?,?,?,?,?)',
-          [line.id, target.revision, target.name, category, target.balance],
+          'INSERT INTO approvals(uuid,revision,name,category,prior,category_name) VALUES(?,?,?,?,?,?)',
+          [
+            line.id,
+            target.revision,
+            target.name,
+            category,
+            target.balance,
+            categoryName,
+          ],
         );
       });
 
@@ -120,6 +146,7 @@ extension OutgoingStore on Ledger {
           revision: row.read<String>('revision'),
           name: row.read<String>('name'),
           category: row.read<String>('category'),
+          categoryName: row.readNullable<String>('category_name'),
           before: row.read<int>('prior'),
           blocked: row.read<int>('blocked') != 0,
         ),

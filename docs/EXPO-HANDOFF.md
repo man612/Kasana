@@ -1,6 +1,15 @@
 # Lajur. • 2 Januari 2027 WIB
 
-## Flutter · pengiriman transaksi lokal atas izin
+## Flutter · tujuan pengiriman berubah
+
+Lanjutan [e21be1899](https://github.com/man612/Kasana/commit/e21be1899916ca3c93a8c387e790ad5e8be73192) di `product/flutter-indonesia`. [Bukti UI, saldo, rekaman dan batas](review-flutter-indonesia/tujuan/README.md) · [Matriks](FLUTTER-PARITAS.md) · [CI tahap sebelumnya lulus](https://github.com/man612/Kasana/actions/runs/53172240554).
+
+- Gunakan Flutter dan API dari revisi yang sama. Panel izin menyebut nama rekening dan kategori server. [Perintah berizin](../apps/flutter/lib/data/outgoing.dart) menyertakan nama tujuan serta kunci kategori. [Pencatatan server](../packages/backend/src/services/transactions/reviewed-command.ts) memeriksa nilai tersebut di dalam transaksi PostgreSQL. Perintah manual tanpa kolom approval tetap mengikuti kontrak sebelumnya. Tidak ada migrasi PostgreSQL.
+- SQLCipher v9 menyimpan nama kategori yang ditampilkan. Persetujuan v8 yang belum diproses ditahan. Perintah lama yang sudah disiapkan dapat diperiksa atau dimintakan pembatalan tanpa mengirim ulang. Periksa bukti sebelum mengirim manual. Jangan hapus buku untuk membuka kunci.
+- Analisis Flutter, typecheck backend dan lint dua berkas TypeScript bersih. 99 tes host serta 8 integrasi HTTP lulus. [Uji dua sesi](../apps/flutter/tool/outgoing_test.dart) menolak dua perubahan nama sesudah pembacaan terakhir, menjaga bukti historis, menolak UUID yang isinya diganti dan memeriksa satu pemasukan. Tangkapan 320 × 640 dan 393 × 852 dp serta video 320 × 640 dari Flutter host tanpa zoom. Tidak ada perangkat ADB.
+- Berikutnya, uji dua transaksi yang masuk di antara pemindaian dan penyimpanan dengan dampak saldo bersih nol. Pertimbangkan pembandingan ID dan versi untuk nominal, arah, hari lokal dan rekening yang sama di bawah kunci akun. Izinkan catatan sah yang sudah ditautkan, tahan entri baru yang membutuhkan keputusan dan pertahankan penyelesaian UUID lama. Lanjutkan pembalikan periode tagihan dan penautan pembayaran lama.
+
+## Arsip · Flutter, pengiriman transaksi lokal atas izin
 
 Lanjutan [b5b450ffe](https://github.com/man612/Kasana/commit/b5b450ffea75c68ed0bacaacfe1f87039787c125) di `product/flutter-indonesia`. [Tangkapan, rekaman, APK dan batas](review-flutter-indonesia/kirim/README.md) · [Matriks](FLUTTER-PARITAS.md)
 

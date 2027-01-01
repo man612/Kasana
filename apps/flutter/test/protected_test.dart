@@ -10,6 +10,57 @@ import 'reviewed_test.dart' show Memory;
 
 void main() {
   test(
+    'Izin keluar v8 ditahan sampai pengguna meninjau nama kategori',
+    () async {
+      final dir = await Directory.systemTemp.createTemp();
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File('${dir.path}/versi8.db');
+      final vault = Memory();
+      final db = await openProtected(file, vault);
+      await db.account(0, const Account('Utama', 10000, 0));
+      final rule = IncomingRule(
+        'pemilik',
+        'asal',
+        0,
+        '2026-01-01T00:00:00Z',
+        'izin',
+        {'makan': 0},
+      );
+      await db.allow(rule, () => true);
+      final row = Line('Pagi', -3000, 0, 0, DateTime.utc(2026, 1, 3), 'Tunai');
+      await db.record(row);
+      await db.customStatement(
+        'ALTER TABLE approvals DROP COLUMN category_name',
+      );
+      await db.customStatement('ALTER TABLE destinations DROP COLUMN names');
+      await db.customStatement(
+        "INSERT INTO destinations VALUES ('izin','Harian',20000)",
+      );
+      await db.customStatement(
+        "INSERT INTO approvals VALUES (?, 'izin','Harian','makan',20000,0)",
+        [row.id],
+      );
+      await db.customStatement('PRAGMA user_version=8');
+      await db.close();
+      final migrated = await openProtected(file, vault);
+      addTearDown(migrated.close);
+      final prior = (await migrated.approvals(rule.scope)).single;
+      expect(prior.id, row.id);
+      expect(prior.blocked, true);
+      expect(prior.categoryName, isNull);
+      await migrated.rememberTarget(rule, 'Harian', 20000, {
+        'makan': 'Berubah',
+      });
+      expect(await migrated.targets(rule.scope), isEmpty);
+      await migrated.cancelApproval(row.id);
+      expect(
+        (await migrated.targets(rule.scope)).single.categoryNames[0],
+        'Berubah',
+      );
+      expect((await migrated.read()).total, 7000);
+    },
+  );
+  test(
     'SQLCipher v7 mempertahankan izin masuk tanpa memberi izin keluar',
     () async {
       final dir = await Directory.systemTemp.createTemp();

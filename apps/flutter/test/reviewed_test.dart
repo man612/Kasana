@@ -25,6 +25,61 @@ void main() {
     categoryId: 'food',
   );
   test(
+    'Izin keluar lama hanya boleh memeriksa bukti atau membatalkan',
+    () async {
+      for (final applied in [true, false]) {
+        final queue = ReviewedQueue(owner, Memory());
+        await queue.enqueue({
+          ...order,
+          'local': coffee.id,
+          'approvedName': 'Harian',
+        });
+        Future<Json> exchange(String path, {Json? body, String? key}) async {
+          if (path == '/user') return {'id': 1};
+          if (path.endsWith('/receipt')) {
+            if (applied) {
+              return {
+                'command': coffee.id,
+                'operation': 'post',
+                'ids': ['tersimpan'],
+              };
+            }
+            throw const Refusal(404);
+          }
+          expect(path, '/transactions/reviewed/settle');
+          return {
+            'command': coffee.id,
+            'operation': 'cancelled',
+            'ids': <String>[],
+          };
+        }
+
+        var seen = false;
+        Future<void> link(String id, String? remote) async {
+          expect(id, coffee.id);
+          expect(remote, applied ? 'tersimpan' : null);
+          seen = true;
+        }
+
+        await expectLater(
+          queue.drain(exchange, link: link),
+          throwsA(isA<Refusal>()),
+        );
+        expect(
+          await queue.checkReceipts(exchange, link: link),
+          applied ? ['post'] : isEmpty,
+        );
+        if (!applied) {
+          expect(seen, false);
+          await queue.requestCancellation(coffee.id);
+          expect(await queue.drain(exchange, link: link), ['cancelled']);
+        }
+        expect(seen, true);
+        expect(await queue.pending(), isEmpty);
+      }
+    },
+  );
+  test(
     'Pemeriksaan hanya membaca bukti yang cocok, tidak mengubah pembatalan',
     () async {
       final queue = ReviewedQueue(owner, Memory());

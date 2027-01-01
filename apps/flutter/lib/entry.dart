@@ -1,13 +1,22 @@
 part of 'components.dart';
 
-Widget info(String label, String value, {double inset = 13}) => Padding(
+Widget info(
+  String label,
+  String value, {
+  double inset = 13,
+  Color ink = white,
+}) => Padding(
   padding: EdgeInsets.symmetric(vertical: inset),
   child: Row(
     children: [
       txt(label, 12, muted),
       gap(14),
       Expanded(
-        child: Text(value, textAlign: TextAlign.end, style: face(13, w: 580)),
+        child: Text(
+          value,
+          textAlign: TextAlign.end,
+          style: face(13, w: 580, c: ink),
+        ),
       ),
     ],
   ),
@@ -174,10 +183,11 @@ class _EntrySheetState extends State<EntrySheet> {
         if (note.text.trim().isNotEmpty) txt(note.text.trim(), 14),
         gap(12),
         group([
-          info('Dari perangkat', banks[bank]),
-          info('Tujuan server', option.name),
-          info('Saldo acuan', rp(option.balance)),
-          info('Setelah kirim', rp(option.balance + signed)),
+          info('Dari perangkat', banks[bank], inset: 8),
+          info('Tujuan server', option.name, inset: 8),
+          info('Kategori server', option.categoryNames[kind]!, inset: 8),
+          info('Saldo acuan', rp(option.balance), inset: 8),
+          info('Setelah kirim', rp(option.balance + signed), inset: 8),
         ], color: raised),
         gap(12),
         txt(widget.serverActor!, 13, corn, 600),

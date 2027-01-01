@@ -169,10 +169,24 @@ extension Incoming on BookBridge {
     }
     if (active() && scope == rule.scope) {
       final source = server.account(rule.source);
+      final mapped = incomingCategories;
+      final names = <String, String>{};
+      for (final c in server.categories) {
+        final id = c['id'] as String;
+        final name = c['name'];
+        if (mapped.containsKey(id) &&
+            mapped[id] == rule.mapping[id] &&
+            name is String &&
+            name.trim().isNotEmpty &&
+            name.length <= 255) {
+          names[id] = name;
+        }
+      }
       await db.rememberTarget(
         rule,
         source['name'],
         rupiah(source['currentBalance']),
+        names,
       );
     }
     onHeld?.call(List.unmodifiable(held));

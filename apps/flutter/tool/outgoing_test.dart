@@ -205,6 +205,146 @@ void main() {
     expect(await sync.db.prepared(sync.scope), isNull);
     expect((await ServerBook.load(phone)).total, 78500);
     expect((await sync.available()).any((item) => item.id == paused.id), true);
+    // Change the destination after the final client read, inside the
+    // test transport just before handing the original POST to the API.
+    final food = rule.mapping.keys.firstWhere((key) => rule.mapping[key] == 0);
+    for (final renameAccount in [true, false]) {
+      sync = await bridge();
+      await sync.pull(rule, active: active);
+      final attempt = entry(renameAccount ? 'Nasi' : 'Ayam', -3400);
+      final reviewed = await target();
+      await local.postApproved(attempt, reviewed);
+      var raced = false;
+      await expectLater(
+        sync.sendApproved(
+          active: active,
+          exchange: (path, {body, key}) async {
+            if (path == '/transactions/reviewed') {
+              expect(body!['approval'], {
+                'accountName': reviewed.name,
+                'categoryName': reviewed.categoryNames[0],
+                'categoryKey': 'food',
+              });
+              await phone.request(
+                renameAccount ? '/accounts/$a' : '/categories/$food',
+                method: 'PUT',
+                body: {'name': renameAccount ? 'Baru' : 'Warung'},
+              );
+              raced = true;
+            }
+            return api.exchange(path, body: body, key: key);
+          },
+        ),
+        throwsA(isA<Refusal>().having((e) => e.status, 'conflict', 409)),
+      );
+      expect(raced, true);
+      await reopen();
+      final waiting = (await api.queue.pending()).single;
+      expect(waiting['local'], attempt.id);
+      await expectLater(
+        sync.deliver(),
+        throwsA(isA<Refusal>().having((e) => e.status, 'retry', 409)),
+      );
+      expect((await ServerBook.load(phone)).total, 78500);
+      expect((await sync.server.journal(search: attempt.title)), isEmpty);
+      expect(await sync.db.locked(attempt.id), true);
+      await api.queue.requestCancellation(waiting['key']);
+      expect(await sync.deliver(), ['cancelled']);
+      expect(await sync.db.locked(attempt.id), false);
+    }
+    sync = await bridge();
+    await sync.pull(rule, active: active);
+    final updated = await target();
+    expect(updated.name, 'Baru');
+    expect(updated.categoryNames[0], 'Warung');
+    final renewed = entry('Sesudah diperiksa', -3000);
+    await local.postApproved(renewed, updated);
+    Json? accepted;
+    expect(
+      await sync.sendApproved(
+        active: active,
+        exchange: (path, {body, key}) async {
+          if (path == '/transactions/reviewed') accepted = body;
+          return api.exchange(path, body: body, key: key);
+        },
+      ),
+      SendResult.sent,
+    );
+    await phone.request(
+      '/accounts/$a',
+      method: 'PUT',
+      body: {'name': 'Sesudah'},
+    );
+    final receipt = await api.exchange(
+      '/transactions/reviewed',
+      body: accepted!,
+      key: accepted!['command'],
+    );
+    expect(receipt['operation'], 'post');
+    expect((await ServerBook.load(phone)).total, 75500);
+    await reopen();
+    expect((await sync.server.journal(search: renewed.title)).length, 1);
+    // The same UUID cannot be used to replace the approved destination.
+    await expectLater(
+      api.exchange(
+        '/transactions/reviewed',
+        body: {
+          ...accepted!,
+          'approval': {
+            ...accepted!['approval'] as Json,
+            'accountName': 'Sesudah',
+          },
+        },
+        key: accepted!['command'],
+      ),
+      throwsA(isA<Refusal>().having((e) => e.status, 'different intent', 409)),
+    );
+    await sync.pull(rule, active: active);
+    final wage = Line(
+      'Honor',
+      12000,
+      3,
+      0,
+      DateTime.now().toUtc(),
+      'Transfer bank',
+    );
+    await local.postApproved(wage, await target());
+    expect(
+      await sync.sendApproved(
+        active: active,
+        exchange: (path, {body, key}) async {
+          if (path == '/transactions/reviewed') {
+            expect(body!['approval']['accountName'], 'Sesudah');
+            expect(body['approval']['categoryKey'], 'income');
+            // A new command with the same owned category but another key must
+            // also fail, even if its balance and literal names are current.
+            final otherKey = uuid.v4();
+            await expectLater(
+              api.exchange(
+                path,
+                body: {
+                  ...body,
+                  'command': otherKey,
+                  'approval': {
+                    ...body['approval'] as Json,
+                    'categoryKey': 'food',
+                  },
+                },
+                key: otherKey,
+              ),
+              throwsA(isA<Refusal>().having((e) => e.status, 'wrong key', 409)),
+            );
+          }
+          return api.exchange(path, body: body, key: key);
+        },
+      ),
+      SendResult.sent,
+    );
+    await reopen();
+    expect((await ServerBook.load(phone)).total, 87500);
+    expect((await sync.server.journal(search: wage.title)).length, 1);
+    expect(await sync.pull(rule, active: active), (added: 0, review: 0));
+    expect(await sync.db.approvals(sync.scope), isEmpty);
     await sync.db.close();
   });
 }

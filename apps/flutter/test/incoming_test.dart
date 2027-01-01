@@ -25,6 +25,8 @@ class _Feed extends ServerSession {
   @override
   Future<bool> restore() async => true;
   int count = 0, calls = 0, posts = 0;
+  String categoryName = 'Makan di luar';
+  bool renameAtPost = false;
   bool offline = false, stale = false;
   Future<void> Function()? during;
   String id(int i) =>
@@ -59,13 +61,18 @@ class _Feed extends ServerSession {
       case '/categories':
         return [
           for (final key in ['food', 'transportation', 'shopping', 'income'])
-            {'id': key, 'key': key},
+            {'id': key, 'key': key, 'name': key == 'food' ? categoryName : key},
         ];
       case '/transactions/reviewed/receipt':
         throw const Refusal(404);
       case '/transactions/reviewed':
         final command = body as Json;
         expect(command['command'], key);
+        expect(command['approval'], {
+          'accountName': 'Harian',
+          'categoryName': 'Makan di luar',
+          'categoryKey': 'food',
+        });
         expect(command['payload']['amount'], 12000);
         expect(command['payload']['accountId'], 'a');
         expect(command['payload']['note'], 'Sarapan');
@@ -75,6 +82,10 @@ class _Feed extends ServerSession {
         );
         expect(command['accounts'].single['balance'], 250000);
         posts++;
+        if (renameAtPost) {
+          categoryName = 'Kebutuhan rumah';
+          throw const Refusal(409);
+        }
         count++;
         return {
           'command': key,
@@ -449,12 +460,12 @@ void main() {
   );
 
   testWidgets(
-    'Izin keluar tertahan dan dicabut tanpa menghapus jurnal di 320 dp',
+    'Izin keluar konflik setelah pemeriksaan, tanpa tombol kirim ulang',
     (t) async {
       t.view.devicePixelRatio = 1;
       t.view.physicalSize = const Size(320, 640);
       addTearDown(t.view.reset);
-      final api = _Feed();
+      final api = _Feed()..renameAtPost = true;
       final link = await _setup(api);
       await link.enableIncoming('a', 0, active: () => true);
       final rule = (await link.db.rules(link.scope)).single;
@@ -463,26 +474,74 @@ void main() {
         Line('Sarapan', -12000, 0, 0, DateTime.utc(2025, 1, 2), 'QRIS'),
         (await link.db.targets(link.scope)).single,
       );
-      api.count = 1;
       final shot = GlobalKey();
       await t.pumpWidget(
         page(shot, ServerPage(api, hidden: false, local: link.local)),
       );
       await t.pumpAndSettle();
-      expect(await link.db.targets(link.scope), isEmpty);
-      await t.tap(find.text('Pengiriman lokal · 1'));
+      expect(find.text('Kebutuhan rumah'), findsOneWidget);
+      expect(find.text('Kirim ulang'), findsNothing);
+      expect(find.text('Coba otomatis hingga 3 kali'), findsNothing);
+      expect(find.text('Minta pembatalan'), findsOneWidget);
+      await capture(t, shot, 320, 'konflik');
+      await t.tap(find.text('Periksa bukti'));
       await t.pumpAndSettle();
-      expect(find.text('Tertahan'), findsOneWidget);
-      await capture(t, shot, 320, 'tertahan');
-      await t.tap(find.text('Batalkan izin kirim'));
-      await t.pumpAndSettle();
-      expect(await link.db.approvals(link.scope), isEmpty);
-      expect(link.book.lines.single.title, 'Sarapan');
+      expect(find.text('Kirim ulang'), findsNothing);
+      expect(api.posts, 1);
+      expect(
+        (await api.queue.pending()).single['body']['approval']['categoryName'],
+        'Makan di luar',
+      );
       expect(link.book.total, 988000);
-      expect(api.posts, 0);
       await t.pumpWidget(const SizedBox.shrink());
     },
   );
+  for (final renamed in [true, false]) {
+    testWidgets(
+      'Izin keluar tertahan dan dicabut di 320 dp, ganti kategori $renamed',
+      (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = const Size(320, 640);
+        addTearDown(t.view.reset);
+        final api = _Feed();
+        final link = await _setup(api);
+        await link.enableIncoming('a', 0, active: () => true);
+        final rule = (await link.db.rules(link.scope)).single;
+        await link.pull(rule, active: () => true);
+        await link.local.postApproved(
+          Line('Sarapan', -12000, 0, 0, DateTime.utc(2025, 1, 2), 'QRIS'),
+          (await link.db.targets(link.scope)).single,
+        );
+        if (renamed) {
+          api.categoryName = 'Belanja kantor';
+        } else {
+          api.count = 1;
+        }
+        final shot = GlobalKey();
+        await t.pumpWidget(
+          page(shot, ServerPage(api, hidden: false, local: link.local)),
+        );
+        await t.pumpAndSettle();
+        expect(await link.db.targets(link.scope), isEmpty);
+        await t.tap(find.text('Pengiriman lokal · 1'));
+        await t.pumpAndSettle();
+        expect(find.text('Tertahan'), findsOneWidget);
+        if (renamed) {
+          expect(find.text('Makan di luar'), findsOneWidget);
+          expect(find.text('Belanja kantor'), findsOneWidget);
+          expect(find.text('Rp250.000'), findsAtLeastNWidgets(2));
+        }
+        await capture(t, shot, 320, renamed ? 'berubah' : 'tertahan');
+        await t.tap(find.text('Batalkan izin kirim'));
+        await t.pumpAndSettle();
+        expect(await link.db.approvals(link.scope), isEmpty);
+        expect(link.book.lines.single.title, 'Sarapan');
+        expect(link.book.total, 988000);
+        expect(api.posts, 0);
+        await t.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
   for (final width in [320, 393]) {
     testWidgets('Izin keluar opsional, edit, privat dan bukti di $width dp', (
       t,
@@ -569,6 +628,7 @@ void main() {
       filming = true;
       await sample(20);
       await choose('Kirim ke server?');
+      expect(find.text('Makan di luar'), findsOneWidget);
       await capture(t, shot, width, 'izin');
       await sample(25);
       await choose('Izinkan satu transaksi');

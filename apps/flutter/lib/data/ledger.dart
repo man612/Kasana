@@ -16,7 +16,7 @@ class Ledger extends GeneratedDatabase {
   Ledger(super.executor);
   Ledger.open(File file) : super(NativeDatabase.createInBackground(file));
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
   Future<void> _corrections() async {
     // Old copies have no verified remote account. Never infer it from a name.
     await customStatement('ALTER TABLE links ADD COLUMN source TEXT');
@@ -58,7 +58,7 @@ class Ledger extends GeneratedDatabase {
       await _outgoingTables();
     },
     onUpgrade: (_, from, to) async {
-      if (from < 1 || from > 7 || to != 8) {
+      if (from < 1 || from > 8 || to != 9) {
         throw StateError('Versi buku belum didukung');
       }
       if (from == 1) {
@@ -72,6 +72,17 @@ class Ledger extends GeneratedDatabase {
       await _incoming();
       await _holds();
       await _outgoingTables();
+      if (from == 8) {
+        // A v8 draft never showed a server category name. Do not infer
+        // consent by filling it from the next server response.
+        await customStatement(
+          "ALTER TABLE destinations ADD COLUMN names TEXT NOT NULL DEFAULT '{}'",
+        );
+        await customStatement(
+          'ALTER TABLE approvals ADD COLUMN category_name TEXT',
+        );
+        await customStatement('UPDATE approvals SET blocked=1');
+      }
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys=ON'),
   );

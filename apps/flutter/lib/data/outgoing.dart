@@ -51,7 +51,13 @@ extension Outgoing on BookBridge {
       return SendResult.held;
     }
 
+    final category = server.categories
+        .where((c) => c['id'] == item.category)
+        .firstOrNull;
     if (account == null ||
+        item.categoryName == null ||
+        category == null ||
+        category['name'] != item.categoryName ||
         line == null ||
         line.transfer ||
         account['name'] != item.name ||
@@ -78,6 +84,11 @@ extension Outgoing on BookBridge {
       paymentType: _payments[line.via]!,
       categoryId: item.category,
     );
+    command['body']['approval'] = {
+      'accountName': item.name,
+      'categoryName': item.categoryName,
+      'categoryKey': category['key'],
+    };
     command['local'] = line.id;
     command['approvedName'] = item.name;
     await db.stageCommand(rule, item, line, command, current);
