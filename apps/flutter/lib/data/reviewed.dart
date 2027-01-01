@@ -1,0 +1,288 @@
+// Migration adapter for the reviewed transaction routes. Deliberately separate
+// from the local book. Local account indexes must never become remote IDs.
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import '../book.dart';
+
+typedef Json = Map<String, dynamic>;
+typedef Exchange = Future<Json> Function(
+  String path, {
+  Json? body,
+  String? key,
+});
+
+class Owner {
+  final Uri origin;
+  final int actor;
+  final String book;
+  Owner(this.origin, this.actor, this.book) {
+    if (origin.scheme != 'https' ||
+        origin.host.isEmpty ||
+        origin.userInfo.isNotEmpty ||
+        origin.path.isNotEmpty ||
+        origin.hasQuery ||
+        origin.hasFragment ||
+        actor <= 0 ||
+        book.isEmpty) {
+      throw ArgumentError('Lingkup buku tidak valid');
+    }
+  }
+  String get scope =>
+      'lajur.v1.${base64Url.encode(utf8.encode(jsonEncode([origin.origin, actor, book]))).replaceAll('=', '')}';
+}
+
+abstract interface class Vault {
+  Future<String?> read(String name);
+  Future<void> write(String name, String? value);
+}
+
+class DeviceVault implements Vault {
+  const DeviceVault();
+  static const _secure = FlutterSecureStorage();
+  @override
+  Future<String?> read(String name) => _secure.read(key: name);
+  @override
+  Future<void> write(String name, String? value) => value == null
+      ? _secure.delete(key: name)
+      : _secure.write(key: name, value: value);
+}
+
+class Refusal implements Exception {
+  final int status;
+  const Refusal(this.status);
+}
+
+/// Bind an already authenticated session once per delivery attempt. Never
+/// follow redirects with a Cookie header. No interceptor prints credentials.
+class ReviewedApi {
+  final Dio _dio;
+  ReviewedApi._(this._dio);
+  static Future<ReviewedApi> open(Owner owner, Vault vault) async {
+    final cookie = await vault.read('${owner.scope}.session');
+    if (cookie == null ||
+        cookie.isEmpty ||
+        cookie.contains(RegExp(r'[\r\n]'))) {
+      throw const Refusal(401);
+    }
+    const timeout = Duration(seconds: 20);
+    return ReviewedApi._(
+      Dio(
+        BaseOptions(
+          baseUrl: '${owner.origin.origin}/api/v1',
+          followRedirects: false,
+          connectTimeout: timeout,
+          sendTimeout: timeout,
+          receiveTimeout: timeout,
+          headers: {'Cookie': cookie},
+        ),
+      ),
+    );
+  }
+
+  Future<Json> call(String path, {Json? body, String? key}) async {
+    if (!const {
+      '/user',
+      '/transactions/reviewed',
+      '/transactions/reviewed/transfer',
+      '/transactions/transfer-receipt',
+      '/transactions/reviewed/settle',
+    }.contains(path)) {
+      throw ArgumentError('Rute tidak dikenal');
+    }
+    try {
+      final result = await _dio.request<Object>(
+        path,
+        data: body,
+        options: Options(
+          method: body == null ? 'GET' : 'POST',
+          headers: {'Idempotency-Key': ?key},
+        ),
+      );
+      final data = result.data;
+      if (data is! Json ||
+          data['status'] != 'success' ||
+          data['response'] is! Json) {
+        throw const Refusal(502);
+      }
+      return data['response'] as Json;
+    } on DioException catch (e) {
+      throw Refusal(e.response?.statusCode ?? 0);
+    }
+  }
+
+  void close() => _dio.close(force: true);
+}
+
+Json reviewCommand(
+  Line row, {
+  required String source,
+  required int before,
+  required String paymentType,
+  String? categoryId,
+  String? destination,
+  int? destinationBalance,
+}) {
+  if (source.isEmpty ||
+      row.value == 0 ||
+      row.value.abs() > maxValue ||
+      paymentType.isEmpty ||
+      (row.transfer
+          ? (destination == null ||
+                destination.isEmpty ||
+                destination == source ||
+                destinationBalance == null ||
+                row.value > 0)
+          : (categoryId == null ||
+                categoryId.isEmpty ||
+                destination != null))) {
+    throw ArgumentError('Periksa rekening dan kategori');
+  }
+  final payload = {
+    'accountId': source,
+    'amount': row.value.abs(),
+    'note': row.title.trim(),
+    'paymentType': paymentType,
+    'time': row.at.toUtc().toIso8601String(),
+    'transactionType': row.value > 0 ? 'income' : 'expense',
+    'transferNature': row.transfer
+        ? 'transfer_between_user_accounts'
+        : 'not_transfer',
+    if (row.transfer) ...{
+      'destinationAccountId': destination,
+      'destinationAmount': row.value.abs(),
+    } else ...{
+      'categoryId': categoryId,
+      'isPlanned': false,
+    },
+  };
+  return {
+    'key': row.id,
+    'transfer': row.transfer,
+    'body': {
+      'payload': payload,
+      if (row.transfer)
+        'review': {'source': before, 'destination': destinationBalance}
+      else ...{
+        'command': row.id,
+        'operation': 'post',
+        'accounts': [
+          {'id': source, 'balance': before},
+        ],
+        'rows': [],
+      },
+    },
+  };
+}
+
+class ReviewedQueue {
+  final Owner owner;
+  final Vault vault;
+  ReviewedQueue(this.owner, this.vault);
+  String get _key => '${owner.scope}.outbox';
+  static final _active = <String>{};
+  Future<T> _exclusive<T>(Future<T> Function() work) async {
+    if (!_active.add(_key)) throw StateError('Sinkronisasi sedang berjalan');
+    try {
+      return await work();
+    } finally {
+      _active.remove(_key);
+    }
+  }
+
+  Future<List<Json>> pending() async =>
+      (jsonDecode(await vault.read(_key) ?? '[]') as List)
+          .cast<Json>()
+          .toList();
+  Future<void> _write(List<Json> rows) =>
+      vault.write(_key, rows.isEmpty ? null : jsonEncode(rows));
+  Future<void> enqueue(Json command) {
+    final snapshot = jsonDecode(jsonEncode(command)) as Json;
+    return _exclusive(() async {
+      final rows = await pending();
+      for (final item in rows) {
+        if (item['key'] == snapshot['key']) {
+          if (jsonEncode(item) != jsonEncode(snapshot)) {
+            throw StateError('UUID sudah digunakan');
+          }
+          return;
+        }
+      }
+      if (rows.length >= 24) throw StateError('Sinkronkan antrean dahulu');
+      await _write([...rows, snapshot]);
+    });
+  }
+
+  Future<void> requestCancellation(String id) => _exclusive(() async {
+    final rows = await pending();
+    final item = rows.singleWhere((row) => row['key'] == id);
+    item['cancel'] = true;
+    await _write(rows);
+  });
+
+  Future<List<String>> deliver() async {
+    final api = await ReviewedApi.open(owner, vault);
+    try {
+      return await drain(api.call);
+    } finally {
+      api.close();
+    }
+  }
+
+  Future<List<String>> drain(Exchange send) => _exclusive(() async {
+    final rows = await pending();
+    final results = <String>[];
+    if (rows.isEmpty) return results;
+    final profile = await send('/user');
+    if (profile['id'] != owner.actor) throw const Refusal(403);
+    while (rows.isNotEmpty) {
+      final row = rows.first;
+      final id = row['key'] as String;
+      final body = row['body'] as Json;
+      final payload = body['payload'] as Json;
+      final transfer = row['transfer'] == true;
+      final cancel = row['cancel'] == true;
+      final expected = transfer ? 'transfer' : 'post';
+      Json proof;
+      if (cancel) {
+        proof = await send(
+          '/transactions/reviewed/settle',
+          body: {
+            'command': id,
+            'source': payload['accountId'],
+            if (transfer) 'destination': payload['destinationAccountId'],
+          },
+        );
+      } else if (transfer) {
+        await send('/transactions/reviewed/transfer', body: body, key: id);
+        proof = await send('/transactions/transfer-receipt', key: id);
+      } else {
+        proof = await send('/transactions/reviewed', body: body, key: id);
+      }
+      final cancelled = cancel && proof['operation'] == 'cancelled';
+      if (proof['command'] != id ||
+          (cancel && !cancelled && proof['operation'] != expected)) {
+        throw const Refusal(502);
+      }
+      if (transfer && !cancelled) {
+        final legs = proof['legs'];
+        final n = payload['amount'] as int;
+        if (legs is! List ||
+            legs.length != 2 ||
+            legs[0]['signedRupiah'] != -n ||
+            legs[1]['signedRupiah'] != n ||
+            (!cancel &&
+                (legs[0]['account'] != payload['accountId'] ||
+                    legs[1]['account'] != payload['destinationAccountId']))) {
+          throw const Refusal(502);
+        }
+      }
+      rows.removeAt(0);
+      await _write(rows);
+      results.add(cancelled ? 'cancelled' : expected);
+    }
+    return results;
+  });
+}

@@ -212,25 +212,31 @@ class _WorkspaceSwipeState extends State<WorkspaceSwipe> {
   Offset? origin;
   Offset delta = Offset.zero;
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    behavior: HitTestBehavior.translucent,
-    dragStartBehavior: DragStartBehavior.down,
-    onHorizontalDragDown: (d) {
-      origin = d.localPosition;
+  Widget build(BuildContext context) => Listener(
+    onPointerCancel: (_) {
+      origin = null;
       delta = Offset.zero;
     },
-    onHorizontalDragUpdate: (d) {
-      if (origin != null) delta = d.localPosition - origin!;
-    },
-    onHorizontalDragEnd: (_) {
-      final x = origin?.dx ?? 0;
-      if (x > 62 &&
-          x <= context.size!.width - 24 &&
-          delta.dx.abs() > 100 &&
-          delta.dx.abs() >= 1.8 * delta.dy.abs()) {
-        widget.go((widget.tab - delta.dx.sign.toInt()).clamp(0, 3));
-      }
-    },
-    child: widget.child,
+    child: GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      dragStartBehavior: DragStartBehavior.down,
+      onHorizontalDragDown: (d) {
+        origin = d.localPosition;
+        delta = Offset.zero;
+      },
+      onHorizontalDragUpdate: (d) {
+        if (origin != null) delta = d.localPosition - origin!;
+      },
+      onHorizontalDragEnd: (_) {
+        final x = origin?.dx ?? 0;
+        if (x > 62 &&
+            x <= context.size!.width - 24 &&
+            delta.dx.abs() > 100 &&
+            delta.dx.abs() >= 1.8 * delta.dy.abs()) {
+          widget.go((widget.tab - delta.dx.sign.toInt()).clamp(0, 3));
+        }
+      },
+      child: widget.child,
+    ),
   );
 }

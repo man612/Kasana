@@ -76,7 +76,7 @@ Future<int?> options(
         choices[i],
         () => Navigator.pop(c, i),
         Container(
-          height: 50,
+          constraints: const BoxConstraints(minHeight: 50),
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: fill(i == current ? raised : panel, 16),
           child: Row(
@@ -271,23 +271,15 @@ class _EntrySheetState extends State<EntrySheet> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
-              height: widget.showPipit ? 61 : 34,
+              height: widget.showPipit ? 51 : 34,
               child: Row(
                 children: [
-                  Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (widget.showPipit) txt('Nominal', 12, white, 620),
-                      gap(2),
-                      txt(zones[widget.book.zone], 12, white),
-                    ],
-                  ),
+                  txt('Nominal', 14, white, 620),
                   const Spacer(),
                   if (widget.showPipit)
                     SizedBox(
-                      width: 84,
-                      height: 61,
+                      width: 72,
+                      height: 51,
                       child: Pipit(
                         cue: impulses > 0 ? Cue.edit : Cue.peek,
                         event: impulses,
@@ -385,6 +377,24 @@ class _EntrySheetState extends State<EntrySheet> {
         else
           info('Kategori', categories[kind]),
         info('Saldo sesudahnya', rp(before + signed)),
+        if (type == 2 && banks.length > 1)
+          button(
+            'Tukar rekening',
+            () => setState(() {
+              final from = bank;
+              bank = destination;
+              destination = from;
+            }),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(LucideIcons.arrow_left_right, color: corn, size: 16),
+                gap(8),
+                txt('Tukar rekening', 13, corn, 600),
+              ],
+            ),
+            id: 'swap',
+          ),
       ]),
       gap(10),
       group([

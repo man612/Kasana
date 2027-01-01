@@ -21,6 +21,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'book.dart';
 import 'pipit.dart';
 part 'design.dart';
+part 'dashboard.dart';
 part 'wallet.dart';
 part 'reports.dart';
 part 'entry.dart';
@@ -110,8 +111,15 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
       math.max(0, w.initial.accounts.length - 1),
     );
     private = p['private'] == 1;
-    activityFirst = p['first'] == 1;
-    walletShown = p['wallet'] != 0;
+    layout = TileKind.decode(
+      p['layout'] ??
+          (p['first'] == 1
+              ? 132
+              : p['wallet'] == 0
+              ? 23
+              : null),
+    );
+    limits.addAll(p);
     showPipit = p['pipit'] != 0;
     glassOn = p['glass'] != 0;
     lifecycle = AppLifecycleListener(onResume: refreshClock);
@@ -148,8 +156,7 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
   void persist() {
     for (final e in {
       'private': private,
-      'first': activityFirst,
-      'wallet': walletShown,
+
       'pipit': showPipit,
       'glass': glassOn,
     }.entries) {
@@ -170,12 +177,125 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
   Cue cue = Cue.peek;
   bool showPipit = true;
   final pages = PageController();
+  final scrolls = List.generate(4, (_) => ScrollController());
+  bool below = false;
+  final taps = Stopwatch()..start();
+  int lastTab = -1, lastTime = -1000;
+  void dockTap(int i) {
+    final now = taps.elapsedMilliseconds;
+    final scroll = scrolls[i];
+    if (i == tab &&
+        i == lastTab &&
+        now - lastTime <= 300 &&
+        scroll.hasClients) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        scroll.jumpTo(0);
+      } else {
+        scroll.animateTo(0, duration: quick, curve: Curves.easeOutCubic);
+      }
+    }
+    lastTime = now;
+    lastTab = i;
+    go(i);
+  }
+
   int tab = 0, bank = 0, month = today, filter = 0;
-  bool private = false, activityFirst = false, walletShown = true;
+  bool private = false;
+  late List<TileKind> layout;
+  final limits = <String, int>{};
+  String get budgetKey =>
+      'budget-${book.start(month).year}-${book.start(month).month}';
+  Widget budget() {
+    final cap = limits[budgetKey] ?? 0;
+    final spent = book.flow(month).$2;
+    final left = cap - spent;
+    return group([
+      Row(
+        children: [
+          Expanded(child: txt('Anggaran', 15, white, 630)),
+          if (!private)
+            button(
+              'Atur anggaran',
+              changeLimit,
+              txt(cap == 0 ? 'Atur batas' : 'Ubah', 13, corn, 620),
+              id: 'limit',
+            ),
+        ],
+      ),
+      txt(book.period(month), 12, muted),
+      gap(8),
+      if (!private && cap > 0) ...[
+        figure(rp(left.abs()), 20, left >= 0 ? mint : red),
+        gap(3),
+        txt(
+          left >= 0 ? 'Tersisa dari ${rp(cap)}' : 'Melebihi batas ${rp(cap)}',
+          13,
+          muted,
+        ),
+        gap(10),
+        LinearProgressIndicator(
+          value: (spent / cap).clamp(0, 1),
+          backgroundColor: raised,
+          color: left >= 0 ? mint : red,
+          minHeight: 10,
+          borderRadius: BorderRadius.circular(8),
+        ),
+      ] else
+        txt(private ? '••••••' : 'Belum ada batas pengeluaran', 14),
+      gap(12),
+    ]);
+  }
+
+  Future<void> changeLimit() async {
+    final key = budgetKey;
+    String digits = (limits[key] ?? 0).toString();
+    final result = await sheet<int>(
+      context,
+      'Anggaran ${book.period(month)}',
+      (c) => [
+        TextFormField(
+          initialValue: digits,
+          key: const ValueKey('budget-input'),
+          keyboardType: TextInputType.number,
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(12),
+          ],
+          onChanged: (v) => digits = v,
+          style: face(18),
+          decoration: const InputDecoration(
+            prefixText: 'Rp ',
+            labelText: 'Batas pengeluaran',
+          ),
+        ),
+        gap(12),
+        txt('Isi 0 untuk melepas batas bulan ini.', 13, muted),
+        gap(16),
+        primary('Simpan batas', () {
+          if (digits.isNotEmpty) Navigator.pop(c, int.parse(digits));
+        }),
+      ],
+    );
+    if (!mounted || result == null) return;
+    try {
+      await controller.setPref(key, result);
+      if (mounted) setState(() => limits[key] = result);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Batas belum tersimpan.')));
+      }
+    }
+  }
+
   @override
   void dispose() {
     lifecycle.dispose();
     rollover?.cancel();
+    for (final scroll in scrolls) {
+      scroll.dispose();
+    }
     pages.dispose();
     super.dispose();
   }
@@ -230,6 +350,8 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
       useSafeArea: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      enableDrag: false,
+      isDismissible: false,
       builder: (_) => EntrySheet(
         book: book.refresh(ref.read(workspaceProvider).clock()),
         submit: controller.post,
@@ -244,7 +366,12 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
         event++;
         cue = Cue.saved;
         bank = result.bank;
-        month = today;
+        final date = book.local(result.at);
+        final offset =
+            (date.year - book.current.year) * 12 +
+            date.month -
+            book.current.month;
+        month = offset >= -5 && offset <= 0 ? today + offset : today;
       });
       HapticFeedback.lightImpact();
       if (tab != 0) go(0);
@@ -272,15 +399,36 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
                 );
             return Column(
               children: [
-                toggle(
-                  'Tampilkan dompet',
-                  walletShown,
-                  () => walletShown = !walletShown,
-                ),
-                toggle(
-                  'Dahulukan transaksi',
-                  activityFirst,
-                  () => activityFirst = !activityFirst,
+                button(
+                  'Susun widget',
+                  () async {
+                    final next = await sheet<List<TileKind>>(
+                      context,
+                      'Susun widget',
+                      (_) => [LayoutEditor(layout)],
+                    );
+                    if (next != null && mounted) {
+                      setState(() => layout = next);
+                      await pref('layout', TileKind.encode(next));
+                    }
+                  },
+                  Row(
+                    children: [
+                      const Icon(
+                        LucideIcons.layout_grid,
+                        size: 18,
+                        color: corn,
+                      ),
+                      gap(10),
+                      Expanded(child: txt('Susun widget', 14)),
+                      const Icon(
+                        LucideIcons.chevron_right,
+                        size: 17,
+                        color: muted,
+                      ),
+                    ],
+                  ),
+                  id: 'layout',
                 ),
                 toggle(
                   'Tampilkan Pipit',
@@ -306,11 +454,37 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
     );
   }
 
-  bool get heroVisible => tab == 0 && walletShown && book.accounts.isNotEmpty;
+  bool get heroVisible =>
+      tab == 0 &&
+      !below &&
+      layout.first == TileKind.wallet &&
+      book.accounts.isNotEmpty;
+  Widget character() => Semantics(
+    button: !private,
+    label: private ? 'Pipit tidur' : 'Sapa Pipit',
+    child: GestureDetector(
+      key: const ValueKey('pipit'),
+      behavior: HitTestBehavior.opaque,
+      onTap: private
+          ? null
+          : () => setState(() {
+              cue = Cue.saved;
+              event++;
+            }),
+      child: Pipit(
+        cue: private ? Cue.sleep : cue,
+        event: event,
+        direction: bank == 0 ? 1 : -1,
+      ),
+    ),
+  );
+  bool get compact => MediaQuery.sizeOf(context).width < 350;
   Widget header() => ColoredBox(
     color: heroVisible ? blue : bg,
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(20, 7, 10, 5),
+      padding: compact
+          ? const EdgeInsets.fromLTRB(16, 0, 8, 0)
+          : const EdgeInsets.fromLTRB(20, 7, 10, 5),
       child: Row(
         children: [
           if (tab == 0) ...[
@@ -331,6 +505,8 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
             gap(7),
           ],
           txt(tab == 0 ? 'Lajur.' : names[tab], 19, white, 720),
+          if (compact && heroVisible && showPipit)
+            SizedBox(width: 62, height: 48, child: character()),
           const Spacer(),
           button(
             private ? 'Tampilkan saldo' : 'Sembunyikan saldo',
@@ -378,82 +554,99 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
       padding: EdgeInsets.symmetric(horizontal: inset),
       child: w,
     );
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 94),
-      children: [
-        if (walletShown)
-          Tide(
-            pulse: event,
-            child: Stack(
-              alignment: Alignment.bottomCenter,
-              children: [
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    inset,
-                    0,
-                    inset,
-                    showPipit ? (narrow ? 53 : 60) : 27,
-                  ),
-                  child: WalletView(
-                    book: book,
-                    bank: bank,
-                    select: choose,
-                    hidden: private,
-                    open: () => go(1),
-                  ),
-                ),
-                if (showPipit)
-                  Positioned(
-                    bottom: -7,
-                    width: width,
-                    height: width * 224 / 252,
-                    child: Semantics(
-                      button: !private,
-                      label: private ? 'Pipit tidur' : 'Sapa Pipit',
-                      child: GestureDetector(
-                        key: const ValueKey('pipit'),
-                        behavior: HitTestBehavior.opaque,
-                        onTap: private
-                            ? null
-                            : () => setState(() {
-                                cue = Cue.saved;
-                                event++;
-                              }),
-                        child: Pipit(
-                          cue: private ? Cue.sleep : cue,
-                          event: event,
-                          direction: bank == 0 ? 1 : -1,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+    final wallet = Tide(
+      pulse: event,
+      child: Stack(
+        alignment: Alignment.bottomCenter,
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              inset,
+              0,
+              inset,
+              narrow && layout.first == TileKind.wallet
+                  ? 12
+                  : showPipit
+                  ? 60
+                  : 27,
             ),
-          )
-        else
-          pad(
-            group([
-              txt('Saldo gabungan', 12, muted),
-              figure(show(book.total), 23),
-            ]),
+            child: WalletView(
+              book: book,
+              bank: bank,
+              select: choose,
+              hidden: private,
+              open: () => go(1),
+            ),
           ),
-        gap(walletShown ? 1 : 12),
-        pad(activityFirst ? recent : chart),
-        gap(12),
-        pad(activityFirst ? chart : recent),
-      ],
+          if (showPipit && (!narrow || layout.first != TileKind.wallet))
+            Positioned(
+              bottom: -7,
+              width: width,
+              height: width * 224 / 252,
+              child: character(),
+            ),
+        ],
+      ),
+    );
+    Widget block(TileKind t) => switch (t) {
+      TileKind.wallet =>
+        layout.first == t
+            ? wallet
+            : pad(
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(26),
+                  child: wallet,
+                ),
+              ),
+      TileKind.flow => pad(chart),
+      TileKind.latest => pad(recent),
+      TileKind.breakdown => pad(Insights(book, private, month, () => go(3))),
+      TileKind.budget => pad(budget()),
+    };
+    return NotificationListener<ScrollUpdateNotification>(
+      onNotification: (n) {
+        final past = n.metrics.pixels > (compact ? 98 : 165);
+        if (n.depth == 0 && n.metrics.axis == Axis.vertical && past != below) {
+          setState(() => below = past);
+        }
+        return false;
+      },
+      child: ListView(
+        controller: scrolls[0],
+        padding: const EdgeInsets.only(bottom: 94),
+        children: [
+          if (!layout.contains(TileKind.wallet)) ...[
+            pad(
+              group([
+                gap(8),
+                txt('Saldo gabungan', 12, muted),
+                gap(4),
+                figure(show(book.total), 23),
+                gap(8),
+              ]),
+            ),
+            gap(12),
+          ],
+          for (final t in layout) ...[
+            KeyedSubtree(key: ValueKey(t), child: block(t)),
+            gap(t == TileKind.wallet ? 1 : 12),
+          ],
+        ],
+      ),
     );
   }
 
-  Widget scrolling(double inset, List<Widget> children) => ListView.separated(
-    padding: EdgeInsets.fromLTRB(inset, 3, inset, 94),
-    itemCount: children.length,
-    itemBuilder: (_, i) => children[i],
-    separatorBuilder: (_, _) => gap(12),
-  );
+  Widget scrolling(int page, double inset, List<Widget> children) =>
+      ListView.separated(
+        controller: scrolls[page],
+        padding: EdgeInsets.fromLTRB(inset, 3, inset, 94),
+        itemCount: children.length,
+        itemBuilder: (_, i) => children[i],
+        separatorBuilder: (_, _) => gap(12),
+      );
   Widget accounts(double inset) {
     final rows = book.lines.where((e) => e.involved(bank));
-    return scrolling(inset, [
+    return scrolling(1, inset, [
       group([
         gap(14),
         txt('Saldo gabungan', 12, muted),
@@ -593,7 +786,7 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
         _ => true,
       },
     );
-    return scrolling(inset, [
+    return scrolling(2, inset, [
       Container(
         decoration: fill(panel, 28),
         padding: const EdgeInsets.all(4),
@@ -655,7 +848,7 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
       children: [
         Expanded(
           child: txt(
-            more == null ? 'Transaksi' : 'Transaksi terbaru',
+            more == null ? 'Transaksi' : 'Terbaru · Semua waktu',
             14,
             white,
             620,
@@ -780,7 +973,7 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
               top: false,
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 520),
+                  constraints: const BoxConstraints(maxWidth: 490),
                   child: Column(
                     children: [
                       header(),
@@ -798,7 +991,7 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
 
                                 itemBuilder: (_, i) => book.accounts.isEmpty
                                     ? Welcome(
-                                        add: createAccount,
+                                        add: private ? compose : createAccount,
                                         pipit: showPipit,
                                         tab: i,
                                       )
@@ -806,7 +999,7 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
                                         0 => home(inset),
                                         1 => accounts(inset),
                                         2 => journal(inset),
-                                        _ => scrolling(inset, [
+                                        _ => scrolling(3, inset, [
                                           FlowCard(
                                             book: book,
                                             month: month,
@@ -844,7 +1037,7 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
                               alignment: Alignment.bottomCenter,
                               child: Dock(
                                 tab,
-                                go,
+                                dockTap,
                                 compose,
                                 saved,
                                 glassOn: glassOn && !private,

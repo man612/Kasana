@@ -48,7 +48,7 @@ class _FlowCardState extends State<FlowCard> {
           },
           Container(
             padding: EdgeInsets.symmetric(
-              vertical: 9,
+              vertical: narrow ? 6 : 9,
               horizontal: narrow ? 10 : 14,
             ),
             child: Column(
@@ -101,14 +101,29 @@ class _FlowCardState extends State<FlowCard> {
                 );
                 if (i != null && mounted) pick(i);
               },
-              Row(
-                children: [
-                  const Icon(LucideIcons.calendar_days, size: 15, color: muted),
-                  gap(7),
-                  txt(widget.book.period(month), 12, white, 540),
-                  gap(5),
-                  const Icon(LucideIcons.chevron_down, size: 14, color: muted),
-                ],
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 8,
+                ),
+                decoration: fill(raised, 22),
+                child: Row(
+                  children: [
+                    const Icon(
+                      LucideIcons.calendar_days,
+                      size: 15,
+                      color: muted,
+                    ),
+                    gap(7),
+                    txt(widget.book.period(month), 12, white, 540),
+                    gap(5),
+                    const Icon(
+                      LucideIcons.chevron_down,
+                      size: 14,
+                      color: muted,
+                    ),
+                  ],
+                ),
               ),
               id: 'month',
             ),
@@ -142,10 +157,10 @@ class _FlowCardState extends State<FlowCard> {
         ),
       ),
       if (!widget.hidden) ...[
-        gap(12),
+        gap(narrow ? 8 : 12),
         LayoutBuilder(
           builder: (c, box) {
-            final height = narrow ? 70.0 : 88.0;
+            final height = narrow ? 61.0 : 88.0;
             final cell = box.maxWidth / 6;
             int slot(double dx) => (dx / cell).floor().clamp(0, 5);
             return GestureDetector(
@@ -346,10 +361,11 @@ class Categories extends StatelessWidget {
 class _Dial extends CustomPainter {
   final List<int> values;
   final int total;
-  _Dial(this.values, this.total);
+  final double stroke;
+  _Dial(this.values, this.total, {this.stroke = 18});
   @override
   void paint(Canvas canvas, Size size) {
-    final ring = (Offset.zero & size).deflate(10);
+    final ring = (Offset.zero & size).deflate(stroke / 2 + 1);
     double start = -math.pi / 2;
     for (int i = 0; i < values.length; i++) {
       final angle = math.pi * 2 * values[i] / total;
@@ -362,7 +378,7 @@ class _Dial extends CustomPainter {
         Paint()
           ..color = tones[i]
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 18,
+          ..strokeWidth = stroke,
       );
       start += angle;
     }

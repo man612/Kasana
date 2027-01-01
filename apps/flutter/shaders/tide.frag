@@ -10,7 +10,7 @@ void main() {
   vec2 q = p / size;
   float x = q.x - .5;
   float swell = exp(-18.0*x*x);
-  float edge = size.y - 34.0 + 21.0*swell;
+  float edge = size.y - (size.y < 150.0 ? 17.0 - 11.0*swell : 34.0 - 21.0*swell);
   edge += impulse * (4.0 + 6.0 * sin(8.0*x + direction*1.7));
   vec3 ink = vec3(54., 92., 225.) / 255.;
   float hill = .75 - .28 * cos(q.x*4.0 - 3.65 + impulse*.22);

@@ -196,102 +196,116 @@ class _WalletViewState extends State<WalletView> with TickerProviderStateMixin {
       builder: (c, box) {
         final w = box.maxWidth;
         final small = w < 335;
-        final s = math.min(186.0, w * .43);
-        return GestureDetector(
-          dragStartBehavior: DragStartBehavior.down,
-          onHorizontalDragDown: locked
-              ? null
-              : (_) {
-                  travel = 0;
-                  tilt.stop();
-                },
-          onHorizontalDragUpdate: locked
-              ? null
-              : (d) {
-                  travel += d.delta.dx;
-                  tilt.value = (travel / 65).clamp(-1, 1);
-                },
-          onHorizontalDragEnd: locked
-              ? null
-              : (d) {
-                  final v = d.velocity.pixelsPerSecond.dx;
-                  if (travel.abs() >= 64 ||
-                      (travel.abs() >= 20 &&
-                          v.abs() >= 950 &&
-                          v.sign == travel.sign)) {
-                    swap(travel < 0 ? 1 : -1);
-                  }
-                  release(v / 65);
-                },
-          onHorizontalDragCancel: release,
-          child: Row(
-            children: [
-              gap(small ? 5 : 9),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    txt('Saldo gabungan', 12, white, 510),
-                    gap(3),
-                    figure(overall, small ? 23 : 26),
-                    gap(small ? 12 : 17),
-                    button(
-                      '$bank, $balance. Buka akun',
-                      widget.open,
-                      Container(
-                        padding: const EdgeInsets.fromLTRB(13, 9, 8, 9),
-                        decoration: fill(const Color(0xff192868), 18),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: AnimatedSwitcher(
-                                duration: hidden
-                                    ? Duration.zero
-                                    : timing(context, 170),
-                                layoutBuilder: (current, previous) => Stack(
-                                  alignment: Alignment.centerLeft,
-                                  children: [...previous, ?current],
-                                ),
-                                child: Column(
-                                  key: ValueKey(bank),
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    txt(bank, 12, const Color(0xffdee7ff)),
-                                    gap(2),
-                                    figure(balance, 14),
-                                  ],
+        final s = math.min(186.0, w * (w < 300 ? 0.39 : 0.43));
+        return Listener(
+          onPointerCancel: (_) {
+            travel = 0;
+          },
+          child: GestureDetector(
+            dragStartBehavior: DragStartBehavior.down,
+            onHorizontalDragDown: locked
+                ? null
+                : (_) {
+                    travel = 0;
+                    tilt.stop();
+                  },
+            onHorizontalDragUpdate: locked
+                ? null
+                : (d) {
+                    travel += d.delta.dx;
+                    tilt.value = (travel / 65).clamp(-1, 1);
+                  },
+            onHorizontalDragEnd: locked
+                ? null
+                : (d) {
+                    final v = d.velocity.pixelsPerSecond.dx;
+                    if (travel.abs() >= 64 ||
+                        (travel.abs() >= 20 &&
+                            v.abs() >= 950 &&
+                            v.sign == travel.sign)) {
+                      swap(travel < 0 ? 1 : -1);
+                    }
+                    release(v / 65);
+                  },
+            onHorizontalDragCancel: release,
+            child: Row(
+              children: [
+                gap(small ? 5 : 9),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      txt(
+                        banks.length == 1 ? 'Saldo rekening' : 'Saldo gabungan',
+                        12,
+                        white,
+                        510,
+                      ),
+                      gap(3),
+                      figure(overall, small ? 23 : 26),
+                      gap(small ? 12 : 17),
+                      button(
+                        '$bank, $balance. Buka akun',
+                        widget.open,
+                        Container(
+                          padding: const EdgeInsets.fromLTRB(13, 9, 8, 9),
+                          decoration: fill(const Color(0xff192868), 18),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: AnimatedSwitcher(
+                                  duration: hidden
+                                      ? Duration.zero
+                                      : timing(context, 170),
+                                  layoutBuilder: (current, previous) => Stack(
+                                    alignment: Alignment.centerLeft,
+                                    children: [...previous, ?current],
+                                  ),
+                                  child: Column(
+                                    key: ValueKey(bank),
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      txt(bank, 12, const Color(0xffdee7ff)),
+                                      gap(2),
+                                      if (banks.length == 1)
+                                        txt('Lihat mutasi', 12, white, 600)
+                                      else
+                                        figure(balance, 14),
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
-                            gap(4),
-                            disc(
-                              LucideIcons.arrow_up_right,
-                              base: white,
-                              ink: bg,
-                              size: 26,
-                              glyph: 15,
-                            ),
-                          ],
+                              gap(4),
+                              disc(
+                                LucideIcons.arrow_up_right,
+                                base: white,
+                                ink: bg,
+                                size: 26,
+                                glyph: 15,
+                              ),
+                            ],
+                          ),
                         ),
+                        id: 'open-account',
                       ),
-                      id: 'open-account',
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              gap(3),
-              SizedBox(
-                width: s,
-                child: locked
-                    ? deck(s)
-                    : button(
-                        'Ganti ke ${banks[adjacent(b, 1)]}',
-                        swap,
-                        RepaintBoundary(child: deck(s)),
-                        id: 'next-card',
-                      ),
-              ),
-            ],
+                gap(3),
+                SizedBox(
+                  width: s,
+                  child: locked
+                      ? deck(s)
+                      : button(
+                          'Ganti ke ${banks[adjacent(b, 1)]}',
+                          swap,
+                          RepaintBoundary(child: deck(s)),
+                          id: 'next-card',
+                        ),
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -299,7 +313,7 @@ class _WalletViewState extends State<WalletView> with TickerProviderStateMixin {
   }
 }
 
-class Dock extends StatelessWidget {
+class Dock extends StatefulWidget {
   final int tab;
   final ValueChanged<int> go;
   final VoidCallback add;
@@ -313,6 +327,17 @@ class Dock extends StatelessWidget {
     super.key,
     this.glassOn = true,
   });
+  @override
+  State<Dock> createState() => _DockState();
+}
+
+class _DockState extends State<Dock> {
+  double? preview;
+  int get tab => widget.tab;
+  int get saved => widget.saved;
+  bool get glassOn => widget.glassOn;
+  void go(int i) => widget.go(i);
+  void add() => widget.add();
   Widget surface(BuildContext context, Widget child) {
     if (!glassOn ||
         MediaQuery.disableAnimationsOf(context) ||
@@ -334,82 +359,95 @@ class Dock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+    padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
     child: Row(
       children: [
         Expanded(
           child: LayoutBuilder(
             builder: (context, box) {
               final available = box.maxWidth - 8;
-              final active = math.min(108.0, available - 144);
-              final fixed = (available - active) / 3;
+              final active = math.min(
+                112.0,
+                math.max(available / 4, available - 144),
+              );
+              final cell = (available - active) / 3;
+              final selected = active;
               final menu = active >= 85;
-              final cell = menu ? fixed : available / 4;
-              final selected = menu ? active : cell;
-              void scrub(double x) {
-                final dx = x - 4;
-                var edge = 0.0;
-                for (int i = 0; i < 4; i++) {
-                  edge += i == tab ? selected : cell;
-                  if (dx < edge || i == 3) {
-                    if (i != tab) go(i);
-                    return;
-                  }
-                }
-              }
+              final visual = (preview ?? tab.toDouble()).round();
+              return Listener(
+                onPointerCancel: (_) {
+                  setState(() => preview = null);
+                },
+                child: GestureDetector(
+                  onHorizontalDragUpdate: (d) {
+                    final position =
+                        ((d.localPosition.dx - 4 - active / 2) / cell).clamp(
+                          0.0,
+                          3.0,
+                        );
+                    setState(() => preview = position);
+                  },
+                  onHorizontalDragCancel: () => setState(() => preview = null),
+                  onHorizontalDragEnd: (_) {
+                    final next = preview?.round();
+                    setState(() => preview = null);
+                    if (next != null && next != tab) go(next);
+                  },
+                  child: surface(
+                    context,
+                    Container(
+                      height: 56,
+                      padding: const EdgeInsets.all(4),
 
-              return GestureDetector(
-                onHorizontalDragUpdate: (d) => scrub(d.localPosition.dx),
-                child: surface(
-                  context,
-                  Container(
-                    height: 56,
-                    padding: const EdgeInsets.all(4),
-
-                    child: Stack(
-                      children: [
-                        AnimatedPositioned(
-                          left: tab * cell,
-                          top: 0,
-                          bottom: 0,
-                          width: selected,
-                          curve: Curves.easeOutCubic,
-                          duration: timing(context),
-                          child: DecoratedBox(decoration: fill(white, 30)),
-                        ),
-                        Row(
-                          children: [
-                            for (int i = 0; i < 4; i++)
-                              SizedBox(
-                                width: tab == i ? selected : cell,
-                                child: button(
-                                  names[i],
-                                  () => go(i),
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        tabs[i],
-                                        size: 19,
-                                        color: tab == i ? bg : muted,
-                                      ),
-                                      if (menu && tab == i) ...[
-                                        gap(7),
-                                        Flexible(
-                                          child: FittedBox(
-                                            child: txt(names[i], 12, bg, 620),
+                      child: Stack(
+                        children: [
+                          AnimatedPositioned(
+                            left: (preview ?? tab.toDouble()) * cell,
+                            top: 0,
+                            bottom: 0,
+                            width: selected,
+                            curve: Curves.easeOutCubic,
+                            duration: preview == null
+                                ? timing(context)
+                                : Duration.zero,
+                            child: DecoratedBox(decoration: fill(white, 30)),
+                          ),
+                          Row(
+                            children: [
+                              for (int i = 0; i < 4; i++)
+                                SizedBox(
+                                  width: visual == i ? selected : cell,
+                                  child: button(
+                                    names[i],
+                                    () => go(i),
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        if (menu || visual != i)
+                                          Icon(
+                                            tabs[i],
+                                            size: 19,
+                                            color: visual == i ? bg : muted,
                                           ),
-                                        ),
+                                        if (visual == i) ...[
+                                          if (menu) gap(7),
+                                          Flexible(
+                                            child: FittedBox(
+                                              child: txt(names[i], 12, bg, 620),
+                                            ),
+                                          ),
+                                        ],
                                       ],
-                                    ],
+                                    ),
+                                    id: 'tab$i',
+                                    selected: tab == i,
                                   ),
-                                  id: 'tab$i',
-                                  selected: tab == i,
                                 ),
-                              ),
-                          ],
-                        ),
-                      ],
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -436,7 +474,7 @@ class Dock extends StatelessWidget {
                     done ? LucideIcons.check : LucideIcons.plus,
                     base: done ? mint : blue,
                     ink: done ? bg : white,
-                    size: 56,
+                    size: 60,
                     glyph: 25,
                   ),
                 ),

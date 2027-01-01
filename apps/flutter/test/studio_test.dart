@@ -1,5 +1,7 @@
 import 'demo.dart';
 
+import 'package:lajur/controller.dart';
+
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -104,7 +106,10 @@ void main() {
           if (artwork.contains(asset)) {
             for (final n in [
               66.0,
-              (width - (width == 320 ? 24 : 32)) * .43 * .74,
+              100.0,
+              (width - (width == 320 ? 24 : 32)) *
+                  (width == 320 ? 0.39 : 0.43) *
+                  .74,
             ]) {
               await precacheImage(
                 ResizeImage(AssetImage(asset), width: (n * 1.35).round()),
@@ -120,6 +125,28 @@ void main() {
       });
       await tester.pumpAndSettle();
       await capture('home');
+      expect(
+        tester.getRect(by('square-trend')).bottom,
+        lessThanOrEqualTo(tester.getRect(by('add')).top),
+      );
+      await play(15);
+      final scroll = await tester.startGesture(tester.getCenter(by('flow')));
+      for (int i = 0; i < 16; i++) {
+        await scroll.moveBy(const Offset(0, -19));
+        await play(1);
+      }
+      await tester.pump(const Duration(milliseconds: 200));
+      await scroll.up();
+      await tester.pumpAndSettle();
+      await capture('scroll');
+      await play(14);
+      final back = await tester.startGesture(Offset(width / 2, 116));
+      for (int i = 0; i < 16; i++) {
+        await back.moveBy(const Offset(0, 22));
+        await play(1);
+      }
+      await back.up();
+      await tester.pumpAndSettle();
       expect(find.text('Rp7.448.000'), findsOneWidget);
       await play(12);
       await tester.tap(by('pipit'));
@@ -149,7 +176,7 @@ void main() {
       await tester.tapAt(Offset(chart.left + 6, chart.center.dy));
       await play(12);
       await tester.pumpAndSettle();
-      expect(find.text('Agustus 2026'), findsOneWidget);
+      expect(find.text('Agustus 2026'), findsNWidgets(2));
       await capture('month');
       final finger = await tester.startGesture(
         Offset(chart.left + 5, chart.center.dy),
@@ -163,14 +190,24 @@ void main() {
       await finger.up();
       await play(10);
       await tester.pumpAndSettle();
-      expect(find.text('Januari 2027'), findsOneWidget);
+      expect(find.text('Januari 2027'), findsNWidgets(2));
       await tap('outgoing');
       await tap('month');
       await capture('period');
       await tester.tap(find.text('Januari 2027').last);
       await play(10);
       await tester.pumpAndSettle();
-      await tap('tab3');
+      final rail = await tester.startGesture(tester.getCenter(by('tab0')));
+      final distance =
+          tester.getCenter(by('tab3')).dx - tester.getCenter(by('tab0')).dx;
+      for (int i = 0; i < 16; i++) {
+        await rail.moveBy(Offset(distance / 16, 0));
+        await play(1);
+      }
+      await rail.up();
+      await play(18);
+      await tester.pumpAndSettle();
+      expect(find.text('Pengeluaran Januari 2027'), findsOneWidget);
       await capture('analysis');
       await tap('tab1');
       await capture('accounts');
@@ -189,6 +226,14 @@ void main() {
       }
       await tester.pumpAndSettle();
       await capture('input');
+      await tap('date');
+      await capture('calendar');
+      await tester.tap(find.text('Minggu, 17'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pilih 17 Jan 2027'), findsOneWidget);
+      await capture('calendar-pick');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       await tap('review');
       await capture('review');
       expect(find.text('Rp702.000'), findsOneWidget);
@@ -207,6 +252,55 @@ void main() {
       await capture('after-analysis');
       expect(find.text('Rp221.000'), findsOneWidget);
       await play(12);
+      await tap('tab0');
+      await tap('settings');
+      await tap('layout');
+      await capture('layout');
+      await tap('tile-1');
+      await tap('tile-5');
+      await tap('move-5--1');
+      await tap('move-5--1');
+      await tap('move-5--1');
+      await tester.tap(find.text('Terapkan susunan'));
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(by('next-card'), findsNothing);
+      await tap('limit');
+      await tester.enterText(by('budget-input'), '600000');
+      await tester.tap(find.text('Simpan batas'));
+      await tester.pumpAndSettle();
+      expect(find.text('Rp220.500'), findsOneWidget);
+      await capture('budget');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        RepaintBoundary(key: shotKey, child: Lajur(Workspace(Book()))),
+      );
+      await tester.pumpAndSettle();
+      await capture('first-use');
+      await tap('start');
+      await tester.enterText(by('name'), 'Rekening harian');
+      await tester.enterText(by('opening'), '250000');
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        for (final asset in artwork.take(4)) {
+          await precacheImage(
+            ResizeImage(AssetImage(asset), width: 135),
+            tester.element(by('name')),
+          );
+        }
+      });
+      await tester.pumpAndSettle();
+      await capture('create');
+      await tester.tap(find.text('Simpan rekening'));
+      await tester.pumpAndSettle();
+      expect(by('next-card'), findsNothing);
+      expect(find.text('Rp250.000'), findsOneWidget);
+      await capture('single');
+      await tap('add');
+      await tester.tap(find.text('Transfer'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Tambahkan rekening kedua'), findsOneWidget);
     });
   }
 }
