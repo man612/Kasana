@@ -42,6 +42,26 @@ class BookController extends Notifier<Book> {
     return result;
   }
 
+  Future<void> invest(Portfolio seen, List<Trade> entries) {
+    final rows = List<Trade>.unmodifiable(entries);
+    return _enqueue(() async {
+      if (state.portfolio != seen) throw StateError('Portofolio sudah berubah');
+      final fresh = state.refresh(workspace.clock());
+      final next = seen.append(rows, fresh.current);
+      await workspace.store?.saveTrades(seen, rows);
+      state = fresh.copy(portfolio: next);
+    });
+  }
+
+  Future<void> cancelInvestment(Portfolio seen, Trade trade) => _enqueue(
+    () async {
+      if (state.portfolio != seen) throw StateError('Portofolio sudah berubah');
+      final next = seen.cancel(trade);
+      await workspace.store?.cancelTrade(seen, trade);
+      state = state.copy(portfolio: next);
+    },
+  );
+
   Future<void> post(Line line) => _enqueue(() async {
     final next = state.refresh(workspace.clock()).post(line);
     await workspace.store?.record(line);

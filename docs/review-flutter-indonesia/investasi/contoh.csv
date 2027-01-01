@@ -1,0 +1,6 @@
+referensi;tanggal;aset;jenis;unit;rupiah;biaya
+d1;2026-01-01;Dana A;Beli;2,5;10000;100
+d2;2026-01-02;Dana A;Jual;1;15000;100
+h1;2026-01-03;Dana A;Hasil;0;1200;100
+h2;2026-01-04;Dana A;Harga;0;16000;0
+h3;2026-01-04;Emas;Beli;0,1;100000;25

@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="id">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>
+    LAJUR · Uji buku lokal
+  </title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: auto;
+      max-width: 980px;
+      padding: clamp(16px, 4vw, 44px);
+      background: #101010;
+      color: #fafafa;
+      font:
+        16px/1.6 system-ui,
+        sans-serif;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header b {
+      font-size: 24px;
+      letter-spacing: -1px;
+    }
+    header i {
+      transform: skew(-20deg);
+      height: 20px;
+      width: 14px;
+      border-inline: 5px solid #7597ff;
+    }
+    header small {
+      margin-left: auto;
+      color: #aaa;
+    }
+    h1 {
+      font-size: clamp(29px, 5vw, 48px);
+      line-height: 1.07;
+      letter-spacing: -0.04em;
+      margin-block: 30px 16px;
+    }
+    p {
+      color: #d5d5d5;
+      margin: 0 0 15px;
+    }
+    strong {
+      color: #fff;
+    }
+    section {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(220px, 36%);
+      align-items: center;
+      gap: 24px;
+      background: #1d1d1d;
+      border-radius: 26px;
+      padding: 24px;
+    }
+    img {
+      width: 100%;
+      border-radius: 20px;
+      max-width: 300px;
+      display: block;
+      margin: auto;
+    }
+    h2 {
+      font-size: 26px;
+      line-height: 1.2;
+      margin: 12px 0;
+    }
+    aside {
+      border-left: 3px solid #43dfae;
+      padding-left: 14px;
+      color: #effff9;
+    }
+    aside b,
+    article > small {
+      color: #43dfae;
+      display: block;
+    }
+    nav {
+      display: flex;
+      gap: 6px;
+      margin: 24px 0 15px;
+      flex-wrap: wrap;
+    }
+    button {
+      min-height: 44px;
+      min-width: 36px;
+      flex: 1;
+      cursor: pointer;
+      border: none;
+      background: #2b2b2b;
+      border-radius: 20px;
+      font: inherit;
+      color: inherit;
+    }
+    button[aria-current='step'] {
+      background: #365ce1;
+      font-weight: bold;
+    }
+    button:disabled {
+      opacity: 0.38;
+      cursor: default;
+    }
+    .controls {
+      display: flex;
+      gap: 12px;
+      margin-top: 22px;
+    }
+    footer {
+      font-size: 14px;
+      color: #bcbcbc;
+      margin: 20px 0;
+    }
+    a {
+      color: #90acff;
+    }
+    [hidden] {
+      display: none;
+    }
+    @media (max-width: 620px) {
+      section {
+        display: block;
+        padding: 16px;
+      }
+      img {
+        margin-top: 16px;
+      }
+      header small {
+        font-size: 11px;
+      }
+    }
+    @media print {
+      section[hidden] {
+        display: grid;
+        break-inside: avoid;
+      }
+      nav,
+      .controls {
+        display: none;
+      }
+      section {
+        break-inside: avoid;
+      }
+    }
+  </style>
+  <header><i></i><b>LAJUR.</b><small>Flutter · fa4adc5dc</small></header>
+  <h1>Uji buku lokal</h1>
+  <p>
+    Gunakan buku percobaan dengan dua rekening. Isi saldo awal <strong>Bank Rp200.000</strong> dan
+    <strong>Saku Rp50.000</strong>. Catat pengeluaran Kopi Rp5.000 dari Bank di kategori Makan &amp; minum. Tampilkan
+    nominal agar ikon kalender muncul.
+  </p>
+  <p>
+    Layar ini berasal dari uji Flutter 320 dp dengan tanggal simulasi. Di HP, pakai tanggal hari ini. Angka pembanding
+    berlaku bila tidak ada transaksi lain.
+  </p>
+  <nav aria-label="Pilih langkah"></nav>
+  <main aria-live="polite">
+    <section>
+      <article>
+        <small>LANGKAH 1 / 7</small>
+        <h2>Buat jadwal</h2>
+        <p>
+          Tekan ikon kalender di sebelah ikon mata. Pilih Jadwal lalu Buat jadwal. Gunakan rekening Bank, kategori Makan
+          &amp; minum dan Rp20.000. Pilih Bulanan dengan jatuh tempo hari ini. Periksa lalu tekan Jadwalkan.
+        </p>
+        <aside>
+          <b>Hasil yang diharapkan</b>Saldo Bank tetap Rp195.000. Titik kuning di ikon kalender menandai jadwal yang
+          sudah jatuh tempo.
+        </aside>
+      </article>
+      <img alt="Tampilan uji Buat jadwal" src="rencana-01.png" />
+    </section>
+    <section>
+      <article>
+        <small>LANGKAH 2 / 7</small>
+        <h2>Catat nominal aktual</h2>
+        <p>
+          Buka jadwal Makan &amp; minum. Pilih Catat periode ini dan ubah nominal menjadi Rp18.000. Periksa saldo
+          sebelum menekan Simpan transaksi.
+        </p>
+        <aside>
+          <b>Hasil yang diharapkan</b>Saldo Bank menjadi Rp177.000. Periode berikutnya tetap Rp20.000. Tidak ada uang
+          yang dikirim.
+        </aside>
+      </article>
+      <img alt="Tampilan uji Catat nominal aktual" src="rencana-02.png" />
+    </section>
+    <section>
+      <article>
+        <small>LANGKAH 3 / 7</small>
+        <h2>Tetapkan batas kategori</h2>
+        <p>
+          Di Anggaran, pilih bulan ini. Tekan Atur batas kategori lalu isi Rp25.000 untuk Makan &amp; minum. Periksa dan
+          simpan.
+        </p>
+        <aside>
+          <b>Hasil yang diharapkan</b>Pengeluaran Rp23.000 berasal dari kopi Rp5.000 dan pencatatan Rp18.000. Sisa
+          anggaran Rp2.000.
+        </aside>
+      </article>
+      <img alt="Tampilan uji Tetapkan batas kategori" src="rencana-03.png" />
+    </section>
+    <section>
+      <article>
+        <small>LANGKAH 4 / 7</small>
+        <h2>Periksa bulan depan</h2>
+        <p>
+          Pindah satu bulan ke depan. Gulir ke bagian bawah dan pilih Salin dari bulan lalu. Periksa bulan tujuan
+          sebelum menyimpan.
+        </p>
+        <aside>
+          <b>Hasil yang diharapkan</b>Rencana pengeluaran Rp20.000 masih terpisah dari realisasi Rp0. Batas baru
+          Rp25.000. Tanggal 31 Januari pada contoh beralih ke 29 Februari lalu 31 Maret 2028.
+        </aside>
+      </article>
+      <img alt="Tampilan uji Periksa bulan depan" src="rencana-04.png" />
+    </section>
+    <section>
+      <article>
+        <small>LANGKAH 5 / 7</small>
+        <h2>Gabungkan dua rekening</h2>
+        <p>
+          Di Target, buat Dana darurat sebesar Rp500.000. Alokasikan 50% dari Bank dan 100% dari Saku. Periksa lalu
+          simpan.
+        </p>
+        <aside>
+          <b>Hasil yang diharapkan</b>Total terkumpul Rp138.500. Sisa Rp361.500. Alokasi hanya menghitung bagian saldo
+          tanpa mengunci atau memindahkan uang.
+        </aside>
+      </article>
+      <img alt="Tampilan uji Gabungkan dua rekening" src="rencana-05.png" />
+    </section>
+    <section>
+      <article>
+        <small>LANGKAH 6 / 7</small>
+        <h2>Koreksi dan buang</h2>
+        <p>
+          Kembali ke Jurnal. Buka Kopi, tekan Ubah transaksi lalu ubah nominal menjadi Rp3.000. Periksa dan simpan. Buka
+          Kopi lagi dan pilih Pindahkan ke sampah.
+        </p>
+        <aside>
+          <b>Hasil yang diharapkan</b>Saldo Bank menjadi Rp179.000 setelah koreksi dan Rp182.000 setelah transaksi
+          dipindahkan ke sampah. Entri yang terhubung ke jadwal atau salinan server terkunci.
+        </aside>
+      </article>
+      <img alt="Tampilan uji Koreksi dan buang" src="rencana-06.png" />
+    </section>
+    <section>
+      <article>
+        <small>LANGKAH 7 / 7</small>
+        <h2>Pulihkan dan periksa</h2>
+        <p>
+          Buka Jurnal → ⋯ → Sampah lokal. Pilih Kopi, periksa saldo dan tekan Pulihkan. Kembali ke ⋯ untuk melihat
+          ringkasan. Ekspor hasil CSV menyalin data ke papan klip hanya setelah konfirmasi.
+        </p>
+        <aside>
+          <b>Hasil yang diharapkan</b>Bank kembali ke Rp179.000. Total keluar Rp21.000. Setelah aplikasi ditutup dan
+          dibuka kembali, periksa apakah saldo, jadwal dan target tetap sama.
+        </aside>
+      </article>
+      <img alt="Tampilan uji Pulihkan dan periksa" src="rencana-07.png" />
+    </section>
+  </main>
+  <div class="controls"><button id="previous">Kembali</button><button id="next">Berikutnya →</button></div>
+  <footer>
+    APK uji ARM64 · Migrasi ke skema 4 berjalan satu arah. Hindari memasang APK lama setelah memperbarui buku. Gunakan
+    data rekaan. Uji perangkat fisik Moto G45 belum dilakukan.
+    <a href="https://github.com/man612/Kasana/commit/fa4adc5dcc8e07431a9986bba2f830d3c8eaec6e">Lihat perubahan</a>
+  </footer>
+  <script>
+    const pages = Array.from(document.querySelectorAll('section')),
+      nav = document.querySelector('nav'),
+      prev = document.querySelector('#previous'),
+      next = document.querySelector('#next');
+    let active = 0;
+    function select(i) {
+      active = i;
+      pages.forEach((el, k) => {
+        el.hidden = k !== i;
+        nav.children[k].setAttribute('aria-current', k === i ? 'step' : 'false');
+      });
+      prev.disabled = i === 0;
+      next.disabled = i === pages.length - 1;
+    }
+    pages.forEach((el, k) => {
+      const b = document.createElement('button');
+      b.textContent = k + 1;
+      b.setAttribute('aria-label', el.querySelector('h2').textContent);
+      b.onclick = () => select(k);
+      nav.append(b);
+    });
+    prev.onclick = () => {
+      if (active > 0) select(active - 1);
+      nav.scrollIntoView();
+    };
+    next.onclick = () => {
+      if (active < pages.length - 1) select(active + 1);
+      nav.scrollIntoView();
+    };
+    select(0);
+  </script>
+</html>

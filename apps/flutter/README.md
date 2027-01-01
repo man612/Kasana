@@ -25,6 +25,14 @@ Modifikasi LAJUR berasal dari proyek MoneyMatter. AGPL-3.0-only sesuai LICENSE d
 - Sebelum Drift membaca buku lama, proses awal mengekspor SQLite versi 1 atau 2 ke file terenkripsi sementara. Salinan dibuka ulang, lalu integritas, jumlah baris, versi dan kunci asing diperiksa sebelum penggantian file pada direktori yang sama. Tidak ada klaim penghapusan fisik jejak data lama. [Tes host](test/protected_test.dart) memakai brankas memori. Lisensi [SQLCipher](assets/licenses/SQLCipher.txt) dan [OpenSSL](assets/licenses/OpenSSL.txt) menyertai build.
 - **Analisis** menampilkan perbandingan pemasukan dan pengeluaran dengan bulan sebelumnya menurut rekening, kategori atau pembayaran. Transfer internal dikeluarkan. **Simulasi investasi** menghitung setoran akhir bulan dan target biaya hidup. Angka simulasi tidak ditulis ke buku. [Uji perhitungan](test/insights_test.dart).
 
+### Portofolio investasi
+
+- Buat rekening uji dan tampilkan nominal. Buka **Analisis → Portofolio investasi**. Catat pembelian, lalu ketuk aset untuk menjual sebagian unit, memperbarui harga atau memasukkan dividen dan kupon. Harga diisi manual. Pencatatan ini tidak mengubah saldo atau jurnal, tidak dikirim ke broker dan belum disinkronkan dengan buku server.
+- Biaya beli menambah modal. Saat menjual, aplikasi melepas bagian modal sesuai proporsi unit terjual, dengan pembulatan ke rupiah terdekat. Penjualan terakhir menyerap seluruh sisa modal. Laba total menjumlahkan laba terbuka, laba penjualan setelah biaya dan hasil bersih.
+- **Impor CSV** menerima 1–100 baris sekaligus, dipisah titik koma. Gunakan tanggal YYYY-MM-DD berurutan per aset sampai hari ini, maksimal enam desimal untuk unit dan rupiah utuh tanpa pemisah ribuan. Kolom rupiah berisi harga per unit atau hasil bruto. Harga dan Hasil memakai unit nol. Periksa perubahan sebelum menyimpan. Jika satu baris gagal, seluruh impor dibatalkan.
+- Di riwayat, hanya catatan aktif terakhir setiap aset yang bisa dibatalkan. Referensinya tetap terpakai. **Ekspor CSV** menyalin semua baris aktif ke papan klip. Teks ini bisa terlihat oleh aplikasi lain. Gunakan [data sintetis dan panduan uji](../../docs/review-flutter-indonesia/investasi/README.md).
+- [Skema 5](lib/data/investment_store.dart) menambahkan riwayat aset ke SQLCipher. Migrasi satu arah. Hindari memasang APK lama setelah buku diperbarui. [Uji perhitungan dan penyimpanan](test/investments_test.dart) serta [uji tampilan](test/portfolio_widget_test.dart) mencakup migrasi, buka ulang dan lebar 320 serta 393 dp.
+
 ### Rencana lokal
 
 Buat rekening percobaan dan tampilkan nominal. Ketuk **ikon kalender** di sebelah ikon mata. [Rencana](lib/planner.dart) menyimpan data di buku lokal dan tidak membutuhkan login. Titik kuning menunjukkan ada periode yang perlu dikonfirmasi.

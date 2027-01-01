@@ -1,6 +1,7 @@
 import 'package:uuid/uuid.dart';
 
 part 'planning.dart';
+part 'investments.dart';
 
 const today = 5; // index of the current month in the six-month window
 const months = [
@@ -94,6 +95,7 @@ class Book {
   final List<Line> lines, trash;
   final List<Schedule> schedules;
   final List<SavingsGoal> goals;
+  final Portfolio portfolio;
   late final scheduledEntries = {
     for (final plan in schedules)
       for (final r in plan.history)
@@ -107,6 +109,7 @@ class Book {
     List<Line> trash = const [],
     List<Schedule> schedules = const [],
     List<SavingsGoal> goals = const [],
+    this.portfolio = const Portfolio.empty(),
     this.zone = 0,
     DateTime? now,
   }) : accounts = List.unmodifiable(accounts),
@@ -125,6 +128,7 @@ class Book {
     List<Line>? trash,
     List<Schedule>? schedules,
     List<SavingsGoal>? goals,
+    Portfolio? portfolio,
     DateTime? now,
     int? zone,
   }) => Book(
@@ -133,6 +137,7 @@ class Book {
     trash: trash ?? this.trash,
     schedules: schedules ?? this.schedules,
     goals: goals ?? this.goals,
+    portfolio: portfolio ?? this.portfolio,
     zone: zone ?? this.zone,
     now: now ?? this.now,
   );

@@ -17,6 +17,7 @@ import 'data/reviewed.dart' show DeviceVault;
 import 'data/session.dart';
 import 'pipit.dart';
 import 'planner.dart';
+import 'portfolio.dart';
 import 'journal_actions.dart';
 import 'server.dart';
 import 'insights.dart';
@@ -928,6 +929,7 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
                                           ),
                                           Categories(book, private, month),
                                           if (!private) ...[
+                                            PortfolioLink(book.portfolio),
                                             Comparison(book, month),
                                             LajurAction(
                                               'Simulasi pinjaman',

@@ -1,6 +1,14 @@
 # Lajur. • 1 Januari 2027 WIB
 
-## Flutter · rencana dan jurnal lokal
+## Flutter · portofolio lokal
+
+Lanjutan [fa4adc5dc](https://github.com/man612/Kasana/commit/fa4adc5dcc8e07431a9986bba2f830d3c8eaec6e) di `product/flutter-indonesia`. Gunakan rekening uji dengan nominal terlihat. [Panduan investasi dan CSV](review-flutter-indonesia/investasi/README.md) · [Gambar dan panduan terdahulu](review-flutter-indonesia/panduan/README.md).
+
+- **Analisis → Portofolio investasi** membuka [catatan aset lokal](../apps/flutter/lib/portfolio.dart). [Perhitungan](../apps/flutter/lib/investments.dart) memisahkan modal tersisa, laba terbuka, laba penjualan dan hasil bersih. Harga manual. Saldo rekening dan jurnal tetap.
+- [Skema 5](../apps/flutter/lib/data/investment_store.dart) menambahkan riwayat aset. Migrasi satu arah. [Tes penyimpanan](../apps/flutter/test/investments_test.dart) memeriksa migrasi dari v4, kegagalan impor di tengah penulisan, penyimpanan ganda dan pembukaan ulang. [Tes tampilan](../apps/flutter/test/portfolio_widget_test.dart) memakai 320 dan 393 dp.
+- Uji lanjutan mencakup rekonsiliasi dengan posisi server dan mulai ulang proses di Moto G45. Gunakan data sintetis. Aplikasi belum siap rilis publik.
+
+## Arsip · Flutter, rencana dan jurnal lokal
 
 Lanjutan [8c2a7235f](https://github.com/man612/Kasana/commit/8c2a7235f293caddac6691526207b3b02f83e68b) di `product/flutter-indonesia`. Pakai APK uji ARM64, rekening sintetis dan nominal terlihat. [Panduan](../apps/flutter/README.md#rencana-lokal).
 

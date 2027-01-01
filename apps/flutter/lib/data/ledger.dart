@@ -6,13 +6,14 @@ import 'package:drift/native.dart';
 import '../book.dart';
 
 part 'planning_store.dart';
+part 'investment_store.dart';
 
 /// One local book per sandbox. Session credentials stay in secure storage.
 class Ledger extends GeneratedDatabase {
   Ledger(super.executor);
   Ledger.open(File file) : super(NativeDatabase.createInBackground(file));
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
   Future<void> _corrections() async {
     // Old copies have no verified remote account. Never infer it from a name.
     await customStatement('ALTER TABLE links ADD COLUMN source TEXT');
@@ -48,9 +49,10 @@ class Ledger extends GeneratedDatabase {
       await _links();
       await _corrections();
       await _planningTables();
+      await _investments();
     },
     onUpgrade: (_, from, to) async {
-      if (from < 1 || from > 3 || to != 4) {
+      if (from < 1 || from > 4 || to != 5) {
         throw StateError('Versi buku belum didukung');
       }
       if (from == 1) {
@@ -59,7 +61,8 @@ class Ledger extends GeneratedDatabase {
         await _links();
       }
       if (from < 3) await _corrections();
-      await _planningTables();
+      if (from < 4) await _planningTables();
+      await _investments();
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys=ON'),
   );
@@ -287,6 +290,7 @@ class Ledger extends GeneratedDatabase {
       trash: trash,
       schedules: await _schedules(),
       goals: await _goals(),
+      portfolio: await _portfolio(),
     );
   });
 }
