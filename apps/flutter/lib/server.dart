@@ -204,15 +204,21 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
       notice = '';
       ready = false;
     });
+    var unconfirmed = false;
     try {
       try {
         await task();
       } catch (e) {
         if (e is Refusal && e.status == 401) rethrow;
+        unconfirmed =
+            e is Refusal && const {0, 408, 503, 504}.contains(e.status);
         notice = explain(e);
       }
       if (authenticated && mounted) {
         pending = await api.queue.pending();
+        if (unconfirmed && pendingSchedule != null && !hidden) {
+          notice = '';
+        }
         billCheck = await BillCheck.pending(api);
         final fresh = await ServerBook.load(api);
         if (!fresh.usable.any((a) => a['id'] == bank)) bank = null;
@@ -246,7 +252,10 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
     } finally {
       if (mounted) {
         // A retry can finish while the journal is scrolled past the notice.
-        if (notice.isNotEmpty && _scroll.hasClients) _scroll.jumpTo(0);
+        if ((notice.isNotEmpty || pendingSchedule != null) &&
+            _scroll.hasClients) {
+          _scroll.jumpTo(0);
+        }
         setState(() => busy = false);
         if (refreshLinks && ready && authenticated && !hidden) {
           unawaited(scanCopies());
@@ -367,8 +376,22 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
     });
   }
 
+  String? get pendingSchedule => pending.isEmpty
+      ? null
+      : switch (pending.first['body']?['operation']) {
+          'createBill' => 'Membuat jadwal',
+          'stopBill' => 'Menghentikan jadwal',
+          'resumeBill' => 'Mengaktifkan jadwal',
+          _ => null,
+        };
+
   Widget pendingPanel() {
     final cancelling = pending.first['cancel'] == true;
+    final scheduleName =
+        pending.first['scheduleName'] ??
+        (pendingSchedule != null
+            ? pending.first['body']['payload']['name']
+            : null);
     return group([
       gap(10),
       Row(
@@ -380,23 +403,38 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: txt(
-              cancelling ? 'Pembatalan tertunda' : 'Menunggu bukti',
-              17,
-              white,
-              650,
+            child: Semantics(
+              liveRegion: true,
+              child: txt(
+                cancelling ? 'Pembatalan tertunda' : 'Menunggu bukti',
+                17,
+                white,
+                650,
+              ),
             ),
           ),
         ],
       ),
       gap(8),
-      txt(
-        cancelling
-            ? 'Jika sudah tercatat, transaksi tetap ada di jurnal.'
-            : 'Periksa ${pending.length} perintah di server tanpa mengirim ulang.',
-        14,
-        muted,
-      ),
+      if (pendingSchedule case final title?) ...[
+        txt(title, 13, muted),
+        if (scheduleName is String) txt(scheduleName, 16, white, 620),
+        gap(8),
+        txt(
+          cancelling
+              ? 'Jadwal yang sudah tersimpan tetap berlaku.'
+              : 'Pemeriksaan tidak mengirim ulang perintah.',
+          14,
+          muted,
+        ),
+      ] else
+        txt(
+          cancelling
+              ? 'Jika sudah tercatat, transaksi tetap ada di jurnal.'
+              : 'Periksa ${pending.length} perintah di server tanpa mengirim ulang.',
+          14,
+          muted,
+        ),
       gap(14),
       if (!cancelling) LajurAction('Periksa bukti', reload),
       if (cancelling) LajurAction('Lanjutkan pembatalan', () => sync(false)),
@@ -448,7 +486,11 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
     final cmd = pending.first;
     if (cancel &&
         !await _review(context, 'Batalkan perintah?', [
-          txt('Jika server sudah mencatatnya, transaksi tetap ada di jurnal.'),
+          txt(
+            pendingSchedule == null
+                ? 'Jika server sudah mencatatnya, transaksi tetap ada di jurnal.'
+                : 'Perubahan jadwal yang sudah diterima server tetap berlaku.',
+          ),
         ], action: 'Periksa dan batalkan')) {
       return;
     }
@@ -459,7 +501,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
           : await bridge!.deliver();
       notice = result.contains('cancelled')
           ? 'Pembatalan dikonfirmasi.'
-          : 'Sudah tercatat di server.';
+          : 'Perintah dikonfirmasi server.';
     });
   }
 

@@ -89,7 +89,9 @@ extension _Resources on _ServerPageState {
                   _Family.debts =>
                     'Sisa ${rp(-rupiah(row['currentBalance']))} · ${row['loanDetails']['interestRate']}% per tahun',
                   _Family.bills when row['isActive'] == false =>
-                    'Nonaktif · Lihat riwayat',
+                    book.canResumeBill(row)
+                        ? 'Nonaktif · Kelola jadwal'
+                        : 'Nonaktif · Lihat riwayat',
                   _Family.bills =>
                     '${_billDate(row['currentPeriod']?['dueDate'])} · ${row['expectedAmount'] == null ? '—' : rp(rupiah(row['expectedAmount']))}',
                   _Family.goals =>
@@ -117,7 +119,7 @@ extension _Resources on _ServerPageState {
         case _Family.debts:
           await showLoan(selected['id']);
         case _Family.bills:
-          if (selected['isActive'] == true) {
+          if (selected['isActive'] == true || book.canResumeBill(selected)) {
             await bill(selected);
           } else {
             await periods(selected);
@@ -204,10 +206,9 @@ extension _Resources on _ServerPageState {
         'frequency': const _Field('Frekuensi', choices: billFrequencies),
       if (const [_Family.bills, _Family.debts, _Family.vehicles].contains(kind))
         'date': _Field(
-          kind == _Family.bills
-              ? 'Jatuh tempo (YYYY-MM-DD)'
-              : 'Tanggal (YYYY-MM-DD)',
+          kind == _Family.bills ? 'Jatuh tempo' : 'Tanggal (YYYY-MM-DD)',
           initial: day,
+          calendar: kind == _Family.bills ? book.now : null,
         ),
     };
     final v = await _form(
@@ -236,6 +237,7 @@ extension _Resources on _ServerPageState {
         return warn('Periksa tanggal.');
       }
     }
+    if (kind == _Family.bills) return addBill(v);
     final Json body = {
       'name': v['name'],
       ...switch (kind) {
@@ -257,16 +259,6 @@ extension _Resources on _ServerPageState {
           ],
         },
         _Family.investments => {'displayCurrencyCode': 'IDR'},
-        _Family.bills => {
-          'expectedAmount': amount,
-          'expectedCurrencyCode': 'IDR',
-          'frequency': v['frequency'],
-          'accountId': v['account'],
-          'startDate': date,
-          'dueDate': date,
-          'autoRecord': false,
-          'notifyEmail': false,
-        },
         _Family.vehicles => {
           'currencyCode': 'IDR',
           'make': v['make'],

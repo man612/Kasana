@@ -14,6 +14,7 @@ import 'server_test.dart' show Loopback;
 
 class _DropReceipt extends Loopback {
   int payments = 0;
+  bool loseSchedule = false;
   bool dropSkip = true;
   @override
   Future<ResponseBody> fetch(
@@ -22,6 +23,11 @@ class _DropReceipt extends Loopback {
     Future<void>? cancelFuture,
   ) async {
     final response = await super.fetch(options, requestStream, cancelFuture);
+    if (loseSchedule && options.path == '/transactions/reviewed') {
+      expect(response.statusCode, 200);
+      await response.stream.drain<void>();
+      return ResponseBody.fromString('{}', 503);
+    }
     final pay = options.path.endsWith('/pay');
     if (pay || (dropSkip && options.path.endsWith('/skip'))) {
       if (pay) {
@@ -38,6 +44,193 @@ class _DropReceipt extends Loopback {
 }
 
 void main() {
+  test('Jadwal IDR, duplikat, respons hilang, versi dan pembatalan', () async {
+    final vault = Memory();
+    final wire = _DropReceipt()..loseSchedule = true;
+    ServerSession open({Memory? storage, Loopback? adapter}) {
+      final client = ServerSession(
+        Uri.parse('https://synthetic.invalid'),
+        storage ?? vault,
+        adapter: adapter ?? Loopback(),
+      );
+      addTearDown(client.close);
+      return client;
+    }
+
+    const uuid = Uuid();
+    var api = open(adapter: wire);
+    final other = open(storage: Memory());
+    for (final session in [api, other]) {
+      await session.login(
+        '${uuid.v4()}@example.test',
+        uuid.v4(),
+        name: 'Jadwal uji',
+      );
+    }
+    final account =
+        (await api.exchange(
+              '/accounts',
+              body: {
+                'name': 'Tunai',
+                'initialBalance': 80000,
+                'currencyCode': 'IDR',
+                'accountCategory': 'cash',
+              },
+            ))['id']
+            as String;
+    var book = await ServerBook.load(api);
+    Json create() => book.createBill(
+      source: account,
+      name: 'Internet',
+      amount: 25000,
+      frequency: 'monthly',
+      due: '2028-01-31',
+    );
+    Future<List<Json>> list() async =>
+        rowsOf(await api.request('/subscriptions?sortBy=dueDate'));
+    Future<Json> current() async => (await list()).single;
+    Future<Json> post(Json cmd, {ServerSession? asUser}) => (asUser ?? api)
+        .exchange('/transactions/reviewed', body: cmd['body'], key: cmd['key']);
+    Matcher status(int code) =>
+        throwsA(isA<Refusal>().having((e) => e.status, 'status', code));
+    Future<void> reopen(String operation) async {
+      api.close();
+      api = open();
+      expect(await api.restore(), isTrue);
+      book = await ServerBook.load(api);
+      expect(await api.queue.checkReceipts(api.exchange), [operation]);
+      expect(await api.queue.pending(), isEmpty);
+    }
+
+    final first = create();
+    await expectLater(book.submit(first), status(503));
+    expect(await api.queue.pending(), hasLength(1));
+    await reopen('createBill');
+    final bill = await current();
+    final proof = await post(first);
+    expect(proof['ids'], [bill['id'], bill['currentPeriod']['id']]);
+    expect((await billHistory(api, bill['id'], 0)).total, 1);
+    expect(bill['autoRecord'], false);
+    expect(bill['notifyEmail'], false);
+    await expectLater(
+      other.exchange('/transactions/reviewed/receipt', key: first['key']),
+      status(404),
+    );
+    await expectLater(post(first, asUser: other), status(404));
+    first['body']['payload']['amount'] = 24000;
+    await expectLater(post(first), status(409));
+
+    final stale = book.setBillActive(bill, active: false);
+    await BillCheck.submit(book, bill, pay: false);
+    await expectLater(post(stale), status(409));
+    final next = await current();
+    expect(next['currentPeriod']['dueDate'], '2028-02-29');
+    final stop = book.setBillActive(next, active: false);
+    final outOfDate = book.setBillActive(next, active: false);
+    await expectLater(post(stop, asUser: other), status(404));
+    await api.queue.enqueue(stop);
+    final replies = await Future.wait([post(stop), post(stop)]);
+    expect(replies.first['ids'], [bill['id']]);
+    expect(replies.first['ids'], replies.last['ids']);
+    await reopen('stopBill');
+    final stopped = await current();
+    expect(stopped['isActive'], isFalse);
+    await expectLater(
+      other.exchange('/transactions/reviewed/receipt', key: stop['key']),
+      status(404),
+    );
+    await api.queue.enqueue(stop);
+    await api.queue.requestCancellation(stop['key']);
+    expect(await api.queue.drain(api.exchange), ['stopBill']);
+    expect((await current())['isActive'], isFalse);
+    final resume = book.setBillActive(stopped, active: true);
+    final cancelled = book.setBillActive(stopped, active: true);
+    await api.queue.enqueue(cancelled);
+    await api.queue.requestCancellation(cancelled['key']);
+    expect(await api.queue.drain(api.exchange), ['cancelled']);
+    await expectLater(post(cancelled), status(409));
+    expect((await current())['isActive'], false);
+    expect(await book.submit(resume), ['resumeBill']);
+    // Delayed stop after reactivation, both a replay and an old, never-sent command.
+    expect((await post(stop))['ids'], [bill['id']]);
+    await expectLater(post(outOfDate), status(409));
+    expect((await current())['isActive'], true);
+    expect((await billHistory(api, bill['id'], 0)).total, 2);
+    final duplicate = create();
+    final created = await Future.wait([post(duplicate), post(duplicate)]);
+    expect(created.first['ids'], created.last['ids']);
+    expect(created.first['ids'], isNot(proof['ids']));
+    expect(await list(), hasLength(2));
+    final abort = create();
+    await api.queue.enqueue(abort);
+    await api.queue.requestCancellation(abort['key']);
+    expect(await api.queue.drain(api.exchange), ['cancelled']);
+    await expectLater(post(abort), status(409));
+    expect(await list(), hasLength(2));
+    // A legacy bill can be stopped without manufacturing an account link.
+    await api.request(
+      '/subscriptions',
+      body: {
+        'name': 'Lama',
+        'frequency': 'monthly',
+        'type': 'bill',
+        'startDate': '2028-01-01',
+        'notifyEmail': false,
+        'autoRecord': false,
+      },
+    );
+    final legacy = (await list()).singleWhere((r) => r['name'] == 'Lama');
+    expect(legacy['accountId'], isNull);
+    expect(await book.submit(book.setBillActive(legacy, active: false)), [
+      'stopBill',
+    ]);
+    final inactive = (await list()).singleWhere((r) => r['name'] == 'Lama');
+    expect(inactive['isActive'], false);
+    expect(book.canResumeBill(inactive), false);
+    final invalid = book.setBillActive(legacy, active: false);
+    invalid['body']['operation'] = 'resumeBill';
+    invalid['body']['payload']['updatedAt'] = inactive['updatedAt'];
+    await expectLater(post(invalid), status(409));
+    // Simulate another client deleting synthetic schedules before settlement.
+    final pending = book.setBillActive(legacy, active: false);
+    // Existing receipt on a second dummy schedule. Simulate a stop with lost response.
+    final target = (await list()).singleWhere(
+      (s) => s['id'] == created.first['ids'][0],
+    );
+    final lost = book.setBillActive(target, active: false);
+    await api.queue.enqueue(lost);
+    await post(lost);
+    expect(
+      await api.request('/subscriptions/${target['id']}', method: 'DELETE'),
+      isNull,
+    );
+    expect(await api.queue.checkReceipts(api.exchange), isEmpty);
+    await expectLater(
+      api.exchange(
+        '/transactions/reviewed/settle',
+        body: {
+          'command': lost['key'],
+          'schedule': true,
+          'source': legacy['id'],
+        },
+      ),
+      status(404),
+    );
+    await api.queue.requestCancellation(lost['key']);
+    expect(await api.queue.drain(api.exchange), ['stopBill']);
+    await api.request('/subscriptions/${legacy['id']}', method: 'DELETE');
+    await api.queue.enqueue(pending);
+    await api.queue.requestCancellation(pending['key']);
+    expect(await api.queue.drain(api.exchange), ['cancelled']);
+    await expectLater(post(pending), status(409));
+    expect(await api.queue.pending(), isEmpty);
+    expect(await list(), hasLength(1));
+    expect((await ServerBook.load(api)).total, 80000);
+    expect(await book.journal(), isEmpty);
+    await other.logout();
+    await api.logout();
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
   test(
     'Enam jadwal, respons hilang, buka ulang dan satu pengeluaran',
     () async {

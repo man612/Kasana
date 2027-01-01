@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:uuid/uuid.dart';
+
 import 'reviewed.dart';
 import 'server_book.dart';
 import 'session.dart';
@@ -12,6 +14,84 @@ const billFrequencies = {
   'semi_annual': 'Setiap 6 bulan',
   'annual': 'Tahunan',
 };
+
+extension ScheduleBook on ServerBook {
+  Json createBill({
+    required String source,
+    required String name,
+    required int amount,
+    required String frequency,
+    required String due,
+  }) {
+    if (name.trim().isEmpty ||
+        name.trim().length > 200 ||
+        amount < 1 ||
+        amount > 999999999999 ||
+        !billFrequencies.containsKey(frequency)) {
+      throw const Refusal(422);
+    }
+    return draft(
+      'createBill',
+      source,
+      payload: {
+        'name': name.trim(),
+        'amount': amount,
+        'frequency': frequency,
+        'due': _date(due),
+      },
+    );
+  }
+
+  bool canResumeBill(Json row) =>
+      row['isActive'] == false &&
+      row['userId'] == session.owner.actor &&
+      row['type'] == 'subscription' &&
+      row['autoRecord'] == false &&
+      row['notifyEmail'] == false &&
+      row['transactionType'] == 'expense' &&
+      row['expectedCurrencyCode'] == 'IDR' &&
+      row['endDate'] == null &&
+      row['currentPeriod'] != null &&
+      (row['matchingRules']?['rules'] as List?)?.isNotEmpty != true &&
+      row['expectedAmount'] is num &&
+      row['expectedAmount'] > 0 &&
+      row['expectedAmount'] <= 999999999999 &&
+      row['expectedAmount'] % 1 == 0 &&
+      usable.any((a) => a['id'] == row['accountId']);
+
+  Json setBillActive(Json row, {required bool active}) {
+    if (row['userId'] != session.owner.actor) throw const Refusal(403);
+    if (row['isActive'] is! bool ||
+        row['isActive'] == active ||
+        (active && !canResumeBill(row)) ||
+        row['paymentVersion'] is! String ||
+        row['updatedAt'] is! String ||
+        (row['expectedAmount'] != null &&
+            row['expectedCurrencyCode'] != 'IDR')) {
+      throw const Refusal(409);
+    }
+    final period = row['currentPeriod'];
+    final key = const Uuid().v4();
+    return {
+      'key': key,
+      'scheduleName': row['name'],
+      'transfer': false,
+      'body': {
+        'command': key,
+        'operation': active ? 'resumeBill' : 'stopBill',
+        'accounts': [],
+        'rows': [],
+        'payload': {
+          'bill': _id(row['id']),
+          'version': row['paymentVersion'],
+          'updatedAt': row['updatedAt'],
+          'period': period == null ? null : _id(period['id']),
+          'due': period == null ? null : _date(period['dueDate']),
+        },
+      },
+    };
+  }
+}
 
 const billPageSize = 6;
 

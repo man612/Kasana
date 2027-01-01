@@ -2,11 +2,15 @@ part of 'server.dart';
 
 class _Field {
   final String label, initial;
+  final DateTime? calendar;
+  final String? Function(String)? validate;
   final Map<String, String>? choices;
   final bool numeric, optional, multiline;
   const _Field(
     this.label, {
     this.initial = '',
+    this.calendar,
+    this.validate,
     this.choices,
     this.numeric = false,
     this.optional = false,
@@ -41,17 +45,43 @@ Future<Map<String, String>?> _form(
             children: [
               for (final MapEntry(key: id, value: f) in fields.entries) ...[
                 gap(10),
-                if (f.choices case final choices?)
-                  button(f.label, () async {
-                    final keys = choices.keys.toList();
-                    final i = await options(
-                      c,
-                      f.label,
-                      choices.values.toList(),
-                      keys.indexOf(values[id]!),
-                    );
-                    if (c.mounted && i != null) set(() => values[id] = keys[i]);
-                  }, info(f.label, choices[values[id]] ?? 'Pilih'))
+                if (f.calendar case final now?)
+                  button(
+                    '${f.label}, ${_billDate(values[id])}',
+                    () async {
+                      final date = await _pickBillDay(c, values[id]!, now);
+                      if (!c.mounted || date == null) return;
+                      set(() => values[id] = date);
+                    },
+                    Row(
+                      children: [
+                        const Icon(
+                          LucideIcons.calendar_days,
+                          size: 18,
+                          color: corn,
+                        ),
+                        gap(10),
+                        Expanded(child: info(f.label, _billDate(values[id]))),
+                      ],
+                    ),
+                  )
+                else if (f.choices case final choices?)
+                  button(
+                    '${f.label}, ${choices[values[id]] ?? 'Pilih'}',
+                    () async {
+                      final keys = choices.keys.toList();
+                      final i = await options(
+                        c,
+                        f.label,
+                        choices.values.toList(),
+                        keys.indexOf(values[id]!),
+                      );
+                      if (c.mounted && i != null) {
+                        set(() => values[id] = keys[i]);
+                      }
+                    },
+                    info(f.label, choices[values[id]] ?? 'Pilih'),
+                  )
                 else
                   TextFormField(
                     key: ValueKey('remote-$id'),
@@ -76,7 +106,7 @@ Future<Map<String, String>?> _form(
                                 v.trim().isEmpty ||
                                 (f.numeric && int.tryParse(v) == 0))
                         ? 'Periksa ${f.label.toLowerCase()}'
-                        : null,
+                        : f.validate?.call(v?.trim() ?? ''),
                     onChanged: (v) => values[id] = v.trim(),
                   ),
               ],

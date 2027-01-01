@@ -76,6 +76,14 @@ class ServerSession {
       return null;
     }
     final data = result.data;
+    // The controller factory omits response when a delete has no return value.
+    if (method == 'DELETE' &&
+        result.statusCode == 200 &&
+        data is Json &&
+        data.length == 1 &&
+        data['status'] == 'success') {
+      return null;
+    }
     if (data is! Json ||
         data['status'] != 'success' ||
         !data.containsKey('response')) {

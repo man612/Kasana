@@ -291,12 +291,15 @@ class ReviewedQueue {
       if (local != null && link == null) throw const Refusal(409);
       final body = row['body'] as Json;
       final payload = body['payload'];
-      final source = row['transfer'] == true
-          ? payload['accountId']
-          : body['accounts'][0]['id'];
       final transfer = row['transfer'] == true;
       final cancel = row['cancel'] == true;
       final expected = transfer ? 'transfer' : body['operation'] as String;
+      final schedule = expected == 'stopBill' || expected == 'resumeBill';
+      final source = transfer
+          ? payload['accountId']
+          : schedule
+          ? payload['bill']
+          : body['accounts'][0]['id'];
       final receipt = transfer
           ? '/transactions/transfer-receipt'
           : '/transactions/reviewed/receipt';
@@ -319,6 +322,7 @@ class ReviewedQueue {
             body: {
               'command': id,
               'source': source,
+              if (schedule) 'schedule': true,
               if (transfer) 'destination': payload['destinationAccountId'],
             },
           );
@@ -333,6 +337,11 @@ class ReviewedQueue {
       if (stopped()) break;
       final cancelled = cancel && proof['operation'] == 'cancelled';
       if (proof['command'] != id ||
+          (cancelled &&
+              (schedule || expected == 'createBill') &&
+              (proof['source'] != source ||
+                  proof['ids'] is! List ||
+                  (proof['ids'] as List).isNotEmpty)) ||
           ((!transfer || cancel) &&
               !cancelled &&
               proof['operation'] != expected)) {
@@ -346,6 +355,8 @@ class ReviewedQueue {
             ids.toSet().length != ids.length ||
             (expected == 'import' && ids.length != (payload as List).length) ||
             (expected == 'post' && ids.length != 1) ||
+            (schedule && (ids.length != 1 || ids.single != source)) ||
+            (expected == 'createBill' && ids.length != 2) ||
             (expected == 'installment' && ids.length != 3) ||
             ((expected == 'voidInstallment' ||
                     expected == 'restoreInstallment') &&

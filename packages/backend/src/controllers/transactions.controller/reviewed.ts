@@ -1,4 +1,5 @@
-import { ACCOUNT_CATEGORIES, PAYMENT_TYPES } from '@bt/shared/types';
+import { ACCOUNT_CATEGORIES, PAYMENT_TYPES, SUBSCRIPTION_FREQUENCIES } from '@bt/shared/types';
+import { dateBound } from '@common/lib/zod/custom-types';
 import { createController } from '@controllers/helpers/controller-factory';
 import { ValidationError } from '@js/errors';
 import { createKeyedTransfer, settleTransfer } from '@services/transactions/create-keyed-transfer';
@@ -25,6 +26,31 @@ const settings = z.strictObject({
   payment: z.enum(PAYMENT_TYPES).nullable(),
 });
 const commandSchema = z.discriminatedUnion('operation', [
+  z.strictObject({
+    ...review,
+    operation: z.literal('createBill'),
+    accounts: review.accounts.length(1),
+    rows: review.rows.length(0),
+    payload: z.strictObject({
+      name: z.string().trim().min(1).max(200),
+      amount: rupiah.positive(),
+      frequency: z.enum(SUBSCRIPTION_FREQUENCIES),
+      due: dateBound(),
+    }),
+  }),
+  z.strictObject({
+    ...review,
+    operation: z.enum(['stopBill', 'resumeBill']),
+    accounts: z.tuple([]),
+    rows: review.rows.length(0),
+    payload: z.strictObject({
+      bill: uuid,
+      version: z.string().regex(/^[a-f0-9]{64}$/),
+      updatedAt: z.string().datetime(),
+      period: uuid.nullable(),
+      due: dateBound().nullable(),
+    }),
+  }),
   z.strictObject({
     ...review,
     operation: z.literal('configure'),
@@ -136,9 +162,17 @@ export const receipt = createController(z.object({}), async ({ user, req, res })
 });
 
 export const settle = createController(
-  z.object({ body: z.strictObject({ command: uuid, source: uuid, destination: uuid.optional() }) }),
+  z.object({
+    body: z.strictObject({
+      command: uuid,
+      source: uuid,
+      destination: uuid.optional(),
+      schedule: z.literal(true).optional(),
+    }),
+  }),
   async ({ user, body, res }) => {
     res.set('Cache-Control', 'private, no-store');
+    if (body.schedule && body.destination) throw new ValidationError({ message: 'Invalid schedule.' });
     if (body.destination)
       return {
         data: await settleTransfer({
@@ -148,7 +182,7 @@ export const settle = createController(
           destination: body.destination,
         }),
       };
-    return { data: await settleBookCommand(user.id, body.command, body.source) };
+    return { data: await settleBookCommand(user.id, body.command, body.source, body.schedule) };
   },
 );
 

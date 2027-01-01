@@ -21,6 +21,8 @@ import { adjustAccountBalance } from '@services/accounts/balance-adjustment';
 import { withTransaction } from '@services/common/with-transaction';
 import { isOnOrAfterAnchorDay } from '@services/loans/anchor-day';
 import { updateLoan } from '@services/loans/update-loan.service';
+import { findSubscriptionOrThrow } from '@services/subscriptions/helpers';
+import { applySchedule, type ScheduleCommand } from '@services/subscriptions/reviewed-schedule';
 import { addTransactionsToTag, removeTransactionsFromTag } from '@services/tags/transaction-tags';
 import { addDays } from 'date-fns';
 import { createHash } from 'node:crypto';
@@ -47,6 +49,7 @@ type Reviewed = {
 };
 export type BookCommand = Reviewed &
   (
+    | ScheduleCommand
     | { operation: 'voidInstallment' | 'restoreInstallment'; payload: { original: string } }
     | { operation: 'loanPlan'; payload: { before: number | null; after: number | null } }
     | { operation: 'configure'; payload: { before: Settings; after: Settings } }
@@ -101,8 +104,12 @@ async function lookup(actor: number, command: string) {
 // Historical acknowledgement only. Always re-authorize, never return old balances or drafts.
 export const readBookReceipt = withTransaction(async (actor: number, command: string) => {
   const stored = await lookup(actor, command);
-  await owned(actor, stored.accounts);
   if (!stored.receipt) throw unavailable();
+  if (stored.receipt.operation === 'stopBill' || stored.receipt.operation === 'resumeBill') {
+    const [id] = stored.receipt.ids;
+    if (!id || stored.accounts.length) throw unavailable();
+    await findSubscriptionOrThrow({ id, userId: actor });
+  } else await owned(actor, stored.accounts);
   return stored.receipt;
 });
 
@@ -111,19 +118,36 @@ export const readBookReceipt = withTransaction(async (actor: number, command: st
 // never creates a financial entry. The reservation and ownership check commit
 // together. A competing writer either wins first or sees the terminal marker.
 const cancelledIntent = 'x'.repeat(64); // deliberately outside the hex digest alphabet
-export const settleBookCommand = withTransaction(async (actor: number, command: string, source: string) => {
-  await database().query(
-    `INSERT INTO "BookCommands" (actor,command,intent,accounts) VALUES ($actor,$command,$intent,$accounts::jsonb)
+export const settleBookCommand = withTransaction(
+  async (actor: number, command: string, source: string, schedule = false) => {
+    const marker = schedule ? ('s' + source).padEnd(64, 'x') : cancelledIntent;
+    await database().query(
+      `INSERT INTO "BookCommands" (actor,command,intent,accounts) VALUES ($actor,$command,$intent,$accounts::jsonb)
      ON CONFLICT (actor,command) DO NOTHING`,
-    { bind: { actor, command, intent: cancelledIntent, accounts: JSON.stringify([source]) } },
-  );
-  const stored = await lookup(actor, command);
-  if (!stored.accounts.includes(source)) throw unavailable();
-  await owned(actor, stored.accounts);
-  if (stored.receipt) return stored.receipt;
-  if (stored.intent !== cancelledIntent) throw unavailable();
-  return { command, operation: 'cancelled', ids: [], source };
-});
+      { bind: { actor, command, intent: marker, accounts: JSON.stringify(schedule ? [] : [source]) } },
+    );
+    const stored = await lookup(actor, command);
+    if (schedule) {
+      // Settlement must still terminate if another client deleted the schedule.
+      // Only acknowledge this actor's exact command + supplied ID. Never query
+      // or disclose whether a target exists, or return any schedule fields.
+      if (
+        stored.accounts.length ||
+        (stored.receipt &&
+          ((stored.receipt.operation !== 'resumeBill' && stored.receipt.operation !== 'stopBill') ||
+            stored.receipt.ids.length !== 1 ||
+            stored.receipt.ids[0] !== source))
+      )
+        throw unavailable();
+    } else {
+      if (!stored.accounts.includes(source)) throw unavailable();
+      await owned(actor, stored.accounts);
+    }
+    if (stored.receipt) return stored.receipt;
+    if (stored.intent !== marker) throw unavailable();
+    return { command, operation: 'cancelled', ids: [], source };
+  },
+);
 
 // Lock order is command, owned accounts by id, then the reviewed transactions by id.
 // Existing services join this transaction through CLS. A failed postcondition rolls back
@@ -140,9 +164,13 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
   );
   const stored = await lookup(actor, command);
   if (stored.intent !== intent) throw conflict();
-  const accounts = await owned(actor, ids);
+  const schedule = operation === 'stopBill' || operation === 'resumeBill';
+  if (schedule && ids.length) throw conflict();
+  const accounts = schedule ? [] : await owned(actor, ids);
   if (!inserted.length) {
     if (!stored.receipt) throw conflict();
+    if (input.operation === 'stopBill' || input.operation === 'resumeBill')
+      await findSubscriptionOrThrow({ id: input.payload.bill, userId: actor });
     return stored.receipt;
   }
   const balances = new Map(input.accounts.map((a) => [a.id, a.balance]));
@@ -231,7 +259,10 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
   const first = checked[0];
   const accountId = ids[0];
   let result = keys;
-  if (input.operation === 'edit' && input.payload.secondAmount !== undefined) {
+  if (input.operation === 'createBill' || input.operation === 'stopBill' || input.operation === 'resumeBill') {
+    if (keys.length) throw conflict();
+    result = await applySchedule(actor, input, accounts);
+  } else if (input.operation === 'edit' && input.payload.secondAmount !== undefined) {
     const second = checked[1];
     const { note, amount, secondAmount } = input.payload;
     if (
@@ -655,7 +686,7 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
       }
     }
   }
-  for (const account of await owned(actor, ids)) {
+  for (const account of schedule ? [] : await owned(actor, ids)) {
     if (account.currentBalance.toNumber() !== balances.get(account.id)) throw conflict();
   }
   const receipt = { command, operation, ids: result };

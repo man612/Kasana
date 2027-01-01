@@ -1,6 +1,16 @@
 # Lajur. • 1 Januari 2027 WIB
 
-## Flutter · batalkan dan pulihkan cicilan utuh
+## Flutter · ketahanan jadwal tagihan
+
+Lanjutan [9d264ecd1](https://github.com/man612/Kasana/commit/9d264ecd1201e4d273a8577659b0acebf236c241) di `product/flutter-indonesia`. [Bukti dan cara uji](review-flutter-indonesia/jadwal/README.md) · [Matriks](FLUTTER-PARITAS.md)
+
+- [Tagihan](../apps/flutter/lib/bills.dart) menampilkan nominal, status, rekening, frekuensi dan tanggal dalam satu kelompok. Pemilih tanggal mencantumkan nama hari, menandai hari ini sesuai zona buku, dan memvalidasi input manual. **Aktifkan lagi** hanya tersedia untuk langganan manual IDR yang memenuhi syarat.
+- [Antrean](../apps/flutter/lib/data/reviewed.dart) dan [server](../packages/backend/src/services/subscriptions/reviewed-schedule.ts) memakai ID perintah tetap. Pembuatan mengembalikan ID jadwal dan periode pertama. Perubahan status memeriksa pemilik, versi dan periode, termasuk ketika jadwal lama tidak memiliki rekening. Gunakan backend dari revisi yang sama. Tidak ada migrasi baru. Pembayaran dan pelewatan periode tetap memakai BillCheck.
+- [Tes API](../apps/flutter/tool/bills_test.dart) mencakup dua aktor, respons hilang, buka ulang, kirim ganda, penghentian usang sesudah aktivasi, pembatalan sebelum dan sesudah pengiriman, serta jadwal sintetis yang dihapus perangkat lain. [Tes layar](../apps/flutter/test/schedule_test.dart) di 320 × 640 dan 393 × 852 dp memakai respons simulasi. Tanpa zoom dan tanpa perubahan skala teks.
+- Flutter analyze dan typecheck backend bersih. 77 tes host dan 6 tes API terisolasi lulus. Lint serta format berkas terkait bersih. Pemeriksaan statis mencocokkan 96 rute dan 11 widget. Dua konfigurasi APK profile ARM64 dicatat bersama bukti layar. HTTPS perangkat memerlukan server uji dan sertifikat tepercaya tersendiri.
+- Lanjutan prioritas tinggi mencakup sinkronisasi transaksi baru atas persetujuan, konflik dan pembukaan ulang, pembalikan periode tagihan serta penautan pembayaran lama. APK bawaan tetap lokal. Belum ada hasil Moto G45, TalkBack atau server HTTPS pada perangkat.
+
+## Arsip · Flutter, batalkan dan pulihkan cicilan utuh
 
 Lanjutan [b80ab4202](https://github.com/man612/Kasana/commit/b80ab42022de9097fb3babfdef052e47446fbcee) di `product/flutter-indonesia`. [Bukti layar dan reproduksi](review-flutter-indonesia/cicilan/README.md) · [Matriks](FLUTTER-PARITAS.md)
 

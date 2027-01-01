@@ -98,11 +98,14 @@ Di **Buku server → Rencana, aset dan pengaturan → Pinjaman**, buka pinjaman 
 
 ### Tagihan berulang
 
-Di **Buku server → Rencana, aset dan pengaturan → Tagihan**, pilih **Tambah** untuk membuat jadwal mingguan, dua mingguan, bulanan, tiga bulanan, enam bulanan atau tahunan. Jadwal mengikuti tanggal dari server. Buka tagihan untuk melihat jatuh tempo, rekening dan nominal. **Riwayat periode** memuat enam periode per halaman. Tagihan nonaktif langsung membuka riwayat.
+Di **Buku server → Rencana, aset dan pengaturan → Tagihan**, pilih **Tambah** untuk membuat jadwal mingguan, dua mingguan, bulanan, tiga bulanan, enam bulanan atau tahunan. Jadwal mengikuti tanggal dari server. Buka tagihan untuk melihat jatuh tempo, rekening dan nominal. **Riwayat periode** memuat enam periode per halaman. Untuk tanggal, pilih hari dari daftar yang memuat nama hari dan tanggal, gulir ke bawah atau gunakan **Ketik tanggal**. Garis biru menandai hari ini sesuai zona waktu buku. Pilihan berwarna putih dengan tanda centang.
 
 - **Bayar** mencatat pengeluaran IDR di rekening server setelah konfirmasi. Tidak ada uang yang dikirim ke penyedia layanan. **Lewati** memajukan satu periode tanpa mendebit saldo. **Hentikan** menonaktifkan jadwal.
 - Sebelum Bayar atau Lewati dikirim, aplikasi menyimpan [pengingat pemeriksaan](lib/data/bills.dart) di Secure Storage sesuai server, pengguna dan buku. Respons yang sesuai menghapus pengingat. Jika hasil belum pasti, buka nominal lalu pilih **Periksa hasil tagihan**. Pemeriksaan membaca periode semula serta transaksi terkait untuk pembayaran, tanpa mengirim ulang.
-- Jika bukti belum cocok, pilih **Kembali** agar pengingat tetap ada, lalu periksa jurnal dan riwayat. **Tutup pengingat** mengizinkan tindakan tagihan berikutnya. Menutup pengingat tidak mengubah saldo atau membatalkan permintaan. Pembuatan dan penghentian jadwal belum memiliki pengingat ini.
+- Jika bukti belum cocok, pilih **Kembali** agar pengingat tetap ada, lalu periksa jurnal dan riwayat. **Tutup pengingat** mengizinkan tindakan tagihan berikutnya. Menutup pengingat tidak mengubah saldo atau membatalkan permintaan. Pembuatan dan perubahan status memakai antrean perintah terpisah yang dijelaskan di bawah.
+- **Buat jadwal**, **Hentikan** dan **Aktifkan lagi** menyimpan perintah sebelum menghubungi server. Setelah koneksi putus, buka nominal lalu **Periksa bukti**. Jika perlu, **Kirim ulang** memakai ID perintah semula. Pembatalan hanya dapat menghentikan perintah yang belum diterima. Periksa kembali daftar untuk melihat status saat ini. Bukti lama tidak mengubah status baru.
+- Penghentian berlaku di LAJUR dan tidak membatalkan layanan di penyedia. Pengaktifan kembali melanjutkan periode terbuka yang sama. Tersedia untuk jadwal pengeluaran manual IDR milik sendiri dengan rekening aktif, tanpa tanggal akhir, pencocokan otomatis, pencatatan otomatis atau surel. Untuk jadwal nonaktif lainnya, buka riwayat.
+- [Bukti layar dan uji](../../docs/review-flutter-indonesia/jadwal/README.md) memakai respons simulasi dan API lokal terpisah. Gunakan backend dari revisi yang sama. Dua perintah baru dengan ID berbeda tetap dianggap dua jadwal, sekalipun nama dan nominalnya sama.
 
 ### Ringkasan server
 
