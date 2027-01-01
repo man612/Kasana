@@ -1,6 +1,14 @@
 # Lajur. • 2 Januari 2027 WIB
 
-## Jeda pemilik · mulai di sini untuk akun berikutnya
+## Flutter · pengiriman dan mutasi di luar daftar pribadi
+
+Yasman meminta lanjut dari [0ed7e90c0](https://github.com/man612/Kasana/commit/0ed7e90c095e19a8f8c9085c507f7f995fa0dd66) di product/flutter-indonesia. Goals aktif di sesi ini. Flutter utama. Data uji sintetis, Rp0, tanpa rilis atau perubahan main.
+
+- [Penjagaan server](../packages/backend/src/services/transactions/incoming.ts) membandingkan mutasi aktual di rekening pemilik, termasuk transfer, penyesuaian dan mutasi penulis lain. Ketiganya tidak bisa diklaim sebagai tautan pribadi. Tidak ada perluasan data yang dikirim ke aplikasi.
+- [Dua sesi](../apps/flutter/tool/simultaneous_test.dart) lulus 6/6 di API lokal. Dua transfer berlawanan mempertahankan saldo Rp88.000. POST serupa ditolak dengan dan tanpa klaim ID kaki transfer di WIB, WITA dan WIT. Typecheck dan lint backend terkait lulus. Belum ada skenario HTTP tersendiri untuk penyesuaian dan penulis lain.
+- Berikutnya cocokkan anggaran kategori per bulan dengan pemeriksaan konflik lintas sesi. Arahan visual pemilik mencakup satu nominal utama, kontrol kapsul, bar pembagian dan rincian rata kanan.
+
+## Arsip · jeda sebelum izin lanjut
 
 **Jangan meneruskan otomatis.** Yasman meminta jeda demi kuota, penyimpanan ke GitHub dan serah terima. Migrasi masih berlangsung. Goals di sesi lain tidak otomatis diwariskan. Jika Yasman meminta lanjut, gunakan instruksi terbarunya.
 

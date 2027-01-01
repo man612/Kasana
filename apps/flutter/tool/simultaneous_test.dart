@@ -191,6 +191,61 @@ void main() {
           );
           expect(proof['command'], valid);
           expect((await ServerBook.load(phone)).total, 88000);
+          // Two opposing transfers leave the reviewed balance unchanged.
+          // Neither leg is an ordinary entry that the personal feed can link.
+          final b = await create('Cadangan');
+          final day = next.add(const Duration(days: 1));
+          for (final (source, destination) in [(a, b), (b, a)]) {
+            final latest = await ServerBook.load(phone);
+            final move = latest.entry(
+              source: source,
+              delta: -12000,
+              note: 'Pindah',
+              destination: destination,
+            );
+            move['body']['payload']['time'] = day.toIso8601String();
+            await latest.submit(move);
+          }
+          final after = await ServerBook.load(phone);
+          expect(after.account(a)['currentBalance'], 88000);
+          final leg = (await after.journal(bank: a)).singleWhere(
+            (r) => r['transactionType'] == 'expense' && r['note'] == 'Pindah',
+          );
+          for (final claimed in [false, true]) {
+            final key = uuid.v4();
+            await expectLater(
+              api.exchange(
+                '/transactions/reviewed',
+                body: {
+                  ...body,
+                  'command': key,
+                  'accounts': [
+                    {'id': a, 'balance': 88000},
+                  ],
+                  'payload': {
+                    ...body['payload'] as Json,
+                    'time': day.toIso8601String(),
+                  },
+                  'approval': {
+                    ...approval,
+                    'comparison': {
+                      ...comparison,
+                      'linked': [
+                        if (claimed)
+                          {'id': leg['id'], 'version': leg['reviewVersion']},
+                      ],
+                    },
+                  },
+                },
+                key: key,
+              ),
+              stale,
+            );
+          }
+          expect(
+            (await ServerBook.load(api)).account(a)['currentBalance'],
+            88000,
+          );
           await sync.db.close();
           return;
         }

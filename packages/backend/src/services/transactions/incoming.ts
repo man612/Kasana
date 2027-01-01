@@ -1,4 +1,10 @@
-import { ACCOUNT_CATEGORIES, ACCOUNT_TYPES, TRANSACTION_TYPES, isDedicatedFlowAccountCategory } from '@bt/shared/types';
+import {
+  ACCOUNT_CATEGORIES,
+  ACCOUNT_TYPES,
+  TRANSACTION_TRANSFER_NATURE,
+  TRANSACTION_TYPES,
+  isDedicatedFlowAccountCategory,
+} from '@bt/shared/types';
 import { Money } from '@common/types/money';
 import { NotFoundError } from '@js/errors';
 import Accounts from '@models/accounts.model';
@@ -72,13 +78,16 @@ export async function sameIncomingEntries(
   // Consent bounds the feed, not the duplicate check. A matching entry
   // from before consent cannot have been acknowledged by this feed.
   // Check only the approved day/direction/amount. Never send its ID back.
+  // The owned account is locked above. Count all booked movements on it,
+  // even a transfer leg, a balance adjustment or a collaborator's posting.
+  // Only rows eligible for the personal feed may satisfy an acknowledgement.
   const rows = await findTransactions({
-    access: { creator: actor },
+    access: { accountOwner: actor },
     planned: 'exclude',
-    balanceAdjustments: 'exclude',
-    transfers: 'exclude',
+    balanceAdjustments: 'include',
+    transfers: 'include',
     completeness: { page: { offset: 0, limit: expected.size + 1 } },
-    attributes: ['id', 'reviewVersion', 'createdAt'],
+    attributes: ['id', 'reviewVersion', 'createdAt', 'userId', 'transferNature', 'externalData'],
     where: {
       accountId,
       transactionType: entry.transactionType,
@@ -90,6 +99,13 @@ export async function sameIncomingEntries(
   });
   return (
     rows.length === expected.size &&
-    rows.every((row) => row.createdAt.getTime() > boundary.getTime() && expected.get(row.id) === row.reviewVersion)
+    rows.every(
+      (row) =>
+        row.userId === actor &&
+        row.transferNature === TRANSACTION_TRANSFER_NATURE.not_transfer &&
+        !row.externalData?.balanceAdjustment &&
+        row.createdAt.getTime() > boundary.getTime() &&
+        expected.get(row.id) === row.reviewVersion,
+    )
   );
 }
