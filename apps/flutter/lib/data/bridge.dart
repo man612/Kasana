@@ -122,6 +122,7 @@ class BookBridge {
   }
 
   bool eligible(Json row) =>
+      row['installmentPart'] != true &&
       row['userId'] == server.session.owner.actor &&
       server.usable.any((a) => a['id'] == row['accountId']) &&
       row['currencyCode'] == 'IDR' &&

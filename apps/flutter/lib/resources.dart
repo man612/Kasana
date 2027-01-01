@@ -298,6 +298,11 @@ extension _Resources on _ServerPageState {
   }
 
   Future<void> restoreRow(Json item) async {
+    if (item['installmentPart'] == true) {
+      return warn(
+        'Pulihkan pokok dan bunga bersama lewat Pinjaman → Kelola cicilan.',
+      );
+    }
     final rows = rowsOf(item['transactions']);
     if (rows.length != 1 ||
         rows.first['transferNature'] != 'not_transfer' ||

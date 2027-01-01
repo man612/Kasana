@@ -3,6 +3,7 @@ import { ValidationError } from '@js/errors';
 import { findTransactions } from '@models/transactions-query';
 import { fullTransactionIncludes } from '@models/transactions.model';
 import { serializeTransaction, serializeTransactions } from '@root/serializers/transactions.serializer';
+import { installmentParts } from '@services/transactions/reviewed-installments';
 import { Op } from 'sequelize';
 
 import { withTransaction } from '../common/with-transaction';
@@ -38,11 +39,13 @@ export const getTransactionsByIds = withTransaction(async ({ userId, ids, review
 
   if (!reviewed) return serializeTransactions(transactions);
 
+  const parts = await installmentParts([userId], ids);
   // Never compare another author's entries even if the caller has read access.
   return transactions
     .filter((tx) => tx.userId === userId)
     .map((tx) => ({
       ...serializeTransaction(tx, { groupViewerId: userId }),
+      installmentPart: parts.has(tx.id),
       reviewVersion: tx.reviewVersion,
       excludeFromStats: tx.excludeFromStats,
     }));

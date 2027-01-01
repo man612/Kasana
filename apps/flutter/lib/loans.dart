@@ -35,6 +35,16 @@ extension _Loans on _ServerPageState {
           LajurAction('Catat cicilan', () => Navigator.pop(c, 'pay')),
           gap(14),
         ],
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(48, 48),
+            backgroundColor: raised,
+            foregroundColor: white,
+          ),
+          onPressed: () => Navigator.pop(c, 'manage'),
+          icon: const Icon(LucideIcons.receipt, size: 18),
+          label: const Text('Kelola cicilan'),
+        ),
         TextButton(
           onPressed: () => Navigator.pop(c, 'history'),
           child: const Text('Riwayat sisa pokok'),
@@ -95,6 +105,7 @@ extension _Loans on _ServerPageState {
       ],
     );
     if (action == null || !mounted || hidden) return;
+    if (action == 'manage') return manageInstallments(loan);
     if (action == 'pay') return recordInstallment(loan);
     if (action == 'plan') return setLoanPlan(loan);
     final history = await book.loanHistory(loan);
@@ -118,6 +129,182 @@ extension _Loans on _ServerPageState {
           ),
       ],
     );
+  }
+
+  Future<void> manageInstallments(Json loan) async {
+    var offset = 0;
+    while (mounted && !hidden) {
+      final page = await book.installments(loan, offset: offset);
+      if (!mounted || hidden) return;
+      final items = rowsOf(page['items']);
+      final left = -rupiah(loan['currentBalance']);
+      final index = await sheet<int>(
+        context,
+        'Kelola cicilan',
+        (c) => [
+          txt(loan['name'], 16, white, 650),
+          gap(4),
+          txt(
+            'Pembayaran dengan bukti LAJUR. Pokok dan bunga selalu berubah bersama.',
+            13,
+            muted,
+          ),
+          if (items.isEmpty && page['unavailable'] == 0) ...[
+            gap(16),
+            txt('Belum ada cicilan yang bisa dikelola.', 14),
+          ],
+          if (page['unavailable'] > 0) ...[
+            gap(12),
+            txt(
+              'Ada cicilan yang tidak lagi lengkap atau tidak dapat dipulihkan.',
+              13,
+              lemon,
+            ),
+          ],
+          for (final (i, item) in items.indexed) ...[
+            gap(12),
+            installmentCard(item, left, () => Navigator.pop(c, i)),
+          ],
+          if (offset > 0)
+            TextButton(
+              onPressed: () => Navigator.pop(c, -1),
+              child: const Text('Lebih baru'),
+            ),
+          if (page['hasNext'] == true)
+            TextButton(
+              onPressed: () => Navigator.pop(c, -2),
+              child: const Text('Lebih lama'),
+            ),
+        ],
+      );
+      if (index == null || !mounted || hidden) return;
+      if (index < 0) {
+        offset += index == -1 ? -10 : 10;
+        continue;
+      }
+      final item = items[index];
+      final restore = item['cancelled'] == true;
+      final source = item['source'] as String;
+      final principal = rupiah(item['principal']),
+          interest = rupiah(item['interest']);
+      final delta = (principal + interest) * (restore ? -1 : 1);
+      final after = rupiah(
+        rupiah(book.account(source)['currentBalance']) + delta,
+      );
+      final due = left + (restore ? -principal : principal);
+      final command = book.changeInstallment(loan, item);
+      final approved = await _review(
+        context,
+        restore ? 'Pulihkan cicilan' : 'Batalkan cicilan',
+        [
+          txt('Perubahan saldo · ${sources[source]}', 14, muted),
+          gap(4),
+          figure(
+            '${restore ? '−' : '+'}${rp(delta.abs())}',
+            26,
+            restore ? white : mint,
+          ),
+          gap(16),
+          group([
+            info('Pinjaman', loan['name']),
+            info(
+              'Pembayaran',
+              dateLabel(localTime(DateTime.parse(item['time']), book.zone)),
+            ),
+            if (item['note'] != '') info('Catatan', item['note']),
+            info('Pokok', rp(principal)),
+            info('Bunga', rp(interest)),
+          ], color: raised),
+          info('Saldo akhir', rp(after)),
+          info('Sisa pokok', due == 0 ? 'Lunas' : rp(due)),
+          if (after < 0) txt('Saldo rekening akan negatif.', 13, lemon),
+          txt(
+            restore ? 'Cicilan kembali tercatat. Tidak ada transfer uang.' : 'Cicilan dipindahkan ke sampah. Tidak ada pengembalian uang dari bank.',
+            13,
+            muted,
+          ),
+        ],
+        action: restore ? 'Pulihkan' : 'Batalkan cicilan ini',
+      );
+      if (!mounted || hidden) return;
+      if (!approved) continue;
+      await run(() async {
+        await book.submit(command);
+        notice = restore ? 'Cicilan dipulihkan.' : 'Cicilan dibatalkan.';
+      });
+      return;
+    }
+  }
+
+  Widget installmentCard(Json item, int left, VoidCallback open) {
+    final restore = item['cancelled'] == true;
+    final principal = rupiah(item['principal']),
+        interest = rupiah(item['interest']);
+    final day = dateLabel(localTime(DateTime.parse(item['time']), book.zone));
+    final unavailable = restore && principal > left;
+    return group([
+      gap(8),
+      Row(
+        children: [
+          disc(
+            restore ? LucideIcons.rotate_ccw : LucideIcons.check,
+            base: panel,
+            ink: restore ? lemon : mint,
+          ),
+          gap(10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                txt(
+                  restore ? 'Dibatalkan' : 'Tercatat',
+                  13,
+                  restore ? lemon : mint,
+                  650,
+                ),
+                txt('$day · ${sources[item['source']]}', 13, muted),
+              ],
+            ),
+          ),
+        ],
+      ),
+      gap(12),
+      figure(rp(principal + interest), 22),
+      gap(4),
+      txt('Pokok ${rp(principal)} · Bunga ${rp(interest)}', 13, muted),
+      if (item['note'] != '') ...[
+        gap(6),
+        Text(
+          item['note'],
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: face(14),
+        ),
+      ],
+      gap(12),
+      if (unavailable)
+        txt(
+          'Pokok melebihi sisa pinjaman. Pemulihan tidak tersedia.',
+          13,
+          lemon,
+        )
+      else if (pending.isNotEmpty)
+        txt('Selesaikan perintah tertunda dahulu.', 13, muted)
+      else
+        FilledButton(
+          onPressed: open,
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(48, 48),
+            backgroundColor: restore ? blue : white,
+            foregroundColor: restore ? white : bg,
+          ),
+          child: Text(
+            restore ? 'Pulihkan cicilan' : 'Batalkan cicilan',
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          ),
+        ),
+      gap(8),
+    ], color: raised);
   }
 
   Future<void> setLoanPlan(Json loan) async {

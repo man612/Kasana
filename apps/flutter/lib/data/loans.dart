@@ -70,6 +70,64 @@ extension LoanBook on ServerBook {
     return draft('loanPlan', id, payload: {'before': before, 'after': after});
   }
 
+  Future<Json> installments(Json loan, {int offset = 0}) async {
+    if (!ownsLoan(loan)) throw const Refusal(403);
+    final scope = session.owner.scope;
+    final result = await session.exchange(
+      '/transactions/reviewed/installments?loanId=${loan['id']}&offset=$offset',
+    );
+    if (session.owner.scope != scope) throw const Refusal(403);
+    final items = rowsOf(result['items']);
+    if (items.length > 10 ||
+        result['hasNext'] is! bool ||
+        result['unavailable'] is! int) {
+      throw const Refusal(502);
+    }
+    for (final item in items) {
+      final rows = rowsOf(item['rows']);
+      final principal = rupiah(item['principal']),
+          interest = rupiah(item['interest']);
+      if (item['loanId'] != loan['id'] ||
+          item['original'] is! String ||
+          item['cancelled'] is! bool ||
+          !usable.any((a) => a['id'] == item['source']) ||
+          principal <= 0 ||
+          interest < 0 ||
+          principal + interest > maxValue ||
+          rows.length != (interest == 0 ? 2 : 3) ||
+          rows.map((r) => r['id']).toSet().length != rows.length ||
+          rows.any((r) => r['id'] is! String || r['version'] is! String) ||
+          item['note'] is! String ||
+          DateTime.tryParse(item['time']) == null) {
+        throw const Refusal(502);
+      }
+    }
+    return result;
+  }
+
+  Json changeInstallment(Json loan, Json item) {
+    if (!ownsLoan(loan) || loan['id'] != item['loanId']) {
+      throw const Refusal(403);
+    }
+    final restore = item['cancelled'] as bool;
+    final balance = rupiah(loan['currentBalance']);
+    if (account(loan['id'])['currentBalance'] != balance ||
+        (restore && rupiah(item['principal']) > -balance)) {
+      throw const Refusal(409);
+    }
+    final command = draft(
+      restore ? 'restoreInstallment' : 'voidInstallment',
+      item['source'],
+      second: loan['id'],
+      payload: {'original': item['original']},
+    );
+    command['body']['rows'] = [
+      for (final r in rowsOf(item['rows']))
+        {'id': r['id'], 'version': r['version']},
+    ];
+    return command;
+  }
+
   Json installment({
     required Json loan,
     required String source,

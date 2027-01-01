@@ -3,6 +3,7 @@ import { createController } from '@controllers/helpers/controller-factory';
 import { ValidationError } from '@js/errors';
 import { createKeyedTransfer, settleTransfer } from '@services/transactions/create-keyed-transfer';
 import { readBookReceipt, runBookCommand, settleBookCommand } from '@services/transactions/reviewed-command';
+import { listInstallments } from '@services/transactions/reviewed-installments';
 import { z } from 'zod';
 
 import { createTransactionBodySchema } from './schemas';
@@ -23,7 +24,7 @@ const settings = z.strictObject({
   kind: z.enum(ACCOUNT_CATEGORIES),
   payment: z.enum(PAYMENT_TYPES).nullable(),
 });
-const body = z.discriminatedUnion('operation', [
+const commandSchema = z.discriminatedUnion('operation', [
   z.strictObject({
     ...review,
     operation: z.literal('configure'),
@@ -88,6 +89,11 @@ const body = z.discriminatedUnion('operation', [
       time: z.string().datetime(),
     }),
   }),
+  z.strictObject({
+    ...review,
+    operation: z.enum(['voidInstallment', 'restoreInstallment']),
+    payload: z.strictObject({ original: uuid }),
+  }),
   z.strictObject({ ...review, operation: z.literal('post'), payload: createTransactionBodySchema }),
   z.strictObject({
     ...review,
@@ -110,9 +116,17 @@ const body = z.discriminatedUnion('operation', [
   z.strictObject({ ...review, operation: z.enum(['trash', 'restore', 'purge']) }),
 ]);
 
-export const reviewed = createController(z.object({ body }), async ({ user, body }) => ({
+export const reviewed = createController(z.object({ body: commandSchema }), async ({ user, body }) => ({
   data: await runBookCommand(user.id, body),
 }));
+
+export const installments = createController(
+  z.object({ query: z.strictObject({ loanId: uuid, offset: z.coerce.number().int().min(0).max(1000000).default(0) }) }),
+  async ({ user, query, res }) => {
+    res.set('Cache-Control', 'private, no-store');
+    return { data: await listInstallments(user.id, query.loanId, query.offset) };
+  },
+);
 
 export const receipt = createController(z.object({}), async ({ user, req, res }) => {
   res.set('Cache-Control', 'private, no-store');

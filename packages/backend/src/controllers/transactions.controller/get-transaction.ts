@@ -3,6 +3,7 @@ import { booleanQuery, withDateOrder } from '@common/lib/zod/custom-types';
 import { createController } from '@controllers/helpers/controller-factory';
 import { serializeTransaction } from '@root/serializers/transactions.serializer';
 import * as transactionsService from '@services/transactions';
+import { installmentParts } from '@services/transactions/reviewed-installments';
 import { z } from 'zod';
 
 import {
@@ -46,10 +47,21 @@ export default createController(schema, async ({ user, query, req }) => {
 
   // Keep the review token attached to the same row as its ID and amount.
   const reviewed = req.get('X-Lajur-Review') === '1';
+  const parts = reviewed
+    ? await installmentParts(
+        [user.id],
+        transactions.map((r) => r.id),
+      )
+    : null;
   const data = transactions.map((transaction) => {
     const row = serializeTransaction(transaction, { groupViewerId: user.id });
     return reviewed
-      ? { ...row, reviewVersion: transaction.reviewVersion, excludeFromStats: transaction.excludeFromStats }
+      ? {
+          ...row,
+          installmentPart: parts?.has(transaction.id),
+          reviewVersion: transaction.reviewVersion,
+          excludeFromStats: transaction.excludeFromStats,
+        }
       : row;
   });
   return { data };

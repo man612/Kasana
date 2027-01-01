@@ -14,10 +14,10 @@ import 'server_test.dart' show Loopback;
 void main() {
   test('Cicilan IDR atomik, konflik, pemulihan, akses dan pelunasan', () async {
     final vault = Memory();
-    ServerSession connect() {
+    ServerSession connect([Memory? storage]) {
       final client = ServerSession(
         Uri.parse('https://synthetic.invalid'),
-        vault,
+        storage ?? vault,
         adapter: Loopback(),
       );
       addTearDown(client.close);
@@ -159,7 +159,7 @@ void main() {
     expect(expense['amount'], 1000);
     expect(expense['categoryId'], category);
     expect(expense['accountId'], source);
-    final other = connect();
+    final other = connect(Memory());
     await other.login(
       '${uuid.v4()}@example.test',
       uuid.v4(),
@@ -184,6 +184,149 @@ void main() {
     final settled = await book.loanDetail(id);
     expect(settled['projection']['isPaidOff'], true);
     expect((await book.loanHistory(settled)).last['amount'], 0);
+    await expectLater(
+      other.request('/transactions/reviewed/installments?loanId=$id'),
+      missing,
+    );
+    expect(expense['installmentPart'], true);
+    Future<Json> findPayment(String note) async {
+      final page = await book.installments(await book.loanDetail(id));
+      expect(page['unavailable'], 0);
+      return rowsOf(page['items']).singleWhere((r) => r['note'] == note);
+    }
+
+    final paid = await findPayment('Lunas');
+    expect(paid['interest'], 800);
+    final undo = book.changeInstallment(settled, paid);
+    final old = book.changeInstallment(settled, paid);
+    Json change() => book.changeInstallment(settled, paid)['body'];
+    for (final body in [
+      change()..['rows'].removeLast(),
+      change()..['rows'] = [...paid['rows'].reversed],
+      change()..['payload']['original'] = first['key'],
+      change()..['rows'][0]['version'] = uuid.v4(),
+      change()..['accounts'][0]['balance'] = 98199,
+    ]) {
+      await expectLater(
+        api.exchange('/transactions/reviewed', body: body),
+        conflict,
+      );
+    }
+    await expectLater(
+      other.exchange('/transactions/reviewed', body: undo['body']),
+      missing,
+    );
+    final fee = paid['rows'].last;
+    Future<Json> lone(String operation) => api.exchange(
+      '/transactions/reviewed',
+      body: {
+        'command': uuid.v4(),
+        'operation': operation,
+        'rows': [fee],
+        'accounts': [
+          {'id': source, 'balance': book.account(source)['currentBalance']},
+        ],
+      },
+    );
+    await expectLater(lone('trash'), conflict);
+    await api.queue.enqueue(undo);
+    final replies = await Future.wait([post(undo), post(undo)]);
+    expect(replies.first['ids'], replies.last['ids']);
+    api.close();
+    api = connect();
+    expect(await api.restore(), isTrue);
+    expect(await api.queue.checkReceipts(api.exchange), ['voidInstallment']);
+    expect(await api.queue.pending(), isEmpty);
+    book = await ServerBook.load(api);
+    final reopened = await book.loanDetail(id);
+    expect(reopened['paymentsCount'], 1);
+    expect(reopened['currentBalance'], -80000);
+    expect(book.account(source)['currentBalance'], 179000);
+    expect((await book.loanHistory(reopened)).last['amount'], -80000);
+    final cancelledPayoff = await findPayment('Lunas');
+    expect(cancelledPayoff['cancelled'], true);
+    final trash = rowsOf(await api.request('/transactions/trash'));
+    expect(
+      trash.where((entry) => entry['installmentPart'] == true),
+      hasLength(2),
+    );
+    for (final row in [fee, paid['rows'].first]) {
+      await expectLater(
+        api.exchange(
+          '/transactions/trash/restore',
+          body: {
+            'transactionIds': [row['id']],
+          },
+        ),
+        conflict,
+      );
+    }
+    await expectLater(
+      api.exchange(
+        '/transactions/trash/delete',
+        body: {
+          'transactionIds': [fee['id']],
+        },
+      ),
+      conflict,
+    );
+    final zero = book.installment(
+      loan: reopened,
+      source: source,
+      total: 80000,
+      interest: 0,
+      note: 'Pokok saja',
+    );
+    await book.submit(zero);
+    book = await ServerBook.load(api);
+    final done = await book.loanDetail(id);
+    expect(done['currentBalance'], 0);
+    expect(
+      () => book.changeInstallment(done, cancelledPayoff),
+      throwsA(isA<Refusal>()),
+    );
+    final plain = await findPayment('Pokok saja');
+    expect(plain['rows'], hasLength(2));
+    final unpay = book.changeInstallment(done, plain);
+    final tooMuch = book.changeInstallment(done, plain);
+    tooMuch['body']['operation'] = 'restoreInstallment';
+    tooMuch['body']['rows'] = cancelledPayoff['rows'];
+    tooMuch['body']['payload']['original'] = cancelledPayoff['original'];
+    await expectLater(post(tooMuch), conflict);
+    expect(await book.submit(unpay), ['voidInstallment']);
+    book = await ServerBook.load(api);
+    final back = book.changeInstallment(
+      await book.loanDetail(id),
+      await findPayment('Pokok saja'),
+    );
+    expect(await book.submit(back), ['restoreInstallment']);
+    book = await ServerBook.load(api);
+    expect(book.account(source)['currentBalance'], 99000);
+    expect((await book.loanDetail(id))['currentBalance'], 0);
+    expect(
+      await book.submit(
+        book.changeInstallment(
+          await book.loanDetail(id),
+          await findPayment('Pokok saja'),
+        ),
+      ),
+      ['voidInstallment'],
+    );
+    book = await ServerBook.load(api);
+    final refresh = await book.loanDetail(id);
+    final restore = book.changeInstallment(refresh, cancelledPayoff);
+    expect(await book.submit(restore), ['restoreInstallment']);
+    await expectLater(post(old), conflict);
+    book = await ServerBook.load(api);
+    expect(book.account(source)['currentBalance'], 98200);
+    expect((await book.loanDetail(id))['paymentsCount'], 2);
+    expect((await findPayment('Lunas'))['cancelled'], false);
+    expect(
+      (await book.journal())
+          .where((r) => r['transferNature'] == 'not_transfer')
+          .map((r) => r['amount']),
+      unorderedEquals([1000, 800]),
+    );
     await other.logout();
     await api.logout();
   }, timeout: const Timeout(Duration(minutes: 2)));

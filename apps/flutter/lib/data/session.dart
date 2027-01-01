@@ -51,7 +51,8 @@ class ServerSession {
             'Cookie': ?_cookie,
             if (path.startsWith('/auth/')) 'Origin': origin.origin,
             'Idempotency-Key': ?key,
-            if (path.startsWith('/transactions?') ||
+            if (path == '/transactions/trash' ||
+                path.startsWith('/transactions?') ||
                 path.startsWith('/transactions/by-ids?'))
               'X-Lajur-Review': '1',
           },

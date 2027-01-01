@@ -106,6 +106,11 @@ class ServerBook {
     String? second,
   }) {
     final key = const Uuid().v4();
+    final loanPair = const {
+      'installment',
+      'voidInstallment',
+      'restoreInstallment',
+    }.contains(operation);
     bool accepts(String id, {required bool loan}) => loan
         ? accounts.any(
             (a) =>
@@ -115,13 +120,13 @@ class ServerBook {
           )
         : usable.any((a) => a['id'] == id);
     if (!accepts(source, loan: operation == 'loanPlan') ||
-        (operation == 'installment' && second == null) ||
+        (loanPair && second == null) ||
         (second != null &&
-            (source == second ||
-                !accepts(second, loan: operation == 'installment'))) ||
+            (source == second || !accepts(second, loan: loanPair))) ||
         (row != null &&
             (row['accountId'] != source ||
                 row['reviewVersion'] == null ||
+                row['installmentPart'] == true ||
                 row['transferNature'] != 'not_transfer'))) {
       throw const Refusal(409);
     }

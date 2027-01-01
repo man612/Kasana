@@ -7,6 +7,7 @@ import type Transactions from '@models/transactions.model';
 import { canUserAccessResource } from '@services/sharing/auth/can-user-access-resource.service';
 import { getAccessibleAccountIdsForUser } from '@services/sharing/auth/get-accessible-account-ids.service';
 import { assertPlannedWriteAllowed } from '@services/transactions/planned-matching/assert-planned-invariants';
+import { installmentParts } from '@services/transactions/reviewed-installments';
 import { Op } from 'sequelize';
 
 type TrashedQuery = Pick<FindTransactionsOptions, 'planned' | 'lock'>;
@@ -98,5 +99,11 @@ export const loadTrashedLegs = async (
     assertPlannedWriteAllowed({ transaction: row, callerUserId: userId });
   }
 
-  return [...rows, ...(await findTrashedTwins({ rows, planned: 'include', lock: true }))];
+  const legs = [...rows, ...(await findTrashedTwins({ rows, planned: 'include', lock: true }))];
+  await installmentParts(
+    legs.map((row) => row.userId),
+    legs.map((row) => row.id),
+    true,
+  );
+  return legs;
 };

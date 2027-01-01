@@ -7,6 +7,7 @@ import RefundTransactions from '@models/refund-transactions.model';
 import * as Transactions from '@models/transactions.model';
 import { deletePortfolioTransfer } from '@services/investments/portfolios/transfers';
 import { assertSharedWritePhase1Guards } from '@services/sharing/auth/authorize-account-write.service';
+import { installmentParts } from '@services/transactions/reviewed-installments';
 import { syncRefundLinkedFlags } from '@services/tx-refunds/sync-refund-linked-flags';
 import { Op } from 'sequelize';
 
@@ -44,6 +45,7 @@ export const deleteTransaction = withTransaction(
 
       if (!permanent) {
         assertPhase1Guards({ tx, isOwner: ctx.isOwner });
+        await installmentParts([tx.userId], [tx.id], true);
         await trashTransaction({ tx });
         return;
       }

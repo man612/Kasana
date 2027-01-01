@@ -28,8 +28,10 @@ import { Op, QueryTypes } from 'sequelize';
 
 import { createTransaction } from './create-transaction';
 import { deleteTransaction } from './delete-transaction';
+import { checkInstallment, installmentParts } from './reviewed-installments';
 import { deleteTrashed } from './trash/delete-trashed';
 import { restoreTrashed } from './trash/restore-trashed';
+import { trashTransaction } from './trash/trash-transaction';
 import { updateTransaction } from './update-transaction';
 
 type Settings = {
@@ -45,6 +47,7 @@ type Reviewed = {
 };
 export type BookCommand = Reviewed &
   (
+    | { operation: 'voidInstallment' | 'restoreInstallment'; payload: { original: string } }
     | { operation: 'loanPlan'; payload: { before: number | null; after: number | null } }
     | { operation: 'configure'; payload: { before: Settings; after: Settings } }
     | { operation: 'tags'; payload: { tag: string; name: string; add: boolean; prior: string[][] } }
@@ -65,6 +68,9 @@ export type BookCommand = Reviewed &
   );
 type Receipt = { command: string; operation: BookCommand['operation']; ids: string[] };
 type Stored = { accounts: string[]; intent: string; receipt: Receipt | null };
+
+const signed = (r: Transactions) =>
+  r.transactionType === TRANSACTION_TYPES.expense ? -r.amount.toNumber() : r.amount.toNumber();
 
 const conflict = () => new ConflictError({ message: 'Book changed. Review this operation again.' });
 const unavailable = () => new NotFoundError({ message: 'Book command unavailable.' });
@@ -148,7 +154,8 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
     if (initial === undefined || !Number.isSafeInteger(initial + delta)) throw conflict();
     balances.set(id, initial + delta);
   };
-  const trash = operation === 'restore' || operation === 'purge';
+  const installment = operation === 'voidInstallment' || operation === 'restoreInstallment';
+  const trash = operation === 'restoreInstallment' || operation === 'restore' || operation === 'purge';
   const keys = input.rows.map((row) => row.id);
   const policy = {
     planned: 'include' as const,
@@ -175,13 +182,17 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
       !Number.isSafeInteger(row.amount.toNumber()) ||
       row.amount.toNumber() <= 0 ||
       (row.transferNature !== TRANSACTION_TRANSFER_NATURE.not_transfer &&
-        row.transferNature !== TRANSACTION_TRANSFER_NATURE.common_transfer)
+        row.transferNature !== TRANSACTION_TRANSFER_NATURE.common_transfer &&
+        !(installment && row.transferNature === TRANSACTION_TRANSFER_NATURE.transfer_to_loan))
     )
       throw conflict();
     if (trash && row.deletedAt && addDays(row.deletedAt, TRANSACTION_TRASH_RETENTION_DAYS).getTime() <= Date.now())
       throw conflict();
     return row;
   });
+  if (input.operation === 'voidInstallment' || input.operation === 'restoreInstallment') {
+    await checkInstallment(actor, input.payload.original, ids, accounts, checked);
+  } else if (keys.length && (await installmentParts([actor], keys)).size) throw conflict();
   // Editing a manual two-source payment is one command. Require the complete
   // family in main-first order, including both opaque versions and owned balances.
   const parts = keys.length
@@ -194,7 +205,7 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
   const paymentEdit = input.operation === 'edit' && input.payload.secondAmount !== undefined;
   if (!paymentEdit && (parts.length || checked.some((row) => row.paymentParentId))) throw conflict();
   const pairs = [...new Set(rows.filter((r) => r.transferId).map((r) => r.transferId))];
-  if (rows.some((r) => (r.transferNature === TRANSACTION_TRANSFER_NATURE.common_transfer) !== Boolean(r.transferId)))
+  if (rows.some((r) => (r.transferNature !== TRANSACTION_TRANSFER_NATURE.not_transfer) !== Boolean(r.transferId)))
     throw conflict();
   if (pairs.length) {
     const peers = await findTransactions({
@@ -217,8 +228,6 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
         throw conflict();
     }
   }
-  const signed = (r: Transactions) =>
-    r.transactionType === TRANSACTION_TYPES.expense ? -r.amount.toNumber() : r.amount.toNumber();
   const first = checked[0];
   const accountId = ids[0];
   let result = keys;
@@ -620,9 +629,15 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
         for (const row of rows) shift(row.accountId, (signed(row) < 0 ? -amount : amount) - signed(row));
       }
     } else {
-      if (input.operation === 'trash') {
+      if (input.operation === 'voidInstallment') {
+        // Already authorized all accounts and rows. Trash the pair and the optional fee together.
+        for (const row of checked) if (roots.includes(row.id)) await trashTransaction({ tx: row });
+        const after = await findTransactions({ ...policy, where: { id: keys } });
+        if (after.length !== keys.length || after.some((row) => !row.deletedAt || row.deletionReason !== 'trash'))
+          throw conflict();
+      } else if (input.operation === 'trash') {
         for (const id of roots.toSorted()) await deleteTransaction({ id, userId: actor });
-      } else if (input.operation === 'restore') {
+      } else if (input.operation === 'restore' || input.operation === 'restoreInstallment') {
         const restored = await restoreTrashed({ userId: actor, transactionIds: roots });
         if (
           restored.droppedRefundLinks ||
@@ -636,7 +651,7 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
           throw conflict();
       }
       if (input.operation !== 'purge') {
-        for (const row of rows) shift(row.accountId, input.operation === 'restore' ? signed(row) : -signed(row));
+        for (const row of rows) shift(row.accountId, trash ? signed(row) : -signed(row));
       }
     }
   }

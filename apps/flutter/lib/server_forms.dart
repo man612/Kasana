@@ -368,6 +368,7 @@ extension _Transactions on _ServerPageState {
     final source = row['accountId'] as String;
     final copy = copies[row['id']];
     final editable =
+        row['installmentPart'] != true &&
         row['transferNature'] == 'not_transfer' &&
         row['reviewVersion'] != null &&
         sources.containsKey(source);
@@ -399,6 +400,12 @@ extension _Transactions on _ServerPageState {
         ),
         if (labels.containsKey(row['categoryId']))
           info('Kategori', labels[row['categoryId']]!),
+        if (row['installmentPart'] == true)
+          txt(
+            'Buka Pinjaman lalu Kelola cicilan untuk mengubah pokok dan bunga bersama.',
+            14,
+            muted,
+          ),
         if (row['tags'] is List && row['tags'].isNotEmpty)
           info('Tag', rowsOf(row['tags']).map((t) => t['name']).join(', ')),
         if (pending.isEmpty)

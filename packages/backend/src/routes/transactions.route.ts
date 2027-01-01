@@ -27,7 +27,13 @@ import getRefundRecommendations from '@controllers/transactions.controller/refun
 import getRefunds from '@controllers/transactions.controller/refunds/get-refunds';
 import getRefundsForTransactionById from '@controllers/transactions.controller/refunds/get-refunds-for-transaction-by-id';
 import rematchInvoice from '@controllers/transactions.controller/rematch-invoice';
-import { receipt, reviewed, reviewedTransfer, settle } from '@controllers/transactions.controller/reviewed';
+import {
+  installments,
+  receipt,
+  reviewed,
+  reviewedTransfer,
+  settle,
+} from '@controllers/transactions.controller/reviewed';
 import deleteSplit from '@controllers/transactions.controller/splits/delete-split';
 import bulkScanTransferRecommendations from '@controllers/transactions.controller/transfer-linking/bulk-scan-transfer-recommendations';
 import dismissTransferSuggestion from '@controllers/transactions.controller/transfer-linking/dismiss-transfer-suggestion';
@@ -69,6 +75,7 @@ router.get('/transfer-receipt', getTransferReceipt);
 router.post('/reviewed', checkBaseCurrencyLock, reviewed);
 router.post('/reviewed/transfer', checkBaseCurrencyLock, reviewedTransfer);
 router.get('/reviewed/receipt', receipt);
+router.get('/reviewed/installments', installments);
 router.post('/reviewed/settle', settle);
 router.get('/transfer-recommendations', getTransferRecommendations);
 router.post('/transfer-recommendations/bulk-scan', checkBaseCurrencyLock, bulkScanTransferRecommendations);

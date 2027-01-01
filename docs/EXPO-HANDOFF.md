@@ -1,6 +1,15 @@
 # Lajur. • 1 Januari 2027 WIB
 
-## Flutter · cek salinan di luar halaman jurnal
+## Flutter · batalkan dan pulihkan cicilan utuh
+
+Lanjutan [b80ab4202](https://github.com/man612/Kasana/commit/b80ab42022de9097fb3babfdef052e47446fbcee) di `product/flutter-indonesia`. [Bukti layar dan reproduksi](review-flutter-indonesia/cicilan/README.md) · [Matriks](FLUTTER-PARITAS.md)
+
+- [Kelola cicilan](../apps/flutter/lib/loans.dart) tersedia di detail pinjaman termasuk saat lunas. Konfirmasi memperlihatkan perubahan saldo rekening, pokok, bunga dan sisa utang. Pembatalan dan pemulihan memakai antrean dengan bukti terurut.
+- Gunakan backend dari revisi yang sama. [Pencocokan](../packages/backend/src/services/transactions/reviewed-installments.ts) memakai bukti asal BookCommands atau TransferCommands. [Perintah](../packages/backend/src/services/transactions/reviewed-command.ts) memeriksa pemilik, saldo, pasangan, versi, batas tanggal dan masa pemulihan. Tidak ada migrasi skema baru. Jangan memasangkan riwayat lama berdasarkan catatan atau waktu.
+- Flutter analyze bersih, 74 tes host dan 5 tes API lokal terisolasi lulus. TypeScript, lint dan format berkas terkait bersih. [Tes pinjaman](../apps/flutter/tool/loans_test.dart) mencakup dua akun, bukti hilang saat buka ulang, pengiriman ganda, pelunasan dengan dan tanpa bunga, akses silang, pemulihan parsial dan kelebihan bayar. Pemeriksaan statis mencocokkan 96 rute web dan 11 widget Expo.
+- APK profile ARM64 bawaan dikonfigurasi untuk mode lokal. Tanda tangan v2 dan pustaka SQLCipher ARM64 terverifikasi. SHA-256 lokal `507cf313dcd2432744f5c7a8540d445ead31b481123f795d4c4b02cf49881fba`. Buku server memerlukan build dengan origin HTTPS tepercaya. Moto G45 dan TalkBack belum diuji. Berikutnya periksa respons hilang saat membuat atau menghentikan tagihan, sinkronisasi transaksi baru atas persetujuan, penautan pembayaran lama dan peristiwa pinjaman. Audit jalur web lama terpisah dari perintah Flutter.
+
+## Arsip · Flutter, cek salinan di luar halaman jurnal
 
 Lanjutan [eb29b89cd](https://github.com/man612/Kasana/commit/eb29b89cdfb89821a517b9a4c6fc14942e504824) di `product/flutter-indonesia`. [Bukti baru](review-flutter-indonesia/salinan/README.md) · [Daftar fungsi](FLUTTER-PARITAS.md).
 

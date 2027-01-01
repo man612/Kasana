@@ -92,7 +92,9 @@ Di **Buku server → Rencana, aset dan pengaturan → Pinjaman**, buka pinjaman 
 
 - **Catat cicilan** meminta total dan bagian bunga sesuai rincian pembayaran uji. Contoh Rp21.000 dengan bunga Rp1.000 mengurangi pokok Rp20.000. Periksa kategori bunga, saldo rekening dan sisa pokok sebelum menyimpan. Tidak ada pengiriman uang.
 - [Antrean](lib/data/loans.dart) memakai UUID yang sama saat mencoba lagi. [Server](../../packages/backend/src/services/transactions/reviewed-command.ts) mencatat pasangan transfer pokok dan pengeluaran bunga dalam satu transaksi basis data. Jika bunga kosong atau nol, hanya pasangan transfer yang dibuat. Rencana usang dan pembayaran pokok berlebih ditolak.
-- [Uji API](tool/loans_test.dart) mencakup permintaan bersamaan, pembatalan sebelum pencatatan, pemulihan antrean, kegagalan kategori dan pelunasan. Belum ada pembatalan satu cicilan utuh setelah tersimpan. Baris bunga masih dapat diubah secara terpisah di jurnal.
+- [Uji API](tool/loans_test.dart) mencakup permintaan bersamaan, pembatalan sebelum pencatatan, pemulihan antrean, kegagalan kategori dan pelunasan. Termasuk pembatalan dan pemulihan pelunasan setelah tersimpan.
+- **Kelola cicilan** tetap tersedia sesudah lunas. Pilih **Batalkan cicilan** atau **Pulihkan cicilan**, lalu tinjau rekening, pokok, bunga dan dampak saldo. Kembali tidak mengubah catatan. Pembatalan hanya memindahkan transaksi ke sampah, tanpa memindahkan uang. [Bukti layar dan uji](../../docs/review-flutter-indonesia/cicilan/README.md).
+- Gunakan server dari revisi yang sama. [Pencarian bukti asal](../../packages/backend/src/services/transactions/reviewed-installments.ts) mencocokkan semua ID, versi dan pemilik. Hanya cicilan dengan bukti lengkap, rekening aktif dan masa pemulihan yang masih berlaku dapat dipulihkan. Bunga terkait dikunci dari perubahan tersendiri lewat jurnal Flutter. Pembayaran lama tanpa bukti tidak dipasangkan otomatis.
 
 ### Tagihan berulang
 

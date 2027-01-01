@@ -347,6 +347,12 @@ class ReviewedQueue {
             (expected == 'import' && ids.length != (payload as List).length) ||
             (expected == 'post' && ids.length != 1) ||
             (expected == 'installment' && ids.length != 3) ||
+            ((expected == 'voidInstallment' ||
+                    expected == 'restoreInstallment') &&
+                (ids.length != (body['rows'] as List).length ||
+                    ids.asMap().entries.any(
+                      (e) => body['rows'][e.key]['id'] != e.value,
+                    ))) ||
             (expected == 'loanPlan' &&
                 (ids.length != 1 || ids.single != source)) ||
             (const {

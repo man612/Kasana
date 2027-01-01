@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lajur/data/loans.dart';
 import 'package:lajur/data/reviewed.dart';
@@ -6,6 +7,7 @@ import 'package:lajur/data/session.dart';
 import 'package:lajur/server.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'server_widget_test.dart' show page, capture;
 import 'reviewed_test.dart' show Memory;
 
 class _LoanSession extends ServerSession {
@@ -16,6 +18,21 @@ class _LoanSession extends ServerSession {
   Future<bool> restore() async => true;
   int remaining = 100000, cash = 200000;
   int? plan;
+  bool reversed = false;
+  Json get payment => {
+    'loanId': 'debt',
+    'source': 'bank',
+    'original': 'payoff',
+    'time': '2027-01-02T20:00:00Z',
+    'interest': 1000,
+    'principal': 80000,
+    'note': 'Pelunasan motor',
+    'cancelled': reversed,
+    'rows': [
+      for (final id in ['out', 'in', 'fee'])
+        {'id': id, 'version': reversed ? 'v2' : 'v1'},
+    ],
+  };
   final sent = <Json>[];
   final account = {
     'userId': 1,
@@ -85,10 +102,36 @@ class _LoanSession extends ServerSession {
         ];
       case '/transactions':
         return [];
+      case '/transactions/reviewed/installments':
+        return {
+          'items': [
+            if (sent.any((s) => s['operation'] == 'installment')) payment,
+          ],
+          'unavailable': 0,
+          'hasNext': false,
+        };
       case '/transactions/reviewed':
         final cmd = body as Json;
         final payload = cmd['payload'] as Json;
         final amount = payload['principal'] as int?;
+        if (cmd['operation'] == 'voidInstallment' ||
+            cmd['operation'] == 'restoreInstallment') {
+          expect(cmd['rows'], payment['rows']);
+          expect(payload['original'], 'payoff');
+          expect(
+            cmd['operation'],
+            reversed ? 'restoreInstallment' : 'voidInstallment',
+          );
+          reversed = !reversed;
+          remaining += reversed ? 80000 : -80000;
+          cash += reversed ? 81000 : -81000;
+          sent.add(cmd);
+          return {
+            'operation': cmd['operation'],
+            'command': key,
+            'ids': ['out', 'in', 'fee'],
+          };
+        }
         if (cmd['operation'] == 'loanPlan') {
           plan = payload['after'];
         } else {
@@ -157,77 +200,162 @@ void main() {
     expect(() => pay(21000, 1000), throwsA(isA<Refusal>()));
   });
 
-  testWidgets(
-    'Pinjaman 320 dp, rencana, konfirmasi cicilan, riwayat dan lunas',
-    (t) async {
-      t.view.devicePixelRatio = 1;
-      t.view.physicalSize = const Size(320, 640);
-      addTearDown(t.view.reset);
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    for (final (font, src) in [
+      ('Inter', 'assets/Inter.ttf'),
+      (
+        'packages/flutter_lucide/lucide',
+        'packages/flutter_lucide/lib/fonts/lucide.ttf',
+      ),
+    ]) {
+      await (FontLoader(font)..addFont(rootBundle.load(src))).load();
+    }
+  });
+  test(
+    'Bukti cicilan harus lengkap dan sesuai urutan yang diperiksa',
+    () async {
       final api = _LoanSession();
-      await t.pumpWidget(MaterialApp(home: ServerPage(api, hidden: true)));
-      await t.pumpAndSettle();
-      Future<void> tap(Finder f) async {
-        await t.ensureVisible(f.last);
-        await t.pumpAndSettle();
-        await t.tap(f.last);
-        await t.pumpAndSettle();
+      addTearDown(api.close);
+      final book = await ServerBook.load(api);
+      expect(
+        () => book.draft(
+          'trash',
+          'bank',
+          row: {
+            'accountId': 'bank',
+            'id': 'fee',
+            'transferNature': 'not_transfer',
+            'reviewVersion': 'v1',
+            'installmentPart': true,
+          },
+        ),
+        throwsA(isA<Refusal>()),
+      );
+      final cmd = book.changeInstallment(api.loan, api.payment);
+      await api.queue.enqueue(cmd);
+      Future<List<String>> check(List<String> ids) => api.queue.checkReceipts(
+        (path, {key, body}) async => path == '/user'
+            ? {'id': 1}
+            : {'command': key, 'operation': 'voidInstallment', 'ids': ids},
+      );
+      for (final ids in [
+        ['out', 'in'],
+        ['in', 'out', 'fee'],
+        ['out', 'in', 'fake'],
+        ['out', 'in', 'fee', 'extra'],
+      ]) {
+        await expectLater(check(ids), throwsA(isA<Refusal>()));
+        expect(await api.queue.pending(), hasLength(1));
       }
-
-      Future<void> choose(String label) => tap(find.text(label));
-      Future<void> details() async {
-        await choose('Rencana, aset dan pengaturan');
-        await choose('Pinjaman');
-        expect(find.text('Rahasia'), findsNothing);
-        await choose('Motor');
-      }
-
-      Future<void> enter(String key, String value) async {
-        await t.enterText(find.byKey(ValueKey('remote-$key')), value);
-        await t.pumpAndSettle();
-      }
-
-      Future<void> pay(String total) async {
-        await choose('Catat cicilan');
-        await enter('total', total);
-        await enter('interest', '1000');
-        await choose('Periksa');
-      }
-
-      expect(find.text('Rencana, aset dan pengaturan'), findsNothing);
-      await tap(find.byTooltip('Buka nominal'));
-      await details();
-      await choose('Atur cicilan bulanan');
-      await enter('plan', '1000');
-      await choose('Periksa');
-      expect(api.plan, isNull);
-      await choose('Simpan');
-      expect(api.plan, 1000);
-      expect(api.cash, 200000);
-      await details();
-      expect(find.textContaining('Cicilan terlalu kecil'), findsOneWidget);
-      await pay('21000');
-      expect(find.text('Rp20.000'), findsOneWidget);
-      expect(find.text('Rp80.000'), findsOneWidget);
-      expect(find.text('Rp179.000'), findsOneWidget);
-      await choose('Kembali');
-      expect(api.sent, hasLength(1));
-      await details();
-      await pay('21000');
-      await choose('Simpan');
-      expect(api.cash, 179000);
-      expect(api.remaining, 80000);
-      await details();
-      await choose('Riwayat sisa pokok');
-      expect(find.text('Rp80.000'), findsOneWidget);
-      await t.binding.handlePopRoute();
-      await t.pumpAndSettle();
-      await details();
-      await pay('81000');
-      await choose('Simpan');
-      await details();
-      expect(find.text('Lunas'), findsOneWidget);
-      expect(find.text('Catat cicilan'), findsNothing);
-      expect(t.takeException(), isNull);
+      expect(await check(['out', 'in', 'fee']), ['voidInstallment']);
+      expect(await api.queue.pending(), isEmpty);
     },
   );
+  for (final width in [320, 393]) {
+    testWidgets(
+      'Pinjaman $width dp, rencana, konfirmasi cicilan, riwayat dan lunas',
+      (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
+        addTearDown(t.view.reset);
+        final api = _LoanSession();
+        final shot = GlobalKey();
+        await t.pumpWidget(page(shot, ServerPage(api, hidden: true)));
+        await t.pumpAndSettle();
+        Future<void> tap(Finder f) async {
+          await t.ensureVisible(f.last);
+          await t.pumpAndSettle();
+          await t.tap(f.last);
+          await t.pumpAndSettle();
+        }
+
+        Future<void> choose(String label) => tap(find.text(label));
+        Future<void> details() async {
+          await choose('Rencana, aset dan pengaturan');
+          await choose('Pinjaman');
+          expect(find.text('Rahasia'), findsNothing);
+          await choose('Motor');
+        }
+
+        Future<void> enter(String key, String value) async {
+          await t.enterText(find.byKey(ValueKey('remote-$key')), value);
+          await t.pumpAndSettle();
+        }
+
+        Future<void> pay(String total) async {
+          await choose('Catat cicilan');
+          await enter('total', total);
+          await enter('interest', '1000');
+          await choose('Periksa');
+        }
+
+        expect(find.text('Rencana, aset dan pengaturan'), findsNothing);
+        await tap(find.byTooltip('Buka nominal'));
+        await details();
+        await choose('Kelola cicilan');
+        expect(find.textContaining('Belum ada cicilan'), findsOneWidget);
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+        await details();
+        await choose('Atur cicilan bulanan');
+        await enter('plan', '1000');
+        await choose('Periksa');
+        expect(api.plan, isNull);
+        await choose('Simpan');
+        expect(api.plan, 1000);
+        expect(api.cash, 200000);
+        await details();
+        expect(find.textContaining('Cicilan terlalu kecil'), findsOneWidget);
+        await pay('21000');
+        expect(find.text('Rp20.000'), findsOneWidget);
+        expect(find.text('Rp80.000'), findsOneWidget);
+        expect(find.text('Rp179.000'), findsOneWidget);
+        await choose('Kembali');
+        expect(api.sent, hasLength(1));
+        await details();
+        await pay('21000');
+        await choose('Simpan');
+        expect(api.cash, 179000);
+        expect(api.remaining, 80000);
+        await details();
+        await choose('Riwayat sisa pokok');
+        expect(find.text('Rp80.000'), findsOneWidget);
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+        await details();
+        await pay('81000');
+        await choose('Simpan');
+        await details();
+        expect(find.text('Lunas'), findsOneWidget);
+        expect(find.text('Catat cicilan'), findsNothing);
+        await choose('Kelola cicilan');
+        await capture(t, shot, width, 'tercatat');
+        expect(
+          t
+              .getSize(find.widgetWithText(FilledButton, 'Batalkan cicilan'))
+              .height,
+          greaterThanOrEqualTo(48),
+        );
+        await choose('Batalkan cicilan');
+        await capture(t, shot, width, 'periksa');
+        expect(find.text('Rp179.000'), findsOneWidget);
+        await choose('Kembali');
+        expect(api.remaining, 0);
+        await choose('Batalkan cicilan');
+        await choose('Batalkan cicilan ini');
+        expect(api.remaining, 80000);
+        expect(api.cash, 179000);
+        await details();
+        await choose('Kelola cicilan');
+        await capture(t, shot, width, 'dibatalkan');
+        await choose('Pulihkan cicilan');
+        await capture(t, shot, width, 'pulihkan');
+        await choose('Pulihkan');
+        expect(api.remaining, 0);
+        expect(api.cash, 98000);
+        expect(t.takeException(), isNull);
+      },
+    );
+  }
 }
