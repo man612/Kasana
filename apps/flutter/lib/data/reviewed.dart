@@ -14,6 +14,8 @@ typedef Exchange = Future<Json> Function(
   String? key,
 });
 
+typedef ConfirmLink = Future<void> Function(String id, String? remote);
+
 class Owner {
   final Uri origin;
   final int actor;
@@ -86,6 +88,7 @@ class ReviewedApi {
     if (!const {
       '/user',
       '/transactions/reviewed',
+      '/transactions/reviewed/receipt',
       '/transactions/reviewed/transfer',
       '/transactions/transfer-receipt',
       '/transactions/reviewed/settle',
@@ -240,7 +243,29 @@ class ReviewedQueue {
   Future<List<String>> drain(
     Exchange send, {
     String? retryKey,
-    Future<void> Function(String id, String? remote)? link,
+    ConfirmLink? link,
+    bool Function()? active,
+  }) => _process(
+    send,
+    lookupOnly: false,
+    retryKey: retryKey,
+    link: link,
+    active: active,
+  );
+
+  // GET only. No receipt does not mean that the original request failed.
+  Future<List<String>> checkReceipts(
+    Exchange send, {
+    ConfirmLink? link,
+    bool Function()? active,
+  }) => _process(send, lookupOnly: true, link: link, active: active);
+
+  Future<List<String>> _process(
+    Exchange send, {
+    required bool lookupOnly,
+    String? retryKey,
+    ConfirmLink? link,
+    bool Function()? active,
   }) => _exclusive(() async {
     final rows = await pending();
     if (retryKey != null &&
@@ -250,11 +275,17 @@ class ReviewedQueue {
       throw const Refusal(409);
     }
     final results = <String>[];
-    if (rows.isEmpty) return results;
+    bool stopped() => active != null && !active();
+    if (rows.isEmpty ||
+        stopped() ||
+        (lookupOnly && rows.first['cancel'] == true)) {
+      return results;
+    }
     final profile = await send('/user');
     if (profile['id'] != owner.actor) throw const Refusal(403);
     while (rows.isNotEmpty) {
       final row = rows.first;
+      if (stopped() || (lookupOnly && row['cancel'] == true)) break;
       final id = row['key'] as String;
       final local = row['local'] as String?;
       if (local != null && link == null) throw const Refusal(409);
@@ -266,22 +297,40 @@ class ReviewedQueue {
       final transfer = row['transfer'] == true;
       final cancel = row['cancel'] == true;
       final expected = transfer ? 'transfer' : body['operation'] as String;
-      Json proof;
-      if (cancel) {
-        proof = await send(
-          '/transactions/reviewed/settle',
-          body: {
-            'command': id,
-            'source': source,
-            if (transfer) 'destination': payload['destinationAccountId'],
-          },
-        );
-      } else if (transfer) {
-        await send('/transactions/reviewed/transfer', body: body, key: id);
-        proof = await send('/transactions/transfer-receipt', key: id);
-      } else {
-        proof = await send('/transactions/reviewed', body: body, key: id);
+      final receipt = transfer
+          ? '/transactions/transfer-receipt'
+          : '/transactions/reviewed/receipt';
+      Json? proof;
+      if (lookupOnly || retryKey != null) {
+        try {
+          proof = await send(receipt, key: id);
+        } on Refusal catch (error) {
+          if (error.status != 404) rethrow;
+          if (lookupOnly) break;
+        }
+        // The page may have been hidden during either GET. Consent to
+        // retry expires on pause, including while a request is in flight.
+        if (stopped()) break;
       }
+      if (proof == null) {
+        if (cancel) {
+          proof = await send(
+            '/transactions/reviewed/settle',
+            body: {
+              'command': id,
+              'source': source,
+              if (transfer) 'destination': payload['destinationAccountId'],
+            },
+          );
+        } else if (transfer) {
+          await send('/transactions/reviewed/transfer', body: body, key: id);
+          if (stopped()) break;
+          proof = await send(receipt, key: id);
+        } else {
+          proof = await send('/transactions/reviewed', body: body, key: id);
+        }
+      }
+      if (stopped()) break;
       final cancelled = cancel && proof['operation'] == 'cancelled';
       if (proof['command'] != id ||
           ((!transfer || cancel) &&

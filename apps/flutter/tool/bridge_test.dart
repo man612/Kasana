@@ -84,7 +84,13 @@ void main() {
     expect(await api.restore(), true);
     local = await open();
     sync = await bridge();
-    expect(await sync.deliver(), ['post']);
+    expect(
+      await api.queue.checkReceipts(
+        api.exchange,
+        link: (id, remote) => sync.db.confirm(sync.scope, id, remote),
+      ),
+      ['post'],
+    );
     expect(await sync.available(), isEmpty);
     expect((await bridge()).server.total, 185000);
     final posted = (await sync.server.journal()).single;
@@ -101,7 +107,26 @@ void main() {
       destination: 1,
     );
     await local.post(move);
-    await sync.send(move, a, destination: b);
+    await expectLater(
+      sync.send(
+        move,
+        a,
+        destination: b,
+        exchange: (path, {body, key}) async {
+          final result = await api.exchange(path, body: body, key: key);
+          if (path == '/transactions/reviewed/transfer') throw const Refusal(0);
+          return result;
+        },
+      ),
+      throwsA(isA<Refusal>()),
+    );
+    expect(
+      await api.queue.checkReceipts(
+        api.exchange,
+        link: (id, remote) => sync.db.confirm(sync.scope, id, remote),
+      ),
+      ['transfer'],
+    );
     sync = await bridge();
     expect(sync.server.account(a)['currentBalance'], 84000);
     expect(sync.server.account(b)['currentBalance'], 101000);

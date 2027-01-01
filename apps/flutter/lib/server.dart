@@ -42,6 +42,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
   ServerSession get api => widget.session;
   ServerBook? snapshot;
   ServerBook get book => snapshot!;
+  final _scroll = ScrollController();
   final email = TextEditingController(),
       password = TextEditingController(),
       name = TextEditingController();
@@ -58,20 +59,76 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
   bool hasNext = false;
   List<Json> rows = [], pending = [];
   BillCheck? billCheck;
+  bool? billMatches;
+  bool restoreFailed = false;
+  bool get foreground =>
+      WidgetsBinding.instance.lifecycleState == null ||
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
   Map<String, CopyReview> copies = {};
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    run(() async {
+    restoreSession();
+  }
+
+  Future<void> restoreSession() => run(() async {
+    restoreFailed = false;
+    try {
       authenticated = await api.restore();
-    });
+    } catch (_) {
+      restoreFailed = true;
+      rethrow;
+    }
+    if (authenticated) {
+      password.clear();
+      email.clear();
+      name.clear();
+      await checkPending();
+    }
+  });
+
+  bool active(int generation) =>
+      mounted &&
+      foreground &&
+      generation == _generation &&
+      authenticated &&
+      !hidden &&
+      ModalRoute.of(context)?.isCurrent == true;
+
+  Future<void> checkPending() async {
+    final generation = _generation;
+    if (!active(generation)) return;
+    final queue = api.queue;
+    final scope = api.owner.scope;
+    final store = widget.local?.workspace.store;
+    final waiting = await queue.pending();
+    if (waiting.isNotEmpty && waiting.first['cancel'] != true) {
+      final results = await queue.checkReceipts(
+        api.exchange,
+        active: () => active(generation),
+        link: store == null
+            ? null
+            : (id, remote) => store.confirm(scope, id, remote),
+      );
+      if (!active(generation)) return;
+      notice = results.isEmpty
+          ? 'Belum ada konfirmasi dari server.'
+          : 'Tercatat tanpa kirim ulang.';
+    }
+    if (!active(generation)) return;
+    final check = await BillCheck.pending(api);
+    if (check != null && active(generation)) {
+      final result = await check.inspect(api);
+      if (active(generation)) billMatches = result.matches;
+    }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     stopRetries();
+    _scroll.dispose();
     email.dispose();
     name.dispose();
     password.dispose();
@@ -83,6 +140,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
     stopRetries();
     snapshot = null;
     billCheck = null;
+    billMatches = null;
     copies = {};
     rows = [];
     pending = [];
@@ -127,6 +185,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
     if (_timer != null) stopRetries();
     setState(() {
       busy = true;
+      billMatches = null;
       notice = '';
       ready = false;
     });
@@ -170,11 +229,15 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
         }
       }
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted) {
+        // A retry can finish while the journal is scrolled past the notice.
+        if (notice.isNotEmpty && _scroll.hasClients) _scroll.jumpTo(0);
+        setState(() => busy = false);
+      }
     }
   }
 
-  Future<void> reload() => run(() async {});
+  Future<void> reload() => run(checkPending);
   Future<void> login() => run(() async {
     await api.login(
       email.text,
@@ -186,6 +249,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
       password.clear();
       email.clear();
       name.clear();
+      await checkPending();
     }
   });
   Future<void> logout() => run(() async {
@@ -209,17 +273,19 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed && mounted) {
+    if (!mounted) return;
+    if (state != AppLifecycleState.resumed) {
       setState(stopRetries);
+    } else if (!busy &&
+        !picking &&
+        active(_generation) &&
+        (pending.isNotEmpty || billCheck != null)) {
+      reload();
     }
   }
 
   void retryLater(String key, int generation, int attempt) {
-    if (!mounted ||
-        generation != _generation ||
-        !authenticated ||
-        hidden ||
-        attempt >= _delays.length) {
+    if (!active(generation) || attempt >= _delays.length) {
       return;
     }
     setState(() {
@@ -239,14 +305,15 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
           try {
             final store = widget.local?.workspace.store;
             final scope = api.owner.scope;
-            await api.queue.drain(
+            final results = await api.queue.drain(
               api.exchange,
+              active: () => active(generation),
               retryKey: key,
               link: store == null
                   ? null
                   : (id, remote) => store.confirm(scope, id, remote),
             );
-            notice = 'Bukti diterima dari server.';
+            if (results.isNotEmpty) notice = 'Bukti diterima dari server.';
           } on Refusal catch (e) {
             retry = const {0, 408, 503, 504}.contains(e.status);
             rethrow;
@@ -259,11 +326,63 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
     });
   }
 
+  Widget pendingPanel() {
+    final cancelling = pending.first['cancel'] == true;
+    return group([
+      gap(10),
+      Row(
+        children: [
+          Icon(
+            cancelling ? LucideIcons.undo_2 : LucideIcons.clock_3,
+            color: lemon,
+            size: 20,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: txt(
+              cancelling ? 'Pembatalan tertunda' : 'Menunggu bukti',
+              17,
+              white,
+              650,
+            ),
+          ),
+        ],
+      ),
+      gap(8),
+      txt(
+        cancelling
+            ? 'Jika sudah tercatat, transaksi tetap ada di jurnal.'
+            : 'Periksa ${pending.length} perintah di server tanpa mengirim ulang.',
+        14,
+        muted,
+      ),
+      gap(14),
+      if (!cancelling) LajurAction('Periksa bukti', reload),
+      if (cancelling) LajurAction('Lanjutkan pembatalan', () => sync(false)),
+      if (!cancelling && ready)
+        Wrap(
+          alignment: WrapAlignment.spaceEvenly,
+          children: [
+            TextButton(
+              onPressed: () => sync(false),
+              child: const Text('Kirim ulang'),
+            ),
+            TextButton(
+              onPressed: () => sync(true),
+              child: const Text('Minta pembatalan'),
+            ),
+          ],
+        ),
+      if (!cancelling && pending.length == 1) ...[gap(8), retryControls()],
+      gap(6),
+    ]);
+  }
+
   Widget retryControls() => Column(
     children: [
       txt(
         _timer == null
-            ? 'Kirim ulang perintah yang sudah disetujui saat layar ini terbuka. Berhenti jika terjadi konflik.'
+            ? 'Mode otomatis memeriksa bukti sebelum mengirim ulang. Berhenti saat layar ditutup.'
             : 'Percobaan ${_attempt + 1} dari 3 dijadwalkan. Menutup layar menghentikan jadwal.',
         12,
         muted,
@@ -333,6 +452,11 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
 
   String money(int n) => hidden ? '••••••' : rp(n);
   List<Widget> signIn() => [
+    if (restoreFailed)
+      TextButton(
+        onPressed: restoreSession,
+        child: const Text('Coba pulihkan sesi'),
+      ),
     gap(20),
     txt(register ? 'Buat akun uji' : 'Masuk ke buku server', 23, white, 670),
     gap(8),
@@ -397,9 +521,66 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
     }
   }
 
+  Widget menuRow(String label, IconData icon, VoidCallback action) => button(
+    label,
+    action,
+    Row(
+      children: [
+        Icon(icon, color: corn, size: 19),
+        const SizedBox(width: 12),
+        Expanded(child: txt(label, 14, white, 560)),
+        const Icon(LucideIcons.chevron_right, size: 17, color: muted),
+      ],
+    ),
+  );
+
+  Widget journalTab(bool plan) {
+    final label = plan ? 'Rencana' : 'Jurnal';
+    final selected = planned == plan;
+    return Expanded(
+      child: button(
+        label,
+        () {
+          if (!selected) {
+            run(() async {
+              planned = plan;
+              offset = 0;
+            });
+          }
+        },
+        AnimatedContainer(
+          duration: timing(context, 180),
+          alignment: Alignment.center,
+          constraints: const BoxConstraints(minHeight: 38),
+          decoration: fill(selected ? white : Colors.transparent, 24),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (selected) ...[
+                const Icon(LucideIcons.check, size: 16, color: bg),
+                const SizedBox(width: 5),
+              ],
+              Flexible(child: txt(label, 14, selected ? bg : muted, 620)),
+            ],
+          ),
+        ),
+        selected: selected,
+      ),
+    );
+  }
+
   List<Widget> content() => [
     if (!hidden && billCheck != null) ...[
-      txt('Hasil tagihan belum diperiksa', 15, lemon, 650),
+      txt(
+        switch (billMatches) {
+          true => 'Bukti tagihan cocok',
+          false => 'Bukti tagihan belum cocok',
+          null => 'Hasil tagihan belum diperiksa',
+        },
+        15,
+        billMatches == true ? white : lemon,
+        650,
+      ),
       txt(
         'Periksa periode sebelumnya sebelum membayar atau melewati tagihan lain.',
         13,
@@ -418,68 +599,78 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
       for (final a in book.accounts)
         info(a['name'], money(rupiah(a['currentBalance']))),
       if (!hidden && pending.isEmpty)
-        TextButton(
-          onPressed: () => pick(showOverview),
-          child: const Text('Ringkasan server'),
+        Row(
+          children: [
+            Expanded(
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  backgroundColor: white,
+                  foregroundColor: bg,
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                ),
+                onPressed: () => pick(showOverview),
+                child: const Text(
+                  'Ringkasan server',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  backgroundColor: raised,
+                  foregroundColor: white,
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                ),
+                onPressed: addAccount,
+                child: const Text(
+                  'Tambah rekening',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+          ],
         ),
-      if (!hidden && pending.isEmpty)
-        TextButton(onPressed: addAccount, child: const Text('Tambah rekening')),
+      gap(8),
     ]),
-    if (!hidden && pending.isEmpty)
-      TextButton(
-        onPressed: () => pick(access),
-        child: const Text("Rekening dan akses"),
-      ),
-    gap(14),
-    if (pending.isNotEmpty)
-      group([
-        gap(12),
-        txt('Menunggu bukti · ${pending.length} perintah', 15, white, 650),
-        txt(
-          'Saldo berasal dari server. Perintah tertunda tidak dihitung lagi.',
-          12,
-          muted,
-        ),
-        if (!hidden)
-          TextButton(
-            onPressed: () => sync(false),
-            child: const Text('Coba lagi'),
-          ),
-        if (!hidden && pending.first['cancel'] != true)
-          TextButton(
-            onPressed: () => sync(true),
-            child: const Text('Minta pembatalan'),
-          ),
-      ])
-    else if (!hidden) ...[
+    if (pending.isEmpty && !hidden) ...[
+      gap(10),
       LajurAction(
         sources.isEmpty ? 'Buat rekening' : 'Catat di server',
         () => compose(),
       ),
-      if (bridge != null && sources.isNotEmpty)
-        TextButton(
-          onPressed: () => pick(sendLocal),
-          child: const Text('Kirim dari buku lokal'),
+      gap(10),
+      group([
+        menuRow('Rekening dan akses', LucideIcons.wallet, () => pick(access)),
+        if (bridge != null && sources.isNotEmpty)
+          menuRow(
+            'Kirim dari buku lokal',
+            LucideIcons.arrow_up_right,
+            () => pick(sendLocal),
+          ),
+        menuRow(
+          'Rencana, aset dan pengaturan',
+          LucideIcons.calendar_days,
+          () => pick(resources),
         ),
-      TextButton(
-        onPressed: () => pick(resources),
-        child: const Text('Rencana, aset dan pengaturan'),
-      ),
+      ]),
     ],
-    gap(14),
+    gap(16),
     Row(
       children: [
-        for (final plan in [false, true])
-          Expanded(
-            child: ChoiceChip(
-              label: Text(plan ? 'Rencana' : 'Jurnal'),
-              selected: planned == plan,
-              onSelected: (_) => run(() async {
-                planned = plan;
-                offset = 0;
-              }),
-            ),
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            decoration: fill(raised, 28),
+            child: Row(children: [journalTab(false), journalTab(true)]),
           ),
+        ),
+        const SizedBox(width: 8),
         IconButton(
           tooltip: 'Cari dan filter',
           onPressed: hidden ? null : filters,
@@ -487,6 +678,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
         ),
       ],
     ),
+    gap(10),
     if (search.isNotEmpty || bank != null || month != null)
       TextButton(
         onPressed: () => run(() async {
@@ -497,60 +689,70 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
         }),
         child: const Text('Hapus filter'),
       ),
+    if (rows.isEmpty) const Center(child: Text('Tidak ada catatan')),
+    if (rows.isNotEmpty)
+      group([
+        for (final row in rows)
+          Material(
+            color: Colors.transparent,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: txt(
+                row['note'] == null || row['note'] == ''
+                    ? (row['transactionType'] == 'expense'
+                          ? 'Pengeluaran'
+                          : 'Pemasukan')
+                    : row['note'],
+                14,
+                white,
+                600,
+              ),
+              subtitle: txt(
+                "${dateLabel(localTime(DateTime.parse(row['time']), book.zone))} · ${sources[row['accountId']] ?? 'Rekening terkait'}${hidden ? '' : copyLabel(copies[row['id']])}",
+                12,
+                muted,
+              ),
+              trailing: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 124),
+                child: figure(
+                  money(
+                    rupiah(row['amount']) *
+                        (row['transactionType'] == 'expense' ? -1 : 1),
+                  ),
+                  14,
+                  row['transactionType'] == 'expense' ? white : mint,
+                ),
+              ),
+              onTap: hidden ? null : () => pick(() => detail(row)),
+            ),
+          ),
+      ]),
     if (!hidden && !planned && rows.isNotEmpty)
       TextButton(
         onPressed: exportPage,
         child: const Text('Ekspor halaman CSV'),
       ),
-    if (rows.isEmpty) const Center(child: Text('Tidak ada catatan')),
-    for (final row in rows)
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        title: txt(
-          row['note'] == null || row['note'] == ''
-              ? (row['transactionType'] == 'expense'
-                    ? 'Pengeluaran'
-                    : 'Pemasukan')
-              : row['note'],
-        ),
-        subtitle: txt(
-          "${dateLabel(localTime(DateTime.parse(row['time']), book.zone))} · ${sources[row['accountId']] ?? 'Rekening terkait'}${hidden ? '' : copyLabel(copies[row['id']])}",
-          12,
-          muted,
-        ),
-        trailing: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 124),
-          child: figure(
-            money(
-              rupiah(row['amount']) *
-                  (row['transactionType'] == 'expense' ? -1 : 1),
+    if (offset > 0 || hasNext)
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          if (offset > 0)
+            TextButton(
+              onPressed: () => run(() async {
+                offset -= pageSize;
+              }),
+              child: const Text('Sebelumnya'),
             ),
-            14,
-            row['transactionType'] == 'expense' ? white : mint,
-          ),
-        ),
-        onTap: hidden ? null : () => pick(() => detail(row)),
+          txt('Hal. ${1 + offset ~/ pageSize}', 12, muted),
+          if (hasNext)
+            TextButton(
+              onPressed: () => run(() async {
+                offset += pageSize;
+              }),
+              child: const Text('Berikutnya'),
+            ),
+        ],
       ),
-    Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        if (offset > 0)
-          TextButton(
-            onPressed: () => run(() async {
-              offset -= pageSize;
-            }),
-            child: const Text('Sebelumnya'),
-          ),
-        txt('Hal. ${1 + offset ~/ pageSize}', 12, muted),
-        if (hasNext)
-          TextButton(
-            onPressed: () => run(() async {
-              offset += pageSize;
-            }),
-            child: const Text('Berikutnya'),
-          ),
-      ],
-    ),
   ];
   @override
   Widget build(BuildContext context) => PopScope(
@@ -571,6 +773,10 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
                       });
                     } else {
                       setState(() => hidden = !hidden);
+                      if (!hidden &&
+                          (pending.isNotEmpty || billCheck != null)) {
+                        reload();
+                      }
                     }
                   },
                   tooltip: hidden ? 'Buka nominal' : 'Samarkan nominal',
@@ -596,6 +802,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
             child: AbsorbPointer(
               absorbing: picking,
               child: ListView(
+                controller: _scroll,
                 padding: const EdgeInsets.all(16),
                 children: [
                   if (busy)
@@ -610,11 +817,10 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
                           child: txt(notice, 14, corn),
                         ),
                       ),
-                    if (authenticated &&
-                        !hidden &&
-                        pending.length == 1 &&
-                        pending.single['cancel'] != true)
-                      retryControls(),
+                    if (authenticated && !hidden && pending.isNotEmpty) ...[
+                      pendingPanel(),
+                      gap(14),
+                    ],
                     if (!authenticated)
                       ...signIn()
                     else if (ready)

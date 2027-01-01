@@ -25,6 +25,106 @@ void main() {
     categoryId: 'food',
   );
   test(
+    'Pemeriksaan hanya membaca bukti yang cocok, tidak mengubah pembatalan',
+    () async {
+      final queue = ReviewedQueue(owner, Memory());
+      await queue.enqueue(order);
+      var calls = 0;
+      Json? receipt;
+      Future<Json> read(String path, {Json? body, String? key}) async {
+        calls++;
+        expect(body, isNull);
+        if (path == '/user') return {'id': 1};
+        expect(path, '/transactions/reviewed/receipt');
+        expect(key, coffee.id);
+        if (receipt == null) throw const Refusal(404);
+        return receipt;
+      }
+
+      expect(await queue.checkReceipts(read), isEmpty);
+      final valid = {
+        'command': coffee.id,
+        'operation': 'post',
+        'ids': ['row'],
+      };
+      for (final bad in [
+        {...valid, 'command': 'other'},
+        {...valid, 'operation': 'edit'},
+        {...valid, 'ids': []},
+      ]) {
+        receipt = bad;
+        await expectLater(queue.checkReceipts(read), throwsA(isA<Refusal>()));
+        expect(await queue.pending(), hasLength(1));
+      }
+      await queue.requestCancellation(coffee.id);
+      final before = calls;
+      expect(await queue.checkReceipts(read), isEmpty);
+      expect(calls, before);
+      expect((await queue.pending()).single['cancel'], true);
+    },
+  );
+
+  test(
+    'Layar ditutup saat GET profil atau bukti, jadwal tidak melakukan POST',
+    () async {
+      final queue = ReviewedQueue(owner, Memory());
+      await queue.enqueue(order);
+      for (final pause in ['/user', '/transactions/reviewed/receipt']) {
+        var active = true;
+        final result = await queue.drain(
+          (path, {body, key}) async {
+            expect(active, isTrue);
+            expect(body, isNull);
+            if (path == pause) active = false;
+            if (path == '/user') return {'id': 1};
+            throw const Refusal(404);
+          },
+          retryKey: coffee.id,
+          active: () => active,
+        );
+        expect(result, isEmpty);
+        expect(await queue.pending(), hasLength(1));
+      }
+    },
+  );
+
+  test(
+    'Bukti tiba sebelum jadwal, tautan lokal harus berhasil lebih dahulu',
+    () async {
+      final queue = ReviewedQueue(owner, Memory());
+      await queue.enqueue({...order, 'local': 'local1'});
+      Future<Json> read(String path, {Json? body, String? key}) async {
+        expect(body, isNull);
+        if (path == '/user') return {'id': 1};
+        return {
+          'command': key,
+          'operation': 'post',
+          'ids': ['remote1'],
+        };
+      }
+
+      await expectLater(
+        queue.checkReceipts(
+          read,
+          link: (id, remote) async => throw StateError('storage'),
+        ),
+        throwsStateError,
+      );
+      expect(await queue.pending(), hasLength(1));
+      expect(
+        await queue.drain(
+          read,
+          retryKey: coffee.id,
+          link: (id, remote) async {
+            expect([id, remote], ['local1', 'remote1']);
+          },
+        ),
+        ['post'],
+      );
+      expect(await queue.pending(), isEmpty);
+    },
+  );
+  test(
     'Jadwal lama tidak boleh mengirim perintah pengganti atau pembatalan',
     () async {
       final queue = ReviewedQueue(owner, Memory());

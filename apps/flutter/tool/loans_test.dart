@@ -139,7 +139,7 @@ void main() {
     api.close();
     api = connect();
     expect(await api.restore(), isTrue);
-    expect(await api.queue.drain(api.exchange), ['installment']);
+    expect(await api.queue.checkReceipts(api.exchange), ['installment']);
     expect(await api.queue.pending(), isEmpty);
     await expectLater(post(stale), conflict);
     final modified = jsonDecode(jsonEncode(first)) as Json;

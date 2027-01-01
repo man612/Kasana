@@ -108,9 +108,13 @@ Buka nominal lalu pilih **Ringkasan server**. Laporan dibaca saat dibuka, tanpa 
 
 Rekening tunai mencakup rekening aktif milik sendiri yang masuk statistik. Tersedia hingga lima rencana pribadi selain transfer dari halaman pertama dan lima tagihan aktif terjadwal. Rencana dan tagihan tidak ditambahkan ke saldo. Tutup dan buka kembali untuk memperbarui angka.
 
-### Kirim ulang saat jaringan terganggu
+### Pemulihan saat jaringan terganggu
 
-Jika satu perintah yang disetujui belum memiliki bukti, pilih **Coba otomatis hingga 3 kali**. Aplikasi menjadwalkan percobaan setelah 3, 8 dan 20 detik secara berurutan selama halaman tetap aktif. Hanya kegagalan jaringan atau HTTP 408, 503 dan 504 yang melanjutkan jadwal. Kunci perintah tetap sama. Jadwal berhenti pada konflik, pembatalan, keluar, privasi aktif atau ketika aplikasi ditinggalkan. **Hentikan percobaan** membatalkan jadwal berikutnya. Perintah yang sudah dikirim tetap perlu diperiksa di server.
+Jika pemulihan sesi gagal karena jaringan, pilih **Coba pulihkan sesi**. Saat masuk, membuka nominal, memuat ulang atau kembali ke layar Buku server dengan perintah tertunda, aplikasi memeriksa bukti jika layar aktif dan nominal terbuka. **Periksa bukti** hanya membaca status. Jika belum ada bukti, perintah tetap di perangkat. **Kirim ulang** meminta pengiriman dengan kunci yang sama. Permintaan pembatalan yang belum tuntas memerlukan **Lanjutkan pembatalan**.
+
+Untuk tagihan, pemeriksaan mencocokkan periode dan, jika dibayar, transaksi pengeluaran. Buka **Periksa hasil tagihan** untuk meninjau bukti terbaru dan menutup pengingat sendiri. Tidak ada pembayaran ulang otomatis. [Skenario dan tangkapan baru](../../docs/review-flutter-indonesia/pemulihan/README.md).
+
+Jika satu perintah yang disetujui belum memiliki bukti, pilih **Coba otomatis hingga 3 kali**. Aplikasi menjadwalkan percobaan setelah 3, 8 dan 20 detik secara berurutan selama halaman tetap aktif. Hanya kegagalan jaringan atau HTTP 408, 503 dan 504 yang melanjutkan jadwal. Setiap percobaan memeriksa bukti dahulu dan hanya mengirim bila server menjawab 404 untuk bukti tersebut. Kunci perintah tetap sama. Jadwal berhenti pada konflik, pembatalan, keluar, privasi aktif atau ketika aplikasi ditinggalkan. **Hentikan percobaan** membatalkan jadwal berikutnya. Perintah yang sudah dikirim tetap perlu diperiksa di server.
 
 ### Kelola buku server
 

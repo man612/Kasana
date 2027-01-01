@@ -1,5 +1,10 @@
 import 'dart:convert';
-import 'dart:typed_data';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:lajur/components.dart' show bg, corn, panel;
 
 import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
@@ -19,6 +24,8 @@ import 'reviewed_test.dart' show Memory;
 class _Fixture implements HttpClientAdapter {
   int balance = 50000;
   int posts = 0;
+  int lookups = 0;
+  bool offline = false;
   int payments = 0;
   bool trashed = false;
   Json get paid => {
@@ -59,11 +66,11 @@ class _Fixture implements HttpClientAdapter {
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) async {
-    expect(options.followRedirects, isFalse);
-    expect(options.uri.origin, 'https://synthetic.invalid');
+    expectSync(options.followRedirects, isFalse);
+    expectSync(options.uri.origin, 'https://synthetic.invalid');
     final path = options.path.split('?').first;
     if (path == '/auth/sign-in/email') {
-      expect(options.headers['Cookie'], isNull);
+      expectSync(options.headers['Cookie'], isNull);
       return ResponseBody.fromString(
         '{}',
         200,
@@ -72,10 +79,11 @@ class _Fixture implements HttpClientAdapter {
         },
       );
     }
-    expect(options.headers['Cookie'], 'bt_auth.session_token=fixture');
+    expectSync(options.headers['Cookie'], 'bt_auth.session_token=fixture');
     final Object? result;
     switch (path) {
       case '/user':
+        if (offline) return ResponseBody.fromString('{}', 503);
         result = {'id': 1};
       case '/user/settings':
         result = {'timezone': 'WIT'};
@@ -191,7 +199,7 @@ class _Fixture implements HttpClientAdapter {
           ],
         };
       case '/subscriptions/net/periods':
-        expect(options.method, 'GET');
+        expectSync(options.method, 'GET');
         result = {
           'total': 7,
           'periods': options.path.endsWith('offset=6')
@@ -218,8 +226,8 @@ class _Fixture implements HttpClientAdapter {
                 ],
         };
       case '/subscriptions/net/periods/jan/pay':
-        expect(options.method, 'POST');
-        expect(options.data, {
+        expectSync(options.method, 'POST');
+        expectSync(options.data, {
           'createTransaction': true,
           'review': {
             'accountId': 'a1',
@@ -233,7 +241,7 @@ class _Fixture implements HttpClientAdapter {
         balance -= 2000;
         return ResponseBody.fromString('{}', 503);
       case '/subscriptions/net':
-        expect(options.method, 'GET');
+        expectSync(options.method, 'GET');
         result = {
           'id': 'net',
           'name': 'Internet',
@@ -265,11 +273,21 @@ class _Fixture implements HttpClientAdapter {
         result = row;
       case '/share/invitations/received':
         result = [];
+      case '/transactions/reviewed/receipt':
+        expectSync(options.method, 'GET');
+        expectSync(options.headers['Idempotency-Key'], commands.first);
+        lookups++;
+        if (balance != 47500) return ResponseBody.fromString('{}', 404);
+        result = {
+          'command': commands.single,
+          'operation': 'post',
+          'ids': ['from-server'],
+        };
       case '/transactions/reviewed':
         final body = options.data as Json;
-        expect(body['payload']['accountId'], 'a1');
-        expect(body['accounts'][0]['balance'], 50000);
-        expect(body['payload']['amount'], 2500);
+        expectSync(body['payload']['accountId'], 'a1');
+        expectSync(body['accounts'][0]['balance'], 50000);
+        expectSync(body['payload']['amount'], 2500);
         commands.add(body['command']);
         if (failures.isNotEmpty) {
           return ResponseBody.fromString('{}', failures.removeAt(0));
@@ -360,6 +378,7 @@ void main() {
       await open();
       expect(find.text('Periksa hasil tagihan'), findsNothing);
       await tap(find.byTooltip('Buka nominal'));
+      expect(find.text("Bukti tagihan belum cocok"), findsOneWidget);
       await detail();
       expect(find.text('4 Apr 2027'), findsOneWidget);
       expect(find.text('Bayar'), findsNothing);
@@ -639,4 +658,136 @@ void main() {
       expect(find.text('Masuk'), findsOneWidget);
     },
   );
+  group('Pemulihan buku server', () {
+    setUpAll(() async {
+      for (final (font, src) in [
+        ('Inter', 'assets/Inter.ttf'),
+        (
+          'packages/flutter_lucide/lucide',
+          'packages/flutter_lucide/lib/fonts/lucide.ttf',
+        ),
+      ]) {
+        await (FontLoader(font)..addFont(rootBundle.load(src))).load();
+      }
+    });
+    for (final width in [320, 393]) {
+      testWidgets('Buka ulang, cek bukti dan kembali ke layar $width dp', (
+        t,
+      ) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
+        addTearDown(t.view.reset);
+        final fixture = _Fixture()..failures.add(503);
+        final vault = Memory();
+        ServerSession connect() => ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          vault,
+          adapter: fixture,
+        );
+        await t.runAsync(() async {
+          final first = connect();
+          await first.login('uji@example.test', 'synthetic');
+          final line = Line(
+            'Nasi',
+            -2500,
+            0,
+            0,
+            DateTime.utc(2026, 12, 1, 6),
+            'Tunai',
+          );
+          await first.queue.enqueue(
+            reviewCommand(
+              line,
+              source: 'a1',
+              before: 50000,
+              paymentType: 'cash',
+              categoryId: 'c',
+            ),
+          );
+          await expectLater(
+            first.queue.drain(first.exchange),
+            throwsA(isA<Refusal>()),
+          );
+          first.close();
+        });
+        final api = connect();
+        fixture.offline = width == 320;
+        final shot = GlobalKey();
+        Future<void> capture(String label) async {
+          expect(t.takeException(), isNull);
+          final dir = Platform.environment['RECEIPT_OUT'];
+          if (dir == null) return;
+          final layer =
+              shot.currentContext!.findRenderObject() as RenderRepaintBoundary;
+          await t.runAsync(() async {
+            final image = await layer.toImage(pixelRatio: 1);
+            final data = await image.toByteData(format: ui.ImageByteFormat.png);
+            final file = File('$dir/$width-$label.png');
+            await file.parent.create(recursive: true);
+            await file.writeAsBytes(data!.buffer.asUint8List());
+            image.dispose();
+          });
+        }
+
+        await t.pumpWidget(
+          RepaintBoundary(
+            key: shot,
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: ThemeData(
+                brightness: Brightness.dark,
+                scaffoldBackgroundColor: bg,
+                fontFamily: 'Inter',
+                colorScheme: const ColorScheme.dark(
+                  primary: corn,
+                  surface: panel,
+                ),
+                splashFactory: InkRipple.splashFactory,
+              ),
+              home: ServerPage(api, hidden: width == 320),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        if (width == 320) {
+          fixture.offline = false;
+          await t.tap(find.text('Coba pulihkan sesi'));
+          await t.pumpAndSettle();
+          expect(fixture.lookups, 0);
+          expect(find.text('Periksa bukti'), findsNothing);
+          await t.tap(find.byTooltip('Buka nominal'));
+          await t.pumpAndSettle();
+        }
+        expect(fixture.lookups, 1);
+        expect(find.text('Menunggu bukti'), findsOneWidget);
+        expect(await api.queue.pending(), hasLength(1));
+        await capture('tertunda');
+        await t.tap(find.text('Periksa bukti'));
+        await t.pumpAndSettle();
+        expect(fixture.lookups, 2);
+        expect(fixture.commands, hasLength(1));
+        await t.tap(find.text('Coba otomatis hingga 3 kali'));
+        await t.pumpAndSettle();
+        expect(find.text('Hentikan percobaan'), findsOneWidget);
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        await t.pump(const Duration(seconds: 5));
+        expect(fixture.lookups, 2);
+        fixture
+          ..balance = 47500
+          ..price = 2500
+          ..includeRows = true;
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await t.pump();
+        await t.pumpAndSettle();
+        expect(fixture.lookups, 3);
+        expect(fixture.commands, hasLength(1));
+        expect(await api.queue.pending(), isEmpty);
+        expect(find.text('Rp47.500'), findsWidgets);
+        expect(find.text('Menunggu bukti'), findsNothing);
+        expect(find.text('Nasi'), findsOneWidget);
+        expect(find.text('Rahasia'), findsNothing);
+        await capture('pulih');
+      });
+    }
+  });
 }

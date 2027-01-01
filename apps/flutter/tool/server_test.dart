@@ -85,7 +85,7 @@ void main() {
       api.close();
       api = connect();
       expect(await api.restore(), true);
-      expect(await api.queue.drain(api.exchange), ['post']);
+      expect(await api.queue.checkReceipts(api.exchange), ['post']);
       expect((await load()).total, 188000);
       final stale = book.entry(
         source: a,
@@ -115,6 +115,8 @@ void main() {
       );
       await api.logout();
       await api.login(email, pass);
+      expect(await api.queue.pending(), hasLength(1));
+      expect(await api.queue.checkReceipts(api.exchange), isEmpty);
       expect(await api.queue.pending(), hasLength(1));
       await api.queue.requestCancellation(stale['key']);
       expect(await api.queue.drain(api.exchange), ['cancelled']);

@@ -1,6 +1,15 @@
 # Lajur. • 1 Januari 2027 WIB
 
-## Flutter · portofolio lokal
+## Flutter · pulihkan bukti di Buku server
+
+Lanjutan [bab3a5b7b](https://github.com/man612/Kasana/commit/bab3a5b7b93ea0677c29b0fe1f685b7d7f478588) di `product/flutter-indonesia`. [Bukti baru dan cara uji](review-flutter-indonesia/pemulihan/README.md) · [Panduan](../apps/flutter/README.md#pemulihan-saat-jaringan-terganggu).
+
+- [Antrean](../apps/flutter/lib/data/reviewed.dart) memeriksa identitas, UUID, operasi, ID baris atau kedua sisi transfer. Bukti cocok menuntaskan tautan lokal sebelum perintah dihapus. Respons 404 tetap menunggu. Permintaan pembatalan tetap memerlukan konfirmasi server melalui aksi tersendiri.
+- [Buku server](../apps/flutter/lib/server.dart) memeriksa bukti setelah masuk, memulihkan sesi, membuka nominal, memuat ulang atau kembali ke layar dengan perintah tertunda. Pemeriksaan tagihan mempertahankan pengingat sampai pengguna meninjaunya. Percobaan kirim terjadwal memerlukan izin pengguna dan memeriksa status layar lagi setelah menunggu respons. Tidak ada penyalinan seluruh buku atau pekerja latar belakang.
+- [Uji layar](../apps/flutter/test/server_widget_test.dart) 320 × 640 dan 393 × 852 dp, DPR 1, tanpa zoom. [Uji antrean](../apps/flutter/test/reviewed_test.dart) mencakup bukti salah, kegagalan tautan, penghentian saat memeriksa profil dan bukti serta pembatalan. Flutter analyze bersih. 70 tes host dan 5 tes integrasi dengan PostgreSQL serta Redis terisolasi lulus.
+- APK profile ARM64 lokal, 42.748.093 byte, ID uji `id.lajur.lab.lajur`, tanda tangan v2 terverifikasi dan `libsqlcipher4.so` tersedia. SHA-256 `038d460acca0805816f5a389d25cb1930bafdb836709f20131080ccf484fae15`. APK standar tetap lokal. Untuk pengujian selanjutnya gunakan origin HTTPS uji tepercaya dan akun sintetis. Verifikasi penyimpanan sesi serta pemulihan setelah penghentian proses Android pada Moto G45. Koreksi cicilan secara utuh, replikasi lintas perangkat dan paritas web masih terbuka.
+
+## Arsip · Flutter, portofolio lokal
 
 Lanjutan [fa4adc5dc](https://github.com/man612/Kasana/commit/fa4adc5dcc8e07431a9986bba2f830d3c8eaec6e) di `product/flutter-indonesia`. Gunakan rekening uji dengan nominal terlihat. [Panduan investasi dan CSV](review-flutter-indonesia/investasi/README.md) · [Gambar dan panduan terdahulu](review-flutter-indonesia/panduan/README.md).
 
