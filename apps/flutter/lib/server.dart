@@ -5,19 +5,24 @@ import 'package:uuid/uuid.dart';
 
 import 'book.dart';
 import 'components.dart';
+import 'controller.dart';
+import 'data/bridge.dart';
 import 'data/reviewed.dart';
 import 'data/session.dart';
 import 'data/server_book.dart';
 
 part 'server_forms.dart';
 part 'resources.dart';
+part 'exchange.dart';
+part 'access.dart';
 
 const serverOrigin = String.fromEnvironment('LAJUR_API_ORIGIN');
 
 class ServerPage extends StatefulWidget {
   final ServerSession session;
   final bool hidden;
-  const ServerPage(this.session, {super.key, required this.hidden});
+  final BookController? local;
+  const ServerPage(this.session, {super.key, required this.hidden, this.local});
   @override
   State<ServerPage> createState() => _ServerPageState();
 }
@@ -39,6 +44,7 @@ class _ServerPageState extends State<ServerPage> {
   String? bank;
   DateTime? month;
   int offset = 0;
+  bool hasNext = false;
   List<Json> rows = [], pending = [];
   @override
   void initState() {
@@ -80,6 +86,22 @@ class _ServerPageState extends State<ServerPage> {
     Refusal(status: 429) => 'Tunggu sebentar sebelum mencoba lagi.',
     _ => 'Belum dapat memastikan hasil. Muat ulang sebelum mencoba lagi.',
   };
+  // An async picker can finish after a network wait. Keep its parent page
+  // locked until all sheets are closed so the user cannot switch sessions
+  // underneath a pending action.
+  bool picking = false;
+  Future<void> pick(Future<void> Function() task) async {
+    if (picking || busy || hidden || !authenticated || !ready) return;
+    setState(() => picking = true);
+    try {
+      await task();
+    } catch (e) {
+      if (mounted) await run(() => Future.error(e));
+    } finally {
+      if (mounted) setState(() => picking = false);
+    }
+  }
+
   void warn(String text) => setState(() => notice = text);
   Future<void> run(Future<void> Function() task) async {
     if (busy || !mounted) return;
@@ -107,7 +129,12 @@ class _ServerPageState extends State<ServerPage> {
           offset: offset,
         );
         snapshot = fresh;
-        rows = data;
+        rows = data
+            .where(
+              (row) => fresh.accounts.any((a) => a['id'] == row['accountId']),
+            )
+            .toList();
+        hasNext = data.length == pageSize;
         ready = true;
       }
     } catch (e) {
@@ -157,7 +184,9 @@ class _ServerPageState extends State<ServerPage> {
     }
     await run(() async {
       if (cancel) await api.queue.requestCancellation(cmd['key']);
-      final result = await api.queue.drain(api.exchange);
+      final result = bridge == null
+          ? await api.queue.drain(api.exchange)
+          : await bridge!.deliver();
       notice = result.contains('cancelled')
           ? 'Pembatalan dikonfirmasi.'
           : 'Sudah tercatat di server.';
@@ -269,6 +298,11 @@ class _ServerPageState extends State<ServerPage> {
       if (!hidden && pending.isEmpty)
         TextButton(onPressed: addAccount, child: const Text('Tambah rekening')),
     ]),
+    if (!hidden && pending.isEmpty)
+      TextButton(
+        onPressed: () => pick(access),
+        child: const Text("Rekening dan akses"),
+      ),
     gap(14),
     if (pending.isNotEmpty)
       group([
@@ -295,8 +329,13 @@ class _ServerPageState extends State<ServerPage> {
         sources.isEmpty ? 'Buat rekening' : 'Catat di server',
         () => compose(),
       ),
+      if (bridge != null && sources.isNotEmpty)
+        TextButton(
+          onPressed: () => pick(sendLocal),
+          child: const Text('Kirim dari buku lokal'),
+        ),
       TextButton(
-        onPressed: resources,
+        onPressed: () => pick(resources),
         child: const Text('Rencana, aset dan pengaturan'),
       ),
     ],
@@ -363,7 +402,7 @@ class _ServerPageState extends State<ServerPage> {
             row['transactionType'] == 'expense' ? white : mint,
           ),
         ),
-        onTap: hidden ? null : () => detail(row),
+        onTap: hidden ? null : () => pick(() => detail(row)),
       ),
     Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -376,7 +415,7 @@ class _ServerPageState extends State<ServerPage> {
             child: const Text('Sebelumnya'),
           ),
         txt('Hal. ${1 + offset ~/ pageSize}', 12, muted),
-        if (rows.length == pageSize)
+        if (hasNext)
           TextButton(
             onPressed: () => run(() async {
               offset += pageSize;
@@ -388,11 +427,11 @@ class _ServerPageState extends State<ServerPage> {
   ];
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: !busy,
+    canPop: !busy && !picking,
     child: Scaffold(
       appBar: AppBar(
         title: txt('Buku server', 16),
-        actions: authenticated && !busy
+        actions: authenticated && !busy && !picking
             ? [
                 IconButton(
                   onPressed: () {
@@ -426,28 +465,32 @@ class _ServerPageState extends State<ServerPage> {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 490),
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                if (busy)
-                  const LinearProgressIndicator()
-                else ...[
-                  if (notice.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: Semantics(
-                        liveRegion: true,
-                        child: txt(notice, 14, corn),
+            child: AbsorbPointer(
+              absorbing: picking,
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  if (busy)
+                    const LinearProgressIndicator()
+                  else ...[
+                    if (picking) txt('Menunggu pilihan…', 12, muted),
+                    if (notice.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: txt(notice, 14, corn),
+                        ),
                       ),
-                    ),
-                  if (!authenticated)
-                    ...signIn()
-                  else if (ready)
-                    ...content()
-                  else
-                    LajurAction('Muat ulang', reload),
+                    if (!authenticated)
+                      ...signIn()
+                    else if (ready)
+                      ...content()
+                    else
+                      LajurAction('Muat ulang', reload),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),

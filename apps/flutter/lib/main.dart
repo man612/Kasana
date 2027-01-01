@@ -12,11 +12,12 @@ import 'accounts.dart';
 import 'book.dart';
 import 'components.dart';
 import 'controller.dart';
-import 'data/ledger.dart';
+import 'data/protected.dart';
 import 'data/reviewed.dart' show DeviceVault;
 import 'data/session.dart';
 import 'pipit.dart';
 import 'server.dart';
+import 'insights.dart';
 
 export 'components.dart';
 
@@ -36,7 +37,7 @@ Future<void> main() async {
   try {
     final dir = await getApplicationSupportDirectory();
     final data = await Workspace.load(
-      Ledger.open(File('${dir.path}/lajur.db')),
+      await openProtected(File('${dir.path}/lajur.db'), const DeviceVault()),
     );
     runApp(Lajur(data));
   } catch (_) {
@@ -173,6 +174,17 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
       (c) => [NewAccount(book, controller.add)],
     );
     if (i != null && mounted) choose(i);
+  }
+
+  Future<void> editAccount() async {
+    final i = bank;
+    await sheet<int>(
+      context,
+      'Ubah nama dan kartu',
+      (c) => [
+        NewAccount(book, (a) => controller.updateAccount(i, a), editing: i),
+      ],
+    );
   }
 
   int saved = 0, event = 0;
@@ -460,7 +472,8 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
                 Navigator.push(
                   context,
                   MaterialPageRoute<void>(
-                    builder: (_) => ServerPage(session, hidden: private),
+                    builder: (_) =>
+                        ServerPage(session, hidden: private, local: controller),
                   ),
                 );
               } on FormatException catch (_) {
@@ -862,6 +875,7 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
                                           inset: inset,
                                           choose: choose,
                                           createAccount: createAccount,
+                                          editAccount: editAccount,
                                           transaction: transaction,
                                         ),
                                         2 => JournalView(
@@ -879,6 +893,17 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
                                             hidden: private,
                                           ),
                                           Categories(book, private, month),
+                                          if (!private) ...[
+                                            Comparison(book, month),
+                                            LajurAction(
+                                              'Simulasi investasi',
+                                              () => sheet<void>(
+                                                context,
+                                                'Simulasi investasi',
+                                                (_) => [const Scenario()],
+                                              ),
+                                            ),
+                                          ],
                                         ]),
                                       },
                               ),

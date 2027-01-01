@@ -5,12 +5,15 @@ import 'package:drift/native.dart';
 
 import '../book.dart';
 
-/// One isolated local book per sandbox. No server credentials or imported data.
+/// One local book per sandbox. Session credentials stay in secure storage.
 class Ledger extends GeneratedDatabase {
   Ledger(super.executor);
   Ledger.open(File file) : super(NativeDatabase.createInBackground(file));
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+  Future<void> _links() => customStatement(
+    'CREATE TABLE links (uuid TEXT PRIMARY KEY REFERENCES journal(uuid), scope TEXT NOT NULL, attempt TEXT NOT NULL UNIQUE, remote TEXT, UNIQUE(scope,remote))',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables => const [];
   @override
@@ -26,12 +29,18 @@ class Ledger extends GeneratedDatabase {
         destination INTEGER REFERENCES accounts(id), instant INTEGER NOT NULL, via TEXT NOT NULL,
         CHECK((category=4)=(destination IS NOT NULL)), CHECK(destination!=bank), CHECK((category=3)=(value>0)))''',
       );
-      await customStatement(
-        'CREATE INDEX journal_time ON journal(instant DESC)',
-      );
+      await customStatement('CREATE INDEX journal_time ON journal(instant)');
       await customStatement(
         'CREATE TABLE prefs (name TEXT PRIMARY KEY, value INTEGER NOT NULL)',
       );
+      await _links();
+    },
+    onUpgrade: (_, from, to) async {
+      if (from != 1 || to != 2) throw StateError('Versi buku belum didukung');
+      // Reverse scan on (instant, rowid) resolves ties without a temporary sort.
+      await customStatement('DROP INDEX IF EXISTS journal_time');
+      await customStatement('CREATE INDEX journal_time ON journal(instant)');
+      await _links();
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys=ON'),
   );
@@ -39,6 +48,18 @@ class Ledger extends GeneratedDatabase {
     'INSERT INTO accounts VALUES (?,?,?,?)',
     [index, a.name, a.opening, a.art],
   );
+  Future<void> updateAccount(int index, Account account) async {
+    final n = await customUpdate(
+      'UPDATE accounts SET name=?,art=? WHERE id=?',
+      variables: [
+        Variable.withString(account.name),
+        Variable.withInt(account.art),
+        Variable.withInt(index),
+      ],
+    );
+    if (n != 1) throw StateError('Rekening tidak ditemukan');
+  }
+
   Future<void> record(Line e) =>
       customStatement('INSERT INTO journal VALUES (?,?,?,?,?,?,?,?)', [
         e.id,
@@ -50,6 +71,66 @@ class Ledger extends GeneratedDatabase {
         e.at.microsecondsSinceEpoch,
         e.via,
       ]);
+  // Links stay inside the encrypted ledger. A book is paired to one owner
+  // on the first approved copy. No account names or list offsets are remote IDs.
+  Future<void> _checkScope(String scope) async {
+    if (await customSelect(
+          'SELECT 1 FROM links WHERE scope != ? LIMIT 1',
+          variables: [Variable.withString(scope)],
+        ).getSingleOrNull() !=
+        null) {
+      throw StateError('Buku ini terkait ke pengguna lain');
+    }
+  }
+
+  Future<Set<String>> linked(String scope) async {
+    await _checkScope(scope);
+    final rows = await customSelect(
+      'SELECT uuid FROM links WHERE remote IS NOT NULL',
+    ).get();
+    return {for (final row in rows) row.read<String>('uuid')};
+  }
+
+  Future<String> reserve(String scope, String id, String attempt) =>
+      transaction(() async {
+        await _checkScope(scope);
+        await customStatement(
+          'INSERT INTO links(uuid,scope,attempt) VALUES(?,?,?) ON CONFLICT(uuid) DO NOTHING',
+          [id, scope, attempt],
+        );
+        final record = await customSelect(
+          'SELECT attempt,remote FROM links WHERE uuid=? AND scope=?',
+          variables: [Variable.withString(id), Variable.withString(scope)],
+        ).getSingle();
+        if (record.readNullable<String>('remote') != null) {
+          throw StateError('Sudah dikirim');
+        }
+        return record.read<String>('attempt');
+      });
+  Future<void> confirm(String scope, String id, String? remote) =>
+      transaction(() async {
+        if (remote == null) {
+          await customStatement(
+            'DELETE FROM links WHERE uuid=? AND scope=? AND remote IS NULL',
+            [id, scope],
+          );
+          return;
+        }
+        final n = await customUpdate(
+          'UPDATE links SET remote=? WHERE uuid=? AND scope=? AND (remote IS NULL OR remote=?)',
+          variables: [
+            for (final s in [remote, id, scope, remote]) Variable.withString(s),
+          ],
+        );
+        if (n != 1) throw StateError('Bukti tidak sesuai buku');
+      });
+  Future<void> receive(String scope, String remote, Line line) =>
+      transaction(() async {
+        await record(line);
+        await reserve(scope, line.id, line.id);
+        await confirm(scope, line.id, remote);
+      });
+
   Future<void> configure(String key, int value) => customStatement(
     'INSERT OR REPLACE INTO prefs VALUES (?,?)',
     [key, value],
@@ -61,18 +142,25 @@ class Ledger extends GeneratedDatabase {
   Future<Book> read({DateTime? now}) => transaction(() async {
     final accounts = await customSelect('SELECT * FROM accounts ORDER BY id')
         .get();
-    final lines = await customSelect(
-      'SELECT * FROM journal ORDER BY instant DESC, rowid DESC',
-    ).get();
-    return Book(
-      now: now,
-      zone: (await preferences())['zone'] ?? 0,
-      accounts: [
-        for (final r in accounts)
-          Account(r.read('name'), r.read('opening'), r.read('art')),
-      ],
-      lines: [
-        for (final r in lines)
+    // Keep all projections consistent in a single read transaction. Bound
+    // the native result sets while materializing the immutable book.
+    const size = 400;
+    final lines = <Line>[];
+    int? cursor;
+    while (true) {
+      final page = await customSelect(
+        'SELECT rowid AS seq, * FROM journal '
+        '${cursor == null ? "" : "WHERE (instant,rowid)<(?,?) "}'
+        'ORDER BY instant DESC, rowid DESC LIMIT $size',
+        variables: cursor == null
+            ? []
+            : [
+                Variable.withInt(lines.last.at.microsecondsSinceEpoch),
+                Variable.withInt(cursor),
+              ],
+      ).get();
+      for (final r in page) {
+        lines.add(
           Line(
             r.read('title'),
             r.read('value'),
@@ -83,7 +171,19 @@ class Ledger extends GeneratedDatabase {
             destination: r.readNullable('destination'),
             id: r.read('uuid'),
           ),
+        );
+      }
+      if (page.length < size) break;
+      cursor = page.last.read<int>('seq');
+    }
+    return Book(
+      now: now,
+      zone: (await preferences())['zone'] ?? 0,
+      accounts: [
+        for (final r in accounts)
+          Account(r.read('name'), r.read('opening'), r.read('art')),
       ],
+      lines: lines,
     );
   });
 }

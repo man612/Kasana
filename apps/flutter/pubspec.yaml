@@ -12,6 +12,7 @@ dependencies:
   flutter_lucide: 1.98.0
   flutter_riverpod: ^3.5.0
   drift: ^2.36.0
+  sqlite3: ^3.9.5
   path_provider: ^2.1.7
   uuid: ^4.7.0
   liquid_glass_widgets: ^1.35.0
@@ -43,6 +44,7 @@ flutter:
     - assets/paspor_gold.webp
     - assets/paspor_platinum.webp
     - assets/OFL.txt
+    - assets/licenses/
     - assets/wallet_face.png
     - assets/sprites/
     - assets/wallet_back.png
@@ -50,3 +52,8 @@ flutter:
     - family: Inter
       fonts:
         - asset: assets/Inter.ttf
+
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlcipher4

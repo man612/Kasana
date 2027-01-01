@@ -386,6 +386,7 @@ extension _Transactions on _ServerPageState {
     final actions = [
       if (editable && planned) 'Konfirmasi rencana',
       if (editable && !planned) ...[
+        if (bridge?.eligible(row) == true) 'Salin ke buku lokal',
         'Koreksi',
         'Atur tag',
         if (row['transactionType'] == 'expense') 'Refund',
@@ -416,6 +417,7 @@ extension _Transactions on _ServerPageState {
       ],
     );
     if (!mounted || result == null) return;
+    if (result == 'Salin ke buku lokal') return receiveRemote(row);
     if (result == 'Atur tag') {
       try {
         final tags = rowsOf(await api.request('/tags'));

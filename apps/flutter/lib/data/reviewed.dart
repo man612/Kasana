@@ -237,7 +237,10 @@ class ReviewedQueue {
     }
   }
 
-  Future<List<String>> drain(Exchange send) => _exclusive(() async {
+  Future<List<String>> drain(
+    Exchange send, {
+    Future<void> Function(String id, String? remote)? link,
+  }) => _exclusive(() async {
     final rows = await pending();
     final results = <String>[];
     if (rows.isEmpty) return results;
@@ -246,6 +249,8 @@ class ReviewedQueue {
     while (rows.isNotEmpty) {
       final row = rows.first;
       final id = row['key'] as String;
+      final local = row['local'] as String?;
+      if (local != null && link == null) throw const Refusal(409);
       final body = row['body'] as Json;
       final payload = body['payload'];
       final source = row['transfer'] == true
@@ -308,6 +313,15 @@ class ReviewedQueue {
             legs[1]['account'] != payload['destinationAccountId']) {
           throw const Refusal(502);
         }
+      }
+      if (local != null) {
+        final remote = cancelled
+            ? null
+            : (transfer ? proof['legs'][0]['row'] : proof['ids'][0]);
+        if (!cancelled && (remote is! String || remote.isEmpty)) {
+          throw const Refusal(502);
+        }
+        await link!(local, remote);
       }
       rows.removeAt(0);
       await _write(rows);

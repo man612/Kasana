@@ -123,17 +123,32 @@ class Book {
 
   int balance(int bank) => balances[bank];
   int get total => balances.fold(0, (sum, n) => sum + n);
-  Book addAccount(Account a) {
+  Book addAccount(Account a) => _account(a);
+  Book updateAccount(int index, String name, int art) {
+    return _account(Account(name.trim(), accounts[index].opening, art), index);
+  }
+
+  Book _account(Account a, [int? index]) {
     if (a.name.trim().isEmpty ||
         a.name.length > 48 ||
         a.opening < 0 ||
         a.opening > maxValue ||
         a.art < 0 ||
         a.art >= artwork.length ||
-        banks.any((s) => s.toLowerCase() == a.name.trim().toLowerCase())) {
+        accounts.indexed.any(
+          (pair) =>
+              pair.$1 != index &&
+              pair.$2.name.toLowerCase() == a.name.trim().toLowerCase(),
+        )) {
       throw ArgumentError('Rekening tidak valid atau sudah ada');
     }
-    return Book(accounts: [...accounts, a], lines: lines, zone: zone, now: now);
+    final next = [...accounts];
+    if (index == null) {
+      next.add(a);
+    } else {
+      next[index] = a;
+    }
+    return Book(accounts: next, lines: lines, zone: zone, now: now);
   }
 
   Book post(Line e) {

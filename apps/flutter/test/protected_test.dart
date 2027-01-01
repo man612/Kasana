@@ -1,0 +1,88 @@
+import 'dart:io';
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lajur/book.dart';
+import 'package:lajur/data/ledger.dart';
+import 'package:lajur/data/protected.dart';
+
+import 'reviewed_test.dart' show Memory;
+
+void main() {
+  for (final legacy in [false, true]) {
+    test(
+      'SQLCipher · buka ulang, kehilangan kunci dan integritas · migrasi $legacy',
+      () async {
+        final dir = await Directory.systemTemp.createTemp();
+        addTearDown(() => dir.delete(recursive: true));
+        final file = File('${dir.path}/buku.db');
+        final vault = Memory();
+        final first = legacy
+            ? Ledger.open(file)
+            : await openProtected(file, vault);
+        await first.account(0, const Account('Saku Rahasia', 50000, 0));
+        await first.record(Line('Pagi', -1234, 0, 0, DateTime.now(), 'Tunai'));
+        await first.configure('private', 1);
+        if (legacy) {
+          // Recreate the pre-encryption schema for this synthetic fixture only.
+          await first.customStatement('DROP TABLE links');
+          await first.customStatement('PRAGMA user_version=1');
+        }
+        await first.close();
+        final db = await openProtected(file, vault);
+        expect((await db.read()).total, 48766);
+        expect(await db.linked('fixture'), isEmpty);
+        expect((await db.preferences())['private'], 1);
+        await db.close();
+        final bytes = await file.readAsBytes();
+        expect(latin1.decode(bytes), isNot(contains('SQLite format 3')));
+        expect(latin1.decode(bytes), isNot(contains('Saku Rahasia')));
+        final empty = Memory();
+        await expectLater(openProtected(file, empty), throwsStateError);
+        expect(empty.data, isEmpty);
+        expect(await file.readAsBytes(), bytes);
+        final again = await openProtected(file, vault);
+        expect((await again.read()).lines.single.title, 'Pagi');
+        await again.close();
+      },
+    );
+  }
+  test('Batas halaman dengan waktu sama dan reservasi bersamaan', () async {
+    final dir = await Directory.systemTemp.createTemp();
+    addTearDown(() => dir.delete(recursive: true));
+    final db = await openProtected(File('${dir.path}/buku.db'), Memory());
+    addTearDown(db.close);
+    await db.account(0, const Account('Kas', 10000, 0));
+    await db.customStatement("""WITH RECURSIVE n(x) AS (
+      VALUES(1) UNION ALL SELECT x+1 FROM n WHERE x<10000)
+      INSERT INTO journal SELECT 'id-'||x,'Kopi',-1,0,0,NULL,
+      CASE WHEN x<=7000 THEN 10 ELSE 20 END,'Tunai' FROM n""");
+    final saved = await db.read();
+    expect(saved.total, 0);
+    expect(saved.lines.map((l) => l.id), [
+      for (int i = 10000; i >= 1; i--) 'id-$i',
+    ]);
+    final commands = await Future.wait([
+      db.reserve('owner', 'id-1', 'a'),
+      db.reserve('owner', 'id-1', 'b'),
+    ]);
+    expect(commands.toSet(), hasLength(1));
+    await db.confirm('owner', 'id-1', 'receipt');
+    await db.confirm('owner', 'id-1', 'receipt');
+    await expectLater(db.reserve('owner', 'id-1', 'c'), throwsStateError);
+    await expectLater(db.linked('other'), throwsStateError);
+    await expectLater(
+      db.confirm('owner', 'id-1', 'different'),
+      throwsStateError,
+    );
+  });
+  test('File asing tetap utuh', () async {
+    final dir = await Directory.systemTemp.createTemp();
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/lama.db');
+    const invalid = 'SQLite format 3\x00file tidak lengkap';
+    await file.writeAsString(invalid);
+    await expectLater(openProtected(file, Memory()), throwsA(anything));
+    expect(await file.readAsString(), invalid);
+  });
+}

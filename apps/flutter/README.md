@@ -2,7 +2,7 @@
 
 **[Daftar migrasi per menu dan widget](../../docs/FLUTTER-PARITAS.md)** mencatat bukti lokal, simulasi, batas fitur dan kriteria pengujian yang tersisa.
 
-Cabang migrasi terpisah `product/flutter-indonesia`. Android memakai ID uji `id.lajur.lab.lajur`. iOS masih memerlukan Mac. Gunakan data sintetis saja. Penyimpanan lokal di sandbox perangkat, tanpa enkripsi tambahan untuk buku SQLite, tanpa cadangan, tanpa impor Expo, dan tanpa koneksi otomatis ke server. Privasi menyamarkan angka pada layar.
+Cabang migrasi terpisah `product/flutter-indonesia`. Android memakai ID uji `id.lajur.lab.lajur`. iOS masih memerlukan Mac. Gunakan data sintetis saja. Penyimpanan lokal memakai SQLCipher di sandbox perangkat. Tidak ada cadangan, impor Expo atau pengiriman otomatis ke server. Privasi menyamarkan angka pada layar.
 
 ## Menjalankan
 
@@ -12,12 +12,18 @@ Mulai dengan Tambah rekening, isi saldo awal dan pilih satu dari sembilan gambar
 
 ## Struktur dan alasan
 
-- lib/book.dart mengelola uang rupiah bulat, waktu UTC dan proyeksi WIB/WITA/WIT. Satu entri transfer mendebit dan mengkredit dua rekening berbeda. Identitas rekening lokal memakai indeks tetap dan hanya mendukung penambahan.
-- lib/data/ledger.dart menyimpan buku dengan Drift dan SQLite di isolate. lib/controller.dart mengurutkan operasi melalui Riverpod. Perubahan finansial baru dikirim ke tampilan sesudah penulisan diterima. Seluruh tab membaca snapshot yang sama. Widget jurnal lokal dibangun sesuai area terlihat. Pembacaan awal SQLite masih memuat seluruh buku.
+- lib/book.dart mengelola uang rupiah bulat, waktu UTC dan proyeksi WIB/WITA/WIT. Satu entri transfer mendebit dan mengkredit dua rekening berbeda. Indeks rekening lokal tetap. Gunakan ikon pensil di Mutasi untuk mengganti nama dan kartu. Saldo awal dan relasi transaksi dipertahankan.
+- lib/data/ledger.dart menyimpan buku dengan Drift dan SQLite di isolate. lib/controller.dart mengurutkan operasi melalui Riverpod. Perubahan finansial baru dikirim ke tampilan sesudah penulisan diterima. Seluruh tab membaca snapshot yang sama. Widget jurnal lokal dibangun sesuai area terlihat. Saat dibuka, SQLite membaca hingga 400 baris per kueri dalam satu transaksi, berurutan berdasarkan waktu dan rowid. Snapshot akhir masih memuat seluruh buku.
 - lib/design.dart mengatur token, angka, ikon, ukuran sentuh dan gerak bersama. lib/main.dart merakit halaman. lib/wallet.dart memisahkan respons pegas kartu dari perpindahan halaman. lib/entry.dart memuat Catat, Periksa dan kalender. lib/reports.dart memakai bulan yang sama untuk batang, cincin dan daftar.
 - Aset Pipit dari studi di apps/flutter_studio menggunakan WebP dan timeline klip. Renderer Rive dan Blender tidak dibawa ke aplikasi ini. Kaca terbatas pada dock. Privasi, kontras tinggi dan reduced motion memakai permukaan solid.
 
 Modifikasi LAJUR berasal dari proyek MoneyMatter. AGPL-3.0-only sesuai LICENSE dan pemberitahuan repositori. Font Inter mengikuti assets/OFL.txt. Pertahankan atribusi dan hak pemilik masing-masing merek kartu.
+
+## Buku lokal dan analisis
+
+- [Pembukaan buku](lib/data/protected.dart) mensyaratkan SQLCipher 4. Kunci acak per instalasi disimpan di Flutter Secure Storage. Aplikasi menolak membuka file terenkripsi bila kunci tidak tersedia. Menghapus penyimpanan aman bisa membuat buku tidak dapat dibuka lagi. Jangan uji dengan data nyata.
+- Sebelum Drift membaca buku lama, proses awal mengekspor SQLite versi 1 atau 2 ke file terenkripsi sementara. Salinan dibuka ulang, lalu integritas, jumlah baris, versi dan kunci asing diperiksa sebelum penggantian file pada direktori yang sama. Tidak ada klaim penghapusan fisik jejak data lama. [Tes host](test/protected_test.dart) memakai brankas memori. Lisensi [SQLCipher](assets/licenses/SQLCipher.txt) dan [OpenSSL](assets/licenses/OpenSSL.txt) menyertai build.
+- **Analisis** menampilkan perbandingan pemasukan dan pengeluaran dengan bulan sebelumnya menurut rekening, kategori atau pembayaran. Transfer internal dikeluarkan. **Simulasi investasi** menghitung setoran akhir bulan dan target biaya hidup. Angka simulasi tidak ditulis ke buku. [Uji perhitungan](test/insights_test.dart).
 
 ## Pertimbangan pustaka
 
@@ -47,10 +53,22 @@ Secara bawaan tombol server tidak muncul dan aplikasi tetap lokal. Untuk penguji
 
 - Jurnal server memiliki filter rekening, bulan, catatan dan nominal. Setiap halaman berisi hingga 30 baris. Ekspor halaman CSV hanya menyalin ke papan klip setelah konfirmasi. Impor mutasi melalui **Catat di server** menerima hingga 20 baris seperti `R01;2026-12-31 10:15;-3000;Kopi` dengan waktu lokal buku.
 - Perintah transaksi masuk antrean sebelum pengiriman. Gunakan Coba lagi dengan UUID tetap atau Minta pembatalan untuk memeriksa hasil di server. Perintah yang sudah dicatat tetap ada di jurnal. Perubahan saldo mengikuti pembacaan server. Pembuatan entitas, pembayaran tagihan dan pemulihan sampah memakai endpoint tersendiri tanpa antrean. Muat ulang jika koneksi terputus sebelum mencoba lagi.
-- **Rencana, aset dan pengaturan** memuat tagihan, pinjaman, kendaraan, target, portofolio, kekayaan bersih, kategori, tag, anggaran dan sampah. Lihat [batas tiap alur](../../docs/FLUTTER-PARITAS.md). Tidak ada replikasi SQLite ke server atau impor data Expo.
+- **Rencana, aset dan pengaturan** memuat tagihan, pinjaman, kendaraan, target, portofolio, kekayaan bersih, kategori, tag, anggaran dan sampah. Lihat [batas tiap alur](../../docs/FLUTTER-PARITAS.md). Tidak ada replikasi otomatis atau impor data Expo.
+
+### Salin transaksi setelah diperiksa
+
+1. Buka **Kirim dari buku lokal**, pilih transaksi dan petakan rekening server secara eksplisit. Untuk transfer pilih dua rekening berbeda. Periksa tanggal, kategori dan saldo lalu tekan **Kirim transaksi**. Saldo awal tidak dikirim. UUID percobaan disimpan di SQLite, antrean menunggu bukti sebelum transaksi keluar dari daftar.
+2. Di jurnal server, buka pemasukan atau pengeluaran pribadi → **Salin ke buku lokal**. Pilih rekening dan kategori lokal. Setelah konfirmasi, aplikasi membaca ulang transaksi, memeriksa saldo lokal lalu menyimpan catatan dan tautan ID secara atomik. Transfer dari server, pembayaran terpisah, transaksi terencana atau tertunda, serta rekening orang lain tidak dilayani melalui alur ini.
+3. [Tautan](lib/data/bridge.dart) berlaku untuk satu origin, pengguna dan buku. Penyalinan mengaitkan buku lokal ke akun tersebut. Jangan pakai buku lokal bersama orang lain. Salinan tetap tersedia lokal setelah keluar. Koreksi atau penghapusan berikutnya tidak dicerminkan antar buku. Catatan yang sudah dimasukkan secara terpisah sebelumnya tidak bisa dikenali sebagai duplikat dari nominal saja.
+
+### Rekening dan akses
+
+- Dari **Buku server → Rekening dan akses**, ubah nama rekening, arsipkan, aktifkan kembali, atur perhitungan saldo atau kelola anggota. Pengirim memilih akses baca atau tulis untuk transaksi milik penerima. Tinjau alamat dengan saksama karena server dapat mengirim email setelah konfirmasi.
+- Terima atau tolak undangan rekening, batalkan undangan terkirim dan cabut akses. **Dibagikan kepada saya** memuat pratinjau saldo dan hingga 30 transaksi. Saldo rekening orang lain terpisah dari total pribadi. Akun rumah tangga dan penulisan transaksi pada rekening bersama dari Flutter belum tersedia.
+- **Sesi aktif** menampilkan tanggal aktivitas. Akhiri sesi lain mempertahankan sesi saat ini. Uji [salin buku dan pencabutan](tool/bridge_test.dart) memakai dua pengguna sintetis pada server lokal dengan pengiriman email dinonaktifkan.
 
 ### Uji integrasi terisolasi
 
-Dari root dengan dependensi npm terpasang dan Docker siap, jalankan `bash scripts/mobile-dev.sh`. Setelah API lokal siap, jalankan `flutter test tool/server_test.dart` dari apps/flutter. Adaptor khusus tes mengarahkan permintaan sintetis ke 127.0.0.1:8090 dengan origin pengembangan, memeriksa pengalihan dinonaktifkan dan menggunakan memori untuk brankas. Tes ini tidak menguji TLS, Android Keystore atau pematian proses OS. Uji tanpa server tetap menggunakan `flutter test`.
+Dari root dengan dependensi npm terpasang dan Docker siap, jalankan `bash scripts/mobile-dev.sh`. Setelah API lokal siap, jalankan `flutter test --concurrency=2 test tool/server_test.dart tool/bridge_test.dart` dari apps/flutter. Adaptor khusus tes mengarahkan permintaan sintetis ke 127.0.0.1:8090 dengan origin pengembangan, memeriksa pengalihan dinonaktifkan dan menggunakan memori untuk brankas. Tes ini tidak menguji TLS, Android Keystore atau pematian proses OS. Uji tanpa server tetap menggunakan `flutter test`.
 
 Jalankan `bash tool/evidence.sh /tmp/lajur-bukti-baru` untuk membuat ulang [bukti](../../docs/review-flutter-indonesia/README.md) dari tes dengan data sintetis. Gunakan direktori baru.

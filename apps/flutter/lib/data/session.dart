@@ -67,12 +67,12 @@ class ServerSession {
     String? method,
   }) async {
     if (_cookie == null) throw const Refusal(401);
-    final data = (await _request(
-      path,
-      body: body,
-      key: key,
-      method: method,
-    )).data;
+    final result = await _request(path, body: body, key: key, method: method);
+    if (result.statusCode == 204 &&
+        (method == 'DELETE' || path.endsWith('/leave'))) {
+      return null;
+    }
+    final data = result.data;
     if (data is! Json ||
         data['status'] != 'success' ||
         !data.containsKey('response')) {
@@ -155,6 +155,18 @@ class ServerSession {
     if (id != null) {
       await vault.write('${Owner(origin, id, 'IDR').scope}.session', null);
     }
+  }
+
+  Future<List<DateTime>> sessionDates() async {
+    final data = await request('/user/sessions') as List;
+    return [for (final s in data) DateTime.parse(s['updatedAt'])];
+  }
+
+  Future<void> revokeOthers() async {
+    if (_cookie == null) throw const Refusal(401);
+    final response = await _request('/auth/revoke-other-sessions', body: {});
+    if (response.data case {'status': true}) return;
+    throw const Refusal(502);
   }
 
   Future<void> logout() async {

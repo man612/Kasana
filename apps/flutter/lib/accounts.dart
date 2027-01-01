@@ -12,6 +12,7 @@ class AccountsView extends StatelessWidget {
   final double inset;
   final ValueChanged<int> choose;
   final VoidCallback createAccount;
+  final VoidCallback? editAccount;
   final Widget Function(Line, {bool reverse}) transaction;
   const AccountsView({
     super.key,
@@ -22,6 +23,7 @@ class AccountsView extends StatelessWidget {
     required this.inset,
     required this.choose,
     required this.createAccount,
+    this.editAccount,
     required this.transaction,
   });
   String show(int value) => private ? '••••••' : rp(value);
@@ -173,7 +175,23 @@ class AccountsView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                txt('Mutasi ${banks[bank]}', 14, white, 610),
+                Row(
+                  children: [
+                    Expanded(
+                      child: txt('Mutasi ${banks[bank]}', 14, white, 610),
+                    ),
+                    if (!private && editAccount != null)
+                      IconButton(
+                        tooltip: 'Ubah nama dan kartu',
+                        onPressed: editAccount,
+                        icon: const Icon(
+                          LucideIcons.pencil,
+                          size: 18,
+                          color: corn,
+                        ),
+                      ),
+                  ],
+                ),
                 if (rows.isEmpty) ...[
                   gap(14),
                   txt('Belum ada mutasi', 13, muted),

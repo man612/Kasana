@@ -83,12 +83,32 @@ class Welcome extends StatelessWidget {
 class NewAccount extends StatefulWidget {
   final Book book;
   final Future<void> Function(Account) submit;
-  const NewAccount(this.book, this.submit, {super.key});
+  final int? editing;
+  const NewAccount(this.book, this.submit, {super.key, this.editing});
   @override
   State<NewAccount> createState() => _NewAccountState();
 }
 
 class _NewAccountState extends State<NewAccount> {
+  late final TextEditingController input;
+  @override
+  void initState() {
+    super.initState();
+    if (widget.editing case final i?) {
+      final previous = widget.book.accounts[i];
+      art = previous.art;
+      name = previous.name;
+      opening = previous.opening.toString();
+    }
+    input = TextEditingController(text: name);
+  }
+
+  @override
+  void dispose() {
+    input.dispose();
+    super.dispose();
+  }
+
   int art = 0;
   String name = '', opening = '0';
   bool busy = false;
@@ -100,7 +120,9 @@ class _NewAccountState extends State<NewAccount> {
       await widget.submit(
         Account(name.trim(), int.tryParse(opening) ?? 0, art),
       );
-      if (mounted) Navigator.pop(context, widget.book.accounts.length);
+      if (mounted) {
+        Navigator.pop(context, widget.editing ?? widget.book.accounts.length);
+      }
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -120,6 +142,7 @@ class _NewAccountState extends State<NewAccount> {
       group([
         TextField(
           key: const ValueKey('name'),
+          controller: input,
           onChanged: (v) => setState(() => name = v),
           maxLength: 48,
           style: face(14),
@@ -129,22 +152,23 @@ class _NewAccountState extends State<NewAccount> {
             border: InputBorder.none,
           ),
         ),
-        TextField(
-          key: const ValueKey('opening'),
-          onChanged: (v) => setState(() => opening = v),
-          keyboardType: TextInputType.number,
-          inputFormatters: [
-            FilteringTextInputFormatter.digitsOnly,
-            LengthLimitingTextInputFormatter(12),
-          ],
-          style: face(16),
-          decoration: const InputDecoration(
-            labelText: 'Saldo awal',
-            hintText: '0',
-            prefixText: 'Rp ',
-            border: InputBorder.none,
+        if (widget.editing == null)
+          TextField(
+            key: const ValueKey('opening'),
+            onChanged: (v) => setState(() => opening = v),
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(12),
+            ],
+            style: face(16),
+            decoration: const InputDecoration(
+              labelText: 'Saldo awal',
+              hintText: '0',
+              prefixText: 'Rp ',
+              border: InputBorder.none,
+            ),
           ),
-        ),
       ], color: raised),
       gap(16),
       txt('Kartu  ·  ${artNames[art]}', 13, muted),

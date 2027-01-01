@@ -2,6 +2,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lajur/book.dart';
+import 'package:lajur/controller.dart';
+import 'package:lajur/data/ledger.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lajur/data/reviewed.dart';
 import 'package:lajur/data/session.dart';
@@ -14,6 +19,22 @@ import 'reviewed_test.dart' show Memory;
 class _Fixture implements HttpClientAdapter {
   int balance = 50000;
   int posts = 0;
+  bool includeRows = false;
+  Json get row => {
+    'id': 'from-server',
+    'note': 'Nasi',
+    'amount': 1200,
+    'userId': 1,
+    'currencyCode': 'IDR',
+    'accountId': 'a1',
+    'transferNature': 'not_transfer',
+    'transactionType': 'expense',
+    'isPlanned': false,
+    'paymentType': 'cash',
+    'reviewVersion': 'v1',
+    'time': '2026-12-01T06:00:00Z',
+    'categoryId': 'c',
+  };
   @override
   void close({bool force = false}) {}
   @override
@@ -63,6 +84,15 @@ class _Fixture implements HttpClientAdapter {
           {'name': 'Makan', 'id': 'c', 'key': 'food'},
         ];
       case '/transactions':
+        result = [
+          if (includeRows) ...[
+            row,
+            {...row, 'userId': 2, 'accountId': 'a2', 'note': 'Rahasia'},
+          ],
+        ];
+      case '/transactions/from-server':
+        result = row;
+      case '/share/invitations/received':
         result = [];
       case '/transactions/reviewed':
         final body = options.data as Json;
@@ -92,6 +122,68 @@ class _Fixture implements HttpClientAdapter {
 }
 
 void main() {
+  testWidgets('Salin dua arah dan akses rekening di 320 dp', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(320, 690);
+    addTearDown(t.view.reset);
+    final fixture = _Fixture();
+    final api = ServerSession(
+      Uri.parse('https://synthetic.invalid'),
+      Memory(),
+      adapter: fixture,
+    );
+    final db = Ledger(NativeDatabase.memory());
+    await db.account(0, const Account('Lokal', 10000, 0));
+    final work = await Workspace.load(db);
+    final container = ProviderContainer(
+      overrides: [workspaceProvider.overrideWithValue(work)],
+    );
+    final local = container.read(bookProvider.notifier);
+    await local.post(
+      Line('Kopi', -2500, 0, 0, DateTime.utc(2026, 1, 1), 'QRIS'),
+    );
+    await t.pumpWidget(
+      MaterialApp(home: ServerPage(api, hidden: true, local: local)),
+    );
+    await t.pumpAndSettle();
+    Future<void> tap(Finder target) async {
+      await t.ensureVisible(target.last);
+      await t.pumpAndSettle();
+      await t.tap(target.last);
+      await t.pumpAndSettle();
+    }
+
+    await tap(find.text('Masuk'));
+    expect(find.text('Kirim dari buku lokal'), findsNothing);
+    expect(find.text('Rekening dan akses'), findsNothing);
+    await tap(find.byTooltip('Buka nominal'));
+    await tap(find.text('Rekening dan akses'));
+    await tap(find.text('Undangan masuk'));
+    expect(find.textContaining('Belum ada data'), findsOneWidget);
+    await tap(find.text('Kirim dari buku lokal'));
+    await tap(find.text('Kopi'));
+    await tap(find.text('Periksa'));
+    expect(fixture.posts, 0);
+    expect(find.text('Rp47.500'), findsOneWidget);
+    await tap(find.text('Kirim transaksi'));
+    expect(fixture.posts, 1);
+    expect(local.current.total, 7500);
+    await tap(find.text('Kirim dari buku lokal'));
+    expect(find.text('Tidak ada transaksi lokal baru.'), findsOneWidget);
+    fixture.includeRows = true;
+    await tap(find.byTooltip('Muat ulang'));
+    expect(find.text('Rahasia'), findsNothing);
+    await tap(find.text('Nasi'));
+    await tap(find.text('Salin ke buku lokal'));
+    await tap(find.text('Periksa'));
+    expect(local.current.total, 7500);
+    await tap(find.text('Salin transaksi'));
+    expect(local.current.total, 6300);
+    expect((await db.read()).total, 6300);
+    await t.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    await db.close();
+  });
   test('CSV menjaga batas WIT, tanda rupiah, kutipan, dan pilihan privasi', () {
     final rows = [
       <String, dynamic>{
