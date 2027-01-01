@@ -1,5 +1,7 @@
 # LAJUR · Flutter Indonesia
 
+**[Daftar migrasi per menu dan widget](../../docs/FLUTTER-PARITAS.md)** mencatat bukti lokal, simulasi, batas fitur dan kriteria pengujian yang tersisa.
+
 Cabang migrasi terpisah `product/flutter-indonesia`. Android memakai ID uji `id.lajur.lab.lajur`. iOS masih memerlukan Mac. Gunakan data sintetis saja. Penyimpanan lokal di sandbox perangkat, tanpa enkripsi tambahan untuk buku SQLite, tanpa cadangan, tanpa impor Expo, dan tanpa koneksi otomatis ke server. Privasi menyamarkan angka pada layar.
 
 ## Menjalankan

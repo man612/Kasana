@@ -1,5 +1,9 @@
 # Lajur. • 1 Januari 2027 WIB
 
+## Pelacakan migrasi fungsi Flutter
+
+[Daftar migrasi per menu](FLUTTER-PARITAS.md) mengacu pada kode 7213f722e dan bukti 28a2f9526. Audit statis mencakup 96 deklarasi rute web dan 11 ID widget Expo. Periksa ulang dari root dengan `python3 apps/flutter/tool/check_parity.py` setiap kali katalog atau router berubah. Pemeriksaan ini menguji cakupan daftar saja. Mulai integrasi berikutnya dari login, isolasi dua buku sintetis, transaksi dan bukti server setelah buka ulang. Kondisi awal masih buku lokal. Tidak ada fungsi produk baru pada revisi dokumentasi ini.
+
 ## Flutter · cabang terpisah product/flutter-indonesia
 
 Mandat pemilik beralih ke migrasi Flutter. [Kode 7213f722e](../apps/flutter/README.md), [bukti](review-flutter-indonesia/README.md), acuan Studio 7eb519c32, Kotlin 29a65798c. Expo dan backend tetap utuh. Di Flutter, pastikan build memakai ID uji dan buku lokal sintetis. Uji ulang masuk dua pengguna dan pembatalan pada server terisolasi sebelum mengaktifkan sinkronisasi. Pastikan antrean Expo selesai atau dimigrasi tanpa mengubah UUID, jangan jalankan dua pengirim. Selanjutnya uji gestur tepi, privasi, teks panjang, TalkBack, kinerja kaca di Moto G45 dan build iOS saat ada Mac. Jangan menganggap desain sudah disetujui, jangan merge atau rilis.

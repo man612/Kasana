@@ -1,5 +1,7 @@
 # LAJUR. · Buku keuangan pribadi Indonesia
 
+Lihat [daftar migrasi Flutter](docs/FLUTTER-PARITAS.md) untuk status per kelompok menu, fitur di luar rute dan syarat peralihan.
+
 ## Migrasi Flutter · 1 Januari 2027
 
 Yasman meminta Flutter di cabang terpisah dan penyimpanan di GitHub. Pada product/flutter-indonesia, aplikasi uji ada di [apps/flutter](apps/flutter/README.md). Buku kosong untuk instalasi baru, satu saldo bersama empat tab, sumber lokal dan aset kartu asli. Jalur Expo di bawah tetap tersedia sampai paritas data, sesi, fungsi, kinerja dan izin peralihan dibuktikan. Belum ada perpindahan data atau publikasi.
