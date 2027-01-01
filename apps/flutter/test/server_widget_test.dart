@@ -1149,14 +1149,26 @@ void main() {
         await t.pumpAndSettle();
         expect(updates, isEmpty);
         await open();
+        Future<void> toggle(int category) async {
+          final check = find.byKey(ValueKey('limit-copy-$category'));
+          await t.ensureVisible(check);
+          await t.tap(check);
+          await t.pumpAndSettle();
+        }
+
         if (width == 320) {
           await tap('Ke perangkat');
+          await toggle(1);
+          await toggle(2);
+          expect(find.text('Rp775.000'), findsOneWidget);
           await tap('Terapkan ke perangkat');
-          expect(updates[limitKey(month, 0)], 450000);
+          expect(updates, {limitKey(month, 0): 450000});
           expect(fixture.writes, 0);
         } else {
+          await toggle(0);
+          expect(find.text('Rp775.000'), findsOneWidget);
           await tap('Terapkan ke server');
-          expect(fixture.caps, [550000, 200000, 125000]);
+          expect(fixture.caps, [450000, 200000, 125000]);
           expect(fixture.writes, 1);
           expect(updates, isEmpty);
         }

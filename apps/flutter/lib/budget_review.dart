@@ -7,7 +7,7 @@ extension _BudgetReview on _ServerPageState {
     try {
       final seen = await link.reviewBudget(plan, period);
       if (!mounted || !active(generation)) return;
-      final upload = await sheet<bool>(
+      final choice = await sheet<({bool upload, Set<int> selected})>(
         context,
         'Selaraskan batas',
         (c) => [
@@ -17,23 +17,25 @@ extension _BudgetReview on _ServerPageState {
           ),
         ],
       );
-      if (upload == null || !active(generation)) return;
+      if (choice == null || !active(generation)) return;
+      final (:upload, :selected) = choice;
       await changeView(() async {
         try {
           await link.applyBudget(
             seen,
             upload: upload,
             active: () => active(generation),
+            selected: selected,
           );
           if (!upload) {
             widget.onLimits?.call({
-              for (final p in seen.changes(false))
+              for (final p in seen.changes(false, selected: selected))
                 limitKey(seen.month, p.category): p.remote,
             });
           }
           notice = upload
-              ? 'Batas bulan ini diperbarui di server.'
-              : 'Batas bulan ini diperbarui di perangkat.';
+              ? 'Batas periode pilihan diperbarui di server.'
+              : 'Batas periode pilihan diperbarui di perangkat.';
         } on Refusal catch (e) {
           if (e.status != 409) rethrow;
           notice = 'Batas atau pasangan berubah. Buka kembali anggaran dan periksa nilainya.';
@@ -55,13 +57,18 @@ class _LimitReview extends StatefulWidget {
 
 class _LimitReviewState extends State<_LimitReview> {
   bool upload = true;
+  final excluded = {true: <int>{}, false: <int>{}};
   @override
   Widget build(BuildContext context) {
     final review = widget.review;
-    final changes = review.changes(upload);
+    final skipped = excluded[upload]!;
+    final hasSelectable = review.pairs.any((p) => p.canCopy(upload));
+    bool selected(LimitPair p) =>
+        p.canCopy(upload) && !skipped.contains(p.category);
+    final changes = review.pairs.where(selected).toList();
     int prior(LimitPair p) => upload ? p.remote : p.local;
     int after(LimitPair p) =>
-        p.canCopy(upload) ? (upload ? p.local : p.remote) : prior(p);
+        selected(p) ? (upload ? p.local : p.remote) : prior(p);
     final total = review.pairs.fold<int>(0, (n, p) => n + after(p));
     final positive = review.pairs.where((p) => after(p) > 0).toList();
     final direction = upload ? 'server' : 'perangkat';
@@ -123,7 +130,7 @@ class _LimitReviewState extends State<_LimitReview> {
         gap(14),
         group([
           gap(9),
-          txt('Total kategori terpilih di $direction', 12, muted),
+          txt('Total batas yang ditinjau di $direction', 12, muted),
           gap(5),
           figure(rp(total), 30),
           gap(13),
@@ -153,6 +160,24 @@ class _LimitReviewState extends State<_LimitReview> {
             padding: const EdgeInsets.symmetric(vertical: 9),
             child: Row(
               children: [
+                if (p.canCopy(upload))
+                  SizedBox.square(
+                    dimension: 48,
+                    child: Checkbox(
+                      semanticLabel: 'Salin batas ${categories[p.category]}',
+                      key: ValueKey('limit-copy-${p.category}'),
+                      value: selected(p),
+                      onChanged: (copy) => setState(() {
+                        if (copy == true) {
+                          skipped.remove(p.category);
+                        } else {
+                          skipped.add(p.category);
+                        }
+                      }),
+                    ),
+                  )
+                else if (hasSelectable)
+                  gap(48),
                 Container(
                   width: 36,
                   height: 36,
@@ -182,14 +207,10 @@ class _LimitReviewState extends State<_LimitReview> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      figure(
-                        cap(after(p)),
-                        15,
-                        p.canCopy(upload) ? white : muted,
-                      ),
+                      figure(cap(after(p)), 15, selected(p) ? white : muted),
                       gap(2),
                       txt(
-                        p.canCopy(upload) ? 'Dari ${cap(prior(p))}' : 'Tetap',
+                        selected(p) ? 'Dari ${cap(prior(p))}' : 'Tetap',
                         11,
                         muted,
                       ),
@@ -203,14 +224,19 @@ class _LimitReviewState extends State<_LimitReview> {
         if (review.skipped > 0)
           txt('${review.skipped} baris tanpa pasangan dilewati.', 12, lemon),
         txt(
-          'Hanya batas kategori bulan ini. Nilai kosong tidak menghapus batas. Saldo dan batas total tetap.',
+          'Batas kategori berlaku untuk periode di atas. Nilai kosong tidak menghapus batas. Saldo dan batas total tetap.',
           12,
           muted,
         ),
         gap(16),
         LajurAction(
           changes.isEmpty ? 'Tidak ada perubahan' : 'Terapkan ke $direction',
-          changes.isEmpty ? null : () => Navigator.pop(context, upload),
+          changes.isEmpty
+              ? null
+              : () => Navigator.pop(context, (
+                  upload: upload,
+                  selected: {for (final p in changes) p.category},
+                )),
         ),
       ],
     );

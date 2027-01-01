@@ -1,5 +1,15 @@
 # Lajur. • 2 Januari 2027 WIB
 
+## Flutter · pilihan batas yang disalin dan audit paritas
+
+Lanjutan dari [56d69ca55](https://github.com/man612/Kasana/commit/56d69ca5551be8c630a2f89d5a25b3e9c4f321f0). **Selaraskan batas** menawarkan pilihan per kategori di setiap arah. Pratinjau menampilkan hasil pada tujuan sebelum konfirmasi. Uji API memeriksa satu kategori per arah, batas usang dan kepemilikan. Uji widget 320 dan 393 dp memeriksa pilihan, ikon, nominal rata kanan dan batal. Dua pengeluaran manual yang dikonfirmasi terpisah tetap punya dua ID meskipun nominal dan waktunya sama.
+
+120 uji Flutter host, 21 uji API sintetis dan 125 uji unit backend lulus. Kasus pemulihan dengan email simulasi dijalankan terpisah lewat HTTPS dan Chromium. Analisis Flutter, typecheck backend, lint, inventaris dan pemeriksaan diff lulus.
+
+- **Anggaran** Pasangan yang terverifikasi tetap berbasis kategori tunggal, rekening dan bulan dalam zona yang sama. Batas total lokal belum punya padanan langsung di kontrak rencana server. Baris gabungan dan penghapusan batas memerlukan aturan pemetaan serta konfirmasi tersendiri.
+- **Investasi, laporan dan data** Portofolio lokal dan buku investasi server masih terpisah. Valuasi serta peristiwa investasi privat, rincian pendorong kekayaan bersih, rentang laporan khusus, ekspor berkas dan pengelolaan impor lanjut masih terbuka. Inventaris dan cakupan teruji ada di [matriks](FLUTTER-PARITAS.md).
+- **Keamanan** Audit dependensi produksi npm di cabang ini melaporkan 3 tinggi (`css-select`, `domutils`, `ws`) dan 9 sedang. Temuan itu berasal dari pohon npm, terpisah dari paket Dart. Akses rincian Dependabot ditolak HTTP 403 oleh konektor. HTTPS dan tautan email diuji di host. TalkBack, Keystore, pemulihan setelah proses Android dimatikan, serta performa Moto G45 menunggu perangkat. iOS menunggu Mac.
+
 ## Flutter · kata sandi dan HTTPS lokal
 
 Lanjutan dari [a54d9f959](https://github.com/man612/Kasana/commit/a54d9f9591fb32b9c3191f1173aeba1efd6b695b). Perbaikan validasi jadwal itu menolak cicilan tanpa jumlah periode yang sah. Tiga uji jadwal lulus sesudah regresi CI `590f5138d`.

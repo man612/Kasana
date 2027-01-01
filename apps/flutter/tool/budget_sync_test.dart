@@ -105,13 +105,13 @@ void main() {
       api.request(
         put,
         method: 'PUT',
-        body: {...review.uploadBody, 'zone': 'WIT'},
+        body: {...review.uploadBody(), 'zone': 'WIT'},
       ),
       conflict,
     );
     final foreign = await login(other: true);
     await expectLater(
-      foreign.request(put, method: 'PUT', body: review.uploadBody),
+      foreign.request(put, method: 'PUT', body: review.uploadBody()),
       throwsA(
         isA<Refusal>().having((e) => e.status, 'status', anyOf(403, 404)),
       ),
@@ -123,7 +123,7 @@ void main() {
       body: {'scope': 'this_period', 'amount': 17000},
     );
     await expectLater(
-      api.request(put, method: 'PUT', body: review.uploadBody),
+      api.request(put, method: 'PUT', body: review.uploadBody()),
       conflict,
     );
     await expectLater(
@@ -132,18 +132,37 @@ void main() {
     );
     final changed = await load();
     expect(changed.pairs.map((p) => p.remote), [0, 17000]);
-    await link.applyBudget(changed, upload: true, active: active);
+    await link.applyBudget(
+      changed,
+      upload: true,
+      active: active,
+      selected: {0},
+    );
+    final partial = await load();
+    expect(partial.pairs.map((p) => p.remote), [23000, 17000]);
+    await link.applyBudget(partial, upload: true, active: active);
     expect((await load()).changes(true), isEmpty);
     await expectLater(
-      api.request(put, method: 'PUT', body: changed.uploadBody),
+      api.request(put, method: 'PUT', body: changed.uploadBody()),
       conflict,
     );
     await local.setLimits(month, [1, 2, 3]);
     final stale = await load();
     await local.setLimits(month, [2, 2, 3]);
     await expectLater(
-      link.applyBudget(stale, upload: false, active: active),
+      link.applyBudget(stale, upload: false, active: active, selected: {0}),
       conflict,
+    );
+    await link.applyBudget(
+      await load(),
+      upload: false,
+      active: active,
+      selected: {1},
+    );
+    final firstDownload = await db.preferences();
+    expect(
+      [firstDownload[limitKey(month, 0)], firstDownload[limitKey(month, 1)]],
+      [2, 34000],
     );
     await link.applyBudget(await load(), upload: false, active: active);
     final saved = await db.preferences();

@@ -45,14 +45,19 @@ class BudgetReview {
     this._rules,
   );
   String get base => '/budget-plans/$planId/periods/$periodId';
-  List<LimitPair> changes(bool upload) =>
-      pairs.where((p) => p.canCopy(upload)).toList();
-  Json get uploadBody => {
+  List<LimitPair> changes(bool upload, {Set<int>? selected}) => pairs
+      .where(
+        (p) =>
+            p.canCopy(upload) &&
+            (selected == null || selected.contains(p.category)),
+      )
+      .toList();
+  Json uploadBody({Set<int>? selected}) => {
     'name': name,
     'start': dayOf(month),
     'zone': zone,
     'accounts': accounts,
-    'changes': [for (final p in changes(true)) p._review],
+    'changes': [for (final p in changes(true, selected: selected)) p._review],
   };
 }
 
@@ -155,9 +160,13 @@ extension BudgetSync on BookBridge {
     BudgetReview seen, {
     required bool upload,
     required bool Function() active,
+    Set<int>? selected,
   }) async {
-    final changes = seen.changes(upload);
-    if (!active() || scope != seen.scope || changes.isEmpty) {
+    final changes = seen.changes(upload, selected: selected);
+    if (!active() ||
+        scope != seen.scope ||
+        changes.isEmpty ||
+        (selected != null && changes.length != selected.length)) {
       throw const Refusal(409);
     }
     final current = await reviewBudget(seen.planId, seen.periodId);
@@ -177,7 +186,7 @@ extension BudgetSync on BookBridge {
       final response = await server.session.request(
         '${seen.base}/review-limits',
         method: 'PUT',
-        body: seen.uploadBody,
+        body: seen.uploadBody(selected: {for (final p in changes) p.category}),
       ) as Json;
       final lines = rowsOf(response['lines']);
       if (scope != seen.scope ||

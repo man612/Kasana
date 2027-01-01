@@ -333,6 +333,19 @@ void main() {
           }
           await rejectsMovement(writerDay, 'Belanja bersama');
           expect(local.current.total, 88000);
+
+          // Two separately confirmed manual expenses may look identical.
+          final manualDay = writerDay.add(const Duration(days: 1));
+          await remote('Pembelian manual', -12000, manualDay);
+          await remote('Pembelian manual', -12000, manualDay);
+          final manual = await ServerBook.load(api);
+          expect(manual.account(a)['currentBalance'], 64000);
+          final purchases = await manual.journal(
+            bank: a,
+            search: 'Pembelian manual',
+          );
+          expect(purchases.map((p) => p['id']).toSet(), hasLength(2));
+          expect(local.current.total, 88000);
           await sync.db.close();
           return;
         }
