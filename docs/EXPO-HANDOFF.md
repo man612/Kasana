@@ -1,6 +1,14 @@
 # Lajur. • 1 Januari 2027 WIB
 
-## Flutter · kirim ulang terjadwal
+## Flutter · ringkasan server
+
+Lanjutan [f6c7d6ff9](https://github.com/man612/Kasana/commit/f6c7d6ff9a7a6608d8d51df0a6a10cdf652e648b), [CI lulus](https://github.com/man612/Kasana/actions/runs/53105448565). Buka nominal di Buku server lalu pilih **Ringkasan server**. Gunakan akun sintetis. [Panduan](../apps/flutter/README.md) dan [daftar migrasi](FLUTTER-PARITAS.md).
+
+- [Laporan](../apps/flutter/lib/data/overview.dart) membaca rekening tunai, rencana, tagihan dan enam bulan kekayaan. Aset ditambah kewajiban bertanda harus sama dengan kekayaan bersih per periode. Acuan harga tidak lengkap memicu peringatan.
+- [Uji API lokal](../apps/flutter/tool/server_test.dart) memeriksa kas Rp190.000, rencana, histori dan tagihan. [Uji 320 dp](../apps/flutter/test/server_widget_test.dart) memeriksa privasi, rekening lain, kewajiban negatif dan harga tidak lengkap. Teks tanggal dan nominal disediakan untuk aksesibilitas.
+- Lima ringkasan ini memerlukan server dan belum bisa diurutkan seperti widget lokal. Status sebelas widget kini dua lokal dan sembilan sebagian. Belum ada impor empat format yang dinonaktifkan di beta IDR, sinkronisasi penuh atau uji Moto G45.
+
+## Arsip · Flutter, kirim ulang terjadwal
 
 Lanjutan [de93b917b](https://github.com/man612/Kasana/commit/de93b917bfeb7c6e13ac356d9b4c806dcfe35e69). [Kirim ulang](../apps/flutter/README.md) membutuhkan pilihan pengguna untuk satu UUID. Tiga percobaan maksimum selama halaman aktif. Penundaan dibatalkan saat layar ditinggalkan. Tidak ada tugas latar atau pengiriman transaksi baru.
 

@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lajur/data/session.dart';
 import 'package:lajur/data/server_book.dart';
+import 'package:lajur/data/overview.dart';
 import 'package:lajur/data/reviewed.dart';
 import 'package:uuid/uuid.dart';
 
@@ -145,6 +146,10 @@ void main() {
       await book.submit(planned);
       book = await load();
       expect(book.total, 190000);
+      final overview = await ServerOverview.load(book);
+      expect(overview.cashTotal, 190000);
+      expect(overview.planned.single['note'], 'Besok');
+      expect(overview.points, isNotEmpty);
       final next = (await book.journal(planned: true)).single;
       await book.submit(
         book.draft(
@@ -307,6 +312,7 @@ void main() {
         await api.request('/subscriptions?isActive=true&sortBy=dueDate'),
       ).single;
       expect(bill['transactionType'], 'expense');
+      expect((await ServerOverview.load(book)).bills.single['name'], 'Bulanan');
       final period = bill['currentPeriod'];
       final billPath =
           "/subscriptions/${bill['id']}/periods/${period['id']}/pay";

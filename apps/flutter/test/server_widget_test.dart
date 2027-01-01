@@ -119,7 +119,49 @@ class _Fixture implements HttpClientAdapter {
         } else {
           result = [];
         }
+      case '/stats/net-worth-history':
+        result = {
+          'points': [
+            {
+              'date': '2026-12-31',
+              'netWorth': -10000,
+              'assetsTotal': 20000,
+              'liabilitiesTotal': -30000,
+            },
+            {
+              'date': '2027-01-01',
+              'netWorth': 45000,
+              'assetsTotal': 50000,
+              'liabilitiesTotal': -5000,
+            },
+          ],
+          'degraded': {'missingPrices': true},
+        };
+      case '/subscriptions':
+        result = [
+          {
+            'name': 'Internet',
+            'transactionType': 'expense',
+            'accountId': 'a1',
+            'currentPeriod': {'dueDate': '2027-01-04'},
+            'expectedAmount': 2000,
+            'expectedCurrencyCode': 'IDR',
+          },
+        ];
       case '/transactions':
+        if (options.path.contains('isPlanned=true')) {
+          result = [
+            {...row, 'note': 'Bayar parkir', 'isPlanned': true},
+            {
+              ...row,
+              'note': 'Rahasia',
+              'isPlanned': true,
+              'accountId': 'a2',
+              'userId': 2,
+            },
+          ];
+          break;
+        }
         result = [
           if (includeRows) ...[
             row,
@@ -389,9 +431,19 @@ void main() {
 
       await tap(find.text('Masuk'));
       expect(find.text('Rp50.000'), findsNothing);
+      expect(find.text('Ringkasan server'), findsNothing);
       await tap(find.byTooltip('Buka nominal'));
       expect(find.text('Rahasia'), findsNothing);
       expect(find.text('Rp50.000'), findsWidgets);
+      await tap(find.text('Ringkasan server'));
+      expect(find.text('Bayar parkir'), findsOneWidget);
+      expect(find.text('Internet'), findsOneWidget);
+      expect(find.text('Rahasia'), findsNothing);
+      expect(find.text('Rp45.000'), findsNWidgets(2));
+      expect(find.text('−Rp5.000'), findsOneWidget);
+      expect(find.text('Rekening tunai'), findsOneWidget);
+      expect(find.textContaining('Sebagian acuan harga'), findsOneWidget);
+      await tap(find.text('Tutup'));
       await tap(find.text('Catat di server'));
       await tap(find.text('Pengeluaran').last);
       await t.enterText(find.byKey(const ValueKey('remote-amount')), '2500');

@@ -32,14 +32,12 @@ extension _Resources on _ServerPageState {
     }
     final kind = _Family.values[choice];
     try {
-      final now = book.now;
-      final query = switch (kind) {
-        _Family.bills => '?isActive=true&sortBy=dueDate',
-        _Family.wealth =>
-          '?from=${dayOf(DateTime.utc(now.year, now.month - 5))}&to=${dayOf(now)}&granularity=monthly',
-        _ => '',
+      final pathForList = switch (kind) {
+        _Family.bills => '${kind.path}?isActive=true&sortBy=dueDate',
+        _Family.wealth => wealthRange(book.now),
+        _ => kind.path,
       };
-      final data = await api.request(kind.path + query);
+      final data = await api.request(pathForList);
       if (!mounted || hidden) return;
       if (kind == _Family.wealth) {
         final points = rowsOf((data as Json)['points']);
@@ -47,7 +45,7 @@ extension _Resources on _ServerPageState {
           context,
           kind.title,
           (c) => [
-            if (data['degraded'] == true)
+            if (data['degraded'] != null && data['degraded'] != false)
               txt('Sebagian harga acuan belum tersedia.', 13, lemon),
             if (points.isEmpty) txt('Belum ada histori.'),
             for (final point in points.reversed) ...[

@@ -10,6 +10,7 @@ import 'components.dart';
 import 'controller.dart';
 import 'data/bridge.dart';
 import 'data/organizer.dart';
+import 'data/overview.dart';
 import 'data/reviewed.dart';
 import 'data/session.dart';
 import 'data/server_book.dart';
@@ -19,6 +20,7 @@ part 'resources.dart';
 part 'exchange.dart';
 part 'access.dart';
 part 'organizer.dart';
+part 'overview.dart';
 
 const serverOrigin = String.fromEnvironment('LAJUR_API_ORIGIN');
 
@@ -395,6 +397,11 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
       gap(12),
       for (final a in book.accounts)
         info(a['name'], money(rupiah(a['currentBalance']))),
+      if (!hidden && pending.isEmpty)
+        TextButton(
+          onPressed: () => pick(showOverview),
+          child: const Text('Ringkasan server'),
+        ),
       if (!hidden && pending.isEmpty)
         TextButton(onPressed: addAccount, child: const Text('Tambah rekening')),
     ]),

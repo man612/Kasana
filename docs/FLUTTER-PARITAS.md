@@ -71,21 +71,23 @@ Kolom pertama memakai kunci dari [router](../packages/frontend/src/routes/index.
 
 ## Semua widget Expo
 
+Lima ringkasan tambahan tersedia di [Buku server](../apps/flutter/lib/overview.dart). Status sebagian karena [sumber datanya](../apps/flutter/lib/data/overview.dart) memerlukan sesi aktif dan belum bisa diurutkan di dasbor lokal. Periksa [uji server](../apps/flutter/tool/server_test.dart) dan [uji 320 dp](../apps/flutter/test/server_widget_test.dart).
+
 Acuan [katalog Expo](../apps/mobile/src/widgets.ts) dan [susunan Flutter](../apps/flutter/lib/dashboard.dart). Widget kategori dan tren berbagi satu blok. Pengaturan ukuran terpisah belum setara.
 
-| ID Expo                | Fungsi          | Status   | Padanan atau kekurangan                             |
-| ---------------------- | --------------- | -------- | --------------------------------------------------- |
-| balance-trend          | Dompet          | Sebagian | Saldo dan kartu tersedia. Verifikasi histori saldo. |
-| cash-flow              | Arus kas        | Lokal    | Pemilihan bulan, masuk dan keluar.                  |
-| spending-categories    | Porsi kategori  | Sebagian | Kategori terbesar di dasbor, detail pada Analisis.  |
-| net-flow               | Tren enam bulan | Sebagian | Arus bersih digabung dengan kategori.               |
-| latest-records         | Terbaru         | Lokal    | Lima transaksi terakhir semua waktu, buka Jurnal.   |
-| planned-overview       | Rencana         | Belum    | Perlu daftar transaksi mendatang.                   |
-| subscriptions-overview | Tagihan aktif   | Belum    | Perlu daftar jatuh tempo.                           |
-| budget                 | Anggaran        | Sebagian | Batas lokal dan sisa bulan terpilih.                |
-| cash-accounts          | Rekening tunai  | Belum    | Perlu klasifikasi tunai.                            |
-| assets-liabilities     | Aset dan utang  | Belum    | Perlu nilai aset dan kewajiban.                     |
-| net-worth              | Kekayaan bersih | Belum    | Perlu histori dan nilai gabungan.                   |
+| ID Expo                | Fungsi          | Status   | Padanan atau kekurangan                                                       |
+| ---------------------- | --------------- | -------- | ----------------------------------------------------------------------------- |
+| balance-trend          | Dompet          | Sebagian | Saldo dan kartu tersedia. Verifikasi histori saldo.                           |
+| cash-flow              | Arus kas        | Lokal    | Pemilihan bulan, masuk dan keluar.                                            |
+| spending-categories    | Porsi kategori  | Sebagian | Kategori terbesar di dasbor, detail pada Analisis.                            |
+| net-flow               | Tren enam bulan | Sebagian | Arus bersih digabung dengan kategori.                                         |
+| latest-records         | Terbaru         | Lokal    | Lima transaksi terakhir semua waktu, buka Jurnal.                             |
+| planned-overview       | Rencana         | Sebagian | Lima rencana pribadi nontransfer dari halaman awal server. Belum masuk saldo. |
+| subscriptions-overview | Tagihan aktif   | Sebagian | Lima tagihan aktif terjadwal di server, diurutkan menurut jatuh tempo.        |
+| budget                 | Anggaran        | Sebagian | Batas lokal dan sisa bulan terpilih.                                          |
+| cash-accounts          | Rekening tunai  | Sebagian | Total dan rincian rekening cash aktif yang masuk statistik server.            |
+| assets-liabilities     | Aset dan utang  | Sebagian | Aset dan kewajiban bertanda pada titik terakhir laporan server.               |
+| net-worth              | Kekayaan bersih | Sebagian | Riwayat server enam bulan, nilai bertanda dan peringatan harga tidak lengkap. |
 
 ## Urutan tindak lanjut di luar rute
 
