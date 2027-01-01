@@ -9,6 +9,34 @@ import 'package:lajur/data/protected.dart';
 import 'reviewed_test.dart' show Memory;
 
 void main() {
+  test(
+    'SQLCipher v6 mempertahankan izin tanpa menciptakan entri tertahan',
+    () async {
+      final dir = await Directory.systemTemp.createTemp();
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File('${dir.path}/versi6.db');
+      final vault = Memory();
+      final db = await openProtected(file, vault);
+      await db.account(0, const Account('Saku', 10000, 0));
+      final rule = IncomingRule(
+        'pemilik',
+        'asal',
+        0,
+        '2026-01-01T00:00:00Z',
+        'izin',
+        {'makan': 0},
+      );
+      await db.allow(rule, () => true);
+      await db.customStatement('DROP TABLE incoming_holds');
+      await db.customStatement('PRAGMA user_version=6');
+      await db.close();
+      final migrated = await openProtected(file, vault);
+      addTearDown(migrated.close);
+      expect((await migrated.rules('pemilik')).single.revision, rule.revision);
+      expect(await migrated.held(rule), isEmpty);
+      expect((await migrated.read()).total, 10000);
+    },
+  );
   test('SQLCipher v5 menjaga tautan dan tidak memberi izin otomatis', () async {
     final dir = await Directory.systemTemp.createTemp();
     addTearDown(() => dir.delete(recursive: true));
@@ -18,6 +46,7 @@ void main() {
     await db.account(0, const Account('Saku', 10000, 0));
     final old = Line('Tertaut', -1500, 0, 0, DateTime.now().toUtc(), 'Tunai');
     await db.receive('pemilik', 'lama', old, 'asal');
+    await db.customStatement('DROP TABLE incoming_holds');
     await db.customStatement('DROP TABLE incoming');
     await db.customStatement('PRAGMA user_version=5');
     await db.close();

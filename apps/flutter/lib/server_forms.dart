@@ -397,6 +397,7 @@ extension _Transactions on _ServerPageState {
   Future<void> detail(Json row) async {
     final source = row['accountId'] as String;
     final copy = copies[row['id']];
+    final held = heldEntries.where((e) => e.remote == row['id']).firstOrNull;
     final editable =
         row['installmentPart'] != true &&
         row['transferNature'] == 'not_transfer' &&
@@ -407,7 +408,7 @@ extension _Transactions on _ServerPageState {
       if (editable && planned) 'Konfirmasi rencana',
       if (editable && !planned) ...[
         if (copy == null && bridge?.eligible(row) == true)
-          'Salin ke buku lokal',
+          held == null ? 'Salin ke buku lokal' : 'Bandingkan di perangkat',
         'Koreksi',
         'Atur tag',
         if (row['transactionType'] == 'expense') 'Refund',
@@ -446,6 +447,9 @@ extension _Transactions on _ServerPageState {
     if (!mounted || result == null) return;
     if (result == 'Periksa salinan lokal' && copy != null) {
       return reviewCopy(copy);
+    }
+    if (result == 'Bandingkan di perangkat' && held != null) {
+      return compareHeld(held);
     }
     if (result == 'Salin ke buku lokal') return receiveRemote(row);
     if (result == 'Atur tag') {

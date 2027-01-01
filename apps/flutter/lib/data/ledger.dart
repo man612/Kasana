@@ -15,7 +15,7 @@ class Ledger extends GeneratedDatabase {
   Ledger(super.executor);
   Ledger.open(File file) : super(NativeDatabase.createInBackground(file));
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
   Future<void> _corrections() async {
     // Old copies have no verified remote account. Never infer it from a name.
     await customStatement('ALTER TABLE links ADD COLUMN source TEXT');
@@ -53,9 +53,10 @@ class Ledger extends GeneratedDatabase {
       await _planningTables();
       await _investments();
       await _incoming();
+      await _holds();
     },
     onUpgrade: (_, from, to) async {
-      if (from < 1 || from > 5 || to != 6) {
+      if (from < 1 || from > 6 || to != 7) {
         throw StateError('Versi buku belum didukung');
       }
       if (from == 1) {
@@ -67,6 +68,7 @@ class Ledger extends GeneratedDatabase {
       if (from < 4) await _planningTables();
       if (from < 5) await _investments();
       await _incoming();
+      await _holds();
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys=ON'),
   );
@@ -154,9 +156,23 @@ class Ledger extends GeneratedDatabase {
           ],
         );
         if (n != 1) throw StateError('Bukti tidak sesuai buku');
+        await customStatement(
+          'DELETE FROM incoming_holds WHERE remote=? AND revision IN (SELECT revision FROM incoming WHERE scope=?)',
+          [remote, scope],
+        );
       });
   Future<void> receive(String scope, String remote, Line line, String source) =>
       transaction(() async {
+        if (await customSelect(
+              '''SELECT 1 FROM incoming_holds h JOIN incoming i ON h.revision=i.revision WHERE i.scope=? AND h.remote=? LIMIT 1''',
+              variables: [
+                Variable.withString(scope),
+                Variable.withString(remote),
+              ],
+            ).getSingleOrNull() !=
+            null) {
+          throw StateError('Transaksi mirip perlu diperiksa');
+        }
         await record(line);
         await reserve(scope, line.id, line.id, source: source);
         await confirm(scope, line.id, remote);

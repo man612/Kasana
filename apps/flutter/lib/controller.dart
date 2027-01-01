@@ -192,15 +192,37 @@ class BookController extends Notifier<Book> {
     Book seen,
     IncomingRule rule,
     List<IncomingEntry> rows,
-    bool Function() active,
-  ) => _enqueue(() async {
+    bool Function() active, {
+    Set<String> holds = const {},
+  }) => _enqueue(() async {
     if (!identical(state, seen) || !active()) throw StateError('Buku berubah');
     var next = state.refresh(workspace.clock());
     for (final row in rows) {
       next = next.post(row.line);
     }
-    await workspace.store!.receiveBatch(rule, rows, active);
-    state = next;
+    await workspace.store!.receiveBatch(rule, rows, active, holds: holds);
+    if (rows.isNotEmpty) state = next;
+  });
+
+  Future<void> decideIncoming(
+    Book seen,
+    IncomingRule rule,
+    IncomingEntry entry,
+    Line? existing,
+    bool Function() active,
+  ) => _enqueue(() async {
+    if (!identical(state, seen) || !active()) throw StateError('Buku berubah');
+    final next = state.refresh(workspace.clock());
+    next.validateLine(entry.line);
+    if (existing != null &&
+        (!seen.lines.contains(existing) ||
+            seen.scheduledEntries.contains(existing.id) ||
+            seen.date(existing) != seen.date(entry.line))) {
+      throw StateError('Catatan berubah');
+    }
+    final result = existing == null ? next.post(entry.line) : next;
+    await workspace.store!.decide(rule, entry, existing, active);
+    state = result;
   });
 
   Future<void> receive(

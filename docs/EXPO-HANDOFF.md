@@ -1,6 +1,15 @@
-# Lajur. • 1 Januari 2027 WIB
+# Lajur. • 2 Januari 2027 WIB
 
-## Flutter · izin salin transaksi masuk
+## Flutter · perbandingan transaksi mirip
+
+Lanjutan [708cec07b](https://github.com/man612/Kasana/commit/708cec07b38648041c91142b3f3d52de914e5eaa) di `product/flutter-indonesia`. [Layar dan video](review-flutter-indonesia/cocok/README.md) · [Matriks](FLUTTER-PARITAS.md)
+
+- [Bandingkan transaksi](../apps/flutter/lib/match_review.dart) dari Buku server atau detail jurnal. Konfirmasi mempertahankan saldo melalui tautan atau menambah transaksi terpisah. Tombol Kembali kembali ke pilihan. Mode privat menutup seluruh isi buku termasuk nama rekening dan catatan. Tes pohon semantik host tidak menggantikan uji TalkBack.
+- [SQLCipher v7](../apps/flutter/lib/data/incoming_store.dart) menyimpan ID tertahan per revisi izin. Satu keputusan tidak melepaskan transaksi lain. [Uji API dua sesi](../apps/flutter/tool/incoming_test.dart) menolak versi berubah, membuktikan saldo tetap saat ditautkan, penahanan lintas buka ulang dan idempotensi penyalinan terpisah. Server tetap memakai API tahap sebelumnya.
+- Flutter analyze bersih, 88 tes host dan 7 uji integrasi lulus. Dua APK profile ARM64 diperiksa statis. Tangkapan 320 × 640 dan 393 × 852 dp serta 212 bingkai gerak 320 dp dari Flutter host, tanpa zoom. Belum ada perangkat ADB, pengujian HTTPS pada Android atau iOS.
+- Lanjutkan sinkronisasi keluar berbasis izin, perlindungan konflik metadata, pembalikan periode tagihan dan penautan pembayaran lama. Periksa dampak penautan keliru sebelum merancang pelepasan tautan. Jangan mengaktifkan pengiriman tanpa persetujuan eksplisit.
+
+## Arsip · Flutter, izin salin transaksi masuk
 
 Lanjutan [b16b58fd9](https://github.com/man612/Kasana/commit/b16b58fd95a8dde2cb49bfb5f2b01694619d2217) di `product/flutter-indonesia`. [Bukti dan batas](review-flutter-indonesia/masuk/README.md) · [Matriks](FLUTTER-PARITAS.md)
 

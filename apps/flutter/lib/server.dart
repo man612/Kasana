@@ -25,6 +25,7 @@ part 'bills.dart';
 part 'loans.dart';
 part 'exchange.dart';
 part 'incoming.dart';
+part 'match_review.dart';
 part 'copy_report.dart';
 part 'access.dart';
 part 'organizer.dart';
@@ -70,6 +71,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
   Map<String, CopyReview> copies = {};
   CopyReport? copyReport;
   String incomingStatus = '';
+  List<IncomingMatch> heldEntries = const [];
   int scanNumber = 0;
   bool scanFailed = false;
   @override
@@ -146,6 +148,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
   void clear() {
     stopRetries();
     snapshot = null;
+    heldEntries = const [];
     billCheck = null;
     billMatches = null;
     copies = {};
@@ -202,6 +205,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
         scanNumber++;
         copyReport = null;
         incomingStatus = '';
+        heldEntries = const [];
         scanFailed = false;
       }
       busy = true;
@@ -219,7 +223,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
             e is Refusal && const {0, 408, 503, 504}.contains(e.status);
         notice = explain(e);
       }
-      if (authenticated && mounted) {
+      if (authenticated && mounted && !hidden) {
         pending = await api.queue.pending();
         if (unconfirmed && pendingSchedule != null && !hidden) {
           notice = '';
@@ -540,6 +544,26 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
     });
   }
 
+  void togglePrivacy() {
+    stopRetries();
+    setState(() {
+      hidden = !hidden;
+      if (hidden) {
+        notice = '';
+        search = '';
+        offset = 0;
+        scanNumber++;
+        copyReport = null;
+        heldEntries = const [];
+        incomingStatus = '';
+        copies = {};
+        rows = [];
+        ready = false;
+      }
+    });
+    if (!hidden) reload();
+  }
+
   String money(int n) => hidden ? '••••••' : rp(n);
   List<Widget> signIn() => [
     if (restoreFailed)
@@ -736,6 +760,12 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
       ),
       gap(10),
       group([
+        if (heldEntries.isNotEmpty)
+          menuRow(
+            'Periksa ${heldEntries.length} transaksi mirip',
+            LucideIcons.arrow_left_right,
+            () => pick(reviewHeld),
+          ),
         if (copyReport case final report? when report.total > 0)
           reportRow(report),
         if (scanFailed)
@@ -872,21 +902,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
         actions: authenticated && !busy && !picking
             ? [
                 IconButton(
-                  onPressed: () {
-                    stopRetries();
-                    if (!hidden && search.isNotEmpty) {
-                      run(() async {
-                        hidden = true;
-                        search = '';
-                        offset = 0;
-                      });
-                    } else {
-                      setState(() => hidden = !hidden);
-                      if (!hidden) {
-                        reload();
-                      }
-                    }
-                  },
+                  onPressed: togglePrivacy,
                   tooltip: hidden ? 'Buka nominal' : 'Samarkan nominal',
                   icon: Icon(hidden ? LucideIcons.eye_off : LucideIcons.eye),
                 ),
@@ -930,6 +946,29 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
                     ],
                     if (!authenticated)
                       ...signIn()
+                    else if (hidden)
+                      group([
+                        gap(14),
+                        const Icon(LucideIcons.eye_off, size: 26, color: muted),
+                        gap(12),
+                        Center(child: txt('Buku disamarkan', 17, white, 630)),
+                        gap(8),
+                        Text(
+                          'Saldo, rekening dan transaksi tersembunyi. Salin otomatis dijeda.',
+                          textAlign: TextAlign.center,
+                          style: face(14, c: muted),
+                        ),
+                        gap(16),
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(0, 48),
+                            backgroundColor: raised,
+                          ),
+                          onPressed: togglePrivacy,
+                          child: txt('Tampilkan buku', 14, white, 610),
+                        ),
+                        gap(10),
+                      ])
                     else if (ready)
                       ...content()
                     else

@@ -132,6 +132,65 @@ void main() {
       await expectLater(local.revise(local.current, bread), throwsStateError);
       expect(await sync.pull(saved, active: active), (added: 0, review: 1));
       expect(local.current.trash, isEmpty);
+      await post(a, 'Kopi kedua', delta: -9000);
+      List<IncomingMatch> choices = [];
+      Future<IncomingResult> refresh() =>
+          sync.pull(saved, active: active, onHeld: (rows) => choices = rows);
+      expect(await refresh(), (added: 0, review: 2));
+      final old = choices.singleWhere((m) => m.line.title == 'Kopi');
+      final coffee = (await sync.candidatesFor(old, sync.book)).single;
+      final remote = await ServerBook.load(phone);
+      await remote.submit(
+        remote.draft(
+          'edit',
+          a,
+          row: (await remote.journal(search: 'Kopi'))
+              .singleWhere((row) => row['id'] == old.remote),
+          payload: {'amount': 9000, 'note': 'Kopi berubah'},
+        ),
+      );
+      await expectLater(
+        sync.resolveMatch(old, sync.book, existing: coffee, active: active),
+        throwsA(isA<Refusal>()),
+      );
+      expect((await sync.db.held(saved)).length, 2);
+      expect(await refresh(), (added: 0, review: 2));
+      final changed = choices.singleWhere(
+        (m) => m.line.title == 'Kopi berubah',
+      );
+      await sync.resolveMatch(
+        changed,
+        sync.book,
+        existing: coffee,
+        active: active,
+      );
+      expect((await sync.db.held(saved)).length, 1);
+      expect(await sync.available(), isEmpty);
+      expect(local.current.total, 88000);
+      expect(
+        (await sync.scan(active: active))!.changes.single.old.title,
+        'Kopi sendiri',
+      );
+      await sync.db.close();
+      local = await open();
+      sync = await bridge();
+      expect(await refresh(), (added: 0, review: 1));
+      final second = choices.single;
+      expect(second.line.title, 'Kopi kedua');
+      expect(await sync.candidatesFor(second, sync.book), isEmpty);
+      await sync.resolveMatch(
+        second,
+        sync.book,
+        existing: null,
+        active: active,
+      );
+      expect(await refresh(), (added: 0, review: 0));
+      expect(local.current.total, 79000);
+      expect(await sync.db.held(saved), isEmpty);
+      await expectLater(
+        sync.resolveMatch(second, sync.book, existing: null, active: active),
+        throwsA(isA<Refusal>()),
+      );
       await sync.db.revoke(saved);
       await post(a, 'Setelah dicabut');
       await expectLater(
@@ -146,7 +205,7 @@ void main() {
         ),
         (added: 0, review: 0),
       );
-      expect((await sync.db.read()).total, 88000);
+      expect((await sync.db.read()).total, 79000);
       await sync.db.close();
     },
   );

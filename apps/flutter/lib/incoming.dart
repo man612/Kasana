@@ -7,13 +7,18 @@ extension _IncomingSettings on _ServerPageState {
     bool visible() =>
         current() && !busy && !picking && ready && billCheck == null;
     var added = 0, review = 0, failed = 0;
+    final held = <IncomingMatch>[];
     for (final rule in rules) {
       if (!visible()) {
         failed++;
         continue;
       }
       try {
-        final result = await link.pull(rule, active: visible);
+        final result = await link.pull(
+          rule,
+          active: visible,
+          onHeld: held.addAll,
+        );
         added += result.added;
         review += result.review;
       } catch (e) {
@@ -25,6 +30,10 @@ extension _IncomingSettings on _ServerPageState {
     final fresh = added > 0 && !planned ? await link.compare(rows) : null;
     if (!mounted || !current()) return;
     if (fresh != null) copies = fresh;
+    heldEntries = List.unmodifiable(
+      held..sort((a, b) => b.line.at.compareTo(a.line.at)),
+    );
+    review -= heldEntries.length;
     warnIncoming(
       [
         if (added > 0) '$added disalin ke perangkat',

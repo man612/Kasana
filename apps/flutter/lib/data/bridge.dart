@@ -152,6 +152,10 @@ class BookBridge {
       throw const Refusal(422);
     }
     final id = row['id'] as String;
+    // A stale journal must not bypass the duplicate comparison.
+    for (final rule in await db.rules(scope)) {
+      if ((await db.held(rule)).contains(id)) throw const Refusal(409);
+    }
     final fresh = await _verified(row, id);
     await local.receive(
       scope,

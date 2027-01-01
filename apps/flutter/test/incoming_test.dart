@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -223,7 +225,204 @@ void main() {
     expect(api.calls, calls);
     expect(link.book.total, 1000000);
   });
+  test(
+    'Kecocokan terdahulu bertahan sesudah edit lokal, batal dan pencabutan',
+    () async {
+      final api = _Feed();
+      final link = await _setup(api);
+      bool active() => true;
+      final old = Line(
+        'Pagi',
+        -12000,
+        0,
+        0,
+        DateTime.utc(2025, 1, 1, 18),
+        'QRIS',
+      );
+      await link.local.post(old);
+      await link.enableIncoming('a', 0, active: active);
+      final rule = (await link.db.rules(link.scope)).single;
+      api.count = 1;
+      late IncomingMatch match;
+      Future<IncomingResult> check() =>
+          link.pull(rule, active: active, onHeld: (r) => match = r.single);
+      expect(await check(), (added: 0, review: 1));
+      final seen = link.book;
+      await expectLater(
+        link.db.receive(link.scope, match.remote, match.line, 'a'),
+        throwsStateError,
+      );
+      expect((await link.candidatesFor(match, seen)).single.id, old.id);
+      await link.local.revise(
+        seen,
+        old,
+        replacement: Line('Baru', -14500, 0, 0, old.at, old.via, id: old.id),
+      );
+      await expectLater(
+        link.resolveMatch(match, seen, existing: old, active: active),
+        throwsA(isA<Refusal>()),
+      );
+      expect(await check(), (added: 0, review: 1));
+      expect(await link.candidatesFor(match, link.book), isEmpty);
+      await expectLater(
+        link.resolveMatch(match, link.book, existing: old, active: active),
+        throwsA(isA<Refusal>()),
+      );
+      var checks = 0;
+      await expectLater(
+        link.db.decide(
+          rule,
+          (remote: match.remote, line: match.line),
+          null,
+          () => ++checks < 2,
+        ),
+        throwsStateError,
+      );
+      expect((await link.db.read()).total, 985500);
+      expect(await link.db.held(rule), {match.remote});
+      api.during = () => link.db.revoke(rule);
+      await expectLater(
+        link.resolveMatch(match, link.book, existing: null, active: active),
+        throwsA(isA<Refusal>()),
+      );
+      expect(await link.db.held(rule), isEmpty);
+      expect(
+        (await link.db.customSelect('SELECT * FROM incoming_holds').get()),
+        isEmpty,
+      );
+      expect((await link.db.read()).total, 985500);
+    },
+  );
+  testWidgets('Dua entri serupa · pilih ID dan salin terpisah di 320 dp', (
+    t,
+  ) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(320, 640);
+    addTearDown(t.view.reset);
+    final api = _Feed();
+    final link = await _setup(api);
+    for (final name in ['Sarapan A', 'Sarapan B']) {
+      await link.local.post(
+        Line(name, -12000, 0, 0, DateTime.utc(2025, 1, 2), 'QRIS'),
+      );
+    }
+    await link.enableIncoming('a', 0, active: () => true);
+    api.count = 2;
+    await t.pumpWidget(
+      page(GlobalKey(), ServerPage(api, hidden: false, local: link.local)),
+    );
+    await t.pumpAndSettle();
+    Future<void> tap(Finder f) async {
+      await t.ensureVisible(f.last);
+      await t.pumpAndSettle();
+      await t.tap(f.last);
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+    }
+
+    await tap(find.text('Periksa 2 transaksi mirip'));
+    await tap(find.textContaining('#000001'));
+    expect(find.text('Sarapan B'), findsOneWidget);
+    await tap(find.text('Ini transaksi berbeda'));
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('Bandingkan transaksi'), findsOneWidget);
+    expect(link.book.total, 976000);
+    await tap(find.text('Ini transaksi berbeda'));
+    await tap(find.text('Salin sebagai transaksi baru'));
+    expect(link.book.total, 964000);
+    expect((await link.db.matches(link.scope, [api.id(0), api.id(1)])).keys, [
+      api.id(1),
+    ]);
+    expect(find.text('Periksa 1 transaksi mirip'), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
   for (final width in [320, 393]) {
+    testWidgets('Bandingkan · tautkan atau salin di $width dp', (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
+      addTearDown(t.view.reset);
+      final api = _Feed();
+      final link = await _setup(api);
+      await link.local.post(
+        Line(
+          'Bubur ayam',
+          -12000,
+          0,
+          0,
+          DateTime.utc(2025, 1, 2, 0, 3),
+          'Tunai',
+        ),
+      );
+      await link.enableIncoming('a', 0, active: () => true);
+      api.count = 1;
+      final shot = GlobalKey();
+      await t.pumpWidget(
+        page(shot, ServerPage(api, hidden: false, local: link.local)),
+      );
+      await t.pumpAndSettle();
+      final record =
+          width == 320 &&
+          Platform.environment['MATCH_MOTION'] == '1' &&
+          Platform.environment['RECEIPT_OUT'] != null;
+      var frame = 0;
+      Future<void> sample(int frames) async {
+        if (!record) return;
+        for (var i = 0; i < frames; i++) {
+          await t.pump(const Duration(milliseconds: 40));
+          await capture(
+            t,
+            shot,
+            width,
+            'frame-${(frame++).toString().padLeft(3, '0')}',
+          );
+        }
+      }
+
+      await sample(16);
+      Future<void> tap(Finder f) async {
+        if (f.last.hitTestable().evaluate().isEmpty) {
+          await t.ensureVisible(f.last);
+        }
+        await t.pumpAndSettle();
+        await t.tap(f.last);
+        await sample(28);
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+      }
+
+      Future<void> choose(String text) => tap(find.text(text));
+      const review = 'Periksa 1 transaksi mirip';
+      await choose(review);
+      await capture(t, shot, width, 'bandingkan');
+      await choose('Ini transaksi berbeda');
+      expect(find.text('Rp976.000'), findsOneWidget);
+      await capture(t, shot, width, 'terpisah');
+      await choose('Kembali');
+      expect(link.book.total, 988000);
+      expect(find.text('Bandingkan transaksi'), findsOneWidget);
+      await choose('Bubur ayam');
+      await capture(t, shot, width, 'tautkan');
+      await choose('Tautkan tanpa menyalin');
+      expect(link.book.total, 988000);
+      expect(link.book.lines.single.title, 'Bubur ayam');
+      expect(find.text(review), findsNothing);
+      expect(await link.available(), isEmpty);
+      await tap(find.byTooltip('Samarkan nominal'));
+      expect(find.text('Bubur ayam'), findsNothing);
+      expect(find.text('Sarapan'), findsNothing);
+      expect(find.text('Buku disamarkan'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(
+          RegExp(r'Bubur ayam|Sarapan|Harian|Saku utama|988.000|12.000'),
+        ),
+        findsNothing,
+      );
+      await capture(t, shot, width, 'privat');
+      await tap(find.byTooltip('Buka nominal'));
+      expect(link.book.total, 988000);
+      await t.pumpWidget(const SizedBox.shrink());
+    });
     testWidgets('Pilihan, salinan, privasi dan matikan di $width dp', (
       t,
     ) async {

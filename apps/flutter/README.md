@@ -136,6 +136,12 @@ Pada varian Buku server, buka **Salin otomatis**. Pilih pasangan rekening dan pe
 
 Izin mencakup transaksi pribadi biasa dengan kategori server yang dipetakan pada saat persetujuan. Buku memperbarui saldo lokal saat membuka atau memuat ulang halaman server yang terlihat, termasuk saat kembali dari privasi. Status tertunda perlu diperiksa kembali. Perangkat tidak otomatis mengunggah, mengganti atau menghapus catatan. Matikan per rekening lewat menu yang sama atau **Matikan salinan otomatis** di pengaturan perangkat saat luring. [Bukti dan batas](../../docs/review-flutter-indonesia/masuk/README.md).
 
+### Tinjau transaksi mirip
+
+Dalam Buku server pilih **Periksa transaksi mirip** untuk catatan searah dengan nilai dan hari lokal yang sama di rekening pasangan. Bandingkan waktu, metode, kategori dan catatan. Pilih kandidat untuk mempertahankan saldo atau **Ini transaksi berbeda** untuk menghitung dampak penambahan. Kembali dari konfirmasi mengembalikan pilihan tanpa menyimpan. Penautan mengunci catatan terhadap penghapusan mandiri. Koreksi nominal dan catatan dilakukan terpisah lewat Buku server.
+
+[SQLCipher v7](lib/data/incoming_store.dart) mempertahankan ID yang tertahan selama izin berlaku, termasuk saat salah satu kandidat berubah atau sudah tertaut. Buku yang disamarkan menyembunyikan isi dan menjeda pemeriksaan. [Layar, rekaman dan pengujian](../../docs/review-flutter-indonesia/cocok/README.md).
+
 ### Salin transaksi setelah diperiksa
 
 1. Buka **Kirim dari buku lokal**, pilih transaksi dan petakan rekening server secara eksplisit. Untuk transfer pilih dua rekening berbeda. Periksa tanggal, kategori dan saldo lalu tekan **Kirim transaksi**. Saldo awal tidak dikirim. UUID percobaan disimpan di SQLite, antrean menunggu bukti sebelum transaksi keluar dari daftar.

@@ -1,6 +1,16 @@
 part of 'bridge.dart';
 
 typedef IncomingResult = ({int added, int review});
+
+class IncomingMatch {
+  final IncomingRule rule;
+  final Json _row;
+  final Line line;
+  String get remote => _row['id'];
+  IncomingMatch._(this.rule, Json row, this.line)
+    : _row = Map.unmodifiable(row);
+}
+
 const _supported = ['food', 'transportation', 'shopping', 'income'];
 
 extension Incoming on BookBridge {
@@ -61,6 +71,7 @@ extension Incoming on BookBridge {
   Future<IncomingResult> pull(
     IncomingRule rule, {
     required bool Function() active,
+    void Function(List<IncomingMatch>)? onHeld,
   }) async {
     final seen = book;
     bool current() => active() && scope == rule.scope && identical(seen, book);
@@ -89,6 +100,8 @@ extension Incoming on BookBridge {
     }
     final mapping = incomingCategories;
     final rows = <IncomingEntry>[];
+    final prior = await db.held(rule);
+    final held = <IncomingMatch>[];
     final boundary = DateTime.parse(rule.since);
     String? cursor;
     var review = 0;
@@ -134,8 +147,13 @@ extension Incoming on BookBridge {
           }
           final line = _newLine(row, rule.bank, index);
           final d = seen.local(line.at);
-          if (line.at.isAfter(local.workspace.clock().toUtc()) ||
+          if (line.at.isAfter(local.workspace.clock().toUtc())) {
+            review++;
+            continue;
+          }
+          if (prior.contains(id) ||
               candidates.contains((line.value, d.year, d.month, d.day))) {
+            held.add(IncomingMatch._(rule, row, line));
             review++;
             continue;
           }
@@ -145,7 +163,74 @@ extension Incoming on BookBridge {
       if (!page['hasNext']) break;
     }
     await check();
-    if (rows.isNotEmpty) await local.receiveBatch(seen, rule, rows, active);
+    final holds = {for (final match in held) match.remote}..removeAll(prior);
+    if (rows.isNotEmpty || holds.isNotEmpty) {
+      await local.receiveBatch(seen, rule, rows, active, holds: holds);
+    }
+    onHeld?.call(List.unmodifiable(held));
     return (added: rows.length, review: review);
+  }
+
+  Future<List<Line>> candidatesFor(IncomingMatch match, Book seen) async {
+    if (scope != match.rule.scope || !identical(seen, book)) {
+      throw const Refusal(409);
+    }
+    final linked = await db.linked(scope);
+    return [
+      for (final entry in seen.lines)
+        if (!entry.transfer &&
+            entry.bank == match.rule.bank &&
+            entry.value == match.line.value &&
+            seen.date(entry) == seen.date(match.line) &&
+            !linked.contains(entry.id) &&
+            !seen.scheduledEntries.contains(entry.id))
+          entry,
+    ];
+  }
+
+  // Match on exact remote version and an explicitly selected local UUID.
+  // Never infer identity from a date, title or amount.
+  Future<void> resolveMatch(
+    IncomingMatch match,
+    Book seen, {
+    required Line? existing,
+    required bool Function() active,
+  }) async {
+    final rule = match.rule;
+    bool current() => active() && scope == rule.scope && identical(seen, book);
+    Future<void> check() async {
+      if (!current() ||
+          (await server.session.queue.pending()).isNotEmpty ||
+          await BillCheck.pending(server.session) != null ||
+          !(await db.held(rule)).contains(match.remote) ||
+          !current()) {
+        throw const Refusal(409);
+      }
+    }
+
+    await check();
+    if (existing != null &&
+        !(await candidatesFor(match, seen)).contains(existing)) {
+      throw const Refusal(409);
+    }
+    final fresh = BookBridge(local, await ServerBook.load(server.session));
+    if (!current() ||
+        fresh.incomingCategories[match._row['categoryId']] !=
+            match.line.category) {
+      throw const Refusal(409);
+    }
+    final verified = await fresh._verified(match._row, match.remote);
+    if (verified['accountId'] != rule.source ||
+        rule.mapping[verified['categoryId']] != match.line.category) {
+      throw const Refusal(409);
+    }
+    await check();
+    await local.decideIncoming(
+      seen,
+      rule,
+      (remote: match.remote, line: match.line),
+      existing,
+      current,
+    );
   }
 }
