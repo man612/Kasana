@@ -6,6 +6,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:uuid/uuid.dart';
 
 import 'book.dart';
+import 'book_day.dart';
 import 'components.dart';
 import 'controller.dart';
 import 'data/bills.dart';
@@ -22,6 +23,7 @@ import 'data/server_book.dart';
 part 'server_forms.dart';
 part 'resources.dart';
 part 'bills.dart';
+part 'server_zone.dart';
 part 'loans.dart';
 part 'exchange.dart';
 part 'incoming.dart';
@@ -38,7 +40,14 @@ class ServerPage extends StatefulWidget {
   final ServerSession session;
   final bool hidden;
   final BookController? local;
-  const ServerPage(this.session, {super.key, required this.hidden, this.local});
+  final DateTime Function() clock;
+  const ServerPage(
+    this.session, {
+    super.key,
+    required this.hidden,
+    this.local,
+    this.clock = DateTime.now,
+  });
   @override
   State<ServerPage> createState() => _ServerPageState();
 }
@@ -196,7 +205,13 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
   }
 
   void warnIncoming(String text) => setState(() => incomingStatus = text);
-  void warn(String text) => setState(() => notice = text);
+  void warn(String text) {
+    // Quick checks can finish without run(). Keep their feedback visible
+    // even when the tapped menu item was below the fold.
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    setState(() => notice = text);
+  }
+
   Future<void> changeView(Future<void> Function() task) =>
       run(task, refreshLinks: false);
 
@@ -807,9 +822,32 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
       ),
     ],
     group([
-      gap(12),
-      txt('Saldo rekening · ${zones[book.zone]}', 12, muted),
-      figure(money(book.total), 26),
+      if (!hidden && pending.isEmpty && billCheck == null) ...[
+        gap(6),
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  txt('Saldo rekening', 14, muted, 600),
+                  if (money(book.total).length <= 9) ...[
+                    gap(3),
+                    figure(money(book.total), 26),
+                  ],
+                ],
+              ),
+            ),
+            gap(6),
+            zoneButton(),
+          ],
+        ),
+        if (money(book.total).length > 9) figure(money(book.total), 26),
+      ] else ...[
+        gap(12),
+        txt('Saldo rekening · ${zones[book.zone]}', 13, muted),
+        figure(money(book.total), 26),
+      ],
       gap(12),
       for (final a in book.accounts)
         info(a['name'], money(rupiah(a['currentBalance']))),

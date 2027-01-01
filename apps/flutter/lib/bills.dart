@@ -1,9 +1,102 @@
 part of 'server.dart';
 
 String _billDate(String? day) =>
-    day == null ? 'Tanpa jadwal' : dateLabel(DateTime.parse(day));
+    day == null ? 'Tanpa jadwal' : dateLabel(DateTime.parse("${day}T00:00Z"));
+
+DueTiming? _due(Json? period, DateTime today) {
+  if (period == null ||
+      !const {'upcoming', 'overdue'}.contains(period['status'])) {
+    return null;
+  }
+  return DueTiming.compare(
+    DateTime.parse("${period['dueDate']}T00:00:00Z"),
+    today,
+  );
+}
+
+Color _dueInk(DueTiming? timing) => switch (timing) {
+  DueTiming.late => lemon,
+  DueTiming.today => corn,
+  _ => muted,
+};
 
 extension _Bills on _ServerPageState {
+  Widget billLine(Json row, DateTime day, {VoidCallback? select}) {
+    final active = row['isActive'] == true;
+    final period = row['currentPeriod'] as Json?;
+    final timing = active ? _due(period, day) : null;
+    final state = active
+        ? (timing?.label ?? 'Aktif')
+        : book.canResumeBill(row)
+        ? 'Nonaktif · Kelola jadwal'
+        : 'Nonaktif · Lihat riwayat';
+    final due = _billDate(period?['dueDate']);
+    final amount = row['expectedAmount'] == null
+        ? ''
+        : rp(rupiah(row['expectedAmount']) * (select == null ? -1 : 1));
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        txt(row['name'], 15, white, 620),
+        gap(4),
+        txt(state, 13, _dueInk(timing), 560),
+        gap(6),
+        Wrap(
+          spacing: 10,
+          runSpacing: 4,
+          children: [
+            txt(due, 13, muted),
+            if (amount.isNotEmpty) txt(amount, 14, white, 600),
+          ],
+        ),
+      ],
+    );
+    if (select == null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        child: content,
+      );
+    }
+    return button(
+      "${row['name']}, $state, $due, $amount",
+      select,
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+        child: Row(
+          children: [
+            Expanded(child: content),
+            gap(8),
+            const Icon(LucideIcons.chevron_right, size: 18, color: muted),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget billList(BuildContext c, Iterable<Json> items) => BookDay(
+    zone: book.zone,
+    clock: widget.clock,
+    builder: (day) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          gap(18),
+          txt('Hari ini · ${dateLabel(day)} ${zones[book.zone]}', 13, muted),
+          gap(8),
+          if (items.isNotEmpty)
+            group(
+              [
+                for (final item in items)
+                  billLine(item, day, select: () => Navigator.pop(c, item)),
+              ],
+              color: raised,
+              pad: 12,
+            ),
+        ],
+      );
+    },
+  );
+
   Widget billSummary({
     required String name,
     required String? source,
@@ -84,30 +177,35 @@ extension _Bills on _ServerPageState {
     final period = row['currentPeriod'];
     final id = row['accountId'];
     final active = row['isActive'] == true;
-    final overdue = period?['status'] == 'overdue';
+
     final payable =
         active &&
         billCheck == null &&
-        period != null &&
+        const {'upcoming', 'overdue'}.contains(period?['status']) &&
         sources.containsKey(id) &&
         row['expectedAmount'] != null &&
         row['expectedCurrencyCode'] == 'IDR' &&
         row['autoRecord'] == false &&
         row['transactionType'] == 'expense';
-    final summary = billSummary(
-      name: row['name'],
-      source: id,
-      frequency: row['frequency'],
-      due: period?['dueDate'],
-      amount: row['expectedAmount'] == null
-          ? null
-          : rupiah(row['expectedAmount']),
-      state: !active
-          ? 'Nonaktif'
-          : overdue
-          ? 'Lewat jatuh tempo'
-          : 'Aktif',
-      tone: !active || overdue ? lemon : mint,
+    final summary = BookDay(
+      zone: book.zone,
+      clock: widget.clock,
+      builder: (day) {
+        final timing = active ? _due(period, day) : null;
+        return billSummary(
+          name: row['name'],
+          source: id,
+          frequency: row['frequency'],
+          due: period?['dueDate'],
+          amount: row['expectedAmount'] == null
+              ? null
+              : rupiah(row['expectedAmount']),
+          state: !active
+              ? 'Nonaktif'
+              : '${timing?.label ?? "Aktif"} · ${zones[book.zone]}',
+          tone: active ? _dueInk(timing) : muted,
+        );
+      },
     );
     final action = await sheet<String>(
       context,
@@ -373,34 +471,58 @@ extension _Bills on _ServerPageState {
         (c) => [
           txt(row['name'], 16, white, 650),
           if (page.periods.isEmpty) txt('Tidak ada periode di halaman ini.'),
-          for (final p in page.periods) ...[
-            gap(14),
-            txt(_billDate(p['dueDate']), 14, white, 650),
-            txt(
-              switch (p['status']) {
-                'paid' when p['transactionInTrash'] == true =>
-                  'Transaksi di sampah',
-                'paid' when p['transactionId'] == null =>
-                  'Ditandai lunas tanpa transaksi',
-                'paid' => 'Lunas',
-                'skipped' => 'Dilewati',
-                'upcoming' => 'Belum dibayar',
-                'overdue' => 'Lewat jatuh tempo',
-                _ => 'Status belum diketahui',
-              },
-              14,
-              p['transactionInTrash'] == true || p['status'] == 'overdue'
-                  ? lemon
-                  : muted,
+          BookDay(
+            zone: book.zone,
+            clock: widget.clock,
+            builder: (day) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                gap(4),
+                txt(
+                  'Hari ini · ${dateLabel(day)} ${zones[book.zone]}',
+                  13,
+                  muted,
+                ),
+                for (final p in page.periods) ...[
+                  gap(14),
+                  txt(_billDate(p['dueDate']), 14, white, 650),
+                  txt(
+                    switch (p['status']) {
+                      'paid' when p['transactionInTrash'] == true =>
+                        'Transaksi di sampah',
+                      'paid' when p['transactionId'] == null =>
+                        'Ditandai lunas tanpa transaksi',
+                      'paid' => 'Lunas',
+                      'skipped' => 'Dilewati',
+                      'upcoming' || 'overdue' when row['isActive'] != true =>
+                        'Jadwal nonaktif',
+                      'upcoming' || 'overdue' => switch (_due(p, day)) {
+                        DueTiming.later => 'Belum dibayar',
+                        final timing? => timing.label,
+                        null => 'Status belum diketahui',
+                      },
+                      _ => 'Status belum diketahui',
+                    },
+                    14,
+                    p['transactionInTrash'] == true
+                        ? lemon
+                        : row['isActive'] == true
+                        ? _dueInk(_due(p, day))
+                        : muted,
+                  ),
+                  if (p == correction)
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
+                      onPressed: () => Navigator.pop(c, -1),
+                      icon: const Icon(LucideIcons.undo_2, size: 18),
+                      label: const Text('Buka ulang periode'),
+                    ),
+                ],
+              ],
             ),
-            if (p == correction)
-              TextButton.icon(
-                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                onPressed: () => Navigator.pop(c, -1),
-                icon: const Icon(LucideIcons.undo_2, size: 18),
-                label: const Text('Buka ulang periode'),
-              ),
-          ],
+          ),
           gap(12),
           if (start > 0)
             TextButton(

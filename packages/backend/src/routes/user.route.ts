@@ -32,7 +32,7 @@ import {
 } from '@controllers/user-settings/ai-feature-settings';
 import getUserSettings from '@controllers/user-settings/get-settings';
 import { getOnboarding, updateOnboarding } from '@controllers/user-settings/onboarding';
-import patchUserSettings from '@controllers/user-settings/patch-settings';
+import patchUserSettings, { changeBookZone } from '@controllers/user-settings/patch-settings';
 import updateUserSettings from '@controllers/user-settings/update-settings';
 import {
   deleteUser,
@@ -52,11 +52,7 @@ import { authenticateSession } from '@middlewares/better-auth';
 import { blockDemoUsers } from '@middlewares/block-demo-users';
 import { checkBaseCurrencyLock } from '@middlewares/check-base-currency-lock';
 import { requireFeature, requireFireSettingsAccess } from '@middlewares/entitlements';
-import {
-  aiConnectionModelsRateLimit,
-  aiConnectionProbeRateLimit,
-  dataExportRateLimit,
-} from '@middlewares/rate-limit';
+import { aiConnectionModelsRateLimit, aiConnectionProbeRateLimit, dataExportRateLimit } from '@middlewares/rate-limit';
 import { Router } from 'express';
 
 const router = Router({});
@@ -94,6 +90,7 @@ router.delete('/currency/rates', checkBaseCurrencyLock, removeUserCurrencyExchan
 router.get('/settings', getUserSettings);
 router.put('/settings', updateUserSettings);
 router.patch('/settings', requireFireSettingsAccess, patchUserSettings);
+router.patch('/settings/timezone', changeBookZone);
 
 // Onboarding (Quick Start)
 router.get('/settings/onboarding', getOnboarding);

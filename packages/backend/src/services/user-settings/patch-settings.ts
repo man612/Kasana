@@ -4,7 +4,8 @@ import {
   FIRE_VIEW_KEYS,
   type FireSettings,
 } from '@bt/shared/types';
-import { ValidationError } from '@js/errors';
+import type { IndonesiaZone } from '@common/utils/indonesia-zone';
+import { ConflictError, ValidationError } from '@js/errors';
 import { type SettingsPatchSchema, type SettingsSchema, ZodSettingsSchema } from '@models/user-settings.model';
 import isEqual from 'lodash/isEqual';
 import omit from 'lodash/omit';
@@ -45,7 +46,15 @@ const recordFireHistory = ({
  * tabs.
  */
 export const patchUserSettings = withTransaction(
-  async ({ userId, patch }: { userId: number; patch: SettingsPatchSchema }): Promise<RedactedSettingsSchema> => {
+  async ({
+    userId,
+    patch,
+    expectedZone,
+  }: {
+    userId: number;
+    patch: SettingsPatchSchema;
+    expectedZone?: IndonesiaZone;
+  }): Promise<RedactedSettingsSchema> => {
     const safePatch = stripServiceOwnedSlices({ settings: patch });
 
     // Ensure the row exists (race-safe), then serialize the read-modify-write:
@@ -53,6 +62,12 @@ export const patchUserSettings = withTransaction(
     // (guarded by the unique index) when this call inserted it. A bare FOR
     // UPDATE can't help the first write for a fresh user — no row to lock yet.
     const [existing] = await getOrCreateUserSettings({ userId });
+
+    // Compare under the same row lock as the write. A stale device must
+    // refresh its calendar before changing the owner's shared time zone.
+    if (expectedZone !== undefined && (existing.settings.timezone ?? 'WIB') !== expectedZone) {
+      throw new ConflictError({ message: 'Zona buku server sudah berubah.' });
+    }
 
     const merged = mergeIntoStoredSettings({ stored: existing.settings, incoming: safePatch });
 

@@ -1,6 +1,15 @@
 # Lajur. • 2 Januari 2027 WIB
 
-## Flutter · koreksi periode dan pembayaran lama
+## Flutter · zona akun dan tanggal tagihan
+
+Lanjutan [d59611eeb](https://github.com/man612/Kasana/commit/d59611eeb003f1c390834aca038eb9d1ad1d8ab4) di `product/flutter-indonesia`. [Bukti layar, video dan pengujian](review-flutter-indonesia/zona/README.md) · [Matriks](FLUTTER-PARITAS.md) · [CI tahap sebelumnya lulus](https://github.com/man612/Kasana/actions/runs/53176275423).
+
+- Pasangkan Flutter dan API dari revisi yang sama. [Pilih zona akun](../apps/flutter/lib/server_zone.dart) dari saldo Buku server. Zona buku lokal tetap terpisah. [API](../packages/backend/src/services/user-settings/patch-settings.ts) membandingkan zona sebelumnya sebelum menulis di bawah kunci baris pengaturan. Kontrak Expo lama dipertahankan. Tidak ada migrasi database.
+- [Jam buku](../apps/flutter/lib/book_day.dart) memperbarui status tagihan pada tengah malam WIB, WITA atau WIT serta saat kembali dari latar. Pemilihan zona dapat mengubah bulan laporan. Nominal, waktu transaksi dan tanggal jatuh tempo tetap. Status mentah layanan dipertahankan saat memeriksa konflik. [Resolver server lama](../packages/backend/src/services/subscriptions/resolve-period-status.ts) serta pengingat dan pencatatan otomatis masih memakai UTC.
+- Analisis Flutter, format Dart, typecheck backend, lint dan format tiga berkas TypeScript lulus. 110 tes host dan 13 integrasi API terisolasi lulus. Uji host 320 dan 393 dp tanpa zoom. Moto G45, HTTPS di HP, TalkBack dan iOS belum teruji.
+- Berikutnya, tinjau pembayaran pinjaman yang telah ada di jurnal. [Penautan lama](../packages/backend/src/services/loans/link-loan-payments.service.ts) mengubah pengeluaran menjadi transfer ke rekening pinjaman dan dapat menerima kelebihan bayar setelah konfirmasi. Periksa pokok, bunga, keterkaitan ganda, koreksi dan konflik dua sesi tanpa mencatat pengeluaran kedua. Jangan memperlakukan bunga sebagai pelunasan pokok. Lanjutkan peninjauan transaksi sebelum izin sinkronisasi, penyelarasan anggaran, akses akun dan uji perangkat. Jangan aktifkan pengiriman notifikasi, gabungkan ke main atau rilis.
+
+## Arsip · Flutter, koreksi periode dan pembayaran lama
 
 Lanjutan [a2b665967](https://github.com/man612/Kasana/commit/a2b6659670a09bcdda6a20a032488106356fb3dd) di `product/flutter-indonesia`. [Bukti, layar, video dan prosedur uji](review-flutter-indonesia/periode/README.md) · [Matriks](FLUTTER-PARITAS.md) · [CI tahap sebelumnya lulus](https://github.com/man612/Kasana/actions/runs/53174673130).
 

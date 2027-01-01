@@ -75,41 +75,41 @@ extension _Resources on _ServerPageState {
           if (kind != _Family.trash)
             LajurAction('Tambah', () => Navigator.pop(c, <String, dynamic>{})),
           if (items.isEmpty) ...[gap(16), txt('Belum ada data.', 13, muted)],
-          for (final row in items)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: txt(switch (kind) {
-                _Family.categories => _category(row),
-                _Family.vehicles => '${row['make']} ${row['model']}',
-                _Family.trash => row['transactions'][0]['note'] ?? 'Transaksi',
-                _ => row['name'],
-              }, 14),
-              subtitle: txt(
-                switch (kind) {
-                  _Family.debts =>
-                    'Sisa ${rp(-rupiah(row['currentBalance']))} · ${row['loanDetails']['interestRate']}% per tahun',
-                  _Family.bills when row['isActive'] == false =>
-                    book.canResumeBill(row)
-                        ? 'Nonaktif · Kelola jadwal'
-                        : 'Nonaktif · Lihat riwayat',
-                  _Family.bills =>
-                    '${_billDate(row['currentPeriod']?['dueDate'])} · ${row['expectedAmount'] == null ? '—' : rp(rupiah(row['expectedAmount']))}',
-                  _Family.goals =>
-                    '${row['insights'] == null ? '—' : rp(rupiah(row['insights']['currentValue']))} dari ${rp(rupiah(row['targetAmount']))}',
-                  _Family.vehicles =>
-                    '${row['year']} · ${row['currentMileage'] ?? 0} km',
+          if (kind == _Family.bills)
+            billList(c, items)
+          else
+            for (final row in items)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: txt(switch (kind) {
+                  _Family.categories => _category(row),
+                  _Family.vehicles => '${row['make']} ${row['model']}',
                   _Family.trash =>
-                    'Kedaluwarsa ${dayOf(DateTime.parse(row['expiresAt']))}',
-                  _Family.budgets => 'Mulai ${row['anchorDate']}',
-                  _Family.investments => 'Lihat posisi',
-                  _Family.categories || _Family.tags => 'Ubah nama',
-                  _ => '',
-                },
-                12,
-                muted,
+                    row['transactions'][0]['note'] ?? 'Transaksi',
+                  _ => row['name'],
+                }, 14),
+                subtitle: txt(
+                  switch (kind) {
+                    _Family.debts =>
+                      'Sisa ${rp(-rupiah(row['currentBalance']))} · ${row['loanDetails']['interestRate']}% per tahun',
+                    _Family.goals =>
+                      '${row['insights'] == null ? '—' : rp(rupiah(row['insights']['currentValue']))} dari ${rp(rupiah(row['targetAmount']))}',
+                    _Family.vehicles =>
+                      '${row['year']} · ${row['currentMileage'] ?? 0} km',
+                    _Family.trash =>
+                      'Kedaluwarsa ${dayOf(DateTime.parse(row['expiresAt']))}',
+                    _Family.budgets => 'Mulai ${row['anchorDate']}',
+                    _Family.investments => 'Lihat posisi',
+                    _Family.categories || _Family.tags => 'Ubah nama',
+                    _ => '',
+                  },
+                  12,
+                  muted,
+                ),
+                onTap: kind == _Family.goals
+                    ? null
+                    : () => Navigator.pop(c, row),
               ),
-              onTap: kind == _Family.goals ? null : () => Navigator.pop(c, row),
-            ),
         ],
       );
       if (!mounted || selected == null) return;

@@ -17,3 +17,21 @@ export default createController(schema, async ({ user, body }) => {
 
   return { data };
 });
+
+const zone = z.enum(['WIB', 'WITA', 'WIT']);
+
+// Keep the original Expo PATCH contract intact. Return only the field the
+// caller reviewed, never other settings or connection metadata.
+export const changeBookZone = createController(
+  z.object({
+    body: z.strictObject({ before: zone, after: zone }).refine(({ before, after }) => before !== after),
+  }),
+  async ({ user, body }) => {
+    const updated = await userSettingsService.patchUserSettings({
+      userId: user.id,
+      expectedZone: body.before,
+      patch: { timezone: body.after },
+    });
+    return { data: { timezone: updated.timezone } };
+  },
+);

@@ -57,7 +57,8 @@ class Schedule {
   bool get finished => interval == IntervalPlan.once && history.isNotEmpty;
   bool get active => !stopped && !finished;
   DateTime get due => interval.date(template.at, finished ? 0 : history.length);
-  bool ready(Book book) => active && !due.isAfter(dayOfMonth(book.current));
+  bool ready(Book book) => readyOn(book.current);
+  bool readyOn(DateTime day) => active && !due.isAfter(dayOfMonth(day));
 
   Line payment(DateTime instant, int amount) {
     if (amount <= 0 || amount > maxValue) {

@@ -188,3 +188,21 @@ Untuk merekam ulang di host, jalankan dari apps/flutter dengan dependensi terkun
 RECEIPT_OUT=/tmp/lajur-periode PERIOD_MOTION=1 flutter test --no-pub test/server_widget_test.dart --plain-name 'Koreksi periode'
 ffmpeg -framerate 25 -i /tmp/lajur-periode/320-frame-%03d.png -c:v libx264 -pix_fmt yuv420p -crf 15 -movflags +faststart /tmp/lajur-periode/320-tautkan.mp4
 ```
+
+## Zona buku dan hari jatuh tempo
+
+Di **Buku server**, ketuk zona di samping saldo. Jam di setiap baris menunjukkan waktu saat panel dibuka. Pilih WIB, WITA atau WIT, periksa perubahan lalu simpan. Semua sesi akun memakai pengaturan yang sama setelah memuat ulang. Buku di perangkat tetap mengikuti pengaturan lokal. Tombol disembunyikan ketika nominal disamarkan atau ada operasi tertunda yang perlu diperiksa.
+
+Gunakan API dari revisi yang sama. Flutter mengirim zona yang terakhir dibaca dan pilihan baru melalui `PATCH /user/settings/timezone`. Jika sesi lain sudah mengubahnya, aplikasi memuat ulang pilihan terkini. Bila respons hilang, periksa pilihan yang tersimpan sebelum mencoba lagi. Kontrak Expo tetap tersedia. Bulan transaksi di dekat tengah malam bisa berubah saat berganti zona. Saldo, waktu asli transaksi serta tanggal kalender tagihan tetap.
+
+Label tagihan terbuka mengikuti pergantian hari dan dihitung ulang saat aplikasi aktif kembali. Tanggal jatuh tempo lokal mengaktifkan Catat dan Lewati di detail jadwal. Pergantian hari tidak mencatat pembayaran. Pengingat dan pencatatan otomatis layanan lama di luar cakupan.
+
+Lihat [bukti dan batas](../../docs/review-flutter-indonesia/zona/README.md). Untuk mereproduksi tampilan di host dari `apps/flutter` jalankan
+
+```sh
+mkdir -p /tmp/lajur-zona
+RECEIPT_OUT=/tmp/lajur-zona ZONE_MOTION=1 flutter test --no-pub test/book_day_test.dart
+ffmpeg -framerate 25 -i /tmp/lajur-zona/320-frame-%03d.png -c:v libx264 -pix_fmt yuv420p -crf 15 -movflags +faststart /tmp/lajur-zona/320-zona.mp4
+```
+
+Untuk seluruh integrasi setelah server uji terisolasi siap, jalankan `flutter test --no-pub --concurrency=1 tool/*_test.dart`. [Kasus zona](tool/server_zone_test.dart) memerlukan dua akun sintetis yang dibuat oleh tes.

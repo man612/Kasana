@@ -18,7 +18,14 @@ class ServerBook {
   final ServerSession session;
   final List<Json> accounts, categories;
   final int zone;
-  ServerBook._(this.session, this.accounts, this.categories, this.zone);
+  final String _scope;
+  ServerBook._(
+    this.session,
+    this.accounts,
+    this.categories,
+    this.zone,
+    this._scope,
+  );
   static Future<ServerBook> load(ServerSession session) async {
     final owner = session.owner;
     final results = await Future.wait([
@@ -27,7 +34,10 @@ class ServerBook {
       session.request('/categories'),
       session.request('/user/settings'),
     ]);
-    if ((results.first as Json)['id'] != owner.actor) throw const Refusal(403);
+    if (session.owner.scope != owner.scope ||
+        (results.first as Json)['id'] != owner.actor) {
+      throw const Refusal(403);
+    }
     final accounts = rowsOf(results[1])
         .where(
           (a) =>
@@ -41,7 +51,29 @@ class ServerBook {
     }
     final zone = zones.indexOf((results[3] as Json)['timezone'] ?? 'WIB');
     if (zone < 0) throw const Refusal(422);
-    return ServerBook._(session, accounts, rowsOf(results[2]), zone);
+    return ServerBook._(
+      session,
+      accounts,
+      rowsOf(results[2]),
+      zone,
+      owner.scope,
+    );
+  }
+
+  Future<void> changeZone(int next) async {
+    if (session.owner.scope != _scope) throw const Refusal(403);
+    if (next < 0 || next >= zones.length || next == zone) {
+      throw const Refusal(422);
+    }
+    final result = await session.request(
+      '/user/settings/timezone',
+      method: 'PATCH',
+      body: {'before': zones[zone], 'after': zones[next]},
+    );
+    if (session.owner.scope != _scope) throw const Refusal(403);
+    if (result is! Json || result['timezone'] != zones[next]) {
+      throw const Refusal(502);
+    }
   }
 
   List<Json> get usable => accounts

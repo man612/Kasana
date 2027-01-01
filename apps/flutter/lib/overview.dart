@@ -138,11 +138,14 @@ extension _ServerOverview on _ServerPageState {
         card('Tagihan aktif', LucideIcons.target, [
           txt('Maksimal lima tanggal jatuh tempo terdekat.', 12, muted),
           if (data.bills.isEmpty) txt('Belum ada tagihan terjadwal.'),
-          for (final b in data.bills)
-            item(
-              b['name'],
-              b['currentPeriod']['dueDate'],
-              b['expectedAmount'] == null ? null : -rupiah(b['expectedAmount']),
+          if (data.bills.isNotEmpty)
+            BookDay(
+              zone: current.zone,
+              clock: widget.clock,
+              builder: (day) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [for (final b in data.bills) billLine(b, day)],
+              ),
             ),
         ]),
         gap(12),

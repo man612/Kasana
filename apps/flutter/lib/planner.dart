@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'book.dart';
+import 'book_day.dart';
 import 'components.dart';
 import 'controller.dart';
 
@@ -79,7 +80,7 @@ class _PlannerState extends ConsumerState<PlannerPage> {
 
   Future<void> inspect(Book book, Schedule plan) async {
     final row = plan.template;
-    final ready = plan.ready(book);
+
     final action = await sheet<String>(
       context,
       row.title,
@@ -90,15 +91,42 @@ class _PlannerState extends ConsumerState<PlannerPage> {
         info('Kategori', categories[row.category]),
         info('Pembayaran', row.via),
         info('Frekuensi', plan.interval.label),
-        if (plan.active) info('Jatuh tempo', dateLabel(plan.due)),
-        if (ready) ...[
-          LajurAction('Catat periode ini', () => Navigator.pop(c, 'record')),
-          TextButton(
-            onPressed: () => Navigator.pop(c, 'skip'),
-            child: const Text('Lewati periode'),
+        if (plan.active)
+          BookDay(
+            zone: book.zone,
+            clock: controller.workspace.clock,
+            builder: (day) {
+              final timing = DueTiming.compare(plan.due, day);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  info('Jatuh tempo', dateLabel(plan.due)),
+                  if (plan.readyOn(day)) ...[
+                    txt(
+                      '${timing.label} · ${zones[book.zone]}',
+                      14,
+                      timing == DueTiming.late ? lemon : corn,
+                      600,
+                    ),
+                    gap(12),
+                    LajurAction(
+                      'Catat periode ini',
+                      () => Navigator.pop(c, 'record'),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.pop(c, 'skip'),
+                      child: const Text('Lewati periode'),
+                    ),
+                  ] else
+                    txt(
+                      'Bisa dicatat mulai tanggal jatuh tempo (${zones[book.zone]}).',
+                      13,
+                      muted,
+                    ),
+                ],
+              );
+            },
           ),
-        ] else if (plan.active)
-          txt('Bisa dicatat mulai tanggal jatuh tempo.', 13, muted),
         if (plan.active)
           TextButton(
             onPressed: () => Navigator.pop(c, 'stop'),
@@ -221,7 +249,16 @@ class _PlannerState extends ConsumerState<PlannerPage> {
                       children: [
                         txt(line.title, 15, white, 620),
                         gap(4),
-                        txt(status, 12, s.ready(book) ? lemon : muted),
+                        txt(status, 13, muted),
+                        if (s.ready(book)) ...[
+                          gap(4),
+                          txt(
+                            DueTiming.compare(s.due, book.current).label,
+                            13,
+                            lemon,
+                            600,
+                          ),
+                        ],
                         gap(6),
                         figure(
                           line.transfer ? rp(line.value.abs()) : line.signed,

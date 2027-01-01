@@ -524,7 +524,15 @@ void main() {
           vault,
           adapter: fixture,
         );
-        await t.pumpWidget(MaterialApp(home: ServerPage(api, hidden: true)));
+        await t.pumpWidget(
+          MaterialApp(
+            home: ServerPage(
+              api,
+              hidden: true,
+              clock: () => DateTime.utc(2027, 1, 2),
+            ),
+          ),
+        );
         await t.pumpAndSettle();
       }
 
