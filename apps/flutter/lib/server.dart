@@ -510,6 +510,25 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
         ),
         gap(12),
       ],
+      if (const {
+        'linkPrincipal',
+        'unlinkPrincipal',
+      }.contains(pending.first['body']?['operation'])) ...[
+        txt(
+          pending.first['body']['operation'] == 'linkPrincipal'
+              ? 'Menautkan pokok'
+              : 'Melepas tautan pokok',
+          14,
+          white,
+          620,
+        ),
+        info('Pinjaman', pending.first['body']['payload']['loanName']),
+        info(
+          'Pokok',
+          rp(rupiah(pending.first['body']['payload']['principal'])),
+        ),
+        gap(8),
+      ],
       if (pendingSchedule case final title?) ...[
         txt(title, 13, muted),
         if (scheduleName is String) txt(scheduleName, 16, white, 620),

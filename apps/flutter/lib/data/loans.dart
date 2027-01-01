@@ -90,6 +90,8 @@ extension LoanBook on ServerBook {
       if (item['loanId'] != loan['id'] ||
           item['original'] is! String ||
           item['cancelled'] is! bool ||
+          (item['linked'] == true &&
+              (interest != 0 || item['cancelled'] == true)) ||
           !usable.any((a) => a['id'] == item['source']) ||
           principal <= 0 ||
           interest < 0 ||
@@ -109,6 +111,7 @@ extension LoanBook on ServerBook {
     if (!ownsLoan(loan) || loan['id'] != item['loanId']) {
       throw const Refusal(403);
     }
+    if (item['linked'] == true) throw const Refusal(409);
     final restore = item['cancelled'] as bool;
     final balance = rupiah(loan['currentBalance']);
     if (account(loan['id'])['currentBalance'] != balance ||
@@ -126,6 +129,65 @@ extension LoanBook on ServerBook {
         {'id': r['id'], 'version': r['version']},
     ];
     return command;
+  }
+
+  bool principalCandidate(Json loan, Json tx) {
+    final time = DateTime.tryParse(tx['time'] ?? '')?.toUtc();
+    final amount = tx['amount'];
+    return ownsLoan(loan) &&
+        usable.any((a) => a['id'] == tx['accountId']) &&
+        tx['userId'] == session.owner.actor &&
+        tx['currencyCode'] == 'IDR' &&
+        tx['transactionType'] == 'expense' &&
+        tx['transferNature'] == 'not_transfer' &&
+        tx['isPlanned'] == false &&
+        tx['isPending'] != true &&
+        tx['deletedAt'] == null &&
+        tx['reviewVersion'] is String &&
+        tx['refundLinked'] != true &&
+        tx['installmentPart'] != true &&
+        tx['isBalanceAdjustment'] != true &&
+        tx['paymentParentId'] == null &&
+        (tx['paymentParts'] as List?)?.isNotEmpty != true &&
+        (tx['splits'] as List?)?.isNotEmpty != true &&
+        amount is int &&
+        amount > 0 &&
+        amount <= -rupiah(loan['currentBalance']) &&
+        time != null &&
+        !time.isAfter(DateTime.now().toUtc()) &&
+        dayOf(time).compareTo(loan['loanDetails']['balanceAnchorDate']) >= 0;
+  }
+
+  Json principalCommand(Json loan, Json row, {required bool unlink}) {
+    if (!ownsLoan(loan) ||
+        account(loan['id'])['currentBalance'] != loan['currentBalance']) {
+      throw const Refusal(409);
+    }
+    if (unlink
+        ? row['linked'] != true ||
+              row['loanId'] != loan['id'] ||
+              row['interest'] != 0 ||
+              row['cancelled'] != false ||
+              rowsOf(row['rows']).length != 2
+        : !principalCandidate(loan, row)) {
+      throw const Refusal(409);
+    }
+    final source = row[unlink ? 'source' : 'accountId'] as String;
+    final cmd = draft(
+      unlink ? 'unlinkPrincipal' : 'linkPrincipal',
+      source,
+      second: loan['id'],
+      row: unlink ? null : row,
+      payload: {
+        'principal': rupiah(row[unlink ? 'principal' : 'amount']),
+        'sourceName': account(source)['name'],
+        'loanName': loan['name'],
+        'anchor': loan['loanDetails']['balanceAnchorDate'],
+        'original': unlink ? row['original'] : null,
+      },
+    );
+    if (unlink) cmd['body']['rows'] = rowsOf(row['rows']);
+    return cmd;
   }
 
   Json installment({

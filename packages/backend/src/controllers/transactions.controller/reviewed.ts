@@ -117,6 +117,21 @@ const commandSchema = z.discriminatedUnion('operation', [
       .min(1)
       .max(20),
   }),
+  ...(['linkPrincipal', 'unlinkPrincipal'] as const).map((operation) =>
+    z.strictObject({
+      ...review,
+      operation: z.literal(operation),
+      accounts: review.accounts.length(2),
+      rows: review.rows.length(operation === 'linkPrincipal' ? 1 : 2),
+      payload: z.strictObject({
+        principal: rupiah.positive(),
+        sourceName: z.string().min(1).max(255),
+        loanName: z.string().min(1).max(255),
+        anchor: dateBound(),
+        original: uuid.nullable(),
+      }),
+    }),
+  ),
   z.strictObject({
     ...review,
     operation: z.literal('loanPlan'),

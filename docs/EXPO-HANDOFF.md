@@ -1,6 +1,15 @@
 # Lajur. • 2 Januari 2027 WIB
 
-## Flutter · zona akun dan tanggal tagihan
+## Flutter · tautkan pokok lama dan lepas tanpa mengubah kas
+
+Lanjutan [32e9227ed](https://github.com/man612/Kasana/commit/32e9227ed7e9a579b3b25f93d91c518222162208) di `product/flutter-indonesia`. [Perhitungan, layar dan gerak](review-flutter-indonesia/pokok/README.md) · [Matriks](FLUTTER-PARITAS.md) · [CI tahap sebelumnya lulus](https://github.com/man612/Kasana/actions/runs/53208248249).
+
+- Pasangkan Flutter dan API dari revisi yang sama. [Tautkan pokok lama](../apps/flutter/lib/loans.dart) memakai pengeluaran khusus pokok dari jurnal pemilik. Bila bunga sudah terpisah, catatan bunganya tetap. Jangan tautkan total campuran. **Kelola cicilan → Lepas tautan** mengembalikan jenis pengeluaran tanpa pengembalian uang. Cicilan baru tetap mendukung pokok dan bunga bersama.
+- [Perintah server](../packages/backend/src/services/transactions/reviewed-principal.ts) memakai saldo dan versi baris terkunci, nama, tanggal acuan UTC dan bukti asal. Pengeluaran sumber tidak didebit dua kali. Pelepasan hanya berlaku untuk hasil penautan ini. Perintah pembatalan cicilan baru ditolak untuk pengeluaran tertaut. Tidak ada perubahan skema database.
+- Analisis Flutter, format Dart, typecheck backend, lint dan format empat berkas TypeScript lulus. 112 tes host dan 14 kasus HTTP terisolasi lulus. Uji tambahan membuka ulang sesi setelah commit dan memulihkan bukti tanpa POST ulang. Layar Flutter host 320 dan 393 dp tanpa zoom. Moto G45, TalkBack, HTTPS di perangkat dan iOS belum teruji.
+- Berikutnya, uji pencatatan ganda sebelum persetujuan. [Pemindaian masuk](../packages/backend/src/services/transactions/incoming.ts) membatasi createdAt sesudah izin. [Pengiriman otomatis](../apps/flutter/lib/data/outgoing.dart) membandingkan transaksi tertaut hasil pemindaian. Uji transaksi sebelum izin dengan nominal sama dan saldo tidak berubah, lakukan pemeriksaan di server tanpa mengimpor riwayat atau menggabungkan transaksi atas dasar kemiripan saja. Lanjutkan juga anggaran, akses akun dan sisa matriks. Jangan aktifkan pengiriman notifikasi, gabungkan ke main atau rilis.
+
+## Arsip · Flutter, zona akun dan tanggal tagihan
 
 Lanjutan [d59611eeb](https://github.com/man612/Kasana/commit/d59611eeb003f1c390834aca038eb9d1ad1d8ab4) di `product/flutter-indonesia`. [Bukti layar, video dan pengujian](review-flutter-indonesia/zona/README.md) · [Matriks](FLUTTER-PARITAS.md) · [CI tahap sebelumnya lulus](https://github.com/man612/Kasana/actions/runs/53176275423).
 

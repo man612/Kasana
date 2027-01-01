@@ -33,7 +33,14 @@ extension _Loans on _ServerPageState {
         gap(16),
         if (left > 0) ...[
           LajurAction('Catat cicilan', () => Navigator.pop(c, 'pay')),
-          gap(14),
+          if (pending.isEmpty)
+            TextButton.icon(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: () => Navigator.pop(c, 'link'),
+              icon: const Icon(LucideIcons.link, size: 18),
+              label: const Text('Tautkan pokok lama'),
+            ),
+          gap(8),
         ],
         FilledButton.icon(
           style: FilledButton.styleFrom(
@@ -105,6 +112,7 @@ extension _Loans on _ServerPageState {
       ],
     );
     if (action == null || !mounted || hidden) return;
+    if (action == 'link') return choosePrincipal(loan);
     if (action == 'manage') return manageInstallments(loan);
     if (action == 'pay') return recordInstallment(loan);
     if (action == 'plan') return setLoanPlan(loan);
@@ -131,6 +139,154 @@ extension _Loans on _ServerPageState {
     );
   }
 
+  Future<void> choosePrincipal(Json loan) async {
+    final generation = _generation;
+    int offset = 0;
+    while (active(generation)) {
+      final page = await book.journal(offset: offset);
+      if (!mounted || !active(generation)) return;
+      final choices = page
+          .where((tx) => book.principalCandidate(loan, tx))
+          .toList();
+      final index = await sheet<int>(
+        context,
+        'Tautkan pokok lama',
+        (c) => [
+          txt(loan['name'], 16, white, 650),
+          gap(4),
+          txt("Sisa pokok ${rp(-rupiah(loan['currentBalance']))}", 14, muted),
+          gap(14),
+          txt(
+            'Pilih pengeluaran khusus pokok. Lewati pembayaran yang masih mencakup bunga atau biaya.',
+            14,
+          ),
+          gap(12),
+          if (choices.isEmpty)
+            txt('Tidak ada pengeluaran yang sesuai di halaman ini.', 14, muted)
+          else
+            group(
+              [
+                for (final (i, tx) in choices.indexed)
+                  button(
+                    '${expenseTitle(tx)}, ${sources[tx['accountId']]}, ${expenseTime(tx)}, ${rp(tx['amount'])}',
+                    () => Navigator.pop(c, i),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 10,
+                        horizontal: 4,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                txt(expenseTitle(tx), 15, white, 620),
+                                gap(4),
+                                txt(
+                                  '${sources[tx['accountId']]} · ${expenseTime(tx)}',
+                                  13,
+                                  muted,
+                                ),
+                                gap(6),
+                                figure(rp(rupiah(tx['amount'])), 19),
+                              ],
+                            ),
+                          ),
+                          gap(8),
+                          const Icon(
+                            LucideIcons.chevron_right,
+                            color: muted,
+                            size: 18,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+              color: raised,
+              pad: 12,
+            ),
+          if (offset > 0)
+            TextButton(
+              onPressed: () => Navigator.pop(c, -1),
+              child: const Text('Lebih baru'),
+            ),
+          if (page.length == pageSize)
+            TextButton(
+              onPressed: () => Navigator.pop(c, -2),
+              child: const Text('Lebih lama'),
+            ),
+        ],
+      );
+      if (index == null || !active(generation)) return;
+      if (index >= 0) {
+        return reviewPrincipal(loan, choices[index], unlink: false);
+      }
+      offset += index == -1 ? -pageSize : pageSize;
+    }
+  }
+
+  Future<void> reviewPrincipal(
+    Json loan,
+    Json row, {
+    required bool unlink,
+  }) async {
+    final generation = _generation;
+    if (!active(generation)) return;
+    final command = book.principalCommand(loan, row, unlink: unlink);
+    final value = rupiah(row[unlink ? 'principal' : 'amount']);
+    final source = book.account(row[unlink ? 'source' : 'accountId']);
+    final before = -rupiah(loan['currentBalance']);
+    final after = before + (unlink ? value : -value);
+    if (!await _review(
+          context,
+          unlink ? 'Lepas tautan?' : 'Tautkan sebagai pokok?',
+          [
+            txt(expenseTitle(row), 16, white, 620),
+            gap(4),
+            figure(rp(value), 26),
+            gap(4),
+            txt(expenseTime(row), 14, muted),
+            gap(14),
+            group([
+              info('Pinjaman', loan['name']),
+              info('Sisa saat ini', rp(before)),
+              info(
+                'Sisa setelahnya',
+                after == 0 ? 'Lunas' : rp(after),
+                ink: unlink ? white : mint,
+              ),
+            ], color: raised),
+            gap(12),
+            txt(
+              "Saldo ${source['name']} tetap ${rp(rupiah(source['currentBalance']))}.",
+              14,
+              white,
+              600,
+            ),
+            gap(6),
+            txt(
+              unlink
+                  ? 'Catatan kembali menjadi pengeluaran biasa. Tidak ada uang yang dikembalikan.'
+                  : 'Seluruh nominal mengurangi pokok dan keluar dari total belanja. Pastikan bunga sudah terpisah.',
+              14,
+              muted,
+            ),
+          ],
+          action: unlink ? 'Lepas tautan' : 'Tautkan pokok',
+        ) ||
+        !active(generation)) {
+      return;
+    }
+    await run(() async {
+      await book.submit(command);
+      notice = unlink
+          ? 'Tautan dilepas. Pengeluaran tetap di jurnal.'
+          : 'Pokok tertaut. Saldo sumber tetap.';
+    });
+  }
+
   Future<void> manageInstallments(Json loan) async {
     var offset = 0;
     while (mounted && !hidden) {
@@ -145,7 +301,9 @@ extension _Loans on _ServerPageState {
           txt(loan['name'], 16, white, 650),
           gap(4),
           txt(
-            'Pembayaran dengan bukti LAJUR. Pokok dan bunga selalu berubah bersama.',
+            items.any((item) => item['linked'] == true)
+                ? 'Lepas tautan untuk mengembalikan pokok ke pengeluaran biasa. Bunga terpisah tetap tercatat.'
+                : 'Pembayaran dengan bukti LAJUR. Pokok dan bunga selalu berubah bersama.',
             13,
             muted,
           ),
@@ -183,6 +341,9 @@ extension _Loans on _ServerPageState {
         continue;
       }
       final item = items[index];
+      if (item['linked'] == true) {
+        return reviewPrincipal(loan, item, unlink: true);
+      }
       final restore = item['cancelled'] == true;
       final source = item['source'] as String;
       final principal = rupiah(item['principal']),
@@ -237,6 +398,7 @@ extension _Loans on _ServerPageState {
   }
 
   Widget installmentCard(Json item, int left, VoidCallback open) {
+    final linked = item['linked'] == true;
     final restore = item['cancelled'] == true;
     final principal = rupiah(item['principal']),
         interest = rupiah(item['interest']);
@@ -257,7 +419,11 @@ extension _Loans on _ServerPageState {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 txt(
-                  restore ? 'Dibatalkan' : 'Tercatat',
+                  linked
+                      ? 'Tertaut dari jurnal'
+                      : restore
+                      ? 'Dibatalkan'
+                      : 'Tercatat',
                   13,
                   restore ? lemon : mint,
                   650,
@@ -271,7 +437,13 @@ extension _Loans on _ServerPageState {
       gap(12),
       figure(rp(principal + interest), 22),
       gap(4),
-      txt('Pokok ${rp(principal)} · Bunga ${rp(interest)}', 13, muted),
+      txt(
+        linked
+            ? 'Pokok dari pengeluaran lama'
+            : 'Pokok ${rp(principal)} · Bunga ${rp(interest)}',
+        13,
+        muted,
+      ),
       if (item['note'] != '') ...[
         gap(6),
         Text(
@@ -299,7 +471,11 @@ extension _Loans on _ServerPageState {
             foregroundColor: restore ? white : bg,
           ),
           child: Text(
-            restore ? 'Pulihkan cicilan' : 'Batalkan cicilan',
+            linked
+                ? 'Lepas tautan'
+                : restore
+                ? 'Pulihkan cicilan'
+                : 'Batalkan cicilan',
             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
           ),
         ),

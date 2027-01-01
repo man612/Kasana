@@ -157,6 +157,81 @@ class _LoanSession extends ServerSession {
   }
 }
 
+class _PrincipalSession extends _LoanSession {
+  bool linked = false;
+  @override
+  Json get loan => {
+    ...super.loan,
+    'loanDetails': {
+      ...super.loan['loanDetails'] as Json,
+      'balanceAnchorDate': '2025-01-01',
+    },
+  };
+  @override
+  Future<Object?> request(
+    String path, {
+    Object? body,
+    String? key,
+    String? method,
+  }) async {
+    final tx = {
+      ...account,
+      'id': 'cash-out',
+      'time': '2025-03-12T03:30:00Z',
+      'transactionType': 'expense',
+      'accountId': 'bank',
+      'isPlanned': false,
+      'amount': 20000,
+      'note': 'Pokok motor',
+      'transferNature': 'not_transfer',
+      'reviewVersion': 'v1',
+    };
+    switch (path.split('?').first) {
+      case '/transactions':
+        return [
+          if (!linked) tx,
+          {...tx, 'id': 'refund', 'note': 'Pengembalian', 'refundLinked': true},
+          {...tx, 'id': 'other', 'note': 'Rahasia', 'userId': 2},
+        ];
+      case '/transactions/reviewed/installments':
+        return {
+          'items': [
+            if (linked)
+              {
+                ...payment,
+                'linked': true,
+                'original': sent.first['command'],
+                'principal': 20000,
+                'interest': 0,
+                'note': tx['note'],
+                'time': tx['time'],
+                'rows': [
+                  for (final id in ['cash-out', 'in'])
+                    {'id': id, 'version': 'v2'},
+                ],
+              },
+          ],
+          'unavailable': 0,
+          'hasNext': false,
+        };
+      case '/transactions/reviewed':
+        final cmd = body as Json;
+        expect(cmd['operation'], linked ? 'unlinkPrincipal' : 'linkPrincipal');
+        expect(cmd['rows'], hasLength(linked ? 2 : 1));
+        expect(cmd['payload']['principal'], 20000);
+        linked = !linked;
+        remaining = linked ? 80000 : 100000;
+        sent.add(cmd);
+        return {
+          'command': key,
+          'operation': cmd['operation'],
+          'ids': ['cash-out', if (linked) 'in'],
+        };
+    }
+    return super.request(path, body: body, key: key, method: method);
+  }
+}
+
 void main() {
   test('Periksa nominal, saldo usang dan bukti tiga baris', () async {
     final api = _LoanSession();
@@ -253,6 +328,77 @@ void main() {
     },
   );
   for (final width in [320, 393]) {
+    testWidgets('Tautkan dan lepaskan pokok, $width dp', (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
+      addTearDown(t.view.reset);
+      final api = _PrincipalSession()..cash = 179000;
+      final shot = GlobalKey();
+      await t.pumpWidget(page(shot, ServerPage(api, hidden: false)));
+      await t.pumpAndSettle();
+      int frame = 0;
+      Future<void> choose(String label, {int samples = 0}) async {
+        final f = find.text(label).last;
+        await t.ensureVisible(f);
+        await t.pumpAndSettle();
+        await t.tap(f);
+        if (width == 320 && const bool.fromEnvironment('PRINCIPAL_MOTION')) {
+          for (int j = 0; j < samples; j++) {
+            await t.pump(const Duration(milliseconds: 40));
+            await capture(
+              t,
+              shot,
+              width,
+              'frame-${(frame++).toString().padLeft(3, '0')}',
+            );
+          }
+        }
+        await t.pumpAndSettle();
+      }
+
+      Future<void> open() async {
+        await choose('Rencana, aset dan pengaturan');
+        await choose('Pinjaman');
+        await choose('Motor');
+      }
+
+      await open();
+      expect(
+        t.getSize(find.widgetWithText(TextButton, 'Tautkan pokok lama')).height,
+        greaterThanOrEqualTo(48),
+      );
+      await choose('Tautkan pokok lama');
+      Finder candidate(String label) => find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text(label),
+      );
+      expect(candidate('Pokok motor'), findsOneWidget);
+      expect(candidate('Rahasia'), findsNothing);
+      expect(candidate('Pengembalian'), findsNothing);
+      await capture(t, shot, width, 'pilih');
+      await choose('Pokok motor');
+      await choose('Kembali');
+      expect(api.sent, isEmpty);
+      await open();
+      await choose('Tautkan pokok lama', samples: 28);
+      await choose('Pokok motor', samples: 38);
+      expect(find.text('Rp80.000'), findsOneWidget);
+      await capture(t, shot, width, 'tinjau');
+      await choose('Tautkan pokok', samples: 26);
+      expect(api.linked, isTrue);
+      expect(api.remaining, 80000);
+      await open();
+      await choose('Kelola cicilan');
+      expect(find.text('Batalkan cicilan'), findsNothing);
+      await capture(t, shot, width, 'tertaut');
+      await choose('Lepas tautan');
+      await capture(t, shot, width, 'lepas');
+      await choose('Lepas tautan');
+      expect(api.sent, hasLength(2));
+      expect(api.remaining, 100000);
+      expect(api.cash, 179000);
+      expect(t.takeException(), isNull);
+    });
     testWidgets(
       'Pinjaman $width dp, rencana, konfirmasi cicilan, riwayat dan lunas',
       (t) async {

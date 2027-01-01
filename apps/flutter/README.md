@@ -206,3 +206,18 @@ ffmpeg -framerate 25 -i /tmp/lajur-zona/320-frame-%03d.png -c:v libx264 -pix_fmt
 ```
 
 Untuk seluruh integrasi setelah server uji terisolasi siap, jalankan `flutter test --no-pub --concurrency=1 tool/*_test.dart`. [Kasus zona](tool/server_zone_test.dart) memerlukan dua akun sintetis yang dibuat oleh tes.
+
+## Tautkan pokok pinjaman dari jurnal
+
+Di Buku server buka **Rencana, aset dan pengaturan → Pinjaman → pilih pinjaman → Tautkan pokok lama**. Pilih pengeluaran yang hanya berisi pokok. Periksa sisa utang dan saldo sumber sebelum menyimpan. Bunga yang sudah dicatat terpisah tetap menjadi pengeluaran. Jangan tautkan total yang masih mencakup bunga atau biaya. Untuk membatalkan pengelompokan, buka **Kelola cicilan → Lepas tautan**. Pengeluaran asli tetap di jurnal.
+
+Flutter dan API harus berasal dari revisi yang sama. Perintah `linkPrincipal` dan `unlinkPrincipal` menggunakan bukti antrean yang sama dengan koreksi cicilan. Pencatatan cicilan baru dengan bunga tetap lewat **Catat cicilan**. Lihat [bukti, perhitungan dan batas](../../docs/review-flutter-indonesia/pokok/README.md).
+
+Untuk mereproduksi dari `apps/flutter` dengan server uji terisolasi pada port 8090 jalankan
+
+```sh
+flutter test --no-pub tool/principal_test.dart
+mkdir -p /tmp/lajur-pokok
+RECEIPT_OUT=/tmp/lajur-pokok flutter test --no-pub --dart-define=PRINCIPAL_MOTION=true test/loans_test.dart
+ffmpeg -framerate 25 -i /tmp/lajur-pokok/320-frame-%03d.png -c:v libx264 -pix_fmt yuv420p -crf 15 -movflags +faststart /tmp/lajur-pokok/320-pokok.mp4
+```

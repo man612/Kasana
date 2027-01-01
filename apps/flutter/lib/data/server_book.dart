@@ -142,6 +142,8 @@ class ServerBook {
     final key = const Uuid().v4();
     final loanPair = const {
       'installment',
+      'linkPrincipal',
+      'unlinkPrincipal',
       'voidInstallment',
       'restoreInstallment',
     }.contains(operation);

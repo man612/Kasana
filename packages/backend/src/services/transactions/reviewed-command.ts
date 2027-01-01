@@ -34,6 +34,7 @@ import { createTransaction } from './create-transaction';
 import { deleteTransaction } from './delete-transaction';
 import { sameIncomingEntries, type IncomingComparison } from './incoming';
 import { checkInstallment, installmentParts } from './reviewed-installments';
+import { applyPrincipal, type PrincipalCommand } from './reviewed-principal';
 import { deleteTrashed } from './trash/delete-trashed';
 import { restoreTrashed } from './trash/restore-trashed';
 import { trashTransaction } from './trash/trash-transaction';
@@ -54,6 +55,7 @@ export type BookCommand = Reviewed &
   (
     | ScheduleCommand
     | PeriodCommand
+    | PrincipalCommand
     | { operation: 'voidInstallment' | 'restoreInstallment'; payload: { original: string } }
     | { operation: 'loanPlan'; payload: { before: number | null; after: number | null } }
     | { operation: 'configure'; payload: { before: Settings; after: Settings } }
@@ -190,7 +192,8 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
     if (initial === undefined || !Number.isSafeInteger(initial + delta)) throw conflict();
     balances.set(id, initial + delta);
   };
-  const installment = operation === 'voidInstallment' || operation === 'restoreInstallment';
+  const installment =
+    operation === 'unlinkPrincipal' || operation === 'voidInstallment' || operation === 'restoreInstallment';
   const trash = operation === 'restoreInstallment' || operation === 'restore' || operation === 'purge';
   const keys = input.rows.map((row) => row.id);
   const policy = {
@@ -267,7 +270,10 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
   const first = checked[0];
   const accountId = ids[0];
   let result = keys;
-  if (input.operation === 'linkBill' || input.operation === 'reopenBill') {
+  if (input.operation === 'linkPrincipal' || input.operation === 'unlinkPrincipal') {
+    result = await applyPrincipal(actor, input, accounts, checked);
+    shift(ids[1]!, input.operation === 'linkPrincipal' ? input.payload.principal : -input.payload.principal);
+  } else if (input.operation === 'linkBill' || input.operation === 'reopenBill') {
     result = await applyPeriod(actor, input, accounts, checked);
   } else if (input.operation === 'createBill' || input.operation === 'stopBill' || input.operation === 'resumeBill') {
     if (keys.length) throw conflict();

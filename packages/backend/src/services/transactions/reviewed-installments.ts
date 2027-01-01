@@ -15,7 +15,7 @@ import { isOnOrAfterAnchorDay } from '@services/loans/anchor-day';
 import { addDays } from 'date-fns';
 import { QueryTypes } from 'sequelize';
 
-type Proof = { command: string; ids: string[] };
+type Proof = { linked: boolean; command: string; ids: string[] };
 const conflict = () => new ConflictError({ message: 'Review the complete installment again.' });
 
 // The receipt, never a matching note, time or amount, identifies the original rows.
@@ -23,11 +23,11 @@ const conflict = () => new ConflictError({ message: 'Review the complete install
 async function proofs(actor: number, loanId: string, offset: number, original?: string) {
   return Transactions.sequelize!.query<Proof>(
     `-- planned-ok: include trashed payments for restoration and exclude plans explicitly
-    SELECT c.command, c.ids FROM (
-      SELECT command,receipt->'ids' AS ids FROM "BookCommands"
-       WHERE actor=$actor AND receipt->>'operation'='installment' AND accounts->>1=$loanId::text
+    SELECT c.command, c.ids, c.linked FROM (
+      SELECT command,receipt->'ids' AS ids,receipt->>'operation'='linkPrincipal' AS linked FROM "BookCommands"
+       WHERE actor=$actor AND receipt->>'operation' IN ('installment','linkPrincipal') AND accounts->>1=$loanId::text
       UNION ALL
-      SELECT command,jsonb_build_array(debit,credit) FROM "TransferCommands"
+      SELECT command,jsonb_build_array(debit,credit),false FROM "TransferCommands"
        WHERE actor=$actor AND receipt IS NOT NULL
     ) c JOIN "Transactions" t ON t.id=(c.ids->>1)::uuid
     WHERE t."isPlanned" IS FALSE AND t."accountId"=$loanId::uuid AND t."userId"=$actor AND t."transferNature"='transfer_to_loan'
@@ -111,6 +111,7 @@ function describe(
   if (principal + interest > 999_999_999_999) return null;
   return {
     original: proof.command,
+    linked: proof.linked,
     source: source.id,
     loanId,
     principal,
@@ -162,12 +163,13 @@ export async function checkInstallment(
   ids: string[],
   accounts: Accounts[],
   rows: Transactions[],
+  linked = false,
 ) {
   const loanId = ids[1];
   if (ids.length !== 2 || !loanId) throw conflict();
   const matches = await proofs(actor, loanId, 0, original);
   const proof = matches.find((p) => p.ids.length === rows.length && p.ids.every((id, i) => rows[i]?.id === id));
-  if (!proof) throw conflict();
+  if (!proof || proof.linked !== linked) throw conflict();
   const details = await LoanDetails.findOne({ where: { accountId: loanId, userId: actor }, lock: true });
   if (!details) throw conflict();
   const owned = new Map<string, Accounts>(accounts.map((a) => [a.id, a]));
