@@ -19,6 +19,8 @@ import 'reviewed_test.dart' show Memory;
 class _Fixture implements HttpClientAdapter {
   int balance = 50000;
   int posts = 0;
+  Json? rule;
+  Json? group;
   bool includeRows = false;
   Json get row => {
     'id': 'from-server',
@@ -83,10 +85,42 @@ class _Fixture implements HttpClientAdapter {
         result = [
           {'name': 'Makan', 'id': 'c', 'key': 'food'},
         ];
+      case '/transactions/transfer-recommendations':
+        result = [
+          {
+            ...row,
+            'note': 'Pasangan',
+            'id': 'third',
+            'amount': 1100,
+            'transactionType': 'income',
+          },
+          {...row, 'userId': 2, 'accountId': 'a2', 'note': 'Rahasia'},
+        ];
+      case '/automations':
+        if (options.method == 'POST') {
+          rule = options.data as Json;
+          result = rule;
+        } else {
+          result = [];
+        }
+      case '/automations/preview':
+        result = {
+          'scannedCount': 1,
+          'matchedCount': 1,
+          'matches': [row],
+        };
+      case '/transaction-groups':
+        if (options.method == 'POST') {
+          group = options.data as Json;
+          result = group;
+        } else {
+          result = [];
+        }
       case '/transactions':
         result = [
           if (includeRows) ...[
             row,
+            if (rule != null) {...row, 'id': 'second', 'note': 'Air'},
             {...row, 'userId': 2, 'accountId': 'a2', 'note': 'Rahasia'},
           ],
         ];
@@ -122,6 +156,61 @@ class _Fixture implements HttpClientAdapter {
 }
 
 void main() {
+  testWidgets('Aturan nonaktif dan kelompok perlu konfirmasi di 320 dp', (
+    t,
+  ) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(320, 640);
+    addTearDown(t.view.reset);
+    final fixture = _Fixture()..includeRows = true;
+    final api = ServerSession(
+      Uri.parse('https://synthetic.invalid'),
+      Memory(),
+      adapter: fixture,
+    );
+    await t.pumpWidget(MaterialApp(home: ServerPage(api, hidden: false)));
+    await t.pumpAndSettle();
+    Future<void> tap(String text) async {
+      final target = find.text(text).last;
+      await t.ensureVisible(target);
+      await t.pumpAndSettle();
+      await t.tap(target);
+      await t.pumpAndSettle();
+    }
+
+    await tap('Masuk');
+    await tap('Rencana, aset dan pengaturan');
+    await tap('Aturan kategori');
+    await tap('Tambah');
+    await t.enterText(find.byKey(const ValueKey('remote-name')), 'Warung');
+    await t.enterText(find.byKey(const ValueKey('remote-keyword')), 'Nasi');
+    await tap('Periksa');
+    expect(fixture.rule, isNull);
+    expect(find.text('1 dari 1 diperiksa'), findsOneWidget);
+    await tap('Simpan nonaktif');
+    expect(fixture.rule?['isEnabled'], false);
+    await tap('Rencana, aset dan pengaturan');
+    await tap('Kelompok transaksi');
+    await tap('Tambah');
+    await t.enterText(find.byKey(const ValueKey('remote-name')), 'Bekal');
+    await tap('Pilih transaksi');
+    expect(find.byType(CheckboxListTile), findsNWidgets(2));
+    expect(find.text('Rahasia'), findsNothing);
+    await tap('Nasi');
+    await tap('Air');
+    await tap('Periksa (2)');
+    expect(fixture.group, isNull);
+    await tap('Simpan');
+    expect(fixture.group?['transactionIds'], ['from-server', 'second']);
+    await tap('Rencana, aset dan pengaturan');
+    await tap('Periksa mutasi');
+    await tap('Kandidat transfer');
+    await tap('Nasi');
+    expect(find.text('Pasangan'), findsOneWidget);
+    expect(find.text('Rp100'), findsOneWidget);
+    expect(find.text('Rahasia'), findsNothing);
+    expect(fixture.posts, 0);
+  });
   testWidgets('Salin dua arah dan akses rekening di 320 dp', (t) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = const Size(320, 690);

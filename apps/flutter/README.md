@@ -55,6 +55,15 @@ Secara bawaan tombol server tidak muncul dan aplikasi tetap lokal. Untuk penguji
 - Perintah transaksi masuk antrean sebelum pengiriman. Gunakan Coba lagi dengan UUID tetap atau Minta pembatalan untuk memeriksa hasil di server. Perintah yang sudah dicatat tetap ada di jurnal. Perubahan saldo mengikuti pembacaan server. Pembuatan entitas, pembayaran tagihan dan pemulihan sampah memakai endpoint tersendiri tanpa antrean. Muat ulang jika koneksi terputus sebelum mencoba lagi.
 - **Rencana, aset dan pengaturan** memuat tagihan, pinjaman, kendaraan, target, portofolio, kekayaan bersih, kategori, tag, anggaran dan sampah. Lihat [batas tiap alur](../../docs/FLUTTER-PARITAS.md). Tidak ada replikasi otomatis atau impor data Expo.
 
+### Kelola buku server
+
+Di **Rencana, aset dan pengaturan**, [menu tambahan](lib/organizer.dart) meminta konfirmasi sebelum menyimpan. Perubahan ini tidak memakai antrean transaksi. Setelah gangguan jaringan, muat ulang dan periksa hasil sebelum mengulangi.
+
+- Tambah penerima atau ubah namanya dari 200 penerima pertama. Buat platform dan catat modal investasi privat IDR pada hari ini. Ini tidak mendebit rekening. Nilai pasar dan imbal hasil belum dihitung.
+- Buat pelacak berbatas rupiah, buka lagi dan tambahkan transaksi. Periksa pemasukan dan pengeluaran dari server. Kelompok memerlukan minimal dua transaksi. Keduanya menawarkan transaksi pribadi selain transfer pada halaman pertama jurnal tanpa filter.
+- Buat aturan kategori menurut kata di catatan pengeluaran. Pratinjau menampilkan hingga lima contoh. Buka kembali aturan untuk mengaktifkan atau menonaktifkannya. Aturan hanya berlaku pada [transaksi yang memenuhi syarat](../../packages/backend/src/services/transaction-automations/eligibility.ts). Entri manual dikecualikan. LAJUR tidak menerapkan aturan ke riwayat.
+- **Periksa mutasi** menampilkan kandidat transfer dengan selisih nominal, transaksi tertunda, riwayat rekonsiliasi dan kelompok impor dari API server. Daftar dibatasi 30 hasil per tampilan. Tidak ada penggabungan otomatis atau perubahan saldo.
+
 ### Salin transaksi setelah diperiksa
 
 1. Buka **Kirim dari buku lokal**, pilih transaksi dan petakan rekening server secara eksplisit. Untuk transfer pilih dua rekening berbeda. Periksa tanggal, kategori dan saldo lalu tekan **Kirim transaksi**. Saldo awal tidak dikirim. UUID percobaan disimpan di SQLite, antrean menunggu bukti sebelum transaksi keluar dari daftar.
@@ -69,6 +78,6 @@ Secara bawaan tombol server tidak muncul dan aplikasi tetap lokal. Untuk penguji
 
 ### Uji integrasi terisolasi
 
-Dari root dengan dependensi npm terpasang dan Docker siap, jalankan `bash scripts/mobile-dev.sh`. Setelah API lokal siap, jalankan `flutter test --concurrency=2 test tool/server_test.dart tool/bridge_test.dart` dari apps/flutter. Adaptor khusus tes mengarahkan permintaan sintetis ke 127.0.0.1:8090 dengan origin pengembangan, memeriksa pengalihan dinonaktifkan dan menggunakan memori untuk brankas. Tes ini tidak menguji TLS, Android Keystore atau pematian proses OS. Uji tanpa server tetap menggunakan `flutter test`.
+Dari root dengan dependensi npm terpasang dan Docker siap, jalankan `bash scripts/mobile-dev.sh`. Setelah API lokal siap, jalankan `flutter test --concurrency=2 test tool/server_test.dart tool/bridge_test.dart tool/organizer_test.dart` dari apps/flutter. Adaptor khusus tes mengarahkan permintaan sintetis ke 127.0.0.1:8090 dengan origin pengembangan, memeriksa pengalihan dinonaktifkan dan menggunakan memori untuk brankas. Tes ini tidak menguji TLS, Android Keystore atau pematian proses OS. Uji tanpa server tetap menggunakan `flutter test`.
 
 Jalankan `bash tool/evidence.sh /tmp/lajur-bukti-baru` untuk membuat ulang [bukti](../../docs/review-flutter-indonesia/README.md) dari tes dengan data sintetis. Gunakan direktori baru.

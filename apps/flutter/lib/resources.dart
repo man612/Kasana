@@ -18,13 +18,18 @@ enum _Family {
 
 extension _Resources on _ServerPageState {
   Future<void> resources() async {
-    final choice = await options(
-      context,
-      'Kelola buku',
-      _Family.values.map((e) => e.title).toList(),
-      -1,
-    );
+    final choice = await options(context, 'Kelola buku', [
+      for (final family in _Family.values) family.title,
+      for (final section in Collection.values) section.title,
+      'Periksa mutasi',
+    ], -1);
     if (!mounted || choice == null) return;
+    if (choice == _Family.values.length + Collection.values.length) {
+      return reviewMovements();
+    }
+    if (choice >= _Family.values.length) {
+      return organize(Collection.values[choice - _Family.values.length]);
+    }
     final kind = _Family.values[choice];
     try {
       final now = book.now;

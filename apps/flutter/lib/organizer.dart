@@ -1,0 +1,430 @@
+part of 'server.dart';
+
+extension _Organizer on _ServerPageState {
+  Future<void> organize(Collection section) async {
+    final all = await section.load(api);
+    if (!mounted) return;
+    final choice = await sheet<Json>(
+      context,
+      section.title,
+      (c) => [
+        LajurAction('Tambah', () => Navigator.pop(c, <String, dynamic>{})),
+        if (all.isEmpty) ...[gap(16), txt('Belum ada data.', 13, muted)],
+        if (section == Collection.payees && all.length == 200)
+          txt('Menampilkan 200 penerima pertama.', 13, muted),
+        if (section == Collection.deals)
+          txt('Hanya investasi dalam IDR.', 13, muted),
+        for (final (index, row) in all.indexed)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(row['name']),
+            subtitle: Text(switch (section) {
+              Collection.payees =>
+                "${row['stats']?['transactionCount'] ?? 0} transaksi",
+              Collection.groups => "${row['transactionCount']} transaksi",
+              Collection.trackers =>
+                row['limitAmount'] == null
+                    ? 'Tanpa batas'
+                    : "Batas ${rp(rupiah(row['limitAmount']))}",
+              Collection.rules =>
+                "Urutan ${index + 1} · ${row['isEnabled'] == true ? 'Aktif' : 'Nonaktif'}",
+              Collection.platforms => 'Lihat platform',
+              Collection.deals =>
+                "${row['investmentDate']} · ${_principal(row)}",
+            }),
+            onTap: () => Navigator.pop(c, row),
+          ),
+      ],
+    );
+    if (!mounted || choice == null) return;
+    if (choice.isEmpty) return createItem(section);
+    final path = '${section.path}/${choice['id']}';
+    final name = choice['name'] as String;
+    switch (section) {
+      case Collection.rules:
+        await previewRule(choice, path: path);
+      case Collection.groups:
+        final detail = await api.exchange(path);
+        if (!mounted) return;
+        final tx = rowsOf(detail['transactions']);
+        await sheet<void>(
+          context,
+          name,
+          (c) => [
+            info('Anggota', '${tx.length} transaksi'),
+            if (detail['netRefAmount'] != null)
+              info('Arus bersih', rp(rupiah(detail['netRefAmount']))),
+            ...tx.map(_movement),
+          ],
+        );
+      case Collection.trackers:
+        final detail = await api.exchange('$path/stats');
+        if (!mounted) return;
+        final stats = detail['summary'] as Json;
+        final add = await sheet<bool>(
+          context,
+          name,
+          (c) => [
+            if (choice['limitAmount'] != null)
+              info('Batas', rp(rupiah(choice['limitAmount']))),
+            info('Transaksi', "${stats['transactionsCount']}"),
+            info('Pemasukan', rp(rupiah(stats['actualIncome']))),
+            info('Pengeluaran', rp(rupiah(stats['actualExpense']))),
+            gap(16),
+            LajurAction('Pilih transaksi', () => Navigator.pop(c, true)),
+          ],
+        );
+        if (mounted && add == true) {
+          await selectMembers(name, '$path/transactions', group: false);
+        }
+      case Collection.platforms || Collection.payees:
+        final edit = await _form(context, section.title, {
+          'name': _Field('Nama', initial: name),
+        }, submit: 'Periksa nama');
+        if (edit == null || !mounted || edit['name'] == name) return;
+        await confirmItem(path, edit, [
+          info('Semula', name),
+          info('Nama baru', edit['name']!),
+        ], method: section == Collection.payees ? 'PATCH' : 'PUT');
+      case Collection.deals:
+        await sheet<void>(
+          context,
+          name,
+          (c) => [
+            info('Tanggal investasi', choice['investmentDate']),
+            info('Platform', choice['platform']?['name'] ?? '—'),
+            info('Modal', _principal(choice)),
+            txt(
+              'Modal awal tidak menunjukkan nilai pasar sekarang.',
+              13,
+              muted,
+            ),
+          ],
+        );
+    }
+  }
+
+  String _principal(Json row) {
+    final amount = principalOf(row['principal']);
+    return amount == null ? 'Rp${row["principal"]}' : rp(amount);
+  }
+
+  Future<void> createItem(Collection section) async {
+    final platforms = section == Collection.deals
+        ? await Collection.platforms.load(api)
+        : <Json>[];
+    if (!mounted) return;
+    if (section == Collection.deals && platforms.isEmpty) {
+      warn('Tambahkan platform investasi privat dahulu.');
+      return;
+    }
+    if (section == Collection.rules && labels.isEmpty) {
+      warn('Tambahkan kategori dahulu.');
+      return;
+    }
+    final form = await _form(context, section.title, {
+      'name': const _Field('Nama'),
+      if (section == Collection.trackers)
+        'limit': const _Field('Batas pengeluaran (Rp)', numeric: true),
+      if (section == Collection.rules) ...{
+        'keyword': const _Field('Catatan pengeluaran mengandung'),
+        'category': _Field('Kategori tujuan', choices: labels),
+      },
+      if (section == Collection.deals) ...{
+        'platform': _Field(
+          'Platform',
+          choices: {for (final p in platforms) p['id']: p['name']},
+        ),
+        'principal': const _Field('Modal awal (Rp)', numeric: true),
+      },
+    }, submit: section == Collection.groups ? 'Pilih transaksi' : 'Periksa');
+    if (form == null || !mounted) return;
+    final name = form['name']!;
+    final body = <String, dynamic>{'name': name};
+    final review = [info(section.title, name)];
+    switch (section) {
+      case Collection.groups:
+        return selectMembers(name, section.path, group: true);
+      case Collection.rules:
+        return previewRule(
+          categoryRule(name, form['keyword']!, form['category']!),
+        );
+      case Collection.trackers:
+        final amount = int.parse(form['limit']!);
+        body.addAll({'limitAmount': amount, 'rulesEnabled': false});
+        review.addAll([
+          info('Batas', rp(amount)),
+          txt(
+            'Pilih transaksi secara manual setelah pelacak dibuat.',
+            13,
+            muted,
+          ),
+        ]);
+      case Collection.deals:
+        final id = form['platform']!;
+        body.addAll(privateDeal(name, form['principal']!, id, book.now));
+        review.addAll([
+          info('Platform', platforms.firstWhere((p) => p['id'] == id)['name']),
+          info('Modal', _principal(body)),
+          info('Tanggal', body['investmentDate']),
+          txt('Pencatatan ini tidak mendebit rekening.', 13, muted),
+        ]);
+      case Collection.payees || Collection.platforms:
+        break;
+    }
+    await confirmItem(section.path, body, review);
+  }
+
+  Future<void> confirmItem(
+    String path,
+    Json body,
+    List<Widget> review, {
+    String method = 'POST',
+    String action = 'Simpan',
+  }) async {
+    if (!await _review(context, 'Periksa perubahan', review, action: action) ||
+        !mounted) {
+      return;
+    }
+    await run(() async {
+      await api.request(path, method: method, body: body);
+      notice = 'Perubahan dikonfirmasi server.';
+    });
+  }
+
+  Future<void> previewRule(Json rule, {String? path}) async {
+    final keyword = ruleKeyword(rule);
+    final category = keyword == null
+        ? null
+        : labels[rule['actions'][0]['categoryId']];
+    if (category == null) {
+      warn(
+        'Aturan kompleks atau kategori belum didukung. Tidak ada perubahan.',
+      );
+      return;
+    }
+    final preview = await api.exchange(
+      '/automations/preview',
+      body: {'conditions': rule['conditions'], 'limit': 5},
+    );
+    if (!mounted) return;
+    final active = rule['isEnabled'] == true;
+    await confirmItem(
+      path ?? '/automations',
+      path == null ? rule : {'isEnabled': !active},
+      [
+        info('Aturan', rule['name']),
+        info('Catatan berisi', keyword!),
+        info('Kategori pengeluaran', category),
+        info(
+          'Cocok',
+          "${preview['matchedCount']} dari ${preview['scannedCount']} diperiksa",
+        ),
+        txt(
+          'Hanya transaksi impor atau integrasi yang memenuhi syarat. Entri manual dan riwayat tersimpan tetap sama.',
+          13,
+          muted,
+        ),
+        if (path == null)
+          txt(
+            'Aturan disimpan nonaktif. Buka lagi untuk mengaktifkan.',
+            13,
+            mint,
+          ),
+        for (final row in rowsOf(preview['matches'])) _movement(row),
+      ],
+      method: path == null ? 'POST' : 'PATCH',
+      action: path == null
+          ? 'Simpan nonaktif'
+          : active
+          ? 'Nonaktifkan'
+          : 'Aktifkan',
+    );
+  }
+
+  Widget _movement(Json row) {
+    final time = localTime(DateTime.parse(row['time']), book.zone);
+    final amount =
+        rupiah(row['amount']) * (row['transactionType'] == 'expense' ? -1 : 1);
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(row['note'] ?? 'Transaksi'),
+      subtitle: Text(
+        "${dateLabel(time)} · ${sources[row['accountId']] ?? 'Rekening terkait'}\n${rp(amount)}",
+      ),
+    );
+  }
+
+  Future<List<Json>> recentPersonal() async => (await book.journal())
+      .where(
+        (t) =>
+            sources.containsKey(t['accountId']) &&
+            t['transferNature'] == 'not_transfer',
+      )
+      .toList();
+
+  Future<void> reviewMovements() async {
+    final choice = await options(context, 'Periksa mutasi', [
+      for (final review in ReviewList.values) review.title,
+    ], -1);
+    if (!mounted || choice == null) return;
+    final review = ReviewList.values[choice];
+    Json? base;
+    if (review == ReviewList.transfers) {
+      final recent = await recentPersonal();
+      if (!mounted) return;
+      base = await sheet<Json>(
+        context,
+        'Pilih transaksi',
+        (c) => [
+          txt('Halaman pertama jurnal pribadi, tanpa transfer.', 13, muted),
+          if (recent.isEmpty) txt('Belum ada transaksi yang sesuai.'),
+          for (final item in recent)
+            InkWell(
+              onTap: () => Navigator.pop(c, item),
+              child: _movement(item),
+            ),
+        ],
+      );
+      if (!mounted || base == null) return;
+    }
+    final result = await review.load(api, transaction: base?['id']);
+    if (!mounted) return;
+    final items = review == ReviewList.transfers
+        ? result.where((e) => sources.containsKey(e['accountId'])).toList()
+        : result;
+    await sheet<void>(
+      context,
+      review.title,
+      (c) => [
+        txt(
+          'Hanya untuk pemeriksaan. Saldo dan catatan tidak berubah.',
+          13,
+          muted,
+        ),
+        if (base != null) ...[
+          gap(16),
+          txt('Transaksi pilihan', 13, mint),
+          _movement(base),
+          txt('Kemungkinan pasangan', 13, mint),
+        ],
+        if (review == ReviewList.imports)
+          txt(
+            'Maksimal 30 kelompok impor terakhir yang tercatat di server.',
+            13,
+            muted,
+          ),
+        if (items.isEmpty) ...[gap(14), txt('Belum ada data yang sesuai.')],
+        if (items.length > 30)
+          txt('Menampilkan 30 dari ${items.length} hasil.', 13, muted),
+        for (final item in items.take(30)) ...[
+          const Divider(),
+          ...switch (review) {
+            ReviewList.transfers => [
+              _movement(item),
+              info(
+                'Selisih nominal',
+                rp((rupiah(item['amount']) - rupiah(base!['amount'])).abs()),
+              ),
+            ],
+            ReviewList.pending => [
+              info('Tertunda', "${item['pendingDays']} hari"),
+              _movement(item['transaction']),
+              if (item['candidate'] != null) ...[
+                txt('Kandidat', 13, mint),
+                _movement(item['candidate']),
+              ],
+            ],
+            ReviewList.history => [
+              info(
+                item['type'] == 'merge' ? 'Digabung' : 'Dikeluarkan',
+                dateLabel(
+                  localTime(DateTime.parse(item['removedAt']), book.zone),
+                ),
+              ),
+              for (final row in rowsOf(item['transactions'])) _movement(row),
+              if (item['survivor'] != null) ...[
+                txt('Dipertahankan', 13, mint),
+                _movement(item['survivor']),
+              ],
+            ],
+            ReviewList.imports => [
+              info(
+                '${item['source']}',
+                dateLabel(
+                  localTime(DateTime.parse(item['importedAt']), book.zone),
+                ),
+              ),
+              info('Transaksi', "${item['transactionCount']}"),
+              info('Rekening baru', "${item['createdAccountCount']}"),
+            ],
+          },
+        ],
+      ],
+    );
+  }
+
+  Future<void> selectMembers(
+    String name,
+    String path, {
+    required bool group,
+  }) async {
+    final recent = await recentPersonal();
+    if (!mounted) return;
+    final minimum = group ? 2 : 1;
+    if (recent.length < minimum) {
+      warn(
+        'Perlu minimal $minimum transaksi pribadi selain transfer pada halaman pertama jurnal.',
+      );
+      return;
+    }
+    final selected = <String>{};
+    final check = await sheet<bool>(
+      context,
+      name,
+      (c) => [
+        txt(
+          'Pilih minimal $minimum transaksi dari halaman pertama jurnal. Transfer dikecualikan.',
+          13,
+          muted,
+        ),
+        StatefulBuilder(
+          builder: (c, set) => Column(
+            children: [
+              for (final row in recent)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: _movement(row),
+                  value: selected.contains(row['id']),
+                  onChanged: (on) => set(() {
+                    if (on == true) {
+                      selected.add(row['id']);
+                    } else {
+                      selected.remove(row['id']);
+                    }
+                  }),
+                ),
+              FilledButton(
+                onPressed: selected.length < minimum
+                    ? null
+                    : () => Navigator.pop(c, true),
+                child: Text('Periksa (${selected.length})'),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    if (check != true || !mounted) return;
+    await confirmItem(
+      path,
+      {if (group) 'name': name, 'transactionIds': selected.toList()},
+      [
+        info(group ? 'Kelompok' : 'Pelacak', name),
+        txt('Transaksi yang dipilih tidak dicatat ulang.', 13, muted),
+        for (final row in recent)
+          if (selected.contains(row['id'])) _movement(row),
+      ],
+    );
+  }
+}

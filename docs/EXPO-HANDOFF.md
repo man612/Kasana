@@ -1,6 +1,16 @@
 # Lajur. • 1 Januari 2027 WIB
 
-## Flutter · buku terenkripsi, akses dan analisis
+## Flutter · pengelolaan dan pemeriksaan mutasi
+
+Lanjutan [357bf8d67](https://github.com/man612/Kasana/commit/357bf8d67c1505d42a6c165604e1706c6172374e) di `product/flutter-indonesia`. [CI dasar](https://github.com/man612/Kasana/actions/runs/53102972879) hijau. Dari Buku server uji, buka **Rencana, aset dan pengaturan**. Lihat [panduan](../apps/flutter/README.md), [menu](../apps/flutter/lib/organizer.dart) dan [matriks](FLUTTER-PARITAS.md).
+
+- **Data sintetis.** [Uji API lokal](../apps/flutter/tool/organizer_test.dart) membuat dua pengguna. Penerima, kelompok, pelacak, aturan kategori, platform dan investasi privat dipisahkan per pengguna. Dua pengeluaran masuk satu kelompok dan pelacak tanpa pendebitan ulang. Modal investasi tidak mengurangi rekening. Akses statistik pelacak pengguna lain ditolak.
+- **Aturan.** Pratinjau mengabaikan dua pengeluaran manual dan menemukan satu pengeluaran integrasi yang mengizinkan otomasi. Aturan dibuat nonaktif. Aktivasi dan penghentian diuji tanpa menerapkan aturan ke riwayat. Urutan ditampilkan, belum bisa diubah.
+- **Periksa mutasi.** Kandidat transfer sintetis ditemukan, jumlah saldo tetap Rp98.000 setelah pemeriksaan. Riwayat rekonsiliasi, transaksi tertunda dan riwayat impor diuji dalam keadaan kosong. Tidak ada operasi penggabungan atau akses bank langsung.
+- **Antarmuka.** Analisis Flutter bersih. Lebar 320 dp diuji dengan [respons sintetis](../apps/flutter/test/server_widget_test.dart). Periksa konfirmasi pembuatan aturan dan kelompok, penyaringan rekening lain serta selisih Rp100.
+- **Cakupan.** 71 ID rute dalam kelompok sebagian, 4 belum, 15 perlu keputusan, 6 struktural. [Kebijakan IDR](../packages/backend/src/services/currencies/idr-beta-policy.ts) dan [registrasi rute](../packages/backend/src/setup-routes.ts) membatasi impor YNAB, BudgetBakers Wallet, MS Money dan OFX. Tidak ada perubahan backend, peralihan Expo, data nyata atau rilis. Uji perangkat, sinkronisasi koreksi dan konflik masih terbuka.
+
+## Arsip · Flutter, buku terenkripsi, akses dan analisis
 
 Revisi produk [f39e725d1](https://github.com/man612/Kasana/commit/f39e725d10e47de24ee58b9c027cc58592f11df0) di `product/flutter-indonesia`, sesudah [CI hijau untuk Design Studio](https://github.com/man612/Kasana/actions/runs/53100782276). [Panduan](../apps/flutter/README.md), [matriks](FLUTTER-PARITAS.md) dan [uji dua buku](../apps/flutter/tool/bridge_test.dart).
 

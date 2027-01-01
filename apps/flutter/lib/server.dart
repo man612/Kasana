@@ -7,6 +7,7 @@ import 'book.dart';
 import 'components.dart';
 import 'controller.dart';
 import 'data/bridge.dart';
+import 'data/organizer.dart';
 import 'data/reviewed.dart';
 import 'data/session.dart';
 import 'data/server_book.dart';
@@ -15,6 +16,7 @@ part 'server_forms.dart';
 part 'resources.dart';
 part 'exchange.dart';
 part 'access.dart';
+part 'organizer.dart';
 
 const serverOrigin = String.fromEnvironment('LAJUR_API_ORIGIN');
 
