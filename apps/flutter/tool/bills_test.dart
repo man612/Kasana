@@ -44,6 +44,212 @@ class _DropReceipt extends Loopback {
 }
 
 void main() {
+  test('Tautkan dan buka ulang tanpa mengubah jurnal, termasuk sesudah respons hilang', () async {
+    const uuid = Uuid();
+    final vault = Memory();
+    final wire = _DropReceipt();
+    ServerSession open(Memory store, Loopback adapter) {
+      final client = ServerSession(
+        Uri.parse('https://synthetic.invalid'),
+        store,
+        adapter: adapter,
+      );
+      addTearDown(client.close);
+      return client;
+    }
+
+    var api = open(vault, wire);
+    final other = open(Memory(), Loopback());
+    final peer = open(Memory(), Loopback());
+    final email = '${uuid.v4()}@example.test', password = uuid.v4();
+    await api.login(email, password, name: 'Periode uji');
+    await peer.login(email, password);
+    await other.login('${uuid.v4()}@example.test', uuid.v4(), name: 'Terpisah');
+    final account =
+        (await api.exchange(
+              '/accounts',
+              body: {
+                'name': 'Tunai',
+                'initialBalance': 80000,
+                'currencyCode': 'IDR',
+                'accountCategory': 'cash',
+              },
+            ))['id']
+            as String;
+    var book = await ServerBook.load(api);
+    await book.submit(
+      book.entry(
+        source: account,
+        delta: -25000,
+        note: 'Wi-Fi Januari',
+        category: book.categories.first['id'],
+      ),
+    );
+    book = await ServerBook.load(api);
+    final original = (await book.journal()).single;
+    for (final name in ['Internet', 'Kabel']) {
+      await book.submit(
+        book.createBill(
+          source: account,
+          name: name,
+          amount: 25000,
+          frequency: 'monthly',
+          due: '2028-01-31',
+        ),
+      );
+    }
+    Future<Json> bill(String name) async =>
+        rowsOf(await api.request('/subscriptions?sortBy=dueDate'))
+            .singleWhere((r) => r['name'] == name);
+    final first = await bill('Internet');
+    final second = await bill('Kabel');
+    final tx = (await book.candidates(first, 0)).rows.single;
+    final link = book.correctPeriod(first, expense: tx);
+    final conflict = book.correctPeriod(second, expense: tx);
+    Future<Json> post(Json cmd, {ServerSession? client}) => (client ?? api)
+        .exchange('/transactions/reviewed', body: cmd['body'], key: cmd['key']);
+    Matcher status(int n) =>
+        throwsA(isA<Refusal>().having((e) => e.status, 'status', n));
+    await expectLater(post(link, client: other), status(404));
+    final stale = book.correctPeriod(
+      first,
+      expense: {...tx, 'reviewVersion': uuid.v4()},
+    );
+    await expectLater(post(stale), status(409));
+    final cancelled = book.correctPeriod(first, expense: tx);
+    await api.queue.enqueue(cancelled);
+    await api.queue.requestCancellation(cancelled['key']);
+    expect(await api.queue.drain(api.exchange), ['cancelled']);
+    await expectLater(post(cancelled), status(409));
+    wire.loseSchedule = true;
+    await expectLater(book.submit(link), status(503));
+    await expectLater(post(conflict, client: peer), status(409));
+    api.close();
+    api = open(vault, Loopback());
+    expect(await api.restore(), isTrue);
+    book = await ServerBook.load(api);
+    expect(await api.queue.checkReceipts(api.exchange), ['linkBill']);
+    expect(await api.queue.pending(), isEmpty);
+    expect((await post(link))['ids'], [
+      first['id'],
+      first['currentPeriod']['id'],
+      tx['id'],
+    ]);
+    expect((await book.candidates(second, 0)).rows, isEmpty);
+    Future<List<Json>> history() async =>
+        (await billHistory(api, first['id'], 0)).periods;
+    final paid = (await history()).last;
+    expect(paid['transactionAutoCreated'], false);
+    final feb = await bill('Internet');
+    expect(feb['currentPeriod']['dueDate'], '2028-02-29');
+    final attached = await book.attachedExpense(feb, paid);
+    final undo = book.correctPeriod(feb, expense: attached, settled: paid);
+    final old = book.correctPeriod(feb, expense: attached, settled: paid);
+    old['body']['payload']['next']['id'] = uuid.v4();
+    await expectLater(post(old), status(409));
+    final proofs = await Future.wait([post(undo), post(undo, client: peer)]);
+    expect(proofs.first['ids'], proofs.last['ids']);
+    expect((await history()).single['dueDate'], '2028-01-31');
+    expect((await book.journal()).single, original);
+    expect((await ServerBook.load(api)).total, 55000);
+    await expectLater(
+      post(book.correctPeriod(first, expense: tx)),
+      status(409),
+    );
+    await expectLater(
+      peer.exchange(
+        '/subscriptions/${first['id']}/periods/${first['currentPeriod']['id']}/skip',
+        body: {
+          'review': {
+            'paymentVersion': first['paymentVersion'],
+            'dueDate': '2028-01-31',
+            'periodChangedAt': first['currentPeriod']['updatedAt'],
+          },
+        },
+      ),
+      status(409),
+    );
+    // A delayed reviewed debit must not spend again after the same period
+    // has been reopened, even though both its ID and the balance match.
+    await expectLater(
+      peer.exchange(
+        '/subscriptions/${first['id']}/periods/${first['currentPeriod']['id']}/pay',
+        body: {
+          'createTransaction': true,
+          'review': {
+            'paymentVersion': first['paymentVersion'],
+            'dueDate': '2028-01-31',
+            'periodChangedAt': first['currentPeriod']['updatedAt'],
+            'accountId': account,
+            'amount': 25000,
+            'balance': 55000,
+          },
+        },
+      ),
+      status(409),
+    );
+    expect((await book.journal()).single, original);
+    final january = await bill('Internet');
+    await BillCheck.submit(book, january, pay: false);
+    final skipped = (await history()).last;
+    expect(
+      await book.submit(
+        book.correctPeriod(await bill('Internet'), settled: skipped),
+      ),
+      ['reopenBill'],
+    );
+    expect((await history()).single['dueDate'], '2028-01-31');
+    await BillCheck.submit(book, await bill('Internet'), pay: true);
+    final generated = (await history()).last;
+    expect(generated['transactionAutoCreated'], true);
+    final newer = await bill('Internet');
+    book = await ServerBook.load(api);
+    final before = await book.journal();
+    expect(book.total, 30000);
+    final created = await book.attachedExpense(newer, generated);
+    await book.submit(
+      book.correctPeriod(newer, expense: created, settled: generated),
+    );
+    expect(await book.journal(), before);
+    expect((await ServerBook.load(api)).total, 30000);
+    expect((await history()).single['transactionId'], isNull);
+    expect((await book.candidates(second, 0)).rows, hasLength(2));
+    // Two different commands compete for one expense. Neither may debit again.
+    final same = (await book.candidates(second, 0)).rows.first;
+    final a = book.correctPeriod(await bill('Internet'), expense: same);
+    final b = book.correctPeriod(second, expense: same);
+    Future<int> attempt(Json cmd, ServerSession client) async {
+      try {
+        await post(cmd, client: client);
+        return 200;
+      } on Refusal catch (e) {
+        return e.status;
+      }
+    }
+
+    expect(
+      await Future.wait([attempt(a, api), attempt(b, peer)]),
+      unorderedEquals([200, 409]),
+    );
+    expect(await book.journal(), before);
+    expect((await ServerBook.load(api)).total, 30000);
+    expect((await book.candidates(await bill('Kabel'), 0)).rows, hasLength(1));
+    // The older web client can still link the remaining payment. Both
+    // clients must then agree that neither expense is available.
+    final web = await bill('Kabel');
+    final remaining = (await book.candidates(web, 0)).rows.single;
+    final linked = await peer.exchange(
+      '/subscriptions/${web['id']}/periods/${web['currentPeriod']['id']}/pay',
+      body: {'transactionId': remaining['id']},
+    );
+    expect(linked['transactionId'], remaining['id']);
+    expect((await book.candidates(await bill('Internet'), 0)).rows, isEmpty);
+    expect((await ServerBook.load(api)).total, 30000);
+    for (final client in [other, peer, api]) {
+      await client.logout();
+    }
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
   test('Jadwal IDR, duplikat, respons hilang, versi dan pembatalan', () async {
     final vault = Memory();
     final wire = _DropReceipt()..loseSchedule = true;

@@ -177,3 +177,14 @@ Jika perintah dibatalkan, tunggu pemeriksaan masuk lalu bandingkan transaksi mir
 Dari root dengan dependensi npm terpasang dan Docker siap, jalankan `bash scripts/mobile-dev.sh`. Setelah API lokal siap, jalankan `flutter test --concurrency=2 test tool/server_test.dart tool/bridge_test.dart tool/organizer_test.dart tool/bills_test.dart tool/loans_test.dart` dari apps/flutter. Adaptor khusus tes mengarahkan permintaan sintetis ke 127.0.0.1:8090 dengan origin pengembangan, memeriksa pengalihan dinonaktifkan dan menggunakan memori untuk brankas. Tes ini tidak menguji TLS, Android Keystore atau pematian proses OS. Uji tanpa server tetap menggunakan `flutter test`.
 
 Jalankan `bash tool/evidence.sh /tmp/lajur-bukti-baru` untuk membuat ulang [bukti](../../docs/review-flutter-indonesia/README.md) dari tes dengan data sintetis. Gunakan direktori baru.
+
+## Koreksi tagihan tanpa mengubah saldo
+
+Di **Buku server → Rencana, aset dan pengaturan → Tagihan**, pilih tagihan manual aktif. Gunakan **Bayar** untuk membuat pengeluaran baru atau **Tautkan pengeluaran** jika sudah dicatat. Periksa waktu, rekening dan saldo sebelum menautkan. Dari **Riwayat periode**, pilih **Buka ulang periode** untuk memperbaiki status terakhir. Pengeluaran lama tetap ada, termasuk pengeluaran dari tombol Bayar. Setelah konflik, periksa bukti dan minta pembatalan bila belum tercatat. [Bukti, kondisi dan batas](../../docs/review-flutter-indonesia/periode/README.md).
+
+Untuk merekam ulang di host, jalankan dari apps/flutter dengan dependensi terkunci dan direktori keluaran kosong di luar repo.
+
+```sh
+RECEIPT_OUT=/tmp/lajur-periode PERIOD_MOTION=1 flutter test --no-pub test/server_widget_test.dart --plain-name 'Koreksi periode'
+ffmpeg -framerate 25 -i /tmp/lajur-periode/320-frame-%03d.png -c:v libx264 -pix_fmt yuv420p -crf 15 -movflags +faststart /tmp/lajur-periode/320-tautkan.mp4
+```

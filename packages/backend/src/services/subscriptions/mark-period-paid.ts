@@ -20,7 +20,14 @@ interface MarkPeriodPaidParams {
   userId: number;
   subscriptionId: string;
   periodId: string;
-  review?: { accountId: string; balance: number; amount: number; dueDate: string; paymentVersion: string };
+  review?: {
+    accountId: string;
+    balance: number;
+    amount: number;
+    dueDate: string;
+    periodChangedAt?: string;
+    paymentVersion: string;
+  };
   /** Link an already-existing transaction. Mutually exclusive with `createTransaction`. */
   transactionId?: string | null;
   notes?: string | null;
@@ -39,6 +46,8 @@ interface MarkPeriodPaidParams {
   accountId?: string | null;
 }
 
+const changed = () => new ConflictError({ message: 'Periksa kembali saldo dan tagihan.' });
+
 export const markPeriodPaid = withTransaction(
   async ({
     userId,
@@ -52,7 +61,6 @@ export const markPeriodPaid = withTransaction(
     time,
     accountId,
   }: MarkPeriodPaidParams) => {
-    const changed = () => new ConflictError({ message: 'Periksa kembali saldo dan tagihan.' });
     if (review) {
       if (!shouldCreateTransaction || transactionId || amount != null || time || accountId) throw changed();
       const source = await Accounts.findOne({
@@ -87,7 +95,12 @@ export const markPeriodPaid = withTransaction(
       message: 'Subscription period not found.',
     });
 
-    if (review && period.dueDate !== review.dueDate) throw changed();
+    if (
+      review &&
+      (period.dueDate !== review.dueDate ||
+        (review.periodChangedAt != null && period.updatedAt.toISOString() !== review.periodChangedAt))
+    )
+      throw changed();
     if (period.status === SUBSCRIPTION_PERIOD_STATUSES.paid) {
       throw new ConflictError({ message: 'This period is already paid.' });
     }
@@ -126,6 +139,7 @@ export const markPeriodPaid = withTransaction(
         // rather than disappearing into a generic "not found".
         query: findOneTransaction({
           where: { id: transactionId },
+          lock: true,
           planned: 'include',
           access: { creator: userId },
           balanceAdjustments: 'include',

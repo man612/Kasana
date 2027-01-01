@@ -301,6 +301,7 @@ class ReviewedQueue {
       final transfer = row['transfer'] == true;
       final cancel = row['cancel'] == true;
       final expected = transfer ? 'transfer' : body['operation'] as String;
+      final period = expected == 'linkBill' || expected == 'reopenBill';
       final schedule = expected == 'stopBill' || expected == 'resumeBill';
       final source = transfer
           ? payload['accountId']
@@ -344,7 +345,8 @@ class ReviewedQueue {
           try {
             proof = await send('/transactions/reviewed', body: body, key: id);
           } on Refusal catch (error) {
-            if (row['approvedName'] != null && error.status == 409) {
+            if ((period || row['approvedName'] != null) &&
+                error.status == 409) {
               // Never silently retry after the server rejected the original
               // comparison, even when the account balance later matches.
               row['conflict'] = true;
@@ -358,7 +360,7 @@ class ReviewedQueue {
       final cancelled = cancel && proof['operation'] == 'cancelled';
       if (proof['command'] != id ||
           (cancelled &&
-              (schedule || expected == 'createBill') &&
+              (schedule || period || expected == 'createBill') &&
               (proof['source'] != source ||
                   proof['ids'] is! List ||
                   (proof['ids'] as List).isNotEmpty)) ||
@@ -376,6 +378,11 @@ class ReviewedQueue {
             (expected == 'import' && ids.length != (payload as List).length) ||
             (expected == 'post' && ids.length != 1) ||
             (schedule && (ids.length != 1 || ids.single != source)) ||
+            (period &&
+                (ids.length != 2 + (body['rows'] as List).length ||
+                    ids[0] != payload['bill'] ||
+                    ids[1] != payload['period'] ||
+                    (ids.length == 3 && ids[2] != body['rows'][0]['id']))) ||
             (expected == 'createBill' && ids.length != 2) ||
             (expected == 'installment' && ids.length != 3) ||
             ((expected == 'voidInstallment' ||

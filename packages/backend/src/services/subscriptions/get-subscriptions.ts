@@ -92,6 +92,7 @@ async function backfillLogosForUnresolved({ subscriptions }: { subscriptions: Su
 
 /** Minimal period shape exposed on the list – enough for a "Due in N days" chip. */
 interface CurrentPeriod {
+  updatedAt: Date;
   id: string;
   dueDate: string;
   status: SubscriptionPeriodStatus;
@@ -235,7 +236,7 @@ export const getSubscriptions = async ({
       subscriptionId: { [Op.in]: subscriptionIds },
       status: { [Op.in]: [SUBSCRIPTION_PERIOD_STATUSES.upcoming, SUBSCRIPTION_PERIOD_STATUSES.overdue] },
     },
-    attributes: ['id', 'subscriptionId', 'dueDate', 'status'],
+    attributes: ['id', 'subscriptionId', 'dueDate', 'status', 'updatedAt'],
     order: [['dueDate', 'ASC']],
   });
 
@@ -244,7 +245,7 @@ export const getSubscriptions = async ({
   for (const period of openPeriods) {
     const { subscriptionId, id, dueDate, status } = period;
     if (!earliestBySubscriptionId.has(subscriptionId)) {
-      earliestBySubscriptionId.set(subscriptionId, { id, dueDate, status });
+      earliestBySubscriptionId.set(subscriptionId, { id, dueDate, status, updatedAt: period.updatedAt });
     }
   }
 

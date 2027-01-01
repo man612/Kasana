@@ -6,7 +6,13 @@ import { z } from 'zod';
 const schema = z.object({
   body: z
     .object({
-      review: z.strictObject({ dueDate: dateBound(), paymentVersion: z.string().regex(/^[a-f0-9]{64}$/) }).optional(),
+      review: z
+        .strictObject({
+          dueDate: dateBound(),
+          periodChangedAt: z.string().datetime().optional(),
+          paymentVersion: z.string().regex(/^[a-f0-9]{64}$/),
+        })
+        .optional(),
     })
     .optional(),
   params: z.object({

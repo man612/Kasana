@@ -23,6 +23,7 @@ import { withTransaction } from '@services/common/with-transaction';
 import { isOnOrAfterAnchorDay } from '@services/loans/anchor-day';
 import { updateLoan } from '@services/loans/update-loan.service';
 import { findSubscriptionOrThrow } from '@services/subscriptions/helpers';
+import { applyPeriod, type PeriodCommand } from '@services/subscriptions/reviewed-period';
 import { applySchedule, type ScheduleCommand } from '@services/subscriptions/reviewed-schedule';
 import { addTransactionsToTag, removeTransactionsFromTag } from '@services/tags/transaction-tags';
 import { addDays } from 'date-fns';
@@ -52,6 +53,7 @@ type Reviewed = {
 export type BookCommand = Reviewed &
   (
     | ScheduleCommand
+    | PeriodCommand
     | { operation: 'voidInstallment' | 'restoreInstallment'; payload: { original: string } }
     | { operation: 'loanPlan'; payload: { before: number | null; after: number | null } }
     | { operation: 'configure'; payload: { before: Settings; after: Settings } }
@@ -265,7 +267,9 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
   const first = checked[0];
   const accountId = ids[0];
   let result = keys;
-  if (input.operation === 'createBill' || input.operation === 'stopBill' || input.operation === 'resumeBill') {
+  if (input.operation === 'linkBill' || input.operation === 'reopenBill') {
+    result = await applyPeriod(actor, input, accounts, checked);
+  } else if (input.operation === 'createBill' || input.operation === 'stopBill' || input.operation === 'resumeBill') {
     if (keys.length) throw conflict();
     result = await applySchedule(actor, input, accounts);
   } else if (input.operation === 'edit' && input.payload.secondAmount !== undefined) {

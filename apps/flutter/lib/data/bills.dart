@@ -42,8 +42,9 @@ extension ScheduleBook on ServerBook {
     );
   }
 
-  bool canResumeBill(Json row) =>
-      row['isActive'] == false &&
+  bool canResumeBill(Json row) => row['isActive'] == false && _manualBill(row);
+
+  bool _manualBill(Json row) =>
       row['userId'] == session.owner.actor &&
       row['type'] == 'subscription' &&
       row['autoRecord'] == false &&
@@ -58,6 +59,125 @@ extension ScheduleBook on ServerBook {
       row['expectedAmount'] <= 999999999999 &&
       row['expectedAmount'] % 1 == 0 &&
       usable.any((a) => a['id'] == row['accountId']);
+
+  bool canCorrectBill(Json row) =>
+      row['isActive'] == true &&
+      row['maxOccurrences'] == null &&
+      row['currentPeriod']?['updatedAt'] is String &&
+      _manualBill(row);
+
+  bool _expense(Json bill, Json tx) =>
+      tx['userId'] == session.owner.actor &&
+      tx['accountId'] == bill['accountId'] &&
+      tx['transactionType'] == 'expense' &&
+      tx['currencyCode'] == 'IDR' &&
+      tx['transferNature'] == 'not_transfer' &&
+      tx['isPlanned'] == false &&
+      tx['isPending'] != true &&
+      tx['deletedAt'] == null &&
+      tx['reviewVersion'] is String &&
+      tx['refundLinked'] != true &&
+      tx['installmentPart'] != true &&
+      tx['isBalanceAdjustment'] != true &&
+      tx['paymentParentId'] == null &&
+      (tx['paymentParts'] as List?)?.isNotEmpty != true &&
+      (tx['splits'] as List?)?.isNotEmpty != true &&
+      rupiah(tx['amount']) > 0;
+
+  Future<({List<Json> rows, bool more})> candidates(
+    Json bill,
+    int offset,
+  ) async {
+    if (!canCorrectBill(bill)) throw const Refusal(409);
+    final scope = session.owner.scope;
+    final matches = await journal(
+      bank: bill['accountId'],
+      search: '${rupiah(bill['expectedAmount'])}',
+      offset: offset,
+      billCandidateFor: _id(bill['id']),
+    );
+    if (scope != session.owner.scope) throw const Refusal(403);
+    return (
+      rows: matches
+          .where(
+            (tx) =>
+                tx['availableForPeriod'] == true &&
+                _expense(bill, tx) &&
+                tx['amount'] == bill['expectedAmount'],
+          )
+          .toList(),
+      more: matches.length == pageSize,
+    );
+  }
+
+  Future<Json?> attachedExpense(Json bill, Json period) async {
+    final key = period['transactionId'];
+    if (key == null) return null;
+    if (!canCorrectBill(bill) ||
+        period['subscriptionId'] != bill['id'] ||
+        period['transactionInTrash'] != false) {
+      throw const Refusal(409);
+    }
+    final scope = session.owner.scope;
+    final rows = rowsOf(
+      await session.request('/transactions/by-ids?ids=${_id(key)}'),
+    );
+    if (scope != session.owner.scope ||
+        rows.length != 1 ||
+        rows.single['id'] != key ||
+        !_expense(bill, rows.single)) {
+      throw const Refusal(409);
+    }
+    return rows.single;
+  }
+
+  // The presence of a settled period distinguishes reopening from linking.
+  Json correctPeriod(Json bill, {Json? expense, Json? settled}) {
+    if (!canCorrectBill(bill)) throw const Refusal(409);
+    final current = bill['currentPeriod'] as Json;
+    final target = settled ?? current;
+    final link = settled == null;
+    if (!const {'upcoming', 'overdue'}.contains(current['status']) ||
+        (expense != null && !_expense(bill, expense)) ||
+        (link
+            ? (expense == null ||
+                  expense['availableForPeriod'] != true ||
+                  expense['amount'] != bill['expectedAmount'])
+            : (settled['subscriptionId'] != bill['id'] ||
+                  settled['transactionId'] != expense?['id'] ||
+                  settled['transactionInTrash'] != false ||
+                  !const {'skipped', 'paid'}.contains(settled['status']) ||
+                  settled['updatedAt'] is! String ||
+                  settled['transactionAutoCreated'] is! bool))) {
+      throw const Refusal(409);
+    }
+    final source = _id(bill['accountId']);
+    return {
+      ...draft(
+        link ? 'linkBill' : 'reopenBill',
+        source,
+        row: expense,
+        payload: {
+          'bill': _id(bill['id']),
+          'version': bill['paymentVersion'],
+          'sourceName': account(source)['name'],
+          'period': _id(target['id']),
+          'due': _date(target['dueDate']),
+          'changedAt': target['updatedAt'],
+          'status': target['status'],
+          'auto': target['transactionAutoCreated'] ?? false,
+          'next': link
+              ? null
+              : {
+                  'id': _id(current['id']),
+                  'due': _date(current['dueDate']),
+                  'changedAt': current['updatedAt'],
+                },
+        },
+      ),
+      'scheduleName': bill['name'],
+    };
+  }
 
   Json setBillActive(Json row, {required bool active}) {
     if (row['userId'] != session.owner.actor) throw const Refusal(403);
@@ -192,6 +312,8 @@ class BillCheck {
         if (pay) 'createTransaction': true,
         'review': {
           'dueDate': check.due,
+          if (current['updatedAt'] != null)
+            'periodChangedAt': current['updatedAt'],
           'paymentVersion': row['paymentVersion'],
           if (pay) ...{
             'accountId': source,

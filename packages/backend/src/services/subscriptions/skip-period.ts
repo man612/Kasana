@@ -13,7 +13,7 @@ interface SkipPeriodParams {
   userId: number;
   subscriptionId: string;
   periodId: string;
-  review?: { dueDate: string; paymentVersion: string };
+  review?: { dueDate: string; periodChangedAt?: string; paymentVersion: string };
 }
 
 export const skipPeriod = withTransaction(async ({ userId, subscriptionId, periodId, review }: SkipPeriodParams) => {
@@ -32,6 +32,7 @@ export const skipPeriod = withTransaction(async ({ userId, subscriptionId, perio
     (!subscription.isActive ||
       subscription.autoRecord ||
       period.dueDate !== review.dueDate ||
+      (review.periodChangedAt != null && period.updatedAt.toISOString() !== review.periodChangedAt) ||
       paymentVersion(subscription, await getSubscriptionTagIds({ subscriptionId })) !== review.paymentVersion)
   )
     throw new ConflictError({ message: 'Periksa kembali jadwal tagihan.' });

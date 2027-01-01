@@ -408,6 +408,8 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
       ? null
       : switch (pending.first['body']?['operation']) {
           'createBill' => 'Membuat jadwal',
+          'linkBill' => 'Menautkan pengeluaran',
+          'reopenBill' => 'Membuka ulang periode',
           'stopBill' => 'Menghentikan jadwal',
           'resumeBill' => 'Mengaktifkan jadwal',
           _ => null,
@@ -496,10 +498,21 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
       if (pendingSchedule case final title?) ...[
         txt(title, 13, muted),
         if (scheduleName is String) txt(scheduleName, 16, white, 620),
+        if (const {
+          'linkBill',
+          'reopenBill',
+        }.contains(pending.first['body']['operation']))
+          info(
+            'Jatuh tempo',
+            _billDate(pending.first['body']['payload']['due']),
+            inset: 6,
+          ),
         gap(8),
         txt(
           cancelling
               ? 'Jadwal yang sudah tersimpan tetap berlaku.'
+              : conflict
+              ? 'Periode atau jurnal berubah. Periksa bukti, lalu minta pembatalan sebelum memilih ulang.'
               : 'Pemeriksaan tidak mengirim ulang perintah.',
           14,
           muted,

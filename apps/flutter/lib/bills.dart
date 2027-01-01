@@ -122,6 +122,7 @@ extension _Bills on _ServerPageState {
           LajurAction('Aktifkan lagi', () => Navigator.pop(c, 'Aktifkan lagi')),
         gap(6),
         for (final label in [
+          if (payable && book.canCorrectBill(row)) 'Tautkan pengeluaran',
           'Riwayat periode',
           if (payable) 'Lewati',
           if (active && billCheck == null) 'Hentikan',
@@ -138,6 +139,7 @@ extension _Bills on _ServerPageState {
     );
     if (action == null || !mounted || hidden) return;
     if (action == 'Riwayat periode') return periods(row);
+    if (action == 'Tautkan pengeluaran') return chooseExpense(row);
     final pay = action == 'Bayar';
     final resume = action == 'Aktifkan lagi';
     final change = resume || action == 'Hentikan';
@@ -181,11 +183,190 @@ extension _Bills on _ServerPageState {
     });
   }
 
+  String expenseTime(Json tx) {
+    final local = localTime(DateTime.parse(tx['time']), book.zone);
+    return '${dateLabel(local)} · ${timeLabel(local)} ${zones[book.zone]}';
+  }
+
+  String expenseTitle(Json tx) {
+    final note = (tx['note'] as String?)?.trim();
+    if (note != null && note.isNotEmpty) return note;
+    return book.categories
+            .where((c) => c['id'] == tx['categoryId'])
+            .firstOrNull?['name'] ??
+        'Pengeluaran';
+  }
+
+  Future<void> chooseExpense(Json bill) async {
+    final generation = _generation;
+    int offset = 0;
+    while (active(generation)) {
+      final page = await book.candidates(bill, offset);
+      if (!mounted || !active(generation)) return;
+      final selected = await sheet<int>(
+        context,
+        'Pilih pengeluaran',
+        (c) => [
+          group([
+            txt(bill['name'], 15, white, 600),
+            gap(5),
+            figure(rp(rupiah(bill['expectedAmount'])), 24),
+            gap(6),
+            txt(
+              '${sources[bill['accountId']]} · ${_billDate(bill['currentPeriod']['dueDate'])}',
+              14,
+              muted,
+            ),
+          ], color: raised),
+          gap(14),
+          if (page.rows.isEmpty)
+            txt(
+              page.more || offset > 0 ? 'Tidak ada yang cocok di halaman ini.' : 'Belum ada pengeluaran yang bisa ditautkan dengan nominal dan rekening ini.',
+              14,
+              muted,
+            )
+          else ...[
+            txt('Pilih pembayaran yang sudah tercatat.', 14, muted),
+            gap(8),
+            for (final (i, tx) in page.rows.indexed)
+              button(
+                '${expenseTitle(tx)}, ${expenseTime(tx)}, ${rp(rupiah(tx['amount']))}',
+                () => Navigator.pop(c, i),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  child: Row(
+                    children: [
+                      disc(
+                        LucideIcons.receipt,
+                        base: raised,
+                        ink: corn,
+                        size: 38,
+                      ),
+                      gap(12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            txt(expenseTitle(tx), 15, white, 600),
+                            gap(4),
+                            txt(expenseTime(tx), 13, muted),
+                          ],
+                        ),
+                      ),
+                      gap(6),
+                      const Icon(
+                        LucideIcons.chevron_right,
+                        size: 18,
+                        color: muted,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+          if (offset > 0)
+            TextButton(
+              onPressed: () => Navigator.pop(c, -1),
+              child: const Text('Lebih baru'),
+            ),
+          if (page.more)
+            TextButton(
+              onPressed: () => Navigator.pop(c, -2),
+              child: const Text('Lebih lama'),
+            ),
+        ],
+      );
+      if (selected == null || !active(generation)) return;
+      if (selected >= 0) {
+        return reviewPeriod(bill, expense: page.rows[selected]);
+      }
+      offset += selected == -1 ? -pageSize : pageSize;
+    }
+  }
+
+  Future<void> reviewPeriod(Json bill, {Json? settled, Json? expense}) async {
+    final generation = _generation;
+    final link = settled == null;
+    final current = bill['currentPeriod'];
+    final tx = link ? expense : await book.attachedExpense(bill, settled);
+    if (!mounted || !active(generation)) return;
+    final command = book.correctPeriod(bill, settled: settled, expense: tx);
+    final source = bill['accountId'];
+    if (!await _review(
+          context,
+          link ? 'Tautkan pembayaran?' : 'Buka ulang periode?',
+          [
+            group([
+              txt(bill['name'], 16, white, 650),
+              gap(6),
+              figure(rp(rupiah(bill['expectedAmount'])), 25),
+              gap(8),
+              info(
+                'Jatuh tempo',
+                _billDate((settled ?? current)['dueDate']),
+                inset: 6,
+              ),
+              info('Rekening', sources[source]!, inset: 6),
+              if (!link)
+                info('Jadwal diganti', _billDate(current['dueDate']), inset: 6),
+            ], color: raised),
+            if (tx != null) ...[
+              gap(10),
+              group([
+                txt(expenseTitle(tx), 15, white, 600),
+                gap(4),
+                txt(expenseTime(tx), 14, muted),
+                if (!link)
+                  info('Pengeluaran', rp(rupiah(tx['amount'])), inset: 6),
+              ], color: raised),
+            ],
+            info(
+              'Saldo tetap',
+              rp(rupiah(book.account(source)['currentBalance'])),
+              ink: mint,
+            ),
+            txt(
+              link
+                  ? 'Periode ini akan ditandai lunas tanpa mencatat pengeluaran baru.'
+                  : tx == null
+                  ? 'Periode ini kembali belum dibayar. Jadwal berikutnya dibuat lagi setelah periode ini selesai.'
+                  : 'Pengeluaran tetap di jurnal. Tautkan kembali jika sudah dibayar. Jadwal berikutnya akan dibuat lagi saat periode ini selesai.',
+              14,
+              muted,
+            ),
+          ],
+          action: link ? 'Tautkan' : 'Buka ulang',
+        ) ||
+        !active(generation)) {
+      return;
+    }
+    await run(() async {
+      await book.submit(command);
+      notice = link
+          ? 'Pembayaran ditautkan. Saldo tetap.'
+          : 'Periode dibuka ulang. Saldo tetap.';
+    });
+  }
+
   Future<void> periods(Json row) async {
+    final generation = _generation;
     int start = 0;
     while (mounted && !hidden) {
       final page = await billHistory(api, row['id'], start);
-      if (!mounted || hidden) return;
+      if (!mounted || !active(generation)) return;
+      final correction =
+          start == 0 &&
+              page.periods.length > 1 &&
+              billCheck == null &&
+              book.canCorrectBill(row) &&
+              page.periods.first['id'] == row['currentPeriod']['id'] &&
+              page.periods.first['updatedAt'] ==
+                  row['currentPeriod']['updatedAt'] &&
+              page.periods.first['notes'] == null &&
+              const {'skipped', 'paid'}.contains(page.periods[1]['status']) &&
+              page.periods[1]['transactionInTrash'] == false
+          ? page.periods[1]
+          : null;
       final next = await sheet<int>(
         context,
         'Riwayat periode',
@@ -212,6 +393,13 @@ extension _Bills on _ServerPageState {
                   ? lemon
                   : muted,
             ),
+            if (p == correction)
+              TextButton.icon(
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: () => Navigator.pop(c, -1),
+                icon: const Icon(LucideIcons.undo_2, size: 18),
+                label: const Text('Buka ulang periode'),
+              ),
           ],
           gap(12),
           if (start > 0)
@@ -227,7 +415,10 @@ extension _Bills on _ServerPageState {
             ),
         ],
       );
-      if (next == null) return;
+      if (next == null || !active(generation)) return;
+      if (next == -1 && correction != null) {
+        return reviewPeriod(row, settled: correction);
+      }
       start = next;
     }
   }

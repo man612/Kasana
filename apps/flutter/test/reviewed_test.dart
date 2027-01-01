@@ -25,6 +25,61 @@ void main() {
     categoryId: 'food',
   );
   test(
+    'Bukti koreksi wajib cocok dengan tagihan, periode dan baris asli',
+    () async {
+      for (final operation in ['linkBill', 'reopenBill']) {
+        final queue = ReviewedQueue(owner, Memory());
+        final draft = {
+          'key': 'cmd',
+          'transfer': false,
+          'body': {
+            'command': 'cmd',
+            'operation': operation,
+            'accounts': [
+              {'id': 'bank', 'balance': 25000},
+            ],
+            'rows': [
+              {'id': 'tx', 'version': 'v1'},
+            ],
+            'payload': {'bill': 'net', 'period': 'jan'},
+          },
+        };
+        await queue.enqueue(draft);
+        var posts = 0;
+        var ids = ['net', 'jan', 'wrong'];
+        Future<Json> send(String path, {Json? body, String? key}) async {
+          if (path == '/user') return {'id': owner.actor};
+          if (path.endsWith('/receipt')) {
+            return {'command': 'cmd', 'operation': operation, 'ids': ids};
+          }
+          posts++;
+          throw const Refusal(409);
+        }
+
+        for (final incorrect in [
+          ['net', 'jan', 'wrong'],
+          ['net', 'feb', 'tx'],
+          ['other', 'jan', 'tx'],
+          ['net', 'jan'],
+        ]) {
+          ids = incorrect;
+          await expectLater(
+            queue.checkReceipts(send),
+            throwsA(isA<Refusal>().having((e) => e.status, 'status', 502)),
+          );
+          expect(await queue.pending(), hasLength(1));
+        }
+        await expectLater(queue.drain(send), throwsA(isA<Refusal>()));
+        expect((await queue.pending()).single['conflict'], isTrue);
+        await expectLater(queue.drain(send), throwsA(isA<Refusal>()));
+        expect(posts, 1);
+        ids = ['net', 'jan', 'tx'];
+        expect(await queue.checkReceipts(send), [operation]);
+        expect(await queue.pending(), isEmpty);
+      }
+    },
+  );
+  test(
     'Izin keluar lama hanya boleh memeriksa bukti atau membatalkan',
     () async {
       for (final (applied, labelled) in [

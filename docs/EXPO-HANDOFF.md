@@ -1,6 +1,15 @@
 # Lajur. • 2 Januari 2027 WIB
 
-## Flutter · transaksi serentak dengan saldo tetap
+## Flutter · koreksi periode dan pembayaran lama
+
+Lanjutan [a2b665967](https://github.com/man612/Kasana/commit/a2b6659670a09bcdda6a20a032488106356fb3dd) di `product/flutter-indonesia`. [Bukti, layar, video dan prosedur uji](review-flutter-indonesia/periode/README.md) · [Matriks](FLUTTER-PARITAS.md) · [CI tahap sebelumnya lulus](https://github.com/man612/Kasana/actions/runs/53174673130).
+
+- Gunakan Flutter dan API dari revisi yang sama. [Detail tagihan](../apps/flutter/lib/bills.dart) menawarkan Tautkan pengeluaran untuk mencocokkan pengeluaran IDR yang sudah ada. Buka ulang periode di riwayat memulihkan status terakhir tanpa menghapus transaksi manual ataupun transaksi yang sebelumnya dibuat lewat Bayar. Hanya penerus kosong yang sesuai jadwal dan tinjauan dapat diganti. Jadwal manual aktif sederhana saja.
+- [Perintah server](../packages/backend/src/services/subscriptions/reviewed-period.ts) memakai antrean berbukti, rekening dan transaksi yang dikunci, versi tagihan dan kedua periode. Tidak ada migrasi skema. Bayar dan Lewati turut mengirim versi periode bila tersedia. Versi ini opsional untuk kompatibilitas klien lama. Jangan menggunakan pembalikan web lama untuk koreksi status Flutter.
+- Analisis Flutter, format Dart, typecheck backend, lint dan format sembilan berkas terkait bersih. 104 tes host dan 12 skenario API terisolasi lulus, termasuk dua sesi dan pemulihan setelah respons hilang. Uji widget 320 dan 393 dp tanpa zoom. Belum ada uji Moto G45, TalkBack, HTTPS perangkat atau iOS.
+- Berikutnya, benahi batas hari WIB, WITA dan WIT untuk status tagihan. [Resolver lama](../packages/backend/src/services/subscriptions/resolve-period-status.ts) dan pekerjaan terjadwal memakai UTC. Bedakan label tanggal buku dari status yang diperiksa saat menyimpan. Uji menjelang dan sesudah tengah malam tanpa mengaktifkan pengiriman notifikasi. Lanjutkan penautan pembayaran pinjaman lama, konflik sinkronisasi dan sisa matriks. Jangan gabungkan ke main atau rilis.
+
+## Arsip · Flutter, transaksi serentak dengan saldo tetap
 
 Lanjutan [ca35fe2c6](https://github.com/man612/Kasana/commit/ca35fe2c6d6e59f4fa13a510638b9398e8b635bb) di `product/flutter-indonesia`. [Bukti saldo, tampilan dan video](review-flutter-indonesia/serentak/README.md) · [Matriks](FLUTTER-PARITAS.md) · [CI tahap sebelumnya lulus](https://github.com/man612/Kasana/actions/runs/53173497549).
 

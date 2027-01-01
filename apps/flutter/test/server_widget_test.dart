@@ -30,6 +30,16 @@ class _Fixture implements HttpClientAdapter {
   List<Json>? Function(List<String>)? batch;
   bool offline = false;
   int payments = 0;
+  bool correction = false;
+  static const stamp = '2027-01-04T02:10:00.000Z';
+  Json get openPeriod => {
+    'id': payments == 0 ? 'jan' : 'apr',
+    'subscriptionId': 'net',
+    'status': 'upcoming',
+    'dueDate': payments == 0 ? '2027-01-04' : '2027-04-04',
+    'updatedAt': stamp,
+    'transactionAutoCreated': false,
+  };
   bool trashed = false;
   Json get paid => {
     'id': 'jan',
@@ -48,7 +58,7 @@ class _Fixture implements HttpClientAdapter {
   int price = 1200;
   Json get row => {
     'id': 'from-server',
-    'note': 'Nasi',
+    'note': correction ? 'Wi-Fi Januari' : 'Nasi',
     'amount': price,
     'userId': 1,
     'currencyCode': 'IDR',
@@ -58,7 +68,7 @@ class _Fixture implements HttpClientAdapter {
     'isPlanned': false,
     'paymentType': 'cash',
     'reviewVersion': 'v1',
-    'time': '2026-12-01T06:00:00Z',
+    'time': correction ? '2027-01-03T06:00:00Z' : '2026-12-01T06:00:00Z',
     'categoryId': 'c',
   };
   @override
@@ -187,7 +197,11 @@ class _Fixture implements HttpClientAdapter {
             'frequency': 'quarterly',
             'transactionType': 'expense',
             'accountId': 'a1',
-            'currentPeriod': payments == 0
+            'type': 'subscription',
+            'notifyEmail': false,
+            'currentPeriod': correction
+                ? openPeriod
+                : payments == 0
                 ? {'id': 'jan', 'status': 'upcoming', 'dueDate': '2027-01-04'}
                 : {'id': 'apr', 'status': 'upcoming', 'dueDate': '2027-04-04'},
             'expectedAmount': 2000,
@@ -203,6 +217,16 @@ class _Fixture implements HttpClientAdapter {
         };
       case '/subscriptions/net/periods':
         expectSync(options.method, 'GET');
+        if (correction) {
+          result = {
+            'total': 2,
+            'periods': [
+              openPeriod,
+              {...paid, 'transactionAutoCreated': false, 'updatedAt': stamp},
+            ],
+          };
+          break;
+        }
         result = {
           'total': 7,
           'periods': options.path.endsWith('offset=6')
@@ -252,6 +276,26 @@ class _Fixture implements HttpClientAdapter {
           'periods': [paid],
         };
       case '/transactions':
+        if (correction &&
+            options.uri.queryParameters['billCandidateFor'] == 'net') {
+          expectSync(options.uri.queryParameters['amountGte'], '2000');
+          result = [
+            {...row, 'availableForPeriod': true},
+            {
+              ...row,
+              'id': 'busy',
+              'note': 'Sudah lunas',
+              'availableForPeriod': false,
+            },
+            {
+              ...row,
+              'userId': 2,
+              'note': 'Rahasia',
+              'availableForPeriod': true,
+            },
+          ];
+          break;
+        }
         if (options.path.contains('isPlanned=true')) {
           result = [
             {
@@ -315,6 +359,19 @@ class _Fixture implements HttpClientAdapter {
         };
       case '/transactions/reviewed':
         final body = options.data as Json;
+        if (correction) {
+          expectSync(body['operation'], posts == 0 ? 'linkBill' : 'reopenBill');
+          expectSync(body['rows'].single['id'], 'from-server');
+          expectSync(body['payload']['period'], 'jan');
+          result = {
+            'command': body['command'],
+            'operation': body['operation'],
+            'ids': ['net', 'jan', 'from-server'],
+          };
+          posts++;
+          payments = posts == 1 ? 1 : 0;
+          break;
+        }
         expectSync(body['payload']['accountId'], 'a1');
         expectSync(body['accounts'][0]['balance'], 50000);
         expectSync(body['payload']['amount'], 2500);
@@ -735,6 +792,84 @@ void main() {
       }
     });
     for (final width in [320, 393]) {
+      testWidgets('Koreksi periode tanpa debit kedua $width dp', (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
+        addTearDown(t.view.reset);
+        final fixture = _Fixture()
+          ..correction = true
+          ..includeRows = true
+          ..price = 2000;
+        final api = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          Memory(),
+          adapter: fixture,
+        );
+        addTearDown(api.close);
+        final shot = GlobalKey();
+        await t.pumpWidget(page(shot, ServerPage(api, hidden: false)));
+        await t.pumpAndSettle();
+        var frame = 0;
+        Future<void> sample(int count) async {
+          if (width != 320 || Platform.environment['PERIOD_MOTION'] != '1') {
+            return;
+          }
+          for (int i = 0; i < count; i++) {
+            await t.pump(const Duration(milliseconds: 40));
+            await capture(
+              t,
+              shot,
+              width,
+              'frame-${(frame++).toString().padLeft(3, '0')}',
+            );
+          }
+        }
+
+        Future<void> choose(String label, {bool record = false}) async {
+          final target = find.text(label).last;
+          await t.ensureVisible(target);
+          await t.pumpAndSettle();
+          await t.tap(target);
+          if (record) await sample(34);
+          await t.pumpAndSettle();
+        }
+
+        Future<void> detail() async {
+          await choose('Rencana, aset dan pengaturan');
+          await choose('Tagihan');
+          await choose('Internet');
+        }
+
+        await choose('Masuk');
+        await detail();
+        await choose('Tautkan pengeluaran');
+        expect(find.text('Rahasia'), findsNothing);
+        expect(find.text('Sudah lunas'), findsNothing);
+        await capture(t, shot, width, 'pilih');
+        await sample(25);
+        await choose('Wi-Fi Januari', record: true);
+        await capture(t, shot, width, 'tautkan');
+        expect(find.text('Saldo tetap'), findsOneWidget);
+        expect(fixture.posts, 0);
+        await choose('Tautkan', record: true);
+        await sample(12);
+        expect(fixture.posts, 1);
+        await detail();
+        await choose('Riwayat periode');
+        await choose('Buka ulang periode');
+        await capture(t, shot, width, 'buka');
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+        expect(fixture.posts, 1);
+        await detail();
+        await choose('Riwayat periode');
+        await choose('Buka ulang periode');
+        await choose('Buka ulang');
+        expect(fixture.posts, 2);
+        expect(fixture.payments, 0);
+        expect(fixture.balance, 50000);
+        expect(t.takeException(), isNull);
+      });
       testWidgets('Salin dua arah dan akses rekening di $width dp', (t) async {
         t.view.devicePixelRatio = 1;
         t.view.physicalSize = Size(width.toDouble(), width == 320 ? 690 : 852);

@@ -29,6 +29,23 @@ const settings = z.strictObject({
 const commandSchema = z.discriminatedUnion('operation', [
   z.strictObject({
     ...review,
+    operation: z.enum(['linkBill', 'reopenBill']),
+    accounts: review.accounts.length(1),
+    rows: review.rows.max(1),
+    payload: z.strictObject({
+      bill: uuid,
+      version: z.string().regex(/^[a-f0-9]{64}$/),
+      sourceName: z.string().min(1).max(255),
+      period: uuid,
+      due: dateBound(),
+      changedAt: z.string().datetime(),
+      status: z.enum(['upcoming', 'overdue', 'paid', 'skipped']),
+      auto: z.boolean(),
+      next: z.strictObject({ id: uuid, due: dateBound(), changedAt: z.string().datetime() }).nullable(),
+    }),
+  }),
+  z.strictObject({
+    ...review,
     operation: z.literal('createBill'),
     accounts: review.accounts.length(1),
     rows: review.rows.length(0),

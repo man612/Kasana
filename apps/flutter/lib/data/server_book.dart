@@ -65,6 +65,7 @@ class ServerBook {
     int offset = 0,
     String search = '',
     String? bank,
+    String? billCandidateFor,
     DateTime? month,
   }) async {
     final n = RegExp(
@@ -78,6 +79,7 @@ class ServerBook {
         'offset': '$offset',
         'order': planned ? 'ASC' : 'DESC',
         'accountIds': ?bank,
+        'billCandidateFor': ?billCandidateFor,
         if (n != null) ...{
           'amountGte': n,
           'amountLte': n,
