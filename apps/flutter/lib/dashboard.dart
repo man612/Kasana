@@ -1,4 +1,4 @@
-part of 'main.dart';
+part of 'components.dart';
 
 // The integer codes are stable persisted IDs. Never reuse a retired ID.
 enum TileKind {

@@ -1,4 +1,4 @@
-part of 'main.dart';
+part of 'components.dart';
 
 Widget info(String label, String value) => Padding(
   padding: const EdgeInsets.symmetric(vertical: 13),
@@ -99,9 +99,10 @@ class EntrySheet extends StatefulWidget {
     required this.submit,
     required this.initialBank,
     required this.showPipit,
+    this.preview = false,
   });
   final int initialBank;
-  final bool showPipit;
+  final bool showPipit, preview;
   final Book book;
   final Future<void> Function(Line) submit;
   @override
@@ -289,8 +290,9 @@ class _EntrySheetState extends State<EntrySheet> {
                 ],
               ),
             ),
-            Container(
-              decoration: fill(white, 26),
+            LajurCard(
+              color: white,
+              radius: 26,
               padding: const EdgeInsets.symmetric(horizontal: 15),
               child: Row(
                 children: [
@@ -430,8 +432,8 @@ class _EntrySheetState extends State<EntrySheet> {
   );
   Widget receipt() => ClipPath(
     clipper: _Tear(),
-    child: Container(
-      decoration: fill(panel),
+    child: LajurCard(
+      color: panel,
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -557,7 +559,9 @@ class _EntrySheetState extends State<EntrySheet> {
                             alignment: Alignment.topCenter,
                             child: review
                                 ? TweenAnimationBuilder<double>(
-                                    duration: timing(context, 370),
+                                    duration:
+                                        DesignScope.of(context)?.duration ??
+                                        timing(context, 370),
                                     curve: Curves.easeOutCubic,
                                     tween: Tween(begin: 0, end: 1),
                                     builder: (c, t, child) => ClipRect(
@@ -566,7 +570,18 @@ class _EntrySheetState extends State<EntrySheet> {
                                         child: child,
                                       ),
                                     ),
-                                    child: receipt(),
+                                    child: DesignScope.of(context) == null
+                                        ? receipt()
+                                        : effects.Animate(
+                                            effects: [
+                                              effects.FadeEffect(
+                                                duration: DesignScope.of(
+                                                  context,
+                                                )!.duration,
+                                              ),
+                                            ],
+                                            child: receipt(),
+                                          ),
                                   )
                                 : form(),
                           ),
@@ -594,12 +609,16 @@ class _EntrySheetState extends State<EntrySheet> {
                     Expanded(
                       child: KeyedSubtree(
                         key: ValueKey(review ? 'save' : 'review'),
-                        child: primary(
-                          review ? 'Simpan' : 'Periksa transaksi',
+                        child: LajurAction(
+                          review
+                              ? (widget.preview ? 'Tutup pratinjau' : 'Simpan')
+                              : 'Periksa transaksi',
                           busy
                               ? null
                               : review
-                              ? save
+                              ? (widget.preview
+                                    ? () => Navigator.pop(context)
+                                    : save)
                               : n == 0 || (type == 2 && banks.length < 2)
                               ? null
                               : edit,

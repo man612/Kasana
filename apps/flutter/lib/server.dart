@@ -1,0 +1,457 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:uuid/uuid.dart';
+
+import 'book.dart';
+import 'components.dart';
+import 'data/reviewed.dart';
+import 'data/session.dart';
+import 'data/server_book.dart';
+
+part 'server_forms.dart';
+part 'resources.dart';
+
+const serverOrigin = String.fromEnvironment('LAJUR_API_ORIGIN');
+
+class ServerPage extends StatefulWidget {
+  final ServerSession session;
+  final bool hidden;
+  const ServerPage(this.session, {super.key, required this.hidden});
+  @override
+  State<ServerPage> createState() => _ServerPageState();
+}
+
+class _ServerPageState extends State<ServerPage> {
+  ServerSession get api => widget.session;
+  ServerBook? snapshot;
+  ServerBook get book => snapshot!;
+  final email = TextEditingController(),
+      password = TextEditingController(),
+      name = TextEditingController();
+  late bool hidden = widget.hidden;
+  bool register = false,
+      busy = false,
+      authenticated = false,
+      planned = false,
+      ready = false;
+  String notice = '', search = '';
+  String? bank;
+  DateTime? month;
+  int offset = 0;
+  List<Json> rows = [], pending = [];
+  @override
+  void initState() {
+    super.initState();
+    run(() async {
+      authenticated = await api.restore();
+    });
+  }
+
+  @override
+  void dispose() {
+    email.dispose();
+    name.dispose();
+    password.dispose();
+    api.close();
+    super.dispose();
+  }
+
+  void clear() {
+    snapshot = null;
+    rows = [];
+    pending = [];
+    bank = null;
+    month = null;
+    search = '';
+    offset = 0;
+    planned = false;
+    authenticated = false;
+    ready = false;
+    hidden = widget.hidden;
+  }
+
+  String explain(Object e) => switch (e) {
+    Refusal(status: 401) => 'Periksa email dan sandi atau masuk ulang.',
+    Refusal(status: 403) => 'Akses ditolak. Periksa izin akun.',
+    Refusal(status: 409) =>
+      'Saldo atau data berubah. Periksa jurnal sebelum mencoba lagi.',
+    Refusal(status: 422) => 'Periksa kembali isian dan mata uang IDR.',
+    Refusal(status: 429) => 'Tunggu sebentar sebelum mencoba lagi.',
+    _ => 'Belum dapat memastikan hasil. Muat ulang sebelum mencoba lagi.',
+  };
+  void warn(String text) => setState(() => notice = text);
+  Future<void> run(Future<void> Function() task) async {
+    if (busy || !mounted) return;
+    setState(() {
+      busy = true;
+      notice = '';
+      ready = false;
+    });
+    try {
+      try {
+        await task();
+      } catch (e) {
+        if (e is Refusal && e.status == 401) rethrow;
+        notice = explain(e);
+      }
+      if (authenticated && mounted) {
+        pending = await api.queue.pending();
+        final fresh = await ServerBook.load(api);
+        if (!fresh.usable.any((a) => a['id'] == bank)) bank = null;
+        final data = await fresh.journal(
+          planned: planned,
+          bank: bank,
+          search: search,
+          month: month,
+          offset: offset,
+        );
+        snapshot = fresh;
+        rows = data;
+        ready = true;
+      }
+    } catch (e) {
+      notice = explain(e);
+      if (e is Refusal && e.status == 401) {
+        clear();
+        try {
+          await api.forget();
+        } catch (_) {
+          notice = 'Sesi perangkat belum dapat dihapus.';
+        }
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> reload() => run(() async {});
+  Future<void> login() => run(() async {
+    await api.login(
+      email.text,
+      password.text,
+      name: register ? name.text.trim() : null,
+    );
+    authenticated = true;
+    if (mounted) {
+      password.clear();
+      email.clear();
+      name.clear();
+    }
+  });
+  Future<void> logout() => run(() async {
+    clear();
+    try {
+      await api.logout();
+    } catch (_) {
+      notice = 'Periksa pencabutan sesi di server dan penyimpanan perangkat.';
+    }
+  });
+  Future<void> sync(bool cancel) async {
+    final cmd = pending.first;
+    if (cancel &&
+        !await _review(context, 'Batalkan perintah?', [
+          txt('Jika server sudah mencatatnya, transaksi tetap ada di jurnal.'),
+        ], action: 'Periksa dan batalkan')) {
+      return;
+    }
+    await run(() async {
+      if (cancel) await api.queue.requestCancellation(cmd['key']);
+      final result = await api.queue.drain(api.exchange);
+      notice = result.contains('cancelled')
+          ? 'Pembatalan dikonfirmasi.'
+          : 'Sudah tercatat di server.';
+    });
+  }
+
+  Future<void> filters() async {
+    final fields = await _form(context, 'Telusuri jurnal', {
+      'text': _Field('Catatan atau nominal', initial: search, optional: true),
+      'bank': _Field(
+        'Rekening',
+        choices: {'all': 'Semua', ...sources},
+        initial: bank ?? 'all',
+      ),
+      'month': _Field(
+        'Bulan (YYYY-MM)',
+        initial: month == null ? '' : dayOf(month!).substring(0, 7),
+        optional: true,
+      ),
+    }, submit: 'Terapkan');
+    if (fields == null || !mounted) return;
+    final raw = fields['month']!;
+    final d = DateTime.tryParse('$raw-01T00:00Z');
+    if (raw.isNotEmpty && (d == null || dayOf(d).substring(0, 7) != raw)) {
+      return warn('Periksa bulan.');
+    }
+    await run(() async {
+      search = fields['text']!;
+      bank = fields['bank'] == 'all' ? null : fields['bank'];
+      month = d;
+      offset = 0;
+    });
+  }
+
+  String money(int n) => hidden ? '••••••' : rp(n);
+  List<Widget> signIn() => [
+    gap(20),
+    txt(register ? 'Buat akun uji' : 'Masuk ke buku server', 23, white, 670),
+    gap(8),
+    txt(
+      '${api.origin.host} · Data sintetis saja. Buku lokal tetap terpisah. Akun baru menggunakan IDR.',
+      13,
+      muted,
+    ),
+    gap(18),
+    if (register)
+      TextField(
+        controller: name,
+        decoration: const InputDecoration(labelText: 'Nama'),
+      ),
+    TextField(
+      controller: email,
+      keyboardType: TextInputType.emailAddress,
+      decoration: const InputDecoration(labelText: 'Email'),
+    ),
+    TextField(
+      controller: password,
+      obscureText: true,
+      enableSuggestions: false,
+      autocorrect: false,
+      decoration: const InputDecoration(labelText: 'Kata sandi'),
+    ),
+    gap(20),
+    LajurAction(register ? 'Daftar' : 'Masuk', busy ? null : login),
+    TextButton(
+      onPressed: () => setState(() {
+        register = !register;
+        password.clear();
+      }),
+      child: Text(register ? 'Sudah punya akun' : 'Buat akun uji'),
+    ),
+  ];
+  Future<void> exportPage() async {
+    final choice = await options(context, 'Ekspor halaman jurnal', [
+      'Waktu, rekening dan rupiah',
+      'Sertakan catatan',
+    ], -1);
+    if (!mounted || choice == null || hidden) return;
+    final csv = journalCsv(rows, book.zone, sources, notes: choice == 1);
+    if (!await _review(context, 'Salin ${rows.length} baris?', [
+          txt(
+            'Hanya halaman dan filter aktif. Aplikasi lain mungkin bisa membaca papan klip.',
+            13,
+            muted,
+          ),
+          gap(12),
+          txt(csv, 12),
+        ], action: 'Salin CSV') ||
+        !mounted ||
+        hidden) {
+      return;
+    }
+    try {
+      await Clipboard.setData(ClipboardData(text: csv));
+      if (mounted) warn('CSV disalin ke papan klip.');
+    } catch (_) {
+      if (mounted) warn('Tidak bisa menyalin CSV.');
+    }
+  }
+
+  List<Widget> content() => [
+    group([
+      gap(12),
+      txt('Saldo rekening · ${zones[book.zone]}', 12, muted),
+      figure(money(book.total), 26),
+      gap(12),
+      for (final a in book.accounts)
+        info(a['name'], money(rupiah(a['currentBalance']))),
+      if (!hidden && pending.isEmpty)
+        TextButton(onPressed: addAccount, child: const Text('Tambah rekening')),
+    ]),
+    gap(14),
+    if (pending.isNotEmpty)
+      group([
+        gap(12),
+        txt('Menunggu bukti · ${pending.length} perintah', 15, white, 650),
+        txt(
+          'Saldo berasal dari server. Perintah tertunda tidak dihitung lagi.',
+          12,
+          muted,
+        ),
+        if (!hidden)
+          TextButton(
+            onPressed: () => sync(false),
+            child: const Text('Coba lagi'),
+          ),
+        if (!hidden && pending.first['cancel'] != true)
+          TextButton(
+            onPressed: () => sync(true),
+            child: const Text('Minta pembatalan'),
+          ),
+      ])
+    else if (!hidden) ...[
+      LajurAction(
+        sources.isEmpty ? 'Buat rekening' : 'Catat di server',
+        () => compose(),
+      ),
+      TextButton(
+        onPressed: resources,
+        child: const Text('Rencana, aset dan pengaturan'),
+      ),
+    ],
+    gap(14),
+    Row(
+      children: [
+        for (final plan in [false, true])
+          Expanded(
+            child: ChoiceChip(
+              label: Text(plan ? 'Rencana' : 'Jurnal'),
+              selected: planned == plan,
+              onSelected: (_) => run(() async {
+                planned = plan;
+                offset = 0;
+              }),
+            ),
+          ),
+        IconButton(
+          tooltip: 'Cari dan filter',
+          onPressed: hidden ? null : filters,
+          icon: const Icon(LucideIcons.search),
+        ),
+      ],
+    ),
+    if (search.isNotEmpty || bank != null || month != null)
+      TextButton(
+        onPressed: () => run(() async {
+          search = '';
+          bank = null;
+          month = null;
+          offset = 0;
+        }),
+        child: const Text('Hapus filter'),
+      ),
+    if (!hidden && !planned && rows.isNotEmpty)
+      TextButton(
+        onPressed: exportPage,
+        child: const Text('Ekspor halaman CSV'),
+      ),
+    if (rows.isEmpty) const Center(child: Text('Tidak ada catatan')),
+    for (final row in rows)
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        title: txt(
+          row['note'] == null || row['note'] == ''
+              ? (row['transactionType'] == 'expense'
+                    ? 'Pengeluaran'
+                    : 'Pemasukan')
+              : row['note'],
+        ),
+        subtitle: txt(
+          '${dateLabel(localTime(DateTime.parse(row['time']), book.zone))} · ${sources[row['accountId']] ?? 'Rekening terkait'}',
+          12,
+          muted,
+        ),
+        trailing: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 124),
+          child: figure(
+            money(
+              rupiah(row['amount']) *
+                  (row['transactionType'] == 'expense' ? -1 : 1),
+            ),
+            14,
+            row['transactionType'] == 'expense' ? white : mint,
+          ),
+        ),
+        onTap: hidden ? null : () => detail(row),
+      ),
+    Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        if (offset > 0)
+          TextButton(
+            onPressed: () => run(() async {
+              offset -= pageSize;
+            }),
+            child: const Text('Sebelumnya'),
+          ),
+        txt('Hal. ${1 + offset ~/ pageSize}', 12, muted),
+        if (rows.length == pageSize)
+          TextButton(
+            onPressed: () => run(() async {
+              offset += pageSize;
+            }),
+            child: const Text('Berikutnya'),
+          ),
+      ],
+    ),
+  ];
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !busy,
+    child: Scaffold(
+      appBar: AppBar(
+        title: txt('Buku server', 16),
+        actions: authenticated && !busy
+            ? [
+                IconButton(
+                  onPressed: () {
+                    if (!hidden && search.isNotEmpty) {
+                      run(() async {
+                        hidden = true;
+                        search = '';
+                        offset = 0;
+                      });
+                    } else {
+                      setState(() => hidden = !hidden);
+                    }
+                  },
+                  tooltip: hidden ? 'Buka nominal' : 'Samarkan nominal',
+                  icon: Icon(hidden ? LucideIcons.eye_off : LucideIcons.eye),
+                ),
+                IconButton(
+                  onPressed: reload,
+                  tooltip: 'Muat ulang',
+                  icon: const Icon(LucideIcons.refresh_cw),
+                ),
+                IconButton(
+                  onPressed: logout,
+                  tooltip: 'Keluar',
+                  icon: const Icon(LucideIcons.log_out),
+                ),
+              ]
+            : null,
+      ),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 490),
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                if (busy)
+                  const LinearProgressIndicator()
+                else ...[
+                  if (notice.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: Semantics(
+                        liveRegion: true,
+                        child: txt(notice, 14, corn),
+                      ),
+                    ),
+                  if (!authenticated)
+                    ...signIn()
+                  else if (ready)
+                    ...content()
+                  else
+                    LajurAction('Muat ulang', reload),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}

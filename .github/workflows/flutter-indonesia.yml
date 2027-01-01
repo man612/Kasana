@@ -1,0 +1,44 @@
+name: LAJUR Flutter Indonesia
+on:
+  workflow_dispatch:
+  push:
+    branches: [product/flutter-indonesia]
+    paths:
+      - 'apps/flutter/**'
+      - 'docs/FLUTTER-PARITAS.md'
+      - '.github/workflows/flutter-indonesia.yml'
+  pull_request:
+    paths:
+      - 'apps/flutter/**'
+      - 'docs/FLUTTER-PARITAS.md'
+      - '.github/workflows/flutter-indonesia.yml'
+
+permissions:
+  contents: read
+concurrency:
+  group: flutter-indonesia-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/flutter
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install Flutter 3.50.4
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.4-stable.tar.xz -o sdk.tar.xz
+          echo '42e2c5ae1fb14b1653570b17d5f7b30d11cc3fb412d03e695ef8150bb8abf468  sdk.tar.xz' | sha256sum -c -
+          tar xf sdk.tar.xz
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: python3 tool/check_parity.py
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze --no-pub
+      - run: flutter test --no-pub
+      - run: flutter build web --no-pub --target tool/studio.dart --no-web-resources-cdn --no-wasm-dry-run

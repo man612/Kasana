@@ -1,4 +1,4 @@
-part of 'main.dart';
+part of 'components.dart';
 
 class FlowCard extends StatefulWidget {
   final Book book;

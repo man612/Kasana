@@ -1,4 +1,4 @@
-part of 'main.dart';
+part of 'components.dart';
 
 const bg = Color(0xff101010),
     panel = Color(0xff1d1d1d),

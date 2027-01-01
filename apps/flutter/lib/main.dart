@@ -1,31 +1,24 @@
-import 'package:flutter/gestures.dart' show DragStartBehavior;
-
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui' as ui;
-
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
-
-import 'controller.dart';
-import 'data/ledger.dart';
-
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/physics.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
 
+import 'accounts.dart';
 import 'book.dart';
+import 'components.dart';
+import 'controller.dart';
+import 'data/ledger.dart';
+import 'data/reviewed.dart' show DeviceVault;
+import 'data/session.dart';
 import 'pipit.dart';
-part 'design.dart';
-part 'dashboard.dart';
-part 'wallet.dart';
-part 'reports.dart';
-part 'entry.dart';
-part 'setup.dart';
+import 'server.dart';
+
+export 'components.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -67,9 +60,16 @@ Future<void> main() async {
   }
 }
 
-class Lajur extends StatelessWidget {
+class Lajur extends StatefulWidget {
   final Workspace workspace;
   const Lajur(this.workspace, {super.key});
+  @override
+  State<Lajur> createState() => _LajurState();
+}
+
+class _LajurState extends State<Lajur> {
+  Workspace get workspace => widget.workspace;
+  late DesignPreset? style = DesignPreset.decode(workspace.prefs['studio']);
   @override
   Widget build(BuildContext context) => ProviderScope(
     overrides: [workspaceProvider.overrideWithValue(workspace)],
@@ -83,13 +83,15 @@ class Lajur extends StatelessWidget {
         colorScheme: const ColorScheme.dark(primary: corn, surface: panel),
         splashFactory: InkRipple.splashFactory,
       ),
-      home: const LedgerShell(),
+      builder: (context, child) => DesignScope(preset: style, child: child!),
+      home: LedgerShell(onDesign: (value) => setState(() => style = value)),
     ),
   );
 }
 
 class LedgerShell extends ConsumerStatefulWidget {
-  const LedgerShell({super.key});
+  final ValueChanged<DesignPreset?> onDesign;
+  const LedgerShell({super.key, required this.onDesign});
   @override
   ConsumerState<LedgerShell> createState() => _LedgerShellState();
 }
@@ -199,7 +201,7 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
     go(i);
   }
 
-  int tab = 0, bank = 0, month = today, filter = 0;
+  int tab = 0, bank = 0, month = today;
   bool private = false;
   late List<TileKind> layout;
   final limits = <String, int>{};
@@ -304,11 +306,15 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
     if (i == tab) return;
     setState(() => tab = i);
     if (!pages.hasClients) return;
-    if (MediaQuery.disableAnimationsOf(context) ||
-        (pages.page! - i).abs() > 1.1) {
+    if (MediaQuery.disableAnimationsOf(context)) {
       pages.jumpToPage(i);
     } else {
-      pages.animateToPage(i, duration: quick, curve: Curves.easeOutCubic);
+      final far = (pages.page! - i).abs() > 1.1;
+      pages.animateToPage(
+        i,
+        duration: far ? const Duration(milliseconds: 340) : quick,
+        curve: far ? Curves.easeInOutCubic : Curves.easeOutCubic,
+      );
     }
   }
 
@@ -441,6 +447,57 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
             );
           },
         ),
+        if (serverOrigin.isNotEmpty)
+          button(
+            'Buku server',
+            () {
+              try {
+                final session = ServerSession(
+                  Uri.parse(serverOrigin),
+                  const DeviceVault(),
+                );
+                Navigator.pop(c);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => ServerPage(session, hidden: private),
+                  ),
+                );
+              } on FormatException catch (_) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Periksa alamat server.')),
+                );
+              } on ArgumentError catch (_) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Server memerlukan HTTPS.')),
+                );
+              }
+            },
+            info('Buku server', 'Masuk / lanjutkan'),
+            id: 'server',
+          ),
+        button(
+          'Design Studio',
+          () {
+            Navigator.pop(c);
+            Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => DesignStudio(
+                  book,
+                  hidden: private,
+                  initial: DesignScope.of(context),
+                  apply: (style) async {
+                    await controller.setPref('studio', style?.code ?? 0);
+                    if (mounted) widget.onDesign(style);
+                  },
+                ),
+              ),
+            );
+          },
+          info('Design Studio', 'Eksperimen'),
+          id: 'studio',
+        ),
         button('Zona waktu', () async {
           final zone = await options(c, 'Zona waktu', zones, book.zone);
           if (zone != null && c.mounted) {
@@ -538,7 +595,6 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
     final recent = transactions(
       book.lines.take(5),
       more: () {
-        filter = 0;
         go(2);
       },
     );
@@ -644,205 +700,6 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
         itemBuilder: (_, i) => children[i],
         separatorBuilder: (_, _) => gap(12),
       );
-  Widget accounts(double inset) {
-    final rows = book.lines.where((e) => e.involved(bank));
-    return scrolling(1, inset, [
-      group([
-        gap(14),
-        txt('Saldo gabungan', 12, muted),
-        gap(6),
-        figure(show(book.total), 23),
-        gap(14),
-        if (!private &&
-            banks.length == 2 &&
-            book.balance(0) > 0 &&
-            book.balance(1) > 0)
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: Row(
-              children: [
-                for (int i = 0; i < 2; i++)
-                  Expanded(
-                    flex: book.balance(i),
-                    child: Container(height: 9, color: i == 0 ? corn : lemon),
-                  ),
-              ],
-            ),
-          ),
-        gap(10),
-        for (int i = 0; i < banks.length; i++)
-          button(
-            '${banks[i]}, ${show(book.balance(i))}, tampilkan mutasi',
-            () => choose(i),
-            AnimatedContainer(
-              duration: timing(context),
-              decoration: fill(bank == i ? raised : panel, 17),
-              padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 12),
-              child: Row(
-                children: [
-                  if (!private)
-                    Stack(
-                      alignment: Alignment.bottomCenter,
-                      children: [
-                        SizedBox(
-                          width: 66,
-                          height: 42,
-                          child: Align(
-                            alignment: Alignment.topCenter,
-                            child: ClipRRect(
-                              borderRadius: const BorderRadius.vertical(
-                                top: Radius.circular(7),
-                              ),
-                              child: Art(book.accounts[i].art, 66),
-                            ),
-                          ),
-                        ),
-                        Container(
-                          width: 66,
-                          height: 23,
-                          alignment: Alignment.centerRight,
-                          padding: const EdgeInsets.only(right: 6),
-                          decoration: BoxDecoration(
-                            color: i == 0
-                                ? const Color(0xff1b527a)
-                                : const Color(0xff664225),
-                            borderRadius: const BorderRadius.vertical(
-                              bottom: Radius.circular(7),
-                            ),
-                          ),
-                          child: Container(
-                            width: 13,
-                            height: 3,
-                            decoration: fill(i == 0 ? corn : lemon),
-                          ),
-                        ),
-                      ],
-                    )
-                  else
-                    disc(LucideIcons.wallet),
-                  gap(12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        txt(banks[i], 12, muted),
-                        gap(4),
-                        figure(show(book.balance(i)), 15),
-                      ],
-                    ),
-                  ),
-                  if (i == bank)
-                    disc(
-                      LucideIcons.check,
-                      size: 22,
-                      glyph: 14,
-                      base: white,
-                      ink: bg,
-                    ),
-                ],
-              ),
-            ),
-            selected: i == bank,
-            id: 'account$i',
-          ),
-        if (!private)
-          button(
-            'Tambah rekening',
-            createAccount,
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(LucideIcons.plus, color: corn, size: 17),
-                gap(7),
-                txt('Tambah rekening', 13, corn, 620),
-              ],
-            ),
-            id: 'new-account',
-          ),
-        gap(6),
-      ]),
-      group([
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 13),
-          child: txt('Mutasi ${banks[bank]}', 14, white, 610),
-        ),
-        if (rows.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: txt("Belum ada mutasi", 13, muted),
-          ),
-        for (final row in rows) transaction(row, reverse: row.bank != bank),
-      ]),
-    ]);
-  }
-
-  Widget journal(double inset) {
-    const filters = ['Semua', 'Keluar', 'Masuk', 'Transfer'];
-    final rows = book.lines.where(
-      (line) => switch (filter) {
-        1 => line.value < 0 && !line.transfer,
-        2 => line.value > 0,
-        3 => line.transfer,
-        _ => true,
-      },
-    );
-    return scrolling(2, inset, [
-      Container(
-        decoration: fill(panel, 28),
-        padding: const EdgeInsets.all(4),
-        child: Row(
-          children: [
-            for (int i = 0; i < filters.length; i++)
-              Expanded(
-                child: button(
-                  filters[i],
-                  () => setState(() => filter = i),
-                  AnimatedContainer(
-                    duration: timing(context, 160),
-                    height: 48,
-                    alignment: Alignment.center,
-                    decoration: fill(i == filter ? white : panel, 24),
-                    child: txt(filters[i], 12, i == filter ? bg : muted, 550),
-                  ),
-                  selected: i == filter,
-                  id: 'filter$i',
-                ),
-              ),
-          ],
-        ),
-      ),
-      if (rows.isEmpty)
-        group([
-          gap(26),
-          Center(
-            child: disc(LucideIcons.arrow_left_right, size: 48, ink: corn),
-          ),
-          gap(15),
-          Center(
-            child: txt(
-              filter == 3 ? 'Belum ada transfer' : 'Belum ada transaksi',
-              14,
-              white,
-              610,
-            ),
-          ),
-          gap(9),
-          Center(
-            child: txt(
-              filter == 3
-                  ? 'Antarrekening di buku ini'
-                  : 'Ketuk + untuk mencatat',
-              12,
-              muted,
-            ),
-          ),
-          gap(24),
-        ])
-      else
-        transactions(rows),
-    ]);
-  }
-
   Widget transactions(Iterable<Line> rows, {VoidCallback? more}) => group([
     Row(
       children: [
@@ -997,8 +854,23 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
                                       )
                                     : switch (i) {
                                         0 => home(inset),
-                                        1 => accounts(inset),
-                                        2 => journal(inset),
+                                        1 => AccountsView(
+                                          book: book,
+                                          private: private,
+                                          bank: bank,
+                                          scroll: scrolls[1],
+                                          inset: inset,
+                                          choose: choose,
+                                          createAccount: createAccount,
+                                          transaction: transaction,
+                                        ),
+                                        2 => JournalView(
+                                          book,
+                                          private,
+                                          scrolls[2],
+                                          inset,
+                                          transaction,
+                                        ),
                                         _ => scrolling(3, inset, [
                                           FlowCard(
                                             book: book,

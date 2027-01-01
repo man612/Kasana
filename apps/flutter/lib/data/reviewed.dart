@@ -102,6 +102,12 @@ class ReviewedApi {
         ),
       );
       final data = result.data;
+      if (path == '/transactions/reviewed/transfer' &&
+          data is Json &&
+          data['status'] == 'success' &&
+          data['response'] is List) {
+        return {};
+      }
       if (data is! Json ||
           data['status'] != 'success' ||
           data['response'] is! Json) {
@@ -241,17 +247,20 @@ class ReviewedQueue {
       final row = rows.first;
       final id = row['key'] as String;
       final body = row['body'] as Json;
-      final payload = body['payload'] as Json;
+      final payload = body['payload'];
+      final source = row['transfer'] == true
+          ? payload['accountId']
+          : body['accounts'][0]['id'];
       final transfer = row['transfer'] == true;
       final cancel = row['cancel'] == true;
-      final expected = transfer ? 'transfer' : 'post';
+      final expected = transfer ? 'transfer' : body['operation'] as String;
       Json proof;
       if (cancel) {
         proof = await send(
           '/transactions/reviewed/settle',
           body: {
             'command': id,
-            'source': payload['accountId'],
+            'source': source,
             if (transfer) 'destination': payload['destinationAccountId'],
           },
         );
@@ -263,8 +272,30 @@ class ReviewedQueue {
       }
       final cancelled = cancel && proof['operation'] == 'cancelled';
       if (proof['command'] != id ||
-          (cancel && !cancelled && proof['operation'] != expected)) {
+          ((!transfer || cancel) &&
+              !cancelled &&
+              proof['operation'] != expected)) {
         throw const Refusal(502);
+      }
+      if (!transfer && !cancelled) {
+        final ids = proof['ids'];
+        if (ids is! List ||
+            ids.isEmpty ||
+            ids.any((id) => id is! String || id.isEmpty) ||
+            ids.toSet().length != ids.length ||
+            (expected == 'import' && ids.length != (payload as List).length) ||
+            (expected == 'post' && ids.length != 1) ||
+            (const {
+                  'edit',
+                  'confirm',
+                  'visibility',
+                  'trash',
+                  'restore',
+                  'tags',
+                }.contains(expected) &&
+                !(body['rows'] as List).every((r) => ids.contains(r['id'])))) {
+          throw const Refusal(502);
+        }
       }
       if (transfer && !cancelled) {
         final legs = proof['legs'];
@@ -273,9 +304,8 @@ class ReviewedQueue {
             legs.length != 2 ||
             legs[0]['signedRupiah'] != -n ||
             legs[1]['signedRupiah'] != n ||
-            (!cancel &&
-                (legs[0]['account'] != payload['accountId'] ||
-                    legs[1]['account'] != payload['destinationAccountId']))) {
+            legs[0]['account'] != source ||
+            legs[1]['account'] != payload['destinationAccountId']) {
           throw const Refusal(502);
         }
       }

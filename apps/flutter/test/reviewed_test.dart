@@ -37,7 +37,11 @@ void main() {
         expect(body['payload']['amount'], 32500);
         sent.add(key!);
         if (++requests == 1) throw TimeoutException('uji');
-        return {'command': key};
+        return {
+          'command': key,
+          'operation': 'post',
+          'ids': ['row1'],
+        };
       }
 
       final q = ReviewedQueue(owner, storage);

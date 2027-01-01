@@ -1,4 +1,4 @@
-part of 'main.dart';
+part of 'components.dart';
 
 // The lower part of the sample BCA artwork contains a name and number.
 // Clip at decode display time, preserving the source aspect ratio.
@@ -82,6 +82,9 @@ class _WalletViewState extends State<WalletView> with TickerProviderStateMixin {
       tilt.value = 0;
     } else if (old.bank != widget.bank &&
         !MediaQuery.disableAnimationsOf(context)) {
+      motion.duration =
+          DesignScope.of(context)?.duration ??
+          const Duration(milliseconds: 620);
       motion.forward(from: 0);
     }
   }
@@ -244,12 +247,13 @@ class _WalletViewState extends State<WalletView> with TickerProviderStateMixin {
                       gap(3),
                       figure(overall, small ? 23 : 26),
                       gap(small ? 12 : 17),
-                      button(
+                      WalletButton(
                         '$bank, $balance. Buka akun',
                         widget.open,
-                        Container(
+                        LajurCard(
                           padding: const EdgeInsets.fromLTRB(13, 9, 8, 9),
-                          decoration: fill(const Color(0xff192868), 18),
+                          color: const Color(0xff192868),
+                          radius: 18,
                           child: Row(
                             children: [
                               Expanded(
@@ -287,7 +291,6 @@ class _WalletViewState extends State<WalletView> with TickerProviderStateMixin {
                             ],
                           ),
                         ),
-                        id: 'open-account',
                       ),
                     ],
                   ),
@@ -373,6 +376,7 @@ class _DockState extends State<Dock> {
               final cell = (available - active) / 3;
               final selected = active;
               final menu = active >= 85;
+              final ink = DesignScope.of(context)?.ink ?? bg;
               final visual = (preview ?? tab.toDouble()).round();
               return Listener(
                 onPointerCancel: (_) {
@@ -401,16 +405,10 @@ class _DockState extends State<Dock> {
 
                       child: Stack(
                         children: [
-                          AnimatedPositioned(
+                          LajurPill(
                             left: (preview ?? tab.toDouble()) * cell,
-                            top: 0,
-                            bottom: 0,
                             width: selected,
-                            curve: Curves.easeOutCubic,
-                            duration: preview == null
-                                ? timing(context)
-                                : Duration.zero,
-                            child: DecoratedBox(decoration: fill(white, 30)),
+                            dragging: preview != null,
                           ),
                           Row(
                             children: [
@@ -428,13 +426,18 @@ class _DockState extends State<Dock> {
                                           Icon(
                                             tabs[i],
                                             size: 19,
-                                            color: visual == i ? bg : muted,
+                                            color: visual == i ? ink : muted,
                                           ),
                                         if (visual == i) ...[
                                           if (menu) gap(7),
                                           Flexible(
                                             child: FittedBox(
-                                              child: txt(names[i], 12, bg, 620),
+                                              child: txt(
+                                                names[i],
+                                                12,
+                                                ink,
+                                                620,
+                                              ),
                                             ),
                                           ),
                                         ],

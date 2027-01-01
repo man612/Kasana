@@ -1,0 +1,335 @@
+// Only for scripts/mobile-dev.sh. No external server or credentials.
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lajur/data/session.dart';
+import 'package:lajur/data/server_book.dart';
+import 'package:lajur/data/reviewed.dart';
+import 'package:uuid/uuid.dart';
+
+import '../test/reviewed_test.dart' show Memory;
+
+class Loopback implements HttpClientAdapter {
+  final delegate = HttpClientAdapter();
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) {
+    expect(options.followRedirects, isFalse);
+    expect(options.uri.origin, 'https://synthetic.invalid');
+    if (options.path.startsWith('/auth/')) {
+      expect(options.headers['Origin'], options.uri.origin);
+      options.headers['Origin'] = 'http://127.0.0.1:8091';
+    }
+    options.baseUrl = 'http://127.0.0.1:8090/api/v1';
+    return delegate.fetch(options, requestStream, cancelFuture);
+  }
+
+  @override
+  void close({bool force = false}) => delegate.close(force: force);
+}
+
+void main() {
+  test(
+    'Better Auth, dua pengguna, bukti, konflik, pembatalan dan buka ulang',
+    () async {
+      final vault = Memory();
+      ServerSession connect() {
+        final client = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          vault,
+          adapter: Loopback(),
+        );
+        addTearDown(client.close);
+        return client;
+      }
+
+      const uuid = Uuid();
+      final email = '${uuid.v4()}@example.test', pass = uuid.v4();
+      var api = connect();
+      await api.login(email, pass, name: 'Penguji');
+      final actor = api.owner.actor;
+      Future<String> create(String name) async => (await api.exchange(
+        '/accounts',
+        body: {
+          'name': name,
+          'initialBalance': 100000,
+          'currencyCode': 'IDR',
+          'accountCategory': 'cash',
+        },
+      ))['id'];
+      final a = await create('Tunai'), b = await create('Saku');
+      Future<ServerBook> load() => ServerBook.load(api);
+      var book = await load();
+      final food =
+          book.categories.firstWhere((c) => c['key'] == 'food')['id'] as String;
+      final order = book.entry(
+        source: a,
+        delta: -12000,
+        note: 'Nasi',
+        category: food,
+      );
+      await api.queue.enqueue(order);
+      await expectLater(
+        api.queue.drain((path, {body, key}) async {
+          final proof = await api.exchange(path, body: body, key: key);
+          if (path != '/user') throw const Refusal(0);
+          return proof;
+        }),
+        throwsA(isA<Refusal>().having((e) => e.status, 'status', 0)),
+      );
+      api.close();
+      api = connect();
+      expect(await api.restore(), true);
+      expect(await api.queue.drain(api.exchange), ['post']);
+      expect((await load()).total, 188000);
+      final stale = book.entry(
+        source: a,
+        delta: 5000,
+        note: 'Lama',
+        category: food,
+      );
+      await expectLater(
+        load().then((s) => s.submit(stale)),
+        throwsA(isA<Refusal>().having((e) => e.status, 'status', 409)),
+      );
+      await api.logout();
+      expect(await api.restore(), false);
+      await api.login(
+        '${uuid.v4()}@example.test',
+        uuid.v4(),
+        name: 'Penguji kedua',
+      );
+      expect(api.owner.actor, isNot(actor));
+      expect(await api.queue.pending(), isEmpty);
+      expect((await load()).accounts, isEmpty);
+      await expectLater(
+        api.exchange('/transactions/reviewed', body: order['body']),
+        throwsA(
+          isA<Refusal>().having((e) => e.status, 'status', anyOf(403, 404)),
+        ),
+      );
+      await api.logout();
+      await api.login(email, pass);
+      expect(await api.queue.pending(), hasLength(1));
+      await api.queue.requestCancellation(stale['key']);
+      expect(await api.queue.drain(api.exchange), ['cancelled']);
+      book = await load();
+      await book.submit(
+        book.entry(source: a, delta: -5000, note: 'Pindah', destination: b),
+      );
+      book = await load();
+      expect(book.account(b)['currentBalance'], 105000);
+      expect(book.total, 188000);
+      final row = (await book.journal(search: 'Nasi', bank: a)).single;
+      await book.submit(
+        book.draft(
+          'edit',
+          a,
+          row: row,
+          payload: {'amount': 10000, 'note': 'Nasi goreng'},
+        ),
+      );
+      book = await load();
+      expect(book.total, 190000);
+      final planned = book.entry(
+        source: b,
+        delta: 30000,
+        category: food,
+        note: 'Besok',
+        planned: DateTime.now().add(const Duration(days: 1)),
+      );
+      await book.submit(planned);
+      book = await load();
+      expect(book.total, 190000);
+      final next = (await book.journal(planned: true)).single;
+      await book.submit(
+        book.draft(
+          'confirm',
+          b,
+          row: next,
+          payload: {'amount': next['amount'], 'note': next['note']},
+        ),
+      );
+      book = await load();
+      expect(book.total, 220000);
+      await book.submit(
+        book.entry(
+          source: a,
+          delta: -10000,
+          category: food,
+          note: 'Patungan',
+          second: b,
+          split: 4000,
+        ),
+      );
+      book = await load();
+      expect(book.total, 210000);
+      final lines = book.statement(
+        'REF-1;2025-01-02 10:15;-3000;Jajan\nREF-2;2025-01-02 11:00;+4000;Uang',
+      );
+      await book.submit(book.draft('import', b, payload: lines));
+      book = await load();
+      expect(book.total, 211000);
+      expect(await book.journal(search: 'Rp3.000'), hasLength(1));
+      expect(await book.journal(month: DateTime.utc(2025, 1)), hasLength(2));
+      for (final bad in [
+        'A;2025-02-30 10:30;1;Tanggal',
+        'A;2025-01-02 10:30;0;Nol',
+        'A;2025-01-02 10:30;1;A\na;2025-01-02 11:30;1;B',
+      ]) {
+        expect(() => book.statement(bad), throwsFormatException);
+      }
+      Future<Json> latest() =>
+          book.journal(search: 'Nasi').then((rows) => rows.single);
+      final current = await latest();
+      await book.submit(
+        book.draft(
+          'visibility',
+          a,
+          row: current,
+          payload: {'amount': 10000, 'note': 'Nasi goreng', 'exclude': true},
+        ),
+      );
+      expect((await latest())['excludeFromStats'], true);
+      final tag = await api.exchange(
+        '/tags',
+        body: {'name': 'Harian', 'color': '#7597FF'},
+      );
+      await book.submit(
+        book.draft(
+          'tags',
+          a,
+          row: await latest(),
+          payload: {
+            'tag': tag['id'],
+            'name': 'Harian',
+            'add': true,
+            'prior': [[]],
+          },
+        ),
+      );
+      expect((await latest())['tags'].first['name'], 'Harian');
+      await book.submit(book.draft('trash', a, row: await latest()));
+      expect((await load()).total, 221000);
+      final item = rowsOf(await api.request('/transactions/trash')).single;
+      expect(item['id'], current['id']);
+      final restored = await api.exchange(
+        '/transactions/trash/restore',
+        body: {
+          'transactionIds': [item['id']],
+        },
+      );
+      expect(restored['restoredIds'], [item['id']]);
+      book = await load();
+      expect(book.total, 211000);
+      await book.submit(
+        book.entry(
+          source: a,
+          delta: 3000,
+          note: 'Kembalian',
+          category: food,
+          refund: await latest(),
+        ),
+      );
+      book = await load();
+      expect(book.total, 214000);
+      final day = dayOf(book.now);
+      await api.request(
+        '/loans',
+        body: {
+          'name': 'Kredit',
+          'loanType': 'personal',
+          'currencyCode': 'IDR',
+          'originalPrincipal': 20000,
+          'initialBalance': 20000,
+          'interestRate': 0,
+          'startDate': day,
+          'termMonths': 12,
+        },
+      );
+      book = await load();
+      final loan = rowsOf(await api.request('/loans')).single;
+      expect(
+        () => book.entry(
+          source: a,
+          delta: -21000,
+          destination: loan['id'],
+          note: 'Lebih',
+        ),
+        throwsA(isA<Refusal>()),
+      );
+      await book.submit(
+        book.entry(
+          source: a,
+          delta: -5000,
+          destination: loan['id'],
+          note: 'Cicilan',
+        ),
+      );
+      expect(
+        rowsOf(await api.request('/loans')).single['currentBalance'],
+        -15000,
+      );
+      await api.request(
+        '/goals',
+        body: {
+          'name': 'Dana darurat',
+          'currencyCode': 'IDR',
+          'targetAmount': 200000,
+          'accounts': [
+            {'accountId': a, 'sharePercent': 100},
+          ],
+        },
+      );
+      expect(
+        rowsOf(await api.request('/goals')).single['targetAmount'],
+        200000,
+      );
+      await api.request(
+        '/subscriptions',
+        body: {
+          'name': 'Bulanan',
+          'expectedAmount': 3000,
+          'expectedCurrencyCode': 'IDR',
+          'frequency': 'monthly',
+          'accountId': b,
+          'startDate': day,
+          'dueDate': day,
+          'autoRecord': false,
+          'notifyEmail': false,
+        },
+      );
+      final bill = rowsOf(
+        await api.request('/subscriptions?isActive=true&sortBy=dueDate'),
+      ).single;
+      expect(bill['transactionType'], 'expense');
+      final period = bill['currentPeriod'];
+      final billPath =
+          "/subscriptions/${bill['id']}/periods/${period['id']}/pay";
+      final billReview = {
+        'createTransaction': true,
+        'review': {
+          'accountId': b,
+          'balance': book.account(b)['currentBalance'],
+          'amount': 3000,
+          'dueDate': period['dueDate'],
+          'paymentVersion': bill['paymentVersion'],
+        },
+      };
+      expect(
+        (await api.exchange(billPath, body: billReview))['status'],
+        'paid',
+      );
+      await expectLater(
+        api.exchange(billPath, body: billReview),
+        throwsA(isA<Refusal>().having((e) => e.status, 'status', 409)),
+      );
+      await api.logout();
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+}
