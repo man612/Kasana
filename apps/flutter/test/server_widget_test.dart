@@ -19,6 +19,8 @@ import 'reviewed_test.dart' show Memory;
 class _Fixture implements HttpClientAdapter {
   int balance = 50000;
   int posts = 0;
+  final failures = <int>[];
+  final commands = <String>[];
   Json? rule;
   Json? group;
   bool includeRows = false;
@@ -134,6 +136,10 @@ class _Fixture implements HttpClientAdapter {
         expect(body['payload']['accountId'], 'a1');
         expect(body['accounts'][0]['balance'], 50000);
         expect(body['payload']['amount'], 2500);
+        commands.add(body['command']);
+        if (failures.isNotEmpty) {
+          return ResponseBody.fromString('{}', failures.removeAt(0));
+        }
         posts++;
         balance = 47500;
         result = {
@@ -303,6 +309,63 @@ void main() {
     expect(csv, contains('""halo""'));
     expect(journalCsv(rows, 2, names, notes: false), isNot(contains('rumus')));
   });
+  for (final error in [409, 503]) {
+    testWidgets('Kirim ulang sesuai persetujuan · $error', (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(320, 690);
+      addTearDown(t.view.reset);
+      final fixture = _Fixture()..failures.addAll([503, error]);
+      final api = ServerSession(
+        Uri.parse('https://synthetic.invalid'),
+        Memory(),
+        adapter: fixture,
+      );
+      await t.pumpWidget(MaterialApp(home: ServerPage(api, hidden: true)));
+      await t.pumpAndSettle();
+      Future<void> tap(Finder target) async {
+        await t.ensureVisible(target);
+        await t.pumpAndSettle();
+        await t.tap(target);
+        await t.pumpAndSettle();
+      }
+
+      await tap(find.text('Masuk'));
+      expect(find.text('Rp50.000'), findsNothing);
+      await tap(find.byTooltip('Buka nominal'));
+      expect(find.text('Rahasia'), findsNothing);
+      expect(find.text('Rp50.000'), findsWidgets);
+      await tap(find.text('Catat di server'));
+      await tap(find.text('Pengeluaran').last);
+      await t.enterText(find.byKey(const ValueKey('remote-amount')), '2500');
+      await t.pumpAndSettle();
+      await tap(find.text('Periksa'));
+      expect(fixture.posts, 0);
+      await tap(find.text('Simpan'));
+
+      const button = 'Coba otomatis hingga 3 kali';
+      expect(fixture.commands, hasLength(1));
+      await tap(find.text(button));
+      await tap(find.text('Hentikan percobaan'));
+      await t.pump(const Duration(seconds: 5));
+      expect(fixture.commands, hasLength(1));
+      await tap(find.text(button));
+      await t.pump(const Duration(seconds: 4));
+      await t.pumpAndSettle();
+      expect(fixture.commands, hasLength(2));
+      await t.pump(const Duration(seconds: 10));
+      await t.pumpAndSettle();
+      expect(fixture.commands.toSet(), hasLength(1));
+      if (error == 409) {
+        expect(fixture.commands, hasLength(2));
+        expect(fixture.posts, 0);
+        expect(find.textContaining('Saldo atau data berubah'), findsOneWidget);
+      } else {
+        expect(fixture.commands, hasLength(3));
+        expect(fixture.posts, 1);
+        expect(find.text('Rp47.500'), findsWidgets);
+      }
+    });
+  }
   testWidgets(
     'Buku server di layar sempit · privasi, tinjauan, saldo, keluar',
     (t) async {

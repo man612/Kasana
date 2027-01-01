@@ -239,9 +239,16 @@ class ReviewedQueue {
 
   Future<List<String>> drain(
     Exchange send, {
+    String? retryKey,
     Future<void> Function(String id, String? remote)? link,
   }) => _exclusive(() async {
     final rows = await pending();
+    if (retryKey != null &&
+        (rows.length != 1 ||
+            rows.single['key'] != retryKey ||
+            rows.single['cancel'] == true)) {
+      throw const Refusal(409);
+    }
     final results = <String>[];
     if (rows.isEmpty) return results;
     final profile = await send('/user');

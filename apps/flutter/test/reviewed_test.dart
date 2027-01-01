@@ -25,6 +25,25 @@ void main() {
     categoryId: 'food',
   );
   test(
+    'Jadwal lama tidak boleh mengirim perintah pengganti atau pembatalan',
+    () async {
+      final queue = ReviewedQueue(owner, Memory());
+      await queue.enqueue(order);
+      Future<Json> unexpected(String path, {Json? body, String? key}) async =>
+          fail('Tidak boleh menghubungi server');
+      await expectLater(
+        queue.drain(unexpected, retryKey: 'beda'),
+        throwsA(isA<Refusal>()),
+      );
+      await queue.requestCancellation(order['key']);
+      await expectLater(
+        queue.drain(unexpected, retryKey: order['key']),
+        throwsA(isA<Refusal>()),
+      );
+      expect((await queue.pending()).single['cancel'], true);
+    },
+  );
+  test(
     'Balasan hilang setelah simpan, buka ulang antrean, satu ID dan satu debit',
     () async {
       final storage = Memory();

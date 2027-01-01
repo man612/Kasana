@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
@@ -29,7 +31,7 @@ class ServerPage extends StatefulWidget {
   State<ServerPage> createState() => _ServerPageState();
 }
 
-class _ServerPageState extends State<ServerPage> {
+class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
   ServerSession get api => widget.session;
   ServerBook? snapshot;
   ServerBook get book => snapshot!;
@@ -52,6 +54,7 @@ class _ServerPageState extends State<ServerPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     run(() async {
       authenticated = await api.restore();
     });
@@ -59,6 +62,8 @@ class _ServerPageState extends State<ServerPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    stopRetries();
     email.dispose();
     name.dispose();
     password.dispose();
@@ -67,6 +72,7 @@ class _ServerPageState extends State<ServerPage> {
   }
 
   void clear() {
+    stopRetries();
     snapshot = null;
     copies = {};
     rows = [];
@@ -109,6 +115,7 @@ class _ServerPageState extends State<ServerPage> {
   void warn(String text) => setState(() => notice = text);
   Future<void> run(Future<void> Function() task) async {
     if (busy || !mounted) return;
+    if (_timer != null) stopRetries();
     setState(() {
       busy = true;
       notice = '';
@@ -179,7 +186,95 @@ class _ServerPageState extends State<ServerPage> {
       notice = 'Periksa pencabutan sesi di server dan penyimpanan perangkat.';
     }
   });
+  // Consent is limited to this visible screen and a single durable command.
+  Timer? _timer;
+  static const _delays = [3, 8, 20];
+  int _generation = 0;
+  int _attempt = 0;
+  void stopRetries() {
+    _generation++;
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && mounted) {
+      setState(stopRetries);
+    }
+  }
+
+  void retryLater(String key, int generation, int attempt) {
+    if (!mounted ||
+        generation != _generation ||
+        !authenticated ||
+        hidden ||
+        attempt >= _delays.length) {
+      return;
+    }
+    setState(() {
+      _attempt = attempt;
+      _timer = Timer(Duration(seconds: _delays[attempt]), () async {
+        if (!mounted || generation != _generation) return;
+        setState(() => _timer = null);
+        if (!authenticated ||
+            hidden ||
+            busy ||
+            picking ||
+            ModalRoute.of(context)?.isCurrent != true) {
+          return;
+        }
+        var retry = false;
+        await run(() async {
+          try {
+            final store = widget.local?.workspace.store;
+            final scope = api.owner.scope;
+            await api.queue.drain(
+              api.exchange,
+              retryKey: key,
+              link: store == null
+                  ? null
+                  : (id, remote) => store.confirm(scope, id, remote),
+            );
+            notice = 'Bukti diterima dari server.';
+          } on Refusal catch (e) {
+            retry = const {0, 408, 503, 504}.contains(e.status);
+            rethrow;
+          }
+        });
+        if (retry && pending.length == 1 && pending.single['key'] == key) {
+          retryLater(key, generation, attempt + 1);
+        }
+      });
+    });
+  }
+
+  Widget retryControls() => Column(
+    children: [
+      txt(
+        _timer == null
+            ? 'Kirim ulang perintah yang sudah disetujui saat layar ini terbuka. Berhenti jika terjadi konflik.'
+            : 'Percobaan ${_attempt + 1} dari 3 dijadwalkan. Menutup layar menghentikan jadwal.',
+        12,
+        muted,
+      ),
+      TextButton(
+        onPressed: () {
+          if (_timer != null) {
+            setState(stopRetries);
+          } else {
+            retryLater(pending.single['key'], _generation, 0);
+          }
+        },
+        child: Text(
+          _timer == null ? 'Coba otomatis hingga 3 kali' : 'Hentikan percobaan',
+        ),
+      ),
+    ],
+  );
+
   Future<void> sync(bool cancel) async {
+    setState(stopRetries);
     final cmd = pending.first;
     if (cancel &&
         !await _review(context, 'Batalkan perintah?', [
@@ -440,6 +535,7 @@ class _ServerPageState extends State<ServerPage> {
             ? [
                 IconButton(
                   onPressed: () {
+                    stopRetries();
                     if (!hidden && search.isNotEmpty) {
                       run(() async {
                         hidden = true;
@@ -487,6 +583,11 @@ class _ServerPageState extends State<ServerPage> {
                           child: txt(notice, 14, corn),
                         ),
                       ),
+                    if (authenticated &&
+                        !hidden &&
+                        pending.length == 1 &&
+                        pending.single['cancel'] != true)
+                      retryControls(),
                     if (!authenticated)
                       ...signIn()
                     else if (ready)

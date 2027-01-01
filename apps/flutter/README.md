@@ -55,6 +55,10 @@ Secara bawaan tombol server tidak muncul dan aplikasi tetap lokal. Untuk penguji
 - Perintah transaksi masuk antrean sebelum pengiriman. Gunakan Coba lagi dengan UUID tetap atau Minta pembatalan untuk memeriksa hasil di server. Perintah yang sudah dicatat tetap ada di jurnal. Perubahan saldo mengikuti pembacaan server. Pembuatan entitas, pembayaran tagihan dan pemulihan sampah memakai endpoint tersendiri tanpa antrean. Muat ulang jika koneksi terputus sebelum mencoba lagi.
 - **Rencana, aset dan pengaturan** memuat tagihan, pinjaman, kendaraan, target, portofolio, kekayaan bersih, kategori, tag, anggaran dan sampah. Lihat [batas tiap alur](../../docs/FLUTTER-PARITAS.md). Tidak ada replikasi otomatis atau impor data Expo.
 
+### Kirim ulang saat jaringan terganggu
+
+Jika satu perintah yang disetujui belum memiliki bukti, pilih **Coba otomatis hingga 3 kali**. Aplikasi menjadwalkan percobaan setelah 3, 8 dan 20 detik secara berurutan selama halaman tetap aktif. Hanya kegagalan jaringan atau HTTP 408, 503 dan 504 yang melanjutkan jadwal. Kunci perintah tetap sama. Jadwal berhenti pada konflik, pembatalan, keluar, privasi aktif atau ketika aplikasi ditinggalkan. **Hentikan percobaan** membatalkan jadwal berikutnya. Perintah yang sudah dikirim tetap perlu diperiksa di server.
+
 ### Kelola buku server
 
 Di **Rencana, aset dan pengaturan**, [menu tambahan](lib/organizer.dart) meminta konfirmasi sebelum menyimpan. Perubahan ini tidak memakai antrean transaksi. Setelah gangguan jaringan, muat ulang dan periksa hasil sebelum mengulangi.

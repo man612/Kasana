@@ -1,6 +1,12 @@
 # Lajur. • 1 Januari 2027 WIB
 
-## Flutter · koreksi salinan
+## Flutter · kirim ulang terjadwal
+
+Lanjutan [de93b917b](https://github.com/man612/Kasana/commit/de93b917bfeb7c6e13ac356d9b4c806dcfe35e69). [Kirim ulang](../apps/flutter/README.md) membutuhkan pilihan pengguna untuk satu UUID. Tiga percobaan maksimum selama halaman aktif. Penundaan dibatalkan saat layar ditinggalkan. Tidak ada tugas latar atau pengiriman transaksi baru.
+
+Analisis bersih dan 12 uji terarah lulus. [Uji tampilan](../apps/flutter/test/server_widget_test.dart) mencakup penghentian jadwal, HTTP 503 dengan satu pencatatan dan konflik 409. [Uji antrean](../apps/flutter/test/reviewed_test.dart) menolak kunci lain dan niat batal. Belum diuji pada jaringan seluler atau saat proses Android mati.
+
+## Arsip · Flutter, koreksi salinan
 
 Lanjutan [6f09dc8f9](https://github.com/man612/Kasana/commit/6f09dc8f960d3ac393694451540ed47c22a0d926). Lihat [alur koreksi](../apps/flutter/README.md), [pengujian lintas buku](../apps/flutter/tool/bridge_test.dart) dan [migrasi SQLite](../apps/flutter/test/protected_test.dart).
 
