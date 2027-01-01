@@ -50,9 +50,15 @@ extension ScheduleBook on ServerBook {
 
   bool canResumeBill(Json row) => row['isActive'] == false && _manualBill(row);
 
+  bool _scheduledType(Json row) => switch (row['type']) {
+    'subscription' => true,
+    'installment' => row['maxOccurrences'] is int && row['maxOccurrences'] > 0,
+    _ => false,
+  };
+
   bool _manualBill(Json row) =>
       row['userId'] == session.owner.actor &&
-      const {'subscription', 'installment'}.contains(row['type']) &&
+      _scheduledType(row) &&
       row['completedAt'] == null &&
       row['autoRecord'] == false &&
       row['notifyEmail'] == false &&
