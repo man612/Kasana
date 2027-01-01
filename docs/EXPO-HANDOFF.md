@@ -177,3 +177,7 @@ Di `ac1412c3c`, 16 suite integrasi sintetis lulus pada skema baru, termasuk sald
 **Konflik Android**. Matikan penerusan API emulator sementara, antrekan pengeluaran Rp500 dan hentikan proses klien. Sesi kedua mencatat Rp1.000. Setelah API dipulihkan dan aplikasi dibuka ulang, pengeluaran Rp500 ditolak HTTP 409. Pembatalan dari antrean menyisakan satu transaksi sesi kedua. Dompet Rp467.000 dan total Rp488.000 cocok dengan API.
 
 **Berikutnya**. Fondasi Android siap untuk iterasi desain layar produk melalui Fast Refresh. Gunakan [panduan perangkat](EXPO.md#pemeriksaan-perangkat-setelah-pemasangan). Koneksi development memerlukan USB, Windows, Cloud dan Metro aktif. Sesi baru memerlukan server. Prioritaskan pengujian sentuhan, keyboard dan aksesibilitas saat layar berubah. Periksa ulang temuan dependensi sebelum rilis. Belum ada rilis produksi atau uji perangkat iOS. Jangan mengaktifkan ulang web atau menjadikan akses Mac syarat pekerjaan Android.
+
+## Studi Flutter lokal · faa78dc4e
+
+Permintaan desain terpisah diterapkan pada cabang design/flutter-studio dari 283ffc7c0. Kode dan generator model di apps/flutter_studio. Expo dan backend tidak diubah. [Rekaman, inventaris, hasil tes dan batas verifikasi](review-flutter/README.md). Data sintetis dalam memori. Belum ada persetujuan migrasi, push atau rilis. Uji perangkat fisik dan pemeriksaan biaya render masih diperlukan sebelum menilai kelancaran Android.

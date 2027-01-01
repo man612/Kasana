@@ -122,3 +122,7 @@ Yasman menolak draf `d8811a92c`. Ia masih melihat susunan lama dan huruf terlalu
 - Di Dasbor dan Catat, tepi bidang mengikuti cakar. Tatapan merespons kartu atau input. Lambaian dapat dipicu elusan atau konfirmasi penyimpanan. Saat gerak dikurangi, pertahankan fungsi tarik dan tombol Analisis tanpa perpindahan tepi. Jangan mengirim isi kolom ke animasi.
 - Dompet memakai lapisan kain biru di depan gambar kartu asli. Di tema Warna, gambar kategori memakai kosakata visual yang sama di daftar, formulir, dan pemilih. Ikon navigasi dan kontrol tetap Lucide. Di mode privasi, hilangkan ilustrasi kategori dari daftar. DRAF dikelompokkan dengan waktu dan tetap ditulis eksplisit.
 - Editor dan kostum khusus masih memakai komponen lama untuk menjaga kompatibilitas. Cek kemampuan HP Android ringan, keterbacaan di perangkat dan konsistensi editor sebelum menganggap arah ini selesai.
+
+## Eksperimen Flutter terisolasi · belum disetujui
+
+Yasman menilai komposisi sebelumnya monoton dan meminta riset pembuatan objek serta gerak untuk Flutter. Studi lokal [dompet dan arus kas](apps/flutter_studio/README.md) memisahkan saldo gabungan dari rekening aktif. Dompet dibuat di Blender dan berisi kartu asli yang bisa digeser. Bentuk, posisi dan arsiran menguatkan status di samping warna. Inter 12–14 sp untuk teks, 23–26 sp untuk saldo utama. Aplikasi produk Expo tetap di jalur terpisah. [Bukti widget](docs/review-flutter/README.md).
