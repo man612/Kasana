@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lajur/book.dart';
 import 'package:lajur/controller.dart';
+import 'package:lajur/components.dart' show EntrySheet;
 import 'package:lajur/data/bridge.dart';
 import 'package:lajur/data/ledger.dart';
 import 'package:lajur/data/reviewed.dart';
@@ -23,7 +24,7 @@ class _Feed extends ServerSession {
   Owner get owner => Owner(origin, 1, 'IDR');
   @override
   Future<bool> restore() async => true;
-  int count = 0, calls = 0;
+  int count = 0, calls = 0, posts = 0;
   bool offline = false, stale = false;
   Future<void> Function()? during;
   String id(int i) =>
@@ -60,6 +61,26 @@ class _Feed extends ServerSession {
           for (final key in ['food', 'transportation', 'shopping', 'income'])
             {'id': key, 'key': key},
         ];
+      case '/transactions/reviewed/receipt':
+        throw const Refusal(404);
+      case '/transactions/reviewed':
+        final command = body as Json;
+        expect(command['command'], key);
+        expect(command['payload']['amount'], 12000);
+        expect(command['payload']['accountId'], 'a');
+        expect(command['payload']['note'], 'Sarapan');
+        expect(
+          DateTime.parse(command['payload']['time']),
+          DateTime.utc(2025, 1, 2),
+        );
+        expect(command['accounts'].single['balance'], 250000);
+        posts++;
+        count++;
+        return {
+          'command': key,
+          'operation': 'post',
+          'ids': [id(count - 1)],
+        };
       case '/transactions/reviewed/incoming':
         calls++;
         final next = params['after'] != null;
@@ -337,7 +358,263 @@ void main() {
     expect(find.text('Periksa 1 transaksi mirip'), findsOneWidget);
     await t.pumpWidget(const SizedBox.shrink());
   });
+  test('Izin keluar gugur saat edit, buang dan pencabutan lokal', () async {
+    final api = _Feed();
+    final link = await _setup(api);
+    bool active() => true;
+    await link.enableIncoming('a', 0, active: active);
+    final rule = (await link.db.rules(link.scope)).single;
+    await link.pull(rule, active: active);
+    Line entry() =>
+        Line('Sarapan', -12000, 0, 0, DateTime.utc(2025, 1, 2), 'QRIS');
+    final saved = (await link.db.targets(link.scope)).single;
+    final first = entry();
+    await link.local.postApproved(first, saved);
+    await expectLater(
+      link.local.postApproved(entry(), saved),
+      throwsStateError,
+    );
+    expect(link.book.lines.length, 1);
+    await link.local.revise(
+      link.book,
+      first,
+      replacement: Line('Baru', -1000, 0, 0, first.at, first.via, id: first.id),
+    );
+    expect(await link.db.approvals(link.scope), isEmpty);
+    final next = entry();
+    await link.local.postApproved(next, saved);
+    await link.local.revise(link.book, next);
+    expect(await link.db.approvals(link.scope), isEmpty);
+    await link.local.postApproved(entry(), saved);
+    await link.db.revoke(rule);
+    expect(await link.db.approvals(link.scope), isEmpty);
+    await expectLater(
+      link.local.postApproved(entry(), saved),
+      throwsStateError,
+    );
+    expect(await link.sendApproved(active: active), SendResult.empty);
+    expect(api.posts, 0);
+  });
+  test(
+    'Izin keluar diblokir saat saldo sama tetapi entri mirip baru tiba',
+    () async {
+      final api = _Feed();
+      final link = await _setup(api);
+      bool active() => true;
+      await link.enableIncoming('a', 0, active: active);
+      final rule = (await link.db.rules(link.scope)).single;
+      await link.pull(rule, active: active);
+      await link.local.postApproved(
+        Line('Sarapan', -12000, 0, 0, DateTime.utc(2025, 1, 2), 'QRIS'),
+        (await link.db.targets(link.scope)).single,
+      );
+      api.count = 1;
+      expect(await link.sendApproved(active: active), SendResult.held);
+      expect((await link.db.approvals(link.scope)).single.blocked, true);
+      expect((await link.db.held(rule)).length, 1);
+      expect(api.posts, 0);
+    },
+  );
+  test(
+    'Izin keluar tidak memproyeksikan saldo dari antrean yang putus',
+    () async {
+      final api = _Feed();
+      final link = await _setup(api);
+      await link.enableIncoming('a', 0, active: () => true);
+      final rule = (await link.db.rules(link.scope)).single;
+      await link.pull(rule, active: () => true);
+      final first = Line(
+        'Satu',
+        -12000,
+        0,
+        0,
+        DateTime.utc(2025, 1, 2),
+        'QRIS',
+      );
+      final second = Line('Dua', -3000, 0, 0, DateTime.utc(2025, 1, 3), 'QRIS');
+      Future<SendTarget> option() async =>
+          (await link.db.targets(link.scope)).single;
+      await link.local.postApproved(first, await option());
+      expect((await option()).balance, 238000);
+      await link.local.postApproved(second, await option());
+      expect((await option()).balance, 235000);
+      await link.db.cancelApproval(first.id);
+      expect(await link.db.targets(link.scope), isEmpty);
+      expect(await link.sendApproved(active: () => true), SendResult.held);
+      expect(api.posts, 0);
+      await link.db.cancelApproval(second.id);
+      expect((await option()).balance, 250000);
+      expect(link.book.total, 985000);
+    },
+  );
+
+  testWidgets(
+    'Izin keluar tertahan dan dicabut tanpa menghapus jurnal di 320 dp',
+    (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(320, 640);
+      addTearDown(t.view.reset);
+      final api = _Feed();
+      final link = await _setup(api);
+      await link.enableIncoming('a', 0, active: () => true);
+      final rule = (await link.db.rules(link.scope)).single;
+      await link.pull(rule, active: () => true);
+      await link.local.postApproved(
+        Line('Sarapan', -12000, 0, 0, DateTime.utc(2025, 1, 2), 'QRIS'),
+        (await link.db.targets(link.scope)).single,
+      );
+      api.count = 1;
+      final shot = GlobalKey();
+      await t.pumpWidget(
+        page(shot, ServerPage(api, hidden: false, local: link.local)),
+      );
+      await t.pumpAndSettle();
+      expect(await link.db.targets(link.scope), isEmpty);
+      await t.tap(find.text('Pengiriman lokal · 1'));
+      await t.pumpAndSettle();
+      expect(find.text('Tertahan'), findsOneWidget);
+      await capture(t, shot, 320, 'tertahan');
+      await t.tap(find.text('Batalkan izin kirim'));
+      await t.pumpAndSettle();
+      expect(await link.db.approvals(link.scope), isEmpty);
+      expect(link.book.lines.single.title, 'Sarapan');
+      expect(link.book.total, 988000);
+      expect(api.posts, 0);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
   for (final width in [320, 393]) {
+    testWidgets('Izin keluar opsional, edit, privat dan bukti di $width dp', (
+      t,
+    ) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
+      addTearDown(t.view.reset);
+      final api = _Feed();
+      final link = await _setup(api);
+      bool active() => true;
+      await link.enableIncoming('a', 0, active: active);
+      final rule = (await link.db.rules(link.scope)).single;
+      await link.pull(rule, active: active);
+      final targets = await link.db.targets(link.scope);
+      final shot = GlobalKey();
+      await t.pumpWidget(
+        page(
+          shot,
+          Scaffold(
+            body: Builder(
+              builder: (context) => Center(
+                child: TextButton(
+                  onPressed: () => showModalBottomSheet<Line>(
+                    context: context,
+                    isScrollControlled: true,
+                    useSafeArea: true,
+                    backgroundColor: Colors.transparent,
+                    builder: (_) => EntrySheet(
+                      book: link.book.refresh(DateTime.utc(2025, 1, 2)),
+                      initialBank: 0,
+                      showPipit: false,
+                      submit: link.local.post,
+                      targets: targets,
+                      serverActor: 'synthetic.invalid · pengguna 1',
+                      approve: link.local.postApproved,
+                    ),
+                  ),
+                  child: const Text('Catat'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      final record =
+          width == 320 &&
+          Platform.environment['SEND_MOTION'] == '1' &&
+          Platform.environment['RECEIPT_OUT'] != null;
+      var frame = 0;
+      Future<void> sample(int frames) async {
+        if (!record) return;
+        for (var i = 0; i < frames; i++) {
+          await t.pump(const Duration(milliseconds: 40));
+          await capture(
+            t,
+            shot,
+            width,
+            'frame-${(frame++).toString().padLeft(3, '0')}',
+          );
+        }
+      }
+
+      var filming = false;
+      Future<void> tap(Finder finder) async {
+        if (finder.last.hitTestable().evaluate().isEmpty) {
+          await t.ensureVisible(finder.last);
+        }
+        await t.pumpAndSettle();
+        await t.tap(finder.last);
+        if (filming) await sample(12);
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+      }
+
+      Future<void> choose(String name) => tap(find.text(name));
+      Future<void> key(String name) => tap(find.byKey(ValueKey(name)));
+      await choose('Catat');
+      await t.enterText(find.byKey(const ValueKey('amount')), '12000');
+      await t.enterText(find.byType(TextField).last, 'Sarapan');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await t.pumpAndSettle();
+      await key('review');
+      filming = true;
+      await sample(20);
+      await choose('Kirim ke server?');
+      await capture(t, shot, width, 'izin');
+      await sample(25);
+      await choose('Izinkan satu transaksi');
+      await sample(20);
+      filming = false;
+      expect(find.text('Akan dikirim'), findsOneWidget);
+      expect(await link.db.approvals(link.scope), isEmpty);
+      await key('edit');
+      await key('review');
+      expect(find.text('Akan dikirim'), findsNothing);
+      await choose('Kirim ke server?');
+      await choose('Izinkan satu transaksi');
+      for (final action in ['edit', 'save']) {
+        final box = t.getRect(find.byKey(ValueKey(action)));
+        expect(box.height, greaterThanOrEqualTo(48));
+        expect(box.width, greaterThanOrEqualTo(48));
+        expect(box.bottom, lessThanOrEqualTo(t.view.physicalSize.height));
+      }
+      expect(
+        t.getTopLeft(find.text('Pengeluaran').last).dy,
+        greaterThan(t.getBottomLeft(find.text('Periksa transaksi')).dy),
+      );
+      await capture(t, shot, width, 'periksa');
+      await key('save');
+      expect((await link.db.approvals(link.scope)).length, 1);
+      expect(api.posts, 0);
+      expect(link.book.total, 988000);
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pumpWidget(
+        page(shot, ServerPage(api, local: link.local, hidden: true)),
+      );
+      await t.pumpAndSettle();
+      expect(api.posts, 0);
+      await choose('Tampilkan buku');
+      expect(api.posts, 1);
+      expect(
+        find.text('1 transaksi diterima server. Saldo lokal tetap.'),
+        findsOneWidget,
+      );
+      await capture(t, shot, width, 'diterima');
+      await tap(find.byTooltip('Muat ulang'));
+      expect(api.posts, 1);
+      expect(link.book.total, 988000);
+      expect(await link.db.approvals(link.scope), isEmpty);
+      await t.pumpWidget(const SizedBox.shrink());
+    });
     testWidgets('Bandingkan · tautkan atau salin di $width dp', (t) async {
       t.view.devicePixelRatio = 1;
       t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);

@@ -10,6 +10,40 @@ import 'reviewed_test.dart' show Memory;
 
 void main() {
   test(
+    'SQLCipher v7 mempertahankan izin masuk tanpa memberi izin keluar',
+    () async {
+      final dir = await Directory.systemTemp.createTemp();
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File('${dir.path}/versi7.db');
+      final vault = Memory();
+      final db = await openProtected(file, vault);
+      await db.account(0, const Account('Saku', 10000, 0));
+      final rule = IncomingRule(
+        'pemilik',
+        'asal',
+        0,
+        '2026-01-01T00:00:00Z',
+        'izin',
+        {'makan': 0},
+      );
+      await db.allow(rule, () => true);
+      await db.receiveBatch(rule, [], () => true, holds: {'cek'});
+      for (final table in ['dispatch', 'approvals', 'destinations']) {
+        await db.customStatement('DROP TABLE $table');
+      }
+      await db.customStatement('PRAGMA user_version=7');
+      await db.close();
+      final migrated = await openProtected(file, vault);
+      addTearDown(migrated.close);
+      expect((await migrated.rules('pemilik')).single.revision, rule.revision);
+      expect(await migrated.held(rule), {'cek'});
+      expect(await migrated.targets('pemilik'), isEmpty);
+      expect(await migrated.approvals('pemilik'), isEmpty);
+      expect(await migrated.prepared('pemilik'), isNull);
+      expect((await migrated.read()).total, 10000);
+    },
+  );
+  test(
     'SQLCipher v6 mempertahankan izin tanpa menciptakan entri tertahan',
     () async {
       final dir = await Directory.systemTemp.createTemp();

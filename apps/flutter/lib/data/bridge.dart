@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:uuid/uuid.dart';
 
 import '../book.dart';
@@ -8,6 +10,7 @@ import 'reviewed.dart';
 import 'server_book.dart';
 
 part 'incoming.dart';
+part 'outgoing.dart';
 
 const _payments = {
   'QRIS': 'qris',

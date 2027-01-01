@@ -25,6 +25,7 @@ part 'bills.dart';
 part 'loans.dart';
 part 'exchange.dart';
 part 'incoming.dart';
+part 'outgoing.dart';
 part 'match_review.dart';
 part 'copy_report.dart';
 part 'access.dart';
@@ -72,6 +73,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
   CopyReport? copyReport;
   String incomingStatus = '';
   List<IncomingMatch> heldEntries = const [];
+  List<ApprovedPost> outgoing = const [];
   int scanNumber = 0;
   bool scanFailed = false;
   @override
@@ -111,6 +113,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
     final queue = api.queue;
     final scope = api.owner.scope;
     final store = widget.local?.workspace.store;
+    if (store != null) await restoreDispatch(store, queue);
     final waiting = await queue.pending();
     if (waiting.isNotEmpty && waiting.first['cancel'] != true) {
       final results = await queue.checkReceipts(
@@ -130,6 +133,8 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
     if (check != null && active(generation)) {
       final result = await check.inspect(api);
       if (active(generation)) billMatches = result.matches;
+    } else if (store != null && waiting.isEmpty && active(generation)) {
+      await deliverApproved(generation);
     }
   }
 
@@ -154,6 +159,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
     copies = {};
     rows = [];
     pending = [];
+    outgoing = const [];
     bank = null;
     month = null;
     search = '';
@@ -224,6 +230,9 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
         notice = explain(e);
       }
       if (authenticated && mounted && !hidden) {
+        final store = widget.local?.workspace.store;
+        if (store != null) await restoreDispatch(store, api.queue);
+        outgoing = await store?.approvals(api.owner.scope) ?? const [];
         pending = await api.queue.pending();
         if (unconfirmed && pendingSchedule != null && !hidden) {
           notice = '';
@@ -427,6 +436,22 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
         ],
       ),
       gap(8),
+      if (pending.first['approvedName'] case final String destination) ...[
+        txt('Dari perangkat · $destination', 14, corn, 620),
+        gap(6),
+        txt(pending.first['body']['payload']['note'], 15),
+        figure(
+          rp(
+            rupiah(pending.first['body']['payload']['amount']) *
+                (pending.first['body']['payload']['transactionType'] ==
+                        'expense'
+                    ? -1
+                    : 1),
+          ),
+          20,
+        ),
+        gap(8),
+      ],
       if (pendingSchedule case final title?) ...[
         txt(title, 13, muted),
         if (scheduleName is String) txt(scheduleName, 16, white, 620),
@@ -760,6 +785,12 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
       ),
       gap(10),
       group([
+        if (outgoing.isNotEmpty)
+          menuRow(
+            'Pengiriman lokal · ${outgoing.length}',
+            LucideIcons.arrow_up_right,
+            () => pick(remainingPosts),
+          ),
         if (heldEntries.isNotEmpty)
           menuRow(
             'Periksa ${heldEntries.length} transaksi mirip',

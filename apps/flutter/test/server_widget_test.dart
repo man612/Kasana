@@ -365,7 +365,7 @@ Future<void> capture(
   });
 }
 
-Widget page(GlobalKey shot, ServerPage server) => RepaintBoundary(
+Widget page(GlobalKey shot, Widget server) => RepaintBoundary(
   key: shot,
   child: MaterialApp(
     debugShowCheckedModeBanner: false,

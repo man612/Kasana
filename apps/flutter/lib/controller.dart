@@ -67,6 +67,12 @@ class BookController extends Notifier<Book> {
     await workspace.store?.record(line);
     state = next;
   });
+  Future<void> postApproved(Line line, SendTarget target) => _enqueue(() async {
+    final next = state.refresh(workspace.clock()).post(line);
+    await workspace.store!.recordApproved(line, target);
+    state = next;
+  });
+
   void _checkReview(Book seen) {
     if (state.zone != seen.zone ||
         state.accounts.length != seen.accounts.length ||

@@ -64,6 +64,21 @@ DateTime localTime(DateTime instant, int zone) =>
 DateTime instantOf(DateTime wallTime, int zone) =>
     wallTime.toUtc().subtract(Duration(hours: 7 + zone));
 
+class SendTarget {
+  final String scope, revision, name, source;
+  final int bank, balance;
+  final Map<int, String> categories;
+  SendTarget(
+    this.scope,
+    this.revision,
+    this.name,
+    this.source,
+    this.bank,
+    this.balance,
+    Map<int, String> mapping,
+  ) : categories = Map.unmodifiable(mapping);
+}
+
 class Account {
   final String name;
   final int opening, art;

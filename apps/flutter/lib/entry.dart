@@ -1,7 +1,7 @@
 part of 'components.dart';
 
-Widget info(String label, String value) => Padding(
-  padding: const EdgeInsets.symmetric(vertical: 13),
+Widget info(String label, String value, {double inset = 13}) => Padding(
+  padding: EdgeInsets.symmetric(vertical: inset),
   child: Row(
     children: [
       txt(label, 12, muted),
@@ -97,6 +97,9 @@ class EntrySheet extends StatefulWidget {
     super.key,
     required this.book,
     this.submit,
+    this.targets = const [],
+    this.serverActor,
+    this.approve,
     this.schedule,
     this.original,
     required this.initialBank,
@@ -108,6 +111,9 @@ class EntrySheet extends StatefulWidget {
   final bool showPipit, preview;
   final Book book;
   final Future<void> Function(Line)? submit;
+  final List<SendTarget> targets;
+  final String? serverActor;
+  final Future<void> Function(Line, SendTarget)? approve;
   final Future<void> Function(Line, IntervalPlan)? schedule;
   final Line? original;
   @override
@@ -139,6 +145,61 @@ class _EntrySheetState extends State<EntrySheet> {
   int type = 0, category = 0, method = 0;
   final note = TextEditingController(), input = TextEditingController();
   bool review = false;
+  SendTarget? approved;
+  SendTarget? get target =>
+      planning ||
+          widget.preview ||
+          widget.original != null ||
+          type == 2 ||
+          widget.approve == null ||
+          widget.serverActor == null
+      ? null
+      : widget.targets
+            .where((t) => t.bank == bank && t.categories.containsKey(kind))
+            .firstOrNull;
+
+  Future<void> chooseSend(SendTarget option) async {
+    if (approved != null) {
+      setState(() => approved = null);
+      return;
+    }
+    final ok = await sheet<bool>(
+      context,
+      'Kirim saat terhubung?',
+      (c) => [
+        figure(rp(signed), 24),
+        gap(8),
+        txt('${categories[kind]} · $via', 14),
+        txt(when, 13, muted),
+        if (note.text.trim().isNotEmpty) txt(note.text.trim(), 14),
+        gap(12),
+        group([
+          info('Dari perangkat', banks[bank]),
+          info('Tujuan server', option.name),
+          info('Saldo acuan', rp(option.balance)),
+          info('Setelah kirim', rp(option.balance + signed)),
+        ], color: raised),
+        gap(12),
+        txt(widget.serverActor!, 13, corn, 600),
+        gap(6),
+        txt(
+          'Setelah disimpan, transaksi ini beserta catatannya dikirim saat Buku server dibuka atau dimuat ulang. Saldo acuan mencakup antrean sebelumnya. Bila data berbeda, pengiriman ditahan.',
+          13,
+          muted,
+        ),
+        gap(14),
+        LajurAction('Izinkan satu transaksi', () => Navigator.pop(c, true)),
+        TextButton(
+          onPressed: () => Navigator.pop(c, false),
+          child: const Text('Tetap di perangkat'),
+        ),
+      ],
+    );
+    if (mounted && ok == true && review && identical(option, target)) {
+      setState(() => approved = option);
+    }
+  }
+
   int impulses = 0;
   final modes = ['Keluar', 'Masuk', 'Transfer'];
   final methods = [
@@ -204,7 +265,10 @@ class _EntrySheetState extends State<EntrySheet> {
 
   void edit() {
     FocusScope.of(context).unfocus();
-    setState(() => review = !review);
+    setState(() {
+      review = !review;
+      approved = null;
+    });
   }
 
   Future<void> save() async {
@@ -226,6 +290,9 @@ class _EntrySheetState extends State<EntrySheet> {
     try {
       if (planning) {
         await widget.schedule!(row, interval);
+      } else if (approved case final choice?) {
+        if (!identical(choice, target)) throw StateError('Periksa tujuan lagi');
+        await widget.approve!(row, choice);
       } else {
         await widget.submit!(row);
       }
@@ -491,126 +558,169 @@ class _EntrySheetState extends State<EntrySheet> {
       ]),
     ],
   );
-  Widget receipt() => ClipPath(
-    clipper: _Tear(),
-    child: LajurCard(
-      color: panel,
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              if (widget.showPipit)
-                SizedBox(
-                  width: 62,
-                  height: 50,
-                  child: Pipit(cue: Cue.review, event: impulses),
-                )
-              else
-                disc(symbols[kind], ink: tones[kind], size: 40),
-              gap(10),
-              Expanded(
-                child: txt(
-                  type == 0
-                      ? 'Pengeluaran'
-                      : type == 1
-                      ? 'Pemasukan'
-                      : 'Transfer',
-                  13,
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: fill(raised),
-                child: txt('Draf', 12, white, 580),
-              ),
-            ],
-          ),
-          if (error != null) txt(error!, 13, red),
-          gap(18),
-          figure(
-            type == 2 ? rp(n) : '${signed > 0 ? "+" : ""}${rp(signed)}',
-            24,
-          ),
-          gap(5),
-          txt(when, 13, muted),
-          gap(16),
-          const Divider(color: raised, height: 1),
-          if (planning) info('Ulangi', interval.label),
-          if (widget.original case final old?) ...[
-            info('Sebelumnya', old.signed),
-            info('Rekening lama', banks[old.bank]),
-            if (old.transfer) info('Tujuan lama', banks[old.destination!]),
-          ],
-          info(type == 2 ? 'Dari' : 'Rekening', banks[bank]),
-          if (type == 2)
-            info('Ke', banks[destination])
-          else
-            info('Kategori', categories[kind]),
-          info('Pembayaran', via),
-          if (note.text.trim().isNotEmpty) info('Catatan', note.text.trim()),
-          gap(10),
-          if (planning)
-            txt(
-              'Jadwal lokal tanpa debit otomatis. Saldo dan jurnal tetap.',
-              13,
-              mint,
-            )
-          else if (widget.original case final old?)
-            group(
-              [
-                gap(8),
-                txt('Saldo setelah koreksi', 13, mint),
-                for (final i in {
-                  old.bank,
-                  ?old.destination,
-                  bank,
-                  if (type == 2) destination,
-                })
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        txt(banks[i], 12, muted),
-                        figure(
-                          rp(
-                            balanceWithoutOriginal(i) +
-                                (i == bank
-                                    ? signed
-                                    : type == 2 && i == destination
-                                    ? n
-                                    : 0),
-                          ),
-                          15,
-                        ),
-                      ],
-                    ),
+  Widget receipt() {
+    final paired = target != null;
+    Widget detail(String label, String value) =>
+        info(label, value, inset: paired ? 8 : 13);
+    return ClipPath(
+      clipper: _Tear(),
+      child: LajurCard(
+        color: panel,
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                if (widget.showPipit)
+                  SizedBox(
+                    width: 62,
+                    height: 50,
+                    child: Pipit(cue: Cue.review, event: impulses),
+                  )
+                else
+                  disc(symbols[kind], ink: tones[kind], size: 40),
+                gap(10),
+                Expanded(
+                  child: txt(
+                    type == 0
+                        ? 'Pengeluaran'
+                        : type == 1
+                        ? 'Pemasukan'
+                        : 'Transfer',
+                    13,
                   ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: fill(raised),
+                  child: txt('Draf', 12, white, 580),
+                ),
               ],
-              color: raised,
-              pad: 12,
-            )
-          else ...[
-            group(
-              [
-                info('Saldo awal', rp(before)),
-                info('Saldo akhir', rp(before + signed)),
-              ],
-              color: raised,
-              pad: 12,
             ),
+            if (error != null) txt(error!, 13, red),
+            gap(paired ? 10 : 18),
+            figure(
+              type == 2 ? rp(n) : '${signed > 0 ? "+" : ""}${rp(signed)}',
+              24,
+            ),
+            gap(5),
+            txt(when, 13, muted),
+            gap(paired ? 10 : 16),
+            const Divider(color: raised, height: 1),
+            if (planning) detail('Ulangi', interval.label),
+            if (widget.original case final old?) ...[
+              detail('Sebelumnya', old.signed),
+              detail('Rekening lama', banks[old.bank]),
+              if (old.transfer) detail('Tujuan lama', banks[old.destination!]),
+            ],
+            detail(type == 2 ? 'Dari' : 'Rekening', banks[bank]),
             if (type == 2)
-              info('Saldo tujuan', rp(widget.book.balance(destination) + n)),
+              detail('Ke', banks[destination])
+            else
+              detail('Kategori', categories[kind]),
+            detail('Pembayaran', via),
+            if (note.text.trim().isNotEmpty)
+              detail('Catatan', note.text.trim()),
+            if (target case final option?)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Material(
+                  color: raised,
+                  borderRadius: BorderRadius.circular(18),
+                  clipBehavior: Clip.antiAlias,
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                    title: txt(
+                      approved == null ? 'Kirim ke server?' : 'Akan dikirim',
+                      14,
+                      approved == null ? white : mint,
+                      620,
+                    ),
+                    subtitle: txt(
+                      approved == null
+                          ? 'Opsional · ${option.name}'
+                          : '${option.name} · Ketuk untuk batal',
+                      13,
+                      muted,
+                    ),
+                    trailing: Icon(
+                      approved == null
+                          ? LucideIcons.arrow_up_right
+                          : LucideIcons.check,
+                      color: approved == null ? corn : mint,
+                      size: 19,
+                    ),
+                    onTap: () => chooseSend(option),
+                  ),
+                ),
+              ),
+            gap(10),
+            if (planning)
+              txt(
+                'Jadwal lokal tanpa debit otomatis. Saldo dan jurnal tetap.',
+                13,
+                mint,
+              )
+            else if (widget.original case final old?)
+              group(
+                [
+                  gap(8),
+                  txt('Saldo setelah koreksi', 13, mint),
+                  for (final i in {
+                    old.bank,
+                    ?old.destination,
+                    bank,
+                    if (type == 2) destination,
+                  })
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          txt(banks[i], 12, muted),
+                          figure(
+                            rp(
+                              balanceWithoutOriginal(i) +
+                                  (i == bank
+                                      ? signed
+                                      : type == 2 && i == destination
+                                      ? n
+                                      : 0),
+                            ),
+                            15,
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+                color: raised,
+                pad: 12,
+              )
+            else ...[
+              group(
+                [
+                  detail('Saldo awal', rp(before)),
+                  detail('Saldo akhir', rp(before + signed)),
+                ],
+                color: raised,
+                pad: 12,
+              ),
+              if (type == 2)
+                detail(
+                  'Saldo tujuan',
+                  rp(widget.book.balance(destination) + n),
+                ),
+            ],
           ],
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
+
   @override
   Widget build(BuildContext context) => PopScope<Line>(
     canPop: !review && !busy,
@@ -632,11 +742,15 @@ class _EntrySheetState extends State<EntrySheet> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Center(
-                  child: Container(
-                    width: 32,
-                    height: 4,
-                    decoration: fill(raised),
+                Visibility(
+                  visible: ModalRoute.isCurrentOf(context) ?? true,
+                  replacement: const SizedBox(height: 4),
+                  child: Center(
+                    child: Container(
+                      width: 32,
+                      height: 4,
+                      decoration: fill(raised),
+                    ),
                   ),
                 ),
                 gap(5),

@@ -167,6 +167,14 @@ extension Incoming on BookBridge {
     if (rows.isNotEmpty || holds.isNotEmpty) {
       await local.receiveBatch(seen, rule, rows, active, holds: holds);
     }
+    if (active() && scope == rule.scope) {
+      final source = server.account(rule.source);
+      await db.rememberTarget(
+        rule,
+        source['name'],
+        rupiah(source['currentBalance']),
+      );
+    }
     onHeld?.call(List.unmodifiable(held));
     return (added: rows.length, review: review);
   }

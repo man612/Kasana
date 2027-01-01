@@ -90,7 +90,7 @@ extension _IncomingSettings on _ServerPageState {
           ], color: raised),
           gap(12),
           txt(
-            'Mematikan izin mempertahankan semua salinan. Jika diaktifkan lagi, penyalinan dimulai dari waktu izin baru.',
+            'Mematikan izin membatalkan antrean yang belum diproses. Salinan tetap ada. Izin baru berlaku sejak diaktifkan.',
             13,
             muted,
           ),
@@ -187,7 +187,7 @@ class _StopIncomingState extends State<StopIncoming> {
     try {
       final ok = await _review(context, 'Matikan salinan?', [
         txt(
-          'Hentikan semua izin salin otomatis di perangkat ini. Transaksi yang sudah tersimpan tetap ada.',
+          'Hentikan salinan masuk dan batalkan pengiriman yang belum diproses. Transaksi tersimpan tetap ada. Perintah yang menunggu bukti tetap perlu diperiksa di Buku server.',
           14,
         ),
       ], action: 'Matikan semua izin');

@@ -13,6 +13,7 @@ import 'book.dart';
 import 'components.dart';
 import 'controller.dart';
 import 'data/protected.dart';
+import 'data/ledger.dart';
 import 'data/reviewed.dart' show DeviceVault;
 import 'data/session.dart';
 import 'pipit.dart';
@@ -341,6 +342,31 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
   });
   void selectMonth(int i) => setState(() => month = i);
   String show(int value) => private ? '••••••' : rp(value);
+  Future<({List<SendTarget> options, String actor})?> _sendOptions() async {
+    final store = controller.workspace.store;
+    if (serverOrigin.isEmpty || store == null || private) return null;
+    try {
+      final session = ServerSession(
+        Uri.parse(serverOrigin),
+        const DeviceVault(),
+      );
+      try {
+        final owner = await session.cachedOwner();
+        if (owner == null) return null;
+        return (
+          options: await store.targets(owner.scope),
+          actor: '${owner.origin.host} · pengguna ${owner.actor}',
+        );
+      } finally {
+        session.close();
+      }
+    } catch (_) {
+      // Failure to read cached permissions must not prevent a local entry.
+      return null;
+    }
+  }
+
+  bool openingEntry = false;
   Future<void> compose() async {
     if (private) {
       await sheet<void>(
@@ -366,6 +392,13 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
       await createAccount();
       return;
     }
+    if (openingEntry) return;
+    openingEntry = true;
+    final targets = await _sendOptions();
+    openingEntry = false;
+    if (!mounted || private || ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
     final result = await showModalBottomSheet<Line>(
       context: context,
       useSafeArea: true,
@@ -376,6 +409,19 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
       builder: (_) => EntrySheet(
         book: book.refresh(ref.read(workspaceProvider).clock()),
         submit: controller.post,
+        targets: targets?.options ?? const [],
+        serverActor: targets?.actor,
+        approve: (line, target) async {
+          final now = await _sendOptions();
+          if (!mounted ||
+              now == null ||
+              !now.options.any(
+                (t) => t.scope == target.scope && t.revision == target.revision,
+              )) {
+            throw StateError('Periksa kembali tujuan');
+          }
+          await controller.postApproved(line, target);
+        },
         initialBank: bank,
         showPipit: showPipit,
       ),

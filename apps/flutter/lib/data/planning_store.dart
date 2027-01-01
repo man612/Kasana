@@ -184,6 +184,7 @@ extension PlanningStore on Ledger {
   }) => transaction(() async {
     await _unchanged(old, discarded: restore);
     if (await locked(old.id)) throw StateError('Transaksi terhubung');
+    await cancelApproval(old.id);
     await customStatement(
       'INSERT INTO local_changes VALUES (?,?,?,?,?,?,?,?,?,?)',
       [

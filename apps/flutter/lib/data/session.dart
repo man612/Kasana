@@ -134,6 +134,15 @@ class ServerSession {
       RegExp(r'^(?:__Secure-)?bt_auth\.session_token=[^\s;,]+$')
           .hasMatch(value);
 
+  // Offline display of the destination only. Never authorizes a network call.
+  Future<Owner?> cachedOwner() async {
+    final actor = int.tryParse(await vault.read(_active) ?? '');
+    if (actor == null || actor <= 0) return null;
+    final cached = Owner(origin, actor, 'IDR');
+    final cookie = await vault.read('${cached.scope}.session');
+    return cookie != null && _validCookie(cookie) ? cached : null;
+  }
+
   Future<bool> restore() async {
     final actor = int.tryParse(await vault.read(_active) ?? '');
     if (actor == null) return false;

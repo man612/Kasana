@@ -9,13 +9,14 @@ import '../book.dart';
 part 'planning_store.dart';
 part 'investment_store.dart';
 part 'incoming_store.dart';
+part 'outgoing_store.dart';
 
 /// One local book per sandbox. Session credentials stay in secure storage.
 class Ledger extends GeneratedDatabase {
   Ledger(super.executor);
   Ledger.open(File file) : super(NativeDatabase.createInBackground(file));
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
   Future<void> _corrections() async {
     // Old copies have no verified remote account. Never infer it from a name.
     await customStatement('ALTER TABLE links ADD COLUMN source TEXT');
@@ -54,9 +55,10 @@ class Ledger extends GeneratedDatabase {
       await _investments();
       await _incoming();
       await _holds();
+      await _outgoingTables();
     },
     onUpgrade: (_, from, to) async {
-      if (from < 1 || from > 6 || to != 7) {
+      if (from < 1 || from > 7 || to != 8) {
         throw StateError('Versi buku belum didukung');
       }
       if (from == 1) {
@@ -69,6 +71,7 @@ class Ledger extends GeneratedDatabase {
       if (from < 5) await _investments();
       await _incoming();
       await _holds();
+      await _outgoingTables();
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys=ON'),
   );
@@ -138,10 +141,15 @@ class Ledger extends GeneratedDatabase {
     if (record.readNullable<String>('remote') != null) {
       throw StateError('Sudah dikirim');
     }
+    await cancelApproval(id);
     return record.read<String>('attempt');
   });
   Future<void> confirm(String scope, String id, String? remote) =>
       transaction(() async {
+        await customStatement('DELETE FROM dispatch WHERE scope=? AND uuid=?', [
+          scope,
+          id,
+        ]);
         if (remote == null) {
           await customStatement(
             'DELETE FROM links WHERE uuid=? AND scope=? AND remote IS NULL',

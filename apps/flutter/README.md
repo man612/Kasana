@@ -2,7 +2,7 @@
 
 **[Daftar migrasi per menu dan widget](../../docs/FLUTTER-PARITAS.md)** mencatat bukti lokal, simulasi, batas fitur dan kriteria pengujian yang tersisa.
 
-Cabang migrasi terpisah `product/flutter-indonesia`. Android memakai ID uji `id.lajur.lab.lajur`. iOS masih memerlukan Mac. Gunakan data sintetis saja. Penyimpanan lokal memakai SQLCipher di sandbox perangkat. Tidak ada cadangan, impor Expo atau pengiriman otomatis ke server. Privasi menyamarkan angka pada layar.
+Cabang migrasi terpisah `product/flutter-indonesia`. Android memakai ID uji `id.lajur.lab.lajur`. iOS masih memerlukan Mac. Gunakan data sintetis saja. Penyimpanan lokal memakai SQLCipher di sandbox perangkat. Belum ada cadangan atau impor Expo. Pengiriman ke server uji memerlukan persetujuan. Privasi menyamarkan angka pada layar.
 
 ## Menjalankan
 
@@ -82,7 +82,7 @@ Secara bawaan tombol server tidak muncul dan aplikasi tetap lokal. Untuk penguji
 
 - Jurnal server memiliki filter rekening, bulan, catatan dan nominal. Setiap halaman berisi hingga 30 baris. Ekspor halaman CSV hanya menyalin ke papan klip setelah konfirmasi. Impor mutasi melalui **Catat di server** menerima hingga 20 baris seperti `R01;2026-12-31 10:15;-3000;Kopi` dengan waktu lokal buku.
 - Perintah transaksi masuk antrean sebelum pengiriman. Gunakan Coba lagi dengan UUID tetap atau Minta pembatalan untuk memeriksa hasil di server. Perintah yang sudah dicatat tetap ada di jurnal. Perubahan saldo mengikuti pembacaan server. Pembuatan entitas, pembayaran tagihan dan pemulihan sampah memakai endpoint tersendiri tanpa antrean. Muat ulang jika koneksi terputus sebelum mencoba lagi.
-- **Rencana, aset dan pengaturan** memuat tagihan, pinjaman, kendaraan, target, portofolio, kekayaan bersih, kategori, tag, anggaran dan sampah. Lihat [batas tiap alur](../../docs/FLUTTER-PARITAS.md). Tidak ada replikasi otomatis atau impor data Expo.
+- **Rencana, aset dan pengaturan** memuat tagihan, pinjaman, kendaraan, target, portofolio, kekayaan bersih, kategori, tag, anggaran dan sampah. Lihat [batas tiap alur](../../docs/FLUTTER-PARITAS.md). Salinan transaksi memerlukan izin terpisah. Belum ada impor data Expo.
 
 ### Pinjaman dan cicilan
 
@@ -134,13 +134,20 @@ Di **Rencana, aset dan pengaturan**, [menu tambahan](lib/organizer.dart) meminta
 
 Pada varian Buku server, buka **Salin otomatis**. Pilih pasangan rekening dan periksa saldo lokal sebelum memberi izin. Pengaturan ini mati secara default, termasuk setelah migrasi SQLCipher v5 ke v6. Batasnya adalah waktu pencatatan di server setelah izin, termasuk transaksi baru bertanggal lampau. Saldo awal tidak disalin.
 
-Izin mencakup transaksi pribadi biasa dengan kategori server yang dipetakan pada saat persetujuan. Buku memperbarui saldo lokal saat membuka atau memuat ulang halaman server yang terlihat, termasuk saat kembali dari privasi. Status tertunda perlu diperiksa kembali. Perangkat tidak otomatis mengunggah, mengganti atau menghapus catatan. Matikan per rekening lewat menu yang sama atau **Matikan salinan otomatis** di pengaturan perangkat saat luring. [Bukti dan batas](../../docs/review-flutter-indonesia/masuk/README.md).
+Izin mencakup transaksi pribadi biasa dengan kategori server yang dipetakan pada saat persetujuan. Buku memperbarui saldo lokal saat membuka atau memuat ulang halaman server yang terlihat, termasuk saat kembali dari privasi. Status tertunda perlu diperiksa kembali. Izin masuk saja tidak mengunggah, mengganti atau menghapus catatan. Matikan per rekening lewat menu yang sama atau **Matikan salinan otomatis** di pengaturan perangkat saat luring. [Bukti dan batas](../../docs/review-flutter-indonesia/masuk/README.md).
 
 ### Tinjau transaksi mirip
 
 Dalam Buku server pilih **Periksa transaksi mirip** untuk catatan searah dengan nilai dan hari lokal yang sama di rekening pasangan. Bandingkan waktu, metode, kategori dan catatan. Pilih kandidat untuk mempertahankan saldo atau **Ini transaksi berbeda** untuk menghitung dampak penambahan. Kembali dari konfirmasi mengembalikan pilihan tanpa menyimpan. Penautan mengunci catatan terhadap penghapusan mandiri. Koreksi nominal dan catatan dilakukan terpisah lewat Buku server.
 
 [SQLCipher v7](lib/data/incoming_store.dart) mempertahankan ID yang tertahan selama izin berlaku, termasuk saat salah satu kandidat berubah atau sudah tertaut. Buku yang disamarkan menyembunyikan isi dan menjeda pemeriksaan. [Layar, rekaman dan pengujian](../../docs/review-flutter-indonesia/cocok/README.md).
+
+### Kirim satu transaksi saat terhubung
+
+1. Pada varian server, pasangkan rekening melalui **Salin otomatis** dan tunggu pemuatan berhasil. Izin ini juga mengaktifkan penyalinan masuk. Bila hanya ingin mengirim, gunakan jalur manual di bawah. Buku setempat tetap dapat dipakai tanpa sesi.
+2. Kembali ke tab lokal. Catat pengeluaran atau pemasukan baru di rekening dan kategori yang cocok. Di **Periksa transaksi**, ketuk **Kirim ke server?** untuk melihat pengguna, tujuan, catatan serta saldo acuan server yang memperhitungkan persetujuan sebelumnya. **Izinkan satu transaksi** berlaku untuk draf ini saja. Ketuk **Akan dikirim** untuk membatalkan. **Ubah isian** menghapus pilihan. **Simpan** mencatat transaksi dan izin sekaligus di SQLCipher v8.
+3. Buka atau muat ulang **Buku server** dengan nominal terlihat. Pemrosesan otomatis mengambil hingga tiga catatan secara berurutan selama sesi aktif. Periksa **Pengiriman lokal** bila tertahan. Perubahan saldo, nama tujuan atau kemungkinan duplikat menunda pengiriman. Entri tertahan menghambat antrean di belakangnya. Batalkan izin dan periksa kedua jurnal sebelum mengirim manual. Saldo acuan berikutnya tidak disesuaikan diam-diam.
+4. Mengubah, membuang catatan lokal atau mencabut izin rekening membatalkan izin kirim yang belum diproses. Setelah perintah disiapkan, catatan dikunci sampai ada bukti server. Periksa bukti, coba ulang atau minta pembatalan menggunakan antrean yang ada. Tidak ada pengiriman latar saat aplikasi ditutup. [Bukti dua sesi, layar dan batas](../../docs/review-flutter-indonesia/kirim/README.md).
 
 ### Salin transaksi setelah diperiksa
 

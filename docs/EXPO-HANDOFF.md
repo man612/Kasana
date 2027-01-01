@@ -1,6 +1,15 @@
 # Lajur. • 2 Januari 2027 WIB
 
-## Flutter · perbandingan transaksi mirip
+## Flutter · pengiriman transaksi lokal atas izin
+
+Lanjutan [b5b450ffe](https://github.com/man612/Kasana/commit/b5b450ffea75c68ed0bacaacfe1f87039787c125) di `product/flutter-indonesia`. [Tangkapan, rekaman, APK dan batas](review-flutter-indonesia/kirim/README.md) · [Matriks](FLUTTER-PARITAS.md)
+
+- [Periksa transaksi](../apps/flutter/lib/entry.dart) menawarkan pengiriman untuk satu pemasukan atau pengeluaran baru setelah pemetaan masuk. Izin wajib dipilih per draf, gugur saat mengubah isian dan baru dicatat bersama transaksi ketika disimpan. Jalur manual tetap tersedia. Varian lokal tetap tanpa server.
+- [SQLCipher v8](../apps/flutter/lib/data/outgoing_store.dart) menyimpan persetujuan dan menjaga agar perintah yang sudah disiapkan tetap dapat ditemukan setelah aplikasi dibuka ulang. [Pengiriman](../apps/flutter/lib/data/outgoing.dart) memeriksa tujuan, saldo, kategori dan catatan mirip. Buku server aktif memproses hingga tiga izin saat dimuat. Bila status tidak diketahui, periksa bukti dengan UUID yang sama sebelum mencoba ulang. Mencabut izin tidak membatalkan perintah yang sudah diproses.
+- Analisis Flutter bersih, 95 tes host dan 8 integrasi API terisolasi lulus. [Dua sesi sintetis](../apps/flutter/tool/outgoing_test.dart) mencakup respons hilang, buka ulang, konflik, jeda sebelum POST dan pembatalan. Pemeriksaan statis dua APK profile ARM64 lulus. Belum ada perangkat ADB, HTTPS Android atau iOS.
+- Lanjutkan perlindungan konflik metadata saat menulis, pengujian perubahan serentak, pembalikan periode tagihan dan penautan pembayaran lama. Periksa batas akses, riwayat dan risiko entri ganda sebelum memperluas cakupan. Jangan mengirim seluruh jurnal atau mengubah data pengguna.
+
+## Arsip · Flutter, perbandingan transaksi mirip
 
 Lanjutan [708cec07b](https://github.com/man612/Kasana/commit/708cec07b38648041c91142b3f3d52de914e5eaa) di `product/flutter-indonesia`. [Layar dan video](review-flutter-indonesia/cocok/README.md) · [Matriks](FLUTTER-PARITAS.md)
 
