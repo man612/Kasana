@@ -24,7 +24,7 @@ import { isOnOrAfterAnchorDay } from '@services/loans/anchor-day';
 import { updateLoan } from '@services/loans/update-loan.service';
 import { findSubscriptionOrThrow } from '@services/subscriptions/helpers';
 import { applyPeriod, type PeriodCommand } from '@services/subscriptions/reviewed-period';
-import { applySchedule, type ScheduleCommand } from '@services/subscriptions/reviewed-schedule';
+import { applySchedule, isScheduleChange, type ScheduleCommand } from '@services/subscriptions/reviewed-schedule';
 import { addTransactionsToTag, removeTransactionsFromTag } from '@services/tags/transaction-tags';
 import { addDays } from 'date-fns';
 import { createHash } from 'node:crypto';
@@ -116,7 +116,7 @@ async function lookup(actor: number, command: string) {
 export const readBookReceipt = withTransaction(async (actor: number, command: string) => {
   const stored = await lookup(actor, command);
   if (!stored.receipt) throw unavailable();
-  if (stored.receipt.operation === 'stopBill' || stored.receipt.operation === 'resumeBill') {
+  if (isScheduleChange(stored.receipt.operation)) {
     const [id] = stored.receipt.ids;
     if (!id || stored.accounts.length) throw unavailable();
     await findSubscriptionOrThrow({ id, userId: actor });
@@ -145,7 +145,7 @@ export const settleBookCommand = withTransaction(
       if (
         stored.accounts.length ||
         (stored.receipt &&
-          ((stored.receipt.operation !== 'resumeBill' && stored.receipt.operation !== 'stopBill') ||
+          (!isScheduleChange(stored.receipt.operation) ||
             stored.receipt.ids.length !== 1 ||
             stored.receipt.ids[0] !== source))
       )
@@ -175,13 +175,12 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
   );
   const stored = await lookup(actor, command);
   if (stored.intent !== intent) throw conflict();
-  const schedule = operation === 'stopBill' || operation === 'resumeBill';
+  const schedule = isScheduleChange(operation);
   if (schedule && ids.length) throw conflict();
   const accounts = schedule ? [] : await owned(actor, ids);
   if (!inserted.length) {
     if (!stored.receipt) throw conflict();
-    if (input.operation === 'stopBill' || input.operation === 'resumeBill')
-      await findSubscriptionOrThrow({ id: input.payload.bill, userId: actor });
+    if (isScheduleChange(input.operation)) await findSubscriptionOrThrow({ id: input.payload.bill, userId: actor });
     return stored.receipt;
   }
   const balances = new Map(input.accounts.map((a) => [a.id, a.balance]));
@@ -277,7 +276,7 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
     shift(ids[1]!, input.operation === 'linkPrincipal' ? input.payload.principal : -input.payload.principal);
   } else if (input.operation === 'linkBill' || input.operation === 'reopenBill') {
     result = await applyPeriod(actor, input, accounts, checked);
-  } else if (input.operation === 'createBill' || input.operation === 'stopBill' || input.operation === 'resumeBill') {
+  } else if (input.operation === 'createBill' || isScheduleChange(input.operation)) {
     if (keys.length) throw conflict();
     result = await applySchedule(actor, input, accounts);
   } else if (input.operation === 'edit' && input.payload.secondAmount !== undefined) {

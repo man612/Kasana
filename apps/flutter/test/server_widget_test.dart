@@ -49,6 +49,8 @@ class _Fixture implements HttpClientAdapter {
   bool offline = false;
   int payments = 0;
   bool correction = false;
+  int? occurrenceCap;
+  bool billAutomatic = false;
   static const stamp = '2027-01-04T02:10:00.000Z';
   Json get openPeriod => {
     'id': payments == 0 ? 'jan' : 'apr',
@@ -247,14 +249,19 @@ class _Fixture implements HttpClientAdapter {
             'id': 'net',
             'userId': 1,
             'isActive': true,
-            'autoRecord': false,
+            'autoRecord': billAutomatic,
+            'updatedAt': stamp,
             'paymentVersion': 'v1',
             'frequency': 'quarterly',
             'transactionType': 'expense',
             'accountId': 'a1',
-            'type': 'subscription',
+            'type': occurrenceCap == null ? 'subscription' : 'installment',
+            'maxOccurrences': occurrenceCap,
+            'paidPeriodsCount': 0,
             'notifyEmail': false,
-            'currentPeriod': correction
+            'currentPeriod': occurrenceCap != null
+                ? {...openPeriod, 'dueDate': '2099-02-12'}
+                : correction
                 ? openPeriod
                 : payments == 0
                 ? {'id': 'jan', 'status': 'upcoming', 'dueDate': '2027-01-04'}
@@ -414,6 +421,19 @@ class _Fixture implements HttpClientAdapter {
         };
       case '/transactions/reviewed':
         final body = options.data as Json;
+        if (body['operation'] == 'setBillAuto') {
+          expectSync(body['payload']['bill'], 'net');
+          expectSync(body['payload']['due'], '2099-02-12');
+          expectSync(body['accounts'], []);
+          posts++;
+          billAutomatic = body['payload']['enabled'];
+          result = {
+            'command': body['command'],
+            'operation': 'setBillAuto',
+            'ids': ['net'],
+          };
+          break;
+        }
         if (correction) {
           expectSync(body['operation'], posts == 0 ? 'linkBill' : 'reopenBill');
           expectSync(body['rows'].single['id'], 'from-server');
@@ -855,6 +875,55 @@ void main() {
       }
     });
     for (final width in [320, 393]) {
+      testWidgets('Periksa catat otomatis untuk jadwal terbatas $width dp', (
+        t,
+      ) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
+        addTearDown(t.view.reset);
+        final fixture = _Fixture()..occurrenceCap = 2;
+        final api = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          Memory(),
+          adapter: fixture,
+        );
+        addTearDown(api.close);
+        await t.pumpWidget(page(GlobalKey(), ServerPage(api, hidden: false)));
+        await t.pumpAndSettle();
+        Future<void> choose(String label) async {
+          final target = find.text(label).last;
+          await t.ensureVisible(target);
+          await t.pumpAndSettle();
+          await t.tap(target);
+          await t.pumpAndSettle();
+        }
+
+        Future<void> detail() async {
+          await choose('Rencana, aset dan pengaturan');
+          await choose('Tagihan');
+          await choose('Internet');
+        }
+
+        await choose('Masuk');
+        await detail();
+        expect(find.text('Jumlah periode'), findsOneWidget);
+        await choose('Aktifkan catat otomatis');
+        expect(find.textContaining('saat jatuh tempo'), findsOneWidget);
+        await choose('Kembali');
+        expect(fixture.posts, 0);
+        await detail();
+        await choose('Aktifkan catat otomatis');
+        await choose('Aktifkan catat otomatis');
+        expect(fixture.billAutomatic, true);
+        await detail();
+        expect(find.text('Pencatatan otomatis aktif'), findsOneWidget);
+        expect(find.text('Bayar'), findsNothing);
+        await choose('Matikan catat otomatis');
+        await choose('Matikan catat otomatis');
+        expect(fixture.billAutomatic, false);
+        expect(fixture.balance, 50000);
+        expect(t.takeException(), isNull);
+      });
       testWidgets('Koreksi periode tanpa debit kedua $width dp', (t) async {
         t.view.devicePixelRatio = 1;
         t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);

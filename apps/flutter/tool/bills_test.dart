@@ -44,6 +44,151 @@ class _DropReceipt extends Loopback {
 }
 
 void main() {
+  test('Jadwal dua periode dan pencatatan otomatis berizin', () async {
+    const uuid = Uuid();
+    final vault = Memory();
+    final wire = _DropReceipt();
+    ServerSession open(Memory storage, [Loopback? adapter]) {
+      final client = ServerSession(
+        Uri.parse('https://synthetic.invalid'),
+        storage,
+        adapter: adapter ?? Loopback(),
+      );
+      addTearDown(client.close);
+      return client;
+    }
+
+    var api = open(vault, wire);
+    final peer = open(Memory()), outsider = open(Memory());
+    final email = '${uuid.v4()}@example.test', password = uuid.v4();
+    await api.login(email, password, name: 'Tagihan dua periode');
+    await peer.login(email, password);
+    await outsider.login(
+      '${uuid.v4()}@example.test',
+      uuid.v4(),
+      name: 'Terpisah',
+    );
+    final source =
+        (await api.exchange(
+              '/accounts',
+              body: {
+                'name': 'Kas',
+                'initialBalance': 80000,
+                'currencyCode': 'IDR',
+                'accountCategory': 'cash',
+              },
+            ))['id']
+            as String;
+    var book = await ServerBook.load(api);
+    final due = dayOf(book.now.add(const Duration(days: 3)));
+    await book.submit(
+      book.createBill(
+        source: source,
+        name: 'Dua kali',
+        amount: 25000,
+        frequency: 'monthly',
+        due: due,
+        maxOccurrences: 2,
+      ),
+    );
+    Future<Json> bill() async =>
+        rowsOf(await api.request('/subscriptions')).single;
+    final original = await bill();
+    final id = original['id'] as String;
+    expect(original['type'], 'installment');
+    expect(original['maxOccurrences'], 2);
+    expect(original['autoRecord'], false);
+    expect(original['notifyEmail'], false);
+    await book.submit(book.setBillActive(original, active: false));
+    final stopped = await bill();
+    expect(stopped['isActive'], false);
+    expect(stopped['currentPeriod'], original['currentPeriod']);
+    await book.submit(book.setBillActive(stopped, active: true));
+    final resumed = await bill();
+    expect(resumed['isActive'], true);
+    expect(resumed['currentPeriod'], original['currentPeriod']);
+    final stale = book.setBillAuto(resumed);
+    Matcher status(int code) =>
+        throwsA(isA<Refusal>().having((e) => e.status, 'status', code));
+    Future<Json> post(ServerSession client, Json cmd) => client.exchange(
+      '/transactions/reviewed',
+      body: cmd['body'],
+      key: cmd['key'],
+    );
+    await expectLater(post(outsider, stale), status(404));
+    await (await ServerBook.load(peer)).changeZone(2);
+    await expectLater(post(api, stale), status(409));
+    book = await ServerBook.load(api);
+    final enable = book.setBillAuto(await bill());
+    wire.loseSchedule = true;
+    await expectLater(book.submit(enable), status(503));
+    api.close();
+    api = open(vault);
+    expect(await api.restore(), true);
+    expect(await api.queue.checkReceipts(api.exchange), ['setBillAuto']);
+    expect(await api.queue.pending(), isEmpty);
+    final enabled = await bill();
+    expect(enabled['autoRecord'], true);
+    expect(enabled['currentPeriod'], original['currentPeriod']);
+    book = await ServerBook.load(api);
+    expect(book.total, 80000);
+    expect(await book.journal(), isEmpty);
+    await expectLater(BillCheck.submit(book, enabled, pay: true), status(422));
+    final disable = book.setBillAuto(enabled);
+    final duplicate = await Future.wait([
+      post(api, disable),
+      post(peer, disable),
+    ]);
+    expect(duplicate.first, duplicate.last);
+    expect((await post(api, enable))['ids'], [id]);
+    final manual = await bill();
+    expect(manual['autoRecord'], false);
+    await BillCheck.submit(book, manual, pay: true);
+    final next = await bill();
+    expect(next['paidPeriodsCount'], 1);
+    await BillCheck.submit(await ServerBook.load(api), next, pay: false);
+    final done = await bill();
+    expect(done['completedAt'], isNotNull);
+    expect(done['isActive'], false);
+    expect(done['currentPeriod'], isNull);
+    expect(book.canResumeBill(done), false);
+    expect(book.canSetBillAuto(done), false);
+    final history = await billHistory(api, id, 0);
+    expect(
+      history.periods.map((p) => p['status']),
+      unorderedEquals(['paid', 'skipped']),
+    );
+    book = await ServerBook.load(api);
+    expect(book.total, 55000);
+    expect((await book.journal()).single['amount'], 25000);
+
+    await book.submit(
+      book.createBill(
+        source: source,
+        name: 'Hari ini',
+        amount: 30000,
+        frequency: 'monthly',
+        due: dayOf(book.now),
+      ),
+    );
+    final today = rowsOf(await api.request('/subscriptions'))
+        .singleWhere((r) => r['name'] == 'Hari ini');
+    expect(book.canSetBillAuto(today), false);
+    final invalid = book.setBillAuto(enabled);
+    final data = invalid['body']['payload'] as Json;
+    data.addAll({
+      'bill': today['id'],
+      'version': today['paymentVersion'],
+      'updatedAt': today['updatedAt'],
+      'period': today['currentPeriod']['id'],
+      'due': today['currentPeriod']['dueDate'],
+      'enabled': true,
+      'sourceName': 'Kas',
+    });
+    await expectLater(post(api, invalid), status(409));
+    expect((await ServerBook.load(api)).total, 55000);
+  });
+
   test('Tautkan dan buka ulang tanpa mengubah jurnal, termasuk sesudah respons hilang', () async {
     const uuid = Uuid();
     final vault = Memory();

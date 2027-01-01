@@ -440,6 +440,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
           'reopenBill' => 'Membuka ulang periode',
           'stopBill' => 'Menghentikan jadwal',
           'resumeBill' => 'Mengaktifkan jadwal',
+          'setBillAuto' => 'Mengubah pencatatan otomatis',
           _ => null,
         };
 

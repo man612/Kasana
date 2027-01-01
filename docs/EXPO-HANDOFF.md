@@ -1,5 +1,11 @@
 # Lajur. • 2 Januari 2027 WIB
 
+## Flutter · jadwal terbatas dan catat otomatis
+
+Lanjutan dari [96cbcf14e](https://github.com/man612/Kasana/commit/96cbcf14ed1663f84c97076abd0067a35ac04e6f). Jadwal manual IDR dapat dibatasi jumlah periodenya. Berhenti dan lanjut mempertahankan periode yang sama. Bayar dan Lewati menghabiskan jatah. Selesai setelah periode terakhir.
+
+Catat otomatis memerlukan tinjauan dan periode mendatang dalam zona buku. Perubahan versi, rekening atau zona saat tinjauan menahan aktivasi. Menyalakan dan mematikan pengaturan memakai bukti server. Empat uji API dan dua uji widget 320 dan 393 dp lulus. Contoh Rp80.000 tetap saat perubahan pengaturan, lalu menjadi Rp55.000 sesudah Bayar dan tetap saat Lewati. Jadwal terus menggunakan pencatat server yang teruji pada iterasi zona. Pengujian ini belum menjalankan Android atau pengiriman nyata.
+
 ## Flutter · peristiwa pinjaman
 
 Lanjutan dari [ac03d2c43](https://github.com/man612/Kasana/commit/ac03d2c43e45c2bb3643872e0b12b69a5efa0fab). Di Pinjaman, buka **Peristiwa pinjaman** untuk riwayat perubahan, pelunasan dan catatan. Simpan catatan setelah meninjau pinjaman dan teks. Catatan memakai bukti antrean dan penguncian yang sama dengan catatan dari web. Saldo tidak berubah.

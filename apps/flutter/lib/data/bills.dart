@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:uuid/uuid.dart';
 
+import '../book.dart' show zones;
 import 'reviewed.dart';
 import 'server_book.dart';
 import 'session.dart';
@@ -14,6 +15,7 @@ const billFrequencies = {
   'semi_annual': 'Setiap 6 bulan',
   'annual': 'Tahunan',
 };
+const billOccurrenceLimit = 2147483647;
 
 extension ScheduleBook on ServerBook {
   Json createBill({
@@ -22,11 +24,14 @@ extension ScheduleBook on ServerBook {
     required int amount,
     required String frequency,
     required String due,
+    int? maxOccurrences,
   }) {
     if (name.trim().isEmpty ||
         name.trim().length > 200 ||
         amount < 1 ||
         amount > 999999999999 ||
+        (maxOccurrences != null &&
+            (maxOccurrences < 1 || maxOccurrences > billOccurrenceLimit)) ||
         !billFrequencies.containsKey(frequency)) {
       throw const Refusal(422);
     }
@@ -38,6 +43,7 @@ extension ScheduleBook on ServerBook {
         'amount': amount,
         'frequency': frequency,
         'due': _date(due),
+        'maxOccurrences': ?maxOccurrences,
       },
     );
   }
@@ -46,7 +52,8 @@ extension ScheduleBook on ServerBook {
 
   bool _manualBill(Json row) =>
       row['userId'] == session.owner.actor &&
-      row['type'] == 'subscription' &&
+      const {'subscription', 'installment'}.contains(row['type']) &&
+      row['completedAt'] == null &&
       row['autoRecord'] == false &&
       row['notifyEmail'] == false &&
       row['transactionType'] == 'expense' &&
@@ -62,6 +69,7 @@ extension ScheduleBook on ServerBook {
 
   bool canCorrectBill(Json row) =>
       row['isActive'] == true &&
+      row['type'] == 'subscription' &&
       row['maxOccurrences'] == null &&
       row['currentPeriod']?['updatedAt'] is String &&
       _manualBill(row);
@@ -180,14 +188,39 @@ extension ScheduleBook on ServerBook {
   }
 
   Json setBillActive(Json row, {required bool active}) {
-    if (row['userId'] != session.owner.actor) throw const Refusal(403);
     if (row['isActive'] is! bool ||
         row['isActive'] == active ||
         (active && !canResumeBill(row)) ||
-        row['paymentVersion'] is! String ||
-        row['updatedAt'] is! String ||
         (row['expectedAmount'] != null &&
             row['expectedCurrencyCode'] != 'IDR')) {
+      throw const Refusal(409);
+    }
+    return _changeBill(row, active ? 'resumeBill' : 'stopBill');
+  }
+
+  bool canSetBillAuto(Json row, {DateTime? today}) =>
+      row['userId'] == session.owner.actor &&
+      (row['autoRecord'] == true ||
+          (_manualBill(row) &&
+              row['isActive'] == true &&
+              row['currentPeriod']['status'] == 'upcoming' &&
+              _date(row['currentPeriod']['dueDate'])
+                      .compareTo(dayOf(today ?? now)) >
+                  0));
+
+  Json setBillAuto(Json row) {
+    if (!canSetBillAuto(row)) throw const Refusal(409);
+    final enable = row['autoRecord'] != true;
+    return _changeBill(row, 'setBillAuto', {
+      'enabled': enable,
+      'zone': zones[zone],
+      'sourceName': enable ? account(row['accountId'])['name'] : null,
+    });
+  }
+
+  Json _changeBill(Json row, String operation, [Json extra = const {}]) {
+    if (row['userId'] != session.owner.actor) throw const Refusal(403);
+    if (row['paymentVersion'] is! String || row['updatedAt'] is! String) {
       throw const Refusal(409);
     }
     final period = row['currentPeriod'];
@@ -198,7 +231,7 @@ extension ScheduleBook on ServerBook {
       'transfer': false,
       'body': {
         'command': key,
-        'operation': active ? 'resumeBill' : 'stopBill',
+        'operation': operation,
         'accounts': [],
         'rows': [],
         'payload': {
@@ -207,6 +240,7 @@ extension ScheduleBook on ServerBook {
           'updatedAt': row['updatedAt'],
           'period': period == null ? null : _id(period['id']),
           'due': period == null ? null : _date(period['dueDate']),
+          ...extra,
         },
       },
     };

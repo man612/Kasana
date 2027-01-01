@@ -25,9 +25,11 @@ extension _Bills on _ServerPageState {
     final active = row['isActive'] == true;
     final period = row['currentPeriod'] as Json?;
     final timing = active ? _due(period, day) : null;
-    final state = active
+    final state = row['completedAt'] != null
+        ? 'Jadwal selesai'
+        : active
         ? (timing?.label ?? 'Aktif')
-        : book.canResumeBill(row)
+        : book.canResumeBill(row) || row['autoRecord'] == true
         ? 'Nonaktif · Kelola jadwal'
         : 'Nonaktif · Lihat riwayat';
     final due = _billDate(period?['dueDate']);
@@ -105,6 +107,8 @@ extension _Bills on _ServerPageState {
     required int? amount,
     required String state,
     required Color tone,
+    int? maxOccurrences,
+    int? paidPeriods,
   }) {
     return group([
       gap(9),
@@ -128,6 +132,8 @@ extension _Bills on _ServerPageState {
       gap(10),
       info('Jatuh tempo', _billDate(due)),
       info('Frekuensi', billFrequencies[frequency] ?? 'Lainnya'),
+      if (maxOccurrences != null) info('Jumlah periode', '$maxOccurrences'),
+      if (paidPeriods != null) info('Terbayar', '$paidPeriods periode'),
       if (source != null) info('Rekening', sources[source] ?? 'Tidak aktif'),
     ], color: raised);
   }
@@ -139,12 +145,14 @@ extension _Bills on _ServerPageState {
         frequency = values['frequency']!;
     if (name.length > 200) return warn('Nama tagihan maksimal 200 karakter.');
     final amount = int.parse(values['amount']!);
+    final count = int.tryParse(values['occurrences'] ?? '');
     final command = book.createBill(
       source: source,
       name: name,
       amount: amount,
       frequency: frequency,
       due: due,
+      maxOccurrences: count,
     );
     if (!await _review(context, 'Periksa jadwal', [
           billSummary(
@@ -155,10 +163,13 @@ extension _Bills on _ServerPageState {
             amount: amount,
             state: 'Jadwal baru',
             tone: corn,
+            maxOccurrences: count,
           ),
           gap(14),
           txt(
-            'Saldo tetap. Setiap pembayaran perlu kamu konfirmasi.',
+            count == null
+                ? 'Saldo tetap. Setiap pembayaran perlu kamu konfirmasi.'
+                : 'Jadwal berakhir setelah $count periode. Periode terbayar dan yang dilewati sama-sama dihitung.',
             14,
             muted,
           ),
@@ -177,6 +188,10 @@ extension _Bills on _ServerPageState {
     final period = row['currentPeriod'];
     final id = row['accountId'];
     final active = row['isActive'] == true;
+    final automatic = row['autoRecord'] == true;
+    final autoAction = automatic
+        ? 'Matikan catat otomatis'
+        : 'Aktifkan catat otomatis';
 
     final payable =
         active &&
@@ -185,6 +200,7 @@ extension _Bills on _ServerPageState {
         sources.containsKey(id) &&
         row['expectedAmount'] != null &&
         row['expectedCurrencyCode'] == 'IDR' &&
+        !automatic &&
         row['autoRecord'] == false &&
         row['transactionType'] == 'expense';
     final summary = BookDay(
@@ -200,10 +216,16 @@ extension _Bills on _ServerPageState {
           amount: row['expectedAmount'] == null
               ? null
               : rupiah(row['expectedAmount']),
-          state: !active
+          state: row['completedAt'] != null
+              ? 'Jadwal selesai'
+              : !active
               ? 'Nonaktif'
               : '${timing?.label ?? "Aktif"} · ${zones[book.zone]}',
           tone: active ? _dueInk(timing) : muted,
+          maxOccurrences: row['maxOccurrences'] as int?,
+          paidPeriods: row['maxOccurrences'] == null
+              ? null
+              : row['paidPeriodsCount'] as int?,
         );
       },
     );
@@ -213,11 +235,23 @@ extension _Bills on _ServerPageState {
       (c) => [
         summary,
         gap(16),
+        if (automatic) txt('Pencatatan otomatis aktif', 14, mint),
         if (billCheck != null)
           txt('Periksa hasil tagihan sebelumnya di Buku server.', 13, lemon),
         if (payable) LajurAction('Bayar', () => Navigator.pop(c, 'Bayar')),
         if (!active && billCheck == null && book.canResumeBill(row))
           LajurAction('Aktifkan lagi', () => Navigator.pop(c, 'Aktifkan lagi')),
+        if (billCheck == null && pending.isEmpty)
+          BookDay(
+            zone: book.zone,
+            clock: widget.clock,
+            builder: (day) => book.canSetBillAuto(row, today: day)
+                ? TextButton(
+                    onPressed: () => Navigator.pop(c, autoAction),
+                    child: Text(autoAction),
+                  )
+                : const SizedBox.shrink(),
+          ),
         gap(6),
         for (final label in [
           if (payable && book.canCorrectBill(row)) 'Tautkan pengeluaran',
@@ -240,7 +274,8 @@ extension _Bills on _ServerPageState {
     if (action == 'Tautkan pengeluaran') return chooseExpense(row);
     final pay = action == 'Bayar';
     final resume = action == 'Aktifkan lagi';
-    final change = resume || action == 'Hentikan';
+    final autoChange = action == autoAction;
+    final change = resume || action == 'Hentikan' || autoChange;
     if (!await _review(context, change ? 'Periksa jadwal' : action, [
           summary,
           if (pay)
@@ -258,6 +293,8 @@ extension _Bills on _ServerPageState {
               'Bayar' => 'Catat pengeluaran di buku server. Tidak ada transfer ke penyedia layanan.',
               'Lewati' => 'Lewati satu periode tanpa mencatat pengeluaran.',
               'Aktifkan lagi' => 'Lanjutkan dari periode yang sama. Tidak ada pembayaran otomatis.',
+              'Aktifkan catat otomatis' => 'Buku server akan mencatat pengeluaran saat jatuh tempo, mulai dari periode ini. Ini tidak membayar penyedia layanan.',
+              'Matikan catat otomatis' => 'Pembayaran berikutnya perlu dikonfirmasi. Pengeluaran yang sudah tercatat tetap ada.',
               _ => 'Nonaktifkan jadwal ini di LAJUR. Riwayat tetap ada dan langganan di penyedia layanan tetap berjalan.',
             },
             14,
@@ -270,8 +307,17 @@ extension _Bills on _ServerPageState {
     }
     await run(() async {
       if (change) {
-        await book.submit(book.setBillActive(row, active: resume));
-        notice = resume ? 'Jadwal diaktifkan lagi.' : 'Jadwal dihentikan.';
+        await book.submit(
+          autoChange
+              ? book.setBillAuto(row)
+              : book.setBillActive(row, active: resume),
+        );
+        notice = switch (action) {
+          'Aktifkan catat otomatis' => 'Pencatatan otomatis aktif.',
+          'Matikan catat otomatis' => 'Pencatatan otomatis dimatikan.',
+          'Aktifkan lagi' => 'Jadwal diaktifkan lagi.',
+          _ => 'Jadwal dihentikan.',
+        };
         return;
       }
       await BillCheck.submit(book, row, pay: pay);

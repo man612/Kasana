@@ -119,7 +119,9 @@ extension _Resources on _ServerPageState {
         case _Family.debts:
           await showLoan(selected['id']);
         case _Family.bills:
-          if (selected['isActive'] == true || book.canResumeBill(selected)) {
+          if (selected['isActive'] == true ||
+              selected['autoRecord'] == true ||
+              book.canResumeBill(selected)) {
             await bill(selected);
           } else {
             await periods(selected);
@@ -202,8 +204,21 @@ extension _Resources on _ServerPageState {
           choices: {'motorcycle': 'Motor', 'car': 'Mobil'},
         ),
       },
-      if (kind == _Family.bills)
+      if (kind == _Family.bills) ...{
         'frequency': const _Field('Frekuensi', choices: billFrequencies),
+        'occurrences': _Field(
+          'Jumlah periode (opsional)',
+          numeric: true,
+          optional: true,
+          validate: (value) {
+            if (value.isEmpty) return null;
+            final count = int.tryParse(value);
+            return count == null || count < 1 || count > billOccurrenceLimit
+                ? 'Periksa jumlah periode'
+                : null;
+          },
+        ),
+      },
       if (const [_Family.bills, _Family.debts, _Family.vehicles].contains(kind))
         'date': _Field(
           kind == _Family.bills ? 'Jatuh tempo' : 'Tanggal (YYYY-MM-DD)',

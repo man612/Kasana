@@ -13,6 +13,13 @@ import { createTransactionBodySchema } from './schemas';
 
 const uuid = z.string().uuid();
 const rupiah = z.number().int().min(-999_999_999_999).max(999_999_999_999);
+const scheduleTarget = {
+  bill: uuid,
+  version: z.string().regex(/^[a-f0-9]{64}$/),
+  updatedAt: z.string().datetime(),
+  period: uuid.nullable(),
+  due: dateBound().nullable(),
+};
 const review = {
   command: uuid,
   accounts: z
@@ -55,6 +62,7 @@ const commandSchema = z.discriminatedUnion('operation', [
       amount: rupiah.positive(),
       frequency: z.enum(SUBSCRIPTION_FREQUENCIES),
       due: dateBound(),
+      maxOccurrences: z.number().int().positive().max(2_147_483_647).optional(),
     }),
   }),
   z.strictObject({
@@ -62,12 +70,18 @@ const commandSchema = z.discriminatedUnion('operation', [
     operation: z.enum(['stopBill', 'resumeBill']),
     accounts: z.tuple([]),
     rows: review.rows.length(0),
+    payload: z.strictObject(scheduleTarget),
+  }),
+  z.strictObject({
+    ...review,
+    operation: z.literal('setBillAuto'),
+    accounts: z.tuple([]),
+    rows: review.rows.length(0),
     payload: z.strictObject({
-      bill: uuid,
-      version: z.string().regex(/^[a-f0-9]{64}$/),
-      updatedAt: z.string().datetime(),
-      period: uuid.nullable(),
-      due: dateBound().nullable(),
+      ...scheduleTarget,
+      enabled: z.boolean(),
+      zone: z.enum(['WIB', 'WITA', 'WIT']),
+      sourceName: z.string().min(1).max(255).nullable(),
     }),
   }),
   z.strictObject({

@@ -302,7 +302,11 @@ class ReviewedQueue {
       final cancel = row['cancel'] == true;
       final expected = transfer ? 'transfer' : body['operation'] as String;
       final period = expected == 'linkBill' || expected == 'reopenBill';
-      final schedule = expected == 'stopBill' || expected == 'resumeBill';
+      final schedule = const {
+        'stopBill',
+        'resumeBill',
+        'setBillAuto',
+      }.contains(expected);
       final source = transfer
           ? payload['accountId']
           : schedule
