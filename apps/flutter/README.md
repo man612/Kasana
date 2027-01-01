@@ -10,6 +10,12 @@ Gunakan Flutter stable 3.50.4 dan Dart 3.14.4. Dari direktori ini jalankan `flut
 
 Mulai dengan Tambah rekening, isi saldo awal dan pilih satu dari sembilan gambar asli. Gunakan + untuk memeriksa draf sebelum disimpan. Saat memilih tanggal lampau, saldo sesudahnya adalah saldo buku saat ini setelah posting. Grafik memuat enam bulan terakhir, jurnal mencakup seluruh riwayat. Data contoh terpisah di test dan katalog tool/studio.dart.
 
+### APK uji dari GitHub Actions
+
+Setelah perubahan Flutter di cabang `product/flutter-indonesia` lolos pemeriksaan pada push, buka [LAJUR Flutter Indonesia](https://github.com/man612/Kasana/actions/workflows/flutter-indonesia.yml) dan pilih proses untuk commit yang diinginkan. Unduh artefak `LAJUR-arm64-debug-…` dalam tujuh hari. Ekstrak arsip lalu jalankan `sha256sum -c *.apk.sha256` di folder hasil ekstraksi.
+
+Paket ini untuk uji ARM64 dengan data rekaan. Kunci debug runner dapat berbeda di setiap proses dan dari kunci lokal. Jika tanda tangan berbeda, Android menolak pembaruan di atas instalasi lama. Gunakan perangkat atau emulator uji terpisah agar data lama tetap aman. APK dan kunci tidak disimpan di Git.
+
 ## Struktur dan alasan
 
 - lib/book.dart mengelola uang rupiah bulat, waktu UTC dan proyeksi WIB/WITA/WIT. Satu entri transfer mendebit dan mengkredit dua rekening berbeda. Indeks rekening lokal tetap. Gunakan ikon pensil di Mutasi untuk mengganti nama dan kartu. Saldo awal dan relasi transaksi dipertahankan.
