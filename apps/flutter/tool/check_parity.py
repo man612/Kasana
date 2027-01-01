@@ -33,8 +33,16 @@ def widget_ids(source):
 
 
 def inventory(markdown, header):
-    lines = markdown.split('| ' + header + ' |', 1)[1].splitlines()
-    for row in lines[2:]:
+    # The repository formatter pads table cells to the longest entry.
+    lines = iter(markdown.splitlines())
+    for line in lines:
+        if line.startswith('|') and line.split('|', 2)[1].strip() == header:
+            break
+    else:
+        raise ValueError(f'Tabel tidak ditemukan untuk {header}')
+    if not re.fullmatch(r'\|(?:\s*:?-+:?\s*\|){4}', next(lines, '')):
+        raise ValueError(f'Pemisah kolom tidak valid untuk {header}')
+    for row in lines:
         if not row.startswith('|'):
             break
         fields = [cell.strip() for cell in row.strip('|').split('|')]

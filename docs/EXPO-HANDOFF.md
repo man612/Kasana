@@ -1,6 +1,15 @@
 # Lajur. • 1 Januari 2027 WIB
 
-## Pelacakan migrasi fungsi Flutter
+## Flutter · Design Studio dan buku server uji
+
+Revisi produk `f2abe0cf4` di `product/flutter-indonesia`, berangkat dari `43eccbf47`. [Cara menjalankan](../apps/flutter/README.md) dan [batas per menu](FLUTTER-PARITAS.md). Atur dasbor → Design Studio mengaktifkan gaya opsional. Widgetbook memakai komponen Flutter yang sama dengan data contoh. Bukti Chromium mencakup [editor lebar](review-flutter-indonesia/design-studio/wide.png), [editor 393](review-flutter-indonesia/design-studio/mobile.png), [formulir](review-flutter-indonesia/design-studio/form.png) dan [struk pratinjau](review-flutter-indonesia/design-studio/review.png). Pratinjau tidak memposting transaksi. Gaya tetap eksperimental sampai diuji di Moto.
+
+- Flutter 3.50.4 dan Dart 3.14.4 di Linux. `flutter analyze --no-pub` bersih. `flutter test --no-pub --concurrency=2 test tool/server_test.dart` lulus 28/28. Uji pemasukan mencakup pembukaan ulang file SQLite dan empat tab. Uji 10.000 entri memeriksa jumlah widget yang dibuat. Pembacaan SQLite awal masih memuat semua baris.
+- [Integrasi](../apps/flutter/tool/server_test.dart) lewat HTTP lokal ke Better Auth dan PostgreSQL terisolasi dengan dua pengguna sintetis. Brankas tes ada di memori. Pengujian meliputi otorisasi, sesi, respons hilang, percobaan ulang dengan UUID tetap, konflik, pembatalan dan bukti transfer. Buku server terpisah dari SQLite, nonaktif secara bawaan. Pembuatan entitas dan pembayaran tagihan belum memakai antrean. Jangan jalankan pengirim Expo untuk buku yang sama.
+- Build Widgetbook berhasil. APK profile target android-arm64 dengan `LAJUR_API_ORIGIN=https://synthetic.invalid` berukuran 44.812.427 byte. Host tersebut hanya untuk memeriksa kompilasi. Arsip APK valid, ID uji `id.lajur.lab.lajur`, min SDK 24 dan target 36. Uji Expo 51/51, lint aplikasi, typecheck dan test:flow lulus. Pemeriksa inventaris menerima tabel rapat dan rata kolom untuk 96 rute dan 11 widget. Workflow GitHub Actions belum dijalankan di GitHub.
+- Sebelum peralihan, uji brankas perangkat, HTTPS, kehilangan proses, pemulihan antrean, keyboard, TalkBack, transisi tab dan beban GPU di Moto G45. Belum ada sinkronisasi SQLite ke server, perpindahan data Expo, enkripsi tambahan SQLite, izin rilis atau pengujian iOS. Lanjutkan pengelolaan rekening, sesi, berbagi dan sisa matriks per menu.
+
+## Arsip · Pelacakan migrasi fungsi Flutter
 
 [Daftar migrasi per menu](FLUTTER-PARITAS.md) mengacu pada kode 7213f722e dan bukti 28a2f9526. Audit statis mencakup 96 deklarasi rute web dan 11 ID widget Expo. Periksa ulang dari root dengan `python3 apps/flutter/tool/check_parity.py` setiap kali katalog atau router berubah. Pemeriksaan ini menguji cakupan daftar saja. Mulai integrasi berikutnya dari login, isolasi dua buku sintetis, transaksi dan bukti server setelah buka ulang. Kondisi awal masih buku lokal. Tidak ada fungsi produk baru pada revisi dokumentasi ini.
 
