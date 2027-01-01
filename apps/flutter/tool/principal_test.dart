@@ -161,6 +161,78 @@ void main() {
       expect(finalBook.account(id)['currentBalance'], -80000);
       final finalLoan = await finalBook.loanDetail(id);
       expect((await finalBook.installments(finalLoan))['items'], hasLength(1));
+      // A final payment may exceed the outstanding principal by its interest.
+      final category = finalBook.categories.first['id'] as String;
+      await finalBook.submit(
+        finalBook.entry(
+          source: source,
+          delta: -81000,
+          note: 'Cicilan akhir',
+          category: category,
+        ),
+      );
+      book = await ServerBook.load(reopened);
+      final combined = (await book.journal()).singleWhere(
+        (t) => t['note'] == 'Cicilan akhir',
+      );
+      expect(book.principalCandidate(finalLoan, combined), isFalse);
+      expect(book.principalCandidate(finalLoan, combined, mixed: true), isTrue);
+      Json split() => book.principalCommand(
+        finalLoan,
+        combined,
+        unlink: false,
+        interest: 1000,
+        category: category,
+      );
+      final bad = split();
+      bad['body']['payload']['interest'] = 999;
+      expect(await send(second, bad), 409);
+      bad['body']['payload']['interest'] = 1000;
+      bad['body']['payload']['categoryId'] = uuid.v4();
+      expect(await send(second, bad), 409);
+      expect(await send(other, split()), isIn([403, 404]));
+      final one = split(), two = split();
+      final states = await Future.wait([
+        send(reopened, one),
+        send(second, two),
+      ]);
+      expect(states, unorderedEquals([200, 409]));
+      expect(await book.submit(states.first == 200 ? one : two), [
+        'linkPrincipal',
+      ]);
+      book = await ServerBook.load(reopened);
+      expect(book.account(source)['currentBalance'], 98000);
+      final paid = await book.loanDetail(id);
+      expect(paid['currentBalance'], 0);
+      final item = rowsOf((await book.installments(paid))['items'])
+          .singleWhere((r) => r['interest'] == 1000);
+      expect(item['principal'], 80000);
+      expect(item['rows'][0]['id'], combined['id']);
+      final feeId = item['rows'][2]['id'];
+      final fee = (await book.journal()).singleWhere((r) => r['id'] == feeId);
+      expect(fee['installmentPart'], true);
+      expect(fee['amount'], 1000);
+      final remove = book.principalCommand(paid, item, unlink: true);
+      final partial = book.principalCommand(paid, item, unlink: true);
+      partial['body']['rows'] = rowsOf(item['rows']).take(2).toList();
+      partial['body']['payload'].remove('interest');
+      expect(await send(second, partial), 409);
+      expect(await book.submit(remove), ['unlinkPrincipal']);
+      book = await ServerBook.load(reopened);
+      expect(book.account(source)['currentBalance'], 98000);
+      expect(book.account(id)['currentBalance'], -80000);
+      final separate = (await book.journal()).where(
+        (r) => [feeId, combined['id']].contains(r['id']),
+      );
+      expect(separate.map((t) => t['amount']), unorderedEquals([1000, 80000]));
+      expect(
+        separate.every(
+          (t) =>
+              t['transferNature'] == 'not_transfer' &&
+              t['installmentPart'] != true,
+        ),
+        isTrue,
+      );
       for (final session in [reopened, second, other]) {
         await session.logout();
       }

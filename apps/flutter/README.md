@@ -225,6 +225,8 @@ Untuk seluruh integrasi setelah server uji terisolasi siap, jalankan `flutter te
 
 Di Buku server buka **Rencana, aset dan pengaturan → Pinjaman → pilih pinjaman → Tautkan pokok lama**. Pilih pengeluaran yang hanya berisi pokok. Periksa sisa utang dan saldo sumber sebelum menyimpan. Bunga yang sudah dicatat terpisah tetap menjadi pengeluaran. Jangan tautkan total yang masih mencakup bunga atau biaya. Untuk membatalkan pengelompokan, buka **Kelola cicilan → Lepas tautan**. Pengeluaran asli tetap di jurnal.
 
+Untuk satu pengeluaran yang sudah mencakup pokok dan bunga, pilih **Pisahkan pokok dan bunga**. Masukkan bunga sesuai bukti pembayaran dan periksa kategorinya. Pokok dihitung dari total dikurangi bunga. Periksa sisa pinjaman dan saldo rekening sebelum menyetujui. Setelah tautan dilepas, pokok dan bunga tetap dua pengeluaran terpisah. Lewati pembayaran yang mencakup biaya lain.
+
 Flutter dan API harus berasal dari revisi yang sama. Perintah `linkPrincipal` dan `unlinkPrincipal` menggunakan bukti antrean yang sama dengan koreksi cicilan. Pencatatan cicilan baru dengan bunga tetap lewat **Catat cicilan**. Lihat [bukti, perhitungan dan batas](../../docs/review-flutter-indonesia/pokok/README.md).
 
 Untuk mereproduksi dari `apps/flutter` dengan server uji terisolasi pada port 8090 jalankan

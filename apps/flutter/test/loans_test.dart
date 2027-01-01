@@ -159,6 +159,7 @@ class _LoanSession extends ServerSession {
 
 class _PrincipalSession extends _LoanSession {
   bool linked = false;
+  int interest = 0;
   @override
   Json get loan => {
     ...super.loan,
@@ -200,13 +201,17 @@ class _PrincipalSession extends _LoanSession {
               {
                 ...payment,
                 'linked': true,
-                'original': sent.first['command'],
-                'principal': 20000,
-                'interest': 0,
+                'original': sent.last['command'],
+                'principal': 20000 - interest,
+                'interest': interest,
                 'note': tx['note'],
                 'time': tx['time'],
                 'rows': [
-                  for (final id in ['cash-out', 'in'])
+                  for (final id in [
+                    'cash-out',
+                    'in',
+                    if (interest > 0) 'fee-out',
+                  ])
                     {'id': id, 'version': 'v2'},
                 ],
               },
@@ -217,15 +222,19 @@ class _PrincipalSession extends _LoanSession {
       case '/transactions/reviewed':
         final cmd = body as Json;
         expect(cmd['operation'], linked ? 'unlinkPrincipal' : 'linkPrincipal');
-        expect(cmd['rows'], hasLength(linked ? 2 : 1));
-        expect(cmd['payload']['principal'], 20000);
+        if (!linked) interest = cmd['payload']['interest'] ?? 0;
+        expect(cmd['rows'], hasLength(linked ? (interest > 0 ? 3 : 2) : 1));
+        expect(cmd['payload']['principal'], 20000 - interest);
+        if (interest > 0 && !linked) {
+          expect(cmd['payload']['categoryId'], 'fee');
+        }
         linked = !linked;
-        remaining = linked ? 80000 : 100000;
+        remaining = linked ? 80000 + interest : 100000;
         sent.add(cmd);
         return {
           'command': key,
           'operation': cmd['operation'],
-          'ids': ['cash-out', if (linked) 'in'],
+          'ids': ['cash-out', if (linked) 'in', if (interest > 0) 'fee-out'],
         };
     }
     return super.request(path, body: body, key: key, method: method);
@@ -395,6 +404,26 @@ void main() {
       await capture(t, shot, width, 'lepas');
       await choose('Lepas tautan');
       expect(api.sent, hasLength(2));
+      expect(api.remaining, 100000);
+      expect(api.cash, 179000);
+      await open();
+      await choose('Pisahkan pokok dan bunga');
+      await choose('Pokok motor');
+      await t.enterText(find.byType(TextFormField).last, '20000');
+      await choose('Periksa');
+      expect(find.text('Bunga harus lebih kecil dari total.'), findsOneWidget);
+      await t.enterText(find.byType(TextFormField).last, '2000');
+      await choose('Periksa');
+      expect(find.text('Rp82.000'), findsOneWidget);
+      expect(api.sent, hasLength(2));
+      await capture(t, shot, width, 'campuran');
+      await choose('Pisahkan dan tautkan');
+      expect(api.remaining, 82000);
+      await open();
+      await choose('Kelola cicilan');
+      await choose('Lepas tautan');
+      await choose('Lepas tautan');
+      expect(api.sent, hasLength(4));
       expect(api.remaining, 100000);
       expect(api.cash, 179000);
       expect(t.takeException(), isNull);

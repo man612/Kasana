@@ -386,8 +386,13 @@ class ReviewedQueue {
             (expected == 'createBill' && ids.length != 2) ||
             (expected == 'installment' && ids.length != 3) ||
             (const {'linkPrincipal', 'unlinkPrincipal'}.contains(expected) &&
-                (ids.length != (expected == 'linkPrincipal' ? 2 : 1) ||
-                    ids.first != body['rows'][0]['id'])) ||
+                (ids.length !=
+                        (expected == 'linkPrincipal' ? 2 : 1) +
+                            (payload['interest'] == null ? 0 : 1) ||
+                    ids.first != body['rows'][0]['id'] ||
+                    (expected == 'unlinkPrincipal' &&
+                        payload['interest'] != null &&
+                        ids.last != body['rows'][2]['id']))) ||
             ((expected == 'voidInstallment' ||
                     expected == 'restoreInstallment') &&
                 (ids.length != (body['rows'] as List).length ||

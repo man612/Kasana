@@ -42,9 +42,14 @@ export async function installmentParts(actors: number[], ids: string[], requireC
   const parts = new Set<string>();
   if (!ids.length) return parts;
   const matches = await Transactions.sequelize!.query<Pick<Proof, 'ids'>>(
-    `SELECT receipt->'ids' AS ids FROM "BookCommands"
-     WHERE actor=ANY($actors::integer[]) AND receipt->>'operation'='installment'
-       AND jsonb_exists_any(receipt->'ids',$ids::text[])`,
+    `-- planned-ok: match only a live loan credit created by the reviewed split
+     SELECT receipt->'ids' AS ids FROM "BookCommands"
+     WHERE actor=ANY($actors::integer[]) AND jsonb_exists_any(receipt->'ids',$ids::text[])
+       AND (receipt->>'operation'='installment' OR (
+          receipt->>'operation'='linkPrincipal' AND jsonb_array_length(receipt->'ids')=3
+          AND EXISTS (SELECT 1 FROM "Transactions" t WHERE t.id=(receipt->'ids'->>1)::uuid
+            AND t."userId"=actor AND t."isPlanned" IS FALSE AND t."deletedAt" IS NULL
+            AND t."transferNature"='transfer_to_loan')))`,
     { bind: { actors: [...new Set(actors)], ids }, type: QueryTypes.SELECT },
   );
   const requested = new Set(ids);

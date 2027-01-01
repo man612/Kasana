@@ -122,9 +122,11 @@ const commandSchema = z.discriminatedUnion('operation', [
       ...review,
       operation: z.literal(operation),
       accounts: review.accounts.length(2),
-      rows: review.rows.length(operation === 'linkPrincipal' ? 1 : 2),
+      rows: operation === 'linkPrincipal' ? review.rows.length(1) : review.rows.min(2).max(3),
       payload: z.strictObject({
         principal: rupiah.positive(),
+        interest: rupiah.positive().optional(),
+        categoryId: uuid.optional(),
         sourceName: z.string().min(1).max(255),
         loanName: z.string().min(1).max(255),
         anchor: dateBound(),

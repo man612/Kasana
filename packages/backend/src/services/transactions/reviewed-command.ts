@@ -231,7 +231,8 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
   });
   if (input.operation === 'voidInstallment' || input.operation === 'restoreInstallment') {
     await checkInstallment(actor, input.payload.original, ids, accounts, checked);
-  } else if (keys.length && (await installmentParts([actor], keys)).size) throw conflict();
+  } else if (input.operation !== 'unlinkPrincipal' && keys.length && (await installmentParts([actor], keys)).size)
+    throw conflict();
   // Editing a manual two-source payment is one command. Require the complete
   // family in main-first order, including both opaque versions and owned balances.
   const parts = keys.length

@@ -90,8 +90,7 @@ extension LoanBook on ServerBook {
       if (item['loanId'] != loan['id'] ||
           item['original'] is! String ||
           item['cancelled'] is! bool ||
-          (item['linked'] == true &&
-              (interest != 0 || item['cancelled'] == true)) ||
+          (item['linked'] == true && item['cancelled'] == true) ||
           !usable.any((a) => a['id'] == item['source']) ||
           principal <= 0 ||
           interest < 0 ||
@@ -131,7 +130,7 @@ extension LoanBook on ServerBook {
     return command;
   }
 
-  bool principalCandidate(Json loan, Json tx) {
+  bool principalCandidate(Json loan, Json tx, {bool mixed = false}) {
     final time = DateTime.tryParse(tx['time'] ?? '')?.toUtc();
     final amount = tx['amount'];
     return ownsLoan(loan) &&
@@ -152,13 +151,34 @@ extension LoanBook on ServerBook {
         (tx['splits'] as List?)?.isNotEmpty != true &&
         amount is int &&
         amount > 0 &&
-        amount <= -rupiah(loan['currentBalance']) &&
+        (mixed
+            ? amount > 1 && amount <= maxValue && tx['excludeFromStats'] != true
+            : amount <= -rupiah(loan['currentBalance'])) &&
         time != null &&
         !time.isAfter(DateTime.now().toUtc()) &&
         dayOf(time).compareTo(loan['loanDetails']['balanceAnchorDate']) >= 0;
   }
 
-  Json principalCommand(Json loan, Json row, {required bool unlink}) {
+  Json principalCommand(
+    Json loan,
+    Json row, {
+    required bool unlink,
+    int interest = 0,
+    String? category,
+  }) {
+    if (unlink) interest = rupiah(row['interest']);
+    final principal = unlink
+        ? rupiah(row['principal'])
+        : rupiah(row['amount']) - interest;
+    if (interest < 0 ||
+        principal <= 0 ||
+        principal + interest > maxValue ||
+        (!unlink &&
+            (principal > -rupiah(loan['currentBalance']) ||
+                (interest > 0 &&
+                    !categories.any((c) => c['id'] == category))))) {
+      throw const Refusal(422);
+    }
     if (!ownsLoan(loan) ||
         account(loan['id'])['currentBalance'] != loan['currentBalance']) {
       throw const Refusal(409);
@@ -166,10 +186,9 @@ extension LoanBook on ServerBook {
     if (unlink
         ? row['linked'] != true ||
               row['loanId'] != loan['id'] ||
-              row['interest'] != 0 ||
               row['cancelled'] != false ||
-              rowsOf(row['rows']).length != 2
-        : !principalCandidate(loan, row)) {
+              rowsOf(row['rows']).length != (interest == 0 ? 2 : 3)
+        : !principalCandidate(loan, row, mixed: interest > 0)) {
       throw const Refusal(409);
     }
     final source = row[unlink ? 'source' : 'accountId'] as String;
@@ -179,7 +198,9 @@ extension LoanBook on ServerBook {
       second: loan['id'],
       row: unlink ? null : row,
       payload: {
-        'principal': rupiah(row[unlink ? 'principal' : 'amount']),
+        'principal': principal,
+        if (interest > 0) 'interest': interest,
+        if (!unlink && interest > 0) 'categoryId': category,
         'sourceName': account(source)['name'],
         'loanName': loan['name'],
         'anchor': loan['loanDetails']['balanceAnchorDate'],

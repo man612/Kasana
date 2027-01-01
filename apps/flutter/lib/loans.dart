@@ -40,6 +40,13 @@ extension _Loans on _ServerPageState {
               icon: const Icon(LucideIcons.link, size: 18),
               label: const Text('Tautkan pokok lama'),
             ),
+          if (pending.isEmpty && labels.isNotEmpty)
+            TextButton.icon(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: () => Navigator.pop(c, 'mixed'),
+              icon: const Icon(LucideIcons.scissors, size: 18),
+              label: const Text('Pisahkan pokok dan bunga'),
+            ),
           gap(8),
         ],
         FilledButton.icon(
@@ -112,6 +119,7 @@ extension _Loans on _ServerPageState {
       ],
     );
     if (action == null || !mounted || hidden) return;
+    if (action == 'mixed') return choosePrincipal(loan, mixed: true);
     if (action == 'link') return choosePrincipal(loan);
     if (action == 'manage') return manageInstallments(loan);
     if (action == 'pay') return recordInstallment(loan);
@@ -139,25 +147,27 @@ extension _Loans on _ServerPageState {
     );
   }
 
-  Future<void> choosePrincipal(Json loan) async {
+  Future<void> choosePrincipal(Json loan, {bool mixed = false}) async {
     final generation = _generation;
     int offset = 0;
     while (active(generation)) {
       final page = await book.journal(offset: offset);
       if (!mounted || !active(generation)) return;
       final choices = page
-          .where((tx) => book.principalCandidate(loan, tx))
+          .where((tx) => book.principalCandidate(loan, tx, mixed: mixed))
           .toList();
       final index = await sheet<int>(
         context,
-        'Tautkan pokok lama',
+        mixed ? 'Pisahkan pokok dan bunga' : 'Tautkan pokok lama',
         (c) => [
           txt(loan['name'], 16, white, 650),
           gap(4),
           txt("Sisa pokok ${rp(-rupiah(loan['currentBalance']))}", 14, muted),
           gap(14),
           txt(
-            'Pilih pengeluaran khusus pokok. Lewati pembayaran yang masih mencakup bunga atau biaya.',
+            mixed
+                ? 'Pilih satu pengeluaran yang mencakup pokok dan bunga saja.'
+                : 'Pilih pengeluaran khusus pokok. Lewati pembayaran yang masih mencakup bunga atau biaya.',
             14,
           ),
           gap(12),
@@ -219,9 +229,49 @@ extension _Loans on _ServerPageState {
             ),
         ],
       );
-      if (index == null || !active(generation)) return;
+      if (!mounted || index == null || !active(generation)) return;
       if (index >= 0) {
-        return reviewPrincipal(loan, choices[index], unlink: false);
+        final tx = choices[index];
+        if (!mixed) return reviewPrincipal(loan, tx, unlink: false);
+        final total = rupiah(tx['amount']);
+        final due = -rupiah(loan['currentBalance']);
+        final label = book.categories
+            .where((c) => c['key'] == 'financial-expenses')
+            .firstOrNull?['id'];
+        final values = await _form(
+          context,
+          'Rincian cicilan lama',
+          {
+            'interest': _Field(
+              'Bagian bunga (Rp)',
+              numeric: true,
+              validate: (text) {
+                final n = int.tryParse(text) ?? 0;
+                if (n >= total) return 'Bunga harus lebih kecil dari total.';
+                if (total - n > due) return 'Pokok melebihi sisa pinjaman.';
+                return null;
+              },
+            ),
+            'category': _Field(
+              'Kategori bunga',
+              choices: {'': 'Pilih kategori', ...labels},
+              initial: labels.containsKey(label) ? label : '',
+            ),
+          },
+          hint:
+              '${expenseTitle(tx)} · ${rp(total)}. Salin nominal bunga dari rincian pembayaran. Sisa pokok ${rp(due)}.',
+        );
+        if (values == null || !active(generation)) return;
+        if (!labels.containsKey(values['category'])) {
+          return warn('Pilih kategori bunga.');
+        }
+        return reviewPrincipal(
+          loan,
+          tx,
+          unlink: false,
+          interest: int.parse(values['interest']!),
+          category: values['category'],
+        );
       }
       offset += index == -1 ? -pageSize : pageSize;
     }
@@ -231,31 +281,73 @@ extension _Loans on _ServerPageState {
     Json loan,
     Json row, {
     required bool unlink,
+    int interest = 0,
+    String? category,
   }) async {
     final generation = _generation;
     if (!active(generation)) return;
-    final command = book.principalCommand(loan, row, unlink: unlink);
-    final value = rupiah(row[unlink ? 'principal' : 'amount']);
+    final command = book.principalCommand(
+      loan,
+      row,
+      unlink: unlink,
+      interest: interest,
+      category: category,
+    );
+    if (unlink) interest = rupiah(row['interest']);
+    final value = unlink
+        ? rupiah(row['principal'])
+        : rupiah(row['amount']) - interest;
+    final mixed = interest > 0;
+    final inset = mixed ? 8.0 : 13.0;
     final source = book.account(row[unlink ? 'source' : 'accountId']);
     final before = -rupiah(loan['currentBalance']);
     final after = before + (unlink ? value : -value);
     if (!await _review(
           context,
-          unlink ? 'Lepas tautan?' : 'Tautkan sebagai pokok?',
+          unlink
+              ? 'Lepas tautan?'
+              : mixed
+              ? 'Pisahkan cicilan?'
+              : 'Tautkan sebagai pokok?',
           [
             txt(expenseTitle(row), 16, white, 620),
             gap(4),
-            figure(rp(value), 26),
+            figure(rp(value + interest), 28),
             gap(4),
             txt(expenseTime(row), 14, muted),
             gap(14),
             group([
-              info('Pinjaman', loan['name']),
-              info('Sisa saat ini', rp(before)),
+              info('Pinjaman', loan['name'], inset: inset),
+              if (mixed) ...[
+                gap(6),
+                SizedBox(
+                  height: 9,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        flex: value,
+                        child: Container(decoration: fill(corn, 6)),
+                      ),
+                      gap(3),
+                      Expanded(
+                        flex: interest,
+                        child: Container(decoration: fill(lemon, 6)),
+                      ),
+                    ],
+                  ),
+                ),
+                gap(10),
+                info('Pokok', rp(value), inset: inset, ink: corn),
+                info('Bunga', rp(interest), inset: inset, ink: lemon),
+                if (!unlink)
+                  info('Kategori bunga', labels[category]!, inset: inset),
+              ],
+              info('Sisa saat ini', rp(before), inset: inset),
               info(
                 'Sisa setelahnya',
                 after == 0 ? 'Lunas' : rp(after),
                 ink: unlink ? white : mint,
+                inset: inset,
               ),
             ], color: raised),
             gap(12),
@@ -267,14 +359,22 @@ extension _Loans on _ServerPageState {
             ),
             gap(6),
             txt(
-              unlink
+              mixed
+                  ? (unlink
+                        ? 'Pokok dan bunga tetap menjadi dua pengeluaran terpisah. Sisa pinjaman naik sebesar pokok.'
+                        : 'Pokok mengurangi utang. Bunga tetap terpisah meski tautan dilepas.')
+                  : unlink
                   ? 'Catatan kembali menjadi pengeluaran biasa. Tidak ada uang yang dikembalikan.'
                   : 'Seluruh nominal mengurangi pokok dan keluar dari total belanja. Pastikan bunga sudah terpisah.',
               14,
               muted,
             ),
           ],
-          action: unlink ? 'Lepas tautan' : 'Tautkan pokok',
+          action: unlink
+              ? 'Lepas tautan'
+              : mixed
+              ? 'Pisahkan dan tautkan'
+              : 'Tautkan pokok',
         ) ||
         !active(generation)) {
       return;
@@ -438,7 +538,7 @@ extension _Loans on _ServerPageState {
       figure(rp(principal + interest), 22),
       gap(4),
       txt(
-        linked
+        linked && interest == 0
             ? 'Pokok dari pengeluaran lama'
             : 'Pokok ${rp(principal)} · Bunga ${rp(interest)}',
         13,

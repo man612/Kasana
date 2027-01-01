@@ -1,6 +1,24 @@
 # Lajur. • 2 Januari 2027 WIB
 
-## Flutter · batas hari tagihan server
+## Jeda atas permintaan Yasman · mandat untuk AI akun berikutnya
+
+**Sesi ini berhenti setelah push. LAJUR Flutter belum tuntas.** Saat Yasman meminta lanjut di akun berikutnya, aktifkan Codex Goals di thread baru untuk menuntaskan migrasi sesuai matriks dan memverifikasi hasil. Gunakan HEAD terbaru `man612/Kasana` cabang `product/flutter-indonesia`. Jangan kembali ke SHA lama. Verifikasi dengan `git ls-remote origin refs/heads/product/flutter-indonesia` dan bandingkan dengan `git rev-parse HEAD`. Commit yang memuat bagian ini adalah titik serah terima setelah [f8e612128](https://github.com/man612/Kasana/commit/f8e61212834c56487f0bc91194ce9b9300fee6ea).
+
+Baca [AGENTS](../AGENTS.md), bagian terbaru berkas ini, [matriks](FLUTTER-PARITAS.md), [README Flutter](../apps/flutter/README.md), [produk](../PRODUCT.md) dan [desain](../DESIGN.md). Flutter tetap utama. Pertahankan pekerjaan dan aset sebelumnya. Biaya Rp0, hanya data sintetis, jangan sentuh data pengguna, main, merge atau rilis. Hemat token, log pendek, tanpa uji zoom atau skala font. Uji keamanan, rupiah dan konflik lintas sesi. Commit dan push setiap tahap teruji ke cabang yang sama, verifikasi SHA remote dan perbarui handoff.
+
+### Sudah dikerjakan sejak 0ed7e90c0
+
+- `ea7a7482c` menahan kiriman ganda termasuk kaki transfer. `552973128` menambahkan [pratinjau anggaran](../DESIGN.md) dan salin batas dua arah. `1abb534a0` memulihkan akses melalui tautan asal tepercaya. [CI gabungan lulus](https://github.com/man612/Kasana/actions/runs/53213429824).
+- `f8e612128` menyelaraskan status, pengingat dan pencatatan tagihan dengan zona pemilik. 26 uji integrasi backend, 24 unit dan 3 HTTP Flutter lulus. Lihat rincian di bawah.
+- Commit serah terima menambah [pemisahan pokok dan bunga](review-flutter-indonesia/pokok/README.md) dari satu pengeluaran lama. Bunga eksplisit, tanpa debit kedua. Lepas tautan mempertahankan dua pengeluaran terpisah. [Skenario pelunasan, konflik dua sesi, izin dan bukti](../apps/flutter/tool/principal_test.dart) serta [regresi cicilan](../apps/flutter/tool/loans_test.dart) lulus di API sintetis. Dua uji widget 320 dan 393 dp, analisis Flutter, typecheck dan lint backend terkait lulus. Belum diuji pada HP. Periksa [CI HEAD](https://github.com/man612/Kasana/actions/workflows/flutter-indonesia.yml?query=branch%3Aproduct%2Fflutter-indonesia) sebelum mengklaim build terbaru.
+
+### Lanjutkan dari sini
+
+1. Periksa CI HEAD dan status Git. Jalankan API sintetis dengan `bash scripts/mobile-dev.sh`. Dari apps/flutter jalankan pengujian yang relevan dengan `flutter test --no-pub --concurrency=1 tool/principal_test.dart tool/loans_test.dart` bila mengubah alur tersebut. Uji email terpisah lewat `bash tool/recovery.sh`. Jangan mengirim email atau notifikasi nyata.
+2. Tambah kasus API penyesuaian saldo dan transaksi penulis lain di [uji duplikat](../apps/flutter/tool/simultaneous_test.dart). Periksa konflik pemisahan cicilan dengan suntingan dan sumber impor terkait. Lanjutkan peristiwa pinjaman, kontrol jadwal kompleks dan cakupan penyelarasan berdasarkan matriks. Audit kembali sisa autentikasi, keamanan, anggaran, investasi, laporan dan pengelolaan data. Jangan menyimpulkan kelengkapan dari jumlah rute.
+3. Terapkan arahan visual Yasman bertahap. Utamakan nominal utama, grafit, kontrol kapsul, warna data terbatas, rincian rata kanan dan gerakan yang bisa dikurangi. Pertahankan alur, ikon serta kartu asli. Verifikasi HTTPS, email dan browser, TalkBack, Keystore, pemulihan antrean setelah proses dimatikan dan performa animasi di Moto G45 bila perangkat tersedia. iOS menunggu Mac.
+
+## Arsip · batas hari tagihan server
 
 Lanjut dari [1abb534a0](https://github.com/man612/Kasana/commit/1abb534a0efbab731e6166efc3f9c1e77db3bcdf) di product/flutter-indonesia. Yasman telah mengizinkan lanjut. Goals aktif di sesi ini. Flutter utama, Rp0, data sintetis, tanpa rilis atau perubahan main.
 
